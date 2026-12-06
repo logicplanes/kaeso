@@ -101,3 +101,35 @@ for (const [path, copy, copied, more, chatgpt, ask] of [
     await expect(page.getByRole("menuitem", { name: chatgpt })).toHaveAttribute("href", `https://chatgpt.com/?q=${prompt}`);
   });
 }
+for (const [path, steps, more, file] of [
+  ["/guides/first-request", ["1Set up your tool", "2Send the request"], "Show all 14 lines", "~/.claude/settings.json"],
+  ["/de/guides/first-request", ["1Ihr Werkzeug einrichten", "2Die Anfrage senden"], "Alle 14 Zeilen anzeigen", "~/.claude/settings.json"],
+  ["/zh-CN/guides/first-request", ["1设置您的工具", "2发送请求"], "显示全部 14 行", "~/.claude/settings.json"],
+] as const) {
+  test(`a page of steps numbers them, folds a long reply, and names each tab's file, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    await expect(page.locator("article h2").first()).toBeVisible();
+    const headings = (await page.locator("article h2").allTextContents()).map((h) => h.replace(/#$/, ""));
+    expect(headings.slice(1, 3)).toEqual(steps);
+    expect(headings[0]).not.toMatch(/^\d/);
+    expect(headings.at(-1)).not.toMatch(/^\d/);
+    await expect(page.getByRole("button", { name: more })).toBeVisible();
+    await expect(page.getByText(file, { exact: true })).toBeVisible();
+    await page.getByRole("tab", { name: "Codex" }).click();
+    await expect(page.getByText("~/.codex/config.toml", { exact: true })).toBeVisible();
+  });
+}
+
+test.describe("on a narrow phone", () => {
+  test.use({ viewport: { width: 360, height: 740 }, hasTouch: true, isMobile: true });
+
+  test("code tabs stay on one line and their bar scrolls sideways, keeping the chosen tab in view", async ({ page }) => {
+    await page.goto("/guides/first-request");
+    const list = page.getByRole("tablist").first();
+    for (const tab of await list.getByRole("tab").all()) {
+      const { height, line } = await tab.evaluate((el) => ({ height: el.getBoundingClientRect().height, line: parseFloat(getComputedStyle(el).lineHeight) }));
+      expect(height).toBeLessThan(line * 2);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  });
+});

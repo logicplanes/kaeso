@@ -149,7 +149,10 @@ function scrollParent(el: HTMLElement): Element | null {
   return document.scrollingElement ?? document.documentElement;
 }
 
-function CodeGroup({ tabs }: { tabs: CodeTab[] }) {
+// A fence marked `collapsed` shows this many lines until the reader asks for all of them.
+const COLLAPSED = 8;
+
+function CodeGroup({ tabs, collapsed }: { tabs: CodeTab[]; collapsed?: boolean | undefined }) {
   const chosen = useCodeTab();
   const ref = useRef<HTMLDivElement>(null);
   const choose = (label: string) => {
@@ -160,7 +163,7 @@ function CodeGroup({ tabs }: { tabs: CodeTab[] }) {
     const moved = el.getBoundingClientRect().top - before;
     if (moved !== 0) scrollParent(el)?.scrollBy(0, moved);
   };
-  return <CodeBlock ref={ref} tabs={tabs} tab={chosen} onTabChange={choose} collapseAfter={0} wrap="phone" />;
+  return <CodeBlock ref={ref} tabs={tabs} tab={chosen} onTabChange={choose} collapseAfter={collapsed ? COLLAPSED : 0} wrap="phone" />;
 }
 
 function LinkCards({ items, ctx }: { items: LinkCard[]; ctx: Ctx }) {
@@ -404,6 +407,11 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
           weight="semibold"
           className={`${space} scroll-mt-24 text-balance wrap-break-word first:mt-0`}
         >
+          {b.step !== undefined && (
+            <Text as="span" variant={variant} weight="semibold" tone="tertiary" tabular className="me-12">
+              {b.step}
+            </Text>
+          )}
           {hasLink(b.c) ? (
             inline(b.c, ctx)
           ) : (
@@ -433,9 +441,18 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
     case "links":
       return <LinkCards key={i} items={b.items} ctx={ctx} />;
     case "codegroup":
-      return <CodeGroup key={i} tabs={b.tabs} />;
+      return <CodeGroup key={i} tabs={b.tabs} collapsed={b.collapsed} />;
     case "code":
-      return <CodeBlock key={i} code={b.code} lang={b.lang} collapseAfter={0} wrap={b.wrap ?? "phone"} {...(b.title ? { title: b.title } : {})} />;
+      return (
+        <CodeBlock
+          key={i}
+          code={b.code}
+          lang={b.lang}
+          collapseAfter={b.collapsed ? COLLAPSED : 0}
+          wrap={b.wrap ?? "phone"}
+          {...(b.title ? { title: b.title } : {})}
+        />
+      );
     case "quote":
       return (
         <blockquote key={i} className="flex gap-16">

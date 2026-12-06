@@ -9,6 +9,27 @@ import { CODE_TAB_STORAGE_KEY, forgetCodeTab } from "./code-tab";
 const draw = (blocks: Block[]) => render(<Markdown blocks={blocks} />).container;
 
 describe("Markdown", () => {
+  it("numbers a step's heading in the tertiary tone, beside its own anchor", () => {
+    draw([
+      { t: "heading", level: 2, id: "before-you-begin", c: [{ t: "text", v: "Before you begin" }] },
+      { t: "heading", level: 2, id: "set-the-key", c: [{ t: "text", v: "Set the key" }], step: 1 },
+    ]);
+    const step = screen.getByRole("heading", { level: 2, name: /Set the key/ });
+    expect(step.firstElementChild).toHaveTextContent("1");
+    expect(step.firstElementChild).toHaveClass("text-fg-tertiary", "tabular");
+    expect(within(step).getByRole("link")).toHaveAttribute("href", "#set-the-key");
+    expect(screen.getByRole("heading", { level: 2, name: /Before you begin/ }).querySelector(".tabular")).toBeNull();
+  });
+
+  it("folds a collapsed fence after eight lines, with a way to show the rest", () => {
+    const code = Array.from({ length: 12 }, (_, i) => `line ${i + 1}`).join("\n");
+    draw([
+      { t: "code", lang: "text", code, collapsed: true },
+      { t: "code", lang: "text", code },
+    ]);
+    expect(screen.getAllByRole("button", { name: /Show all 12 lines/ })).toHaveLength(1);
+  });
+
   it("draws headings with their anchors, paragraphs and inline formatting", () => {
     const c = draw([
       { t: "heading", level: 2, id: "create-a-key", c: [{ t: "text", v: "Create a key" }] },
