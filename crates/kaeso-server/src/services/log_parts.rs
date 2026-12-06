@@ -5,7 +5,6 @@ use kaeso_kpp::DialectId;
 use kaeso_store::clickhouse::parts::{self, Hash};
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 
 // Smaller elements cost more as a hash and a row of their own than they would save.
@@ -30,7 +29,7 @@ pub(crate) struct Split {
 }
 
 pub(crate) fn hash(bytes: &str) -> Hash {
-    let digest = Sha256::digest(bytes.as_bytes());
+    let digest = kaeso_crypto::sha256(bytes.as_bytes());
     let mut out = [0u8; 16];
     out.copy_from_slice(digest.get(..16).unwrap_or(&[0u8; 16]));
     out
@@ -156,6 +155,15 @@ mod tests {
         assert_eq!(parts::splice(&s.skeleton, &parts), body);
         assert_eq!(parts::hashes(&s.skeleton).len(), s.placeholders as usize);
         s
+    }
+
+    #[test]
+    fn a_part_is_stored_under_the_first_half_of_its_sha256() {
+        assert_eq!(
+            hash("abc").map(|b| format!("{b:02x}")).concat(),
+            "ba7816bf8f01cfea414140de5dae2223",
+            "the hash older logs were written with"
+        );
     }
 
     #[test]

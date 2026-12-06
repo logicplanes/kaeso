@@ -1,5 +1,6 @@
 #![forbid(unsafe_code)]
 
+mod digest;
 mod envelope;
 mod keyring;
 mod mac;
@@ -12,6 +13,7 @@ pub mod signing;
 pub mod tls;
 pub mod totp;
 
+pub use digest::sha256;
 pub use envelope::{Sealed, open, rewrap, seal};
 pub use keyring::{KeyRing, KeyRingError, MasterKey, generate_master_key};
 pub use mac::{MacKey, hmac_sha256};
