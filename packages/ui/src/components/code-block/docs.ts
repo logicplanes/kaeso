@@ -14,9 +14,9 @@ export const docs = {
       surface: "On a flat plate (`well`) or on the panel itself (`plain`), such as inside a plate of your own.",
       onTabChange: "Called with the label of the tab a person chooses, to remember it.",
       tab: "The label of the tab to show, such as a language the reader chose before. A label the block lacks leaves its own choice.",
-      tabs: 'Several versions: "Python · Node · curl", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control.',
+      tabs: "Several versions: \"Python · Node · curl\", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control. Labels stay on one line and the bar scrolls sideways when they don't fit; a tab's `title` names its file beside them.",
       title: "A file name in the title bar.",
-      wrap: "Long lines wrap instead of scrolling sideways: code in a narrow column (a model's response). They break at spaces, never inside a flag or a name unless it is wider than the line. `phone` wraps them only below 640px, with wrapped parts indented, and scrolls from there up.",
+      wrap: "Long lines wrap instead of scrolling sideways: code in a narrow column (a model's response). They break at spaces, never inside a flag or a name unless it is wider than the line, and then after a separator such as / or _. `phone` wraps them only below 640px, with wrapped parts indented, and scrolls from there up.",
     },
   },
   DiffView: {
