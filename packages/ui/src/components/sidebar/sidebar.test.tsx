@@ -446,34 +446,33 @@ describe("Sidebar part refs", () => {
 });
 
 describe("Sidebar head and links", () => {
-  it("heads the sidebar with a 28px picture on a 40px row, while a row switcher keeps the items' 18px picture", () => {
+  it("sets the head's picture in the items' icon column, with its text where theirs starts", () => {
     render(
       <Sidebar.Provider shortcut={false}>
-        <Sidebar.Switcher size="lg" avatar={<span data-testid="head" />} label="Search ranking" caption="Northwind Labs">
+        <Sidebar.Switcher avatar={<span data-testid="head" />} label="Search ranking" caption="Northwind Labs">
           <Menu.Item>Project settings</Menu.Item>
         </Sidebar.Switcher>
-        <Sidebar.Switcher avatar={<span data-testid="row" />} label="Ada Okafor" caption="ada@example.com">
-          <Menu.Item>Sign out</Menu.Item>
-        </Sidebar.Switcher>
+        <Sidebar.Item icon={icons.overview} href="/">
+          Overview
+        </Sidebar.Item>
       </Sidebar.Provider>,
     );
     const head = screen.getByRole("button", { name: "Search ranking Northwind Labs" });
-    expect(head).toHaveClass("h-40", "pl-6");
-    expect(head).not.toHaveClass("h-44");
-    expect(screen.getByTestId("head").parentElement).toHaveClass("size-28");
-    expect(screen.getByRole("button", { name: "Ada Okafor ada@example.com" })).toHaveClass("h-44", "pl-16");
-    expect(screen.getByTestId("row").parentElement).toHaveClass("size-18");
+    const item = screen.getByRole("link", { name: "Overview" });
+    expect(head).toHaveClass("pl-16", "gap-8", "h-44");
+    expect(item).toHaveClass("px-16", "gap-8");
+    expect(screen.getByTestId("head").parentElement).toHaveClass("size-18");
   });
 
-  it("keeps the head's picture in a square of its own in the rail", () => {
+  it("centres the head's picture in the rail", () => {
     render(
       <Sidebar.Provider shortcut={false} defaultRail>
-        <Sidebar.Switcher size="lg" avatar={<span />} label="Search ranking">
+        <Sidebar.Switcher avatar={<span />} label="Search ranking">
           <Menu.Item>Project settings</Menu.Item>
         </Sidebar.Switcher>
       </Sidebar.Provider>,
     );
-    expect(screen.getByRole("button", { name: "Search ranking" })).toHaveClass("w-44", "justify-center", "px-0");
+    expect(screen.getByRole("button", { name: "Search ranking" })).toHaveClass("justify-center", "px-0");
   });
 
   it("stacks the head's switcher over the row's buttons in the rail, so neither covers the other", () => {

@@ -65,15 +65,8 @@ export const KAESO_SIDEBAR_VARIANTS = {
     secondary: { classes: "text-fg-secondary", description: "A quiet second line under the switcher's label (default)" },
     danger: { classes: "text-danger-text", description: "A second line that warns: the organization is scheduled for deletion" },
   },
-  switcher: {
-    md: { classes: "h-36 pl-16", description: "A row like the items: an 18px picture beside its label, 44px with a caption (default)" },
-    lg: {
-      classes: "h-40 pl-6",
-      description: "The sidebar's head: a 28px picture inset like the row's corners, beside one or two lines that start on the items' text",
-    },
-  },
 } as const;
-export const KAESO_SIDEBAR_DEFAULT_VARIANTS = { mode: "expanded", item: "default", caption: "secondary", switcher: "md" } as const;
+export const KAESO_SIDEBAR_DEFAULT_VARIANTS = { mode: "expanded", item: "default", caption: "secondary" } as const;
 
 export interface SidebarToggleOptions {
   /** Slide the sidebar and the page instead of switching at once; leave it off for keyboard toggles, which never animate. Default `true`. */
@@ -548,8 +541,6 @@ export interface SidebarSwitcherProps {
   footer?: ReactNode | undefined;
   /** Where the menu opens: above a switcher at the foot, below one at the top. */
   side?: "top" | "bottom" | undefined;
-  /** `lg` heads the sidebar with a 28px picture for the place it is in; `md` is a row like the items, as the account at the foot. */
-  size?: keyof typeof KAESO_SIDEBAR_VARIANTS.switcher | undefined;
   "aria-label"?: string | undefined;
   className?: string | undefined;
   "data-force"?: string | undefined;
@@ -566,7 +557,6 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
     header,
     footer,
     side = "top",
-    size = "md",
     "aria-label": ariaLabel,
     className,
     "data-force": force,
@@ -575,7 +565,6 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
 ) {
   const { rail } = useLayout();
   const t = useUiText();
-  const lg = size === "lg";
   const hasCaption = showsText(caption);
   const named = showsText(label);
   const hint = ariaLabel ?? t("sidebar.switchOrOpenSettings", "Switch or open settings");
@@ -593,15 +582,13 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
             {...(named ? { "aria-describedby": purpose.id } : { "aria-label": hint })}
             {...(force ? { "data-force": force } : {})}
             className={cn(
-              "group/sw flex w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 text-left text-body font-medium text-fg transition-control hover:bg-fill-1 active:bg-fill-2 open:bg-fill-1 focus-ring-inset coarse:h-44",
-              KAESO_SIDEBAR_VARIANTS.switcher[size].classes,
-              !lg && hasCaption && !rail && "h-44",
+              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-1 active:bg-fill-2 open:bg-fill-1 focus-ring-inset coarse:h-44",
+              hasCaption && !rail && "h-44",
               rail && "justify-center px-0",
-              rail && lg && "w-44",
               className,
             )}
           >
-            <span className={cn("relative flex shrink-0 items-center justify-center", lg ? "size-28" : "size-18")}>
+            <span className="relative flex size-18 shrink-0 items-center justify-center">
               {avatar}
               {rail && hasCaption && captionTone === "danger" && (
                 <Icon icon={icons.warning} size="xs" className="absolute -right-6 -bottom-6 rounded-pill bg-panel text-danger-text" />

@@ -66,15 +66,7 @@ export function useProjectColors(org: string): Map<string, string> {
   return projectColors(projects, (url) => nearest.get(url) ?? undefined);
 }
 
-export function ProjectPicture({
-  org,
-  project,
-  size = 20,
-}: {
-  org: string;
-  project: Pick<ProjectView, "id" | "name" | "avatar_url"> | undefined;
-  size?: 20 | 28 | undefined;
-}) {
+export function ProjectPicture({ org, project }: { org: string; project: Pick<ProjectView, "id" | "name" | "avatar_url"> | undefined }) {
   const color = useProjectColors(org).get(project?.id ?? "");
   return (
     <Avatar
@@ -82,7 +74,7 @@ export function ProjectPicture({
       {...(project?.avatar_url ? { src: project.avatar_url } : {})}
       {...(color ? { color } : {})}
       kind="org"
-      size={size}
+      size={20}
       decorative
     />
   );

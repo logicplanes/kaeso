@@ -27,8 +27,7 @@ export function OrgSwitcher({ org }: { org: string }) {
     <OpensWhenReady ready={!!menus}>
       <Sidebar.Switcher
         side="bottom"
-        size="lg"
-        avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={28} decorative />}
+        avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={20} decorative />}
         label={name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
         aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}
@@ -48,8 +47,7 @@ export function AccountSwitcher() {
   return (
     <OpensWhenReady ready={!!menus}>
       <Sidebar.Switcher
-        size="lg"
-        avatar={<Avatar name={session.user.name} {...picture} size={28} decorative />}
+        avatar={<Avatar name={session.user.name} {...picture} size={20} decorative />}
         label={session.user.name}
         aria-label={t("shell.orgSwitcher.personDescription", "Account and sign out")}
         header={

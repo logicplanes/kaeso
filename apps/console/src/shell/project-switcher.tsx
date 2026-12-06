@@ -21,8 +21,7 @@ export function ProjectSwitcher({ org, project }: { org: string; project: string
     <OpensWhenReady ready={!!menus && !projects.isPending}>
       <Sidebar.Switcher
         side="bottom"
-        size="lg"
-        avatar={<ProjectPicture org={org} project={known} size={28} />}
+        avatar={<ProjectPicture org={org} project={known} />}
         label={name}
         {...(orgName ? { caption: orgName } : {})}
         aria-label={t("shell.switchProject", "Switch project")}
