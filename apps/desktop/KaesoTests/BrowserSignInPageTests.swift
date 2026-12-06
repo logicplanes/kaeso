@@ -4,14 +4,26 @@ import XCTest
 
 final class BrowserSignInMessageTests: XCTestCase {
     func testTheConsoleAsksForABrowserSignIn() {
-        XCTAssertEqual(ShellMessage(["type": "browser-sign-in"]), .browserSignIn)
-        XCTAssertEqual(ShellMessage(["type": "browser-sign-in", "next": "/orgs"]), .browserSignIn)
+        XCTAssertEqual(ShellMessage(["type": "browser-sign-in"]), .browserSignIn(recent: false))
+        XCTAssertEqual(ShellMessage(["type": "browser-sign-in", "next": "/orgs"]), .browserSignIn(recent: false))
         XCTAssertNil(ShellMessage(["type": "browser-sign-out"]))
         XCTAssertNil(ShellMessage("browser-sign-in"))
     }
 
+    func testTheRecentSignInDialogAsksForARecentOne() {
+        XCTAssertEqual(ShellMessage(["type": "browser-sign-in", "recent": true]), .browserSignIn(recent: true))
+        XCTAssertEqual(ShellMessage(["type": "browser-sign-in", "recent": false]), .browserSignIn(recent: false))
+        XCTAssertEqual(ShellMessage(["type": "browser-sign-in", "recent": "yes"]), .browserSignIn(recent: false))
+    }
+
     func testOnlyTheInstancesOwnPagesMayAskForIt() {
-        XCTAssertTrue(ShellMessage.browserSignIn.needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.browserSignIn(recent: false).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.browserSignIn(recent: true).needsInstanceOrigin)
+    }
+
+    func testTheCodeEventCarriesTheCodeAndVerifierAsJSONStrings() {
+        let script = ShellScript.signInCodeEvent(BrowserSignInHandoff(code: "abc", verifier: "x\"y"))
+        XCTAssertEqual(script, #"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"type":"sign-in-code","code":"abc","verifier":"x\"y"} }));"#)
     }
 }
 
@@ -55,7 +67,7 @@ final class BrowserSignInPageTests: XCTestCase {
             return FakeBrowserSession(url: url, completion: completion)
         }, presenter: FakePresenter())
         let delegate = RecordingPageDelegate()
-        delegate.onBrowserSignIn = { coordinator.start(for: $0.instance, anchor: $0.window) }
+        delegate.onBrowserSignIn = { coordinator.start(for: $0.instance, anchor: $0.window, recent: $1) }
         page.delegate = delegate
 
         page.webView.loadHTMLString(#"<script>window.kaesoShell.post({ type: "browser-sign-in" })</script>"#, baseURL: URL(string: "https://kaeso.example.com/sign-in"))
@@ -88,7 +100,10 @@ final class BrowserSignInPageTests: XCTestCase {
         let page = makePage(methods: Self.answering(true))
         let delegate = RecordingPageDelegate()
         let requested = expectation(description: "the browser sign-in is requested")
-        delegate.onBrowserSignIn = { _ in requested.fulfill() }
+        delegate.onBrowserSignIn = { _, recent in
+            XCTAssertFalse(recent)
+            requested.fulfill()
+        }
         page.delegate = delegate
 
         page.webView.loadHTMLString(#"<script>location.assign("https://idp.example.com/authorize?state=abc")</script>"#, baseURL: URL(string: "https://kaeso.example.com/sign-in"))
@@ -111,27 +126,62 @@ final class BrowserSignInPageTests: XCTestCase {
 
     func testTheCallbackPageLoadsOnlyOnTheInstanceThatStartedIt() async throws {
         let page = makePage(methods: Self.answering(true))
-        page.finishBrowserSignIn(at: try XCTUnwrap(URL(string: "https://idp.example.com/sign-in/app-callback#code=a&verifier=b")))
+        page.finishBrowserSignIn(.page(try XCTUnwrap(URL(string: "https://idp.example.com/sign-in/app-callback#code=a&verifier=b"))))
         XCTAssertNotEqual(page.webView.url?.host(), "idp.example.com")
         let callback = try XCTUnwrap(URL(string: "https://kaeso.example.com/sign-in/app-callback#code=a&verifier=b"))
         let loading = keyValueObservingExpectation(for: page.webView, keyPath: "URL", expectedValue: callback)
-        page.finishBrowserSignIn(at: callback)
+        page.finishBrowserSignIn(.page(callback))
         await fulfillment(of: [loading], timeout: 10)
+    }
+
+    private static let listener = #"<script>window.received = []; window.addEventListener("kaeso:shell", (e) => { if (e.detail.type === "sign-in-code") window.received.push(e.detail) })</script>"#
+
+    private func load(_ page: InstancePage, at address: String) async throws {
+        let base = try XCTUnwrap(URL(string: address))
+        page.webView.loadHTMLString(Self.listener, baseURL: base)
+        for _ in 0..<200 {
+            let ready = try? await page.webView.evaluateJavaScript("Array.isArray(window.received)") as? Bool
+            if ready == true, page.webView.url == base { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTFail("the page at \(address) did not load")
+    }
+
+    private func received(_ page: InstancePage) async throws -> String {
+        let value = try await page.webView.evaluateJavaScript("JSON.stringify(window.received)")
+        return try XCTUnwrap(value as? String)
+    }
+
+    func testARecentSignInHandsTheCodeToThePageWithoutLeavingIt() async throws {
+        let page = makePage(methods: Self.answering(true))
+        try await load(page, at: "https://kaeso.example.com/orgs/northwind/settings/keys")
+        page.finishBrowserSignIn(.handoff(BrowserSignInHandoff(code: "the-code", verifier: "the-verifier")))
+        let delivered = try await received(page)
+        XCTAssertEqual(delivered, #"[{"type":"sign-in-code","code":"the-code","verifier":"the-verifier"}]"#)
+        XCTAssertEqual(page.webView.url?.path(), "/orgs/northwind/settings/keys")
+    }
+
+    func testARecentSignInsCodeNeverReachesAnotherSite() async throws {
+        let page = makePage(methods: Self.answering(true))
+        try await load(page, at: "https://idp.example.com/authorize")
+        page.finishBrowserSignIn(.handoff(BrowserSignInHandoff(code: "the-code", verifier: "the-verifier")))
+        let delivered = try await received(page)
+        XCTAssertEqual(delivered, "[]")
     }
 }
 
 @MainActor
 final class RecordingPageDelegate: InstancePageDelegate {
     var browserSignIns = 0
-    var onBrowserSignIn: (InstancePage) -> Void = { _ in }
+    var onBrowserSignIn: (InstancePage, Bool) -> Void = { _, _ in }
     var onChange: (InstancePage) -> Void = { _ in }
 
     func pageDidChange(_ page: InstancePage) { onChange(page) }
     func pageRequestsSwitch(_ page: InstancePage) {}
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?) {}
 
-    func pageRequestsBrowserSignIn(_ page: InstancePage) {
+    func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool) {
         browserSignIns += 1
-        onBrowserSignIn(page)
+        onBrowserSignIn(page, recent)
     }
 }

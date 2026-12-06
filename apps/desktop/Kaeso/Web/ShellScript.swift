@@ -32,7 +32,7 @@ enum ShellMessage: Equatable, Sendable {
     case frame(ShellFrame)
     case switchInstance
     case appearance(sidebar: String?, transparency: Double?)
-    case browserSignIn
+    case browserSignIn(recent: Bool)
 
     init?(_ body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return nil }
@@ -55,7 +55,7 @@ enum ShellMessage: Equatable, Sendable {
             let amount = (body["transparency"] as? NSNumber).map(\.doubleValue).flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
             guard sidebar != nil || amount != nil else { return nil }
             self = .appearance(sidebar: sidebar, transparency: amount)
-        case "browser-sign-in": self = .browserSignIn
+        case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
         default: return nil
         }
     }
@@ -197,6 +197,10 @@ enum ShellScript {
     }
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
+
+    static func signInCodeEvent(_ handoff: BrowserSignInHandoff) -> String {
+        dispatch("{\"type\":\"sign-in-code\",\"code\":\(literal(handoff.code)),\"verifier\":\(literal(handoff.verifier))}")
+    }
 
     static func appearanceEvent(_ appearance: ShellAppearance) -> String {
         dispatch(appearance.json.replacingOccurrences(of: "{", with: "{\"type\":\"appearance\",", options: [], range: appearance.json.range(of: "{")))

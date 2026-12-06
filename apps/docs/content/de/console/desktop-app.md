@@ -96,6 +96,10 @@ Der Code gilt einmal, 60 Sekunden lang, und nur zusammen mit einem Geheimnis, da
 
 Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App. Wenn eine Seite zu einem Identitätsanbieter wechselt, startet die App stattdessen die Anmeldung im Browser.
 
+### Bestätigen, dass Sie es sind
+
+Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie in der App **Im Browser fortfahren**. Ist Ihre Anmeldung im Browser älter, als die Installation erlaubt, melden Sie sich dort erneut an und wählen dann **Bestätigen**. Die App macht mit dem weiter, was Sie gerade getan haben, auf derselben Seite. Hat Ihr Konto ein Passwort, bestätigen Sie mit **Stattdessen Ihr Passwort verwenden** direkt in der App.
+
 ### Installationen ohne Anmeldung im Browser
 
 Ältere Installationen zeigen kein **Im Browser fortfahren**. Melden Sie sich auf der Seite in der App mit Ihrem Passwort oder über Single Sign-on an. Ein Anmeldelink aus einer E-Mail öffnet sich in Ihrem Browser, nicht in der App.
@@ -194,9 +198,13 @@ Die App öffnet öffentliche Adressen nur über HTTPS; einfaches HTTP funktionie
 
 Ein Anmeldelink aus einer E-Mail öffnet einen neuen Tab, der nicht weiß, dass die App gefragt hat. Wählen Sie in der App erneut **Im Browser fortfahren**: Der Browser ist jetzt angemeldet und fragt sofort.
 
-### „Diese Anmeldung ist abgelaufen oder wurde bereits verwendet. Beginnen Sie in der App von vorn.“
+### „Diese Anmeldung ist abgelaufen oder wurde schon verwendet; beginnen Sie in der App von vorn.“
 
 Der Code war älter als 60 Sekunden oder wurde schon verwendet. Wählen Sie in der App **Erneut versuchen**.
+
+### „Ihr Browser ist bei einem anderen Konto angemeldet; melden Sie sich dort als … an und versuchen Sie es erneut.“
+
+Der Browser hat eine andere Person bestätigt als die, die in der App angemeldet ist. Melden Sie sich im Browser ab, dort als die genannte Person an und wählen Sie in der App **Erneut versuchen**.
 
 ### „kaeso.example.com ist nicht erreichbar“
 

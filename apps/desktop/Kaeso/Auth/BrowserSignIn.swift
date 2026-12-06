@@ -79,6 +79,18 @@ struct BrowserSignInCallback: Equatable, Sendable {
     }
 }
 
+struct BrowserSignInHandoff: Equatable, Sendable {
+    let code: String
+    let verifier: String
+}
+
+enum BrowserSignInResult: Equatable, Sendable {
+    // A sign-in loads the console's callback page, which exchanges the code.
+    case page(URL)
+    // A recent sign-in hands the code to the dialog that asked, so the person keeps the page and the action they were in.
+    case handoff(BrowserSignInHandoff)
+}
+
 struct BrowserSignInAttempt: Sendable {
     static let scheme = "kaeso"
 
@@ -87,26 +99,40 @@ struct BrowserSignInAttempt: Sendable {
     let origin: URL
     let pkce: PKCE
     let state: String
+    let recent: Bool
 
-    init(id: UUID = UUID(), instance: UUID, origin: URL, pkce: PKCE, state: String) {
+    init(id: UUID = UUID(), instance: UUID, origin: URL, pkce: PKCE, state: String, recent: Bool = false) {
         self.id = id
         self.instance = instance
         self.origin = origin
         self.pkce = pkce
         self.state = state
+        self.recent = recent
     }
 
-    static func begin(for instance: Instance) -> BrowserSignInAttempt? {
+    static func begin(for instance: Instance, recent: Bool = false) -> BrowserSignInAttempt? {
         guard let pkce = PKCE.generate(), let state = SecureRandom.bytes(16).map(Base64URL.encode) else { return nil }
-        return BrowserSignInAttempt(instance: instance.id, origin: instance.url, pkce: pkce, state: state)
+        return BrowserSignInAttempt(instance: instance.id, origin: instance.url, pkce: pkce, state: state, recent: recent)
     }
 
-    var startURL: URL? { page("/sign-in/app", fragment: "challenge=\(pkce.challenge)&state=\(state)") }
+    var startURL: URL? {
+        page("/sign-in/app", fragment: "challenge=\(pkce.challenge)&state=\(state)" + (recent ? "&recent=1" : ""))
+    }
 
     // The code and the verifier travel in the fragment, which never reaches a server or its access log.
     func callbackPage(for callback: URL) -> URL? {
-        guard let reply = BrowserSignInCallback(callback), ConstantTime.equal(reply.state, state) else { return nil }
+        guard let reply = reply(to: callback) else { return nil }
         return page("/sign-in/app-callback", fragment: "code=\(reply.code)&verifier=\(pkce.verifier)")
+    }
+
+    func result(for callback: URL) -> BrowserSignInResult? {
+        guard recent else { return callbackPage(for: callback).map(BrowserSignInResult.page) }
+        return reply(to: callback).map { .handoff(BrowserSignInHandoff(code: $0.code, verifier: pkce.verifier)) }
+    }
+
+    private func reply(to callback: URL) -> BrowserSignInCallback? {
+        guard let reply = BrowserSignInCallback(callback), ConstantTime.equal(reply.state, state) else { return nil }
+        return reply
     }
 
     private func page(_ path: String, fragment: String) -> URL? {
@@ -140,7 +166,7 @@ final class BrowserSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
     typealias Completion = @Sendable (URL?, (any Error)?) -> Void
     typealias SessionFactory = @MainActor (URL, BrowserSignIn, @escaping Completion) -> BrowserSession
 
-    var onSignedIn: (UUID, URL) -> Void = { _, _ in }
+    var onSignedIn: (UUID, BrowserSignInResult) -> Void = { _, _ in }
     private let makeSession: SessionFactory
     private let presenter: BrowserPresenting
     private var running: Running?
@@ -158,14 +184,14 @@ final class BrowserSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
 
     var runningInstance: UUID? { running?.attempt.instance }
 
-    func start(for instance: Instance, anchor: NSWindow?) {
+    func start(for instance: Instance, anchor: NSWindow?, recent: Bool = false) {
         if let current = running {
-            if current.attempt.instance == instance.id, presenter.bringForward() { return }
+            if current.attempt.instance == instance.id, current.attempt.recent == recent, presenter.bringForward() { return }
             running = nil
             presenter.stop()
             current.session.cancel()
         }
-        guard let attempt = BrowserSignInAttempt.begin(for: instance), let url = attempt.startURL else {
+        guard let attempt = BrowserSignInAttempt.begin(for: instance, recent: recent), let url = attempt.startURL else {
             Log.auth.error("could not prepare a browser sign-in")
             return
         }
@@ -194,11 +220,11 @@ final class BrowserSignIn: NSObject, ASWebAuthenticationPresentationContextProvi
             Log.auth.error("the browser sign-in failed: \(failure.domain, privacy: .public) \(failure.code, privacy: .public)")
             return
         }
-        guard let callback, let page = attempt.callbackPage(for: callback) else {
+        guard let callback, let result = attempt.result(for: callback) else {
             Log.auth.error("the browser sign-in returned an address that does not belong to it")
             return
         }
-        onSignedIn(attempt.instance, page)
+        onSignedIn(attempt.instance, result)
     }
 
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {

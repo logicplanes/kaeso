@@ -115,6 +115,14 @@ final class BrowserSignInPageAddressTests: XCTestCase {
         XCTAssertNil(start.query())
     }
 
+    func testARecentSignInAsksForItInTheFragment() throws {
+        let recent = BrowserSignInAttempt(instance: UUID(), origin: try XCTUnwrap(URL(string: "https://kaeso.example.com")), pkce: PKCE(verifier: verifier), state: state, recent: true)
+        let start = try XCTUnwrap(recent.startURL)
+        XCTAssertEqual(start.absoluteString, "https://kaeso.example.com/sign-in/app#challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&state=\(state)&recent=1")
+        let code = String(repeating: "C", count: 43)
+        XCTAssertEqual(recent.result(for: try XCTUnwrap(URL(string: "kaeso://sign-in?code=\(code)&state=\(state)"))), .handoff(BrowserSignInHandoff(code: code, verifier: verifier)))
+    }
+
     func testTheCallbackPageCarriesTheCodeAndVerifierInTheFragmentNotTheQuery() throws {
         let code = String(repeating: "C", count: 43)
         let page = try XCTUnwrap(try attempt("https://kaeso.example.com").callbackPage(for: try XCTUnwrap(URL(string: "kaeso://sign-in?code=\(code)&state=\(state)"))))
@@ -136,7 +144,7 @@ final class BrowserSignInPageAddressTests: XCTestCase {
 final class BrowserSignInSessionTests: XCTestCase {
     private var sessions: [FakeBrowserSession] = []
     private var presenter = FakePresenter()
-    private var signedIn: [(UUID, URL)] = []
+    private var signedIn: [(UUID, BrowserSignInResult)] = []
 
     private func makeCoordinator() -> BrowserSignIn {
         let coordinator = BrowserSignIn(makeSession: { [unowned self] url, _, completion in
@@ -183,6 +191,53 @@ final class BrowserSignInSessionTests: XCTestCase {
         XCTAssertEqual(sessions.last?.started, 1)
     }
 
+    func testARecentSignInReplacesARunningSignInAndTheOtherWayRound() {
+        let coordinator = makeCoordinator()
+        coordinator.start(for: .northwind, anchor: nil)
+        coordinator.start(for: .northwind, anchor: nil, recent: true)
+        XCTAssertEqual(sessions.count, 2)
+        XCTAssertEqual(sessions.first?.cancelled, 1)
+        XCTAssertEqual(presenter.broughtForward, 0)
+        coordinator.start(for: .northwind, anchor: nil, recent: true)
+        XCTAssertEqual(sessions.count, 2)
+        XCTAssertEqual(presenter.broughtForward, 1)
+        coordinator.start(for: .northwind, anchor: nil)
+        XCTAssertEqual(sessions.count, 3)
+        XCTAssertEqual(sessions[1].cancelled, 1)
+    }
+
+    func testARecentSignInOpensTheAppPageAskingForARecentOne() throws {
+        let coordinator = makeCoordinator()
+        coordinator.start(for: .northwind, anchor: nil, recent: true)
+        let session = try XCTUnwrap(sessions.first)
+        XCTAssertEqual(session.url.path(), "/sign-in/app")
+        XCTAssertEqual(fragment(session.url, "recent"), "1")
+    }
+
+    func testARecentSignInHandsBackTheCodeAndVerifierInsteadOfAPage() throws {
+        let coordinator = makeCoordinator()
+        coordinator.start(for: .northwind, anchor: nil, recent: true)
+        let session = try XCTUnwrap(sessions.first)
+        let state = try XCTUnwrap(fragment(session.url, "state"))
+        let challenge = try XCTUnwrap(fragment(session.url, "challenge"))
+        let code = String(repeating: "k", count: 43)
+        session.completion(URL(string: "kaeso://sign-in?code=\(code)&state=\(state)"), nil)
+
+        let (id, result) = try XCTUnwrap(signedIn.first)
+        guard case .handoff(let handoff) = result else { return XCTFail("a recent sign-in hands the code to the page") }
+        XCTAssertEqual(id, Instance.northwind.id)
+        XCTAssertEqual(handoff.code, code)
+        XCTAssertEqual(PKCE(verifier: handoff.verifier).challenge, challenge)
+        XCTAssertNil(coordinator.runningInstance)
+    }
+
+    func testARecentSignInWithAnotherStateHandsBackNothing() throws {
+        let coordinator = makeCoordinator()
+        coordinator.start(for: .northwind, anchor: nil, recent: true)
+        try XCTUnwrap(sessions.first).completion(URL(string: "kaeso://sign-in?code=\(String(repeating: "k", count: 43))&state=x1Q2w3E4r5T6y7U8i9O0pA"), nil)
+        XCTAssertTrue(signedIn.isEmpty)
+    }
+
     func testAnotherInstanceReplacesTheRunningSession() {
         let coordinator = makeCoordinator()
         coordinator.start(for: .northwind, anchor: nil)
@@ -203,7 +258,8 @@ final class BrowserSignInSessionTests: XCTestCase {
         let code = String(repeating: "k", count: 43)
         session.completion(URL(string: "kaeso://sign-in?code=\(code)&state=\(state)"), nil)
 
-        let (id, page) = try XCTUnwrap(signedIn.first)
+        let (id, result) = try XCTUnwrap(signedIn.first)
+        guard case .page(let page) = result else { return XCTFail("a sign-in loads the callback page") }
         XCTAssertEqual(id, Instance.northwind.id)
         XCTAssertEqual(page.host(), "kaeso.example.com")
         XCTAssertEqual(page.path(), "/sign-in/app-callback")

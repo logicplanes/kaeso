@@ -9,7 +9,7 @@ protocol InstancePageDelegate: AnyObject {
     func pageDidChange(_ page: InstancePage)
     func pageRequestsSwitch(_ page: InstancePage)
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?)
-    func pageRequestsBrowserSignIn(_ page: InstancePage)
+    func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool)
 }
 
 @MainActor
@@ -178,9 +178,16 @@ final class InstancePage: NSView {
         readMethods()
     }
 
-    func finishBrowserSignIn(at page: URL) {
-        guard instance.owns(page) else { return }
-        webView.load(URLRequest(url: page))
+    func finishBrowserSignIn(_ result: BrowserSignInResult) {
+        switch result {
+        case .page(let page):
+            guard instance.owns(page) else { return }
+            webView.load(URLRequest(url: page))
+        case .handoff(let handoff):
+            // The code signs in whoever holds it; it goes only to the instance's own page, never to a site the page moved on to.
+            guard let shown = webView.url, instance.owns(shown) else { return }
+            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff))
+        }
     }
 
     private func readMethods() {
@@ -238,8 +245,8 @@ final class InstancePage: NSView {
             delegate?.page(self, choosesSidebar: sidebar, transparency: transparency)
         case .switchInstance:
             delegate?.pageRequestsSwitch(self)
-        case .browserSignIn:
-            delegate?.pageRequestsBrowserSignIn(self)
+        case .browserSignIn(let recent):
+            delegate?.pageRequestsBrowserSignIn(self, recent: recent)
         }
     }
 }
@@ -269,7 +276,7 @@ extension InstancePage: WKNavigationDelegate {
             if let target { NSWorkspace.shared.open(target) }
             return (.cancel, preferences)
         case .signInInBrowser:
-            delegate?.pageRequestsBrowserSignIn(self)
+            delegate?.pageRequestsBrowserSignIn(self, recent: false)
             return (.cancel, preferences)
         }
     }

@@ -65,7 +65,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         )
         super.init(window: window)
         configure(window)
-        browserSignIn.onSignedIn = { [weak self] id, page in self?.finishBrowserSignIn(for: id, at: page) }
+        browserSignIn.onSignedIn = { [weak self] id, result in self?.finishBrowserSignIn(for: id, with: result) }
         store.$instances
             .dropFirst()
             .sink { [weak self] list in self?.instancesChanged(list) }
@@ -586,15 +586,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         if page === currentPage { onSwitchInstance() }
     }
 
-    func pageRequestsBrowserSignIn(_ page: InstancePage) {
-        browserSignIn.start(for: page.instance, anchor: page.window ?? window)
+    func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool) {
+        browserSignIn.start(for: page.instance, anchor: page.window ?? window, recent: recent)
     }
 
-    private func finishBrowserSignIn(for id: UUID, at page: URL) {
+    private func finishBrowserSignIn(for id: UUID, with result: BrowserSignInResult) {
         guard store[id] != nil else { return }
         NSApp.activate()
         onOpenInstance(id)
-        pages[id]?.finishBrowserSignIn(at: page)
+        pages[id]?.finishBrowserSignIn(result)
     }
 
     private func historyMenu(back: Bool) -> NSMenu? {

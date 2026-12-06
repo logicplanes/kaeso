@@ -96,6 +96,10 @@ The code works once, within 60 seconds, and only with a secret that never leaves
 
 On installs with browser sign-in, single sign-on never runs inside the app. When a page heads for an identity provider, the app starts the browser sign-in instead.
 
+### Confirm it's you
+
+Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. In the app, choose **Continue in browser**. If your browser's sign-in is older than the install allows, sign in again there, then choose **Confirm**. The app carries on with what you were doing, on the page you were on. If your account has a password, **Use your password instead** confirms it in the app.
+
 ### Installs without browser sign-in
 
 Older installs show no **Continue in browser**. Sign in on the page in the app with your password, or through single sign-on. A sign-in link from an email opens in your browser, not in the app.
@@ -194,9 +198,13 @@ The app opens public addresses only over HTTPS; plain HTTP works only on this Ma
 
 A sign-in link from an email opens a new tab, which doesn't know the app asked. Choose **Continue in browser** in the app again: the browser is signed in now and asks at once.
 
-### "This sign-in has expired or was already used. Start again from the app."
+### "This sign-in has expired or was already used; start again from the app."
 
 The code was older than 60 seconds or was used already. Choose **Try again** in the app.
+
+### "Your browser is signed in to another account; sign in there as … and try again."
+
+The browser confirmed someone other than the person signed in to the app. Sign out in the browser, sign in there as the person the message names, and choose **Try again** in the app.
 
 ### "Can't reach kaeso.example.com"
 

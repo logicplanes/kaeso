@@ -26,7 +26,8 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertEqual(message(["type": "drag"]), .drag)
         XCTAssertEqual(message(["type": "drag", "extra": true]), .drag)
         XCTAssertEqual(message(["type": "switch-instance"]), .switchInstance)
-        XCTAssertEqual(message(["type": "browser-sign-in"]), .browserSignIn)
+        XCTAssertEqual(message(["type": "browser-sign-in"]), .browserSignIn(recent: false))
+        XCTAssertEqual(message(["type": "browser-sign-in", "recent": true]), .browserSignIn(recent: true))
     }
 
     func testThemeTakesLightOrDarkOnly() {
@@ -90,6 +91,7 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertTrue(ShellMessage.frame(ShellFrame()).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.switchInstance.needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.appearance(sidebar: "glass", transparency: nil).needsInstanceOrigin)
-        XCTAssertTrue(ShellMessage.browserSignIn.needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.browserSignIn(recent: false).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.browserSignIn(recent: true).needsInstanceOrigin)
     }
 }
