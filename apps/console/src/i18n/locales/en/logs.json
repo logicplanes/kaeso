@@ -388,7 +388,7 @@
   "logs.stop.maxTokens": "Max tokens reached",
   "logs.stop.pauseTurn": "Paused turn",
   "logs.stop.refusal": "Refusal",
-  "logs.stop.sequence": "Stop sequence \"{sequence}\"",
+  "logs.stop.sequence": "Stop sequence “{sequence}”",
   "logs.stop.toolUse": "Tool use",
   "logs.streamPill": "Stream",
   "logs.timeRange": "Time range",

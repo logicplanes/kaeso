@@ -300,7 +300,7 @@ describe("replyView", () => {
     const v = replyView({ blocks: [{ unknown: { type: "web_search_tool_result" } }], stop: { stop_sequence: "END" }, model: "m", id: "r" });
     expect(v?.blocks).toEqual([]);
     expect(v?.unknown).toEqual([{ type: "web_search_tool_result" }]);
-    expect(v?.stop).toBe('Stop sequence "END"');
+    expect(v?.stop).toBe("Stop sequence “END”");
     expect(stopLabel("max_tokens")).toBe("Max tokens reached");
   });
   it("is null for a missing reply", () => {
@@ -661,7 +661,7 @@ describe("replyView, every block", () => {
   it("names stop reasons it knows and keeps the rest", () => {
     expect(stopLabel("tool_use")).toBe("Tool use");
     expect(stopLabel("length_cap")).toBe("length_cap");
-    expect(stopLabel({ stop_sequence: "" })).toBe('Stop sequence ""');
+    expect(stopLabel({ stop_sequence: "" })).toBe("Stop sequence “”");
     expect(stopLabel(null)).toBe("Unknown");
     expect(stopLabel({})).toBe("Unknown");
   });

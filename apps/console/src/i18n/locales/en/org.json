@@ -220,7 +220,7 @@
   "org.invites.revokedMany": "{count, plural, one {# invitation revoked} other {# invitations revoked}}",
   "org.invites.sentOn": "Sent {date}",
   "org.invites.title": "Invitations",
-  "org.keyLifetime.description": "Existing keys keep their expiry; new keys lose the \"Never\" option.",
+  "org.keyLifetime.description": "Existing keys keep their expiry; new keys lose the “Never” option.",
   "org.keyLifetime.enterDays": "Enter a number of days",
   "org.keyLifetime.max": "Maximum lifetime",
   "org.keyLifetime.maxHint": "Projects can set a shorter one.",

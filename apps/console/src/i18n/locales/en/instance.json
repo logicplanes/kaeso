@@ -87,7 +87,7 @@
   "instance.deleteSelfInProfile": "Delete your own account in your profile",
   "instance.deleteUser": "Delete user",
   "instance.deleteUserConfirmHint": "Their name and email are removed and their keys archived; this can't be undone.",
-  "instance.deleteUserHint": "Removes their name and email; history shows \"Deleted user\".",
+  "instance.deleteUserHint": "Removes their name and email; history shows “Deleted user”.",
   "instance.deleteUserQuestion": "Delete {name}?",
   "instance.deletingOrgs": "Deleting organizations",
   "instance.deletingOrgsHint": "Owners delete their organization in its settings.",
