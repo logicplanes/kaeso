@@ -280,6 +280,8 @@ async fn the_app_replaces_the_session_it_had() {
     let pkce = pkce();
     let code = code(&app, &owner.cookie, &pkce).await;
 
+    let before = sessions(&app, &earlier).await;
+
     let now = exchange(&app, &code, &pkce.verifier, Some(&earlier))
         .await
         .expect_status(StatusCode::OK)
@@ -292,6 +294,126 @@ async fn the_app_replaces_the_session_it_had() {
     app.get("/auth/session", &now)
         .await
         .expect_status(StatusCode::OK);
+    assert_eq!(
+        sessions(&app, &now).await,
+        before,
+        "Sessions doesn't fill up with the app's sessions"
+    );
+    s.cleanup().await;
+}
+
+async fn sessions(app: &App, cookie: &str) -> usize {
+    app.get("/auth/sessions", cookie)
+        .await
+        .expect_status(StatusCode::OK)
+        .body["data"]
+        .as_array()
+        .unwrap()
+        .len()
+}
+
+async fn hand_off_recent(app: &App, cookie: &str, pkce: &Pkce) -> common::Resp {
+    app.post(
+        "/auth/app-handoff",
+        json!({ "code_challenge": pkce.challenge, "code_challenge_method": "S256", "recent": true }),
+        Some(cookie),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_recent_sign_in_for_the_app_needs_one_in_the_browser_and_carries_its_time() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let pkce = pkce();
+    let now = app.clock.now();
+    let long_ago = now - time::Duration::minutes(20);
+    let stale_browser =
+        session_like(&app, &owner, false, long_ago, now + time::Duration::days(1)).await;
+    let stale_app =
+        session_like(&app, &owner, false, long_ago, now + time::Duration::days(1)).await;
+
+    let refused = hand_off_recent(&app, &stale_browser, &pkce).await;
+    assert_eq!(refused.status, StatusCode::FORBIDDEN, "{:?}", refused.body);
+    assert_eq!(refused.error_type(), "recent_sign_in_required");
+    hand_off(&app, &stale_browser, &pkce)
+        .await
+        .expect_status(StatusCode::CREATED);
+
+    let fresh_browser = browser_session(&app).await;
+    let made = hand_off_recent(&app, &fresh_browser, &pkce)
+        .await
+        .expect_status(StatusCode::CREATED);
+    let code = made.body["code"].as_str().unwrap().to_owned();
+    let before = sessions(&app, &stale_app).await;
+
+    let signed_in = exchange(&app, &code, &pkce.verifier, Some(&stale_app))
+        .await
+        .expect_status(StatusCode::OK);
+    let in_app = signed_in.cookie().unwrap();
+    let who = app
+        .get("/auth/session", &in_app)
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(
+        who.body["session"]["signed_in_at"],
+        json!(
+            now.format(&time::format_description::well_known::Rfc3339)
+                .unwrap()
+        ),
+        "the app's session carries the browser's fresh sign-in"
+    );
+    assert_eq!(
+        app.get("/auth/session", &stale_app).await.status,
+        StatusCode::UNAUTHORIZED,
+        "the session the app had is replaced"
+    );
+    assert_eq!(sessions(&app, &in_app).await, before);
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_code_for_another_account_signs_nobody_in_and_is_used_up() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let pkce = pkce();
+    let in_app = browser_session(&app).await;
+    let name = app
+        .get("/auth/session", &in_app)
+        .await
+        .expect_status(StatusCode::OK)
+        .body["user"]["name"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (grace, _) = common::join(
+        &app,
+        &owner,
+        json!({ "email": "grace@example.com", "role": "member" }),
+        "Grace",
+    )
+    .await;
+    let graces = code(&app, &grace, &pkce).await;
+    let graces_sessions = sessions(&app, &grace).await;
+
+    let r = exchange(&app, &graces, &pkce.verifier, Some(&in_app)).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(
+        r.body,
+        json!({ "error": { "type": "invalid_request", "message": format!(
+            "Your browser is signed in to another account; sign in there as {name} and try again."
+        ) } })
+    );
+    assert!(r.cookie().is_none());
+    let still = app
+        .get("/auth/session", &in_app)
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(still.body["user"]["email"], "owner@example.com");
+    assert_eq!(sessions(&app, &grace).await, graces_sessions);
+    refused(&exchange(&app, &graces, &pkce.verifier, None).await);
     s.cleanup().await;
 }
 

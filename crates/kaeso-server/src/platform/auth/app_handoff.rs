@@ -35,6 +35,11 @@ pub struct AppHandoffRequest {
     pub code_challenge: String,
     #[doc = "How the challenge was made; always `S256`."]
     pub code_challenge_method: ChallengeMethod,
+    #[doc = "The app asks to confirm a recent sign-in before a sensitive action: the\n\
+        code is made only from a sign-in in the last 15 minutes, which the app's\n\
+        session then carries."]
+    #[serde(default)]
+    pub recent: bool,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, ToSchema)]
@@ -74,8 +79,9 @@ fn challenge_valid(challenge: &str) -> bool {
     once they confirm there, the console calls this and hands the code to the app at \
     `kaeso://sign-in`. The code works once, for 60 seconds, and only with the challenge's \
     verifier. The app's session carries this session's sign-in: its method, second factor, \
-    SSO organization and sign-in time, and it ends no later than this one. Each user may make \
-    10 codes in 15 minutes.",
+    SSO organization and sign-in time, and it ends no later than this one. With `recent`, \
+    this session must have signed in within the last 15 minutes (`recent_sign_in_required`). \
+    Each user may make 10 codes in 15 minutes.",
     tag = "auth",
     request_body = AppHandoffRequest,
     responses((status = 201, description = "The code; hand it to the app.", body = AppHandoff))
@@ -93,6 +99,9 @@ pub async fn create(
         ));
     }
     let ChallengeMethod::S256 = req.code_challenge_method;
+    if req.recent {
+        ctx.require_recent_sign_in()?;
+    }
     throttle::hit(
         &state,
         APP_HANDOFFS_PER_USER,
@@ -146,14 +155,25 @@ fn ended() -> ApiError {
     ApiError::bad_request(ENDED)
 }
 
+fn signed_in_as_other(name: &str) -> ApiError {
+    metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "app_handoff", "reason" => "other_account")
+        .increment(1);
+    ApiError::bad_request(format!(
+        "Your browser is signed in to another account; sign in there as {name} and try again."
+    ))
+}
+
 #[utoipa::path(
     post,
     path = "/auth/app-handoff/exchange",
     summary = "Signs the Kaeso app for Mac in with a code from `auth/app-handoff` and\n\
     the verifier of its challenge.",
-    description = "Every refusal is the same `400`, whether the code is unknown, used or \
+    description = "Every refusal of a code is the same `400`, whether it is unknown, used or \
     expired, the verifier doesn't match, or the browser's session or the account has ended \
-    since. A refused code is used up.",
+    since. A refused code is used up. A request with a session replaces that session, so \
+    confirming a recent sign-in leaves no session behind; when that session is another \
+    account's, the exchange refuses with a `400` of its own, uses up the code and signs \
+    nobody in.",
     tag = "auth",
     request_body = AppHandoffExchange,
     responses((status = 200, description = "Signed in; the session cookie is set.", body = SignedIn))
@@ -204,6 +224,15 @@ pub async fn exchange(
         .filter(|u| u.state == "active")
         .ok_or_else(ended)?;
     let method = Method::parse(&source.method).ok_or_else(ended)?;
+    // The code was confirmed in a browser signed in as someone else; replacing the caller's
+    // session would switch accounts under a page that asked to confirm its own.
+    if let Ok(current) = ctx.session()
+        && current.user_id != user.id
+    {
+        let holder = users::get(&state.pg, current.user_id).await?;
+        let name = holder.and_then(|u| u.name.or(u.email)).unwrap_or_default();
+        return Err(signed_in_as_other(&name));
+    }
     start_session_until(
         &state,
         &ctx,

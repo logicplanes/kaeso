@@ -64,6 +64,7 @@
   "errors.appCodesLocked": "Codes from your app are locked after too many wrong ones; use a recovery code.",
   "errors.appSignInChallenge": "`code_challenge` must be 43 base64url characters.",
   "errors.appSignInEnded": "This sign-in has expired or was already used; start again from the app.",
+  "errors.appSignInOtherAccount": "Your browser is signed in to another account; sign in there as {name} and try again.",
   "errors.awsKey.ambientAdmin": "Only instance admins can add a key that signs in as the gateway's AWS identity.",
   "errors.awsKey.ambientOff": "This install doesn't let keys sign in as the gateway's AWS identity.",
   "errors.awsKey.badField": "The AWS key's `{field}` isn't valid.",

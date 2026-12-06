@@ -75,5 +75,9 @@
   "signIn.appSigningIn": "Anmeldung läuft…",
   "signIn.appSigningInLabel": "Sie werden bei Kaeso angemeldet",
   "signIn.appFailed": "Die Anmeldung wurde nicht abgeschlossen",
-  "signIn.appHandMissing": "Die App hat die Anmeldung nicht übergeben; beginnen Sie erneut in der App."
+  "signIn.appHandMissing": "Die App hat die Anmeldung nicht übergeben; beginnen Sie erneut in der App.",
+  "signIn.appRecentTitle": "Für die Kaeso-App bestätigen, dass Sie es sind",
+  "signIn.appRecentLead": "Fahren Sie als {email} nur fort, wenn die Kaeso-App Sie gerade gebeten hat, zu bestätigen, dass Sie es sind.",
+  "signIn.appRecentConfirm": "Bestätigen",
+  "signIn.appRecentOpenedHint": "Die App macht dort weiter, wo Sie waren; Sie können diesen Tab schließen."
 }

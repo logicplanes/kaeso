@@ -57,6 +57,8 @@ Der Code funktioniert einmal, innerhalb von 60 Sekunden, und nur mit dem Verifie
 
 Die Sitzung der App übernimmt die Anmeldung des Browsers: wie sich die Person angemeldet hat, ob Zwei-Faktor-Authentifizierung sie bestätigt hat, die Organisation, deren Identitätsanbieter sie angemeldet hat, und wann. Eine Organisation, die Single Sign-on verlangt, bleibt der App also offen. Die Sitzung der App endet spätestens mit der des Browsers, und **Sitzungen** listet sie neben der des Browsers ([andere Browser abmelden](../console/account.md#andere-browser-abmelden)). Meldet sich der Browser danach ab, bleibt die App angemeldet.
 
+Eine [kürzliche Anmeldung](#kürzliche-anmeldungen) bestätigt die App ebenfalls über den Browser; im eigenen Fenster der App ist ein Passwort der einzige andere Weg. Ist die Anmeldung des Browsers älter als 15 Minuten, verlangt der Browser zuerst eine neue. Die App tauscht ihre Sitzung dann gegen eine, die diese neue Anmeldung übernimmt, und die Aktion läuft auf derselben Seite weiter. Ein Code, der in einem Browser mit einem anderen Konto bestätigt wurde, ist danach verbraucht, und die App bleibt angemeldet wie zuvor.
+
 Einzuschalten ist nichts: Die App fragt `GET /platform/v1/auth/methods` und meldet sich über den Browser an, wenn die Antwort `app_handoff: true` enthält. Eine schreibgeschützte Demo antwortet `false`, und ein älteres Gateway lässt das Feld weg. Dort meldet sich die App in ihrem eigenen Fenster an.
 
 ## Wer sich über Single Sign-on anmeldet

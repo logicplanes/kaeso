@@ -409,6 +409,7 @@
   "errors.appSignInEnded": "Diese Anmeldung ist abgelaufen oder wurde schon verwendet; in der App neu beginnen.",
   "errors.appSignInChallenge": "`code_challenge` muss aus 43 base64url-Zeichen bestehen.",
   "errors.tooManyAppSignIns": "Zu viele App-Anmeldungen; in {wait} erneut versuchen.",
+  "errors.appSignInOtherAccount": "Ihr Browser ist bei einem anderen Konto angemeldet; dort als {name} anmelden und erneut versuchen.",
   "errors.signupLinkInvalid": "Dieser Registrierungslink ist ungültig, verwendet oder abgelaufen; einen neuen anfordern.",
   "errors.somethingWrong": "Etwas ist schiefgelaufen; bitte erneut versuchen.",
   "errors.sourceValues": "`source` muss `api`, `playground`, `eval` oder `observed` sein.",

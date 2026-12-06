@@ -19,8 +19,8 @@ import { usePageTitle } from "~/shell/title";
 const HERE = "/sign-in/app";
 
 function appRequest(): AppSignInRequest | null {
-  const { challenge, state } = takeFragments("challenge", "state");
-  return challenge === null && state === null ? storedAppSignIn() : appSignInRequest(challenge, state);
+  const { challenge, state, recent } = takeFragments("challenge", "state", "recent");
+  return challenge === null && state === null ? storedAppSignIn() : appSignInRequest(challenge, state, recent);
 }
 
 export function AppSignInPage() {
@@ -66,9 +66,10 @@ function Confirm({ request, user }: { request: AppSignInRequest; user: UserView 
 
   const open = () =>
     submit(async () => {
-      const handoff = await withSignInAgain(async () =>
-        data(await api.POST("/platform/v1/auth/app-handoff", { body: { code_challenge: request.challenge, code_challenge_method: "S256" } })),
-      );
+      // Kept while a recent sign-in in this browser may leave the page for the identity provider and come back.
+      rememberAppSignIn(request);
+      const body = { code_challenge: request.challenge, code_challenge_method: "S256" as const, ...(request.recent ? { recent: true } : {}) };
+      const handoff = await withSignInAgain(async () => data(await api.POST("/platform/v1/auth/app-handoff", { body })));
       forgetAppSignIn();
       setOutcome("opened");
       window.location.assign(appCallbackUrl(handoff.code, request.state));
@@ -94,7 +95,11 @@ function Confirm({ request, user }: { request: AppSignInRequest; user: UserView 
     return (
       <PublicPage
         title={t("signIn.appOpened", "Back to the Kaeso app")}
-        description={t("signIn.appOpenedHint", "The app finishes signing you in; you can close this tab.")}
+        description={
+          request.recent
+            ? t("signIn.appRecentOpenedHint", "The app carries on with what you were doing; you can close this tab.")
+            : t("signIn.appOpenedHint", "The app finishes signing you in; you can close this tab.")
+        }
       />
     );
   }
@@ -108,11 +113,17 @@ function Confirm({ request, user }: { request: AppSignInRequest; user: UserView 
   }
   return (
     <PublicPage
-      title={t("signIn.appConfirm", "Open the Kaeso app as {name}?", { name: user.name })}
+      title={
+        request.recent
+          ? t("signIn.appRecentTitle", "Confirm it's you for the Kaeso app")
+          : t("signIn.appConfirm", "Open the Kaeso app as {name}?", { name: user.name })
+      }
       description={
-        user.email
-          ? t("signIn.appConfirmLead", "It signs in as {email}; continue only if you started this in the app.", { email: user.email })
-          : t("signIn.appConfirmLeadNoEmail", "Continue only if you started this in the Kaeso app.")
+        !user.email
+          ? t("signIn.appConfirmLeadNoEmail", "Continue only if you started this in the Kaeso app.")
+          : request.recent
+            ? t("signIn.appRecentLead", "Continue as {email} only if the Kaeso app just asked you to confirm it's you.", { email: user.email })
+            : t("signIn.appConfirmLead", "It signs in as {email}; continue only if you started this in the app.", { email: user.email })
       }
       footer={
         <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), void otherAccount())}>
@@ -122,7 +133,7 @@ function Confirm({ request, user }: { request: AppSignInRequest; user: UserView 
     >
       <div className="flex flex-col gap-8">
         <Button variant="primary" size="xl" fullWidth autoFocus loading={busy} disabled={busy} onClick={() => void open()}>
-          {t("signIn.appOpen", "Open Kaeso")}
+          {request.recent ? t("signIn.appRecentConfirm", "Confirm") : t("signIn.appOpen", "Open Kaeso")}
         </Button>
         <Button variant="ghost" size="xl" fullWidth disabled={busy} onClick={cancel}>
           {t("common.cancel", "Cancel")}

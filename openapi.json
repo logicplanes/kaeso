@@ -16,7 +16,7 @@
           "auth"
         ],
         "summary": "Makes a one-time code that signs the Kaeso app for Mac in as this\nsession's user, for the challenge the app opened the browser with.",
-        "description": "The app opens `/sign-in/app` in the person's browser with a PKCE challenge; once they confirm there, the console calls this and hands the code to the app at `kaeso://sign-in`. The code works once, for 60 seconds, and only with the challenge's verifier. The app's session carries this session's sign-in: its method, second factor, SSO organization and sign-in time, and it ends no later than this one. Each user may make 10 codes in 15 minutes.\n\n**Access:** a signed-in console session; one from the SSO of an org that doesn't manage the account gets `other_sign_in_required`.",
+        "description": "The app opens `/sign-in/app` in the person's browser with a PKCE challenge; once they confirm there, the console calls this and hands the code to the app at `kaeso://sign-in`. The code works once, for 60 seconds, and only with the challenge's verifier. The app's session carries this session's sign-in: its method, second factor, SSO organization and sign-in time, and it ends no later than this one. With `recent`, this session must have signed in within the last 15 minutes (`recent_sign_in_required`). Each user may make 10 codes in 15 minutes.\n\n**Access:** a signed-in console session; one from the SSO of an org that doesn't manage the account gets `other_sign_in_required`.",
         "operationId": "postAuthAppHandoff",
         "requestBody": {
           "content": {
@@ -81,7 +81,7 @@
           "auth"
         ],
         "summary": "Signs the Kaeso app for Mac in with a code from `auth/app-handoff` and\nthe verifier of its challenge.",
-        "description": "Every refusal is the same `400`, whether the code is unknown, used or expired, the verifier doesn't match, or the browser's session or the account has ended since. A refused code is used up.\n\n**Access:** public; no authentication.",
+        "description": "Every refusal of a code is the same `400`, whether it is unknown, used or expired, the verifier doesn't match, or the browser's session or the account has ended since. A refused code is used up. A request with a session replaces that session, so confirming a recent sign-in leaves no session behind; when that session is another account's, the exchange refuses with a `400` of its own, uses up the code and signs nobody in.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthAppHandoffExchange",
         "requestBody": {
           "content": {
@@ -36026,6 +36026,10 @@
           "code_challenge_method": {
             "$ref": "#/components/schemas/ChallengeMethod",
             "description": "How the challenge was made; always `S256`."
+          },
+          "recent": {
+            "type": "boolean",
+            "description": "The app asks to confirm a recent sign-in before a sensitive action: the\ncode is made only from a sign-in in the last 15 minutes, which the app's\nsession then carries."
           }
         },
         "additionalProperties": false

@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ORG, signedIn, signedOut } from "~/test/fixtures";
 import { methods, signedInReply, ssoStart } from "~/test/fixtures/public";
@@ -115,7 +115,7 @@ describe("confirming the app's sign-in in the browser", () => {
     await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}`);
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(new URLSearchParams(window.location.search).get("next")).toBe("/sign-in/app");
-    expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE });
+    expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE, recent: false });
   });
 
   it("asks who the app signs in as, then hands the code to the app", async () => {
@@ -131,6 +131,33 @@ describe("confirming the app's sign-in in the browser", () => {
     expect(requests("POST", "auth/app-handoff").map((r) => r.body)).toEqual([{ code_challenge: CHALLENGE, code_challenge_method: "S256" }]);
     expect(await screen.findByRole("heading", { name: "Back to the Kaeso app" })).toBeInTheDocument();
     expect(screen.getByText("The app finishes signing you in; you can close this tab.")).toBeInTheDocument();
+    expect(window.sessionStorage.getItem("kaeso:app-sign-in")).toBeNull();
+  });
+
+  it("confirms a recent sign-in for the app, signing in again in this browser first", async () => {
+    signedIn();
+    on("GET", "me/sign-in-again", { password: true, magic_link: false, set_password: false, sso: [] });
+    on("POST", "auth/password", signedInReply());
+    let calls = 0;
+    on("POST", "auth/app-handoff", () =>
+      ++calls === 1
+        ? apiError(403, "recent_sign_in_required", "This action needs a sign-in from the last 15 minutes; sign in again.")
+        : { code: "hnd_code", expires_at: "2026-10-15T12:01:00Z" },
+    );
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    const { user } = await renderApp(`/sign-in/app#challenge=${CHALLENGE}&state=${STATE}&recent=1`);
+    expect(await screen.findByRole("heading", { name: "Confirm it's you for the Kaeso app" })).toBeInTheDocument();
+    expect(screen.getByText("Continue as owner@example.com only if the Kaeso app just asked you to confirm it's you.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    const box = await screen.findByRole("dialog", { name: "Sign in again to continue" });
+    await user.type(await within(box).findByLabelText("Password"), "correct horse battery");
+    await user.click(within(box).getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(`kaeso://sign-in?code=hnd_code&state=${STATE}`));
+    expect(requests("POST", "auth/app-handoff").map((r) => r.body)).toEqual([
+      { code_challenge: CHALLENGE, code_challenge_method: "S256", recent: true },
+      { code_challenge: CHALLENGE, code_challenge_method: "S256", recent: true },
+    ]);
+    expect(await screen.findByText("The app carries on with what you were doing; you can close this tab.")).toBeInTheDocument();
     expect(window.sessionStorage.getItem("kaeso:app-sign-in")).toBeNull();
   });
 
@@ -157,7 +184,7 @@ describe("confirming the app's sign-in in the browser", () => {
     await user.click(await screen.findByRole("link", { name: "Use another account" }));
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
     expect(requests("POST", "auth/logout")).toHaveLength(1);
-    expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE });
+    expect(JSON.parse(window.sessionStorage.getItem("kaeso:app-sign-in") ?? "null")).toEqual({ challenge: CHALLENGE, state: STATE, recent: false });
   });
 });
 

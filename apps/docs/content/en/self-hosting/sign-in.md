@@ -57,6 +57,8 @@ The code works once, within 60 seconds, and only with the verifier the app kept,
 
 The app's session carries the browser's sign-in: how the person signed in, whether two-factor authentication confirmed it, the organization whose identity provider signed them in, and when. So an organization that requires single sign-on stays open to the app. The app's session ends no later than the browser's, and **Sessions** lists it beside the browser's ([sign out other browsers](../console/account.md#sign-out-other-browsers)). Signing out of the browser afterwards leaves the app signed in.
 
+Confirming a [recent sign-in](#recent-sign-ins) in the app goes through the browser too; inside the app's own window, a password is the only other way. When the browser's sign-in is older than 15 minutes, the browser asks for a fresh one first. The app then swaps its session for one that carries the fresh sign-in, and the action continues on the same page. A code confirmed in a browser signed in to another account is used up, and the app stays signed in as before.
+
 Nothing needs turning on: the app asks `GET /platform/v1/auth/methods` and signs in through the browser when it answers `app_handoff: true`. A read-only demo answers `false`, and an older gateway leaves the field out. There, the app signs in inside its own window.
 
 ## Who signs in through single sign-on

@@ -75,5 +75,9 @@
   "signIn.appSigningIn": "正在登录…",
   "signIn.appSigningInLabel": "正在为您登录 Kaeso",
   "signIn.appFailed": "登录未完成",
-  "signIn.appHandMissing": "应用未传递登录信息；请在应用中重新开始。"
+  "signIn.appHandMissing": "应用未传递登录信息；请在应用中重新开始。",
+  "signIn.appRecentTitle": "为 Kaeso 应用确认身份",
+  "signIn.appRecentLead": "仅当 Kaeso 应用刚刚请您确认是您本人时，才以 {email} 的身份继续。",
+  "signIn.appRecentConfirm": "确认",
+  "signIn.appRecentOpenedHint": "应用会从您离开的地方继续；您可以关闭此标签页。"
 }
