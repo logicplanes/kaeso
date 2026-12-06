@@ -308,6 +308,8 @@ Jede Route unter `instance/*` prüft eines dieser Rechte. Die Konsolensitzung ei
 | `instance.audit_log.view` | Instanz-Audit-Log ansehen | Das Audit-Log der Instanz lesen. |  |
 | `instance.audit_log.export` | Instanz-Audit-Log exportieren | Das Audit-Log der Instanz exportieren. | erfordert `instance.audit_log.view` |
 
+Eine andere Zeitzone verschiebt das Update-Fenster, deshalb braucht sie neben `instance.settings.manage` auch `instance.updates.apply`.
+
 ## Kontorechte
 
 Die Routen unter `me/*`, die ein Agent nutzen kann, prüfen eines dieser Rechte. Eine Konsolensitzung braucht keines davon. Jedes Kontorecht erfordert zusätzlich `account.view`, das jeder Agent hat.

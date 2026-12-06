@@ -308,6 +308,8 @@ order: 4
 | `instance.audit_log.view` | 查看实例审计日志 | 查看实例的审计日志。 |  |
 | `instance.audit_log.export` | 导出实例审计日志 | 导出实例的审计日志。 | 需要 `instance.audit_log.view` |
 
+更改时区会移动更新窗口，因此除了 `instance.settings.manage`，还需要 `instance.updates.apply`。
+
 ## 账户权限
 
 智能体可以使用的 `me/*` 路由都检查其中一项权限。控制台会话不需要这些权限。每项账户权限都还需要 `account.view`，每个智能体都拥有它。

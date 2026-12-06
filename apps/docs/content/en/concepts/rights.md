@@ -308,6 +308,8 @@ Every route under `instance/*` checks one of these rights. An instance admin's c
 | `instance.audit_log.view` | View instance audit log | Read the instance audit log. |  |
 | `instance.audit_log.export` | Export instance audit log | Export the instance audit log. | needs `instance.audit_log.view` |
 
+Changing the time zone moves the update window, so it needs `instance.updates.apply` as well as `instance.settings.manage`.
+
 ## Account rights
 
 The routes under `me/*` that an agent can use check one of these rights. A console session needs none of them. Every account right also needs `account.view`, which every agent holds.
