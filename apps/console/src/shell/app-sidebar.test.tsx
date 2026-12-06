@@ -386,6 +386,23 @@ describe("the account switcher", () => {
     expect(items.slice(-3)).toEqual(["Legal notice", "Privacy", "Sign out"]);
   });
 
+  it("links the installation guide from a demo's account menu, in the console's language", async () => {
+    signedIn({ session: whoAmI({ demo: true }) });
+    const { user } = await renderApp(`/orgs/${ORG}/projects`, { locale: "de" });
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Konto und Abmelden" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Kaeso installieren" })).toHaveAttribute("href", "https://docs.kaeso.app/de/self-hosting/installation");
+  });
+
+  it("shows no installation guide and no demo notice on an install that isn't a demo", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Install Kaeso" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/read-only demo/)).not.toBeInTheDocument();
+  });
+
   it("links no legal pages on an install that sets none, even a demo", async () => {
     signedIn({ session: whoAmI({ demo: true }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
