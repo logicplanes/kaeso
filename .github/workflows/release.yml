@@ -1015,7 +1015,8 @@ jobs:
 
   github-release:
     name: GitHub release
-    needs: [validate, manifest, public-images, chart, npm, crates, attest-manifest]
+    # GitHub releases are immutable once published, so the app for Mac goes on with everything else.
+    needs: [validate, manifest, public-images, chart, npm, crates, attest-manifest, app-for-mac, attest-app-for-mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1025,6 +1026,7 @@ jobs:
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+      MAC_BUILT: ${{ needs.app-for-mac.outputs.built }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1058,6 +1060,11 @@ jobs:
           pattern: published-*
           merge-multiple: true
           path: ${{ runner.temp }}/published
+      - if: needs.app-for-mac.outputs.built == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: app-for-mac
+          path: ${{ runner.temp }}/app
       - name: Collect the assets
         run: |
           set -euo pipefail
@@ -1071,10 +1078,24 @@ jobs:
           for crate in kaeso-kpp kaeso-codecs; do
             curl -fsSL --retry 5 --retry-all-errors -o "$assets/$crate-$VERSION.crate" "https://static.crates.io/crates/$crate/$crate-$VERSION.crate"
           done
-          # Installed apps for Mac read appcast.xml from the latest release, so a stable release keeps the one before's
-          # until App for Mac on the release replaces it, or for good when the release ships without the app.
-          if [[ "$PRERELEASE" == false ]] && gh release download --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$assets" 2>/dev/null; then
-            echo "Carried \`appcast.xml\` over from the latest release, so installed apps for Mac keep their feed until this release's replaces it." >> "$GITHUB_STEP_SUMMARY"
+          # Installed apps for Mac read appcast.xml from the latest release, which a pre-release never is.
+          if [[ "$MAC_BUILT" == true ]]; then
+            cp "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" "$assets/"
+            if [[ "$PRERELEASE" == false ]]; then
+              cp "$RUNNER_TEMP/app/appcast.xml" "$assets/"
+              echo "Attaches \`Kaeso-$VERSION.dmg\` and \`appcast.xml\`: the app offers $VERSION to everyone on an older version." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Attaches \`Kaeso-$VERSION.dmg\`. A pre-release has no \`appcast.xml\`, so the app never offers it." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          elif [[ "$PRERELEASE" == false ]]; then
+            # A draft made by hand may hold the app already; otherwise the release before's feed carries over,
+            # so installed apps keep finding theirs when a release ships without the app.
+            draft="$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if grep -qxF appcast.xml <<<"$draft"; then
+              echo "Keeps the \`appcast.xml\` already on the draft of v$VERSION." >> "$GITHUB_STEP_SUMMARY"
+            elif gh release download --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$assets" 2>/dev/null; then
+              echo "Carried \`appcast.xml\` over from the latest release, so installed apps for Mac keep their feed." >> "$GITHUB_STEP_SUMMARY"
+            fi
           fi
           ls -l "$assets"
       - name: Check that installs will trust the release
@@ -1269,37 +1290,23 @@ jobs:
           if [[ -f "$RUNNER_TEMP/release-macos.keychain-db" ]]; then security delete-keychain "$RUNNER_TEMP/release-macos.keychain-db"; fi
           rm -rf "$RUNNER_TEMP/secrets"
 
-  app-for-mac-release:
-    name: App for Mac on the release
-    needs: [validate, github-release, app-for-mac]
-    if: needs.app-for-mac.outputs.built == 'true'
+  # Like Attest release.json, the only other job that can sign: it sees nothing but the app's artifact.
+  attest-app-for-mac:
+    name: Attest the app for Mac
+    needs: [validate, app-for-mac]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
     permissions:
-      contents: write
       id-token: write
       attestations: write
-    env:
-      VERSION: ${{ needs.validate.outputs.version }}
-      PRERELEASE: ${{ needs.validate.outputs.prerelease }}
-      GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+      - if: needs.app-for-mac.outputs.built == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: app-for-mac
           path: ${{ runner.temp }}/app
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+      - if: needs.app-for-mac.outputs.built == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: ${{ runner.temp }}/app/Kaeso-${{ needs.validate.outputs.version }}.dmg
-      # The disk image goes first, so the feed never names one the release doesn't have yet.
-      - name: Attach the disk image and the appcast to the release
-        run: |
-          set -euo pipefail
-          gh release upload "v$VERSION" "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" --repo "$GITHUB_REPOSITORY" --clobber
-          if [[ "$PRERELEASE" == false ]]; then
-            gh release upload "v$VERSION" "$RUNNER_TEMP/app/appcast.xml" --repo "$GITHUB_REPOSITORY" --clobber
-            echo "Attached \`Kaeso-$VERSION.dmg\` and \`appcast.xml\`: the app offers $VERSION to everyone on an older version." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "Attached \`Kaeso-$VERSION.dmg\`. A pre-release has no \`appcast.xml\`, so the app never offers it." >> "$GITHUB_STEP_SUMMARY"
-          fi
