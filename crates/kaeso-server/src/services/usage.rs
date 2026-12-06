@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -893,7 +894,7 @@ pub fn cost_known(outcome: &Outcome) -> bool {
     {
         return true;
     }
-    let usage = outcome.usage.clone().unwrap_or_default();
+    let usage = usage_of(outcome);
     // Audio billed by its length, when neither the provider nor the file said how long it was;
     // a model that bills it in tokens reports them.
     if outcome
@@ -935,8 +936,17 @@ pub fn media_sums(outcome: &Outcome) -> MediaSums {
     sums
 }
 
-pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
-    let mut usage = outcome.usage.clone().unwrap_or_default();
+// Every request is priced several times over (its reply, its header, its log and its charge), so
+// the usage is borrowed unless the price needs a changed copy.
+fn usage_of(outcome: &Outcome) -> Cow<'_, Usage> {
+    outcome
+        .usage
+        .as_ref()
+        .map_or_else(|| Cow::Owned(Usage::default()), Cow::Borrowed)
+}
+
+pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
+    let mut usage = usage_of(outcome);
     // A video job or an image generation is billed once, when it ends; the request that started
     // it costs nothing.
     if !served(outcome)
@@ -948,7 +958,7 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
     // A reply that ended before the provider's usage came may have run every search it was
     // allowed, and the provider bills those it ran.
     if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
-        usage.web_searches = Some(outcome.searches_held);
+        usage.to_mut().web_searches = Some(outcome.searches_held);
     }
     let c = outcome
         .prices
@@ -962,11 +972,11 @@ pub fn costed(outcome: &Outcome) -> (Usage, Decimal) {
 /// What a reply's usage object says its request cost, from the prices and units the request log
 /// counts with, for a usage the reply's encoder hands in.
 #[derive(Clone, Debug)]
-pub struct ShownCost {
+pub struct ShownCost<'a> {
     cached: bool,
-    prices: Option<kaeso_core::catalogue::Fields>,
+    prices: Option<Cow<'a, kaeso_core::catalogue::Fields>>,
     observed: Option<Decimal>,
-    media: Option<cost::MediaUnits>,
+    media: Option<Cow<'a, cost::MediaUnits>>,
     local: Option<crate::services::exchange_rates::Money>,
 }
 
@@ -975,20 +985,31 @@ const SHOWN_DECIMALS: u32 = 12;
 // What a JSON number keeps exactly, the codecs' limit for `cost`.
 const SHOWN_DIGITS: u32 = 15;
 
-impl ShownCost {
+impl<'a> ShownCost<'a> {
     /// `local` is the organization's currency when it is not the dollar.
     pub fn of(
-        outcome: &Outcome,
+        outcome: &'a Outcome,
         cached: bool,
         local: Option<crate::services::exchange_rates::Money>,
-    ) -> Option<ShownCost> {
+    ) -> Option<ShownCost<'a>> {
         (!billed_when_done(outcome)).then(|| ShownCost {
             cached,
-            prices: outcome.prices.clone(),
+            prices: outcome.prices.as_ref().map(Cow::Borrowed),
             observed: outcome.observed_cost,
-            media: outcome.media.clone(),
+            media: outcome.media.as_ref().map(Cow::Borrowed),
             local,
         })
+    }
+
+    // A stream prices each usage it sees after the request's outcome is gone.
+    pub fn into_owned(self) -> ShownCost<'static> {
+        ShownCost {
+            cached: self.cached,
+            prices: self.prices.map(|p| Cow::Owned(p.into_owned())),
+            observed: self.observed,
+            media: self.media.map(|m| Cow::Owned(m.into_owned())),
+            local: self.local,
+        }
     }
 
     // The amount, and whether a part of the request had no price.
@@ -996,11 +1017,11 @@ impl ShownCost {
         if self.cached {
             return Some((Decimal::ZERO, false));
         }
-        let media = self.media.as_ref();
+        let media = self.media.as_deref();
         let unmeasured = media.is_some_and(|m| m.input_length_unknown && m.input_ms == 0)
             && usage.input_tokens == 0
             && usage.output_tokens == 0;
-        match (&self.prices, self.observed) {
+        match (self.prices.as_deref(), self.observed) {
             (Some(prices), _) => Some((
                 cost::cost_with_media(usage, prices, media),
                 unmeasured || !cost::is_priced(usage, Some(prices), media),
@@ -1701,14 +1722,14 @@ mod tests {
         o.response_cache = Some(crate::services::response_cache::Verdict::Hit);
         assert_eq!(
             costed(&o),
-            (Usage::new(0, 0), Decimal::ZERO),
+            (Cow::Owned(Usage::new(0, 0)), Decimal::ZERO),
             "a reply from the response cache ran no search"
         );
         o.response_cache = None;
         o.status = 502;
         assert_eq!(
             costed(&o),
-            (Usage::new(0, 0), Decimal::ZERO),
+            (Cow::Owned(Usage::new(0, 0)), Decimal::ZERO),
             "a failed request costs nothing"
         );
     }
