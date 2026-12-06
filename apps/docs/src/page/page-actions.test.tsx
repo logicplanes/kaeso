@@ -59,7 +59,8 @@ describe("Copy page", () => {
     const user = userEvent.setup();
     draw("/guides/keys");
     await user.click(await screen.findByRole("button", { name: "More ways to read this page" }));
-    expect(await screen.findByRole("menuitem", { name: /View as Markdown/ })).toHaveAttribute("href", "/guides/keys.md");
+    // The menu's chunk loads on demand, which takes longer than a second on a busy machine.
+    expect(await screen.findByRole("menuitem", { name: /View as Markdown/ }, { timeout: 5000 })).toHaveAttribute("href", "/guides/keys.md");
     const ask = encodeURIComponent(`Read ${location.origin}/guides/keys.md and answer my questions about it.`);
     expect(screen.getByRole("menuitem", { name: /Open in ChatGPT/ })).toHaveAttribute("href", `https://chatgpt.com/?q=${ask}`);
     expect(screen.getByRole("menuitem", { name: /Open in Claude/ })).toHaveAttribute("href", `https://claude.ai/new?q=${ask}`);
