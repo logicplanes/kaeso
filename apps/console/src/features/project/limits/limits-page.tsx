@@ -429,7 +429,7 @@ function LimitTitle({
 function LimitSubtitle({ org, project, limit, subject }: { org: string; project: string; limit: LimitView; subject: string | undefined }) {
   const text = useLimitText(org, project, limit);
   return (
-    <span className="inline-flex min-w-0 items-center gap-8">
+    <span className="flex min-w-0 items-center gap-8">
       <span className="min-w-0 truncate">
         {[
           ...(subject ? [limitKindLabel(limit.kind, limit.measure)] : []),

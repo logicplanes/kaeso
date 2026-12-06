@@ -61,7 +61,7 @@ export function orgLimitCells(
       </span>
     ),
     subtitle: (
-      <span className="inline-flex min-w-0 items-center gap-8">
+      <span className="flex min-w-0 items-center gap-8">
         <span className="min-w-0 truncate">
           {[
             windowLabel(l),
