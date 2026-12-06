@@ -38,9 +38,9 @@ export const BUDGETS = [
   // Evals pages in the project sidebar: 0.22 kB of the ceiling are those entries with their icons (66 B, 62 B) and the
   // Evals route (92 B), and 0.04 kB the names of the chunks the feedback dialog shares with pages. 0.15 kB are Vite 8.4's
   // preload helper and React Query 5.108.4, and 0.04 kB the request log's client session filters, as on the project overview.
-  // 0.6 kB are the sidebar's head and foot, and 0.05 kB the app for Mac's bridge and the head's tooltip, as on the project
-  // overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.1, languages: { de: 279.3, "zh-CN": 278.3 } },
+  // 0.6 kB are the sidebar's head and foot, 0.05 kB the app for Mac's bridge and the head's tooltip, as on the project
+  // overview, and 0.05 kB dashboards that lay their columns out by their own width.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.15, languages: { de: 279.3, "zh-CN": 278.3 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
