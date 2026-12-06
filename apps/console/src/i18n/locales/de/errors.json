@@ -509,7 +509,7 @@
   "errors.toolChoice.named": "eine benannte Funktion in `tool_choice`",
   "errors.unknownTimeZone": "`{param}` ist keine bekannte Zeitzone; wählen Sie eine wie `Europe/Berlin`.",
   "errors.updates.hourRange": "Wählen Sie eine Stunde von 0 bis 23.",
-  "errors.updates.alwaysAutomatic": "Updates werden immer automatisch installiert; `mode` nimmt nur `automatic`.",
+  "errors.updates.alwaysAutomatic": "Es gibt keinen manuellen Modus; `mode` nimmt nur `automatic`.",
   "errors.modelApi.accountRefused": "Der Anbieter hat den Anbieter-Schlüssel dieses Projekts aus Abrechnungs- oder Kontingentgründen abgelehnt. Einen Admin der Organisation bitten, ihn unter Anbieter zu prüfen.",
   "errors.modelApi.ambiguous": "Den Modellnamen `{model}` bieten in diesem Projekt mehrere Anbieter an ({providers}). Einen Namen mit Präfix wie `{provider}/{model}` verwenden.",
   "errors.modelApi.appClosed": "Die App hat die Verbindung geschlossen, bevor die Antwort vollständig war.",

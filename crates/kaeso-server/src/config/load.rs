@@ -202,7 +202,7 @@ pub struct Retired {
 const RETIRED: [Retired; 1] = [Retired {
     key: "updates.mode",
     env: "KAESO_UPDATES_MODE",
-    why: "updates always install by themselves in the update window",
+    why: "updates have no manual mode",
 }];
 
 fn retired(key: &str) -> bool {
@@ -978,7 +978,7 @@ mod tests {
         assert_eq!(named.len(), 1);
         assert_eq!(named[0].key, "updates.mode");
         assert_eq!(named[0].env, "KAESO_UPDATES_MODE");
-        assert!(named[0].why.contains("by themselves"));
+        assert!(named[0].why.contains("no manual mode"));
         let file = Map::minimal()
             .set("KAESO_CONFIG", "/etc/kaeso.toml")
             .file("/etc/kaeso.toml", "[updates]\nmode = \"automatic\"\n");

@@ -1593,7 +1593,7 @@ async fn updates_cannot_be_set_to_install_by_hand() {
     assert_eq!(manual.body["error"]["param"], "mode");
     assert_eq!(
         manual.body["error"]["message"],
-        "Updates always install by themselves; `mode` takes only `automatic`."
+        "There is no manual mode; `mode` takes only `automatic`."
     );
     let unchanged = app.get("/instance/updates", &owner.cookie).await;
     assert_eq!(unchanged.body["settings"]["channel"], "stable");

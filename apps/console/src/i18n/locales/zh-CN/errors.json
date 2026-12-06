@@ -509,7 +509,7 @@
   "errors.toolChoice.named": "`tool_choice` 中的指定函数",
   "errors.unknownTimeZone": "`{param}` 不是已知的时区，请选择例如 `Europe/Berlin` 的时区。",
   "errors.updates.hourRange": "请选择 0 到 23 之间的小时。",
-  "errors.updates.alwaysAutomatic": "更新总是自行安装；`mode` 只接受 `automatic`。",
+  "errors.updates.alwaysAutomatic": "没有手动模式；`mode` 只接受 `automatic`。",
   "errors.modelApi.accountRefused": "服务商因计费或配额原因拒绝了此项目的服务商密钥。请组织管理员在“服务商”中检查。",
   "errors.modelApi.ambiguous": "此项目中有多个服务商提供模型名称 `{model}`（{providers}）。请使用带前缀的名称，例如 `{provider}/{model}`。",
   "errors.modelApi.appClosed": "回复完成前，应用关闭了连接。",

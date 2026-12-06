@@ -63,9 +63,9 @@ pub enum UpdateMode {
 #[serde(rename_all = "snake_case")]
 #[schema(description = "How updates install, as a request names it; only `automatic` is taken.")]
 pub enum RequestedUpdateMode {
-    #[doc = "Refused with 400: updates always install by themselves."]
+    #[doc = "Refused with 400: there is no manual mode."]
     Manual,
-    #[doc = "Updates install by themselves in the update window, as they always do."]
+    #[doc = "The one mode, which changes nothing."]
     Automatic,
 }
 
@@ -513,7 +513,7 @@ pub async fn settings(
     if req.mode == Some(RequestedUpdateMode::Manual) {
         return Err(ApiError::invalid(
             "mode",
-            "Updates always install by themselves; `mode` takes only `automatic`.",
+            "There is no manual mode; `mode` takes only `automatic`.",
         ));
     }
     let mut tx = state.pg.begin().await?;

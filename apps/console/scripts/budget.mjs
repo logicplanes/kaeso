@@ -9,7 +9,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // `languages` caps the same first load in German and Chinese, which adds the console's first texts, the route's own and
 // the UI library's (see .vite/catalogs.json); most of those first texts are the gateway's error messages. 1.2 kB of each
 // language's ceiling are the feedback dialog's texts and the gateway's feedback messages (1.15 kB in German, 1.2 kB in Chinese),
-// and 0.1 kB the gateway's message that updates always install by themselves, for a request that asks for manual ones.
+// and 0.1 kB the gateway's message that there is no manual mode, for a request that asks for manual updates.
 export const BUDGETS = [
   // Every gateway message has a rule in api/gateway-errors.ts, and the rules and the English error catalog load with
   // the entry, so the sign-in page grows a little with each new message. The entry also names each route's loader.
