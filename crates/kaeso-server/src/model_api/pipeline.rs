@@ -539,6 +539,15 @@ impl Failure {
     }
 }
 
+// `Box::pin(f(..))` builds the future on the stack and then copies all of it, with room for every
+// state it will pass through (tens of kilobytes for an attempt), into its box. Made inside the
+// box by a constructor that is not inlined, it is written once, in place, as long as `start` makes
+// no other call that can unwind: clone arguments before, or it is built on the stack again.
+#[inline(always)]
+fn in_box<F: Future>(start: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
+    Box::into_pin(Box::write(Box::new_uninit(), start()))
+}
+
 pub async fn serve(state: AppState, inc: Incoming) -> Response {
     let ingress = inc.ingress;
     serve_with(state, inc, move |f: &Failure| {
@@ -563,12 +572,12 @@ pub async fn serve_with(
     // The request's work is a large future: kept on the heap, it doesn't add its size to the
     // stack of every stream it polls.
     if !billed_later {
-        return Box::pin(serve_attached(state, inc, answer)).await;
+        return in_box(|| serve_attached(state, inc, answer)).await;
     }
     let ingress = inc.ingress;
     let (done, answered) = tokio::sync::oneshot::channel();
     let work =
-        crate::http::request_id::within(Box::pin(serve_attached(state.clone(), inc, answer)));
+        crate::http::request_id::within(in_box(|| serve_attached(state.clone(), inc, answer)));
     state.in_flight.spawn(async move {
         let _ = done.send(work.await);
     });
@@ -577,6 +586,7 @@ pub async fn serve_with(
         .unwrap_or_else(|_| respond(ingress, &shutting_down(), &Served::default()))
 }
 
+#[inline(never)]
 async fn serve_attached(
     state: AppState,
     inc: Incoming,
@@ -1714,13 +1724,15 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             })?
             .restored_bytes;
     }
-    let guards = Box::pin(guard_request(
-        state,
-        rec,
-        &caller,
-        (source, ingress, request_bytes),
-        &mut req,
-    ))
+    let guards = in_box(|| {
+        guard_request(
+            state,
+            rec,
+            &caller,
+            (source, ingress, request_bytes),
+            &mut req,
+        )
+    })
     .await?;
     // Speech is priced by its characters, which the guardrails may have changed.
     if let (Some(_), Request::Speech(r)) = (&guards, &req) {
@@ -1756,7 +1768,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
                 timeout: None,
                 retries: models.retries,
             };
-            Box::pin(tries(state, rec, &sh, entry, &app_req, step, &mut fell))
+            in_box(|| tries(state, rec, &sh, entry, &app_req, step, &mut fell))
                 .await
                 .0
         }
@@ -1787,6 +1799,7 @@ async fn preload(state: &AppState, org: Uuid, project: Uuid) {
 // cache and the first step, so a blocked prompt is never answered, the cache keys on the checked
 // text and every step of an alias gets the checked request. A request without text for them, a
 // transcription or a voice change, passes unchecked.
+#[inline(never)]
 async fn guard_request(
     state: &AppState,
     rec: &mut Recording,
@@ -1847,6 +1860,7 @@ async fn guard_request(
 
 // The reply phase, on a whole reply: the guardrails that check replies see it before it is
 // encoded for the app.
+#[inline(never)]
 async fn guard_reply(
     state: &AppState,
     rec: &mut Recording,
@@ -2100,6 +2114,7 @@ fn retry_wait(f: &Failure) -> Option<Duration> {
 // project's key pool for the provider. Each failed try that is tried again joins `fell`, so the
 // request log shows it under the request. Gives the step's answer or its last failure, and how
 // many times it sent the request, every key of the pool it tried included.
+#[inline(never)]
 async fn tries(
     state: &AppState,
     rec: &mut Recording,
@@ -2160,18 +2175,20 @@ async fn tries(
     loop {
         rec.outcome().fallbacks.clone_from(fell);
         let started = tokio::time::Instant::now();
-        let (tried, keys) = Box::pin(attempt_pool(
-            state,
-            rec,
-            sh,
-            entry,
-            app_req,
-            TryAt {
-                step_timeout: step.timeout,
-                again,
-            },
-            began,
-        ))
+        let (tried, keys) = in_box(|| {
+            attempt_pool(
+                state,
+                rec,
+                sh,
+                entry,
+                app_req,
+                TryAt {
+                    step_timeout: step.timeout,
+                    again,
+                },
+                began,
+            )
+        })
         .await;
         sent = sent.saturating_add(keys);
         let provider = entry.provider.to_string();
@@ -2307,6 +2324,7 @@ fn lifecycle_headers(state: &AppState, entry: &Entry) -> Option<super::errors::L
 // ago last. A key that is refused, out of credit, signed out or rate limited gives way to the
 // next, which keeps the step's reservation and the time it has left since `began`, as a try made
 // again does. Gives the answer or the last failure, and how many keys it sent the request to.
+#[inline(never)]
 async fn attempt_pool(
     state: &AppState,
     rec: &mut Recording,
@@ -2399,17 +2417,8 @@ async fn attempt_with(
     at: TryAt,
     key: Option<Uuid>,
 ) -> Result<Done, Failure> {
-    Box::pin(attempt(
-        state,
-        rec,
-        sh,
-        entry,
-        Arc::clone(app_req),
-        (**app_req).clone(),
-        at,
-        key,
-    ))
-    .await
+    let (shared, own) = (Arc::clone(app_req), (**app_req).clone());
+    in_box(|| attempt(state, rec, sh, entry, shared, own, at, key)).await
 }
 
 // Holds a key of a project's pool after a failure that is the key's own; returns whether it was.
@@ -2445,6 +2454,7 @@ async fn hold_pool_key(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[inline(never)]
 async fn attempt(
     state: &AppState,
     rec: &mut Recording,
@@ -3359,7 +3369,7 @@ async fn attempt(
             rec.replied = Some(Instant::now());
             let (mut reply, read) = reply;
             if let Err(e) =
-                Box::pin(guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
+                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));
@@ -3490,7 +3500,7 @@ async fn attempt(
                 // the app sees its end as without guardrails.
                 if let Ok((mut reply, _)) = gathered
                     && let Err(e) =
-                        Box::pin(guard_reply(state, rec, sh, &started_req, &mut reply, true)).await
+                        in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, true)).await
                 {
                     if let Reply::Generate(r) = &reply {
                         rec.outcome().usage = Some(r.usage.clone());
@@ -3802,7 +3812,7 @@ async fn attempt(
                     .map_err(fail(Stage::Upstream))?;
             }
             if let Err(e) =
-                Box::pin(guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
+                in_box(|| guard_reply(state, rec, sh, &started_req, &mut reply, false)).await
             {
                 record_usage(rec, &reply, counter).await;
                 return Err(fail(Stage::Guardrail)(e));
@@ -4204,7 +4214,7 @@ async fn route(
             retries: step.retries.unwrap_or(sh.models.retries),
         };
         let (tried, sent) =
-            Box::pin(tries(state, rec, sh, entry, &app_req, named, &mut failed)).await;
+            in_box(|| tries(state, rec, sh, entry, &app_req, named, &mut failed)).await;
         let ended = Instant::now();
         let took = u64::try_from(ended.duration_since(began).as_millis()).unwrap_or(u64::MAX);
         let mut failure = match tried {
