@@ -68,7 +68,17 @@ const List = forwardRef<HTMLDivElement, TabsListProps>(function TabsList({ class
       el.style.setProperty("--scroll-area-overflow-x-end", `${Math.max(0, end)}px`);
     };
     // A selected tab past the cut edge scrolls in whole, its gutter beside it, rather than sitting half under the fade.
-    const reveal = () => el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // Only the row scrolls: scrollIntoView would scroll every ancestor too, so a page whose tabs sit below the first
+    // screen jumped down to them as it loaded, and again whenever the row changed size.
+    const reveal = () => {
+      const tab = el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+      if (!tab || el.scrollWidth <= el.clientWidth) return;
+      const pad = parseFloat(getComputedStyle(el).scrollPaddingInlineStart) || 0;
+      const row = el.getBoundingClientRect();
+      const box = tab.getBoundingClientRect();
+      if (box.left < row.left + pad) el.scrollBy({ left: box.left - row.left - pad });
+      else if (box.right > row.right - pad) el.scrollBy({ left: box.right - row.right + pad });
+    };
     mark();
     reveal();
     el.addEventListener("scroll", mark, { passive: true });
