@@ -40,6 +40,7 @@ tokio-util = { version = "0.7", features = ["io", "rt"] }
 socket2 = { version = "0.6", features = ["all"] }
 mimalloc = { version = "0.1.52", default-features = false, features = ["no_thp"] }
 bytes = "1.12"
+memchr = "2.8"
 flate2 = "1.1.10"
 ruzstd = "0.9.1"
 

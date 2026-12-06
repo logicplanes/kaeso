@@ -977,3 +977,111 @@ fn a_body_written_as_the_log_keeps_it_reads_the_same_when_it_is_written_again() 
     let logged = owned_body(kept, &mut Keep::media());
     assert_eq!(logged.as_ptr(), at, "a body kept whole is not copied");
 }
+
+mod scans {
+    use proptest::prelude::*;
+
+    use super::*;
+
+    fn string_end_byte_by_byte(bytes: &[u8], from: usize) -> (usize, bool) {
+        let mut end = from;
+        let closed = loop {
+            match bytes.get(end) {
+                Some(b'\\') => end += 2,
+                Some(b'"') => break true,
+                Some(_) => end += 1,
+                None => break false,
+            }
+        };
+        (end.min(bytes.len()), closed)
+    }
+
+    fn blob_like_byte_by_byte(text: &str) -> bool {
+        if text.len() < BLOB_MIN_CHARS {
+            return false;
+        }
+        let (mut spaces, mut other) = (0usize, 0usize);
+        for b in text.bytes() {
+            if wraps(b) {
+                spaces += 1;
+            } else if !base64_byte(b) && b != b'=' {
+                other += 1;
+            }
+        }
+        spaces.saturating_mul(20) <= text.len() && other.saturating_mul(33) <= text.len()
+    }
+
+    fn base64_of_in_big_blocks(text: &str) -> Option<String> {
+        let mut spaces = 0usize;
+        for block in text.as_bytes().chunks(4096) {
+            let mut seen = IN_BASE64;
+            for &b in block {
+                let class = class_of(b);
+                seen |= class;
+                spaces += usize::from(class & WRAPS_BASE64);
+            }
+            if seen & NOT_BASE64 != 0 {
+                return None;
+            }
+        }
+        if spaces.saturating_mul(20) > text.len() {
+            return None;
+        }
+        let compact: String = text.chars().filter(|c| !c.is_ascii_whitespace()).collect();
+        let body = compact.trim_end_matches('=');
+        let whole = !body.contains('=')
+            && compact.len() - body.len() <= 2
+            && (body.len() % 4 != 1 || body.len() >= NAMED_MIN_CHARS);
+        (whole && compact.len() >= MEDIA_MIN_CHARS).then_some(compact)
+    }
+
+    fn contains_mark_byte_by_byte(text: &str, mark: &str) -> bool {
+        (0..text.len()).any(|from| {
+            text.get(from..from + mark.len())
+                .is_some_and(|found| found.eq_ignore_ascii_case(mark))
+        })
+    }
+
+    // Quotes, backslashes and base64 letters often enough to meet each case, in texts long enough
+    // to cross several blocks.
+    fn scanned() -> impl Strategy<Value = String> {
+        let piece = prop_oneof![
+            4 => "[A-Za-z0-9+/]{1,90}",
+            2 => Just(" ".to_owned()),
+            1 => Just("\n".to_owned()),
+            1 => Just("\\".to_owned()),
+            1 => Just("\"".to_owned()),
+            1 => Just("\\\"".to_owned()),
+            1 => Just("=".to_owned()),
+            1 => Just("é".to_owned()),
+            1 => prop::sample::select(vec!["base64,", "BASE64,", "data:", "Data:", ",", ":", ".", "!"])
+                .prop_map(str::to_owned),
+        ];
+        prop::collection::vec(piece, 0..400).prop_map(|pieces| pieces.concat())
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+
+        #[test]
+        fn a_string_ends_where_reading_each_byte_ends_it(text in scanned(), from in 0usize..60) {
+            let bytes = text.as_bytes();
+            let from = from.min(bytes.len());
+            prop_assert_eq!(string_end(bytes, from), string_end_byte_by_byte(bytes, from));
+        }
+
+        #[test]
+        fn blocks_decide_a_text_as_its_whole_count_does(text in scanned(), padding in 0usize..5000) {
+            let long = format!("{}{text}", "QUJD".repeat(padding / 4));
+            prop_assert_eq!(blob_like(&long), blob_like_byte_by_byte(&long));
+            prop_assert_eq!(base64_of(&long).map(Cow::into_owned), base64_of_in_big_blocks(&long));
+        }
+
+        #[test]
+        fn a_mark_is_found_wherever_it_is(text in scanned()) {
+            for mark in ["base64,", "data:"] {
+                prop_assert_eq!(contains_mark(&text, mark), contains_mark_byte_by_byte(&text, mark));
+            }
+        }
+    }
+}

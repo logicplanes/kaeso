@@ -49,6 +49,7 @@ reqwest.workspace = true
 hickory-resolver.workspace = true
 percent-encoding.workspace = true
 moka.workspace = true
+memchr.workspace = true
 redis.workspace = true
 time.workspace = true
 uuid.workspace = true
