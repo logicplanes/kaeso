@@ -83,7 +83,7 @@ Eine JSON-Zustellung ist ein `POST` mit `content-type: application/json` und ein
 | `mcp_server.signed_out` | `server_id`, `server` (sein Name) |
 | `mcp_server.tool_held` | `server_id`, `server`, `tool`: ein Tool, das sich änderte und auf Freigabe wartet |
 | `organization.security_changed` | `change` (`sign_in_rules`, `single_sign_on`, `agent_policy`, `key_policy`, `allowed_networks`, `shared_link_created`, `platform_key_created` oder `platform_key_rotated`), `platform_key` (sein Name, bei den letzten beiden), `by` |
-| `share.created` | `title` (der des Links), `audience` (`anyone` oder `members`), `by` ([Nutzung lesen und teilen](share-usage.md)) |
+| `share.created` | `title` (der des Links), `audience` (`anyone` oder `members`), `by` ([Nutzung ablesen und teilen](share-usage.md)) |
 | `organization.member_joined` | `person`, `sso` (ob sie über Single Sign-on kam) |
 | `organization.member_left` | `person`, `removed_by` (`null`, wenn sie selbst ging) |
 | `provider_key.refused` | `provider_key_id`, `provider`, `name`, `default`, `projects`, `refusal` mit `status` und `message` des Anbieters, `billing` (ein Abrechnungsproblem) sowie `first_at` und `last_at` |
