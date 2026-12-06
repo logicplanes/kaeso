@@ -198,6 +198,18 @@ enum ShellScript {
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
 
+    static let busyCheck = """
+    (() => {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
+      const field = document.activeElement;
+      if (!field) return false;
+      if (field.isContentEditable) return (field.textContent || "").trim() !== "";
+      if (field instanceof HTMLTextAreaElement) return field.value !== "";
+      const notText = ["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"];
+      return field instanceof HTMLInputElement && !notText.includes(field.type) && field.value !== "";
+    })()
+    """
+
     static func signInCodeEvent(_ handoff: BrowserSignInHandoff) -> String {
         dispatch("{\"type\":\"sign-in-code\",\"code\":\(literal(handoff.code)),\"verifier\":\(literal(handoff.verifier))}")
     }

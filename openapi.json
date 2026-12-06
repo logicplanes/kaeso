@@ -3005,7 +3005,7 @@
           "instance"
         ],
         "summary": "Changes who may create accounts and orgs and the allowed domains (with a\nrecent sign-in), org deletion, and the retention defaults and maximums.\nContent is never kept longer than metadata.",
-        "description": "Changing `timezone` while automatic updates are on also needs `instance.updates.apply` and a recent sign-in.\n\n**Right:** `instance.settings.manage`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
+        "description": "Changing `timezone` also needs `instance.updates.apply` and a recent sign-in, since the update window follows it.\n\n**Right:** `instance.settings.manage`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
         "operationId": "patchInstanceSettings",
         "requestBody": {
           "content": {
@@ -3426,7 +3426,7 @@
         "tags": [
           "instance"
         ],
-        "summary": "Updates the install to the newest offered release through the updater, with a recent sign-in; the console and the APIs are unavailable for about a minute.",
+        "summary": "Updates the install to the newest offered release through the updater now, instead of in the update window, with a recent sign-in; the console and the APIs are unavailable for about a minute.",
         "description": "The updater checks the release's signed provenance, downloads the images, switches the console and then the gateway, or applies the release's compose.yaml with Docker Compose when it changes, and waits for the gateway's migrations and health. Once the update has succeeded, the updater replaces itself. When the new version fails it goes back to the previous one, unless the new gateway may already have migrated the database: then it leaves the new gateway in place and ends `needs_attention`. Poll `instance/updates/jobs/{update}` for the progress; when the updater doesn't confirm the start, the update stays `running` until the updater reports on it.\n\n**Right:** `instance.updates.apply`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
         "operationId": "postInstanceUpdatesApply",
         "requestBody": {
@@ -3689,8 +3689,8 @@
         "tags": [
           "instance"
         ],
-        "summary": "Changes which releases the gateway offers, and whether updates install by hand or in the update window.",
-        "description": "Turning `automatic` on, or changing `channel` or `schedule` while `automatic` is on, also needs `instance.updates.apply` and a recent sign-in.\n\n**Right:** `instance.updates.manage`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
+        "summary": "Changes which releases the gateway offers and the update window it installs them in.",
+        "description": "`channel` and `schedule` decide what installs by itself and when, so changing them also needs `instance.updates.apply` and a recent sign-in.\n\n**Right:** `instance.updates.manage`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
         "operationId": "patchInstanceUpdatesSettings",
         "requestBody": {
           "content": {
@@ -56768,6 +56768,14 @@
         ],
         "pattern": "^req_[0-9a-hjkmnp-tv-z]{26}$"
       },
+      "RequestedUpdateMode": {
+        "type": "string",
+        "description": "How updates install, as a request names it; only `automatic` is taken.",
+        "enum": [
+          "manual",
+          "automatic"
+        ]
+      },
       "ResetAccount": {
         "type": "object",
         "description": "The account whose password a reset link sets.",
@@ -59539,7 +59547,7 @@
           },
           "timezone": {
             "type": "string",
-            "description": "The install's IANA time zone: the console shows every time in it, and\nautomatic updates follow it. The Platform API's times stay in UTC.",
+            "description": "The install's IANA time zone: the console shows every time in it, and\nthe update window follows it. The Platform API's times stay in UTC.",
             "example": "Europe/Berlin"
           }
         }
@@ -62405,7 +62413,7 @@
       },
       "UpdateFrequency": {
         "type": "string",
-        "description": "How often automatic updates run.",
+        "description": "How often the update window opens.",
         "enum": [
           "daily",
           "weekly"
@@ -62501,15 +62509,14 @@
       },
       "UpdateMode": {
         "type": "string",
-        "description": "How the install takes updates through the updater.",
+        "description": "How the install takes updates through the updater: always by itself.",
         "enum": [
-          "manual",
           "automatic"
         ]
       },
       "UpdateSchedule": {
         "type": "object",
-        "description": "When automatic updates run.",
+        "description": "When the update window opens.",
         "required": [
           "frequency",
           "weekday",
@@ -62537,7 +62544,7 @@
       },
       "UpdateScheduleView": {
         "type": "object",
-        "description": "When automatic updates run.",
+        "description": "When the update window opens.",
         "required": [
           "frequency",
           "weekday",
@@ -62585,8 +62592,8 @@
           "mode": {
             "oneOf": [
               {
-                "$ref": "#/components/schemas/UpdateMode",
-                "description": "`manual` or `automatic`; turning `automatic` on needs `instance.updates.apply` and a recent sign-in."
+                "$ref": "#/components/schemas/RequestedUpdateMode",
+                "description": "Only `automatic`, the one mode left; `manual` is refused."
               },
               {
                 "type": "null"
@@ -62597,7 +62604,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/UpdateSchedule",
-                "description": "When automatic updates run."
+                "description": "When the update window opens."
               },
               {
                 "type": "null"
@@ -62627,7 +62634,7 @@
           },
           "mode": {
             "$ref": "#/components/schemas/UpdateMode",
-            "description": "`manual` (an instance admin starts each update) or `automatic` (the gateway installs new releases in the update window)."
+            "description": "Always `automatic`; `next_auto_update_at` says whether new releases install by themselves here."
           },
           "next_auto_update_at": {
             "type": [
@@ -62635,11 +62642,11 @@
               "null"
             ],
             "format": "date-time",
-            "description": "When the next update window opens, while automatic updates are on."
+            "description": "When the next update window opens; `null` where nothing installs by itself: with checks off, on Helm, or without the updater."
           },
           "schedule": {
             "$ref": "#/components/schemas/UpdateScheduleView",
-            "description": "When automatic updates run."
+            "description": "When the update window opens."
           }
         }
       },
@@ -62763,6 +62770,14 @@
             "type": "string",
             "description": "`unknown` until the gateway first gets the list of releases, `up_to_date`, or `available` when a newer release is offered.",
             "example": "available"
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the updater finished installing the running version; `null` when it was installed another way, such as with the installer."
           },
           "updater": {
             "$ref": "#/components/schemas/UpdaterView",

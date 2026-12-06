@@ -70,6 +70,8 @@ final class DownloadProgress {
     private var ticker: Task<Void, Never>?
     private let tile = DockProgressView()
 
+    var isDownloading: Bool { !transfers.isEmpty }
+
     func start(_ download: WKDownload, at url: URL) {
         let file = Progress(parent: nil, userInfo: [.fileURLKey: url])
         file.kind = .file

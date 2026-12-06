@@ -1,12 +1,12 @@
-import { useMemo, useState } from "react";
+import { useMemo, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Badge,
   Banner,
   Button,
+  Code,
   CodeBlock,
   DataTable,
-  DialogScope,
   Empty,
   Link,
   Section,
@@ -23,7 +23,7 @@ import {
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { Markdown } from "@logicplanes/kaeso-ui/markdown";
 import { api, data } from "~/api/client";
-import type { ReleaseView, UpdateChannel, UpdateJobView, UpdateMode, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
+import type { ReleaseView, UpdateChannel, UpdateJobView, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
 import { updateJobsQuery, updatesQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { httpsHref } from "~/format/links";
@@ -31,21 +31,15 @@ import { toast } from "~/shell/toast";
 import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
-import { UpdateDialog, type Opened } from "./update-dialog";
 import { UsageReportSettings } from "./usage-report-settings";
 import { FeedbackSettings } from "./feedback-settings";
-import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
+import { checkErrorText, jobResult, reasonText, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
+import { installsByItself, outcomeShown, skipped, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
 import { showWhatsNew } from "~/shell/whats-new-request";
 
 export function InstanceUpdatesPage() {
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [open, setOpen] = useState(false);
-  const show = (o: Opened) => {
-    setOpened(o);
-    setOpen(true);
-  };
   const updates = useQuery({
     ...updatesQuery,
     refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 5_000 : false),
@@ -54,7 +48,11 @@ export function InstanceUpdatesPage() {
   return (
     <InstancePage
       title={t("instance.updates.title", "Updates")}
-      description={t("instance.updates.hint", "The Kaeso version this install runs, and how it moves to new releases.")}
+      description={
+        u && !installsByItself(u)
+          ? t("instance.updates.hintByHand", "The version this install runs, and how to update it.")
+          : t("instance.updates.hint", "The version this install runs; new releases install by themselves.")
+      }
       actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}
     >
       {updates.isError && !u ? (
@@ -63,7 +61,7 @@ export function InstanceUpdatesPage() {
         <SettingsLoading rows={3} />
       ) : (
         <>
-          <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />
+          <UpdateState u={u} />
           <UpdateSettings u={u} />
           {u.latest && <Latest u={u} latest={u.latest} />}
           <History />
@@ -71,7 +69,6 @@ export function InstanceUpdatesPage() {
           <FeedbackSettings />
         </>
       )}
-      <DialogScope open={open}>{opened && <UpdateDialog opened={opened} open={open} onOpenChange={setOpen} />}</DialogScope>
     </InstancePage>
   );
 }
@@ -100,56 +97,120 @@ function StarOnGitHub({ stars, loading }: { stars: number | null | undefined; lo
   );
 }
 
-function checkText(u: UpdatesView): string | undefined {
-  const reason = u.latest && !u.can_apply && !u.manual && u.job?.state !== "running" ? blocked(u) : null;
-  if (reason) return reason;
-  if (u.check.error) return t("instance.updates.checkFailed", "The last release check failed; Kaeso tries again shortly.");
-  if (!u.settings.check) return t("instance.updates.checkOffHint", "Checking is off in the gateway's configuration.");
-  return undefined;
+function updaterText(u: UpdatesView): string | null {
+  switch (u.updater.state) {
+    case "not_installed":
+      return t("instance.updates.noUpdater", "The updater is off; run the installer again to turn it on.");
+    case "unreachable":
+      return t("instance.updates.updaterDown", "The updater doesn't answer; check that its container runs.");
+    case "outdated":
+      return u.latest ? t("instance.updates.updaterOld", "This release needs a newer updater; update once with the installer.") : null;
+    default:
+      return null;
+  }
 }
 
-function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (release: ReleaseView) => void; onProgress: (job: string) => void }) {
+function stateText(u: UpdatesView): ReactNode {
+  const latest = u.latest;
+  if (u.installed_with === "helm") return t("instance.updates.helmInstall", "This install runs on Kubernetes; update it with Helm.");
+  if (latest && u.manual)
+    switch (u.manual) {
+      case "major":
+        return t("instance.updates.waitsMajor", "Kaeso {version} is a new major version; it waits for you.", { version: latest.version });
+      case "manual_steps":
+        return t("instance.updates.waitsSteps", "Kaeso {version} needs steps by hand; it waits for you.", { version: latest.version });
+      default:
+        return t("instance.updates.waitsUnprepared", "The updater can't install Kaeso {version}; it waits for you.", { version: latest.version });
+    }
+  const updater = updaterText(u);
+  if (updater) return updater;
+  if (latest && skipped(u)) return t("instance.updates.skipped", "Kaeso {version} failed, so the update window skips it.", { version: latest.version });
+  if (u.check.error)
+    return (
+      <Tooltip content={checkErrorText(u.check.error)}>
+        <span>{t("instance.updates.checkFailed", "The last release check failed; Kaeso tries again shortly.")}</span>
+      </Tooltip>
+    );
+  if (!u.settings.check) return t("instance.updates.checkOffHint", "Checking is off in the gateway's configuration.");
+  return windowText(u);
+}
+
+function UpdateState({ u }: { u: UpdatesView }) {
   const running = u.job?.state === "running" ? u.job : null;
   const latest = u.latest;
-  const action = running ? (
-    <Button size="sm" onClick={() => onProgress(running.id)}>
-      {t("instance.updates.showProgress", "Show progress")}
-    </Button>
-  ) : latest && u.can_apply ? (
-    <Button size="sm" variant="primary" leadingIcon={icons.update} onClick={() => onUpdate(latest)}>
-      {t("instance.updates.update", "Update to {version}", { version: latest.version })}
-    </Button>
+  const status = running ? (
+    <Status tone="info">{t("instance.updates.updating", "Updating")}</Status>
+  ) : latest && waitsForAdmin(u) ? (
+    <Badge tone="warning">{t("instance.updates.availableVersion", "{version} available", { version: latest.version })}</Badge>
   ) : latest ? (
-    <Badge tone="info">{t("instance.updates.availableVersion", "{version} available", { version: latest.version })}</Badge>
+    <Badge tone="info">{t("instance.updates.installsNext", "{version} installs next", { version: latest.version })}</Badge>
   ) : u.state === "up_to_date" ? (
     <Status tone="success" icon={icons.success}>
       {t("instance.updates.upToDate", "Up to date")}
     </Status>
   ) : undefined;
-  const description = running ? (
-    t("instance.updates.runningTitle", "Updating to Kaeso {version}", { version: running.to })
-  ) : u.check.error ? (
-    <Tooltip content={checkErrorText(u.check.error)}>
-      <span>{checkText(u)}</span>
-    </Tooltip>
-  ) : (
-    checkText(u)
-  );
+  const description = running ? t("instance.updates.runningTitle", "Updating to Kaeso {version}", { version: running.to }) : stateText(u);
+  const job = u.job;
   return (
-    <SettingsGroup className="mt-40">
-      <SettingsRow
-        title={t("instance.updates.runningVersion", "Kaeso {version}", { version: u.current })}
-        description={description}
-        control={
-          <div className="flex min-w-0 flex-wrap items-center gap-8">
-            <Button size="sm" variant="ghost" onClick={showWhatsNew}>
-              {t("instance.updates.whatsNew", "See what's new")}
-            </Button>
-            {action}
-          </div>
-        }
-      />
-    </SettingsGroup>
+    <>
+      <SettingsGroup className="mt-40">
+        <SettingsRow
+          title={t("instance.updates.runningVersion", "Kaeso {version}", { version: u.current })}
+          description={description}
+          control={
+            <div className="flex min-w-0 flex-wrap items-center gap-8">
+              <Button size="sm" variant="ghost" onClick={showWhatsNew}>
+                {t("instance.updates.whatsNew", "See what's new")}
+              </Button>
+              {status}
+            </div>
+          }
+        />
+      </SettingsGroup>
+      {job && outcomeShown(u, job) && <Outcome job={job} />}
+    </>
+  );
+}
+
+// The last update ended in a way someone should know about; nothing here asks for a decision.
+function Outcome({ job: j }: { job: UpdateJobView }) {
+  const result = jobResult(j);
+  return (
+    <Banner
+      className="mt-16"
+      tone={result.tone === "danger" ? "danger" : "warning"}
+      title={j.state === "succeeded" ? t("instance.updates.leftToDo", "One step is left") : result.label}
+    >
+      <span className="flex flex-col gap-8">
+        <span>{reasonText(j.reason) ?? t("instance.updates.whyUnknown", "The update didn't finish.")}</span>
+        {j.state === "succeeded" && (
+          <span>{t("instance.updates.composeByHand", "Download the compose.yaml of Kaeso {version} over the install's.", { version: j.to })}</span>
+        )}
+        {j.state === "failed" && <span>{t("instance.updates.windowRetries", "The next update window tries again.")}</span>}
+        {j.state === "rolled_back" && (
+          <span>
+            {t("instance.updates.rolledBackHint", "Kaeso {version} runs again, unchanged.", { version: j.from })}{" "}
+            {t("instance.updates.windowSkips", "The update window skips this release; a newer one installs as usual.")}
+          </span>
+        )}
+        {j.state === "rollback_failed" && (
+          <span>{t("instance.updates.rollbackFailedHint", "The previous version didn't start again; follow the upgrade guide to recover.")}</span>
+        )}
+        {j.state === "needs_attention" && j.reason !== "migrated" && (
+          <span>{t("instance.updates.attentionHint", "Kaeso needs someone to look at its containers; the detail below says what happened.")}</span>
+        )}
+        {j.state === "needs_attention" && j.reason === "migrated" && (
+          <span>
+            {t(
+              "instance.updates.needsAttentionHint",
+              "The new gateway may have migrated the database, so Kaeso {version} wasn't started again; follow the upgrade guide.",
+              { version: j.from },
+            )}
+          </span>
+        )}
+        {j.detail && <Code>{j.detail}</Code>}
+      </span>
+    </Banner>
   );
 }
 
@@ -164,21 +225,7 @@ function manualReason(u: UpdatesView, version: string): string {
     case "manual_steps":
       return t("instance.updates.manualSteps", "A release on the way asks for steps of its own: follow the upgrade guide, then update with the installer.");
     default:
-      return t("instance.updates.manualUnprepared", "This release can't be applied from here: update with the installer.");
-  }
-}
-
-function blocked(u: UpdatesView): string | null {
-  if (u.installed_with === "helm") return t("instance.updates.helmInstall", "This install runs on Kubernetes; update it with Helm.");
-  switch (u.updater.state) {
-    case "not_installed":
-      return t("instance.updates.noUpdater", "The updater is off; turn it on to update from here.");
-    case "unreachable":
-      return t("instance.updates.updaterDown", "The updater doesn't answer; check that its container runs.");
-    case "outdated":
-      return t("instance.updates.updaterOld", "This release needs a newer updater; update once with the installer.");
-    default:
-      return null;
+      return t("instance.updates.manualUnprepared", "The updater can't install this release: update with the installer.");
   }
 }
 
@@ -255,8 +302,7 @@ function Latest({ u, latest }: { u: UpdatesView; latest: ReleaseView }) {
             collapseAfter={0}
           />
         ) : (
-          !u.can_apply &&
-          u.updater.state === "outdated" && (
+          (u.updater.state === "outdated" || skipped(u) || !installsByItself(u)) && (
             <CodeBlock
               title={t("instance.updates.updateOnceTitle", "Update once with the installer, in the install's folder")}
               lang="bash"
@@ -315,33 +361,18 @@ function Notes({ release, named }: { release: ReleaseView; named: boolean }) {
 
 type SettingsChange = {
   channel?: UpdateChannel;
-  mode?: UpdateMode;
   schedule?: UpdateSchedule;
 };
 
-function savedText(body: SettingsChange): string {
-  if (body.mode !== undefined)
-    return body.mode === "automatic"
-      ? t("instance.updates.autoOn", "Updates now install automatically")
-      : t("instance.updates.autoOff", "You now install each update yourself");
-  if (body.schedule) return t("instance.updates.scheduleSaved", "Update window saved");
-  return t("instance.updates.channelSaved", "Channel saved");
-}
-
 const WEEKDAYS: UpdateWeekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
-
-function windowText(s: UpdatesView["settings"]): string {
-  return s.next_auto_update_at
-    ? t("instance.updates.nextWindowHint", "Next {date}, {zone} time.", { date: formatDate(s.next_auto_update_at, { time: true }), zone: s.schedule.timezone })
-    : t("instance.updates.noWindowHint", "No window planned; {zone} time.", { zone: s.schedule.timezone });
-}
 
 function UpdateSettings({ u }: { u: UpdatesView }) {
   const save = useApiMutation({
     mutationFn: async (body: SettingsChange) => data(await api.PATCH("/platform/v1/instance/updates/settings", { body })),
     invalidates: [["instance", "updates"]],
-    onSuccess: (_, body) => toast.success(savedText(body)),
+    onSuccess: (_, body) =>
+      toast.success(body.schedule ? t("instance.updates.scheduleSaved", "Update window saved") : t("instance.updates.channelSaved", "Channel saved")),
   });
   const s = u.settings;
   const schedule = s.schedule;
@@ -378,38 +409,10 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
             </div>
           }
         />
-        <SettingsRow
-          title={t("instance.updates.mode", "How updates install")}
-          description={
-            s.mode === "automatic"
-              ? t("instance.updates.automaticHint", "In the update window; major versions wait for you.")
-              : t("instance.updates.manualHint", "You start each update on this page once one is out.")
-          }
-          control={
-            <div className="w-240">
-              <Select
-                aria-label={t("instance.updates.mode", "How updates install")}
-                size="sm"
-                fullWidth
-                value={s.mode}
-                disabled={save.isPending}
-                onValueChange={(mode) => mode !== s.mode && save.mutate({ mode: mode === "automatic" ? "automatic" : "manual" })}
-                options={[
-                  { value: "manual", label: t("instance.updates.manual", "Manually") },
-                  {
-                    value: "automatic",
-                    label: t("instance.updates.automatic", "Automatically"),
-                    disabled: u.updater.state === "not_installed",
-                  },
-                ]}
-              />
-            </div>
-          }
-        />
-        {s.mode === "automatic" && (
+        {u.installed_with !== "helm" && (
           <SettingsRow
             title={t("instance.updates.window", "Update window")}
-            description={windowText(s)}
+            description={t("instance.updates.windowHint", "When updates install by themselves, in {zone} time.", { zone: schedule.timezone })}
             control={
               <div className="flex flex-wrap items-center gap-8">
                 <div className="w-120">
@@ -519,7 +522,7 @@ function History() {
         empty={
           <Empty
             title={t("instance.updates.noHistory", "No updates yet")}
-            description={t("instance.updates.noHistoryHint", "Updates applied from here show up with who started them and how they ended.")}
+            description={t("instance.updates.noHistoryHint", "Each update the updater installs shows up here, with how it ended.")}
           />
         }
       />

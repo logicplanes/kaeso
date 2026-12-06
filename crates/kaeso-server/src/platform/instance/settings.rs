@@ -64,7 +64,7 @@ pub struct SettingsView {
     #[schema(example = 7, minimum = 1, maximum = 90)]
     pub org_deletion_grace_days: i32,
     #[doc = "The install's IANA time zone: the console shows every time in it, and\n\
-        automatic updates follow it. The Platform API's times stay in UTC."]
+        the update window follows it. The Platform API's times stay in UTC."]
     #[schema(example = "Europe/Berlin")]
     pub timezone: String,
     #[doc = "Sign-in methods (read-only)."]
@@ -292,7 +292,7 @@ pub struct SettingsUpdate {
     summary = "Changes who may create accounts and orgs and the allowed domains (with a\n\
     recent sign-in), org deletion, and the retention defaults and maximums.\n\
     Content is never kept longer than metadata.",
-    description = "Changing `timezone` while automatic updates are on also needs `instance.updates.apply` and a recent sign-in.",
+    description = "Changing `timezone` also needs `instance.updates.apply` and a recent sign-in, since the update window follows it.",
     tag = "instance",
     request_body = SettingsUpdate,
     responses((status = 200, body = SettingsView))
@@ -375,17 +375,15 @@ pub async fn update(
     if let Some(zone) = &req.timezone {
         after.timezone = crate::platform::validate::validate_time_zone("timezone", zone)?;
     }
+    // The update window follows the time zone, and every update installs in it.
     if after.timezone != before.timezone {
-        let updates = kaeso_store::pg::updates::settings_for_update(&mut tx).await?;
-        if updates.mode == kaeso_update::schedule::Mode::Automatic.as_str() {
-            ctx.require_instance_right(
-                &state,
-                kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
-            )
-            .await?;
-            ctx.require_recent_sign_in()?;
-            kaeso_store::pg::updates::reset_window(&mut *tx, ctx.now).await?;
-        }
+        ctx.require_instance_right(
+            &state,
+            kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
+        )
+        .await?;
+        ctx.require_recent_sign_in()?;
+        kaeso_store::pg::updates::reset_window(&mut *tx, ctx.now).await?;
     }
     if after.content_retention_days > after.metadata_retention_days {
         return Err(ApiError::invalid(

@@ -3,7 +3,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import license from "../../../../../LICENSE?raw";
 import { version as consoleVersion } from "../../../package.json";
 import { signedIn, user as person, whoAmI } from "~/test/fixtures";
-import { available, release, updateJob, updates } from "~/test/fixtures/instance-account";
+import { available, release, updateJob, updates, updateSettings } from "~/test/fixtures/instance-account";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp, renderUi } from "~/test/render";
 import { queryClient } from "~/query";
@@ -167,20 +167,39 @@ describe("the About page", () => {
 describe("the About page for instance admins", () => {
   const status = () => screen.getByRole("region", { name: "Updates" }).querySelector("dl") as HTMLElement;
 
-  it("adds how Kaeso was installed and a newer release, with a way to Instance › Updates", async () => {
+  it("adds how Kaeso was installed and a newer release that waits for an admin, with nothing to press", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ installed_with: "helm" }));
+    on("GET", "instance/updates", available({ installed_with: "helm", can_apply: false, updater: { state: "not_installed", version: null } }));
     await renderApp(PATH);
     expect(facts()).toHaveTextContent("Installed withHelm on Kubernetes");
-    expect(status()).toHaveTextContent("StatusKaeso 40.4.3 is available New");
-    expect(screen.getByRole("link", { name: "Open Updates" })).toHaveAttribute("href", "/settings/instance/updates");
+    expect(status()).toHaveTextContent(/^StatusKaeso 40\.4\.3 is available New$/);
+    const updatesRegion = screen.getByRole("region", { name: "Updates" });
+    expect(within(updatesRegion).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(updatesRegion).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says when the updater last updated Kaeso, when the next update window opens and what installs in it", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ updated_at: "2026-10-14T03:04:00Z" }));
+    await renderApp(PATH);
+    expect(status()).toHaveTextContent(
+      /^StatusKaeso 40\.4\.3 installs in the next update windowLast updated14 Oct 2026, 03:04Next update window16 Oct 2026, 03:00$/,
+    );
+    queryClient.setQueryData(updatesQuery.queryKey, updates({ updater: { state: "not_installed", version: null } }));
+    await waitFor(() => expect(status()).toHaveTextContent(/^StatusKaeso is up to date$/));
+    queryClient.setQueryData(updatesQuery.queryKey, updates({ settings: updateSettings({ check: false }) }));
+    await waitFor(() => expect(status(), "with checks off nothing installs by itself").toHaveTextContent(/^StatusKaeso is up to date$/));
+    queryClient.setQueryData(updatesQuery.queryKey, available({ settings: updateSettings({ check: false, next_auto_update_at: null }) }));
+    await waitFor(() =>
+      expect(status(), "a release found before checks were turned off waits for an admin").toHaveTextContent(/^StatusKaeso 40\.4\.3 is available New$/),
+    );
   });
 
   it("says when Kaeso is up to date, hasn't looked yet, or is updating", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
     await renderApp(PATH);
-    expect(status()).toHaveTextContent("StatusKaeso is up to date");
+    expect(status()).toHaveTextContent("StatusKaeso is up to dateNext update window16 Oct 2026, 03:00");
     expect(facts()).toHaveTextContent("Installed withDocker Compose");
     queryClient.setQueryData(updatesQuery.queryKey, updates({ state: "unknown" }));
     await waitFor(() => expect(status()).toHaveTextContent("Kaeso hasn't looked for releases yet"));

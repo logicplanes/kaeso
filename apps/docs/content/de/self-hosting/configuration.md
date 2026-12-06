@@ -200,13 +200,12 @@ Das Gateway holt die Referenzkurse der Europäischen Zentralbank für [Währunge
 
 ### Updates
 
-`updates.channel` und `updates.mode` legen nur die Anfangswerte einer neuen Installation fest. Danach ändern Instanz-Admins sie unter **Instanz** › **Updates** ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung.
+`updates.channel` legt nur den Anfangswert einer neuen Installation fest. Danach ändern Instanz-Admins ihn unter **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Mit dem Updater und eingeschaltetem `updates.check` installieren sich neue Releases immer im Update-Fenster selbst; ist es aus, fragt das Gateway keinen Release-Server und installiert nichts von selbst. Das Gateway überspringt `updates.mode` und `KAESO_UPDATES_MODE`, die frühere Releases lasen, und schreibt eine Warnung ins Log, sie zu entfernen.
 
 | Variable<br>TOML-Schlüssel | Typ | Standard | Was sie bewirkt |
 | --- | --- | --- | --- |
 | `KAESO_UPDATES_CHECK`<br>`updates.check` | Bool | `true` | Alle 5 Minuten nach neuen Kaeso-Releases suchen. |
 | `KAESO_UPDATES_CHANNEL`<br>`updates.channel` | Text | `stable` | Die angebotenen Releases: `stable` oder `prerelease`, um auch Vorabversionen zu erhalten. |
-| `KAESO_UPDATES_MODE`<br>`updates.mode` | Text | `manual` | Wie eine neue Installation Updates über den Updater erhält: `manual`, wobei ein Instanz-Admin jedes startet, oder `automatic`, im Update-Fenster. |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | Text | `https://update.kaeso.app/v1/releases.json` | Woher die Liste der Releases kommt: update.kaeso.app oder ein Spiegel, der wie die Releases-API von GitHub antwortet. |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | Text | `compose` | Wie Kaeso installiert wurde: `compose`, mit dem Installer oder Docker Compose, oder `helm`, das das [Helm-Chart](platforms/kubernetes.md) setzt. Die Seite **Updates** der Konsole zeigt die passenden Befehle. |
 | `KAESO_USAGE_REPORT`<br>`usage_report` | Bool | — | Der anonyme [Nutzungsbericht](usage-report.md), einmal am Tag nach einer Release-Suche. Nicht gesetzt, wird nichts gesendet, bis ein Instanz-Admin in der Konsole zustimmt; `on` sendet ihn ohne zu fragen, für Installationen, bei denen sich niemand anmeldet; `off` sendet ihn nie und fragt nicht. Mit `updates.check` aus wird er auch nicht gesendet. |
@@ -406,7 +405,7 @@ Diese Einstellungen legen nur die Anfangswerte einer neuen Installation fest. Da
 | `KAESO_INSTANCE_MAX_CONTENT_RETENTION_DAYS`<br>`instance.max_content_retention_days` | Ganzzahl | `3650` | Längste Aufbewahrung von Inhalten, die eine Organisation wählen darf, höchstens 36500 Tage. |
 | `KAESO_INSTANCE_ORG_DELETION`<br>`instance.org_deletion` | Bool | `true` | Ob sich Organisationen löschen lassen. |
 | `KAESO_INSTANCE_ORG_DELETION_GRACE_DAYS`<br>`instance.org_deletion_grace_days` | Ganzzahl | `7` | Tage, die eine gelöschte Organisation wiederherstellbar und schreibgeschützt bleibt, bevor sie endgültig entfernt wird, 1 bis 90. |
-| `KAESO_INSTANCE_TIMEZONE`<br>`instance.timezone` | Text | `UTC` | Die IANA-Zeitzone einer neuen Installation, etwa `Europe/Berlin`: Die Konsole zeigt jede Zeit darin, und automatische Updates richten sich danach. Die Einrichtungsseite setzt sie auf die Zeitzone des ersten Benutzers; Instanz-Admins ändern sie später in den Instanzeinstellungen. |
+| `KAESO_INSTANCE_TIMEZONE`<br>`instance.timezone` | Text | `UTC` | Die IANA-Zeitzone einer neuen Installation, etwa `Europe/Berlin`: Die Konsole zeigt jede Zeit darin, und das Update-Fenster richtet sich danach. Die Einrichtungsseite setzt sie auf die Zeitzone des ersten Benutzers; Instanz-Admins ändern sie später in den Instanzeinstellungen. |
 
 In der Konsole können Instanz-Admins das Anlegen von Konten und Organisationen außerdem auf bestimmte E-Mail-Domains beschränken.
 

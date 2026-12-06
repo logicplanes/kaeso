@@ -338,14 +338,22 @@ async fn checking_finds_newer_releases_with_their_notes_and_asks_github_conditio
     assert_eq!(before.body["current"], RUNNING);
     assert_eq!(before.body["updater"]["state"], "not_installed");
     assert_eq!(
-        before.body["settings"],
-        json!({
-            "check": false,
-            "channel": "stable",
-            "mode": "manual",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": 3, "timezone": "UTC" },
-            "next_auto_update_at": null,
-        })
+        before.body["updated_at"],
+        Value::Null,
+        "the running version wasn't installed through the updater"
+    );
+    let settings = &before.body["settings"];
+    assert_eq!(settings["check"], false);
+    assert_eq!(settings["channel"], "stable");
+    assert_eq!(settings["mode"], "automatic");
+    assert_eq!(
+        settings["schedule"],
+        json!({ "frequency": "daily", "weekday": "monday", "hour": 3, "timezone": "UTC" })
+    );
+    assert_eq!(
+        settings["next_auto_update_at"],
+        Value::Null,
+        "with checks off and no updater nothing installs by itself"
     );
     assert_eq!(before.body["can_apply"], false);
     assert_eq!(
@@ -416,7 +424,6 @@ async fn checking_finds_newer_releases_with_their_notes_and_asks_github_conditio
         changed[0]["after"],
         json!({
             "channel": "prerelease",
-            "mode": "manual",
             "window": { "frequency": "daily", "weekday": 1, "hour": 3 },
         })
     );
@@ -749,7 +756,7 @@ async fn an_install_without_internet_records_the_failure_quietly() {
 }
 
 #[tokio::test]
-async fn updating_and_choosing_automatic_updates_need_a_recent_sign_in() {
+async fn updating_now_and_changing_the_update_window_need_a_recent_sign_in() {
     let s = TestServices::start().await;
     let (_, url) = github(stable()).await;
     let (_, updater_url) = updater().await;
@@ -781,28 +788,19 @@ async fn updating_and_choosing_automatic_updates_need_a_recent_sign_in() {
         .await;
     assert_eq!(stale.status, StatusCode::FORBIDDEN);
     assert_eq!(stale.error_type(), "recent_sign_in_required");
-    let automatic = app
-        .call(
-            Method::PATCH,
-            "/instance/updates/settings",
-            Some(json!({ "mode": "automatic" })),
-            Some(&owner.cookie),
-        )
-        .await;
-    assert_eq!(automatic.status, StatusCode::FORBIDDEN);
-    assert_eq!(automatic.error_type(), "recent_sign_in_required");
-    let unchanged = app
-        .call(
-            Method::PATCH,
-            "/instance/updates/settings",
-            Some(json!({ "mode": "manual" })),
-            Some(&owner.cookie),
-        )
-        .await;
+    let later = update_settings(
+        &app,
+        &owner,
+        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": 4 } }),
+    )
+    .await;
+    assert_eq!(later.status, StatusCode::FORBIDDEN);
+    assert_eq!(later.error_type(), "recent_sign_in_required");
+    let unchanged = update_settings(&app, &owner, json!({ "mode": "automatic" })).await;
     assert_eq!(
         unchanged.status,
         StatusCode::OK,
-        "staying manual needs no recent sign-in"
+        "asking for how updates already install changes nothing"
     );
     s.cleanup().await;
 }
@@ -829,6 +827,38 @@ async fn without_the_updater_the_admin_is_told_to_update_by_hand() {
     );
     let view = app.get("/instance/updates", &owner.cookie).await;
     assert_eq!(view.body["installed_with"], "compose", "{:?}", view.body);
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_updates_view_says_when_the_updater_installed_the_running_version() {
+    use kaeso_core::clock::Clock;
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let at = app.clock.now().replace_nanosecond(0).unwrap();
+    for (state, started) in [
+        ("succeeded", at - time::Duration::hours(2)),
+        ("rolled_back", at - time::Duration::hours(1)),
+    ] {
+        sqlx::query(
+            "INSERT INTO update_jobs (id, from_version, to_version, state, step, automatic, started_at, finished_at) \
+             VALUES (gen_random_uuid(), '0.0.1', $1, $2, 'online', true, $3, $3 + interval '3 minutes')",
+        )
+        .bind(RUNNING)
+        .bind(state)
+        .bind(started)
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+        let view = app.get("/instance/updates", &owner.cookie).await;
+        let expected = (state == "succeeded").then(|| {
+            (started + time::Duration::minutes(3))
+                .format(&time::format_description::well_known::Rfc3339)
+                .unwrap()
+        });
+        assert_eq!(view.body["updated_at"], json!(expected), "{state}");
+    }
     s.cleanup().await;
 }
 
@@ -1435,7 +1465,7 @@ async fn only_instance_admins_see_or_change_updates() {
         (
             Method::PATCH,
             "/instance/updates/settings",
-            Some(json!({ "mode": "manual" })),
+            Some(json!({ "channel": "prerelease" })),
         ),
         (
             Method::POST,
@@ -1467,19 +1497,36 @@ async fn update_settings(app: &App, owner: &Owner, body: Value) -> common::Resp 
 }
 
 #[tokio::test]
-async fn automatic_updates_follow_a_window_in_the_instance_time_zone() {
+async fn updates_install_in_a_window_in_the_instance_time_zone() {
     let s = TestServices::start().await;
     let (_, url) = github(stable()).await;
-    let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
+    let (_, updater_url) = updater().await;
+    let app = App::start_with(
+        &s,
+        &[
+            ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
+            ("KAESO_UPDATER_URL", updater_url.as_str()),
+            ("KAESO_UPDATER_TOKEN", token()),
+        ],
+    )
+    .await;
     let owner = app.setup().await;
 
     let fresh = app.get("/instance/updates", &owner.cookie).await;
-    assert_eq!(fresh.body["settings"]["mode"], "manual");
+    assert_eq!(fresh.body["settings"]["mode"], "automatic");
     assert_eq!(
         fresh.body["settings"]["schedule"],
         json!({ "frequency": "daily", "weekday": "monday", "hour": 3, "timezone": "UTC" })
     );
-    assert_eq!(fresh.body["settings"]["next_auto_update_at"], Value::Null);
+    let first = time::OffsetDateTime::parse(
+        fresh.body["settings"]["next_auto_update_at"]
+            .as_str()
+            .unwrap(),
+        &time::format_description::well_known::Rfc3339,
+    )
+    .unwrap();
+    assert_eq!((first.hour(), first.minute()), (3, 0), "{first}");
 
     let late = update_settings(
         &app,
@@ -1501,14 +1548,10 @@ async fn automatic_updates_follow_a_window_in_the_instance_time_zone() {
     let on = update_settings(
         &app,
         &owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "weekly", "weekday": "sunday", "hour": 4 },
-        }),
+        json!({ "schedule": { "frequency": "weekly", "weekday": "sunday", "hour": 4 } }),
     )
     .await;
     assert_eq!(on.status, StatusCode::OK, "{:?}", on.body);
-    assert_eq!(on.body["settings"]["mode"], "automatic");
     assert_eq!(
         on.body["settings"]["schedule"],
         json!({ "frequency": "weekly", "weekday": "sunday", "hour": 4, "timezone": "Europe/Berlin" })
@@ -1522,18 +1565,49 @@ async fn automatic_updates_follow_a_window_in_the_instance_time_zone() {
     assert!([2, 3].contains(&next.hour()), "04:00 in Berlin is {next}");
 
     let changed = audit(&app, &owner, "instance.update_settings").await;
-    assert_eq!(changed[0]["before"]["mode"], "manual");
-    assert_eq!(changed[0]["after"]["mode"], "automatic");
+    assert_eq!(
+        changed[0]["before"]["window"],
+        json!({ "frequency": "daily", "weekday": 1, "hour": 3 })
+    );
     assert_eq!(
         changed[0]["after"]["window"],
         json!({ "frequency": "weekly", "weekday": 7, "hour": 4 })
     );
+    assert_eq!(changed[0]["after"].get("mode"), None);
+    s.cleanup().await;
+}
 
-    let manual = update_settings(&app, &owner, json!({ "mode": "manual" })).await;
-    assert_eq!(manual.body["settings"]["next_auto_update_at"], Value::Null);
+#[tokio::test]
+async fn updates_cannot_be_set_to_install_by_hand() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let manual = update_settings(
+        &app,
+        &owner,
+        json!({ "mode": "manual", "channel": "prerelease" }),
+    )
+    .await;
+    assert_eq!(manual.status, StatusCode::BAD_REQUEST, "{:?}", manual.body);
+    assert_eq!(manual.error_type(), "invalid_request");
+    assert_eq!(manual.body["error"]["param"], "mode");
     assert_eq!(
-        manual.body["settings"]["schedule"]["weekday"], "sunday",
-        "the window stays for next time"
+        manual.body["error"]["message"],
+        "There is no manual mode; `mode` takes only `automatic`."
+    );
+    let unchanged = app.get("/instance/updates", &owner.cookie).await;
+    assert_eq!(unchanged.body["settings"]["channel"], "stable");
+    assert!(
+        audit(&app, &owner, "instance.update_settings")
+            .await
+            .is_empty()
+    );
+    let unknown = update_settings(&app, &owner, json!({ "mode": "sometimes" })).await;
+    assert_eq!(
+        unknown.status,
+        StatusCode::BAD_REQUEST,
+        "{:?}",
+        unknown.body
     );
     s.cleanup().await;
 }
@@ -1547,6 +1621,7 @@ async fn the_gateway_updates_by_itself_in_the_window_and_only_once() {
         &s,
         &[
             ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_UPDATER_URL", updater_url.as_str()),
             ("KAESO_UPDATER_TOKEN", token()),
         ],
@@ -1557,10 +1632,7 @@ async fn the_gateway_updates_by_itself_in_the_window_and_only_once() {
     let on = update_settings(
         &app,
         &owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() },
-        }),
+        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
     )
     .await;
     assert_eq!(on.status, StatusCode::OK, "{:?}", on.body);
@@ -1635,6 +1707,7 @@ async fn a_major_release_waits_for_an_admin_even_in_the_window() {
         &s,
         &[
             ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_UPDATER_URL", updater_url.as_str()),
             ("KAESO_UPDATER_TOKEN", token()),
         ],
@@ -1645,10 +1718,7 @@ async fn a_major_release_waits_for_an_admin_even_in_the_window() {
     update_settings(
         &app,
         &owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() },
-        }),
+        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
     )
     .await;
     app.clock.set(window + time::Duration::minutes(1));
@@ -1665,41 +1735,73 @@ async fn a_major_release_waits_for_an_admin_even_in_the_window() {
         summary.ends_with("update window: the release needs steps by hand"),
         "{summary}"
     );
+    app.clock.advance(time::Duration::minutes(1));
+    let again = run_update_check(&app).await;
+    assert!(
+        again.idle,
+        "a release that waits for an admin isn't news every minute: {}",
+        again.summary
+    );
     assert!(updater.lock().unwrap().started.is_empty());
     s.cleanup().await;
 }
 
 #[tokio::test]
-async fn without_the_updater_the_window_passes_quietly() {
-    let s = TestServices::start().await;
-    let (_, url) = github(stable()).await;
-    let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
-    let owner = app.setup().await;
-    let window = next_hour(&app);
-    update_settings(
-        &app,
-        &owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() },
-        }),
-    )
-    .await;
-    app.clock.set(window + time::Duration::minutes(1));
-    let job = kaeso_server::jobs::all()
-        .into_iter()
-        .find(|j| j.name == "update_check")
-        .unwrap();
-    let summary = kaeso_server::jobs::run_once(&app.state, job)
+async fn where_nothing_installs_by_itself_the_window_does_nothing() {
+    let (gh, url) = github(stable()).await;
+    let (updater, updater_url) = updater().await;
+    for extra in [
+        vec![("KAESO_UPDATES_CHECK", "true")],
+        vec![
+            ("KAESO_UPDATES_CHECK", "true"),
+            ("KAESO_UPDATES_INSTALLED_WITH", "helm"),
+            ("KAESO_UPDATER_URL", updater_url.as_str()),
+            ("KAESO_UPDATER_TOKEN", token()),
+        ],
+        vec![
+            ("KAESO_UPDATES_CHECK", "false"),
+            ("KAESO_UPDATER_URL", updater_url.as_str()),
+            ("KAESO_UPDATER_TOKEN", token()),
+        ],
+    ] {
+        let s = TestServices::start().await;
+        let mut env = vec![("KAESO_UPDATES_RELEASES_URL", url.as_str())];
+        env.extend(extra.iter().copied());
+        let app = App::start_with(&s, &env).await;
+        let owner = app.setup().await;
+        let view = app.get("/instance/updates", &owner.cookie).await;
+        assert_eq!(
+            view.body["settings"]["next_auto_update_at"],
+            Value::Null,
+            "{extra:?}"
+        );
+        let window = next_hour(&app);
+        update_settings(
+            &app,
+            &owner,
+            json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
+        )
         .await
-        .unwrap()
-        .unwrap()
-        .summary;
-    assert!(
-        summary.ends_with("update window: the updater isn't ready"),
-        "{summary}"
-    );
-    s.cleanup().await;
+        .expect_status(StatusCode::OK);
+        let asked = gh.lock().unwrap().requests.len();
+        app.clock.set(window + time::Duration::minutes(1));
+        let ran = run_update_check(&app).await;
+        assert!(
+            !ran.summary.contains("update window"),
+            "{extra:?}: {}",
+            ran.summary
+        );
+        if extra.contains(&("KAESO_UPDATES_CHECK", "false")) {
+            assert!(ran.idle, "{}", ran.summary);
+            assert_eq!(
+                gh.lock().unwrap().requests.len(),
+                asked,
+                "with checks off the gateway talks to no release server, not even in the window"
+            );
+        }
+        assert!(updater.lock().unwrap().started.is_empty(), "{extra:?}");
+        s.cleanup().await;
+    }
 }
 
 async fn automatic_in_the_next_hour(
@@ -1719,6 +1821,7 @@ async fn automatic_in_the_next_hour(
         &s,
         &[
             ("KAESO_UPDATES_RELEASES_URL", url.as_str()),
+            ("KAESO_UPDATES_CHECK", "true"),
             ("KAESO_UPDATER_URL", updater_url.as_str()),
             ("KAESO_UPDATER_TOKEN", token()),
         ],
@@ -1729,10 +1832,7 @@ async fn automatic_in_the_next_hour(
     update_settings(
         &app,
         &owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() },
-        }),
+        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
     )
     .await
     .expect_status(StatusCode::OK);
@@ -1762,7 +1862,7 @@ async fn a_window_that_couldnt_start_an_update_tries_again_until_it_closes() {
     app.clock.set(window + time::Duration::minutes(5));
     let waiting = run_update_check(&app).await;
     assert!(
-        !waiting.idle
+        waiting.idle
             && waiting
                 .summary
                 .ends_with("update window: releases couldn't be fetched"),
@@ -1863,8 +1963,8 @@ async fn a_release_that_rolled_back_is_left_to_an_admin_until_a_newer_one_comes(
     app.clock.set(window + day + minute);
     let next_day = run_update_check(&app).await;
     assert!(
-        !next_day.idle && next_day.summary.ends_with(&skipped),
-        "{next_day:?}"
+        next_day.idle && next_day.summary.ends_with(&skipped),
+        "the rollback was news when it happened: {next_day:?}"
     );
     assert_eq!(updater.lock().unwrap().started.len(), 1);
 
@@ -1896,10 +1996,7 @@ async fn a_release_that_rolled_back_is_left_to_an_admin_until_a_newer_one_comes(
     );
     app.clock.set(window + day * 2 + minute);
     let still = run_update_check(&app).await;
-    assert!(
-        !still.idle && still.summary.ends_with(&skipped),
-        "{still:?}"
-    );
+    assert!(still.idle && still.summary.ends_with(&skipped), "{still:?}");
     assert_eq!(updater.lock().unwrap().started.len(), 2);
 
     let v = semver::Version::parse(RUNNING).unwrap();
@@ -2079,10 +2176,7 @@ async fn a_new_release_is_announced_with_what_changed_and_how_it_installs() {
     update_settings(
         &app,
         &owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() },
-        }),
+        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": window.hour() } }),
     )
     .await
     .expect_status(StatusCode::OK);
@@ -2167,7 +2261,7 @@ async fn a_new_release_is_announced_with_its_own_glow_as_the_cover() {
 }
 
 #[tokio::test]
-async fn with_manual_updates_a_new_release_is_installed_from_the_console() {
+async fn with_the_updater_a_new_release_installs_by_itself_without_a_setting() {
     let s = TestServices::start().await;
     let (_, url) = github(stable()).await;
     let (_, updater_url) = updater().await;
@@ -2185,15 +2279,11 @@ async fn with_manual_updates_a_new_release_is_installed_from_the_console() {
     let mail = announced(&app).await;
     assert!(
         mail.text
-            .contains("Install it from the updates page when it suits you.\n"),
+            .contains("It installs by itself in the next update window.\n"),
         "{}",
         mail.text
     );
-    assert!(
-        mail.text.contains("Installs: From the updates page\n"),
-        "{}",
-        mail.text
-    );
+    assert!(mail.text.contains("Installs: By itself, "), "{}", mail.text);
     s.cleanup().await;
 }
 
@@ -2342,7 +2432,7 @@ async fn sign_in_instance_agent(app: &App, owner: &Owner, instance_rights: &[&st
 }
 
 #[tokio::test]
-async fn automatic_update_settings_need_the_apply_right_and_a_recent_sign_in() {
+async fn the_update_settings_need_the_apply_right_and_a_recent_sign_in() {
     let s = TestServices::start().await;
     let (_, url) = github(stable()).await;
     let app = App::start_with(&s, &[("KAESO_UPDATES_RELEASES_URL", url.as_str())]).await;
@@ -2362,38 +2452,8 @@ async fn automatic_update_settings_need_the_apply_right_and_a_recent_sign_in() {
     app.with_key(
         Method::PATCH,
         "/instance/updates/settings",
-        Some(json!({
-            "channel": "prerelease",
-            "schedule": { "frequency": "weekly", "weekday": "sunday", "hour": 4 },
-        })),
+        Some(json!({ "mode": "automatic" })),
         &configure_agent,
-    )
-    .await
-    .expect_status(StatusCode::OK);
-
-    let refused_auto = app
-        .with_key(
-            Method::PATCH,
-            "/instance/updates/settings",
-            Some(json!({ "mode": "automatic" })),
-            &configure_agent,
-        )
-        .await;
-    assert_eq!(
-        refused_auto.status,
-        StatusCode::FORBIDDEN,
-        "{:?}",
-        refused_auto.body
-    );
-    assert_eq!(
-        refused_auto.body["error"]["right"],
-        "instance.updates.apply"
-    );
-
-    update_settings(
-        &app,
-        &owner,
-        json!({ "channel": "stable", "mode": "automatic" }),
     )
     .await
     .expect_status(StatusCode::OK);
@@ -2429,15 +2489,6 @@ async fn automatic_update_settings_need_the_apply_right_and_a_recent_sign_in() {
         tz_refused.body
     );
     assert_eq!(tz_refused.body["error"]["right"], "instance.updates.apply");
-
-    app.with_key(
-        Method::PATCH,
-        "/instance/updates/settings",
-        Some(json!({ "mode": "manual" })),
-        &configure_agent,
-    )
-    .await
-    .expect_status(StatusCode::OK);
     app.with_key(
         Method::PATCH,
         "/instance/settings",
@@ -2476,10 +2527,7 @@ async fn automatic_update_settings_need_the_apply_right_and_a_recent_sign_in() {
     update_settings(
         &live,
         &live_owner,
-        json!({
-            "mode": "automatic",
-            "schedule": { "frequency": "daily", "weekday": "monday", "hour": lagos_hour },
-        }),
+        json!({ "schedule": { "frequency": "daily", "weekday": "monday", "hour": lagos_hour } }),
     )
     .await
     .expect_status(StatusCode::OK);
@@ -2541,7 +2589,7 @@ async fn automatic_update_settings_need_the_apply_right_and_a_recent_sign_in() {
         stale_tz.body
     );
     assert_eq!(stale_tz.error_type(), "recent_sign_in_required");
-    update_settings(&app, &owner, json!({ "mode": "manual" }))
+    update_settings(&app, &owner, json!({ "mode": "automatic" }))
         .await
         .expect_status(StatusCode::OK);
 
@@ -2576,14 +2624,6 @@ async fn automatic_update_settings_need_the_apply_right_and_a_recent_sign_in() {
         ],
     )
     .await;
-    app.with_key(
-        Method::PATCH,
-        "/instance/updates/settings",
-        Some(json!({ "mode": "automatic" })),
-        &admin_agent,
-    )
-    .await
-    .expect_status(StatusCode::OK);
     app.with_key(
         Method::PATCH,
         "/instance/updates/settings",

@@ -455,23 +455,6 @@
         }
       }
     },
-    "Check for Updates…" : {
-      "comment" : "App menu item, below About Kaeso; checks for a newer version of the app.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach Updates suchen …"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查更新…"
-          }
-        }
-      }
-    },
     "Check the address, or add it anyway." : {
       "comment" : "Selector, below “No Kaeso install answers at this address.”",
       "localizations" : {

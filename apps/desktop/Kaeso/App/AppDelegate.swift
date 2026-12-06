@@ -9,22 +9,80 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var main: MainWindowController!
     private var selector: SelectorWindowController!
     private var instanceMenu: InstanceMenu!
+    private let launched = Date()
+    private var relaunch: Relaunch?
+    private var lastUsed: String?
+    private var activations: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         main = MainWindowController(store: store, appearance: appearance)
         instanceMenu = InstanceMenu(store: store, window: main)
         instanceMenu.current = { [weak self] in self?.currentInstance }
         instanceMenu.open = { [weak self] id in self?.open(id) }
-        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu, updater: updates.controller)
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu)
+        updates.quiet.isBusy = { [weak self] in await self?.main.isBusy() ?? false }
+        updates.quiet.prepare = { [weak self] in self?.prepareForRelaunch() }
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
         main.onOpenInstance = { [weak self] id in self?.open(id) }
         selectorModel.open = { [weak self] id in self?.open(id) }
         selector = SelectorWindowController(model: selectorModel, store: store)
         selector.onDismiss = { [weak self] in self?.selectorDismissed() }
+        watchActivations()
+        let now = Date()
+        let note = Relaunch.take(at: now, from: .standard)
+        if note == nil { main.forgetRelaunch() }
+        relaunch = note.flatMap { Relaunch.isUntouched(since: $0.at, at: now, idle: QuietInstaller.secondsSinceInput()) ? $0 : nil }
+        let look = relaunch?.look
         switch store.location {
-        case .instance(let id): open(id)
-        case .selector: showSelector()
+        case .instance(let id): open(id, showing: look != .closed)
+        case .selector: if look != .closed { showSelector() }
         }
+        switch look {
+        case .minimized: (store.current == nil ? selector.window : main.window)?.miniaturize(nil)
+        case .hidden: NSApp.hide(nil)
+        case .shown, .closed, nil: break
+        }
+        if NSApp.isActive { settleAfterRelaunch() }
+    }
+
+    // Someone using the app makes what an update saved for a relaunch that didn't come stale.
+    func applicationDidBecomeActive(_ notification: Notification) {
+        settleAfterRelaunch()
+        Relaunch.forget(in: .standard)
+        main?.forgetRelaunch()
+    }
+
+    private func watchActivations() {
+        activated(NSWorkspace.shared.frontmostApplication)
+        activations = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] note in
+            let app = note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.activated(app) }
+        }
+    }
+
+    private func activated(_ app: NSRunningApplication?) {
+        guard let app else { return }
+        lastUsed = Relaunch.lastUsed(after: lastUsed, activated: app.bundleIdentifier, regular: app.activationPolicy == .regular, isSelf: app == .current)
+    }
+
+    private func prepareForRelaunch() {
+        main.prepareForRelaunch()
+        let window = store.current == nil ? selector.window : main.window
+        Relaunch.remember(Relaunch(look: .of(appHidden: NSApp.isHidden, window: window), at: Date(), front: lastUsed), in: .standard)
+    }
+
+    // Sparkle opens the relaunched app in front, which unhides it too. With nobody at the Mac that was no one choosing the
+    // app, so a hidden app hides again and the app used last gets the keyboard back.
+    private func settleAfterRelaunch() {
+        guard let relaunch else { return }
+        self.relaunch = nil
+        guard Relaunch.isUntouched(since: launched, at: Date(), idle: QuietInstaller.secondsSinceInput()) else { return }
+        if let front = relaunch.front, let app = NSRunningApplication.runningApplications(withBundleIdentifier: front).first {
+            NSApp.yieldActivation(to: app)
+            _ = app.activate(from: .current, options: [])
+        }
+        // Hiding first would let AppKit pick the next app in front itself.
+        if relaunch.look == .hidden { NSApp.hide(nil) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -37,10 +95,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
-    private func open(_ id: UUID) {
+    private func open(_ id: UUID, showing: Bool = true) {
         guard store[id] != nil else { return showSelector() }
         main.show(id)
         selector.hide()
+        guard showing else { return }
         main.showWindow(nil)
         main.window?.makeKeyAndOrderFront(nil)
     }

@@ -4,6 +4,7 @@ import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
+import { waitsForAdmin } from "~/features/instance/update-status";
 import { useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
@@ -22,7 +23,7 @@ export function SettingsSidebar() {
   const pathname = useLocation({ select: (l) => l.pathname });
   const updates = useQuery({ ...updatesQuery, enabled: session.can_administer_instance });
   const trailing = (p: SettingsPage) =>
-    p.id === "updates" && updates.data?.latest ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
+    p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
   const back = last ? placePath(last) : org ? orgPath(org) : "/";
   const match = (p: SettingsPage) => !query.trim() || p.label().toLowerCase().includes(query.trim().toLowerCase());
   const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];

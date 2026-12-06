@@ -111,7 +111,7 @@ export function States() {
             The provider key works.
           </Banner>
           <Banner tone="info" icon={icons.update}>
-            A new version of Kaeso is ready to install.
+            A new version of Kaeso installs by itself in the next update window.
           </Banner>
         </div>
       </StateSection>

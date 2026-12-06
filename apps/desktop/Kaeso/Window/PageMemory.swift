@@ -31,5 +31,27 @@ final class PageMemory {
 
     func forget(_ id: UUID) {
         defaults.removeObject(forKey: Self.key(id))
+        if relaunchPage?[id.uuidString] != nil { forgetRelaunch() }
+    }
+
+    private static let relaunchKey = "page.relaunch"
+
+    private var relaunchPage: [String: String]? {
+        defaults.dictionary(forKey: Self.relaunchKey) as? [String: String]
+    }
+
+    // Only the page in front comes back, so a relaunch keeps one.
+    func rememberRelaunch(at url: URL, for id: UUID) {
+        defaults.set([id.uuidString: url.absoluteString], forKey: Self.relaunchKey)
+    }
+
+    func takeRelaunch(for id: UUID) -> URL? {
+        guard let address = relaunchPage?[id.uuidString] else { return nil }
+        forgetRelaunch()
+        return URL(string: address)
+    }
+
+    func forgetRelaunch() {
+        defaults.removeObject(forKey: Self.relaunchKey)
     }
 }

@@ -30,12 +30,37 @@ struct UpdateFeed: Equatable {
 }
 
 @MainActor
-final class Updates {
-    let controller: SPUStandardUpdaterController?
+protocol AutomaticUpdates: AnyObject {
+    var automaticallyChecksForUpdates: Bool { get set }
+    var automaticallyDownloadsUpdates: Bool { get set }
+}
 
-    init(info: [String: Any] = Bundle.main.infoDictionary ?? [:], startingUpdater: Bool = true) {
-        controller = UpdateFeed(info: info) == nil
-            ? nil
-            : SPUStandardUpdaterController(startingUpdater: startingUpdater, updaterDelegate: nil, userDriverDelegate: nil)
+extension SPUUpdater: AutomaticUpdates {}
+
+@MainActor
+final class Updates: NSObject, SPUUpdaterDelegate {
+    private(set) var controller: SPUStandardUpdaterController?
+    let quiet: QuietInstaller
+
+    init(info: [String: Any] = Bundle.main.infoDictionary ?? [:], startingUpdater: Bool = true, quiet: QuietInstaller = QuietInstaller()) {
+        self.quiet = quiet
+        super.init()
+        guard UpdateFeed(info: info) != nil else { return }
+        let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
+        self.controller = controller
+        guard startingUpdater else { return }
+        Self.turnOn(controller.updater)
+        controller.startUpdater()
+    }
+
+    // Info.plist's keys are only defaults: an answer to an earlier version's question is stored, and would win.
+    static func turnOn(_ updater: AutomaticUpdates) {
+        updater.automaticallyChecksForUpdates = true
+        updater.automaticallyDownloadsUpdates = true
+    }
+
+    func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {
+        quiet.ready(immediateInstallHandler)
+        return true
     }
 }

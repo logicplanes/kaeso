@@ -9,8 +9,8 @@ final class UpdatesTests: XCTestCase {
     private let key = Data(repeating: 7, count: 32).base64EncodedString()
     private let app = Bundle(for: AppDelegate.self)
 
-    private func appMenu(updater: AnyObject?) throws -> NSMenu {
-        let bar = MainMenu.build(app: NSObject(), window: NSObject(), instances: NSMenu(title: "Instance"), updater: updater)
+    private func appMenu() throws -> NSMenu {
+        let bar = MainMenu.build(app: NSObject(), window: NSObject(), instances: NSMenu(title: "Instance"))
         return try XCTUnwrap(bar.items.first?.submenu)
     }
 
@@ -58,29 +58,39 @@ final class UpdatesTests: XCTestCase {
         }
     }
 
-    func testWithoutTheUpdaterTheAppMenuHasNoUpdateItem() throws {
-        let menu = try appMenu(updater: nil)
+    func testTheAppMenuHasNoUpdateItem() throws {
+        let menu = try appMenu()
         XCTAssertEqual(menu.items.first?.title, "About Kaeso")
         XCTAssertTrue(menu.items[1].isSeparatorItem)
-        XCTAssertFalse(menu.items.contains { $0.action == #selector(SPUStandardUpdaterController.checkForUpdates(_:)) })
+        XCTAssertEqual(menu.items[2].title, "Settings…")
+        XCTAssertFalse(menu.items.contains { $0.title.localizedCaseInsensitiveContains("update") }, "\(menu.items.map(\.title))")
     }
 
-    func testCheckForUpdatesSitsBelowAboutAndAsksSparkle() throws {
-        let controller = try XCTUnwrap(Updates(info: ["SUPublicEDKey": key, "SUFeedURL": feed], startingUpdater: false).controller)
-        let menu = try appMenu(updater: controller)
-        XCTAssertEqual(menu.items.prefix(2).map(\.title), ["About Kaeso", "Check for Updates…"])
-        XCTAssertTrue(menu.items[2].isSeparatorItem)
-        let item = menu.items[1]
-        XCTAssertTrue(item.target === controller)
-        XCTAssertEqual(item.action, #selector(SPUStandardUpdaterController.checkForUpdates(_:)))
-        XCTAssertEqual(item.keyEquivalent, "")
+    func testSparkleChecksDownloadsAndInstallsWithoutAsking() {
+        XCTAssertEqual(app.object(forInfoDictionaryKey: "SUEnableAutomaticChecks") as? Bool, true, "with the key, Sparkle never asks whether to check")
+        XCTAssertEqual(app.object(forInfoDictionaryKey: "SUAutomaticallyUpdate") as? Bool, true)
+        XCTAssertNil(app.object(forInfoDictionaryKey: "SUAllowsAutomaticUpdates"), "nothing may forbid downloading in the background")
+        XCTAssertNil(app.object(forInfoDictionaryKey: "SUScheduledCheckInterval"), "Sparkle looks once a day, its default")
     }
 
-    func testCheckForUpdatesIsOffUntilSparkleCanCheck() throws {
-        let controller = try XCTUnwrap(Updates(info: ["SUPublicEDKey": key, "SUFeedURL": feed], startingUpdater: false).controller)
-        let item = try appMenu(updater: controller).items[1]
-        let validation = try XCTUnwrap(controller as? NSMenuItemValidation)
-        XCTAssertFalse(controller.updater.canCheckForUpdates)
-        XCTAssertFalse(validation.validateMenuItem(item))
+    func testAnEarlierNoToSparklesQuestionNoLongerTurnsUpdatesOff() {
+        final class Answered: AutomaticUpdates {
+            var automaticallyChecksForUpdates = false
+            var automaticallyDownloadsUpdates = false
+        }
+        let updater = Answered()
+        Updates.turnOn(updater)
+        XCTAssertTrue(updater.automaticallyChecksForUpdates)
+        XCTAssertTrue(updater.automaticallyDownloadsUpdates)
+    }
+
+    func testADownloadedUpdateWaitsForAQuietMomentInsteadOfAsking() throws {
+        let quiet = QuietInstaller(moment: { QuietInstaller.Moment(active: true, idle: 0, onScreen: true) }, center: NotificationCenter(), every: nil)
+        let updates = Updates(info: ["SUPublicEDKey": key, "SUFeedURL": feed], startingUpdater: false, quiet: quiet)
+        let controller = try XCTUnwrap(updates.controller)
+        var installed = 0
+        XCTAssertTrue(updates.updater(controller.updater, willInstallUpdateOnQuit: .empty(), immediateInstallationBlock: { installed += 1 }), "the app installs it itself, so Sparkle shows nothing")
+        XCTAssertTrue(quiet.isWaiting)
+        XCTAssertEqual(installed, 0, "the update installs when the app quits or at a quiet moment, not at once")
     }
 }

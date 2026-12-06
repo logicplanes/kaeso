@@ -1,5 +1,4 @@
 import AppKit
-import Sparkle
 
 @MainActor
 enum MainMenu {
@@ -12,9 +11,9 @@ enum MainMenu {
 
     // Commands for the app go to the app delegate and commands for the page to the window, so both work whatever holds the
     // focus; editing commands go to whatever holds it.
-    static func build(app: AnyObject, window: AnyObject, instances: NSMenu, updater: AnyObject? = nil) -> NSMenu {
+    static func build(app: AnyObject, window: AnyObject, instances: NSMenu) -> NSMenu {
         let bar = NSMenu()
-        add(appMenu(app, window, updater), titled: "Kaeso", to: bar)
+        add(appMenu(app, window), titled: "Kaeso", to: bar)
         add(fileMenu(app, window), to: bar)
         add(editMenu(window), to: bar)
         add(viewMenu(window), to: bar)
@@ -25,12 +24,9 @@ enum MainMenu {
         return bar
     }
 
-    private static func appMenu(_ app: AnyObject, _ window: AnyObject, _ updater: AnyObject?) -> NSMenu {
+    private static func appMenu(_ app: AnyObject, _ window: AnyObject) -> NSMenu {
         let menu = NSMenu(title: "Kaeso")
         menu.addItem(item(String(localized: "About Kaeso"), #selector(AppDelegate.showAbout(_:)), target: app))
-        if let updater {
-            menu.addItem(item(String(localized: "Check for Updates…"), #selector(SPUStandardUpdaterController.checkForUpdates(_:)), target: updater))
-        }
         menu.addItem(.separator())
         menu.addItem(item(String(localized: "Settings…"), #selector(MainWindowController.openSettings(_:)), ",", target: window))
         menu.addItem(.separator())

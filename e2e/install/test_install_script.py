@@ -75,7 +75,7 @@ def test_one_command_installs_kaeso_and_prints_the_setup_link(installed):
         ["docker", "compose", "-p", PROJECT, "ps", "--format", "{{.Service}} {{.Health}}", "updater", "docker-proxy"],
         cwd=work, capture_output=True, text=True, check=True,
     ).stdout.split("\n")
-    assert sorted(line for line in health if line) == ["docker-proxy healthy", "updater healthy"], "Update in the console works at once"
+    assert sorted(line for line in health if line) == ["docker-proxy healthy", "updater healthy"], "updates install by themselves at once"
 
     assert stat.S_IMODE((work / ".env").stat().st_mode) == 0o600
     keys = (work / "master-keys").stat()
@@ -471,7 +471,7 @@ def env_after(call: str, tmp_path: Path, env_text: str, env: dict[str, str], fre
     return dict(line.split("=", 1) for line in lines), result
 
 
-def test_a_new_install_gets_the_updater_so_update_in_the_console_works(tmp_path):
+def test_a_new_install_gets_the_updater_so_updates_install_by_themselves(tmp_path):
     settings, result = env_after("turn_on_updater", tmp_path, "KAESO_DOMAIN=localhost\n", updater_stubs(tmp_path))
     assert re.fullmatch(r"[0-9a-f]{96}", settings["KAESO_UPDATER_TOKEN"])
     assert settings["COMPOSE_PROFILES"] == "updater"
@@ -483,7 +483,7 @@ def test_a_new_install_gets_the_updater_so_update_in_the_console_works(tmp_path)
 def test_running_the_installer_again_turns_the_updater_on_and_says_so(tmp_path):
     settings, result = env_after("turn_on_updater", tmp_path, "KAESO_DOMAIN=localhost\n", updater_stubs(tmp_path), fresh=False)
     assert settings["COMPOSE_PROFILES"] == "updater"
-    assert "Turning on the updater, so Update in the console installs new releases" in result.stdout
+    assert "Turning on the updater, so new releases install by themselves" in result.stdout
 
 
 @pytest.mark.parametrize(
