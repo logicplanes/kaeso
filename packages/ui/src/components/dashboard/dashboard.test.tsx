@@ -38,10 +38,12 @@ describe("MetricTabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Tokens/ }));
     expect(pick).toHaveBeenLastCalledWith("tokens");
   });
-  it("widens the last tab of an odd row on narrow screens, and keeps every tab's height while loading", () => {
+  it("stands in one row once the dashboard gives every tab room, by its width, widens the last of an odd two-to-a-row, and keeps every tab's height while loading", () => {
     render(<MetricTabs aria-label="Metric to chart" items={tabs} value="tokens" onValueChange={() => {}} loading />);
+    expect(screen.getByRole("tablist")).toHaveClass("grid-cols-2", "@tabs-3:grid-cols-3");
+    expect(screen.getByRole("tablist").className).not.toMatch(/(^|\s)(lg|xl):/);
     const all = screen.getAllByRole("tab");
-    expect(all.at(-1)).toHaveClass("col-span-2", "lg:col-span-1");
+    expect(all.at(-1)).toHaveClass("col-span-2", "@tabs-3:col-span-1");
     expect(all[0]).toHaveAttribute("aria-busy", "true");
     expect(all[0]).not.toHaveTextContent("59,415");
   });
@@ -172,6 +174,24 @@ describe("Dashboard", () => {
     expect(text.className).not.toMatch(/truncate/);
     expect(screen.getByRole("link", { name: "6 Mitglieder, 1 eingeladen" }).querySelectorAll("svg")).toHaveLength(1);
     expect(text.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+  });
+  it("spreads its cells over its columns by its own width, not the window's", () => {
+    const { rerender } = render(
+      <Dashboard aria-label="This organization at a glance" columns={3}>
+        <DashboardCell title="Projects" className="@dashboard-3:col-span-2" />
+      </Dashboard>,
+    );
+    const grid = () => screen.getByRole("group", { name: /at a glance|Top usage/ });
+    expect(grid().parentElement).toHaveClass("@container");
+    expect(grid()).toHaveClass("grid-cols-1", "@dashboard-3:grid-cols-3");
+    expect(grid().className).not.toMatch(/(^|\s)(lg|xl):/);
+    rerender(
+      <Dashboard aria-label="Top usage" columns={2} wideColumns={4}>
+        <DashboardCell title="Models" />
+      </Dashboard>,
+    );
+    expect(grid()).toHaveClass("grid-cols-1", "@dashboard-2:grid-cols-2", "@dashboard-4:grid-cols-4");
+    expect(grid().className).not.toMatch(/(^|\s)(lg|xl):/);
   });
   it("gives a cell's title link a finger-sized hit area on a touch screen", () => {
     render(

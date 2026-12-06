@@ -20,7 +20,9 @@ export interface MetricTabItem {
   trendLabel?: string | undefined;
 }
 
-const TAB_COLS: Record<number, string> = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" };
+// In one row once the dashboard around them gives every tab room, by its width, not the window's; two to a row below that.
+const TAB_COLS: Record<number, string> = { 3: "@tabs-3:grid-cols-3", 4: "@tabs-4:grid-cols-4", 5: "@tabs-5:grid-cols-5", 6: "@tabs-6:grid-cols-6" };
+const ODD_LAST: Record<number, string> = { 3: "@tabs-3:col-span-1", 5: "@tabs-5:col-span-1" };
 
 // A note keeps its words together: beside the change when both fit, else whole on the second line ("vs. prior 30 days",
 // never "vs." left at the end of the first). Only a note longer than a line of its own runs on after the change, and one as
@@ -117,7 +119,7 @@ export const MetricTabs = forwardRef<
               vertical ? "items-stretch justify-center px-20 pt-14 pb-16" : "items-start px-20 pt-16 pb-16",
               !selected && "hover:bg-raised-hover",
               vertical && "flex-1",
-              !vertical && odd && i === items.length - 1 && "col-span-2 lg:col-span-1",
+              !vertical && odd && i === items.length - 1 && cn("col-span-2", ODD_LAST[items.length]),
             )}
           >
             {vertical ? (

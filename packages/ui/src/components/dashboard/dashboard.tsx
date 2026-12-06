@@ -23,15 +23,15 @@ export interface Change {
   better?: "up" | "down" | "none" | undefined;
 }
 
-const XL_COLS: Record<number, string> = { 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 6: "xl:grid-cols-6", 12: "xl:grid-cols-12" };
-
-const LG_COLS: Record<number, string> = {
-  2: "lg:grid-cols-2",
-  3: "lg:grid-cols-3",
-  4: "lg:grid-cols-4",
-  5: "lg:grid-cols-5",
-  6: "lg:grid-cols-6",
-  12: "lg:grid-cols-12",
+// By the dashboard's own width (the container around its grid), not the window's: beside an open sidebar or in a narrow
+// app window, it keeps one column until every column has room for a title and a note.
+const COLS: Record<number, string> = {
+  2: "@dashboard-2:grid-cols-2",
+  3: "@dashboard-3:grid-cols-3",
+  4: "@dashboard-4:grid-cols-4",
+  5: "@dashboard-5:grid-cols-5",
+  6: "@dashboard-6:grid-cols-6",
+  12: "@dashboard-12:grid-cols-12",
 };
 
 const HeadingLevel = createContext<2 | 3>(3);
@@ -50,14 +50,16 @@ export const Dashboard = forwardRef<
 >(function Dashboard({ children, columns = 12, wideColumns, busy, headingLevel = 3, "aria-label": ariaLabel, className }, ref) {
   return (
     <HeadingLevel.Provider value={headingLevel}>
-      <div
-        ref={ref}
-        role="group"
-        aria-label={ariaLabel}
-        aria-busy={busy || undefined}
-        className={cn(KAESO_DASHBOARD_VARIANTS.surface.grid.classes, "busy-dim grid-cols-1", LG_COLS[columns], wideColumns && XL_COLS[wideColumns], className)}
-      >
-        {children}
+      <div className="@container min-w-0">
+        <div
+          ref={ref}
+          role="group"
+          aria-label={ariaLabel}
+          aria-busy={busy || undefined}
+          className={cn(KAESO_DASHBOARD_VARIANTS.surface.grid.classes, "busy-dim grid-cols-1", COLS[columns], wideColumns && COLS[wideColumns], className)}
+        >
+          {children}
+        </div>
       </div>
     </HeadingLevel.Provider>
   );

@@ -201,7 +201,7 @@ function Usage({ v }: { v: SharedView }) {
             };
           })}
         />
-        <DashboardCell className="lg:col-span-2" title={m.label()}>
+        <DashboardCell className="@dashboard-2:col-span-2" title={m.label()}>
           <CellInset>
             <Legend
               items={[
@@ -264,7 +264,7 @@ function Breakdown({ b, metric, money, wide }: { b: SharedBreakdown; metric: Met
     .slice(0, 10);
   const top = ranked[0]?.value ?? 0;
   return (
-    <DashboardCell className={wide ? "lg:col-span-2" : "lg:col-span-1"} title={BREAKDOWN_TITLE[b.by]?.() ?? b.by}>
+    <DashboardCell className={wide ? "@dashboard-2:col-span-2" : "@dashboard-2:col-span-1"} title={BREAKDOWN_TITLE[b.by]?.() ?? b.by}>
       <RankList
         aria-label={BREAKDOWN_TITLE[b.by]?.() ?? b.by}
         empty={t("kaeso.share.nothing", "Nothing in this period")}
@@ -323,7 +323,7 @@ function Budgets({ v }: { v: SharedView }) {
         return (
           <DashboardCell
             key={i}
-            className={rowAlone(i, v.limits.length) ? "lg:col-span-2" : "lg:col-span-1"}
+            className={rowAlone(i, v.limits.length) ? "@dashboard-2:col-span-2" : "@dashboard-2:col-span-1"}
             title={`${limitName(l)} · ${limitKindLabel(l.kind, l.measure)}`}
           >
             <CellInset>

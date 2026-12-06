@@ -389,6 +389,22 @@ describe("the organization overview", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/members`));
   });
 
+  it("spreads the glance over three columns by its own width, not the window's, and keeps a German title whole", async () => {
+    signedIn();
+    usage();
+    models(0);
+    around();
+    await renderApp(`/orgs/${ORG}`, { locale: "de" });
+    const glance = await screen.findByRole("group", { name: "Diese Organisation auf einen Blick" });
+    expect(glance.parentElement).toHaveClass("@container");
+    expect(glance).toHaveClass("grid-cols-1", "@dashboard-3:grid-cols-3");
+    expect((await screen.findByRole("heading", { name: /^Projekte/ })).closest("section")).toHaveClass("@dashboard-3:col-span-2");
+    const members = await screen.findByText("2 Mitglieder, 1 eingeladen");
+    expect(members).toHaveClass("wrap-break-word");
+    expect(members.className).not.toMatch(/truncate/);
+    for (const section of glance.querySelectorAll(":scope > section")) expect(section.className).not.toMatch(/(^|\s)(lg|xl):/);
+  });
+
   it("lists recent changes by who made them and opens one in the audit log", async () => {
     signedIn();
     usage();
