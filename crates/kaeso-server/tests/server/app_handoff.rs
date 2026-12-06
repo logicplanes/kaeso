@@ -469,16 +469,17 @@ async fn making_a_code_needs_a_full_console_session() {
     )
     .await
     .unwrap();
-    let guest_sso = app
-        .post("/auth/app-handoff", body.clone(), Some(&token))
-        .await;
-    assert_eq!(
-        guest_sso.status,
-        StatusCode::FORBIDDEN,
-        "{:?}",
-        guest_sso.body
-    );
-    assert_eq!(guest_sso.error_type(), "other_sign_in_required");
+    // A session from the SSO of an org that doesn't manage the account makes a code too: the
+    // app's session keeps that SSO organization, so it can do no more than the browser's.
+    let guest = self::pkce();
+    let guest_code = code(&app, &token, &guest).await;
+    let session = exchange(&app, &guest_code, &guest.verifier, None)
+        .await
+        .expect_status(StatusCode::OK)
+        .body["session"]
+        .clone();
+    assert_eq!(session["method"], "oidc");
+    assert_eq!(session["sso_org"], json!(owner.org_id));
 
     for (bad, param) in [
         (

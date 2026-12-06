@@ -16,7 +16,7 @@
           "auth"
         ],
         "summary": "Makes a one-time code that signs the Kaeso app for Mac in as this\nsession's user, for the challenge the app opened the browser with.",
-        "description": "The app opens `/sign-in/app` in the person's browser with a PKCE challenge; once they confirm there, the console calls this and hands the code to the app at `kaeso://sign-in`. The code works once, for 60 seconds, and only with the challenge's verifier. The app's session carries this session's sign-in: its method, second factor, SSO organization and sign-in time, and it ends no later than this one. With `recent`, this session must have signed in within the last 15 minutes (`recent_sign_in_required`). Each user may make 10 codes in 15 minutes.\n\n**Access:** a signed-in console session; one from the SSO of an org that doesn't manage the account gets `other_sign_in_required`.",
+        "description": "The app opens `/sign-in/app` in the person's browser with a PKCE challenge; once they confirm there, the console calls this and hands the code to the app at `kaeso://sign-in`. The code works once, for 60 seconds, and only with the challenge's verifier. The app's session carries this session's sign-in: its method, second factor, SSO organization and sign-in time, and it ends no later than this one. With `recent`, this session must have signed in within the last 15 minutes (`recent_sign_in_required`). Each user may make 10 codes in 15 minutes.\n\n**Access:** a signed-in console session; no right is needed. Agents can't use it.",
         "operationId": "postAuthAppHandoff",
         "requestBody": {
           "content": {
@@ -72,7 +72,7 @@
             "session": []
           }
         ],
-        "x-kaeso-access": "account"
+        "x-kaeso-access": "session"
       }
     },
     "/platform/v1/auth/app-handoff/exchange": {
