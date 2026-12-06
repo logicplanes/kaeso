@@ -1348,5 +1348,6 @@
   "How the axis counts: `elapsed` from the first start for spans of seconds or minutes, `clock` with the time of day for a run of hours.": "Wie die Achse zählt: `elapsed` ab dem ersten Start für Abschnitte von Sekunden oder Minuten, `clock` mit der Uhrzeit für einen Lauf über Stunden.",
   "The id of the row that narrows what follows; it draws filled and the other bars step back.": "Die ID der Zeile, die das Folgende eingrenzt; ihr Balken wird gefüllt gezeichnet, und die anderen treten zurück.",
   "Where the axis ends, when it should run past the last span.": "Wo die Achse endet, wenn sie über den letzten Abschnitt hinausreichen soll.",
-  "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.": "Filtert und sortiert die Einträge nach der Suche (Standard true); false zeigt sie so, wie sie übergeben werden, für eine Suche, die ihre Treffer selbst ordnet."
+  "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.": "Filtert und sortiert die Einträge nach der Suche (Standard true); false zeigt sie so, wie sie übergeben werden, für eine Suche, die ihre Treffer selbst ordnet.",
+  "Folds the list under its title, for the top of a page on a phone or tablet; it starts closed and marks no heading unless `active` names one.": "Klappt die Liste unter ihren Titel, für den Anfang einer Seite auf Telefon oder Tablet; sie beginnt geschlossen und markiert keine Überschrift, außer `active` nennt eine."
 }
