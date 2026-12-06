@@ -1,5 +1,5 @@
 import { createRef } from "react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 import { ToastCapsule, Toaster, toast } from "./toast.js";
 
@@ -50,6 +50,30 @@ describe("toast tones and promises", () => {
     });
     await act(async () => reject(new Error("offline")));
     expect((await screen.findAllByText("Failed: offline")).length).toBeGreaterThan(0);
+  });
+});
+
+describe("a toast's shape", () => {
+  it("stays a pill with its icon beside one line of words when an action makes it taller, and rounds off once the words wrap", async () => {
+    // jsdom lays nothing out: the surface is as tall as an action's button makes it, the words one line or two.
+    const heights = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this.classList.contains("k-toast-surface")) return 48;
+      return this.textContent?.includes("wraps") ? 40 : 20;
+    });
+    render(<Toaster timeout={0} />);
+    const surfaceOf = async (text: string) => (await screen.findAllByText(text)).map((el) => el.closest(".k-toast-surface")).find(Boolean)!;
+    act(() => {
+      toast.error("This demo is read-only.", { action: { label: "Try again", onClick: () => undefined } });
+    });
+    const line = await surfaceOf("This demo is read-only.");
+    expect(line).toHaveClass("rounded-pill");
+    expect(line).not.toHaveClass("rounded-toast");
+    act(() => {
+      toast.error("A message long enough that it wraps onto a second line.", { action: { label: "Try again", onClick: () => undefined } });
+    });
+    expect(await surfaceOf("A message long enough that it wraps onto a second line.")).toHaveClass("rounded-toast");
+    heights.mockRestore();
+    act(() => toast.dismiss());
   });
 });
 

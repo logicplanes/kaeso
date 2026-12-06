@@ -17,7 +17,7 @@ pub struct IfMatch(Option<Vec<Tag>>);
 fn malformed() -> ApiError {
     ApiError::invalid(
         "If-Match",
-        "`If-Match` must be an entity tag from `ETag`, such as \"3\".",
+        "`If-Match` must be an entity tag from `ETag`, such as “3”.",
     )
 }
 

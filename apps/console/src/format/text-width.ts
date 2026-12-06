@@ -3,6 +3,8 @@
 const CELL = { latin: 7.4, wide: 14 };
 const HEADER = { latin: 6.4, wide: 12 };
 const CELL_PADDING = 24;
+// Tabular figures all take the widest digit's advance, 9.1px at the cells' 14px: wider than the Latin average above.
+const TABULAR_DIGIT = 9.1;
 // DataTable keeps a sortable header's arrow (an xs icon, 14px) and its 4px gap in place while it's hidden, so the label
 // doesn't move.
 const SORT_ARROW = 18;
@@ -11,9 +13,14 @@ const isWide = (code: number) => (code >= 0x2e80 && code <= 0xa4cf) || (code >= 
 
 // Always this estimate, never a canvas: a canvas measures with whichever font is loaded, so a column sized before the web
 // font arrived changed width when the next render measured it with Inter, and every header beside it moved.
-function measure(text: string, { latin, wide }: typeof CELL): number {
+const isDigit = (code: number) => code >= 0x30 && code <= 0x39;
+
+function measure(text: string, { latin, wide }: typeof CELL, digit = latin): number {
   let width = 0;
-  for (const ch of text) width += isWide(ch.charCodeAt(0)) ? wide : latin;
+  for (const ch of text) {
+    const code = ch.charCodeAt(0);
+    width += isWide(code) ? wide : isDigit(code) ? digit : latin;
+  }
   return width;
 }
 
@@ -21,9 +28,9 @@ export const textWidth = (text: string): number => measure(text, CELL);
 
 const onGrid = (width: number) => Math.ceil(width / 8) * 8;
 
-export function cellWidth(texts: Iterable<string>, { min, max }: { min: number; max: number }): number {
+export function cellWidth(texts: Iterable<string>, { min, max, tabular = false }: { min: number; max: number; tabular?: boolean }): number {
   let widest = 0;
-  for (const text of texts) widest = Math.max(widest, textWidth(text));
+  for (const text of texts) widest = Math.max(widest, tabular ? measure(text, CELL, TABULAR_DIGIT) : textWidth(text));
   return Math.min(max, Math.max(min, onGrid(widest + CELL_PADDING)));
 }
 

@@ -541,7 +541,7 @@ const messages = (): Rule[] => [
   rule("errors.graceChoice", () => t("errors.graceChoice", "Choose a grace period of 0, 1, 24 or 168 hours.")),
   rule("errors.expiryPast", () => t("errors.expiryPast", "The expiry date must be in the future.")),
   rule("errors.keyMaxDays", (v) => t("errors.keyMaxDays", "Keys in this project may live at most {days} days.", v)),
-  rule("errors.keyNeverNotAllowed", (v) => t("errors.keyNeverNotAllowed", 'Keys in this project must expire within {days} days; "never" is not allowed.', v)),
+  rule("errors.keyNeverNotAllowed", (v) => t("errors.keyNeverNotAllowed", "Keys in this project must expire within {days} days; “never” is not allowed.", v)),
   rule("errors.networksTooMany", () => t("errors.networksTooMany", "`allowed_networks` takes at most 50 networks.")),
   rule("errors.networksForm", () => t("errors.networksForm", "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.")),
   rule("errors.networkOutsideOrg", (v) => t("errors.networkOutsideOrg", "`{network}` is outside the organization's allowed networks.", v)),
@@ -1199,7 +1199,7 @@ const messages = (): Rule[] => [
   rule("errors.logDeletionsWaiting", (v) => t("errors.logDeletionsWaiting", "{count} log deletions are still waiting; try again once they have run.", v), {
     count: "number",
   }),
-  rule("errors.ifMatchForm", () => t("errors.ifMatchForm", '`If-Match` must be an entity tag from `ETag`, such as "3".')),
+  rule("errors.ifMatchForm", () => t("errors.ifMatchForm", "`If-Match` must be an entity tag from `ETag`, such as “3”.")),
   rule("errors.updates.noUpdater", () => t("errors.updates.noUpdater", "The updater isn't installed; update this install by hand.")),
   rule("errors.updates.notNewest", () => t("errors.updates.notNewest", "A newer release is offered now; update to that one.")),
   rule("errors.updates.manualSteps", () => t("errors.updates.manualSteps", "This release needs steps by hand; follow the upgrade guide.")),

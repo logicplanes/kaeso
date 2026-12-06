@@ -79,6 +79,18 @@ describe("LimitsPage", () => {
     ]);
   });
 
+  it("cuts a limit's period and scope with an ellipsis when the row is short of room", async () => {
+    signedIn();
+    stubProject();
+    await renderApp(projectPath("limits"));
+    // Its words sit in a line as wide as the room, which can cut them with "…"; an inline box took its words' width and was
+    // clipped mid-letter ("All moc").
+    const words = await screen.findByText("Request rate · Per minute · All models");
+    expect(words).toHaveClass("min-w-0", "truncate");
+    expect(words.parentElement).toHaveClass("flex", "min-w-0");
+    expect(words.parentElement).not.toHaveClass("inline-flex");
+  });
+
   it("notes the part of a budget's use that sources reported", async () => {
     signedIn();
     stubProject({ limits: [limit({ used: "12.5", observed: "4", amount: "50" }), limit({ id: "lim_none", observed: "0" })] });

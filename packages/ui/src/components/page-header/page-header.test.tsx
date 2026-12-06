@@ -62,6 +62,24 @@ describe("PageHeader on a phone", () => {
     expect(screen.getByRole("button", { name: "Exportieren" }).parentElement).toHaveClass("ml-auto", "shrink-0");
   });
 
+  it("keeps the title at the same height on a page with tabs and no actions as on one with actions", () => {
+    const tabs = (
+      <Tabs variant="pill" defaultValue="active">
+        <Tabs.List aria-label="Prompts">
+          <Tabs.Tab value="active">Active</Tabs.Tab>
+          <Tabs.Tab value="archived">Archived</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>
+    );
+    const { unmount } = render(<PageHeader title="Prompts" tabs={tabs} />);
+    const bare = screen.getByRole("heading", { level: 1 }).parentElement?.className;
+    unmount();
+    render(<PageHeader title="Prompts" tabs={tabs} actions={<button type="button">New prompt</button>} />);
+    // The title's row is as tall as the actions' 32px buttons whether or not they are there.
+    expect(bare).toContain("max-sm:min-h-32");
+    expect(screen.getByRole("heading", { level: 1 }).parentElement).toHaveClass("max-sm:min-h-32");
+  });
+
   it("keeps a back button on the title's line when a long title sends the actions under it", () => {
     render(
       <PageHeader

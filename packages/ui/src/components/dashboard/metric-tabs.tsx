@@ -1,7 +1,8 @@
-import { forwardRef, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { forwardRef, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { useIndicator } from "../../hooks/use-indicator.js";
 import { cn } from "../../utils/cn.js";
 import { figures } from "../../utils/figures.js";
+import { observeResize } from "../../utils/observe-resize.js";
 import { Sparkline } from "../charts/sparkline.js";
 import { Skeleton } from "../skeleton/skeleton.js";
 import { Delta } from "../stat/delta.js";
@@ -20,6 +21,34 @@ export interface MetricTabItem {
 }
 
 const TAB_COLS: Record<number, string> = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" };
+
+// A note keeps its words together: beside the change when both fit, else whole on the second line ("vs. prior 30 days",
+// never "vs." left at the end of the first). Only a note longer than a line of its own runs on after the change.
+function Note({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [whole, setWhole] = useState(true);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const room = el?.parentElement;
+    if (!el || !room) return;
+    const fit = () => {
+      const { display, whiteSpace } = el.style;
+      el.style.display = "inline-block";
+      el.style.whiteSpace = "nowrap";
+      const width = el.scrollWidth;
+      el.style.display = display;
+      el.style.whiteSpace = whiteSpace;
+      setWhole(width <= room.clientWidth);
+    };
+    fit();
+    return observeResize([room], fit);
+  }, [children]);
+  return (
+    <span ref={ref} className={cn(whole && "inline-block max-w-full")}>
+      {children}
+    </span>
+  );
+}
 
 export const MetricTabs = forwardRef<
   HTMLDivElement,
@@ -142,7 +171,7 @@ export const MetricTabs = forwardRef<
                   ) : (
                     <>
                       {item.change && <Delta value={item.change.value} better={item.change.better ?? "up"} className="mr-6" />}
-                      {item.detail && <span>{item.detail}</span>}
+                      {item.detail && <Note>{item.detail}</Note>}
                     </>
                   )}
                 </span>

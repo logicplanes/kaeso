@@ -223,7 +223,7 @@ const ASCII_BESIDE_HAN = new RegExp(`[${HAN}][,;:?!()]|[,;:?!(][${HAN}]`);
 export function styleProblems(locale, key, english, translated) {
   const text = visible(translated);
   const problems = [];
-  if (translated === english && !key.endsWith("Example") && !SAME_AS_ENGLISH.has(key)) {
+  if (locale !== "en" && translated === english && !key.endsWith("Example") && !SAME_AS_ENGLISH.has(key)) {
     const words = text.match(/[A-Za-z]+/g) ?? [];
     const kept = locale === "de" ? words.length <= 1 : words.every((w) => w === "Kaeso" || /^[A-Z]{2,}$/.test(w));
     if (!kept) problems.push("is still the English");
@@ -241,6 +241,8 @@ export function check({ write = false } = {}) {
   problems.push(...catalogPlan(scanned).problems);
   const byArea = new Map(AREAS.map((a) => [a, new Map()]));
   for (const [key, { english }] of keys) byArea.get(key.split(".")[0]).set(key, english);
+  for (const [key, { english }] of keys)
+    for (const problem of styleProblems("en", key, english, english)) problems.push(`"${key}" ${problem} (${JSON.stringify(english)})`);
   for (const area of AREAS) {
     const path = join(LOCALES, "en", `${area}.json`);
     const want = json(sorted(byArea.get(area)));

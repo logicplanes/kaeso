@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { TimelineBucket, UsageRow } from "~/api/generated/types";
 import { atFixtureTime } from "~/test/clock";
 import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, whoAmI, withRights, without } from "~/test/fixtures";
@@ -727,6 +727,21 @@ describe("the analytics views", () => {
         .getAllByRole("button")
         .map((b) => b.textContent),
     ).toEqual([expect.stringContaining("proj_b"), expect.stringContaining("proj_a"), expect.stringContaining("Checkout assistant")]);
+  });
+
+  it("names the change column in German with a word its column holds whole", async () => {
+    // As wide as a desktop table, so every column shows.
+    const width = 1200;
+    const box = { width, height: 0, top: 0, left: 0, right: width, bottom: 0, x: 0, y: 0, toJSON: () => ({}) };
+    const wide = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(box);
+    signedIn();
+    usage(ORG_USAGE, { project: [orgRow(PROJECT, { requests: 30 })] }, { project: [orgRow(PROJECT, { requests: 20 })] });
+    await renderApp(`/orgs/${ORG}/analytics/projects?${PERIOD}`, { locale: "de" });
+    const table = await screen.findByRole("grid", { name: "Projekte im Zeitraum" });
+    // „Änderung“ took 57px of the 54px its 96px column leaves a sortable header, so it showed as „Änderu…“.
+    expect(await within(table).findByRole("columnheader", { name: /^Trend/ })).toBeInTheDocument();
+    expect(within(table).queryByText("Änderung")).not.toBeInTheDocument();
+    wide.mockRestore();
   });
 
   it("opens the request logs for a key from a project's keys", async () => {

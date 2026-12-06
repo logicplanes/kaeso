@@ -8,6 +8,12 @@ describe("the console's catalogs", () => {
     expect(check().problems).toEqual([]);
   });
 
+  it("refuse straight quotes in English, as in every other language", () => {
+    expect(styleProblems("en", "a.b", 'You appear as "Deleted user"', 'You appear as "Deleted user"')).toEqual(["uses straight quotes; write “…”"]);
+    expect(styleProblems("en", "a.b", "You appear as “Deleted user”", "You appear as “Deleted user”")).toEqual([]);
+    expect(styleProblems("en", "a.b", 'Send `{"a": 1}`', 'Send `{"a": 1}`')).toEqual([]);
+  });
+
   it("refuse English left in a translation, informal German, 你 and ASCII punctuation in Chinese", () => {
     expect(styleProblems("de", "keys.create", "Create key", "Create key")).toEqual(["is still the English"]);
     expect(styleProblems("zh-CN", "common.cancel", "Cancel", "Cancel")).toEqual(["is still the English"]);

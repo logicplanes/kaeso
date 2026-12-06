@@ -264,7 +264,7 @@ function DeleteAccountDialog({ email, open, onOpenChange }: { email: string; ope
       onOpenChange={onOpenChange}
       tone="danger"
       title={t("account.deleteConfirm", "Delete your account?")}
-      description={t("account.deleteConfirmHint", 'Your keys are archived and you appear as "Deleted user" in history.')}
+      description={t("account.deleteConfirmHint", "Your keys are archived and you appear as “Deleted user” in history.")}
       confirmLabel={t("account.deleteAccount", "Delete account")}
       confirmText={email}
       loading={remove.isPending}

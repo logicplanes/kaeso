@@ -386,7 +386,7 @@ function UserBody({ userId, onClose }: { userId: string; onClose: () => void }) 
           <SettingsGroup>
             <SettingsRow
               title={t("instance.deleteUser", "Delete user")}
-              description={t("instance.deleteUserHint", 'Removes their name and email; history shows "Deleted user".')}
+              description={t("instance.deleteUserHint", "Removes their name and email; history shows “Deleted user”.")}
               control={
                 <Button
                   size="sm"

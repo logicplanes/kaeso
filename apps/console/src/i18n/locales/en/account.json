@@ -112,7 +112,7 @@
   "account.customizeAgentHint": "Nothing changes until you save the rights.",
   "account.deleteAccount": "Delete account",
   "account.deleteConfirm": "Delete your account?",
-  "account.deleteConfirmHint": "Your keys are archived and you appear as \"Deleted user\" in history.",
+  "account.deleteConfirmHint": "Your keys are archived and you appear as “Deleted user” in history.",
   "account.deleteHint": "You leave every organization; this can't be undone.",
   "account.deleteYourAccount": "Delete your account",
   "account.delivery.daily": "Daily",

@@ -106,14 +106,17 @@ const CLOSE =
   "relative inline-flex size-24 shrink-0 cursor-pointer items-center justify-center rounded-pill text-toast-fg-secondary transition-control tap-target hover:bg-toast-action hover:text-toast-fg focus-ring focus-on-toast";
 const padEnd = (action: boolean, close: boolean) => (close ? "pr-10" : action ? "pr-6" : "pr-16");
 
+// Whether the words wrap, read from the words: an action's button makes a one-line toast 48px tall, and it stays a pill
+// with its icon beside the line.
 function useMultiline(title: ReactNode, description: ReactNode) {
   const ref = useRef<HTMLDivElement>(null);
+  const text = useRef<HTMLSpanElement>(null);
   const [multi, setMulti] = useState(false);
   useLayoutEffect(() => {
-    const el = ref.current;
-    if (el) setMulti(el.offsetHeight > (parseFloat(getComputedStyle(el).minHeight) || 0) + 2);
+    const el = text.current;
+    if (el) setMulti(el.offsetHeight > (parseFloat(getComputedStyle(el).lineHeight) || 20) * 1.5);
   }, [title, description]);
-  return [ref, multi] as const;
+  return [ref, text, multi] as const;
 }
 
 export interface ToastCapsuleProps {
@@ -129,7 +132,7 @@ export const ToastCapsule = forwardRef<HTMLDivElement, ToastCapsuleProps>(functi
   { tone = "neutral", title, description, action, closable, "data-force": force },
   ref,
 ) {
-  const [surface, multi] = useMultiline(title, description);
+  const [surface, text, multi] = useMultiline(title, description);
   const t = useUiText();
   return (
     <div ref={ref} role="status" className="k-toast-static relative w-max" {...(tone === "error" || action ? { "data-stays": "" } : {})}>
@@ -138,7 +141,7 @@ export const ToastCapsule = forwardRef<HTMLDivElement, ToastCapsuleProps>(functi
         className={cn(SURFACE, multi ? "rounded-toast" : "rounded-pill", tone === "neutral" ? "pl-16" : "pl-14", padEnd(!!action, !!closable))}
       >
         <ToneIcon tone={tone} multi={multi} />
-        <span className="min-w-0 text-pretty wrap-break-word">
+        <span ref={text} className="min-w-0 text-pretty wrap-break-word">
           {title}
           {description && <span className="font-regular text-toast-fg-secondary"> {description}</span>}
         </span>
@@ -164,7 +167,7 @@ function ToastItem({ item, index, limit, onFrontWidth }: { item: ManagedToast; i
   const t = useUiText();
   const tone = ((item.type as Tone) ?? "neutral") as Tone;
   const reserve = (item.data as ToastData | undefined)?.reserve;
-  const [ref, multi] = useMultiline(item.title, item.description);
+  const [ref, text, multi] = useMultiline(item.title, item.description);
   const stays = item.timeout === 0 && tone !== "loading";
   useLayoutEffect(() => {
     const el = ref.current;
@@ -194,7 +197,7 @@ function ToastItem({ item, index, limit, onFrontWidth }: { item: ManagedToast; i
       >
         <div className="k-toast-content flex min-w-0 items-center gap-10">
           <ToneIcon tone={tone} multi={multi} />
-          <span className="min-w-0 text-pretty wrap-break-word">
+          <span ref={text} className="min-w-0 text-pretty wrap-break-word">
             {reserve ? (
               <SwapText reserve={reserve} align="start">
                 <BaseToast.Title render={<span />} />

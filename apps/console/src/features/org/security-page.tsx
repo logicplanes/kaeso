@@ -766,7 +766,7 @@ function KeyPolicy({ org, days }: { org: string; days: number | null }) {
     <Section
       spacing="settings"
       title={t("org.keyLifetime.title", "Maximum key lifetime")}
-      description={t("org.keyLifetime.description", 'Existing keys keep their expiry; new keys lose the "Never" option.')}
+      description={t("org.keyLifetime.description", "Existing keys keep their expiry; new keys lose the “Never” option.")}
     >
       <SettingsGroup>
         <SettingsRow

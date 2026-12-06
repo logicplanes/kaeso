@@ -52,7 +52,7 @@ describe("model lines", () => {
     on("POST", LINES, line({ line: "gpt-mini-latest", model: "gpt-5.4-mini", policy: "delay", delay_days: 3 }));
     const { user } = await renderApp(projectPath("models?add=true"));
     const dialog = await screen.findByRole("dialog", { name: /Add models/ });
-    await user.click(await within(dialog).findByRole("button", { name: /Add a .* model line/ }));
+    await user.click(await within(dialog).findByRole("button", { name: "Add a model line from OpenAI" }));
     expect(await screen.findByText("gpt-mini-latest")).toBeInTheDocument();
     expect(screen.getByText("In the catalogue")).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "When KPMR moves the line" }));
@@ -78,7 +78,7 @@ describe("model lines", () => {
     on("POST", LINES, () => new Promise(() => undefined));
     const { user } = await renderApp(projectPath("models?add=true"));
     const dialog = await screen.findByRole("dialog", { name: /Add models/ });
-    await user.click(await within(dialog).findByRole("button", { name: /Add a .* model line/ }));
+    await user.click(await within(dialog).findByRole("button", { name: /Add a model line from / }));
     const buttons = await screen.findAllByRole("button", { name: "Add line" });
     expect(buttons).toHaveLength(2);
     const [mini, nano] = buttons as [HTMLElement, HTMLElement];
@@ -92,7 +92,7 @@ describe("model lines", () => {
     on("GET", `${LINES}/offered`, { data: [] });
     const { user } = await renderApp(projectPath("models?add=true"));
     const dialog = await screen.findByRole("dialog", { name: /Add models/ });
-    await user.click(await within(dialog).findByRole("button", { name: /Add a .* model line/ }));
+    await user.click(await within(dialog).findByRole("button", { name: /Add a model line from / }));
     expect(await screen.findByText(/has no model lines/)).toBeInTheDocument();
   });
 

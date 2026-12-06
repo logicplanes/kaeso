@@ -35,6 +35,7 @@
 @custom-variant dragging (&[data-dragging], &[data-force~="dragging"]);
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
+@custom-variant subtitle-sliver (@container subtitle (width < 4rem));
 @custom-variant ghost-start {
   @variant @max-settings-row {
     [data-row-control] > &.material-ghost:first-child,
@@ -603,6 +604,11 @@
 
 @utility data-mark {
   forced-color-adjust: none;
+}
+
+/* A list row's subtitle beside its title: a container, so what it shows can follow the room it gets. */
+@utility subtitle-room {
+  container: subtitle / inline-size;
 }
 
 @utility forced-line {

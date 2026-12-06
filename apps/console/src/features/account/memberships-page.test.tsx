@@ -36,6 +36,17 @@ describe("memberships", () => {
     expect(within(contoso).getByText("You belong to none of its projects.")).toBeInTheDocument();
   });
 
+  it("pictures each project in its own colour with its first letter, as the sidebar and the switcher do", async () => {
+    twoOrgs();
+    await renderApp(PATH);
+    const northwind = await screen.findByRole("group", { name: "Projects in Northwind Labs" });
+    const tile = (name: RegExp) => within(northwind).getByRole("link", { name }).querySelector<HTMLElement>("[aria-hidden]");
+    await waitFor(() => expect(tile(/Checkout assistant/)?.style.backgroundColor).toMatch(/^var\(--k-swatch-\d+\)$/));
+    expect(tile(/Checkout assistant/)).toHaveTextContent(/^C$/);
+    expect(tile(/Support triage/)?.style.backgroundColor).toMatch(/^var\(--k-swatch-\d+\)$/);
+    expect(tile(/Support triage/)?.style.backgroundColor).not.toBe(tile(/Checkout assistant/)?.style.backgroundColor);
+  });
+
   it("marks an organization scheduled for deletion and offers no leaving", async () => {
     twoOrgs({
       org_state: "scheduled_for_deletion",

@@ -55,6 +55,25 @@ describe("MetricTabs", () => {
   });
 });
 
+describe("MetricTabs' notes", () => {
+  it("keep a note whole on the second line when it doesn't fit beside the change, and let only a note longer than a line run on", () => {
+    // jsdom lays nothing out: each tab has 141px for its change and note, a note is as wide as its letters.
+    const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return (this.textContent?.length ?? 0) * 6.5;
+    });
+    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(141);
+    const notes = [
+      { id: "requests", label: "Requests", value: "59,415", change: { value: 0.17 }, detail: "vs. prior 30 days" },
+      { id: "tokens", label: "Tokens", value: "137.1M", change: { value: 0.44 }, detail: "compared with the thirty days before these" },
+    ];
+    render(<MetricTabs aria-label="Metric to chart" items={notes} value="requests" onValueChange={() => {}} />);
+    expect(screen.getByText("vs. prior 30 days")).toHaveClass("inline-block");
+    expect(screen.getByText("compared with the thirty days before these")).not.toHaveClass("inline-block");
+    widths.mockRestore();
+    room.mockRestore();
+  });
+});
+
 describe("MetricTabs, stacked", () => {
   const trend = [
     {

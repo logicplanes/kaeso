@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Avatar, Button, DialogScope, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, SettingsGroup, SettingsRow, Section, Switch, Text } from "@logicplanes/kaeso-ui";
 import { toast } from "~/shell/toast";
 import { api, data } from "~/api/client";
 import type { MyMembership } from "~/api/generated/types";
@@ -8,6 +8,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { membershipsQuery, useMemberships } from "~/auth/session";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { projectPath } from "~/shell/pages";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 
@@ -54,7 +55,7 @@ export function MembershipsPage() {
                   key={p.id}
                   title={
                     <span className="flex items-center gap-8">
-                      <Avatar name={p.name} {...(p.avatar_url ? { src: p.avatar_url } : {})} kind="org" size={20} decorative />
+                      <ProjectPicture org={m.org_id} project={p} />
                       {p.name}
                     </span>
                   }
