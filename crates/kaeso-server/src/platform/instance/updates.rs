@@ -189,7 +189,7 @@ pub struct UpdateSettingsView {
     pub check: bool,
     #[doc = "Which releases are offered."]
     pub channel: UpdateChannel,
-    #[doc = "Always `automatic`: the gateway installs new releases by itself in the update window."]
+    #[doc = "Always `automatic`; `next_auto_update_at` says whether new releases install by themselves here."]
     pub mode: UpdateMode,
     #[doc = "When the update window opens."]
     pub schedule: UpdateScheduleView,
@@ -458,7 +458,7 @@ pub struct UpdateSchedule {
 pub struct UpdateSettingsChange {
     #[doc = "Which releases are offered."]
     pub channel: Option<UpdateChannel>,
-    #[doc = "Only `automatic`, how updates always install; `manual` is refused."]
+    #[doc = "Only `automatic`, the one mode left; `manual` is refused."]
     pub mode: Option<RequestedUpdateMode>,
     #[doc = "When the update window opens."]
     pub schedule: Option<UpdateSchedule>,
@@ -500,7 +500,7 @@ fn window_audit(window: &Window) -> serde_json::Value {
     patch,
     path = "/instance/updates/settings",
     summary = "Changes which releases the gateway offers and the update window it installs them in.",
-    description = "Updates always install by themselves, so changing `channel` or `schedule` also needs `instance.updates.apply` and a recent sign-in.",
+    description = "`channel` and `schedule` decide what installs by itself and when, so changing them also needs `instance.updates.apply` and a recent sign-in.",
     tag = "instance",
     request_body = UpdateSettingsChange,
     responses((status = 200, body = UpdatesView))
