@@ -29,7 +29,7 @@ Kaeso measures it against the token's issue time `iat`, on the provider's clock,
 
 Some providers can't confirm a recent sign-in: they leave `auth_time` out, or ignore `max_age=0` and answer with an earlier sign-in of their own. OpenID Connect requires a fresh sign-in and `auth_time` once `max_age` is sent, but Kaeso can't tell a provider that ignores this apart until a confirmation fails. So the console offers single sign-on to confirm only when the account has no other way: no password, no sign-in link and no link to set a password.
 
-Kaeso refuses a confirmation without a fresh sign-in with `cannot_confirm`, and notes on the connection that the provider can't confirm. The console then stops offering it, and the organization's **Security** page shows **Recent sign-in**. For an account whose organization requires single sign-on ([managed accounts](#managed-accounts)), nothing else confirms, so it can't take actions that need a recent sign-in. Kaeso forgets the note when the issuer or client id changes; other sign-ins note nothing, since without `max_age` a provider may reuse its sign-in.
+Kaeso refuses a confirmation without a fresh sign-in with `cannot_confirm`, and notes on the connection that the provider can't confirm. The console then stops offering it, and the organization's **Security** page shows **Recent sign-in**. For an account whose organization requires single sign-on ([managed accounts](single-sign-on-accounts.md#managed-accounts)), nothing else confirms, so it can't take actions that need a recent sign-in. Kaeso forgets the note when the issuer or client id changes; other sign-ins note nothing, since without `max_age` a provider may reuse its sign-in.
 
 ## The Kaeso app for Mac
 
@@ -63,61 +63,7 @@ Nothing needs turning on: the app asks `GET /platform/v1/auth/methods` and signs
 
 ## Who signs in through single sign-on
 
-- Only addresses at the connection's verified email domains ([verify your email domains](../console/single-sign-on.md#verify-your-email-domains)). One organization on an install verifies each domain.
-- Over OpenID Connect, only addresses the provider marks as verified with `email_verified`. For a provider that never sends the claim, a connection can turn off **Require verified addresses**; an address marked unverified is still refused.
-- Someone new to Kaeso joins the organization with an invitation to their address, or with the connection's role for people without one. Without either, they get no access. Kaeso creates their account even where the [account creation setting](../console/instance-administration.md#change-install-settings) allows no sign-ups, because the organization's provider vouches for them.
-- Kaeso links each account to its identity at the provider: the issuer and subject, or over SAML the entity id and name id. Later sign-ins follow that link, not the email address.
-- An existing account signs in through single sign-on only where it is a member, and only once its owner links it. The owner links it from **Account** › **Security** after signing in another way ([link single sign-on](../console/account.md#link-single-sign-on)). To accept an invitation, the account signs in another way first.
-- An address at another domain, such as a public mail provider's, can't sign in through the organization's provider, not even with an invitation.
-
-What a sign-in through a provider opens depends on whether its organization manages the account ([managed accounts](#managed-accounts)).
-
-A connection can't list a public mail provider's domain, such as `gmail.com`: every address there would sign in through one organization's provider.
-
-## Managed accounts
-
-An organization with single sign-on manages the accounts at its verified email domains. Kaeso works this out from the account's address on every request, so a new address, a domain that loses its verification or a removed connection changes it at once. One organization verifies each domain, so at most one organization manages an account. The organization's other members are guests: they belong to it, but their address is at another domain.
-
-A managed account's sign-in through its organization's provider is a full sign-in, as when a work account belongs to one company. It opens every organization the person belongs to, each with its own requirements, and changes to the account. A sign-in through the provider of an organization that doesn't manage the account opens only that organization. That happens when the address is at another domain, such as after it changed, or when the domain is no longer verified.
-
-| | Managed account, through its organization's provider | Through another organization's provider | Password or sign-in link |
-| --- | --- | --- | --- |
-| Organizations | Every one the person belongs to | Only the provider's organization | Every one, except one that manages the account and requires single sign-on |
-| An organization's two-factor requirement | Met by the provider | Met in the provider's organization | Needs a code |
-| Account changes | Allowed, with a recent sign-in | Need a password or a sign-in link | Allowed, with a recent sign-in |
-| Instance administration | Only through the organization chosen for instance admins | Needs a password or a sign-in link | Allowed for instance admins |
-
-The provider owns a managed account's address. `POST me/email` refuses it with `Your organization manages this address; change it at its identity provider.`, and a link to confirm an earlier change no longer works.
-
-When a sign-in through the provider brings another address at one of the organization's verified domains, Kaeso changes the account's address to it. Kaeso can do this because the issuer and subject link the account, not the address. The organization's audit log records the change as `user.email_change`. Sign-in and password reset links sent to the earlier address stop working.
-
-Kaeso never takes an address that another account holds, and the provider of an organization that doesn't manage the account never changes it.
-
-**Account** › **Profile** shows **Managed by** and the organization's name, and an organization's **Members** page marks guests ([after signing in through single sign-on](../console/account.md#after-signing-in-through-single-sign-on)).
-
-The organization's identity provider can also add and remove the accounts it manages through SCIM, so a leaver's membership and keys end when the provider deactivates them. SCIM never touches a guest ([SCIM provisioning](../api/scim.md)).
-
-An organization can also set the role and project memberships of the accounts it manages from its provider's groups, at each sign-in through it ([roles and projects from your provider's groups](../console/single-sign-on.md#roles-and-projects-from-your-providers-groups)). Guests never sign in through it, so rules never change them.
-
-### Require single sign-on
-
-With **Require single sign-on** on, the accounts an organization manages sign in only through its provider, anywhere on the install. The sign-in page offers them the provider alone. Kaeso refuses a password, a sign-in link, a sign-up or an invitation without an account with `Your organization requires single sign-on; continue with its identity provider.`
-
-Turning the requirement on ends their sessions from a password or a sign-in link, and the agents and portal clients approved in them, except the session that turns it on. Verifying another domain while it is on does the same.
-
-Guests keep their own sign-in and open the organization with it, under its two-factor requirement. A sign-in link from the server still signs a managed account in ([get back in](#get-back-in)).
-
-### Instance admins
-
-No organization's identity provider administers the instance by default, so an organization's provider admin can't make themselves the instance's admin. To let one, choose the organization under **Instance** › **General** › **Single sign-on for instance admins** ([change install settings](../console/instance-administration.md#change-install-settings)). An instance admin's sign-in through that organization's provider then administers the instance, while the organization manages their account.
-
-Choosing it needs an instance admin's recent sign-in with a password or a sign-in link, never one through single sign-on. The instance's audit log records the choice as `instance.admin_sso_update`. You can choose only an organization with a connection. If it later loses its connection, the setting has no effect, and **General** says so.
-
-When no instance admin can sign in that way, an operator chooses the organization on the server instead, by its id. The same rules and the same audit entry apply, and `none` chooses none:
-
-```bash
-docker compose exec gateway kaeso-gateway instance admin-sso org_…
-```
+Only addresses at an organization's verified email domains sign in through its identity provider, and the organization manages those accounts. Their sign-in through its provider opens every organization they belong to, the provider owns their address, and the organization can require single sign-on. [Single sign-on accounts](single-sign-on-accounts.md) has the rules, what each way of signing in opens, and how instance admins sign in through single sign-on.
 
 ## Run without passwords or sign-in links
 
@@ -138,7 +84,7 @@ services:
 
 The sign-in page still asks for the email address first and offers the provider of its organization. An address at no organization's verified domain has no way in, and the page says so.
 
-A sign-in through single sign-on administers the instance only once an instance admin chooses the organization for it ([instance admins](#instance-admins)). Until then, sign in for instance administration with a [one-time sign-in link](#get-back-in) from the server.
+A sign-in through single sign-on administers the instance only once an instance admin chooses the organization for it ([instance admins](single-sign-on-accounts.md#instance-admins)). Until then, sign in for instance administration with a [one-time sign-in link](#get-back-in) from the server.
 
 > [!IMPORTANT]
 > Leave **Require single sign-on** off until the connection works. On an install without passwords it adds nothing. It also closes the organization to every session of the accounts it manages that didn't come from its provider, including one from an operator's sign-in link.
@@ -160,5 +106,6 @@ The link signs in a managed account even while its organization requires single 
 
 ## Next steps
 
+- [Single sign-on accounts](single-sign-on-accounts.md): See who signs in through an organization's provider, and which accounts it manages.
 - [Instance administration](../console/instance-administration.md): Manage users, organizations and the instance's settings.
 - [Troubleshooting](troubleshooting.md): Fix common problems with an install.

@@ -1,7 +1,7 @@
 ---
 title: Fehlerbehebung
 description: Finden Sie die Meldung oder das Symptom, das Sie auf einer Installation sehen, und beheben Sie es.
-order: 14
+order: 15
 ---
 
 Suchen Sie die Meldung oder das Symptom, das Sie sehen, und folgen Sie der Lösung. Die meisten Probleme zeigen sich im Protokoll des Gateways, das die beteiligte Einstellung, Anfrage oder den Dienst nennt:

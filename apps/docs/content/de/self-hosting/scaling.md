@@ -1,7 +1,7 @@
 ---
 title: Mehrere Gateways
 description: Betreiben Sie mehr als ein Gateway hinter Caddy oder einem Load Balancer und wissen Sie, was sie teilen.
-order: 15
+order: 16
 ---
 
 Ein Gateway bedient Tausende Verbindungen. Reicht eines nicht, oder soll eines weiter bedienen, während ein anderes neu startet, betreiben Sie mehrere. Sie teilen alles, wovon eine Anfrage abhängt, jedes Gateway kann also jede Anfrage beantworten.

@@ -2,7 +2,7 @@
 title: Installation absichern
 description: Schützen Sie Hauptschlüssel, Anmeldung, Netzwerk und Anfrageinhalte einer Installation, die Sie betreiben, Punkt für Punkt.
 nav: Sicherheit
-order: 12
+order: 13
 ---
 
 Betreiben Sie Kaeso so, dass nur die Personen und Apps es erreichen, die Sie wählen, seine Secrets verschlüsselt bleiben und Sie sehen, was sich geändert hat. Jeder Abschnitt ist ein Punkt zum Prüfen, mit der Seite, die die Einzelheiten hat.

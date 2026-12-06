@@ -2,7 +2,7 @@
 title: Secure your install
 description: Keep the master keys, sign-in, the network and request content of an install you run safe, one check at a time.
 nav: Security
-order: 12
+order: 13
 ---
 
 Run Kaeso so that only the people and apps you choose reach it, its secrets stay encrypted, and you can see what changed. Each section is one thing to check, with the page that has the details.

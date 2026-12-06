@@ -1,7 +1,7 @@
 ---
 title: Troubleshooting
 description: Find the message or symptom you see on an install, and fix it.
-order: 14
+order: 15
 ---
 
 Find the message or the symptom you see, then follow its fix. Most problems show in the gateway's log, which names the setting, the request or the service involved:

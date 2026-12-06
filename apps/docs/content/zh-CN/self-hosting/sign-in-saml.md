@@ -2,7 +2,7 @@
 title: SAML 单点登录
 nav: SAML
 description: 通过 SAML 2.0 连接组织的身份提供商，附 Okta、Microsoft Entra ID 和 Google Workspace 的设置步骤。
-order: 9
+order: 10
 ---
 
 组织的单点登录连接使用 OpenID Connect 或 SAML 2.0。本页介绍 SAML 特有的内容。登录之后的一切对两者都相同：已验证的邮箱域名、新成员的角色、组规则、**要求单点登录**、SCIM 和受管理的账户（[登录和单点登录](sign-in.md)）。

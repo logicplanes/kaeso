@@ -2,7 +2,7 @@
 title: SAML single sign-on
 nav: SAML
 description: Connect an organization's identity provider over SAML 2.0, with steps for Okta, Microsoft Entra ID and Google Workspace.
-order: 9
+order: 10
 ---
 
 An organization's single sign-on connection speaks OpenID Connect or SAML 2.0. This page covers what is particular to SAML. Everything after the sign-in works the same for both: verified email domains, the role for new members, group rules, **Require single sign-on**, SCIM and managed accounts ([sign-in and single sign-on](sign-in.md)).

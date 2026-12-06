@@ -2,7 +2,7 @@
 title: Backups und Hauptschlüssel
 description: Sichern Sie Datenbanken und Hauptschlüssel, stellen Sie sie wieder her und rotieren Sie den Hauptschlüssel.
 nav: Backups
-order: 11
+order: 12
 ---
 
 Sichern Sie drei Dinge, bei ausgeschalteten Anfrageprotokollen zwei, und bewahren Sie die Hauptschlüssel getrennt von den Datenbank-Backups auf:
