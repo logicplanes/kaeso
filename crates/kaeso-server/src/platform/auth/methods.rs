@@ -38,6 +38,10 @@ pub struct SignInMethodsView {
     #[doc = "The install is a read-only demo: `auth/demo` signs anyone in as its demo\n\
         user, and every change is refused."]
     pub demo: bool,
+    #[doc = "The install signs the Kaeso app for Mac in through the person's browser\n\
+        (`auth/app-handoff`), where passkeys and SSO work. `false` on a read-only\n\
+        demo, which signs the app in by itself."]
+    pub app_handoff: bool,
     #[doc = "The operator's legal pages, which the page links (`legal.*`)."]
     pub legal: LegalLinksView,
 }
@@ -105,6 +109,7 @@ pub struct MethodsRequest {
 
 fn install(state: &AppState, sign_up: bool, set_up: bool) -> SignInMethodsView {
     let a = &state.config.auth;
+    let demo = a.demo_user().is_some();
     SignInMethodsView {
         password: a.password,
         magic_link: a.magic_link,
@@ -112,7 +117,8 @@ fn install(state: &AppState, sign_up: bool, set_up: bool) -> SignInMethodsView {
         sign_up,
         provider: None,
         set_up,
-        demo: a.demo_user().is_some(),
+        demo,
+        app_handoff: !demo,
         legal: LegalLinksView::of(state),
     }
 }

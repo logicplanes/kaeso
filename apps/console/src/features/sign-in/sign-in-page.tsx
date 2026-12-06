@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Button, Input } from "@logicplanes/kaeso-ui";
+import { Button, Input, Link, Text } from "@logicplanes/kaeso-ui";
 import { PublicPage } from "~/shell/public-page";
 import { toast } from "~/shell/toast";
 import { toastApiError } from "~/api/toast-error";
@@ -20,6 +20,7 @@ import {
 import { usePageTitle } from "~/shell/title";
 import { handResetAddress } from "~/features/public/reset-address";
 import { safeNext } from "~/auth/next";
+import { continueInBrowser, signsInThroughBrowser } from "~/auth/app-sign-in";
 import { t } from "~/i18n";
 import { disabledUntil } from "~/shell/disabled-until";
 import type { Busy } from "./sign-in-steps";
@@ -67,6 +68,9 @@ export function SignInPage({
   const [code, setCode] = useState("");
   const [step, setStep] = useState<Step>({ kind: "email" });
   const [busy, setBusy] = useState<Busy | null>(null);
+  const inApp = signsInThroughBrowser(page) && !page?.demo;
+  const [passwordInApp, setPasswordInApp] = useState(false);
+  const toBrowser = () => continueInBrowser(next);
   const passwordFailed = useRef(false);
   useEffect(() => {
     if (busy || !passwordFailed.current) return;
@@ -119,7 +123,7 @@ export function SignInPage({
   const withEmail = () =>
     run("continue", async () => {
       const [methods] = await Promise.all([signInMethodsFor(address), loadSteps()]);
-      if (onlySso(methods) && methods.provider?.auto_redirect) await toProvider(address);
+      if (!inApp && onlySso(methods) && methods.provider?.auto_redirect) await toProvider(address);
       else setStep({ kind: "methods", methods });
     });
   const withPassword = () =>
@@ -202,6 +206,7 @@ export function SignInPage({
         onSignUp={() => void withSignUp()}
         onOtherEmail={otherEmail}
         onForgotPassword={() => (handResetAddress(address), void navigate({ to: "/auth/password-reset" }))}
+        {...(inApp ? { onBrowser: toBrowser } : {})}
       />
     );
   }
@@ -215,6 +220,26 @@ export function SignInPage({
         <Button variant="primary" size="xl" fullWidth autoFocus loading={busy === "demo"} onClick={() => void enterDemo()}>
           {t("signIn.demo", "Explore the demo")}
         </Button>
+      </PublicPage>
+    );
+  }
+
+  if (inApp && !passwordInApp) {
+    return (
+      <PublicPage
+        title={t("signIn.title", "Sign in")}
+        description={t("signIn.inBrowserLead", "Sign in with your browser, where your passkeys, saved passwords and single sign-on work.")}
+      >
+        <Button variant="primary" size="xl" fullWidth autoFocus onClick={toBrowser}>
+          {t("signIn.continueInBrowser", "Continue in browser")}
+        </Button>
+        {page?.password && (
+          <Text variant="small" tone="secondary" className="text-center">
+            <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), setPasswordInApp(true))}>
+              {t("signIn.passwordInstead", "Sign in with a password instead")}
+            </Link>
+          </Text>
+        )}
       </PublicPage>
     );
   }
@@ -242,7 +267,15 @@ export function SignInPage({
           {t("common.continue", "Continue")}
         </Button>
       </form>
-      {SignUp && <SignUp />}
+      {inApp ? (
+        <Text variant="small" tone="secondary" className="text-center">
+          <Link href="#" variant="action" onClick={(e) => (e.preventDefault(), toBrowser())}>
+            {t("signIn.browserInstead", "Continue in browser instead")}
+          </Link>
+        </Text>
+      ) : (
+        SignUp && <SignUp />
+      )}
     </PublicPage>
   );
 }

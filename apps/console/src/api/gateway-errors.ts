@@ -141,6 +141,12 @@ const messages = (): Rule[] => [
   rule("errors.enterSecondFactor", () => t("errors.enterSecondFactor", "Enter a code from your authenticator app or a recovery code.")),
   rule("errors.emailCancelLinkInvalid", () => t("errors.emailCancelLinkInvalid", "This link is invalid, used or expired; the change may already be done.")),
   rule("errors.signInLinkInvalid", () => t("errors.signInLinkInvalid", "This sign-in link is invalid, used or expired; request a new one.")),
+  rule("errors.appSignInEnded", () => t("errors.appSignInEnded", "This sign-in has expired or was already used; start again from the app.")),
+  rule("errors.appSignInChallenge", () => t("errors.appSignInChallenge", "`code_challenge` must be 43 base64url characters.")),
+  rule("errors.tooManyAppSignIns", (v) => t("errors.tooManyAppSignIns", "Too many app sign-ins; try again in {wait}.", v), { wait: "wait" }),
+  rule("errors.appSignInOtherAccount", (v) =>
+    t("errors.appSignInOtherAccount", "Your browser is signed in to another account; sign in there as {name} and try again.", v),
+  ),
   rule("errors.resetLinkInvalid", () => t("errors.resetLinkInvalid", "This reset link is invalid, used or expired; request a new one.")),
   rule("errors.signupLinkInvalid", () => t("errors.signupLinkInvalid", "This signup link is invalid, used or expired; request a new one.")),
   rule("errors.confirmLinkInvalid", () => t("errors.confirmLinkInvalid", "This confirmation link is invalid, used or expired.")),

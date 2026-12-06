@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Dialog, OTPInput, Input, Text } from "@logicplanes/kaeso-ui";
+import { api } from "~/api/client";
+import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
 import { t } from "~/i18n";
+import { browserSignIn, desktopShell, onSignInCode } from "~/shell/desktop";
 import { disabledUntil } from "~/shell/disabled-until";
+import { signsInThroughBrowser } from "./app-sign-in";
 import { CONFIRMED_PATH, onConfirmed } from "./confirm-channel";
 import { settleRecentSignIn, signInAgainKind } from "./recent-sign-in-store";
 import { sessionQuery, useSession } from "./session";
@@ -14,6 +18,7 @@ import {
   emailPasswordLink,
   here,
   sendMagicLink,
+  signInMethodsQuery,
   signInWithPassword,
   signInWithTotp,
   type ConfirmSso,
@@ -26,7 +31,9 @@ type Step =
   | { kind: "choose" }
   | ({ kind: "totp"; recovery: boolean; failures: number } & TotpChallenge)
   | { kind: "link-sent"; message: string }
-  | { kind: "sso-waiting"; provider: ConfirmSso };
+  | { kind: "sso-waiting"; provider: ConfirmSso }
+  | { kind: "browser-waiting" }
+  | { kind: "browser-failed"; message: string };
 type Way = "password" | "sso" | "link" | "set-password" | "none";
 
 export function confirmChoices(
@@ -58,13 +65,21 @@ export default function RecentSignInDialog() {
   const session = useSession();
   const queryClient = useQueryClient();
   const confirm = useQuery(confirmWaysQuery());
+  const [shell] = useState(() => !!desktopShell());
+  const methods = useQuery({ ...signInMethodsQuery, enabled: shell });
+  // In the app, single sign-on and passkeys work only in the person's browser, and an emailed link opens there too.
+  const inApp = signsInThroughBrowser(methods.data);
+  const [passwordInApp, setPasswordInApp] = useState(false);
   const [step, setStep] = useState<Step>({ kind: "choose" });
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const email = session.user.email ?? "";
-  const loading = confirm.isPending;
-  const ways = confirmChoices(confirm.data, { withoutSso, ssoOrg: session.session.sso_org });
+  const loading = confirm.isPending || (shell && methods.isPending);
+  const choices = confirmChoices(confirm.data, { withoutSso: withoutSso || inApp, ssoOrg: session.session.sso_org });
+  const ways = inApp ? { ...choices, primary: choices.primary === "password" ? choices.primary : ("none" as const), link: false } : choices;
+  const viaBrowser = inApp && !passwordInApp;
+  const choosing = step.kind === "choose" && !viaBrowser;
 
   const finish = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: sessionQuery.queryKey });
@@ -146,6 +161,30 @@ export default function RecentSignInDialog() {
       });
     });
 
+  const toBrowser = () => {
+    browserSignIn({ recent: true });
+    setStep({ kind: "browser-waiting" });
+  };
+  const handBack = useEffectEvent(async (handed: { code: string; verifier: string }) => {
+    if (running.current) return;
+    running.current = true;
+    setBusy(true);
+    try {
+      await api.POST("/platform/v1/auth/app-handoff/exchange", { body: { code: handed.code, code_verifier: handed.verifier } });
+      await finish();
+    } catch (e) {
+      setStep({ kind: "browser-failed", message: isApiError(e) ? e.message : t("common.unreachable", "Can't reach the gateway; try again.") });
+    } finally {
+      running.current = false;
+      setBusy(false);
+    }
+  });
+  const waitingForBrowser = step.kind === "browser-waiting";
+  useEffect(() => {
+    if (!waitingForBrowser) return;
+    return onSignInCode((handed) => void handBack(handed));
+  }, [waitingForBrowser]);
+
   const cancel = () => settleRecentSignIn(false);
   const first = ways.sso[0];
   const others = ways.primary === "sso" ? ways.sso.slice(1) : ways.sso;
@@ -159,7 +198,7 @@ export default function RecentSignInDialog() {
         <Dialog.Close>
           <Button>{t("common.cancel", "Cancel")}</Button>
         </Dialog.Close>
-        {step.kind === "choose" && (loading || ways.primary === "password") && (
+        {choosing && (loading || ways.primary === "password") && (
           <Button
             variant="primary"
             loading={busy || loading}
@@ -169,19 +208,24 @@ export default function RecentSignInDialog() {
             {t("auth.recent.signIn", "Sign in")}
           </Button>
         )}
-        {step.kind === "choose" && !loading && ways.primary === "sso" && first && (
+        {choosing && !loading && ways.primary === "sso" && first && (
           <Button variant="primary" loading={busy} onClick={() => continueWithSso(first)}>
             {t("auth.recent.continueWith", "Continue with {provider}", { provider: providerName(first) })}
           </Button>
         )}
-        {step.kind === "choose" && !loading && ways.primary === "link" && (
+        {choosing && !loading && ways.primary === "link" && (
           <Button variant="primary" loading={busy} onClick={emailLink}>
             {t("auth.recent.emailLink", "Email me a sign-in link")}
           </Button>
         )}
-        {step.kind === "choose" && !loading && ways.primary === "set-password" && (
+        {choosing && !loading && ways.primary === "set-password" && (
           <Button variant="primary" loading={busy} onClick={emailPassword}>
             {t("auth.recent.emailPassword", "Email me a link to set a password")}
+          </Button>
+        )}
+        {((step.kind === "choose" && viaBrowser) || step.kind === "browser-failed") && (
+          <Button variant="primary" onClick={toBrowser}>
+            {step.kind === "browser-failed" ? t("common.tryAgain", "Try again") : t("auth.recent.continueInBrowser", "Continue in browser")}
           </Button>
         )}
         {step.kind === "totp" && (
@@ -218,7 +262,7 @@ export default function RecentSignInDialog() {
           : t("auth.recent.description", "This action needs a sign-in from the last 15 minutes.")
       }
       onSubmit={
-        step.kind === "choose" && !loading && ways.primary === "password" && password
+        choosing && !loading && ways.primary === "password" && password
           ? submitPassword
           : step.kind === "totp" && (step.recovery ? code.trim() : code.length === 6)
             ? () => submitCode(step)
@@ -227,8 +271,20 @@ export default function RecentSignInDialog() {
       footer={footer}
     >
       <div className="flex flex-col gap-16">
-        {step.kind === "choose" && loading && <Text tone="secondary">{t("auth.recent.checking", "Checking how you can sign in…")}</Text>}
-        {step.kind === "choose" && confirm.isError && (
+        {choosing && loading && <Text tone="secondary">{t("auth.recent.checking", "Checking how you can sign in…")}</Text>}
+        {step.kind === "choose" && viaBrowser && (
+          <>
+            <Text tone="secondary">
+              {t("auth.recent.browserHint", "Confirm it's you in your browser, where your passkeys and single sign-on work; this page stays as it is.")}
+            </Text>
+            {confirm.data?.password && (
+              <Button variant="link" className="self-start" onClick={() => setPasswordInApp(true)}>
+                {t("auth.recent.passwordInstead", "Use your password instead")}
+              </Button>
+            )}
+          </>
+        )}
+        {choosing && confirm.isError && (
           <>
             <Text tone="secondary">{t("auth.recent.checkFailed", "Kaeso couldn't check how you can sign in again.")}</Text>
             <Button variant="link" className="self-start" onClick={() => void confirm.refetch()}>
@@ -236,7 +292,7 @@ export default function RecentSignInDialog() {
             </Button>
           </>
         )}
-        {step.kind === "choose" && !loading && ways.primary === "password" && (
+        {choosing && !loading && ways.primary === "password" && (
           <Input
             type="password"
             label={t("auth.recent.password", "Password")}
@@ -246,7 +302,7 @@ export default function RecentSignInDialog() {
             autoFocus
           />
         )}
-        {step.kind === "choose" && !loading && ways.primary === "sso" && first && (
+        {choosing && !loading && ways.primary === "sso" && first && (
           <Text tone="secondary">
             {t("auth.recent.ssoHint", "Sign in again at {provider} as {email}, in a window that opens; this page stays as it is.", {
               provider: providerName(first),
@@ -254,16 +310,21 @@ export default function RecentSignInDialog() {
             })}
           </Text>
         )}
-        {step.kind === "choose" && !loading && ways.primary === "link" && (
+        {choosing && !loading && ways.primary === "link" && (
           <Text tone="secondary">{t("auth.recent.linkHint", "We send a sign-in link to {email}. Open it, then repeat the action.", { email })}</Text>
         )}
-        {step.kind === "choose" && !loading && ways.primary === "set-password" && (
+        {choosing && !loading && ways.primary === "set-password" && (
           <Text tone="secondary">{t("auth.recent.setPasswordHint", "Your account has no password yet. We send a link to {email} to set one.", { email })}</Text>
         )}
-        {step.kind === "choose" && !loading && !confirm.isError && ways.primary === "none" && (
+        {choosing && !loading && !confirm.isError && ways.primary === "none" && (
           <Text tone="secondary">{t("auth.recent.noWay", "No sign-in method this install offers works for your account; ask an instance admin.")}</Text>
         )}
-        {step.kind === "choose" && !loading && (others.length > 0 || (ways.primary !== "link" && ways.link)) && (
+        {choosing && !loading && inApp && (
+          <Button variant="link" className="self-start" disabled={busy} onClick={toBrowser}>
+            {t("auth.recent.browserInstead", "Continue in browser instead")}
+          </Button>
+        )}
+        {choosing && !loading && (others.length > 0 || (ways.primary !== "link" && ways.link)) && (
           <div className="flex flex-col items-start gap-4">
             {others.map((p) => (
               <Button key={p.org_id} variant="link" disabled={busy} onClick={() => continueWithSso(p)}>
@@ -320,6 +381,15 @@ export default function RecentSignInDialog() {
           />
         )}
         {step.kind === "link-sent" && <Text tone="secondary">{step.message}</Text>}
+        {step.kind === "browser-waiting" && (
+          <>
+            <Text tone="secondary">{t("auth.recent.browserWaiting", "Confirm it's you in your browser; the action continues by itself.")}</Text>
+            <Button variant="link" className="self-start" disabled={busy} onClick={toBrowser}>
+              {t("auth.recent.openBrowserAgain", "Open the browser again")}
+            </Button>
+          </>
+        )}
+        {step.kind === "browser-failed" && <Text tone="secondary">{step.message}</Text>}
       </div>
     </Dialog>
   );

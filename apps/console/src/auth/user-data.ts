@@ -2,6 +2,7 @@ import { LAST_PLACE_KEY } from "~/shell/last";
 import { RECENT_KEY } from "~/shell/recent";
 import { forget } from "~/shell/session-memory";
 import { writeStored } from "~/storage";
+import { APP_RETURN_KEY, APP_SIGN_IN_KEY } from "./app-sign-in";
 
 export const INVITE_KEY = "kaeso:invite";
 export const AGENT_REQUEST_KEY = "kaeso:agent-request";
@@ -24,5 +25,7 @@ export function forgetUserData(): void {
   for (const key of [RECENT_KEY, LAST_PLACE_KEY, ...storedDrafts()]) writeStored(key, null);
   writeStored(INVITE_KEY, null, "session");
   writeStored(AGENT_REQUEST_KEY, null, "session");
+  writeStored(APP_SIGN_IN_KEY, null, "session");
+  writeStored(APP_RETURN_KEY, null, "session");
   forget(PLAYGROUND_CONVERSATION);
 }

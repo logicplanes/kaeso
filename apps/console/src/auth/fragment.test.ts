@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forgetFragment, takeFragment } from "./fragment";
+import { forgetFragment, takeFragment, takeFragments } from "./fragment";
 
 describe("a token in the address fragment", () => {
   it("is taken out of the address and kept for the page", () => {
@@ -16,6 +16,15 @@ describe("a token in the address fragment", () => {
     forgetFragment("pwr_1");
     expect(takeFragment("token")).toBeNull();
     forgetFragment(null);
+  });
+
+  it("comes out with the values beside it in one read", () => {
+    window.history.replaceState(null, "", "/sign-in/app-callback#code=hnd_1&verifier=v_1");
+    expect(takeFragments("code", "verifier")).toEqual({ code: "hnd_1", verifier: "v_1" });
+    expect(window.location.hash).toBe("");
+    expect(takeFragments("code", "verifier", "state")).toEqual({ code: "hnd_1", verifier: "v_1", state: null });
+    forgetFragment("hnd_1");
+    forgetFragment("v_1");
   });
 
   it("is missing on a page opened without one", () => {

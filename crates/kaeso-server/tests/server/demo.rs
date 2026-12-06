@@ -57,8 +57,14 @@ async fn a_visitor_signs_in_as_the_demo_user_with_one_request() {
     let (_s, app, owner, demo) = demo().await;
     let methods = demo.call(Method::GET, "/auth/methods", None, None).await;
     assert_eq!(methods.body["demo"], json!(true), "{:?}", methods.body);
+    assert_eq!(
+        methods.body["app_handoff"],
+        json!(false),
+        "the app signs in to a demo by itself"
+    );
     let elsewhere = app.call(Method::GET, "/auth/methods", None, None).await;
     assert_eq!(elsewhere.body["demo"], json!(false));
+    assert_eq!(elsewhere.body["app_handoff"], json!(true));
     let session_elsewhere = app.get("/auth/session", &owner.cookie).await;
     assert_eq!(session_elsewhere.body["demo"], json!(false));
 

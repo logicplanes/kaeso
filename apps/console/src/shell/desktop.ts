@@ -29,6 +29,26 @@ export function switchInstance() {
   desktopShell()?.post({ type: "switch-instance" });
 }
 
+export function browserSignIn(options: { recent?: boolean } = {}) {
+  desktopShell()?.post({ type: "browser-sign-in", ...(options.recent ? { recent: true } : {}) });
+}
+
+export interface SignInCode {
+  code: string;
+  verifier: string;
+}
+
+export function onSignInCode(handle: (handed: SignInCode) => void): () => void {
+  const listener = (event: Event) => {
+    const detail: unknown = event instanceof CustomEvent ? event.detail : null;
+    if (!detail || typeof detail !== "object") return;
+    const { type, code, verifier } = detail as Record<string, unknown>;
+    if (type === "sign-in-code" && typeof code === "string" && code && typeof verifier === "string" && verifier) handle({ code, verifier });
+  };
+  window.addEventListener(EVENT, listener);
+  return () => window.removeEventListener(EVENT, listener);
+}
+
 export function chooseSidebar(sidebar: string) {
   desktopShell()?.post({ type: "appearance", sidebar });
 }
