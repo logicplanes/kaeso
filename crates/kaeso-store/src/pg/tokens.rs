@@ -20,6 +20,7 @@ pub enum TokenKind {
     McpOAuth,
     SamlRequest,
     SamlAnswer,
+    AppHandoff,
 }
 
 impl TokenKind {
@@ -38,6 +39,7 @@ impl TokenKind {
             TokenKind::McpOAuth => "mcp_oauth",
             TokenKind::SamlRequest => "saml_request",
             TokenKind::SamlAnswer => "saml_answer",
+            TokenKind::AppHandoff => "app_handoff",
         }
     }
 }

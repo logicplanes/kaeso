@@ -4,6 +4,7 @@ mod accounts;
 mod agents;
 mod alias_routes;
 mod alias_spellings;
+mod app_handoff;
 mod audio;
 mod auth;
 mod authorization;

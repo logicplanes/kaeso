@@ -31,6 +31,34 @@ Manche Anbieter können keine kürzliche Anmeldung bestätigen: Sie lassen `auth
 
 Kaeso lehnt eine Bestätigung ohne frische Anmeldung mit `cannot_confirm` ab und vermerkt an der Verbindung, dass der Anbieter nicht bestätigen kann. Die Konsole bietet ihn dann nicht mehr an, und die Seite **Sicherheit** der Organisation zeigt **Kürzliche Anmeldung**. Für ein Konto, dessen Organisation Single Sign-on verlangt ([verwaltete Konten](#verwaltete-konten)), bestätigt sonst nichts; es kann Aktionen, die eine kürzliche Anmeldung verlangen, also nicht ausführen. Kaeso vergisst den Vermerk, wenn sich Issuer oder Client-ID ändern; andere Anmeldungen vermerken nichts, da ein Anbieter ohne `max_age` seine Anmeldung wiederverwenden darf.
 
+## Die Kaeso-App für den Mac
+
+Die Kaeso-App für den Mac meldet sich über den Standardbrowser der Person an, nicht in ihrem eigenen Fenster. Dort funktionieren Single Sign-on, die Passkeys des Identitätsanbieters, gespeicherte Passwörter und Passwortmanager wie im Web.
+
+Die App öffnet die Seite `/sign-in/app` der Installation mit einer PKCE-Challenge ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), `S256`). Ein abgemeldeter Browser meldet sich zuerst wie gewohnt an. Danach fragt die Seite, ob die App mit diesem Konto geöffnet werden soll.
+
+```mermaid
+sequenceDiagram
+  accTitle: Die Kaeso-App für den Mac anmelden
+  accDescr: Die App öffnet die Anmeldeseite der Installation im Browser mit einer PKCE-Challenge. Sobald die Person bestätigt, holt die Konsole beim Gateway einen einmaligen Code und übergibt ihn der App, die ihn mit ihrem Verifier gegen eine eigene Sitzung eintauscht.
+  participant App as Kaeso-App
+  participant Browser
+  participant Gateway
+  App->>Browser: /sign-in/app mit einer Challenge öffnen
+  Browser->>Gateway: Wie gewohnt anmelden
+  Browser->>Gateway: POST /platform/v1/auth/app-handoff
+  Gateway-->>Browser: Einmaliger Code
+  Browser->>App: kaeso://sign-in mit dem Code
+  App->>Gateway: POST /platform/v1/auth/app-handoff/exchange<br>Code und Verifier
+  Gateway-->>App: Eine eigene Sitzung der App
+```
+
+Der Code funktioniert einmal, innerhalb von 60 Sekunden, und nur mit dem Verifier, den die App behalten hat. Eine andere App, die den Link `kaeso://` abfängt, kann ihn also nicht nutzen. Ein falscher Verifier verbraucht den Code. Kaeso speichert nur einen Hash des Codes. Nur eine Konsolensitzung, die das Konto der Person öffnet, kann einen Code anfordern, und ein Konto erhält 10 Codes in 15 Minuten.
+
+Die Sitzung der App übernimmt die Anmeldung des Browsers: wie sich die Person angemeldet hat, ob Zwei-Faktor-Authentifizierung sie bestätigt hat, die Organisation, deren Identitätsanbieter sie angemeldet hat, und wann. Eine Organisation, die Single Sign-on verlangt, bleibt der App also offen. Die Sitzung der App endet spätestens mit der des Browsers, und **Sitzungen** listet sie neben der des Browsers ([andere Browser abmelden](../console/account.md#andere-browser-abmelden)). Meldet sich der Browser danach ab, bleibt die App angemeldet.
+
+Einzuschalten ist nichts: Die App fragt `GET /platform/v1/auth/methods` und meldet sich über den Browser an, wenn die Antwort `app_handoff: true` enthält. Eine schreibgeschützte Demo antwortet `false`, und ein älteres Gateway lässt das Feld weg. Dort meldet sich die App in ihrem eigenen Fenster an.
+
 ## Wer sich über Single Sign-on anmeldet
 
 - Nur Adressen unter den bestätigten E-Mail-Domains der Verbindung ([E-Mail-Domains bestätigen](../console/organizations-and-projects.md#e-mail-domains-bestätigen)). Jede Domain bestätigt auf einer Installation eine Organisation.

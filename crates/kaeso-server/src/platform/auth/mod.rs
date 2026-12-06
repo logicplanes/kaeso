@@ -1,3 +1,4 @@
+pub mod app_handoff;
 pub mod demo;
 pub mod invites;
 pub mod magic;
@@ -56,6 +57,8 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Session, routes!(session::list)))
         .routes(s.route(Access::Session, routes!(session::revoke)))
         .routes(s.route(Access::Session, routes!(session::revoke_all)))
+        .routes(s.route(Access::Account, routes!(app_handoff::create)))
+        .routes(s.route(Access::Public, routes!(app_handoff::exchange)))
 }
 
 #[derive(Debug, Serialize, ToSchema)]

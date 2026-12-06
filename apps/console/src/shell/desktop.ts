@@ -29,6 +29,10 @@ export function switchInstance() {
   desktopShell()?.post({ type: "switch-instance" });
 }
 
+export function browserSignIn() {
+  desktopShell()?.post({ type: "browser-sign-in" });
+}
+
 export function chooseSidebar(sidebar: string) {
   desktopShell()?.post({ type: "appearance", sidebar });
 }

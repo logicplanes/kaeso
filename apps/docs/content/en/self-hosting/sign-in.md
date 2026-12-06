@@ -31,6 +31,34 @@ Some providers can't confirm a recent sign-in: they leave `auth_time` out, or ig
 
 Kaeso refuses a confirmation without a fresh sign-in with `cannot_confirm`, and notes on the connection that the provider can't confirm. The console then stops offering it, and the organization's **Security** page shows **Recent sign-in**. For an account whose organization requires single sign-on ([managed accounts](#managed-accounts)), nothing else confirms, so it can't take actions that need a recent sign-in. Kaeso forgets the note when the issuer or client id changes; other sign-ins note nothing, since without `max_age` a provider may reuse its sign-in.
 
+## The Kaeso app for Mac
+
+The Kaeso app for Mac signs in through the person's default browser, not inside its own window. There, single sign-on, the identity provider's passkeys, saved passwords and password managers work as they do on the web.
+
+The app opens the install's `/sign-in/app` page with a PKCE challenge ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636), `S256`). A signed-out browser signs in first, the usual way. The page then asks whether to open the app as that account.
+
+```mermaid
+sequenceDiagram
+  accTitle: Signing in the Kaeso app for Mac
+  accDescr: The app opens the install's sign-in page in the browser with a PKCE challenge. Once the person confirms, the console asks the gateway for a one-time code and hands it to the app, which trades it with its verifier for a session of its own.
+  participant App as Kaeso app
+  participant Browser
+  participant Gateway
+  App->>Browser: Open /sign-in/app with a challenge
+  Browser->>Gateway: Sign in as usual
+  Browser->>Gateway: POST /platform/v1/auth/app-handoff
+  Gateway-->>Browser: One-time code
+  Browser->>App: kaeso://sign-in with the code
+  App->>Gateway: POST /platform/v1/auth/app-handoff/exchange<br>code and verifier
+  Gateway-->>App: A session of the app's own
+```
+
+The code works once, within 60 seconds, and only with the verifier the app kept, so another app that catches the `kaeso://` link can't use it. A wrong verifier uses the code up. Kaeso stores only a hash of the code. Only a console session that opens the person's account can ask for one, and an account gets 10 codes in 15 minutes.
+
+The app's session carries the browser's sign-in: how the person signed in, whether two-factor authentication confirmed it, the organization whose identity provider signed them in, and when. So an organization that requires single sign-on stays open to the app. The app's session ends no later than the browser's, and **Sessions** lists it beside the browser's ([sign out other browsers](../console/account.md#sign-out-other-browsers)). Signing out of the browser afterwards leaves the app signed in.
+
+Nothing needs turning on: the app asks `GET /platform/v1/auth/methods` and signs in through the browser when it answers `app_handoff: true`. A read-only demo answers `false`, and an older gateway leaves the field out. There, the app signs in inside its own window.
+
 ## Who signs in through single sign-on
 
 - Only addresses at the connection's verified email domains ([verify your email domains](../console/organizations-and-projects.md#verify-your-email-domains)). One organization on an install verifies each domain.
