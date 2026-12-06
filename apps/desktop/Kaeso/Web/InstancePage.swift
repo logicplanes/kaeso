@@ -19,6 +19,13 @@ final class PageStatus: ObservableObject {
         case ready
         case failed(PageProblem)
         case retrying(PageProblem)
+
+        var problem: PageProblem? {
+            switch self {
+            case .failed(let problem), .retrying(let problem): problem
+            case .loading, .ready: nil
+            }
+        }
     }
 
     @Published var phase: Phase = .loading
@@ -53,6 +60,8 @@ final class InstancePage: NSView {
     private let downloads = DownloadCoordinator()
     private let bridge = ScriptBridge()
     private var overlay: NSHostingView<PageOverlay>!
+    private var overlayShown: AnyCancellable?
+    private var overlayFade: Task<Void, Never>?
     private let methodsReader: AuthMethodsReader
     private var methods: Task<AuthMethods?, Never>?
 
@@ -88,6 +97,7 @@ final class InstancePage: NSView {
             self.delegate?.pageRequestsSwitch(self)
         }))
         overlay.translatesAutoresizingMaskIntoConstraints = false
+        overlay.isHidden = true
         addSubview(overlay)
         webTop = webView.topAnchor.constraint(equalTo: topAnchor)
         NSLayoutConstraint.activate([
@@ -102,6 +112,7 @@ final class InstancePage: NSView {
         ])
 
         bridge.receive = { [weak self] message in self?.handle(message) }
+        overlayShown = status.$phase.map(\.problem).removeDuplicates().sink { [weak self] problem in self?.showOverlay(problem != nil) }
         observations = [
             webView.observe(\.canGoBack) { [weak self] _, _ in MainActor.assumeIsolated { self?.changed() } },
             webView.observe(\.canGoForward) { [weak self] _, _ in MainActor.assumeIsolated { self?.changed() } },
@@ -215,6 +226,21 @@ final class InstancePage: NSView {
     }
 
     private func changed() { delegate?.pageDidChange(self) }
+
+    // A view above the web view, even one that lets clicks through, takes the pointer's hover, exits and cursor from WebKit, so the overlay is hidden whenever no problem shows, once the problem screen has faded out.
+    private func showOverlay(_ shown: Bool) {
+        overlayFade?.cancel()
+        if shown {
+            overlay.isHidden = false
+            return
+        }
+        guard !overlay.isHidden else { return }
+        overlayFade = Task { [weak self] in
+            try? await Task.sleep(for: PageOverlay.fade)
+            guard !Task.isCancelled else { return }
+            self?.overlay.isHidden = true
+        }
+    }
 
     func reveal() {
         guard !revealed else { return }

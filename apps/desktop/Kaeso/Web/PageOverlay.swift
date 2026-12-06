@@ -22,15 +22,12 @@ struct PageOverlay: View {
         // An ideal size of zero keeps the hosting view from asking the window to grow to the problem's natural height.
         .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, minHeight: 0, idealHeight: 0, maxHeight: .infinity)
         .allowsHitTesting(problem != nil)
-        .animation(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? nil : .easeOut(duration: 0.2), value: problem)
+        .animation(Self.fade == .zero ? nil : .easeOut(duration: 0.2), value: problem)
     }
 
-    private var problem: PageProblem? {
-        switch status.phase {
-        case .failed(let problem), .retrying(let problem): problem
-        case .loading, .ready: nil
-        }
-    }
+    static var fade: Duration { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? .zero : .milliseconds(200) }
+
+    private var problem: PageProblem? { status.phase.problem }
 }
 
 private struct ProblemView: View {

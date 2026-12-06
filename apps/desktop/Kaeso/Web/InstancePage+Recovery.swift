@@ -25,12 +25,7 @@ final class PageRecovery {
 }
 
 extension InstancePage {
-    var problem: PageProblem? {
-        switch status.phase {
-        case .failed(let problem), .retrying(let problem): problem
-        case .loading, .ready: nil
-        }
-    }
+    var problem: PageProblem? { status.phase.problem }
 
     var isRetrying: Bool {
         if case .retrying = status.phase { true } else { false }
