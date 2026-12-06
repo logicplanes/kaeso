@@ -8,6 +8,7 @@ export const docs = {
       counts: "Shows each group's count beside its caption; false leaves them out, for a site whose house style has no result counters.",
       defaultQuery: "Start with this query (documentation).",
       emptyText: 'Defaults to "No results for “claude”" (naming the query) in the provider\'s language.',
+      filter: "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.",
       groups: "The commands, in groups with a heading each.",
       hotkey: "Open with ⌘K / Ctrl+K anywhere (default true).",
       inline: "Render without a portal, for documentation and state matrices.",

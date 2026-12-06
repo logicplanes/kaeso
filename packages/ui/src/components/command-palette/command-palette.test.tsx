@@ -56,6 +56,57 @@ describe("CommandPalette", () => {
     expect(keys?.closest(".dialog-narrow\\:hidden")).toBeInstanceOf(HTMLElement);
   });
 
+  it("draws a result with a description on two lines: its label and hint, then the description, the searched words marked in both", () => {
+    render(
+      <CommandPalette
+        inline
+        query="rate limit"
+        filter={false}
+        groups={[
+          {
+            label: "On pages",
+            items: [
+              {
+                id: "rates",
+                label: "Rate limits",
+                hint: "Limits and budgets",
+                description: "A key's rate limit counts its requests per minute; generate a new key to reset it.",
+                highlight: ["rate", "limit"],
+              },
+              { id: "budgets", label: "Budgets" },
+            ],
+          },
+        ]}
+      />,
+    );
+    const option = screen.getByRole("option", { name: /^Rate.*Limits and budgets.*counts its requests/ });
+    expect(option).toHaveClass("py-8");
+    expect(option.parentElement).toHaveStyle({ height: "60px" });
+    const marked = [...option.querySelectorAll(".font-semibold")].map((m) => m.textContent);
+    expect(marked).toEqual(["Rate", "limit", "rate", "limit"]);
+    expect(screen.getByRole("option", { name: "Budgets" }).parentElement).toHaveStyle({ height: "40px" });
+  });
+
+  it("shows the items as given, in their order, when it doesn't filter: the caller ranks them", () => {
+    render(
+      <CommandPalette
+        inline
+        query="kaeso"
+        filter={false}
+        groups={[
+          {
+            label: "Pages",
+            items: [
+              { id: "b", label: "Second" },
+              { id: "a", label: "First" },
+            ],
+          },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Second", "First"]);
+  });
+
   it("moves with the arrows, wraps around, and runs the active command with Enter", async () => {
     const onSelect = vi.fn();
     render(<CommandPalette inline groups={groups(onSelect)} />);
