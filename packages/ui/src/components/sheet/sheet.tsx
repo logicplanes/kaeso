@@ -71,14 +71,15 @@ function Frame({ title, subtitle, actions, children, footer, inline, onOpenChang
       <div
         ref={headRef}
         data-sheet-header=""
-        className={cn("flex shrink-0 items-start gap-8 px-24 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
+        className={cn("flex shrink-0 flex-wrap items-start gap-x-8 gap-y-1 px-24 pt-20 pb-16 transition-control", scrolled && "hairline-b-strong")}
       >
-        <div className="flex min-w-0 flex-1 flex-col gap-4 pt-3 pe-4">
+        <div className="flex min-w-0 flex-1 flex-col pt-3 pe-4">
           <Title className="text-title font-semibold text-fg text-balance wrap-anywhere">{title}</Title>
-          {subtitle && <span className="mono text-small text-fg-secondary wrap-anywhere">{subtitle}</span>}
         </div>
         {actions && <div className="flex h-32 shrink-0 items-center gap-8">{actions}</div>}
         <span className="-me-8 flex h-32 shrink-0 items-center">{inline ? close : <BaseDialog.Close render={close} />}</span>
+        {/* Under the title and its actions alike, so an id on a phone keeps the header's whole width. */}
+        {subtitle && <span className="min-w-0 basis-full mono text-small text-fg-secondary wrap-break-word">{subtitle}</span>}
       </div>
       <div ref={ref} data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-24 pt-4 pb-24 scrollbar-quiet">
         <GutterContent>{children}</GutterContent>

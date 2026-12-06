@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Tabs } from "./tabs.js";
 import { InsetContent } from "../../utils/inset.js";
@@ -32,6 +32,27 @@ describe("Tabs with pills", () => {
   it("draws the focus ring inside the pill, so it never touches the next pill or gets cut by the scroller", () => {
     render(pills);
     for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveClass("focus-ring-inset");
+  });
+  it("scrolls the selected pill in whole when the row is cut, on a phone's narrow header, and again when another is chosen", async () => {
+    const shown: string[] = [];
+    const scroll = vi.fn(function (this: HTMLElement) {
+      shown.push(this.textContent ?? "");
+    });
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+    const user = userEvent.setup();
+    render(
+      <Tabs variant="pill" defaultValue="breakdown">
+        <Tabs.List aria-label="Analytics views">
+          <Tabs.Tab value="overview">Overview</Tabs.Tab>
+          <Tabs.Tab value="breakdown">Breakdown</Tabs.Tab>
+        </Tabs.List>
+      </Tabs>,
+    );
+    expect(shown).toEqual(["Breakdown"]);
+    expect(scroll).toHaveBeenCalledWith({ block: "nearest", inline: "nearest" });
+    await user.click(screen.getByRole("tab", { name: "Overview" }));
+    await waitFor(() => expect(shown.at(-1)).toBe("Overview"));
+    delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
   });
 });
 

@@ -450,6 +450,22 @@ describe("SelectionAction", () => {
 });
 
 describe("List figures", () => {
+  it("holds a row's icon and leading avatar on its title's line when the row has more than one, and centred when it has one", () => {
+    const rows = [
+      { id: "budget", title: "Spend budget", glyph: <svg data-testid="icon" />, meta: <span>$10 of $90</span>, date: "Resets 1 Jan" },
+      { id: "ada", title: "Ada Okafor", leading: <span data-testid="avatar" />, meta: <span>Admin</span> },
+    ];
+    const spy = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(360);
+    const { unmount } = render(<List aria-label="Limits" items={rows} />);
+    expect(screen.getByTestId("icon").parentElement).toHaveClass("self-start", "mt-2");
+    expect(screen.getByTestId("avatar").parentElement).toHaveClass("self-start");
+    unmount();
+    spy.mockReturnValue(1200);
+    render(<List aria-label="Limits" items={rows} />);
+    expect(screen.getByTestId("icon").parentElement).not.toHaveClass("self-start");
+    expect(screen.getByTestId("avatar").parentElement).not.toHaveClass("self-start");
+    spy.mockRestore();
+  });
   it("sets a date naming a version as written, beside dates in tabular figures, on wide and narrow rows", () => {
     const items = [
       { id: "a", title: "First", date: "Updated to 40.4.3-rc.1" },

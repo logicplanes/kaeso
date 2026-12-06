@@ -67,12 +67,21 @@ const List = forwardRef<HTMLDivElement, TabsListProps>(function TabsList({ class
       el.style.setProperty("--scroll-area-overflow-x-start", `${Math.max(0, Math.abs(el.scrollLeft))}px`);
       el.style.setProperty("--scroll-area-overflow-x-end", `${Math.max(0, end)}px`);
     };
+    // A selected tab past the cut edge scrolls in whole, its gutter beside it, rather than sitting half under the fade.
+    const reveal = () => el.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
     mark();
+    reveal();
     el.addEventListener("scroll", mark, { passive: true });
-    const stop = observeResize([el, ...el.children], mark);
+    const stop = observeResize([el, ...el.children], () => {
+      mark();
+      reveal();
+    });
+    const watch = new MutationObserver(reveal);
+    watch.observe(el, { subtree: true, attributes: true, attributeFilter: ["aria-selected"] });
     return () => {
       el.removeEventListener("scroll", mark);
       stop();
+      watch.disconnect();
     };
   }, []);
   return (
