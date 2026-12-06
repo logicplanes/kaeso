@@ -111,8 +111,24 @@ final class RelaunchTests: XCTestCase {
         let memory = PageMemory(defaults: suite.defaults)
         let id = UUID()
         memory.rememberRelaunch(at: URL(string: "https://northwind.example.com/requests")!, for: id)
+        memory.forget(UUID())
         memory.forget(id)
         XCTAssertNil(memory.takeRelaunch(for: id))
+
+        memory.rememberRelaunch(at: URL(string: "https://northwind.example.com/requests")!, for: id)
+        memory.forget(UUID())
+        XCTAssertEqual(memory.takeRelaunch(for: id)?.path(), "/requests", "removing another instance keeps it")
+    }
+
+    func testAPageSavedForARelaunchThatDidntComeNeverOpensLater() {
+        let memory = PageMemory(defaults: suite.defaults)
+        let northwind = UUID()
+        let contoso = UUID()
+        memory.rememberRelaunch(at: URL(string: "https://northwind.example.com/requests")!, for: northwind)
+        memory.rememberRelaunch(at: URL(string: "https://contoso.example.com/keys")!, for: contoso)
+        XCTAssertNil(memory.takeRelaunch(for: northwind), "only the page in front at the last try comes back")
+        memory.forgetRelaunch()
+        XCTAssertNil(memory.takeRelaunch(for: contoso))
     }
 
     func testTheAppComesBackShownInTheDockClosedOrHidden() {
@@ -129,18 +145,39 @@ final class RelaunchTests: XCTestCase {
 
     func testTheLookCountsOnlyForTheLaunchRightAfterTheUpdate() {
         let clock = SteppingClock()
-        Relaunch.remember(.closed, at: clock.now, in: suite.defaults)
+        func remember(_ look: RelaunchLook) -> Relaunch {
+            let note = Relaunch(look: look, at: clock.now, front: "com.example.editor")
+            Relaunch.remember(note, in: suite.defaults)
+            return note
+        }
+        let closed = remember(.closed)
         clock.advance(by: 30)
-        XCTAssertEqual(Relaunch.take(at: clock.now, from: suite.defaults), .closed)
-        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults), "once")
+        XCTAssertEqual(Relaunch.take(at: clock.now, idle: 45, from: suite.defaults), closed)
+        XCTAssertNil(Relaunch.take(at: clock.now, idle: 45, from: suite.defaults), "once")
 
-        Relaunch.remember(.hidden, at: clock.now, in: suite.defaults)
+        _ = remember(.hidden)
+        clock.advance(by: 30)
+        XCTAssertNil(Relaunch.take(at: clock.now, idle: 5, from: suite.defaults), "someone at the Mac since may have opened the app, and wants to see it")
+
+        _ = remember(.hidden)
         clock.advance(by: Relaunch.lasts + 1)
-        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults), "an update that never relaunched the app leaves nothing for a later launch")
+        XCTAssertNil(Relaunch.take(at: clock.now, idle: .infinity, from: suite.defaults), "an update that never relaunched the app leaves nothing for a later launch")
 
-        Relaunch.remember(.hidden, at: clock.now, in: suite.defaults)
-        XCTAssertNil(Relaunch.take(at: clock.now - 60, from: suite.defaults), "a clock set back doesn't count")
+        _ = remember(.hidden)
+        XCTAssertNil(Relaunch.take(at: clock.now - 60, idle: .infinity, from: suite.defaults), "a clock set back doesn't count")
         suite.defaults.set(Data("not json".utf8), forKey: "relaunch")
-        XCTAssertNil(Relaunch.take(at: clock.now, from: suite.defaults))
+        XCTAssertNil(Relaunch.take(at: clock.now, idle: .infinity, from: suite.defaults))
+
+        _ = remember(.minimized)
+        Relaunch.forget(in: suite.defaults)
+        XCTAssertNil(Relaunch.take(at: clock.now, idle: .infinity, from: suite.defaults), "coming back to the app forgets it")
+    }
+
+    func testTheKeyboardGoesBackOnlyWhileNobodyHasTouchedTheMacSinceTheLaunch() {
+        let launch = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        XCTAssertTrue(Relaunch.isUntouched(since: launch, at: launch + 2, idle: 200), "Sparkle put the app in front")
+        XCTAssertFalse(Relaunch.isUntouched(since: launch, at: launch + 20, idle: 3), "someone clicked the app and chose it")
+        XCTAssertFalse(Relaunch.isUntouched(since: launch, at: launch + Relaunch.lasts + 1, idle: .infinity))
+        XCTAssertFalse(Relaunch.isUntouched(since: launch, at: launch - 1, idle: .infinity))
     }
 }

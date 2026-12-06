@@ -19,21 +19,18 @@ struct QuietTime: Equatable, Sendable {
 final class QuietInstaller {
     struct Moment: Equatable, Sendable {
         var active: Bool
-        // Seconds since anyone pressed a key, moved the pointer or scrolled, in any app.
         var idle: TimeInterval
         var onScreen: Bool
     }
 
     var time = QuietTime()
-    // A page with a dialog open or text typed into it, or a download on its way, that a relaunch would lose.
     var isBusy: @MainActor () async -> Bool = { false }
-    // Saves what the app shows, so it comes back the same after the relaunch.
     var prepare: @MainActor () -> Void = {}
     private let now: () -> Date
     private let moment: @MainActor () -> Moment
     private var install: (() -> Void)?
     private var backgroundSince: Date?
-    private var checking = false
+    private var question = 0
     private var timer: Timer?
     private var observers: [NSObjectProtocol] = []
     private let interval: TimeInterval?
@@ -71,12 +68,14 @@ final class QuietInstaller {
         self.timer = timer
     }
 
-    // The install handler stays: when the app doesn't quit after all, the next quiet moment tries again.
+    // The install handler stays: when the app doesn't quit after all, the next quiet moment tries again. A page stuck in a
+    // script never answers, so every check asks again, and an answer that comes after a newer question counts for nothing.
     func tick() async {
-        guard let install, !checking, isQuiet else { return }
-        checking = true
-        defer { checking = false }
-        guard !(await isBusy()), isQuiet else { return }
+        guard let install, isQuiet else { return }
+        question += 1
+        let asked = question
+        let busy = await isBusy()
+        guard asked == question, !busy, isQuiet else { return }
         prepare()
         install()
     }

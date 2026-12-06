@@ -198,7 +198,6 @@ enum ShellScript {
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
 
-    // True while the page holds work a relaunch would lose: an open dialog, or text in the field that has the focus.
     static let busyCheck = """
     (() => {
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true;

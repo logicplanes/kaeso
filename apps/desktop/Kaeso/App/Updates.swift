@@ -29,8 +29,14 @@ struct UpdateFeed: Equatable {
     }
 }
 
-// Sparkle checks, downloads and installs by itself, and asks nothing: SUEnableAutomaticChecks and SUAutomaticallyUpdate
-// in Info.plist. A downloaded update installs when the app quits, or relaunches it at a quiet moment while it stays open.
+@MainActor
+protocol AutomaticUpdates: AnyObject {
+    var automaticallyChecksForUpdates: Bool { get set }
+    var automaticallyDownloadsUpdates: Bool { get set }
+}
+
+extension SPUUpdater: AutomaticUpdates {}
+
 @MainActor
 final class Updates: NSObject, SPUUpdaterDelegate {
     private(set) var controller: SPUStandardUpdaterController?
@@ -41,11 +47,16 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         super.init()
         guard UpdateFeed(info: info) != nil else { return }
         let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
-        // The app has no update setting any more, so an earlier answer to Sparkle's question no longer turns updates off.
-        controller.updater.automaticallyChecksForUpdates = true
-        controller.updater.automaticallyDownloadsUpdates = true
         self.controller = controller
-        if startingUpdater { controller.startUpdater() }
+        guard startingUpdater else { return }
+        Self.turnOn(controller.updater)
+        controller.startUpdater()
+    }
+
+    // Info.plist's keys are only defaults: an answer to an earlier version's question is stored, and would win.
+    static func turnOn(_ updater: AutomaticUpdates) {
+        updater.automaticallyChecksForUpdates = true
+        updater.automaticallyDownloadsUpdates = true
     }
 
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {

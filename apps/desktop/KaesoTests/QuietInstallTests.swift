@@ -9,6 +9,7 @@ final class QuietInstallTests: XCTestCase {
     private var moment = QuietInstaller.Moment(active: true, idle: 0, onScreen: true)
     private var busy = false
     private var events: [String] = []
+    private var unanswered: CheckedContinuation<Bool, Never>?
 
     private func installer() -> QuietInstaller {
         let installer = QuietInstaller(now: clock.reading, moment: { [unowned self] in moment }, center: center, every: nil)
@@ -134,6 +135,27 @@ final class QuietInstallTests: XCTestCase {
         }
         await installer.tick()
         XCTAssertEqual(events, [])
+    }
+
+    func testAPageThatNeverAnswersHoldsTheUpdateOnlyUntilTheNextCheck() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 10)
+        installer.isBusy = { [unowned self] in await withCheckedContinuation { unanswered = $0 } }
+        let stuck = Task { await installer.tick() }
+        while unanswered == nil { await Task.yield() }
+        XCTAssertEqual(events, [])
+
+        installer.isBusy = { false }
+        wait(minutes: 1)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+
+        unanswered?.resume(returning: false)
+        await stuck.value
+        XCTAssertEqual(events, ["prepare", "install"], "the late answer installs nothing twice")
     }
 
     func testAnAppThatDidntQuitTriesAgainAtTheNextQuietMoment() async {

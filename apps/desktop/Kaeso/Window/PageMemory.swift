@@ -31,19 +31,27 @@ final class PageMemory {
 
     func forget(_ id: UUID) {
         defaults.removeObject(forKey: Self.key(id))
-        defaults.removeObject(forKey: Self.relaunchKey(id))
+        if relaunchPage?[id.uuidString] != nil { forgetRelaunch() }
     }
 
-    private static func relaunchKey(_ id: UUID) -> String { "page.relaunch.\(id.uuidString)" }
+    private static let relaunchKey = "page.relaunch"
 
-    // The page an instance showed when an update relaunched the app; it opens there once, on the next launch.
+    private var relaunchPage: [String: String]? {
+        defaults.dictionary(forKey: Self.relaunchKey) as? [String: String]
+    }
+
+    // Only the page in front comes back, so a relaunch keeps one.
     func rememberRelaunch(at url: URL, for id: UUID) {
-        defaults.set(url.absoluteString, forKey: Self.relaunchKey(id))
+        defaults.set([id.uuidString: url.absoluteString], forKey: Self.relaunchKey)
     }
 
     func takeRelaunch(for id: UUID) -> URL? {
-        let url = defaults.string(forKey: Self.relaunchKey(id)).flatMap(URL.init(string:))
-        defaults.removeObject(forKey: Self.relaunchKey(id))
-        return url
+        guard let address = relaunchPage?[id.uuidString] else { return nil }
+        forgetRelaunch()
+        return URL(string: address)
+    }
+
+    func forgetRelaunch() {
+        defaults.removeObject(forKey: Self.relaunchKey)
     }
 }

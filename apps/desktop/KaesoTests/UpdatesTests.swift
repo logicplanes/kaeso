@@ -73,14 +73,15 @@ final class UpdatesTests: XCTestCase {
         XCTAssertNil(app.object(forInfoDictionaryKey: "SUScheduledCheckInterval"), "Sparkle looks once a day, its default")
     }
 
-    func testAnEarlierNoToSparklesQuestionNoLongerTurnsUpdatesOff() throws {
-        let defaults = UserDefaults.standard
-        let keys = ["SUEnableAutomaticChecks", "SUAutomaticallyUpdate"]
-        defer { keys.forEach(defaults.removeObject(forKey:)) }
-        for key in keys { defaults.set(false, forKey: key) }
-        let controller = try XCTUnwrap(Updates(info: ["SUPublicEDKey": key, "SUFeedURL": feed], startingUpdater: false).controller)
-        XCTAssertTrue(controller.updater.automaticallyChecksForUpdates)
-        XCTAssertTrue(controller.updater.automaticallyDownloadsUpdates)
+    func testAnEarlierNoToSparklesQuestionNoLongerTurnsUpdatesOff() {
+        final class Answered: AutomaticUpdates {
+            var automaticallyChecksForUpdates = false
+            var automaticallyDownloadsUpdates = false
+        }
+        let updater = Answered()
+        Updates.turnOn(updater)
+        XCTAssertTrue(updater.automaticallyChecksForUpdates)
+        XCTAssertTrue(updater.automaticallyDownloadsUpdates)
     }
 
     func testADownloadedUpdateWaitsForAQuietMomentInsteadOfAsking() throws {

@@ -124,7 +124,7 @@ Press ⌘, to open the page. The app keeps both on this Mac for every instance. 
 
 The app keeps itself up to date, without asking and with nothing to click. It looks for a new version once a day, downloads it in the background and installs it when you quit the app.
 
-When the app stays open, it installs the new version once it has been in the background for 10 minutes and nobody has used the Mac for a few minutes. It then opens again with the same instance, page and window. It waits while a page has a dialog open or text you typed, and while a download runs.
+When the app stays open, it installs the new version once it has been in the background for 10 minutes and nobody has used the Mac for a few minutes. It then opens again with the same instance, page and window, and the app you used last stays in front. It waits while a page has a dialog open or text you typed, and while a download runs.
 
 The app takes updates only from Kaeso's stable releases on GitHub, and only with Kaeso's signature. It never installs a pre-release.
 

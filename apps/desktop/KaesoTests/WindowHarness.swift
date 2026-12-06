@@ -23,7 +23,7 @@ final class WindowHarness {
 
     var window: NSWindow { controller.window! }
 
-    // A harness on another's suite is the same app launched again: the instances are those it saved.
+    // A suite another harness used stands for the same app launched again, so the instances it saved come back with it.
     init(style: SidebarStyle = .translucent, size: NSSize = NSSize(width: 1320, height: 860), names: [String] = ["Northwind", "Contoso", "Fabrikam"], suite: DefaultsSuite = DefaultsSuite()) {
         self.suite = suite
         let defaults = suite.defaults

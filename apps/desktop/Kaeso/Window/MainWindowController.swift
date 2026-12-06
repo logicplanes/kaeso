@@ -598,7 +598,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         memory.remember(snapshot, for: page.instance.id)
     }
 
-    // Before an update relaunches the app: the page in front opens again, and the frame is saved even mid-move.
     func prepareForRelaunch() {
         frameKeeper.save()
         if let page = currentPage, let url = page.webView.url, page.instance.owns(url) {
@@ -606,7 +605,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
-    // What a relaunch would lose: a sheet or alert, a download, or a page with a dialog open or text typed into it.
+    func forgetRelaunch() {
+        memory.forgetRelaunch()
+    }
+
     func isBusy() async -> Bool {
         if window?.attachedSheet != nil || NSApp.modalWindow != nil || DownloadProgress.shared.isDownloading { return true }
         for page in pages.values where await page.isBusy() { return true }
