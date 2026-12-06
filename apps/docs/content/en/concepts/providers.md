@@ -110,9 +110,9 @@ Every chat format reaches every chat model, but providers don't all offer the sa
 Some models are served by several providers: Groq, OpenRouter and Together AI all serve `openai/gpt-oss-120b`. When a project's catalogue has the same id from more than one provider, a request with the plain id gets 400 with a message that names them. Choose one of them in either of two ways:
 
 - **Name the provider.** Put its id in front, such as `groq/openai/gpt-oss-120b`. Kaeso splits the name at the first `/`, so the model id keeps its own.
-- **Create an alias.** An alias such as `gpt-oss` points at one provider's model. Apps send the alias, and you can point it at another provider later without changing the apps ([create an alias](../console/models-and-aliases.md#create-an-alias)).
+- **Create an alias.** An alias such as `gpt-oss` points at one provider's model. Apps send the alias, and you can point it at another provider later without changing the apps ([create an alias](../console/aliases.md#create-an-alias)).
 
-Kaeso sends each request to the one provider its model name leads to, and doesn't fall back to another provider when that one fails. [How a request names a model](../console/models-and-aliases.md#how-a-request-names-a-model) gives the order Kaeso reads names in, and shows why a name such as `openai/gpt-4o` can reach OpenAI rather than OpenRouter.
+Kaeso sends each request to the one provider its model name leads to, and doesn't fall back to another provider when that one fails. [How a request names a model](../console/aliases.md#how-a-request-names-a-model) gives the order Kaeso reads names in, and shows why a name such as `openai/gpt-4o` can reach OpenAI rather than OpenRouter.
 
 ## Providers of your own
 

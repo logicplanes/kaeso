@@ -54,10 +54,10 @@ kpmr.kaeso.app 上的服务商页面显示每个系列指向的模型、其历�
 
 ## 项目如何跟随系列
 
-项目可以像添加模型一样在**添加模型**中添加系列，应用以 `anthropic/claude-opus-latest` 调用它。项目可以选择如何跟随 KPMR 的移动：立即、先询问、延迟 1 到 30 天，或不跟随。系列永远不会移动到项目无法调用的模型（[模型系列](../console/models-and-aliases.md#模型系列)）。
+项目可以像添加模型一样在**添加模型**中添加系列，应用以 `anthropic/claude-opus-latest` 调用它。项目可以选择如何跟随 KPMR 的移动：立即、先询问、延迟 1 到 30 天，或不跟随。系列永远不会移动到项目无法调用的模型（[模型系列](../console/aliases.md#模型系列)）。
 
 ## 下一步
 
 - [模型生命周期](../concepts/model-lifecycle.md)：了解 Kaeso 如何提醒项目注意即将停用的模型，并把它们切换到替代模型。
-- [模型和别名](../console/models-and-aliases.md#模型系列)：为项目添加模型系列，并选择其跟随方式。
+- [模型和别名](../console/aliases.md#模型系列)：为项目添加模型系列，并选择其跟随方式。
 - [目录格式](catalogue.md#生命周期)：查阅生命周期和模型系列的字段。

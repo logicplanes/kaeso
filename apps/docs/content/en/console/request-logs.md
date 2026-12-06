@@ -1,7 +1,7 @@
 ---
 title: Request logs
 description: Find any request a project served, see what was sent and returned, export logs, and choose what is kept.
-order: 5
+order: 6
 ---
 
 Find any request a project served, see what it cost and why it failed, and export or delete logs. Kaeso logs every model request: the model, the provider, the status, tokens, cost, timing, the key and who sent it. With content logging on, it also keeps what the app sent and got back, and a request shows up a few seconds after it ends.

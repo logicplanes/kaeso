@@ -1,7 +1,7 @@
 ---
 title: Anfrageprotokolle
 description: Finden Sie jede Anfrage eines Projekts, sehen Sie Gesendetes und Erhaltenes, exportieren Sie Protokolle und wählen Sie, was bleibt.
-order: 5
+order: 6
 ---
 
 Finden Sie jede Anfrage, die ein Projekt bedient hat, sehen Sie, was sie gekostet hat und warum sie fehlgeschlagen ist, und exportieren oder löschen Sie Protokolle. Kaeso protokolliert jede Modellanfrage: das Modell, den Anbieter, den Status, Token, Kosten, Zeiten, den Schlüssel und wer sie gesendet hat. Mit eingeschalteter Inhaltsprotokollierung speichert es auch, was die App gesendet und zurückbekommen hat, und eine Anfrage erscheint wenige Sekunden nach ihrem Ende.

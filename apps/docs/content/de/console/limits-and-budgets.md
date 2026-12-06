@@ -1,7 +1,7 @@
 ---
 title: Limits und Budgets
 description: Begrenzen Sie Anfragen, Token und Ausgaben der Organisation, eines Projekts, eines Mitglieds oder eines Schlüssels.
-order: 4
+order: 5
 ---
 
 Begrenzen Sie, wie viele Anfragen und Token und wie viel Geld die Organisation, ein Projekt, ein Mitglied oder ein einzelner Schlüssel verbrauchen darf. Eine Anfrage muss jedes Limit bestehen, das für sie gilt: das ihres Schlüssels, ihres Inhabers, ihres Projekts und ihrer Organisation.

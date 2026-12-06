@@ -1,7 +1,7 @@
 ---
 title: 组织的 MCP 服务器
 description: 添加组织的 MCP 服务器，登录这些服务器，并审核它们变更的工具。
-order: 14
+order: 15
 ---
 
 **MCP 服务器**列出组织的项目可以从中获取工具的服务器。每一行显示服务器的地址、简称、Kaeso 的连接方式、工具以及使用它的项目。查看此页面需要 `mcp_servers.view`，更改需要 `mcp_servers.manage`（[MCP 门户](../concepts/mcp-portal.md)解释了各个部分）。

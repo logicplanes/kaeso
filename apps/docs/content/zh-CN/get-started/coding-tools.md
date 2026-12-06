@@ -142,7 +142,7 @@ model_catalog_json = "/home/you/.codex/kaeso-models.json"
 
 Grok Build 把每个请求都作为 Chat Completions 发送，Kaeso 会为模型的服务商转换它。
 
-Claude 和 Gemini 模型的名称（例如 `claude-opus-5-5`）会被 Grok Build 发给它自己的 Anthropic 和 Google 密钥，而不是您的基础 URL。请为这类模型创建[别名](../console/models-and-aliases.md#创建别名)，例如 `opus-5.5`，并添加该别名。Grok Build 以显示名称 `Opus 5.5` 发送该别名时，Kaeso 同样能找到它（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
+Claude 和 Gemini 模型的名称（例如 `claude-opus-5-5`）会被 Grok Build 发给它自己的 Anthropic 和 Google 密钥，而不是您的基础 URL。请为这类模型创建[别名](../console/aliases.md#创建别名)，例如 `opus-5.5`，并添加该别名。Grok Build 以显示名称 `Opus 5.5` 发送该别名时，Kaeso 同样能找到它（见[应用显示的名称](../console/aliases.md#应用显示的名称)）。
 
 ## 设置 Grok Build TUI
 

@@ -2,7 +2,7 @@
 title: Kaeso-App für den Mac
 nav: App für den Mac
 description: Nutzen Sie die Konsole in einem eigenen Mac-Fenster, wechseln Sie zwischen Ihren Kaeso-Installationen und melden Sie sich im Browser an.
-order: 21
+order: 22
 ---
 
 Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigener Seitenleiste, eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.

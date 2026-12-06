@@ -142,7 +142,7 @@ The Grok Build desktop app (formerly Cursor) calls Kaeso as an OpenAI endpoint, 
 
 Grok Build sends every request as Chat Completions, and Kaeso translates it for the model's provider.
 
-Grok Build sends the names of Claude and Gemini models, such as `claude-opus-5-5`, to its own Anthropic and Google keys instead of your base URL. Give such a model an [alias](../console/models-and-aliases.md#create-an-alias), such as `opus-5.5`, and add the alias. When Grok Build sends the alias as its display name, `Opus 5.5`, Kaeso finds it too ([names as apps show them](../console/models-and-aliases.md#names-as-apps-show-them)).
+Grok Build sends the names of Claude and Gemini models, such as `claude-opus-5-5`, to its own Anthropic and Google keys instead of your base URL. Give such a model an [alias](../console/aliases.md#create-an-alias), such as `opus-5.5`, and add the alias. When Grok Build sends the alias as its display name, `Opus 5.5`, Kaeso finds it too ([names as apps show them](../console/aliases.md#names-as-apps-show-them)).
 
 ## Set up the Grok Build TUI
 

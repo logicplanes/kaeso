@@ -54,10 +54,10 @@ A provider's page at kpmr.kaeso.app shows each line with the model it points at,
 
 ## How projects follow a line
 
-A project adds a line like a model, under **Add models**, and apps call it as `anthropic/claude-opus-latest`. The project chooses how it follows KPMR's moves: at once, after asking, after a delay of 1 to 30 days, or not at all. A line never moves to a model the project can't call ([model lines](../console/models-and-aliases.md#model-lines)).
+A project adds a line like a model, under **Add models**, and apps call it as `anthropic/claude-opus-latest`. The project chooses how it follows KPMR's moves: at once, after asking, after a delay of 1 to 30 days, or not at all. A line never moves to a model the project can't call ([model lines](../console/aliases.md#model-lines)).
 
 ## Next steps
 
 - [Model lifecycle](../concepts/model-lifecycle.md): See how Kaeso warns projects about retiring models and moves them to the replacement.
-- [Models and aliases](../console/models-and-aliases.md#model-lines): Add a model line to a project and choose how it follows.
+- [Models and aliases](../console/aliases.md#model-lines): Add a model line to a project and choose how it follows.
 - [Catalogue format](catalogue.md#lifecycle): Look up the lifecycle and line fields.

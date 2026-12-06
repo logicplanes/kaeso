@@ -110,9 +110,9 @@ Jedes Chat-Format erreicht jedes Chat-Modell, aber nicht jeder Anbieter bietet d
 Manche Modelle bieten mehrere Anbieter an: Groq, OpenRouter und Together AI bedienen alle `openai/gpt-oss-120b`. Hat der Katalog eines Projekts dieselbe ID von mehr als einem Anbieter, erhält eine Anfrage mit der bloßen ID 400 mit einer Meldung, die die Anbieter nennt. Wählen Sie dann auf eine von zwei Arten einen davon:
 
 - **Den Anbieter nennen.** Stellen Sie seine ID voran, etwa `groq/openai/gpt-oss-120b`. Kaeso trennt den Namen am ersten `/`, die Modell-ID behält also ihren eigenen.
-- **Einen Alias erstellen.** Ein Alias wie `gpt-oss` zeigt auf das Modell eines Anbieters. Apps senden den Alias, und Sie können ihn später auf einen anderen Anbieter richten, ohne die Apps zu ändern ([Alias erstellen](../console/models-and-aliases.md#alias-erstellen)).
+- **Einen Alias erstellen.** Ein Alias wie `gpt-oss` zeigt auf das Modell eines Anbieters. Apps senden den Alias, und Sie können ihn später auf einen anderen Anbieter richten, ohne die Apps zu ändern ([Alias erstellen](../console/aliases.md#alias-erstellen)).
 
-Kaeso sendet jede Anfrage an den einen Anbieter, zu dem ihr Modellname führt, und weicht nicht auf einen anderen aus, wenn dieser ausfällt. [Wie eine Anfrage ein Modell nennt](../console/models-and-aliases.md#wie-eine-anfrage-ein-modell-nennt) zeigt, in welcher Reihenfolge Kaeso Namen liest, und warum ein Name wie `openai/gpt-4o` OpenAI statt OpenRouter erreichen kann.
+Kaeso sendet jede Anfrage an den einen Anbieter, zu dem ihr Modellname führt, und weicht nicht auf einen anderen aus, wenn dieser ausfällt. [Wie eine Anfrage ein Modell nennt](../console/aliases.md#wie-eine-anfrage-ein-modell-nennt) zeigt, in welcher Reihenfolge Kaeso Namen liest, und warum ein Name wie `openai/gpt-4o` OpenAI statt OpenRouter erreichen kann.
 
 ## Eigene Anbieter
 
