@@ -1,0 +1,76 @@
+name: Kaeso
+options:
+  bundleIdPrefix: app.kaeso
+  deploymentTarget:
+    macOS: "14.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+  groupSortPosition: top
+packages:
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    # Pinned exactly: scripts/appcast.sh signs updates with sign_update from the same release.
+    exactVersion: 2.10.1
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    # Releases pass the repository's version and the CI run number; a local build without them says so in About.
+    KAESO_VERSION: "0.0"
+    KAESO_BUILD: "1"
+    MARKETING_VERSION: $(KAESO_VERSION)
+    CURRENT_PROJECT_VERSION: $(KAESO_BUILD)
+    # Only the Release workflow passes the updater's public key; without it the app never checks for updates.
+    KAESO_SPARKLE_PUBLIC_KEY: ""
+    KAESO_SPARKLE_FEED_URL: https://github.com/logicplanes/kaeso/releases/latest/download/appcast.xml
+    ENABLE_HARDENED_RUNTIME: YES
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    DEAD_CODE_STRIPPING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_STRICT_CONCURRENCY: complete
+targets:
+  Kaeso:
+    type: application
+    platform: macOS
+    sources:
+      - path: Kaeso
+        excludes:
+          - Resources/AppIcon.icon/**
+      - path: Kaeso/Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
+    dependencies:
+      - package: Sparkle
+    settings:
+      base:
+        PRODUCT_NAME: Kaeso
+        PRODUCT_BUNDLE_IDENTIFIER: app.kaeso.desktop
+        INFOPLIST_FILE: Kaeso/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Kaeso/Kaeso.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+  KaesoTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: KaesoTests
+    dependencies:
+      - target: Kaeso
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.kaeso.desktop.tests
+        GENERATE_INFOPLIST_FILE: YES
+        BUNDLE_LOADER: $(TEST_HOST)
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/Kaeso.app/Contents/MacOS/Kaeso
+schemes:
+  Kaeso:
+    build:
+      targets:
+        Kaeso: all
+        KaesoTests: [test]
+    test:
+      targets:
+        - KaesoTests
+      language: en

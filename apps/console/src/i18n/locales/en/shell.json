@@ -175,6 +175,7 @@
   "shell.shortcuts.title": "Keyboard shortcuts",
   "shell.sidebar": "Console",
   "shell.signOut": "Sign out",
+  "shell.switchInstance": "Switch",
   "shell.switchProject": "Switch project",
   "shell.unreachable.description": "The console reaches the gateway on this domain; check that it's running.",
   "shell.unreachable.title": "Kaeso isn't answering",

@@ -1,0 +1,203 @@
+import JavaScriptCore
+import XCTest
+@testable import Kaeso
+
+final class ShellScriptTests: XCTestCase {
+    private let appearance = ShellAppearance(sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"])
+    private let geometry = ShellGeometry(titlebar: 52, leading: 146)
+
+    private func object(_ json: String) throws -> [String: Any] {
+        try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+    }
+
+    func testAppearanceJSON() throws {
+        XCTAssertEqual(appearance.json, #"{"sidebar":"glass","transparency":0.50,"styles":["translucent","glass","solid"]}"#)
+        let parsed = try object(ShellAppearance(sidebar: "solid", transparency: 1 / 3, styles: []).json)
+        XCTAssertEqual(parsed["sidebar"] as? String, "solid")
+        XCTAssertEqual(parsed["transparency"] as? Double, 0.33)
+        XCTAssertEqual(parsed["styles"] as? [String], [])
+    }
+
+    func testAppearanceJSONWritesAPointWhateverTheLocale() throws {
+        let json = ShellAppearance(sidebar: "translucent", transparency: 0.125, styles: ["translucent"]).json
+        XCTAssertTrue(json.contains(#""transparency":0.13"#) || json.contains(#""transparency":0.12"#), json)
+        XCTAssertFalse(json.contains("0,1"))
+    }
+
+    func testGeometryJSONIsWholePoints() throws {
+        XCTAssertEqual(geometry.json, #"{"titlebar":52,"leading":146}"#)
+        let parsed = try object(ShellGeometry(titlebar: 60.9, leading: 146.2).json)
+        XCTAssertEqual(parsed["titlebar"] as? Int, 60)
+        XCTAssertEqual(parsed["leading"] as? Int, 146)
+    }
+
+    func testLiteralIsAJavaScriptStringOfTheText() throws {
+        let context = try XCTUnwrap(JSContext())
+        let samples = [
+            "", "plain", #"quote " and backslash \"#, "line\nbreak\ttab\rreturn", "</script><!-- -->", "`${template}`", "'single'",
+            "emoji 😀 and 中文 and Ümlaut", "\u{2028}\u{2029}", "nul\u{0}byte", "a::before { content: \"→\"; }",
+        ]
+        for text in samples {
+            let literal = ShellScript.literal(text)
+            XCTAssertFalse(literal.contains("\n"), literal)
+            XCTAssertFalse(literal.contains("</"), literal)
+            let value = context.evaluateScript("(\(literal))")
+            XCTAssertNil(context.exception, "\(literal): \(context.exception?.toString() ?? "")")
+            XCTAssertTrue(value?.isString ?? false, literal)
+            XCTAssertEqual(value?.toString(), text)
+        }
+    }
+
+    func testEventsReachThePageAsCustomEvents() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152.4)))
+        try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.456, styles: ["translucent", "solid"])))
+        try page.run(ShellScript.toggleSidebarEvent)
+        XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell"]"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152}"#)
+        XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
+        XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar"}"#)
+    }
+
+    func testSourceIsValidJavaScriptWithAnyStylesheet() throws {
+        let context = try XCTUnwrap(JSContext())
+        let stylesheet = "html { --x: \"`${y}`\"; }\n/* </script> */\n:root[data-shell] body::before { content: '\\'' }"
+        let source = ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: stylesheet)
+        context.evaluateScript("new Function(\(ShellScript.literal(source)))")
+        XCTAssertNil(context.exception, context.exception?.toString() ?? "")
+    }
+
+    func testSourceDefinesTheShellAndAdoptsTheStylesheet() throws {
+        let stylesheet = ":root[data-shell=\"macos\"] { --a: \"`${b}`\"; }\n/* </script> */"
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: stylesheet))
+
+        XCTAssertEqual(page.string("kaesoShell.platform"), "macos")
+        XCTAssertEqual(page.json("kaesoShell.appearance"), appearance.json.replacingOccurrences(of: "0.50", with: "0.5"))
+        XCTAssertEqual(page.string("String(Object.isFrozen(kaesoShell) && Object.isFrozen(kaesoShell.appearance.styles))"), "true")
+        XCTAssertEqual(page.string("attributes['data-shell']"), "macos")
+        XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "glass")
+        XCTAssertEqual(page.string("properties['--k-shell-titlebar']"), "52px")
+        XCTAssertEqual(page.string("properties['--k-shell-leading']"), "146px")
+        XCTAssertEqual(page.string("String(document.adoptedStyleSheets.length)"), "1")
+        XCTAssertEqual(page.string("document.adoptedStyleSheets[0].text"), stylesheet)
+    }
+
+    func testShellCannotBeReplacedOrInjectedTwice() throws {
+        let page = try ShellPage()
+        let source = ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: "")
+        try page.run(source)
+        try page.run(source)
+        try page.run("window.kaesoShell = { platform: 'evil' };")
+        XCTAssertEqual(page.string("kaesoShell.platform"), "macos")
+        XCTAssertEqual(page.string("String(document.adoptedStyleSheets.length)"), "1")
+        XCTAssertEqual(page.string("String(listeners['kaeso:shell'].length)"), "1")
+    }
+
+    func testPostReachesTheNativeHandler() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        XCTAssertEqual(page.json("posted"), #"[{"type":"theme","value":null}]"#)
+        try page.run("kaesoShell.post({ type: 'switch-instance' });")
+        XCTAssertEqual(page.json("posted[1]"), #"{"type":"switch-instance"}"#)
+    }
+
+    func testThemeChangesArePostedOnce() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        try page.run("attributes['data-theme'] = 'dark'; observers.forEach(function (o) { o.fn(); }); observers.forEach(function (o) { o.fn(); });")
+        XCTAssertEqual(page.json("posted.filter(function (m) { return m.type === 'theme'; })"), #"[{"type":"theme","value":null},{"type":"theme","value":"dark"}]"#)
+    }
+
+    func testEventsFromTheAppUpdateThePage() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.25, styles: ["translucent", "solid"])))
+        XCTAssertEqual(page.json("kaesoShell.appearance"), #"{"sidebar":"solid","transparency":0.25,"styles":["translucent","solid"]}"#)
+        XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "solid")
+
+        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 160)))
+        XCTAssertEqual(page.string("properties['--k-shell-titlebar']"), "60px")
+        XCTAssertEqual(page.string("properties['--k-shell-leading']"), "160px")
+
+        try page.run("selectors['[data-sidebar-root] [data-sidebar-collapse]'] = { click: function () { clicks += 1; } };")
+        try page.run(ShellScript.toggleSidebarEvent)
+        XCTAssertEqual(page.string("String(clicks)"), "1")
+    }
+
+    func testAPressInTheTitlebarBandAsksForADrag() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        let drags = "String(posted.filter(function (m) { return m.type === 'drag'; }).length)"
+
+        try page.run("press({ clientY: 20 });")
+        XCTAssertEqual(page.string(drags), "1")
+        try page.run("press({ clientY: 52 }); press({ clientY: 20, button: 2 }); press({ clientY: 20, metaKey: true }); press({ clientY: 20, interactive: true });")
+        XCTAssertEqual(page.string(drags), "1")
+
+        try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 146)))
+        try page.run("press({ clientY: 55 });")
+        XCTAssertEqual(page.string(drags), "2")
+    }
+}
+
+private final class ShellPage {
+    let context: JSContext
+
+    private static let dom = """
+    var window = this;
+    var posted = [], dispatched = [], listeners = {}, documentListeners = {}, observers = [], attributes = {}, properties = {}, selectors = {}, clicks = 0;
+    window.webkit = { messageHandlers: { kaesoShell: { postMessage: function (m) { posted.push(JSON.parse(JSON.stringify(m))); } } } };
+    window.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
+    window.dispatchEvent = function (e) { dispatched.push(e); (listeners[e.type] || []).forEach(function (fn) { fn(e); }); return true; };
+    window.matchMedia = function () { return { matches: true, addEventListener: function () {} }; };
+    window.requestAnimationFrame = function () { return 0; };
+    function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; }
+    function Element() {}
+    function CSSStyleSheet() { this.text = null; }
+    CSSStyleSheet.prototype.replaceSync = function (text) { this.text = text; };
+    function MutationObserver(fn) { this.fn = fn; observers.push(this); }
+    MutationObserver.prototype.observe = function () {};
+    function ResizeObserver() {}
+    ResizeObserver.prototype.observe = function () {};
+    ResizeObserver.prototype.unobserve = function () {};
+    function getComputedStyle() { return { backgroundColor: "" }; }
+    var document = {
+      documentElement: {
+        setAttribute: function (k, v) { attributes[k] = String(v); },
+        getAttribute: function (k) { return k in attributes ? attributes[k] : null; },
+        style: { setProperty: function (k, v) { properties[k] = v; } }
+      },
+      adoptedStyleSheets: [],
+      addEventListener: function (type, fn) { (documentListeners[type] = documentListeners[type] || []).push(fn); },
+      querySelector: function (s) { return selectors[s] || null; }
+    };
+    function press(options) {
+      var target = Object.create(Element.prototype);
+      target.closest = function () { return options.interactive ? target : null; };
+      var event = { button: options.button || 0, clientY: options.clientY, metaKey: !!options.metaKey, ctrlKey: false, shiftKey: false, altKey: false, target: target };
+      (documentListeners.mousedown || []).forEach(function (fn) { fn(event); });
+    }
+    """
+
+    init() throws {
+        context = try XCTUnwrap(JSContext())
+        try run(Self.dom)
+    }
+
+    func run(_ script: String) throws {
+        context.evaluateScript(script)
+        if let exception = context.exception {
+            context.exception = nil
+            throw NSError(domain: "ShellPage", code: 1, userInfo: [NSLocalizedDescriptionKey: exception.toString() ?? "exception"])
+        }
+    }
+
+    func string(_ expression: String) -> String? {
+        context.evaluateScript(expression)?.toString()
+    }
+
+    func json(_ expression: String) -> String? {
+        context.evaluateScript("JSON.stringify(\(expression))")?.toString()
+    }
+}

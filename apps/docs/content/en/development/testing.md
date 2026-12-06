@@ -43,6 +43,7 @@ Then run these for the parts you changed:
 | The gateway | The [SDK suite](#sdk-suite) |
 | `deploy/`, a Dockerfile, packaging | The [install test](#install-test) and `docker build -f deploy/console.Dockerfile .` |
 | `.github/workflows` | `actionlint` |
+| `apps/desktop` | The [app for Mac's tests](#the-app-for-mac) |
 | An interface | Look at every screen you changed in light and dark, at desktop and phone widths, in English, German and Chinese |
 
 [Continuous integration](#continuous-integration) runs the same checks on every pull request.
@@ -328,9 +329,22 @@ cargo +nightly fuzz run decode_openai_chat \
 
 The **Fuzz** workflow runs every target for 10 minutes each night, and for 30 seconds on every pull request that changes KPP, `crates/kaeso-mcp` or `fuzz/`, where four jobs share the targets. It fails on a crash and keeps the input as an artifact: `fuzz-crash-<target>` at night, `fuzz-crash-<shard>` on a pull request. A crash is written to `fuzz/artifacts/<target>/`. Reproduce it with `cargo +nightly fuzz run <target> <file>`, turn it into a regression test in the codec, then fix the codec.
 
+## The app for Mac
+
+The unit tests of the Kaeso app for Mac are in `apps/desktop/KaesoTests`. They need Xcode 26 or later and [XcodeGen](https://github.com/yonaskolb/XcodeGen), which writes the Xcode project from `project.yml`. Generate the project, then run the tests, signed ad hoc:
+
+```bash
+cd apps/desktop
+xcodegen generate
+xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso \
+  -destination "platform=macOS" CODE_SIGN_IDENTITY=-
+```
+
+`apps/desktop/AGENTS.md` holds the app's rules, among them the bridge between the app and the console. [Kaeso app for Mac](../console/desktop-app.md) describes the app for the people who use it.
+
 ## Continuous integration
 
-The CI workflow, `.github/workflows/ci.yml`, runs on every pull request, on every push to `dev` and `prod`, and inside the Release workflow. On a pull request, its first job decides which areas changed, and the jobs of unchanged areas are skipped. The console's, the docs site's and the showcase's own suites (their unit tests and end-to-end tests, and the images and install test for the console) run only when that app, `packages/` or the workspace's Node.js setup changed, so a change to a docs page doesn't run the console's. Everywhere else, every job runs. A job that runs several checks runs each of them, also after one failed, so one run shows everything that is wrong. A new push to a pull request or to `dev` cancels the run before it, so `dev` runs every job only for its latest commit.
+The CI workflow, `.github/workflows/ci.yml`, runs on every pull request, on every push to `dev` and `prod`, and inside the Release workflow. On a pull request, its first job decides which areas changed, and the jobs of unchanged areas are skipped. The console's, the docs site's and the showcase's own suites (their unit tests and end-to-end tests, and the images and install test for the console) run only when that app, `packages/` or the workspace's Node.js setup changed, so a change to a docs page doesn't run the console's. The app for Mac's tests run only when `apps/desktop` changed. Everywhere else, every job runs. A job that runs several checks runs each of them, also after one failed, so one run shows everything that is wrong. A new push to a pull request or to `dev` cancels the run before it, so `dev` runs every job only for its latest commit.
 
 The one required check is **CI**. It passes when **Changes** and **Repository checks** passed and every other job passed or was skipped. A pull request into `dev` can't be merged until it is green ([get it merged](contributing.md#get-it-merged)).
 
@@ -355,6 +369,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the showcase, the scripts and the MCP views in another, and the console in six shards whose coverage is merged and checked in one more job |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check` |
 | End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
+| App for Mac | On the newest macOS image, with Xcode 27: checks that the Xcode project isn't committed, generates it with XcodeGen and runs the [app's tests](#the-app-for-mac), signed ad hoc |
 
 Jobs that need `packages/tokens` and `packages/ui` built restore the build from a cache whose key is the content of every tracked file the build reads, and build them when that content is new.
 

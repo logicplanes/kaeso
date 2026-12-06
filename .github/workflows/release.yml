@@ -87,6 +87,10 @@ jobs:
             echo "::error::$version is not a version like 1.4.0 or 1.4.0-rc.1."
             exit 1
           fi
+          if ! build="$(apps/desktop/scripts/build-number.sh "$version" 2>&1)"; then
+            echo "::error::${build#error: } The app for Mac numbers its builds from the version with apps/desktop/scripts/build-number.sh."
+            exit 1
+          fi
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
             echo "::error::v$version already exists."
             exit 1
@@ -1067,6 +1071,11 @@ jobs:
           for crate in kaeso-kpp kaeso-codecs; do
             curl -fsSL --retry 5 --retry-all-errors -o "$assets/$crate-$VERSION.crate" "https://static.crates.io/crates/$crate/$crate-$VERSION.crate"
           done
+          # Installed apps for Mac read appcast.xml from the latest release, so a stable release keeps the one before's
+          # until App for Mac on the release replaces it, or for good when the release ships without the app.
+          if [[ "$PRERELEASE" == false ]] && gh release download --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$assets" 2>/dev/null; then
+            echo "Carried \`appcast.xml\` over from the latest release, so installed apps for Mac keep their feed until this release's replaces it." >> "$GITHUB_STEP_SUMMARY"
+          fi
           ls -l "$assets"
       - name: Check that installs will trust the release
         run: |
@@ -1121,4 +1130,176 @@ jobs:
           else
             gh release create "v$VERSION" "$RUNNER_TEMP"/assets/* --repo "$GITHUB_REPOSITORY" --verify-tag --title "Kaeso $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
             echo "Released [v$VERSION](https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION)." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  app-for-mac:
+    name: App for Mac
+    needs: [validate, tag]
+    # The image of CI's App for Mac job: the app needs the macOS 26 SDK or later.
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: release-macos
+    permissions:
+      contents: read
+    outputs:
+      built: ${{ steps.secrets.outputs.ready }}
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      XCODEGEN_VERSION: 2.46.0
+      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+    steps:
+      - id: secrets
+        name: Check the signing secrets
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          KAESO_SPARKLE_PUBLIC_KEY: ${{ vars.KAESO_SPARKLE_PUBLIC_KEY }}
+        run: |
+          missing=()
+          for name in MACOS_CERTIFICATE_P12 MACOS_CERTIFICATE_PASSWORD APPLE_API_KEY_P8 APPLE_API_KEY_ID APPLE_API_ISSUER_ID SPARKLE_PRIVATE_KEY KAESO_SPARKLE_PUBLIC_KEY; do
+            if [[ -z "${!name}" ]]; then missing+=("$name"); fi
+          done
+          if [[ ${#missing[@]} -eq 0 ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=App for Mac::Kaeso $VERSION ships without the app for Mac, which needs ${missing[*]}."
+          {
+            echo "### App for Mac"
+            echo
+            echo "Kaeso $VERSION ships without the app for Mac: nothing was built, signed or published, because the secrets of the \`release-macos\` environment or the repository's variables lack:"
+            echo
+            for name in "${missing[@]}"; do echo "- \`$name\`"; done
+            echo
+            echo "[Releasing](https://docs.kaeso.app/development/releasing#the-app-for-mac) shows how to set them up."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: v${{ needs.validate.outputs.version }}
+          persist-credentials: false
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+      - name: XcodeGen
+        if: steps.secrets.outputs.ready == 'true'
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+      - id: keychain
+        name: Import the Developer ID certificate into a temporary keychain
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: |
+          set -euo pipefail
+          keychain="$RUNNER_TEMP/release-macos.keychain-db"
+          password="$(uuidgen)"
+          echo "::add-mask::$password"
+          mkdir -m 700 "$RUNNER_TEMP/secrets"
+          printf '%s' "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/secrets/certificate.p12"
+          printf '%s' "$APPLE_API_KEY_P8" | base64 --decode > "$RUNNER_TEMP/secrets/notary.p8"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 7200 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/secrets/certificate.p12" -k "$keychain" -f pkcs12 -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/secrets/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          # codesign builds the certificate's chain from the search list, so the keychain joins it.
+          keychains=("$keychain")
+          while read -r existing; do keychains+=("${existing//\"/}"); done < <(security list-keychains -d user)
+          security list-keychains -d user -s "${keychains[@]}"
+          identity="$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / { print $2; exit }')"
+          if [[ -z "$identity" ]]; then
+            echo "::error::MACOS_CERTIFICATE_P12 holds no Developer ID Application certificate with its private key."
+            exit 1
+          fi
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+      - name: Build, sign and notarize the app and its disk image
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          KAESO_VERSION: ${{ needs.validate.outputs.version }}
+          KAESO_SPARKLE_PUBLIC_KEY: ${{ vars.KAESO_SPARKLE_PUBLIC_KEY }}
+          SIGN_IDENTITY: ${{ steps.keychain.outputs.identity }}
+          SIGN_KEYCHAIN: ${{ runner.temp }}/release-macos.keychain-db
+          NOTARY_KEY: ${{ runner.temp }}/secrets/notary.p8
+          NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          XCODEGEN: ${{ runner.temp }}/xcodegen/bin/xcodegen
+          OUT: ${{ runner.temp }}/app
+        run: |
+          set -euo pipefail
+          apps/desktop/scripts/package.sh
+          echo "Built \`Kaeso-$VERSION.dmg\` (build $(apps/desktop/scripts/build-number.sh "$KAESO_VERSION")), signed with a Developer ID, notarized and stapled." >> "$GITHUB_STEP_SUMMARY"
+      - name: Sign the update and write appcast.xml
+        if: steps.secrets.outputs.ready == 'true' && needs.validate.outputs.prerelease == 'false'
+        env:
+          KAESO_VERSION: ${{ needs.validate.outputs.version }}
+          KAESO_SPARKLE_PUBLIC_KEY: ${{ vars.KAESO_SPARKLE_PUBLIC_KEY }}
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apps/desktop/scripts/appcast.sh "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" "$RUNNER_TEMP/app/appcast.xml"
+          echo "Signed the update for Sparkle and wrote \`appcast.xml\`." >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: app-for-mac
+          path: |
+            ${{ runner.temp }}/app/Kaeso-${{ needs.validate.outputs.version }}.dmg
+            ${{ runner.temp }}/app/appcast.xml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Delete the keychain and the keys
+        if: always()
+        run: |
+          if [[ -f "$RUNNER_TEMP/release-macos.keychain-db" ]]; then security delete-keychain "$RUNNER_TEMP/release-macos.keychain-db"; fi
+          rm -rf "$RUNNER_TEMP/secrets"
+
+  app-for-mac-release:
+    name: App for Mac on the release
+    needs: [validate, github-release, app-for-mac]
+    if: needs.app-for-mac.outputs.built == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      PRERELEASE: ${{ needs.validate.outputs.prerelease }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: app-for-mac
+          path: ${{ runner.temp }}/app
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: ${{ runner.temp }}/app/Kaeso-${{ needs.validate.outputs.version }}.dmg
+      # The disk image goes first, so the feed never names one the release doesn't have yet.
+      - name: Attach the disk image and the appcast to the release
+        run: |
+          set -euo pipefail
+          gh release upload "v$VERSION" "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" --repo "$GITHUB_REPOSITORY" --clobber
+          if [[ "$PRERELEASE" == false ]]; then
+            gh release upload "v$VERSION" "$RUNNER_TEMP/app/appcast.xml" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "Attached \`Kaeso-$VERSION.dmg\` and \`appcast.xml\`: the app offers $VERSION to everyone on an older version." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Attached \`Kaeso-$VERSION.dmg\`. A pre-release has no \`appcast.xml\`, so the app never offers it." >> "$GITHUB_STEP_SUMMARY"
           fi

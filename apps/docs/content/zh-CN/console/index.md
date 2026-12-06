@@ -46,3 +46,4 @@ order: 2
 - [分享用量](share-usage.md)：与没有账户的人分享用量、成员统计和预算的只读链接。
 - [账户和语言](account.md)：保护账户安全，并选择主题和语言。
 - [实例管理](instance-administration.md)：管理实例的用户、组织、设置和更新。
+- [Mac 版 Kaeso 应用](desktop-app.md)：在独立的 Mac 窗口中使用控制台，并在多个实例之间切换。

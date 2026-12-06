@@ -86,7 +86,7 @@ Every change follows these rules, and CI checks most of them:
 
 The gateway adds rules of its own, such as no panics and no floats for money ([gateway rules](architecture/gateway.md#rules)). So does KPP ([design principles](kpp/index.md#design-principles)).
 
-The root of the repository and each of `crates`, `packages`, `apps/console`, `apps/docs` and `apps/showcase` have an `AGENTS.md`. Each sums up the rules and checks of its part, for coding agents and for people. `packages/ui/AGENTS.md` holds the rules for apps that build interfaces with the UI library and ships in its npm package.
+The root of the repository and each of `crates`, `packages`, `apps/console`, `apps/docs`, `apps/showcase` and `apps/desktop` have an `AGENTS.md`. Each sums up the rules and checks of its part, for coding agents and for people. `packages/ui/AGENTS.md` holds the rules for apps that build interfaces with the UI library and ships in its npm package.
 
 ## Add a dependency
 

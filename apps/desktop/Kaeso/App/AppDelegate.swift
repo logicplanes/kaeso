@@ -1,0 +1,120 @@
+import AppKit
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    private let store = InstanceStore()
+    private let appearance = AppearanceSettings()
+    private let updates = Updates()
+    private lazy var selectorModel = SelectorModel(store: store)
+    private var main: MainWindowController!
+    private var selector: SelectorWindowController!
+    private var instanceMenu: InstanceMenu!
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        main = MainWindowController(store: store, appearance: appearance)
+        instanceMenu = InstanceMenu(store: store, window: main)
+        instanceMenu.current = { [weak self] in self?.currentInstance }
+        instanceMenu.open = { [weak self] id in self?.open(id) }
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu, updater: updates.controller)
+        main.onSwitchInstance = { [weak self] in self?.showSelector() }
+        main.onOpenInstance = { [weak self] id in self?.open(id) }
+        selectorModel.open = { [weak self] id in self?.open(id) }
+        selector = SelectorWindowController(model: selectorModel, store: store)
+        selector.onDismiss = { [weak self] in self?.selectorDismissed() }
+        switch store.location {
+        case .instance(let id): open(id)
+        case .selector: showSelector()
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard !flag else { return true }
+        if case .instance(let id) = store.location { open(id) } else { showSelector() }
+        return true
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+
+    private func open(_ id: UUID) {
+        guard store[id] != nil else { return showSelector() }
+        main.show(id)
+        selector.hide()
+        main.showWindow(nil)
+        main.window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func showSelector() {
+        let from = main.isShowingInstance ? main.window?.frame : nil
+        selectorModel.prepare(returnTo: from == nil ? nil : store.current?.id)
+        store.showSelector()
+        selector.present(over: from)
+    }
+
+    private func selectorDismissed() {
+        if let id = selectorModel.returnTo, store[id] != nil { open(id) }
+    }
+
+    private var currentInstance: UUID? { main.isShowingInstance ? store.current?.id : nil }
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        let current = currentInstance
+        for instance in store.instances {
+            let item = NSMenuItem(title: instance.name, action: #selector(openInstance(_:)), keyEquivalent: "")
+            item.representedObject = instance.id
+            item.target = self
+            item.state = instance.id == current ? .on : .off
+            menu.addItem(item)
+        }
+        if !store.instances.isEmpty { menu.addItem(.separator()) }
+        let switcher = NSMenuItem(title: String(localized: "Switch Instance…"), action: #selector(showInstanceSelector(_:)), keyEquivalent: "")
+        switcher.target = self
+        menu.addItem(switcher)
+        return menu
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool { main != nil }
+
+    @objc func openInstance(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        open(id)
+    }
+
+    @objc func showInstanceSelector(_ sender: Any?) {
+        if selector.isShown { return selector.present(over: nil) }
+        showSelector()
+    }
+
+    @objc func addInstance(_ sender: Any?) {
+        showInstanceSelector(sender)
+    }
+
+    @objc func openDocumentation(_ sender: Any?) {
+        NSWorkspace.shared.open(URL(string: "https://docs.kaeso.app/console/desktop-app")!)
+    }
+
+    @objc func openRepository(_ sender: Any?) {
+        NSWorkspace.shared.open(URL(string: "https://github.com/logicplanes/kaeso")!)
+    }
+
+    @objc func showAbout(_ sender: Any?) {
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.aboutCredits])
+    }
+
+    static var aboutCredits: NSAttributedString {
+        aboutCredits(String(localized: "The desktop app for Kaeso, the open-source AI gateway."))
+    }
+
+    static func aboutCredits(_ text: String) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        // The centered credits wrap in the narrow About window; without pushing a word down, the last line held one word alone.
+        paragraph.lineBreakStrategy = .pushOut
+        return NSAttributedString(
+            string: text,
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: paragraph]
+        )
+    }
+}

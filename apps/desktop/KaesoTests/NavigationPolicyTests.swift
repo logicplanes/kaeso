@@ -1,0 +1,68 @@
+import XCTest
+@testable import Kaeso
+
+final class NavigationPolicyTests: XCTestCase {
+    private let instance = url("https://kaeso.example.com")
+
+    private func navigation(_ address: String?, mainFrame: Bool = true, clicked: Bool = false) -> NavigationDecision {
+        NavigationPolicy.navigation(to: address.map(url), instance: instance, isMainFrame: mainFrame, clickedLink: clicked)
+    }
+
+    private func newWindow(_ address: String?, clicked: Bool = false) -> NewWindowDecision {
+        NavigationPolicy.newWindow(for: address.map(url), instance: instance, clickedLink: clicked)
+    }
+
+    func testTheInstancesOwnPagesStayInTheWindow() {
+        XCTAssertEqual(navigation("https://kaeso.example.com/console/keys"), .allow)
+        XCTAssertEqual(navigation("https://kaeso.example.com/console/keys", clicked: true), .allow)
+        XCTAssertEqual(navigation("HTTPS://KAESO.EXAMPLE.COM:443/sign-in", clicked: true), .allow)
+    }
+
+    func testRedirectsOfASignInStayInTheWindow() {
+        XCTAssertEqual(navigation("https://sso.example.com/authorize?client_id=kaeso"), .allow)
+        XCTAssertEqual(navigation("http://sso.example.com/callback"), .allow)
+    }
+
+    func testALinkToAnotherSiteOpensInTheBrowser() {
+        XCTAssertEqual(navigation("https://docs.kaeso.app/console", clicked: true), .openExternally)
+        XCTAssertEqual(navigation("http://kaeso.example.com/console", clicked: true), .openExternally)
+        XCTAssertEqual(navigation("https://kaeso.example.com:8443/", clicked: true), .openExternally)
+    }
+
+    func testFramesInsideThePageLoadWhereverTheyPoint() {
+        XCTAssertEqual(navigation("https://www.youtube-nocookie.example/embed", mainFrame: false, clicked: true), .allow)
+        XCTAssertEqual(navigation("https://challenge.example.com", mainFrame: false), .allow)
+    }
+
+    func testPageSchemesStay() {
+        for address in ["about:blank", "about:srcdoc", "blob:https://kaeso.example.com/0b7c", "data:text/plain,hello", "javascript:void(0)"] {
+            XCTAssertEqual(navigation(address, clicked: true), .allow, address)
+            XCTAssertEqual(newWindow(address, clicked: true), .openInApp, address)
+        }
+    }
+
+    func testOtherSchemesOpenInTheirApp() {
+        for address in ["mailto:owner@example.com", "tel:+15555550100", "x-apple.systempreferences:com.apple.preference.security", "vscode://file/tmp"] {
+            XCTAssertEqual(navigation(address), .openExternally, address)
+            XCTAssertEqual(navigation(address, mainFrame: false), .openExternally, address)
+            XCTAssertEqual(newWindow(address), .openExternally, address)
+        }
+    }
+
+    func testNoAddressStays() {
+        XCTAssertEqual(navigation(nil), .allow)
+        XCTAssertEqual(navigation("relative/path"), .allow)
+        XCTAssertEqual(newWindow(nil), .openInApp)
+    }
+
+    func testAWindowTheConsoleOpensStaysInTheApp() {
+        XCTAssertEqual(newWindow("https://kaeso.example.com/oauth/start"), .openInApp)
+        XCTAssertEqual(newWindow("https://kaeso.example.com/console/keys", clicked: true), .openInApp)
+        XCTAssertEqual(newWindow("https://accounts.example.com/o/oauth2/auth"), .openInApp)
+    }
+
+    func testANewWindowLinkToAnotherSiteOpensInTheBrowser() {
+        XCTAssertEqual(newWindow("https://docs.kaeso.app/", clicked: true), .openExternally)
+        XCTAssertEqual(newWindow("https://github.com/logicplanes/kaeso", clicked: true), .openExternally)
+    }
+}
