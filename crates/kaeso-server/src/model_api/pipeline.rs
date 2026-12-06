@@ -40,6 +40,7 @@ use super::hooks::{
     Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
     Reservation, SHUT_DOWN, Sink, Source,
 };
+use super::in_box;
 use super::input_count::InputCounter;
 use super::listing::project_models;
 use super::stream;
@@ -93,7 +94,8 @@ pub struct GeminiCall {
 pub(super) struct Recording {
     state: AppState,
     sink: Arc<dyn Sink>,
-    outcome: Option<Outcome>,
+    // Boxed: the whole record moves to the task that finishes the request.
+    outcome: Option<Box<Outcome>>,
     started: Instant,
     // When the current attempt sent its request to its provider.
     sent_at: Option<Instant>,
@@ -148,7 +150,7 @@ impl Recording {
 
     pub(super) fn outcome(&mut self) -> &mut Outcome {
         self.outcome
-            .get_or_insert_with(|| blank_outcome(RequestId::new()))
+            .get_or_insert_with(|| Box::new(blank_outcome(RequestId::new())))
     }
 
     pub(super) fn state(&self) -> &AppState {
@@ -270,7 +272,7 @@ impl Recording {
 
     fn hand_over(
         &mut self,
-        mut o: Outcome,
+        mut o: Box<Outcome>,
     ) -> (
         Option<crate::services::observed::Noting>,
         tokio::sync::oneshot::Receiver<()>,
@@ -303,7 +305,7 @@ impl Recording {
                 }
             }
             crate::services::guardrails::rules::mask_logged(&mut o);
-            sink.finish_charged(&state, o, done).await;
+            sink.finish_charged(&state, *o, done).await;
             if let Some((at, sample)) = sample {
                 state
                     .measurements
@@ -539,15 +541,6 @@ impl Failure {
     }
 }
 
-// `Box::pin(f(..))` builds the future on the stack and then copies all of it, with room for every
-// state it will pass through (tens of kilobytes for an attempt), into its box. Made inside the
-// box by a constructor that is not inlined, it is written once, in place, as long as `start` makes
-// no other call that can unwind: clone arguments before, or it is built on the stack again.
-#[inline(always)]
-fn in_box<F: Future>(start: impl FnOnce() -> F) -> std::pin::Pin<Box<F>> {
-    Box::into_pin(Box::write(Box::new_uninit(), start()))
-}
-
 pub async fn serve(state: AppState, inc: Incoming) -> Response {
     let ingress = inc.ingress;
     serve_with(state, inc, move |f: &Failure| {
@@ -618,7 +611,7 @@ async fn serve_attached(
     let mut rec = Recording {
         state: state.clone(),
         sink: state.sink.clone(),
-        outcome: Some(outcome),
+        outcome: Some(Box::new(outcome)),
         started,
         sent_at: None,
         waited: Duration::ZERO,
