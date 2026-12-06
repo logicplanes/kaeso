@@ -38,7 +38,7 @@ const CHANGELOG: Record<Locale, string> = {
 const REPOSITORY = "https://github.com/logicplanes/kaeso";
 const STARS_SHOWN_FROM = 100;
 
-const LanguageMenu = lazy(() => import("./footer-menus"));
+const LanguageMenu = lazy(() => import("./menus"));
 
 function StarCount({ stars }: { stars: number | null }) {
   const { formatNumber } = useFormatters();

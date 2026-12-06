@@ -66,3 +66,38 @@ for (const theme of ["light", "dark"] as const) {
     }
   });
 }
+
+for (const [path, copy, copied, more, chatgpt, ask] of [
+  ["/guides/keys-and-limits", "Copy page", "Copied", "More ways to read this page", "Open in ChatGPT", "Read {url} and answer my questions about it."],
+  [
+    "/de/guides/keys-and-limits",
+    "Seite kopieren",
+    "Kopiert",
+    "Weitere Wege, diese Seite zu lesen",
+    "In ChatGPT öffnen",
+    "Lesen Sie {url} und beantworten Sie meine Fragen dazu.",
+  ],
+  ["/zh-CN/guides/keys-and-limits", "复制页面", "已复制", "阅读此页面的更多方式", "在 ChatGPT 中打开", "请阅读 {url}，然后回答我关于它的问题。"],
+] as const) {
+  test(`Copy page puts the page's Markdown on the clipboard, and the menu opens it as Markdown or in an assistant, at ${path}`, async ({
+    page,
+    context,
+    baseURL,
+  }) => {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await page.goto(path);
+    const button = page.getByRole("button", { name: copy, exact: true });
+    const before = await button.boundingBox();
+    await button.click();
+    await expect(page.getByRole("button", { name: copied, exact: true })).toBeVisible();
+    expect((await page.getByRole("button", { name: copied, exact: true }).boundingBox())?.width).toBe(before?.width);
+    const markdown = await page.evaluate(() => navigator.clipboard.readText());
+    const served = await (await page.request.get(`${path}.md`)).text();
+    expect(markdown).toBe(served);
+    expect(markdown).toMatch(/^# /);
+    await page.getByRole("button", { name: more }).click();
+    await expect(page.getByRole("menuitem", { name: /Markdown/ })).toHaveAttribute("href", `${path}.md`);
+    const prompt = encodeURIComponent(ask.replace("{url}", `${baseURL}${path}.md`));
+    await expect(page.getByRole("menuitem", { name: chatgpt })).toHaveAttribute("href", `https://chatgpt.com/?q=${prompt}`);
+  });
+}

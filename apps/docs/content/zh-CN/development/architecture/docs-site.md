@@ -78,6 +78,6 @@ flowchart TD
 
 ## 构建产物
 
-`pnpm --filter kaeso-docs build` 写出 `apps/docs/dist`：每种语言的每个页面一个 HTML 文件，带有供搜索引擎和链接预览使用的头部。每个页面还会以 Markdown 写在其地址加 `.md` 处，每种语言一个 `llms.txt` 为编程智能体和 AI 搜索列出这些文件。旁边还有每种语言一个 `404.html`、`sitemap.xml`、`robots.txt`，以及写在 `csp.txt` 和 `_headers` 中的站点[内容安全策略](../releasing.md#内容安全策略)。
+`pnpm --filter kaeso-docs build` 写出 `apps/docs/dist`：每种语言的每个页面一个 HTML 文件，带有供搜索引擎和链接预览使用的头部。每个页面还会以 Markdown 写在其地址加 `.md` 处，每种语言一个 `llms.txt` 为编程智能体和 AI 搜索列出这些文件。每个页面说明下方的**复制页面**会复制该文件；它的菜单可以打开该文件，或请 ChatGPT 或 Claude 阅读它。旁边还有每种语言一个 `404.html`、`sitemap.xml`、`robots.txt`，以及写在 `csp.txt` 和 `_headers` 中的站点[内容安全策略](../releasing.md#内容安全策略)。
 
 构建以两项检查结束。`scripts/budget.ts` 根据打包预算检查框架和每个页面，`scripts/check-site.mjs` 检查站点地图和每个页面的头部。随后 `pnpm --filter kaeso-docs licenses:check` 检查构建中每个包的许可证。

@@ -12,7 +12,7 @@ const footerMenus = vi.hoisted(() => {
   return { hold, release: () => release() };
 });
 
-vi.mock("./footer-menus", async (importOriginal) => {
+vi.mock("./menus", async (importOriginal) => {
   await footerMenus.hold;
   return importOriginal();
 });

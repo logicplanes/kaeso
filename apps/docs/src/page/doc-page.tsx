@@ -6,6 +6,7 @@ import { Markdown } from "~/markdown/render";
 import { LegalLinks } from "~/shell/legal-links";
 import { usePageTitle } from "~/shell/title";
 import type { LoadedPage } from "./load";
+import { PageActions } from "./page-actions";
 
 export function DocPage({ meta, content, editBase, prev, next }: LoadedPage) {
   usePageTitle(meta.title);
@@ -25,6 +26,7 @@ export function DocPage({ meta, content, editBase, prev, next }: LoadedPage) {
             <Text as="p" variant="body-lg" weight="regular" tone="secondary" className="max-w-560 text-pretty">
               {meta.description}
             </Text>
+            <PageActions path={meta.path} />
           </header>
           <Separator className="mt-32" />
           {content.blocks.length > 0 && <Markdown blocks={content.blocks} className="mt-32" />}
