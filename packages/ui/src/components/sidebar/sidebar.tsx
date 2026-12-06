@@ -594,15 +594,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
                 <Icon icon={icons.warning} size="xs" className="absolute -right-6 -bottom-6 rounded-pill bg-panel text-danger-text" />
               )}
             </span>
-            {!rail &&
-              (hasCaption ? (
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate">{label}</span>
-                  <span className={cn("truncate text-caption font-regular", KAESO_SIDEBAR_VARIANTS.caption[captionTone].classes)}>{caption}</span>
-                </span>
-              ) : (
-                <span className="min-w-0 flex-1 truncate">{label}</span>
-              ))}
+            {!rail && <SwitcherName label={label} caption={hasCaption ? caption : undefined} captionTone={captionTone} />}
             {rail && named && <span className="sr-only">{label}</span>}
             {rail && hasCaption && <span className="sr-only">{caption}</span>}
             {!rail && trailing}
@@ -707,6 +699,62 @@ function useCut(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
     return observeResize([box], measure);
   }, [ref, enabled]);
   return enabled && cut;
+}
+
+function SwitcherName({
+  label,
+  caption,
+  captionTone,
+}: {
+  label: ReactNode;
+  caption: ReactNode | undefined;
+  captionTone: keyof typeof KAESO_SIDEBAR_VARIANTS.caption;
+}) {
+  const name = useRef<HTMLSpanElement>(null);
+  const under = useRef<HTMLSpanElement>(null);
+  const column = useRef<HTMLSpanElement>(null);
+  const cut = useCut(name, true);
+  const captionCut = useCut(under, caption !== undefined);
+  const shown = cut || captionCut;
+  const [past, setPast] = useState(0);
+  // The whole name opens beside the switcher, past its chevron, rather than over it.
+  useLayoutEffect(() => {
+    const anchor = (caption === undefined ? name : column).current;
+    const button = anchor?.closest("button");
+    if (shown && anchor && button) setPast(Math.max(0, button.getBoundingClientRect().right - anchor.getBoundingClientRect().right));
+  }, [shown, caption]);
+  if (caption === undefined) {
+    return (
+      <Tooltip content={label} side="right" sideOffset={8 + past} disabled={!shown}>
+        <span ref={name} className="min-w-0 flex-1 truncate">
+          {label}
+        </span>
+      </Tooltip>
+    );
+  }
+  return (
+    <Tooltip
+      content={
+        <span className="flex flex-col gap-2">
+          <span>{label}</span>
+          <span className="font-regular text-fg-secondary">{caption}</span>
+        </span>
+      }
+      side="right"
+      sideOffset={8 + past}
+      shape="multiline"
+      disabled={!shown}
+    >
+      <span ref={column} className="flex min-w-0 flex-1 flex-col">
+        <span ref={name} className="truncate">
+          {label}
+        </span>
+        <span ref={under} className={cn("truncate text-caption font-regular", KAESO_SIDEBAR_VARIANTS.caption[captionTone].classes)}>
+          {caption}
+        </span>
+      </span>
+    </Tooltip>
+  );
 }
 
 function PlaceName({ label }: { label: string }) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Sidebar, useSidebar } from "./sidebar.js";
 import { SidebarSheetContext } from "./sidebar-context.js";
@@ -412,6 +412,59 @@ describe("The [ shortcut", () => {
     await user.tab();
     const tip = [...document.querySelectorAll("[data-side]")].find((el) => el.textContent?.startsWith("Collapse sidebar"));
     expect(tip).toHaveTextContent(/^Collapse sidebar$/);
+  });
+});
+
+describe("Sidebar's switcher with a long name", () => {
+  const cutOff = (...texts: string[]) =>
+    vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return texts.includes(this.textContent ?? "") ? 400 : 0;
+    });
+  const tip = () => document.querySelector("[data-side]");
+
+  afterEach(() => vi.restoreAllMocks());
+
+  function head(label: string, caption?: string) {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Console" resizable={false}>
+          <Sidebar.Brand
+            lead={
+              <Sidebar.Switcher avatar={null} label={label} {...(caption ? { caption } : {})} side="bottom">
+                <span />
+              </Sidebar.Switcher>
+            }
+          />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+  }
+
+  it("shows the whole name on hover when the sidebar cuts it off", async () => {
+    const user = userEvent.setup();
+    cutOff("Northwind Labs Europe research and development");
+    head("Northwind Labs Europe research and development");
+    await act(() => lazyModulesSettled());
+    await user.hover(screen.getByText("Northwind Labs Europe research and development"));
+    await waitFor(() => expect(tip()).toHaveTextContent(/^Northwind Labs Europe research and development$/));
+  });
+
+  it("shows the project and its organization when either is cut off", async () => {
+    const user = userEvent.setup();
+    cutOff("Northwind Labs Europe research and development");
+    head("Checkout assistant", "Northwind Labs Europe research and development");
+    await act(() => lazyModulesSettled());
+    const button = screen.getByRole("button", { name: "Checkout assistant Northwind Labs Europe research and development" });
+    await user.hover(within(button).getByText("Checkout assistant"));
+    await waitFor(() => expect(tip()).toHaveTextContent(/^Checkout assistantNorthwind Labs Europe research and development$/));
+    expect(button).toHaveAccessibleDescription("Switch or open settings");
+  });
+
+  it("mounts no tooltip over a name that fits", async () => {
+    cutOff();
+    head("Northwind Labs", "Checkout");
+    await act(() => lazyModulesSettled());
+    expect(document.querySelectorAll("[data-base-ui-tooltip-trigger]")).toHaveLength(0);
   });
 });
 
