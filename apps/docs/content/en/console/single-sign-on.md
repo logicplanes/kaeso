@@ -1,7 +1,7 @@
 ---
 title: Single sign-on
 description: Let members sign in through your identity provider over OpenID Connect or SAML, and require single sign-on.
-order: 19
+order: 20
 ---
 
 Let your members sign in through your organization's identity provider instead of a password, provision them from it, and require single sign-on or two-factor authentication. [SAML single sign-on](../self-hosting/sign-in-saml.md) has the steps for Okta, Entra ID and Google Workspace.

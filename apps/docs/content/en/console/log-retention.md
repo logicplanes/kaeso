@@ -2,7 +2,7 @@
 title: Keep, export and delete logs
 description: Choose what request logs keep and for how long, keep media, export logs and delete them for good.
 nav: Keep and export logs
-order: 7
+order: 8
 ---
 
 Choose what a project's request logs keep and for how long, keep the media inside requests, export logs for spreadsheets or datasets, and delete them for good.

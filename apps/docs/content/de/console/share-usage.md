@@ -1,7 +1,7 @@
 ---
 title: Nutzung lesen und teilen
 description: Lesen Sie Anfragen, Token und Kosten in Übersichten und Analysen, und teilen Sie schreibgeschützte Links mit Personen ohne Konto.
-order: 21
+order: 22
 ---
 
 Lesen Sie, was die Organisation und ihre Projekte nutzen, und teilen Sie es mit Personen ohne Konto.

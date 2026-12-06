@@ -1,7 +1,7 @@
 ---
 title: Eine Anfrage lesen
 description: Sehen Sie, was eine protokollierte Anfrage gesendet und erhalten hat, wohin Zeit und Kosten gingen und wie sie den Cache nutzte.
-order: 6
+order: 7
 ---
 
 Öffnen Sie eine Anfrage aus den **Anfrageprotokollen** eines Projekts, um zu sehen, was die App gesendet und zurückbekommen hat, wohin die Zeit ging und was sie gekostet hat. Inhalte zu lesen erfordert das Recht **Prompts und Ausgaben ansehen**.

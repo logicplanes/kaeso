@@ -1,7 +1,7 @@
 ---
 title: Single Sign-on
 description: Melden Sie Mitglieder über Ihren Identitätsanbieter an, per OpenID Connect oder SAML, und verlangen Sie Single Sign-on.
-order: 19
+order: 20
 ---
 
 Lassen Sie Ihre Mitglieder sich über den Identitätsanbieter Ihrer Organisation statt mit einem Passwort anmelden, legen Sie sie von dort aus an, und verlangen Sie Single Sign-on oder Zwei-Faktor-Authentifizierung. [SAML-Single-Sign-on](../self-hosting/sign-in-saml.md) enthält die Schritte für Okta, Entra ID und Google Workspace.

@@ -1,7 +1,7 @@
 ---
 title: Webhook
 description: 把组织的通知签名后发送到值班工具、聊天和脚本。
-order: 14
+order: 15
 ---
 
 Webhook 会在组织的运营通知（例如预算提醒或被拒绝的服务商密钥）发生时，把它们发送到您指定的地址。值班工具可以据此创建事件，聊天频道可以显示它，脚本可以据此执行操作。无论各人如何设置自己的邮件，Webhook 都会收到通知；在不发送邮件的实例上也是如此。
@@ -92,7 +92,7 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 | `model.deprecated` | `catalogue_model_id`、`provider_id`、`provider`、`model`、`shutdown_on`（没有日期时为 `null`）、`replacement`（[模型生命周期](../concepts/model-lifecycle.md)） |
 | `model.shutdown_soon` | `catalogue_model_id`、`provider_id`、`provider`、`model`、`shutdown_on`、`days_left`、`replacement`、`requests_7d`（项目最近 7 天对该模型的请求数） |
 | `model.moved` | `catalogue_model_id`、`provider_id`、`provider`、`model`、`replacement`、`aliases`（切换的别名数） |
-| `line.moved` | `catalogue_model_id`（该系列的）、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：变化的输入和输出价格，每百万 token 的 `from` 和 `to`，以及 `policy`：`follow`、`delay`、`approved`（有人选择了**切换**）或 `back`（[模型系列](models-and-aliases.md#模型系列)） |
+| `line.moved` | `catalogue_model_id`（该系列的）、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：变化的输入和输出价格，每百万 token 的 `from` 和 `to`，以及 `policy`：`follow`、`delay`、`approved`（有人选择了**切换**）或 `back`（[模型系列](aliases.md#模型系列)） |
 | `line.move_available` | `catalogue_model_id`、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：KPMR 切换了项目需要先询问的系列 |
 | `model.price_changed` | `catalogue_model_id`、`provider_id`、`provider`、`model`、`prices`：每项变更的价格（`input`、`output`、`cache_read`、`cache_write`、`cache_write_1h`）及其每百万 token 的新旧美元价格 `from` 和 `to`，无价格时为 `null` |
 | `webhook.test` | `webhook_id`、`name` |

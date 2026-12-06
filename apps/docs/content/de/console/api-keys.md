@@ -1,7 +1,7 @@
 ---
 title: API-Schlüssel
 description: Erstellen Sie Schlüssel für Apps und Skripte, begrenzen Sie, was sie dürfen, und schalten Sie sie ab.
-order: 3
+order: 4
 ---
 
 Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen Sie, was er aufrufen und ausgeben darf. Ein Schlüssel gehört einem Mitglied oder einem Dienstkonto in einem Projekt und handelt dort mit dessen Rechten. Eigener Modellzugriff und eigene Limits können ihn weiter einschränken.

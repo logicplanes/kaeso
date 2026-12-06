@@ -2,7 +2,7 @@
 title: Protokolle aufbewahren, exportieren und löschen
 description: Legen Sie fest, was Anfrageprotokolle wie lange aufbewahren, behalten Sie Medien, exportieren Sie Protokolle und löschen Sie sie endgültig.
 nav: Aufbewahrung und Export
-order: 7
+order: 8
 ---
 
 Legen Sie fest, was die Anfrageprotokolle eines Projekts aufbewahren und wie lange, behalten Sie die Medien in Anfragen, exportieren Sie Protokolle für Tabellen oder Datensätze, und löschen Sie sie endgültig.

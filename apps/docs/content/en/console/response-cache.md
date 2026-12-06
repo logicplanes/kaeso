@@ -1,7 +1,7 @@
 ---
 title: Response cache
 description: Answer repeated identical requests from a stored reply, at no provider cost, and choose how long replies are kept.
-order: 13
+order: 14
 ---
 
 The response cache answers a request the project has already sent, byte for byte, with the reply the provider gave the first time. The app gets it in milliseconds, and the provider charges nothing. It suits evaluation suites that rerun the same cases, support bots with recurring questions, and retries after a timeout.
