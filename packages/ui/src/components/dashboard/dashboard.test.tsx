@@ -151,24 +151,27 @@ describe("Dashboard", () => {
     expect(screen.getByText("48%").parentElement).toHaveClass("text-metric");
     expect(screen.getByText("↑0.5%").parentElement?.parentElement).toHaveTextContent("↑0.5% better");
   });
-  it("wraps a long cell title below the grid's width and keeps it to one line in the grid, linked or not", () => {
+  it("never cuts a cell's title: one that doesn't fit its cell wraps, linked or not, with the chevron after its last word", () => {
     render(
       <Dashboard aria-label="Usage in the period">
         <DashboardCell title="Am stärksten gewachsen, ggü. den 30 Tagen davor" actions={<button type="button">Alle</button>}>
           <p>Rows</p>
         </DashboardCell>
-        <DashboardCell title="Projekte, Anfragen heute" href="/analytics/projects">
+        <DashboardCell title="6 Mitglieder, 1 eingeladen" href="/analytics/members">
           <p>Rows</p>
         </DashboardCell>
       </Dashboard>,
     );
     const plain = screen.getByRole("heading", { name: "Am stärksten gewachsen, ggü. den 30 Tagen davor" });
-    expect(plain).toHaveClass("wrap-break-word", "lg:truncate");
-    expect(plain.closest("header")).toHaveClass("items-start", "lg:h-24", "lg:items-center");
+    expect(plain).toHaveClass("wrap-break-word");
+    expect(plain.className).not.toMatch(/truncate/);
+    expect(plain.closest("header")).toHaveClass("items-start");
     expect(screen.getByRole("button", { name: "Alle" }).parentElement).toHaveClass("h-24");
-    const linked = screen.getByRole("link", { name: "Projekte, Anfragen heute" });
-    expect(screen.getByText("Projekte, Anfragen heute")).toHaveClass("wrap-break-word", "lg:truncate");
-    expect(linked).toHaveClass("lg:h-24");
+    const text = screen.getByText("6 Mitglieder, 1 eingeladen");
+    expect(text).toHaveClass("wrap-break-word");
+    expect(text.className).not.toMatch(/truncate/);
+    expect(screen.getByRole("link", { name: "6 Mitglieder, 1 eingeladen" }).querySelectorAll("svg")).toHaveLength(1);
+    expect(text.lastElementChild?.tagName.toLowerCase()).toBe("svg");
   });
   it("gives a cell's title link a finger-sized hit area on a touch screen", () => {
     render(
