@@ -76,7 +76,7 @@ pub enum ExpiryError {
     Past,
     #[error("Keys in this project may live at most {0} days.")]
     TooLong(i32),
-    #[error("Keys in this project must expire within {0} days; \"never\" is not allowed.")]
+    #[error("Keys in this project must expire within {0} days; “never” is not allowed.")]
     NeverNotAllowed(i32),
 }
 
