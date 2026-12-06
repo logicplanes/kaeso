@@ -50,5 +50,5 @@ pub fn router(state: AppState) -> Router {
             http::cors::middleware,
         ))
     };
-    router.layer(middleware::from_fn(http::robots::middleware))
+    router.layer(http::robots::noindex())
 }

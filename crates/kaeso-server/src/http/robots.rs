@@ -1,10 +1,9 @@
 use axum::Router;
-use axum::extract::Request;
 use axum::http::HeaderValue;
 use axum::http::header::{self, HeaderName};
-use axum::middleware::Next;
-use axum::response::{IntoResponse, Response};
+use axum::response::IntoResponse;
 use axum::routing::get;
+use tower_http::set_header::SetResponseHeaderLayer;
 
 use crate::state::AppState;
 
@@ -25,11 +24,9 @@ async fn robots_txt() -> impl IntoResponse {
     )
 }
 
-pub async fn middleware(req: Request, next: Next) -> Response {
-    let mut response = next.run(req).await;
-    response.headers_mut().insert(
+pub fn noindex() -> SetResponseHeaderLayer<HeaderValue> {
+    SetResponseHeaderLayer::overriding(
         HeaderName::from_static(HEADER),
         HeaderValue::from_static(NOINDEX),
-    );
-    response
+    )
 }
