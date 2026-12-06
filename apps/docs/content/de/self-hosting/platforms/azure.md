@@ -57,7 +57,7 @@ SSH braucht `sshSourceAddress`. Geben Sie den Schlüssel nie mit `setupLink` ode
 
 ## Aktualisieren
 
-Updates laufen wie auf jeder Compose-Installation: aus der Konsole, automatisch oder von Hand ([Upgrades](../upgrades.md)). Die Vorlage legt nur den Server an; sie erneut auszurollen aktualisiert Kaeso nicht.
+Updates laufen wie auf jeder Compose-Installation: Neue Releases installieren sich im Update-Fenster selbst ([Upgrades](../upgrades.md)). Die Vorlage legt nur den Server an; sie erneut auszurollen aktualisiert Kaeso nicht.
 
 ## Grenzen
 
@@ -72,4 +72,4 @@ Die Vorlage folgt den Resource-Manager-Referenzen für virtuelle Maschinen, die 
 
 - [Installation](../installation.md): Was der Installer auf dem Server einrichtet und wie Sie es ändern.
 - [Backups und Hauptschlüssel](../backups.md): Sichern Sie den Server und bewahren Sie den Hauptschlüssel außerhalb von Azure auf.
-- [Upgrades](../upgrades.md): Aktualisieren Sie Kaeso aus der Konsole oder von Hand.
+- [Upgrades](../upgrades.md): Sehen Sie, wie Kaeso neue Releases selbst installiert.

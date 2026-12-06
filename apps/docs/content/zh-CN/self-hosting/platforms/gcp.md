@@ -25,7 +25,7 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 | `ssh_source_ranges` | 谁可以访问 SSH，`kaeso-gateway setup-link` 和手动升级需要它 |
 | `dns_zone` | 域名所在的 Cloud DNS 托管区，用于创建记录 |
 
-实例启动且证书签发后，运行输出 `setup_link` 打印一次性设置链接。安装脚本不会把它写入实例的启动脚本日志。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
+实例启动且证书签发后，运行输出 `setup_link` 打印一次性设置链接。安装脚本不会把它写入实例的启动脚本日志。更新与任何 Compose 安装相同：新版本会在更新窗口内自行安装（[升级](../upgrades.md)）。
 
 在已有服务器上修改 `domain` 只会移动其 DNS 记录，不会更改安装本身。随后请在服务器上以 root 身份把 `/opt/kaeso/.env` 中的 `KAESO_DOMAIN` 改为新域名，并运行 `docker compose --project-directory /opt/kaeso up -d`，Caddy 会为新名称获取证书。
 

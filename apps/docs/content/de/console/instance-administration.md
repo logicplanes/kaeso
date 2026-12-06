@@ -44,7 +44,7 @@ Unter **Allgemein**:
 | Organisationserstellung | **Nur Instanz-Admins**, **Benutzer erlaubter Domains** oder **Alle angemeldeten Benutzer** |
 | Erlaubte Domains | Die Domains für die beiden Einstellungen darüber. `*.example.com` umfasst Subdomains |
 | Single Sign-on für Instanz-Admins | **Keine** oder eine Organisation mit Single Sign-on, deren Anbieter ihre verwalteten Instanz-Admins zur Verwaltung der Instanz anmelden darf ([Instanz-Admins](../self-hosting/sign-in.md#instanz-admins)) |
-| Zeitzone | Die Zeitzone der Installation. Die Konsole zeigt jede Zeit darin, für alle, Anfrageprotokoll und Audit-Log filtern nach ihren Tagen, und automatische Updates richten sich nach ihr. **Diese Zone verwenden** wechselt zu der Ihres Browsers |
+| Zeitzone | Die Zeitzone der Installation. Die Konsole zeigt jede Zeit darin, für alle, Anfrageprotokoll und Audit-Log filtern nach ihren Tagen, und das Update-Fenster richtet sich nach ihr. **Diese Zone verwenden** wechselt zu der Ihres Browsers |
 | Wechselkurse | Ob die Installation die Referenzkurse der EZB an jedem Arbeitstag holt, der Tag der neuesten und warum der letzte Abruf fehlschlug. Aus behält die vorhandenen Kurse ([Währungen](../concepts/currencies.md)) |
 | Geteilte Links | **Geteilte Links erlauben** lässt Organisationen [Nutzung teilen](share-usage.md); aus, funktioniert kein Link mehr. **Erstellt mit Kaeso** zeigt ein kleines Zeichen am Fuß geteilter Seiten |
 | Löschen von Organisationen | Ob sich Organisationen überhaupt löschen lassen, und die Schonfrist, 1 bis 90 Tage |
@@ -74,12 +74,12 @@ Nur die Konsolensitzung eines Instanz-Admins ändert die Richtlinie; kein Agent 
 
 ## Kaeso aktualisieren
 
-**Updates** zeigt die Version der Installation und das neueste Kaeso-Release mit den Release-Notizen aller Releases seither. Eine Markierung **Neu** neben **Updates** in der Seitenleiste der Einstellungen zeigt, dass ein neueres Release erschienen ist. Das Gateway sucht alle 5 Minuten nach Releases, und die Seite sagt, wenn eine Suche fehlgeschlagen ist.
+Kaeso aktualisiert sich selbst. Mit dem [Updater](../self-hosting/upgrades.md#der-updater), den das Installationsskript einschaltet, installiert sich jedes neue Release im Update-Fenster selbst, und es gibt nichts zu klicken. **Updates** zeigt die Version der Installation, wann sie zuletzt aktualisiert wurde und wann sich das nächste Update-Fenster öffnet. Darunter steht das neueste Kaeso-Release mit den Release-Notizen aller Releases seither. Das Gateway sucht alle 5 Minuten nach Releases, und die Seite sagt, wenn eine Suche fehlgeschlagen ist.
 
 - **Releases** bietet nur stabile Releases an oder auch Vorabversionen. Nur die [Konfiguration](../self-hosting/configuration.md) des Gateways schaltet die Suche ab, für Installationen ohne Internetzugang.
-- Mit dem [Updater](../self-hosting/upgrades.md#der-updater) wählt **Wie Updates installiert werden** zwischen **Von Hand** und **Automatisch**. Automatisch installiert Kaeso neue Releases in einem Update-Fenster: täglich oder wöchentlich, zu einer Stunde in der Zeitzone der Installation. Eine neue Hauptversion oder ein Release mit Schritten von Hand wartet auf Sie.
-- **Auf … aktualisieren** aktualisiert die Installation, nachdem Sie bestätigt haben, in beiden Modi, und verfolgt jeden Schritt, bis Kaeso wieder da ist.
-- Ohne Updater, oder für ein Release, das Schritte von Hand verlangt, zeigt die Seite die Befehle und die Upgrade-Anleitung: die des Installers oder, bei einer Installation aus dem [Helm-Chart](../self-hosting/platforms/kubernetes.md), `helm upgrade`.
+- **Update-Fenster** legt fest, wann sich Releases installieren: **Täglich** oder **Wöchentlich** an einem Tag, zu einer Stunde in der Zeitzone der Installation. Zu Beginn täglich um 03:00. Eine Änderung verlangt eine kürzliche Anmeldung.
+- Eine neue Hauptversion oder ein Release mit Schritten von Hand wartet auf Sie. Eine Markierung **Neu** neben **Updates** in der Seitenleiste der Einstellungen zeigt das an, und die Seite zeigt die Befehle und die Upgrade-Anleitung: die des Installers oder, bei einer Installation aus dem [Helm-Chart](../self-hosting/platforms/kubernetes.md), `helm upgrade`. Ohne Updater wartet so jedes Release.
+- Endet ein Update nicht wie geplant, sagt die Seite, wie es ausging und was zu tun ist. Das Update-Fenster überspringt dieses Release und installiert das nächste.
 
 Der Verlauf listet jedes Update mit der Person, die es gestartet hat, oder **Automatisch**, und seinem Ausgang.
 

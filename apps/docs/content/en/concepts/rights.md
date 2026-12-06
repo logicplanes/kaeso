@@ -299,8 +299,8 @@ Every route under `instance/*` checks one of these rights. An instance admin's c
 | --- | --- | --- | --- |
 | `instance.system.view` | View the system | See the system and its model data, the instance settings and the update status. |  |
 | `instance.settings.manage` | Change instance settings | Change general, mail, logging, time zone and account settings, send a test email, and fetch model data now. | sensitive |
-| `instance.updates.manage` | Manage updates | Check for updates and change the update settings. | sensitive |
-| `instance.updates.apply` | Apply updates | Install a new version of Kaeso. | sensitive; needs `instance.updates.manage` |
+| `instance.updates.manage` | Manage updates | Look for new releases now. | sensitive |
+| `instance.updates.apply` | Apply updates | Choose which releases install by themselves and when, or install one now. | sensitive; needs `instance.updates.manage` |
 | `instance.users.view` | View users | See every account of the instance and its organizations. |  |
 | `instance.users.manage` | Manage users | Invite, deactivate and reactivate accounts, end their sessions and reset their two-factor. | sensitive; needs `instance.users.view` |
 | `instance.orgs.view` | View organizations | See every organization with its members, projects and usage. |  |
