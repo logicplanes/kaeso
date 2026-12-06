@@ -1042,11 +1042,17 @@ pub(crate) fn without_position(e: &impl fmt::Display) -> String {
 }
 
 pub(crate) fn to_body<T: Serialize>(value: &T) -> Result<Vec<u8>, KppError> {
-    serde_json::to_vec(value).map_err(|e| {
+    to_body_sized(value, 128)
+}
+
+pub(crate) fn to_body_sized<T: Serialize>(value: &T, capacity: usize) -> Result<Vec<u8>, KppError> {
+    let mut body = Vec::with_capacity(capacity);
+    serde_json::to_writer(&mut body, value).map_err(|e| {
         KppError::provider(format!(
             "Kaeso could not serialize a message ({e}). This is a bug in Kaeso; please report it."
         ))
-    })
+    })?;
+    Ok(body)
 }
 
 pub(crate) struct Short<'a>(pub &'a str, pub usize);
