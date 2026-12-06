@@ -49,6 +49,12 @@ describe("cellWidth", () => {
     expect(cellWidth(["Profile changed", "Service account created"], { min: 152, max: 320 })).toBe(200);
   });
 
+  it("counts tabular figures at the widest digit, so a time with a two-digit day and hour isn't cut", () => {
+    expect(cellWidth(["28 Nov at 23:58"], { min: 0, max: 320 })).toBe(136);
+    expect(cellWidth(["28 Nov at 23:58"], { min: 0, max: 320, tabular: true })).toBe(152);
+    expect(cellWidth(["9月28日 23:58"], { min: 0, max: 320, tabular: true })).toBe(136);
+  });
+
   it("stays within its bounds", () => {
     expect(cellWidth(["Kaeso set up"], { min: 152, max: 320 })).toBe(152);
     expect(cellWidth(["x".repeat(80)], { min: 152, max: 264 })).toBe(264);
