@@ -6,7 +6,7 @@ const NIL = "00000000-0000-0000-0000-000000000000";
 
 // Typical latency per model: time to the first token and tokens per second.
 const MODELS = {
-  "gpt-5.4-nano": { provider: "openai", ttfb: 260, tps: 190 },
+  "gpt-5.6-luna": { provider: "openai", ttfb: 250, tps: 200 },
   "gpt-5.4-mini": { provider: "openai", ttfb: 380, tps: 120 },
   "gpt-5.6": { provider: "openai", ttfb: 950, tps: 70 },
   "gpt-6-sol": { provider: "openai", ttfb: 1300, tps: 62 },
@@ -340,7 +340,7 @@ function workloads(ctx) {
             ip: pick(next, ["203.0.113.40", "203.0.113.41", "203.0.113.42", "203.0.113.43"]),
           };
         return {
-          model: "gpt-5.4-nano",
+          model: "gpt-5.6-luna",
           endpoint: "chat/completions",
           input: Math.round(lognormal(next, 230, 0.25)),
           output: Math.round(lognormal(next, 36, 0.4)),
