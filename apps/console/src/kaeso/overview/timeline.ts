@@ -49,6 +49,6 @@ export function useMinute(): number {
 }
 
 export function utcTimeFormat(options: Intl.DateTimeFormatOptions): (d: Date) => string {
-  const zoned: Intl.DateTimeFormatOptions = { ...options, ...(options.hour ? { hourCycle: "h23" } : {}), timeZone: "UTC" };
+  const zoned: Intl.DateTimeFormatOptions = { ...options, hourCycle: "h23", timeZone: "UTC" };
   return (d) => dateFormatter(zoned)(d);
 }

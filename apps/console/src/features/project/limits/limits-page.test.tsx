@@ -332,6 +332,38 @@ describe("LimitsPage", () => {
     );
   });
 
+  it("puts the organization's fullest limit first under Most used", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    const orgLimit = (id: string, kind: "spend_budget" | "request_rate", amount: string, used: string) => ({
+      id,
+      kind,
+      models: [],
+      providers: [],
+      projects: [],
+      period: kind === "spend_budget" ? "month" : "minute",
+      amount,
+      currency: kind === "spend_budget" ? "USD" : null,
+      hard: true,
+      alert_thresholds: [],
+      used,
+      observed: null,
+      resets_at: null,
+      description: id,
+      created_at: "2026-10-01T10:00:00Z",
+      updated_at: "2026-10-01T10:00:00Z",
+      revision: 1,
+    });
+    on("GET", "orgs/:org/limits", () => page([orgLimit("lim_org", "spend_budget", "200", "20"), orgLimit("lim_org_rate", "request_rate", "60", "54")]));
+    await renderApp(projectPath("limits?sort=used"));
+
+    const grid = await screen.findByRole("grid", { name: "Limits" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell").length).toBeGreaterThan(2));
+    expect(within(grid).getAllByRole("gridcell")[0]).toHaveTextContent("Organization2");
+    expect(within(grid).getAllByRole("gridcell")[1]).toHaveTextContent(/^Request rateHard/);
+    expect(within(grid).getAllByRole("gridcell")[2]).toHaveTextContent(/^Spend budgetHard/);
+  });
+
   it("adds a member rate limit for one model and refuses a budget above the project's", async () => {
     signedIn();
     stubProject({ limits: [limit({ amount: "50" })] });

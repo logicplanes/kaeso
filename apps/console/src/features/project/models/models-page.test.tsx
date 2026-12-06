@@ -145,19 +145,30 @@ describe("ModelsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
-  it("orders models with the same price or release by their id, and models without a release last", async () => {
+  it("orders models with the same price or release by their id, and models without a price or a release last", async () => {
     signedIn();
     projectData();
-    const model = (id: string, release: string | null) =>
-      catalogueModel({ id: `cm_${id}`, model_id: id, effective: { ...catalogueModel().effective, display_name: null, release_date: release } });
-    modelsApi({ models: [model("claude-sonnet-4-5", "2025-09-29"), model("claude-haiku-4-5", null), model("claude-opus-4-1", "2025-09-29")] });
+    const model = (id: string, release: string | null, price?: null) =>
+      catalogueModel({
+        id: `cm_${id}`,
+        model_id: id,
+        effective: { ...catalogueModel().effective, display_name: null, release_date: release, ...(price === null ? { input_price: null } : {}) },
+      });
+    modelsApi({
+      models: [
+        model("claude-3-haiku", "2024-03-07", null),
+        model("claude-sonnet-4-5", "2025-09-29"),
+        model("claude-haiku-4-5", null),
+        model("claude-opus-4-1", "2025-09-29"),
+      ],
+    });
     const { user } = await renderApp(projectPath("models?sort=price"));
 
     await screen.findByText("claude-opus-4-1");
-    expect(rowsOf("Anthropic")).toEqual(["claude-haiku-4-5", "claude-opus-4-1", "claude-sonnet-4-5"]);
+    expect(rowsOf("Anthropic")).toEqual(["claude-haiku-4-5", "claude-opus-4-1", "claude-sonnet-4-5", "claude-3-haiku"]);
     await user.click(screen.getByRole("combobox", { name: "Sort" }));
     await user.click(await screen.findByRole("option", { name: "Newest release" }));
-    await waitFor(() => expect(rowsOf("Anthropic")).toEqual(["claude-opus-4-1", "claude-sonnet-4-5", "claude-haiku-4-5"]));
+    await waitFor(() => expect(rowsOf("Anthropic")).toEqual(["claude-opus-4-1", "claude-sonnet-4-5", "claude-3-haiku", "claude-haiku-4-5"]));
   });
 
   it("on a phone, gathers the filters under one Filters button that counts them", async () => {
