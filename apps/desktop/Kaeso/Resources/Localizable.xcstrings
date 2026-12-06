@@ -154,6 +154,23 @@
         }
       }
     },
+    "Addresses on the internet need https://." : {
+      "comment" : "Selector note when someone types an http:// address that isn't on this Mac or the local network.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adressen im Internet brauchen https://."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "互联网上的地址需要 https://。"
+          }
+        }
+      }
+    },
     "Back" : {
       "comment" : "Go menu item and the title bar's back button.",
       "localizations" : {
@@ -166,7 +183,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "返回"
+            "value" : "后退"
           }
         }
       }
@@ -184,23 +201,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "前置全部窗口"
-          }
-        }
-      }
-    },
-    "Can't reach this address." : {
-      "comment" : "Shown under the instance list, above the system's reason.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Adresse ist nicht erreichbar."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法访问此地址。"
           }
         }
       }
@@ -286,6 +286,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法访问 %@"
+          }
+        }
+      }
+    },
+    "Can’t reach this address." : {
+      "comment" : "Shown under the instance list, above the system's reason.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Adresse ist nicht erreichbar."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法访问此地址。"
           }
         }
       }
@@ -609,6 +626,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "进入全屏幕"
+          }
+        }
+      }
+    },
+    "Enter a web address, such as kaeso.example.com." : {
+      "comment" : "Selector note when the typed text looks like an address but isn't one the app can open.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie eine Webadresse ein, etwa kaeso.example.com."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入网址，例如 kaeso.example.com。"
           }
         }
       }
@@ -1820,7 +1854,7 @@
         }
       }
     },
-    "The app signs you out of this instance and forgets its address. The install itself doesn't change." : {
+    "The app signs you out of this instance and forgets its address. The install itself doesn’t change." : {
       "comment" : "Message of the remove alert.",
       "localizations" : {
         "de" : {
@@ -1854,7 +1888,7 @@
         }
       }
     },
-    "The download didn't finish" : {
+    "The download didn’t finish" : {
       "comment" : "Alert title when a download fails.",
       "localizations" : {
         "de" : {
@@ -2025,24 +2059,7 @@
       }
     },
     "Try Again" : {
-      "comment" : "Button.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erneut versuchen"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "重试"
-          }
-        }
-      }
-    },
-    "Try again" : {
-      "comment" : "Button and Return-key hint.",
+      "comment" : "Button on the page's problem screen, and the Return-key hint of the instance list after a failed check.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

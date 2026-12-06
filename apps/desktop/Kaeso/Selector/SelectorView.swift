@@ -22,6 +22,15 @@ enum SelectorLayout {
     static let iconLeading = listInset + rowLeading + rowIcon / 2 - iconColumn / 2
     static let iconGap = textLeading - iconLeading - iconColumn
 
+    // Lines and fills are a shade of the text color; Increase Contrast asks for edges that hold against any background.
+    static func ink(_ standard: Double, contrast: ColorSchemeContrast) -> Double {
+        contrast == .increased ? min(1, max(standard * 2.5, 0.25)) : standard
+    }
+
+    static func scrollAnimation(reduceMotion: Bool) -> Animation? {
+        reduceMotion ? nil : .snappy(duration: 0.16)
+    }
+
     // Seven rows and half of the next, so a longer list shows that it scrolls.
     static let visibleRows = 7.5
 
@@ -42,6 +51,8 @@ struct SelectorView: View {
     var onHeightChange: @MainActor (CGFloat) -> Void = { _ in }
     var onEscape: @MainActor () -> Void = {}
     @FocusState private var fieldFocused: Bool
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,7 +70,7 @@ struct SelectorView: View {
         .overlay {
             if !Self.onGlass {
                 RoundedRectangle(cornerRadius: SelectorLayout.cornerRadius, style: .circular)
-                    .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(SelectorLayout.ink(0.12, contrast: contrast)), lineWidth: 1)
                     .allowsHitTesting(false)
             }
         }
@@ -82,7 +93,7 @@ struct SelectorView: View {
             Button(String(localized: "Remove"), role: .destructive) { model.remove(instance) }
             Button(String(localized: "Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("The app signs you out of this instance and forgets its address. The install itself doesn't change.")
+            Text("The app signs you out of this instance and forgets its address. The install itself doesn’t change.")
         }
     }
 
@@ -92,9 +103,10 @@ struct SelectorView: View {
             field
             Hairline()
             if rows.isEmpty {
-                Text("No matching instances")
+                Text(model.addressNote ?? String(localized: "No matching instances"))
                     .font(.system(size: 13))
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, minHeight: SelectorLayout.emptyHeight, alignment: .leading)
                     .padding(.leading, SelectorLayout.textLeading)
                     .padding(.trailing, 20)
@@ -160,7 +172,7 @@ struct SelectorView: View {
             .accessibilityLabel(String(localized: "Instances"))
             .onChange(of: model.selection) { _, id in
                 guard let id else { return }
-                withAnimation(.snappy(duration: 0.16)) { proxy.scrollTo(id) }
+                withAnimation(SelectorLayout.scrollAnimation(reduceMotion: reduceMotion)) { proxy.scrollTo(id) }
             }
         }
     }
@@ -172,22 +184,13 @@ struct SelectorView: View {
             }
             FooterLink(title: String(localized: "Install Kaeso"), external: true, action: model.openInstallGuide)
             Spacer(minLength: 0)
-            if let hintLabel {
-                KeyHint(key: "↩", label: hintLabel)
+            if let hint = model.returnHint {
+                KeyHint(key: "↩", label: hint)
             }
         }
         .padding(.leading, 20)
         .padding(.trailing, 14)
         .frame(height: SelectorLayout.footerHeight)
-    }
-
-    private var hintLabel: String? {
-        switch model.selectedRow ?? model.rows.first {
-        case nil: nil
-        case .add: model.problem == nil ? String(localized: "Add") : String(localized: "Try again")
-        case .demo: String(localized: "Open the demo")
-        case .instance: String(localized: "Open")
-        }
     }
 }
 
@@ -228,6 +231,7 @@ private struct SelectorRow: View {
     let row: SelectorModel.Row
     let index: Int
     @ObservedObject var model: SelectorModel
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var selected: Bool { model.selection == row.id }
 
@@ -245,7 +249,7 @@ private struct SelectorRow: View {
             .contentShape(Rectangle())
             .background(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(Color.primary.opacity(selected ? 0.085 : 0))
+                    .fill(Color.primary.opacity(selected ? SelectorLayout.ink(0.085, contrast: contrast) : 0))
             )
         }
         .buttonStyle(.plain)
@@ -384,10 +388,12 @@ private struct RowIcon: View {
 }
 
 private struct Tile: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
         RoundedRectangle(cornerRadius: 7, style: .continuous)
             .fill(Color.primary.opacity(0.07))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(0.06), lineWidth: 1))
+            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(SelectorLayout.ink(0.06, contrast: contrast)), lineWidth: 1))
     }
 }
 
@@ -483,9 +489,11 @@ private struct KeyHint: View {
 }
 
 private struct Hairline: View {
+    @Environment(\.colorSchemeContrast) private var contrast
+
     var body: some View {
         Rectangle()
-            .fill(Color.primary.opacity(0.08))
+            .fill(Color.primary.opacity(SelectorLayout.ink(0.08, contrast: contrast)))
             .frame(height: 1)
     }
 }

@@ -1,0 +1,304 @@
+import AppKit
+import Network
+import WebKit
+import XCTest
+@testable import Kaeso
+
+// The real main window, its menu bar and its pages, with a stand-in console loaded from a string so nothing reaches the network.
+@MainActor
+final class WindowHarness {
+    let suite = DefaultsSuite()
+    let store: InstanceStore
+    let appearance: AppearanceSettings
+    let controller: MainWindowController
+    let commands = AppCommands()
+    let pasteboard = NSPasteboard(name: NSPasteboard.Name("app.kaeso.desktop.tests.\(UUID().uuidString)"))
+    let findPasteboard = NSPasteboard(name: NSPasteboard.Name("app.kaeso.desktop.tests.find.\(UUID().uuidString)"))
+    private(set) var opened: [URL] = []
+    private(set) var printed: [NSPrintOperation] = []
+    private(set) var instanceMenu: InstanceMenu!
+    private(set) var bar: NSMenu!
+    private var previousMenu: NSMenu?
+    var html: (Instance) -> String = { FakeConsole.html(title: $0.name) }
+
+    var window: NSWindow { controller.window! }
+
+    init(style: SidebarStyle = .translucent, size: NSSize = NSSize(width: 1320, height: 860), names: [String] = ["Northwind", "Contoso", "Fabrikam"]) {
+        let defaults = suite.defaults
+        store = InstanceStore(defaults: defaults)
+        for name in names {
+            store.add(url: URL(string: "https://\(name.lowercased()).example.com")!, name: name)
+        }
+        appearance = AppearanceSettings(defaults: defaults, reduceTransparency: { false })
+        appearance.sidebar = style
+        var html: (Instance) -> String = { _ in "" }
+        controller = MainWindowController(store: store, appearance: appearance, defaults: defaults) { instance, geometry, shell, defaults in
+            WindowHarness.refuseNetwork(WKWebsiteDataStore(forIdentifier: instance.id))
+            let page = InstancePage(instance: instance, geometry: geometry, appearance: shell, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults)
+            page.announce = { _ in }
+            WindowHarness.refuseNetwork(page.webView.configuration.websiteDataStore)
+            page.webView.stopLoading()
+            page.webView.loadHTMLString(html(instance), baseURL: instance.url)
+            return page
+        }
+        html = { [unowned self] in self.html($0) }
+        controller.openURL = { [unowned self] in self.opened.append($0) }
+        controller.pasteboard = pasteboard
+        controller.findPasteboard = findPasteboard
+        controller.runPrint = { [unowned self] operation, _ in self.printed.append(operation) }
+        // Hosted tests can't make a window key or main without taking the keyboard from whoever is using the Mac.
+        controller.isInFront = { _ in true }
+        controller.onSwitchInstance = { [unowned self] in self.commands.switches += 1 }
+        // WebKit lays out and animates only a page whose window is on screen; this one is, but nobody sees it or clicks it.
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderFront(nil)
+        resize(to: size)
+    }
+
+    // Loads that would leave the Mac, such as a reload of the instance's address, go to a proxy that refuses them at once.
+    static func refuseNetwork(_ store: WKWebsiteDataStore) {
+        store.proxyConfigurations = [ProxyConfiguration(httpCONNECTProxy: .hostPort(host: "127.0.0.1", port: 9))]
+    }
+
+    func resize(to size: NSSize) {
+        var frame = window.frame
+        frame.origin.y += frame.height - size.height
+        frame.size = size
+        window.setFrame(frame, display: true)
+        window.contentView?.layoutSubtreeIfNeeded()
+    }
+
+    func installMenuBar() {
+        instanceMenu = InstanceMenu(store: store, window: controller)
+        instanceMenu.current = { [unowned self] in self.controller.currentPage?.instance.id }
+        instanceMenu.open = { [unowned self] id in self.commands.openedInstances.append(id); self.controller.show(id) }
+        bar = MainMenu.build(app: commands, window: controller, instances: instanceMenu.menu)
+        // AppKit moves shortcuts to the keys of the keyboard layout in use; the presses here are a US keyboard's on every Mac.
+        func keepUSKeys(_ menu: NSMenu) {
+            for item in menu.items {
+                item.allowsAutomaticKeyEquivalentLocalization = false
+                if let submenu = item.submenu { keepUSKeys(submenu) }
+            }
+        }
+        keepUSKeys(bar)
+        previousMenu = NSApp.mainMenu
+        NSApp.mainMenu = bar
+    }
+
+    func tearDown() async {
+        if bar != nil { NSApp.mainMenu = previousMenu }
+        window.orderOut(nil)
+        for id in store.instances.map(\.id) {
+            try? await WKWebsiteDataStore.remove(forIdentifier: id)
+        }
+        pasteboard.releaseGlobally()
+        findPasteboard.releaseGlobally()
+        suite.remove()
+    }
+
+    @discardableResult
+    func show(_ index: Int = 0, until mode: InstancePage.Mode = .console, file: StaticString = #filePath, line: UInt = #line) -> InstancePage {
+        let instance = store.instances[index]
+        controller.show(instance.id)
+        let page = controller.currentPage!
+        settle { page.mode == mode && !page.webView.isLoading }
+        XCTAssertEqual(page.mode, mode, "\(instance.name) never showed as \(mode)", file: file, line: line)
+        window.contentView?.layoutSubtreeIfNeeded()
+        return page
+    }
+
+    func settle(seconds: TimeInterval = 5, _ done: () -> Bool) {
+        let deadline = Date.now.addingTimeInterval(seconds)
+        while !done(), Date.now < deadline {
+            RunLoop.main.run(until: .now.addingTimeInterval(0.01))
+        }
+    }
+
+    func evaluate(_ script: String, in page: InstancePage? = nil) -> Any? {
+        let page = page ?? controller.currentPage!
+        var result: Any?
+        var finished = false
+        page.webView.evaluateJavaScript(script) { value, _ in
+            result = value
+            finished = true
+        }
+        settle { finished }
+        return result
+    }
+
+    func string(_ script: String) -> String { evaluate(script) as? String ?? "" }
+
+    // The view AppKit hands a click or the pointer to, found from the window's frame view as the window server's events are.
+    func hit(_ point: NSPoint) -> NSView? {
+        window.contentView?.superview?.hitTest(point)
+    }
+
+    func titlebarButton(_ action: Selector) -> TitlebarButton {
+        window.contentView!.firstDescendant { ($0 as? TitlebarButton)?.action == action } as! TitlebarButton
+    }
+
+    func center(of view: NSView) -> NSPoint {
+        view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+    }
+
+    // A click the way the window server delivers one: the press goes through the window, the release waits in the queue.
+    func click(at point: NSPoint) {
+        NSApp.postEvent(mouse(.leftMouseUp, at: point), atStart: false)
+        window.sendEvent(mouse(.leftMouseDown, at: point))
+        // A control that ignored the press, such as a disabled one, leaves the release for the next click to find.
+        while NSApp.nextEvent(matching: .leftMouseUp, until: .now, inMode: .default, dequeue: true) != nil {}
+    }
+
+    // An event made in the test carries no keyboard layout, and without one AppKit doesn't tell ⇧⌘R from ⌘R; shortcuts with
+    // Shift are found by their key and modifiers, as a real press would find them, and performed through their menu.
+    @discardableResult
+    func press(_ characters: String, _ modifiers: NSEvent.ModifierFlags = [.command]) -> Bool {
+        guard modifiers.contains(.shift), let item = item(for: characters, modifiers), let menu = item.menu else {
+            return bar.performKeyEquivalent(with: Keys.event(characters, modifiers, window: window))
+        }
+        menu.update()
+        guard item.isEnabled else { return true }
+        menu.performActionForItem(at: menu.index(of: item))
+        return true
+    }
+
+    func item(for key: String, _ modifiers: NSEvent.ModifierFlags) -> NSMenuItem? {
+        func search(_ menu: NSMenu) -> NSMenuItem? {
+            menu.update()
+            for item in menu.items {
+                let mask = item.keyEquivalentModifierMask.intersection([.command, .shift, .option, .control])
+                let wanted = key == "?" ? modifiers.subtracting(.shift) : modifiers
+                if item.keyEquivalent == key, mask == wanted { return item }
+                if let submenu = item.submenu, let found = search(submenu) { return found }
+            }
+            return nil
+        }
+        return search(bar)
+    }
+
+    func mouse(_ type: NSEvent.EventType, at point: NSPoint, clicks: Int = 1) -> NSEvent {
+        NSEvent.mouseEvent(
+            with: type, location: point, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: clicks, pressure: type == .leftMouseDown ? 1 : 0
+        )!
+    }
+
+    // The menu items a press reached, read from the notification NSMenu sends with every action it performs.
+    func sent(by perform: () -> Void) -> [String] {
+        var titles: [String] = []
+        let token = NotificationCenter.default.addObserver(forName: NSMenu.didSendActionNotification, object: nil, queue: nil) { note in
+            let title = (note.userInfo?["MenuItem"] as? NSMenuItem)?.title ?? ""
+            MainActor.assumeIsolated { titles.append(title) }
+        }
+        perform()
+        NotificationCenter.default.removeObserver(token)
+        return titles
+    }
+}
+
+// Key presses as a US keyboard makes them, so a shortcut is found by its key code as well as its character.
+enum Keys {
+    static let up = String(Character(UnicodeScalar(NSUpArrowFunctionKey)!))
+    static let down = String(Character(UnicodeScalar(NSDownArrowFunctionKey)!))
+    static let escape = "\u{1B}"
+    static let enter = "\r"
+
+    private static let codes: [String: UInt16] = [
+        "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14,
+        "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "+": 24, "9": 25, "7": 26,
+        "-": 27, "8": 28, "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "\r": 36, "l": 37, "j": 38, "k": 40,
+        ";": 41, ",": 43, "/": 44, "?": 44, "n": 45, "m": 46, ".": 47, "\u{1B}": 53, up: 126, down: 125,
+    ]
+
+    static func event(_ characters: String, _ modifiers: NSEvent.ModifierFlags, window: NSWindow?) -> NSEvent {
+        var flags = modifiers
+        if characters == up || characters == down { flags.insert([.numericPad, .function]) }
+        return NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: flags, timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window?.windowNumber ?? 0, context: nil, characters: characters, charactersIgnoringModifiers: characters,
+            isARepeat: false, keyCode: codes[characters] ?? 0
+        )!
+    }
+}
+
+// Takes a control's action in place of its real target, to see which command a click sends.
+@MainActor
+final class ActionRecorder: NSObject {
+    private(set) var actions: [String] = []
+
+    @objc func goBack(_ sender: Any?) { actions.append("back") }
+    @objc func goForward(_ sender: Any?) { actions.append("forward") }
+}
+
+// Stands in for the app delegate's commands, recording what the menu bar asked for.
+@MainActor
+final class AppCommands: NSObject {
+    var switches = 0
+    var adds = 0
+    var help = 0
+    var openedInstances: [UUID] = []
+
+    @objc func showInstanceSelector(_ sender: Any?) { switches += 1 }
+    @objc func addInstance(_ sender: Any?) { adds += 1 }
+    @objc func openDocumentation(_ sender: Any?) { help += 1 }
+    @objc func openRepository(_ sender: Any?) {}
+    @objc func showAbout(_ sender: Any?) {}
+}
+
+// The parts of the console's markup the app relies on, as @logicplanes/kaeso-ui renders them.
+enum FakeConsole {
+    static func html(title: String, theme: String = "light", console: Bool = true) -> String {
+        """
+        <!doctype html>
+        <html data-theme="\(theme)"><head><title>\(title)</title><style>
+        body { margin: 0; font: 13px -apple-system; }
+        [data-app-frame="screen"] { display: flex; height: 100vh; }
+        .sidebar-motion { width: 248px; flex: none; }
+        .sidebar-motion[data-collapsed] { width: 0; overflow: hidden; }
+        [data-sidebar-follows] { flex: 1; background: rgb(255, 255, 255); }
+        header { height: 52px; }
+        [data-phone-bar] { display: none; }
+        @media (max-width: 1023px) {
+          .sidebar-motion { display: none; }
+          [data-phone-bar] { display: block; position: fixed; top: 0; left: 0; right: 0; }
+        }
+        </style></head><body>
+        \(console ? frame : "<main><h1>Sign in</h1><p>Find me on the sign-in page</p></main>")
+        <script>
+        window.seen = [];
+        for (const type of ["mousemove", "mousedown", "mouseup"]) {
+          document.addEventListener(type, (e) => seen.push(type + " " + e.clientX + " " + e.clientY), true);
+        }
+        document.addEventListener("click", (e) => {
+          const column = document.querySelector(".sidebar-motion");
+          if (e.target.closest("[data-sidebar-collapse]")) column.toggleAttribute("data-collapsed");
+          if (e.target.closest("[data-sidebar-expand]")) column.removeAttribute("data-collapsed");
+          if (e.target.closest("[data-phone-bar] button")) document.documentElement.toggleAttribute("data-menu-open");
+        });
+        </script>
+        </body></html>
+        """
+    }
+
+    private static let frame = """
+    <div data-app-frame="screen">
+      <div class="sidebar-motion"><nav data-sidebar-root><div><button data-sidebar-collapse>Collapse</button></div><p>Overview</p></nav></div>
+      <main data-sidebar-follows>
+        <div data-phone-bar><div><button aria-haspopup="dialog">Menu</button></div></div>
+        <header><button data-sidebar-expand>Expand</button></header>
+        <p>Requests, tokens and cost. Find me in the console, and find me here.</p>
+      </main>
+    </div>
+    """
+}
+
+extension NSView {
+    func firstDescendant(where matches: (NSView) -> Bool) -> NSView? {
+        for child in subviews {
+            if matches(child) { return child }
+            if let found = child.firstDescendant(where: matches) { return found }
+        }
+        return nil
+    }
+}

@@ -26,7 +26,7 @@ final class DownloadCoordinator: NSObject, WKDownloadDelegate {
         destinations.removeValue(forKey: ObjectIdentifier(download))
         guard !DownloadFailure.isCancellation(error) else { return }
         let alert = NSAlert()
-        alert.messageText = String(localized: "The download didn't finish")
+        alert.messageText = String(localized: "The download didn’t finish")
         alert.informativeText = error.localizedDescription
         if let window = download.webView?.window ?? NSApp.keyWindow, window.isVisible {
             alert.beginSheetModal(for: window)

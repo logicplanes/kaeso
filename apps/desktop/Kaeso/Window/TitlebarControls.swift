@@ -14,6 +14,7 @@ final class TitlebarButton: NSButton {
     private var hovering = false { didSet { needsDisplay = true } }
     private var tracking: NSTrackingArea?
     private var shortcut = ""
+    private var label = ""
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
@@ -29,7 +30,6 @@ final class TitlebarButton: NSButton {
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14.5, weight: .regular))
         relabel(label)
-        focusRingType = .none
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             widthAnchor.constraint(equalToConstant: Titlebar.buttonSize),
@@ -37,8 +37,11 @@ final class TitlebarButton: NSButton {
         ])
     }
 
+    // Compared with the label set last, not the one VoiceOver reads: until then that's the symbol's own description, such as
+    // "Back" for the chevron, which would leave the button without its tooltip.
     func relabel(_ text: String) {
-        guard accessibilityLabel() != text else { return }
+        guard label != text else { return }
+        label = text
         toolTip = shortcut.isEmpty ? text : "\(text) (\(shortcut))"
         setAccessibilityLabel(text)
         setAccessibilityHelp(toolTip)
@@ -47,6 +50,13 @@ final class TitlebarButton: NSButton {
     override var mouseDownCanMoveWindow: Bool { false }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    // With Full Keyboard Access the ring follows the button's rounded hover shape instead of its square frame.
+    override var focusRingMaskBounds: NSRect { bounds }
+
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
+    }
 
     override var isEnabled: Bool { didSet { needsDisplay = true } }
 
@@ -103,6 +113,15 @@ final class TitlebarButton: NSButton {
         }
         let origin = NSPoint(x: (bounds.width - image.size.width) / 2, y: (bounds.height - image.size.height) / 2)
         tinted.draw(in: NSRect(origin: origin, size: image.size).integral)
+    }
+}
+
+// The gaps between the buttons belong to the page under them, like the rest of the title bar.
+@MainActor
+final class TitlebarControlStack: NSStackView {
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        return hit === self ? nil : hit
     }
 }
 

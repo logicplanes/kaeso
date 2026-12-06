@@ -92,4 +92,12 @@ final class MenuBarTests: XCTestCase {
         let submenus = edit?.items.compactMap { $0.submenu == nil ? nil : $0.title }
         XCTAssertEqual(submenus, ["Find", "Spelling and Grammar", "Substitutions", "Transformations", "Speech"])
     }
+
+    func testAboutCentersItsCreditsWithoutAWordAloneOnTheLastLine() throws {
+        let credits = AppDelegate.aboutCredits
+        XCTAssertEqual(credits.string, "The desktop app for Kaeso, the open-source AI gateway.")
+        let paragraph = try XCTUnwrap(credits.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
+        XCTAssertEqual(paragraph.alignment, .center)
+        XCTAssertTrue(paragraph.lineBreakStrategy.contains(.pushOut))
+    }
 }

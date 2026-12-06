@@ -277,6 +277,27 @@ final class SelectorWindowTests: XCTestCase {
         XCTAssertFalse(controller.isShown)
         XCTAssertEqual(dismissed, 1)
     }
+
+    // On a screen the panel animates each change; one that comes while the last is still running has to win, or the
+    // panel keeps the older height and cuts off the field or the footer.
+    func testThePanelEndsAtTheLatestHeightWhenChangesOverlap() throws {
+        let (controller, model, _) = makeSelector(instances: 3)
+        let window = controller.window!
+        let screen = try XCTUnwrap(NSScreen.main).visibleFrame
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.setFrameOrigin(NSPoint(x: screen.midX - window.frame.width / 2, y: screen.midY))
+        window.orderFront(nil)
+        settle(controller) { window.frame.height == expectedHeight(rows: 3) }
+
+        model.query = "Instance 2"
+        settle(controller) { controller.contentHeight == expectedHeight(rows: 1) }
+        model.query = ""
+        settle(controller) { controller.contentHeight == expectedHeight(rows: 3) }
+        let end = Date(timeIntervalSinceNow: 4 * SelectorWindowController.resizeDuration)
+        while Date() < end { RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.01)) }
+        XCTAssertEqual(window.frame.height, expectedHeight(rows: 3))
+    }
 }
 
 // An install that never answers, so a check stays running until it is stopped.

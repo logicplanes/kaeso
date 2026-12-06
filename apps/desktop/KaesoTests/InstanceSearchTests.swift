@@ -41,6 +41,7 @@ final class InstanceSearchTests: XCTestCase {
         model.prepare(returnTo: nil)
         XCTAssertEqual(model.rows, [.demo])
         XCTAssertEqual(model.selection, "demo")
+        XCTAssertEqual(model.returnHint, "Open the demo")
         XCTAssertFalse(model.showsDemoLink)
     }
 
@@ -119,6 +120,20 @@ final class InstanceSearchTests: XCTestCase {
         XCTAssertNil(model.selection)
         model.query = "ftp://kaeso.example.org"
         XCTAssertEqual(model.rows, [])
+    }
+
+    func testAnAddressThatCantBeAddedSaysWhy() {
+        let (model, _) = threeInstances()
+        model.query = "http://kaeso.example.org"
+        XCTAssertEqual(model.addressNote, String(localized: "Addresses on the internet need https://."))
+        model.query = "ftp://kaeso.example.org"
+        XCTAssertEqual(model.addressNote, String(localized: "Enter a web address, such as kaeso.example.com."))
+        model.query = "kaeso.example.org:99999"
+        XCTAssertEqual(model.addressNote, String(localized: "Enter a web address, such as kaeso.example.com."))
+        for fine in ["kaeso.example.org", "http://nas.local:8080", "Northwind", "nothing like it"] {
+            model.query = fine
+            XCTAssertNil(model.addressNote, fine)
+        }
     }
 
     func testTypingSelectsTheFirstRow() {
@@ -283,12 +298,22 @@ final class InstanceSearchTests: XCTestCase {
         let (model, store) = threeInstances()
         ProbeURLProtocol.answer(with: .failure(.cannotFindHost))
         await model.verify(url("https://kaeso.example.org"))
-        XCTAssertEqual(model.problemTitle, "Can't reach this address.")
+        XCTAssertEqual(model.problemTitle, "Can’t reach this address.")
         let reason = try XCTUnwrap(model.problemDetail)
         XCTAssertEqual(model.problemSymbol, "exclamationmark.triangle")
         XCTAssertEqual(model.problem, .unreachable(reason))
         XCTAssertFalse(reason.isEmpty)
         XCTAssertEqual(store.instances.count, 3)
+    }
+
+    func testReturnSaysWhatItDoesAndOffersToTryAgainAfterAFailedCheck() async {
+        let (model, _) = threeInstances()
+        XCTAssertEqual(model.returnHint, "Open")
+        model.query = "kaeso.example.org"
+        XCTAssertEqual(model.returnHint, "Add")
+        ProbeURLProtocol.answer(with: .status(404, ""))
+        await model.verify(url("https://kaeso.example.org"))
+        XCTAssertEqual(model.returnHint, "Try Again")
     }
 
     func testTypingClearsTheProblem() async {

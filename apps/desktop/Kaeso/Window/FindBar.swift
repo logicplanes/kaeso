@@ -108,7 +108,7 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     var isShown: Bool { !isHidden }
     var text: String { field.stringValue }
 
-    func show(with text: String? = nil) {
+    func show(with text: String? = nil, searching: Bool = true) {
         if let text, !text.isEmpty { field.stringValue = text }
         let appearing = isHidden
         isHidden = false
@@ -121,7 +121,7 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         }
         window?.makeFirstResponder(field)
         field.currentEditor()?.selectAll(nil)
-        if !field.stringValue.isEmpty { onFind(field.stringValue, false) }
+        if searching, !field.stringValue.isEmpty { onFind(field.stringValue, false) }
     }
 
     func found(_ matched: Bool) {

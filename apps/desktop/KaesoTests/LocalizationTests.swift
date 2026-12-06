@@ -55,6 +55,8 @@ final class LocalizationTests: XCTestCase {
             "Window": ("Fenster", "窗口"),
             "Help": ("Hilfe", "帮助"),
             "History": ("Verlauf", "历史记录"),
+            "Back": ("Zurück", "后退"),
+            "Forward": ("Vorwärts", "前进"),
             "Settings…": ("Einstellungen …", "设置…"),
             "Undo": ("Widerrufen", "撤销"),
             "Copy": ("Kopieren", "拷贝"),
@@ -86,6 +88,15 @@ final class LocalizationTests: XCTestCase {
             XCTAssertTrue(chinese[key]?.hasSuffix("…") ?? false, chinese[key] ?? key)
             XCTAssertFalse(chinese[key]?.hasSuffix(" …") ?? true, chinese[key] ?? key)
         }
+    }
+
+    func testEnglishUsesTypographicQuotesAndOneCasingPerPhrase() throws {
+        let keys = try table("Localizable", "de").keys
+        for key in keys {
+            XCTAssertFalse(key.contains("'") || key.contains("\""), "“\(key)” needs ’ or “ ”")
+        }
+        let twins = Dictionary(grouping: keys) { $0.lowercased() }.values.filter { $0.count > 1 }.map { $0.sorted() }
+        XCTAssertEqual(twins, [], "one phrase, two casings")
     }
 
     func testGermanIsFormalAndQuotesTheGermanWay() throws {

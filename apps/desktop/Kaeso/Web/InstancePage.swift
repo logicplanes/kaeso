@@ -64,10 +64,18 @@ final class InstancePage: NSView {
     private var overlayFade: Task<Void, Never>?
     private let methodsReader: AuthMethodsReader
     private var methods: Task<AuthMethods?, Never>?
+    private let defaults: UserDefaults
+    var announce: (String) -> Void = { text in
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [
+            .announcement: text,
+            .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+    }
 
-    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance, methods: AuthMethodsReader = AuthMethodsReader()) {
+    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance, methods: AuthMethodsReader = AuthMethodsReader(), defaults: UserDefaults = .standard) {
         self.instance = instance
         methodsReader = methods
+        self.defaults = defaults
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = WKWebsiteDataStore(forIdentifier: instance.id)
         configuration.applicationNameForUserAgent = UserAgent.applicationName
@@ -85,7 +93,7 @@ final class InstancePage: NSView {
         webView.allowsBackForwardNavigationGestures = true
         webView.allowsMagnification = false
         webView.isInspectable = true
-        webView.pageZoom = Zoom.level(for: instance.id)
+        webView.pageZoom = Zoom.level(for: instance.id, in: defaults)
         webView.navigationDelegate = self
         webView.uiDelegate = self
         webView.alphaValue = 0
@@ -126,6 +134,13 @@ final class InstancePage: NSView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    // Behind a problem the page is blank; VoiceOver reads the explanation instead of an empty web area.
+    override func accessibilityChildren() -> [Any]? {
+        let children = super.accessibilityChildren()
+        guard problem != nil else { return children }
+        return children?.filter { ($0 as AnyObject) !== webView }
+    }
+
     var mode: Mode {
         if !revealed { return .loading }
         if isForeign { return .foreign }
@@ -150,8 +165,12 @@ final class InstancePage: NSView {
         changed()
     }
 
-    static func forgetData(of id: UUID) {
-        Task { @MainActor in
+    @discardableResult
+    static func forgetData(of id: UUID) -> Task<Void, Never> {
+        // WebKit removes a store on its own main run loop, which exists only once WebKit has started. Removing an instance
+        // in the list before any page had opened crashed the app; creating a store that never touches the disk starts it.
+        _ = WKWebsiteDataStore.nonPersistent()
+        return Task { @MainActor in
             do {
                 try await WKWebsiteDataStore.remove(forIdentifier: id)
             } catch {
@@ -216,7 +235,7 @@ final class InstancePage: NSView {
     func zoom(by step: Int?) {
         let level = step.map { Zoom.step(webView.pageZoom, by: $0) } ?? 1
         webView.pageZoom = level
-        Zoom.save(level, for: instance.id)
+        Zoom.save(level, for: instance.id, in: defaults)
         changed()
     }
 
@@ -252,6 +271,8 @@ final class InstancePage: NSView {
             context.timingFunction = CAMediaTimingFunction(name: .easeOut)
             webView.animator().alphaValue = 1
         }
+        // A page that never announces the console, such as the sign-in page, shows only here; the window's chrome follows it.
+        changed()
     }
 
     private func handle(_ received: ScriptBridge.Received) {

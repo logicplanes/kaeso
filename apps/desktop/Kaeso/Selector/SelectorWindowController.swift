@@ -117,9 +117,17 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
             context.duration = Self.resizeDuration
             context.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 0.8, 0.25, 1)
             window.animator().setFrame(target, display: true)
-        } completionHandler: { [weak window] in
-            MainActor.assumeIsolated { window?.invalidateShadow() }
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated { self?.settleHeight() }
         }
+    }
+
+    // A frame animation that starts while another runs doesn't stop it, and the older one can end last with its own height.
+    private func settleHeight() {
+        guard let window else { return }
+        let target = Self.frame(height: contentHeight, keepingTopOf: window.frame)
+        if window.frame != target { window.setFrame(target, display: true) }
+        window.invalidateShadow()
     }
 
     static func frame(height: CGFloat, keepingTopOf frame: NSRect) -> NSRect {

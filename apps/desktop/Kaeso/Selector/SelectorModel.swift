@@ -78,6 +78,29 @@ final class SelectorModel: ObservableObject {
         return rows
     }
 
+    // An address the app can't add says why, instead of only finding no instance by that name.
+    var addressNote: String? {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.contains(where: { ".:/".contains($0) }) else { return nil }
+        do {
+            _ = try InstanceAddress.normalize(text)
+            return nil
+        } catch .insecure {
+            return String(localized: "Addresses on the internet need https://.")
+        } catch {
+            return String(localized: "Enter a web address, such as kaeso.example.com.")
+        }
+    }
+
+    var returnHint: String? {
+        switch selectedRow ?? rows.first {
+        case nil: nil
+        case .add: problem == nil ? String(localized: "Add") : String(localized: "Try Again")
+        case .demo: String(localized: "Open the demo")
+        case .instance: String(localized: "Open")
+        }
+    }
+
     var showsDemoLink: Bool {
         !store.instances.isEmpty && store.instance(for: Self.demo) == nil
     }
@@ -187,7 +210,7 @@ final class SelectorModel: ObservableObject {
         switch problem {
         case nil: nil
         case .notKaeso: String(localized: "No Kaeso install answers at this address.")
-        case .unreachable: String(localized: "Can't reach this address.")
+        case .unreachable: String(localized: "Can’t reach this address.")
         }
     }
 

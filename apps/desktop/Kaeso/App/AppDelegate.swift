@@ -1,19 +1,21 @@
 import AppKit
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let store = InstanceStore()
     private let appearance = AppearanceSettings()
     private let updates = Updates()
     private lazy var selectorModel = SelectorModel(store: store)
     private var main: MainWindowController!
     private var selector: SelectorWindowController!
-    private let instancesMenu = NSMenu(title: String(localized: "Instance"))
+    private var instanceMenu: InstanceMenu!
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        instancesMenu.delegate = self
         main = MainWindowController(store: store, appearance: appearance)
-        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instancesMenu, updater: updates.controller)
+        instanceMenu = InstanceMenu(store: store, window: main)
+        instanceMenu.current = { [weak self] in self?.currentInstance }
+        instanceMenu.open = { [weak self] id in self?.open(id) }
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu, updater: updates.controller)
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
         main.onOpenInstance = { [weak self] id in self?.open(id) }
         selectorModel.open = { [weak self] id in self?.open(id) }
@@ -54,9 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         if let id = selectorModel.returnTo, store[id] != nil { open(id) }
     }
 
+    private var currentInstance: UUID? { main.isShowingInstance ? store.current?.id : nil }
+
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
-        let current = main.isShowingInstance ? store.current?.id : nil
+        let current = currentInstance
         for instance in store.instances {
             let item = NSMenuItem(title: instance.name, action: #selector(openInstance(_:)), keyEquivalent: "")
             item.representedObject = instance.id
@@ -69,23 +73,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         switcher.target = self
         menu.addItem(switcher)
         return menu
-    }
-
-    func menuNeedsUpdate(_ menu: NSMenu) {
-        guard menu === instancesMenu else { return }
-        menu.removeAllItems()
-        let current = main.isShowingInstance ? store.current?.id : nil
-        for (index, instance) in store.instances.enumerated() {
-            let item = NSMenuItem(title: instance.name, action: #selector(openInstance(_:)), keyEquivalent: index < 9 ? "\(index + 1)" : "")
-            item.representedObject = instance.id
-            item.target = self
-            item.state = instance.id == current ? .on : .off
-            if let detail = instance.detail { item.toolTip = detail }
-            menu.addItem(item)
-        }
-        if !store.instances.isEmpty { menu.addItem(.separator()) }
-        menu.addItem(MainMenu.item(String(localized: "Open in Browser"), #selector(MainWindowController.openInBrowser(_:)), "o", [.command, .option], target: main))
-        menu.addItem(MainMenu.item(String(localized: "Copy Address"), #selector(MainWindowController.copyAddress(_:)), "c", [.command, .shift, .option], target: main))
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool { main != nil }
@@ -113,11 +100,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
     }
 
     @objc func showAbout(_ sender: Any?) {
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(
-                string: String(localized: "The desktop app for Kaeso, the open-source AI gateway."),
-                attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor]
-            ),
-        ])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.aboutCredits])
+    }
+
+    static var aboutCredits: NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .center
+        // The centered credits wrap in the narrow About window; without pushing a word down, the last line held one word alone.
+        paragraph.lineBreakStrategy = .pushOut
+        return NSAttributedString(
+            string: String(localized: "The desktop app for Kaeso, the open-source AI gateway."),
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: paragraph]
+        )
     }
 }

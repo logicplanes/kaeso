@@ -40,16 +40,25 @@ enum WindowFrame {
     }
 }
 
+// The frame is kept under the key NSWindow's own autosave uses, but in defaults the app hands in, so tests never move
+// the window of an installed copy.
 @MainActor
-final class WindowFrameKeeper {
+final class WindowFrameKeeper: NSObject {
     private weak var window: NSWindow?
-    private var observer: NSObjectProtocol?
+    private let defaults: UserDefaults
+    private(set) var name = ""
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    static func key(_ name: String) -> String { "NSWindow Frame \(name)" }
 
     func attach(to window: NSWindow) {
         self.window = window
-        let name = WindowFrame.autosaveName(for: NSScreen.screens.map(\.frame))
+        name = WindowFrame.autosaveName(for: NSScreen.screens.map(\.frame))
         // Versions before frames per display setup saved one frame under "Main"; it's where the window was last.
-        let restored = window.setFrameUsingName(name) || window.setFrameUsingName("Main")
+        let restored = restore(name) || restore("Main")
         let screens = NSScreen.screens.map(\.visibleFrame)
         if !restored || !WindowFrame.isVisible(window.frame, on: screens) {
             window.setFrame(WindowFrame.initialFrame(in: (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame ?? .zero), display: false)
@@ -57,18 +66,36 @@ final class WindowFrameKeeper {
             let fitted = WindowFrame.fit(window.frame, in: screen)
             if fitted != window.frame { window.setFrame(fitted, display: false) }
         }
-        window.setFrameAutosaveName(name)
-        observer = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.screensChanged() }
-        }
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(moved(_:)), name: NSWindow.didMoveNotification, object: window)
+        center.addObserver(self, selector: #selector(resized(_:)), name: NSWindow.didResizeNotification, object: window)
+        center.addObserver(self, selector: #selector(moved(_:)), name: NSWindow.didEndLiveResizeNotification, object: window)
+        center.addObserver(self, selector: #selector(screensChanged(_:)), name: NSApplication.didChangeScreenParametersNotification, object: nil)
     }
 
-    private func screensChanged() {
-        guard let window else { return }
-        let name = WindowFrame.autosaveName(for: NSScreen.screens.map(\.frame))
-        guard name != window.frameAutosaveName else { return }
-        window.setFrameAutosaveName("")
-        _ = window.setFrameUsingName(name)
-        window.setFrameAutosaveName(name)
+    // A full-screen window's frame is the display's, never one to come back to.
+    func save() {
+        guard let window, !window.styleMask.contains(.fullScreen) else { return }
+        defaults.set(window.frameDescriptor, forKey: Self.key(name))
+    }
+
+    private func restore(_ name: String) -> Bool {
+        guard let window, let saved = defaults.string(forKey: Self.key(name)), !saved.isEmpty else { return false }
+        window.setFrame(from: saved)
+        return true
+    }
+
+    @objc private func moved(_ notification: Notification) { save() }
+
+    @objc private func resized(_ notification: Notification) {
+        if window?.inLiveResize == false { save() }
+    }
+
+    @objc private func screensChanged(_ notification: Notification) {
+        let next = WindowFrame.autosaveName(for: NSScreen.screens.map(\.frame))
+        guard next != name else { return }
+        name = next
+        _ = restore(next)
+        save()
     }
 }

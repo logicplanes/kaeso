@@ -27,6 +27,8 @@ final class PageRecovery {
 extension InstancePage {
     var problem: PageProblem? { status.phase.problem }
 
+    var isWaiting: Bool { recovery.retrying != nil || recovery.network != nil }
+
     var isRetrying: Bool {
         if case .retrying = status.phase { true } else { false }
     }
@@ -78,11 +80,20 @@ extension InstancePage {
         status.phase = .retrying(problem)
     }
 
+    // A closed page stops waiting, so its retries and its watch on the network don't outlive it.
+    func stopRecovering() {
+        recovery.revealing?.cancel()
+        recovery.stop()
+    }
+
     private func show(_ problem: PageProblem) {
         recovery.revealing?.cancel()
         revealed = false
         webView.alphaValue = 0
+        // Retries that fail the same way change nothing on screen, so VoiceOver hears the problem once.
+        let isNew = self.problem != problem
         status.phase = .failed(problem)
+        if isNew, window?.isVisible == true { announce(problem.title(host: instance.host)) }
         scheduleRetry(for: problem)
         delegate?.pageDidChange(self)
     }

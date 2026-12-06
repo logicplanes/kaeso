@@ -113,7 +113,6 @@ final class LoadProgressBar: NSView {
         layer?.addSublayer(fill)
         fill.cornerRadius = 1
         alphaValue = 0
-        setAccessibilityElement(true)
         setAccessibilityRole(.progressIndicator)
         setAccessibilityLabel(String(localized: "Loading page"))
     }
@@ -123,6 +122,9 @@ final class LoadProgressBar: NSView {
 
     override var wantsUpdateLayer: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    // VoiceOver finds the bar only while it shows; between loads there's no progress to report.
+    override func isAccessibilityElement() -> Bool { shown }
 
     override func updateLayer() {
         effectiveAppearance.performAsCurrentDrawingAppearance {

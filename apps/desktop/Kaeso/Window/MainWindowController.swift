@@ -6,9 +6,20 @@ import WebKit
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, InstancePageDelegate {
     let store: InstanceStore
     let appearance: AppearanceSettings
+    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, UserDefaults) -> InstancePage
+
     var onSwitchInstance: () -> Void = {}
     var onOpenInstance: (UUID) -> Void = { _ in }
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    var pasteboard = NSPasteboard.general
+    var findPasteboard = NSPasteboard(name: .find)
+    var runPrint: (NSPrintOperation, NSWindow) -> Void = { $0.runModal(for: $1, delegate: nil, didRun: nil, contextInfo: nil) }
+    // Commands act on the page only while its window is in front: with the selector or a sign-in popup on top they would
+    // reach a page the person isn't looking at.
+    var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow || $0.attachedSheet != nil }
     private let memory: PageMemory
+    private let defaults: UserDefaults
+    private let makeInstancePage: PageMaker
     private let root = RootView()
     private let background = NSVisualEffectView()
     private let veil = VeilView()
@@ -17,7 +28,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let stage = NSView()
     private let progress = LoadProgressBar()
     private let dragBand = TitlebarDragView()
-    private let controls = NSStackView()
+    private let controls = TitlebarControlStack()
     private let address = AddressLabel()
     private let findBar = FindBar()
     private lazy var sidebarButton = TitlebarButton(symbol: "sidebar.left", label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
@@ -43,7 +54,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private var placeholderShown = false
     private var subscriptions: Set<AnyCancellable> = []
     private let browserSignIn = BrowserSignIn()
-    private let frameKeeper = WindowFrameKeeper()
+    let frameKeeper: WindowFrameKeeper
 
     private static let keptPages = 4
 
@@ -52,10 +63,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         var appearance: ShellAppearance
     }
 
-    init(store: InstanceStore, appearance: AppearanceSettings, memory: PageMemory = PageMemory()) {
+    init(
+        store: InstanceStore,
+        appearance: AppearanceSettings,
+        defaults: UserDefaults = .standard,
+        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, defaults: $3) }
+    ) {
         self.store = store
         self.appearance = appearance
-        self.memory = memory
+        self.defaults = defaults
+        memory = PageMemory(defaults: defaults)
+        makeInstancePage = makePage
+        frameKeeper = WindowFrameKeeper(defaults: defaults)
         known = Set(store.instances.map(\.id))
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: WindowFrame.preferredSize),
@@ -185,7 +204,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let ids = Set(list.map(\.id))
         for id in known.subtracting(ids) {
             memory.forget(id)
-            Zoom.forget(id)
+            Zoom.forget(id, in: defaults)
         }
         known = ids
         for id in pages.keys where !ids.contains(id) { discard(id) }
@@ -486,11 +505,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func makePage(_ instance: Instance) -> InstancePage {
-        let zoom = Zoom.level(for: instance.id)
+        let zoom = Zoom.level(for: instance.id, in: defaults)
         let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
         let geometry = ChromeLayout.make(style: style, zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
         let state = appearance.shellState
-        let page = InstancePage(instance: instance, geometry: geometry, appearance: state)
+        let page = makeInstancePage(instance, geometry, state, defaults)
         page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
         pages[instance.id] = page
@@ -503,6 +522,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         recent.removeAll { $0 == id }
         sent.removeValue(forKey: id)
         page.closePopups()
+        page.stopRecovering()
         if currentPage === page {
             currentPage = nil
             currentSnapshot = nil
@@ -620,10 +640,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func find(_ text: String, backwards: Bool) {
         guard let page = currentPage else { return }
-        let shared = NSPasteboard(name: .find)
-        if shared.string(forType: .string) != text {
-            shared.clearContents()
-            shared.setString(text, forType: .string)
+        if findPasteboard.string(forType: .string) != text {
+            findPasteboard.clearContents()
+            findPasteboard.setString(text, forType: .string)
         }
         let configuration = WKFindConfiguration()
         configuration.backwards = backwards
@@ -663,13 +682,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     @objc func openInBrowser(_ sender: Any?) {
         guard let url = pageAddress else { return }
-        NSWorkspace.shared.open(url)
+        openURL(url)
     }
 
     @objc func copyAddress(_ sender: Any?) {
         guard let url = pageAddress else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(url.absoluteString, forType: .string)
+        pasteboard.clearContents()
+        pasteboard.setString(url.absoluteString, forType: .string)
     }
 
     @objc func printPage(_ sender: Any?) {
@@ -677,34 +696,42 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let operation = page.webView.printOperation(with: NSPrintInfo.shared)
         // WKWebView prints blank pages unless the operation's view has a frame of its own.
         operation.view?.frame = page.webView.bounds
-        operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+        runPrint(operation, window)
     }
 
     @objc func showFind(_ sender: Any?) {
         guard currentPage != nil else { return }
-        findBar.show(with: findBar.text.isEmpty ? NSPasteboard(name: .find).string(forType: .string) : nil)
+        findBar.show(with: findBar.text.isEmpty ? findPasteboard.string(forType: .string) : nil)
     }
 
-    @objc func findNext(_ sender: Any?) { findBar.findNext(sender) }
-    @objc func findPrevious(_ sender: Any?) { findBar.findPrevious(sender) }
+    @objc func findNext(_ sender: Any?) { findAgain(backwards: false) }
+    @objc func findPrevious(_ sender: Any?) { findAgain(backwards: true) }
+
+    // As in Safari, Find Next works with the bar closed: it opens on the text last searched for, in this app or another.
+    private func findAgain(backwards: Bool) {
+        guard currentPage != nil else { return }
+        if !findBar.isShown { findBar.show(with: findPasteboard.string(forType: .string), searching: false) }
+        if backwards { findBar.findPrevious(nil) } else { findBar.findNext(nil) }
+    }
+
+    private var hasFindText: Bool {
+        !findBar.text.isEmpty || findPasteboard.string(forType: .string)?.isEmpty == false
+    }
 
     @objc func useSelectionForFind(_ sender: Any?) {
         currentPage?.webView.evaluateJavaScript("String(window.getSelection() || '')") { [weak self] value, _ in
             guard let self, let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
-            let shared = NSPasteboard(name: .find)
-            shared.clearContents()
-            shared.setString(text, forType: .string)
+            self.findPasteboard.clearContents()
+            self.findPasteboard.setString(text, forType: .string)
             self.findBar.show(with: text)
         }
     }
 
     var isShowingInstance: Bool { (window?.isVisible ?? false) && currentPage != nil }
 
-    // Commands act on the page only while its window is in front: with the selector or a sign-in popup on top they would
-    // reach a page the person isn't looking at.
     private var isFrontmost: Bool {
         guard isShowingInstance, let window else { return false }
-        return window.isMainWindow || window.isKeyWindow || window.attachedSheet != nil
+        return isInFront(window)
     }
 
     // A narrow window shows the console's phone bar, whose menu opens over the page instead of a sidebar beside it.
@@ -713,7 +740,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     var menuState: MenuState {
-        MenuState(page: isFrontmost ? currentPage : nil, wide: isWide, findText: !findBar.text.isEmpty)
+        MenuState(page: isFrontmost ? currentPage : nil, wide: isWide, findText: hasFindText)
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
