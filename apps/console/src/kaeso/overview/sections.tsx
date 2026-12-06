@@ -79,7 +79,7 @@ function KindsCell({ o, failures }: { o: Overview; failures: NonNullable<Overvie
     }));
   const logs = o.project && o.showErrors ? `${projectPath(o.org, o.project)}/logs` : undefined;
   return (
-    <DashboardCell className="lg:col-span-1" title={title}>
+    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
       <RankList
         aria-label={title}
         items={items}
@@ -102,7 +102,7 @@ function FailedByCell({ o }: { o: Overview }) {
   const r = rank(o, dim, "errors", ROWS);
   const open = useOpenRow(o, dim, true);
   return (
-    <DashboardCell className="lg:col-span-1" title={title}>
+    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
       <RankList
         aria-label={title}
         items={r.items}
@@ -136,7 +136,7 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
   // Every listed hour is one of these.
   const p95 = new Map(all.map((b) => [b.start, b.p95]));
   return (
-    <DashboardCell className="lg:col-span-1" title={title}>
+    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
       <RankList
         aria-label={title}
         items={items}
@@ -162,7 +162,7 @@ function SlowestCell({ o, hours }: { o: Overview; hours: NonNullable<Overview["h
 export function Reliability({ o }: { o: Overview }) {
   return (
     <Dashboard aria-label={t("kaeso.overview.reliability", "Reliability")} busy={o.refreshing} columns={2} {...(o.hours ? { wideColumns: 3 as const } : {})}>
-      <FailedCell o={o} className={o.hours ? "lg:col-span-2 xl:col-span-1" : "lg:col-span-1"} />
+      <FailedCell o={o} className={o.hours ? "@dashboard-2:col-span-2 @dashboard-3:col-span-1" : "@dashboard-2:col-span-1"} />
       {o.failures ? <KindsCell o={o} failures={o.failures} /> : <FailedByCell o={o} />}
       {o.hours && <SlowestCell o={o} hours={o.hours} />}
     </Dashboard>
@@ -175,7 +175,7 @@ function CacheCell({ o }: { o: Overview }) {
   const moved = hit === null ? undefined : change(hit, before ?? undefined);
   const read = o.rows.reduce((a, r) => a + r.cache_read_tokens, 0);
   return (
-    <DashboardCell className="lg:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
+    <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.cacheHit", "Cache hit")}>
       <Readout
         value={hit === null ? "—" : formatPercent(hit, 0)}
         {...(moved === undefined ? {} : { change: { value: moved, better: "up" as const } })}
@@ -202,7 +202,7 @@ function TokenCell({ o }: { o: Overview }) {
   const n = o.now.requests || 1;
   const input = sum((r) => r.input_tokens + r.cache_read_tokens + r.cache_write_tokens);
   return (
-    <DashboardCell className="lg:col-span-1" title={t("kaeso.overview.tokenMix", "Tokens per request")}>
+    <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.overview.tokenMix", "Tokens per request")}>
       <Readout
         value={formatTokens(Math.round(o.now.tokens / n))}
         detail={t("kaeso.overview.inOut", "{input} in, {output} out", {
@@ -248,7 +248,7 @@ function ForecastCell({ o }: { o: Overview }) {
   const month = o.forecast ? monthName(o.forecast.month) : monthName(utcDay(new Date()));
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-2:col-span-1"
       title={t("kaeso.overview.forecast", "Forecast for {month}", { month })}
       actions={
         o.project &&
@@ -294,7 +294,7 @@ function CostSplitCell({ o }: { o: Overview }) {
   const slices = rest > 0 ? [...top, { id: "other", label: t("kaeso.overview.other", "Other"), value: rest, color: "var(--k-fill-3)" }] : top;
   const title = o.project ? t("kaeso.overview.costByModel", "Cost by model") : t("kaeso.overview.costByProject", "Cost by project");
   return (
-    <DashboardCell className="lg:col-span-1" title={title}>
+    <DashboardCell className="@dashboard-2:col-span-1" title={title}>
       <CellInset>
         <div className="mt-8 flex flex-col gap-12">
           {/* The split keeps the room of its bar and of its most entries, loading, loaded or with no cost to split, and the

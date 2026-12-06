@@ -33,12 +33,12 @@ export function ProjectGlance({ org, project }: { org: string; project: string }
   return (
     <div className="mt-48">
       <Dashboard aria-label={t("project.home.label", "This project at a glance")} columns={3}>
-        {logsOn && <LiveCell org={org} project={project} className={rights.has("limits.view") ? "lg:col-span-2" : "lg:col-span-3"} />}
-        <LimitsCell org={org} project={project} className={logsOn ? "lg:col-span-1" : "lg:col-span-3"} />
+        {logsOn && <LiveCell org={org} project={project} className={rights.has("limits.view") ? "@dashboard-3:col-span-2" : "@dashboard-3:col-span-3"} />}
+        <LimitsCell org={org} project={project} className={logsOn ? "@dashboard-3:col-span-1" : "@dashboard-3:col-span-3"} />
         <ModelsCell org={org} project={project} />
         <KeysCell org={org} project={project} />
         <MembersCell org={org} project={project} />
-        {audit && <ChangesCell org={org} project={project} className="lg:col-span-3" />}
+        {audit && <ChangesCell org={org} project={project} className="@dashboard-3:col-span-3" />}
       </Dashboard>
     </div>
   );
@@ -61,7 +61,7 @@ function ModelsCell({ org, project }: { org: string; project: string }) {
   const sorted = [...list].sort((a, b) => used(b) - used(a) || a.model_id.localeCompare(b.model_id));
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       title={t("project.home.models", "{count, plural, one {# model} other {# models}}", { count: list.length })}
       href={`${base}/analytics/models`}
       actions={
@@ -106,7 +106,7 @@ function KeysCell({ org, project }: { org: string; project: string }) {
   const list = [...(keys.data ?? [])].sort((a, b) => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       title={t("project.home.keys", "{count, plural, one {# API key} other {# API keys}}", { count: list.length })}
       href={`${base}/analytics/keys`}
       actions={
@@ -142,7 +142,7 @@ function MembersCell({ org, project }: { org: string; project: string }) {
   const list = members.data ?? [];
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       title={t("project.home.members", "{count, plural, one {# member} other {# members}}", { count: list.length })}
       href={`${base}/analytics/members`}
       actions={

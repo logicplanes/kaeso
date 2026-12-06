@@ -128,24 +128,14 @@ function MoreModels({ org, project, models, className }: { org: string; project:
   );
 }
 
-function SectionTitles({ titles }: { titles: { id: string; title: string; span: string }[] }) {
-  return (
-    <div className="mt-48 mb-12 grid grid-cols-1 gap-1 lg:grid-cols-3">
-      {titles.map((s) => (
-        <Text key={s.id} as="h2" variant="title-sm" className={s.span}>
-          {s.title}
-        </Text>
-      ))}
-    </div>
-  );
-}
-
 export function NewModels({ org, project, projectName }: { org: string; project: string; projectName: string }) {
   return (
     <>
-      <SectionTitles titles={[{ id: "models", title: t("kaeso.home.newModels", "New models"), span: "lg:col-span-3" }]} />
+      <Text as="h2" variant="title-sm" className="mt-48 mb-12">
+        {t("kaeso.home.newModels", "New models")}
+      </Text>
       <Dashboard aria-label={t("kaeso.home.newModels", "New models")} columns={3}>
-        <NewModelCards org={org} project={project} projectName={projectName} className="lg:col-span-1" />
+        <NewModelCards org={org} project={project} projectName={projectName} className="@dashboard-3:col-span-1" />
       </Dashboard>
     </>
   );

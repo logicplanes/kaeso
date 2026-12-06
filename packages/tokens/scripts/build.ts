@@ -203,6 +203,8 @@ theme.push(
   `  --container-cell-sm: ${t.width.cellSm}px;`,
   `  --container-cell-md: ${t.width.cellMd}px;`,
   `  --container-cell-lg: ${t.width.cellLg}px;`,
+  ...Object.entries(t.dashboard.columns).map(([n, px]) => `  --container-dashboard-${n}: ${px}px;`),
+  ...Object.entries(t.dashboard.tabs).map(([n, px]) => `  --container-tabs-${n}: ${px}px;`),
 );
 theme.push(
   "  --breakpoint-*: initial;",

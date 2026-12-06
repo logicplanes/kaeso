@@ -306,7 +306,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
   return (
     <div className="flex flex-col">
       <Dashboard aria-label={dimensionTitle(dim)} columns={2} wideColumns={4} busy={now.isPlaceholderData} headingLevel={2}>
-        <DashboardCell className="lg:col-span-1" title={t("kaeso.analytics.active", "Active in the period")}>
+        <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.analytics.active", "Active in the period")}>
           <Readout
             size="sm"
             value={formatNumber(entities.length)}
@@ -314,7 +314,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             loading={loading}
           />
         </DashboardCell>
-        <DashboardCell className="lg:col-span-1" title={t("kaeso.analytics.busiest", "Most requests")}>
+        <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.analytics.busiest", "Most requests")}>
           <Readout
             size="sm"
             value={busiest ? busiest.name : "—"}
@@ -323,7 +323,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           />
         </DashboardCell>
         <DashboardCell
-          className="lg:col-span-1"
+          className="@dashboard-2:col-span-1"
           title={o.showCost ? t("kaeso.analytics.priciest", "Highest cost") : t("kaeso.analytics.mostTokens", "Most tokens")}
         >
           {o.showCost ? (
@@ -349,7 +349,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
             <Readout size="sm" value={[...entities].sort((a, b) => b.tokens - a.tokens)[0]?.name ?? "—"} loading={loading} />
           )}
         </DashboardCell>
-        <DashboardCell className="lg:col-span-1" title={t("kaeso.analytics.flakiest", "Highest error rate")}>
+        <DashboardCell className="@dashboard-2:col-span-1" title={t("kaeso.analytics.flakiest", "Highest error rate")}>
           <Readout
             size="sm"
             value={flakiest && flakiest.errors ? flakiest.name : "—"}
@@ -365,7 +365,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           />
         </DashboardCell>
         <DashboardCell
-          className={o.showCost ? "lg:col-span-1 xl:col-span-2" : "lg:col-span-2 xl:col-span-4"}
+          className={o.showCost ? "@dashboard-2:col-span-1 @dashboard-4:col-span-2" : "@dashboard-2:col-span-2 @dashboard-4:col-span-4"}
           title={t("kaeso.analytics.requestShare", "Share of requests")}
         >
           <CellInset>
@@ -379,7 +379,7 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
           </CellInset>
         </DashboardCell>
         {o.showCost && (
-          <DashboardCell className="lg:col-span-1 xl:col-span-2" title={t("kaeso.analytics.costShareTitle", "Share of cost")}>
+          <DashboardCell className="@dashboard-2:col-span-1 @dashboard-4:col-span-2" title={t("kaeso.analytics.costShareTitle", "Share of cost")}>
             <CellInset>
               <ShareBar
                 aria-label={t("kaeso.analytics.costShareTitle", "Share of cost")}
@@ -398,7 +398,10 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
         )}
         {o.compare && (
           <>
-            <DashboardCell className="lg:col-span-1 xl:col-span-2" title={t("kaeso.analytics.growing", "Grew the most, {compare}", { compare: o.compare })}>
+            <DashboardCell
+              className="@dashboard-2:col-span-1 @dashboard-4:col-span-2"
+              title={t("kaeso.analytics.growing", "Grew the most, {compare}", { compare: o.compare })}
+            >
               <RankList
                 aria-label={t("kaeso.analytics.growingLabel", "Grew the most")}
                 items={growing}
@@ -407,7 +410,10 @@ export function DimensionView({ o, dim }: { o: Overview; dim: Dimension }) {
                 {...(open ? { onOpen: open } : {})}
               />
             </DashboardCell>
-            <DashboardCell className="lg:col-span-1 xl:col-span-2" title={t("kaeso.analytics.shrinking", "Shrank the most, {compare}", { compare: o.compare })}>
+            <DashboardCell
+              className="@dashboard-2:col-span-1 @dashboard-4:col-span-2"
+              title={t("kaeso.analytics.shrinking", "Shrank the most, {compare}", { compare: o.compare })}
+            >
               <RankList
                 aria-label={t("kaeso.analytics.shrinkingLabel", "Shrank the most")}
                 items={shrinking}

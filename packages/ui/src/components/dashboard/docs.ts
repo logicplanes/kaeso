@@ -3,16 +3,16 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Dashboard: {
     description:
-      "An overview page's numbers, charts and lists on one raised surface split by hairlines, its numbers set medium, tight and tabular. As many columns from 1024px as `columns` says (twelve by default), one below it; each `DashboardCell` takes its span through `className` (`lg:col-span-2`). Put `MetricTabs` first, so the totals lead and pick what the chart beneath them shows.",
+      "An overview page's numbers, charts and lists on one raised surface split by hairlines, its numbers set medium, tight and tabular. Its columns follow its own width, not the window's, so beside an open sidebar or in a narrow window it keeps one column until each of its columns has room for a cell's title and note; each `DashboardCell` takes its span through `className`, with the variant of the columns it spans in (`@dashboard-3:col-span-2` in three). Put `MetricTabs` first, so the totals lead and pick what the chart beneath them shows.",
     props: {
       "aria-label": 'The surface\'s accessible name, such as "Usage in the period".',
       busy: "Keeps the numbers on screen, a step back, while the next ones load.",
       headingLevel: "The level of the cells' titles: 3 below a section's heading (the default), 2 when the page's title is the only heading above.",
       children: "`MetricTabs` and `DashboardCell`s.",
       wideColumns:
-        "Columns from 1280px, when the surface needs more room per cell than `columns` gives at 1024px: two at 1024px and four at 1280px keeps every cell wide enough to read.",
+        "More columns once the dashboard is wide enough for those too, when its cells need more room each than `columns` alone would leave them: two from 768px and four from 1024px keeps every cell wide enough to read. A cell spans in both (`@dashboard-2:col-span-1 @dashboard-4:col-span-2`).",
       columns:
-        "Columns from 1024px. Give it as many as `MetricTabs` has tabs, and let every cell span whole tabs, so each hairline below continues a tab's edge; 12 for free layouts.",
+        "Columns once the dashboard is wide enough for them: two from 768px of its own width, three and twelve from 960px, four from 1024px, five from 1280px, six from 1536px. Give it as many as `MetricTabs` has tabs, and let every cell span whole tabs, so each hairline below continues a tab's edge; 12 for free layouts.",
     },
   },
   DashboardCell: {
@@ -35,7 +35,7 @@ export const docs = {
   },
   MetricTabs: {
     description:
-      "The totals of a period as tabs across the top of a `Dashboard`: each says its label, its number and its change. The chosen one has an ink bar along its foot and decides what the chart below draws; arrow keys, Home and End move between them.",
+      "The totals of a period as tabs across the top of a `Dashboard`: each says its label, its number and its change, in one row once the dashboard gives every tab 192px and two to a row below that. The chosen one has an ink bar along its foot and decides what the chart below draws; arrow keys, Home and End move between them.",
     props: {
       "aria-label": 'The tabs\' accessible name, such as "Metric to chart".',
       controls: "The id of the chart the tabs drive.",
