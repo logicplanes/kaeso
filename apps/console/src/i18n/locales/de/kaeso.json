@@ -348,7 +348,7 @@
   "kaeso.analytics.avgTokens": "Ø Token",
   "kaeso.analytics.breakdown": "Aufschlüsselung",
   "kaeso.analytics.busiest": "Meiste Anfragen",
-  "kaeso.analytics.change": "Änderung",
+  "kaeso.analytics.change": "Trend",
   "kaeso.analytics.costShare": "{amount}, {share} der Kosten",
   "kaeso.analytics.costShareKnown": "{amount}, {share} der bekannten Kosten",
   "kaeso.analytics.costShareTitle": "Anteil an den Kosten",
