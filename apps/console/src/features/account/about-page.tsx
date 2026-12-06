@@ -27,6 +27,7 @@ import { browserInfo } from "~/format/browser";
 import { locale, t } from "~/i18n";
 import { usePageTitle } from "~/shell/title";
 import { showWhatsNew } from "~/shell/whats-new-request";
+import { installsByItself, waitsForAdmin } from "~/features/instance/update-status";
 
 const REPOSITORY = "https://github.com/logicplanes/kaeso";
 // The copyright line is the license's own, so the two never disagree.
@@ -137,7 +138,7 @@ function details(news: WhatsNewView | undefined, installedWith: UpdatesView["ins
   return list;
 }
 
-function SectionHead({ id, title, action }: { id: string; title: string; action: ReactNode }) {
+function SectionHead({ id, title, action }: { id: string; title: string; action?: ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-16">
       <Text as="h2" id={id} variant="caption" tone="tertiary">
@@ -186,9 +187,35 @@ function Details({ news, installedWith }: { news: WhatsNewView | undefined; inst
 
 function updateTitle(u: UpdatesView): string {
   if (u.job?.state === "running") return t("instance.updates.runningTitle", "Updating to Kaeso {version}", { version: u.job.to });
-  if (u.latest) return t("account.about.updateAvailable", "Kaeso {version} is available", { version: u.latest.version });
+  if (u.latest && waitsForAdmin(u)) return t("account.about.updateAvailable", "Kaeso {version} is available", { version: u.latest.version });
+  if (u.latest) return t("account.about.installsNext", "Kaeso {version} installs in the next update window", { version: u.latest.version });
   if (u.state === "up_to_date") return t("account.about.upToDate", "Kaeso is up to date");
   return t("account.about.notChecked", "Kaeso hasn't looked for releases yet");
+}
+
+function updateItems(u: UpdatesView): KeyValueItem[] {
+  const next = u.settings.next_auto_update_at;
+  return [
+    {
+      label: t("account.about.status", "Status"),
+      wrap: true,
+      value: (
+        <>
+          {updateTitle(u)}
+          {waitsForAdmin(u) && (
+            <>
+              {" "}
+              <Badge tone="info" className="ms-4">
+                {t("shell.settings.updateNew", "New")}
+              </Badge>
+            </>
+          )}
+        </>
+      ),
+    },
+    ...(u.updated_at ? [{ label: t("account.about.updatedAt", "Last updated"), value: formatDate(u.updated_at, { time: true }) }] : []),
+    ...(next && installsByItself(u) ? [{ label: t("account.about.nextWindow", "Next update window"), value: formatDate(next, { time: true }) }] : []),
+  ];
 }
 
 function Updates({ query }: { query: UseQueryResult<UpdatesView> }) {
@@ -196,40 +223,11 @@ function Updates({ query }: { query: UseQueryResult<UpdatesView> }) {
   const u = query.data;
   return (
     <section aria-labelledby={heading} className="mt-56">
-      <SectionHead
-        id={heading}
-        title={t("shell.settings.updates", "Updates")}
-        action={
-          <Button size="sm" variant="quiet" href="/settings/instance/updates" trailingIcon={icons.chevronRight} className="-me-12">
-            {t("account.about.openUpdates", "Open Updates")}
-          </Button>
-        }
-      />
+      <SectionHead id={heading} title={t("shell.settings.updates", "Updates")} />
       {!u ? (
         <Failed size="sm" query={query} title={t("instance.updates.failed", "The update status couldn't load")} />
       ) : (
-        <KeyValue
-          className="mt-8"
-          items={[
-            {
-              label: t("account.about.status", "Status"),
-              wrap: true,
-              value: (
-                <>
-                  {updateTitle(u)}
-                  {u.latest && (
-                    <>
-                      {" "}
-                      <Badge tone="info" className="ms-4">
-                        {t("shell.settings.updateNew", "New")}
-                      </Badge>
-                    </>
-                  )}
-                </>
-              ),
-            },
-          ]}
-        />
+        <KeyValue className="mt-8" items={updateItems(u)} />
       )}
     </section>
   );

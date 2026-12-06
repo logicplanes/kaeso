@@ -376,7 +376,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
             {tRich("models.lines.want", "Always the newest? {lines}", {
               lines: (
                 <Button variant="link" size="sm" onClick={() => setView("lines")}>
-                  {t("models.lines.open", "Add a {provider} model line", { provider: name })}
+                  {t("models.lines.open", "Add a model line from {provider}", { provider: name })}
                 </Button>
               ),
             })}
@@ -434,7 +434,7 @@ function AddModels({ org, project, open, onClose: close }: AddModelsProps) {
   };
 
   const customLayer = {
-    title: ownProvider ? t("models.addOwn", "Add a {provider} model", { provider: name }) : t("models.addCustom", "Add a custom model"),
+    title: ownProvider ? t("models.addOwn", "Add a model from {provider}", { provider: name }) : t("models.addCustom", "Add a custom model"),
     description: ownProvider
       ? t("models.addOwnModelHint", "Give the model's id as {provider} knows it, then its inputs, limits, prices and format.", { provider: name })
       : t("models.addCustomHint", "Give the provider's model id; if KPMR lists it, its values fill in, otherwise enter them."),

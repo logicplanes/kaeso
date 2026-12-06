@@ -1,0 +1,108 @@
+# AGENTS.md
+
+Rules for the Kaeso app for Mac, `apps/desktop`. The root [`AGENTS.md`](../../AGENTS.md) holds the definition of done and the rules for the whole repository; the commands below run from `apps/desktop`.
+
+## What the app is
+
+The **Kaeso app for Mac**: a native window around the [console](../console) of every Kaeso install a person adds, with the sidebar in a macOS material, menus, keyboard shortcuts, an instance selector and sign-in through the browser. People read about it in [Kaeso app for Mac](https://docs.kaeso.app/console/desktop-app) (`apps/docs/content/<language>/console/desktop-app.md`), which the Help menu opens; keep that page's path.
+
+- **Is:** an AppKit app, with SwiftUI for the instance selector and the page's problem screen, sandboxed and signed with the hardened runtime. Each instance is one `WKWebView` with a website data store of its own (`WKWebsiteDataStore(forIdentifier:)`), so cookies and storage never cross between installs.
+- **Is not:** a second console. Every screen of an install is the console's own page; the app adds the window, the selector and what the bridge below carries. A feature people see in the console belongs in `apps/console`, with the app's part in the same pull request.
+- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `appcast.xml` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the last page's look and the sidebar's appearance, and across an update's relaunch the page in front and how the window looked.
+
+## Setup and commands
+
+macOS 14 or later to run the app; Xcode 26 or later, with the macOS 26 SDK for Liquid Glass and the Icon Composer icon, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) to build it.
+
+```sh
+brew install xcodegen
+xcodegen generate
+xcodebuild -project Kaeso.xcodeproj -scheme Kaeso -configuration Debug -derivedDataPath build build CODE_SIGN_IDENTITY=-
+open build/Build/Products/Debug/Kaeso.app
+xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=macOS" -derivedDataPath build CODE_SIGN_IDENTITY=-
+```
+
+`xcodegen generate` writes `Kaeso.xcodeproj` from `project.yml`; run it again after adding, moving or removing a file. `test` builds the app and runs `KaesoTests` inside it, as the **App for Mac** job in CI does on the newest macOS runner whenever `apps/desktop` changes. To run a build beside a copy of the app you use, give it its own bundle identifier and folder, such as `PRODUCT_BUNDLE_IDENTIFIER=app.kaeso.desktop.dev` and `-derivedDataPath build/dev`: the sandbox then gives it its own instances, cookies and settings. `KAESO_VERSION=<version>` and `KAESO_BUILD=<number>` set the version About shows.
+
+## Updates and releases
+
+Release builds update themselves with [Sparkle](https://sparkle-project.org) 2, pinned exactly in `project.yml`, and nothing about updates is shown or asked. `Updates` starts `SPUStandardUpdaterController` only when the build has the updater's public key, `KAESO_SPARKLE_PUBLIC_KEY`, which only the Release workflow passes; every other build has no updater. `SUEnableAutomaticChecks` and `SUAutomaticallyUpdate` in `Info.plist` have Sparkle check once a day and download without asking, and `Updates` turns both on at every launch, so an answer to an earlier version's question doesn't count. A downloaded update installs when the app quits. While the app stays open, `QuietInstaller` installs it and relaunches the app once the app has been in the background for 10 minutes and nobody has touched the Mac for 3, or 15 while a window is on screen. It waits while a page has a dialog open or text in its focused field, or a download runs. Before the relaunch the window saves its frame, `PageMemory` the page in front, and `Relaunch` whether the window was shown, minimized, closed or hidden, so the app comes back as it was. The page comes back on any launch within 10 minutes; how the window looked counts only while nobody has touched the Mac since, and so does the app used last, not counting the screen saver or the login window, which then gets the keyboard back. The feed is `appcast.xml` of the latest GitHub release, which a pre-release never is. The app is sandboxed, so Sparkle installs through its Installer XPC service: `SUEnableInstallerLauncherService` in `Info.plist` and the `-spks` and `-spki` mach-lookup entitlement.
+
+The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds Release, signs Sparkle's helpers and the app inside out with the hardened runtime, and notarizes and staples the app and `Kaeso-<version>.dmg`. For a stable release, `scripts/appcast.sh` then signs the disk image with Sparkle's `sign_update` and writes `appcast.xml`. Both take the build number Sparkle compares from the version (`scripts/build-number.sh`): `1.4.2` is 1040299 and `1.4.2-rc.3` is 1040203, so every release counts higher than the one before without a counter that could restart. Run `scripts/package.sh` without settings for an ad hoc signed disk image of your own; `--help` lists the settings. An ad hoc signature names no team, so the script turns library validation off for it, and a Release build from `xcodebuild` alone can't load Sparkle. [Releasing](https://docs.kaeso.app/development/releasing#the-app-for-mac) has the secrets and keys.
+
+## Where things are
+
+| Path               | Holds                                                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Kaeso/App/`       | The entry point, the app delegate, the menu bar, the Instance menu, the Dock menu and the updater                                                                   |
+| `Kaeso/Auth/`      | The install's sign-in methods and the browser sign-in: PKCE, `ASWebAuthenticationSession`, the `kaeso://` callback                                                  |
+| `Kaeso/Instances/` | An instance, how an address is read (`https` by default, `http` only for this Mac and the local network), the probe and the store                                   |
+| `Kaeso/Selector/`  | The instance selector: its model, its view and its window                                                                                                           |
+| `Kaeso/Web/`       | One instance's page: the web view, the bridge (`ShellScript.swift`, `shell.css`), links and popups, downloads, dialogs, problems and retries                        |
+| `Kaeso/Window/`    | The main window, the titlebar's controls, the find bar, the loading views, the sidebar's material and transparency, the window's frame and the remembered page look |
+| `Kaeso/Resources/` | The Icon Composer icon, `Localizable.xcstrings` and `InfoPlist.xcstrings`                                                                                           |
+| `KaesoTests/`      | The unit tests, one file per area                                                                                                                                   |
+| `project.yml`      | The XcodeGen project: targets, build settings and the Kaeso scheme                                                                                                  |
+| `scripts/`         | `package.sh` and `appcast.sh`, which the Release workflow runs, and the disk image's window in `dmg/`                                                               |
+
+## Rules
+
+1. **Swift 6 with complete strict concurrency** (`SWIFT_STRICT_CONCURRENCY: complete` in `project.yml`). Types that touch AppKit or WebKit are `@MainActor`; values that cross actors are `Sendable`. Fix a concurrency warning in `Kaeso/` instead of silencing it with `@unchecked Sendable` or `nonisolated(unsafe)`; only test stubs that Foundation calls on its own threads use them.
+2. **XcodeGen owns the project.** Change targets, settings and files through `project.yml`, and never commit `Kaeso.xcodeproj`: it is ignored, and CI fails when it is in the repository.
+3. **macOS 14 is the floor.** Newer APIs, Liquid Glass among them, sit behind `if #available(macOS 26, *)` with the macOS 14 look as the fallback.
+4. **Every visible word in English, German and Simplified Chinese.** Text goes through `String(localized:)` or a SwiftUI literal into `Kaeso/Resources/Localizable.xcstrings`, with `de` and `zh-Hans` for every string; `Info.plist` strings go into `InfoPlist.xcstrings`. Whole sentences with placeholders, never fragments; German says „Sie“; the [glossary](https://docs.kaeso.app/development/translations) holds the words (an instance is „Instanz“ and 实例). Menu items use the words macOS uses for the same command in each language. `LocalizationTests` fails on an empty or untranslated string, a placeholder that differs, informal German and the wrong punctuation.
+5. **Tests in `KaesoTests`**, with XCTest and `@testable import Kaeso`, asserting on what a person sees or what the app does: the address that opens, the message that is refused, the row that is selected. Inject the clock and a `UserDefaults(suiteName:)` of the test's own; no sleeps, no network.
+6. **The app's words follow Kaeso's voice**: plain words, a verb first on buttons, no exclamation points, problems that say what to do next. Menu items take macOS's title case.
+7. **Comments follow the root rule**: only a reason the code can't say, such as a WebKit quirk or a security invariant.
+
+## The bridge with the console
+
+The app and the console talk only through the bridge. Its two halves are `Kaeso/Web/ShellScript.swift` and `apps/console/src/shell/desktop.ts`; change both in the same pull request, with tests on both sides (`ShellMessageTests` here).
+
+### What the app gives the page
+
+Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the titlebar's height and the room the window buttons need), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
+
+| Member       | Value                                                                                                 |
+| ------------ | ----------------------------------------------------------------------------------------------------- |
+| `platform`   | `"macos"`                                                                                             |
+| `post(msg)`  | Sends a message to the app; does nothing when the handler is gone                                     |
+| `appearance` | `{ sidebar, transparency, styles }`: the chosen material, 0 to 1, and the materials this Mac can show |
+
+The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`, its `detail.type` one of:
+
+- `geometry`, with `titlebar` and `leading`, when the window's chrome changes;
+- `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
+- `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
+- `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below).
+
+### What the page may send
+
+The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` parses it and ignores anything else.
+
+| `type`            | Fields                                   | Accepted from            |
+| ----------------- | ---------------------------------------- | ------------------------ |
+| `drag`            |                                          | Any page                 |
+| `theme`           | `value`: `light`, `dark` or none         | Any page                 |
+| `frame`           | `present`, `collapsed`, `width`, `panel` | The instance, main frame |
+| `switch-instance` |                                          | The instance, main frame |
+| `appearance`      | `sidebar`, `transparency`                | The instance, main frame |
+| `browser-sign-in` | `recent`: `true` for a recent sign-in    | The instance, main frame |
+
+`drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in.
+
+### Sign-in through the browser
+
+When `auth/methods` says `app_handoff: true`, the console's sign-in page posts `browser-sign-in`. The app opens `/sign-in/app#challenge=…&state=…` in an `ASWebAuthenticationSession` with the `kaeso` callback scheme, checks the returned `state` in constant time, and loads `/sign-in/app-callback#code=…&verifier=…` in the instance's own web view, where the console trades the one-time code for the app's session. On such installs a sign-in page that heads for another site starts the browser sign-in instead (`NavigationPolicy`), so single sign-on never runs inside the app.
+
+Before a sensitive action the console asks for a recent sign-in. In the app its dialog posts `browser-sign-in` with `recent: true`. The app opens `/sign-in/app#…&recent=1`, where the browser confirms the person if its own sign-in is older than the install allows. The app doesn't navigate when the code comes back. It sends a `sign-in-code` event to the page, and only while the page is still on the instance's origin. The waiting dialog trades the code itself and carries on with the action, so the person keeps their page. A request of the other kind replaces a pending sign-in. A second request of the same kind brings the open browser tab forward.
+
+### Selectors that depend on the library
+
+`shell.css` and the injected script find the console's parts by markup that `@logicplanes/kaeso-ui` renders, not by anything the console promises. When the library renames or restructures one of these, change `shell.css` and `ShellScript.swift` in the same pull request and look at the app in every material, in light and dark:
+
+- `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, whose width and state the script reports as `frame`;
+- `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, which leaves its top band to the window buttons, and its own buttons, hidden where the window's buttons stand;
+- `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window, sized to the titlebar, and its menu button, hidden;
+- `.min-h-dvh > .absolute.top-0.left-0:first-child`: the wordmark on the sign-in screens, hidden because the window's title already names the instance;
+- `[data-theme]` on `<html>`: the console's chosen theme, which the script reports as `theme`.

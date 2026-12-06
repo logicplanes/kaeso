@@ -23,15 +23,15 @@ export interface Change {
   better?: "up" | "down" | "none" | undefined;
 }
 
-const XL_COLS: Record<number, string> = { 2: "xl:grid-cols-2", 3: "xl:grid-cols-3", 4: "xl:grid-cols-4", 6: "xl:grid-cols-6", 12: "xl:grid-cols-12" };
-
-const LG_COLS: Record<number, string> = {
-  2: "lg:grid-cols-2",
-  3: "lg:grid-cols-3",
-  4: "lg:grid-cols-4",
-  5: "lg:grid-cols-5",
-  6: "lg:grid-cols-6",
-  12: "lg:grid-cols-12",
+// By the dashboard's own width (the container around its grid), not the window's: beside an open sidebar or in a narrow
+// app window, it keeps one column until every column has room for a title and a note.
+const COLS: Record<number, string> = {
+  2: "@dashboard-2:grid-cols-2",
+  3: "@dashboard-3:grid-cols-3",
+  4: "@dashboard-4:grid-cols-4",
+  5: "@dashboard-5:grid-cols-5",
+  6: "@dashboard-6:grid-cols-6",
+  12: "@dashboard-12:grid-cols-12",
 };
 
 const HeadingLevel = createContext<2 | 3>(3);
@@ -50,14 +50,16 @@ export const Dashboard = forwardRef<
 >(function Dashboard({ children, columns = 12, wideColumns, busy, headingLevel = 3, "aria-label": ariaLabel, className }, ref) {
   return (
     <HeadingLevel.Provider value={headingLevel}>
-      <div
-        ref={ref}
-        role="group"
-        aria-label={ariaLabel}
-        aria-busy={busy || undefined}
-        className={cn(KAESO_DASHBOARD_VARIANTS.surface.grid.classes, "busy-dim grid-cols-1", LG_COLS[columns], wideColumns && XL_COLS[wideColumns], className)}
-      >
-        {children}
+      <div className="@container min-w-0">
+        <div
+          ref={ref}
+          role="group"
+          aria-label={ariaLabel}
+          aria-busy={busy || undefined}
+          className={cn(KAESO_DASHBOARD_VARIANTS.surface.grid.classes, "busy-dim grid-cols-1", COLS[columns], wideColumns && COLS[wideColumns], className)}
+        >
+          {children}
+        </div>
       </div>
     </HeadingLevel.Provider>
   );
@@ -79,28 +81,23 @@ export const DashboardCell = forwardRef<
   return (
     <section ref={ref} className={cn("flex min-w-0 flex-col bg-raised px-8 pt-16 pb-20", className)}>
       {(title || actions) && (
-        // Below lg a cell has the row to itself, so a long title wraps; in the grid it stays one line, so neighbours line up.
-        <header className={cn("flex min-w-0 items-start justify-between gap-12 lg:h-24 lg:items-center", actions ? "pr-0" : "pr-12", href ? "pl-8" : "pl-12")}>
+        // A title is never cut: one too long for its cell wraps, beside other cells too, rather than lose its end.
+        <header className={cn("flex min-w-0 items-start justify-between gap-12", actions ? "pr-0" : "pr-12", href ? "pl-8" : "pl-12")}>
           {title &&
             (href ? (
               <Heading className="min-w-0">
                 <Link
                   href={href}
-                  className="group relative inline-flex max-w-full items-center gap-2 rounded-cell px-4 py-3 text-small font-medium text-fg-secondary transition-control tap-target hover:text-fg focus-ring lg:h-24 lg:py-0"
+                  className="group relative inline-flex max-w-full items-center gap-2 rounded-cell px-4 py-3 text-small font-medium text-fg-secondary transition-control tap-target hover:text-fg focus-ring"
                 >
-                  <span className="min-w-0 wrap-break-word lg:truncate">
+                  <span className="min-w-0 wrap-break-word">
                     {title}
-                    <Icon
-                      icon={icons.chevronRight}
-                      size="xs"
-                      className="ml-2 inline-block align-middle transition-control group-hover:translate-x-1 lg:hidden"
-                    />
+                    <Icon icon={icons.chevronRight} size="xs" className="ml-2 inline-block align-middle transition-control group-hover:translate-x-1" />
                   </span>
-                  <Icon icon={icons.chevronRight} size="xs" className="hidden shrink-0 transition-control group-hover:translate-x-1 lg:block" />
                 </Link>
               </Heading>
             ) : (
-              <Heading className="min-w-0 py-3 text-small font-medium wrap-break-word text-fg-secondary lg:truncate lg:py-0">{title}</Heading>
+              <Heading className="min-w-0 py-3 text-small font-medium wrap-break-word text-fg-secondary">{title}</Heading>
             ))}
           {actions && <div className="flex h-24 shrink-0 items-center gap-4">{actions}</div>}
         </header>

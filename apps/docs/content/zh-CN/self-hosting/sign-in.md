@@ -31,6 +31,36 @@ Kaeso 用令牌的签发时间 `iat` 来衡量它，两者都来自身份提供�
 
 Kaeso 会以 `cannot_confirm` 拒绝没有新登录的确认，并在连接上记下该身份提供商无法确认。此后控制台不再提供它，组织的**安全**页面会显示**近期登录**。对于其组织要求单点登录的账户（见[受管理的账户](#受管理的账户)），没有其他方式可以确认，因此它无法执行需要近期登录的操作。颁发者或客户端 ID 更改时，Kaeso 会忘记此记录；其他登录不会留下记录，因为请求中没有 `max_age` 时，身份提供商可以沿用自己的登录。
 
+## Mac 版 Kaeso 应用
+
+Mac 版 Kaeso 应用通过用户的默认浏览器登录，而不是在自己的窗口中登录。在浏览器中，单点登录、身份提供商的通行密钥、已保存的密码和密码管理器都像在网页上一样可用。
+
+应用会带着 PKCE challenge（[RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)，`S256`）打开实例的 `/sign-in/app` 页面。未登录的浏览器先照常登录。随后页面会询问是否以该账户打开应用。
+
+```mermaid
+sequenceDiagram
+  accTitle: 登录 Mac 版 Kaeso 应用
+  accDescr: 应用带着 PKCE challenge 在浏览器中打开实例的登录页面。用户确认后，控制台向网关请求一个一次性代码并交给应用，应用再用它的 code verifier 换取自己的会话。
+  participant App as Kaeso 应用
+  participant Browser as 浏览器
+  participant Gateway as 网关
+  App->>Browser: 带 challenge 打开 /sign-in/app
+  Browser->>Gateway: 照常登录
+  Browser->>Gateway: POST /platform/v1/auth/app-handoff
+  Gateway-->>Browser: 一次性代码
+  Browser->>App: 带代码的 kaeso://sign-in
+  App->>Gateway: POST /platform/v1/auth/app-handoff/exchange<br>代码和 code verifier
+  Gateway-->>App: 应用自己的会话
+```
+
+该代码只能使用一次，有效期 60 秒，并且只能配合应用保留的 code verifier 使用，因此截获 `kaeso://` 链接的其他应用无法使用它。错误的 code verifier 会用掉该代码。Kaeso 只保存代码的哈希值。只有能打开该用户账户的控制台会话才能请求代码，每个账户 15 分钟内最多可获得 10 个代码。
+
+应用的会话沿用浏览器的登录信息：用户的登录方式、是否经过双重验证、让其登录的身份提供商所属的组织，以及登录时间。因此，要求单点登录的组织对应用仍然开放。应用的会话最迟与浏览器的会话同时结束，**会话**会把它列在浏览器的会话旁边（见[退出其他浏览器的登录](../console/account.md#退出其他浏览器的登录)）。之后在浏览器中退出登录，应用仍保持登录。
+
+在应用中确认[近期登录](#近期登录)同样通过浏览器完成；在应用自己的窗口中，唯一的其他方式是密码。如果浏览器的登录已超过 15 分钟，浏览器会先要求重新登录。随后应用会把自己的会话换成沿用这次新登录的会话，操作在同一页面上继续。在登录了另一个账户的浏览器中确认的代码会被用掉，应用保持原来的登录状态。
+
+无需开启任何设置：应用会请求 `GET /platform/v1/auth/methods`，当答复中有 `app_handoff: true` 时就通过浏览器登录。只读演示会答复 `false`，较旧的网关则不返回该字段。在这些情况下，应用会在自己的窗口中登录。
+
 ## 谁可以通过单点登录登录
 
 - 只有连接中已验证邮箱域名下的地址（见[验证邮箱域名](../console/organizations-and-projects.md#验证邮箱域名)）。在一个实例中，每个域名只能由一个组织验证。

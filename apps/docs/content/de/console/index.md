@@ -20,7 +20,7 @@ Eine Liste, etwa der API-Schlüssel oder Mitglieder, ist ein einziger Tab-Stopp.
 
 **Info**, die letzte Seite der Einstellungen, steht allen offen. Sie zeigt die Version, die Ihre Installation ausführt, ob es eine Vorabversion ist und wann sie erschienen ist. **Neu in Kaeso** zeigt dort die Hinweise dieses Releases noch einmal.
 
-**Für einen Fehlerbericht** nennt die Version, die eigene Version der Konsole sowie Ihren Browser und Ihr System; Instanz-Admins sehen auch, womit Kaeso installiert wurde. **Angaben kopieren** kopiert sie für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Instanz-Admins sehen außerdem, ob ein neueres Release erschienen ist; **Updates öffnen** führt zu **Instanz** › **Updates**.
+**Für einen Fehlerbericht** nennt die Version, die eigene Version der Konsole sowie Ihren Browser und Ihr System; Instanz-Admins sehen auch, womit Kaeso installiert wurde. **Angaben kopieren** kopiert sie für ein Issue, und **Problem melden** öffnet das Issue-Formular von Kaeso auf GitHub. Instanz-Admins sehen außerdem, wann Kaeso zuletzt aktualisiert wurde, wann sich das nächste Update-Fenster öffnet und ob ein Release auf sie wartet.
 
 Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotokoll und den Quellcode sowie Lizenz, Hinweise und Sicherheitsrichtlinie.
 
@@ -46,3 +46,4 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [Nutzung teilen](share-usage.md): Teilen Sie schreibgeschützte Links zu Nutzung, Mitgliedsstatistiken und Budgets mit Personen ohne Konto.
 - [Konto und Sprache](account.md): Schützen Sie Ihr Konto und wählen Sie Design und Sprache.
 - [Instanzverwaltung](instance-administration.md): Verwalten Sie Benutzer, Organisationen, Einstellungen und Updates der Installation.
+- [Kaeso-App für den Mac](desktop-app.md): Nutzen Sie die Konsole in einem eigenen Mac-Fenster und wechseln Sie zwischen Ihren Installationen.

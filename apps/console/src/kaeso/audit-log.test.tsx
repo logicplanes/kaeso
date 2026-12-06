@@ -128,8 +128,32 @@ describe("AuditLog", () => {
     const grid = await table();
     await within(grid).findByText("Provider key assigned to projects");
     const [time, actor, action, target] = (within(grid).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns.split(" ");
-    expect([time, actor, action]).toEqual(["140px", "168px", "264px"]);
+    expect([time, actor, action]).toEqual(["144px", "168px", "264px"]);
     expect(target).toBe("minmax(152px,");
+  });
+
+  it("keeps a two-digit day's time whole in every language, and shows an earlier year's event by its date", async () => {
+    vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
+    try {
+      const late = auditEvent({ id: "evt_late", action: "key.create", at: "2026-09-28T23:58:00Z", target_kind: "key", target_id: "key_web" });
+      for (const [locale, width, time] of [
+        ["en", "144px", "28 Sep, 23:58"],
+        ["de", "168px", "28. Sept., 23:58"],
+        ["zh-CN", "152px", "9月28日 23:58"],
+      ] as const) {
+        orgLog([late, old]);
+        const { unmount } = await renderApp(PATH, { locale });
+        const grid = await screen.findByRole("grid");
+        const rows = within(grid).getAllByRole("row");
+        expect((rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[0]).toBe(width);
+        expect(rows[1]?.querySelector("time")?.textContent).toBe(time);
+        expect(rows[2]?.querySelector("time")?.textContent).not.toMatch(/10:00/);
+        expect(rows[2]?.querySelector("time")?.textContent).toMatch(/2024/);
+        unmount();
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("sizes the action column for every action's name, so it keeps its width while rows arrive and whatever they say", async () => {
@@ -139,11 +163,11 @@ describe("AuditLog", () => {
     on("GET", ORG_LOG, () => late);
     const drawn = renderApp(PATH);
     const header = () => (within(screen.getByRole("grid")).getAllByRole("row")[0] as HTMLElement).style.gridTemplateColumns;
-    await waitFor(() => expect(header()).toMatch(/^140px 168px 264px minmax\(152px, 1fr\)/));
+    await waitFor(() => expect(header()).toMatch(/^144px 168px 264px minmax\(152px, 1fr\)/));
     answer(paged([auditEvent({ id: "evt_key", action: "key.create", target_kind: "key", target_id: "key_web" })]));
     await drawn;
     await within(await table()).findByText("Key created");
-    expect(header()).toMatch(/^140px 168px 264px minmax\(152px, 1fr\)/);
+    expect(header()).toMatch(/^144px 168px 264px minmax\(152px, 1fr\)/);
   });
 
   it("on a phone, keeps who acted as a named picture and shortens the time", async () => {
@@ -195,7 +219,7 @@ describe("AuditLog", () => {
         .getAllByRole("row")
         .slice(1);
       expect(rows.map((r) => r.querySelector("time")?.textContent)).toEqual(["00:05", "25年12月28日"]);
-      expect((rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[0]).toBe("120px");
+      expect((rows[0] as HTMLElement).style.gridTemplateColumns.split(" ")[0]).toBe("128px");
     } finally {
       vi.unstubAllGlobals();
       vi.useRealTimers();

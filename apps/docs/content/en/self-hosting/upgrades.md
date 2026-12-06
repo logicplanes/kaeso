@@ -1,14 +1,14 @@
 ---
 title: Upgrades
-description: Update Kaeso by hand, from the console or automatically, and know what happens while it updates.
+description: How Kaeso installs new releases by itself, when to update by hand, and what happens while it updates.
 order: 8
 ---
 
-Every release gives all parts of Kaeso one version number and follows semantic versioning. Its `compose.yaml` pins every image to a version and a digest. Update by hand, which always works, or through the updater: from the console, or automatically in a window you set.
+Every release gives all parts of Kaeso one version number and follows semantic versioning. Its `compose.yaml` pins every image to a version and a digest. With the [updater](#the-updater), which the installer turns on, new releases install by themselves in the [update window](#the-update-window); you update by hand only when a release waits for you.
 
 ## Update by hand
 
-On Kubernetes, the Helm chart updates with `helm upgrade` instead ([Kubernetes](platforms/kubernetes.md#upgrade)).
+Update by hand for a new major version, a release with steps by hand, or an install without the updater. On Kubernetes, the Helm chart updates with `helm upgrade` instead ([Kubernetes](platforms/kubernetes.md#upgrade)).
 
 1. Read the release notes for anything that needs action. They are on the [releases page](https://github.com/logicplanes/kaeso/releases) and under **Instance** › **Updates**. With a reverse proxy of your own, check that it sends every path the gateway serves, as [your own reverse proxy](domains-and-tls.md#use-your-own-reverse-proxy) lists them; a release that adds a path, such as `/v1beta/` and `/v2/`, names it in its notes.
 2. [Back up](backups.md) PostgreSQL, and ClickHouse while it keeps request logs, so you can [go back](#downgrade) if you need to.
@@ -119,7 +119,7 @@ While gateways of the previous release and this one run side by side, as during 
 
 A gateway with one of these settings stops at startup, before it touches the databases, and its error names the setting, the value and how to fix it. `kaeso-gateway config check` prints the same error ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). How an update with such a setting ends:
 
-- **From the console or in the update window:** the update stops before it switches anything, puts `compose.yaml` back, and 0.6.0 keeps running. The progress window shows **Not installed** with the refusal, which names the setting. **Instance** › **Updates** lists the update as **Not installed**, with the reason that your Compose files have changes the updater can't apply; `GET /platform/v1/instance/updates/jobs` and `docker compose logs updater` show the refusal too. Correct the setting, apply it with `docker compose up -d --wait`, and update again; an automatic update tries again in the next window. When `KAESO_CONFIG` names a file the updater can't read from the install's folder, such as one in a named volume, the update stops the same way: update with the installer instead.
+- **Through the updater:** the update stops before it switches anything, puts `compose.yaml` back, and 0.6.0 keeps running. **Instance** › **Updates** lists the update as **Not installed**, with the reason that your Compose files have changes the updater can't apply; `GET /platform/v1/instance/updates/jobs` and `docker compose logs updater` show the refusal, which names the setting. Correct the setting and apply it with `docker compose up -d --wait`; the next update window tries again. When `KAESO_CONFIG` names a file the updater can't read from the install's folder, such as one in a named volume, the update stops the same way: update with the installer instead.
 - **With the installer:** it checks the settings with the new gateway before it stops the old one, prints the error, puts `compose.yaml` back and leaves 0.6.0 running. Run again after an update that stopped before 0.7.0 started, such as on a failed image download, it checks the settings again before it starts 0.7.0.
 - **By hand or on a platform:** the new gateway stops at startup. Correct the setting and run `docker compose up -d --wait`, or deploy again.
 
@@ -131,16 +131,16 @@ On a platform that starts the new gateway before it stops the old one, such as R
 
 The gateway looks for new releases at `update.kaeso.app` every 5 minutes, and 15 minutes later after a failure. When the feed asks it to wait longer, it waits an hour at most. The request carries nothing about your install, not even its version: it says only `User-Agent: kaeso-gateway`. An unchanged list costs only a short `304` answer. Once an instance admin agrees, a check is followed once a day by the anonymous [usage report](usage-report.md).
 
-Instance admins see the result under **Instance** › **Updates**. The page shows the running version, the newest release with the notes of every release since, and when the gateway last looked.
+Instance admins see the result under **Instance** › **Updates**. The page shows the running version, when it last updated and when the next update window opens. It also shows the newest release with the notes of every release since, and when the gateway last looked. Nothing on it starts an update: each release the updater can take arrives in the next update window.
 
-The Platform API's `instance/updates/check` looks at once, even when checks are off or the feed asked the gateway to wait. It asks the feed at most once a minute. A **New** mark beside **Updates** shows a new release, and instance admins get an email about it unless they turned it off ([choose your emails](../console/account.md#choose-your-emails)). Kaeso shows no banners about releases.
+The Platform API's `instance/updates/check` looks at once, even when checks are off or the feed asked the gateway to wait. It asks the feed at most once a minute. Instance admins get an email about each new release, with when it installs, unless they turned it off ([choose your emails](../console/account.md#choose-your-emails)). A **New** mark beside **Updates** shows a release that waits for you, such as a new major version. Kaeso shows no banners about releases.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | **Releases** | **Stable releases** | **Stable and pre-releases** also offers release candidates. An install that runs a pre-release is offered the stable release that follows it. |
-| **How updates install** | **Manually** | **Automatically** installs new releases through the updater in the [update window](#update-automatically). |
+| **Update window** | **Daily** at 03:00 | When new releases install by themselves ([the update window](#the-update-window)). |
 
-On a new install, these settings start from `KAESO_UPDATES_CHANNEL` and `KAESO_UPDATES_MODE` ([configuration](configuration.md#updates)). After that, instance admins change them on the page, and the instance audit log records each change. Only `KAESO_UPDATES_CHECK` stops the gateway from looking, for installs without internet access.
+On a new install, **Releases** starts from `KAESO_UPDATES_CHANNEL` ([configuration](configuration.md#updates)). After that, instance admins change both settings on the page, and the instance audit log records each change. Only `KAESO_UPDATES_CHECK` stops the gateway from looking, for installs without internet access.
 
 To watch installs from Prometheus, `/metrics` has `kaeso_update_available` ([metrics](monitoring.md#metrics)): 1 with the newer release as `version` while one is offered on the install's channel, 0 with the running version while the install is up to date, and no series while `KAESO_UPDATES_CHECK` is off. Alert on `kaeso_update_available == 1`. Only the gateway that runs the check refreshes it after a check, so with several gateways use `max()` across them.
 
@@ -160,7 +160,7 @@ The gateway then uses the model data built into the release, the **Updates** pag
 
 ## The updater
 
-The updater is an optional service in `compose.yaml`, with its own Docker socket proxy. It is the only part of Kaeso that talks to Docker. The installer turns it on, and an install by hand turns it on in `.env`.
+The updater is an optional service in `compose.yaml`, with its own Docker socket proxy. It is the only part of Kaeso that talks to Docker, and what installs new releases by themselves. The installer turns it on, and an install by hand turns it on in `.env`.
 
 ### Turn on the updater
 
@@ -181,7 +181,7 @@ echo "KAESO_DIR=$PWD" >> .env
 docker compose up -d --wait
 ```
 
-2. Under **Instance** › **Updates**, **Update to …** now updates the install, and **Automatically** lets it update in a window. Both need a sign-in within the last 15 minutes.
+2. New releases now install by themselves in the [update window](#the-update-window). **Instance** › **Updates** shows when the next one opens.
 
 The page says when the updater isn't installed, doesn't answer, or is too old for a release. When Docker's socket isn't at `/var/run/docker.sock`, as with rootless Docker, set `DOCKER_SOCKET` in `.env`. When `docker-proxy` doesn't start and its log asks you to set `KAESO_DIR`, add it as in step 1.
 
@@ -204,15 +204,15 @@ secrets:
 
 ### Which releases the updater installs
 
-The updater installs a release when all of these hold. Otherwise, the console shows its notes and the installer's command that updates to it.
+The updater installs a release by itself when all of these hold. Otherwise, the release waits for you: the console shows its notes and the installer's command that updates to it.
 
-- It isn't a new major version. A migration that needs a manual step always makes a major version.
+- It isn't a new major version. A migration that needs a manual step always makes a major version, so a major version waits for you to read its notes.
 - No release on the way asks for steps by hand. A release does when it changes `docker-proxy` or its network, or when the maintainers mark it so.
 - It carries `release.json`, the signed manifest the updater reads.
 - The updater is new enough for it. When it isn't, the installer's command updates it once.
 
 > [!NOTE]
-> Installs from before {{version}} whose console asks for the installer have an updater too old for newer releases. Run the installer once in the install's folder; after that, **Update to …** in the console works:
+> Installs from before {{version}} whose console asks for the installer have an updater too old for newer releases. Run the installer once in the install's folder; after that, new releases install by themselves:
 
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}}
@@ -223,9 +223,19 @@ Most releases change only the image versions in `compose.yaml`. A release that c
 - The install's `compose.yaml` is the running release's own. Keep your changes in `compose.override.yaml`.
 - Every image in `compose.override.yaml` is pinned by digest, such as `postgres:18.6-alpine@sha256:…`.
 
-### Update from the console
+### The update window
 
-Choose **Update to …** and confirm. The console follows the update step by step, and it takes about a minute:
+New releases install in the update window: **Daily**, or **Weekly** on a day, at an hour; it starts as **Daily** at 03:00. Change it under **Instance** › **Updates** with a sign-in within the last 15 minutes. The hour is in the install's time zone, set under **General**, daylight saving time included. The window stays open for an hour, and the page shows when the next one opens.
+
+In the window, the gateway looks for releases if it hasn't in the last hour. It then updates to the newest release the updater installs. A new major version or a release with steps by hand waits for you. So does a release whose last update ended **Rolled back**, **Rollback failed** or **Needs attention**: the window skips it and installs the next release.
+
+Until an update starts, the gateway tries again every minute while the window is open, so a release list that can't be fetched or an updater that isn't ready only delays it. A window that closes without an update passes, as does one the gateway doesn't run through, and the next one counts. The history and the audit log record each automatic update without a person.
+
+To install a release outside the window, such as a skipped one after you've found the cause, call the Platform API's `POST /platform/v1/instance/updates/apply` from a script. It needs `instance.updates.apply` and a recent sign-in ([rights](../concepts/rights.md)), and takes the newest release the updater installs.
+
+### How an update runs
+
+An update takes about a minute, and **Instance** › **Updates** shows it while it runs:
 
 1. **Check the release's signatures.** The updater checks that the release and every image were built by Kaeso's Release workflow. When any check fails, nothing is installed and Kaeso keeps running.
 2. **Download the images.** It pulls the new gateway, console and updater images. When the release changes `compose.yaml`, it writes the new file and keeps the old one. It then checks that the new gateway takes the install's settings, in `.env`, `compose.override.yaml` and the file `KAESO_CONFIG` names, and has Docker Compose pull the release's other images. When the new gateway would refuse a setting at startup, or the updater can't read that file from the install's folder, the update stops here with the reason, puts the old `compose.yaml` back and ends **Not installed**.
@@ -236,14 +246,6 @@ Choose **Update to …** and confirm. The console follows the update step by ste
 Once the update has succeeded, the updater replaces itself, and Caddy and every other service that runs one of Kaeso's images. The new updater reports how the update ended. Only one update runs at a time, and the instance audit log records each one.
 
 [Updates](../development/architecture/updates.md) explains how the updater verifies a release and switches containers.
-
-### Update automatically
-
-Under **How updates install**, choose **Automatically**, then set the update window: **Daily**, or **Weekly** on a day, at an hour. The hour is in the install's time zone, set under **General**, daylight saving time included. The window stays open for an hour, and the page shows when the next one opens.
-
-In the window, the gateway looks for releases if it hasn't in the last hour. It then updates to the newest release the updater installs, exactly as **Update to …** would. A new major version or a release with steps by hand waits for you. So does a release whose last update ended **Rolled back**, **Rollback failed** or **Needs attention**, whoever started it: update to it yourself once you've found the cause, or let the window install the next release.
-
-Until an update starts, the gateway tries again every minute while the window is open, so a release list that can't be fetched or an updater that isn't ready only delays it. A window that closes without an update passes, as does one the gateway doesn't run through, and the next one counts. The history and the audit log record each automatic update without a person.
 
 ### Results
 

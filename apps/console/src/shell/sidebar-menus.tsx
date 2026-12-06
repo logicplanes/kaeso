@@ -13,6 +13,7 @@ import { forgetUserData } from "~/auth/user-data";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
+import { desktopShell, switchInstance } from "./desktop";
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
@@ -160,6 +161,11 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
       )}
       <LegalMenuItems legal={session.legal} />
       <Menu.Separator />
+      {desktopShell() && (
+        <Menu.Item icon={icons.swap} onClick={switchInstance}>
+          {t("shell.switchInstance", "Switch")}
+        </Menu.Item>
+      )}
       <Menu.Item icon={icons.signOut} onClick={() => void signOut()}>
         {t("shell.signOut", "Sign out")}
       </Menu.Item>

@@ -17,7 +17,7 @@ Kaeso läuft auf Ihrem Server als ein Docker-Compose-Projekt. Der [Schnellstart]
 - [E-Mail](email.md): Verbinden Sie einen SMTP-Server und sehen Sie, welche E-Mails Kaeso sendet.
 - [Anmeldung und Single Sign-on](sign-in.md): Legen Sie fest, wie sich Personen anmelden, und kommen Sie wieder hinein, wenn nichts mehr geht.
 - [SAML-Single-Sign-on](sign-in-saml.md): Verbinden Sie einen Identitätsanbieter per SAML 2.0, mit Schritten für Okta, Entra ID und Google Workspace.
-- [Upgrades](upgrades.md): Aktualisieren Sie auf ein neues Release, von Hand, aus der Konsole oder automatisch.
+- [Upgrades](upgrades.md): Sehen Sie, wie sich neue Releases selbst installieren, und aktualisieren Sie von Hand, wenn eines auf Sie wartet.
 - [Backups und Hauptschlüssel](backups.md): Sichern Sie die Datenbanken und Hauptschlüssel und rotieren Sie den Hauptschlüssel.
 - [Zustand und Metriken](monitoring.md): Prüfen Sie den Zustand, lesen Sie Prometheus-Metriken ab und lesen Sie die Protokolle.
 - [Fehlerbehebung](troubleshooting.md): Finden Sie die Lösung für ein Problem, das Sie sehen.

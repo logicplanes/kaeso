@@ -10,7 +10,7 @@ Kaeso 作为一个整体发布。网关、控制台、KPP 的 crate 和 UI 库�
 
 ## 版本号
 
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。需要运行 Kaeso 的人手动操作的版本（例如无法自动运行的迁移）是主版本。预发布版本会加上后缀，例如 `0.2.0-rc.1`。Git 标签是 `v` 加版本号，例如 `v0.2.0`。
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。需要运行 Kaeso 的人手动操作的版本（例如无法自动运行的迁移）是主版本。预发布版本会加上 `-rc.` 和编号，例如 `0.2.0-rc.1`。[Mac 版应用](#mac-版应用)根据版本号计算构建号，因此 **Validate** 会拒绝其他后缀、大于 99 的次版本号或修订号，以及大于 98 的候选版本号。Git 标签是 `v` 加版本号，例如 `v0.2.0`。
 
 同一版本的网关和控制台是配套的。该版本的 `compose.yaml` 把两个镜像固定在这个版本以及该版本构建出的摘要，控制台也只认它所属网关的 Platform API。
 
@@ -70,7 +70,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 ### 打标签前的审阅
 
-每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行，因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
+每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
 
 之后 **Tag** 等待您的批准，所以请先阅读摘要。如果其中有任何问题，请拒绝 **Tag**，在 `dev` 上修正原因，然后重新运行 Release。
 
@@ -81,7 +81,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 | `added`、`changed`、`deprecated`、`removed`、`fixed`、`security` | 所在分节，例如 Added。没有类型标签时由标题的第一个词决定：Add、Fix、Remove 等，其他词归入 Changed |
 | `breaking` | 还会作为破坏性变更列在顶部 |
 | `internal` | 省略 |
-| `area: gateway`、`area: kpp`、`area: console`、`area: ui library`、`area: documentation`、`area: self-hosting` | 分节中的主题。只有恰好一个领域标签时才会设置主题 |
+| `area: gateway`、`area: kpp`、`area: console`、`area: desktop`、`area: ui library`、`area: documentation`、`area: self-hosting` | 分节中的主题。只有恰好一个领域标签时才会设置主题 |
 
 **Labels** 工作流在每次推送时按 `.github/labeler.yml` 根据改动的文件设置领域标签和 `internal`。来自 fork 的拉取请求不运行该工作流，其标签由维护者设置。手动设置的标签只保留到下一次推送。当标题的第一个词选不中正确的分节时，维护者会设置类型标签；当升级需要使用者做出改动时，维护者会设置 `breaking`。
 
@@ -132,7 +132,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 | 位置 | 内容 |
 | --- | --- |
-| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包和 `.crate` 文件 |
+| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件和 [Mac 版应用](#mac-版应用) |
 | GitHub Container Registry | 面向 `linux/amd64` 和 `linux/arm64` 的 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，带构建来源证明和软件物料清单（SBOM）；以及作为 `charts/kaeso` 的 Helm chart，带构建来源证明（[Kubernetes](../self-hosting/platforms/kubernetes.md)） |
 | crates.io | `kaeso-kpp` 和 `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens` |
@@ -164,6 +164,81 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 ```
 
 该命令会打印两行公钥，供写入 `release-keys.txt`。请通过拉取请求加入它们，并在下一个版本之前设置好机密；首批带有这些密钥的更新器会验证该版本。
+
+## Mac 版应用
+
+Release 工作流的 **App for Mac** 任务在 macOS 运行器上用 `apps/desktop/scripts/package.sh` 从标签构建 [Mac 版 Kaeso 应用](../console/desktop-app.md)。它用 Developer ID 和强化运行时为应用签名，交由 Apple 公证，并把公证票据附加到应用和 `Kaeso-X.Y.Z.dmg` 上。对于稳定版本，`apps/desktop/scripts/appcast.sh` 随后为 Sparkle（应用的更新器）签名磁盘映像，并写出 `appcast.xml`。**Attest the app for Mac** 为磁盘映像记录构建来源证明，**GitHub release** 会等待这两个任务，再把磁盘映像和 `appcast.xml` 与其他文件一起放进发布页：已发布的版本不再接受新文件。
+
+已安装的应用从最新版本读取 `appcast.xml`，而最新版本从来不是预发布版本。预发布版本只有磁盘映像，没有 `appcast.xml`，因此不会有应用把它作为更新提供。不带应用发布的稳定版本会保留上一个版本的 `appcast.xml`，因此已安装的应用总能找到更新源。
+
+该任务在 `release-macos` 环境中运行。只要缺少下面的某个机密或变量，它只会在摘要中列出缺少的项，版本照常发布，但不带应用。如果应用构建失败，或 Apple 没有完成公证，就不会发布任何内容：请重新运行失败的任务。
+
+要发布在别处签名并公证的应用，请在运行 Release 之前，把 `Kaeso-X.Y.Z.dmg` 及其 `appcast.xml` 放进草稿版本 `vX.Y.Z`。**GitHub release** 会把自己的文件加入草稿，保留草稿中的 `appcast.xml`，然后发布它。这样加入的磁盘映像没有来自该工作流的构建来源证明：
+
+```bash
+gh release create v0.2.0 --repo logicplanes/kaeso --draft --title "Kaeso 0.2.0" Kaeso-0.2.0.dmg appcast.xml
+```
+
+### 设置应用的发布
+
+在一台装有 Apple Developer 团队的“Developer ID Application”证书的 Mac 上完成以下设置，只需一次：
+
+1. 在仓库的 **Settings** › **Environments** 中创建 `release-macos`，将您设为必需的审阅者，并将 `prod` 设为唯一的部署分支。
+2. 在“钥匙串访问”中将证书连同私钥导出为带密码的 `.p12` 文件。保存文件和密码，然后删除该文件：
+
+   ```bash
+   base64 -i developer-id.p12 | gh secret set MACOS_CERTIFICATE_P12 --env release-macos --repo logicplanes/kaeso
+   gh secret set MACOS_CERTIFICATE_PASSWORD --env release-macos --repo logicplanes/kaeso
+   rm developer-id.p12
+   ```
+
+3. 在 App Store Connect 的**用户和访问** › **集成**中，创建一个具有**开发者**角色的团队 API 密钥。保存下载的 `.p8` 文件、它的密钥 ID，以及密钥列表上方的 Issuer ID：
+
+   ```bash
+   base64 -i AuthKey_ABC123DEF4.p8 | gh secret set APPLE_API_KEY_P8 --env release-macos --repo logicplanes/kaeso
+   gh secret set APPLE_API_KEY_ID --env release-macos --repo logicplanes/kaeso --body ABC123DEF4
+   gh secret set APPLE_API_ISSUER_ID --env release-macos --repo logicplanes/kaeso
+   ```
+
+4. 从 [Sparkle 的发布页](https://github.com/sparkle-project/Sparkle/releases)下载 `apps/desktop/project.yml` 中 `exactVersion` 指定的 Sparkle 版本并解压。在其文件夹中生成更新用的密钥对。`generate_keys` 会把私钥保存在您的登录钥匙串中，并打印公钥：
+
+   ```bash
+   ./bin/generate_keys --account kaeso
+   ```
+
+5. 将私钥存为机密，将公钥存为仓库变量；此后构建的每个应用都信任这个公钥：
+
+   ```bash
+   ./bin/generate_keys --account kaeso -x sparkle-private-key
+   gh secret set SPARKLE_PRIVATE_KEY --env release-macos --repo logicplanes/kaeso < sparkle-private-key
+   rm sparkle-private-key
+   ./bin/generate_keys --account kaeso -p | gh variable set KAESO_SPARKLE_PUBLIC_KEY --repo logicplanes/kaeso
+   ```
+
+> [!IMPORTANT]
+> 请备份钥匙串中的私钥。已安装的应用只接受用它签名的更新：一旦丢失，每份应用都会停留在当前版本，直到用户重新下载应用。
+
+如果签名无法用 `KAESO_SPARKLE_PUBLIC_KEY` 验证，`appcast.sh` 不会写出 `appcast.xml`。因此，不匹配的密钥对会让任务停止，而不会影响已安装的应用。
+
+### 检查版本的磁盘映像
+
+下载磁盘映像，然后检查 Gatekeeper 是否接受它、公证票据是否已附加，以及它是否由本工作流构建：
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'Kaeso-*.dmg'
+spctl -a -vv -t open --context context:primary-signature Kaeso-0.2.0.dmg
+xcrun stapler validate Kaeso-0.2.0.dmg
+gh attestation verify Kaeso-0.2.0.dmg --repo logicplanes/kaeso
+```
+
+`spctl` 会回答 `accepted` 和 `source=Notarized Developer ID`。打开磁盘映像，用同样的方式检查其中的应用：
+
+```bash
+spctl -a -vv /Volumes/Kaeso/Kaeso.app
+xcrun stapler validate /Volumes/Kaeso/Kaeso.app
+```
+
+不带任何设置运行 `apps/desktop/scripts/package.sh`，会在您的 Mac 上构建同样的磁盘映像，采用临时签名且不经公证；`--help` 会列出它的设置。
 
 ## 制作预发布版本
 

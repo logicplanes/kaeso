@@ -16,7 +16,7 @@ Your account is under **Account**, in the menu at the foot of the sidebar. It ha
 | Memberships | Your organizations and their projects, with your roles, and leaving an organization |
 | Connections | Your own accounts at MCP servers that each person signs in to, and when each was last used ([MCP portal](../concepts/mcp-portal.md#connections)) |
 | Notifications | Which emails you receive, and when |
-| Appearance | Theme and language |
+| Appearance | Theme and language, and the sidebar of the Kaeso app for Mac |
 
 ## Change your email address
 
@@ -81,7 +81,7 @@ Some actions need a sign-in from the last 15 minutes. If yours is older, the con
 - In your account: changing your email address, setting a password when you have none, and deleting the account. Setting up or turning off two-factor authentication, regenerating recovery codes, and **Link** and **Unlink** under **Single sign-on** need one too.
 - In an organization: the actions whose right needs a recent sign-in in [rights](../concepts/rights.md), such as adding provider keys, creating platform keys or deleting logs.
 - For your agents: giving one a right marked ⚠, which is sensitive ([agents](../concepts/rights.md#sensitive-rights)).
-- As an instance admin: making someone an instance admin or removing it, deleting a user, resetting a user's two-factor authentication and appointing an organization's owner. Scheduling an organization for deletion, **Delete now**, **Update to …**, choosing **Automatically** for updates or changing the releases, update window or time zone while **Automatically** is on, and changing account creation, organization creation or the allowed domains need one too. **Single sign-on for instance admins** needs one with a password or a sign-in link.
+- As an instance admin: making someone an instance admin or removing it, deleting a user, resetting a user's two-factor authentication and appointing an organization's owner. Scheduling an organization for deletion, **Delete now**, changing the releases, update window or time zone, and changing account creation, organization creation or the allowed domains need one too. **Single sign-on for instance admins** needs one with a password or a sign-in link.
 
 The console asks for your password, or sends a sign-in link or a link to set a password. Only when your account has none of these, such as when the organization that manages it requires single sign-on, does it confirm through your identity provider.
 
@@ -161,6 +161,8 @@ Under **Appearance**:
 - **Language** is automatic, English, Deutsch or 简体中文. Automatic follows your browser's language, or English when the console doesn't have it. Kaeso saves the choice to your account, so it follows you to other browsers, and emails from Kaeso use it too.
 
 Product names and model ids stay as they are in every language.
+
+In the Kaeso app for Mac, **Appearance** also chooses how the app's sidebar looks ([choose how the sidebar looks](desktop-app.md#choose-how-the-sidebar-looks)).
 
 ## Send feedback
 

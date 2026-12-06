@@ -200,13 +200,12 @@ Docker 会在每个服务的日志达到 10 MB 时轮转，并保留五个文件
 
 ### 更新
 
-`updates.channel` 和 `updates.mode` 只用于初始化新实例。之后由实例管理员在**实例** › **更新**中修改（[升级](upgrades.md)）。`updates.check` 在每次检查时读取。
+`updates.channel` 只用于初始化新实例。之后由实例管理员在**实例** › **更新**中修改，更新窗口也在那里设置（[升级](upgrades.md)）。`updates.check` 在每次检查时读取。有更新器且开启 `updates.check` 时，新版本总是在更新窗口内自行安装；关闭它时，网关不会访问任何发布服务器，也不会自行安装任何版本。网关会跳过早期版本读取的 `updates.mode` 和 `KAESO_UPDATES_MODE`，并在日志中警告您删除它们。
 
 | 变量<br>TOML 键 | 类型 | 默认值 | 作用 |
 | --- | --- | --- | --- |
 | `KAESO_UPDATES_CHECK`<br>`updates.check` | 布尔 | `true` | 每 5 分钟检查一次 Kaeso 新版本。 |
 | `KAESO_UPDATES_CHANNEL`<br>`updates.channel` | 文本 | `stable` | 提供哪些版本：`stable`，或 `prerelease` 同时提供预发布版本。 |
-| `KAESO_UPDATES_MODE`<br>`updates.mode` | 文本 | `manual` | 新实例通过更新器获取更新的方式：`manual`，由实例管理员逐次启动；或 `automatic`，在更新窗口内自动安装。 |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | 文本 | `https://update.kaeso.app/v1/releases.json` | 版本列表的来源：update.kaeso.app，或以 GitHub Releases API 格式响应的镜像。 |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | 文本 | `compose` | Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose），或由 [Helm chart](platforms/kubernetes.md) 设置的 `helm`。控制台的**更新**页面会显示对应的更新命令。 |
 | `KAESO_USAGE_REPORT`<br>`usage_report` | 布尔 | — | 匿名[使用报告](usage-report.md)，每天在版本检查之后发送一次。未设置时，在实例管理员于控制台中同意之前不会发送任何内容；`on` 不经询问即发送，适用于无人登录的实例；`off` 从不发送，也不会询问。`updates.check` 关闭时也不发送。 |
@@ -406,7 +405,7 @@ Webhook 的地址由组织管理员选择，因此网关会像对待 MCP 服务�
 | `KAESO_INSTANCE_MAX_CONTENT_RETENTION_DAYS`<br>`instance.max_content_retention_days` | 整数 | `3650` | 组织可选择的最长内容保留期，最多 36500 天。 |
 | `KAESO_INSTANCE_ORG_DELETION`<br>`instance.org_deletion` | 布尔 | `true` | 是否可以删除组织。 |
 | `KAESO_INSTANCE_ORG_DELETION_GRACE_DAYS`<br>`instance.org_deletion_grace_days` | 整数 | `7` | 已删除的组织在被永久移除前保持可恢复和只读的天数，1 到 90。 |
-| `KAESO_INSTANCE_TIMEZONE`<br>`instance.timezone` | 文本 | `UTC` | 新安装的 IANA 时区，例如 `Europe/Berlin`：控制台以该时区显示所有时间，自动更新也遵循该时区。设置页面会将其设为第一位用户的时区；实例管理员之后可在实例设置中更改。 |
+| `KAESO_INSTANCE_TIMEZONE`<br>`instance.timezone` | 文本 | `UTC` | 新安装的 IANA 时区，例如 `Europe/Berlin`：控制台以该时区显示所有时间，更新窗口也遵循该时区。设置页面会将其设为第一位用户的时区；实例管理员之后可在实例设置中更改。 |
 
 在控制台中，实例管理员还可以只允许特定邮箱域名的用户创建账户和组织。
 

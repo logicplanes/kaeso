@@ -486,7 +486,7 @@ const stops = (): Record<string, string> => ({
 export function stopLabel(stop: Json): string {
   if (typeof stop === "string") return stops()[stop] ?? stop;
   if (isObj(stop) && str(stop.stop_sequence) !== undefined)
-    return t("logs.stop.sequence", 'Stop sequence "{sequence}"', { sequence: String(stop.stop_sequence) });
+    return t("logs.stop.sequence", "Stop sequence “{sequence}”", { sequence: String(stop.stop_sequence) });
   if (isObj(stop) && str(stop.other) !== undefined) return String(stop.other);
   return t("common.unknown", "Unknown");
 }

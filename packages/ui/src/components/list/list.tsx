@@ -713,19 +713,27 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
               ) : (
                 <span className={cn("min-w-0 truncate font-medium", off ? "text-inherit" : "text-fg", stacked && "max-w-full")}>{item.title}</span>
               )}
-              {item.subtitle && (
-                <TruncatedText
-                  wrap={wraps}
-                  className={cn(
-                    "min-w-0",
-                    off ? "text-fg-disabled" : "text-fg-secondary",
-                    stacked ? "max-w-full text-small" : "flex-1 basis-0",
-                    lines && (item.actions || trailing) && "col-span-2",
-                  )}
-                >
-                  {item.subtitle}
-                </TruncatedText>
-              )}
+              {item.subtitle &&
+                (stacked ? (
+                  <TruncatedText
+                    wrap={wraps}
+                    className={cn(
+                      "min-w-0 max-w-full text-small",
+                      off ? "text-fg-disabled" : "text-fg-secondary",
+                      lines && (item.actions || trailing) && "col-span-2",
+                    )}
+                  >
+                    {item.subtitle}
+                  </TruncatedText>
+                ) : (
+                  // Beside the title it takes the room the meta and the date leave; once that is too little to read (a lone
+                  // "P", "To"), it steps aside, as a table drops a column, instead of showing a sliver.
+                  <span className="subtitle-room min-w-0 flex-1 basis-0">
+                    <TruncatedText className={cn("block subtitle-sliver:invisible", off ? "text-fg-disabled" : "text-fg-secondary")}>
+                      {item.subtitle}
+                    </TruncatedText>
+                  </span>
+                ))}
             </span>
             {lines && (item.actions || trailing) && (
               <span className="col-start-2 row-start-1 flex h-24 shrink-0 items-center gap-2">

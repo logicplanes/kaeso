@@ -49,6 +49,11 @@ describe("a member's sheet", () => {
     expect(within(projects).getByText("Checkout assistant")).toBeInTheDocument();
     expect(within(projects).getByText("Admin")).toBeInTheDocument();
     expect(within(projects).getByText("Through their organization role")).toBeInTheDocument();
+    const tiles = () =>
+      within(projects)
+        .getAllByRole("gridcell")
+        .map((c) => c.querySelector<HTMLElement>("[aria-hidden]")?.style.backgroundColor);
+    await waitFor(() => expect(tiles()).toEqual([expect.stringMatching(/^var\(--k-swatch-\d+\)$/), expect.stringMatching(/^var\(--k-swatch-\d+\)$/)]));
     expect(within(sheet).getByRole("button", { name: "Transfer ownership" })).toBeInTheDocument();
     expect(requests("GET", `orgs/:org/members/${OTHER_USER}/rights`)).toHaveLength(1);
   });

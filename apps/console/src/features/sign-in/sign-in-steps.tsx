@@ -33,6 +33,7 @@ export function MethodsStep({
   onSignUp,
   onOtherEmail,
   onForgotPassword,
+  onBrowser,
 }: {
   address: string;
   methods: SignInMethods;
@@ -46,8 +47,10 @@ export function MethodsStep({
   onSignUp: () => void;
   onOtherEmail: () => void;
   onForgotPassword: () => void;
+  onBrowser?: (() => void) | undefined;
 }) {
   const none = !m.password && !m.magic_link && !m.provider;
+  const inApp = !!onBrowser;
   return (
     <PublicPage
       title={t("signIn.title", "Sign in")}
@@ -57,7 +60,7 @@ export function MethodsStep({
     >
       <form className="flex flex-col gap-16" onSubmit={(e) => (e.preventDefault(), m.password && password ? onPassword() : undefined)}>
         <input type="email" name="username" autoComplete="username" value={address} readOnly hidden />
-        {m.provider && (
+        {!inApp && m.provider && (
           <Button variant={m.password ? "secondary" : "primary"} size="xl" fullWidth loading={busy === "sso"} onClick={onSso} autoFocus={!m.password}>
             {ssoLabel(m.provider)}
           </Button>
@@ -86,11 +89,17 @@ export function MethodsStep({
             </Button>
           </>
         )}
-        {m.magic_link && (
-          <Button size="xl" fullWidth loading={busy === "magic_link"} onClick={onLink} autoFocus={!m.password && !m.provider}>
-            {t("signIn.emailLink", "Email me a sign-in link")}
-          </Button>
-        )}
+        {inApp
+          ? !none && (
+              <Button variant={m.password ? "secondary" : "primary"} size="xl" fullWidth onClick={onBrowser} autoFocus={!m.password}>
+                {t("signIn.continueInBrowser", "Continue in browser")}
+              </Button>
+            )
+          : m.magic_link && (
+              <Button size="xl" fullWidth loading={busy === "magic_link"} onClick={onLink} autoFocus={!m.password && !m.provider}>
+                {t("signIn.emailLink", "Email me a sign-in link")}
+              </Button>
+            )}
         <Text variant="small" tone="secondary" className="text-center">
           {m.password && (
             <>
@@ -104,7 +113,7 @@ export function MethodsStep({
             {t("signIn.otherEmail", "Use another email")}
           </Link>
         </Text>
-        {m.sign_up && (
+        {m.sign_up && !inApp && (
           <Text variant="small" tone="secondary" className="text-center">
             {tRich("signIn.newHere", "New here? {link}", {
               link: (

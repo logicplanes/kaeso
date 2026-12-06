@@ -636,4 +636,14 @@ export const width = {
   cellLg: 512,
 } as const;
 
+/**
+ * Where a dashboard spreads out, by its own width, not the window's: beside an open sidebar or in a narrow app window it
+ * stays in one column until each of its columns keeps a cell's title and note whole on one line in German, the longest of
+ * the console's languages. Its totals stand in one row from 192px a tab, and two to a row below that.
+ */
+export const dashboard = {
+  columns: { 2: 768, 3: 960, 4: 1024, 5: 1280, 6: 1536, 12: 960 },
+  tabs: { 3: 576, 4: 768, 5: 960, 6: 1152 },
+} as const;
+
 export const breakpoint = { sidebar: 1024 } as const;

@@ -25,7 +25,7 @@ aws cloudformation deploy --stack-name kaeso --template-file deploy/aws/quick-se
 | `KeyName`、`AllowedSshCidr` | SSH 访问，`kaeso-gateway setup-link` 和手动升级需要它 |
 | `HostedZoneId` | 域名所在的 Route 53 托管区，用于创建记录 |
 
-堆栈完成且证书签发后，通过 SSH 运行输出 `SetupLink` 打印一次性设置链接。安装脚本不会把它写入实例的启动日志。更新与任何 Compose 安装相同：在控制台中、自动或手动（[升级](../upgrades.md)）。
+堆栈完成且证书签发后，通过 SSH 运行输出 `SetupLink` 打印一次性设置链接。安装脚本不会把它写入实例的启动日志。更新与任何 Compose 安装相同：新版本会在更新窗口内自行安装（[升级](../upgrades.md)）。
 
 要把已有服务器迁移到其他域名，请不要更新堆栈：更新可能解析出更新的 Ubuntu 镜像，并连同磁盘替换实例。请把新域名的 A 记录指向输出 `PublicIp`。随后请在服务器上以 root 身份把 `/opt/kaeso/.env` 中的 `KAESO_DOMAIN` 改为新域名，并运行 `docker compose --project-directory /opt/kaeso up -d`，Caddy 会为新名称获取证书。
 

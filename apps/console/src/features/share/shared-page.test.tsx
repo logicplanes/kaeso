@@ -111,9 +111,9 @@ describe("a shared link's page", () => {
     await renderApp(`/share/${TOKEN}`);
     const cell = (name: string) => screen.getByRole("heading", { name }).closest("section");
     expect(await screen.findByRole("heading", { name: "Clients" })).toBeInTheDocument();
-    expect(cell("Keys")).toHaveClass("lg:col-span-1");
-    expect(cell("Routes")).toHaveClass("lg:col-span-1");
-    expect(cell("Clients")).toHaveClass("lg:col-span-2");
+    expect(cell("Keys")).toHaveClass("@dashboard-2:col-span-1");
+    expect(cell("Routes")).toHaveClass("@dashboard-2:col-span-1");
+    expect(cell("Clients")).toHaveClass("@dashboard-2:col-span-2");
   });
 
   it("titles each breakdown by what it splits the usage by", async () => {

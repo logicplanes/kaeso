@@ -873,7 +873,7 @@ describe("a custom provider's models", () => {
     expect(requests("GET", "orgs/:org/projects/:project/models/search").filter((r) => r.query.get("provider") === "research-vllm")).toEqual([]);
     await user.click(within(dialog).getByRole("gridcell", { name: /Llama-3.3-70B/ }));
 
-    const custom = await screen.findByRole("dialog", { name: /Add a Research vLLM model/ });
+    const custom = await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ });
     expect(within(custom).getByText(/Kaeso can't know these values for Research vLLM/)).toBeInTheDocument();
     expect(within(custom).queryByText("Saved values override KPMR for this project only.")).not.toBeInTheDocument();
     await user.click(within(custom).getAllByRole("checkbox", { name: "Text" })[0] as HTMLElement);
@@ -947,7 +947,7 @@ describe("a custom provider's models", () => {
     ).toBeInTheDocument();
     await user.click(await within(dialog).findByRole("gridcell", { name: /Llama-3.3-70B-Instruct/ }));
 
-    const custom = await screen.findByRole("dialog", { name: /Add a Research vLLM model/ });
+    const custom = await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ });
     expect(
       within(custom).getByText("Kaeso filled in what Research vLLM and KPMR say about meta-llama/Llama-3.3-70B-Instruct; check it and set its prices."),
     ).toBeInTheDocument();
@@ -1007,7 +1007,7 @@ describe("a custom provider's models", () => {
     expect(await within(dialog).findByText("The custom provider `research-vllm` has no model listing; type the model id instead.")).toBeInTheDocument();
     expect(within(dialog).queryByText(/fail until someone adds a key/)).not.toBeInTheDocument();
     await user.click(within(dialog).getAllByRole("button", { name: "Type a model id" })[0] as HTMLElement);
-    expect(await screen.findByRole("dialog", { name: /Add a Research vLLM model/ })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ })).toBeInTheDocument();
   });
 
   it("narrows the listed ids by the search, says when none match, and takes an id typed by hand", async () => {
@@ -1028,7 +1028,7 @@ describe("a custom provider's models", () => {
     await user.type(within(dialog).getByRole("searchbox", { name: "Search models" }), "qwen");
     expect(await within(dialog).findByText("Research vLLM lists no model with that name; type its id instead.")).toBeInTheDocument();
     await user.keyboard("{Meta>}{Enter}{/Meta}");
-    const custom = await screen.findByRole("dialog", { name: /Add a Research vLLM model/ });
+    const custom = await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ });
     const id = within(custom).getByRole("combobox", { name: "Model id" });
     await user.type(id, "qwen3-32b");
     expect(within(custom).getByText(/Kaeso can't know these values for Research vLLM/)).toBeInTheDocument();
@@ -1050,7 +1050,7 @@ describe("a custom provider's models", () => {
     await user.click(await screen.findByRole("option", { name: /^Research vLLM/ }));
     expect(await within(dialog).findByText("Every model Research vLLM lists is in the catalogue already.")).toBeInTheDocument();
     await user.click(within(dialog).getByRole("button", { name: "Type a model id" }));
-    expect(await screen.findByRole("dialog", { name: /Add a Research vLLM model/ })).toBeInTheDocument();
+    expect(await screen.findByRole("dialog", { name: /Add a model from Research vLLM/ })).toBeInTheDocument();
   });
 
   it("leaves a provider without a key out of the provider key dialog", async () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { signedIn } from "~/test/fixtures";
 import { available, release, updateJob, updateSettings, updates, usageReport } from "~/test/fixtures/instance-account";
@@ -77,87 +77,49 @@ describe("instance updates page", () => {
     expect(screen.queryByRole("button", { name: /Update to/ })).not.toBeInTheDocument();
   });
 
-  it("shows a new release with its notes and updates after a confirmation", async () => {
+  it("shows a new release with its notes, installing by itself in the next update window, with nothing to press", async () => {
     signedIn();
     on("GET", "instance/updates", available());
     history();
-    let polls = 0;
-    on("POST", "instance/updates/apply", () => updateJob());
-    on("GET", "instance/updates/jobs/:update", () => {
-      polls += 1;
-      return polls < 2 ? updateJob({ step: "migrating" }) : updateJob({ state: "succeeded", step: "online", finished_at: "2026-10-15T12:01:00Z" });
-    });
-    const { user } = await renderApp(PATH);
-    const update = await screen.findByRole("button", { name: "Update to 40.4.3" });
-    expect(update.parentElement, "on a phone, the update button moves under See what's new instead of past the edge").toHaveClass("flex-wrap");
+    await renderApp(PATH);
+    const next = await screen.findByText("40.4.3 installs next");
+    expect(next.parentElement, "on a phone, the status moves under See what's new instead of past the edge").toHaveClass("flex-wrap");
+    expect(screen.getByText("Next update window 16 Oct 2026, 03:00.")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Kaeso 40.4.3" })).toBeInTheDocument();
     const notes = screen.getByRole("region", { name: "Release notes of 40.4.3" });
     expect(within(notes).getByText("Streams keep their last chunk when a provider closes early.")).toBeInTheDocument();
     expect(within(notes).queryByText("40.4.3"), "the section's title already names the one release").not.toBeInTheDocument();
     const header = screen.getByRole("heading", { name: "Kaeso 40.4.3" }).closest("header") as HTMLElement;
     expect(within(header).getByRole("link", { name: /On GitHub/ })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso/releases/tag/v40.4.3");
-
-    await user.click(screen.getByRole("button", { name: "Update to 40.4.3" }));
-    const confirm = await screen.findByRole("dialog", { name: "Update to Kaeso 40.4.3?" });
-    expect(within(confirm).getByText(/Back up PostgreSQL and ClickHouse first/)).toBeInTheDocument();
-    expect(within(confirm).getByText(/signed by Kaeso's release workflow/)).toBeInTheDocument();
-    await user.click(within(confirm).getByRole("button", { name: "Update now" }));
-    await waitFor(() => expect(requests("POST", "instance/updates/apply").at(-1)?.body).toEqual({ version: "40.4.3" }));
-
-    const progress = await screen.findByRole("dialog", { name: "Updating to Kaeso 40.4.3" });
-    const steps = within(progress).getByRole("group", { name: "Steps" });
-    await waitFor(() => expect(within(steps).getAllByText("Done")).toHaveLength(3));
-    expect(within(steps).getByText("In progress")).toBeInTheDocument();
-    expect(within(steps).getByText("Waiting")).toBeInTheDocument();
-    expect(await screen.findByRole("dialog", { name: "Kaeso 40.4.3 is running" }, { timeout: 5_000 })).toBeInTheDocument();
-    await waitFor(() => expect(requests("GET", "instance/updates/jobs").length).toBeGreaterThan(1));
-    const reload = vi.spyOn(window.location, "reload").mockImplementation(() => undefined);
-    await user.click(screen.getByRole("button", { name: "Reload the console" }));
-    expect(reload).toHaveBeenCalledOnce();
-    reload.mockRestore();
-  });
-
-  it("offers the newer release when the one confirmed is no longer the newest", async () => {
-    signedIn();
-    let newer = false;
-    on("GET", "instance/updates", () => {
-      const r = release(newer ? { version: "40.4.4", url: "https://github.com/logicplanes/kaeso/releases/tag/v40.4.4" } : {});
-      return available({ latest: r, releases: [r] });
-    });
-    history();
-    on("POST", "instance/updates/apply", () => {
-      newer = true;
-      return apiError(422, "invalid_request", "A newer release is offered now; update to that one.", { param: "version" });
-    });
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Update to 40.4.3" }));
-    await user.click(within(await screen.findByRole("dialog", { name: "Update to Kaeso 40.4.3?" })).getByRole("button", { name: "Update now" }));
-    expect(await notifications().findByText("A newer release is offered now; update to that one.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(await screen.findByRole("button", { name: "Update to 40.4.4" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Update to 40.4.3" })).not.toBeInTheDocument();
-  });
-
-  it("cancels a confirmation, and sends it with the keyboard", async () => {
-    signedIn();
-    on("GET", "instance/updates", available());
-    history();
-    on("POST", "instance/updates/apply", () => updateJob());
-    on("GET", "instance/updates/jobs/:update", () => updateJob({ step: "verifying" }));
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Update to 40.4.3" }));
-    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /update|install/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/install\.sh/)).not.toBeInTheDocument();
     expect(requests("POST", "instance/updates/apply")).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: "Update to 40.4.3" }));
-    await screen.findByRole("dialog", { name: "Update to Kaeso 40.4.3?" });
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    await user.click(screen.getByRole("button", { name: "Update to 40.4.3" }));
-    await screen.findByRole("dialog", { name: "Update to Kaeso 40.4.3?" });
-    await user.keyboard("{Control>}{Enter}{/Control}");
-    await waitFor(() => expect(requests("POST", "instance/updates/apply")).toHaveLength(1));
-    expect(await screen.findByRole("dialog", { name: "Updating to Kaeso 40.4.3" })).toBeInTheDocument();
+  });
+
+  it("says when the updater last updated the install, while it updates and once it's done", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ job: updateJob({ automatic: true, started_by: null }), can_apply: false }));
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Updating to Kaeso 40.4.3")).toBeInTheDocument();
+    expect(screen.getByText("Updating")).toBeInTheDocument();
+    expect(screen.queryByText("40.4.3 available"), "a running update is no release that waits").not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    on(
+      "GET",
+      "instance/updates",
+      updates({
+        current: "40.4.3",
+        updated_at: "2026-10-15T03:04:00Z",
+        job: updateJob({ state: "succeeded", step: "online", automatic: true, started_by: null, finished_at: "2026-10-15T03:04:00Z" }),
+      }),
+    );
+    const { queryClient } = await import("~/query");
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText("Updated 15 Oct 2026; next update window 16 Oct 2026, 03:00.")).toBeInTheDocument();
+    expect(screen.getByText("Kaeso 40.4.3")).toBeInTheDocument();
+    expect(screen.getByText("Up to date")).toBeInTheDocument();
+    expect(screen.queryByText("One step is left")).not.toBeInTheDocument();
   });
 
   it("offers to load the history again when it fails", async () => {
@@ -172,119 +134,150 @@ describe("instance updates page", () => {
     expect(await screen.findByText("No updates yet")).toBeInTheDocument();
   });
 
-  it("explains a failed update and what runs now", async () => {
+  it("explains a rolled-back update, what runs now and that the window skips the release", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ job: updateJob(), can_apply: false }));
-    history();
     on(
       "GET",
-      "instance/updates/jobs/:update",
-      updateJob({
-        state: "rolled_back",
-        step: "migrating",
-        reason: "unhealthy",
-        detail: "the new gateway reported itself unhealthy",
-        finished_at: "2026-10-15T12:02:00Z",
+      "instance/updates",
+      available({
+        job: updateJob({
+          state: "rolled_back",
+          step: "migrating",
+          reason: "unhealthy",
+          detail: "the new gateway reported itself unhealthy",
+          automatic: true,
+          started_by: null,
+          finished_at: "2026-10-15T03:02:00Z",
+        }),
       }),
     );
-    const { user } = await renderApp(PATH);
-    expect(await screen.findByText("Updating to Kaeso 40.4.3")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Show progress" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("The new version didn't start.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Kaeso 40.4.2 runs again, unchanged.")).toBeInTheDocument();
-    expect(within(dialog).getByText("the new gateway reported itself unhealthy")).toBeInTheDocument();
-    expect(within(dialog).getByText("Stopped")).toBeInTheDocument();
-    await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Kaeso 40.4.3 failed, so the update window skips it.")).toBeInTheDocument();
+    expect(screen.getByText("40.4.3 available")).toBeInTheDocument();
+    expect(screen.getByText("Rolled back")).toBeInTheDocument();
+    expect(screen.getByText("The new version didn't start.")).toBeInTheDocument();
+    expect(screen.getByText("Kaeso 40.4.2 runs again, unchanged. The update window skips this release; a newer one installs as usual.")).toBeInTheDocument();
+    expect(screen.getByText("the new gateway reported itself unhealthy")).toBeInTheDocument();
+    expect(screen.getByText("Update once with the installer, in the install's folder")).toBeInTheDocument();
+    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 40.4.3");
   });
 
-  it("says when Kaeso is away during the switch and when the previous version doesn't come back", async () => {
+  it("says when an update didn't install and that the next window tries again", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ job: updateJob(), can_apply: false }));
+    on(
+      "GET",
+      "instance/updates",
+      available({ job: updateJob({ state: "failed", step: "downloading", reason: "pull_failed", finished_at: "2026-10-15T03:01:00Z" }) }),
+    );
     history();
-    let calls = 0;
-    on("GET", "instance/updates/jobs/:update", () => {
-      calls += 1;
-      return calls === 1
-        ? apiError(503, "unavailable", "Kaeso is being updated; try again in a minute.")
-        : updateJob({ state: "rollback_failed", step: "migrating", finished_at: "2026-10-15T12:02:00Z" });
-    });
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Show progress" }));
-    expect(await screen.findByText("Kaeso is switching over; this window reconnects by itself.")).toBeInTheDocument();
-    expect(await screen.findByText("The update didn't finish.", {}, { timeout: 5_000 })).toBeInTheDocument();
+    await renderApp(PATH);
+    expect(await screen.findByText("Not installed")).toBeInTheDocument();
+    expect(screen.getByText("The new images couldn't be downloaded.")).toBeInTheDocument();
+    expect(screen.getByText("The next update window tries again.")).toBeInTheDocument();
+    expect(screen.getByText("40.4.3 installs next")).toBeInTheDocument();
+  });
+
+  it("says when the previous version doesn't come back", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates({ job: updateJob({ state: "rollback_failed", step: "migrating", finished_at: "2026-10-15T12:02:00Z" }) }));
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Rollback failed")).toBeInTheDocument();
+    expect(screen.getByText("The update didn't finish.")).toBeInTheDocument();
     expect(screen.getByText("The previous version didn't start again; follow the upgrade guide to recover.")).toBeInTheDocument();
   });
 
   it("hands a gateway that may have migrated the database to a person", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ job: updateJob(), can_apply: false }));
-    history();
     on(
       "GET",
-      "instance/updates/jobs/:update",
-      updateJob({
-        state: "needs_attention",
-        step: "migrating",
-        reason: "migrated",
-        detail: "the new gateway was not healthy within 600 seconds",
-        finished_at: "2026-10-15T12:02:00Z",
+      "instance/updates",
+      updates({
+        current: "40.4.3",
+        job: updateJob({
+          state: "needs_attention",
+          step: "migrating",
+          reason: "migrated",
+          detail: "the new gateway was not healthy within 600 seconds",
+          finished_at: "2026-10-15T12:02:00Z",
+        }),
       }),
     );
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Show progress" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Needs attention")).toBeInTheDocument();
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Needs attention")).toBeInTheDocument();
     expect(
-      within(dialog).getByText("The new gateway may have migrated the database, so Kaeso 40.4.2 wasn't started again; follow the upgrade guide."),
+      screen.getByText("The new gateway may have migrated the database, so Kaeso 40.4.2 wasn't started again; follow the upgrade guide."),
     ).toBeInTheDocument();
-    expect(within(dialog).queryByText("Kaeso 40.4.2 runs again, unchanged.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kaeso 40.4.2 runs again, unchanged.")).not.toBeInTheDocument();
   });
 
   it("names no migration when something else needs attention", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ job: updateJob(), can_apply: false }));
-    history();
     on(
       "GET",
-      "instance/updates/jobs/:update",
-      updateJob({
-        state: "needs_attention",
-        step: "online",
-        reason: "state_unwritable",
-        detail: "the maintenance flag could not be removed",
-        finished_at: "2026-10-15T12:02:00Z",
+      "instance/updates",
+      updates({
+        job: updateJob({
+          state: "needs_attention",
+          step: "online",
+          reason: "state_unwritable",
+          detail: "the maintenance flag could not be removed",
+          finished_at: "2026-10-15T12:02:00Z",
+        }),
       }),
     );
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Show progress" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Kaeso needs someone to look at its containers; the detail below says what happened.")).toBeInTheDocument();
-    expect(within(dialog).queryByText(/may have migrated the database/)).not.toBeInTheDocument();
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Kaeso needs someone to look at its containers; the detail below says what happened.")).toBeInTheDocument();
+    expect(screen.queryByText(/may have migrated the database/)).not.toBeInTheDocument();
   });
 
   it("says what is left when the new version runs but compose.yaml couldn't be written", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ job: updateJob(), can_apply: false }));
-    history();
     on(
       "GET",
-      "instance/updates/jobs/:update",
-      updateJob({
-        state: "succeeded",
-        step: "online",
-        reason: "compose_unwritable",
-        detail: "40.4.3 runs, but compose.yaml cannot be written: read-only file system",
-        finished_at: "2026-10-15T12:02:00Z",
+      "instance/updates",
+      updates({
+        current: "40.4.3",
+        updated_at: "2026-10-15T12:02:00Z",
+        job: updateJob({
+          state: "succeeded",
+          step: "online",
+          reason: "compose_unwritable",
+          detail: "40.4.3 runs, but compose.yaml cannot be written: read-only file system",
+          finished_at: "2026-10-15T12:02:00Z",
+        }),
       }),
     );
-    const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Show progress" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(await within(dialog).findByText("Kaeso 40.4.3 is running")).toBeInTheDocument();
-    expect(within(dialog).getByText("One step is left")).toBeInTheDocument();
-    expect(within(dialog).getByText("Download the compose.yaml of Kaeso 40.4.3 over the install's.")).toBeInTheDocument();
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("One step is left")).toBeInTheDocument();
+    expect(screen.getByText("The updater couldn't write compose.yaml.")).toBeInTheDocument();
+    expect(screen.getByText("Download the compose.yaml of Kaeso 40.4.3 over the install's.")).toBeInTheDocument();
+  });
+
+  it("leaves out how an update ended once the install has moved past it", async () => {
+    signedIn();
+    const ended = [
+      updateJob({ state: "rolled_back", from: "40.4.1", to: "40.4.2", reason: "unhealthy", finished_at: "2026-10-14T03:02:00Z" }),
+      updateJob({ state: "failed", from: "40.4.1", to: "40.4.2", reason: "pull_failed", finished_at: "2026-10-14T03:02:00Z" }),
+      updateJob({ state: "succeeded", from: "40.4.0", to: "40.4.1", reason: "compose_unwritable", finished_at: "2026-10-14T03:02:00Z" }),
+      updateJob({ state: "needs_attention", from: "40.4.0", to: "40.4.1", reason: "unhealthy", finished_at: "2026-10-14T03:02:00Z" }),
+      updateJob({ state: "succeeded", step: "online", from: "40.4.1", to: "40.4.2", finished_at: "2026-10-14T03:02:00Z" }),
+    ];
+    let job = 0;
+    on("GET", "instance/updates", () => updates({ job: ended[job] ?? null }));
+    history();
+    await renderApp(PATH);
+    const { queryClient } = await import("~/query");
+    for (; job < ended.length; job += 1) {
+      await queryClient.invalidateQueries();
+      expect(await screen.findByText("Up to date")).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: /Rolled back|Not installed|One step is left|Needs attention/ })).not.toBeInTheDocument();
+      expect(screen.queryByText(/Rolled back|One step is left|Needs attention|The next update window tries again/)).not.toBeInTheDocument();
+    }
   });
 
   it("sends a major release to the upgrade guide", async () => {
@@ -302,6 +295,8 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Update with the installer")).toBeInTheDocument();
+    expect(screen.getByText("Kaeso 41.0.0 is a new major version; it waits for you.")).toBeInTheDocument();
+    expect(screen.getByText("41.0.0 available")).toBeInTheDocument();
     expect(screen.getByText("Kaeso 41.0.0 is a new major version: read the upgrade guide, then update with the installer.")).toBeInTheDocument();
     expect(screen.getByText("Then update, in the install's folder")).toBeInTheDocument();
     expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 41.0.0");
@@ -316,13 +311,16 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("This install runs on Kubernetes; update it with Helm.")).toBeInTheDocument();
+    expect(screen.getByText("The version this install runs, and how to update it.")).toBeInTheDocument();
+    expect(screen.queryByText("The version this install runs; new releases install by themselves.")).not.toBeInTheDocument();
     expect(screen.getByText("Update with Helm, with your release's name and namespace")).toBeInTheDocument();
     expect(document.body.textContent).toContain(
       "helm upgrade kaeso oci://ghcr.io/logicplanes/charts/kaeso --namespace kaeso --version 40.4.3 --reset-then-reuse-values",
     );
     expect(document.body.textContent).not.toContain("install.sh");
     expect(screen.queryByText("Turn the updater on, in the install's folder")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Update to/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Update window"), "Helm, not the updater, updates it").not.toBeInTheDocument();
+    expect(screen.queryByText(/Next update window/)).not.toBeInTheDocument();
   });
 
   it("sends a Helm install's major release and manual steps to the upgrade guide, then to Helm", async () => {
@@ -349,6 +347,7 @@ describe("instance updates page", () => {
     expect(
       await screen.findByText("A release on the way asks for steps of its own: follow the upgrade guide, then update with the installer."),
     ).toBeInTheDocument();
+    expect(screen.getByText("Kaeso 40.4.3 needs steps by hand; it waits for you.")).toBeInTheDocument();
   });
 
   it("names each release's notes when several are on the way, each with its own link", async () => {
@@ -382,7 +381,8 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", available({ manual: "not_prepared", can_apply: false, releases: [release({ notes: " ", prerelease: true })] }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByText("This release can't be applied from here: update with the installer.")).toBeInTheDocument();
+    expect(await screen.findByText("The updater can't install this release: update with the installer.")).toBeInTheDocument();
+    expect(screen.getByText("The updater can't install Kaeso 40.4.3; it waits for you.")).toBeInTheDocument();
     expect(screen.getByText("This release has no notes.")).toBeInTheDocument();
     expect(screen.getByText("Pre-release")).toBeInTheDocument();
   });
@@ -392,7 +392,7 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", available({ can_apply: false, updater: { state: "not_installed", version: null } }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByText("The updater is off; turn it on to update from here.")).toBeInTheDocument();
+    expect(await screen.findByText("The updater is off; run the installer again to turn it on.")).toBeInTheDocument();
     expect(screen.getByText("Turn the updater on, in the install's folder")).toBeInTheDocument();
     expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh");
     expect(screen.getByRole("link", { name: /How the updater works/ })).toHaveAttribute("href", "https://docs.kaeso.app/self-hosting/upgrades#the-updater");
@@ -446,10 +446,27 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("Checking is off in the gateway's configuration.")).toBeInTheDocument();
+    expect(screen.getByText("The version this install runs, and how to update it."), "with checks off nothing installs by itself").toBeInTheDocument();
     expect(screen.queryByText("Up to date")).not.toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Releases" })).toBeEnabled();
-    expect(screen.getByRole("combobox", { name: "How updates install" })).toBeEnabled();
-    expect(screen.getByText("You start each update on this page once one is out.")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "How often" })).toBeEnabled();
+    expect(screen.getByText("When updates install by themselves, in UTC time.")).toBeInTheDocument();
+  });
+
+  it("leaves a release found before checks were turned off to an admin, with the installer command that updates once", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ settings: updateSettings({ check: false, next_auto_update_at: null }) }));
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("40.4.3 available")).toBeInTheDocument();
+    expect(screen.queryByText("40.4.3 installs next")).not.toBeInTheDocument();
+    expect(screen.getByText("Checking is off in the gateway's configuration.")).toBeInTheDocument();
+    expect(screen.getByText("Update once with the installer, in the install's folder")).toBeInTheDocument();
+    expect(document.body.textContent).toContain("curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 40.4.3");
+    const nav = await screen.findByRole("navigation", { name: "Settings" }).catch(() => screen.findByRole("complementary", { name: "Settings" }));
+    const link = await within(nav).findByRole("link", { name: /Updates/ });
+    await waitFor(() => expect(within(link).getByText("New")).toBeInTheDocument());
+    expect(requests("POST", "instance/updates/apply")).toHaveLength(0);
   });
 
   it("shows what's new in the running version again", async () => {
@@ -498,19 +515,27 @@ describe("instance updates page", () => {
     expect(screen.queryByText(/releases\/download/)).not.toBeInTheDocument();
   });
 
-  it("needs the updater before updates can install automatically", async () => {
+  it("says the updater is off while nothing waits, so updates don't install by themselves", async () => {
     signedIn();
     on("GET", "instance/updates", updates({ updater: { state: "not_installed", version: null } }));
     history();
-    const { user } = await renderApp(PATH);
-    const mode = await screen.findByRole("combobox", { name: "How updates install" });
-    expect(mode).toHaveTextContent("Manually");
-    await user.click(mode);
-    expect(await screen.findByRole("option", { name: /Automatically/ })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.queryByText("Update window")).not.toBeInTheDocument();
+    await renderApp(PATH);
+    expect(await screen.findByText("The updater is off; run the installer again to turn it on.")).toBeInTheDocument();
+    expect(screen.getByText("Up to date")).toBeInTheDocument();
+    expect(screen.getByText("Update window")).toBeInTheDocument();
+    expect(screen.queryByText(/Next update window/)).not.toBeInTheDocument();
   });
 
-  it("installs updates automatically in the window you set", async () => {
+  it("says nothing of an outdated updater while no release needs a newer one", async () => {
+    signedIn();
+    on("GET", "instance/updates", updates({ updater: { state: "outdated", version: "40.4.0" } }));
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Next update window 16 Oct 2026, 03:00.")).toBeInTheDocument();
+    expect(screen.queryByText(/newer updater/)).not.toBeInTheDocument();
+  });
+
+  it("installs updates in the window you set", async () => {
     signedIn();
     let current = updateSettings();
     on("GET", "instance/updates", () => updates({ settings: current }));
@@ -525,44 +550,42 @@ describe("instance updates page", () => {
       return updates({ settings: current });
     });
     const { user } = await renderApp(PATH);
-    await choose(user, "How updates install", "Automatically");
-    expect(await screen.findByText("Updates now install automatically")).toBeInTheDocument();
     expect(await screen.findByText("Update window")).toBeInTheDocument();
-    expect(screen.getByText("Next 18 Oct 2026, 01:00, Europe/Berlin time.")).toBeInTheDocument();
+    expect(screen.getByText("When updates install by themselves, in UTC time.")).toBeInTheDocument();
+    expect(screen.getByText("Next update window 16 Oct 2026, 03:00.")).toBeInTheDocument();
     await choose(user, "How often", "Weekly");
     expect(await screen.findByText("Update window saved")).toBeInTheDocument();
+    expect(await screen.findByText("When updates install by themselves, in Europe/Berlin time.")).toBeInTheDocument();
+    expect(screen.getByText("Next update window 18 Oct 2026, 01:00.")).toBeInTheDocument();
     await choose(user, "Day", "Sunday");
     await choose(user, "Time", "05:00");
-    await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(4));
+    await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(3));
     await choose(user, "How often", "Daily");
-    await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(5));
-    await choose(user, "How updates install", "Manually");
-    expect(await screen.findByText("You now install each update yourself")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText("Update window")).not.toBeInTheDocument());
+    await waitFor(() => expect(requests("PATCH", "instance/updates/settings")).toHaveLength(4));
     expect(requests("PATCH", "instance/updates/settings").map((r) => r.body)).toEqual([
-      { mode: "automatic" },
       { schedule: { frequency: "weekly", weekday: "monday", hour: 3 } },
       { schedule: { frequency: "weekly", weekday: "sunday", hour: 3 } },
       { schedule: { frequency: "weekly", weekday: "sunday", hour: 5 } },
       { schedule: { frequency: "daily", weekday: "sunday", hour: 5 } },
-      { mode: "manual" },
     ]);
   });
 
-  it("says when no window is planned and when the updater is ready without a version", async () => {
+  it("says nothing of a window when none is planned", async () => {
     signedIn();
     on(
       "GET",
       "instance/updates",
       updates({
-        settings: updateSettings({ mode: "automatic", next_auto_update_at: null }),
+        settings: updateSettings({ next_auto_update_at: null }),
+        updated_at: "2026-10-15T03:04:00Z",
         check: { last_checked_at: null, last_success_at: null, next_check_at: null, error: null },
         state: "unknown",
       }),
     );
     history();
     await renderApp(PATH);
-    expect(await screen.findByText("No window planned; UTC time.")).toBeInTheDocument();
+    expect(await screen.findByText("Kaeso 40.4.2")).toBeInTheDocument();
+    expect(screen.queryByText(/update window/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Not checked/)).not.toBeInTheDocument();
   });
 
@@ -667,14 +690,25 @@ describe("instance updates page", () => {
     expect(await screen.findByRole("link", { name: "在 GitHub 上加星标 1.2万" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
   });
 
-  it("marks Updates in the settings sidebar while a release is available", async () => {
+  it("marks Updates in the settings sidebar while a release waits for an admin", async () => {
     signedIn();
-    on("GET", "instance/updates", available());
+    on("GET", "instance/updates", available({ manual: "major", can_apply: false }));
     history();
     await renderApp(PATH);
     const nav = await screen.findByRole("navigation", { name: "Settings" }).catch(() => screen.findByRole("complementary", { name: "Settings" }));
     const link = await within(nav).findByRole("link", { name: /Updates/ });
     await waitFor(() => expect(within(link).getByText("New")).toBeInTheDocument());
+  });
+
+  it("leaves Updates in the settings sidebar unmarked while a release installs by itself", async () => {
+    signedIn();
+    on("GET", "instance/updates", available());
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("40.4.3 installs next")).toBeInTheDocument();
+    const nav = await screen.findByRole("navigation", { name: "Settings" }).catch(() => screen.findByRole("complementary", { name: "Settings" }));
+    const link = await within(nav).findByRole("link", { name: /Updates/ });
+    expect(within(link).queryByText("New")).not.toBeInTheDocument();
   });
 
   it("shows the usage report exactly as it would be sent, and withdraws as easily as it agreed", async () => {

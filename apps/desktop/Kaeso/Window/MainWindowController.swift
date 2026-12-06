@@ -1,0 +1,885 @@
+import AppKit
+import Combine
+import WebKit
+
+@MainActor
+final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, InstancePageDelegate {
+    let store: InstanceStore
+    let appearance: AppearanceSettings
+    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, UserDefaults, URL?) -> InstancePage
+
+    var onSwitchInstance: () -> Void = {}
+    var onOpenInstance: (UUID) -> Void = { _ in }
+    var openURL: (URL) -> Void = { NSWorkspace.shared.open($0) }
+    var pasteboard = NSPasteboard.general
+    var findPasteboard = NSPasteboard(name: .find)
+    var runPrint: (NSPrintOperation, NSWindow) -> Void = { $0.runModal(for: $1, delegate: nil, didRun: nil, contextInfo: nil) }
+    // Commands act on the page only while its window is in front: with the selector or a sign-in popup on top they would
+    // reach a page the person isn't looking at.
+    var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow || $0.attachedSheet != nil }
+    private let memory: PageMemory
+    private let defaults: UserDefaults
+    private let makeInstancePage: PageMaker
+    private let root = RootView()
+    private let background = NSVisualEffectView()
+    private let veil = VeilView()
+    private lazy var glass: NSView? = Self.makeGlass()
+    private let placeholder = PagePlaceholder()
+    private let stage = NSView()
+    private let progress = LoadProgressBar()
+    private let dragBand = TitlebarDragView()
+    private let controls = TitlebarControlStack()
+    private let address = AddressLabel()
+    private let findBar = FindBar()
+    private var findGeneration = 0
+    private var findWatch = 0
+    private weak var findWatched: InstancePage?
+    private lazy var sidebarButton = TitlebarButton(symbol: "sidebar.left", label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
+    private lazy var backButton = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
+    private lazy var forwardButton = TitlebarButton(symbol: "chevron.right", label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
+    private var controlsLeading: NSLayoutConstraint!
+    private var controlsCenter: NSLayoutConstraint!
+    private var addressCenter: NSLayoutConstraint!
+    private var bandHeight: NSLayoutConstraint!
+    private var pages: [UUID: InstancePage] = [:]
+    private var sent: [UUID: ShellState] = [:]
+    private var known: Set<UUID>
+    private var recent: [UUID] = []
+    private(set) var currentPage: InstancePage?
+    private var currentSnapshot: PageSnapshot?
+    private var loadObservations: [NSKeyValueObservation] = []
+    private var layout = ChromeLayout.make(style: .translucent, zoom: 1, width: 0, showsConsole: false)
+    private var fullScreen = false
+    private var changingFullScreen = false
+    private var closesAfterFullScreen = false
+    private var windowedLeading: CGFloat = 92
+    private var placementQueued = false
+    private var placeholderShown = false
+    private var subscriptions: Set<AnyCancellable> = []
+    private let browserSignIn = BrowserSignIn()
+    let frameKeeper: WindowFrameKeeper
+
+    private static let keptPages = 4
+
+    private struct ShellState: Equatable {
+        var geometry: ShellGeometry
+        var appearance: ShellAppearance
+    }
+
+    init(
+        store: InstanceStore,
+        appearance: AppearanceSettings,
+        defaults: UserDefaults = .standard,
+        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, defaults: $3, start: $4) }
+    ) {
+        self.store = store
+        self.appearance = appearance
+        self.defaults = defaults
+        memory = PageMemory(defaults: defaults)
+        makeInstancePage = makePage
+        frameKeeper = WindowFrameKeeper(defaults: defaults)
+        known = Set(store.instances.map(\.id))
+        let window = NSWindow(
+            contentRect: NSRect(origin: .zero, size: WindowFrame.preferredSize),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        super.init(window: window)
+        configure(window)
+        browserSignIn.onSignedIn = { [weak self] id, result in self?.finishBrowserSignIn(for: id, with: result) }
+        store.$instances
+            .dropFirst()
+            .sink { [weak self] list in self?.instancesChanged(list) }
+            .store(in: &subscriptions)
+        // @Published sends before the new value is stored, so the window reads the settings once they hold it.
+        appearance.$sidebar.combineLatest(appearance.$transparency, appearance.$reducesTransparency)
+            .dropFirst()
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.appearanceChanged() }
+            }
+            .store(in: &subscriptions)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    private func configure(_ window: NSWindow) {
+        window.title = "Kaeso"
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.titlebarSeparatorStyle = .none
+        window.isMovableByWindowBackground = false
+        window.tabbingMode = .disallowed
+        window.collectionBehavior.insert(.fullScreenPrimary)
+        window.contentMinSize = NSSize(width: 600, height: 460)
+        window.isReleasedWhenClosed = false
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.contentView = root
+        root.wantsLayer = true
+        frameKeeper.attach(to: window)
+
+        background.material = .sidebar
+        background.blendingMode = .behindWindow
+        background.state = .followsWindowActiveState
+        for view in [background, veil, placeholder] as [NSView] {
+            view.frame = root.bounds
+            view.autoresizingMask = [.width, .height]
+        }
+        root.addSubview(background)
+        root.addSubview(veil)
+        if let glass { root.addSubview(glass) }
+        root.addSubview(placeholder)
+        placeholder.isHidden = true
+
+        for view in [stage, dragBand, controls, address] as [NSView] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+        }
+        controls.orientation = .horizontal
+        controls.spacing = 2
+        controls.alignment = .centerY
+        controls.setViews([sidebarButton, backButton, forwardButton], in: .leading)
+        controls.setCustomSpacing(8, after: sidebarButton)
+        controls.detachesHiddenViews = true
+        root.addSubview(stage)
+        root.addSubview(progress)
+        root.addSubview(dragBand)
+        root.addSubview(address)
+        root.addSubview(controls)
+        root.addSubview(findBar)
+        controlsLeading = controls.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: windowedLeading)
+        controlsCenter = controls.centerYAnchor.constraint(equalTo: root.topAnchor, constant: layout.center)
+        addressCenter = address.centerYAnchor.constraint(equalTo: root.topAnchor, constant: layout.center)
+        bandHeight = dragBand.heightAnchor.constraint(equalToConstant: layout.band)
+        NSLayoutConstraint.activate([
+            stage.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            stage.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            stage.topAnchor.constraint(equalTo: root.topAnchor),
+            stage.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            dragBand.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            dragBand.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            dragBand.topAnchor.constraint(equalTo: root.topAnchor),
+            bandHeight,
+            controlsLeading,
+            controlsCenter,
+            addressCenter,
+            address.centerXAnchor.constraint(equalTo: root.centerXAnchor),
+            address.leadingAnchor.constraint(greaterThanOrEqualTo: controls.trailingAnchor, constant: 12),
+            address.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
+        ])
+
+        findBar.onFind = { [weak self] text, backwards in self?.find(text, backwards: backwards) }
+        findBar.onRecount = { [weak self] in
+            guard let self, let page = self.currentPage else { return }
+            self.recountMatches()
+            self.watchForFind(in: page)
+        }
+        findBar.onClose = { [weak self] in
+            guard let self else { return }
+            self.stopWatchingForFind()
+            guard let page = self.currentPage else { return }
+            self.window?.makeFirstResponder(page.webView)
+        }
+        backButton.historyMenu = { [weak self] in self?.historyMenu(back: true) }
+        forwardButton.historyMenu = { [weak self] in self?.historyMenu(back: false) }
+
+        window.delegate = self
+        // AppKit lays the buttons out again when the window activates or changes appearance; they go back where they belong after it.
+        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
+        for view in buttons + [buttons.first?.superview, buttons.first?.superview?.superview].compactMap({ $0 }) {
+            view.postsFrameChangedNotifications = true
+            NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification, object: view)
+                .sink { [weak self] _ in self?.schedulePlacement() }
+                .store(in: &subscriptions)
+        }
+        root.onLayout = { [weak self] in self?.placeAll() }
+        refresh()
+    }
+
+    private static func makeGlass() -> NSView? {
+        guard #available(macOS 26.0, *) else { return nil }
+        let glass = NSGlassEffectView()
+        glass.cornerRadius = Titlebar.glassRadius
+        glass.isHidden = true
+        return glass
+    }
+
+    private var style: SidebarStyle {
+        let style = appearance.effective
+        return style == .glass && glass == nil ? .translucent : style
+    }
+
+    private func instancesChanged(_ list: [Instance]) {
+        let ids = Set(list.map(\.id))
+        for id in known.subtracting(ids) {
+            memory.forget(id)
+            Zoom.forget(id, in: defaults)
+        }
+        known = ids
+        for id in pages.keys where !ids.contains(id) { discard(id) }
+        if currentPage != nil { refreshChrome() }
+    }
+
+    private func appearanceChanged() {
+        crossfade()
+        refresh()
+    }
+
+    // A new look fades in, as the system's own appearance changes do, instead of snapping from one material to the next.
+    private func crossfade() {
+        guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer = root.layer else { return }
+        let fade = CATransition()
+        fade.type = .fade
+        fade.duration = 0.2
+        fade.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer.add(fade, forKey: "look")
+    }
+
+    private func refresh() {
+        refreshChrome()
+        applyLook()
+        placeAll()
+    }
+
+    private var chromeInput: (zoom: CGFloat, console: Bool) {
+        guard let page = currentPage else { return (1, false) }
+        switch page.mode {
+        case .console: return (page.webView.pageZoom, true)
+        case .publicPage: return (page.webView.pageZoom, false)
+        case .foreign: return (1, false)
+        case .loading: return page.problem == nil ? (page.webView.pageZoom, currentSnapshot?.console ?? false) : (1, false)
+        }
+    }
+
+    private var waitsForPage: Bool {
+        guard let page = currentPage else { return false }
+        return page.mode == .loading && page.problem == nil
+    }
+
+    private var sidebarWidth: CGFloat {
+        guard let page = currentPage else { return 0 }
+        if page.mode == .console { return page.sidebarWidth }
+        guard waitsForPage, let snapshot = currentSnapshot, snapshot.console, !snapshot.collapsed else { return 0 }
+        return CGFloat(snapshot.sidebarWidth) * page.webView.pageZoom
+    }
+
+    private var cardFrame: NSRect {
+        let input = chromeInput
+        guard input.console else { return root.bounds }
+        let wide = ChromeLayout.isWide(width: root.bounds.width, zoom: input.zoom)
+        return PageCard.frame(in: root.bounds, style: style, layout: layout, sidebar: wide ? sidebarWidth : 0, wide: wide)
+    }
+
+    private var band: CGFloat { currentPage?.mode == .foreign ? Titlebar.height : layout.band }
+
+    private func placeAll() {
+        let input = chromeInput
+        let next = ChromeLayout.make(style: style, zoom: input.zoom, width: root.bounds.width, showsConsole: input.console)
+        if next != layout { layout = next }
+        let center = currentPage?.mode == .foreign ? Titlebar.height / 2 : layout.center
+        if controlsCenter.constant != center {
+            controlsCenter.constant = center
+            addressCenter.constant = center
+        }
+        if bandHeight.constant != band { bandHeight.constant = band }
+        placeTrafficLights()
+        placeGlass()
+        placePlaceholder()
+        placeOverlays()
+        placePages()
+    }
+
+    private func schedulePlacement() {
+        guard !placementQueued else { return }
+        placementQueued = true
+        DispatchQueue.main.async { [weak self] in
+            self?.placementQueued = false
+            self?.placeTrafficLights()
+        }
+    }
+
+    private func placeTrafficLights() {
+        guard let window else { return }
+        let start: CGFloat
+        if fullScreen {
+            start = Titlebar.fullScreenLeading + layout.inset
+        } else if changingFullScreen {
+            start = windowedLeading
+        } else {
+            let center = currentPage?.mode == .foreign ? Titlebar.height / 2 : layout.center
+            TrafficLights.place(in: window, leading: Titlebar.lightsLeading, center: center)
+            start = (TrafficLights.trailingEdge(in: window) + 14).rounded()
+            windowedLeading = start
+        }
+        guard controlsLeading.constant != start else { return }
+        controlsLeading.constant = start
+        placePages()
+    }
+
+    // The glass floats over the window's own color, inset like the sidebars of the system's apps, and follows the console's sidebar as it resizes or collapses.
+    private func placeGlass() {
+        guard let glass else { return }
+        let wide = ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
+        let width = style == .glass && wide && chromeInput.console ? sidebarWidth : 0
+        glass.isHidden = width < 40
+        guard !glass.isHidden else { return }
+        let frame = NSRect(x: layout.inset, y: layout.inset, width: (width - layout.inset * 2).rounded(), height: root.bounds.height - layout.inset * 2)
+        if glass.frame != frame { glass.frame = frame }
+        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView, glass.cornerRadius != layout.radius {
+            glass.cornerRadius = layout.radius
+        }
+    }
+
+    private func placePlaceholder() {
+        guard waitsForPage, let page = currentPage else {
+            hidePlaceholder()
+            return
+        }
+        if let snapshot = currentSnapshot, snapshot.console, let color = CSSColor.parse(snapshot.panel) {
+            let card = style == .glass && ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
+            placeholder.cardFrame = cardFrame
+            placeholder.cardColor = color
+            placeholder.cardRadius = card ? layout.radius : 0
+            placeholder.cardEdge = card
+        } else {
+            placeholder.cardFrame = nil
+            placeholder.cardColor = nil
+        }
+        if !placeholderShown {
+            placeholderShown = true
+            placeholder.alphaValue = 1
+            placeholder.isHidden = false
+            placeholder.startWaiting(for: page.instance.host)
+        }
+    }
+
+    private func hidePlaceholder() {
+        guard placeholderShown else { return }
+        placeholderShown = false
+        placeholder.stopWaiting()
+        let quick = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || currentPage?.problem != nil
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = quick ? 0 : 0.22
+            placeholder.animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.placeholderShown else { return }
+                self.placeholder.isHidden = true
+            }
+        }
+    }
+
+    private func placeOverlays() {
+        let card = cardFrame
+        let top = root.bounds.height - band
+        let bar = NSRect(x: card.minX, y: top - 2, width: card.width, height: 2).integral
+        if progress.frame != bar { progress.frame = bar }
+        let size = FindBar.size
+        let find = NSRect(x: card.maxX - size.width - 12, y: top - 10 - size.height, width: size.width, height: size.height).integral
+        if findBar.frame != find { findBar.frame = find }
+    }
+
+    private func geometry(for page: InstancePage) -> ShellGeometry {
+        let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
+        return ChromeLayout.make(style: style, zoom: page.webView.pageZoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
+    }
+
+    private func placePages() {
+        for page in pages.values { sync(page) }
+    }
+
+    private func sync(_ page: InstancePage) {
+        let id = page.instance.id
+        let next = ShellState(geometry: geometry(for: page), appearance: appearance.shellState)
+        let last = sent[id]
+        guard last != next else { return }
+        if last?.geometry != next.geometry { page.place(next.geometry) }
+        if last?.appearance != next.appearance { page.apply(next.appearance) }
+        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance)
+        sent[id] = next
+    }
+
+    private func applyLook() {
+        let style = style
+        let amount = appearance.transparency
+        let panel = currentPage?.panelColor ?? CSSColor.parse(currentSnapshot?.panel) ?? .windowBackgroundColor
+        background.isHidden = style == .solid
+        background.alphaValue = Translucency.materialAlpha(amount)
+        veil.color = panel
+        veil.amount = style == .solid ? 1 : Translucency.veil(amount)
+        if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
+            let look: NSGlassEffectView.Style = amount > 0.65 ? .clear : .regular
+            if glass.style != look { glass.style = look }
+            glass.tintColor = amount < 0.35 ? panel.withAlphaComponent((0.35 - amount) * 1.6) : nil
+        }
+    }
+
+    private func refreshChrome() {
+        let page = currentPage
+        let mode = page?.mode ?? .loading
+        let failed = page?.problem != nil
+        sidebarButton.isHidden = mode != .console
+        sidebarButton.relabel(MenuState(page: page, wide: isWide, findText: false).sidebarTitle)
+        backButton.isHidden = mode == .loading || mode == .publicPage
+        forwardButton.isHidden = backButton.isHidden
+        backButton.isEnabled = page?.webView.canGoBack ?? false
+        forwardButton.isEnabled = page?.webView.canGoForward ?? false
+        address.isHidden = mode != .foreign && mode != .publicPage
+        address.host = page?.foreignHost ?? page?.instance.host ?? ""
+        address.secure = page?.webView.url?.scheme == "https"
+        dragBand.isHidden = mode == .console || mode == .publicPage
+        let name = page.map { store[$0.instance.id]?.name ?? $0.instance.name }
+        let title = WindowTitle.text(pageTitle: page?.webView.title, instanceName: name, mode: mode, failed: failed)
+        if window?.title != title { window?.title = title }
+        let theme = switch mode {
+        case .foreign: nil as String?
+        case .loading: page?.theme ?? currentSnapshot?.theme
+        case .console, .publicPage: page?.theme
+        }
+        let look: NSAppearance? = switch theme {
+        case "dark": NSAppearance(named: .darkAqua)
+        case "light": NSAppearance(named: .aqua)
+        default: nil
+        }
+        // Setting the same appearance again still makes AppKit lay out the title bar, which moves the window buttons back.
+        if window?.appearance?.name != look?.name { window?.appearance = look }
+    }
+
+    func windowDidResize(_ notification: Notification) { placeAll() }
+    func windowDidBecomeKey(_ notification: Notification) { placeTrafficLights() }
+    func windowDidResignKey(_ notification: Notification) { placeTrafficLights() }
+    func windowDidChangeBackingProperties(_ notification: Notification) { placeAll() }
+
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        fullScreen = true
+        changingFullScreen = true
+        placeAll()
+    }
+
+    func windowDidEnterFullScreen(_ notification: Notification) {
+        changingFullScreen = false
+        placeAll()
+    }
+
+    func windowWillExitFullScreen(_ notification: Notification) {
+        fullScreen = false
+        changingFullScreen = true
+        placeAll()
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        changingFullScreen = false
+        placeAll()
+        if closesAfterFullScreen {
+            closesAfterFullScreen = false
+            window?.orderOut(nil)
+        }
+    }
+
+    func windowDidFailToEnterFullScreen(_ window: NSWindow) {
+        fullScreen = false
+        changingFullScreen = false
+        placeAll()
+    }
+
+    func windowDidFailToExitFullScreen(_ window: NSWindow) {
+        fullScreen = true
+        changingFullScreen = false
+        closesAfterFullScreen = false
+        placeAll()
+    }
+
+    // The window only hides, so the pages and their sessions stay; a full-screen window leaves its space first.
+    func windowShouldClose(_ sender: NSWindow) -> Bool {
+        if sender.styleMask.contains(.fullScreen) {
+            closesAfterFullScreen = true
+            sender.toggleFullScreen(nil)
+        } else {
+            sender.orderOut(nil)
+        }
+        return false
+    }
+
+    func show(_ id: UUID) {
+        guard let instance = store[id] else { return }
+        store.open(id)
+        currentSnapshot = memory[id]
+        let page = pages[id] ?? makePage(instance)
+        recent.removeAll { $0 == id }
+        recent.insert(id, at: 0)
+        while recent.count > Self.keptPages, let old = recent.last { discard(old) }
+        present(page)
+        refresh()
+        root.layoutSubtreeIfNeeded()
+    }
+
+    private func makePage(_ instance: Instance) -> InstancePage {
+        let zoom = Zoom.level(for: instance.id, in: defaults)
+        let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
+        let geometry = ChromeLayout.make(style: style, zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
+        let state = appearance.shellState
+        let page = makeInstancePage(instance, geometry, state, defaults, memory.takeRelaunch(for: instance.id))
+        page.recovery.expectsConsole = memory[instance.id]?.console ?? false
+        page.delegate = self
+        pages[instance.id] = page
+        sent[instance.id] = ShellState(geometry: geometry, appearance: state)
+        return page
+    }
+
+    private func discard(_ id: UUID) {
+        guard let page = pages.removeValue(forKey: id) else { return }
+        recent.removeAll { $0 == id }
+        sent.removeValue(forKey: id)
+        page.closePopups()
+        page.stopRecovering()
+        if currentPage === page {
+            currentPage = nil
+            currentSnapshot = nil
+            loadObservations = []
+            refresh()
+        }
+        page.removeFromSuperview()
+    }
+
+    private func present(_ page: InstancePage) {
+        guard currentPage !== page else { return }
+        let previous = currentPage
+        currentPage = page
+        if findBar.isShown { findBar.close(nil) }
+        observeLoading(page)
+        page.translatesAutoresizingMaskIntoConstraints = false
+        page.alphaValue = 0
+        stage.addSubview(page)
+        NSLayoutConstraint.activate([
+            page.leadingAnchor.constraint(equalTo: stage.leadingAnchor),
+            page.trailingAnchor.constraint(equalTo: stage.trailingAnchor),
+            page.topAnchor.constraint(equalTo: stage.topAnchor),
+            page.bottomAnchor.constraint(equalTo: stage.bottomAnchor),
+        ])
+        let visible = window?.isVisible ?? false
+        let quick = !visible || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = quick ? 0 : 0.18
+            context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            page.animator().alphaValue = 1
+            previous?.animator().alphaValue = 0
+        } completionHandler: { [weak previous, weak self] in
+            MainActor.assumeIsolated {
+                guard let previous, self?.currentPage !== previous else { return }
+                previous.removeFromSuperview()
+            }
+        }
+        window?.makeFirstResponder(page.webView)
+    }
+
+    private func observeLoading(_ page: InstancePage) {
+        loadObservations = [
+            page.webView.observe(\.estimatedProgress) { [weak self] _, _ in MainActor.assumeIsolated { self?.loadingChanged() } },
+            page.webView.observe(\.isLoading) { [weak self] _, _ in MainActor.assumeIsolated { self?.loadingChanged() } },
+        ]
+        loadingChanged()
+    }
+
+    private func loadingChanged() {
+        guard let page = currentPage else { return progress.update(loading: false, progress: 0) }
+        progress.update(loading: page.webView.isLoading && page.problem == nil, progress: page.webView.estimatedProgress)
+    }
+
+    private func remember(_ page: InstancePage) {
+        guard page.revealed, page.problem == nil, page.mode == .console || page.mode == .publicPage else { return }
+        let frame = page.shellFrame
+        let snapshot = PageSnapshot(console: page.mode == .console, sidebarWidth: frame.sidebarWidth, collapsed: frame.collapsed, panel: frame.panel, theme: page.theme)
+        page.recovery.expectsConsole = snapshot.console
+        if page === currentPage {
+            guard currentSnapshot != snapshot else { return }
+            currentSnapshot = snapshot
+        }
+        memory.remember(snapshot, for: page.instance.id)
+    }
+
+    func prepareForRelaunch() {
+        frameKeeper.save()
+        if let page = currentPage, let url = page.webView.url, page.instance.owns(url) {
+            memory.rememberRelaunch(at: url, for: page.instance.id)
+        }
+    }
+
+    func forgetRelaunch() {
+        memory.forgetRelaunch()
+    }
+
+    func isBusy() async -> Bool {
+        if window?.attachedSheet != nil || NSApp.modalWindow != nil || DownloadProgress.shared.isDownloading { return true }
+        for page in pages.values where await page.isBusy() { return true }
+        return false
+    }
+
+    func pageDidChange(_ page: InstancePage) {
+        remember(page)
+        sync(page)
+        guard page === currentPage else { return }
+        if page.problem != nil, findBar.isShown { findBar.close(nil) }
+        if findBar.isShown, !page.webView.isLoading {
+            recountMatches()
+            watchForFind(in: page, again: true)
+        }
+        refresh()
+        loadingChanged()
+    }
+
+    func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?) {
+        if let style { appearance.choose(style) }
+        if let transparency { appearance.transparency = transparency }
+    }
+
+    func pageRequestsSwitch(_ page: InstancePage) {
+        if page === currentPage { onSwitchInstance() }
+    }
+
+    func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool) {
+        browserSignIn.start(for: page.instance, anchor: page.window ?? window, recent: recent)
+    }
+
+    private func finishBrowserSignIn(for id: UUID, with result: BrowserSignInResult) {
+        guard store[id] != nil else { return }
+        NSApp.activate()
+        onOpenInstance(id)
+        pages[id]?.finishBrowserSignIn(result)
+    }
+
+    private func historyMenu(back: Bool) -> NSMenu? {
+        guard let page = currentPage else { return nil }
+        let list = page.webView.backForwardList
+        let entries = back ? Array(list.backList.reversed()) : list.forwardList
+        let menu = NSMenu()
+        for entry in entries.prefix(20) {
+            let title = entry.title?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let item = NSMenuItem(title: title.isEmpty ? InstanceAddress.label(for: entry.url) : title, action: #selector(goToHistoryItem(_:)), keyEquivalent: "")
+            item.representedObject = entry
+            item.target = self
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    private var pageAddress: URL? {
+        guard let page = currentPage else { return nil }
+        if let url = page.webView.url, page.instance.owns(url) { return url }
+        return page.instance.url
+    }
+
+    private func find(_ text: String, backwards: Bool) {
+        guard let page = currentPage else { return }
+        if findPasteboard.string(forType: .string) != text {
+            findPasteboard.clearContents()
+            findPasteboard.setString(text, forType: .string)
+        }
+        let configuration = WKFindConfiguration()
+        configuration.backwards = backwards
+        configuration.caseSensitive = false
+        configuration.wraps = true
+        findGeneration += 1
+        let generation = findGeneration
+        page.webView.find(text, configuration: configuration) { [weak self] result in
+            guard let self, generation == self.findGeneration else { return }
+            guard result.matchFound else { return self.findBar.report(FindMatches(total: 0)) }
+            PageFind.count(text, in: page.webView) { [weak self] matches in
+                guard let self, generation == self.findGeneration, self.currentPage === page else { return }
+                // WebKit found a match, so a count of none means the page couldn't be read; no count is better than a wrong one.
+                self.findBar.report(matches?.total == 0 ? nil : matches)
+            }
+        }
+        watchForFind(in: page)
+    }
+
+    private func recountMatches() {
+        guard findBar.isShown, let page = currentPage, !findBar.text.isEmpty else { return }
+        let generation = findGeneration
+        PageFind.count(findBar.text, in: page.webView) { [weak self] matches in
+            guard let self, generation == self.findGeneration, self.currentPage === page, self.findBar.isShown else { return }
+            self.findBar.report(matches)
+        }
+    }
+
+    // While the bar is open the count follows the page: its text changing, or another page loading in its place.
+    private func watchForFind(in page: InstancePage, again: Bool = false) {
+        guard findBar.isShown, again || findWatched !== page else { return }
+        findWatch += 1
+        let watch = findWatch
+        findWatched = page
+        PageFind.watch(page.webView) { [weak self, weak page] changed in
+            guard let self, watch == self.findWatch else { return }
+            self.findWatched = nil
+            guard changed, let page, page === self.currentPage else { return }
+            self.recountMatches()
+            self.watchForFind(in: page)
+        }
+    }
+
+    private func stopWatchingForFind() {
+        findGeneration += 1
+        findWatch += 1
+        if let page = findWatched { PageFind.stopWatching(page.webView) }
+        findWatched = nil
+    }
+
+    @objc func toggleSidebar(_ sender: Any?) { currentPage?.toggleSidebar() }
+    @objc func goBack(_ sender: Any?) { currentPage?.webView.goBack() }
+    @objc func goForward(_ sender: Any?) { currentPage?.webView.goForward() }
+    @objc func zoomIn(_ sender: Any?) { currentPage?.zoom(by: 1) }
+    @objc func zoomOut(_ sender: Any?) { currentPage?.zoom(by: -1) }
+    @objc func actualSize(_ sender: Any?) { currentPage?.zoom(by: nil) }
+
+    @objc func reloadPage(_ sender: Any?) {
+        guard let page = currentPage else { return }
+        if page.problem != nil { page.retryAfterProblem() } else { page.reload() }
+    }
+
+    @objc func reloadPageFromOrigin(_ sender: Any?) {
+        guard let page = currentPage else { return }
+        if page.problem != nil { page.retryAfterProblem() } else { page.reload(fromOrigin: true) }
+    }
+
+    @objc func goToHistoryItem(_ sender: NSMenuItem) {
+        guard let entry = sender.representedObject as? WKBackForwardListItem else { return }
+        currentPage?.webView.go(to: entry)
+    }
+
+    // The app keeps no settings of its own beyond the sidebar's look, which the console's Appearance page holds.
+    @objc func openSettings(_ sender: Any?) {
+        currentPage?.show(path: "settings/account/appearance")
+    }
+
+    @objc func openInBrowser(_ sender: Any?) {
+        guard let url = pageAddress else { return }
+        openURL(url)
+    }
+
+    @objc func copyAddress(_ sender: Any?) {
+        guard let url = pageAddress else { return }
+        pasteboard.clearContents()
+        pasteboard.setString(url.absoluteString, forType: .string)
+    }
+
+    @objc func printPage(_ sender: Any?) {
+        guard let page = currentPage, let window else { return }
+        let operation = page.webView.printOperation(with: NSPrintInfo.shared)
+        // WKWebView prints blank pages unless the operation's view has a frame of its own.
+        operation.view?.frame = page.webView.bounds
+        runPrint(operation, window)
+    }
+
+    @objc func showFind(_ sender: Any?) {
+        guard currentPage != nil else { return }
+        findBar.show(with: findBar.text.isEmpty ? findPasteboard.string(forType: .string) : nil)
+    }
+
+    @objc func findNext(_ sender: Any?) { findAgain(backwards: false) }
+    @objc func findPrevious(_ sender: Any?) { findAgain(backwards: true) }
+
+    // As in Safari, Find Next works with the bar closed: it opens on the text last searched for, in this app or another.
+    private func findAgain(backwards: Bool) {
+        guard currentPage != nil else { return }
+        if !findBar.isShown { findBar.show(with: findPasteboard.string(forType: .string), searching: false) }
+        if backwards { findBar.findPrevious(nil) } else { findBar.findNext(nil) }
+    }
+
+    private var hasFindText: Bool {
+        !findBar.text.isEmpty || findPasteboard.string(forType: .string)?.isEmpty == false
+    }
+
+    @objc func useSelectionForFind(_ sender: Any?) {
+        currentPage?.webView.evaluateJavaScript("String(window.getSelection() || '')") { [weak self] value, _ in
+            guard let self, let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return }
+            self.findPasteboard.clearContents()
+            self.findPasteboard.setString(text, forType: .string)
+            self.findBar.show(with: text)
+        }
+    }
+
+    var isShowingInstance: Bool { (window?.isVisible ?? false) && currentPage != nil }
+
+    private var isFrontmost: Bool {
+        guard isShowingInstance, let window else { return false }
+        return isInFront(window)
+    }
+
+    // A narrow window shows the console's phone bar, whose menu opens over the page instead of a sidebar beside it.
+    private var isWide: Bool {
+        ChromeLayout.isWide(width: root.bounds.width, zoom: currentPage?.webView.pageZoom ?? 1)
+    }
+
+    var menuState: MenuState {
+        MenuState(page: isFrontmost ? currentPage : nil, wide: isWide, findText: hasFindText)
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        let state = menuState
+        if item.action == #selector(toggleSidebar(_:)) { item.title = state.sidebarTitle }
+        return state.enables(item.action)
+    }
+}
+
+struct MenuState: Equatable {
+    var instance = false
+    var mode: InstancePage.Mode = .loading
+    var failed = false
+    var canGoBack = false
+    var canGoForward = false
+    var sidebarShown = false
+    var zoom: CGFloat = 1
+    var findText = false
+
+    var sidebarTitle: String {
+        instance && mode == .console && sidebarShown ? String(localized: "Hide Sidebar") : String(localized: "Show Sidebar")
+    }
+
+    private var showsPage: Bool { instance && !failed && mode != .loading }
+
+    func enables(_ action: Selector?) -> Bool {
+        switch action {
+        case #selector(MainWindowController.goBack(_:)): instance && canGoBack
+        case #selector(MainWindowController.goForward(_:)): instance && canGoForward
+        case #selector(MainWindowController.toggleSidebar(_:)): instance && !failed && mode == .console
+        case #selector(MainWindowController.reloadPage(_:)), #selector(MainWindowController.reloadPageFromOrigin(_:)),
+             #selector(MainWindowController.openInBrowser(_:)), #selector(MainWindowController.copyAddress(_:)),
+             #selector(MainWindowController.openSettings(_:)), #selector(MainWindowController.goToHistoryItem(_:)):
+            instance
+        case #selector(MainWindowController.zoomIn(_:)): showsPage && Zoom.step(zoom, by: 1) != zoom
+        case #selector(MainWindowController.zoomOut(_:)): showsPage && Zoom.step(zoom, by: -1) != zoom
+        case #selector(MainWindowController.actualSize(_:)): showsPage && zoom != 1
+        case #selector(MainWindowController.printPage(_:)), #selector(MainWindowController.showFind(_:)),
+             #selector(MainWindowController.useSelectionForFind(_:)):
+            showsPage
+        case #selector(MainWindowController.findNext(_:)), #selector(MainWindowController.findPrevious(_:)): showsPage && findText
+        default: true
+        }
+    }
+}
+
+extension MenuState {
+    @MainActor
+    init(page: InstancePage?, wide: Bool, findText: Bool) {
+        guard let page else { return }
+        instance = true
+        mode = page.mode
+        failed = page.problem != nil
+        canGoBack = page.webView.canGoBack
+        canGoForward = page.webView.canGoForward
+        sidebarShown = wide && page.hasFrame && !page.sidebarCollapsed
+        zoom = page.webView.pageZoom
+        self.findText = findText
+    }
+}
+
+@MainActor
+final class RootView: NSView {
+    var onLayout: () -> Void = {}
+
+    // The chrome's constraints change with the window's width; set during this pass, they still count for it.
+    override func layout() {
+        onLayout()
+        super.layout()
+    }
+}

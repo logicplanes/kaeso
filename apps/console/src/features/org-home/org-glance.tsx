@@ -104,7 +104,7 @@ function ProjectsCell({ org }: { org: string }) {
   const total = projects.data?.filter((p) => !p.archived_at).length ?? 0;
   return (
     <DashboardCell
-      className="lg:col-span-2"
+      className="@dashboard-3:col-span-2"
       title={canUsage ? t("orgHome.projectsRequests", "Projects, requests in the last 14 days") : t("common.projects", "Projects")}
       {...(canUsage ? { href: `${orgPath(org)}/analytics/projects` } : {})}
       actions={
@@ -156,7 +156,7 @@ function ProvidersCell({ org }: { org: string }) {
   const list = [...(keys.data ?? [])].sort((a, b) => (b.last_used_at ?? "").localeCompare(a.last_used_at ?? ""));
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       title={t("orgHome.home.providerKeys", "{count, plural, one {# provider key} other {# provider keys}}", { count: list.length })}
       actions={
         <Button size="sm" variant="quiet" href={`${orgPath(org)}/providers`}>
@@ -206,7 +206,7 @@ function McpCell({ org }: { org: string }) {
   const list = servers.data ?? [];
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       title={t("orgHome.mcpCount", "{count, plural, one {# MCP server} other {# MCP servers}}", { count: list.length })}
       actions={
         <Button size="sm" variant="quiet" href={`${orgPath(org)}/mcp-servers`}>
@@ -246,7 +246,7 @@ function MembersCell({ org }: { org: string }) {
   const href = `/settings/orgs/${org}/members`;
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       {...(rights.has("usage.org.view") ? { href: `${orgPath(org)}/analytics/members` } : {})}
       title={
         pending
@@ -291,7 +291,7 @@ function ChangesCell({ org }: { org: string }) {
   const href = `/settings/orgs/${org}/audit-log`;
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-3:col-span-1"
       title={t("kaeso.home.recentChanges", "Recent changes")}
       actions={
         <Button size="sm" variant="quiet" href={href}>

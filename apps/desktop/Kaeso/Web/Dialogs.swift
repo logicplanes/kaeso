@@ -1,0 +1,54 @@
+import AppKit
+import WebKit
+
+@MainActor
+enum Dialogs {
+    static func alert(_ message: String, in window: NSWindow?) async {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: String(localized: "OK"))
+        _ = await present(alert, in: window)
+    }
+
+    static func confirm(_ message: String, in window: NSWindow?) async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        return await present(alert, in: window) == .alertFirstButtonReturn
+    }
+
+    static func prompt(_ message: String, defaultText: String?, in window: NSWindow?) async -> String? {
+        let alert = NSAlert()
+        alert.messageText = message
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.stringValue = defaultText ?? ""
+        alert.accessoryView = field
+        alert.addButton(withTitle: String(localized: "OK"))
+        alert.addButton(withTitle: String(localized: "Cancel"))
+        alert.window.initialFirstResponder = field
+        return await present(alert, in: window) == .alertFirstButtonReturn ? field.stringValue : nil
+    }
+
+    static func open(_ parameters: WKOpenPanelParameters, in window: NSWindow?) async -> [URL]? {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = parameters.allowsDirectories
+        panel.canChooseFiles = true
+        if let window {
+            return await withCheckedContinuation { continuation in
+                panel.beginSheetModal(for: window) { response in
+                    continuation.resume(returning: response == .OK ? panel.urls : nil)
+                }
+            }
+        }
+        return panel.runModal() == .OK ? panel.urls : nil
+    }
+
+    static func present(_ alert: NSAlert, in window: NSWindow?) async -> NSApplication.ModalResponse {
+        guard let window else { return alert.runModal() }
+        return await withCheckedContinuation { continuation in
+            alert.beginSheetModal(for: window) { continuation.resume(returning: $0) }
+        }
+    }
+}

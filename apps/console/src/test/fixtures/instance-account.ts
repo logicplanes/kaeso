@@ -193,9 +193,9 @@ export function updateSettings(overrides: Partial<UpdatesView["settings"]> = {})
   return {
     check: true,
     channel: "stable",
-    mode: "manual",
+    mode: "automatic",
     schedule: { frequency: "daily", weekday: "monday", hour: 3, timezone: "UTC" },
-    next_auto_update_at: null,
+    next_auto_update_at: "2026-10-16T03:00:00Z",
     ...overrides,
   };
 }
@@ -212,6 +212,7 @@ export function updates(overrides: Partial<UpdatesView> = {}): UpdatesView {
     check: { last_checked_at: NOW, last_success_at: NOW, next_check_at: NOW, error: null },
     updater: { state: "ready", version: "40.4.2" },
     job: null,
+    updated_at: null,
     upgrade_guide: "https://docs.kaeso.app/self-hosting/upgrades",
     installed_with: "compose",
     github_stars: 4,

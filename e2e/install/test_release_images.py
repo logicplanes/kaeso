@@ -65,8 +65,17 @@ def test_only_the_attest_job_can_sign_and_it_sees_nothing_but_release_json():
     assert "actions/checkout" not in attest
     assert "name: release-manifest" in attest
     assert "subject-path: ${{ runner.temp }}/manifest/release.json" in attest
-    for other in ["validate", "notes", "prepare", "versions", "tag", "sync", "public-images", "pack", "release-manifest", "github-release"]:
+    for other in ["validate", "notes", "prepare", "versions", "tag", "sync", "public-images", "pack", "release-manifest", "github-release", "app-for-mac"]:
         assert "id-token: write" not in job(other), other
+
+
+def test_only_the_app_attest_job_signs_the_disk_image_and_it_sees_nothing_but_the_app():
+    attest = job("attest-app-for-mac")
+    assert re.search(r"^    permissions:\n      id-token: write\n      attestations: write\n    steps:", attest, re.M)
+    assert "actions/checkout" not in attest
+    assert "secrets." not in attest
+    assert "name: app-for-mac" in attest
+    assert "subject-path: ${{ runner.temp }}/app/Kaeso-${{ needs.validate.outputs.version }}.dmg" in attest
 
 
 def test_the_release_is_published_only_when_installs_would_trust_it():

@@ -1,14 +1,14 @@
 ---
 title: Upgrades
-description: Aktualisieren Sie Kaeso von Hand, aus der Konsole oder automatisch, und wissen Sie, was während des Updates passiert.
+description: Wie Kaeso neue Releases selbst installiert, wann Sie von Hand aktualisieren und was während des Updates passiert.
 order: 8
 ---
 
-Jedes Release gibt allen Teilen von Kaeso eine Versionsnummer und folgt Semantic Versioning. Seine `compose.yaml` legt jedes Image auf eine Version und einen Digest fest. Aktualisieren Sie von Hand, was immer funktioniert, oder über den Updater: aus der Konsole oder automatisch in einem Fenster, das Sie festlegen.
+Jedes Release gibt allen Teilen von Kaeso eine Versionsnummer und folgt Semantic Versioning. Seine `compose.yaml` legt jedes Image auf eine Version und einen Digest fest. Mit dem [Updater](#der-updater), den das Installationsskript einschaltet, installieren sich neue Releases im [Update-Fenster](#das-update-fenster) selbst; von Hand aktualisieren Sie nur, wenn ein Release auf Sie wartet.
 
 ## Von Hand aktualisieren
 
-Auf Kubernetes aktualisiert das Helm-Chart stattdessen mit `helm upgrade` ([Kubernetes](platforms/kubernetes.md#upgrade)).
+Aktualisieren Sie von Hand für eine neue Hauptversion, ein Release mit Schritten von Hand oder eine Installation ohne Updater. Auf Kubernetes aktualisiert das Helm-Chart stattdessen mit `helm upgrade` ([Kubernetes](platforms/kubernetes.md#upgrade)).
 
 1. Lesen Sie die Release-Notizen auf Schritte, die etwas von Ihnen verlangen. Sie stehen auf der [Release-Seite](https://github.com/logicplanes/kaeso/releases) und unter **Instanz** › **Updates**. Mit einem eigenen Reverse Proxy prüfen Sie, dass er jeden Pfad des Gateways weiterleitet, wie [Eigenen Reverse Proxy verwenden](domains-and-tls.md#eigenen-reverse-proxy-verwenden) sie auflistet; ein Release, das einen Pfad hinzufügt, etwa `/v1beta/` und `/v2/`, nennt ihn in seinen Notizen.
 2. [Sichern](backups.md) Sie PostgreSQL, und ClickHouse, solange es Anfrageprotokolle speichert, damit Sie bei Bedarf [zurückgehen](#downgrade) können.
@@ -119,7 +119,7 @@ Solange Gateways des vorigen Releases und dieses nebeneinander laufen, etwa wäh
 
 Ein Gateway mit einer dieser Einstellungen hält beim Start an, bevor es die Datenbanken berührt, und seine Fehlermeldung nennt die Einstellung, den Wert und die Abhilfe. `kaeso-gateway config check` gibt denselben Fehler aus ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). So endet ein Update mit einer solchen Einstellung:
 
-- **Aus der Konsole oder im Update-Fenster:** Das Update hält an, bevor es etwas umstellt, legt die `compose.yaml` zurück, und 0.6.0 läuft weiter. Das Fortschrittsfenster zeigt **Nicht eingespielt** mit der Ablehnung, die die Einstellung nennt. **Instanz** › **Updates** führt das Update als **Nicht eingespielt**, mit dem Grund, dass Ihre Compose-Dateien Änderungen haben, die der Updater nicht übernehmen kann; auch `GET /platform/v1/instance/updates/jobs` und `docker compose logs updater` zeigen die Ablehnung. Korrigieren Sie die Einstellung, übernehmen Sie sie mit `docker compose up -d --wait` und aktualisieren Sie erneut; ein automatisches Update versucht es im nächsten Fenster wieder. Nennt `KAESO_CONFIG` eine Datei, die der Updater nicht aus dem Ordner der Installation lesen kann, etwa eine in einem benannten Volume, hält das Update ebenso an: Aktualisieren Sie dann mit dem Installationsskript.
+- **Über den Updater:** Das Update hält an, bevor es etwas umstellt, legt die `compose.yaml` zurück, und 0.6.0 läuft weiter. **Instanz** › **Updates** führt das Update als **Nicht eingespielt**, mit dem Grund, dass Ihre Compose-Dateien Änderungen haben, die der Updater nicht übernehmen kann; `GET /platform/v1/instance/updates/jobs` und `docker compose logs updater` zeigen die Ablehnung, die die Einstellung nennt. Korrigieren Sie die Einstellung und übernehmen Sie sie mit `docker compose up -d --wait`; das nächste Update-Fenster versucht es erneut. Nennt `KAESO_CONFIG` eine Datei, die der Updater nicht aus dem Ordner der Installation lesen kann, etwa eine in einem benannten Volume, hält das Update ebenso an: Aktualisieren Sie dann mit dem Installationsskript.
 - **Mit dem Installationsskript:** Es prüft die Einstellungen mit dem neuen Gateway, bevor es das alte anhält, gibt den Fehler aus, legt die `compose.yaml` zurück und lässt 0.6.0 laufen. Führen Sie es nach einem Update erneut aus, das vor dem Start von 0.7.0 abbrach, etwa weil der Download der Images fehlschlug, prüft es die Einstellungen erneut, bevor es 0.7.0 startet.
 - **Von Hand oder auf einer Plattform:** Das neue Gateway hält beim Start an. Korrigieren Sie die Einstellung und führen Sie `docker compose up -d --wait` aus, oder stellen Sie neu bereit.
 
@@ -131,16 +131,16 @@ Auf einer Plattform, die das neue Gateway startet, bevor sie das alte anhält, e
 
 Das Gateway sucht alle 5 Minuten unter `update.kaeso.app` nach neuen Releases, nach einem Fehler 15 Minuten später. Bittet der Feed, länger zu warten, wartet es höchstens eine Stunde. Die Anfrage verrät nichts über Ihre Installation, nicht einmal ihre Version: Sie sagt nur `User-Agent: kaeso-gateway`. Eine unveränderte Liste kostet nur eine kurze Antwort `304`. Hat ein Instanz-Admin zugestimmt, folgt einmal am Tag auf eine Suche der anonyme [Nutzungsbericht](usage-report.md).
 
-Instanz-Admins sehen das Ergebnis unter **Instanz** › **Updates**. Die Seite zeigt die laufende Version, das neueste Release mit den Release-Notizen aller Releases seither und wann das Gateway zuletzt gesucht hat.
+Instanz-Admins sehen das Ergebnis unter **Instanz** › **Updates**. Die Seite zeigt die laufende Version, wann sie zuletzt aktualisiert wurde und wann sich das nächste Update-Fenster öffnet. Außerdem zeigt sie das neueste Release mit den Release-Notizen aller Releases seither und wann das Gateway zuletzt gesucht hat. Nichts auf der Seite startet ein Update: Jedes Release, das der Updater übernehmen kann, kommt im nächsten Update-Fenster.
 
-`instance/updates/check` der Platform API sucht sofort, auch wenn die Suche abgeschaltet ist oder der Feed das Gateway warten lässt. Den Feed fragt sie höchstens einmal pro Minute. Die Markierung **Neu** neben **Updates** zeigt ein neues Release, und Instanz-Admins erhalten dazu eine E-Mail, sofern sie sie nicht abgeschaltet haben ([E-Mails wählen](../console/account.md#e-mails-wählen)). Banner zu Releases zeigt Kaeso nicht.
+`instance/updates/check` der Platform API sucht sofort, auch wenn die Suche abgeschaltet ist oder der Feed das Gateway warten lässt. Den Feed fragt sie höchstens einmal pro Minute. Instanz-Admins erhalten zu jedem neuen Release eine E-Mail, die sagt, wann es sich installiert, sofern sie sie nicht abgeschaltet haben ([E-Mails wählen](../console/account.md#e-mails-wählen)). Die Markierung **Neu** neben **Updates** zeigt ein Release, das auf Sie wartet, etwa eine neue Hauptversion. Banner zu Releases zeigt Kaeso nicht.
 
 | Einstellung | Standard | Was sie bewirkt |
 | --- | --- | --- |
 | **Releases** | **Stabile Releases** | **Stabile und Vorabversionen** bietet auch Release Candidates an. Eine Installation, die eine Vorabversion ausführt, erhält das stabile Release angeboten, das darauf folgt. |
-| **Wie Updates installiert werden** | **Von Hand** | **Automatisch** installiert neue Releases über den Updater im [Update-Fenster](#automatisch-aktualisieren). |
+| **Update-Fenster** | **Täglich** um 03:00 | Wann sich neue Releases selbst installieren ([Das Update-Fenster](#das-update-fenster)). |
 
-Auf einer neuen Installation beginnen diese Einstellungen mit `KAESO_UPDATES_CHANNEL` und `KAESO_UPDATES_MODE` ([Konfiguration](configuration.md#updates)). Danach ändern Instanz-Admins sie auf der Seite, und das Audit-Log der Instanz hält jede Änderung fest. Nur `KAESO_UPDATES_CHECK` hält das Gateway von der Suche ab, für Installationen ohne Internetzugang.
+Auf einer neuen Installation beginnt **Releases** mit `KAESO_UPDATES_CHANNEL` ([Konfiguration](configuration.md#updates)). Danach ändern Instanz-Admins beide Einstellungen auf der Seite, und das Audit-Log der Instanz hält jede Änderung fest. Nur `KAESO_UPDATES_CHECK` hält das Gateway von der Suche ab, für Installationen ohne Internetzugang.
 
 Um Installationen mit Prometheus zu beobachten, hat `/metrics` die Metrik `kaeso_update_available` ([Metriken](monitoring.md#metriken)): 1 mit dem neueren Release als `version`, solange auf dem Kanal der Installation eines angeboten wird, 0 mit der laufenden Version, solange die Installation aktuell ist, und keine Reihe, solange `KAESO_UPDATES_CHECK` aus ist. Alarmieren Sie bei `kaeso_update_available == 1`. Nur das Gateway, das die Prüfung ausführt, aktualisiert sie danach; nutzen Sie bei mehreren Gateways daher `max()` über alle.
 
@@ -160,7 +160,7 @@ Das Gateway verwendet dann die Modelldaten, die im Release enthalten sind, die S
 
 ## Der Updater
 
-Der Updater ist ein optionaler Dienst in der `compose.yaml`, mit einem eigenen Proxy für den Docker-Socket. Er ist der einzige Teil von Kaeso, der mit Docker spricht. Das Installationsskript schaltet ihn ein, eine Installation von Hand schaltet ihn in `.env` ein.
+Der Updater ist ein optionaler Dienst in der `compose.yaml`, mit einem eigenen Proxy für den Docker-Socket. Er ist der einzige Teil von Kaeso, der mit Docker spricht, und installiert neue Releases selbst. Das Installationsskript schaltet ihn ein, eine Installation von Hand schaltet ihn in `.env` ein.
 
 ### Updater einschalten
 
@@ -181,7 +181,7 @@ echo "KAESO_DIR=$PWD" >> .env
 docker compose up -d --wait
 ```
 
-2. Unter **Instanz** › **Updates** aktualisiert **Auf … aktualisieren** die Installation jetzt, und **Automatisch** lässt sie in einem Fenster aktualisieren. Beides verlangt eine Anmeldung innerhalb der letzten 15 Minuten.
+2. Neue Releases installieren sich jetzt im [Update-Fenster](#das-update-fenster) selbst. **Instanz** › **Updates** zeigt, wann sich das nächste öffnet.
 
 Die Seite sagt, wenn der Updater nicht installiert ist, nicht antwortet oder für ein Release zu alt ist. Liegt der Docker-Socket nicht unter `/var/run/docker.sock`, etwa bei rootless Docker, setzen Sie `DOCKER_SOCKET` in der `.env`. Startet `docker-proxy` nicht und verlangt sein Log `KAESO_DIR`, ergänzen Sie es wie in Schritt 1.
 
@@ -204,15 +204,15 @@ secrets:
 
 ### Welche Releases der Updater installiert
 
-Der Updater installiert ein Release, wenn alles hier zutrifft. Sonst zeigt die Konsole seine Release-Notizen und den Befehl des Installationsskripts, der darauf aktualisiert.
+Der Updater installiert ein Release selbst, wenn alles hier zutrifft. Sonst wartet das Release auf Sie: Die Konsole zeigt seine Release-Notizen und den Befehl des Installationsskripts, der darauf aktualisiert.
 
-- Es ist keine neue Hauptversion. Eine Migration, die einen Schritt von Hand braucht, führt immer zu einer neuen Hauptversion.
+- Es ist keine neue Hauptversion. Eine Migration, die einen Schritt von Hand braucht, führt immer zu einer neuen Hauptversion, daher wartet eine Hauptversion, bis Sie ihre Release-Notizen gelesen haben.
 - Kein Release auf dem Weg verlangt Schritte von Hand. Das tut ein Release, wenn es `docker-proxy` oder dessen Netzwerk ändert oder wenn die Maintainer es so kennzeichnen.
 - Es bringt `release.json` mit, das signierte Manifest, das der Updater liest.
 - Der Updater ist neu genug dafür. Ist er es nicht, aktualisiert ihn der Befehl des Installationsskripts einmal.
 
 > [!NOTE]
-> Installationen von vor {{version}}, deren Konsole nach dem Installationsskript fragt, haben einen Updater, der für neuere Releases zu alt ist. Führen Sie das Installationsskript einmal im Ordner der Installation aus; danach funktioniert **Auf … aktualisieren** in der Konsole:
+> Installationen von vor {{version}}, deren Konsole nach dem Installationsskript fragt, haben einen Updater, der für neuere Releases zu alt ist. Führen Sie das Installationsskript einmal im Ordner der Installation aus; danach installieren sich neue Releases selbst:
 
 ```bash
 curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version {{version}}
@@ -223,9 +223,19 @@ Die meisten Releases ändern in der `compose.yaml` nur die Image-Versionen. Ein 
 - Die `compose.yaml` der Installation ist die des laufenden Release. Halten Sie Ihre Änderungen in der `compose.override.yaml`.
 - Jedes Image in der `compose.override.yaml` ist per Digest festgelegt, etwa `postgres:18.6-alpine@sha256:…`.
 
-### Aus der Konsole aktualisieren
+### Das Update-Fenster
 
-Wählen Sie **Auf … aktualisieren** und bestätigen Sie. Die Konsole verfolgt das Update Schritt für Schritt, und es dauert etwa eine Minute:
+Neue Releases installieren sich im Update-Fenster: **Täglich** oder **Wöchentlich** an einem Tag, zu einer Stunde; zu Beginn **Täglich** um 03:00. Ändern Sie es unter **Instanz** › **Updates** mit einer Anmeldung innerhalb der letzten 15 Minuten. Die Stunde gilt in der Zeitzone der Installation, die Sie unter **Allgemein** festlegen, Sommerzeit eingeschlossen. Das Fenster bleibt eine Stunde offen, und die Seite zeigt, wann sich das nächste öffnet.
+
+Im Fenster sucht das Gateway nach Releases, wenn es das in der letzten Stunde nicht getan hat. Dann aktualisiert es auf das neueste Release, das der Updater installiert. Eine neue Hauptversion oder ein Release mit Schritten von Hand wartet auf Sie. Das gilt auch für ein Release, dessen letztes Update mit **Zurückgesetzt**, **Zurücksetzen fehlgeschlagen** oder **Prüfung nötig** endete: Das Fenster überspringt es und installiert das nächste Release.
+
+Bis ein Update startet, versucht es das Gateway jede Minute erneut, solange das Fenster offen ist. Eine Release-Liste, die sich nicht abrufen lässt, oder ein Updater, der noch nicht bereit ist, verzögert das Update also nur. Ein Fenster, das ohne Update schließt, verstreicht, ebenso eines, in dem das Gateway nicht läuft, und das nächste zählt. Verlauf und Audit-Log halten jedes automatische Update ohne Person fest.
+
+Um ein Release außerhalb des Fensters zu installieren, etwa ein übersprungenes, nachdem Sie die Ursache gefunden haben, rufen Sie aus einem Skript `POST /platform/v1/instance/updates/apply` der Platform API auf. Das verlangt `instance.updates.apply` und eine kürzliche Anmeldung ([Rechte](../concepts/rights.md)) und nimmt das neueste Release, das der Updater installiert.
+
+### So läuft ein Update ab
+
+Ein Update dauert etwa eine Minute, und **Instanz** › **Updates** zeigt es, während es läuft:
 
 1. **Signaturen des Release prüfen.** Der Updater prüft, dass das Release und jedes Image vom Release-Workflow von Kaeso gebaut wurden. Scheitert eine Prüfung, wird nichts eingespielt, und Kaeso läuft weiter.
 2. **Images herunterladen.** Er lädt die neuen Images von Gateway, Konsole und Updater. Ändert das Release die `compose.yaml`, schreibt er die neue Datei, behält die alte und lässt Docker Compose die übrigen Images des Release laden. Vorher prüft er, ob das neue Gateway die Einstellungen der Installation annimmt, in der `.env`, der `compose.override.yaml` und der Datei, die `KAESO_CONFIG` nennt. Würde das neue Gateway eine Einstellung beim Start ablehnen, oder kann der Updater diese Datei nicht aus dem Ordner der Installation lesen, hält das Update hier mit dem Grund an, legt die alte `compose.yaml` zurück und endet mit **Nicht eingespielt**.
@@ -236,14 +246,6 @@ Wählen Sie **Auf … aktualisieren** und bestätigen Sie. Die Konsole verfolgt 
 Ist das Update gelungen, ersetzt der Updater sich selbst sowie Caddy und jeden weiteren Dienst, der ein Image von Kaeso nutzt. Der neue Updater meldet, wie das Update ausgegangen ist. Es läuft immer nur ein Update, und das Audit-Log der Instanz hält jedes fest.
 
 [Updates](../development/architecture/updates.md) erklärt, wie der Updater ein Release prüft und Container umstellt.
-
-### Automatisch aktualisieren
-
-Wählen Sie unter **Wie Updates installiert werden** die Option **Automatisch**, und legen Sie dann das Update-Fenster fest: **Täglich** oder **Wöchentlich** an einem Tag, zu einer Stunde. Die Stunde gilt in der Zeitzone der Installation, die Sie unter **Allgemein** festlegen, Sommerzeit eingeschlossen. Das Fenster bleibt eine Stunde offen, und die Seite zeigt, wann sich das nächste öffnet.
-
-Im Fenster sucht das Gateway nach Releases, wenn es das in der letzten Stunde nicht getan hat. Dann aktualisiert es auf das neueste Release, das der Updater installiert, genau wie **Auf … aktualisieren**. Eine neue Hauptversion oder ein Release mit Schritten von Hand wartet auf Sie. Das gilt auch für ein Release, dessen letztes Update mit **Zurückgesetzt**, **Zurücksetzen fehlgeschlagen** oder **Prüfung nötig** endete, wer es auch gestartet hat: Aktualisieren Sie selbst darauf, sobald Sie die Ursache gefunden haben, oder lassen Sie das Fenster das nächste Release installieren.
-
-Bis ein Update startet, versucht es das Gateway jede Minute erneut, solange das Fenster offen ist. Eine Release-Liste, die sich nicht abrufen lässt, oder ein Updater, der noch nicht bereit ist, verzögert das Update also nur. Ein Fenster, das ohne Update schließt, verstreicht, ebenso eines, in dem das Gateway nicht läuft, und das nächste zählt. Verlauf und Audit-Log halten jedes automatische Update ohne Person fest.
 
 ### Ergebnisse
 

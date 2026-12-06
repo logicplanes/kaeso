@@ -38,10 +38,12 @@ describe("MetricTabs", () => {
     fireEvent.click(screen.getByRole("tab", { name: /Tokens/ }));
     expect(pick).toHaveBeenLastCalledWith("tokens");
   });
-  it("widens the last tab of an odd row on narrow screens, and keeps every tab's height while loading", () => {
+  it("stands in one row once the dashboard gives every tab room, by its width, widens the last of an odd two-to-a-row, and keeps every tab's height while loading", () => {
     render(<MetricTabs aria-label="Metric to chart" items={tabs} value="tokens" onValueChange={() => {}} loading />);
+    expect(screen.getByRole("tablist")).toHaveClass("grid-cols-2", "@tabs-3:grid-cols-3");
+    expect(screen.getByRole("tablist").className).not.toMatch(/(^|\s)(lg|xl):/);
     const all = screen.getAllByRole("tab");
-    expect(all.at(-1)).toHaveClass("col-span-2", "lg:col-span-1");
+    expect(all.at(-1)).toHaveClass("col-span-2", "@tabs-3:col-span-1");
     expect(all[0]).toHaveAttribute("aria-busy", "true");
     expect(all[0]).not.toHaveTextContent("59,415");
   });
@@ -52,6 +54,35 @@ describe("MetricTabs", () => {
     rerender(<MetricTabs aria-label="Metric to chart" items={tabs} value="requests" onValueChange={() => {}} />);
     expect(room()).toHaveClass("h-36", "line-clamp-2");
     expect(room()).toHaveTextContent("↑17% bettervs. prior 30 days");
+  });
+});
+
+describe("MetricTabs' notes", () => {
+  it("keep a note whole on the second line when it doesn't fit beside the change, and let only a note longer than a line run on", () => {
+    // jsdom lays nothing out: each tab has 141px for its change and note, a note is as wide as its letters.
+    const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return (this.textContent?.length ?? 0) * 6.5;
+    });
+    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(141);
+    const notes = [
+      { id: "requests", label: "Requests", value: "59,415", change: { value: 0.17 }, detail: "vs. prior 30 days" },
+      { id: "tokens", label: "Tokens", value: "137.1M", change: { value: 0.44 }, detail: "compared with the thirty days before these" },
+    ];
+    render(<MetricTabs aria-label="Metric to chart" items={notes} value="requests" onValueChange={() => {}} />);
+    expect(screen.getByText("vs. prior 30 days")).toHaveClass("inline-block");
+    expect(screen.getByText("compared with the thirty days before these")).not.toHaveClass("inline-block");
+    widths.mockRestore();
+    room.mockRestore();
+  });
+  it("run a note on after the change when it is as wide as the room, so it never wraps inside itself onto a third line", () => {
+    // Both widths are whole pixels: "ggü. den 30 Tagen davor" measures 153 in a room of 153, and may be 153.4 in 153.3.
+    const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(153);
+    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(153);
+    const notes = [{ id: "requests", label: "Anfragen", value: "97.577", change: { value: 0.17 }, detail: "ggü. den 30 Tagen davor" }];
+    render(<MetricTabs aria-label="Kennzahl im Diagramm" items={notes} value="requests" onValueChange={() => {}} />);
+    expect(screen.getByText("ggü. den 30 Tagen davor")).not.toHaveClass("inline-block");
+    widths.mockRestore();
+    room.mockRestore();
   });
 });
 
@@ -122,24 +153,45 @@ describe("Dashboard", () => {
     expect(screen.getByText("48%").parentElement).toHaveClass("text-metric");
     expect(screen.getByText("↑0.5%").parentElement?.parentElement).toHaveTextContent("↑0.5% better");
   });
-  it("wraps a long cell title below the grid's width and keeps it to one line in the grid, linked or not", () => {
+  it("never cuts a cell's title: one that doesn't fit its cell wraps, linked or not, with the chevron after its last word", () => {
     render(
       <Dashboard aria-label="Usage in the period">
         <DashboardCell title="Am stärksten gewachsen, ggü. den 30 Tagen davor" actions={<button type="button">Alle</button>}>
           <p>Rows</p>
         </DashboardCell>
-        <DashboardCell title="Projekte, Anfragen heute" href="/analytics/projects">
+        <DashboardCell title="6 Mitglieder, 1 eingeladen" href="/analytics/members">
           <p>Rows</p>
         </DashboardCell>
       </Dashboard>,
     );
     const plain = screen.getByRole("heading", { name: "Am stärksten gewachsen, ggü. den 30 Tagen davor" });
-    expect(plain).toHaveClass("wrap-break-word", "lg:truncate");
-    expect(plain.closest("header")).toHaveClass("items-start", "lg:h-24", "lg:items-center");
+    expect(plain).toHaveClass("wrap-break-word");
+    expect(plain.className).not.toMatch(/truncate/);
+    expect(plain.closest("header")).toHaveClass("items-start");
     expect(screen.getByRole("button", { name: "Alle" }).parentElement).toHaveClass("h-24");
-    const linked = screen.getByRole("link", { name: "Projekte, Anfragen heute" });
-    expect(screen.getByText("Projekte, Anfragen heute")).toHaveClass("wrap-break-word", "lg:truncate");
-    expect(linked).toHaveClass("lg:h-24");
+    const text = screen.getByText("6 Mitglieder, 1 eingeladen");
+    expect(text).toHaveClass("wrap-break-word");
+    expect(text.className).not.toMatch(/truncate/);
+    expect(screen.getByRole("link", { name: "6 Mitglieder, 1 eingeladen" }).querySelectorAll("svg")).toHaveLength(1);
+    expect(text.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+  });
+  it("spreads its cells over its columns by its own width, not the window's", () => {
+    const { rerender } = render(
+      <Dashboard aria-label="This organization at a glance" columns={3}>
+        <DashboardCell title="Projects" className="@dashboard-3:col-span-2" />
+      </Dashboard>,
+    );
+    const grid = () => screen.getByRole("group", { name: /at a glance|Top usage/ });
+    expect(grid().parentElement).toHaveClass("@container");
+    expect(grid()).toHaveClass("grid-cols-1", "@dashboard-3:grid-cols-3");
+    expect(grid().className).not.toMatch(/(^|\s)(lg|xl):/);
+    rerender(
+      <Dashboard aria-label="Top usage" columns={2} wideColumns={4}>
+        <DashboardCell title="Models" />
+      </Dashboard>,
+    );
+    expect(grid()).toHaveClass("grid-cols-1", "@dashboard-2:grid-cols-2", "@dashboard-4:grid-cols-4");
+    expect(grid().className).not.toMatch(/(^|\s)(lg|xl):/);
   });
   it("gives a cell's title link a finger-sized hit area on a touch screen", () => {
     render(

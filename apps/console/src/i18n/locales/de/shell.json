@@ -123,6 +123,7 @@
   "shell.shortcuts.title": "Tastenkürzel",
   "shell.sidebar": "Konsole",
   "shell.signOut": "Abmelden",
+  "shell.switchInstance": "Wechseln",
   "shell.switchProject": "Projekt wechseln",
   "shell.unreachable.description": "Die Konsole erreicht das Gateway über diese Domain; prüfen, ob es läuft.",
   "shell.unreachable.title": "Kaeso antwortet nicht",

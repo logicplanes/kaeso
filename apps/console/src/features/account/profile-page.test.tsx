@@ -250,6 +250,7 @@ describe("profile page", () => {
     const { user } = await renderApp("/settings/account/profile");
     await user.click(await screen.findByRole("button", { name: "Delete account" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Delete your account?" });
+    expect(dialog).toHaveTextContent("you appear as “Deleted user” in history");
     const confirm = within(dialog).getByRole("button", { name: "Delete account" });
     expect(confirm).toBeDisabled();
     await user.type(within(dialog).getByRole("textbox"), "owner@example.com");

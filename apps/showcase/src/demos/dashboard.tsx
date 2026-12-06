@@ -53,7 +53,7 @@ export function Overview() {
     <div className="w-full">
       <Dashboard aria-label="Usage in the period" headingLevel={2}>
         <MetricTabs aria-label="Metric to chart" items={TABS} value={metric} onValueChange={setMetric} controls="dashboard-chart" />
-        <DashboardCell className="lg:col-span-8" title="Requests per day, UTC">
+        <DashboardCell className="@dashboard-12:col-span-8" title="Requests per day, UTC">
           <CellInset grow>
             <Legend
               items={[
@@ -76,14 +76,14 @@ export function Overview() {
             </div>
           </CellInset>
         </DashboardCell>
-        <DashboardCell className="lg:col-span-4" title="Cache hit">
+        <DashboardCell className="@dashboard-12:col-span-4" title="Cache hit">
           <Readout value="48%" change={{ value: 0.005 }} detail="62.6M input tokens from cache" />
           <div className="mt-20 grid grid-cols-2">
             <Readout size="sm" label="November so far" value="$13.39" />
             <Readout size="sm" label="Forecast" value="$60.45" />
           </div>
         </DashboardCell>
-        <DashboardCell className="lg:col-span-12" title="Models by requests">
+        <DashboardCell className="@dashboard-12:col-span-12" title="Models by requests">
           <RankList aria-label="Models by requests" items={MODELS} onOpen={() => {}} />
         </DashboardCell>
       </Dashboard>
@@ -107,16 +107,16 @@ export function States() {
       <StateSection title="Rows: loading, plain, empty, failed">
         <div className="w-560">
           <Dashboard aria-label="Rows">
-            <DashboardCell className="lg:col-span-4" title="Loading">
+            <DashboardCell className="@dashboard-12:col-span-4" title="Loading">
               <RankList aria-label="Loading" items={[]} loading rows={3} />
             </DashboardCell>
-            <DashboardCell className="lg:col-span-4" title="Recent errors">
+            <DashboardCell className="@dashboard-12:col-span-4" title="Recent errors">
               <RankList aria-label="Recent errors" items={[{ id: "a", label: "Provider overloaded", secondary: "1 h ago" }]} />
             </DashboardCell>
-            <DashboardCell className="lg:col-span-4" title="Keys by requests">
+            <DashboardCell className="@dashboard-12:col-span-4" title="Keys by requests">
               <RankList aria-label="Keys by requests" items={[]} empty="Nothing in this period" />
             </DashboardCell>
-            <DashboardCell className="lg:col-span-4" title="Models by requests">
+            <DashboardCell className="@dashboard-12:col-span-4" title="Models by requests">
               <RankList aria-label="Models by requests" items={[]} empty="Nothing in this period" error="Couldn't load the models" onRetry={() => {}} />
             </DashboardCell>
           </Dashboard>

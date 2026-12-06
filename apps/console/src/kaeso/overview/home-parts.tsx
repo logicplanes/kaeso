@@ -45,7 +45,7 @@ function TrendCell({
   loading: boolean;
 }) {
   return (
-    <DashboardCell className="lg:col-span-1" title={title} href={href}>
+    <DashboardCell className="@dashboard-3:col-span-1" title={title} href={href}>
       <Readout value={value} {...(change ? { change } : {})} {...(detail ? { detail } : {})} loading={loading} />
       {/* The line sits under its number rather than at the cell's foot: the month cell's extra often comes after the first
           frame and grows the row, which would slide every line in it down. The plate keeps the line's height meanwhile. */}
@@ -185,7 +185,11 @@ export function HomeMetrics({
           loading={loading}
         />
         {showCost && (
-          <DashboardCell className="lg:col-span-1" title={t("kaeso.home.monthSpend", "{month} spend", { month: monthName(monthStart) })} href={link("cost")}>
+          <DashboardCell
+            className="@dashboard-3:col-span-1"
+            title={t("kaeso.home.monthSpend", "{month} spend", { month: monthName(monthStart) })}
+            href={link("cost")}
+          >
             <Readout
               value={money.period(spent)}
               {...(ahead ? { detail: t("project.home.onPace", "On pace for {amount}", { amount: money.period(ahead.projected.toFixed(2)) }) } : {})}

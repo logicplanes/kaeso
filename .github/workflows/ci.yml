@@ -43,6 +43,7 @@ jobs:
       console: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.console == 'true' || steps.filter.outputs.workflows == 'true' }}
       docs: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' || steps.filter.outputs.workflows == 'true' }}
       showcase: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' || steps.filter.outputs.workflows == 'true' }}
+      desktop: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' || steps.filter.outputs.workflows == 'true' }}
       deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.workflows == 'true' }}
       repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.workflows == 'true' }}
       workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
@@ -110,7 +111,7 @@ jobs:
               # The UI library's mark tests read the shipped catalogue and the inference servers.
               - crates/kaeso-core/data/kpmr.json
               - crates/kaeso-core/src/servers.rs
-            # The console's, the docs site's and the showcase's own suites run only when they or what they build on changed.
+            # The console's, the docs site's, the showcase's and the app for Mac's own suites run only when they or what they build on changed.
             console:
               - package.json
               - pnpm-lock.yaml
@@ -140,6 +141,8 @@ jobs:
               - scripts/csp.mjs
               - scripts/check-site.mjs
               - apps/showcase/**
+            desktop:
+              - apps/desktop/**
             # The platform templates are read by the install test, the version check and prettier.
             deploy:
               - deploy/**
@@ -171,6 +174,7 @@ jobs:
           CONSOLE: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.console == 'true' }}
           DOCS: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' }}
           SHOWCASE: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' }}
+          DESKTOP: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' }}
           DEPLOY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' }}
           REPOSITORY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' }}
           WORKFLOWS: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
@@ -184,6 +188,7 @@ jobs:
             echo "| Console | $CONSOLE |"
             echo "| Docs site | $DOCS |"
             echo "| Showcase | $SHOWCASE |"
+            echo "| App for Mac | $DESKTOP |"
             echo "| Deployment | $DEPLOY |"
             echo "| Repository | $REPOSITORY |"
             echo "| Workflows | $WORKFLOWS |"
@@ -1263,6 +1268,58 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  desktop:
+    name: App for Mac
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    # The newest macOS image. The app needs the macOS 26 SDK or later, for Liquid Glass and its Icon Composer icon.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      XCODEGEN_VERSION: 2.46.0
+      XCODEGEN_SHA256: 4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806
+    defaults:
+      run:
+        working-directory: apps/desktop
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: The Xcode project is generated, never committed
+        run: |
+          if [ -n "$(git ls-files Kaeso.xcodeproj)" ]; then
+            echo "::error::Remove apps/desktop/Kaeso.xcodeproj from the repository: xcodegen generate writes it from project.yml."
+            exit 1
+          fi
+      - name: Build numbers grow with every release
+        run: scripts/build-number.test.sh
+      - name: XcodeGen
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/yonaskolb/XcodeGen/releases/download/$XCODEGEN_VERSION/xcodegen.zip"
+          echo "$XCODEGEN_SHA256  $archive" | shasum -a 256 -c -
+          unzip -q "$archive" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Unit tests, signed ad hoc
+        run: |
+          xcodebuild test \
+            -project Kaeso.xcodeproj \
+            -scheme Kaeso \
+            -destination "platform=macOS,arch=arm64" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -resultBundlePath "$RUNNER_TEMP/Kaeso.xcresult" \
+            CODE_SIGN_STYLE=Manual \
+            CODE_SIGN_IDENTITY=-
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: failure()
+        with:
+          name: xcresult-desktop
+          path: ${{ runner.temp }}/Kaeso.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
   ci:
     name: CI
     if: always()
@@ -1296,6 +1353,7 @@ jobs:
       - e2e-console
       - e2e-docs
       - e2e-showcase
+      - desktop
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

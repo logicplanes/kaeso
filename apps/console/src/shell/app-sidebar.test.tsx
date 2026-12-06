@@ -317,6 +317,33 @@ describe("the account switcher", () => {
     expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
   });
 
+  it("switches to another instance from the Kaeso app for Mac, and only there", async () => {
+    const posted: Record<string, unknown>[] = [];
+    Object.defineProperty(window, "kaesoShell", { configurable: true, value: { platform: "macos", post: (m: Record<string, unknown>) => posted.push(m) } });
+    try {
+      signedIn();
+      const { user } = await renderApp(`/orgs/${ORG}/projects`);
+      await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+      const menu = await screen.findByRole("menu");
+      const items = within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent);
+      expect(items.slice(-2)).toEqual(["Switch", "Sign out"]);
+      await user.click(within(menu).getByRole("menuitem", { name: "Switch" }));
+      expect(posted).toEqual([{ type: "switch-instance" }]);
+    } finally {
+      Reflect.deleteProperty(window, "kaesoShell");
+    }
+  });
+
+  it("offers no instance switch in a browser", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).queryByRole("menuitem", { name: "Switch" })).not.toBeInTheDocument();
+  });
+
   it("leaves out the instance for a person who doesn't run it", async () => {
     signedIn({ session: whoAmI({ user: { ...whoAmI().user, is_instance_admin: false } }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);

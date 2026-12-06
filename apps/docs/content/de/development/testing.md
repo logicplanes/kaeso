@@ -43,6 +43,7 @@ Führen Sie dann diese für die Teile aus, die Sie geändert haben:
 | Das Gateway | Die [SDK-Suite](#sdk-suite) |
 | `deploy/`, ein Dockerfile, die Paketierung | Den [Installationstest](#installationstest) und `docker build -f deploy/console.Dockerfile .` |
 | `.github/workflows` | `actionlint` |
+| `apps/desktop` | Die [Tests der App für den Mac](#die-app-für-den-mac) |
 | Eine Oberfläche | Sehen Sie sich jeden geänderten Bildschirm in Hell und Dunkel, in Desktop- und Telefonbreite, auf Englisch, Deutsch und Chinesisch an |
 
 Die [Continuous Integration](#continuous-integration) führt dieselben Prüfungen für jeden Pull Request aus.
@@ -328,9 +329,22 @@ cargo +nightly fuzz run decode_openai_chat \
 
 Der Workflow **Fuzz** lässt jedes Target jede Nacht 10 Minuten laufen und 30 Sekunden bei jedem Pull Request, der KPP, `crates/kaeso-mcp` oder `fuzz/` ändert; dort teilen sich vier Jobs die Targets. Er schlägt bei einem Absturz fehl und behält die Eingabe als Artefakt: nachts `fuzz-crash-<target>`, bei einem Pull Request `fuzz-crash-<shard>`. Ein Absturz landet in `fuzz/artifacts/<target>/`. Reproduzieren Sie ihn mit `cargo +nightly fuzz run <target> <file>`, machen Sie daraus einen Regressionstest im Codec und korrigieren Sie dann den Codec.
 
+## Die App für den Mac
+
+Die Unit-Tests der Kaeso-App für den Mac liegen in `apps/desktop/KaesoTests`. Sie brauchen Xcode 26 oder neuer und [XcodeGen](https://github.com/yonaskolb/XcodeGen), das das Xcode-Projekt aus `project.yml` schreibt. Erzeugen Sie das Projekt und führen Sie dann die Tests aus, ad hoc signiert:
+
+```bash
+cd apps/desktop
+xcodegen generate
+xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso \
+  -destination "platform=macOS" CODE_SIGN_IDENTITY=-
+```
+
+`apps/desktop/AGENTS.md` enthält die Regeln der App, darunter die Brücke zwischen App und Konsole. [Kaeso-App für den Mac](../console/desktop-app.md) beschreibt die App für die Menschen, die sie nutzen.
+
 ## Continuous Integration
 
-Der CI-Workflow, `.github/workflows/ci.yml`, läuft für jeden Pull Request, bei jedem Push auf `dev` und `prod` und innerhalb des Release-Workflows. Bei einem Pull Request entscheidet sein erster Job, welche Bereiche sich geändert haben, und die Jobs unveränderter Bereiche werden übersprungen. Die eigenen Suiten der Konsole, der Docs-Site und des Showcase (ihre Unit- und End-to-End-Tests, für die Konsole auch die Images und der Installationstest) laufen nur, wenn sich diese App, `packages/` oder das Node.js-Setup des Workspace geändert hat; eine Änderung an einer Docs-Seite startet also nicht die der Konsole. Überall sonst läuft jeder Job. Ein Job mit mehreren Prüfungen führt jede davon aus, auch nachdem eine fehlgeschlagen ist; ein Lauf zeigt also alles, was nicht stimmt. Ein neuer Push auf einen Pull Request oder auf `dev` bricht den Lauf davor ab, sodass `dev` nur für seinen neuesten Commit alle Jobs ausführt.
+Der CI-Workflow, `.github/workflows/ci.yml`, läuft für jeden Pull Request, bei jedem Push auf `dev` und `prod` und innerhalb des Release-Workflows. Bei einem Pull Request entscheidet sein erster Job, welche Bereiche sich geändert haben, und die Jobs unveränderter Bereiche werden übersprungen. Die eigenen Suiten der Konsole, der Docs-Site und des Showcase (ihre Unit- und End-to-End-Tests, für die Konsole auch die Images und der Installationstest) laufen nur, wenn sich diese App, `packages/` oder das Node.js-Setup des Workspace geändert hat; eine Änderung an einer Docs-Seite startet also nicht die der Konsole. Die Tests der App für den Mac laufen nur, wenn sich `apps/desktop` geändert hat. Überall sonst läuft jeder Job. Ein Job mit mehreren Prüfungen führt jede davon aus, auch nachdem eine fehlgeschlagen ist; ein Lauf zeigt also alles, was nicht stimmt. Ein neuer Push auf einen Pull Request oder auf `dev` bricht den Lauf davor ab, sodass `dev` nur für seinen neuesten Commit alle Jobs ausführt.
 
 Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und **Repository checks** bestanden haben und jeder andere Job bestanden hat oder übersprungen wurde. Ein Pull Request nach `dev` lässt sich erst mergen, wenn sie grün ist ([Pull Request mergen lassen](contributing.md#pull-request-mergen-lassen)).
 
@@ -355,6 +369,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | TypeScript test | `pnpm test`: die UI-Bibliothek in einem Job, die Tokens, die Docs-Site, der Showcase, die Skripte und die MCP-Ansichten in einem weiteren und die Konsole in sechs Shards, deren Coverage ein weiterer Job zusammenführt und prüft |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` und `pnpm release:check` |
 | End-to-end console, docs und showcase | Das `e2e` jedes Pakets; die Konsole in fünf Teilen, der Showcase in Shards, seine Barrierefreiheitsprüfungen in eigenen Shards und sein WebKit-Test in einem eigenen Job |
+| App for Mac | Auf dem neuesten macOS-Image, mit Xcode 27: prüft, dass das Xcode-Projekt nicht committet ist, erzeugt es mit XcodeGen und führt die [Tests der App](#die-app-für-den-mac) aus, ad hoc signiert |
 
 Jobs, die `packages/tokens` und `packages/ui` gebaut brauchen, holen den Build aus einem Cache, dessen Schlüssel der Inhalt jeder versionierten Datei ist, die der Build liest, und bauen sie, wenn dieser Inhalt neu ist.
 

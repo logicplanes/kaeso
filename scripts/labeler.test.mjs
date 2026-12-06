@@ -53,6 +53,7 @@ test("a pull request gets the area of every part it changes", () => {
   );
   assert.deepEqual(labelsFor(["apps/console/src/routes/keys.tsx", "packages/ui/src/dialog.tsx"]), ["area: console", "area: ui library"]);
   assert.deepEqual(labelsFor(["apps/docs/content/en/index.md"]), ["area: documentation"]);
+  assert.deepEqual(labelsFor(["apps/desktop/Kaeso/Web/ShellScript.swift", "apps/desktop/project.yml"]), ["area: desktop"]);
   assert.deepEqual(labelsFor(["deploy/compose.yaml"]), ["area: self-hosting"]);
   assert.deepEqual(labelsFor(["crates/kaeso-update/src/policy.rs"]), ["area: gateway"]);
   assert.deepEqual(labelsFor(["crates/kaeso-updater/src/engine.rs", "deploy/updater.Dockerfile"]), ["area: self-hosting"]);
@@ -79,6 +80,7 @@ test("a pull request that changes only CI, tests, tooling or contributor guides 
   assert.deepEqual(labelsFor(["scripts/changelog.mjs", "scripts/changelog.test.mjs", "AGENTS.md", "apps/docs/AGENTS.md"]), ["area: documentation", "internal"]);
   assert.deepEqual(labelsFor(["apps/console/src/keys.test.tsx", "apps/console/e2e/keys.spec.ts"]), ["area: console", "internal"]);
   assert.deepEqual(labelsFor(["crates/kaeso-codecs/tests/round_trip.rs", "fuzz/fuzz_targets/decode.rs"]), ["area: kpp", "internal"]);
+  assert.deepEqual(labelsFor(["apps/desktop/KaesoTests/ShellMessageTests.swift", "apps/desktop/AGENTS.md"]), ["area: desktop", "internal"]);
   assert.deepEqual(labelsFor(["e2e/requirements.txt", "deploy/compose.dev.yaml"]), ["internal"]);
   assert.deepEqual(labelsFor(["SECURITY_MODEL.md", ".oss-scanner/threat_model.md"]), ["internal"]);
   assert.deepEqual(labelsFor(["SECURITY.md"]), []);

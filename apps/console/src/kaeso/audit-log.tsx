@@ -43,14 +43,15 @@ const dateTag = () => (locale() === "en" ? "en-GB" : locale());
 const shortTime = (v: string) =>
   dateFormatter({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(v);
 const FILTER_FIELD = "min-w-0 flex-1 basis-140 sm:w-160 sm:flex-none sm:basis-auto";
-const TIME_WIDTH: Record<Locale, number> = { en: 140, de: 148, "zh-CN": 148 };
+const TIME_MAX = 176;
 const PHONE_TIME_MIN = 88;
 const PHONE_TIME_MAX = 128;
 // The first column keeps the 20px gutter on its start instead of a cell's 12px.
 const FIRST_COLUMN_GUTTER = 8;
 const ACTION_MIN = 152;
 const ACTION_MAX = 264;
-const eventTime = (v: string) => (yearOf(new Date(v)) === yearOf(new Date()) ? shortTime(v) : formatDate(v, { time: true }));
+// An earlier year's event shows its date alone, so its year never needs a wider column; its sheet has the whole time.
+const eventTime = (v: string) => (yearOf(new Date(v)) === yearOf(new Date()) ? shortTime(v) : formatDate(v));
 function compactTime(v: string): string {
   const at = new Date(v);
   if (dayKey(at) === dayKey(new Date())) return dateFormatter({ hour: "2-digit", minute: "2-digit", hourCycle: "h23", ...inZone() }, locale())(at);
@@ -59,15 +60,16 @@ function compactTime(v: string): string {
 }
 // Sized by every label and time the columns can show, not by the rows loaded so far: the columns keep their widths while the
 // first page arrives and when Load more brings longer ones.
-const widths = new Map<Locale, { action: number; phoneTime: number }>();
-function columnWidths(lang: Locale): { action: number; phoneTime: number } {
+const widths = new Map<Locale, { action: number; time: number; phoneTime: number }>();
+function columnWidths(lang: Locale): { action: number; time: number; phoneTime: number } {
   let known = widths.get(lang);
   if (!known) {
     known = {
       action: cellWidth(new Set(auditActionLabels()), { min: ACTION_MIN, max: ACTION_MAX }),
+      time: cellWidth(new Set(widestTimes().map(eventTime)), { min: 0, max: TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER,
       phoneTime: Math.max(
         PHONE_TIME_MIN,
-        cellWidth(new Set(widestTimes().map(compactTime)), { min: 0, max: PHONE_TIME_MAX - FIRST_COLUMN_GUTTER }) + FIRST_COLUMN_GUTTER,
+        cellWidth(new Set(widestTimes().map(compactTime)), { min: 0, max: PHONE_TIME_MAX - FIRST_COLUMN_GUTTER, tabular: true }) + FIRST_COLUMN_GUTTER,
       ),
     };
     widths.set(lang, known);
@@ -141,74 +143,72 @@ export function AuditLog({
 
   const lang = locale();
   const phone = usePhone();
-  const { action: actionWidth, phoneTime: phoneTimeWidth } = columnWidths(lang);
-  const columns = useMemo(
-    () =>
-      [
-        col.custom(
-          {
-            id: "time",
-            header: phone ? zoneName(new Date()) : t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) }),
-            size: phone ? phoneTimeWidth : TIME_WIDTH[lang],
-            priority: 1,
-          },
-          (r: AuditEventView) => r.at,
-          (v: string) => (
-            <Text tabular>
-              <time dateTime={v}>{phone ? compactTime(v) : eventTime(v)}</time>
-            </Text>
-          ),
+  const columns = useMemo(() => {
+    const { action: actionWidth, time: timeWidth, phoneTime: phoneTimeWidth } = columnWidths(lang);
+    return [
+      col.custom(
+        {
+          id: "time",
+          header: phone ? zoneName(new Date()) : t("kaeso.audit.timeIn", "Time ({zone})", { zone: zoneName(new Date()) }),
+          size: phone ? phoneTimeWidth : timeWidth,
+          priority: 1,
+        },
+        (r: AuditEventView) => r.at,
+        (v: string) => (
+          <Text tabular>
+            <time dateTime={v}>{phone ? compactTime(v) : eventTime(v)}</time>
+          </Text>
         ),
-        col.custom(
-          { id: "actor", header: t("kaeso.audit.actor", "Actor"), size: phone ? 64 : 168, priority: 1 },
-          (r: AuditEventView) => r.actor,
-          (v: ActorView) => {
-            if (v.agent) return <AgentActor agent={v.agent} label={partyLabel({ kind: "user", id: v.id })} phone={phone} />;
-            const label = partyLabel(v);
-            if (phone)
-              return (
-                <Tooltip content={partyText(label)}>
-                  <span className="flex">
-                    <Avatar name={partyText(label)} src={label.avatarUrl} size={20} />
-                  </span>
-                </Tooltip>
-              );
+      ),
+      col.custom(
+        { id: "actor", header: t("kaeso.audit.actor", "Actor"), size: phone ? 64 : 168, priority: 1 },
+        (r: AuditEventView) => r.actor,
+        (v: ActorView) => {
+          if (v.agent) return <AgentActor agent={v.agent} label={partyLabel({ kind: "user", id: v.id })} phone={phone} />;
+          const label = partyLabel(v);
+          if (phone)
             return (
-              <span className="flex min-w-0 items-center gap-8">
-                {v.kind === "user" && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
-                <span className="truncate">{partyText(label)}</span>
-              </span>
-            );
-          },
-        ),
-        col.custom(
-          { id: "action", header: t("kaeso.audit.action", "Action"), size: phone ? ACTION_MIN : actionWidth, priority: 1, grow: phone },
-          (r: AuditEventView) => r.action,
-          (v: string) => <Text truncate>{auditActionLabel(v)}</Text>,
-        ),
-        ...(about
-          ? []
-          : [
-              col.custom(
-                { id: "target", header: t("kaeso.audit.target", "Target"), size: 152, minWidth: 104, priority: phone ? 2 : 1, grow: !phone },
-                (r: AuditEventView) => r.target_id ?? "",
-                (_v, r) => <TargetCell kind={r.target_kind} id={r.target_id} href={targetHref} name={nameOf} bare />,
-              ),
-            ]),
-        col.text({ id: "ip", header: t("kaeso.audit.ip", "IP"), size: 136, priority: 3 }, (r: AuditEventView) => r.ip ?? ""),
-        col.custom(
-          { id: "agent", header: t("kaeso.audit.userAgent", "User agent"), size: 200, priority: 4 },
-          (r: AuditEventView) => r.user_agent ?? "",
-          (v: string) =>
-            v ? (
-              <Tooltip content={v}>
-                <span className="block truncate">{v}</span>
+              <Tooltip content={partyText(label)}>
+                <span className="flex">
+                  <Avatar name={partyText(label)} src={label.avatarUrl} size={20} />
+                </span>
               </Tooltip>
-            ) : null,
-        ),
-      ].map((c) => ({ ...c, enableSorting: false })),
-    [lang, phone, actionWidth, phoneTimeWidth, partyLabel, targetHref, nameOf, about],
-  );
+            );
+          return (
+            <span className="flex min-w-0 items-center gap-8">
+              {v.kind === "user" && <Avatar name={label.name} src={label.avatarUrl} size={20} decorative />}
+              <span className="truncate">{partyText(label)}</span>
+            </span>
+          );
+        },
+      ),
+      col.custom(
+        { id: "action", header: t("kaeso.audit.action", "Action"), size: phone ? ACTION_MIN : actionWidth, priority: 1, grow: phone },
+        (r: AuditEventView) => r.action,
+        (v: string) => <Text truncate>{auditActionLabel(v)}</Text>,
+      ),
+      ...(about
+        ? []
+        : [
+            col.custom(
+              { id: "target", header: t("kaeso.audit.target", "Target"), size: 152, minWidth: 104, priority: phone ? 2 : 1, grow: !phone },
+              (r: AuditEventView) => r.target_id ?? "",
+              (_v, r) => <TargetCell kind={r.target_kind} id={r.target_id} href={targetHref} name={nameOf} bare />,
+            ),
+          ]),
+      col.text({ id: "ip", header: t("kaeso.audit.ip", "IP"), size: 136, priority: 3 }, (r: AuditEventView) => r.ip ?? ""),
+      col.custom(
+        { id: "agent", header: t("kaeso.audit.userAgent", "User agent"), size: 200, priority: 4 },
+        (r: AuditEventView) => r.user_agent ?? "",
+        (v: string) =>
+          v ? (
+            <Tooltip content={v}>
+              <span className="block truncate">{v}</span>
+            </Tooltip>
+          ) : null,
+      ),
+    ].map((c) => ({ ...c, enableSorting: false }));
+  }, [lang, phone, partyLabel, targetHref, nameOf, about]);
 
   return (
     <>

@@ -27,6 +27,7 @@ import { orgQuery } from "~/api/queries/orgs";
 import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
+import { useProjectColors } from "~/kaeso/project-picture";
 import { ProjectHeader } from "~/shell/project-header";
 import { GuardrailsSection } from "./guardrails-section";
 import { ResponseCacheSection } from "./response-cache-section";
@@ -214,6 +215,7 @@ function PictureRow({
   src: string | null | undefined;
   disabledReason: string | undefined;
 }) {
+  const color = useProjectColors(org).get(project);
   const path = { params: { path: { org, project } } };
   const invalidates = [projectListKey(org), projectViewKey(org, project), ["me", "memberships"], ["orgs", org, "credentials"]];
   const set = useApiMutation({
@@ -235,6 +237,7 @@ function PictureRow({
           name={name}
           src={src}
           kind="org"
+          color={color}
           onPick={(f) => set.mutate(f)}
           onRemove={() => remove.mutate()}
           busy={set.isPending || remove.isPending}

@@ -43,6 +43,7 @@ cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 | 网关 | [SDK 测试套件](#sdk-测试套件) |
 | `deploy/`、Dockerfile、打包 | [安装测试](#安装测试)和 `docker build -f deploy/console.Dockerfile .` |
 | `.github/workflows` | `actionlint` |
+| `apps/desktop` | [Mac 版应用的测试](#mac-版应用) |
 | 界面 | 在浅色和深色主题、桌面和手机宽度下，用英语、德语和中文查看每个改动过的界面 |
 
 [持续集成](#持续集成)会对每个拉取请求运行同样的检查。
@@ -328,9 +329,22 @@ cargo +nightly fuzz run decode_openai_chat \
 
 **Fuzz** 工作流每晚让每个目标运行 10 分钟；每个修改 KPP、`crates/kaeso-mcp` 或 `fuzz/` 的拉取请求，则由四个作业分担各目标，让每个目标运行 30 秒。出现崩溃时它会失败，并把输入保存为制品：夜间为 `fuzz-crash-<target>`，拉取请求中为 `fuzz-crash-<shard>`。崩溃会写入 `fuzz/artifacts/<target>/`。用 `cargo +nightly fuzz run <target> <file>` 复现它，把它变成编解码器中的回归测试，然后修复编解码器。
 
+## Mac 版应用
+
+Mac 版 Kaeso 应用的单元测试位于 `apps/desktop/KaesoTests`。它们需要 Xcode 26 或更高版本以及 [XcodeGen](https://github.com/yonaskolb/XcodeGen)，后者根据 `project.yml` 生成 Xcode 项目。先生成项目，再以临时签名运行测试：
+
+```bash
+cd apps/desktop
+xcodegen generate
+xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso \
+  -destination "platform=macOS" CODE_SIGN_IDENTITY=-
+```
+
+`apps/desktop/AGENTS.md` 收录应用的规则，其中包括应用与控制台之间的桥接。[Mac 版 Kaeso 应用](../console/desktop-app.md)面向使用者介绍这款应用。
+
 ## 持续集成
 
-CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 和 `prod` 时运行，也在 Release 工作流中运行。在拉取请求上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。在其他所有情况下，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
+CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 和 `prod` 时运行，也在 Release 工作流中运行。在拉取请求上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。Mac 版应用的测试只在 `apps/desktop` 有改动时运行。在其他所有情况下，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
 
 唯一必需的检查是 **CI**。当 **Changes** 和 **Repository checks** 通过，且其他每个作业都通过或被跳过时，它才通过。指向 `dev` 的拉取请求在它变绿之前无法合并（[合并](contributing.md#合并)）。
 
@@ -355,6 +369,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | TypeScript test | `pnpm test`：UI 库在一个作业中，令牌、文档站点、展示站点、脚本和 MCP 视图在另一个作业中，控制台分六个分片，其覆盖率由另一个作业合并并检查 |
 | TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check` |
 | End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
+| App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |
 
 需要已构建的 `packages/tokens` 和 `packages/ui` 的作业会从缓存中恢复构建结果，缓存键是构建所读取的每个已跟踪文件的内容；内容是新的时才构建它们。
 

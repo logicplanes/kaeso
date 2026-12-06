@@ -28,6 +28,11 @@
       - any-glob-to-any-file:
           - apps/console/**
 
+"area: desktop":
+  - changed-files:
+      - any-glob-to-any-file:
+          - apps/desktop/**
+
 "area: ui library":
   - changed-files:
       - any-glob-to-any-file:
@@ -66,4 +71,4 @@
 internal:
   - changed-files:
       - any-glob-to-all-files:
-          - "{.github/**,.cargo/**,.oss-scanner/**,SECURITY_MODEL.md,**/AGENTS.md,**/CLAUDE.md,**/*.test.ts,**/*.test.tsx,**/*.test.mjs,**/*.spec.ts,**/e2e/**,**/tests/**,**/fixtures/**,**/snapshots/**,**/vitest.config.ts,**/playwright.config.ts,**/eslint.config.js,**/tsconfig*.json,apps/docs/eslint/**,apps/docs/scripts/**,apps/showcase/scripts/**,crates/kaeso-testkit/**,crates/kaeso-bench/**,crates/kpp-conformance/**,crates/xtask/**,fuzz/**,scripts/**,deploy/compose.dev.yaml,CHANGELOG.md,CONTRIBUTING.md,.editorconfig,.gitattributes,**/.gitignore,.node-version,.prettierignore,.prettierrc.json,clippy.toml,deny.toml,knip.json,rust-toolchain.toml,rustfmt.toml}"
+          - "{.github/**,.cargo/**,.oss-scanner/**,SECURITY_MODEL.md,**/AGENTS.md,**/CLAUDE.md,**/*.test.ts,**/*.test.tsx,**/*.test.mjs,**/*.spec.ts,**/e2e/**,**/tests/**,**/fixtures/**,**/snapshots/**,apps/desktop/KaesoTests/**,**/vitest.config.ts,**/playwright.config.ts,**/eslint.config.js,**/tsconfig*.json,apps/docs/eslint/**,apps/docs/scripts/**,apps/showcase/scripts/**,crates/kaeso-testkit/**,crates/kaeso-bench/**,crates/kpp-conformance/**,crates/xtask/**,fuzz/**,scripts/**,deploy/compose.dev.yaml,CHANGELOG.md,CONTRIBUTING.md,.editorconfig,.gitattributes,**/.gitignore,.node-version,.prettierignore,.prettierrc.json,clippy.toml,deny.toml,knip.json,rust-toolchain.toml,rustfmt.toml}"

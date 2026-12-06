@@ -55,11 +55,11 @@ function ChartCell({ o, metric }: { o: Overview; metric: MetricId }) {
       title={context ? t("kaeso.overview.lastDays", "{metric} per day, the last 14 days, UTC", { metric: what }) : perBucket(o, what)}
     >
       <CellInset grow>
-        {/* The note keeps two lines' room on narrow screens, where it wraps to show the peak's day, and one beside the
-            legend from 1024px, loading or not, and with nothing to say. The legend's words are known before the numbers,
+        {/* The note keeps two lines' room in a narrow dashboard, where it wraps to show the peak's day, and one beside the
+            legend once the dashboard spreads to two columns, loading or not, and with nothing to say. The legend's words are known before the numbers,
             so it stands meanwhile; without a line to explain (nothing to compare, or an empty prior period) its line stays
             empty, so the chart sits at the same height for every period and answer. */}
-        <div className="flex flex-col items-start gap-y-6 lg:flex-row lg:items-center lg:justify-between lg:gap-x-24">
+        <div className="flex flex-col items-start gap-y-6 @dashboard-2:flex-row @dashboard-2:items-center @dashboard-2:justify-between @dashboard-2:gap-x-24">
           <Text variant="small" tone="tertiary" lines={2} className="max-w-full">
             {note ?? (!context && o.pointsLoading ? <Skeleton shape="word" className="w-240" /> : "\u00a0")}
           </Text>
@@ -98,7 +98,7 @@ function TopCell({ o, dim, metric }: { o: Overview; dim: Ranked; metric: MetricI
   const base = o.project ? `${projectPath(o.org, o.project)}/analytics` : `/orgs/${o.org}/analytics`;
   return (
     <DashboardCell
-      className="lg:col-span-1"
+      className="@dashboard-2:col-span-1"
       title={title}
       actions={
         <Button size="sm" variant="quiet" href={`${base}/${DIM_VIEW[dim]}?${tabRange(o)}`}>

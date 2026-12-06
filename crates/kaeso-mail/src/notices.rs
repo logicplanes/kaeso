@@ -314,7 +314,6 @@ pub enum Install<'a> {
         at: PrimitiveDateTime,
         zone: &'a str,
     },
-    FromConsole,
     ByHand,
 }
 
@@ -598,9 +597,6 @@ fn installs(lang: Locale, install: Install<'_>) -> String {
             format!("Automatisch, {}", lang.moment(at, zone))
         }
         (Locale::ZhCn, Install::Window { at, zone }) => zh(&["自动安装，", &lang.moment(at, zone)]),
-        (Locale::En, Install::FromConsole) => "From the updates page".to_owned(),
-        (Locale::De, Install::FromConsole) => "Über die Update-Seite".to_owned(),
-        (Locale::ZhCn, Install::FromConsole) => "在更新页面安装".to_owned(),
         (Locale::En, Install::ByHand) => "By hand, with the upgrade guide".to_owned(),
         (Locale::De, Install::ByHand) => "Von Hand, mit der Upgrade-Anleitung".to_owned(),
         (Locale::ZhCn, Install::ByHand) => "按照升级指南手动更新".to_owned(),
@@ -1404,9 +1400,6 @@ impl Fact<'_> {
                         Install::Window { .. } => {
                             "It installs by itself in the next update window."
                         }
-                        Install::FromConsole => {
-                            "Install it from the updates page when it suits you."
-                        }
                         Install::ByHand => "It needs steps by hand; the upgrade guide lists them.",
                     }
                     .to_owned(),
@@ -1861,9 +1854,6 @@ impl Fact<'_> {
                     match install {
                         Install::Window { .. } => {
                             "Es wird im nächsten Update-Fenster automatisch installiert."
-                        }
-                        Install::FromConsole => {
-                            "Installieren Sie es über die Update-Seite, wann es Ihnen passt."
                         }
                         Install::ByHand => {
                             "Es verlangt Schritte von Hand; die Upgrade-Anleitung nennt sie."
@@ -2348,7 +2338,6 @@ impl Fact<'_> {
                     zh(&["Kaeso ", version, " 已发布"]),
                     match install {
                         Install::Window { .. } => "它会在下一个更新窗口内自动安装。",
-                        Install::FromConsole => "您可以随时在更新页面安装。",
                         Install::ByHand => "此版本需要手动操作；升级指南列出了具体步骤。",
                     }
                     .to_owned(),

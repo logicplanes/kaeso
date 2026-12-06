@@ -44,7 +44,7 @@ Under **General**:
 | Organization creation | **Instance admins only**, **Users on allowed domains** or **Any signed-in user** |
 | Allowed domains | The domains for the two settings above. `*.example.com` covers subdomains |
 | Single sign-on for instance admins | **None**, or an organization with single sign-on whose provider may sign its managed instance admins in to administer the instance ([instance admins](../self-hosting/sign-in.md#instance-admins)) |
-| Time zone | The install's time zone. Every time in the console shows in it, for everyone, the request log and audit log filter by its days, and automatic updates follow it. **Use this zone** switches to your browser's |
+| Time zone | The install's time zone. Every time in the console shows in it, for everyone, the request log and audit log filter by its days, and the update window follows it. **Use this zone** switches to your browser's |
 | Exchange rates | Whether the install fetches the ECB's reference rates each working day, the day of the latest and why the last fetch failed. Off keeps the rates it has ([currencies](../concepts/currencies.md)) |
 | Shared links | **Allow shared links** lets organizations [share usage](share-usage.md); off, every link stops working. **Made with Kaeso** shows a small mark at the foot of shared pages |
 | Deleting organizations | Whether organizations can be deleted at all, and the grace period, 1 to 90 days |
@@ -74,12 +74,12 @@ Only an instance admin's console session changes the policy; no agent can. An ag
 
 ## Update Kaeso
 
-**Updates** shows the version the install runs and the newest Kaeso release, with the notes of every release since. A **New** mark beside **Updates** in the settings sidebar says that a newer release is out. The gateway looks for releases every 5 minutes, and the page says when a check failed.
+Kaeso updates itself. With the [updater](../self-hosting/upgrades.md#the-updater), which the installer turns on, each new release installs by itself in the update window, and there is nothing to click. **Updates** shows the version the install runs, when it last updated and when the next update window opens. Below is the newest Kaeso release, with the notes of every release since. The gateway looks for releases every 5 minutes, and the page says when a check failed.
 
 - **Releases** offers stable releases only, or pre-releases too. Only the gateway's [configuration](../self-hosting/configuration.md) turns the check off, for installs without internet access.
-- With the [updater](../self-hosting/upgrades.md#the-updater), **How updates install** chooses **Manually** or **Automatically**. Automatically, Kaeso installs new releases in an update window: daily or weekly, at an hour in the install's time zone. A new major version, or a release with steps by hand, waits for you.
-- **Update to …** updates the install after you confirm, in either mode, and follows each step until Kaeso is back.
-- Without the updater, or for a release that needs steps by hand, the page shows the commands and the upgrade guide: the installer's, or on an install from the [Helm chart](../self-hosting/platforms/kubernetes.md), `helm upgrade`.
+- **Update window** sets when releases install: **Daily**, or **Weekly** on a day, at an hour in the install's time zone. It starts as daily at 03:00. Changing it needs a recent sign-in.
+- A new major version, or a release with steps by hand, waits for you. A **New** mark beside **Updates** in the settings sidebar says so, and the page shows the commands and the upgrade guide: the installer's, or on an install from the [Helm chart](../self-hosting/platforms/kubernetes.md), `helm upgrade`. Without the updater, every release waits this way.
+- When an update doesn't finish, the page says how it ended and what to do. The update window skips that release and installs the next one.
 
 The history lists every update, with who started it, or **Automatically**, and how it ended.
 

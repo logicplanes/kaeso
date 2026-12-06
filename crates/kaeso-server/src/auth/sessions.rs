@@ -36,6 +36,18 @@ impl Method {
             Method::Signup => "signup",
         }
     }
+
+    pub fn parse(stored: &str) -> Option<Method> {
+        [
+            Method::Password,
+            Method::MagicLink,
+            Method::Oidc,
+            Method::Setup,
+            Method::Signup,
+        ]
+        .into_iter()
+        .find(|m| m.as_str() == stored)
+    }
 }
 
 #[derive(Clone, Debug)]

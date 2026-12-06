@@ -15,11 +15,11 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
   ],
   "instance.updates.manage": () => [
     t("rights.instanceUpdatesManage.name", "Manage updates"),
-    t("rights.instanceUpdatesManage.description", "Check for updates and change the update settings."),
+    t("rights.instanceUpdatesManage.description", "Look for new releases now."),
   ],
   "instance.updates.apply": () => [
     t("rights.instanceUpdatesApply.name", "Apply updates"),
-    t("rights.instanceUpdatesApply.description", "Install a new version of Kaeso."),
+    t("rights.instanceUpdatesApply.description", "Choose which releases install by themselves and when, or install one now."),
   ],
   "instance.users.view": () => [
     t("rights.instanceUsersView.name", "View users"),

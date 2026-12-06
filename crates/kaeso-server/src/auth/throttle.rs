@@ -82,6 +82,13 @@ pub const FEEDBACK_PER_INSTANCE: Throttle = Throttle {
     on_outage: Outage::Allow,
 };
 
+pub const APP_HANDOFFS_PER_USER: Throttle = Throttle {
+    name: "app_handoff_user",
+    limit: 10,
+    window: Duration::from_secs(15 * 60),
+    on_outage: Outage::Refuse,
+};
+
 pub const METHODS_PER_IP: Throttle = Throttle {
     name: "methods_ip",
     limit: 150,

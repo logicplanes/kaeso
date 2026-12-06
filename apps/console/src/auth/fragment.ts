@@ -7,15 +7,22 @@ function entryKey(): string {
   return state && typeof state === "object" && "__TSR_key" in state ? String(state.__TSR_key) : "";
 }
 
-export function takeFragment(name: string): string | null {
+export function takeFragments<Name extends string>(...names: Name[]): Record<Name, string | null> {
   const params = new URLSearchParams(window.location.hash.slice(1));
-  const value = params.get(name);
-  const key = `${entryKey()}${window.location.pathname}#${name}`;
-  if (value !== null) {
-    taken.set(key, value);
-    window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  const keyOf = (name: string) => `${entryKey()}${window.location.pathname}#${name}`;
+  let found = false;
+  for (const name of names) {
+    const value = params.get(name);
+    if (value === null) continue;
+    taken.set(keyOf(name), value);
+    found = true;
   }
-  return taken.get(key) ?? null;
+  if (found) window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
+  return Object.fromEntries(names.map((name) => [name, taken.get(keyOf(name)) ?? null])) as Record<Name, string | null>;
+}
+
+export function takeFragment(name: string): string | null {
+  return takeFragments(name)[name] ?? null;
 }
 
 export function forgetFragment(value: string | null | undefined): void {

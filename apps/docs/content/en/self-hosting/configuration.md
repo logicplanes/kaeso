@@ -200,13 +200,12 @@ The gateway fetches the European Central Bank's reference rates for [currencies]
 
 ### Updates
 
-`updates.channel` and `updates.mode` only seed a new install. After that, instance admins change them under **Instance** › **Updates** ([upgrades](upgrades.md)). `updates.check` is read on every check.
+`updates.channel` only seeds a new install. After that, instance admins change it under **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With the updater and `updates.check` on, new releases always install by themselves in the update window; with it off, the gateway talks to no release server and installs nothing by itself. The gateway skips `updates.mode` and `KAESO_UPDATES_MODE`, which earlier releases read, and logs a warning to remove them.
 
 | Variable<br>TOML key | Type | Default | What it does |
 | --- | --- | --- | --- |
 | `KAESO_UPDATES_CHECK`<br>`updates.check` | bool | `true` | Look for new Kaeso releases every 5 minutes. |
 | `KAESO_UPDATES_CHANNEL`<br>`updates.channel` | text | `stable` | The releases offered: `stable`, or `prerelease` for pre-releases too. |
-| `KAESO_UPDATES_MODE`<br>`updates.mode` | text | `manual` | How a new install takes updates through the updater: `manual`, where an instance admin starts each one, or `automatic`, in the update window. |
 | `KAESO_UPDATES_RELEASES_URL`<br>`updates.releases_url` | text | `https://update.kaeso.app/v1/releases.json` | Where the list of releases comes from: update.kaeso.app, or a mirror that answers like GitHub's releases API. |
 | `KAESO_UPDATES_INSTALLED_WITH`<br>`updates.installed_with` | text | `compose` | How Kaeso was installed: `compose`, with the installer or Docker Compose, or `helm`, which the [Helm chart](platforms/kubernetes.md) sets. The console's **Updates** page shows the commands for it. |
 | `KAESO_USAGE_REPORT`<br>`usage_report` | bool | — | The anonymous [usage report](usage-report.md), once a day after a release check. Unset, nothing is sent until an instance admin agrees in the console; `on` sends it without asking, for installs nobody signs in to; `off` never sends it and doesn't ask. With `updates.check` off, it isn't sent either. |
@@ -406,7 +405,7 @@ These settings only seed a new install. After that, instance admins change them 
 | `KAESO_INSTANCE_MAX_CONTENT_RETENTION_DAYS`<br>`instance.max_content_retention_days` | integer | `3650` | Longest content retention an organization may choose, at most 36500 days. |
 | `KAESO_INSTANCE_ORG_DELETION`<br>`instance.org_deletion` | bool | `true` | Whether organizations can be deleted. |
 | `KAESO_INSTANCE_ORG_DELETION_GRACE_DAYS`<br>`instance.org_deletion_grace_days` | integer | `7` | Days a deleted organization stays restorable and read-only before it is removed for good, 1 to 90. |
-| `KAESO_INSTANCE_TIMEZONE`<br>`instance.timezone` | text | `UTC` | The IANA time zone of a new install, such as `Europe/Berlin`: the console shows every time in it and automatic updates follow it. The setup page sets it to the first user's time zone; instance admins change it later in the instance settings. |
+| `KAESO_INSTANCE_TIMEZONE`<br>`instance.timezone` | text | `UTC` | The IANA time zone of a new install, such as `Europe/Berlin`: the console shows every time in it and the update window follows it. The setup page sets it to the first user's time zone; instance admins change it later in the instance settings. |
 
 In the console, instance admins can also allow account and organization creation for some email domains only.
 

@@ -1,11 +1,14 @@
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Select, SettingsGroup, SettingsRow, Section, icons, useTheme } from "@logicplanes/kaeso-ui";
+import { Select, SettingsGroup, SettingsRow, Section, Slider, icons, useTheme } from "@logicplanes/kaeso-ui";
+import { formatPercent } from "@logicplanes/kaeso-ui/format";
 import { UI_LOCALE_NAMES, UI_LOCALES } from "@logicplanes/kaeso-ui/i18n";
 import { api, data } from "~/api/client";
 import { useApiMutation } from "~/auth/mutation";
 import { sessionQuery, useSession } from "~/auth/session";
 import { resolve, t, type LocaleChoice } from "~/i18n";
 import { useChangeLocale } from "~/i18n/provider";
+import { chooseSidebar, chooseTransparency, useDesktopAppearance } from "~/shell/desktop";
 import { SettingsPage } from "~/shell/settings-page";
 
 type Theme = "system" | "light" | "dark";
@@ -24,6 +27,13 @@ export function AppearancePage() {
     },
   });
   const choice = choose.isPending && choose.variables ? choose.variables : session.locale;
+  const desktop = useDesktopAppearance();
+  const [dragging, setDragging] = useState<number | null>(null);
+  const sidebarLabels: Record<string, string> = {
+    translucent: t("account.sidebarTranslucent", "Translucent"),
+    glass: t("account.sidebarGlass", "Liquid Glass"),
+    solid: t("account.sidebarSolid", "Solid"),
+  };
   return (
     <SettingsPage
       title={t("account.appearance", "Appearance")}
@@ -66,6 +76,45 @@ export function AppearancePage() {
               />
             }
           />
+          {desktop && (
+            <SettingsRow
+              title={t("account.sidebar", "Sidebar")}
+              description={t("account.sidebarHint", "How the sidebar looks in the Kaeso app for Mac.")}
+              control={
+                <Select
+                  aria-label={t("account.sidebar", "Sidebar")}
+                  size="sm"
+                  value={desktop.sidebar}
+                  onValueChange={(v) => chooseSidebar(v)}
+                  options={desktop.styles.flatMap((s) => (sidebarLabels[s] ? [{ value: s, label: sidebarLabels[s] }] : []))}
+                />
+              }
+            />
+          )}
+          {desktop && (
+            <SettingsRow
+              title={t("account.transparency", "Transparency")}
+              description={t("account.transparencyHint", "How much of the desktop shows through the sidebar.")}
+              control={
+                <Slider
+                  aria-label={t("account.transparency", "Transparency")}
+                  className="w-200"
+                  min={0}
+                  max={100}
+                  step={5}
+                  disabled={desktop.sidebar === "solid"}
+                  value={dragging ?? Math.round(desktop.transparency * 100)}
+                  formatValue={(v) => formatPercent(v / 100, 0)}
+                  onValueChange={(v) => {
+                    const amount = [v].flat()[0] ?? 0;
+                    setDragging(amount);
+                    chooseTransparency(amount / 100);
+                  }}
+                  onValueCommitted={() => setDragging(null)}
+                />
+              }
+            />
+          )}
         </SettingsGroup>
       </Section>
     </SettingsPage>

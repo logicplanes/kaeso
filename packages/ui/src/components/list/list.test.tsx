@@ -12,6 +12,10 @@ import { Menu } from "../menu/menu.js";
 import { Button } from "../button/button.js";
 import { icons } from "../../icons/vocabulary.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
 
 const items = ["checkout-web", "checkout-worker", "ci-runner"].map((n) => ({ id: n, title: n }));
 
@@ -480,5 +484,18 @@ describe("List figures", () => {
     expect(screen.getByText("Updated to 40.4.3-rc.1")).not.toHaveClass("tabular");
     expect(screen.getByText("13 Oct")).toHaveClass("tabular");
     spy.mockRestore();
+  });
+});
+
+describe("a subtitle beside its title", () => {
+  it("steps aside once the meta and the date leave it too little room to read, instead of showing a sliver", () => {
+    const rows = [{ id: "budget", title: "Spend budget", subtitle: "Per month · All models", meta: <span>$10.74 of $90.00</span>, date: "Resets 1 Jan 2027" }];
+    render(<List aria-label="Limits" items={rows} />);
+    const subtitle = screen.getByText("Per month · All models");
+    // The room is a container 0px wide at rest that takes what the row leaves; under 4rem the words hide, as a table drops a column.
+    expect(subtitle.parentElement).toHaveClass("subtitle-room", "min-w-0", "flex-1", "basis-0");
+    expect(subtitle).toHaveClass("block", "subtitle-sliver:invisible");
+    expect(css).toMatch(/@custom-variant subtitle-sliver \(@container subtitle \(width < 4rem\)\);/);
+    expect(css).toMatch(/@utility subtitle-room \{\s*container: subtitle \/ inline-size;/);
   });
 });

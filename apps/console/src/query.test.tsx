@@ -23,6 +23,14 @@ describe("data that fails to load", () => {
     await waitFor(() => expect(requests("GET", "me/sessions")).toHaveLength(3));
   });
 
+  it("offers no Try again for a refusal that asking again won't change", async () => {
+    signedIn();
+    on("GET", "me/sessions", apiError(403, "permission_denied", "This demo is read-only; install Kaeso to change it."));
+    await renderApp("/settings/account/sessions");
+    expect((await notifications().findAllByText("This demo is read-only; install Kaeso to change it.")).length).toBeGreaterThan(0);
+    expect(notifications().queryByRole("button", { name: "Try again", hidden: true })).not.toBeInTheDocument();
+  });
+
   it("names the missing right and who can give it", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/playground/models", apiError(403, "permission_denied", "Forbidden.", { right: "playground.use" }));
