@@ -35,6 +35,86 @@
         }
       }
     },
+    "%lld matches" : {
+      "comment" : "Find bar status: how many times the text is on the page, while no match is chosen; Safari's find bar uses the same words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Treffer"
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld match"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld matches"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 个匹配项"
+          }
+        }
+      }
+    },
+    "%lld of %lld matches" : {
+      "comment" : "Find bar status: the chosen match and how many there are, as in “3 of 12 matches”; Safari's find bar uses the same words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld von %lld Treffer"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld of %#@matches@"
+          },
+          "substitutions" : {
+            "matches" : {
+              "argNum" : 2,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg match"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg matches"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld/%lld 个匹配项"
+          }
+        }
+      }
+    },
     "A secure connection to the install couldn’t be made." : {
       "comment" : "Explains a failed TLS connection.",
       "localizations" : {
@@ -1123,23 +1203,6 @@
         }
       }
     },
-    "No matches" : {
-      "comment" : "Find bar status when the text isn't on the page.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Treffer"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无匹配项"
-          }
-        }
-      }
-    },
     "No matching instances" : {
       "comment" : "Shown in the instance list when the search finds nothing.",
       "localizations" : {
@@ -1170,6 +1233,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此地址没有服务器响应。请检查地址或您网络的 DNS。"
+          }
+        }
+      }
+    },
+    "Not found" : {
+      "comment" : "Find bar status when the text isn't on the page; Safari's find bar uses the same words.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht gefunden"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到"
           }
         }
       }
@@ -1872,12 +1952,12 @@
       }
     },
     "The desktop app for Kaeso, the open-source AI gateway." : {
-      "comment" : "Credits in the About window.",
+      "comment" : "Credits in the About window. German holds „das Open-Source-AI-Gateway“ together with a no-break space and no-break hyphens, so its two lines part after the comma.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Desktop-App für Kaeso, das Open-Source-AI-Gateway."
+            "value" : "Die Desktop-App für Kaeso, das Open‑Source‑AI‑Gateway."
           }
         },
         "zh-Hans" : {

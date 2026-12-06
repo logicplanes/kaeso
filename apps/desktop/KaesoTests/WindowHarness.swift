@@ -31,17 +31,17 @@ final class WindowHarness {
         }
         appearance = AppearanceSettings(defaults: defaults, reduceTransparency: { false })
         appearance.sidebar = style
-        var html: (Instance) -> String = { _ in "" }
+        let source = PageSource()
         controller = MainWindowController(store: store, appearance: appearance, defaults: defaults) { instance, geometry, shell, defaults in
             WindowHarness.refuseNetwork(WKWebsiteDataStore(forIdentifier: instance.id))
             let page = InstancePage(instance: instance, geometry: geometry, appearance: shell, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults)
             page.announce = { _ in }
             WindowHarness.refuseNetwork(page.webView.configuration.websiteDataStore)
             page.webView.stopLoading()
-            page.webView.loadHTMLString(html(instance), baseURL: instance.url)
+            page.webView.loadHTMLString(source.html(instance), baseURL: instance.url)
             return page
         }
-        html = { [unowned self] in self.html($0) }
+        source.html = { [unowned self] in self.html($0) }
         controller.openURL = { [unowned self] in self.opened.append($0) }
         controller.pasteboard = pasteboard
         controller.findPasteboard = findPasteboard
@@ -115,6 +115,7 @@ final class WindowHarness {
         }
     }
 
+    @discardableResult
     func evaluate(_ script: String, in page: InstancePage? = nil) -> Any? {
         let page = page ?? controller.currentPage!
         var result: Any?
@@ -211,6 +212,7 @@ enum Keys {
         ";": 41, ",": 43, "/": 44, "?": 44, "n": 45, "m": 46, ".": 47, "\u{1B}": 53, up: 126, down: 125,
     ]
 
+    @MainActor
     static func event(_ characters: String, _ modifiers: NSEvent.ModifierFlags, window: NSWindow?) -> NSEvent {
         var flags = modifiers
         if characters == up || characters == down { flags.insert([.numericPad, .function]) }
@@ -220,6 +222,11 @@ enum Keys {
             isARepeat: false, keyCode: codes[characters] ?? 0
         )!
     }
+}
+
+@MainActor
+final class PageSource {
+    var html: (Instance) -> String = { _ in "" }
 }
 
 // Takes a control's action in place of its real target, to see which command a click sends.
@@ -248,7 +255,9 @@ final class AppCommands: NSObject {
 
 // The parts of the console's markup the app relies on, as @logicplanes/kaeso-ui renders them.
 enum FakeConsole {
-    static func html(title: String, theme: String = "light", console: Bool = true) -> String {
+    static let text = "<p>Requests, tokens and cost. Find me in the console, and find me here.</p>"
+
+    static func html(title: String, theme: String = "light", console: Bool = true, content: String = text) -> String {
         """
         <!doctype html>
         <html data-theme="\(theme)"><head><title>\(title)</title><style>
@@ -264,7 +273,7 @@ enum FakeConsole {
           [data-phone-bar] { display: block; position: fixed; top: 0; left: 0; right: 0; }
         }
         </style></head><body>
-        \(console ? frame : "<main><h1>Sign in</h1><p>Find me on the sign-in page</p></main>")
+        \(console ? frame(content) : "<main><h1>Sign in</h1><p>Find me on the sign-in page</p></main>")
         <script>
         window.seen = [];
         for (const type of ["mousemove", "mousedown", "mouseup"]) {
@@ -281,16 +290,18 @@ enum FakeConsole {
         """
     }
 
-    private static let frame = """
-    <div data-app-frame="screen">
-      <div class="sidebar-motion"><nav data-sidebar-root><div><button data-sidebar-collapse>Collapse</button></div><p>Overview</p></nav></div>
-      <main data-sidebar-follows>
-        <div data-phone-bar><div><button aria-haspopup="dialog">Menu</button></div></div>
-        <header><button data-sidebar-expand>Expand</button></header>
-        <p>Requests, tokens and cost. Find me in the console, and find me here.</p>
-      </main>
-    </div>
-    """
+    private static func frame(_ content: String) -> String {
+        """
+        <div data-app-frame="screen">
+          <div class="sidebar-motion"><nav data-sidebar-root><div><button data-sidebar-collapse>Collapse</button></div><p>Overview</p></nav></div>
+          <main data-sidebar-follows>
+            <div data-phone-bar><div><button aria-haspopup="dialog">Menu</button></div></div>
+            <header><button data-sidebar-expand>Expand</button></header>
+            \(content)
+          </main>
+        </div>
+        """
+    }
 }
 
 extension NSView {

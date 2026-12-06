@@ -104,12 +104,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     static var aboutCredits: NSAttributedString {
+        aboutCredits(String(localized: "The desktop app for Kaeso, the open-source AI gateway."))
+    }
+
+    static func aboutCredits(_ text: String) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         // The centered credits wrap in the narrow About window; without pushing a word down, the last line held one word alone.
         paragraph.lineBreakStrategy = .pushOut
         return NSAttributedString(
-            string: String(localized: "The desktop app for Kaeso, the open-source AI gateway."),
+            string: text,
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor, .paragraphStyle: paragraph]
         )
     }

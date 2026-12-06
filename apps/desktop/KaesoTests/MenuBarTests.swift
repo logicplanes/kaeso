@@ -94,10 +94,49 @@ final class MenuBarTests: XCTestCase {
     }
 
     func testAboutCentersItsCreditsWithoutAWordAloneOnTheLastLine() throws {
+        let key = "The desktop app for Kaeso, the open-source AI gateway."
         let credits = AppDelegate.aboutCredits
-        XCTAssertEqual(credits.string, "The desktop app for Kaeso, the open-source AI gateway.")
+        XCTAssertEqual(credits.string, key)
         let paragraph = try XCTUnwrap(credits.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)
         XCTAssertEqual(paragraph.alignment, .center)
         XCTAssertTrue(paragraph.lineBreakStrategy.contains(.pushOut))
+
+        let bundle = Bundle(for: AppDelegate.self)
+        for language in ["en", "de", "zh-Hans"] {
+            let lproj = try XCTUnwrap(bundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)) ?? (language == "en" ? bundle : nil))
+            let text = lproj.localizedString(forKey: key, value: nil, table: "Localizable")
+            // The About window's credits are about 260 points wide; the widths around it allow for other fonts and sizes.
+            for width in stride(from: 240, through: 300, by: 10) {
+                let lines = Self.lines(of: AppDelegate.aboutCredits(text), width: CGFloat(width))
+                let shown = "\(language) at \(width): \(lines)"
+                for line in lines.dropLast() {
+                    XCTAssertFalse(line.trimmingCharacters(in: .whitespaces).hasSuffix("-"), "a compound split at its hyphen, \(shown)")
+                }
+                if lines.count > 1, let last = lines.last {
+                    let words = last.split { $0.isWhitespace }
+                    XCTAssertTrue(words.count > 1 || language == "zh-Hans" && last.count > 4, "a word alone on the last line, \(shown)")
+                }
+            }
+        }
+        let german = Bundle(path: try XCTUnwrap(bundle.path(forResource: "de", ofType: "lproj")))?.localizedString(forKey: key, value: nil, table: "Localizable")
+        XCTAssertEqual(Self.lines(of: AppDelegate.aboutCredits(german ?? ""), width: 260), ["Die Desktop-App für Kaeso, ", "das\u{00A0}Open\u{2011}Source\u{2011}AI\u{2011}Gateway."])
+    }
+
+    private static func lines(of text: NSAttributedString, width: CGFloat) -> [String] {
+        let storage = NSTextStorage(attributedString: text)
+        let layout = NSLayoutManager()
+        storage.addLayoutManager(layout)
+        let container = NSTextContainer(size: NSSize(width: width, height: 1000))
+        container.lineFragmentPadding = 0
+        layout.addTextContainer(container)
+        var lines: [String] = []
+        var glyph = 0
+        while glyph < layout.numberOfGlyphs {
+            var range = NSRange()
+            layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: &range)
+            lines.append((text.string as NSString).substring(with: layout.characterRange(forGlyphRange: range, actualGlyphRange: nil)))
+            glyph = NSMaxRange(range)
+        }
+        return lines
     }
 }

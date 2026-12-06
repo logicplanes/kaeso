@@ -2,9 +2,10 @@ import AppKit
 
 @MainActor
 final class FindBar: NSView, NSSearchFieldDelegate {
-    static let size = NSSize(width: 340, height: 40)
+    static let size = NSSize(width: 360, height: 40)
 
     var onFind: (_ text: String, _ backwards: Bool) -> Void = { _, _ in }
+    var onRecount: () -> Void = {}
     var onClose: () -> Void = {}
     let field = NSSearchField()
     private let status = NSTextField(labelWithString: "")
@@ -28,9 +29,10 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         field.delegate = self
         field.target = self
         field.action = #selector(search(_:))
-        status.font = .systemFont(ofSize: 11)
+        status.font = .monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         status.textColor = .secondaryLabelColor
         status.setContentCompressionResistancePriority(.required, for: .horizontal)
+        status.isHidden = true
 
         let row = NSStackView(views: [field, status, previous, next, done])
         row.orientation = .horizontal
@@ -108,8 +110,10 @@ final class FindBar: NSView, NSSearchFieldDelegate {
     var isShown: Bool { !isHidden }
     var text: String { field.stringValue }
 
+    // As in Safari, showing the bar again on the text it holds keeps the current match and only counts again.
     func show(with text: String? = nil, searching: Bool = true) {
-        if let text, !text.isEmpty { field.stringValue = text }
+        let changed = text.map { !$0.isEmpty && $0 != field.stringValue } ?? false
+        if changed, let text { field.stringValue = text }
         let appearing = isHidden
         isHidden = false
         if appearing && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
@@ -121,16 +125,19 @@ final class FindBar: NSView, NSSearchFieldDelegate {
         }
         window?.makeFirstResponder(field)
         field.currentEditor()?.selectAll(nil)
-        if searching, !field.stringValue.isEmpty { onFind(field.stringValue, false) }
+        guard searching, !field.stringValue.isEmpty else { return }
+        if changed { onFind(field.stringValue, false) } else { onRecount() }
     }
 
-    func found(_ matched: Bool) {
-        status.stringValue = matched || field.stringValue.isEmpty ? "" : String(localized: "No matches")
+    var summary: String { status.isHidden ? "" : status.stringValue }
+
+    func report(_ matches: FindMatches?) {
+        status.stringValue = field.stringValue.isEmpty ? "" : matches?.summary ?? ""
         status.isHidden = status.stringValue.isEmpty
     }
 
     @objc func search(_ sender: Any?) {
-        if field.stringValue.isEmpty { return found(true) }
+        if field.stringValue.isEmpty { return report(nil) }
         onFind(field.stringValue, false)
     }
 
@@ -146,7 +153,7 @@ final class FindBar: NSView, NSSearchFieldDelegate {
 
     @objc func close(_ sender: Any?) {
         isHidden = true
-        found(true)
+        report(nil)
         onClose()
     }
 

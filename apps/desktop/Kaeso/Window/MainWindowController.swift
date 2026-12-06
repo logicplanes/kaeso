@@ -31,6 +31,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let controls = TitlebarControlStack()
     private let address = AddressLabel()
     private let findBar = FindBar()
+    private var findGeneration = 0
+    private var findWatch = 0
+    private weak var findWatched: InstancePage?
     private lazy var sidebarButton = TitlebarButton(symbol: "sidebar.left", label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
     private lazy var backButton = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = TitlebarButton(symbol: "chevron.right", label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
@@ -167,8 +170,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         ])
 
         findBar.onFind = { [weak self] text, backwards in self?.find(text, backwards: backwards) }
-        findBar.onClose = { [weak self] in
+        findBar.onRecount = { [weak self] in
             guard let self, let page = self.currentPage else { return }
+            self.recountMatches()
+            self.watchForFind(in: page)
+        }
+        findBar.onClose = { [weak self] in
+            guard let self else { return }
+            self.stopWatchingForFind()
+            guard let page = self.currentPage else { return }
             self.window?.makeFirstResponder(page.webView)
         }
         backButton.historyMenu = { [weak self] in self?.historyMenu(back: true) }
@@ -593,6 +603,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         sync(page)
         guard page === currentPage else { return }
         if page.problem != nil, findBar.isShown { findBar.close(nil) }
+        if findBar.isShown, !page.webView.isLoading {
+            recountMatches()
+            watchForFind(in: page, again: true)
+        }
         refresh()
         loadingChanged()
     }
@@ -648,9 +662,49 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         configuration.backwards = backwards
         configuration.caseSensitive = false
         configuration.wraps = true
+        findGeneration += 1
+        let generation = findGeneration
         page.webView.find(text, configuration: configuration) { [weak self] result in
-            self?.findBar.found(result.matchFound)
+            guard let self, generation == self.findGeneration else { return }
+            guard result.matchFound else { return self.findBar.report(FindMatches(total: 0)) }
+            PageFind.count(text, in: page.webView) { [weak self] matches in
+                guard let self, generation == self.findGeneration, self.currentPage === page else { return }
+                // WebKit found a match, so a count of none means the page couldn't be read; no count is better than a wrong one.
+                self.findBar.report(matches?.total == 0 ? nil : matches)
+            }
         }
+        watchForFind(in: page)
+    }
+
+    private func recountMatches() {
+        guard findBar.isShown, let page = currentPage, !findBar.text.isEmpty else { return }
+        let generation = findGeneration
+        PageFind.count(findBar.text, in: page.webView) { [weak self] matches in
+            guard let self, generation == self.findGeneration, self.currentPage === page, self.findBar.isShown else { return }
+            self.findBar.report(matches)
+        }
+    }
+
+    // While the bar is open the count follows the page: its text changing, or another page loading in its place.
+    private func watchForFind(in page: InstancePage, again: Bool = false) {
+        guard findBar.isShown, again || findWatched !== page else { return }
+        findWatch += 1
+        let watch = findWatch
+        findWatched = page
+        PageFind.watch(page.webView) { [weak self, weak page] changed in
+            guard let self, watch == self.findWatch else { return }
+            self.findWatched = nil
+            guard changed, let page, page === self.currentPage else { return }
+            self.recountMatches()
+            self.watchForFind(in: page)
+        }
+    }
+
+    private func stopWatchingForFind() {
+        findGeneration += 1
+        findWatch += 1
+        if let page = findWatched { PageFind.stopWatching(page.webView) }
+        findWatched = nil
     }
 
     @objc func toggleSidebar(_ sender: Any?) { currentPage?.toggleSidebar() }

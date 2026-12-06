@@ -73,6 +73,7 @@ final class LocalizationTests: XCTestCase {
             "Switch Instance…": ("Instanz wechseln …", "切换实例…"),
             "Quit Kaeso": ("Kaeso beenden", "退出 Kaeso"),
             "OK": ("OK", "好"),
+            "Not found": ("Nicht gefunden", "未找到"),
         ]
         for (key, (de, zh)) in expected {
             XCTAssertEqual(german[key], de, key)
@@ -123,6 +124,10 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(String(format: try XCTUnwrap(chinese["Add %@"]), "kaeso.example.com"), "添加 kaeso.example.com")
         XCTAssertEqual(String(format: try XCTUnwrap(german["Remove “%@”?"]), "Production"), "„Production“ entfernen?")
         XCTAssertEqual(String(format: try XCTUnwrap(chinese["Remove “%@”?"]), "Production"), "要移除“Production”吗？")
+        XCTAssertEqual(String(format: try XCTUnwrap(german["%lld of %lld matches"]), 3, 12), "3 von 12 Treffer")
+        XCTAssertEqual(String(format: try XCTUnwrap(chinese["%lld of %lld matches"]), 3, 12), "3/12 个匹配项")
+        XCTAssertEqual(String(format: try XCTUnwrap(german["%lld matches"]), 12), "12 Treffer")
+        XCTAssertEqual(String(format: try XCTUnwrap(chinese["%lld matches"]), 12), "12 个匹配项")
     }
 
     func testTheInfoPlistIsTranslated() throws {
