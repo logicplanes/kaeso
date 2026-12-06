@@ -92,6 +92,7 @@ services:
       KAESO_MCP_SERVERS_ALLOWED_NETWORKS: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
       KAESO_LOGS_FLUSH_INTERVAL: 500ms
       KAESO_USAGE_REPORT: "off"
+      KAESO_FEEDBACK: "false"
       KAESO_UPDATES_RELEASES_URL: http://releases:8080/repos/logicplanes/kaeso/releases
       KAESO_UPDATER_URL: http://releases:8080/updater/
       KAESO_UPDATER_TOKEN: development-updater-token-not-a-secret
@@ -149,6 +150,8 @@ services:
       KAESO_VALKEY_KEY_PREFIX: "sso:"
       KAESO_AUTH_PASSWORD: "false"
       KAESO_AUTH_MAGIC_LINK: "false"
+      # It shares the mock releases with the gateway the console's updates suite drives.
+      KAESO_UPDATES_CHECK: "false"
     ports:
       - 127.0.0.1:${KAESO_SSO_GATEWAY_PORT:-18081}:8080
     volumes:
