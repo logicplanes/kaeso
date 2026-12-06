@@ -24,5 +24,6 @@ order: 5
 - [Platform API](platform-api.md)：查阅管理实例所需的身份验证、约定、错误和路由。
 - [用 Platform API 实现自动化](automation.md)：通过脚本设置项目、模型和应用的密钥。
 - [MCP 服务器](mcp.md)：连接编程智能体，决定它们能做什么，并查阅其工具和登录方式。
+- [MCP 协议、令牌和策略](mcp-protocol.md)：查阅 MCP 服务器的协议、错误、令牌和 OAuth 端点，以及限制智能体的策略。
 - [MCP 门户 API](mcp-portal.md)：通过 MCP 调用项目的工具，并查阅门户的登录方式、版本和错误。
 - [SCIM 预配](scim.md)：让身份提供方通过 SCIM 2.0 添加和移除成员。

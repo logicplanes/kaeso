@@ -1,7 +1,7 @@
 ---
 title: Bilder-API
 description: Bilder über Kaeso mit der Images API von OpenAI erzeugen und bearbeiten, bei jedem Anbieter, der Bilder macht.
-order: 2
+order: 5
 ---
 
 Apps erzeugen und bearbeiten Bilder über Kaeso mit der Images API von OpenAI und den offiziellen SDKs von OpenAI. Kaeso sendet jede Anfrage in der eigenen Form des Anbieters an das Modell, und die Antwort kommt in der Form von OpenAI zurück.

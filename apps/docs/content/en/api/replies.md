@@ -1,7 +1,7 @@
 ---
 title: Costs, headers and feedback
 description: What Kaeso adds to every reply, its cost and its headers, and how apps score a reply afterwards.
-order: 1
+order: 2
 ---
 
 Besides the model's answer, every reply carries what Kaeso adds: what it cost, where it went and how it was handled. Apps can score a reply afterwards with a feedback score.

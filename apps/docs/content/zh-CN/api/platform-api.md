@@ -1,7 +1,7 @@
 ---
 title: Platform API
 description: 通过 HTTP 管理实例时如何进行身份验证、翻页、处理错误以及查找路由。
-order: 8
+order: 14
 ---
 
 Platform API 管理控制台显示的一切：组织、项目、成员、密钥、服务商密钥、模型、限额、用量和日志。它位于您实例域名下的 `/platform/v1`，控制台只使用这个 API。
@@ -191,7 +191,7 @@ docker compose exec gateway kaeso-gateway openapi > openapi.json
 - `orgs/{org}/*`：组织及其头像、成员、邀请、角色和权限，以及项目。还有 Kaeso 调用的服务商、服务商密钥、自定义服务商（`custom-providers`）、MCP 服务器及其工具（`mcp-servers`）、项目能否使用响应缓存（`response-cache`）、安全设置及允许的网络（`security/allowed-networks`）、SCIM 预配（`scim`）、组织限额及其预览（`limits`、`limits/preview`）和它们可以统计的模型（`limits/models`）、防护规则（`guardrails`）、共享链接（`shared-links`）、项目能否在服务商处保存响应（`stored-responses`）、调用即将停用模型的项目（`deprecations`）、平台密钥及其允许的网络、Webhook 及其投递（`webhooks`）、日志设置和存储、用量及其时间线（`usage/timeline`）和首末日期（`usage/span`）、审计日志、所有权转让、删除和恢复。
 - `orgs/{org}/projects/{project}/*`：项目及其头像、成员及其模型访问范围、服务账号、密钥及其模型、限额和允许的网络、项目允许的网络（`allowed-networks`），以及密钥策略。还有目录、模型系列（`lines`）和别名、即将停用的模型（`deprecations`、`model-lifecycle`）、限额及其预览（`limits/preview`）、响应缓存、其请求经过的防护规则、在服务商处保存的响应（`stored-responses`）、回复中的费用（`usage-cost`）、项目使用的 MCP 服务器及其工具（`tools`）和谁可以调用哪个工具（`tool-access`）、连接到其门户的客户端（`portal-grants`）、提示词库（`prompts`）及每个提示词的版本、标签和用量、数据集及其条目（`datasets`）、上传、导出和从请求日志复制、评估（`evals`）及其估算、结果、取消和 CSV 导出、内容日志、请求日志及其最常见的失败（`logs/errors`）、编程工具的会话（`logs/sessions`）和以服务器发送事件形式提供的正在运行的请求（`logs/running`）、请求的反馈评分（`logs/{log}/feedback`）、工具调用（`logs/tool-calls`）和导出、带 `usage/timeline` 和 `usage/span` 的用量、审计日志和[试验场](#试验场)。
 - `instance/*`：供实例管理员使用：用户和发往本安装的邀请（`users/invites`）、组织、实例设置和可通过其单点登录管理实例的组织（`instance/settings/admin-sso`）、智能体策略、系统健康状况、存储和模型数据及按需同步（`kpmr/sync`）、更新，以及实例审计日志。
-- `orgs/{org}/agents`、`orgs/{org}/security/agents`、`me/agents/*`、`me/agent-requests/*`：智能体、其权限和智能体策略，带有 `agents` 标签（[路由](mcp.md#platform-api-路由)）。
+- `orgs/{org}/agents`、`orgs/{org}/security/agents`、`me/agents/*`、`me/agent-requests/*`：智能体、其权限和智能体策略，带有 `agents` 标签（[路由](mcp-protocol.md#platform-api-路由)）。
 
 `instance/*` 下的大多数路由在 `openapi.json` 中指定了一项 `instance.*` 权限。实例管理员的会话拥有其中每一项，实例管理员的智能体则需要逐项获得（[实例权限](../concepts/rights.md#实例权限)）。将某人设为实例管理员、`instance/settings/admin-sso`、设置智能体策略，以及立即删除用户或组织，都只能通过会话进行。同样，智能体可以使用的 `me/*` 路由指定了一项 `account.*` 权限，会话则不需要（[账户权限](../concepts/rights.md#账户权限)）。
 

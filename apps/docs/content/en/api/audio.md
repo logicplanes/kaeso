@@ -1,7 +1,7 @@
 ---
 title: Audio API
 description: Make speech and transcribe or translate audio through Kaeso with OpenAI's audio API, on every provider that offers it.
-order: 3
+order: 6
 ---
 
 Apps make speech and transcribe audio through Kaeso with OpenAI's audio API and the official OpenAI SDKs. Kaeso sends each request to the model's provider in that provider's own form, and the reply comes back in OpenAI's: the audio itself, `speech.audio.*` events, or a transcript in the form the app asked for.

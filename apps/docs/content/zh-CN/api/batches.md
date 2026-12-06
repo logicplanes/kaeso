@@ -1,7 +1,7 @@
 ---
 title: 批处理 API
 description: 使用 OpenAI 的 Batch 和 Files API，以更低价格运行大量请求，同时遵守您的密钥和限额。
-order: 5
+order: 8
 ---
 
 批处理会在服务商处于 24 小时内运行发给同一模型的大量请求，价格低于实时请求。Kaeso 提供 OpenAI 的 Batch 和 Files API，因此 OpenAI SDK 的批处理流程无需改动即可使用：上传请求文件、创建批处理、查询其状态，然后下载结果（见 [Batch API](https://developers.openai.com/api/docs/guides/batch)）。Anthropic 的批处理格式见[消息批处理 API](message-batches.md)。

@@ -1,7 +1,7 @@
 ---
 title: 音频 API
 description: 通过 Kaeso 使用 OpenAI 的音频 API 生成语音、转写或翻译音频，适用于所有提供该功能的服务商。
-order: 3
+order: 6
 ---
 
 应用通过 Kaeso，使用 OpenAI 的音频 API 和 OpenAI 官方 SDK 生成语音和转写音频。Kaeso 按模型所属服务商自己的形式发送每个请求，回复以 OpenAI 的形式返回：音频本身、`speech.audio.*` 事件，或应用所要求形式的转写稿。

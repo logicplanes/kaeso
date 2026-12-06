@@ -1,7 +1,7 @@
 ---
 title: Message Batches API
 description: Run many Messages requests at half price with Anthropic's Message Batches API, within your keys and limits.
-order: 5
+order: 9
 ---
 
 A Message Batch runs many Messages requests to one Claude model within 24 hours, at half the live price. Kaeso serves Anthropic's Message Batches API, so the Anthropic SDK's batch flow works unchanged: create a batch, ask how it stands, and read its results ([batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing)). For OpenAI's batch format, see the [Batches API](batches.md).

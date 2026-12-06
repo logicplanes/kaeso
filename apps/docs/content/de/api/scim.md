@@ -1,7 +1,7 @@
 ---
 title: SCIM-Bereitstellung
 description: Lassen Sie Ihren Identitätsanbieter Mitglieder über SCIM 2.0 hinzufügen und entfernen, mit archivierten Schlüsseln, wenn sie gehen.
-order: 13
+order: 19
 ---
 
 Eine Organisation mit Single Sign-on kann ihren Identitätsanbieter Mitglieder über SCIM 2.0 hinzufügen und entfernen lassen ([RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644), Schemas in [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643)). Verlässt jemand das Unternehmen und deaktiviert der Anbieter ihn, entfernt Kaeso ihn aus der Organisation und ihren Projekten und archiviert dort seine API-Schlüssel, ohne dass jemand die Konsole öffnet.

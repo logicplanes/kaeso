@@ -1,7 +1,7 @@
 ---
 title: SCIM 预配
 description: 让身份提供方通过 SCIM 2.0 添加和移除成员，成员离开时其密钥会被归档。
-order: 13
+order: 19
 ---
 
 启用单点登录的组织可以让其身份提供方通过 SCIM 2.0 添加和移除成员（见 [RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644)，架构见 [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643)）。当有人离开公司、身份提供方停用其账户时，Kaeso 会把此人从组织及其项目中移除，并归档其在该组织中的 API 密钥，无需任何人打开控制台。
