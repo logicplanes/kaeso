@@ -10,7 +10,7 @@ A small release goes out every week that `dev` has changes for people who use or
 
 ## Versions
 
-Versions follow [semantic versioning](https://semver.org). A release that needs a manual step from people who run Kaeso, such as a migration that can't run by itself, is a major one. A pre-release adds a suffix, such as `0.2.0-rc.1`. The Git tag is `v` and the version, such as `v0.2.0`.
+Versions follow [semantic versioning](https://semver.org). A release that needs a manual step from people who run Kaeso, such as a migration that can't run by itself, is a major one. A pre-release adds `-rc.` and its number, such as `0.2.0-rc.1`. The [app for Mac](#the-app-for-mac) counts its builds from the version, so **Validate** refuses another suffix, a minor or patch version above 99 and a release candidate above 98. The Git tag is `v` and the version, such as `v0.2.0`.
 
 The gateway and the console of one release belong together. The release's `compose.yaml` pins both images to that version and the digests the release built, and the console expects exactly the Platform API of its gateway.
 
@@ -169,7 +169,7 @@ The command prints the two public key lines for `release-keys.txt`. Add them in 
 
 The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml`. **App for Mac on the release** attaches both to the GitHub release, with build provenance for the disk image.
 
-Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update.
+Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update. A stable release starts with the `appcast.xml` of the release before it, which **App for Mac on the release** replaces with its own, so installed apps always find their feed, even while the app is being notarized or when a release ships without it.
 
 The job runs in the `release-macos` environment. While a secret or the variable below is missing, it only names them in its summary, and the release goes out without the app.
 

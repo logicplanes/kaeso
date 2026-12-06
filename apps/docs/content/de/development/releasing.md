@@ -10,7 +10,7 @@ Jede Woche, in der `dev` Änderungen für Nutzer und Betreiber von Kaeso hat und
 
 ## Versionen
 
-Versionen folgen [Semantic Versioning](https://semver.org). Ein Release, das von Betreibern einen Schritt von Hand verlangt, etwa eine Migration, die nicht von selbst laufen kann, ist ein Major-Release. Eine Vorabversion hängt ein Suffix an, etwa `0.2.0-rc.1`. Der Git-Tag ist `v` plus Version, etwa `v0.2.0`.
+Versionen folgen [Semantic Versioning](https://semver.org). Ein Release, das von Betreibern einen Schritt von Hand verlangt, etwa eine Migration, die nicht von selbst laufen kann, ist ein Major-Release. Eine Vorabversion hängt `-rc.` und ihre Nummer an, etwa `0.2.0-rc.1`. Die [App für den Mac](#die-app-für-den-mac) zählt ihre Builds aus der Version, daher lehnt **Validate** ein anderes Suffix, eine Minor- oder Patch-Version über 99 und einen Release Candidate über 98 ab. Der Git-Tag ist `v` plus Version, etwa `v0.2.0`.
 
 Gateway und Konsole eines Releases gehören zusammen. Die `compose.yaml` des Releases legt beide Images auf diese Version und die Digests fest, die das Release gebaut hat, und die Konsole erwartet genau die Platform API ihres Gateways.
 
@@ -169,7 +169,7 @@ Der Befehl gibt die beiden Zeilen der öffentlichen Schlüssel für `release-key
 
 Der Job **App for Mac** des Release-Workflows baut die [Kaeso-App für den Mac](../console/desktop-app.md) aus dem Tag auf einem macOS-Runner, mit `apps/desktop/scripts/package.sh`. Er signiert die App mit einer Developer ID und der gehärteten Laufzeitumgebung, lässt sie von Apple notarisieren und heftet das Ticket an die App und an `Kaeso-X.Y.Z.dmg`. Bei einem stabilen Release signiert `apps/desktop/scripts/appcast.sh` danach das Disk-Image für Sparkle, den Updater der App, und schreibt `appcast.xml`. **App for Mac on the release** hängt beides an das GitHub-Release an, mit Build-Provenienz für das Disk-Image.
 
-Installierte Apps lesen `appcast.xml` aus dem neuesten Release, und das ist nie eine Vorabversion. Eine Vorabversion bekommt ihr Disk-Image ohne `appcast.xml`, daher bietet keine App sie als Update an.
+Installierte Apps lesen `appcast.xml` aus dem neuesten Release, und das ist nie eine Vorabversion. Eine Vorabversion bekommt ihr Disk-Image ohne `appcast.xml`, daher bietet keine App sie als Update an. Ein stabiles Release beginnt mit der `appcast.xml` des Releases davor, die **App for Mac on the release** durch die eigene ersetzt. So finden installierte Apps immer ihren Feed, auch während die App notarisiert wird oder wenn ein Release ohne sie erscheint.
 
 Der Job läuft in der Umgebung `release-macos`. Solange ein Secret oder die Variable unten fehlt, nennt er sie nur in seiner Zusammenfassung, und das Release erscheint ohne die App.
 

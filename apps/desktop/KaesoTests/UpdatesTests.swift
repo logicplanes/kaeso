@@ -27,6 +27,10 @@ final class UpdatesTests: XCTestCase {
         XCTAssertNil(app.object(forInfoDictionaryKey: "SUEnableDownloaderService"), "the app may connect out, so Sparkle needs no downloader service")
     }
 
+    func testSparkleChecksTheSignatureBeforeItOpensTheDiskImage() {
+        XCTAssertEqual(app.object(forInfoDictionaryKey: "SUVerifyUpdateBeforeExtraction") as? Bool, true)
+    }
+
     func testAReleaseBuildWithItsKeyStartsTheUpdater() throws {
         let info: [String: Any] = ["SUPublicEDKey": " \(key)\n", "SUFeedURL": feed]
         XCTAssertEqual(UpdateFeed(info: info), UpdateFeed(info: ["SUPublicEDKey": key, "SUFeedURL": feed]))
@@ -43,6 +47,15 @@ final class UpdatesTests: XCTestCase {
         }
         XCTAssertNil(UpdateFeed(info: ["SUPublicEDKey": key]))
         XCTAssertNil(Updates(info: ["SUPublicEDKey": "", "SUFeedURL": feed], startingUpdater: false).controller)
+    }
+
+    func testOnlyAFeedOnThisMacMayUsePlainHTTP() {
+        for local in ["http://127.0.0.1:8000/appcast.xml", "http://127.8.9.10/appcast.xml", "http://localhost:8000/appcast.xml", "HTTP://LOCALHOST/appcast.xml", "http://[::1]:8000/appcast.xml"] {
+            XCTAssertEqual(UpdateFeed(info: ["SUPublicEDKey": key, "SUFeedURL": local])?.url.absoluteString, local)
+        }
+        for remote in ["http://192.168.1.20:8000/appcast.xml", "http://kaeso.example.com/appcast.xml", "http://127.0.0.1.example.com/appcast.xml", "http://localhost.example.com/appcast.xml", "http://127.1/appcast.xml", "http://127.0.0.256/appcast.xml", "http://[::ffff:127.0.0.1]/appcast.xml", "ftp://127.0.0.1/appcast.xml", "file:///tmp/appcast.xml"] {
+            XCTAssertNil(UpdateFeed(info: ["SUPublicEDKey": key, "SUFeedURL": remote]), remote)
+        }
     }
 
     func testWithoutTheUpdaterTheAppMenuHasNoUpdateItem() throws {

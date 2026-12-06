@@ -10,6 +10,7 @@ Builds Kaeso.app for release, signs it with the hardened runtime and packs it in
 KAESO_VERSION             The version, read from the root package.json when unset
 KAESO_BUILD               The build number Sparkle compares, taken from the version when unset (build-number.sh)
 KAESO_SPARKLE_PUBLIC_KEY  The updater's public key; without it the app never checks for updates
+KAESO_SPARKLE_FEED_URL    Another feed for a test build signed ad hoc, such as http://127.0.0.1:8000/appcast.xml
 SIGN_IDENTITY             The Developer ID Application identity, or - (the default) to sign ad hoc
 SIGN_KEYCHAIN             The keychain that holds the identity
 NOTARY_KEY                The App Store Connect API key (.p8) that notarizes and staples the app and the disk image
@@ -35,6 +36,7 @@ desktop="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 root="$(cd "$desktop/../.." && pwd)"
 version="${KAESO_VERSION:-$(plutil -extract version raw -o - "$root/package.json")}"
 public_key="${KAESO_SPARKLE_PUBLIC_KEY:-}"
+feed="${KAESO_SPARKLE_FEED_URL:-}"
 identity="${SIGN_IDENTITY:--}"
 out="${OUT:-$desktop/build/release}"
 python="${PYTHON:-python3}"
@@ -44,6 +46,8 @@ dmg="$out/Kaeso-$version.dmg"
 build="${KAESO_BUILD:-}"
 [[ -n "$build" ]] || build="$("$desktop/scripts/build-number.sh" "$version")"
 [[ "$build" =~ ^[1-9][0-9]*$ ]] || fail "KAESO_BUILD must be a whole number, not $build."
+[[ -z "$public_key" || "$(printf '%s' "$public_key" | base64 -D 2>/dev/null | wc -c)" -eq 32 ]] || fail "KAESO_SPARKLE_PUBLIC_KEY isn't an Ed25519 public key like the one generate_keys -p prints."
+[[ -z "$feed" || "$identity" == "-" ]] || fail "KAESO_SPARKLE_FEED_URL is for test builds signed ad hoc; a Developer ID build reads the latest release's feed."
 notarize=false
 if [[ -n "${NOTARY_KEY:-}${NOTARY_KEY_ID:-}${NOTARY_ISSUER:-}" ]]; then
   [[ -n "${NOTARY_KEY:-}" && -n "${NOTARY_KEY_ID:-}" && -n "${NOTARY_ISSUER:-}" ]] || fail "Notarizing needs NOTARY_KEY, NOTARY_KEY_ID and NOTARY_ISSUER together."
@@ -61,6 +65,7 @@ echo "Building Kaeso $version ($build)"
 (cd "$desktop" && "${XCODEGEN:-xcodegen}" generate --quiet)
 overrides=()
 if [[ -n "${BUNDLE_ID:-}" ]]; then overrides+=("PRODUCT_BUNDLE_IDENTIFIER=$BUNDLE_ID"); fi
+if [[ -n "$feed" ]]; then overrides+=("KAESO_SPARKLE_FEED_URL=$feed"); fi
 # Xcode signs ad hoc here and the steps below sign everything again, inside out, as Sparkle's helpers need. Packages
 # resolve without the keychain, whose lookup for github.com can wait on a password prompt that nobody answers.
 xcodebuild build \
@@ -86,6 +91,7 @@ bundle_id="$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$info")"
 [[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$info")" == "$version" ]] || fail "The app doesn't state version $version."
 [[ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$info")" == "$build" ]] || fail "The app doesn't state build $build."
 [[ "$(/usr/libexec/PlistBuddy -c "Print :SUPublicEDKey" "$info")" == "$public_key" ]] || fail "The app doesn't hold the updater's public key it was given."
+[[ -z "$feed" || "$(/usr/libexec/PlistBuddy -c "Print :SUFeedURL" "$info")" == "$feed" ]] || fail "The app doesn't read the feed it was given."
 
 echo "Signing with ${identity/#-/an ad hoc signature}"
 sign_flags=()

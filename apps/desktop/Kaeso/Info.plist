@@ -55,5 +55,7 @@
 	<string>$(KAESO_SPARKLE_FEED_URL)</string>
 	<key>SUPublicEDKey</key>
 	<string>$(KAESO_SPARKLE_PUBLIC_KEY)</string>
+	<key>SUVerifyUpdateBeforeExtraction</key>
+	<true/>
 </dict>
 </plist>

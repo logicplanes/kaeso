@@ -10,7 +10,7 @@ Kaeso 作为一个整体发布。网关、控制台、KPP 的 crate 和 UI 库�
 
 ## 版本号
 
-版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。需要运行 Kaeso 的人手动操作的版本（例如无法自动运行的迁移）是主版本。预发布版本会加上后缀，例如 `0.2.0-rc.1`。Git 标签是 `v` 加版本号，例如 `v0.2.0`。
+版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。需要运行 Kaeso 的人手动操作的版本（例如无法自动运行的迁移）是主版本。预发布版本会加上 `-rc.` 和编号，例如 `0.2.0-rc.1`。[Mac 版应用](#mac-版应用)根据版本号计算构建号，因此 **Validate** 会拒绝其他后缀、大于 99 的次版本号或修订号，以及大于 98 的候选版本号。Git 标签是 `v` 加版本号，例如 `v0.2.0`。
 
 同一版本的网关和控制台是配套的。该版本的 `compose.yaml` 把两个镜像固定在这个版本以及该版本构建出的摘要，控制台也只认它所属网关的 Platform API。
 
@@ -169,7 +169,7 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 
 Release 工作流的 **App for Mac** 任务在 macOS 运行器上用 `apps/desktop/scripts/package.sh` 从标签构建 [Mac 版 Kaeso 应用](../console/desktop-app.md)。它用 Developer ID 和强化运行时为应用签名，交由 Apple 公证，并把公证票据附加到应用和 `Kaeso-X.Y.Z.dmg` 上。对于稳定版本，`apps/desktop/scripts/appcast.sh` 随后为 Sparkle（应用的更新器）签名磁盘映像，并写出 `appcast.xml`。**App for Mac on the release** 把两者附加到 GitHub 发布页，并为磁盘映像附上构建来源证明。
 
-已安装的应用从最新版本读取 `appcast.xml`，而最新版本从来不是预发布版本。预发布版本只有磁盘映像，没有 `appcast.xml`，因此不会有应用把它作为更新提供。
+已安装的应用从最新版本读取 `appcast.xml`，而最新版本从来不是预发布版本。预发布版本只有磁盘映像，没有 `appcast.xml`，因此不会有应用把它作为更新提供。稳定版本一开始带有上一个版本的 `appcast.xml`，随后由 **App for Mac on the release** 换成自己的。这样，即使应用仍在公证中，或者某个版本发布时不带应用，已安装的应用也总能找到更新源。
 
 该任务在 `release-macos` 环境中运行。只要缺少下面的某个机密或变量，它只会在摘要中列出缺少的项，版本照常发布，但不带应用。
 

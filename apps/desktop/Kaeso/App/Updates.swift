@@ -10,10 +10,22 @@ struct UpdateFeed: Equatable {
         guard let key = (info["SUPublicEDKey"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
               Data(base64Encoded: key)?.count == 32,
               let address = info["SUFeedURL"] as? String,
-              let url = URL(string: address), url.scheme == "https", url.host() != nil
+              let url = URL(string: address), let host = url.host()?.lowercased(),
+              Self.isSecure(scheme: url.scheme?.lowercased(), host: host)
         else { return nil }
         self.url = url
         publicKey = key
+    }
+
+    // Plain http only reaches this Mac, where scripts/package.sh points a test build's feed; the release's feed is https.
+    private static func isSecure(scheme: String?, host: String) -> Bool {
+        switch scheme {
+        case "https": return true
+        case "http":
+            let octets = host.split(separator: ".", omittingEmptySubsequences: false)
+            return host == "localhost" || host == "::1" || octets.count == 4 && octets[0] == "127" && octets.allSatisfy { UInt8($0) != nil }
+        default: return false
+        }
     }
 }
 
