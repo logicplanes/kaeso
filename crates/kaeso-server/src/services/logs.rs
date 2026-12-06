@@ -1548,31 +1548,34 @@ fn text_bytes(log: &LogRow) -> u64 {
 pub struct Recorder;
 
 impl Sink for Recorder {
-    fn finish<'a>(&'a self, state: &'a AppState, mut outcome: Outcome) -> BoxFuture<'a, ()> {
-        Box::pin(async move {
-            crate::services::observed::note_gateway(state, &mut outcome).await;
-            crate::services::usage::account(state, &outcome).await;
-            crate::services::otel::record(state, &outcome).await;
-            let body = outcome.request_body.take();
-            record_with(state, &outcome, body).await;
-        })
+    fn finish<'a>(&'a self, state: &'a AppState, outcome: Outcome) -> BoxFuture<'a, ()> {
+        crate::model_api::in_box(|| finished(state, outcome, None))
     }
 
     fn finish_charged<'a>(
         &'a self,
         state: &'a AppState,
-        mut outcome: Outcome,
+        outcome: Outcome,
         charged: tokio::sync::oneshot::Sender<()>,
     ) -> BoxFuture<'a, ()> {
-        Box::pin(async move {
-            crate::services::observed::note_gateway(state, &mut outcome).await;
-            crate::services::usage::account(state, &outcome).await;
-            let _ = charged.send(());
-            crate::services::otel::record(state, &outcome).await;
-            let body = outcome.request_body.take();
-            record_with(state, &outcome, body).await;
-        })
+        crate::model_api::in_box(|| finished(state, outcome, Some(charged)))
     }
+}
+
+#[inline(never)]
+async fn finished(
+    state: &AppState,
+    mut outcome: Outcome,
+    charged: Option<tokio::sync::oneshot::Sender<()>>,
+) {
+    crate::services::observed::note_gateway(state, &mut outcome).await;
+    crate::services::usage::account(state, &outcome).await;
+    if let Some(charged) = charged {
+        let _ = charged.send(());
+    }
+    crate::services::otel::record(state, &outcome).await;
+    let body = outcome.request_body.take();
+    record_with(state, &outcome, body).await;
 }
 
 // The entries a shorter retention keeps were written with the old one's expiry; they take the
