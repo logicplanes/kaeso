@@ -69,7 +69,7 @@ final class QuietInstaller {
     }
 
     // The install handler stays: when the app doesn't quit after all, the next quiet moment tries again. A page stuck in a
-    // script never answers, so every check asks again, and an answer that comes after a newer question counts for nothing.
+    // script answers every check it missed at once when it comes free, and only the newest answer counts.
     func tick() async {
         guard let install, isQuiet else { return }
         question += 1

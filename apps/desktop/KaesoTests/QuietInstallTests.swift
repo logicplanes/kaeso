@@ -9,7 +9,7 @@ final class QuietInstallTests: XCTestCase {
     private var moment = QuietInstaller.Moment(active: true, idle: 0, onScreen: true)
     private var busy = false
     private var events: [String] = []
-    private var unanswered: CheckedContinuation<Bool, Never>?
+    private var unanswered: [CheckedContinuation<Bool, Never>] = []
 
     private func installer() -> QuietInstaller {
         let installer = QuietInstaller(now: clock.reading, moment: { [unowned self] in moment }, center: center, every: nil)
@@ -137,25 +137,24 @@ final class QuietInstallTests: XCTestCase {
         XCTAssertEqual(events, [])
     }
 
-    func testAPageThatNeverAnswersHoldsTheUpdateOnlyUntilTheNextCheck() async {
+    func testAPageStuckInAScriptHoldsTheUpdateUntilItAnswersAndThenInstallsItOnce() async {
         let installer = installer()
         installer.ready { self.events.append("install") }
         leaveTheApp()
         moment.onScreen = false
         wait(minutes: 10)
-        installer.isBusy = { [unowned self] in await withCheckedContinuation { unanswered = $0 } }
-        let stuck = Task { await installer.tick() }
-        while unanswered == nil { await Task.yield() }
-        XCTAssertEqual(events, [])
-
-        installer.isBusy = { false }
+        installer.isBusy = { [unowned self] in await withCheckedContinuation { unanswered.append($0) } }
+        let first = Task { await installer.tick() }
+        while unanswered.count < 1 { await Task.yield() }
         wait(minutes: 1)
-        await installer.tick()
-        XCTAssertEqual(events, ["prepare", "install"])
+        let second = Task { await installer.tick() }
+        while unanswered.count < 2 { await Task.yield() }
+        XCTAssertEqual(events, [], "a page that doesn't answer may hold text someone typed")
 
-        unanswered?.resume(returning: false)
-        await stuck.value
-        XCTAssertEqual(events, ["prepare", "install"], "the late answer installs nothing twice")
+        for question in unanswered { question.resume(returning: false) }
+        await first.value
+        await second.value
+        XCTAssertEqual(events, ["prepare", "install"], "the answers a stuck page gives at once install once")
     }
 
     func testAnAppThatDidntQuitTriesAgainAtTheNextQuietMoment() async {
