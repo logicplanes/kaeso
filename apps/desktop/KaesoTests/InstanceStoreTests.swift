@@ -15,6 +15,41 @@ final class InstanceStoreTests: XCTestCase {
         InstanceStore(defaults: suite.defaults, now: clock.reading)
     }
 
+    func testAnUnreadableEntryCostsOnlyItselfAndTheListAsItWasIsKept() throws {
+        let kept = try saved(["Production": "https://kaeso.example.com"])
+        var entries = try XCTUnwrap(JSONSerialization.jsonObject(with: kept) as? [Any])
+        entries.insert(["id": "not a uuid", "name": 7], at: 0)
+        let original = try JSONSerialization.data(withJSONObject: entries)
+        suite.defaults.set(original, forKey: "instances")
+
+        let store = makeStore()
+        XCTAssertEqual(store.instances.map(\.name), ["Production"])
+        store.add(url: url("https://staging.example.com"), name: "Staging")
+        XCTAssertEqual(makeStore().instances.map(\.name), ["Production", "Staging"])
+        XCTAssertEqual(suite.defaults.data(forKey: "instances.unreadable"), original)
+    }
+
+    func testAListThatIsNotAListAnyMoreIsKeptBeforeTheStoreStartsAfresh() {
+        let original = Data("{\"broken\": true".utf8)
+        suite.defaults.set(original, forKey: "instances")
+        let store = makeStore()
+        XCTAssertEqual(store.instances, [])
+        store.add(url: url("https://kaeso.example.com"))
+        XCTAssertEqual(suite.defaults.data(forKey: "instances.unreadable"), original)
+    }
+
+    func testAReadableListLeavesNothingAside() throws {
+        _ = try saved(["Production": "https://kaeso.example.com"])
+        XCTAssertEqual(makeStore().instances.map(\.name), ["Production"])
+        XCTAssertNil(suite.defaults.data(forKey: "instances.unreadable"))
+    }
+
+    private func saved(_ instances: KeyValuePairs<String, String>) throws -> Data {
+        let store = makeStore()
+        for (name, address) in instances { store.add(url: url(address), name: name) }
+        return try XCTUnwrap(suite.defaults.data(forKey: "instances"))
+    }
+
     func testStartsEmptyAtTheSelector() {
         let store = makeStore()
         XCTAssertEqual(store.instances, [])
