@@ -61,11 +61,9 @@ Graph lists every group and directory role the person is in, nested ones include
 
 Under **Security**, you can tighten how members get into the organization:
 
-| Setting | What it does |
-| --- | --- |
-| Require single sign-on | Accounts at its verified domains sign in only through SSO; guests keep their own sign-in. The accounts it manages can't sign in with a password or a sign-in link anywhere on the install, and their other sessions end, with the agents and portal clients approved in them. It needs a connected provider |
-| Require two-factor authentication | Members need a sign-in with a code from their authenticator, with a password or a sign-in link. A sign-in through single sign-on is enough too, from the organization's own provider or the one that manages the member's account |
-| Maximum key lifetime | The longest a new key may live, in days, or **No limit**. Existing keys keep their expiry, and a project can set a shorter limit |
+- **Require single sign-on.** Accounts at its verified domains sign in only through SSO; guests keep their own sign-in. The accounts it manages can't sign in with a password or a sign-in link anywhere on the install, and their other sessions end, with the agents and portal clients approved in them. It needs a connected provider.
+- **Require two-factor authentication.** Members need a sign-in with a code from their authenticator, with a password or a sign-in link. A sign-in through single sign-on is enough too, from the organization's own provider or the one that manages the member's account.
+- **Maximum key lifetime.** The longest a new key may live, in days, or **No limit**. Existing keys keep their expiry, and a project can set a shorter limit.
 
 Turning on **Require two-factor authentication** asks first and names the active members without an authenticator app whom it would lock out, leaving out accounts the organization manages while it requires single sign-on.
 

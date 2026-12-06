@@ -46,8 +46,8 @@ Kaeso wählt das Format, das es erkennt. Wenn Sie es ändern, wählen Sie das Fo
 | Ein Server oder Proxy mit OpenAIs `POST /v1/responses` | OpenAI Responses |
 | Ein Server oder Proxy mit Anthropics `POST /v1/messages` | Anthropic Messages |
 
-- **Liefert auch Embeddings:** an, wenn der Server `POST /v1/embeddings` im Format von OpenAI beantwortet. Seine Embedding-Modelle bedienen dann `/v1/embeddings`.
-- **Zählt Tokens:** Nur Responses und Messages haben einen Endpunkt für Token-Zählungen, `/v1/responses/input_tokens` und `/v1/messages/count_tokens`. Lassen Sie es nur an, wenn Ihr Server ihn beantwortet. Sonst beantwortet Kaeso Zählanfragen für seine Modelle mit einer eigenen Schätzung ([Token-Zählung](../concepts/providers.md)).
+- **Liefert auch Embeddings.** An, wenn der Server `POST /v1/embeddings` im Format von OpenAI beantwortet. Seine Embedding-Modelle bedienen dann `/v1/embeddings`.
+- **Zählt Tokens.** Nur Responses und Messages haben einen Endpunkt für Token-Zählungen, `/v1/responses/input_tokens` und `/v1/messages/count_tokens`. Lassen Sie es nur an, wenn Ihr Server ihn beantwortet. Sonst beantwortet Kaeso Zählanfragen für seine Modelle mit einer eigenen Schätzung ([Token-Zählung](../concepts/providers.md)).
 
 Bei **Anderer Server oder Proxy** spricht Kaeso das reine Format. Es weiß, wie jeder eingebaute Anbieter von seinem Format abweicht, etwa welche Felder Mistral ablehnt, aber das kann es von Ihrem Server nicht wissen. Ein Feld, das Ihr Server nicht annimmt, kommt als Fehler Ihres Servers zurück. Bei Software, die Kaeso kennt, passt es Anfragen an wie bei einem eingebauten Anbieter ([Server-Software](model-servers.md#server-software)). Ein Feld, das das Format nicht tragen kann, lehnt Kaeso ab wie bei jedem Anbieter ([was Kaeso ablehnt](../concepts/format-translation.md#was-kaeso-ablehnt)).
 
@@ -68,11 +68,9 @@ Ein neuer Anbieter für Server-Software, die Kaeso kennt, beginnt mit den APIs, 
 
 Ein eigener Anbieter kann auch Entscheidungen treffen: Ja/Nein-, Auswahl- und Bewertungsfragen beantworten ([Decisions-API](../api/decisions.md)). Die Erkennung schaltet Entscheidungen nie ein, denn um es herauszufinden, müsste Kaeso eine Frage stellen, die ein gehosteter Server abrechnet. Schalten Sie **Bedient Entscheidungen** ein und geben Sie an, wie Ihr Server sie annimmt:
 
-| Einstellung | Was sie festlegt |
-| --- | --- |
-| **Format für Entscheidungen** | **System One**, das Format von TypeSafe mit einem `state` und einer Map von `questions`, oder **OpenAI Decisions**, mit einem `input` und einer Liste von `questions`. |
-| **Pfad für Entscheidungen** | Wohin unter der Basis-URL Kaeso sie sendet. Er beginnt als `/v1/systemone` oder `/v1/decisions`, und jeder Pfad geht, etwa `/decisions/v1/systemone`. |
-| **Bilder** | Nur für System One: **In einer assets-Map**, wie TypeSafe sie nimmt; **Im state**, als Bildteile, wie OpenRouter und Perplexity sie nehmen; **In einer images-Liste**, einer `images`-Liste von Data-URLs auf oberster Ebene, wie Cloudflare, vLLM und llama.cpp sie nehmen; oder **Keine Bilder**, womit Anfragen mit Bildern abgelehnt werden, bevor etwas gesendet wird. OpenAI Decisions hat einen eigenen Platz für Bilder. |
+- **Format für Entscheidungen.** **System One**, das Format von TypeSafe mit einem `state` und einer Map von `questions`, oder **OpenAI Decisions**, mit einem `input` und einer Liste von `questions`.
+- **Pfad für Entscheidungen.** Wohin unter der Basis-URL Kaeso sie sendet. Er beginnt als `/v1/systemone` oder `/v1/decisions`, und jeder Pfad geht, etwa `/decisions/v1/systemone`.
+- **Bilder.** Nur für System One: **In einer assets-Map**, wie TypeSafe sie nimmt; **Im state**, als Bildteile, wie OpenRouter und Perplexity sie nehmen; **In einer images-Liste**, einer `images`-Liste von Data-URLs auf oberster Ebene, wie Cloudflare, vLLM und llama.cpp sie nehmen; oder **Keine Bilder**, womit Anfragen mit Bildern abgelehnt werden, bevor etwas gesendet wird. OpenAI Decisions hat einen eigenen Platz für Bilder.
 
 Apps rufen die Entscheidungsmodelle des Anbieters dann in jedem der drei Formate auf, unter `/v1/decisions`, `/v1/systemone` oder `/v1beta/decisions`, und Kaeso schreibt jede Anfrage im gewählten Format. Fügen Sie ein solches Modell mit **Entscheidungen** unter **Ausgaben**, seinen Eingaben und seinem Eingabepreis hinzu ([Entscheidungsmodelle](models-and-aliases.md#entscheidungsmodelle)). Solange Entscheidungen ausgeschaltet sind, lässt sich ein solches Modell nicht hinzufügen, und Anfragen an eines scheitern mit 400: „The custom provider `…` has no Decisions API turned on; an org admin turns it on under Providers.“
 

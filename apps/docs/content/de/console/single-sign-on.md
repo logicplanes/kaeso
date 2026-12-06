@@ -61,11 +61,9 @@ Graph liefert jede Gruppe und jede Verzeichnisrolle der Person, verschachtelte e
 
 Unter **Sicherheit** legen Sie fest, wie Mitglieder in die Organisation gelangen:
 
-| Einstellung | Wirkung |
-| --- | --- |
-| Single Sign-on verlangen | Konten an ihren bestätigten Domains melden sich nur per SSO an; Gäste behalten ihre eigene Anmeldung. Die Konten, die sie verwaltet, können sich nirgends auf der Installation mit Passwort oder Anmeldelink anmelden, und ihre anderen Sitzungen enden, samt den darin freigegebenen Agenten und Portal-Clients. Setzt einen verbundenen Anbieter voraus |
-| Zwei-Faktor-Authentifizierung verlangen | Mitglieder brauchen eine Anmeldung mit einem Code aus ihrer Authenticator-App, per Passwort oder Anmeldelink. Eine Anmeldung über Single Sign-on reicht ebenfalls, über den eigenen Anbieter der Organisation oder den der Organisation, die das Konto des Mitglieds verwaltet |
-| Maximale Schlüssellaufzeit | Die längste Laufzeit eines neuen Schlüssels in Tagen, oder **Kein Limit**. Bestehende Schlüssel behalten ihren Ablauf, und ein Projekt kann ein kürzeres Limit setzen |
+- **Single Sign-on verlangen.** Konten an ihren bestätigten Domains melden sich nur per SSO an; Gäste behalten ihre eigene Anmeldung. Die Konten, die sie verwaltet, können sich nirgends auf der Installation mit Passwort oder Anmeldelink anmelden, und ihre anderen Sitzungen enden, samt den darin freigegebenen Agenten und Portal-Clients. Setzt einen verbundenen Anbieter voraus.
+- **Zwei-Faktor-Authentifizierung verlangen.** Mitglieder brauchen eine Anmeldung mit einem Code aus ihrer Authenticator-App, per Passwort oder Anmeldelink. Eine Anmeldung über Single Sign-on reicht ebenfalls, über den eigenen Anbieter der Organisation oder den der Organisation, die das Konto des Mitglieds verwaltet.
+- **Maximale Schlüssellaufzeit.** Die längste Laufzeit eines neuen Schlüssels in Tagen, oder **Kein Limit**. Bestehende Schlüssel behalten ihren Ablauf, und ein Projekt kann ein kürzeres Limit setzen.
 
 Wer **Zwei-Faktor-Authentifizierung verlangen** einschaltet, wird zuerst gefragt und sieht die aktiven Mitglieder ohne Authenticator-App, die es aussperren würde; Konten, die die Organisation verwaltet, während sie Single Sign-on verlangt, zählen nicht dazu.
 

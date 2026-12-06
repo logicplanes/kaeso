@@ -8,15 +8,13 @@ order: 17
 
 ## 协议
 
-| 项目 | 规则 |
-| --- | --- |
-| 地址 | `POST https://kaeso.example.com/mcp` |
-| 传输 | Streamable HTTP，每个请求一条 JSON-RPC 消息，以 JSON 响应。当 `enable_toolsets` 改变了列表且客户端接受 `text/event-stream` 时，它以事件流响应，先发送 `notifications/tools/list_changed`。在 `2026-07-28` 中，`subscriptions/listen` 以该智能体的 `notifications/tools/list_changed` 事件流响应，30 分钟后结束。`GET` 和 `DELETE` 返回 405 和 `Allow: POST` |
-| 协议版本 | `2026-07-28`、`2025-11-25`、`2025-06-18` 和 `2025-03-26`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本。较早的版本以 `initialize` 开始：如果 Kaeso 支持客户端请求的版本，就返回该版本，否则返回 `2025-11-25`。在 `2026-07-28` 中，每个结果都在 `_meta` 中以 `io.modelcontextprotocol/serverInfo` 写明服务器 |
-| 方法 | `server/discover`、`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`，以及 `2026-07-28` 中的 `subscriptions/listen`。通知返回 202 |
-| 身份验证 | `Authorization: Bearer kso_at_…` |
-| `Origin` | 可选。如果发送，必须是实例的源或 `KAESO_CORS_ALLOWED_ORIGINS` 中的一个 |
-| 请求体 | 最大为 `KAESO_BODY_LIMITS_PLATFORM_API`，默认 1 MiB |
+- **地址。** `POST https://kaeso.example.com/mcp`。
+- **传输。** Streamable HTTP，每个请求一条 JSON-RPC 消息，以 JSON 响应。当 `enable_toolsets` 改变了列表且客户端接受 `text/event-stream` 时，它以事件流响应，先发送 `notifications/tools/list_changed`。在 `2026-07-28` 中，`subscriptions/listen` 以该智能体的 `notifications/tools/list_changed` 事件流响应，30 分钟后结束。`GET` 和 `DELETE` 返回 405 和 `Allow: POST`。
+- **协议版本。** `2026-07-28`、`2025-11-25`、`2025-06-18` 和 `2025-03-26`。版本 `2026-07-28` 是无状态的：每个请求都要发送 `MCP-Protocol-Version`、`Mcp-Method`，`tools/call` 和 `resources/read` 还要发送 `Mcp-Name`，并在 `_meta` 中写明版本。较早的版本以 `initialize` 开始：如果 Kaeso 支持客户端请求的版本，就返回该版本，否则返回 `2025-11-25`。在 `2026-07-28` 中，每个结果都在 `_meta` 中以 `io.modelcontextprotocol/serverInfo` 写明服务器。
+- **方法。** `server/discover`、`initialize`、`ping`、`tools/list`、`tools/call`、`resources/list`、`resources/templates/list`、`resources/read`，以及 `2026-07-28` 中的 `subscriptions/listen`。通知返回 202。
+- **身份验证。** `Authorization: Bearer kso_at_…`。
+- **`Origin`。** 可选。如果发送，必须是实例的源或 `KAESO_CORS_ALLOWED_ORIGINS` 中的一个。
+- **请求体。** 最大为 `KAESO_BODY_LIMITS_PLATFORM_API`，默认 1 MiB。
 
 ## 错误
 
@@ -49,15 +47,13 @@ order: 17
 
 Kaeso 自己就是授权服务器。其颁发者是实例的公共 URL，例如 `https://kaeso.example.com`（[`KAESO_PUBLIC_URL`](../self-hosting/configuration.md#监听)）。
 
-| 端点 | 作用 |
-| --- | --- |
-| `GET /.well-known/oauth-protected-resource/mcp` | 资源元数据：`/mcp` 的地址、作为其授权服务器的 Kaeso，以及 scope `kaeso`。也可通过 `/.well-known/oauth-protected-resource` 获取 |
-| `GET /.well-known/oauth-protected-resource/mcp/{project}` | 项目的 MCP 门户作为独立资源 `/mcp/proj_…`，scope 为 `tools` |
-| `GET /.well-known/oauth-authorization-server` | 授权服务器元数据：下列端点、唯一的 PKCE 方法 `S256`、仅限公共客户端（`none`）、客户端 ID 元数据文档，以及每次重定向中的 `iss`（RFC 9207） |
-| `POST /oauth/register` | 注册客户端（RFC 7591），带 1 到 10 个重定向 URI，并返回其 `client_id`（`cli_…`）。重定向 URI 使用 HTTPS、任意端口的回环地址或私有 scheme |
-| `GET /oauth/authorize` | 接受 `response_type=code`、`client_id`、`redirect_uri`、`state` 以及带 `code_challenge_method=S256` 的 `code_challenge`。如果发送 `resource`，它是 `/mcp` 的地址（`scope` 为 `kaeso`），或项目的门户（`scope` 为 `tools`）；`state` 最多 2000 个字符。有人授权过该客户端的智能体之后，被拒绝的请求才会带着 `error` 返回环回地址或私有方案的重定向 URI；在此之前，以及对 HTTPS 地址，改由控制台显示错误 |
-| `POST /oauth/token` | 表单编码。`grant_type=authorization_code` 带 `code`、`client_id`、`code_verifier`，以及 OAuth 2.0 要求的 `redirect_uri`（发送时必须与授权时的一致；遵循 OAuth 2.1 的客户端会省略它）；或 `grant_type=refresh_token` 带 `refresh_token` 和 `client_id` |
-| `POST /oauth/revoke` | 表单编码的 `token`。结束该令牌所属的登录；对未知令牌也返回 200 |
+- `GET /.well-known/oauth-protected-resource/mcp`：资源元数据：`/mcp` 的地址、作为其授权服务器的 Kaeso，以及 scope `kaeso`。也可通过 `/.well-known/oauth-protected-resource` 获取。
+- `GET /.well-known/oauth-protected-resource/mcp/{project}`：项目的 MCP 门户作为独立资源 `/mcp/proj_…`，scope 为 `tools`。
+- `GET /.well-known/oauth-authorization-server`：授权服务器元数据：下列端点、唯一的 PKCE 方法 `S256`、仅限公共客户端（`none`）、客户端 ID 元数据文档，以及每次重定向中的 `iss`（RFC 9207）。
+- `POST /oauth/register`：注册客户端（RFC 7591），带 1 到 10 个重定向 URI，并返回其 `client_id`（`cli_…`）。重定向 URI 使用 HTTPS、任意端口的回环地址或私有 scheme。
+- `GET /oauth/authorize`：接受 `response_type=code`、`client_id`、`redirect_uri`、`state` 以及带 `code_challenge_method=S256` 的 `code_challenge`。如果发送 `resource`，它是 `/mcp` 的地址（`scope` 为 `kaeso`），或项目的门户（`scope` 为 `tools`）；`state` 最多 2000 个字符。有人授权过该客户端的智能体之后，被拒绝的请求才会带着 `error` 返回环回地址或私有方案的重定向 URI；在此之前，以及对 HTTPS 地址，改由控制台显示错误。
+- `POST /oauth/token`：表单编码。`grant_type=authorization_code` 带 `code`、`client_id`、`code_verifier`，以及 OAuth 2.0 要求的 `redirect_uri`（发送时必须与授权时的一致；遵循 OAuth 2.1 的客户端会省略它）；或 `grant_type=refresh_token` 带 `refresh_token` 和 `client_id`。
+- `POST /oauth/revoke`：表单编码的 `token`。结束该令牌所属的登录；对未知令牌也返回 200。
 
 按照 RFC 8252 的规定，回环重定向 URI 每次登录都可以换端口。其主机和路径必须与注册时一致。
 
