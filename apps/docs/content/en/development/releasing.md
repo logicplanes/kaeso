@@ -167,11 +167,17 @@ The command prints the two public key lines for `release-keys.txt`. Add them in 
 
 ## The app for Mac
 
-The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml`. **App for Mac on the release** attaches both to the GitHub release, with build provenance for the disk image.
+The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml`. **GitHub release** waits for the job and puts both on the release with everything else, with build provenance for the disk image: a published release takes no more files.
 
-Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update. A stable release starts with the `appcast.xml` of the release before it, which **App for Mac on the release** replaces with its own, so installed apps always find their feed, even while the app is being notarized or when a release ships without it.
+Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update. A stable release that ships without the app keeps the `appcast.xml` of the release before it, so installed apps always find their feed.
 
-The job runs in the `release-macos` environment. While a secret or the variable below is missing, it only names them in its summary, and the release goes out without the app.
+The job runs in the `release-macos` environment. While a secret or the variable below is missing, it only names them in its summary, and the release goes out without the app. When the app fails to build or Apple doesn't notarize it, nothing is published: run the failed jobs again.
+
+To ship an app signed and notarized elsewhere, put `Kaeso-X.Y.Z.dmg` and its `appcast.xml` on a draft release `vX.Y.Z` before you run Release. **GitHub release** adds its files to the draft, keeps the draft's `appcast.xml` and publishes it. A disk image added this way has no build provenance from the workflow:
+
+```bash
+gh release create v0.2.0 --repo logicplanes/kaeso --draft --title "Kaeso 0.2.0" Kaeso-0.2.0.dmg appcast.xml
+```
 
 ### Set up the app's release
 

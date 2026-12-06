@@ -167,11 +167,17 @@ gh secret set KAESO_RELEASE_SIGNING_KEYS --env release --repo logicplanes/kaeso 
 
 ## Mac 版应用
 
-Release 工作流的 **App for Mac** 任务在 macOS 运行器上用 `apps/desktop/scripts/package.sh` 从标签构建 [Mac 版 Kaeso 应用](../console/desktop-app.md)。它用 Developer ID 和强化运行时为应用签名，交由 Apple 公证，并把公证票据附加到应用和 `Kaeso-X.Y.Z.dmg` 上。对于稳定版本，`apps/desktop/scripts/appcast.sh` 随后为 Sparkle（应用的更新器）签名磁盘映像，并写出 `appcast.xml`。**App for Mac on the release** 把两者附加到 GitHub 发布页，并为磁盘映像附上构建来源证明。
+Release 工作流的 **App for Mac** 任务在 macOS 运行器上用 `apps/desktop/scripts/package.sh` 从标签构建 [Mac 版 Kaeso 应用](../console/desktop-app.md)。它用 Developer ID 和强化运行时为应用签名，交由 Apple 公证，并把公证票据附加到应用和 `Kaeso-X.Y.Z.dmg` 上。对于稳定版本，`apps/desktop/scripts/appcast.sh` 随后为 Sparkle（应用的更新器）签名磁盘映像，并写出 `appcast.xml`。**GitHub release** 会等待该任务，把两者与其他文件一起放进发布页，并为磁盘映像附上构建来源证明：已发布的版本不再接受新文件。
 
-已安装的应用从最新版本读取 `appcast.xml`，而最新版本从来不是预发布版本。预发布版本只有磁盘映像，没有 `appcast.xml`，因此不会有应用把它作为更新提供。稳定版本一开始带有上一个版本的 `appcast.xml`，随后由 **App for Mac on the release** 换成自己的。这样，即使应用仍在公证中，或者某个版本发布时不带应用，已安装的应用也总能找到更新源。
+已安装的应用从最新版本读取 `appcast.xml`，而最新版本从来不是预发布版本。预发布版本只有磁盘映像，没有 `appcast.xml`，因此不会有应用把它作为更新提供。不带应用发布的稳定版本会保留上一个版本的 `appcast.xml`，因此已安装的应用总能找到更新源。
 
-该任务在 `release-macos` 环境中运行。只要缺少下面的某个机密或变量，它只会在摘要中列出缺少的项，版本照常发布，但不带应用。
+该任务在 `release-macos` 环境中运行。只要缺少下面的某个机密或变量，它只会在摘要中列出缺少的项，版本照常发布，但不带应用。如果应用构建失败，或 Apple 没有完成公证，就不会发布任何内容：请重新运行失败的任务。
+
+要发布在别处签名并公证的应用，请在运行 Release 之前，把 `Kaeso-X.Y.Z.dmg` 及其 `appcast.xml` 放进草稿版本 `vX.Y.Z`。**GitHub release** 会把自己的文件加入草稿，保留草稿中的 `appcast.xml`，然后发布它。这样加入的磁盘映像没有来自该工作流的构建来源证明：
+
+```bash
+gh release create v0.2.0 --repo logicplanes/kaeso --draft --title "Kaeso 0.2.0" Kaeso-0.2.0.dmg appcast.xml
+```
 
 ### 设置应用的发布
 
