@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Avatar, Badge, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Badge, Button, DialogScope, Empty, KeyValue, List, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
@@ -21,6 +21,7 @@ import { AuditLinks } from "~/kaeso/audit-links";
 import { useCatalogue } from "~/kaeso/catalogue";
 import { asGrant, sameGrant, type Grant } from "~/kaeso/grant";
 import { GrantEditor } from "~/kaeso/rights-editor";
+import { ProjectPicture } from "~/kaeso/project-picture";
 import { holdsAll, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { projectPath } from "~/shell/pages";
 import { toast } from "~/shell/toast";
@@ -177,7 +178,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
               id: p.project.id,
               textValue: p.project.name,
               title: p.project.name,
-              leading: <Avatar name={p.project.name} {...(p.project.avatar_url ? { src: p.project.avatar_url } : {})} kind="org" size={20} decorative />,
+              leading: <ProjectPicture org={org} project={p.project} />,
               meta: (
                 <>
                   <Badge>{p.role?.name ?? t("org.member.throughOrgRole", "Through their organization role")}</Badge>

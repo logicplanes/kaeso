@@ -31,6 +31,7 @@ export function PictureControl({
   name,
   src,
   kind = "person",
+  color,
   onPick,
   onRemove,
   busy,
@@ -39,6 +40,7 @@ export function PictureControl({
   name: string;
   src: string | null | undefined;
   kind?: "person" | "org";
+  color?: string | undefined;
   onPick: (file: File) => void;
   onRemove: () => void;
   busy?: boolean;
@@ -47,7 +49,7 @@ export function PictureControl({
   const input = useRef<HTMLInputElement>(null);
   return (
     <div className="flex items-center gap-12">
-      <Avatar name={name} {...(src ? { src } : {})} kind={kind} size={40} decorative />
+      <Avatar name={name} {...(src ? { src } : {})} {...(color ? { color } : {})} kind={kind} size={40} decorative />
       <input
         ref={input}
         type="file"
