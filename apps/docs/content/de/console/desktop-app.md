@@ -120,13 +120,13 @@ In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser ni
 
 Mit ⌘, öffnen Sie die Seite. Die App speichert beides auf diesem Mac für jede Instanz. Das Fenster folgt dem **Design** der Konsole, und **System** folgt macOS.
 
-## App aktualisieren
+## So aktualisiert sich die App
 
-Beim zweiten Start fragt die App, ob sie automatisch nach Updates suchen soll. Wählen Sie **Automatisch suchen**, dann sucht sie einmal am Tag nach einer neuen Version. Kreuzen Sie auch **Updates automatisch laden und installieren** an, dann lädt sie neue Versionen im Hintergrund und installiert sie, wenn Sie die App beenden.
+Die App hält sich selbst aktuell, ohne zu fragen und ohne dass Sie etwas klicken. Sie sucht einmal am Tag nach einer neuen Version, lädt sie im Hintergrund und installiert sie, wenn Sie die App beenden.
 
-Um sofort zu suchen, wählen Sie **Kaeso** › **Nach Updates suchen …**. Gibt es eine neue Version, zeigt die App sie neben Ihrer an. Wählen Sie **Installieren**, dann startet die App in der neuen Version neu.
+Bleibt die App offen, installiert sie die neue Version, sobald sie 10 Minuten im Hintergrund war und einige Minuten niemand den Mac benutzt hat. Danach öffnet sie sich wieder mit derselben Instanz, Seite und demselben Fenster. Sie wartet, solange auf einer Seite ein Dialog offen ist oder Text steht, den Sie getippt haben, und solange ein Download läuft.
 
-Die App nimmt Updates nur aus den stabilen Releases von Kaeso auf GitHub an, und nur mit der Signatur von Kaeso. Eine Vorabversion bietet sie nie an.
+Die App nimmt Updates nur aus den stabilen Releases von Kaeso auf GitHub an, und nur mit der Signatur von Kaeso. Eine Vorabversion installiert sie nie.
 
 ## Tastenkürzel
 

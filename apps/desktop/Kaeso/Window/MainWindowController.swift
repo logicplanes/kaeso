@@ -6,7 +6,7 @@ import WebKit
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, InstancePageDelegate {
     let store: InstanceStore
     let appearance: AppearanceSettings
-    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, UserDefaults) -> InstancePage
+    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, UserDefaults, URL?) -> InstancePage
 
     var onSwitchInstance: () -> Void = {}
     var onOpenInstance: (UUID) -> Void = { _ in }
@@ -70,7 +70,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         store: InstanceStore,
         appearance: AppearanceSettings,
         defaults: UserDefaults = .standard,
-        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, defaults: $3) }
+        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, defaults: $3, start: $4) }
     ) {
         self.store = store
         self.appearance = appearance
@@ -519,7 +519,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
         let geometry = ChromeLayout.make(style: style, zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
         let state = appearance.shellState
-        let page = makeInstancePage(instance, geometry, state, defaults)
+        let page = makeInstancePage(instance, geometry, state, defaults, memory.takeRelaunch(for: instance.id))
         page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
         pages[instance.id] = page
@@ -596,6 +596,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             currentSnapshot = snapshot
         }
         memory.remember(snapshot, for: page.instance.id)
+    }
+
+    // Before an update relaunches the app: the page in front opens again, and the frame is saved even mid-move.
+    func prepareForRelaunch() {
+        frameKeeper.save()
+        if let page = currentPage, let url = page.webView.url, page.instance.owns(url) {
+            memory.rememberRelaunch(at: url, for: page.instance.id)
+        }
+    }
+
+    // What a relaunch would lose: a sheet or alert, a download, or a page with a dialog open or text typed into it.
+    func isBusy() async -> Bool {
+        if window?.attachedSheet != nil || NSApp.modalWindow != nil || DownloadProgress.shared.isDownloading { return true }
+        for page in pages.values where await page.isBusy() { return true }
+        return false
     }
 
     func pageDidChange(_ page: InstancePage) {

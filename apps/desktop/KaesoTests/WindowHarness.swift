@@ -7,7 +7,7 @@ import XCTest
 // The real main window, its menu bar and its pages, with a stand-in console loaded from a string so nothing reaches the network.
 @MainActor
 final class WindowHarness {
-    let suite = DefaultsSuite()
+    let suite: DefaultsSuite
     let store: InstanceStore
     let appearance: AppearanceSettings
     let controller: MainWindowController
@@ -23,7 +23,9 @@ final class WindowHarness {
 
     var window: NSWindow { controller.window! }
 
-    init(style: SidebarStyle = .translucent, size: NSSize = NSSize(width: 1320, height: 860), names: [String] = ["Northwind", "Contoso", "Fabrikam"]) {
+    // A harness on another's suite is the same app launched again: the instances are those it saved.
+    init(style: SidebarStyle = .translucent, size: NSSize = NSSize(width: 1320, height: 860), names: [String] = ["Northwind", "Contoso", "Fabrikam"], suite: DefaultsSuite = DefaultsSuite()) {
+        self.suite = suite
         let defaults = suite.defaults
         store = InstanceStore(defaults: defaults)
         for name in names {
@@ -32,13 +34,13 @@ final class WindowHarness {
         appearance = AppearanceSettings(defaults: defaults, reduceTransparency: { false })
         appearance.sidebar = style
         let source = PageSource()
-        controller = MainWindowController(store: store, appearance: appearance, defaults: defaults) { instance, geometry, shell, defaults in
+        controller = MainWindowController(store: store, appearance: appearance, defaults: defaults) { instance, geometry, shell, defaults, start in
             WindowHarness.refuseNetwork(WKWebsiteDataStore(forIdentifier: instance.id))
             let page = InstancePage(instance: instance, geometry: geometry, appearance: shell, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults)
             page.announce = { _ in }
             WindowHarness.refuseNetwork(page.webView.configuration.websiteDataStore)
             page.webView.stopLoading()
-            page.webView.loadHTMLString(source.html(instance), baseURL: instance.url)
+            page.webView.loadHTMLString(source.html(instance), baseURL: start ?? instance.url)
             return page
         }
         source.html = { [unowned self] in self.html($0) }
@@ -86,7 +88,7 @@ final class WindowHarness {
         NSApp.mainMenu = bar
     }
 
-    func tearDown() async {
+    func tearDown(keepingDefaults: Bool = false) async {
         if bar != nil { NSApp.mainMenu = previousMenu }
         window.orderOut(nil)
         for id in store.instances.map(\.id) {
@@ -94,7 +96,7 @@ final class WindowHarness {
         }
         pasteboard.releaseGlobally()
         findPasteboard.releaseGlobally()
-        suite.remove()
+        if !keepingDefaults { suite.remove() }
     }
 
     @discardableResult

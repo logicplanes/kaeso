@@ -72,7 +72,7 @@ final class InstancePage: NSView {
         ])
     }
 
-    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance, methods: AuthMethodsReader = AuthMethodsReader(), defaults: UserDefaults = .standard) {
+    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance, methods: AuthMethodsReader = AuthMethodsReader(), defaults: UserDefaults = .standard, start: URL? = nil) {
         self.instance = instance
         methodsReader = methods
         self.defaults = defaults
@@ -127,7 +127,7 @@ final class InstancePage: NSView {
             webView.observe(\.title) { [weak self] _, _ in MainActor.assumeIsolated { self?.changed() } },
             webView.observe(\.url) { [weak self] _, _ in MainActor.assumeIsolated { self?.urlChanged() } },
         ]
-        webView.load(URLRequest(url: instance.url))
+        webView.load(URLRequest(url: start.flatMap { instance.owns($0) ? $0 : nil } ?? instance.url))
         readMethods()
     }
 
@@ -194,6 +194,14 @@ final class InstancePage: NSView {
 
     func toggleSidebar() {
         webView.evaluateJavaScript(ShellScript.toggleSidebarEvent)
+    }
+
+    func isBusy() async -> Bool {
+        await withCheckedContinuation { continuation in
+            webView.evaluateJavaScript(ShellScript.busyCheck) { value, _ in
+                continuation.resume(returning: value as? Bool ?? false)
+            }
+        }
     }
 
     func reload(fromOrigin: Bool = false) {

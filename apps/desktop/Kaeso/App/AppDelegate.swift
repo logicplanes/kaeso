@@ -15,16 +15,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         instanceMenu = InstanceMenu(store: store, window: main)
         instanceMenu.current = { [weak self] in self?.currentInstance }
         instanceMenu.open = { [weak self] id in self?.open(id) }
-        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu, updater: updates.controller)
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu)
+        updates.quiet.isBusy = { [weak self] in await self?.main.isBusy() ?? false }
+        updates.quiet.prepare = { [weak self] in self?.prepareForRelaunch() }
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
         main.onOpenInstance = { [weak self] id in self?.open(id) }
         selectorModel.open = { [weak self] id in self?.open(id) }
         selector = SelectorWindowController(model: selectorModel, store: store)
         selector.onDismiss = { [weak self] in self?.selectorDismissed() }
+        let look = Relaunch.take(at: Date(), from: .standard)
         switch store.location {
-        case .instance(let id): open(id)
-        case .selector: showSelector()
+        case .instance(let id): open(id, showing: look != .closed)
+        case .selector: if look != .closed { showSelector() }
         }
+        switch look {
+        case .minimized: (store.current == nil ? selector.window : main.window)?.miniaturize(nil)
+        case .hidden: NSApp.hide(nil)
+        case .shown, .closed, nil: break
+        }
+    }
+
+    private func prepareForRelaunch() {
+        main.prepareForRelaunch()
+        let window = store.current == nil ? selector.window : main.window
+        Relaunch.remember(.of(appHidden: NSApp.isHidden, window: window), at: Date(), in: .standard)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -37,10 +51,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
-    private func open(_ id: UUID) {
+    private func open(_ id: UUID, showing: Bool = true) {
         guard store[id] != nil else { return showSelector() }
         main.show(id)
         selector.hide()
+        guard showing else { return }
         main.showWindow(nil)
         main.window?.makeKeyAndOrderFront(nil)
     }

@@ -1,0 +1,166 @@
+import AppKit
+import XCTest
+@testable import Kaeso
+
+@MainActor
+final class QuietInstallTests: XCTestCase {
+    private let clock = SteppingClock()
+    private let center = NotificationCenter()
+    private var moment = QuietInstaller.Moment(active: true, idle: 0, onScreen: true)
+    private var busy = false
+    private var events: [String] = []
+
+    private func installer() -> QuietInstaller {
+        let installer = QuietInstaller(now: clock.reading, moment: { [unowned self] in moment }, center: center, every: nil)
+        installer.isBusy = { [unowned self] in busy }
+        installer.prepare = { [unowned self] in events.append("prepare") }
+        return installer
+    }
+
+    private func leaveTheApp() {
+        moment.active = false
+        center.post(name: NSApplication.didResignActiveNotification, object: nil)
+    }
+
+    private func comeBack() {
+        moment.active = true
+        moment.idle = 0
+        center.post(name: NSApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    private func wait(minutes: Double, touched: Bool = false) {
+        clock.advance(by: minutes * 60)
+        moment.idle = touched ? 0 : moment.idle + minutes * 60
+    }
+
+    func testNothingInstallsBeforeAnUpdateIsReady() async {
+        let installer = installer()
+        leaveTheApp()
+        wait(minutes: 60)
+        await installer.tick()
+        XCTAssertEqual(events, [])
+        XCTAssertFalse(installer.isWaiting)
+    }
+
+    func testAnUpdateWaitsAsLongAsTheAppIsInFront() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        XCTAssertTrue(installer.isWaiting)
+        for _ in 0..<24 {
+            wait(minutes: 60)
+            await installer.tick()
+        }
+        XCTAssertEqual(events, [], "someone looking at the app is never interrupted, however long they don't touch it")
+    }
+
+    func testAnUpdateInstallsOnceTheAppHasBeenInTheBackgroundAndNobodyIsAtTheMac() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 9, touched: true)
+        await installer.tick()
+        XCTAssertEqual(events, [], "the app has been in the background for only 9 minutes")
+        wait(minutes: 2)
+        await installer.tick()
+        XCTAssertEqual(events, [], "someone typed in another app 2 minutes ago")
+        wait(minutes: 1)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+    }
+
+    func testAWindowOnScreenWaitsLongerForNobodyToBeAtTheMac() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = true
+        wait(minutes: 14)
+        await installer.tick()
+        XCTAssertEqual(events, [], "someone may still be reading the page beside another app")
+        wait(minutes: 1)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+    }
+
+    func testComingBackToTheAppStartsTheWaitAgain() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 8)
+        comeBack()
+        leaveTheApp()
+        wait(minutes: 8)
+        await installer.tick()
+        XCTAssertEqual(events, [])
+        wait(minutes: 2)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+    }
+
+    func testAnAppThatStartedInTheBackgroundCountsFromItsStart() async {
+        moment = QuietInstaller.Moment(active: false, idle: 0, onScreen: false)
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        wait(minutes: 10)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+    }
+
+    func testTextInAPageOrAnOpenDialogKeepsTheUpdateWaiting() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        busy = true
+        wait(minutes: 120)
+        await installer.tick()
+        XCTAssertEqual(events, [], "a relaunch would lose what someone typed")
+        busy = false
+        wait(minutes: 1)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+    }
+
+    func testSomeoneWhoComesBackWhileThePageIsAskedKeepsTheApp() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 30)
+        installer.isBusy = { [unowned self] in
+            comeBack()
+            return false
+        }
+        await installer.tick()
+        XCTAssertEqual(events, [])
+    }
+
+    func testAnAppThatDidntQuitTriesAgainAtTheNextQuietMoment() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 10)
+        await installer.tick()
+        wait(minutes: 1)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install", "prepare", "install"])
+    }
+
+    func testTheRuleItself() {
+        let time = QuietTime()
+        XCTAssertEqual(time, QuietTime(away: 600, idle: 180, idleOnScreen: 900))
+        let away = QuietInstaller.Moment(active: false, idle: 180, onScreen: false)
+        XCTAssertTrue(time.allows(away, inBackgroundFor: 600))
+        XCTAssertFalse(time.allows(away, inBackgroundFor: nil))
+        XCTAssertFalse(time.allows(away, inBackgroundFor: 599))
+        XCTAssertFalse(time.allows(QuietInstaller.Moment(active: true, idle: 9_999, onScreen: false), inBackgroundFor: 9_999))
+        XCTAssertFalse(time.allows(QuietInstaller.Moment(active: false, idle: 899, onScreen: true), inBackgroundFor: 9_999))
+    }
+
+    func testTheMacsOwnReadingsAreSane() {
+        XCTAssertGreaterThanOrEqual(QuietInstaller.secondsSinceInput(), 0)
+        XCTAssertEqual(QuietInstaller.current().active, NSApp.isActive)
+    }
+}
