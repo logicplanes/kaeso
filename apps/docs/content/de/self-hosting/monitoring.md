@@ -1,7 +1,7 @@
 ---
 title: Zustand und Metriken
 description: Die Health-Checks, Prometheus-Metriken und Protokolle einer laufenden Installation.
-order: 13
+order: 14
 ---
 
 Das Gateway meldet seinen Zustand an zwei Endpunkten, stellt Prometheus-Metriken auf einem eigenen Port bereit und schreibt JSON-Protokolle. In der Konsole zeigt **Instanz** › **System** denselben Zustand, die laufende Version, den Puffer der Anfrageprotokolle und den Speicher.

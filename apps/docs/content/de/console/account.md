@@ -24,7 +24,7 @@ Wählen Sie unter **Profil** die Option **E-Mail ändern** und geben Sie die neu
 
 Die Bestätigung meldet alle anderen Sitzungen Ihres Kontos ab. Der Browser, der den Link öffnet, bleibt angemeldet; öffnen Sie ihn dort, wo Sie nicht angemeldet sind, bleibt der Browser angemeldet, der die Änderung angefordert hat.
 
-Verwaltet eine Organisation Ihr Konto, gehört Ihre Adresse ihrem Identitätsanbieter, und **Profil** zeigt kein **E-Mail ändern**. Ändert der Anbieter Ihre Adresse innerhalb der bestätigten Domains der Organisation, ändert Ihre nächste Anmeldung über ihn sie auch in Kaeso ([verwaltete Konten](../self-hosting/sign-in.md#verwaltete-konten)).
+Verwaltet eine Organisation Ihr Konto, gehört Ihre Adresse ihrem Identitätsanbieter, und **Profil** zeigt kein **E-Mail ändern**. Ändert der Anbieter Ihre Adresse innerhalb der bestätigten Domains der Organisation, ändert Ihre nächste Anmeldung über ihn sie auch in Kaeso ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
 
 ## Passwort ändern
 
@@ -101,7 +101,7 @@ Eine Anmeldung über den Anbieter einer Organisation, die Ihr Konto nicht verwal
 - eine Organisation erstellen, eine andere verlassen oder das Konto löschen;
 - eine andere Organisation öffnen oder die Instanz verwalten.
 
-Verlangt die Organisation, die Ihr Konto verwaltet, Single Sign-on, melden Sie sich nur über ihren Anbieter an, und er bestätigt auch kürzliche Anmeldungen ([verwaltete Konten](../self-hosting/sign-in.md#verwaltete-konten)).
+Verlangt die Organisation, die Ihr Konto verwaltet, Single Sign-on, melden Sie sich nur über ihren Anbieter an, und er bestätigt auch kürzliche Anmeldungen ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
 
 Ohne Passwort wählen Sie **Link per E-Mail senden** unter **Konto** › **Sicherheit** oder **Passwort vergessen?** auf der Anmeldeseite und legen eines über die E-Mail fest. Denselben Link bietet die Konsole an, wenn eine Aktion eine weitere Anmeldung verlangt und nichts anderes funktioniert.
 

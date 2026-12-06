@@ -22,7 +22,7 @@ Sobald jemand eine Einladung annimmt, widerruft Kaeso seine anderen offenen Einl
 
 Eine Organisation mit [Single Sign-on](single-sign-on.md) kann Personen ihrer E-Mail-Domains auch ohne Einladung beitreten lassen. Das gilt nur für Personen, die neu bei Kaeso sind. Wer schon ein Konto hat, braucht eine Einladung und verknüpft das Konto unter **Konto** mit dem Identitätsanbieter.
 
-In einer Organisation mit Single Sign-on kennzeichnet **Mitglieder** jedes Mitglied, dessen Adresse nicht zu einer ihrer bestätigten Domains gehört, als **Gast**. Die Konten der übrigen Mitglieder verwaltet die Organisation, und **Single Sign-on verlangen** gilt nur für sie; Gäste behalten ihren eigenen Weg der Anmeldung ([verwaltete Konten](../self-hosting/sign-in.md#verwaltete-konten)).
+In einer Organisation mit Single Sign-on kennzeichnet **Mitglieder** jedes Mitglied, dessen Adresse nicht zu einer ihrer bestätigten Domains gehört, als **Gast**. Die Konten der übrigen Mitglieder verwaltet die Organisation, und **Single Sign-on verlangen** gilt nur für sie; Gäste behalten ihren eigenen Weg der Anmeldung ([verwaltete Konten](../self-hosting/single-sign-on-accounts.md#verwaltete-konten)).
 
 ## Rolle wählen
 

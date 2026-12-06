@@ -1,7 +1,7 @@
 ---
 title: Post-Quanten-Kryptografie
 description: Was eine Installation vor einem Quantencomputer schützt, was von anderen abhängt und wie Sie es prüfen.
-order: 17
+order: 18
 ---
 
 Ein Quantencomputer, der groß genug ist, RSA und Kryptografie auf elliptischen Kurven zu brechen, würde zweierlei im heutigen Internet brechen. Verkehr, der jetzt mitgeschnitten wird, ließe sich dann entschlüsseln, weil sein Schlüsselaustausch X25519 oder eine andere Kurve nutzte: „Harvest now, decrypt later“. Und Signaturen mit RSA, ECDSA oder Ed25519 ließen sich fälschen, sodass ein gefälschtes Update oder ein gefälschter Modellkatalog echt wirken würde.

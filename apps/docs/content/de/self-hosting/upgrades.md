@@ -1,7 +1,7 @@
 ---
 title: Upgrades
 description: Wie Kaeso neue Releases selbst installiert, wann Sie von Hand aktualisieren und was während des Updates passiert.
-order: 10
+order: 11
 ---
 
 Halten Sie Ihre Installation auf dem neuesten Release. Mit dem [Updater](#der-updater), den das Installationsskript einschaltet, installieren sich neue Releases im [Update-Fenster](#das-update-fenster) selbst; von Hand aktualisieren Sie nur, wenn ein Release auf Sie wartet. Jedes Release gibt allen Teilen von Kaeso eine Versionsnummer und folgt Semantic Versioning, und seine `compose.yaml` legt jedes Image auf eine Version und einen Digest fest.

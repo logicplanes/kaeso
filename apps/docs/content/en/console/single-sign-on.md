@@ -36,7 +36,7 @@ Members confirm a recent sign-in with a password or a sign-in link. Single sign-
 
 When a confirmation comes back without a fresh sign-in, **Security** shows **Recent sign-in**, and the provider isn't offered for confirming again. With **Require single sign-on** on, the accounts it manages then can't confirm at all ([recent sign-ins](../self-hosting/sign-in.md#recent-sign-ins)).
 
-Once connected, the organization manages the accounts at its verified domains: a sign-in through its provider opens everything those accounts can open, except instance administration ([managed accounts](../self-hosting/sign-in.md#managed-accounts)).
+Once connected, the organization manages the accounts at its verified domains: a sign-in through its provider opens everything those accounts can open, except instance administration ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
 
 ### Provision members from your identity provider
 

@@ -22,7 +22,7 @@ Once someone accepts an invitation, Kaeso revokes their other pending invitation
 
 An organization with [single sign-on](single-sign-on.md) can also let people from its email domains join without an invitation. That works only for people new to Kaeso. Someone who already has an account needs an invitation, and links the account to the identity provider from their **Account**.
 
-In an organization with single sign-on, **Members** marks each member whose address isn't at one of its verified domains as **Guest**. The organization manages the other members' accounts, and **Require single sign-on** applies to those alone; guests keep their own way of signing in ([managed accounts](../self-hosting/sign-in.md#managed-accounts)).
+In an organization with single sign-on, **Members** marks each member whose address isn't at one of its verified domains as **Guest**. The organization manages the other members' accounts, and **Require single sign-on** applies to those alone; guests keep their own way of signing in ([managed accounts](../self-hosting/single-sign-on-accounts.md#managed-accounts)).
 
 ## Choose a role
 

@@ -1,7 +1,7 @@
 ---
 title: Upgrades
 description: How Kaeso installs new releases by itself, when to update by hand, and what happens while it updates.
-order: 10
+order: 11
 ---
 
 Keep your install on the newest release. With the [updater](#the-updater), which the installer turns on, new releases install by themselves in the [update window](#the-update-window); you update by hand only when a release waits for you. Every release gives all parts of Kaeso one version number and follows semantic versioning, and its `compose.yaml` pins every image to a version and a digest.

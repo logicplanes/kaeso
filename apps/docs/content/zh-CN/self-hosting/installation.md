@@ -239,7 +239,7 @@ docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
 | `kaeso-gateway user sign-in-link <email>` | 为有效用户打印一次性登录链接，15 分钟内有效（[重新登录](sign-in.md#重新登录)） |
 | `kaeso-gateway user reset-2fa <email>` | 移除用户的双重验证和恢复码，结束其会话并发邮件通知。实例审计日志会记录此操作 |
 | `kaeso-gateway sso verify-domain <domain>` | 无需 TXT 记录即可将单点登录的邮箱域名标记为已验证，适用于公共 DNS 无法解析的域名。有多个组织列出该域名时，用 `--org <org>` 指定组织。组织的审计日志会记录此操作 |
-| `kaeso-gateway instance admin-sso <org\|none>` | 按 `org_…` 这样的 ID 选择其单点登录可管理实例的组织，或用 `none` 不选，适用于没有实例管理员能在控制台中更改它的情况（见[实例管理员](sign-in.md#实例管理员)）。该组织需要已连接单点登录。实例审计日志会记录此操作 |
+| `kaeso-gateway instance admin-sso <org\|none>` | 按 `org_…` 这样的 ID 选择其单点登录可管理实例的组织，或用 `none` 不选，适用于没有实例管理员能在控制台中更改它的情况（见[实例管理员](single-sign-on-accounts.md#实例管理员)）。该组织需要已连接单点登录。实例审计日志会记录此操作 |
 | `kaeso-gateway master-key generate` | 以 `id:base64` 格式打印一个新主密钥 |
 | `kaeso-gateway master-key rewrap` | 用第一个主密钥重新加密已保存的机密，并报告哪些密钥 ID 仍在使用（[轮换主密钥](backups.md#轮换主密钥)） |
 | `kaeso-gateway config check` | 不连接数据库，检查设置和主密钥：有错误时打印网关会因此停止的错误并以 1 退出，否则列出不对应任何设置的 `KAESO_` 变量（[故障排除](troubleshooting.md#网关不断重启)） |

@@ -2,7 +2,7 @@
 title: Backups and master keys
 description: Back up the databases and master keys, restore them, and rotate the master key.
 nav: Backups
-order: 11
+order: 12
 ---
 
 Back up three things, two with request logs off, and keep the master keys apart from the database backups:
