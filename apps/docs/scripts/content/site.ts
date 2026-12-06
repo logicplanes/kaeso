@@ -234,8 +234,7 @@ export function buildSite(contentDir: string, repoRoot: string, options: SiteOpt
       title: page.meta.title,
       ...(section ? { section } : {}),
       description: page.meta.description,
-      headings: (page.compiled?.toc ?? []).map((t) => ({ id: t.id, label: t.label })),
-      words: (page.compiled?.words ?? []).join(" ").slice(0, 6000),
+      sections: page.compiled?.sections ?? [],
     };
   });
 

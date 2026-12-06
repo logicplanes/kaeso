@@ -185,7 +185,12 @@ describe("buildSite", () => {
       height: 49,
       title: "Route",
     });
-    expect(drawn.search.find((s) => s.path === "/")?.words.split(" ")).toEqual(expect.arrayContaining(["route", "app", "kaeso"]));
+    expect(
+      drawn.search
+        .find((s) => s.path === "/")
+        ?.sections.map((x) => `${x.text} ${x.more}`)
+        .join(" "),
+    ).toMatch(/Route.*App.*Kaeso/i);
   });
 
   it("names a drawing without a size", () => {

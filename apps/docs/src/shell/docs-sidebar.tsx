@@ -7,11 +7,26 @@ import { useSiteLocale, useText } from "~/i18n/text";
 import type { NavGroup } from "~/markdown/ast";
 import { LanguageButton } from "./language-button";
 import { ThemeSwitch } from "./theme-switch";
+import { prefetchSearch } from "./search-load";
 import { openSearch } from "./search-store";
 
 export function SearchButton({ tooltip = true }: { tooltip?: boolean }) {
   const t = useText();
-  return <Button variant="ghost" size="sm" icon={icons.search} aria-label={t("search.open")} aria-haspopup="dialog" tooltip={tooltip} onClick={openSearch} />;
+  const locale = useSiteLocale();
+  const prefetch = () => prefetchSearch(locale);
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      icon={icons.search}
+      aria-label={t("search.open")}
+      aria-haspopup="dialog"
+      tooltip={tooltip}
+      onClick={openSearch}
+      onPointerEnter={prefetch}
+      onFocus={prefetch}
+    />
+  );
 }
 
 const CHANGELOG: Record<Locale, string> = {
