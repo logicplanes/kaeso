@@ -160,31 +160,43 @@ pub struct Active {
     pub generation: i64,
 }
 
-pub async fn active(state: &AppState, project: Uuid) -> Option<Active> {
-    if !state.config.response_cache.enabled {
-        return None;
-    }
-    let c = settings(state, project).await?;
-    (c.org_allows && c.enabled).then(|| Active {
-        ttl: Duration::from_secs(u64::try_from(c.ttl_seconds).unwrap_or(0)),
-        generation: c.generation,
-    })
-}
-
 /// Whether the organization allows and the project turned on responses kept at providers.
 pub async fn stores_responses(state: &AppState, project: Uuid) -> bool {
-    settings(state, project)
-        .await
-        .is_some_and(|c| c.stores_responses)
+    settings_of(state, project).await.stores_responses()
 }
 
-/// The currency the project's organization counts in, when the project's replies say their cost
-/// in the usage object.
-pub async fn usage_cost_currency(state: &AppState, project: Uuid) -> Option<String> {
-    settings(state, project)
-        .await
-        .filter(|c| c.usage_cost)
-        .map(|c| c.currency.clone())
+/// A project's response settings, read once for every step of a request.
+#[derive(Clone, Debug, Default)]
+pub struct Settings(Option<Arc<Cached>>);
+
+impl Settings {
+    pub fn active(&self, state: &AppState) -> Option<Active> {
+        let c = self
+            .0
+            .as_ref()
+            .filter(|_| state.config.response_cache.enabled)?;
+        (c.org_allows && c.enabled).then(|| Active {
+            ttl: Duration::from_secs(u64::try_from(c.ttl_seconds).unwrap_or(0)),
+            generation: c.generation,
+        })
+    }
+
+    pub fn stores_responses(&self) -> bool {
+        self.0.as_ref().is_some_and(|c| c.stores_responses)
+    }
+
+    /// The currency the project's organization counts in, when the project's replies say their
+    /// cost in the usage object.
+    pub fn usage_cost_currency(&self) -> Option<&str> {
+        self.0
+            .as_ref()
+            .filter(|c| c.usage_cost)
+            .map(|c| c.currency.as_str())
+    }
+}
+
+pub async fn settings_of(state: &AppState, project: Uuid) -> Settings {
+    Settings(settings(state, project).await)
 }
 
 async fn settings(state: &AppState, project: Uuid) -> Option<Arc<Cached>> {

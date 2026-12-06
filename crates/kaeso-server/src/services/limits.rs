@@ -711,6 +711,19 @@ impl Applying {
     pub fn iter(&self) -> impl Iterator<Item = &Limit> {
         self.project.iter().chain(self.org.iter())
     }
+
+    pub fn admitting(&self, caller: &Caller, target: Target<'_>, timeout: Duration) -> Vec<&Limit> {
+        limits::applicable(
+            self.iter(),
+            caller.project_id,
+            member_of(caller),
+            caller.key_id,
+            target,
+        )
+        .into_iter()
+        .filter(|l| l.kind != Kind::TokenRate || timeout <= Duration::from_secs(24 * 60 * 60))
+        .collect()
+    }
 }
 
 pub async fn limits_for(
@@ -1338,6 +1351,10 @@ async fn rebuild_once(
 pub struct ValkeyLimits;
 
 impl Limits for ValkeyLimits {
+    fn admits_unlimited(&self) -> bool {
+        false
+    }
+
     fn admit<'a>(
         &'a self,
         state: &'a AppState,
@@ -1360,16 +1377,11 @@ impl Limits for ValkeyLimits {
                     });
                 }
             };
-            let applicable: Vec<&Limit> = limits::applicable(
-                all.iter(),
-                a.caller.project_id,
-                member_of(&a.caller),
-                a.caller.key_id,
+            let applicable = all.admitting(
+                &a.caller,
                 Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id),
-            )
-            .into_iter()
-            .filter(|l| l.kind != Kind::TokenRate || a.timeout <= Duration::from_secs(24 * 60 * 60))
-            .collect();
+                a.timeout,
+            );
             if applicable.is_empty() {
                 return Ok(Reservation::default());
             }
