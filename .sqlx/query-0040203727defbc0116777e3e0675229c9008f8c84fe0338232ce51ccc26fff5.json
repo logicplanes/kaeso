@@ -1,10 +1,21 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT source_url, content_hash, etag, format, last_attempt_at, last_error FROM kpmr_snapshot WHERE id = 1",
+  "query": "SELECT fetched_at, source_url, content_hash, etag, format, last_attempt_at, last_error FROM kpmr_snapshot WHERE id = 1",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
+        "name": "fetched_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "kpmr_snapshot",
+            "name": "fetched_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
         "name": "source_url",
         "type_info": "Text",
         "origin": {
@@ -15,7 +26,7 @@
         }
       },
       {
-        "ordinal": 1,
+        "ordinal": 2,
         "name": "content_hash",
         "type_info": "Bytea",
         "origin": {
@@ -26,7 +37,7 @@
         }
       },
       {
-        "ordinal": 2,
+        "ordinal": 3,
         "name": "etag",
         "type_info": "Text",
         "origin": {
@@ -37,7 +48,7 @@
         }
       },
       {
-        "ordinal": 3,
+        "ordinal": 4,
         "name": "format",
         "type_info": "Bytea",
         "origin": {
@@ -48,7 +59,7 @@
         }
       },
       {
-        "ordinal": 4,
+        "ordinal": 5,
         "name": "last_attempt_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -59,7 +70,7 @@
         }
       },
       {
-        "ordinal": 5,
+        "ordinal": 6,
         "name": "last_error",
         "type_info": "Text",
         "origin": {
@@ -76,11 +87,12 @@
     "nullable": [
       false,
       false,
+      false,
       true,
       true,
       true,
       true
     ]
   },
-  "hash": "651e0b33410c8afbb25083752affa50089d48783ba69f6e4971fa585629491ee"
+  "hash": "0040203727defbc0116777e3e0675229c9008f8c84fe0338232ce51ccc26fff5"
 }

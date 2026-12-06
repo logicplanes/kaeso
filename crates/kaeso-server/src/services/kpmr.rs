@@ -60,11 +60,31 @@ fn in_this_format(format: Option<&[u8]>) -> bool {
     format == Some(FORMAT.as_slice())
 }
 
+static EMBEDDED_HASH: LazyLock<Vec<u8>> =
+    LazyLock::new(|| Sha256::digest(kpmr::EMBEDDED.as_bytes()).to_vec());
+
 #[derive(Clone, Debug)]
 pub struct Loaded {
-    pub snapshot: Catalogue,
+    pub snapshot: Arc<Catalogue>,
     pub fetched_at: OffsetDateTime,
     pub source: String,
+    pub content_hash: Vec<u8>,
+}
+
+impl Loaded {
+    // The stored row is this data when it says so: every load and apply keeps the hash, time
+    // and source of what it stored, and a row in this format is loaded as it is stored.
+    fn is_stored(&self, row: &catalogue::SyncState) -> bool {
+        self.content_hash == row.content_hash
+            && same_microsecond(self.fetched_at, row.fetched_at)
+            && self.source == row.source_url
+            && in_this_format(row.format.as_deref())
+    }
+}
+
+// PostgreSQL keeps a time to the microsecond, and sqlx drops what is finer when it writes one.
+fn same_microsecond(a: OffsetDateTime, b: OffsetDateTime) -> bool {
+    a.unix_timestamp_nanos().div_euclid(1000) == b.unix_timestamp_nanos().div_euclid(1000)
 }
 
 #[derive(Debug)]
@@ -81,8 +101,9 @@ impl Kpmr {
         Kpmr {
             current: RwLock::new(Arc::new(Loaded {
                 fetched_at: embedded_fetched_at(&snapshot),
-                snapshot,
+                snapshot: Arc::new(snapshot),
                 source: EMBEDDED_SOURCE.into(),
+                content_hash: EMBEDDED_HASH.clone(),
             })),
         }
     }
@@ -114,7 +135,7 @@ pub fn embedded_fetched_at(embedded: &Catalogue) -> OffsetDateTime {
 }
 
 pub async fn init(state: &AppState) -> Result<(), StoreError> {
-    let stored = catalogue::snapshot(&state.pg).await?;
+    let stored = catalogue::sync_state(&state.pg).await?;
     if let Some(at) = stored.as_ref().and_then(|row| row.last_attempt_at) {
         crate::metrics::kpmr_attempt(
             at,
@@ -130,27 +151,27 @@ pub async fn init(state: &AppState) -> Result<(), StoreError> {
         Kpmr::embedded().current()
     };
     match stored {
+        Some(row) if state.kpmr.current().is_stored(&row) => Ok(()),
         Some(row) if preferred_over_embedded(&row, embedded.fetched_at) => {
-            load_row(state, row);
+            if let Some(row) = catalogue::snapshot(&state.pg).await? {
+                load_row(state, row).await;
+            }
             Ok(())
         }
-        _ => {
-            let hash = Sha256::digest(kpmr::EMBEDDED.as_bytes()).to_vec();
-            apply(
-                state,
-                embedded.snapshot.clone(),
-                embedded.fetched_at,
-                EMBEDDED_SOURCE,
-                &hash,
-                None,
-            )
-            .await
-            .map(|_| ())
-        }
+        _ => apply(
+            state,
+            Arc::clone(&embedded.snapshot),
+            embedded.fetched_at,
+            EMBEDDED_SOURCE,
+            &EMBEDDED_HASH,
+            None,
+        )
+        .await
+        .map(|_| ()),
     }
 }
 
-fn preferred_over_embedded(row: &catalogue::SnapshotRow, embedded: OffsetDateTime) -> bool {
+fn preferred_over_embedded(row: &catalogue::SyncState, embedded: OffsetDateTime) -> bool {
     match row.fetched_at.cmp(&embedded) {
         Ordering::Greater => true,
         Ordering::Equal => in_this_format(row.format.as_deref()),
@@ -158,21 +179,40 @@ fn preferred_over_embedded(row: &catalogue::SnapshotRow, embedded: OffsetDateTim
     }
 }
 
-fn load_row(state: &AppState, row: catalogue::SnapshotRow) {
+// The catalogue is megabytes of JSON: parsing or writing it takes long enough to hold up the
+// requests sharing a runtime thread, so it runs on the blocking pool.
+async fn off_runtime<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> Result<T, StoreError> {
+    tokio::task::spawn_blocking(work)
+        .await
+        .map_err(|e| StoreError::Corrupt(format!("KPMR work stopped: {e}")))
+}
+
+async fn load_row(state: &AppState, row: catalogue::SnapshotRow) {
     let complete = in_this_format(row.format.as_deref());
-    match serde_json::from_value::<Catalogue>(row.data) {
-        Ok(mut snapshot) => {
+    let data = row.data;
+    let parsed = off_runtime(move || {
+        serde_json::from_str::<Catalogue>(&data).map(|mut snapshot| {
             if !complete {
                 complete_from_embedded(&mut snapshot);
             }
-            state.kpmr.replace(Loaded {
-                snapshot,
-                fetched_at: row.fetched_at,
-                source: row.source_url,
-            });
+            snapshot
+        })
+    })
+    .await;
+    match parsed {
+        Ok(Ok(snapshot)) => state.kpmr.replace(Loaded {
+            snapshot: Arc::new(snapshot),
+            fetched_at: row.fetched_at,
+            source: row.source_url,
+            content_hash: row.content_hash,
+        }),
+        Ok(Err(e)) => {
+            tracing::error!(error = %e, "the stored KPMR data does not parse; keeping the current data")
         }
         Err(e) => {
-            tracing::error!(error = %e, "the stored KPMR data does not parse; keeping the current data")
+            tracing::error!(error = %e, "cannot load the stored KPMR data; keeping the current data")
         }
     }
 }
@@ -189,9 +229,16 @@ fn complete_from_embedded(snapshot: &mut Catalogue) {
     }
 }
 
+// Every instance hears each apply, the one that applied it too: an instance that already holds
+// the stored data keeps it instead of reading and parsing it again.
 pub async fn reload(state: &AppState) -> Result<(), StoreError> {
+    match catalogue::sync_state(&state.pg).await? {
+        Some(row) if state.kpmr.current().is_stored(&row) => return Ok(()),
+        None => return Ok(()),
+        Some(_) => {}
+    }
     if let Some(row) = catalogue::snapshot(&state.pg).await? {
-        load_row(state, row);
+        load_row(state, row).await;
     }
     Ok(())
 }
@@ -218,13 +265,14 @@ pub struct Applied {
 
 pub async fn apply(
     state: &AppState,
-    new: Catalogue,
+    new: impl Into<Arc<Catalogue>>,
     fetched_at: OffsetDateTime,
     source: &str,
     hash: &[u8],
     etag: Option<&str>,
 ) -> Result<Applied, StoreError> {
     let st = state.clone();
+    let new = new.into();
     let source = source.to_owned();
     let hash = hash.to_vec();
     let etag = etag.map(str::to_owned);
@@ -252,24 +300,40 @@ pub async fn apply(
 
 type ApplyOutcome = (Applied, Loaded, Vec<uuid::Uuid>);
 
+// What is stored now, to compare the new data with: the loaded data when it is what is stored,
+// so an apply parses no stored copy of what it already holds.
+async fn stored_catalogue(state: &AppState) -> Result<(Arc<Catalogue>, bool), StoreError> {
+    let Some(row) = catalogue::sync_state(&state.pg).await? else {
+        return Ok((Arc::default(), true));
+    };
+    let loaded = state.kpmr.current();
+    if loaded.is_stored(&row) {
+        return Ok((Arc::clone(&loaded.snapshot), true));
+    }
+    let Some(row) = catalogue::snapshot(&state.pg).await? else {
+        return Ok((Arc::default(), true));
+    };
+    let complete = in_this_format(row.format.as_deref());
+    let data = row.data;
+    let old = off_runtime(move || {
+        serde_json::from_str::<Catalogue>(&data).unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "the stored KPMR data does not parse; this update audits no price changes");
+            Catalogue::default()
+        })
+    })
+    .await?;
+    Ok((Arc::new(old), complete))
+}
+
 async fn apply_locked(
     state: &AppState,
-    new: Catalogue,
+    new: Arc<Catalogue>,
     fetched_at: OffsetDateTime,
     source: &str,
     hash: &[u8],
     etag: Option<&str>,
 ) -> Result<ApplyOutcome, StoreError> {
-    let (old, old_complete) = match catalogue::snapshot(&state.pg).await? {
-        Some(row) => (
-            serde_json::from_value::<Catalogue>(row.data).unwrap_or_else(|e| {
-                tracing::warn!(error = %e, "the stored KPMR data does not parse; this update audits no price changes");
-                Catalogue::default()
-            }),
-            in_this_format(row.format.as_deref()),
-        ),
-        None => (Catalogue::default(), true),
-    };
+    let (old, old_complete) = stored_catalogue(state).await?;
     let now = state.clock.now();
     let mut applied = Applied::default();
     let mut projects = Vec::new();
@@ -355,7 +419,11 @@ async fn apply_locked(
             projects.extend(affected);
         }
     }
-    let data = serde_json::to_value(&new).map_err(|e| StoreError::Corrupt(e.to_string()))?;
+    drop(old);
+    let written = Arc::clone(&new);
+    let data = off_runtime(move || serde_json::to_string(&*written))
+        .await?
+        .map_err(|e| StoreError::Corrupt(e.to_string()))?;
     let count = i32::try_from(new.model_count()).unwrap_or(i32::MAX);
     catalogue::put_snapshot(
         &mut *tx,
@@ -370,6 +438,7 @@ async fn apply_locked(
         },
     )
     .await?;
+    drop(data);
     tx.commit().await?;
     Ok((
         applied,
@@ -377,6 +446,7 @@ async fn apply_locked(
             snapshot: new,
             fetched_at,
             source: source.to_owned(),
+            content_hash: hash.to_vec(),
         },
         projects,
     ))
@@ -464,14 +534,28 @@ async fn fetch_and_apply(state: &AppState, now: OffsetDateTime) -> Result<Synced
         Fetched::NotModified => return Ok(Synced::Unchanged),
         Fetched::Document(body) => body,
     };
-    kpmr::verify(&body.bytes, body.signature.as_deref(), &trusted_keys(state))?;
-    let hash = Sha256::digest(&body.bytes).to_vec();
-    if known.is_some_and(|s| s.content_hash == hash) {
-        catalogue::put_source(&state.pg, url.as_str(), body.etag.as_deref()).await?;
+    let Document {
+        bytes,
+        etag,
+        signature,
+    } = body;
+    let keys = trusted_keys(state);
+    let known_hash = known.map(|s| s.content_hash.clone());
+    let checked = off_runtime(move || -> Result<_, SyncError> {
+        kpmr::verify(&bytes, signature.as_deref(), &keys)?;
+        let hash = Sha256::digest(&bytes).to_vec();
+        if known_hash.as_ref() == Some(&hash) {
+            return Ok((hash, None));
+        }
+        let parsed = kpmr::parse(&bytes, &kaeso_core::provider::known_ids())?;
+        Ok((hash, Some(parsed)))
+    })
+    .await??;
+    let (hash, Some(parsed)) = checked else {
+        catalogue::put_source(&state.pg, url.as_str(), etag.as_deref()).await?;
         state.kpmr.replace_source(url.as_str());
         return Ok(Synced::Unchanged);
-    }
-    let parsed = kpmr::parse(&body.bytes, &kaeso_core::provider::known_ids())?;
+    };
     if !parsed.skipped.is_empty() {
         tracing::warn!(skipped = ?parsed.skipped, "KPMR models skipped because they do not parse");
     }
@@ -481,7 +565,7 @@ async fn fetch_and_apply(state: &AppState, now: OffsetDateTime) -> Result<Synced
         now,
         url.as_str(),
         &hash,
-        body.etag.as_deref(),
+        etag.as_deref(),
     )
     .await?;
     Ok(Synced::Applied(applied))

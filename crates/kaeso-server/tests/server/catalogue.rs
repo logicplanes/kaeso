@@ -1239,6 +1239,73 @@ async fn newer_stored_data_wins_over_the_built_in_snapshot_even_when_already_loa
 }
 
 #[tokio::test]
+async fn a_sync_compares_with_the_data_it_holds_and_a_reload_keeps_it() {
+    let s = TestServices::start().await;
+    let mut data = common::kpmr::built_in();
+    common::kpmr::model(&mut data, "anthropic", "claude-haiku-4-5")["pricing"]["input"] =
+        json!("1.5");
+    let served = common::kpmr::Served::new(data.to_string());
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(&s, &[("KAESO_KPMR_URL", url.as_str())]).await;
+    app.clock
+        .advance(time::Duration::nanoseconds(1_234_567_891));
+    let spoil_stored_copy = || {
+        sqlx::query("UPDATE kpmr_snapshot SET data = '[]'::jsonb WHERE id = 1")
+            .execute(&app.state.pg)
+    };
+    spoil_stored_copy().await.unwrap();
+
+    assert_eq!(
+        sync(&app).await,
+        Ok(kaeso_server::services::kpmr::Synced::Applied(
+            kaeso_server::services::kpmr::Applied {
+                price_changes: 1,
+                ..Default::default()
+            }
+        )),
+        "the price change is found against the data the gateway holds"
+    );
+    let held = app.state.kpmr.current();
+    spoil_stored_copy().await.unwrap();
+    kaeso_server::services::kpmr::reload(&app.state)
+        .await
+        .unwrap();
+    let after = app.state.kpmr.current();
+    assert!(
+        std::sync::Arc::ptr_eq(&held.snapshot, &after.snapshot),
+        "the instance that applied the data keeps it"
+    );
+    let haiku = after
+        .snapshot
+        .model("anthropic", "claude-haiku-4-5")
+        .unwrap();
+    assert_eq!(
+        haiku.pricing.as_ref().unwrap().input.unwrap().to_string(),
+        "1.5"
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_restart_keeps_the_built_in_snapshot_it_stored() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let held = app.state.kpmr.current();
+    sqlx::query("UPDATE kpmr_snapshot SET data = '[]'::jsonb WHERE id = 1")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+
+    kaeso_server::services::kpmr::init(&app.state)
+        .await
+        .unwrap();
+    let after = app.state.kpmr.current();
+    assert!(std::sync::Arc::ptr_eq(&held.snapshot, &after.snapshot));
+    assert_eq!(after.snapshot.model_count(), embedded_model_count());
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn an_older_builds_copy_of_the_built_in_snapshot_is_replaced() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;
