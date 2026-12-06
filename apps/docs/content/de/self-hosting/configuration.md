@@ -485,51 +485,51 @@ Die API-Adresse jedes Anbieters, als Text. Ändern Sie eine, um die Anfragen die
 | Anthropic | `KAESO_PROVIDERS_ANTHROPIC_BASE_URL` | `https://api.anthropic.com` |
 | DeepSeek | `KAESO_PROVIDERS_DEEPSEEK_BASE_URL` | `https://api.deepseek.com` |
 | SpaceX | `KAESO_PROVIDERS_XAI_BASE_URL` | `https://api.x.ai` |
-| Together-AI | `KAESO_PROVIDERS_TOGETHERAI_BASE_URL` | `https://api.together.ai` |
-| Azure | `KAESO_PROVIDERS_GROQ_BASE_URL` | `https://api.groq.com/openai` |
-| Azure | `KAESO_PROVIDERS_OPENROUTER_BASE_URL` | `https://openrouter.ai/api` |
+| Together AI | `KAESO_PROVIDERS_TOGETHERAI_BASE_URL` | `https://api.together.ai` |
+| Groq | `KAESO_PROVIDERS_GROQ_BASE_URL` | `https://api.groq.com/openai` |
+| OpenRouter | `KAESO_PROVIDERS_OPENROUTER_BASE_URL` | `https://openrouter.ai/api` |
 | Mistral | `KAESO_PROVIDERS_MISTRAL_BASE_URL` | `https://api.mistral.ai` |
 | Vercel | `KAESO_PROVIDERS_VERCEL_BASE_URL` | `https://ai-gateway.vercel.sh` |
 | Cohere | `KAESO_PROVIDERS_COHERE_BASE_URL` | `https://api.cohere.ai/compatibility` |
-| Ollama-Cloud | `KAESO_PROVIDERS_OLLAMA_CLOUD_BASE_URL` | `https://ollama.com` |
-| Moonshot-AI | `KAESO_PROVIDERS_MOONSHOTAI_BASE_URL` | `https://api.moonshot.ai` |
+| Ollama Cloud | `KAESO_PROVIDERS_OLLAMA_CLOUD_BASE_URL` | `https://ollama.com` |
+| Moonshot | `KAESO_PROVIDERS_MOONSHOTAI_BASE_URL` | `https://api.moonshot.ai` |
 | QwenCloud | `KAESO_PROVIDERS_ALIBABA_BASE_URL` | `https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode` |
 | Cerebras | `KAESO_PROVIDERS_CEREBRAS_BASE_URL` | `https://api.cerebras.ai` |
 | Z.ai | `KAESO_PROVIDERS_ZAI_BASE_URL` | `https://api.z.ai/api/anthropic` |
 | MiniMax | `KAESO_PROVIDERS_MINIMAX_BASE_URL` | `https://api.minimax.io/anthropic` |
 | ElevenLabs | `KAESO_PROVIDERS_ELEVENLABS_BASE_URL` | `https://api.elevenlabs.io` |
-| Google-AI-Studio | `KAESO_PROVIDERS_GOOGLE_BASE_URL` | `https://generativelanguage.googleapis.com` |
-| Gemini-Enterprise-Agent-Platform | `KAESO_PROVIDERS_GEMINI_AGENT_PLATFORM_BASE_URL` | `https://aiplatform.googleapis.com` |
-| Fireworks-AI | `KAESO_PROVIDERS_FIREWORKS_AI_BASE_URL` | `https://api.fireworks.ai/inference` |
-| Nebius-Token-Factory | `KAESO_PROVIDERS_NEBIUS_BASE_URL` | `https://api.tokenfactory.nebius.com` |
+| Google AI Studio | `KAESO_PROVIDERS_GOOGLE_BASE_URL` | `https://generativelanguage.googleapis.com` |
+| Gemini Enterprise Agent Platform | `KAESO_PROVIDERS_GEMINI_AGENT_PLATFORM_BASE_URL` | `https://aiplatform.googleapis.com` |
+| Fireworks AI | `KAESO_PROVIDERS_FIREWORKS_AI_BASE_URL` | `https://api.fireworks.ai/inference` |
+| Nebius Token Factory | `KAESO_PROVIDERS_NEBIUS_BASE_URL` | `https://api.tokenfactory.nebius.com` |
 | SambaNova | `KAESO_PROVIDERS_SAMBANOVA_BASE_URL` | `https://api.sambanova.ai` |
 | Scaleway | `KAESO_PROVIDERS_SCALEWAY_BASE_URL` | `https://api.scaleway.ai` |
-| Hugging-Face | `KAESO_PROVIDERS_HUGGINGFACE_BASE_URL` | `https://router.huggingface.co` |
+| Hugging Face | `KAESO_PROVIDERS_HUGGINGFACE_BASE_URL` | `https://router.huggingface.co` |
 | NVIDIA | `KAESO_PROVIDERS_NVIDIA_BASE_URL` | `https://integrate.api.nvidia.com` |
 | Baseten | `KAESO_PROVIDERS_BASETEN_BASE_URL` | `https://inference.baseten.co` |
 | SiliconFlow | `KAESO_PROVIDERS_SILICONFLOW_BASE_URL` | `https://api.siliconflow.com` |
-| Standard-Compute | `KAESO_PROVIDERS_STANDARDCOMPUTE_BASE_URL` | `https://api.stdcmpt.com` |
-| Cloudflare-AI-Gateway | `KAESO_PROVIDERS_CLOUDFLARE_AI_GATEWAY_BASE_URL` | `https://api.cloudflare.com` |
+| Standard Compute | `KAESO_PROVIDERS_STANDARDCOMPUTE_BASE_URL` | `https://api.stdcmpt.com` |
+| Cloudflare AI Gateway | `KAESO_PROVIDERS_CLOUDFLARE_AI_GATEWAY_BASE_URL` | `https://api.cloudflare.com` |
 | Perplexity | `KAESO_PROVIDERS_PERPLEXITY_BASE_URL` | `https://api.perplexity.ai` |
 | TypeSafe | `KAESO_PROVIDERS_TYPESAFE_BASE_URL` | `https://api.typesafe.ai` |
 | DeepInfra | `KAESO_PROVIDERS_DEEPINFRA_BASE_URL` | `https://api.deepinfra.com` |
 | Upstage | `KAESO_PROVIDERS_UPSTAGE_BASE_URL` | `https://api.upstage.ai` |
-| IONOS-AI-Model-Hub | `KAESO_PROVIDERS_IONOS_BASE_URL` | `https://openai.inference.de-txl.ionos.com` |
-| Novita-AI | `KAESO_PROVIDERS_NOVITA_AI_BASE_URL` | `https://api.novita.ai/openai` |
-| Volcengine-Ark | `KAESO_PROVIDERS_VOLCENGINE_BASE_URL` | `https://ark.cn-beijing.volces.com/api/v3` |
-| OVHcloud-AI-Endpoints | `KAESO_PROVIDERS_OVHCLOUD_BASE_URL` | `https://oai.endpoints.kepler.ai.cloud.ovh.net` |
+| IONOS AI Model Hub | `KAESO_PROVIDERS_IONOS_BASE_URL` | `https://openai.inference.de-txl.ionos.com` |
+| Novita AI | `KAESO_PROVIDERS_NOVITA_AI_BASE_URL` | `https://api.novita.ai/openai` |
+| Volcengine Ark | `KAESO_PROVIDERS_VOLCENGINE_BASE_URL` | `https://ark.cn-beijing.volces.com/api/v3` |
+| OVHcloud AI Endpoints | `KAESO_PROVIDERS_OVHCLOUD_BASE_URL` | `https://oai.endpoints.kepler.ai.cloud.ovh.net` |
 | StepFun | `KAESO_PROVIDERS_STEPFUN_AI_BASE_URL` | `https://api.stepfun.ai` |
 | Tencent TokenHub | `KAESO_PROVIDERS_TENCENT_TOKENHUB_BASE_URL` | `https://tokenhub.tencentmaas.com` |
 | Venice | `KAESO_PROVIDERS_VENICE_BASE_URL` | `https://api.venice.ai/api` |
-| Amazon-Bedrock | `KAESO_PROVIDERS_AMAZON_BEDROCK_BASE_URL` | `https://bedrock-runtime.us-east-1.amazonaws.com` |
+| Amazon Bedrock | `KAESO_PROVIDERS_AMAZON_BEDROCK_BASE_URL` | `https://bedrock-runtime.us-east-1.amazonaws.com` |
 | Azure | `KAESO_PROVIDERS_AZURE_BASE_URL` | `https://openai.azure.com` |
-| Voyage-AI | `KAESO_PROVIDERS_VOYAGE_BASE_URL` | `https://ai.mongodb.com` |
-| Jina-AI | `KAESO_PROVIDERS_JINA_BASE_URL` | `https://api.jina.ai` |
+| Voyage AI | `KAESO_PROVIDERS_VOYAGE_BASE_URL` | `https://ai.mongodb.com` |
+| Jina AI | `KAESO_PROVIDERS_JINA_BASE_URL` | `https://api.jina.ai` |
 | fal | `KAESO_PROVIDERS_FAL_BASE_URL` | `https://queue.fal.run` |
 | Replicate | `KAESO_PROVIDERS_REPLICATE_BASE_URL` | `https://api.replicate.com` |
 | Deepgram | `KAESO_PROVIDERS_DEEPGRAM_BASE_URL` | `https://api.deepgram.com` |
 | Cartesia | `KAESO_PROVIDERS_CARTESIA_BASE_URL` | `https://api.cartesia.ai` |
-| Baidu-Qianfan | `KAESO_PROVIDERS_QIANFAN_BASE_URL` | `https://qianfan.baidubce.com/v2` |
+| Baidu Qianfan | `KAESO_PROVIDERS_QIANFAN_BASE_URL` | `https://qianfan.baidubce.com/v2` |
 | AssemblyAI | `KAESO_PROVIDERS_ASSEMBLYAI_BASE_URL` | `https://sync.assemblyai.com` |
 
 Die Basis-URL von Azure wirkt anders: `KAESO_PROVIDERS_AZURE_BASE_URL` legt fest, wohin Kaeso jede Azure-Anfrage statt an den Ressourcen-Endpunkt des Schlüssels schickt, etwa an ein API-Gateway vor Azure. Solange der Standard gilt, ignoriert Kaeso sie.
@@ -588,7 +588,7 @@ Das Gateway folgt außerdem keinen Weiterleitungen eines eigenen Anbieters und r
 
 Durch Kommas getrennte private, Loopback- oder andere nicht öffentliche Netze, an die [Webhooks](../console/webhooks.md) zustellen dürfen, etwa `10.20.0.0/16`, über `http` oder `https`. Andere Webhooks brauchen eine öffentliche `https`-Adresse.
 
-Die Adresse eines Webhooks wählt ein Admin der Organisation, daher schützt das Gateway sie wie die eines MCP-Servers: Jede Verbindung wird nach der DNS-Auflösung geprüft, private, Loopback-, Link-local- und Cloud-Metadaten-Adressen werden abgelehnt, außer ein aufgeführtes Netz deckt sie ab, und Link-local- und Cloud-Metadaten-Adressen bleiben auch dann abgelehnt. Zustellungen gehen ohne den Proxy in `HTTPS_PROXY` und folgen keinen Weiterleitungen.
+Die Adresse eines Webhooks wählt ein Admin der Organisation, daher schützt das Gateway sie wie die eines MCP-Servers: Jede Verbindung wird nach der DNS-Auflösung geprüft, private, Loopback-, Link-Local- und Cloud-Metadaten-Adressen werden abgelehnt, außer ein aufgeführtes Netz deckt sie ab, und Link-Local- und Cloud-Metadaten-Adressen bleiben auch dann abgelehnt. Zustellungen gehen ohne den Proxy in `HTTPS_PROXY` und folgen keinen Weiterleitungen.
 
 ### Guardrails
 

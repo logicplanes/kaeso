@@ -1,6 +1,6 @@
 ---
 title: Konzepte
-description: Die Begriffe dieser Seiten kennenlernen und erfahren, wie Kaeso mit Anfragen, Formaten und Rechten umgeht.
+description: Lernen Sie die Begriffe dieser Seiten kennen und erfahren Sie, wie Kaeso mit Anfragen, Formaten und Rechten umgeht.
 order: 4
 ---
 
@@ -26,7 +26,7 @@ Diese Seiten erklären, wie Kaeso arbeitet, damit Sie wissen, was Sie erwartet, 
 - **Limit.** Eine Anfrage- oder Token-Rate oder ein Token- oder Ausgabenbudget, für ein Projekt, ein Mitglied oder einen Schlüssel. Ein hartes Budget lehnt Anfragen ab, ein weiches warnt nur ([Limits und Budgets](../console/limits-and-budgets.md)).
 - **Anfrageprotokoll.** Der Eintrag zu einer Modellanfrage: Status, Token, Kosten, Zeiten und, wo aufbewahrt, ihr Inhalt ([Anfrageprotokolle](../console/request-logs.md)).
 - **API-Format.** Die Form einer Anfrage und ihrer Antwort: OpenAI Chat Completions, Responses oder Embeddings, Anthropic Messages, Gemini oder eine Medien-API wie die Images API von OpenAI oder die von ElevenLabs ([APIs nach Anbieter](provider-apis.md)).
-- **KPP.** Das Kaeso Provider Protocol, das eine Format, in das und aus dem das Gateway jedes API-Format übersetzt ([Formatübersetzung](format-translation.md)).
+- **KPP.** Das Kaeso Provider Protocol, das einzige Format, in das und aus dem das Gateway jedes API-Format übersetzt ([Formatübersetzung](format-translation.md)).
 - **Modell-API, Platform API.** Die beiden APIs einer Installation. Apps rufen Modelle über `/v1`, `/v1beta` und `/v2` auf, Konsole und Skripte verwalten die Installation über `/platform/v1` ([API](../api/index.md)).
 - **Quelle.** Ein Client, der Anbieter ohne Kaeso aufruft, etwa Claude Code, und seine Anfragen an ein Projekt meldet, wo sie als beobachtet protokolliert und gezählt werden ([Quellen](sources.md)).
 - **MCP-Server, MCP-Portal.** Ein MCP-Server bietet Tools an, etwa das Posten auf X. Jedes Projekt hat unter `/mcp/<Projekt-ID>` ein MCP-Portal, das die Tools seiner Server Clients wie claude.ai anbietet ([MCP-Portal](mcp-portal.md)).

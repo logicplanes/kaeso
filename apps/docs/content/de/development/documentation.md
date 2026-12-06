@@ -239,7 +239,7 @@ Aus Kaesos eigenen Seiten:
 | Caddy ist gesund, sobald es ausliefert, und fordert das Zertifikat für eine neue Domain im Hintergrund an, sodass HTTPS-Anfragen noch fehlschlagen können, bis es eines hat; `docker compose logs caddy` zeigt, wann es eines erhält oder warum nicht. | HTTPS-Anfragen können eine Minute lang fehlschlagen, während Caddy das Zertifikat holt. Mit `docker compose logs caddy` sehen Sie, wann es da ist. |
 | Seine **Modelle** und **Limits** lassen sich dort jederzeit ändern. | Sie können dort jederzeit seine **Modelle** und **Limits** ändern. |
 | `/v1/embeddings` ruft nur Embedding-Modelle auf, die nur OpenAI anbietet, und ein Embedding-Modell bedient keinen anderen Endpunkt; eine Anfrage, die beides mischt, wird mit 400 abgelehnt. | `/v1/embeddings` bedient nur Embedding-Modelle, und diese bedienen keinen anderen Endpunkt. Kaeso antwortet mit 400 auf eine Anfrage, die beides mischt. |
-| Wer ohne Sitzung eine Seite der Konsole öffnet, landet auf der Anmeldeseite mit dieser Seite in `next` und kehrt nach der Anmeldung zu ihr zurück. | Öffnen Sie eine Seite der Konsole, ohne angemeldet zu sein, bittet die Konsole Sie um die Anmeldung und bringt Sie danach zu dieser Seite zurück. |
+| Wer ohne Sitzung eine Seite der Konsole öffnet, landet auf der Anmeldeseite mit dieser Seite in `next` und kehrt nach der Anmeldung zu ihr zurück. | Öffnen Sie eine Seite der Konsole, ohne angemeldet zu sein, bittet Sie die Konsole um die Anmeldung und bringt Sie danach zu dieser Seite zurück. |
 
 ## Hervorhebung
 

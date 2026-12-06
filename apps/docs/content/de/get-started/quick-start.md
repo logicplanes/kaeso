@@ -180,7 +180,7 @@ session_summary = "haiku"
 }
 ```
 
-Starten Sie das Tool mit `claude`, `codex`, `grok` oder `opencode`, und fragen Sie es etwas. Seine Anfragen erscheinen in den **Anfrageprotokollen** wie alle anderen. Codex warnt, dass ihm für Modelle außerhalb seines eigenen Katalogs Metadaten fehlen, und funktioniert trotzdem ([Codex](coding-tools.md#codex-einrichten)). Die Desktop-App von Grok Build nimmt Schlüssel und Basis-URL stattdessen in ihren Einstellungen auf ([Desktop-App von Grok Build](coding-tools.md#grok-build-desktop-app-einrichten)).
+Starten Sie das Tool mit `claude`, `codex`, `grok` oder `opencode`, und stellen Sie ihm eine Frage. Seine Anfragen erscheinen in den **Anfrageprotokollen** wie alle anderen. Codex warnt, dass ihm für Modelle außerhalb seines eigenen Katalogs Metadaten fehlen, und funktioniert trotzdem ([Codex](coding-tools.md#codex-einrichten)). Die Desktop-App von Grok Build nimmt Schlüssel und Basis-URL stattdessen in ihren Einstellungen auf ([Desktop-App von Grok Build](coding-tools.md#grok-build-desktop-app-einrichten)).
 
 ## Nächste Schritte
 
