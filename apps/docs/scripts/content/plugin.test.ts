@@ -87,6 +87,7 @@ describe("addresses and HTML", () => {
       siteName: "Kaeso-Dokumentation",
       url: "https://docs.kaeso.app/de/keys",
       alternates: [{ hreflang: "en", href: "https://docs.kaeso.app/keys" }],
+      markdown: "https://docs.kaeso.app/de/keys.md",
       preloads: ["assets/page.js"],
       image: "https://docs.kaeso.app/og.png",
       indexed: true,
@@ -100,9 +101,11 @@ describe("addresses and HTML", () => {
     expect(html).toContain('<link rel="canonical" href="https://docs.kaeso.app/de/keys" />');
     expect(html).toContain('<link rel="alternate" hreflang="en" href="https://docs.kaeso.app/keys" />');
     expect(html).toContain('<link rel="modulepreload" crossorigin href="/assets/page.js" />');
+    expect(html).toContain('<link rel="alternate" type="text/markdown" href="https://docs.kaeso.app/de/keys.md" />');
     expect(html).not.toContain("noindex");
-    const missing = pageHtml(TEMPLATE, { ...head, url: "", alternates: [], preloads: [], indexed: false });
+    const missing = pageHtml(TEMPLATE, { ...head, url: "", alternates: [], markdown: "", preloads: [], indexed: false });
     expect(missing).not.toContain("canonical");
+    expect(missing).not.toContain("text/markdown");
     expect(missing).not.toContain("og:url");
     expect(missing).not.toContain("application/ld+json");
     expect(missing).toContain('<meta name="robots" content="noindex" />');
@@ -116,6 +119,7 @@ describe("addresses and HTML", () => {
       siteName: "Kaeso-Dokumentation",
       url: "https://docs.kaeso.app/de/keys",
       alternates: [],
+      markdown: "",
       preloads: [],
       image: "https://docs.kaeso.app/og.png",
       indexed: true,
@@ -164,6 +168,7 @@ describe("addresses and HTML", () => {
       siteName: "Kaeso $1 documentation",
       url: "",
       alternates: [],
+      markdown: "",
       preloads: [],
       image: "https://docs.kaeso.app/og.png",
       indexed: true,
@@ -411,7 +416,7 @@ describe("the Vite plugin", () => {
     await expect(build.buildStart.call(ctx)).rejects.toThrow(/content\/de\/guides\/keys\.md: links to missing\.md, which doesn't exist/);
   });
 
-  it("writes an HTML file per page, a 404 per language and the sitemap", () => {
+  it("writes an HTML and a Markdown file per page, a 404 and an llms.txt per language and the sitemap", () => {
     repo();
     const outDir = join(root, "dist");
     mkdirSync(outDir, { recursive: true });
@@ -451,6 +456,11 @@ describe("the Vite plugin", () => {
     expect(keys).toContain('"@type":"TechArticle","headline":"Keys"');
     expect(readFileSync(join(outDir, "de.html"), "utf8")).toContain('"@type":"WebSite","name":"Kaeso-Dokumentation","url":"https://docs.kaeso.app/de"');
     expect(readFileSync(join(outDir, "sitemap.xml"), "utf8")).toContain("<loc>https://docs.kaeso.app/de/guides/keys</loc>");
+    expect(keys).toContain('<link rel="alternate" type="text/markdown" href="https://docs.kaeso.app/de/guides/keys.md" />');
+    expect(readFileSync(join(outDir, "de/guides/keys.md"), "utf8")).toBe("# Keys\n\n## Rate limits\n\n![The flow](images/flow.png)\n\n[Sample](sample.toml)\n");
+    expect(readFileSync(join(outDir, "index.md"), "utf8")).toBe("# Kaeso\n\nSee [keys](https://docs.kaeso.app/guides/keys.md).\n");
+    expect(readFileSync(join(outDir, "llms.txt"), "utf8")).toContain("- [Keys](https://docs.kaeso.app/guides/keys.md): ");
+    expect(readFileSync(join(outDir, "zh-CN/llms.txt"), "utf8")).toMatch(/^# Kaeso 文档\n/);
     const { "assets/ui-de.js": _, ...withoutGerman } = bundle;
     expect(() => p.writeBundle({ dir: outDir }, withoutGerman)).toThrow("@logicplanes/kaeso-ui's de messages are not in the bundle");
     const { "assets/site-en.js": __, ...withoutSite } = bundle;
