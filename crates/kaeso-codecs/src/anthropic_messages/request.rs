@@ -22,7 +22,7 @@ use crate::cross::{self, reasoning_map};
 use crate::inline_media::Media;
 use crate::wire::without_position;
 use crate::wire::{
-    Ext, StringOr, add_nested_extra, extras_from, nested_extra_for, to_body, type_tag,
+    Ext, StringOr, add_nested_extra, extras_from, nested_extra_for, to_body_sized, type_tag,
     verbatim_from_form, verbatim_into_form,
 };
 
@@ -680,7 +680,7 @@ pub(crate) fn encode_request(
         }
     }
     let media = std::mem::replace(&mut enc.media, Media::inline());
-    let body = media.finish(to_body(&ext)?)?;
+    let body = media.finish(to_body_sized(&ext, body_capacity(&ext.known))?)?;
     if matches!(req, Request::Generate(_)) {
         let automatic = own
             && r.extras
@@ -705,6 +705,22 @@ pub(crate) fn encode_request(
 // The platform serves Claude at `…/publishers/anthropic/models/{model}:rawPredict` and
 // `:streamRawPredict`, and counts tokens at `…/models/count-tokens:rawPredict` with the model in
 // the body (https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/count-tokens).
+// The body's size from the parts already written, with room for the fields around them: grown
+// from nothing, a long conversation's body is copied about twice over while it is written.
+pub(super) fn body_capacity(w: &RequestW) -> usize {
+    let content = |c: &StringOr<Raw>| match c {
+        StringOr::String(s) => s.len() + s.len() / 4 + 2,
+        StringOr::List(blocks) => blocks.iter().map(|b| b.get().len() + 1).sum::<usize>() + 2,
+    };
+    let messages: usize = w
+        .messages
+        .iter()
+        .map(|m| content(&m.known.content) + 40)
+        .sum();
+    let tools: usize = w.tools.iter().map(|t| t.get().len() + 1).sum();
+    messages + tools + w.system.as_ref().map_or(0, content) + 1024
+}
+
 fn raw_predict_path(
     ctx: &EgressCtx,
     model: &str,

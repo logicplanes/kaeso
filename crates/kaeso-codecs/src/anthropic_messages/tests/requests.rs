@@ -544,3 +544,41 @@ fn foreign_documents_and_images_map_to_anthropic_sources() {
         json!({"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}, "cache_control": {"type": "ephemeral"}})
     );
 }
+
+#[test]
+fn a_long_conversations_body_is_written_in_the_room_made_for_it() {
+    use super::common::to_raw;
+    use super::wire::{MessageW, RequestW};
+    use crate::wire::{Ext, StringOr};
+
+    let code = "fn main() {\n    println!(\"hello\");\n}\n".repeat(200);
+    let mut w: RequestW = RequestW {
+        model: "claude-haiku-4-5".to_owned(),
+        system: Some(StringOr::String(code.clone())),
+        ..RequestW::default()
+    };
+    for turn in 0..40 {
+        let block =
+            json!({ "type": "text", "text": code, "cache_control": { "type": "ephemeral" } });
+        w.messages.push(Ext::new(MessageW {
+            role: if turn % 2 == 0 { "user" } else { "assistant" }.to_owned(),
+            content: StringOr::List(vec![to_raw(&block).unwrap(), to_raw(&block).unwrap()]),
+        }));
+        w.messages.push(Ext::new(MessageW {
+            role: "user".to_owned(),
+            content: StringOr::String(code.clone()),
+        }));
+    }
+    for name in ["read", "write", "search"] {
+        let tool = json!({ "name": name, "input_schema": { "type": "object", "properties": {} } });
+        w.tools.push(to_raw(&tool).unwrap());
+    }
+    let room = super::request::body_capacity(&w);
+    let body = crate::wire::to_body(&Ext::new(w)).unwrap();
+    assert!(room >= body.len(), "{room} < {}", body.len());
+    assert!(
+        room < body.len() + body.len() / 4,
+        "{room} for {}",
+        body.len()
+    );
+}
