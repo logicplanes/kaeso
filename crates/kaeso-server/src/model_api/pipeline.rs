@@ -1771,7 +1771,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     };
     match target {
         Resolved::Model(entry, _) => {
-            let app_req = Arc::new(req.clone());
+            let app_req = Arc::new(req);
             // Boxed so every future around a request holds a pointer, not the attempt's own
             // state: the request's futures are moved whole each time one is wrapped.
             let mut fell = Vec::new();
