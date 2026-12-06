@@ -23,7 +23,8 @@ export interface MetricTabItem {
 const TAB_COLS: Record<number, string> = { 2: "lg:grid-cols-2", 3: "lg:grid-cols-3", 4: "lg:grid-cols-4", 5: "lg:grid-cols-5", 6: "lg:grid-cols-6" };
 
 // A note keeps its words together: beside the change when both fit, else whole on the second line ("vs. prior 30 days",
-// never "vs." left at the end of the first). Only a note longer than a line of its own runs on after the change.
+// never "vs." left at the end of the first). Only a note longer than a line of its own runs on after the change, and one as
+// wide as the room too: both widths are rounded, and a note a fraction wider would wrap inside itself onto a third line.
 function Note({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLSpanElement>(null);
   const [whole, setWhole] = useState(true);
@@ -38,7 +39,7 @@ function Note({ children }: { children: ReactNode }) {
       const width = el.scrollWidth;
       el.style.display = display;
       el.style.whiteSpace = whiteSpace;
-      setWhole(width <= room.clientWidth);
+      setWhole(width < room.clientWidth);
     };
     fit();
     return observeResize([room], fit);

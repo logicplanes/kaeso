@@ -72,6 +72,16 @@ describe("MetricTabs' notes", () => {
     widths.mockRestore();
     room.mockRestore();
   });
+  it("run a note on after the change when it is as wide as the room, so it never wraps inside itself onto a third line", () => {
+    // Both widths are whole pixels: "ggü. den 30 Tagen davor" measures 153 in a room of 153, and may be 153.4 in 153.3.
+    const widths = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(153);
+    const room = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(153);
+    const notes = [{ id: "requests", label: "Anfragen", value: "97.577", change: { value: 0.17 }, detail: "ggü. den 30 Tagen davor" }];
+    render(<MetricTabs aria-label="Kennzahl im Diagramm" items={notes} value="requests" onValueChange={() => {}} />);
+    expect(screen.getByText("ggü. den 30 Tagen davor")).not.toHaveClass("inline-block");
+    widths.mockRestore();
+    room.mockRestore();
+  });
 });
 
 describe("MetricTabs, stacked", () => {
