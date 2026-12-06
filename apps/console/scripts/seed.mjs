@@ -22,18 +22,18 @@ const PROJECTS = [
   {
     name: "Checkout assistant",
     share: 5,
-    openai: ["gpt-5.4-mini", "gpt-6-sol", "text-embedding-3-small", "gpt-image-2", "tts-1", "whisper-1"],
+    openai: ["gpt-5.4-mini", "gpt-6-sol", "text-embedding-3-small", "gpt-image-2.6-flare", "gpt-transcribe"],
     anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5"],
   },
   {
     name: "Support triage",
     share: 3,
-    openai: ["gpt-5.4-mini", "gpt-5.4-nano", "gpt-6-luna"],
+    openai: ["gpt-5.4-mini", "gpt-5.6-luna", "gpt-6-luna"],
     anthropic: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-haiku-4-5"],
   },
-  { name: "Search ranking", share: 2, openai: ["text-embedding-3-large", "text-embedding-3-small", "gpt-5.4-nano"], anthropic: [] },
+  { name: "Search ranking", share: 2, openai: ["text-embedding-3-large", "text-embedding-3-small", "gpt-5.6-luna"], anthropic: [] },
   { name: "Research agent", share: 1.5, openai: ["gpt-6-sol", "gpt-5.6"], anthropic: ["claude-opus-5-5", "claude-haiku-5-5"] },
-  { name: "Internal tools", share: 0.6, openai: ["gpt-5.4-mini", "gpt-image-1-mini"], anthropic: ["claude-haiku-5-5"] },
+  { name: "Internal tools", share: 0.6, openai: ["gpt-5.4-mini", "gpt-image-2.6-sunburst"], anthropic: ["claude-haiku-5-5"] },
 ];
 const TICKETS = 5000;
 const QUESTIONS = 600;
@@ -513,8 +513,8 @@ COMMIT;
 }
 
 // The last time each key and provider key was used, from the history.
-// A few media requests after the history, so the request log, usage and analytics show images,
-// speech and transcripts: priced models in Checkout, whose spend budget refuses unpriced ones, and
+// A few media requests after the history, so the request log, usage and analytics show images
+// and transcripts: priced models in Checkout, whose spend budget refuses unpriced ones, and
 // one image model without a price in Internal tools, whose cost shows as unknown.
 async function media(keys) {
   const checkout = clients(keys.find((k) => k.name === "checkout-web")).openai;
@@ -526,16 +526,12 @@ async function media(keys) {
       type: "audio/mpeg",
     },
   );
-  await checkout.images.generate({ model: "gpt-image-2", prompt: "A parcel on a doorstep, flat illustration", size: "1024x1024" });
-  await checkout.images.generate({ model: "gpt-image-2", prompt: "Two parcels, one opened", n: 2 });
-  await (await checkout.audio.speech.create({ model: "tts-1", voice: "alloy", input: "Your parcel is on its way." })).arrayBuffer();
-  await (
-    await checkout.audio.speech.create({ model: "tts-1", voice: "nova", input: "We refunded your order; it reaches your account within three business days." })
-  ).arrayBuffer();
-  await checkout.audio.transcriptions.create({ model: "whisper-1", file: audio });
-  await checkout.audio.transcriptions.create({ model: "whisper-1", file: audio, response_format: "text" });
-  await internal.images.generate({ model: "gpt-image-1-mini", prompt: "A team photo of three robots" });
-  return 7;
+  await checkout.images.generate({ model: "gpt-image-2.6-flare", prompt: "A parcel on a doorstep, flat illustration", size: "1024x1024" });
+  await checkout.images.generate({ model: "gpt-image-2.6-flare", prompt: "Two parcels, one opened", n: 2 });
+  await checkout.audio.transcriptions.create({ model: "gpt-transcribe", file: audio });
+  await checkout.audio.transcriptions.create({ model: "gpt-transcribe", file: audio, response_format: "text" });
+  await internal.images.generate({ model: "gpt-image-2.6-sunburst", prompt: "A team photo of three robots" });
+  return 5;
 }
 
 async function lastUsed() {
@@ -602,5 +598,5 @@ console.log(`seed: ${history.written} requests over 70 days, ${history.contents}
 console.log(
   `seed: Anthropic overload ${history.outageDay} days ago, autumn sale ${history.saleDay} days ago, reindex rate limits ${history.reindexIncident} days ago`,
 );
-console.log(`seed: ${mediaSent} media requests: images, speech and transcripts`);
+console.log(`seed: ${mediaSent} media requests: images and transcripts`);
 console.log(`seed: sign in at ${stack.publicUrl}/sign-in as ${OWNER.email} with the password "${PASSWORD}"`);
