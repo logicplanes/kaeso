@@ -12,6 +12,7 @@ import { orgPath, projectPath } from "./pages";
 import { forgetUserData } from "~/auth/user-data";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { anyLegalLink } from "./legal-links";
+import { docsPage } from "~/format/docs";
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
@@ -151,6 +152,11 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
         <Menu.Item icon={icons.mail} onClick={openFeedback}>
           {t("shell.feedback", "Send feedback")}
         </Menu.Item>
+      )}
+      {session.demo && (
+        <Menu.LinkItem icon={icons.download} href={docsPage("/self-hosting/installation")} external>
+          {t("shell.installKaeso", "Install Kaeso")}
+        </Menu.LinkItem>
       )}
       <LegalMenuItems legal={session.legal} />
       <Menu.Separator />
