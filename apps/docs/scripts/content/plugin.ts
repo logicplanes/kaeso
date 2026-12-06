@@ -165,10 +165,10 @@ function withAssets(page: SitePage, root: string): string {
           return b;
       }
     });
-  const compiled = page.compiled ?? { blocks: [], toc: [] };
   const content: PageContent = {
-    blocks: blocks(compiled.blocks),
-    toc: compiled.toc,
+    blocks: blocks(page.compiled?.blocks ?? []),
+    description: page.meta.description,
+    file: page.rel,
   };
   let json = JSON.stringify(content);
   const imports: string[] = [];
@@ -185,19 +185,21 @@ function pageModule(docs: Docs, name: string, root: string): string {
   const site = isLocale(locale) ? docs.sites[locale] : undefined;
   const path = `${locale === DEFAULT_LOCALE ? "" : `/${locale}`}/${rest.join("/")}`.replace(/(.)\/$/, "$1");
   const page = site?.pages.find((p) => p.path === path);
-  return page ? withAssets(page, root) : "export default { blocks: [], toc: [] };\n";
+  return page ? withAssets(page, root) : 'export default { blocks: [], description: "", file: "" };\n';
 }
 
+// Every page of the language, in reading order, by address and title, and its chunk's loader at the same place.
+// Descriptions and files travel with each page's own chunk: only an open page shows them.
 function siteModule(site: Site, editBase: string, stars: number | null): string {
-  const loaders = site.metas.map((m) => `  ${JSON.stringify(m.path)}: () => import(${JSON.stringify(`${VIRTUAL}${pageModuleId(m.path)}`)}),`);
+  const loaders = site.metas.map((m) => `  () => import(${JSON.stringify(`${VIRTUAL}${pageModuleId(m.path)}`)}),`);
   return [
     `export const editBase = ${JSON.stringify(editBase)};`,
     `export const stars = ${JSON.stringify(stars)};`,
     `export const nav = ${JSON.stringify(site.nav)};`,
-    `export const pages = ${JSON.stringify(Object.fromEntries(site.metas.map((m) => [m.path, m])))};`,
-    `export const load = {`,
+    `export const pages = ${JSON.stringify(Object.fromEntries(site.metas.map((m) => [m.path, m.title])))};`,
+    `export const load = [`,
     ...loaders,
-    `};`,
+    `];`,
     "",
   ].join("\n");
 }

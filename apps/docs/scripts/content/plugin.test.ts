@@ -342,7 +342,12 @@ describe("the Vite plugin", () => {
     expect(p.resolveId("react")).toBeNull();
     const site = p.load("\0kaeso-docs:site/de") ?? "";
     expect(site).toContain('export const editBase = "https://github.com/logicplanes/kaeso/edit/dev/apps/docs/";');
-    expect(site).toContain('"/de/guides/keys": () => import("virtual:kaeso-docs/page/de/guides/keys")');
+    expect(site).toContain('() => import("virtual:kaeso-docs/page/de/guides/keys")');
+    const pages = JSON.parse(/export const pages = (.*);/.exec(site)?.[1] ?? "{}") as Record<string, string>;
+    const loads = [...site.matchAll(/import\("virtual:kaeso-docs\/page(\/[^"]*)"\)/g)].map((m) => m[1]);
+    expect(Object.keys(pages)).toEqual(loads);
+    expect(Object.values(pages).every((title) => typeof title === "string")).toBe(true);
+    expect(site).not.toContain("description");
     expect(JSON.parse((p.load("\0kaeso-docs:search/en") ?? "").replace(/^export default /, "").replace(/;\n$/, ""))[0]).toMatchObject({
       path: "/",
       title: "Kaeso",
@@ -351,7 +356,9 @@ describe("the Vite plugin", () => {
     expect(keys).toMatch(/^import kaeso_asset_0 from ".*content\/en\/guides\/images\/flow\.png\?url";/);
     expect(keys).toContain('"src":kaeso_asset_0');
     expect(keys).toContain('"href":kaeso_asset_1');
-    expect(p.load("\0kaeso-docs:page/en/nothing")).toBe("export default { blocks: [], toc: [] };\n");
+    expect(keys).toContain('"description":');
+    expect(keys).toContain('"file":"content/en/guides/keys.md"');
+    expect(p.load("\0kaeso-docs:page/en/nothing")).toBe('export default { blocks: [], description: "", file: "" };\n');
     expect(p.load("\0kaeso-docs:site/fr")).toBeNull();
     expect(p.load("\0kaeso-docs:other/en")).toBeNull();
     expect(p.load("/src/main.tsx")).toBeNull();

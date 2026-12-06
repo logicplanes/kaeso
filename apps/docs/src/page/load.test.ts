@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { PageMeta } from "~/markdown/ast";
 import { neighbours, pagePath } from "./load";
 
-const meta = (path: string, title: string): PageMeta => ({ path, title, description: `${title}.`, label: title, file: `content${path}.md` });
-const pages = Object.fromEntries([meta("/", "Introduction"), meta("/guides", "Guides"), meta("/guides/keys", "API keys")].map((m) => [m.path, m]));
+const pages: Record<string, string> = { "/": "Introduction", "/guides": "Guides", "/guides/keys": "API keys" };
 
 describe("a page's previous and next page", () => {
   it("are its neighbours in reading order", () => {

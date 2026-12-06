@@ -65,7 +65,7 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 
 ## Loading
 
-`src/router.tsx` has one route tree per language. Its layout loads the language's site module, which holds the sidebar and every page's title and description, so the sidebar paints with the frame and never shifts. The module lists the pages in reading order, so a page's previous and next are its neighbours there. Every address loads its page's own chunk.
+`src/router.tsx` has one route tree per language. Its layout loads the language's site module, which holds the sidebar and every page's address and title, so the sidebar paints with the frame and never shifts. A page's description and file travel in its own chunk, and **On this page** is made from its headings, because only an open page shows them. The module lists the pages in reading order, so a page's previous and next are its neighbours there. Every address loads its page's own chunk.
 
 - Hovering or focusing a link loads the page's chunk (`defaultPreload: "intent"`), so pages open at once.
 - The search's code loads a moment after the first paint. Its index, the opening text of every section, loads when someone points at or focuses the search button, or opens the search. What someone types before it has loaded becomes its query.

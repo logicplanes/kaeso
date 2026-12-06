@@ -1,13 +1,13 @@
 import { loadUiMessages, type UiMessages } from "@logicplanes/kaeso-ui/i18n";
 import type { Locale } from "~/i18n/locales";
-import type { NavGroup, PageContent, PageMeta, SearchEntry } from "~/markdown/ast";
+import type { NavGroup, PageContent, SearchEntry } from "~/markdown/ast";
 
 export interface LocaleSite {
   editBase: string;
   stars: number | null;
   nav: NavGroup[];
-  pages: Record<string, PageMeta>;
-  load: Record<string, () => Promise<{ default: PageContent }>>;
+  pages: Record<string, string>;
+  load: (() => Promise<{ default: PageContent }>)[];
 }
 
 export interface LocaleData {

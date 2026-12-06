@@ -6,6 +6,7 @@ import { useSiteLocale, useText, type Translate } from "~/i18n/text";
 import type { MessageKey } from "~/i18n/messages";
 import type { Block, CalloutKind, CodeTab, Inline, LinkCard, ListItem } from "./ast";
 import { chooseCodeTab, useCodeTab } from "./code-tab";
+import { plainText } from "./plain";
 
 type Size = "body-lg" | "body" | "small";
 interface Ctx {
@@ -26,10 +27,6 @@ const CALLOUT: Record<CalloutKind, { key: MessageKey; tone: "neutral" | "info" |
   warning: { key: "callout.warning", tone: "warning" },
   caution: { key: "callout.caution", tone: "warning" },
 };
-
-function plainText(xs: Inline[]): string {
-  return xs.map((x) => (x.t === "text" || x.t === "code" ? x.v : x.t === "img" ? x.alt : x.t === "br" ? " " : "c" in x ? plainText(x.c) : "")).join("");
-}
 
 const LIST_SEPARATOR: Record<Locale, string> = { en: ", ", de: ", ", "zh-CN": "、" };
 const SHORT_COLUMN = 20;
