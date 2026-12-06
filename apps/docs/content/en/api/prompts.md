@@ -1,7 +1,7 @@
 ---
 title: Prompts in requests
 description: Fill a prompt from the project's library into a model request by its name, with a version or label and its variables.
-order: 1
+order: 4
 ---
 
 A project keeps its prompts on the console's **Prompts** page, in versions ([prompts](../console/prompts.md)). An app names a prompt in a model request instead of sending its text, and Kaeso fills in the version the request asks for. Changing what apps get then takes a new version and a moved label, not a deploy.

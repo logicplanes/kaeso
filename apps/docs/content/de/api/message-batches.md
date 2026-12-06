@@ -1,7 +1,7 @@
 ---
 title: Message-Batches-API
 description: Viele Messages-Anfragen zum halben Preis ausführen, mit Anthropics Message-Batches-API, innerhalb Ihrer Schlüssel und Limits.
-order: 5
+order: 9
 ---
 
 Ein Message Batch führt viele Messages-Anfragen an ein Claude-Modell innerhalb von 24 Stunden aus, zum halben Live-Preis. Kaeso bedient Anthropics Message-Batches-API, sodass der Batch-Ablauf des Anthropic-SDKs unverändert funktioniert: einen Batch anlegen, nach seinem Stand fragen und seine Ergebnisse lesen ([Batch Processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing)). Für OpenAIs Batch-Format siehe die [Batches-API](batches.md).

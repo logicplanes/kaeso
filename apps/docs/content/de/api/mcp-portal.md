@@ -1,7 +1,7 @@
 ---
 title: MCP-Portal-API
 description: Nutzen Sie Tools und Prompts eines Projekts über MCP, und schlagen Sie Anmeldung, Versionen und Fehler des Portals nach.
-order: 11
+order: 18
 ---
 
 Das MCP-Portal jedes Projekts antwortet unter `/mcp/<Projekt-ID>` auf der Domain Ihrer Installation. Jeder MCP-Client ruft es mit einem API-Schlüssel mit der Fähigkeit **Tools** auf oder meldet sich als Person mit OAuth an. Diese Beispiele listen die Tools des Projekts, mit dem Schlüssel in `KAESO_API_KEY` und der ID des Projekts in `KAESO_PROJECT`:
@@ -64,7 +64,7 @@ In beiden Fällen läuft ein Aufruf als Person oder Dienstkonto: als Inhaber des
 
 ## Versionen und Methoden
 
-Das Portal spricht MCP über Streamable HTTP in den Versionen `2025-03-26`, `2025-06-18`, `2025-11-25` und `2026-07-28`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call`, `resources/read` und `prompts/get` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein, wie beim [MCP-Server](mcp.md#protokoll). `server/discover` listet die Versionen, die das Portal spricht. Ältere Versionen beginnen mit `initialize`, und eine Anfrage ohne den Header gilt als `2025-03-26`.
+Das Portal spricht MCP über Streamable HTTP in den Versionen `2025-03-26`, `2025-06-18`, `2025-11-25` und `2026-07-28`. Version `2026-07-28` ist zustandslos: Senden Sie bei jeder Anfrage `MCP-Protocol-Version`, `Mcp-Method` und bei `tools/call`, `resources/read` und `prompts/get` auch `Mcp-Name`, und tragen Sie die Version in `_meta` ein, wie beim [MCP-Server](mcp-protocol.md#protokoll). `server/discover` listet die Versionen, die das Portal spricht. Ältere Versionen beginnen mit `initialize`, und eine Anfrage ohne den Header gilt als `2025-03-26`.
 
 | Methode | Was sie tut |
 | --- | --- |
@@ -83,7 +83,7 @@ Benachrichtigungen bekommen 202 ohne Inhalt. Andere Methoden bekommen `-32601`, 
 Ein Server, der mit [MCP Apps](https://modelcontextprotocol.io/extensions/apps/overview) gebaut ist, nennt für manche seiner Tools eine interaktive Ansicht, die Clients wie Claude im Gespräch zeigen. Das Portal reicht diese Ansichten weiter, sodass sie über Kaeso so funktionieren wie mit dem Server selbst:
 
 - Kaeso teilt dem Server bei der Anmeldung und beim Auflisten der Tools mit, dass seine Clients Ansichten zeigen können (die Erweiterung `io.modelcontextprotocol/ui`), sodass Server, die Ansichten nur solchen Clients nennen, sie auch dem Portal nennen.
-- Das `_meta` eines Tools erreicht den Client so, wie der Server es gelistet hat, mit der `ui://`-Adresse der Ansicht unter dem Kürzel des Servers, so wie es auch die Tool-Namen tragen: `ui://board/today` des Servers `x` heißt `ui://x/board/today`. `resources/list` listet die Ansichten der Tools, die Sie aufrufen dürfen, und `resources/read` holt eine mit Kaesos Anmeldung vom Server und reicht ihr HTML und ihr `_meta`, darunter die Content-Security-Policy der Ansicht, unverändert weiter. Die Ansicht eines Tools, das Sie nicht aufrufen dürfen, das aus ist oder auf eine Prüfung wartet, ist unbekannt: `-32002`, in Version `2026-07-28` `-32602`, wie beim [MCP-Server](mcp.md#fehler).
+- Das `_meta` eines Tools erreicht den Client so, wie der Server es gelistet hat, mit der `ui://`-Adresse der Ansicht unter dem Kürzel des Servers, so wie es auch die Tool-Namen tragen: `ui://board/today` des Servers `x` heißt `ui://x/board/today`. `resources/list` listet die Ansichten der Tools, die Sie aufrufen dürfen, und `resources/read` holt eine mit Kaesos Anmeldung vom Server und reicht ihr HTML und ihr `_meta`, darunter die Content-Security-Policy der Ansicht, unverändert weiter. Die Ansicht eines Tools, das Sie nicht aufrufen dürfen, das aus ist oder auf eine Prüfung wartet, ist unbekannt: `-32002`, in Version `2026-07-28` `-32602`, wie beim [MCP-Server](mcp-protocol.md#fehler).
 - Eine Ansicht ruft die Tools ihres Servers mit den Namen des Servers auf. Hat nur ein Server mit Ansichten ein Tool dieses Namens, nimmt das Portal den Namen als dieses Tool, und der Aufruf durchläuft dieselben Prüfungen, Limits und Protokolle wie jeder andere.
 
 Das HTML einer Ansicht kommt bei jedem Lesen vom Server, und die Prüfung eines geänderten Tools umfasst seine Definition, nicht seine Ansicht.

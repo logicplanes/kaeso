@@ -1,7 +1,7 @@
 ---
 title: 消息批处理 API
 description: 使用 Anthropic 的 Message Batches API，以半价运行大量 Messages 请求，同时遵守您的密钥和限额。
-order: 5
+order: 9
 ---
 
 消息批处理会在 24 小时内运行发给同一个 Claude 模型的大量 Messages 请求，价格为实时价格的一半。Kaeso 提供 Anthropic 的 Message Batches API，因此 Anthropic SDK 的批处理流程无需改动即可使用：创建批处理、查询其状态，然后读取结果（见 [batch processing](https://platform.claude.com/docs/en/build-with-claude/batch-processing)）。OpenAI 的批处理格式见[批处理 API](batches.md)。

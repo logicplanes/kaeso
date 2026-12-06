@@ -1,7 +1,7 @@
 ---
 title: Kosten, Header und Feedback
 description: Was Kaeso jeder Antwort mitgibt, ihre Kosten und Header, und wie Apps eine Antwort nachträglich bewerten.
-order: 1
+order: 2
 ---
 
 Neben der Antwort des Modells trägt jede Antwort, was Kaeso ergänzt: was sie gekostet hat, wohin sie ging und wie sie behandelt wurde. Apps können eine Antwort nachträglich mit einer Feedback-Bewertung versehen.

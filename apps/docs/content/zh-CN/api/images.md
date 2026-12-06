@@ -1,7 +1,7 @@
 ---
 title: 图片 API
 description: 通过 Kaeso 使用 OpenAI 的 Images API 生成和编辑图片，适用于所有能生成图片的服务商。
-order: 2
+order: 5
 ---
 
 应用通过 Kaeso，使用 OpenAI 的 Images API 和 OpenAI 官方 SDK 生成和编辑图片。Kaeso 按模型所属服务商自己的形式发送每个请求，回复以 OpenAI 的形式返回。

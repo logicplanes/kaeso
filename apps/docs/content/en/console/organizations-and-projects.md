@@ -65,7 +65,7 @@ The organization's **Audit log**, in **Organization settings**, records every ch
 
 Each entry shows when it happened, who made the change, the action and its target. Filter by actor, action, target id and days. Choose an entry to see the IP address, user agent and request id, any change of rights, and the values before and after. A target that still exists shows its name, and opens with a click when you may see it: in a project, a member, key, model, alias, service account, limit, tool grant or the project's settings. A deleted target keeps the name it had, without a link.
 
-An agent's change shows the picture of the member it acts for, with a small bot badge at its lower right. Hover over it to see the member, the agent and its model family. The **Agents** filter shows only the changes agents made, and the Platform API names the agent in `actor.agent` ([activity and audit](../api/mcp.md#activity-and-audit)).
+An agent's change shows the picture of the member it acts for, with a small bot badge at its lower right. Hover over it to see the member, the agent and its model family. The **Agents** filter shows only the changes agents made, and the Platform API names the agent in `actor.agent` ([activity and audit](../api/mcp-protocol.md#activity-and-audit)).
 
 A member's sheet opens the audit log at their changes with **Their changes**, and at the changes made to them with **Changes to them**, for people who may read that log: under **Members** in **Organization settings** the organization's, in a project its own.
 

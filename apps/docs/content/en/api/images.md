@@ -1,7 +1,7 @@
 ---
 title: Images API
 description: Generate and edit images through Kaeso with OpenAI's Images API, on every provider that makes images.
-order: 2
+order: 5
 ---
 
 Apps generate and edit images through Kaeso with OpenAI's Images API and the official OpenAI SDKs. Kaeso sends each request to the model's provider in that provider's own form, and the reply comes back in OpenAI's.

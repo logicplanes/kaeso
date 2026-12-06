@@ -1,7 +1,7 @@
 ---
 title: Audio-API
 description: Sprache erzeugen und Audio transkribieren oder übersetzen, über Kaeso mit der Audio-API von OpenAI, bei jedem Anbieter, der sie anbietet.
-order: 3
+order: 6
 ---
 
 Apps erzeugen Sprache und transkribieren Audio über Kaeso mit der Audio-API von OpenAI und den offiziellen SDKs von OpenAI. Kaeso sendet jede Anfrage in der eigenen Form des Anbieters an das Modell, und die Antwort kommt in der Form von OpenAI zurück: das Audio selbst, Ereignisse `speech.audio.*` oder ein Transkript in der Form, die die App verlangt hat.

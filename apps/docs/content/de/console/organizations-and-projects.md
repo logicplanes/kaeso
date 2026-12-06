@@ -65,7 +65,7 @@ Das **Audit-Log** der Organisation unter **Organisationseinstellungen** verzeich
 
 Jeder Eintrag zeigt, wann es geschah, wer die Änderung vorgenommen hat, die Aktion und ihr Ziel. Filtern Sie nach Akteur, Aktion, Ziel-ID und Tagen. Wählen Sie einen Eintrag, um IP-Adresse, User-Agent und Anfrage-ID, geänderte Rechte und die Werte vorher und nachher zu sehen. Ein Ziel, das noch existiert, zeigt seinen Namen und öffnet sich mit einem Klick, wenn Sie es sehen dürfen: in einem Projekt ein Mitglied, ein Schlüssel, ein Modell, ein Alias, ein Dienstkonto, ein Limit, eine Tool-Freigabe oder die Einstellungen des Projekts. Ein gelöschtes Ziel behält seinen Namen, ohne Link.
 
-Die Änderung eines Agenten zeigt das Bild des Mitglieds, für das er handelt, mit einem kleinen Bot-Abzeichen unten rechts. Fahren Sie darüber, um Mitglied, Agent und Modellfamilie zu sehen. Der Filter **Agenten** zeigt nur die Änderungen von Agenten, und die Platform API nennt den Agenten in `actor.agent` ([Aktivität und Audit](../api/mcp.md#aktivität-und-audit)).
+Die Änderung eines Agenten zeigt das Bild des Mitglieds, für das er handelt, mit einem kleinen Bot-Abzeichen unten rechts. Fahren Sie darüber, um Mitglied, Agent und Modellfamilie zu sehen. Der Filter **Agenten** zeigt nur die Änderungen von Agenten, und die Platform API nennt den Agenten in `actor.agent` ([Aktivität und Audit](../api/mcp-protocol.md#aktivität-und-audit)).
 
 Das Blatt eines Mitglieds öffnet das Audit-Log mit **Änderungen dieser Person** bei ihren Änderungen und mit **Änderungen an dieser Person** bei den Änderungen an ihr, für alle, die dieses Log lesen dürfen: unter **Mitglieder** in den **Organisationseinstellungen** das der Organisation, in einem Projekt das des Projekts.
 

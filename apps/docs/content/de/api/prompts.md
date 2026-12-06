@@ -1,7 +1,7 @@
 ---
 title: Prompts in Anfragen
 description: Einen Prompt aus der Bibliothek des Projekts per Namen, mit Version oder Label und seinen Variablen, in eine Modellanfrage einfüllen.
-order: 1
+order: 4
 ---
 
 Ein Projekt bewahrt seine Prompts auf der Konsolenseite **Prompts** in Versionen auf ([Prompts](../console/prompts.md)). Eine App nennt einen Prompt in einer Modellanfrage, statt seinen Text zu senden, und Kaeso füllt die Version ein, die die Anfrage verlangt. Was Apps erhalten, ändern dann eine neue Version und ein verschobenes Label, kein Deployment.

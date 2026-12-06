@@ -1,7 +1,7 @@
 ---
 title: SCIM provisioning
 description: Let your identity provider add and remove members through SCIM 2.0, with their keys archived when they leave.
-order: 13
+order: 19
 ---
 
 An organization with single sign-on can let its identity provider add and remove members through SCIM 2.0 ([RFC 7644](https://datatracker.ietf.org/doc/html/rfc7644), schemas in [RFC 7643](https://datatracker.ietf.org/doc/html/rfc7643)). When someone leaves the company and the provider deactivates them, Kaeso removes them from the organization and its projects and archives their API keys there, without anyone opening the console.
