@@ -11,7 +11,7 @@ KAESO_VERSION             The version, read from the root package.json when unse
 KAESO_BUILD               The build number Sparkle compares, taken from the version when unset (build-number.sh)
 KAESO_SPARKLE_PUBLIC_KEY  The updater's public key; without it the app never checks for updates
 KAESO_SPARKLE_FEED_URL    Another feed for a test build signed ad hoc, such as http://127.0.0.1:8000/appcast.xml
-SIGN_IDENTITY             The Developer ID Application identity, or - (the default) to sign ad hoc
+SIGN_IDENTITY             The Developer ID Application identity, by name or SHA-1 hash, or - (the default) to sign ad hoc
 SIGN_KEYCHAIN             The keychain that holds the identity
 NOTARY_KEY                The App Store Connect API key (.p8) that notarizes and staples the app and the disk image
 NOTARY_KEY_ID             Its key ID
@@ -51,8 +51,31 @@ build="${KAESO_BUILD:-}"
 notarize=false
 if [[ -n "${NOTARY_KEY:-}${NOTARY_KEY_ID:-}${NOTARY_ISSUER:-}" ]]; then
   [[ -n "${NOTARY_KEY:-}" && -n "${NOTARY_KEY_ID:-}" && -n "${NOTARY_ISSUER:-}" ]] || fail "Notarizing needs NOTARY_KEY, NOTARY_KEY_ID and NOTARY_ISSUER together."
-  [[ "$identity" != "-" ]] || fail "Only an app signed with a Developer ID can be notarized; set SIGN_IDENTITY."
+  [[ "$identity" != "-" ]] || fail "Apple notarizes only an app signed with a Developer ID Application identity; set SIGN_IDENTITY to its name or SHA-1 hash, which security find-identity -v -p codesigning lists."
   notarize=true
+fi
+if [[ "$identity" != "-" ]]; then
+  # codesign takes an identity's SHA-1 hash or a part of its name; find which one before the build, not after it.
+  keychains="${SIGN_KEYCHAIN:-the keychain search list}"
+  listed="$(security find-identity -v -p codesigning ${SIGN_KEYCHAIN:+"$SIGN_KEYCHAIN"})" || fail "security find-identity can't read $keychains."
+  matches="$(awk -v want="$identity" '
+    match($0, /^ *[0-9]+\) [0-9A-F]+ "/) && length($2) == 40 {
+      name = substr($0, RSTART + RLENGTH); sub(/"$/, "", name)
+      by_hash = length(want) == 40 && want ~ /^[0-9A-Fa-f]+$/
+      if ((by_hash ? toupper(want) != $2 : !index(name, want)) || seen[$2]++) next
+      if (name == want) exact = $2 " " name
+      found = found $2 " " name "\n"
+    }
+    END { printf "%s", (exact != "" ? exact : found) }' <<<"$listed")"
+  developer_ids="$(awk -F'"' '$2 ~ /^Developer ID Application: / && !seen[$2]++ { print "  " $2 }' <<<"$listed")"
+  if [[ -n "$developer_ids" ]]; then
+    missing=$'\n'"The Developer ID Application identities in $keychains:"$'\n'"$developer_ids"
+  else
+    missing=" There is no Developer ID Application identity in $keychains: import the Apple Developer team's Developer ID Application certificate with its private key."
+  fi
+  [[ -n "$matches" ]] || fail "No code signing identity in $keychains matches SIGN_IDENTITY \"$identity\".$missing"
+  [[ "$matches" != *$'\n'* ]] || fail "SIGN_IDENTITY \"$identity\" matches more than one identity in $keychains; give the SHA-1 hash of one:"$'\n'"$matches"
+  [[ "${matches#* }" == "Developer ID Application: "* ]] || fail "SIGN_IDENTITY \"$identity\" is \"${matches#* }\", not a Developer ID Application identity, which other Macs and Apple's notary service require.$missing"
 fi
 "$python" -c 'import sys; sys.exit(sys.version_info < (3, 11))' || fail "dmgbuild needs Python 3.11 or later; set PYTHON."
 
