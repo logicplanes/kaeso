@@ -30,6 +30,7 @@ flowchart TD
 | `site.ts` | One language: addresses, the sidebar, the pages in reading order, relative links resolved as GitHub resolves them, images and their sizes |
 | `docs.ts` | Every language, and the check that they hold the same pages in the same order |
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | The diagrams: their Mermaid configuration from Kaeso's tokens, their drawing in headless Chromium, and `pnpm --filter kaeso-docs diagrams` |
+| `agents.ts` | A page as Markdown with links to the other pages' Markdown, and `llms.txt` |
 | `plugin.ts` | The Vite plugin: virtual modules, reloads in development, an HTML file per page and language, the `404.html` files and the sitemap |
 | `github.ts` | The star count of logicplanes/kaeso from GitHub's API, read once a build with `GITHUB_TOKEN` when it is set; the sidebar shows it beside **Star on GitHub** from 100 on, and a build that can't reach GitHub shows none |
 | `check.ts` | `pnpm --filter kaeso-docs check:content`: the same checks without building the app |
@@ -76,6 +77,6 @@ The first visit to an English address follows the browser's languages and moves 
 
 ## Output
 
-`pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with its head for search engines and link previews. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
+`pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
 
 The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
