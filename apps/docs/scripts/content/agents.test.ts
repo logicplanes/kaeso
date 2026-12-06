@@ -88,6 +88,8 @@ describe("Markdown for agents", () => {
         "",
         "> Kaeso is a gateway you run yourself.",
         "",
+        "## Introduction",
+        "",
         "- [What is Kaeso](https://docs.kaeso.app/index.md): Kaeso is a gateway you run yourself.",
         "- [Questions](https://docs.kaeso.app/faq.md): Short answers.",
         "",

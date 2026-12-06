@@ -64,7 +64,7 @@ export function llmsIndex(site: Site, siteName: string, siteUrl: string): string
     ...(home ? [`> ${home.description}`, ""] : []),
     ...site.nav.flatMap((group) => {
       const items = links(site, group, siteUrl);
-      return items.length ? [...(group.label === undefined ? [] : [`## ${group.label}`, ""]), ...items, ""] : [];
+      return items.length ? [`## ${group.label ?? group.items[0]?.label ?? group.id}`, "", ...items, ""] : [];
     }),
   ].join("\n");
 }
