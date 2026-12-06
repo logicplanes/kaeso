@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { applyLanguage } from "~/test/language";
 import { updateJob } from "~/test/fixtures/instance-account";
-import { STEPS, checkErrorText, jobResult, reasonText, starsText, stepLabel } from "./update-words";
+import { checkErrorText, jobResult, reasonText, starsText } from "./update-words";
 
 afterEach(async () => await applyLanguage("en"));
 
@@ -38,14 +38,7 @@ describe("update words", () => {
     expect(reasonText("install_unknown")).toBe("The updater doesn't know the install's folder; set KAESO_DIR in .env.");
   });
 
-  it("names every step and every result", () => {
-    expect(STEPS.map(stepLabel)).toEqual([
-      "Check the release's signatures",
-      "Download the images",
-      "Switch to the new version",
-      "Migrate the database",
-      "Back online",
-    ]);
+  it("names every result", () => {
     expect(jobResult(updateJob()).label).toBe("Running");
     expect(jobResult(updateJob({ state: "succeeded" }))).toEqual({ tone: "success", label: "Updated", detail: null });
     expect(jobResult(updateJob({ state: "succeeded", reason: "compose_unwritable" }))).toEqual({

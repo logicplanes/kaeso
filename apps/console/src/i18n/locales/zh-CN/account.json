@@ -19,7 +19,6 @@
   "account.about.more": "进一步了解 Kaeso",
   "account.about.notChecked": "Kaeso 尚未检查新版本",
   "account.about.notices": "声明",
-  "account.about.openUpdates": "打开更新",
   "account.about.report": "报告问题",
   "account.about.security": "安全策略",
   "account.about.source": "源代码",
@@ -338,5 +337,8 @@
   "account.enterNewPassword": "请输入 12 到 128 个字符的新密码",
   "account.confirmCodesStored": "请先勾选“我已妥善保存这些恢复码”",
   "account.noOtherSessions": "没有其他浏览器已登录",
-  "account.agentNameHint": "显示在您的智能体列表和审计日志中。"
+  "account.agentNameHint": "显示在您的智能体列表和审计日志中。",
+  "account.about.installsNext": "Kaeso {version} 将在下一个更新窗口安装",
+  "account.about.updatedAt": "上次更新",
+  "account.about.nextWindow": "下一个更新窗口"
 }

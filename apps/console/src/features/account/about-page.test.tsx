@@ -167,20 +167,33 @@ describe("the About page", () => {
 describe("the About page for instance admins", () => {
   const status = () => screen.getByRole("region", { name: "Updates" }).querySelector("dl") as HTMLElement;
 
-  it("adds how Kaeso was installed and a newer release, with a way to Instance › Updates", async () => {
+  it("adds how Kaeso was installed and a newer release that waits for an admin, with nothing to press", async () => {
     signedIn();
-    on("GET", "instance/updates", available({ installed_with: "helm" }));
+    on("GET", "instance/updates", available({ installed_with: "helm", can_apply: false, updater: { state: "not_installed", version: null } }));
     await renderApp(PATH);
     expect(facts()).toHaveTextContent("Installed withHelm on Kubernetes");
-    expect(status()).toHaveTextContent("StatusKaeso 40.4.3 is available New");
-    expect(screen.getByRole("link", { name: "Open Updates" })).toHaveAttribute("href", "/settings/instance/updates");
+    expect(status()).toHaveTextContent(/^StatusKaeso 40\.4\.3 is available New$/);
+    const updatesRegion = screen.getByRole("region", { name: "Updates" });
+    expect(within(updatesRegion).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(updatesRegion).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("says when the updater last updated Kaeso, when the next update window opens and what installs in it", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ updated_at: "2026-10-14T03:04:00Z" }));
+    await renderApp(PATH);
+    expect(status()).toHaveTextContent(
+      /^StatusKaeso 40\.4\.3 installs in the next update windowLast updated14 Oct 2026, 03:04Next update window16 Oct 2026, 03:00$/,
+    );
+    queryClient.setQueryData(updatesQuery.queryKey, updates({ updater: { state: "not_installed", version: null } }));
+    await waitFor(() => expect(status()).toHaveTextContent(/^StatusKaeso is up to date$/));
   });
 
   it("says when Kaeso is up to date, hasn't looked yet, or is updating", async () => {
     signedIn();
     on("GET", "instance/updates", updates());
     await renderApp(PATH);
-    expect(status()).toHaveTextContent("StatusKaeso is up to date");
+    expect(status()).toHaveTextContent("StatusKaeso is up to dateNext update window16 Oct 2026, 03:00");
     expect(facts()).toHaveTextContent("Installed withDocker Compose");
     queryClient.setQueryData(updatesQuery.queryKey, updates({ state: "unknown" }));
     await waitFor(() => expect(status()).toHaveTextContent("Kaeso hasn't looked for releases yet"));

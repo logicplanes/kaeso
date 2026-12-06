@@ -19,7 +19,6 @@
   "account.about.more": "Mehr über Kaeso",
   "account.about.notChecked": "Kaeso hat noch nicht nach Releases gesucht",
   "account.about.notices": "Hinweise",
-  "account.about.openUpdates": "Updates öffnen",
   "account.about.report": "Problem melden",
   "account.about.security": "Sicherheitsrichtlinie",
   "account.about.source": "Quellcode",
@@ -338,5 +337,8 @@
   "account.enterNewPassword": "Neues Passwort mit 12 bis 128 Zeichen eingeben",
   "account.confirmCodesStored": "Zuerst „Ich habe diese Codes sicher aufbewahrt“ ankreuzen",
   "account.noOtherSessions": "Kein anderer Browser ist angemeldet",
-  "account.agentNameHint": "Erscheint in Ihrer Agentenliste und im Audit-Log."
+  "account.agentNameHint": "Erscheint in Ihrer Agentenliste und im Audit-Log.",
+  "account.about.installsNext": "Kaeso {version} wird im nächsten Update-Fenster installiert",
+  "account.about.updatedAt": "Zuletzt aktualisiert",
+  "account.about.nextWindow": "Nächstes Update-Fenster"
 }

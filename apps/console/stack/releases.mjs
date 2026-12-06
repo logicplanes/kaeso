@@ -42,7 +42,7 @@ function release(base, r) {
     prerelease: !!r.prerelease,
     published_at: "2026-10-16T09:30:00Z",
     html_url: `https://github.com/logicplanes/kaeso/releases/tag/v${r.version}`,
-    body: `### Added\n\n- Instance admins see which release is newest and update from the console.\n\n### Fixed\n\n- Streams keep their last chunk when a provider closes early ([#412](https://github.com/logicplanes/kaeso/pull/412)).`,
+    body: `### Added\n\n- Instance admins see which release installs next and when its window opens.\n\n### Fixed\n\n- Streams keep their last chunk when a provider closes early ([#412](https://github.com/logicplanes/kaeso/pull/412)).`,
     assets: [{ name: "release.json", browser_download_url: `${base}/download/v${r.version}/release.json` }],
   };
 }
