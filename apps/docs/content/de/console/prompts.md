@@ -1,7 +1,7 @@
 ---
 title: Prompts
 description: Die Prompts eines Projekts in Versionen aufbewahren, die Version labeln, die Apps erhalten, und vergleichen, wie Versionen abschneiden.
-order: 10
+order: 11
 ---
 
 Die Seite **Prompts** eines Projekts bewahrt die Prompts auf, die seine Apps nutzen. Jeder Prompt hat nummerierte Versionen, die sich nie ändern, und Labels wie `production`, die jeweils auf eine Version zeigen. Apps nennen einen Prompt in ihren Anfragen ([Prompts in Anfragen](../api/prompts.md)), daher ändert ein verschobenes Label, was sie erhalten, ohne Deployment.

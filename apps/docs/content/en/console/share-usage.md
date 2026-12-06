@@ -1,7 +1,7 @@
 ---
 title: Share usage
 description: Share read-only links to usage, a member's stats or a project's budgets with people who have no account.
-order: 20
+order: 21
 ---
 
 A shared link shows the numbers of one page to people without a Kaeso account, such as finance or a manager. It stays current, or keeps the numbers of the day it was made, and stops working when it expires or you revoke it.

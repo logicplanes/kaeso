@@ -57,7 +57,7 @@ Apps, die die Routen `/anthropic` oder `/gemini` von LiteLLM aufrufen, nutzen st
 | --- | --- |
 | Ein Eintrag in `model_list` | Ein Modell im [Katalog](../console/models-and-aliases.md) des Projekts |
 | `litellm_params.api_key` | Ein [Anbieter-Schlüssel](../console/provider-keys.md) |
-| `model_name` | Ein [Alias](../console/models-and-aliases.md#alias-erstellen) oder der eigene Name des Modells |
+| `model_name` | Ein [Alias](../console/aliases.md#alias-erstellen) oder der eigene Name des Modells |
 | Mehrere Deployments unter einem `model_name` | Ein Alias mit einer Aufteilung oder einem Bestes-Schritt |
 | `routing_strategy` | Eine Aufteilung nach Gewicht oder ein Bestes-Schritt nach `cost`, `latency`, `throughput` oder `least_busy` |
 | `fallbacks`, `context_window_fallbacks` | Der Fallback eines Schritts ([Alias-Routen](../concepts/alias-routes.md#fallbacks)) |

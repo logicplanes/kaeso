@@ -1,7 +1,7 @@
 ---
 title: Limits and budgets
 description: Cap the requests, tokens and spending of the organization, a project, a member or a key.
-order: 4
+order: 5
 ---
 
 Cap how many requests and tokens, and how much money, the organization, a project, a member or a single key may use. A request must pass every limit that applies to it: its key's, its owner's, its project's and its organization's.

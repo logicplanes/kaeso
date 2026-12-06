@@ -110,9 +110,9 @@ flowchart TD
 有些模型由多个服务商提供：Groq、OpenRouter 和 Together AI 都提供 `openai/gpt-oss-120b`。如果项目目录中有多个服务商提供同一 ID，只用该 ID 的请求会得到 400，错误消息会列出这些服务商。可以用以下两种方式之一选定服务商：
 
 - **指定服务商。** 在前面加上服务商 ID，例如 `groq/openai/gpt-oss-120b`。Kaeso 在第一个 `/` 处拆分名称，因此模型 ID 中的 `/` 保持不变。
-- **创建别名。** 让 `gpt-oss` 这样的别名指向某个服务商的模型。应用发送别名，以后您可以把它改为指向另一个服务商，而无需修改应用（[创建别名](../console/models-and-aliases.md#创建别名)）。
+- **创建别名。** 让 `gpt-oss` 这样的别名指向某个服务商的模型。应用发送别名，以后您可以把它改为指向另一个服务商，而无需修改应用（[创建别名](../console/aliases.md#创建别名)）。
 
-Kaeso 把每个请求只发给其模型名称对应的那一个服务商；该服务商出错时，不会改用其他服务商。[请求如何指定模型](../console/models-and-aliases.md#请求如何指定模型)说明了 Kaeso 解析名称的顺序，以及为什么 `openai/gpt-4o` 这样的名称可能发往 OpenAI 而不是 OpenRouter。
+Kaeso 把每个请求只发给其模型名称对应的那一个服务商；该服务商出错时，不会改用其他服务商。[请求如何指定模型](../console/aliases.md#请求如何指定模型)说明了 Kaeso 解析名称的顺序，以及为什么 `openai/gpt-4o` 这样的名称可能发往 OpenAI 而不是 OpenRouter。
 
 ## 自有的服务商
 

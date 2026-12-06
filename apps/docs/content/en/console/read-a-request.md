@@ -1,7 +1,7 @@
 ---
 title: Read a request
 description: Open a logged request to see what it sent and got back, where its time and cost went, and how it used the cache.
-order: 6
+order: 7
 ---
 
 Open a request from a project's **Request logs** to see what the app sent and got back, where the time went and what it cost. Reading content needs the right **View prompts and outputs**.

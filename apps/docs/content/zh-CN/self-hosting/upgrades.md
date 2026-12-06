@@ -295,7 +295,7 @@ docker compose exec gateway kaeso-gateway setup-link
 - **防护规则拒绝**在新检查的端点上，按应用的格式返回 400，在 Cohere 重排序格式中返回 498；ElevenLabs 和 Deepgram 应用以前收到 500 的拒绝，现在收到 400。
 - **Chat Completions 流中的用量。** 使用 `stream_options.include_usage` 时，用量只出现一次，位于最后一个 `choices: []` 的块中，之前的每个块都带有 `usage: null`，与 OpenAI 的发送方式一致。
 - **Token 计数**：对服务商无法计数的模型，返回 Kaeso 的估算值并标记 `kaeso-adapted: count_estimated`，而不再返回 400。
-- **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/models-and-aliases.md#应用显示的名称)）。
+- **别名名称。** 新建或重命名别名时，如果名称与另一个别名仅在大小写、`_` 或 `-` 上不同，会被拒绝。现有的这类别名仍可通过确切名称使用，控制台会将其标记为**名称冲突**（见[应用显示的名称](../console/aliases.md#应用显示的名称)）。
 - **仅限控制台的路由。** 专供控制台会话使用的项目路由，例如 Playground 的路由，会以 403 `permission_denied` 拒绝具有平台访问权限的项目密钥、组织平台密钥和智能体。
 - **允许的网络约束智能体和门户登录。** 这可能使目前正常工作的智能体无法使用。在设有[允许的网络](../console/api-keys.md#允许的网络)的组织或项目中，连接到 Kaeso MCP 服务器的智能体和登录到 MCP 门户的客户端只能在这些网络之内使用，与 API 密钥相同。网页版 Claude 以及其他从开发商服务器访问 Kaeso 的客户端，在列表不包含这些服务器地址时将无法在那里使用。控制台会话不受影响。
 - **MCP 工具名称。** Kaeso 的 MCP 服务器按路由为工具命名，不再重复路径中的 ID：`get_orgs_org_projects_project_logs` 现在是 `get_project_logs`，名称最长 48 个字符，Gemini CLI 不再截短名称。旧名称已弃用：在 0.7.x 中用旧名称调用仍然有效，从下一个次版本起将不再有效。工具列表只显示新名称，因此按名称允许工具的客户端设置（例如 Claude Code 的 `permissions.allow`）现在就需要改用新名称（[工具](../api/mcp.md#工具)）。

@@ -57,7 +57,7 @@ console.log(completion.choices[0].message.content);
 | --- | --- |
 | `model_list` 中的一项 | 项目[目录](../console/models-and-aliases.md)中的一个模型 |
 | `litellm_params.api_key` | 一个[服务商密钥](../console/provider-keys.md) |
-| `model_name` | 一个[别名](../console/models-and-aliases.md#创建别名)，或模型本身的名称 |
+| `model_name` | 一个[别名](../console/aliases.md#创建别名)，或模型本身的名称 |
 | 同一 `model_name` 下的多个部署 | 带分流或最优步骤的别名 |
 | `routing_strategy` | 按权重分流，或按 `cost`、`latency`、`throughput` 或 `least_busy` 的最优步骤 |
 | `fallbacks`、`context_window_fallbacks` | 步骤的回退（[别名路由](../concepts/alias-routes.md#回退)） |
