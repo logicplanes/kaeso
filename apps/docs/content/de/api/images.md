@@ -136,7 +136,7 @@ Kaeso berechnet Bild-Token zu den Bildpreisen des Modells aus KPMR, wenn der Anb
 
 Nennt die Anfrage die Größe, Qualität, Auflösung oder den Stil nicht, von dem ein Preis abhängt, gilt der niedrigste gelistete Preis. Das ist der Standard des Anbieters. Ein Bild unbekannter Größe kostet den Preis ohne Pixelgrenze. Einen Preis, den KPMR als Schätzung markiert, zeigt die Modellansicht als Schätzung. Ausgabenbudgets reservieren vor dem Senden den teuersten Fall jeder Anfrage.
 
-Die Anfrage-Logs zeigen den Endpunkt, etwa `images/edits`, die gesendeten und erzeugten Bilder und die Größe und Qualität. Solange Organisation und Projekt keine [Medien aufbewahren](../console/request-logs.md#medien-in-anfragen-und-antworten), wird ein Upload als seine Felder geloggt, jedes Bild als Medientyp und Größe, ebenso jedes Bild, das ein Modell erzeugt hat.
+Die Anfrage-Logs zeigen den Endpunkt, etwa `images/edits`, die gesendeten und erzeugten Bilder und die Größe und Qualität. Solange Organisation und Projekt keine [Medien aufbewahren](../console/log-retention.md#medien-in-anfragen-und-antworten), wird ein Upload als seine Felder geloggt, jedes Bild als Medientyp und Größe, ebenso jedes Bild, das ein Modell erzeugt hat.
 
 ## Das Bildwerkzeug von OpenAI in Responses
 

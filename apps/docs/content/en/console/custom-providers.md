@@ -1,7 +1,7 @@
 ---
 title: Custom providers
 description: Add a server of your own, such as a self-hosted vLLM or an internal proxy, as a provider of your organization.
-order: 15
+order: 17
 ---
 
 A custom provider is a server your organization adds itself, such as a self-hosted vLLM, Ollama, LM Studio, TGI or SGLang, or an internal proxy. Kaeso calls it in an API format it already translates. Apps reach its models like those of any [supported provider](../concepts/supported-providers.md), from any format and with the same rules.

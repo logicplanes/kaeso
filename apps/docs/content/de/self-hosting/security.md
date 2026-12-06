@@ -50,7 +50,7 @@ Erlauben Sie ein Netzwerk nur, wenn jeder Admin einer Organisation die Server da
 
 ## Anfrageinhalte nur so lange wie nötig behalten
 
-Jede Organisation legt fest, ob ihre Anfrageprotokolle die Inhalte von Anfragen und Antworten behalten, und wie lange. Standardmäßig bleiben die Inhalte 30 Tage und der Rest jedes Eintrags 90 Tage ([Aufbewahrung](../console/request-logs.md#aufbewahrung)). Die Installation legt die Standardwerte für neue Organisationen fest und die längste Aufbewahrung, die eine Organisation wählen darf.
+Jede Organisation legt fest, ob ihre Anfrageprotokolle die Inhalte von Anfragen und Antworten behalten, und wie lange. Standardmäßig bleiben die Inhalte 30 Tage und der Rest jedes Eintrags 90 Tage ([Aufbewahrung](../console/log-retention.md#aufbewahrung)). Die Installation legt die Standardwerte für neue Organisationen fest und die längste Aufbewahrung, die eine Organisation wählen darf.
 
 ## Aktuell bleiben und hinschauen
 
