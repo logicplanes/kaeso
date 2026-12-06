@@ -910,12 +910,12 @@ const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactN
       ref={ref}
       href={href}
       className={cn(
-        "flex h-36 items-center gap-8 rounded-sidebar px-16 text-body font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44",
+        "flex h-36 w-full min-w-0 flex-1 items-center gap-8 rounded-sidebar px-16 text-body font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44",
         className,
       )}
     >
-      <Icon icon={icons.chevronLeft} size="md" />
-      {children ?? t("sidebar.backToApp", "Back to app")}
+      <Icon icon={icons.chevronLeft} size="md" className="shrink-0" />
+      <span className="min-w-0 truncate">{children ?? t("sidebar.backToApp", "Back to app")}</span>
     </LinkComp>
   );
 });
