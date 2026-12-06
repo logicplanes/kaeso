@@ -514,11 +514,14 @@ impl Upstream {
         let url = join(call.base_url, &call.request.path);
         let method = reqwest::Method::from_bytes(call.request.method.as_bytes())
             .map_err(|_| UpstreamError::Method(call.request.method))?;
-        let signed = call
-            .sigv4
-            .as_ref()
-            .map(|s| sign(s, call.request.method, &url, &call.request));
-        let mut builder = lease.client.request(method, url);
+        let signed = call.sigv4.as_ref().map(|s| {
+            let target = url.as_ref().map_or_else(String::as_str, Url::as_str);
+            sign(s, call.request.method, target, &call.request)
+        });
+        let mut builder = match url {
+            Ok(url) => lease.client.request(method, url),
+            Err(unparsed) => lease.client.request(method, unparsed),
+        };
         for (name, value) in call.request.headers.iter() {
             builder = builder.header(name, value);
         }
@@ -654,8 +657,21 @@ fn sign(s: &sigv4::SigV4, method: &str, url: &str, req: &Outgoing) -> Vec<(&'sta
     .headers
 }
 
-fn join(base: &Url, path: &str) -> String {
-    format!("{}{}", base.as_str().trim_end_matches('/'), path)
+// The URL a call goes to, the base URL with the request's path appended. The path is read on its
+// own against the parsed base, which saves parsing the host again on every call; one that could
+// name another host (`//…`) or join a base's query goes through the whole parse.
+fn join(base: &Url, path: &str) -> Result<Url, String> {
+    let on_base = format!("{}{}", base.path().trim_end_matches('/'), path);
+    if base.query().is_none()
+        && base.fragment().is_none()
+        && on_base.starts_with('/')
+        && !on_base.starts_with("//")
+        && let Ok(url) = Url::options().base_url(Some(base)).parse(&on_base)
+    {
+        return Ok(url);
+    }
+    let whole = format!("{}{}", base.as_str().trim_end_matches('/'), path);
+    Url::parse(&whole).map_err(|_| whole)
 }
 
 fn classify(e: reqwest::Error) -> UpstreamError {
@@ -848,18 +864,70 @@ mod tests {
         );
     }
 
+    fn joined(base: &str, path: &str) -> String {
+        let base = Url::parse(base).unwrap_or_else(|_| unreachable!());
+        match join(&base, path) {
+            Ok(url) => url.into(),
+            Err(unparsed) => format!("unparsed {unparsed}"),
+        }
+    }
+
     #[test]
     fn paths_join_without_double_slashes() {
-        let base = Url::parse("https://api.example.com/").unwrap_or_else(|_| unreachable!());
         assert_eq!(
-            join(&base, "/v1/messages"),
+            joined("https://api.example.com/", "/v1/messages"),
             "https://api.example.com/v1/messages"
         );
-        let base = Url::parse("http://127.0.0.1:9/proxy").unwrap_or_else(|_| unreachable!());
         assert_eq!(
-            join(&base, "/v1/responses"),
+            joined("http://127.0.0.1:9/proxy", "/v1/responses"),
             "http://127.0.0.1:9/proxy/v1/responses"
         );
+    }
+
+    #[test]
+    fn a_joined_url_is_the_one_the_whole_address_parses_to() {
+        let bases = [
+            "https://api.example.com",
+            "https://api.example.com/",
+            "https://api.example.com/v1",
+            "https://api.example.com/v1//",
+            "http://127.0.0.1:9/proxy",
+            "http://[::1]:8080/a/b/",
+            "https://user:secret@example.com:8443/x",
+            "https://bücher.example/v1",
+            "https://example.com/a%20b/",
+            "https://example.com/v1?api-version=1",
+            "https://example.com/v1#part",
+        ];
+        let paths = [
+            "",
+            "/",
+            "/v1/messages",
+            "/v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse",
+            "?key=1",
+            "/a b/c",
+            "/café/ü",
+            "/x?y=a b&z='q'&e=%20",
+            "/v1/models/a%2Fb",
+            "/x\t/y",
+            "/tab\tline\n",
+            "/end ",
+            "//other.example/x",
+        ];
+        for base in bases {
+            for path in paths {
+                let whole = format!("{}{}", base.trim_end_matches('/'), path);
+                let expected =
+                    Url::parse(&whole).map_or_else(|_| format!("unparsed {whole}"), String::from);
+                assert_eq!(joined(base, path), expected, "{base} + {path:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_path_that_reads_as_another_host_stays_on_the_base() {
+        let url = joined("https://api.example.com/", "//other.example/v1");
+        assert_eq!(url, "https://api.example.com//other.example/v1");
     }
 
     #[tokio::test(start_paused = true)]
