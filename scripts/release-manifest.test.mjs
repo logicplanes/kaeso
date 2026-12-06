@@ -236,9 +236,10 @@ test("the command line writes the manifest from the digest files, the migrations
 test("the app for Mac goes on the GitHub release before it is published, since a published release takes no more files", () => {
   const workflow = readFileSync(join(here, "..", ".github", "workflows", "release.yml"), "utf8");
   const release = workflow.slice(workflow.indexOf("\n  github-release:"), workflow.indexOf("\n  app-for-mac:"));
-  assert.match(release, /\n {4}needs: \[[^\]]*\bapp-for-mac\b[^\]]*\]\n/);
+  assert.match(release, /\n {4}needs: \[[^\]]*\bapp-for-mac, attest-app-for-mac\]\n/);
   assert.match(release, /name: app-for-mac\n/);
-  assert.match(release, /subject-path: \$\{\{ runner\.temp \}\}\/app\/Kaeso-\$\{\{ needs\.validate\.outputs\.version \}\}\.dmg/);
+  const attest = workflow.slice(workflow.indexOf("\n  attest-app-for-mac:"));
+  assert.match(attest, /subject-path: \$\{\{ runner\.temp \}\}\/app\/Kaeso-\$\{\{ needs\.validate\.outputs\.version \}\}\.dmg/);
   const collect = release.indexOf('cp "$RUNNER_TEMP/app/Kaeso-$VERSION.dmg" "$assets/"');
   const publish = release.indexOf("--draft=false");
   assert.ok(collect > 0 && publish > collect, "the disk image is collected before the release is published");
