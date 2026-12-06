@@ -112,4 +112,4 @@ Kaeso 比较的是转换后将发送给服务商的请求，因此来自 OpenAI 
 
 - [请求日志](request-logs.md)：查看哪些请求由缓存应答。
 - [限额和预算](limits-and-budgets.md)：限制项目可以支出的金额。
-- [模型 API](../api/model-api.md#响应头)：了解 Kaeso 添加到响应中的每个响应头。
+- [模型 API](../api/replies.md#响应头)：了解 Kaeso 添加到响应中的每个响应头。

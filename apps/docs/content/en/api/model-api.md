@@ -164,11 +164,11 @@ Any format reaches any generation model in the project's catalogue, so a Gemini 
 | `GET /v1/responses/{response_id}`, `DELETE /v1/responses/{response_id}` | OpenAI Responses, a response the provider keeps for the project ([stored responses](../console/organizations-and-projects.md#stored-responses)) |
 | `POST /v1/embeddings` | OpenAI Embeddings |
 | `POST /v1/rerank`, `POST /v2/rerank` | Cohere Rerank ([Rerank API](rerank.md)) |
-| `POST /v1/feedback` | Kaeso's own: a feedback score for a logged request ([feedback scores](#feedback-scores)) |
+| `POST /v1/feedback` | Kaeso's own: a feedback score for a logged request ([feedback scores](replies.md#feedback-scores)) |
 | `POST /v1/images/generations`, `POST /v1/images/edits`, `POST /v1/images/variations` | OpenAI Images ([Images API](images.md)) |
 | `POST /v1/audio/speech` | OpenAI Speech ([Audio API](audio.md)) |
 | `POST /v1/audio/transcriptions`, `POST /v1/audio/translations` | OpenAI Transcriptions ([Audio API](audio.md)) |
-| `GET /v1/realtime`, a WebSocket | OpenAI Realtime ([realtime sessions](#realtime-sessions)) |
+| `GET /v1/realtime`, a WebSocket | OpenAI Realtime ([realtime sessions](realtime.md)) |
 | `POST /v1/videos`, `GET /v1/videos`, `GET /v1/videos/{video_id}`, `DELETE /v1/videos/{video_id}`, `GET /v1/videos/{video_id}/content`, `POST /v1/videos/{video_id}/remix` | OpenAI Videos ([Videos API](videos.md)) |
 | `POST /v1/files`, `GET /v1/files/{file_id}`, `DELETE /v1/files/{file_id}`, `GET /v1/files/{file_id}/content`, `POST /v1/batches`, `GET /v1/batches`, `GET /v1/batches/{batch_id}`, `POST /v1/batches/{batch_id}/cancel` | OpenAI Batch and Files ([Batches API](batches.md)) |
 | `POST /v1/messages/batches`, `GET /v1/messages/batches`, `GET /v1/messages/batches/{message_batch_id}`, `POST /v1/messages/batches/{message_batch_id}/cancel`, `DELETE /v1/messages/batches/{message_batch_id}`, `GET /v1/messages/batches/{message_batch_id}/results` | Anthropic Message Batches ([Message Batches API](message-batches.md)) |
@@ -277,52 +277,7 @@ A Gemini app calls `:streamGenerateContent?alt=sse` instead, as `google-genai` d
 
 ## Realtime sessions
 
-Kaeso serves OpenAI's Realtime API over WebSocket, `GET /v1/realtime?model=…`, for OpenAI's realtime models such as `gpt-realtime-2.1`. The OpenAI SDKs' realtime clients work against Kaeso as they are:
-
-```python
-import os
-from openai import OpenAI
-
-client = OpenAI(base_url="https://kaeso.example.com/v1", api_key=os.environ["KAESO_API_KEY"])
-
-with client.realtime.connect(model="gpt-realtime-2.1") as connection:
-    connection.session.update(session={"type": "realtime", "output_modalities": ["text"]})
-    connection.conversation.item.create(
-        item={
-            "type": "message",
-            "role": "user",
-            "content": [{"type": "input_text", "text": "Say hello in one short sentence."}],
-        }
-    )
-    connection.response.create()
-    for event in connection:
-        if event.type == "response.output_text.delta":
-            print(event.delta, end="")
-        elif event.type == "response.done":
-            break
-```
-
-- **Key.** Send the Kaeso key as `Authorization: Bearer`. A browser, whose WebSocket can't set headers, sends it in the `openai-insecure-api-key.<key>` subprotocol next to `realtime`; Kaeso answers with `realtime` and never passes the key on. Kaeso opens OpenAI's socket with the project's OpenAI API key, which never reaches the app. A ChatGPT account can't open sessions, so the project needs an API key for OpenAI.
-- **Model.** Name the model in `model`; a socket without one gets 400. The name goes through the project's catalogue and the key's model access, like any request. An alias works: its route chooses a model and falls back while the session opens, and the model whose socket opens serves the whole session. A [best step](../concepts/alias-routes.md#best) takes its branches in the route's order, since sessions aren't measured. A `session.update` may name only that model or the name the session opened with. Any other gets an `error` event, isn't sent, and the session goes on.
-- **Limits.** A session counts as one request against the key's request rates, also when its alias falls back. When it opens, Kaeso reserves one response at its worst: the model's output limit and the rest of its context window, at the audio prices. These are KPMR's limits when a project set lower ones, since OpenAI isn't held to them. A budget with less room refuses the session with 429.
-- **While it runs.** After every response and every 30 seconds, Kaeso adds what the session used to the day's usage and its budgets. Other requests and sessions under the same budgets see it at once. When a hard spend budget runs out, Kaeso sends an `error` event with `insufficient_quota` and closes the session. It also closes it when its key is disabled, deleted or expires. A session ends after it is idle for `upstream.stream_idle_timeout`, after one hour, or when Kaeso restarts.
-- **Events.** Events pass between the app and OpenAI as they are written. Kaeso reads every event, in both directions, as a JSON object with a `type` of at most 16 MiB; one that isn't ends the session. Binary messages are refused.
-- **Errors.** What Kaeso refuses before the socket opens comes back over HTTP in OpenAI's error format. Later, Kaeso sends an `error` event, `{"type": "error", "error": {"type", "code", "message", "param", "event_id"}}`, whose `event_id` names the app's event it answers. When the session ends with it, Kaeso closes with 1008 for what the app can fix and 1011 otherwise. OpenAI's own `error` events reach the app with key fragments masked.
-- **Logs and costs.** The [request log](../console/request-logs.md) shows a session as one `realtime` request with its tokens, the seconds of audio sent and received, its duration and its cost. The cost is the sum of every `response.done`'s usage at KPMR's prices: text, audio and cached tokens in, text and audio tokens out. A model priced by the length of its session, such as GPT Live 1, costs its price per second for as long as the session lasts, settled with the rest every 30 seconds. With content logging on, the entry keeps the session's instructions, the text the app sent and the transcripts OpenAI made, never audio. The last response is its reply. `kaeso-log-content: off` keeps a session's content out, as for any request.
-
-> [!NOTE]
-> OpenAI bills input audio transcription (`audio.input.transcription`) at the transcription model's price, outside `response.done`. Kaeso passes that usage on but doesn't add it to the session's cost.
-
-Kaeso doesn't serve these parts of the Realtime API and answers them with an OpenAI-format 400:
-
-| Not served | How an app asks for it |
-| --- | --- |
-| WebRTC | `POST /v1/realtime/calls` |
-| Ephemeral client secrets | `POST /v1/realtime/client_secrets`, `/v1/realtime/sessions`, `/v1/realtime/transcription_sessions`, or an `ek_…` secret as the key |
-| SIP | `/v1/realtime/calls/{call_id}/accept`, `reject`, `refer` and `hangup`, or `call_id` in the socket's address |
-| Transcription-only sessions | `session.update` with `"type": "transcription"`, answered with an `error` event |
-| Translation sessions | `/v1/realtime/translations` |
-| The beta interface | `OpenAI-Beta: realtime=v1` or the `openai-beta.realtime-v1` subprotocol |
+Kaeso serves OpenAI's Realtime API over a WebSocket at `GET /v1/realtime`. [Realtime sessions](realtime.md) shows how to connect, how a session counts against limits and costs, and what isn't served.
 
 ## Keeping content out of the log
 
@@ -336,121 +291,6 @@ An app can tag a request with the header `kaeso-tags`, a comma-separated list su
 
 An app names a prompt of the project's library with the headers `kaeso-prompt` and `kaeso-prompt-variables`, or in a Responses request's `prompt` field, and Kaeso fills it in ([prompts in requests](prompts.md)).
 
-## Feedback scores
-
-An app tells Kaeso how good a reply was with `POST /v1/feedback`, naming the request by the id in its `kaeso-request-id` header. Any key of the project that may call models can score any request of the project, the Playground's and reported ones included. With the OpenAI SDK:
-
-```bash tab="curl"
-curl https://kaeso.example.com/v1/feedback \
-  -H "Authorization: Bearer $KAESO_API_KEY" \
-  -H "content-type: application/json" \
-  -d '{
-    "request_id": "req_01m7h88803ep3sk3rt84ynzy2c",
-    "name": "helpful",
-    "score": true,
-    "comment": "Solved it on the first try.",
-    "user": "customer-481"
-  }'
-```
-
-```python tab="Python"
-import os
-from openai import OpenAI
-
-client = OpenAI(
-    base_url="https://kaeso.example.com/v1",
-    api_key=os.environ["KAESO_API_KEY"],
-)
-
-raw = client.chat.completions.with_raw_response.create(
-    model="claude-haiku-4-5",
-    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
-)
-client.post(
-    "/feedback",
-    body={"request_id": raw.headers["kaeso-request-id"], "name": "helpful", "score": True},
-    cast_to=object,
-)
-```
-
-```ts tab="TypeScript"
-import OpenAI from "openai";
-
-const client = new OpenAI({
-  baseURL: "https://kaeso.example.com/v1",
-  apiKey: process.env.KAESO_API_KEY,
-});
-
-const { response } = await client.chat.completions
-  .create({
-    model: "claude-haiku-4-5",
-    messages: [{ role: "user", content: "Write a haiku about gateways." }],
-  })
-  .withResponse();
-await client.post("/feedback", {
-  body: { request_id: response.headers.get("kaeso-request-id"), name: "helpful", score: true },
-});
-```
-
-With the Anthropic SDK, whose base URL has no `/v1`:
-
-```python tab="Python"
-import os
-from anthropic import Anthropic
-
-client = Anthropic(
-    base_url="https://kaeso.example.com",
-    api_key=os.environ["KAESO_API_KEY"],
-)
-
-raw = client.messages.with_raw_response.create(
-    model="claude-haiku-4-5",
-    max_tokens=200,
-    messages=[{"role": "user", "content": "Write a haiku about gateways."}],
-)
-client.post(
-    "/v1/feedback",
-    body={"request_id": raw.headers["kaeso-request-id"], "name": "accuracy", "score": 0.8},
-    cast_to=object,
-)
-```
-
-```ts tab="TypeScript"
-import Anthropic from "@anthropic-ai/sdk";
-
-const client = new Anthropic({
-  baseURL: "https://kaeso.example.com",
-  apiKey: process.env.KAESO_API_KEY,
-});
-
-const { response } = await client.messages
-  .create({
-    model: "claude-haiku-4-5",
-    max_tokens: 200,
-    messages: [{ role: "user", content: "Write a haiku about gateways." }],
-  })
-  .withResponse();
-await client.post("/v1/feedback", {
-  body: { request_id: response.headers.get("kaeso-request-id"), name: "accuracy", score: 0.8 },
-});
-```
-
-| Field | Value |
-| --- | --- |
-| `request_id` | The request's id, `req_…`. It must be a request of the key's project |
-| `score` | A number from 0 to 1, or `true` or `false`, which count as 1 and 0 |
-| `name` | Optional. The score's name: 1 to 64 lowercase letters, digits, `.`, `_`, `:` and `-`; `score` when left out |
-| `comment` | Optional. At most 2,000 characters |
-| `user` | Optional. Your own name for the person who gave the score, at most 256 characters |
-
-A request holds one score per name, so sending a name again replaces that score, and sending the same score twice changes nothing. Kaeso answers with the stored score: `request_id`, `name`, `score`, `kind` (`number` or `boolean`) and `updated_at`. The call isn't a model request: it costs nothing and counts against no limit.
-
-Errors come in OpenAI's format. A body Kaeso can't take gets status 400, with the field in `param`. A request that isn't in the key's project gets status 404.
-
-Kaeso finds a request once its reply has ended. On an install with several gateways, a request can take a second longer to reach the log. A 404 for a request from the last 10 minutes therefore carries `x-should-retry: true` and `retry-after: 1`, and the OpenAI and Anthropic SDKs try again by themselves.
-
-The [request log](../console/request-logs.md#score-a-request) shows, filters and exports the scores, and keeps them exactly as long as their request. Anyone who may see the log's metadata sees the scores and the `user` label; comments need the right to see content. Kaeso keeps comments even in a project that logs no content, so leave personal data out of them.
-
 ## Reasoning across tool calls
 
 Chat Completions has no field for a model's reasoning, and the Gemini format has none for another provider's reasoning. When a Chat Completions or Gemini app calls a model served through another format, Kaeso keeps the model's reasoning before each tool call. It adds the reasoning back on the app's next turn ([format translation](../concepts/format-translation.md#chat-completions)). Gemini's own thought signatures go back and forth unchanged when a Gemini app calls a Gemini model.
@@ -459,97 +299,9 @@ Chat Completions has no field for a model's reasoning, and the Gemini format has
 
 A project can answer a repeated identical request from a stored reply ([response cache](../console/response-cache.md)). Send `Cache-Control: no-cache` to ask the provider again and store the new reply, `Cache-Control: no-store` to skip the cache for that request, `Cache-Control: max-age=60` to take only a reply stored in the last minute, or `Cache-Control: only-if-cached` to answer from the cache or with 504, never calling the provider.
 
-## Cost in replies
+## Costs, headers and feedback
 
-A reply's usage object says what the request cost, so coding tools, SDKs and evaluation tools show what Kaeso charged instead of pricing the tokens themselves. Chat Completions and Responses carry it as `usage.cost`, as OpenRouter does, the Messages API in `usage` and Gemini's API in `usageMetadata`.
-
-A stream says it once, in the usage it ends with: the Chat Completions chunk that `stream_options.include_usage` asks for, `response.completed`, `message_delta`, or Gemini's last chunk. With `stream_options.continuous_usage_stats`, the usage on each chunk has no cost, and the usage chunk at the end has it.
-
-| Member | Value |
-| --- | --- |
-| `cost` | The amount in USD as a number, as the request log entry says it; `0` for a response cache hit |
-| `cost_partial` | `true` when a part of the request had no price, so `cost` is less than the whole cost; absent otherwise |
-| `cost_currency`, `cost_in_currency` | The organization's currency and the amount in it at today's rate, when the currency isn't USD ([currencies](../concepts/currencies.md)) |
-
-Gemini's API spells the last three `costPartial`, `costCurrency` and `costInCurrency`. There is no `cost` when the model has no price at all. When the provider reports no usage, Kaeso estimates the tokens. A reply that isn't streamed then says the estimate's cost; a stream says none, as Kaeso estimates only after it ends. Embeddings, images, audio, reranking and decisions say their cost in the `kaeso-cost` header only. A [Realtime session](#realtime-sessions) says it in neither: its events carry no cost, and its request log entry has it.
-
-The playground and keys whose owner holds `costs.view` in the project get these members; other keys get none. A cost that a provider such as OpenRouter wrote into its own usage never reaches the app. The OpenAI and Anthropic SDKs keep the members as extra fields, such as `usage.cost` in Python. Google's Gen AI SDK leaves out members its types don't define; there, the raw body and the `kaeso-cost` header say the cost.
-
-Every project has these members on. A project whose apps refuse members their provider's API doesn't define turns them off with **Cost in replies** in its settings ([project settings](../console/organizations-and-projects.md#change-project-settings)). The `kaeso-cost` header and the request log stay.
-
-## Response headers
-
-#### `kaeso-request-id`
-
-The request's id, `req_…`, on every answer. The request log shows the same id.
-
-#### `kaeso-upstream-request-id`
-
-The id the provider gave its answer (its `request-id`, `x-request-id`, or Cloudflare AI Gateway's `cf-aig-log-id`), for its support. On replies and on errors the provider answered, from the route step that answered; absent on a response cache hit, before any provider answered, and when the provider sent none. The request log shows it as **Upstream request**.
-
-#### `kaeso-cost`
-
-What a reply that isn't streamed cost, as its request log entry will say: the amount in USD, `0` for a response cache hit, or `unknown` when the model has no price for what it made. Only when the key's owner holds `costs.view` in the project; not on the start of a video job or an image generation, which are billed when they end.
-
-#### `kaeso-provider`
-
-The provider that served the request, such as `anthropic`, once the model is known, errors included.
-
-#### `kaeso-model`
-
-The provider's model id, once the model is known, errors included.
-
-#### `kaeso-left-out`
-
-What Kaeso left out because the model has no equivalent, as the request names it, such as `tools[1], text.verbosity`, `temperature` for a model that takes only its default, and also `top_p` and `top_k` when that model is Claude, such as Claude Opus 4.7 and later, or `messages[4].output_config.effort` for the effort of a system message; `frequency_penalty` at `0` for a model whose format has no penalties; `messages[1].name` for a Chat Completions message's participant name; `seed` for a model served through OpenAI Responses; `top_k` or a Gemini app's `generationConfig.topK` for a model without top-k; an item of the conversation by its type and id, such as `web_search_call ws_67c9…`. Only on answers that left something out ([tools left out](../development/kpp/cross-format.md#tools-left-out), [models without effort levels](../development/kpp/reasoning.md#models-without-effort-levels), [neutral values](../development/kpp/sampling.md#neutral-values), [top K](../development/kpp/sampling.md#top-k)).
-
-#### `kaeso-adapted`
-
-The tools whose parameter schema Kaeso merged into one object because the model takes no union at its root, by their path in the request, such as `tools[0].tools[3]`. The model sees the variants in the tool's description, and its calls reach the app unchanged. Also the tool calls in the conversation whose arguments Kaeso turned into an object for a model that takes only objects, as `tool call` and the call's id, such as `tool call call_abc`.
-
-Also the tool results whose images and files Kaeso moved into the next user message for a Chat Completions model, as `tool result` and the call's id, such as `tool result call_abc`. Also an Anthropic app's `metadata.user_id` that Kaeso sent as its SHA-256 hash because the provider takes a shorter end-user id, such as OpenAI's 128 characters. Also an output limit above the model's own in a request from another format, which Kaeso lowered to the model's maximum, by the app's field, such as `max_tokens`.
-
-Also the output limit of a request to a ChatGPT plan, whose route refuses it: Kaeso ends the reply itself once its estimated output reaches the limit, with the format's stop reason for it, such as `max_tokens`, by the app's field. Also the stop sequences and an output limit below 16 tokens of a request from another format to a model served through OpenAI Responses: Kaeso ends the reply itself at the first stop sequence or at the limit, by the app's field, such as `stop` ([OpenAI Responses in the gateway](../development/kpp/sampling.md#openai-responses-in-the-gateway)). Also thinking turned off for a model that always reasons, which gets its lowest effort level instead, by the app's field, such as `thinking`.
-
-Also an effort the model doesn't list, which becomes the nearest level it lists, by the app's field, such as `output_config.effort`, and adaptive thinking for a Claude model without it, which becomes `enabled` thinking with a budget, as `thinking`. Also a thinking budget for Claude Opus 4.7 and later, which refuse budgets, which becomes adaptive thinking with the budget's effort, as `thinking`, or `generationConfig.thinkingConfig` for a Gemini app. Also the `tool_addition` and `tool_removal` blocks of an Anthropic app's system messages, whose tool changes Kaeso applied to the tool list a model in another format got, by the block's path, such as `messages[4].blocks[1]`.
-
-Also a tool whose parameter schema holds a `pattern` Kaeso rewrote for a provider that compiles patterns, by its path, such as `tools[2]`. Also JSON mode for a model in a format without it, such as Claude, which Kaeso asks for in a sentence at the end of the system prompt, by the app's field, such as `response_format`. Also `count_estimated` on a token count Kaeso estimated because the model's provider can't count ([token counts](../concepts/providers.md)).
-
-Also an output schema Kaeso rewrote into the subset Claude takes, or whose description or `strict: false` it took into the schema for Claude or Gemini, by the app's field, such as `response_format`, and a strict tool whose schema it rewrote for Claude, by its path ([requests from other dialects](../development/kpp/anthropic-messages.md#requests-from-other-dialects)). Only on answers that adapted a tool, a call, a result, a tool change, the end user's id, the output limit, the output format or the effort, or estimated a count ([structured output](../development/kpp/cross-format.md#structured-output), [models that always reason](../development/kpp/reasoning.md#models-that-always-reason), [union tool schemas](../development/kpp/cross-format.md#union-tool-schemas), [tool call arguments](../development/kpp/cross-format.md#tool-call-arguments), [media in tool results](../development/kpp/media.md#media-in-tool-results), [inline tools](../development/kpp/cross-format.md#inline-tools), [provider profiles](../development/kpp/openai-chat-providers.md#provider-profiles)).
-
-#### `kaeso-route`
-
-Every step of an alias's route the request reached, in order, as a structured-field list ([RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)): the step's path, its `model` as `provider/model`, its `status` (the provider's, or the one Kaeso gives a failure of its own: 502 when the provider can't be reached or refuses Kaeso's key, 504 when it doesn't answer in time), and `dur`, its time in milliseconds, when it failed. The answer itself can carry another status in the app's format, such as 503 for Anthropic's 529 to an OpenAI app. `tries` counts how many times the step sent the request, its retries and the project's keys of the provider it tried included, when more than once.
-
-A step the key may not use carries `skipped` and no model; a step skipped because it failed moments ago carries `skipped` and its model. A best step's entry carries `by`, the `branch` it tried first and each branch's number as `b0`, `b1`, … ([best](../concepts/alias-routes.md#best)). Such as `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`.
-
-Only on answers to an alias ([alias routes](../concepts/alias-routes.md#what-apps-and-logs-see)).
-
-#### `kaeso-limits`
-
-How much of each rate and hard budget that applies is left, as a structured-field list: the limit's level (`org`, `project`, `member` or `key`), what it counts (`requests`, `tokens`, `input_tokens`, `output_tokens`, `cached_tokens`, `spend` or `tool_calls`) and its window (`minute`, `hour`, `day`, `week`, `month`, `total`, or a rolling one's length such as `24h` or `7d`), such as `"key.requests.minute"`, with `model` when the limit names models and `provider` when it names providers, `limit`, `remaining` and `reset` in seconds: until the window resets, or for a rolling one until its oldest use leaves (none for a total budget). Spend is a USD string. `remaining` is before this request, except that a request rate already counts it.
-
-Only when the key's owner may see the project's limits (`limits.view`), spend only with `costs.view`; a 429 from Kaeso carries the limit that refused it with `remaining=0` ([limits and budgets](../console/limits-and-budgets.md#what-an-app-sees)).
-
-#### `kaeso-cache`
-
-`hit` when the [response cache](../console/response-cache.md) answered, `miss` when the request went to the provider, `bypass` when it couldn't be cached or the app sent `Cache-Control: no-store`. Only in projects with the cache on.
-
-#### `age`
-
-The seconds since the cached reply was stored. Only on `kaeso-cache: hit`.
-
-#### `kaeso-guardrails`
-
-One item per [guardrail](../console/guardrails.md#what-apps-see) that checked the request or the reply: its name, `phase`, `action`, `category`, `failure` and `dur` in milliseconds. Only in projects whose requests pass guardrails.
-
-#### `Deprecation`
-
-Sent with `Sunset` and `Link`. The deprecation day, the shutdown day, and links to the replacement and the provider's announcement. Only for a model its provider retires ([model lifecycle](../concepts/model-lifecycle.md#replies-carry-the-dates)).
-
-#### `server-timing`
-
-`upload;dur=…`, the time in milliseconds the app took to send the request body. Then `kaeso;dur=…`, Kaeso's own time in milliseconds before it called the provider, or until it answered when the request didn't reach one, without the upload and without the time an alias's failed steps waited for their providers. Then `upstream;dur=…`, the provider's time to its first byte, once known. A stream sends it with its headers, so the time Kaeso spends translating the stream is only in the [request log](../console/request-logs.md#read-a-request).
+Replies carry Kaeso's own headers, such as `kaeso-request-id`, and their cost in the usage. Apps score a reply with `POST /v1/feedback`. [Costs, headers and feedback](replies.md) covers all three.
 
 ## Calling from a browser
 

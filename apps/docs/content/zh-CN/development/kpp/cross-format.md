@@ -158,7 +158,7 @@ Anthropic、DeepSeek 和 SpaceX 只接受 schema 根部是对象的函数工具�
 - **不变。** 属性内部的联合、目标接受的根部联合，以及工具调用的参数。
 - **拒绝。** 没有分支、因而没有任何参数符合的根部联合，根部联合中有不是对象的分支（例如 `{"type": "string"}`）、`$ref` 没有指向 schema 的 `$defs` 或 `definitions`、按所在位置解析的 `$dynamicRef` 和 `$recursiveRef`、根部以下设定相对引用基准的 `$id`、合并会移动或改变其目标的本地 `$ref`（例如指向某个分支自己的 `$defs` 或指向 `#`）、无法精确组合的部分（例如两个不同的 `minProperties`，或 `additionalProperties: false` 与另一部分要求的属性或另一部分的 `patternProperties` 相冲突）、与 `patternProperties` 或条件关键字并存的 `unevaluatedProperties`、`$schema` 未指定草案时 `$ref` 旁边除注解以外的关键字，根部组合出超过 64 个变体，以及合并需要展开超过 4096 个 schema（每跟随一次 `$ref` 计一次；每个定义只展开一次并被记住）时，都是 `Unsupported`。错误消息会注明该工具，`param` 是它在请求中的路径。
 
-每个被合并的工具都会以它在请求中的路径出现在回复的 `kaeso-adapted` 响应头中，例如第一个命名空间的第四个工具为 `tools[0].tools[3]`（[响应头](../../api/model-api.md#响应头)），网关日志中也会记录。记录下来的请求正文保留应用的 schema。`ChatProfile` 和 `ResponsesProfile` 上的 `ToolSchemaRoot` 说明服务商接受什么；Anthropic Messages 总是收到一个对象。Fixture：`openai_responses/requests/codex-desktop-root-union.json`。
+每个被合并的工具都会以它在请求中的路径出现在回复的 `kaeso-adapted` 响应头中，例如第一个命名空间的第四个工具为 `tools[0].tools[3]`（[响应头](../../api/replies.md#响应头)），网关日志中也会记录。记录下来的请求正文保留应用的 schema。`ChatProfile` 和 `ResponsesProfile` 上的 `ToolSchemaRoot` 说明服务商接受什么；Anthropic Messages 总是收到一个对象。Fixture：`openai_responses/requests/codex-desktop-root-union.json`。
 
 ## 工具搜索
 
@@ -177,7 +177,7 @@ Anthropic 的内联工具在对话中途改变工具列表：一条 `role: "syst
 
 - **定义**变为普通工具；与已声明工具同名的定义会原位替换它，新名称加到列表末尾。带 `defer_loading: true` 的定义保持隐藏，直到某个 `tool_reference` 提供它（[工具搜索](#工具搜索)）。块上的 `cache_control` 成为该工具的缓存提示。
 - **引用**提供被指名的工具，无论它是延迟加载的还是先前被撤回的；`tool_removal` 撤回它，即使之后的搜索会加载它。这些块从系统消息中移除；没有其他内容的消息会被省略，带文本的消息保留文本（[系统消息](#系统消息)）。
-- **在 `kaeso-adapted` 中注明**，以块的路径列出，例如 `messages[4].blocks[1]`，让应用知道模型收到的是 Kaeso 构建的工具列表（[响应头](../../api/model-api.md#响应头)）。记录的请求体保留这些块。
+- **在 `kaeso-adapted` 中注明**，以块的路径列出，例如 `messages[4].blocks[1]`，让应用知道模型收到的是 Kaeso 构建的工具列表（[响应头](../../api/replies.md#响应头)）。记录的请求体保留这些块。
 - **像 Anthropic 一样拒绝**，返回 `InvalidRequest`：引用了 `tools` 和先前定义都没有指名的工具，以及携带定义的 `tool_removal`。
 - **拒绝**并返回 `Unsupported`：带有 Kaeso 不认识字段的块或引用，MCP 连接器的 `mcp_tool_reference` 和 `mcp_toolset_reference`（其他格式没有对应物），以及服务器工具的定义，它会像 `tools` 中的同一工具一样被拒绝。
 
@@ -185,7 +185,7 @@ Anthropic 模型按原样收到这些块，连同 `anthropic-beta` 中的 beta `
 
 ## 省略的工具
 
-这些工具会从请求中省略，而不是被拒绝（`cross::TOOLS_LEFT_OUT`）。每个工具都只是向模型提供一项可用可不用的能力，而 Codex 这样的应用会把它加到每个请求中，且无法按模型关闭：如果拒绝它，所有不具备该工具的模型都无法在该应用中使用。模型的回答与没有该工具时相同。每个被省略的工具都会在回复的 `kaeso-left-out` 响应头（[响应头](../../api/model-api.md#响应头)）和网关日志中注明，记录的请求正文保留应用的工具。
+这些工具会从请求中省略，而不是被拒绝（`cross::TOOLS_LEFT_OUT`）。每个工具都只是向模型提供一项可用可不用的能力，而 Codex 这样的应用会把它加到每个请求中，且无法按模型关闭：如果拒绝它，所有不具备该工具的模型都无法在该应用中使用。模型的回答与没有该工具时相同。每个被省略的工具都会在回复的 `kaeso-left-out` 响应头（[响应头](../../api/replies.md#响应头)）和网关日志中注明，记录的请求正文保留应用的工具。
 
 | 工具 | 来自 | 发往 | 条件 |
 | --- | --- | --- | --- |

@@ -158,7 +158,7 @@ The merge:
 - **Unchanged.** Unions inside properties, a root union that the target takes, and the arguments of tool calls.
 - **Refused.** A root union without branches, which no arguments fit, a root union with a branch that is not an object, such as `{"type": "string"}`, a `$ref` that doesn't point into the schema's `$defs` or `definitions`, `$dynamicRef` and `$recursiveRef`, which resolve by where they stand, an `$id` below the root, which sets the base of relative references, a local `$ref` the merge would move or change, such as one into a branch's own `$defs` or to `#`, parts that can't be combined exactly, such as two different `minProperties` or `additionalProperties: false` against a property another part requires or another part's `patternProperties`, `unevaluatedProperties` next to `patternProperties` or a conditional, keywords other than annotations next to a `$ref` when `$schema` names no draft, a root that combines into more than 64 variants, and one whose merge would expand more than 4096 schemas, counting each `$ref` it follows (each definition is expanded once and remembered), are `Unsupported`. The message names the tool, and `param` is its path in the request.
 
-Each merged tool is named in the reply's `kaeso-adapted` header by its path in the request, such as `tools[0].tools[3]` for the fourth tool of the first namespace ([response headers](../../api/model-api.md#response-headers)), and in the gateway's log. A logged request body keeps the app's schema. `ToolSchemaRoot` on `ChatProfile` and `ResponsesProfile` says what a provider takes; Anthropic Messages always gets one object. Fixture: `openai_responses/requests/codex-desktop-root-union.json`.
+Each merged tool is named in the reply's `kaeso-adapted` header by its path in the request, such as `tools[0].tools[3]` for the fourth tool of the first namespace ([response headers](../../api/replies.md#response-headers)), and in the gateway's log. A logged request body keeps the app's schema. `ToolSchemaRoot` on `ChatProfile` and `ResponsesProfile` says what a provider takes; Anthropic Messages always gets one object. Fixture: `openai_responses/requests/codex-desktop-root-union.json`.
 
 ## Tool search
 
@@ -177,7 +177,7 @@ Anthropic's inline tools change the tool list in the middle of a conversation: a
 
 - **Definitions** become ordinary tools; one with the name of a declared tool replaces it in its place, and a new name goes to the end of the list. A definition with `defer_loading: true` stays out until a `tool_reference` offers it ([tool search](#tool-search)). The block's `cache_control` is the tool's cache hint.
 - **References** offer the named tool, deferred or withdrawn earlier, and a `tool_removal` withdraws it, also when a later search would load it. The blocks leave the system message; a message with nothing else left is left out, one with text keeps the text ([system messages](#system-messages)).
-- **Named in `kaeso-adapted`** by the block's path, such as `messages[4].blocks[1]`, so the app can see that the model got a tool list Kaeso built ([response headers](../../api/model-api.md#response-headers)). A logged request body keeps the blocks.
+- **Named in `kaeso-adapted`** by the block's path, such as `messages[4].blocks[1]`, so the app can see that the model got a tool list Kaeso built ([response headers](../../api/replies.md#response-headers)). A logged request body keeps the blocks.
 - **Refused as Anthropic refuses them**, with `InvalidRequest`: a reference to a tool neither `tools` nor an earlier definition names, and a `tool_removal` that carries a definition.
 - **Refused** with `Unsupported`: a block or reference with a field Kaeso doesn't know, the MCP connector's `mcp_tool_reference` and `mcp_toolset_reference`, which have no equivalent in other formats, and a definition of a server tool, which is refused as the same tool in `tools` would be.
 
@@ -185,7 +185,7 @@ Anthropic models get the blocks as sent, together with the `inline-tools-2026-09
 
 ## Tools left out
 
-These tools are left out of a request instead of refused (`cross::TOOLS_LEFT_OUT`). Each only offers the model something it may use, and an app such as Codex adds it to every request with no switch per model: refusing it would make every model without it unusable from that app. The model answers as it would without the tool. Every tool left out is named in the reply's `kaeso-left-out` header ([response headers](../../api/model-api.md#response-headers)) and in the gateway's log, and a logged request body keeps the app's tools.
+These tools are left out of a request instead of refused (`cross::TOOLS_LEFT_OUT`). Each only offers the model something it may use, and an app such as Codex adds it to every request with no switch per model: refusing it would make every model without it unusable from that app. The model answers as it would without the tool. Every tool left out is named in the reply's `kaeso-left-out` header ([response headers](../../api/replies.md#response-headers)) and in the gateway's log, and a logged request body keeps the app's tools.
 
 | Tool | From | To | When |
 | --- | --- | --- | --- |

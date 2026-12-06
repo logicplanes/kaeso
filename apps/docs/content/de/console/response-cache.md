@@ -112,4 +112,4 @@ Betreiber können den Cache für die ganze Installation ausschalten oder ihn abs
 
 - [Anfrageprotokolle](request-logs.md): Sehen Sie, welche Anfragen der Cache beantwortet hat.
 - [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie, was ein Projekt ausgeben darf.
-- [Modell-API](../api/model-api.md#antwort-header): Lesen Sie jeden Header, den Kaeso seinen Antworten hinzufügt.
+- [Modell-API](../api/replies.md#antwort-header): Lesen Sie jeden Header, den Kaeso seinen Antworten hinzufügt.

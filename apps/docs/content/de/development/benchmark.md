@@ -86,7 +86,7 @@ Jede Zeit erscheint als Perzentile über alle Anfragen oder Chunks eines Laufs:
 | Zahl | Bedeutet |
 | --- | --- |
 | Requests/s | Nicht gestreamte Anfragen, die das Gateway pro Sekunde beantwortet hat, die Zeit des Mocks eingeschlossen |
-| Overhead | Die eigene Zeit von Kaeso, bevor es den Anbieter aufrief, aus dem Eintrag `kaeso` des [Headers `server-timing`](../api/model-api.md#antwort-header). Sie beginnt, wenn die Anfrage den Handler von Kaeso erreicht, und lässt die Zeit aus, die der Client zum Senden des Bodys brauchte |
+| Overhead | Die eigene Zeit von Kaeso, bevor es den Anbieter aufrief, aus dem Eintrag `kaeso` des [Headers `server-timing`](../api/replies.md#antwort-header). Sie beginnt, wenn die Anfrage den Handler von Kaeso erreicht, und lässt die Zeit aus, die der Client zum Senden des Bodys brauchte |
 | Added latency | Ein Perzentil der Zeit des Clients für eine nicht gestreamte Anfrage über Kaeso, minus dasselbe Perzentil für dieselben Anfragen über ebenso viele Verbindungen direkt an den Mock. Das fügt der Aufruf eines Anbieters über Kaeso hinzu, die zusätzliche Verbindung eingeschlossen |
 | Latency | Die Zeit des Clients für eine ganze nicht gestreamte Anfrage |
 | Gateway CPU per request | Die CPU-Zeit, User und System, die der Gateway-Prozess während der Baseline verbraucht hat, geteilt durch ihre Anfragen, seine Hintergrundarbeit eingeschlossen. Das kostet jede Anfrage den Rechner, auf dem Kaeso läuft, ohne die Clients und den Mock |

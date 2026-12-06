@@ -73,7 +73,7 @@ Entfernen Sie `Helicone-Auth` und die übrigen `Helicone-`-Header aus dem Client
 | `Helicone-User-Id` | Ein Schlüssel pro Mitglied oder Dienstkonto |
 | `Helicone-Omit-Request`, `Helicone-Omit-Response` | `kaeso-log-content: off`, für beides |
 | `Helicone-Id` in der Antwort | `kaeso-request-id` |
-| Feedback und Bewertungen | `POST /v1/feedback` ([Feedback-Bewertungen](../api/model-api.md#feedback-bewertungen)) |
+| Feedback und Bewertungen | `POST /v1/feedback` ([Feedback-Bewertungen](../api/replies.md#feedback-bewertungen)) |
 | Exporte in andere Tools | [OpenTelemetry-Traces](../self-hosting/monitoring.md#traces) |
 
 Die Tags von Kaeso sind Werte, keine Namen mit Werten. Ein Tag hat 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` und `-`, also steht `team:checkout` für `Helicone-Property-Team: checkout`. Eine Anfrage mit einem anderen Tag lehnt Kaeso mit 400 ab.

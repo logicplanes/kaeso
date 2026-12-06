@@ -73,7 +73,7 @@ Remove `Helicone-Auth` and the other `Helicone-` headers from the client. The Ka
 | `Helicone-User-Id` | A key per member or service account |
 | `Helicone-Omit-Request`, `Helicone-Omit-Response` | `kaeso-log-content: off`, for both |
 | `Helicone-Id` in the reply | `kaeso-request-id` |
-| Feedback and scores | `POST /v1/feedback` ([feedback scores](../api/model-api.md#feedback-scores)) |
+| Feedback and scores | `POST /v1/feedback` ([feedback scores](../api/replies.md#feedback-scores)) |
 | Exports to other tools | [OpenTelemetry traces](../self-hosting/monitoring.md#traces) |
 
 Kaeso's tags are values, not names with values. A tag has 1 to 64 lowercase letters, digits, `.`, `_`, `:` and `-`, so `team:checkout` stands in for `Helicone-Property-Team: checkout`. Kaeso refuses a request with any other tag with 400.
