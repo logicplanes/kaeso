@@ -373,6 +373,7 @@ The address of the model API, the Platform API and the health checks.
 - 标题下面一行列出简短的事实，用 ` · ` 分隔：先是另一个名称（例如 TOML 键），然后是类型，再是默认值或“必填”，最后是允许的范围。不适用的项省略。
 - 接着写一到三句话：先说明它的作用，再说明何时需要修改。更长的解释放在指南中，由条目链接过去。
 - 按读者要做的事把条目分组到 `###` 标题下，例如“监听”或“电子邮件”，顺序与读者用到它们的顺序一致。
+- [配置](../self-hosting/configuration.md)页面上的设置与网关代码保持一致：如果某种语言中缺少某项设置的条目，或者条目的键、类型或默认值与网关不同，`scripts/settings-reference.test.mjs` 就会失败。
 
 ## 链接
 
@@ -510,7 +511,7 @@ export const client = new OpenAI({ baseURL: "https://kaeso.example.com/v1" });
 ```
 ~~~
 
-所有常用语言都会高亮，包括 TypeScript（`ts`）、TSX、JavaScript、JSON、Bash（`bash`、`sh`）、Python、YAML、TOML、Rust、Go、SQL、Dockerfile、HTML、CSS、Markdown 和 diff；本站不认识的语言显示为纯文本。原始 HTML 不会渲染，而是显示为文本。唯一的例外是表格单元格中的 `<br>`，它会在单元格内另起一行，例如设置的变量和 TOML 键；这样的单元格中不超过 30 个字符的代码不会断行。本身含有代码块的 Markdown 示例用 `~~~markdown` 围起来，这样注释检查才能把两者区分开。
+所有常用语言都会高亮，包括 TypeScript（`ts`）、TSX、JavaScript、JSON、Bash（`bash`、`sh`）、Python、YAML、TOML、Rust、Go、SQL、Dockerfile、HTML、CSS、Markdown 和 diff；本站不认识的语言显示为纯文本。原始 HTML 不会渲染，而是显示为文本。唯一的例外是表格单元格中的 `<br>`，它会在单元格内另起一行；这样的单元格中不超过 30 个字符的代码不会断行。本身含有代码块的 Markdown 示例用 `~~~markdown` 围起来，这样注释检查才能把两者区分开。
 
 当前版本写作 `\{{version}}`。构建会在正文、代码和 frontmatter 中把它替换为该版本的版本号，因此任何页面都不会落后于下一次发布。在前面加一个反斜杠则保留这些字符本身，就像本页这样。
 
