@@ -373,6 +373,7 @@ The address of the model API, the Platform API and the health checks.
 - Die Zeile darunter enthält die kurzen Fakten, getrennt durch ` · `: einen weiteren Namen wie den TOML-Schlüssel, dann den Typ, dann den Standardwert oder „erforderlich“, dann den erlaubten Bereich. Lassen Sie weg, was nicht zutrifft.
 - Danach folgen ein bis drei Sätze: zuerst, was der Eintrag bewirkt, dann, wann man ihn ändert. Eine längere Erklärung gehört in eine Anleitung, auf die der Eintrag verlinkt.
 - Gruppieren Sie Einträge unter `###`-Überschriften danach, was die Leser tun wollen, etwa „Adressen“ oder „E-Mail“, in der Reihenfolge, in der die Leser sie brauchen.
+- Die Einstellungen unter [Konfiguration](../self-hosting/configuration.md) folgen dem Code des Gateways: `scripts/settings-reference.test.mjs` schlägt fehl, wenn einer Einstellung in einer Sprache der Eintrag fehlt oder wenn Schlüssel, Typ oder Standardwert eines Eintrags von denen des Gateways abweichen.
 
 ## Links
 
@@ -510,7 +511,7 @@ export const client = new OpenAI({ baseURL: "https://kaeso.example.com/v1" });
 ```
 ~~~
 
-Jede gängige Sprache wird hervorgehoben, darunter TypeScript (`ts`), TSX, JavaScript, JSON, Bash (`bash`, `sh`), Python, YAML, TOML, Rust, Go, SQL, Dockerfile, HTML, CSS, Markdown und Diff; eine Sprache, die die Website nicht kennt, erscheint als einfacher Text. Rohes HTML wird nicht gerendert und erscheint als Text. Die einzige Ausnahme ist `<br>` in einer Tabellenzelle, das dort eine neue Zeile beginnt, etwa für die Variable und den TOML-Schlüssel einer Einstellung; Code bis 30 Zeichen in einer solchen Zelle bricht nie um. Markdown, das selbst Codeblöcke enthält, umschließen Sie mit `~~~markdown`, damit die Kommentarprüfung beide auseinanderhält.
+Jede gängige Sprache wird hervorgehoben, darunter TypeScript (`ts`), TSX, JavaScript, JSON, Bash (`bash`, `sh`), Python, YAML, TOML, Rust, Go, SQL, Dockerfile, HTML, CSS, Markdown und Diff; eine Sprache, die die Website nicht kennt, erscheint als einfacher Text. Rohes HTML wird nicht gerendert und erscheint als Text. Die einzige Ausnahme ist `<br>` in einer Tabellenzelle, das dort eine neue Zeile beginnt; Code bis 30 Zeichen in einer solchen Zelle bricht nie um. Markdown, das selbst Codeblöcke enthält, umschließen Sie mit `~~~markdown`, damit die Kommentarprüfung beide auseinanderhält.
 
 Schreiben Sie die aktuelle Version als `\{{version}}`. Der Build ersetzt sie in Text, Code und Frontmatter durch die Version des Releases, sodass keine Seite hinter dem nächsten Release zurückbleibt. Ein Backslash davor lässt die Zeichen stehen, wie auf dieser Seite.
 

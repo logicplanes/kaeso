@@ -373,6 +373,7 @@ The address of the model API, the Platform API and the health checks.
 - The line under it holds the short facts, separated by ` · `: another name, such as the TOML key, then the type, then the default or "required", then the allowed range. Leave out what doesn't apply.
 - Then one to three sentences: what it does first, then when to change it. A longer explanation goes on a guide that the entry links to.
 - Group entries under `###` headings by what the reader wants to do, such as "Listening" or "Email", in the order a reader needs them.
+- The settings on [configuration](../self-hosting/configuration.md) follow the gateway's code: `scripts/settings-reference.test.mjs` fails when a setting has no entry in a language, or when an entry's key, type or default differs from the gateway's.
 
 ## Links
 
@@ -508,7 +509,7 @@ export const client = new OpenAI({ baseURL: "https://kaeso.example.com/v1" });
 ```
 ~~~
 
-Every common language is highlighted, among them TypeScript (`ts`), TSX, JavaScript, JSON, Bash (`bash`, `sh`), Python, YAML, TOML, Rust, Go, SQL, Dockerfile, HTML, CSS, Markdown and diff; a language the site doesn't know shows as plain text. Raw HTML is not rendered and shows as text. The one exception is `<br>` in a table cell, which starts a new line there, as for a setting's variable and TOML key; code up to 30 characters in such a cell never breaks. Fence Markdown that holds fences of its own with `~~~markdown`, so the comment check keeps the two apart.
+Every common language is highlighted, among them TypeScript (`ts`), TSX, JavaScript, JSON, Bash (`bash`, `sh`), Python, YAML, TOML, Rust, Go, SQL, Dockerfile, HTML, CSS, Markdown and diff; a language the site doesn't know shows as plain text. Raw HTML is not rendered and shows as text. The one exception is `<br>` in a table cell, which starts a new line there; code up to 30 characters in such a cell never breaks. Fence Markdown that holds fences of its own with `~~~markdown`, so the comment check keeps the two apart.
 
 Write the current version as `\{{version}}`. The build replaces it with the release's version in text, code and frontmatter, so no page falls behind the next release. A backslash in front keeps the characters as they are, as on this page.
 
