@@ -46,8 +46,9 @@ order: 2
 - [自定义服务商](custom-providers.md)：将您自己的服务器，例如自托管的 vLLM 或内部代理，添加为服务商。
 - [自托管模型服务器](model-servers.md)：了解 Kaeso 对 Ollama、vLLM、llama.cpp 等服务器的支持，并访问网关所在机器上的服务器。
 - [组织和项目](organizations-and-projects.md)：创建组织和项目，连接单点登录，并管理它们的设置。
+- [单点登录](single-sign-on.md)：连接身份提供商、验证域名、开通成员账户，并要求使用单点登录。
 - [成员和角色](members-and-roles.md)：邀请成员，为其分配角色和权限，并创建服务账号。
-- [分享用量](share-usage.md)：与没有账户的人分享用量、成员统计和预算的只读链接。
+- [查看和分享用量](share-usage.md)：查看请求、Token 和费用随时间的变化，并与没有账户的人分享只读链接。
 - [账户和语言](account.md)：保护账户安全，并选择主题和语言。
 - [实例管理](instance-administration.md)：管理实例的用户、组织、设置和更新。
 - [Mac 版 Kaeso 应用](desktop-app.md)：在独立的 Mac 窗口中使用控制台，并在多个实例之间切换。

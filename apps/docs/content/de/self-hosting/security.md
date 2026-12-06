@@ -26,7 +26,7 @@ Hinter einem eigenen Proxy lassen Sie diesen TLS beenden und veröffentlichen Ga
 
 ## Festlegen, wie sich Personen anmelden
 
-- **Je Organisation.** Eine Organisation kann von ihren Mitgliedern Single Sign-on oder Zwei-Faktor-Authentifizierung verlangen ([Single Sign-on oder Zwei-Faktor-Authentifizierung verlangen](../console/organizations-and-projects.md#single-sign-on-oder-zwei-faktor-authentifizierung-verlangen)).
+- **Je Organisation.** Eine Organisation kann von ihren Mitgliedern Single Sign-on oder Zwei-Faktor-Authentifizierung verlangen ([Single Sign-on oder Zwei-Faktor-Authentifizierung verlangen](../console/single-sign-on.md#single-sign-on-oder-zwei-faktor-authentifizierung-verlangen)).
 - **Für die ganze Installation.** Damit sich alle nur über Identitätsanbieter anmelden, schalten Sie Passwörter und Anmeldelinks aus ([Ohne Passwörter und Anmeldelinks betreiben](sign-in.md#ohne-passwörter-und-anmeldelinks-betreiben)).
 - **Für Sie selbst.** Schalten Sie für Ihr eigenes Konto die Zwei-Faktor-Authentifizierung ein ([Konto](../console/account.md#zwei-faktor-authentifizierung-einschalten)).
 - **Wenn nichts mehr geht.** Ein einmaliger Anmeldelink, auf dem Server ausgegeben, bringt einen Admin wieder hinein, und das Audit-Log hält ihn fest ([Wieder hineinkommen](sign-in.md#wieder-hineinkommen)).

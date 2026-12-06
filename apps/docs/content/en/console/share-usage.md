@@ -1,12 +1,30 @@
 ---
-title: Share usage
-description: Share read-only links to usage, a member's stats or a project's budgets with people who have no account.
-order: 22
+title: Read and share usage
+description: Read requests, tokens and costs on the overviews and analytics, and share read-only links with people who have no account.
+order: 23
 ---
 
-A shared link shows the numbers of one page to people without a Kaeso account, such as finance or a manager. It stays current, or keeps the numbers of the day it was made, and stops working when it expires or you revoke it.
+Read what the organization and its projects use, and share it with people who have no account.
+
+## Read usage
+
+The organization's **Overview** is its home. It leads with the release Kaeso runs (a pre-release as one slim row), then shows requests, tokens, cache hits and failed requests over the last 7, 14 or 30 days, and with the right to see costs the month's spend split by project. A project has one colour in its tile, the sidebar and every chart; a project with a picture takes the colour nearest to it. Below are the projects with their requests over the last 14 days, the members, provider keys, MCP servers, recent changes and the newest models in the catalogue. Each total opens **Analytics** at that metric.
+
+**Analytics** shows requests, tokens, cost, errors and tool calls for a period you choose, from today to all time, and compares each total with the period before it, except for today, which isn't over yet, and all time. The totals lead, and the one you choose is charted against the period before, drawn as a dashed line: by the hour for a day or two when request logs are on, by UTC day up to a quarter, by week up to two years and by month beyond. Under the chart are the five projects and models with the most of that total, each with its share and its change. **Reliability** shows the failed requests, their kinds and the slowest hours. **Cost and efficiency**, named **Efficiency** without the right to see costs, shows the cache hit and the tokens a request uses, and with that right the month's forecast and the cost by project. The kinds of failure and the slowest hours come from the request logs, for periods of up to 62 days. A day, week or month that is still running is drawn dashed or lighter, and its tooltip says "so far". **Projects**, **Models** and **Members** break the period down one row each, with its share, what grew and what shrank, its error rate, tokens, cache hits and cost. **Breakdown** groups the period by project, model or member, or **By key that paid**: the provider key each request was last sent with, and **No provider** for requests sent to none. Seeing usage needs the right **View org usage**, and seeing cost **View org costs**. **Share** makes a read-only link to the page for people without an account ([share usage](share-usage.md)). Cost is in the organization's currency, at each day's ECB rate ([currencies](../concepts/currencies.md)).
+
+A project's **Overview** shows its activity over the last days, its latest requests as they arrive, its limits with what is used, its models by use, its keys by last use, its members and its recent changes. Except on a phone, each of the latest requests names the key, the Playground or the [source](../sources/index.md) it came from. Its **Analytics** shows the same as the organization's for one project, with **Models**, **Keys** and **Members**, the project's spend budget beside the forecast, and **Breakdown** by time, model, key, member or route. A row of a list opens the request logs of the period with that model, key or kind of failure.
+
+A route is the app's format, the format Kaeso sent to the provider, and the provider. Its breakdown has a **Cache hit** column: the share of the input read from the prompt cache. The same model can hit the cache through one route and never through another, so **By route** shows where caching fails. Requests from before Kaeso recorded routes show as **Route not recorded**.
+
+**By client** splits a project's usage by the client app that sent it, named from the start of its user agent: Codex, Claude Code, the OpenAI and Anthropic SDKs for Python and Node.js, the AI SDK and curl, any other as **Other client**, and requests without a user agent apart. It reads the request logs, so it's offered for periods of up to 62 days, and a client's row opens its requests.
+
+A breakdown with media requests has a **Media** column: the images made, the characters spoken, the length of audio made or transcribed, and the videos made with their length. A group whose requests had no known price shows its cost as **Unknown**; one where only some had none shows its cost with how many requests are unknown.
+
+In both breakdowns, a number column's header sorts the rows, with what isn't known last, and **Download CSV** saves the rows as shown, in their order, with each row's id next to its name; the file is made in your browser. In a project's breakdown, a row opens the requests it counts in the request logs, in the period's UTC days: a day, week or month opens its own days; a model, key, member or route opens its requests, and the **Playground** row the Playground's. A route that wasn't recorded opens nothing. Rows open only for someone who may read the request logs.
 
 ## What you can share
+
+A shared link shows the numbers of one page to people without a Kaeso account, such as finance or a manager. It stays current, or keeps the numbers of the day it was made, and stops working when it expires or you revoke it.
 
 The **Share** button is where each view is shown:
 

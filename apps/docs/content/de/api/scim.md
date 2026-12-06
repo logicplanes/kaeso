@@ -8,7 +8,7 @@ Eine Organisation mit Single Sign-on kann ihren Identitätsanbieter Mitglieder �
 
 ## Einrichten
 
-1. Verbinden Sie Single Sign-on und bestätigen Sie Ihre E-Mail-Domains ([Single Sign-on](../console/organizations-and-projects.md#single-sign-on)). Wählen Sie unter **Beitritt ohne Einladung möglich?** die Rolle, mit der Personen beitreten: Bereitgestellte Mitglieder bekommen sie.
+1. Verbinden Sie Single Sign-on und bestätigen Sie Ihre E-Mail-Domains ([Single Sign-on](../console/single-sign-on.md)). Wählen Sie unter **Beitritt ohne Einladung möglich?** die Rolle, mit der Personen beitreten: Bereitgestellte Mitglieder bekommen sie.
 2. Wählen Sie unter **Sicherheit** › **Bereitstellung** **Token erstellen** und kopieren Sie es. Es wird einmal gezeigt, und Kaeso speichert nur seinen Hash. Dafür braucht es das Recht **SSO verwalten** und eine kürzliche Anmeldung; Agenten und Plattform-Schlüssel können das nicht.
 3. Geben Sie der App bei Ihrem Identitätsanbieter die **SCIM-Basis-URL** aus demselben Abschnitt, `https://kaeso.example.com/platform/v1/orgs/{org}/scim/v2`, und das Token als HTTP-Bearer-Token.
 

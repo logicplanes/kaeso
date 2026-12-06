@@ -14,19 +14,7 @@ Dasselbe Menü listet Ihre Organisationen und wechselt zwischen ihnen. Wer Kaeso
 
 ## Nutzung ablesen
 
-Die **Übersicht** der Organisation ist ihre Startseite. Sie beginnt mit dem Release, das Kaeso ausführt (eine Vorabversion als eine schmale Zeile), und zeigt dann Anfragen, Token, Cache-Treffer und fehlgeschlagene Anfragen der letzten 7, 14 oder 30 Tage, mit dem Recht auf Kosten auch die Ausgaben des Monats nach Projekt. Ein Projekt hat eine Farbe in seiner Kachel, in der Seitenleiste und in jedem Diagramm; ein Projekt mit Bild nimmt die Farbe, die dem Bild am nächsten ist. Darunter stehen die Projekte mit ihren Anfragen der letzten 14 Tage, die Mitglieder, Anbieterschlüssel, MCP-Server, die letzten Änderungen und die neuesten Modelle im Katalog. Jede Summe öffnet **Analysen** bei dieser Kennzahl.
-
-**Analysen** zeigt Anfragen, Token, Kosten, Fehler und Tool-Aufrufe für einen Zeitraum Ihrer Wahl, von heute bis zur gesamten Laufzeit, und vergleicht jede Summe mit dem Zeitraum davor, außer für heute, das noch läuft, und die gesamte Laufzeit. Die Summen stehen oben, und die gewählte wird gegen den Zeitraum davor gezeichnet, der als gestrichelte Linie erscheint: nach Stunden für ein bis zwei Tage, wenn Anfrageprotokolle an sind, nach UTC-Tagen bis zu einem Quartal, nach Wochen bis zu zwei Jahren und darüber nach Monaten. Unter dem Diagramm stehen die fünf Projekte und Modelle mit dem größten Anteil an dieser Summe, jeweils mit Anteil und Änderung. **Zuverlässigkeit** zeigt die fehlgeschlagenen Anfragen, ihre Arten und die langsamsten Stunden. **Kosten und Effizienz**, ohne das Recht auf Kosten **Effizienz**, zeigt die Cache-Treffer und die Token pro Anfrage und mit diesem Recht die Prognose für den Monat und die Kosten nach Projekt. Die Fehlerarten und die langsamsten Stunden stammen aus den Anfrageprotokollen, für Zeiträume bis 62 Tage. Einen Tag, eine Woche oder einen Monat, der noch läuft, zeichnet sie gestrichelt oder heller, und sein Tooltip sagt „bisher“. **Projekte**, **Modelle** und **Mitglieder** schlüsseln den Zeitraum zeilenweise auf, mit Anteil, Wachstum und Rückgang, Fehlerquote, Token, Cache-Treffern und Kosten. **Aufschlüsselung** gruppiert den Zeitraum nach Projekt, Modell oder Mitglied oder **Nach zahlendem Schlüssel**: nach dem Anbieterschlüssel, mit dem jede Anfrage zuletzt gesendet wurde, und **Kein Anbieter** für Anfragen, die an keinen gingen. Für die Nutzung brauchen Sie das Recht **Gesamtnutzung ansehen**, für die Kosten **Gesamtkosten ansehen**. **Teilen** erstellt einen schreibgeschützten Link zur Seite für Personen ohne Konto ([Nutzung teilen](share-usage.md)). Kosten stehen in der Währung der Organisation, zum EZB-Kurs des jeweiligen Tages ([Währungen](../concepts/currencies.md)).
-
-Eine Aufschlüsselung mit Medienanfragen hat eine Spalte **Medien**: die erzeugten Bilder, die gesprochenen Zeichen, die Länge des erzeugten oder transkribierten Audios und die erzeugten Videos mit ihrer Länge. Eine Gruppe, deren Anfragen keinen bekannten Preis hatten, zeigt ihre Kosten als **Unbekannt**; eine, bei der nur einige keinen hatten, zeigt ihre Kosten mit der Zahl der unbekannten Anfragen.
-
-In beiden Aufschlüsselungen sortiert der Kopf einer Zahlenspalte die Zeilen, Unbekanntes zuletzt, und **CSV herunterladen** speichert die Zeilen wie angezeigt, in ihrer Reihenfolge, mit der ID jeder Zeile neben ihrem Namen; die Datei entsteht in Ihrem Browser. In der Aufschlüsselung eines Projekts öffnet eine Zeile die Anfragen, die sie zählt, in den Anfrageprotokollen, in den UTC-Tagen des Zeitraums: ein Tag, eine Woche oder ein Monat öffnet seine eigenen Tage; ein Modell, Schlüssel, Mitglied oder eine Route öffnet ihre Anfragen, die Zeile **Playground** die des Playgrounds. Eine nicht erfasste Route öffnet nichts. Zeilen öffnen sich nur für alle, die die Anfrageprotokolle lesen dürfen.
-
-Die **Übersicht** eines Projekts zeigt seine Aktivität der letzten Tage, seine neuesten Anfragen, sobald sie eintreffen, seine Limits mit ihrem Verbrauch, seine Modelle nach Nutzung, seine Schlüssel nach letzter Verwendung, seine Mitglieder und die letzten Änderungen. Außer auf dem Smartphone nennt jede der neuesten Anfragen den Schlüssel, den Playground oder die [Quelle](../sources/index.md), von der sie kam. Seine **Analysen** zeigen dasselbe wie die der Organisation für ein Projekt, mit **Modelle**, **Schlüssel** und **Mitglieder**, dem Ausgabenbudget des Projekts neben der Prognose und der **Aufschlüsselung** nach Zeit, Modell, Schlüssel, Mitglied oder Route. Eine Zeile einer Liste öffnet die Anfrageprotokolle des Zeitraums mit diesem Modell, diesem Schlüssel oder dieser Fehlerart.
-
-Eine Route ist das Format der App, das Format, in dem Kaeso den Anbieter aufrief, und der Anbieter. Ihre Aufschlüsselung hat eine Spalte **Cache-Treffer**: den Anteil der Eingabe, der aus dem Prompt-Cache gelesen wurde. Dasselbe Modell kann über eine Route den Cache treffen und über eine andere nie, daher zeigt **Route**, wo das Caching versagt. Anfragen aus der Zeit, bevor Kaeso Routen erfasste, erscheinen als **Route nicht erfasst**.
-
-**Nach Client** teilt die Nutzung eines Projekts nach der Client-App auf, die sie gesendet hat, benannt nach dem Anfang ihres User-Agents: Codex, Claude Code, die OpenAI- und Anthropic-SDKs für Python und Node.js, das AI SDK und curl, jede andere als **Anderer Client**, und Anfragen ohne User-Agent getrennt. Es liest die Anfrageprotokolle und wird daher für Zeiträume bis 62 Tage angeboten; die Zeile eines Clients öffnet seine Anfragen.
+Die **Übersicht** und die **Analysen** der Organisation und jedes Projekts zeigen Anfragen, Token, Kosten und Fehler über die Zeit. [Nutzung lesen und teilen](share-usage.md) erklärt jede Ansicht und wie Sie sie mit Personen ohne Konto teilen.
 
 ## Organisationseinstellungen ändern
 
@@ -40,7 +28,7 @@ Eine Route ist das Format der App, das Format, in dem Kaeso den Anbieter aufrief
 | Guardrails | Dienste und eingebaute Regeln, die Anfragen und Antworten prüfen ([Guardrails](guardrails.md)) |
 | Plattform-Schlüssel | Schlüssel für Skripte, die die Organisation verwalten ([Plattform-Schlüssel](api-keys.md#plattform-schlüssel)) |
 | Webhooks | Wohin die Benachrichtigungen der Organisation signiert gehen, etwa an Bereitschaftstools und Chat ([Webhooks](webhooks.md)) |
-| Geteilte Links | Die schreibgeschützten Links der Organisation und wer sie öffnen darf ([Nutzung teilen](share-usage.md)) |
+| Geteilte Links | Die schreibgeschützten Links der Organisation und wer sie öffnen darf ([Nutzung lesen und teilen](share-usage.md)) |
 | Protokollierung | Inhaltsprotokollierung, Aufbewahrung, Speicher und das Löschen von Protokollen ([Anfrageprotokolle](log-retention.md#aufbewahrung)), der [Antwort-Cache](response-cache.md) und [gespeicherte Antworten](#gespeicherte-antworten) |
 | Audit-Log | Jede Änderung in der Organisation ([Audit-Log](#audit-log-lesen)) |
 
@@ -48,70 +36,7 @@ Ein Bild ist eine PNG-, JPEG- oder WebP-Datei, die die Konsole quadratisch zusch
 
 ## Single Sign-on
 
-Mit Single Sign-on melden sich Mitglieder über Ihren Identitätsanbieter an, per OpenID Connect oder SAML 2.0. Legen Sie zuerst beim Anbieter eine App für Kaeso an. Wählen Sie dann unter **Sicherheit** **Identitätsanbieter verbinden** und beantworten Sie fünf Schritte. Der erste Schritt wählt das Protokoll; diese Liste folgt OpenID Connect, die Schritte für SAML stehen unter [SAML-Single-Sign-on](../self-hosting/sign-in-saml.md):
-
-1. **Wo ist Ihr Identitätsanbieter?** Der Schritt zeigt die **Weiterleitungs-URL**, die Sie in der App als Callback der Anmeldung eintragen. Geben Sie die Issuer-URL der App ein, etwa `https://login.example.com`.
-2. **Welche App meldet Personen an?** Geben Sie ihre Client-ID und ihr Client-Secret ein.
-3. **Welche E-Mail-Domains melden sich darüber an?** Die Anmeldeseite leitet Personen mit einer Adresse unter diesen Domains zu Ihrem Anbieter. Internationalisierte Domains funktionieren in beiden Schreibweisen, `bücher.example` oder `xn--bcher-kva.example`.
-4. **Beitritt ohne Einladung möglich?** Wählen Sie **Nur mit Einladung** oder die Rolle, mit der Personen ohne Kaeso-Konto beitreten. Diese Rolle kann nicht Inhaber sein.
-5. **Wie bietet die Anmeldeseite ihn an?** Tragen Sie unter **Name auf der Schaltfläche** einen Namen ein, etwa `Acme ID` für „Weiter mit Acme ID“. Bleibt das Feld leer, steht auf dem Button „Weiter mit SSO“. Mit **Ohne Klick starten** geht die Anmeldeseite zu Ihrem Anbieter weiter, ohne seinen Button zu zeigen. Das geschieht, wenn jemand eine Adresse an Ihren bestätigten Domains eingibt und der Anbieter sein einziger Weg hinein ist. **Bestätigte Adressen verlangen** weist Tokens ab, die die Adresse nicht als bestätigt kennzeichnen; schalten Sie es nur für einen Anbieter ab, der `email_verified` nie sendet.
-
-Nach dem Verbinden zeigt die Seite die **Weiterleitungs-URL**: Tragen Sie sie beim Anbieter als Callback der Anmeldung ein. Per SAML zeigt sie stattdessen die **ACS-URL** und die **Entitäts-ID**, mit den Signaturzertifikaten des Anbieters. Um Mitglieder aus dem Intranet oder über ein Lesezeichen zu Single Sign-on zu schicken, verlinken Sie die Anmeldeseite Ihrer Installation, etwa `https://kaeso.example.com/sign-in`. Sie fragt zuerst nach der Adresse ([die Anmeldeseite](../self-hosting/sign-in.md#die-anmeldeseite)).
-
-### E-Mail-Domains bestätigen
-
-Single Sign-on meldet nur Adressen bestätigter Domains an und lässt nur sie beitreten, damit keine Organisation eine Domain beansprucht, die ihr nicht gehört. Für jede Domain zeigt **Sicherheit**, ob sie **Bestätigt** oder **Nicht bestätigt** ist, und den TXT-Eintrag, den eine nicht bestätigte braucht. Legen Sie ihn bei Ihrem DNS-Anbieter an und wählen Sie dann **Bestätigen** neben der Domain:
-
-```text
-_kaeso-verify.acme.example  TXT  "kaeso-verify=Qm9ZtX3c8L1aV7pK2rN5wE0yH4uJ6sD9fG1bC3xT8eA"
-```
-
-DNS-Änderungen brauchen etwas, bis sie sichtbar sind; wählen Sie **Bestätigen** später erneut. Domains öffentlicher Mail-Anbieter wie `gmail.com` lassen sich nicht hinzufügen, ebenso wenig eine Domain, die eine andere Organisation bestätigt hat. Eine Domain, für die das öffentliche DNS nicht antwortet, bestätigt ein Operator auf dem Server mit `kaeso-gateway sso verify-domain acme.example`.
-
-**Single Sign-on bearbeiten** ändert die Verbindung. Ein leeres Client-Secret behält das gespeicherte, solange Issuer und Client-ID gleich bleiben. Ein neuer Issuer oder eine neue Client-ID beendet die Sitzungen, die der bisherige Anbieter angemeldet hat, und die Agenten und Portal-Clients, die darin freigegeben wurden. **Trennen** entfernt sie und beendet die Sitzungen, die sie angemeldet hat, samt ihren Agenten und Portal-Clients, und Mitglieder melden sich wieder mit Passwort oder Anmeldelink an.
-
-Single Sign-on meldet ein bestehendes Kaeso-Konto erst an, wenn seine Inhaberin oder sein Inhaber es unter **Konto** mit Ihrem Anbieter verknüpft ([Single Sign-on verknüpfen](account.md#single-sign-on-verknüpfen)). Das Konto muss außerdem der Organisation angehören: Laden Sie die Person ein, und sie nimmt die Einladung nach einer Anmeldung auf anderem Weg an. Single Sign-on zu ändern verlangt eine Konsolensitzung mit kürzlicher Anmeldung; Plattform-Schlüssel können es nicht. [Anmeldung und Single Sign-on](../self-hosting/sign-in.md) enthält alle Regeln und beschreibt, wie eine Installation allein mit Single Sign-on läuft.
-
-Mitglieder bestätigen eine kürzliche Anmeldung mit Passwort oder Anmeldelink. Single Sign-on bestätigt nur für Konten ohne anderen Weg, etwa die von der Organisation verwalteten, solange **Single Sign-on verlangen** eingeschaltet ist. Das gelingt nur, wenn Ihr Anbieter auf Anfrage frisch anmeldet und in seinen ID-Tokens `auth_time` sendet.
-
-Kommt eine Bestätigung ohne frische Anmeldung zurück, zeigt **Sicherheit** die Zeile **Kürzliche Anmeldung**, und der Anbieter wird zum Bestätigen nicht mehr angeboten. Ist **Single Sign-on verlangen** eingeschaltet, können die verwalteten Konten dann gar nicht bestätigen ([kürzliche Anmeldungen](../self-hosting/sign-in.md#kürzliche-anmeldungen)).
-
-Sobald die Verbindung steht, verwaltet die Organisation die Konten an ihren bestätigten Domains: Eine Anmeldung über ihren Anbieter öffnet alles, was diese Konten öffnen können, außer der Verwaltung der Instanz ([verwaltete Konten](../self-hosting/sign-in.md#verwaltete-konten)).
-
-### Mitglieder vom Identitätsanbieter bereitstellen
-
-Unter **Sicherheit** › **Bereitstellung** lässt **Token erstellen** Ihren Identitätsanbieter Mitglieder über SCIM hinzufügen und entfernen: Okta, Microsoft Entra ID und andere Anbieter, die SCIM 2.0 sprechen. Ein Mitglied, das der Anbieter deaktiviert, verlässt die Organisation und ihre Projekte, und seine Schlüssel dort werden archiviert, wie bei **Aus Organisation entfernen**. Der Abschnitt zeigt die Basis-URL, wann der Anbieter zuletzt anfragte, wie viele Mitglieder er aktiv hält und den letzten Fehler ([SCIM-Bereitstellung](../api/scim.md)).
-
-### Rollen und Projekte aus den Gruppen Ihres Anbieters
-
-Unter **Sicherheit** › **Single Sign-on** › **Gruppen** geben Regeln den Personen, die sich über Ihren Anbieter anmelden, eine Organisationsrolle und Projektmitgliedschaften nach ihren Gruppen. Dafür braucht es das Recht **SSO verwalten** und eine Konsolensitzung mit kürzlicher Anmeldung.
-
-- **Gruppen-Claim** nennt den Claim des ID-Tokens, der die Gruppen der Person auflistet, standardmäßig `groups`. **Zusätzliche Scopes** sind Scopes, die Kaeso neben `openid email profile` anfragt, etwa `groups` bei Anbietern, die den Claim nur auf Anfrage senden.
-- Jede Regel nennt den Wert einer Gruppe, exakt verglichen, mit einer optionalen Organisationsrolle und Projekten mit je einer Rolle. Bis zu 200 Regeln. Die erste passende Regel setzt die Organisationsrolle; ohne Treffer gilt die Rolle, mit der Personen beitreten. Jede passende Regel fügt ihre Projekte hinzu. Ein Projekt, dessen eigene Rolle inzwischen gelöscht wurde, gibt nichts, bis Sie die Regel ändern.
-- Eine Regel kann niemanden zum Owner machen, und einen Owner ändert keine. Eine Regel vergibt nur Rollen, deren Rechte Sie haben.
-- **Nur hinzufügen** nimmt nie etwas weg. **Abgleichen** nimmt außerdem weg, was eine Regel gab, sobald keine Regel es mehr gibt: Die Rolle fällt auf die zurück, mit der Personen beitreten, und eine Projektmitgliedschaft endet, mit archivierten Schlüsseln der Person in diesem Projekt. Was ein Admin von Hand gab, bleibt immer.
-
-Die Regeln gelten bei jeder Anmeldung über Ihren Anbieter, eine Änderung an einer Gruppe also bei der nächsten Anmeldung der Person. Ein Token ohne den Claim ändert nichts, und **Sicherheit** zeigt, wann das zuletzt geschah, damit ein beim Anbieter kaputter Claim keinen Zugriff wegnimmt. **Gruppen Ihrer letzten Anmeldung** listet die Werte, die Ihr eigenes Token trug, um die genauen Zeichenketten in Regeln zu kopieren.
-
-Okta sendet Gruppen, sobald die App einen Gruppen-Claim mit Filter hat, etwa **Matches regex** `.*`. Microsoft Entra ID sendet Objekt-IDs der Gruppen, keine Namen. Bei mehr als 200 Gruppen sendet es statt der Liste einen Verweis. Kaeso liest die Gruppen der Person dann mit dem Zugriffstoken der Anmeldung aus Microsoft Graph. Das braucht die delegierte Berechtigung `User.Read` und keinen Scope einer anderen API unter **Zusätzliche Scopes**; lehnt Graph ab, ändert die Anmeldung nichts. Um App-Rollen statt Gruppen zuzuordnen, setzen Sie **Gruppen-Claim** auf `roles`, und Regeln vergleichen die Werte Ihrer App-Rollen.
-
-Graph liefert jede Gruppe und jede Verzeichnisrolle der Person, verschachtelte eingeschlossen. Mit **Security groups** lässt das Token Verteilerlisten und Microsoft-365-Gruppen weg, doch mit `User.Read` kann Kaeso sie in Graph nicht unterscheiden. Eine Regel auf eine solche Gruppe gälte dann nur für Personen in mehr als 200 Gruppen; nennen Sie in Regeln deshalb Sicherheitsgruppen und Verzeichnisrollen.
-
-## Single Sign-on oder Zwei-Faktor-Authentifizierung verlangen
-
-Unter **Sicherheit** legen Sie fest, wie Mitglieder in die Organisation gelangen:
-
-| Einstellung | Wirkung |
-| --- | --- |
-| Single Sign-on verlangen | Konten an ihren bestätigten Domains melden sich nur per SSO an; Gäste behalten ihre eigene Anmeldung. Die Konten, die sie verwaltet, können sich nirgends auf der Installation mit Passwort oder Anmeldelink anmelden, und ihre anderen Sitzungen enden, samt den darin freigegebenen Agenten und Portal-Clients. Setzt einen verbundenen Anbieter voraus |
-| Zwei-Faktor-Authentifizierung verlangen | Mitglieder brauchen eine Anmeldung mit einem Code aus ihrer Authenticator-App, per Passwort oder Anmeldelink. Eine Anmeldung über Single Sign-on reicht ebenfalls, über den eigenen Anbieter der Organisation oder den der Organisation, die das Konto des Mitglieds verwaltet |
-| Maximale Schlüssellaufzeit | Die längste Laufzeit eines neuen Schlüssels in Tagen, oder **Kein Limit**. Bestehende Schlüssel behalten ihren Ablauf, und ein Projekt kann ein kürzeres Limit setzen |
-
-Wer **Zwei-Faktor-Authentifizierung verlangen** einschaltet, wird zuerst gefragt und sieht die aktiven Mitglieder ohne Authenticator-App, die es aussperren würde; Konten, die die Organisation verwaltet, während sie Single Sign-on verlangt, zählen nicht dazu.
-
-Wenn Sie eine Anforderung einschalten, die Sie selbst nicht erfüllen, ist die Organisation auch für Sie gesperrt. Das gilt, bis Sie sich über den Anbieter anmelden oder die Zwei-Faktor-Authentifizierung einrichten. Die Konsole fragt vor dem Speichern nach. Wenn Sie Single Sign-on verlangen, bleibt Ihre eigene Sitzung bestehen; ein [Anmeldelink vom Server](../self-hosting/sign-in.md#wieder-hineinkommen) ist also nie Ihr einziger Weg zurück. Wenn Sie den Identitätsanbieter trennen, schaltet das auch **Single Sign-on verlangen** aus.
-
-Kaeso schickt den Mitgliedern, die eine neue Anforderung betrifft, eine E-Mail, außer sie haben **Eine Anmelderegel betrifft Sie** abgeschaltet: bei Zwei-Faktor-Authentifizierung den aktiven Mitgliedern ohne Authenticator-App, außer den Konten, die die Organisation verwaltet, während sie Single Sign-on verlangt; bei Single Sign-on den Konten, die sie verwaltet, und wer noch nicht mit ihrem Anbieter verknüpft ist, wird gebeten, einen Admin um Hilfe zu fragen.
+Mitglieder können sich über Ihren Identitätsanbieter per OpenID Connect oder SAML 2.0 anmelden, und die Organisation kann das verlangen. [Single Sign-on](single-sign-on.md) zeigt, wie Sie einen Anbieter verbinden, Ihre E-Mail-Domains verifizieren, Mitglieder anlegen lassen und Gruppen Rollen zuordnen.
 
 ## Agenten von Mitgliedern zulassen
 
@@ -197,6 +122,7 @@ Kaeso lehnt `store: true` und `previous_response_id` mit `400` ab und nennt das 
 
 ## Nächste Schritte
 
+- [Single Sign-on](single-sign-on.md): Lassen Sie Mitglieder sich über Ihren Identitätsanbieter anmelden, und verlangen Sie es.
 - [Mitglieder und Rollen](members-and-roles.md): Laden Sie Personen ein und geben Sie ihnen Rollen in der Organisation und ihren Projekten.
 - [Anbieter-Schlüssel](provider-keys.md): Verbinden Sie die Schlüssel der Modellanbieter, mit denen Ihre Projekte Modelle aufrufen.
-- [Anfrageprotokolle](request-logs.md): Legen Sie fest, was die Organisation aufbewahrt und wie lange.
+- [Protokolle aufbewahren, exportieren und löschen](log-retention.md): Legen Sie fest, was die Organisation aufbewahrt und wie lange.

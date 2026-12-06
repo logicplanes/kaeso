@@ -46,8 +46,9 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [Eigene Anbieter](custom-providers.md): Fügen Sie einen eigenen Server, etwa ein selbst betriebenes vLLM oder einen internen Proxy, als Anbieter hinzu.
 - [Selbst betriebene Modellserver](model-servers.md): Sehen Sie, was Kaeso über Ollama, vLLM, llama.cpp und andere Server weiß, und erreichen Sie einen neben dem Gateway.
 - [Organisationen und Projekte](organizations-and-projects.md): Erstellen Sie Organisationen und Projekte, verbinden Sie Single Sign-on und verwalten Sie ihre Einstellungen.
+- [Single Sign-on](single-sign-on.md): Verbinden Sie Ihren Identitätsanbieter, verifizieren Sie Domains, legen Sie Mitglieder an und verlangen Sie Single Sign-on.
 - [Mitglieder und Rollen](members-and-roles.md): Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erstellen Sie Dienstkonten.
-- [Nutzung teilen](share-usage.md): Teilen Sie schreibgeschützte Links zu Nutzung, Mitgliedsstatistiken und Budgets mit Personen ohne Konto.
+- [Nutzung lesen und teilen](share-usage.md): Lesen Sie Anfragen, Token und Kosten über die Zeit, und teilen Sie schreibgeschützte Links mit Personen ohne Konto.
 - [Konto und Sprache](account.md): Schützen Sie Ihr Konto und wählen Sie Design und Sprache.
 - [Instanzverwaltung](instance-administration.md): Verwalten Sie Benutzer, Organisationen, Einstellungen und Updates der Installation.
 - [Kaeso-App für den Mac](desktop-app.md): Nutzen Sie die Konsole in einem eigenen Mac-Fenster und wechseln Sie zwischen Ihren Installationen.
