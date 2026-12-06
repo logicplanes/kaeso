@@ -255,16 +255,20 @@ pub fn server_timing(
     kaeso: Duration,
     upstream: Option<Duration>,
 ) -> HeaderValue {
-    let entry = |name: &str, d: Duration| format!("{name};dur={:.3}", d.as_secs_f64() * 1000.0);
-    let value = [
-        upload.map(|d| entry("upload", d)),
-        Some(entry("kaeso", kaeso)),
-        upstream.map(|d| entry("upstream", d)),
-    ]
-    .into_iter()
-    .flatten()
-    .collect::<Vec<_>>()
-    .join(", ");
+    use std::fmt::Write;
+    let mut value = String::with_capacity(80);
+    for (name, d) in [
+        ("upload", upload),
+        ("kaeso", Some(kaeso)),
+        ("upstream", upstream),
+    ] {
+        let Some(d) = d else { continue };
+        if !value.is_empty() {
+            value.push_str(", ");
+        }
+        let micros = d.as_nanos().saturating_add(500) / 1000;
+        let _ = write!(value, "{name};dur={}.{:03}", micros / 1000, micros % 1000);
+    }
     HeaderValue::from_str(&value).unwrap_or_else(|_| HeaderValue::from_static("kaeso"))
 }
 
@@ -302,6 +306,23 @@ pub fn error(kind: ErrorKind, status: u16, message: impl Into<String>) -> KppErr
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_timing_gives_milliseconds_to_the_microsecond() {
+        let value = server_timing(
+            Some(Duration::from_secs(2)),
+            Duration::from_nanos(249_600),
+            Some(Duration::from_nanos(20_004_499)),
+        );
+        assert_eq!(
+            value,
+            "upload;dur=2000.000, kaeso;dur=0.250, upstream;dur=20.004"
+        );
+        assert_eq!(
+            server_timing(None, Duration::from_millis(1), None),
+            "kaeso;dur=1.000"
+        );
+    }
 
     fn step(path: &str, model: Option<&str>, tried: Option<Tried>) -> Walked {
         Walked {
