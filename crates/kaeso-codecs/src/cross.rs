@@ -753,14 +753,21 @@ pub fn check_foreign(req: &Request, target: &Origin) -> Result<(), KppError> {
     }
 }
 
+// Checks one part of a request with its path written only for an error: whether a check fails
+// doesn't depend on the path, so a request that passes formats no path at all.
+pub(crate) fn at(
+    check: impl Fn(&str) -> Result<(), KppError>,
+    path: impl FnOnce() -> String,
+) -> Result<(), KppError> {
+    check("").or_else(|_| check(&path()))
+}
+
 fn check_rerank(r: &kaeso_kpp::RerankRequest, target: &Origin) -> Result<(), KppError> {
     check_extras(&r.extras, target.dialect, "", "request")?;
     for (i, d) in r.documents.iter().enumerate() {
-        check_extras(
-            &d.extras,
-            target.dialect,
-            &format!("documents[{i}]"),
-            "document",
+        at(
+            |path| check_extras(&d.extras, target.dialect, path, "document"),
+            || format!("documents[{i}]"),
         )?;
     }
     Ok(())
@@ -829,26 +836,40 @@ fn check_generate(r: &GenerateRequest, target: &Origin) -> Result<(), KppError> 
         check_extras(&audio.extras, dialect, "audio_output", "audio_output")?;
     }
     for (i, b) in r.system.iter().enumerate() {
-        check_block(b, target, &format!("system[{i}]"))?;
+        at(|p| check_block(b, target, p), || format!("system[{i}]"))?;
     }
     for (mi, m) in r.messages.iter().enumerate() {
-        let path = format!("messages[{mi}]");
-        check_message_extras(r, m, dialect, &path)?;
-        for (bi, b) in m.blocks.iter().enumerate() {
-            check_block(b, target, &format!("{path}.blocks[{bi}]"))?;
-        }
+        at(
+            |path| {
+                check_message_extras(r, m, dialect, path)?;
+                for (bi, b) in m.blocks.iter().enumerate() {
+                    at(
+                        |p| check_block(b, target, p),
+                        || format!("{path}.blocks[{bi}]"),
+                    )?;
+                }
+                Ok(())
+            },
+            || format!("messages[{mi}]"),
+        )?;
     }
     let gemini_paths = crate::gemini::declarations::wire_paths(r);
-    for (i, t) in r.tools.iter().enumerate() {
-        let path = gemini_paths
+    let tool_path = |i: usize| {
+        gemini_paths
             .get(i)
             .cloned()
             .flatten()
-            .unwrap_or_else(|| format!("tools[{i}]"));
+            .unwrap_or_else(|| format!("tools[{i}]"))
+    };
+    for (i, t) in r.tools.iter().enumerate() {
         match t {
-            ToolDef::Function(f) => check_extras(&f.extras, dialect, &path, "tool")?,
+            ToolDef::Function(f) => at(
+                |path| check_extras(&f.extras, dialect, path, "tool"),
+                || tool_path(i),
+            )?,
             ToolDef::Unknown(item) => {
                 if !item.origin.is(dialect) {
+                    let path = tool_path(i);
                     let ty = type_tag(item.raw.as_raw()).ok().flatten();
                     let name = ty.as_deref().unwrap_or("non-function");
                     let hint = match &ty {
@@ -867,7 +888,7 @@ fn check_generate(r: &GenerateRequest, target: &Origin) -> Result<(), KppError> 
                 }
             }
             _ => {
-                return Err(KppError::unsupported_by("tool", dialect, "").with_param(path));
+                return Err(KppError::unsupported_by("tool", dialect, "").with_param(tool_path(i)));
             }
         }
     }
