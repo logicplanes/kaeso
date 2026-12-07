@@ -14,8 +14,9 @@ export const BUDGETS = [
   // Every gateway message has a rule in api/gateway-errors.ts, and the rules and the English error catalog load with
   // the entry, so the sign-in page grows a little with each new message. The entry also names each route's loader.
   // 2.1 kB of the ceiling (2.7 kB in German and Chinese) are the app for Mac's browser sign-in: the check for the app's
-  // shell, the Continue in browser screen with its texts, and the link to a password instead.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.1, languages: { de: 202.05, "zh-CN": 201.05 } },
+  // shell, the Continue in browser screen with its texts, and the link to a password instead. 0.1 kB (up to 0.35 kB in German
+  // and Chinese) are the /device route's name and the gateway's two messages about a device's code, on every budget here.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.2, languages: { de: 202.3, "zh-CN": 201.25 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -35,8 +36,8 @@ export const BUDGETS = [
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.6,
-    languages: { de: 278.05, "zh-CN": 277.15 },
+    ceiling: 220.7,
+    languages: { de: 278.4, "zh-CN": 277.35 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -47,7 +48,7 @@ export const BUDGETS = [
   // overview, and 0.05 kB dashboards that lay their columns out by their own width; 0.2 kB are the app's browser sign-in.
   // 0.05 kB (in English and Chinese) are the sidebar's scroll lines moving from its root to the bands on either side of
   // its list, which remember the band they marked, so the line under the top sits under the search, not on it.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.4, languages: { de: 279.6, "zh-CN": 278.7 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.5, languages: { de: 279.95, "zh-CN": 278.9 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

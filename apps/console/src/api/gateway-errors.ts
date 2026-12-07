@@ -124,6 +124,8 @@ const messages = (): Rule[] => [
   rule("errors.wrongCredentials", () => t("errors.wrongCredentials", "The email or password is wrong.")),
   rule("errors.tooManySignIns", (v) => t("errors.tooManySignIns", "Too many failed sign-ins; try again in {wait} or use a sign-in link.", v), { wait: "wait" }),
   rule("errors.signInUnavailable", () => t("errors.signInUnavailable", "Signing in is unavailable right now; try again shortly.")),
+  rule("errors.deviceCodeUnknown", () => t("errors.deviceCodeUnknown", "No sign-in is waiting for this code; check it or start the sign-in again.")),
+  rule("errors.deviceCodesThrottled", (v) => t("errors.deviceCodesThrottled", "Too many codes tried; try again in {wait}.", v), { wait: "wait" }),
   rule("errors.tooManyAttempts", (v) => t("errors.tooManyAttempts", "Too many attempts from your address; try again in {wait}.", v), { wait: "wait" }),
   rule("errors.passwordSignInOff", () => t("errors.passwordSignInOff", "Password sign-in is turned off on this install.")),
   rule("errors.magicLinkOff", () => t("errors.magicLinkOff", "Sign-in links are turned off on this install.")),

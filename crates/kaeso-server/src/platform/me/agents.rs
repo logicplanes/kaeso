@@ -13,6 +13,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 
 use crate::auth::agents::{AgentGrant, InstancePolicy, Projects};
+use crate::auth::throttle::{self, DEVICE_CODES_PER_USER};
 use crate::mcp::oauth;
 use crate::platform::access::Ctx;
 use crate::platform::audit::Action;
@@ -899,9 +900,12 @@ pub struct AgentRequestView {
     #[doc = "The name its client registered with."]
     #[schema(example = "Claude Code")]
     pub client: String,
-    #[doc = "Where the browser goes back to after the decision."]
+    #[doc = "Where the browser goes back to after the decision; empty for a device sign-in."]
     #[schema(example = "localhost")]
     pub redirect_host: String,
+    #[doc = "Whether the agent waits on another device or in a terminal for the decision,\n\
+        instead of the browser going back to it."]
+    pub device: bool,
     #[doc = "When the request ends."]
     #[serde(with = "time::serde::rfc3339")]
     pub expires_at: OffsetDateTime,
@@ -1098,6 +1102,75 @@ async fn pending(state: &AppState, ctx: &Ctx, req: &AgentRequestRef) -> ApiResul
     })
 }
 
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "The code a device or terminal shows for its sign-in.")]
+pub struct DeviceCode {
+    #[doc = "The code as shown; case, the dash and spaces don't matter."]
+    #[schema(example = "BCDF-GHJK")]
+    pub user_code: String,
+}
+
+#[derive(Debug, Serialize, ToSchema)]
+#[schema(description = "A device's sign-in request, found by its code.")]
+pub struct DeviceRequest {
+    #[doc = "The request token the consent page continues with, as it would from `#request=`."]
+    pub request: String,
+}
+
+#[utoipa::path(
+    post,
+    path = "/me/agent-requests/device",
+    summary = "Finds the sign-in request a device or terminal started, by the code it shows.",
+    description = "An agent without a browser, such as the `kaeso` command on a server, asks for a\n\
+    device code at `/oauth/device_authorization` and shows its user a code. The console's\n\
+    `/device` page sends that code here and goes on to the consent page with the answer.\n\
+    Each user has 10 tries in 15 minutes.",
+    tag = "agents",
+    request_body = DeviceCode,
+    responses((status = 200, body = DeviceRequest))
+)]
+pub async fn device_request(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Body(req): Body<DeviceCode>,
+) -> ApiResult<Json<DeviceRequest>> {
+    let session = ctx.session()?;
+    throttle::hit(
+        &state,
+        DEVICE_CODES_PER_USER,
+        &kaeso_core::id::UserId::from_uuid(session.user_id).to_string(),
+    )
+    .await
+    .map_err(|r| {
+        crate::platform::auth::refused(r, |retry_after| {
+            format!(
+                "Too many codes tried; try again in {}.",
+                throttle::wait(retry_after)
+            )
+        })
+    })?;
+    let unknown = || {
+        ApiError::invalid(
+            "user_code",
+            "No sign-in is waiting for this code; check it or start the sign-in again.",
+        )
+    };
+    let code = oauth::normalized_user_code(&req.user_code).ok_or_else(unknown)?;
+    let request = kaeso_crypto::random_token();
+    let claimed = agents::claim_device_request(
+        &state.pg,
+        &secret::hash(&code),
+        &secret::hash(&request),
+        ctx.now,
+    )
+    .await?;
+    if !claimed {
+        return Err(unknown());
+    }
+    Ok(Json(DeviceRequest { request }))
+}
+
 #[utoipa::path(
     post,
     path = "/me/agent-requests/view",
@@ -1118,7 +1191,12 @@ pub async fn request(
         None => None,
     };
     Ok(Json(AgentRequestView {
-        redirect_host: oauth::redirect_host(&r.redirect_uri),
+        redirect_host: if r.device {
+            String::new()
+        } else {
+            oauth::redirect_host(&r.redirect_uri)
+        },
+        device: r.device,
         client: r.client_name,
         expires_at: r.expires_at,
         portal,
@@ -1142,8 +1220,9 @@ pub struct AgentApproval {
 #[derive(Debug, Serialize, ToSchema)]
 #[schema(description = "Where to send the browser after a decision.")]
 pub struct AgentRedirect {
-    #[doc = "The agent's address, with the authorization code or the refusal."]
-    pub redirect_to: String,
+    #[doc = "The agent's address, with the authorization code or the refusal; `null` for a\n\
+        device sign-in, whose agent learns of the decision by itself."]
+    pub redirect_to: Option<String>,
     #[doc = "The new agent, when authorized."]
     pub agent: Option<AgentId>,
 }
@@ -1213,19 +1292,26 @@ pub async fn approve(
         &grant.to_store(),
     )
     .await?;
-    let code = oauth::issue_code(&mut tx, id.uuid(), &r, ctx.now).await?;
+    let redirect_to = if r.device {
+        agents::approve_device_request(&mut *tx, r.id, id.uuid()).await?;
+        None
+    } else {
+        let code = oauth::issue_code(&mut tx, id.uuid(), &r, ctx.now).await?;
+        Some(oauth::redirect_with_code(&state, &r, &code))
+    };
     ctx.audit(None, Action::AgentAuthorize)
         .target("agent", id)
         .after(serde_json::json!({
             "name": name,
             "client": r.client_name,
+            "device": r.device,
             "grant": GrantBody::of(&grant),
         }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
     Ok(Json(AgentRedirect {
-        redirect_to: oauth::redirect_with_code(&state, &r, &code),
+        redirect_to,
         agent: Some(id),
     }))
 }
@@ -1301,7 +1387,7 @@ pub async fn approve_portal(
         .await?;
     tx.commit().await?;
     Ok(Json(AgentRedirect {
-        redirect_to: oauth::redirect_with_code(&state, &r, &code),
+        redirect_to: Some(oauth::redirect_with_code(&state, &r, &code)),
         agent: None,
     }))
 }
@@ -1321,14 +1407,25 @@ pub async fn deny(
 ) -> ApiResult<Json<AgentRedirect>> {
     ctx.session()?;
     let r = pending(&state, &ctx, &req).await?;
+    if r.device {
+        let mut tx = state.pg.begin().await?;
+        if agents::use_request(&mut *tx, r.id, ctx.now).await? {
+            agents::deny_device_request(&mut *tx, r.id, ctx.now).await?;
+        }
+        tx.commit().await?;
+        return Ok(Json(AgentRedirect {
+            redirect_to: None,
+            agent: None,
+        }));
+    }
     agents::use_request(&state.pg, r.id, ctx.now).await?;
     Ok(Json(AgentRedirect {
-        redirect_to: oauth::redirect_with_error(
+        redirect_to: Some(oauth::redirect_with_error(
             &state,
             &r.redirect_uri,
             r.state.as_deref(),
             "access_denied",
-        ),
+        )),
         agent: None,
     }))
 }

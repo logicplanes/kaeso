@@ -97,6 +97,7 @@ flowchart TD
 - [Get started](get-started/index.md): Install Kaeso, or connect to one your team runs.
 - [Guides](console/index.md): Connect providers, add models, hand out keys and set limits.
 - [Integrations](integrations/index.md): Connect chat apps, agent frameworks and evaluation tools to your install.
+- [Kaeso CLI](cli/index.md): Manage every instance you use from one command, as a person or an agent.
 - [Connecting sources](sources/index.md): Log the requests that coding tools send to providers without Kaeso.
 - [Concepts](concepts/index.md): Learn how Kaeso handles providers, requests, formats and rights.
 - [API](api/index.md): Look up the model API, the Platform API and the MCP server.

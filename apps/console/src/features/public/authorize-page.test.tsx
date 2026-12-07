@@ -167,6 +167,26 @@ describe("connecting an agent", () => {
     expect(screen.getByText("Back to the agent…")).toBeInTheDocument();
   });
 
+  it("keeps a project's consent open when the answer names nowhere to go back to", async () => {
+    signedIn();
+    on("POST", "me/agent-requests/view", {
+      client: "Desk app",
+      redirect_host: "127.0.0.1",
+      expires_at: "2026-10-15T12:15:00Z",
+      portal: { org: ORG, org_name: "Northwind", project: "proj_checkout", project_name: "Checkout", servers: [], client_host: null, local: true, connect: [] },
+    });
+    on("POST", "me/agent-requests/approve-portal", { redirect_to: null, agent: null });
+    on("POST", "me/agent-requests/deny", { redirect_to: null, agent: null });
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    const { user } = await renderApp("/authorize#request=req_tok");
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    await waitFor(() => expect(requests("POST", "me/agent-requests/approve-portal")).toHaveLength(1));
+    await user.click(screen.getByRole("button", { name: "Deny" }));
+    await waitFor(() => expect(requests("POST", "me/agent-requests/deny")).toHaveLength(1));
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Connect Desk app to Checkout" })).toBeInTheDocument();
+  });
+
   it("says when the request has ended", async () => {
     signedIn();
     request();

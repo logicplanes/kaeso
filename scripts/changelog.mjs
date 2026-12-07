@@ -115,7 +115,7 @@ export const LABELS = [
   type("fixed", "1d76db"),
   type("security", "d93f0b"),
   { name: INTERNAL, color: "ededed", description: "Release notes: left out, such as CI, tests and tooling" },
-  ...["Gateway", "KPP", "Console", "Desktop", "UI library", "Documentation", "Self-hosting"].map(area),
+  ...["Gateway", "KPP", "Console", "CLI", "Desktop", "UI library", "Documentation", "Self-hosting"].map(area),
 ];
 
 const AREAS = LABELS.filter(({ topic }) => topic).map(({ name, topic }) => [name, topic]);

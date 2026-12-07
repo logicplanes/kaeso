@@ -371,6 +371,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | Repository checks | Keine `TODO`-, `FIXME`-, `XXX`- oder `HACK`-Notizen in Kommentaren und keine Kommentare in Codeblöcken in Markdown; `actionlint`, wenn sich ein Workflow geändert hat; `docker compose config` für beide Compose-Dateien, wenn sich `deploy/` geändert hat |
 | Rust checks | `cargo fmt` und `cargo clippy` für den Workspace und `fuzz/`, `cargo check` der Fuzz-Targets, dann die PostgreSQL-Migrationen und `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` und die Doc-Tests von `kaeso-kpp` und `kaeso-codecs` |
+| Test CLI | `cargo test -p kaeso-cli` unter macOS und Windows; unter Linux läuft es mit den Tests des Gateways |
 | Minimum Rust version | `cargo check` und `cargo test` jedes KPP-Crates mit seiner `rust-version` |
 | Test gateway | `cargo coverage-gateway`, mit dem Entwicklungs-Stack, in vier Shards, deren Zeilenabdeckung ein weiterer Job zusammenführt und gegen den Schwellenwert des Alias prüft |
 | Repository tooling | `node scripts/version.mjs check` und `cargo test -p xtask -p kpp-conformance` |

@@ -12,7 +12,9 @@ use kaeso_core::id::{AgentClientId, ProjectId};
 use kaeso_core::secret;
 use kaeso_crypto::random_token;
 use kaeso_store::StoreError;
-use kaeso_store::pg::agents::{self, Client, NewRequest, NewToken, Request, TokenKind};
+use kaeso_store::pg::agents::{
+    self, Client, DevicePoll, NewDeviceRequest, NewRequest, NewToken, Request, TokenKind,
+};
 use kaeso_store::pg::portal_grants;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
@@ -29,7 +31,7 @@ use crate::auth::agents::{
 use crate::auth::key_failures;
 use crate::auth::throttle::{
     self, AGENT_REGISTRATIONS_PER_IP, AGENT_REVOCATIONS_PER_IP, AGENT_SIGN_INS_PER_IP,
-    AGENT_TOKENS_PER_IP, Throttle,
+    AGENT_TOKENS_PER_IP, DEVICE_POLLS_PER_IP, Throttle,
 };
 use crate::http::client_ip::ClientIp;
 use crate::platform::params::Path;
@@ -46,6 +48,14 @@ const MAX_STATE_LEN: usize = 2000;
 const MAX_NAME: usize = 100;
 const MAX_UNUSED_CLIENTS: i64 = 1000;
 const MAX_REQUESTS_PER_CLIENT: i64 = 20;
+pub const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
+pub const DEVICE_CODE_PREFIX: &str = "kso_dc_";
+// RFC 8628 section 3.5: the pause a device keeps between two polls unless told otherwise.
+const DEVICE_INTERVAL: time::Duration = time::Duration::seconds(5);
+// RFC 8628 section 6.1: no vowels, so a code never spells a word, and no digits to mistake for
+// letters. Eight of these twenty letters are 2.5e10 codes, behind a limit of guesses per user.
+const USER_CODE_ALPHABET: &[u8; 20] = b"BCDFGHJKLMNPQRSTVWXZ";
+const USER_CODE_LEN: usize = 8;
 
 pub fn issuer(state: &AppState) -> String {
     state
@@ -189,9 +199,10 @@ pub async fn authorization_server(State(state): State<AppState>) -> Response {
             "token_endpoint": endpoint(&state, "oauth/token"),
             "registration_endpoint": endpoint(&state, "oauth/register"),
             "revocation_endpoint": endpoint(&state, "oauth/revoke"),
+            "device_authorization_endpoint": endpoint(&state, "oauth/device_authorization"),
             "response_types_supported": ["code"],
             "response_modes_supported": ["query"],
-            "grant_types_supported": ["authorization_code", "refresh_token"],
+            "grant_types_supported": ["authorization_code", "refresh_token", DEVICE_GRANT],
             "code_challenge_methods_supported": ["S256"],
             "token_endpoint_auth_methods_supported": ["none"],
             "revocation_endpoint_auth_methods_supported": ["none"],
@@ -299,7 +310,7 @@ struct Registered {
     client_id_issued_at: i64,
     client_name: String,
     redirect_uris: Vec<String>,
-    grant_types: [&'static str; 2],
+    grant_types: [&'static str; 3],
     response_types: [&'static str; 1],
     token_endpoint_auth_method: &'static str,
 }
@@ -356,10 +367,10 @@ pub async fn register(
     }
     if reg.grant_types.as_ref().is_some_and(|g| {
         g.iter()
-            .any(|g| g != "authorization_code" && g != "refresh_token")
+            .any(|g| g != "authorization_code" && g != "refresh_token" && g != DEVICE_GRANT)
     }) {
         return metadata_error(
-            "Only `authorization_code` and `refresh_token` grants are supported.",
+            "Only the authorization code, refresh token and device code grants are supported.",
         );
     }
     if reg
@@ -389,7 +400,7 @@ pub async fn register(
                 client_id_issued_at: now.unix_timestamp(),
                 client_name: client.name,
                 redirect_uris: client.redirect_uris,
-                grant_types: ["authorization_code", "refresh_token"],
+                grant_types: ["authorization_code", "refresh_token", DEVICE_GRANT],
                 response_types: ["code"],
                 token_endpoint_auth_method: "none",
             }),
@@ -650,6 +661,232 @@ async fn store_request(state: &AppState, r: &NewRequest<'_>) -> Result<(), Store
     Ok(())
 }
 
+fn user_code() -> String {
+    let mut code = String::with_capacity(USER_CODE_LEN);
+    // 240 is the largest multiple of the alphabet's 20 letters in a byte, so every letter is
+    // as likely as any other.
+    while code.len() < USER_CODE_LEN {
+        for b in kaeso_crypto::random_bytes::<32>() {
+            if b < 240
+                && code.len() < USER_CODE_LEN
+                && let Some(c) = USER_CODE_ALPHABET.get(usize::from(b % 20))
+            {
+                code.push(char::from(*c));
+            }
+        }
+    }
+    code
+}
+
+// What a person types: any case, with or without the dash or spaces.
+pub fn normalized_user_code(typed: &str) -> Option<String> {
+    let code: String = typed
+        .chars()
+        .filter(|c| !c.is_whitespace() && *c != '-')
+        .map(|c| c.to_ascii_uppercase())
+        .collect();
+    (code.len() == USER_CODE_LEN && code.bytes().all(|b| USER_CODE_ALPHABET.contains(&b)))
+        .then_some(code)
+}
+
+fn shown_user_code(code: &str) -> String {
+    let (a, b) = code.split_at(code.len() / 2);
+    format!("{a}-{b}")
+}
+
+#[derive(Debug, Serialize)]
+struct DeviceAuthorization {
+    device_code: String,
+    user_code: String,
+    verification_uri: String,
+    verification_uri_complete: String,
+    expires_in: i64,
+    interval: i64,
+}
+
+pub async fn device_authorization(
+    State(state): State<AppState>,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    if let Err(refused) = limit(&state, ip, AGENT_SIGN_INS_PER_IP).await {
+        return refused;
+    }
+    if !is_form(&headers) {
+        return not_a_form();
+    }
+    let p = params(&String::from_utf8_lossy(&body));
+    let get = |k: &str| p.get(k).map(String::as_str).filter(|v| !v.is_empty());
+    let client = match get("client_id").map(str::parse::<AgentClientId>) {
+        Some(Ok(id)) => match registered_client(&state, id, None).await {
+            Ok(Some(c)) => c,
+            Ok(None) => return unknown_client(),
+            Err(e) => return store_failed(&e),
+        },
+        _ => return unknown_client(),
+    };
+    if get("resource").is_some_and(|r| target_of(&state, r) != Some(Target::Management)) {
+        return oauth_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_target",
+            "A device signs in to Kaeso itself; leave `resource` out.",
+        );
+    }
+    if get("scope").is_some_and(|s| s.split(' ').any(|s| !s.is_empty() && s != SCOPE)) {
+        return oauth_error(
+            StatusCode::BAD_REQUEST,
+            "invalid_scope",
+            "The only scope is `kaeso`.",
+        );
+    }
+    let device_code = format!("{DEVICE_CODE_PREFIX}{}", random_token());
+    let user_code = user_code();
+    let now = state.clock.now();
+    let stored = store_device_request(
+        &state,
+        &NewDeviceRequest {
+            id: Uuid::now_v7(),
+            token_hash: &secret::hash(&random_token()),
+            device_hash: &secret::hash(&device_code),
+            user_code_hash: &secret::hash(&user_code),
+            client_id: client.id,
+            requested_from: &secret::hash(&key_failures::subject(ip)),
+            now,
+            expires_at: now + REQUEST_LIFETIME,
+        },
+    )
+    .await;
+    if let Err(e) = stored {
+        return store_failed(&e);
+    }
+    let shown = shown_user_code(&user_code);
+    no_store(
+        Json(DeviceAuthorization {
+            device_code,
+            verification_uri: endpoint(&state, "device"),
+            verification_uri_complete: // In the fragment, so the code reaches no server log, proxy or Referer header.
+            endpoint(&state, &format!("device#user_code={shown}")),
+            user_code: shown,
+            expires_in: REQUEST_LIFETIME.whole_seconds(),
+            interval: DEVICE_INTERVAL.whole_seconds(),
+        })
+        .into_response(),
+    )
+}
+
+async fn store_device_request(
+    state: &AppState,
+    r: &NewDeviceRequest<'_>,
+) -> Result<(), StoreError> {
+    agents::insert_device_request(&state.pg, r).await?;
+    agents::keep_requests(
+        &state.pg,
+        r.client_id,
+        r.requested_from,
+        MAX_REQUESTS_PER_CLIENT,
+        r.id,
+    )
+    .await?;
+    Ok(())
+}
+
+fn unknown_client() -> Response {
+    oauth_error(
+        StatusCode::UNAUTHORIZED,
+        "invalid_client",
+        "Kaeso doesn't know this client; register it first.",
+    )
+}
+
+fn is_form(headers: &HeaderMap) -> bool {
+    headers
+        .get(header::CONTENT_TYPE)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.starts_with("application/x-www-form-urlencoded"))
+}
+
+fn not_a_form() -> Response {
+    oauth_error(
+        StatusCode::BAD_REQUEST,
+        "invalid_request",
+        "Send the request as `application/x-www-form-urlencoded`.",
+    )
+}
+
+async fn device_exchange(
+    state: &AppState,
+    device_code: &str,
+    client_id: Option<&str>,
+    now: OffsetDateTime,
+) -> Result<Result<Tokens, Response>, StoreError> {
+    let mut tx = state.pg.begin().await?;
+    let Some(client) = client_uuid(&mut tx, client_id).await? else {
+        return Ok(Err(unknown_client()));
+    };
+    let poll = agents::poll_device_request(
+        &mut tx,
+        &secret::hash(device_code),
+        client,
+        now,
+        DEVICE_INTERVAL,
+    )
+    .await?;
+    let refused = |error: &str, description: &str| {
+        Ok(Err(oauth_error(
+            StatusCode::BAD_REQUEST,
+            error,
+            description,
+        )))
+    };
+    let agent = match poll {
+        DevicePoll::Approved { agent } => agent,
+        DevicePoll::Pending => {
+            tx.commit().await?;
+            return refused(
+                "authorization_pending",
+                "Nobody has decided on this sign-in yet; ask again after the interval.",
+            );
+        }
+        DevicePoll::TooFast => {
+            tx.commit().await?;
+            return refused(
+                "slow_down",
+                "Wait the interval between two requests, and five seconds more from now on.",
+            );
+        }
+        DevicePoll::Denied => {
+            tx.commit().await?;
+            return refused("access_denied", "The sign-in was denied.");
+        }
+        DevicePoll::Expired => {
+            tx.commit().await?;
+            return refused(
+                "expired_token",
+                "The sign-in wasn't confirmed in time; start it again.",
+            );
+        }
+        DevicePoll::Unknown => {
+            return Ok(Err(invalid_grant(
+                "The device code is invalid, used or expired; start the sign-in again.",
+            )));
+        }
+    };
+    let active = agents::agent_for_refresh(&mut *tx, agent)
+        .await?
+        .is_some_and(|a| a.user_state == "active");
+    if !active {
+        tx.commit().await?;
+        return Ok(Err(invalid_grant(
+            "The agent's sign-in has ended; connect it again.",
+        )));
+    }
+    let tokens = issue_tokens(&mut tx, agent, Uuid::now_v7(), now).await?;
+    agents::touch(&mut *tx, agent, now, time::Duration::ZERO).await?;
+    tx.commit().await?;
+    Ok(Ok(tokens))
+}
+
 pub async fn issue_code(
     db: &mut sqlx::PgConnection,
     agent: Uuid,
@@ -757,30 +994,42 @@ pub async fn token(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    if let Err(refused) = limit(&state, ip, AGENT_TOKENS_PER_IP).await {
-        return refused;
-    }
-    let form = headers
-        .get(header::CONTENT_TYPE)
-        .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.starts_with("application/x-www-form-urlencoded"));
-    if !form {
-        return oauth_error(
-            StatusCode::BAD_REQUEST,
-            "invalid_request",
-            "Send the request as `application/x-www-form-urlencoded`.",
-        );
-    }
     let p = params(&String::from_utf8_lossy(&body));
     let get = |k: &str| p.get(k).map(String::as_str).filter(|v| !v.is_empty());
+    let throttle = if get("grant_type") == Some(DEVICE_GRANT) {
+        DEVICE_POLLS_PER_IP
+    } else {
+        AGENT_TOKENS_PER_IP
+    };
+    if let Err(refused) = limit(&state, ip, throttle).await {
+        return refused;
+    }
+    if !is_form(&headers) {
+        return not_a_form();
+    }
     let (kind, presented) = match get("grant_type") {
         Some("authorization_code") => (TokenKind::Code, get("code")),
         Some("refresh_token") => (TokenKind::Refresh, get("refresh_token")),
+        Some(DEVICE_GRANT) => {
+            let Some(device_code) = get("device_code") else {
+                return oauth_error(
+                    StatusCode::BAD_REQUEST,
+                    "invalid_request",
+                    "The grant is missing.",
+                );
+            };
+            let now = state.clock.now();
+            return match device_exchange(&state, device_code, get("client_id"), now).await {
+                Ok(Ok(tokens)) => no_store(Json(tokens).into_response()),
+                Ok(Err(refused)) => refused,
+                Err(e) => store_failed(&e),
+            };
+        }
         _ => {
             return oauth_error(
                 StatusCode::BAD_REQUEST,
                 "unsupported_grant_type",
-                "Use `authorization_code` or `refresh_token`.",
+                "Use `authorization_code`, `refresh_token` or the device code grant.",
             );
         }
     };

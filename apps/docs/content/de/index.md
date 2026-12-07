@@ -97,6 +97,7 @@ Der [Ablauf einer Anfrage](concepts/request-flow.md) verfolgt eine Anfrage durch
 - [Erste Schritte](get-started/index.md): Installieren Sie Kaeso, oder verbinden Sie sich mit einer Installation Ihres Teams.
 - [Anleitungen](console/index.md): Verbinden Sie Anbieter, fügen Sie Modelle hinzu, vergeben Sie Schlüssel und setzen Sie Limits.
 - [Integrationen](integrations/index.md): Verbinden Sie Chat-Apps, Agent-Frameworks und Evaluierungstools mit Ihrer Installation.
+- [Kaeso-CLI](cli/index.md): Verwalten Sie alle Ihre Instanzen mit einem Befehl, als Mensch oder als Agent.
 - [Quellen verbinden](sources/index.md): Protokollieren Sie die Anfragen, die Coding-Tools ohne Kaeso an Anbieter senden.
 - [Konzepte](concepts/index.md): Erfahren Sie, wie Kaeso Anbieter, Anfragen, Formate und Rechte behandelt.
 - [API](api/index.md): Schlagen Sie die Modell-API, die Platform API und den MCP-Server nach.
