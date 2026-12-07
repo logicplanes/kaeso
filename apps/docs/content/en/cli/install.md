@@ -36,6 +36,8 @@ $env:KAESO_CLI_VERSION = "{{version}}"
 irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
 ```
 
+On Linux, `--static` installs the static build whatever the system's glibc is.
+
 ## Downloads
 
 Every release has these files among the assets of [its page on GitHub](https://github.com/logicplanes/kaeso/releases/latest). The links are those of Kaeso {{version}}.

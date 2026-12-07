@@ -183,6 +183,21 @@ test("a manifest is not written for a release that lacks one of its archives", (
   );
 });
 
+test("the installer installs the static build when asked, whatever the system's glibc is", { skip: process.platform !== "linux" }, () =>
+  folder(async (root) => {
+    const target = here.replace(/-(gnu|musl)$/, "-musl");
+    const { out } = release(root, target);
+    const server = await serve(out, version);
+    try {
+      const said = await install({ url: server.url, dir: join(root, "bin"), home: root, target });
+      assert.equal(said.stderr, "");
+      assert.match(said.stdout, new RegExp(`^==> Downloading kaeso ${version} for ${target}\n`));
+    } finally {
+      server.close();
+    }
+  }),
+);
+
 test("the installer installs the newest release, says where, and how to go on", { skip: !posix }, () =>
   folder(async (root) => {
     const { out } = release(root);

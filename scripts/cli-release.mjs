@@ -247,8 +247,16 @@ function launch(command, args, env) {
   );
 }
 
-export function install({ url, dir, version, home, path = process.env.PATH }) {
-  const env = { ...process.env, PATH: path, HOME: home, KAESO_DOWNLOAD_URL: url, KAESO_CLI_DIR: dir, KAESO_CLI_VERSION: version ?? "" };
+export function install({ url, dir, version, home, path = process.env.PATH, target = "" }) {
+  const env = {
+    ...process.env,
+    PATH: path,
+    HOME: home,
+    KAESO_DOWNLOAD_URL: url,
+    KAESO_CLI_DIR: dir,
+    KAESO_CLI_VERSION: version ?? "",
+    KAESO_CLI_STATIC: target.endsWith("-linux-musl") ? "1" : "",
+  };
   if (process.platform === "win32") {
     return launch("powershell", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", join(PACKAGING, "install.ps1")], env);
   }
@@ -261,7 +269,7 @@ export async function smoke({ assets, version, target }) {
   const server = await serve(assets, version);
   try {
     const dir = join(home, "bin");
-    const installed = await install({ url: server.url, dir, home });
+    const installed = await install({ url: server.url, dir, home, target });
     if (installed.code !== 0) throw new Error(`the installer failed:\n${installed.stdout}${installed.stderr}`);
     const kaeso = join(dir, windows(target) ? "kaeso.exe" : "kaeso");
     const env = { ...process.env, HOME: home, KAESO_CONFIG_DIR: join(home, "config"), KAESO_CREDENTIAL_STORE: "file", KAESO_DOWNLOAD_URL: server.url };

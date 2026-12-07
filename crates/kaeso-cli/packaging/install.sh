@@ -16,10 +16,12 @@ main() {
   version="${KAESO_CLI_VERSION:-latest}"
   dir="${KAESO_CLI_DIR:-}"
   base="${KAESO_DOWNLOAD_URL:-$releases}"
+  static="${KAESO_CLI_STATIC:-}"
   while [ $# -gt 0 ]; do
     case "$1" in
       --version) version="${2:?--version needs a value}"; shift 2 ;;
       --dir) dir="${2:?--dir needs a value}"; shift 2 ;;
+      --static) static=1; shift ;;
       -h | --help) usage; return 0 ;;
       *) fail "Unknown option $1. Run with --help to see the options." ;;
     esac
@@ -98,11 +100,13 @@ Usage: curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/
 
   --version VERSION  the release to install (default: the newest stable release)
   --dir DIR          the folder to install into (default: ~/.local/bin)
+  --static           on Linux, install the static build, which needs no library of the system
   -h, --help         show this help
 
 Environment:
   KAESO_CLI_VERSION   the same as --version
   KAESO_CLI_DIR       the same as --dir
+  KAESO_CLI_STATIC    any value but an empty one is the same as --static
   KAESO_DOWNLOAD_URL  a copy of https://github.com/logicplanes/kaeso/releases to download from
 
 Every download is checked against the SHA-256 the release lists in kaeso-checksums.txt before it is installed.
@@ -116,9 +120,16 @@ fail() {
   exit 1
 }
 
+# A download that starts on https never leaves it, also not when a server redirects it.
 download() {
+  case "$1" in
+    https://*) proto='=https' only=--https-only ;;
+    *) proto='=https,http' only= ;;
+  esac
   if command -v curl >/dev/null 2>&1; then
-    curl -fsL --proto '=https,http' --retry 3 -o "$2" "$1"
+    curl -fsL --proto "$proto" --proto-redir "$proto" --retry 3 -o "$2" "$1"
+  elif [ -n "$only" ] && wget --help 2>&1 | grep -q -e --https-only; then
+    wget -q "$only" -O "$2" "$1"
   else
     wget -q -O "$2" "$1"
   fi
@@ -139,6 +150,10 @@ sha256() {
 # The gnu build needs the system's glibc to be at least the one it was built with; the musl build
 # is static and runs on every Linux, Alpine included.
 libc() {
+  if [ -n "$static" ]; then
+    echo musl
+    return
+  fi
   found="$(getconf GNU_LIBC_VERSION 2>/dev/null | cut -d ' ' -f 2)" || true
   major="${found%%.*}"
   minor="${found#*.}"

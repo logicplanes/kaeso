@@ -36,6 +36,8 @@ $env:KAESO_CLI_VERSION = "{{version}}"
 irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
 ```
 
+在 Linux 上，`--static` 会安装静态构建，无论系统的 glibc 是哪个版本。
+
 ## 下载
 
 每个发布版本都在[其 GitHub 页面](https://github.com/logicplanes/kaeso/releases/latest)的资源中提供这些文件。以下是 Kaeso {{version}} 的链接。
