@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 kaeso-crypto.workspace = true
+kaeso-instances.workspace = true
 clap = { workspace = true, features = ["string", "unicode"] }
 clap_complete = "4.6"
 futures.workspace = true
