@@ -569,6 +569,8 @@ async fn an_export_goes_to_standard_output_or_a_file_as_it_came() {
     assert_eq!(piped.code, 0, "{}", piped.err);
     assert_eq!(piped.out, LINES);
     assert!(stand.mock.last().query.contains("failed=true"));
+    let scripted = stand.run(&["request", "export", "--json"]).await;
+    assert_eq!(scripted.out, LINES);
 
     let file = stand.dir.join("requests.jsonl");
     let saved = stand
@@ -708,6 +710,17 @@ async fn any_endpoint_is_reachable_through_api() {
             .json(),
         Value::Null
     );
+
+    let before = stand.mock.calls().len();
+    for outside in [
+        "https://elsewhere.example/platform/v1/me",
+        "../../v1/models",
+    ] {
+        let refused = stand.run(&["api", "get", outside]).await;
+        assert_eq!(refused.code, 2, "{outside}: {}", refused.err);
+        assert!(refused.err.contains("Platform API"), "{}", refused.err);
+    }
+    assert_eq!(stand.mock.calls().len(), before);
 
     let csv = stand.run(&["api", "get", "report"]).await;
     assert_eq!(csv.out, "a,b\n1,2\n");

@@ -278,7 +278,17 @@ impl Api {
         body: Option<&Value>,
         wait: Option<Duration>,
     ) -> Outcome<reqwest::Response> {
-        let mut url = join(&join(&self.instance.url, API_BASE)?, path)?;
+        let base = join(&self.instance.url, API_BASE)?;
+        let mut url = join(&base, path)?;
+        // A path that is an address of its own, or climbs with `..`, would carry the
+        // sign-in outside the instance's Platform API.
+        if !url.as_str().starts_with(base.as_str()) {
+            return Err(Failure::usage(tr!(
+                "{path} isn't a path of the Platform API.",
+                "{path} ist kein Pfad der Platform API.",
+                "{path} 不是 Platform API 的路径。"
+            )));
+        }
         if !query.is_empty() {
             url.query_pairs_mut().extend_pairs(query);
         }
