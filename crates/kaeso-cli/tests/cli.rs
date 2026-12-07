@@ -88,6 +88,8 @@ async fn token(
     }
 }
 
+const KEY: &str = "sk-kso-projects";
+
 fn signed_in(
     shared: &Shared,
     headers: &HeaderMap,
@@ -98,7 +100,7 @@ fn signed_in(
         .and_then(|v| v.strip_prefix("Bearer "))
         .unwrap_or_default();
     let i = shared.lock().unwrap();
-    let known = bearer == "kso_at_env" || i.tokens.iter().any(|t| t == bearer);
+    let known = bearer == "kso_at_env" || bearer == KEY || i.tokens.iter().any(|t| t == bearer);
     if known && !i.revoked.iter().any(|t| t == bearer) {
         return Ok(());
     }
@@ -127,6 +129,15 @@ async fn me(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
 
 async fn memberships(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
     signed_in(&shared, &headers)?;
+    if headers[header::AUTHORIZATION] == format!("Bearer {KEY}") {
+        return Err((
+            StatusCode::FORBIDDEN,
+            HeaderMap::new(),
+            Json(
+                json!({ "error": { "type": "forbidden", "message": "A key has no account.", "right": null } }),
+            ),
+        ));
+    }
     Ok(Json(json!({ "data": [
         { "org_id": "org_northwind", "org_name": "Northwind", "org_state": "active", "role": { "kind": "builtin", "id": "owner", "name": "Owner" } },
         { "org_id": "org_contoso", "org_name": "Contoso 团队", "org_state": "scheduled_for_deletion", "role": { "kind": "custom", "id": "rol_member", "name": "Member" } },
@@ -640,6 +651,27 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
         forbidden.error()["hint"],
         "Sign in again with `kaeso login` and allow projects.view, or ask an admin of the organization."
     );
+
+    let by_key = Ran::of(
+        kaeso(
+            &dir,
+            &["project", "list", "--org", "org_northwind", "--json"],
+        )
+        .env("KAESO_TOKEN", KEY)
+        .output()
+        .await
+        .unwrap(),
+    );
+    assert_eq!(by_key.code, 0, "{}", by_key.err);
+    assert_eq!(by_key.json()["organization"], "org_northwind");
+    let key_by_name = Ran::of(
+        kaeso(&dir, &["project", "list", "--org", "Northwind", "--json"])
+            .env("KAESO_TOKEN", KEY)
+            .output()
+            .await
+            .unwrap(),
+    );
+    assert_eq!(key_by_name.code, 5);
 
     let by_token = Ran::of(
         kaeso(&dir, &["whoami", "--json"])

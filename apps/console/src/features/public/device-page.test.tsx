@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { screen, waitFor } from "@testing-library/react";
 import { signedIn, signedOut } from "~/test/fixtures";
 import { agents, grantable } from "~/test/fixtures/agents";
@@ -27,6 +27,18 @@ describe("signing in a device with its code", () => {
     await renderApp("/device");
     expect(await screen.findByLabelText("Code")).toHaveValue("BCDF-GHJK");
     expect(sessionStorage.getItem("kaeso.device.code")).toBeNull();
+  });
+
+  it("still takes a typed code in a browser that blocks storage", async () => {
+    signedIn();
+    const blocked = () => {
+      throw new DOMException("blocked", "SecurityError");
+    };
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(blocked);
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(blocked);
+    await renderApp("/device");
+    expect(await screen.findByLabelText("Code")).toHaveValue("");
+    vi.restoreAllMocks();
   });
 
   it("sends a signed-out visitor without a code to sign in and back", async () => {
