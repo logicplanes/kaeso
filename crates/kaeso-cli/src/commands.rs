@@ -318,7 +318,7 @@ fn taken(name: &str) -> Failure {
     ))
 }
 
-fn confirmed(question: &str) -> Outcome<bool> {
+pub(crate) fn confirmed(question: &str) -> Outcome<bool> {
     let mut stderr = std::io::stderr();
     let choices = tr!("[y/N]", "[j/N]", "[y/N]");
     let _ = write!(stderr, "{question} {choices} ");
@@ -882,6 +882,13 @@ fn completions(matches: &ArgMatches) -> Reply {
     }
 }
 
+async fn resource(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    match crate::resources::run(ctx, matches).await {
+        Some(reply) => reply,
+        None => Err(Failure::usage(String::new())),
+    }
+}
+
 pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     match matches.subcommand() {
         Some(("instance", sub)) => match sub.subcommand() {
@@ -895,13 +902,13 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         Some(("login", m)) => login(ctx, m).await,
         Some(("logout", _)) => logout(ctx).await,
         Some(("whoami", _)) => whoami(ctx).await,
-        Some(("org", _)) => org_list(ctx).await,
+        Some(("org", sub)) if sub.subcommand_name() == Some("list") => org_list(ctx).await,
         Some(("project", sub)) => match sub.subcommand() {
-            Some((_, m)) => project_list(ctx, m).await,
-            None => project_list(ctx, sub).await,
+            Some(("list", m)) => project_list(ctx, m).await,
+            _ => resource(ctx, matches).await,
         },
         Some(("completions", m)) => Ok(completions(m)),
-        _ => Err(Failure::usage(String::new())),
+        _ => resource(ctx, matches).await,
     }
 }
 

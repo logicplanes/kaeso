@@ -1,0 +1,901 @@
+use std::io::Read;
+
+use clap::{Arg, ArgAction, ArgMatches, Command};
+use reqwest::Method;
+use serde_json::{Map, Value, json};
+
+use super::render;
+use super::spec::{Cmd, Group, Kind, Lookup, Param, To, View};
+use super::stream;
+use crate::api::Api;
+use crate::cli;
+use crate::commands::{self, Ctx};
+use crate::error::{Code, Failure, Outcome};
+use crate::i18n::tr;
+use crate::output::Reply;
+
+const PAGE: usize = 100;
+
+pub const PROJECT: Lookup = Lookup {
+    list: "orgs/{org}/projects",
+    paged: true,
+    by: &["/name"],
+    id: "/id",
+    prefix: "proj_",
+    command: "project list",
+};
+
+fn holds(cmd: &Cmd, placeholder: &str) -> bool {
+    cmd.paths().any(|path| path.contains(placeholder))
+        || cmd
+            .params
+            .iter()
+            .filter_map(|p| p.lookup)
+            .any(|lookup| lookup.list.contains(placeholder))
+}
+
+fn value_flag(id: &'static str, value: String, help: String) -> Arg {
+    Arg::new(id)
+        .long(id)
+        .value_name(value)
+        .help(help)
+        .help_heading(cli::options())
+}
+
+fn param_arg(param: &Param) -> Arg {
+    let arg = if param.positional {
+        cli::positional(param.id, param.value.clone(), param.help.clone())
+    } else if param.kind == Kind::Switch {
+        cli::flag(param.id, param.help.clone())
+    } else {
+        value_flag(param.id, param.value.clone(), param.help.clone())
+    };
+    let arg = match param.kind {
+        Kind::Int => arg.value_parser(clap::value_parser!(i64)),
+        Kind::Bool => arg.value_parser(["true", "false"]),
+        Kind::Many => arg.action(ArgAction::Append).value_delimiter(','),
+        Kind::Numbers => arg
+            .action(ArgAction::Append)
+            .value_delimiter(',')
+            .value_parser(clap::value_parser!(i64)),
+        _ if !param.choices.is_empty() => arg.value_parser(param.choices.to_vec()),
+        _ => arg,
+    };
+    if param.kind == Kind::Switch {
+        arg
+    } else {
+        arg.required(param.required)
+    }
+}
+
+pub fn command(cmd: &Cmd) -> Command {
+    let mut command = cli::command(cmd.name, cmd.about.clone());
+    for alias in &cmd.aliases {
+        command = command.visible_alias(*alias);
+    }
+    for (at, param) in cmd.params.iter().filter(|p| p.positional).enumerate() {
+        command = command.arg(param_arg(param).index(at + 1).display_order(at));
+    }
+    if holds(cmd, "{org}") && !owns(cmd, "org") {
+        command = command.arg(value_flag(
+            "org",
+            tr!("ORG", "ORG", "组织"),
+            tr!(
+                "The organization's name or id; not needed when you belong to one",
+                "Name oder ID der Organisation; entfällt, wenn Sie nur einer angehören",
+                "组织的名称或 ID；只属于一个组织时可省略"
+            ),
+        ));
+    }
+    if holds(cmd, "{project}") && !owns(cmd, "project") {
+        let help = if cmd.path.contains("{project}") {
+            tr!(
+                "The project's name or id; not needed when the organization has one",
+                "Name oder ID des Projekts; entfällt, wenn die Organisation nur eines hat",
+                "项目的名称或 ID；组织只有一个项目时可省略"
+            )
+        } else {
+            tr!(
+                "Work in this project instead of the whole organization: its name or id",
+                "In diesem Projekt statt in der ganzen Organisation arbeiten: sein Name oder seine ID",
+                "在此项目而非整个组织中操作：项目的名称或 ID"
+            )
+        };
+        command = command.arg(value_flag(
+            "project",
+            tr!("PROJECT", "PROJEKT", "项目"),
+            help,
+        ));
+    }
+    for param in cmd.params.iter().filter(|p| !p.positional) {
+        command = command.arg(param_arg(param));
+    }
+    if cmd.body {
+        command = command.arg(value_flag(
+            "body",
+            "JSON".to_owned(),
+            tr!(
+                "The request body as JSON, @FILE or - for standard input; other options set fields on top of it",
+                "Der Anfragekörper als JSON, @DATEI oder - für die Standardeingabe; andere Optionen setzen Felder darüber",
+                "请求体：JSON、@文件 或 -（标准输入）；其他选项会覆盖其中的字段"
+            ),
+        ));
+    }
+    match &cmd.view {
+        View::List {
+            paged: true, page, ..
+        } => {
+            let help = match page {
+                Some(count) => tr!(
+                    "Stop after this many; by default {count}",
+                    "Nach so vielen aufhören; ohne Angabe {count}",
+                    "最多列出的数量；默认 {count}"
+                ),
+                None => tr!(
+                    "Stop after this many; by default all",
+                    "Nach so vielen aufhören; ohne Angabe alle",
+                    "最多列出的数量；默认全部"
+                ),
+            };
+            command = command
+                .arg(
+                    value_flag("limit", tr!("COUNT", "ANZAHL", "数量"), help)
+                        .value_parser(clap::value_parser!(usize)),
+                )
+                .arg(value_flag(
+                    "after",
+                    tr!("CURSOR", "CURSOR", "游标"),
+                    tr!(
+                        "Go on after this cursor, the `next_cursor` of the list before",
+                        "Nach diesem Cursor fortfahren, dem `next_cursor` der Liste davor",
+                        "从此游标之后继续，即上一次列表的 `next_cursor`"
+                    ),
+                ));
+        }
+        View::Download => {
+            command = command.arg(
+                value_flag(
+                    "output",
+                    tr!("FILE", "DATEI", "文件"),
+                    tr!(
+                        "Write to this file instead of standard output",
+                        "In diese Datei statt in die Standardausgabe schreiben",
+                        "写入此文件而非标准输出"
+                    ),
+                )
+                .short('o'),
+            );
+        }
+        _ => {}
+    }
+    if cmd.confirm.is_some() {
+        command = command.arg(
+            cli::flag(
+                "yes",
+                tr!(
+                    "Don't ask before doing it",
+                    "Vorher nicht nachfragen",
+                    "执行前不询问"
+                ),
+            )
+            .short('y'),
+        );
+    }
+    command
+}
+
+pub fn subcommands(group: &Group) -> Vec<Command> {
+    group
+        .commands
+        .iter()
+        .map(command)
+        .chain(group.groups.iter().map(tree))
+        .collect()
+}
+
+pub fn tree(group: &Group) -> Command {
+    let mut command = cli::group(group.name, group.about.clone(), subcommands(group));
+    for alias in &group.aliases {
+        command = command.visible_alias(*alias);
+    }
+    command
+}
+
+fn owns(cmd: &Cmd, id: &str) -> bool {
+    cmd.params.iter().any(|p| p.id == id)
+}
+
+fn given(matches: &ArgMatches, id: &str) -> Option<String> {
+    matches
+        .try_get_one::<String>(id)
+        .ok()
+        .flatten()
+        .filter(|value| !value.trim().is_empty())
+        .cloned()
+}
+
+fn encoded(segment: &str) -> String {
+    let mut out = String::new();
+    for byte in segment.bytes() {
+        if byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'.' | b'_' | b'~') {
+            out.push(char::from(byte));
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
+}
+
+fn text_at<'a>(value: &'a Value, pointer: &str) -> &'a str {
+    value
+        .pointer(pointer)
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+}
+
+fn rows(reply: Value) -> Vec<Value> {
+    match reply {
+        Value::Array(items) => items,
+        Value::Object(mut map) => match map.remove("data") {
+            Some(Value::Array(items)) => items,
+            _ => Vec::new(),
+        },
+        _ => Vec::new(),
+    }
+}
+
+pub async fn pages(
+    api: &Api,
+    path: &str,
+    query: &[(&str, String)],
+    limit: Option<usize>,
+    after: Option<String>,
+) -> Outcome<(Vec<Value>, Option<String>)> {
+    let mut items: Vec<Value> = Vec::new();
+    let mut after = after;
+    loop {
+        let size = limit.map_or(PAGE, |limit| limit.saturating_sub(items.len()).min(PAGE));
+        let mut pairs = query.to_vec();
+        pairs.push(("limit", size.max(1).to_string()));
+        if let Some(cursor) = after.take() {
+            pairs.push(("after", cursor));
+        }
+        let mut page: Value = api.send(Method::GET, path, &pairs, None).await?;
+        let more = page.get("has_more").and_then(Value::as_bool) == Some(true);
+        let cursor = page
+            .get("next_cursor")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .filter(|_| more);
+        items.extend(rows(page.take()));
+        let full = limit.is_some_and(|limit| items.len() >= limit);
+        match cursor {
+            Some(cursor) if !full => after = Some(cursor),
+            cursor => {
+                if let Some(limit) = limit {
+                    items.truncate(limit);
+                }
+                return Ok((items, cursor));
+            }
+        }
+    }
+}
+
+pub struct Scope<'a> {
+    api: &'a Api,
+    matches: &'a ArgMatches,
+    org: Option<String>,
+    project: Option<String>,
+}
+
+impl<'a> Scope<'a> {
+    pub fn new(api: &'a Api, matches: &'a ArgMatches) -> Scope<'a> {
+        Scope {
+            api,
+            matches,
+            org: None,
+            project: None,
+        }
+    }
+
+    async fn org(&mut self) -> Outcome<String> {
+        if let Some(org) = &self.org {
+            return Ok(org.clone());
+        }
+        let wanted = given(self.matches, "org");
+        let org = commands::org_id(self.api, wanted.as_deref()).await?;
+        self.org = Some(org.clone());
+        Ok(org)
+    }
+
+    async fn project(&mut self) -> Outcome<String> {
+        if let Some(project) = &self.project {
+            return Ok(project.clone());
+        }
+        let org = self.org().await?;
+        let project = match given(self.matches, "project") {
+            Some(wanted) => {
+                find(self.api, &PROJECT, &format!("orgs/{org}/projects"), &wanted).await?
+            }
+            None => {
+                let (projects, _) = pages(
+                    self.api,
+                    &format!("orgs/{org}/projects"),
+                    &[],
+                    Some(2),
+                    None,
+                )
+                .await?;
+                let hint = tr!(
+                    "`kaeso project list` shows the projects and their ids.",
+                    "`kaeso project list` zeigt die Projekte und ihre IDs.",
+                    "`kaeso project list` 可查看项目及其 ID。"
+                );
+                match projects.as_slice() {
+                    [one] => text_at(one, "/id").to_owned(),
+                    [] => {
+                        return Err(Failure::new(
+                            Code::NotFound,
+                            tr!(
+                                "This organization has no projects you can see.",
+                                "Diese Organisation hat keine Projekte, die Sie sehen können.",
+                                "此组织中没有您可见的项目。"
+                            ),
+                        )
+                        .hint(tr!(
+                            "Create one with `kaeso project create <name>`.",
+                            "Legen Sie eines mit `kaeso project create <Name>` an.",
+                            "用 `kaeso project create <名称>` 创建一个。"
+                        )));
+                    }
+                    _ => {
+                        return Err(Failure::usage(tr!(
+                            "This organization has more than one project; say which with --project.",
+                            "Diese Organisation hat mehrere Projekte; nennen Sie mit --project das gewünschte.",
+                            "此组织有多个项目；请用 --project 指定。"
+                        ))
+                        .hint(hint));
+                    }
+                }
+            }
+        };
+        self.project = Some(project.clone());
+        Ok(project)
+    }
+
+    // Fills `{org}` and `{project}`; every other placeholder is one of the command's own
+    // arguments.
+    pub async fn path(&mut self, cmd: &Cmd, template: &str) -> Outcome<String> {
+        let mut parts = Vec::new();
+        for part in template.split('/') {
+            let name = part.strip_prefix('{').and_then(|p| p.strip_suffix('}'));
+            let filled = match name {
+                None => part.to_owned(),
+                Some("org") if !owns(cmd, "org") => self.org().await?,
+                Some("project") if !owns(cmd, "project") => self.project().await?,
+                Some(name) => {
+                    let raw = given(self.matches, name).unwrap_or_default();
+                    let lookup = cmd
+                        .params
+                        .iter()
+                        .find(|p| p.id == name)
+                        .and_then(|p| p.lookup);
+                    match lookup {
+                        Some(lookup) => encoded(&self.resolve(&lookup, &raw).await?),
+                        None => encoded(&raw),
+                    }
+                }
+            };
+            parts.push(filled);
+        }
+        Ok(parts.join("/"))
+    }
+
+    async fn resolve(&mut self, lookup: &Lookup, wanted: &str) -> Outcome<String> {
+        if !lookup.prefix.is_empty() && wanted.starts_with(lookup.prefix) {
+            return Ok(wanted.to_owned());
+        }
+        let mut list = lookup.list.to_owned();
+        if list.contains("{org}") {
+            list = list.replace("{org}", &self.org().await?);
+        }
+        if list.contains("{project}") {
+            list = list.replace("{project}", &self.project().await?);
+        }
+        find(self.api, lookup, &list, wanted).await
+    }
+
+    pub fn ids(&self) -> (Option<&str>, Option<&str>) {
+        (self.org.as_deref(), self.project.as_deref())
+    }
+}
+
+async fn find(api: &Api, lookup: &Lookup, list: &str, wanted: &str) -> Outcome<String> {
+    if !lookup.prefix.is_empty() && wanted.starts_with(lookup.prefix) {
+        return Ok(wanted.to_owned());
+    }
+    let listed = if lookup.paged {
+        pages(api, list, &[], None, None)
+            .await
+            .map(|(items, _)| items)
+    } else {
+        api.send(Method::GET, list, &[], None).await.map(rows)
+    };
+    let items = match listed {
+        Ok(items) => items,
+        // A narrow sign-in may use a thing it can't list; the instance then judges the name.
+        Err(e) if e.code == Code::PermissionDenied => return Ok(wanted.to_owned()),
+        Err(e) => return Err(e),
+    };
+    let lower = wanted.to_lowercase();
+    if items.iter().any(|item| text_at(item, lookup.id) == wanted) {
+        return Ok(wanted.to_owned());
+    }
+    let found: Vec<&Value> = items
+        .iter()
+        .filter(|item| {
+            lookup
+                .by
+                .iter()
+                .any(|field| text_at(item, field).to_lowercase() == lower)
+        })
+        .collect();
+    let command = lookup.command;
+    let hint = tr!(
+        "`kaeso {command}` shows the names and ids.",
+        "`kaeso {command}` zeigt die Namen und IDs.",
+        "`kaeso {command}` 可查看名称和 ID。"
+    );
+    match found.as_slice() {
+        [one] => Ok(text_at(one, lookup.id).to_owned()),
+        [] => Err(Failure::new(
+            Code::NotFound,
+            tr!(
+                "Found nothing called \"{wanted}\".",
+                "Nichts gefunden, das „{wanted}“ heißt.",
+                "未找到名为“{wanted}”的对象。"
+            ),
+        )
+        .hint(hint)),
+        _ => Err(Failure::usage(tr!(
+            "More than one is called \"{wanted}\".",
+            "Mehr als eines heißt „{wanted}“.",
+            "有多个对象名为“{wanted}”。"
+        ))
+        .hint(tr!(
+            "Pass the id instead. {hint}",
+            "Übergeben Sie stattdessen die ID. {hint}",
+            "请改为传入 ID。{hint}"
+        ))),
+    }
+}
+
+pub fn source(value: &str) -> Outcome<String> {
+    let read = |path: &str| {
+        if path == "-" {
+            let mut text = String::new();
+            std::io::stdin()
+                .read_to_string(&mut text)
+                .map(|_| text)
+                .map_err(|e| Failure::failed(e.to_string()))
+        } else {
+            let path = std::path::Path::new(path);
+            std::fs::read_to_string(path).map_err(|e| Failure::file(path, &e))
+        }
+    };
+    match value.strip_prefix('@') {
+        Some(path) => read(path),
+        None if value == "-" => read("-"),
+        None => Ok(value.to_owned()),
+    }
+}
+
+pub fn parsed(option: &str, value: &str) -> Outcome<Value> {
+    serde_json::from_str(&source(value)?).map_err(|e| {
+        Failure::usage(tr!(
+            "--{option} isn't valid JSON: {e}.",
+            "--{option} ist kein gültiges JSON: {e}.",
+            "--{option} 不是有效的 JSON：{e}。"
+        ))
+        .hint(tr!(
+            "Pass JSON text, @FILE for a file or - for standard input.",
+            "Übergeben Sie JSON-Text, @DATEI für eine Datei oder - für die Standardeingabe.",
+            "请传入 JSON 文本、@文件 或 -（标准输入）。"
+        ))
+    })
+}
+
+fn set(body: &mut Map<String, Value>, field: &str, value: Value) {
+    match field.split_once('/') {
+        None => {
+            body.insert(field.to_owned(), value);
+        }
+        Some((head, rest)) => {
+            let inner = body
+                .entry(head.to_owned())
+                .or_insert_with(|| Value::Object(Map::new()));
+            if !inner.is_object() {
+                *inner = Value::Object(Map::new());
+            }
+            if let Value::Object(inner) = inner {
+                set(inner, rest, value);
+            }
+        }
+    }
+}
+
+async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
+    let matches = scope.matches;
+    Ok(match param.kind {
+        Kind::Switch => matches
+            .try_get_one::<bool>(param.id)
+            .ok()
+            .flatten()
+            .filter(|on| **on)
+            .map(|_| Value::Bool(true)),
+        Kind::Int => matches
+            .try_get_one::<i64>(param.id)
+            .ok()
+            .flatten()
+            .map(|n| json!(n)),
+        Kind::Bool => given(matches, param.id).map(|v| Value::Bool(v == "true")),
+        Kind::Many => {
+            let Some(values) = matches.try_get_many::<String>(param.id).ok().flatten() else {
+                return Ok(None);
+            };
+            let mut items = Vec::new();
+            for item in values.filter(|v| !v.trim().is_empty()) {
+                let item = match &param.lookup {
+                    Some(lookup) => scope.resolve(lookup, item).await?,
+                    None => item.clone(),
+                };
+                items.push(Value::String(item));
+            }
+            Some(Value::Array(items))
+        }
+        Kind::Numbers => matches
+            .try_get_many::<i64>(param.id)
+            .ok()
+            .flatten()
+            .map(|numbers| Value::Array(numbers.map(|n| json!(n)).collect())),
+        Kind::Json => match given(matches, param.id) {
+            Some(text) => Some(parsed(param.id, &text)?),
+            None => None,
+        },
+        Kind::SecretFile => match given(matches, param.id) {
+            Some(path) => {
+                let from = if path == "-" {
+                    path
+                } else {
+                    format!("@{path}")
+                };
+                let secret = source(&from)?.trim().to_owned();
+                if secret.is_empty() {
+                    let option = param.id;
+                    return Err(Failure::usage(tr!(
+                        "--{option} names an empty secret.",
+                        "--{option} nennt ein leeres Geheimnis.",
+                        "--{option} 指向的密钥为空。"
+                    )));
+                }
+                Some(Value::String(secret))
+            }
+            None => None,
+        },
+        Kind::Text => match given(matches, param.id) {
+            Some(text) => Some(Value::String(match &param.lookup {
+                Some(lookup) => scope.resolve(lookup, &text).await?,
+                None => text,
+            })),
+            None => None,
+        },
+    })
+}
+
+fn as_query(value: &Value) -> Vec<String> {
+    match value {
+        Value::String(text) => vec![text.clone()],
+        Value::Array(items) => items.iter().flat_map(as_query).collect(),
+        other => vec![other.to_string()],
+    }
+}
+
+fn agreed(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches, target: &str) -> Outcome<()> {
+    let Some(question) = cmd.confirm else {
+        return Ok(());
+    };
+    if matches.try_get_one::<bool>("yes").ok().flatten() == Some(&true) {
+        return Ok(());
+    }
+    if !ctx.out.interactive {
+        return Err(Failure::usage(tr!(
+            "This command asks before it acts, and nobody is here to answer.",
+            "Dieser Befehl fragt vor dem Ausführen nach, und niemand kann antworten.",
+            "此命令执行前需要确认，但当前无人可应答。"
+        ))
+        .hint(tr!(
+            "Pass --yes to go ahead without the question.",
+            "Übergeben Sie --yes, um ohne Nachfrage fortzufahren.",
+            "传入 --yes 可跳过询问直接执行。"
+        )));
+    }
+    if commands::confirmed(&question(target))? {
+        return Ok(());
+    }
+    Err(Failure::new(
+        Code::Cancelled,
+        tr!(
+            "Nothing was changed.",
+            "Nichts wurde geändert.",
+            "未做任何更改。"
+        ),
+    )
+    .hint(tr!(
+        "Answer y to go ahead, or pass --yes to skip the question.",
+        "Antworten Sie mit j, um fortzufahren, oder übergeben Sie --yes, um die Frage zu überspringen.",
+        "输入 y 即可继续，或传入 --yes 跳过询问。"
+    )))
+}
+
+fn scoped(scope: &Scope<'_>, mut data: Map<String, Value>) -> Value {
+    let (org, project) = scope.ids();
+    if let Some(project) = project {
+        data.insert("project".to_owned(), json!(project));
+    }
+    if let Some(org) = org {
+        data.insert("organization".to_owned(), json!(org));
+    }
+    Value::Object(data)
+}
+
+pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
+    let api = ctx.api()?;
+    let mut scope = Scope::new(&api, matches);
+    let chosen = cmd.alt.iter().find(|(flag, _)| {
+        given(matches, flag).is_some()
+            || matches.try_get_one::<bool>(flag).ok().flatten() == Some(&true)
+    });
+    let template = chosen.map_or(cmd.path, |(_, path)| *path);
+    let fits = |param: &Param| {
+        param
+            .when
+            .is_none_or(|(flag, with)| chosen.is_some_and(|(c, _)| *c == flag) == with)
+    };
+    for param in cmd.params.iter().filter(|p| !fits(p)) {
+        let told = matches.try_contains_id(param.id).unwrap_or(false)
+            && matches.value_source(param.id) == Some(clap::parser::ValueSource::CommandLine);
+        if !told {
+            continue;
+        }
+        let (option, (flag, with)) = (param.id, param.when.unwrap_or_default());
+        return Err(Failure::usage(if with {
+            tr!(
+                "--{option} only goes with --{flag}.",
+                "--{option} passt nur zu --{flag}.",
+                "--{option} 只能与 --{flag} 一起使用。"
+            )
+        } else {
+            tr!(
+                "--{option} doesn't go with --{flag}.",
+                "--{option} passt nicht zu --{flag}.",
+                "--{option} 不能与 --{flag} 一起使用。"
+            )
+        }));
+    }
+    let path = scope.path(cmd, template).await?;
+
+    let mut query: Vec<(&str, String)> = Vec::new();
+    let mut body = match given(matches, "body").filter(|_| cmd.body) {
+        Some(text) => match parsed("body", &text)? {
+            Value::Object(map) => map,
+            _ => {
+                return Err(Failure::usage(tr!(
+                    "--body takes a JSON object.",
+                    "--body erwartet ein JSON-Objekt.",
+                    "--body 需要一个 JSON 对象。"
+                )));
+            }
+        },
+        None => Map::new(),
+    };
+    for (field, fixed) in &cmd.fixed {
+        set(&mut body, field, fixed.clone());
+    }
+    for param in cmd.params.iter().filter(|p| fits(p)) {
+        match param.to {
+            To::Path => {}
+            To::Query(name) => {
+                if let Some(v) = value(&mut scope, param).await? {
+                    query.extend(as_query(&v).into_iter().map(|v| (name, v)));
+                }
+            }
+            To::Body(field) => {
+                let given = value(&mut scope, param).await?;
+                if let Some(v) = given.or_else(|| param.default.map(|d| json!(d))) {
+                    set(&mut body, field, v);
+                    if let Some((field, fixed)) = param.also {
+                        set(&mut body, field, json!(fixed));
+                    }
+                }
+            }
+        }
+    }
+    let takes_body = cmd.body || cmd.params.iter().any(|p| matches!(p.to, To::Body(_)));
+    let changes = !body.is_empty();
+    for param in cmd.params.iter().filter(|p| p.kept && changes) {
+        if let To::Body(field) = param.to
+            && !body.contains_key(field)
+        {
+            let now: Value = api.send(Method::GET, &path, &[], None).await?;
+            if let Some(value) = now.get(field) {
+                body.insert(field.to_owned(), value.clone());
+            }
+        }
+    }
+    if takes_body && cmd.method == Method::PATCH && body.is_empty() {
+        return Err(Failure::usage(tr!(
+            "Say what to change.",
+            "Sagen Sie, was sich ändern soll.",
+            "请说明要更改的内容。"
+        ))
+        .hint(tr!(
+            "Add --help to the command to see what it can change.",
+            "Hängen Sie --help an den Befehl an, um zu sehen, was er ändern kann.",
+            "在命令后加 --help 可查看可更改的内容。"
+        )));
+    }
+    let body = (takes_body || !cmd.fixed.is_empty()).then(|| Value::Object(body));
+
+    let target = cmd
+        .params
+        .iter()
+        .rev()
+        .find(|p| p.positional)
+        .and_then(|p| given(matches, p.id))
+        .unwrap_or_default();
+    agreed(ctx, cmd, matches, &target)?;
+
+    let out = &ctx.out;
+    let done = |text: String| match &cmd.done {
+        Some(done) if text.is_empty() => out.done(done),
+        Some(done) => format!("{}\n{text}", out.done(done)),
+        None => text,
+    };
+    match &cmd.view {
+        View::List {
+            key,
+            columns,
+            empty,
+            paged,
+            page,
+        } => {
+            let (items, next) = if *paged {
+                let limit = matches
+                    .try_get_one::<usize>("limit")
+                    .ok()
+                    .flatten()
+                    .copied()
+                    .or(*page);
+                pages(&api, &path, &query, limit, given(matches, "after")).await?
+            } else {
+                let reply: Value = api
+                    .send(cmd.method.clone(), &path, &query, body.as_ref())
+                    .await?;
+                (rows(reply), None)
+            };
+            let mut text = if items.is_empty() {
+                empty.clone()
+            } else {
+                render::table(out, columns, &items)
+            };
+            if let Some(cursor) = &next {
+                text.push('\n');
+                text.push_str(&out.dim(&tr!(
+                    "There is more: pass --after {cursor} to go on, or raise --limit.",
+                    "Es gibt mehr: Mit --after {cursor} geht es weiter, oder erhöhen Sie --limit.",
+                    "还有更多：传入 --after {cursor} 继续，或调大 --limit。"
+                )));
+            }
+            let mut data = Map::new();
+            data.insert((*key).to_owned(), Value::Array(items));
+            if *paged {
+                data.insert("next_cursor".to_owned(), json!(next));
+            }
+            Ok(Reply {
+                data: scoped(&scope, data),
+                text: done(text),
+            })
+        }
+        View::Item { at, fields } => {
+            let reply: Value = api
+                .send(cmd.method.clone(), &path, &query, body.as_ref())
+                .await?;
+            let item = reply.pointer(at).unwrap_or(&Value::Null);
+            let text = done(render::details(out, fields, item));
+            Ok(Reply { data: reply, text })
+        }
+        View::Secret { secret, at, fields } => {
+            let reply: Value = api
+                .send(cmd.method.clone(), &path, &query, body.as_ref())
+                .await?;
+            let item = reply.pointer(at).unwrap_or(&Value::Null);
+            let mut lines = Vec::new();
+            if let Some(done) = &cmd.done {
+                lines.push(out.done(done));
+            }
+            let shown = text_at(&reply, secret);
+            if !shown.is_empty() {
+                lines.push(String::new());
+                lines.push(format!("  {}", out.bold(shown)));
+                lines.push(String::new());
+                lines.push(tr!(
+                    "Keep it now; it is shown this once and can't be read again.",
+                    "Bewahren Sie es jetzt auf; es wird nur dieses eine Mal gezeigt und lässt sich nicht erneut lesen.",
+                    "请立即保存；它只显示这一次，之后无法再次查看。"
+                ));
+            }
+            let details = render::details(out, fields, item);
+            if !details.is_empty() {
+                lines.push(String::new());
+                lines.push(details);
+            }
+            Ok(Reply {
+                data: reply,
+                text: lines.join("\n"),
+            })
+        }
+        View::Gone { flag } => {
+            let _: Value = api
+                .send(cmd.method.clone(), &path, &query, body.as_ref())
+                .await?;
+            let mut data = Map::new();
+            let id = path.rsplit('/').next().unwrap_or_default();
+            if !target.is_empty() {
+                data.insert("id".to_owned(), json!(id));
+            }
+            data.insert((*flag).to_owned(), Value::Bool(true));
+            Ok(Reply {
+                data: Value::Object(data),
+                text: done(String::new()),
+            })
+        }
+        View::Follow => {
+            stream::follow(out, &api, &path, &query).await?;
+            Ok(Reply {
+                data: Value::Null,
+                text: String::new(),
+            })
+        }
+        View::Download => {
+            let to = given(matches, "output");
+            let bytes = stream::download(&api, &path, &query, to.as_deref()).await?;
+            Ok(match to {
+                Some(file) => Reply {
+                    data: json!({ "output": file, "bytes": bytes }),
+                    text: out.done(&tr!(
+                        "Wrote {bytes} bytes to {file}.",
+                        "{bytes} Bytes nach {file} geschrieben.",
+                        "已将 {bytes} 字节写入 {file}。"
+                    )),
+                },
+                None => Reply {
+                    data: Value::Null,
+                    text: String::new(),
+                },
+            })
+        }
+    }
+}
+
+pub async fn walk(ctx: &Ctx, group: &Group, matches: &ArgMatches) -> Option<Outcome<Reply>> {
+    let mut group = group;
+    let mut matches = matches;
+    loop {
+        let (name, sub) = matches.subcommand()?;
+        if let Some(cmd) = group.commands.iter().find(|c| c.name == name) {
+            return Some(run(ctx, cmd, sub).await);
+        }
+        group = group.groups.iter().find(|g| g.name == name)?;
+        matches = sub;
+    }
+}
