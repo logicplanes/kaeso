@@ -1,5 +1,5 @@
 use clap::builder::styling::{AnsiColor, Styles};
-use clap::error::{ContextKind, ErrorKind};
+use clap::error::{ContextKind, ContextValue, ErrorKind};
 use clap::{Arg, ArgAction, Command};
 use clap_complete::Shell;
 
@@ -515,7 +515,11 @@ pub fn refused(e: &clap::Error) -> Failure {
         }
         ErrorKind::MissingRequiredArgument => {
             let names = named(ContextKind::InvalidArg).unwrap_or_default();
-            tr!("Missing: {names}", "Es fehlt: {names}", "缺少：{names}")
+            tr!(
+                "This command needs {names}.",
+                "Dieser Befehl braucht {names}.",
+                "此命令需要 {names}。"
+            )
         }
         ErrorKind::InvalidValue | ErrorKind::ValueValidation => {
             let name = named(ContextKind::InvalidArg).unwrap_or_default();
@@ -541,20 +545,27 @@ pub fn refused(e: &clap::Error) -> Failure {
             "kaeso 无法解析此命令行。"
         ),
     };
-    let suggestion = named(ContextKind::SuggestedSubcommand)
-        .or_else(|| named(ContextKind::SuggestedArg))
-        .or_else(|| named(ContextKind::SuggestedValue));
+    let help = tr!(
+        "Add --help to the command to see what it takes.",
+        "Hängen Sie --help an den Befehl an, um zu sehen, was er annimmt.",
+        "在命令后加 --help 可查看其用法。"
+    );
+    // clap suggests a command and its alias alike; the last is the closest, and one is enough.
+    let first = |kind: ContextKind| match e.get(kind) {
+        Some(ContextValue::String(one)) => Some(one.clone()),
+        Some(ContextValue::Strings(many)) => many.last().cloned(),
+        _ => None,
+    };
+    let suggestion = first(ContextKind::SuggestedSubcommand)
+        .or_else(|| first(ContextKind::SuggestedArg))
+        .or_else(|| first(ContextKind::SuggestedValue));
     let hint = match suggestion {
         Some(close) => tr!(
-            "Did you mean {close}? `kaeso --help` lists every command.",
-            "Meinten Sie {close}? `kaeso --help` zeigt alle Befehle.",
-            "您是想输入 {close} 吗？`kaeso --help` 列出所有命令。"
+            "Did you mean `{close}`? {help}",
+            "Meinten Sie `{close}`? {help}",
+            "您是想输入 `{close}` 吗？{help}"
         ),
-        None => tr!(
-            "Add --help to the command to see what it takes.",
-            "Hängen Sie --help an den Befehl an, um zu sehen, was er annimmt.",
-            "在命令后加 --help 可查看其用法。"
-        ),
+        None => help,
     };
     Failure::usage(message).hint(hint)
 }

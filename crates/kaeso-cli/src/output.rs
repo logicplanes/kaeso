@@ -134,9 +134,9 @@ impl Out {
     }
 
     pub fn failure_text(&self, failure: &Failure) -> String {
-        let label = tr!("Error:", "Fehler:", "错误：");
+        let label = tr!("Error: ", "Fehler: ", "错误：");
         let mut text = format!(
-            "{} {}",
+            "{}{}",
             paint(self.color_err, "1;31", &label),
             failure.message
         );

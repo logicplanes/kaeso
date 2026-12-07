@@ -1,4 +1,5 @@
 use std::io::{BufRead, Write};
+use unicode_width::UnicodeWidthStr;
 
 use clap::ArgMatches;
 use serde_json::{Value, json};
@@ -563,20 +564,11 @@ async fn whoami(ctx: &Ctx) -> Outcome<Reply> {
     let me: Value = api.get("me").await?;
     let orgs = memberships(&api).await?;
     let through = place.map_or_else(|| TOKEN_VAR.to_owned(), place_name);
-    let mut lines = vec![
-        ctx.out.bold(&person(&me)),
-        format!(
-            "{}  {}",
-            ctx.out.dim(&tr!("Instance", "Instanz", "实例")),
-            titled(&instance)
-        ),
-        format!(
-            "{}  {through}",
-            ctx.out.dim(&tr!(
-                "Sign-in kept in",
-                "Anmeldung liegt in",
-                "登录信息保存于"
-            )),
+    let mut rows = vec![
+        (tr!("Instance", "Instanz", "实例"), titled(&instance)),
+        (
+            tr!("Sign-in kept in", "Anmeldung liegt in", "登录信息保存于"),
+            through,
         ),
     ];
     if !orgs.is_empty() {
@@ -584,11 +576,20 @@ async fn whoami(ctx: &Ctx) -> Outcome<Reply> {
             .iter()
             .map(|m| format!("{} ({})", text(m, "org_name"), role(m)))
             .collect();
-        lines.push(format!(
-            "{}  {}",
-            ctx.out.dim(&tr!("Organizations", "Organisationen", "组织")),
-            names.join(", ")
+        rows.push((
+            tr!("Organizations", "Organisationen", "组织"),
+            names.join(", "),
         ));
+    }
+    let widest = rows
+        .iter()
+        .map(|(label, _)| label.width())
+        .max()
+        .unwrap_or(0);
+    let mut lines = vec![ctx.out.bold(&person(&me))];
+    for (label, value) in rows {
+        let gap = " ".repeat(widest.saturating_sub(label.width()) + 2);
+        lines.push(format!("{}{gap}{value}", ctx.out.dim(&label)));
     }
     Ok(Reply {
         data: json!({

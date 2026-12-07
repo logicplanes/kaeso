@@ -19,6 +19,13 @@ describe("signing in a device with its code", () => {
     expect(new URLSearchParams(window.location.search).get("next")).toBe("/device?user_code=BCDF-GHJK");
   });
 
+  it("sends a signed-out visitor without a code to sign in and back", async () => {
+    signedOut();
+    await renderApp("/device");
+    await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
+    expect(new URLSearchParams(window.location.search).get("next")).toBe("/device");
+  });
+
   it("waits for the whole code, then opens the consent page with the device's warning", async () => {
     signedIn();
     request();

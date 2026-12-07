@@ -189,6 +189,11 @@ fn denied() -> Failure {
             "登录已在浏览器中被拒绝。"
         ),
     )
+    .hint(tr!(
+        "Nothing was changed; run `kaeso login` again if you meant to allow it.",
+        "Nichts wurde geändert; führen Sie `kaeso login` erneut aus, wenn Sie es erlauben wollten.",
+        "未作任何更改；如果您本想允许，请再次运行 `kaeso login`。"
+    ))
 }
 
 fn timed_out() -> Failure {

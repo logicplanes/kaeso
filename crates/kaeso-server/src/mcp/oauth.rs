@@ -667,10 +667,11 @@ fn user_code() -> String {
     // as likely as any other.
     while code.len() < USER_CODE_LEN {
         for b in kaeso_crypto::random_bytes::<32>() {
-            if b < 240 && code.len() < USER_CODE_LEN {
-                if let Some(c) = USER_CODE_ALPHABET.get(usize::from(b % 20)) {
-                    code.push(char::from(*c));
-                }
+            if b < 240
+                && code.len() < USER_CODE_LEN
+                && let Some(c) = USER_CODE_ALPHABET.get(usize::from(b % 20))
+            {
+                code.push(char::from(*c));
             }
         }
     }

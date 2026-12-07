@@ -53,7 +53,7 @@ function CodeForm({ initial }: { initial: string }) {
         className="flex flex-col gap-16"
         onSubmit={(e) => {
           e.preventDefault();
-          if (complete && !busy) void find();
+          void find();
         }}
       >
         <Input
@@ -64,7 +64,6 @@ function CodeForm({ initial }: { initial: string }) {
             setCode(e.target.value);
             setError(null);
           }}
-          placeholder="BCDF-GHJK"
           autoFocus
           autoComplete="off"
           autoCapitalize="characters"

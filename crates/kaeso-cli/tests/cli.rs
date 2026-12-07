@@ -412,7 +412,7 @@ async fn a_device_sign_in_shows_its_code_keeps_the_tokens_apart_and_signs_out() 
     assert_eq!(
         who.out,
         format!(
-            "Ada Okafor <owner@example.com>\nInstance  {host}\nSign-in kept in  a file only you can read\nOrganizations  Northwind (Owner), Contoso 团队 (Member)\n"
+            "Ada Okafor <owner@example.com>\nInstance         {host}\nSign-in kept in  a file only you can read\nOrganizations    Northwind (Owner), Contoso 团队 (Member)\n"
         )
     );
     let orgs = run(&dir, &["org", "list"]).await;
@@ -448,6 +448,13 @@ async fn a_denied_device_sign_in_stops_with_its_own_exit_code() {
     let denied = device_login(&dir, &origin).await;
     assert_eq!(denied.code, 11, "{}", denied.err);
     assert_eq!(denied.out, "");
+    assert!(
+        denied
+            .err
+            .contains("Nothing was changed; run `kaeso login` again if you meant to allow it."),
+        "{}",
+        denied.err
+    );
     assert!(!dir.join("credentials.json").exists());
 }
 

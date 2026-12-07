@@ -132,6 +132,14 @@ impl List {
         if let Some(found) = self.instances.iter().find(|i| i.host() == lower) {
             return Ok(found);
         }
+        let on_host: Vec<&Instance> = self
+            .instances
+            .iter()
+            .filter(|i| i.url.host_str() == Some(lower.as_str()))
+            .collect();
+        if let [one] = on_host.as_slice() {
+            return Ok(one);
+        }
         Err(Failure::new(
             Code::NoInstance,
             tr!(
@@ -337,7 +345,10 @@ mod tests {
         );
         assert_eq!(list.find("kaeso.example.com").unwrap().name, "Acme");
         assert_eq!(list.find("localhost:8080").unwrap().name, "Local");
+        assert_eq!(list.find("localhost").unwrap().name, "Local");
         assert_eq!(list.find("nope").unwrap_err().code, Code::NoInstance);
+        list.instances.push(instance("Other", "localhost:9090"));
+        assert_eq!(list.find("localhost").unwrap_err().code, Code::NoInstance);
         list.instances.push(instance("ACME", "other.example.com"));
         assert!(
             list.find("acme")
