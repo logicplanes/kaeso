@@ -1,99 +1,22 @@
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
-use time::OffsetDateTime;
-use url::Url;
+pub use kaeso_instances::{Instance, List};
 use uuid::Uuid;
 
 use crate::address;
 use crate::error::{Code, Failure, Outcome};
-use crate::files;
 use crate::i18n::tr;
-use crate::paths::{INSTANCES_FILE, INSTANCES_LOCK};
 
-pub const VERSION: u32 = 1;
 pub const INSTANCE_VAR: &str = "KAESO_INSTANCE";
 const MAX_NAME: usize = 100;
 
-// Fields this version doesn't know stay as they are in `extra`, so a desktop app or a newer
-// kaeso can keep its own beside these without a writer of this version erasing them.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Instance {
-    pub id: Uuid,
-    pub name: String,
-    #[serde(with = "origin")]
-    pub url: Url,
-    #[serde(with = "time::serde::rfc3339")]
-    pub added_at: OffsetDateTime,
-    #[serde(default, with = "time::serde::rfc3339::option")]
-    pub last_opened_at: Option<OffsetDateTime>,
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
+pub trait Named {
+    fn find(&self, wanted: &str) -> Outcome<&Instance>;
 }
 
-// The file holds an instance's address as its origin, without a path or a final slash, which
-// is how the desktop apps write it too.
-mod origin {
-    use serde::{Deserialize, Deserializer, Serializer};
-    use url::Url;
-
-    pub(super) fn serialize<S: Serializer>(url: &Url, to: S) -> Result<S::Ok, S::Error> {
-        to.serialize_str(&crate::address::origin(url))
-    }
-
-    pub(super) fn deserialize<'de, D: Deserializer<'de>>(from: D) -> Result<Url, D::Error> {
-        let raw = String::deserialize(from)?;
-        crate::address::normalize(&raw).map_err(|e| serde::de::Error::custom(e.message))
-    }
-}
-
-impl Instance {
-    pub fn origin(&self) -> String {
-        address::origin(&self.url)
-    }
-
-    pub fn host(&self) -> String {
-        address::label(&self.url)
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct List {
-    pub version: u32,
-    #[serde(default)]
-    pub current: Option<Uuid>,
-    #[serde(default)]
-    pub instances: Vec<Instance>,
-    #[serde(flatten)]
-    pub extra: Map<String, Value>,
-}
-
-impl Default for List {
-    fn default() -> List {
-        List {
-            version: VERSION,
-            current: None,
-            instances: Vec::new(),
-            extra: Map::new(),
-        }
-    }
-}
-
-impl List {
-    pub fn current(&self) -> Option<&Instance> {
-        self.current
-            .and_then(|id| self.instances.iter().find(|i| i.id == id))
-    }
-
-    pub fn of_origin(&self, url: &Url) -> Option<&Instance> {
-        self.instances
-            .iter()
-            .find(|i| i.url.origin() == url.origin())
-    }
-
+impl Named for List {
     // An instance is named by its id, its name or its address; names compare without case.
-    pub fn find(&self, wanted: &str) -> Outcome<&Instance> {
+    fn find(&self, wanted: &str) -> Outcome<&Instance> {
         let wanted = wanted.trim();
         if let Ok(id) = wanted.parse::<Uuid>()
             && let Some(found) = self.instances.iter().find(|i| i.id == id)
@@ -175,79 +98,85 @@ pub fn valid_name(raw: &str) -> Outcome<String> {
 }
 
 #[derive(Clone, Debug)]
-pub struct Store {
-    dir: PathBuf,
-}
+pub struct Store(kaeso_instances::Store);
 
 impl Store {
     pub fn at(dir: PathBuf) -> Store {
-        Store { dir }
+        Store(kaeso_instances::Store::at(dir))
     }
 
     pub fn path(&self) -> PathBuf {
-        self.dir.join(INSTANCES_FILE)
+        self.0.path()
     }
 
     pub fn load(&self) -> Outcome<List> {
-        let path = self.path();
-        match files::read(&path)? {
-            Some(bytes) => parse(&path, &bytes),
-            None => Ok(List::default()),
-        }
+        Ok(self.0.load()?)
     }
 
     pub fn change<T>(&self, change: impl FnOnce(&mut List) -> Outcome<T>) -> Outcome<T> {
-        let _lock = files::lock(&self.dir, INSTANCES_LOCK)?;
-        let mut list = self.load()?;
-        let before = list.clone();
-        let result = change(&mut list)?;
-        if list != before {
-            let mut content =
-                serde_json::to_vec_pretty(&list).map_err(|e| Failure::failed(e.to_string()))?;
-            content.push(b'\n');
-            files::replace(&self.path(), &content)?;
-        }
-        Ok(result)
+        self.0.change(change)
     }
 }
 
-fn parse(path: &Path, bytes: &[u8]) -> Outcome<List> {
-    let shown = path.display();
-    let version = serde_json::from_slice::<Value>(bytes)
-        .ok()
-        .and_then(|v| v.get("version").and_then(Value::as_u64));
-    if version.is_some_and(|v| v > u64::from(VERSION)) {
-        return Err(Failure::failed(tr!(
-            "A newer Kaeso wrote your instance list ({shown}); this kaeso can't read it.",
-            "Ein neueres Kaeso hat Ihre Instanzliste geschrieben ({shown}); dieses kaeso kann sie nicht lesen.",
-            "您的实例列表（{shown}）由较新的 Kaeso 写入，此 kaeso 无法读取。"
-        ))
-        .hint(tr!(
-            "Update kaeso to the newest version.",
-            "Aktualisieren Sie kaeso auf die neueste Version.",
-            "请将 kaeso 更新到最新版本。"
-        )));
+impl From<kaeso_instances::Error> for Failure {
+    fn from(e: kaeso_instances::Error) -> Failure {
+        use kaeso_instances::Error;
+        match e {
+            Error::File { path, source } => Failure::file(&path, &source),
+            Error::Busy { path } => busy(&path),
+            Error::Newer { path } => newer(&path),
+            Error::Broken { path } => broken(&path),
+        }
     }
-    serde_json::from_slice::<List>(bytes)
-        .ok()
-        .filter(|list| list.version == VERSION)
-        .ok_or_else(|| {
-            Failure::failed(tr!(
-                "Your instance list ({shown}) can't be read; kaeso left it as it is.",
-                "Ihre Instanzliste ({shown}) ist nicht lesbar; kaeso hat sie unverändert gelassen.",
-                "无法读取您的实例列表（{shown}）；kaeso 未改动它。"
-            ))
-            .hint(tr!(
-                "Repair the file, or move it away to start with an empty list.",
-                "Reparieren Sie die Datei oder verschieben Sie sie, um mit einer leeren Liste zu beginnen.",
-                "请修复该文件，或将其移走以从空列表开始。"
-            ))
-        })
+}
+
+fn busy(path: &Path) -> Failure {
+    let path = path.display();
+    Failure::failed(tr!(
+        "Another program has held {path} for more than ten seconds.",
+        "Ein anderes Programm hält {path} seit über zehn Sekunden.",
+        "另一个程序占用 {path} 已超过十秒。"
+    ))
+    .hint(tr!(
+        "Close other kaeso commands and Kaeso apps that hang, then try again.",
+        "Beenden Sie hängende kaeso-Befehle und Kaeso-Apps und versuchen Sie es erneut.",
+        "请关闭卡住的 kaeso 命令和 Kaeso 应用，然后重试。"
+    ))
+}
+
+fn newer(path: &Path) -> Failure {
+    let shown = path.display();
+    Failure::failed(tr!(
+    "A newer Kaeso wrote your instance list ({shown}); this kaeso can't read it.",
+    "Ein neueres Kaeso hat Ihre Instanzliste geschrieben ({shown}); dieses kaeso kann sie nicht lesen.",
+    "您的实例列表（{shown}）由较新的 Kaeso 写入，此 kaeso 无法读取。"
+))
+.hint(tr!(
+    "Update kaeso to the newest version.",
+    "Aktualisieren Sie kaeso auf die neueste Version.",
+    "请将 kaeso 更新到最新版本。"
+))
+}
+
+fn broken(path: &Path) -> Failure {
+    let shown = path.display();
+    Failure::failed(tr!(
+        "Your instance list ({shown}) can't be read; kaeso left it as it is.",
+        "Ihre Instanzliste ({shown}) ist nicht lesbar; kaeso hat sie unverändert gelassen.",
+        "无法读取您的实例列表（{shown}）；kaeso 未改动它。"
+    ))
+    .hint(tr!(
+        "Repair the file, or move it away to start with an empty list.",
+        "Reparieren Sie die Datei oder verschieben Sie sie, um mit einer leeren Liste zu beginnen.",
+        "请修复该文件，或将其移走以从空列表开始。"
+    ))
 }
 
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
+    use serde_json::{Map, Value};
+
     use super::*;
 
     fn store(name: &str) -> Store {
@@ -312,7 +241,7 @@ mod tests {
     #[test]
     fn fields_of_other_writers_survive_a_change() {
         let store = store("extra");
-        std::fs::create_dir_all(&store.dir).unwrap();
+        std::fs::create_dir_all(store.0.dir()).unwrap();
         std::fs::write(
             store.path(),
             r#"{"version":1,"current":null,"app":{"zoom":1.1},"instances":[{"id":"0193a1c2-0000-7000-8000-000000000001","name":"Acme","url":"https://kaeso.example.com","added_at":"2026-12-07T10:00:00+01:00","zoom":1.25}]}"#,
@@ -338,7 +267,7 @@ mod tests {
             (r#"{"instances":[]}"#, "can't be read"),
         ] {
             let store = store("refused");
-            std::fs::create_dir_all(&store.dir).unwrap();
+            std::fs::create_dir_all(store.0.dir()).unwrap();
             std::fs::write(store.path(), content).unwrap();
             let e = store.change(|list| {
                 list.instances.clear();

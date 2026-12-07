@@ -12,7 +12,7 @@ use crate::i18n::tr;
 use crate::paths::{CREDENTIALS_FILE, CREDENTIALS_LOCK};
 
 pub const STORE_VAR: &str = "KAESO_CREDENTIAL_STORE";
-pub const KEYRING_SERVICE: &str = "app.kaeso.cli";
+pub use kaeso_instances::sign_in::KEYRING_SERVICE;
 const FILE_VERSION: u32 = 1;
 
 #[derive(Clone, Debug)]

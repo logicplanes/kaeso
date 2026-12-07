@@ -144,9 +144,11 @@ jobs:
               - apps/showcase/**
             desktop:
               - apps/desktop/**
-            # The app's page is built with the UI library, and its packages are named by scripts/desktop-update.mjs.
+            # The app's page is built with the UI library, its instance list is the kaeso-instances crate, and its packages are named by scripts/desktop-update.mjs.
             desktop-windows-linux:
               - apps/desktop-windows-linux/**
+              - crates/kaeso-instances/**
+              - Cargo.toml
               - packages/**
               - package.json
               - pnpm-lock.yaml
@@ -368,7 +370,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - run: cargo test -p kaeso-cli
+      - run: cargo test -p kaeso-cli -p kaeso-instances
 
   msrv:
     name: Minimum Rust version (${{ matrix.crate }})

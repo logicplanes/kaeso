@@ -49,13 +49,13 @@ Die Version des Formats, derzeit `1`. `kaeso` lehnt eine Datei mit höherer Vers
 
 UUID oder `null`
 
-Die `id` der Instanz, gegen die Befehle laufen.
+Die `id` der Instanz, gegen die Befehle von `kaeso` laufen. Eine Instanz in einer App zu öffnen ändert sie nicht.
 
 #### `instances`
 
 Array
 
-Ihre Instanzen in der Reihenfolge, in der sie hinzugefügt wurden.
+Ihre Instanzen in Ihrer Reihenfolge: Neue kommen ans Ende, und die App kann sie verschieben.
 
 #### `id`
 
@@ -85,9 +85,15 @@ Wann die Instanz hinzugefügt wurde.
 
 RFC-3339-Zeit in UTC, oder `null`
 
-Wann Sie sich zuletzt bei der Instanz angemeldet oder sie zur aktuellen gemacht haben.
+Wann Sie sich zuletzt bei der Instanz angemeldet, sie zur aktuellen gemacht oder sie in der App geöffnet haben. Die App startet mit der neuesten.
 
 Ein Programm behält beim Schreiben der Datei jedes Feld, das es nicht kennt, im Objekt und in jeder Instanz. So kann eine App eigene Felder neben diesen führen.
+
+## Die Liste in der Kaeso-App
+
+Die [Kaeso-App für Windows und Linux](../console/desktop-app-windows-linux.md#instanzen-mit-kaeso-teilen) liest und schreibt dieselbe Datei und sucht zweimal pro Sekunde nach Änderungen. Sie legt die Cookies und den Speicher jeder Instanz in einem Ordner ab, der nach der `id` benannt ist.
+
+`kaeso instance remove` nimmt eine Instanz von der Liste, und die App löscht dann diesen Ordner: sofort, wenn sie läuft, sonst beim nächsten Start. Eine Instanz in der App zu entfernen löscht die hier für sie gespeicherte Anmeldung aus dem Anmeldedatenspeicher und aus `credentials.json`, ohne sie bei der Instanz zu beenden.
 
 ## Die Datei schreiben
 

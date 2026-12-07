@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
-use crate::instances::write;
+use kaeso_instances::files;
 
 pub const ZOOM_STEPS: [f64; 9] = [0.5, 0.67, 0.8, 0.9, 1.0, 1.1, 1.25, 1.5, 2.0];
 
@@ -111,10 +111,17 @@ impl Settings {
         }
     }
 
+    pub fn renumber(&mut self, from: Uuid, to: Uuid) {
+        if let Some(zoom) = self.stored.zoom.remove(&from) {
+            self.stored.zoom.entry(to).or_insert(zoom);
+            self.save();
+        }
+    }
+
     // The window's size and a page's zoom are a convenience: when the disk refuses, the app carries on with what it has.
     fn save(&self) {
         if let Ok(bytes) = serde_json::to_vec_pretty(&self.stored) {
-            let _ = write(&self.path, &bytes);
+            let _ = files::replace(&self.path, &bytes);
         }
     }
 }

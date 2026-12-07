@@ -1,5 +1,20 @@
 import { useEffect, useRef, useState } from "react";
-import { AlertDialog, AuthLayout, Badge, Button, Dialog, DialogScope, Input, List, Menu, Text, icons, toast, type ListItemData } from "@logicplanes/kaeso-ui";
+import {
+  AlertDialog,
+  AuthLayout,
+  Badge,
+  Banner,
+  Button,
+  Dialog,
+  DialogScope,
+  Input,
+  List,
+  Menu,
+  Text,
+  icons,
+  toast,
+  type ListItemData,
+} from "@logicplanes/kaeso-ui";
 import type { TextKey, Translate } from "./text";
 import type { AddressCheck, Instance, Problem, Shell, Snapshot } from "./types";
 
@@ -17,7 +32,7 @@ function matches(instance: Instance, query: string): boolean {
 }
 
 export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; snapshot: Snapshot }) {
-  const { instances, current } = snapshot;
+  const { instances, current, trouble, list } = snapshot;
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<Notice>();
@@ -43,6 +58,10 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
   }, [canClose, shell]);
 
   const failed = () => toast.error(t("selector.saveFailed"));
+  const rename = (instance: Instance, name: string) =>
+    shell
+      .renameInstance(instance.id, name)
+      .catch((reason: unknown) => toast.error(reason === "taken" ? t("selector.nameTaken", { name }) : t("selector.saveFailed")));
 
   const add = async (address: string, anyway = false) => {
     setBusy(true);
@@ -122,6 +141,11 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
         ) : undefined
       }
     >
+      {trouble !== null && (
+        <Banner className="mb-16" tone="warning" title={t(`list.${trouble}.title`)}>
+          {t(`list.${trouble}.hint`, { path: list })}
+        </Banner>
+      )}
       <form
         className="flex flex-col gap-16"
         noValidate
@@ -195,9 +219,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
         />
       )}
       <DialogScope open={renaming !== undefined}>
-        {renaming && (
-          <Rename t={t} instance={renaming} onClose={() => setRenaming(undefined)} onRename={(name) => shell.renameInstance(renaming.id, name).catch(failed)} />
-        )}
+        {renaming && <Rename t={t} instance={renaming} onClose={() => setRenaming(undefined)} onRename={(name) => rename(renaming, name)} />}
       </DialogScope>
       <AlertDialog
         open={removing !== undefined}

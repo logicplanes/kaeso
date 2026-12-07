@@ -6,7 +6,16 @@ export const lab: Instance = { id: "b", name: "Lab", address: "lab.example.com:8
 export const home: Instance = { id: "c", name: "Home", address: "localhost:8080" };
 
 export function snapshotOf(overrides: Partial<Snapshot> = {}): Snapshot {
-  return { locale: "en", platform: "linux", front: { kind: "selector" }, current: null, instances: [], ...overrides };
+  return {
+    locale: "en",
+    platform: "linux",
+    front: { kind: "selector" },
+    current: null,
+    instances: [],
+    trouble: null,
+    list: "/home/owner/.config/kaeso/instances.json",
+    ...overrides,
+  };
 }
 
 export function fakeShell(overrides: Partial<Shell> = {}) {
