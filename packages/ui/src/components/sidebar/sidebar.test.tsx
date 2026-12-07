@@ -24,7 +24,7 @@ describe("Sidebar", () => {
     );
     expect(screen.getByTestId("footer")).toHaveClass("mb-8", "min-h-52", "sidebar-foot");
   });
-  it("draws a line above the foot only while the list scrolls under it", () => {
+  it("draws a line above the foot only while the list scrolls under it, with as much room above the account as the top leaves", () => {
     render(
       <Sidebar.Provider>
         <Sidebar aria-label="Console">
@@ -34,16 +34,124 @@ describe("Sidebar", () => {
       </Sidebar.Provider>,
     );
     const content = screen.getByTestId("content");
-    const root = screen.getByRole("navigation", { name: "Console" });
-    expect(screen.getByTestId("footer")).toHaveClass("group-data-scrolled-under/sidebar:hairline-t-strong");
-    expect(root).not.toHaveAttribute("data-scrolled-under");
+    const footer = screen.getByTestId("footer");
+    expect(footer).toHaveClass("data-rows-under:hairline-t-strong", "py-8");
+    expect(footer).not.toHaveAttribute("data-rows-under");
     Object.defineProperty(content, "scrollHeight", { configurable: true, value: 900 });
     Object.defineProperty(content, "clientHeight", { configurable: true, value: 600 });
     fireEvent.scroll(content);
-    expect(root).toHaveAttribute("data-scrolled-under");
+    expect(footer).toHaveAttribute("data-rows-under");
     content.scrollTop = 300;
     fireEvent.scroll(content);
-    expect(root).not.toHaveAttribute("data-scrolled-under");
+    expect(footer).not.toHaveAttribute("data-rows-under");
+  });
+  it("draws the line under the top at the foot of the search, not under the switcher above it", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Console">
+          <Sidebar.Brand
+            lead={
+              <Sidebar.Switcher avatar={null} label="Northwind Labs">
+                {null}
+              </Sidebar.Switcher>
+            }
+          >
+            <Sidebar.CollapseToggle />
+          </Sidebar.Brand>
+          <Sidebar.Search label="Search" shortcut={["mod", "k"]} />
+          <Sidebar.Content data-testid="content" />
+          <Sidebar.Footer />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const head = screen.getByRole("button", { name: "Northwind Labs" }).closest("nav > *")!;
+    const top = screen.getByRole("button", { name: "Search" }).parentElement!;
+    const content = screen.getByTestId("content");
+    expect(top.nextElementSibling).toBe(content);
+    expect(top).toHaveClass("pb-8", "data-rows-under:hairline-b-strong");
+    expect(top).not.toHaveAttribute("data-rows-under");
+    content.scrollTop = 120;
+    fireEvent.scroll(content);
+    expect(top).toHaveAttribute("data-rows-under");
+    expect(head).not.toHaveAttribute("data-rows-under");
+    content.scrollTop = 0;
+    fireEvent.scroll(content);
+    expect(top).not.toHaveAttribute("data-rows-under");
+  });
+  it("draws it under the filter in the settings, and under the head when nothing stands between it and the list", () => {
+    const page = (filter: boolean) => (
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Settings">
+          <Sidebar.Brand lead={<Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>} />
+          {filter && <Sidebar.Filter label="Search settings" value="" onChange={() => undefined} />}
+          <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = 80))} />
+        </Sidebar>
+      </Sidebar.Provider>
+    );
+    const { rerender } = render(page(true));
+    const head = screen.getByRole("link", { name: "Back to app" }).closest("nav > *")!;
+    const filter = screen.getByRole("searchbox", { name: "Search settings" }).closest("nav > *")!;
+    fireEvent.scroll(screen.getByTestId("content"));
+    expect(filter).toHaveAttribute("data-rows-under");
+    expect(head).not.toHaveAttribute("data-rows-under");
+    rerender(page(false));
+    fireEvent.scroll(screen.getByTestId("content"));
+    expect(head).toHaveAttribute("data-rows-under");
+    expect(head).toHaveClass("data-rows-under:hairline-b-strong");
+  });
+  it("draws it under the search in the rail too", () => {
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar aria-label="Console">
+          <Sidebar.Brand>
+            <Sidebar.RailToggle />
+          </Sidebar.Brand>
+          <Sidebar.Search label="Search" shortcut={["mod", "k"]} />
+          <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = 80))} />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    fireEvent.scroll(screen.getByTestId("content"));
+    const top = screen.getByRole("button", { name: "Search" }).closest("nav > *")!;
+    expect(top).toHaveAttribute("data-rows-under");
+    expect(top).toHaveClass("pb-8", "data-rows-under:hairline-b-strong");
+    expect(screen.getByRole("button", { name: "Icons only" }).closest("nav > *")).not.toHaveAttribute("data-rows-under");
+  });
+  it("draws its lines as shadows inside the band, so a row never moves when one appears", () => {
+    const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+    for (const edge of ["hairline-b-strong", "hairline-t-strong"]) {
+      const rule = css.slice(css.indexOf(`@utility ${edge} {`), css.indexOf("}", css.indexOf(`@utility ${edge} {`)));
+      expect(rule).toMatch(/box-shadow: inset 0 -?1px 0 var\(--k-line\);/);
+      expect(rule).not.toMatch(/border|margin|padding|height/);
+    }
+  });
+  it("takes its lines away when it leaves", () => {
+    const { rerender } = render(
+      <Sidebar.Provider>
+        <Sidebar aria-label="Console">
+          <Sidebar.Search label="Search" />
+          <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = 80))} />
+          <Sidebar.Footer data-testid="footer" />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const content = screen.getByTestId("content");
+    Object.defineProperty(content, "scrollHeight", { configurable: true, value: 900 });
+    Object.defineProperty(content, "clientHeight", { configurable: true, value: 600 });
+    fireEvent.scroll(content);
+    const top = screen.getByRole("button", { name: "Search" }).parentElement!;
+    expect(top).toHaveAttribute("data-rows-under");
+    expect(screen.getByTestId("footer")).toHaveAttribute("data-rows-under");
+    rerender(
+      <Sidebar.Provider>
+        <Sidebar aria-label="Console">
+          <Sidebar.Search label="Search" />
+          <Sidebar.Footer data-testid="footer" />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Search" }).parentElement).not.toHaveAttribute("data-rows-under");
+    expect(screen.getByTestId("footer")).not.toHaveAttribute("data-rows-under");
   });
   it("drops the lines once a long list gives way to a short one, without waiting for a scroll", async () => {
     const rows = (count: number) => Array.from({ length: count }, (_, i) => <Sidebar.Group key={`${count}-${i}`}>{null}</Sidebar.Group>);
@@ -54,25 +162,27 @@ describe("Sidebar", () => {
     const page = (count: number, top = 0) => (
       <Sidebar.Provider>
         <Sidebar aria-label="Console">
+          <Sidebar.Header data-testid="head" />
           <Sidebar.Content data-testid="content" ref={(el) => void (el && (el.scrollTop = top))}>
             {rows(count)}
           </Sidebar.Content>
-          <Sidebar.Footer />
+          <Sidebar.Footer data-testid="footer" />
         </Sidebar>
       </Sidebar.Provider>
     );
     try {
       const { rerender } = render(page(3));
-      const root = screen.getByRole("navigation", { name: "Console" });
-      expect(root).toHaveAttribute("data-scrolled-under");
+      const head = screen.getByTestId("head");
+      const footer = screen.getByTestId("footer");
+      expect(footer).toHaveAttribute("data-rows-under");
       rerender(page(3, 200));
       fireEvent.scroll(screen.getByTestId("content"));
-      expect(root).toHaveAttribute("data-scrolled-over");
+      expect(head).toHaveAttribute("data-rows-under");
       rerender(page(1, 0));
-      await waitFor(() => expect(root).not.toHaveAttribute("data-scrolled-under"));
-      expect(root).not.toHaveAttribute("data-scrolled-over");
+      await waitFor(() => expect(footer).not.toHaveAttribute("data-rows-under"));
+      expect(head).not.toHaveAttribute("data-rows-under");
       rerender(page(4));
-      await waitFor(() => expect(root).toHaveAttribute("data-scrolled-under"));
+      await waitFor(() => expect(footer).toHaveAttribute("data-rows-under"));
     } finally {
       height.mockRestore();
       visible.mockRestore();
