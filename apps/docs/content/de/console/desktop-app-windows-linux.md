@@ -119,7 +119,7 @@ Die App nimmt Updates nur von den stabilen Releases von Kaeso auf GitHub an, und
 
 ## Tastenkürzel
 
-Die eigenen Tastenkürzel der Konsole, etwa Strg+K, funktionieren auch in der App ([In der Konsole zurechtfinden](index.md#in-der-konsole-zurechtfinden)). Unter Windows öffnen Alt und der unterstrichene Buchstabe eines Menüs dieses Menü.
+Die eigenen Tastenkürzel der Konsole, etwa Strg+K, funktionieren auch in der App ([In der Konsole zurechtfinden](index.md#in-der-konsole-zurechtfinden)). Unter Windows öffnen Alt und der unterstrichene Buchstabe eines Menüs dieses Menü. Unter Windows zoomen Plus und Minus dort, wo Ihre Tastaturbelegung sie hat: Auf einer deutschen Tastatur vergrößert Strg++, auf einer französischen verkleinern Strg und die Taste, die ein Minus schreibt, und Strg+Umschalt+6 öffnet die sechste Instanz. Eine Taste, die auf Ihrer Belegung mit AltGr einen Buchstaben schreibt, etwa O auf einer polnischen Tastatur, schreibt diesen Buchstaben und löst kein Tastenkürzel aus.
 
 ### Instanzen
 
