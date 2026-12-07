@@ -108,8 +108,9 @@ impl InstanceStore {
     }
 
     pub fn remove(&mut self, id: Uuid) -> io::Result<()> {
+        let before = self.instances.clone();
         self.instances.retain(|instance| instance.id != id);
-        self.save()
+        self.save().inspect_err(|_| self.instances = before)
     }
 
     pub fn reorder(&mut self, id: Uuid, to: usize) -> io::Result<()> {
@@ -205,6 +206,21 @@ mod tests {
             .iter()
             .map(|instance| instance.name.as_str())
             .collect()
+    }
+
+    #[test]
+    fn an_instance_whose_removal_can_not_be_saved_stays() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("instances.json");
+        let mut store = InstanceStore::open(path.clone());
+        let first = store.add(url("kaeso.example.com"), None, at(0)).unwrap();
+        let second = store.add(url("localhost:3000"), None, at(1)).unwrap();
+        fs::create_dir(path.with_extension("partial")).unwrap();
+        assert!(store.remove(first).is_err());
+        assert!(store.get(first).is_some());
+        fs::remove_dir(path.with_extension("partial")).unwrap();
+        store.opened(second, at(2)).unwrap();
+        assert!(InstanceStore::open(path).get(first).is_some());
     }
 
     #[test]
