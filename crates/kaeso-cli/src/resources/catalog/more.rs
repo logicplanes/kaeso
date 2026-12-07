@@ -14,8 +14,8 @@ const WEBHOOK: Noun = Noun {
     many: ["webhooks", "Webhooks", "Webhook"],
 };
 const GUARDRAIL: Noun = Noun {
-    a: ["a guardrail", "ein Guardrail", "护栏"],
-    many: ["guardrails", "Guardrails", "护栏"],
+    a: ["a guardrail", "ein Guardrail", "防护规则"],
+    many: ["guardrails", "Guardrails", "防护规则"],
 };
 const SERVER: Noun = Noun {
     a: ["an MCP server", "einen MCP-Server", "MCP 服务器"],
@@ -327,7 +327,7 @@ pub fn guardrail() -> Group {
         t(
             "Work with guardrails",
             "Mit Guardrails arbeiten",
-            "管理护栏",
+            "管理防护规则",
         ),
     )
     .alias("guardrails")
@@ -343,7 +343,7 @@ pub fn guardrail() -> Group {
             "create",
             Method::POST,
             "orgs/{org}/guardrails",
-            t("Create a guardrail", "Ein Guardrail anlegen", "创建护栏"),
+            t("Create a guardrail", "Ein Guardrail anlegen", "创建防护规则"),
             secret_view("/secret", "/guardrail", guardrail_fields()),
         )
         .done(t("Created.", "Angelegt.", "已创建。")),
@@ -361,7 +361,7 @@ pub fn guardrail() -> Group {
             t(
                 "Give a guardrail a new signing secret",
                 "Einem Guardrail ein neues Signaturgeheimnis geben",
-                "为护栏生成新的签名密钥",
+                "为防护规则生成新的签名密钥",
             ),
             secret_view("/secret", "/guardrail", guardrail_fields()),
         )
@@ -796,7 +796,7 @@ fn source_options() -> Vec<Param> {
         text(
             "service-account",
             "service_account_id",
-            t("ACCOUNT", "KONTO", "账号"),
+            t("ACCOUNT", "KONTO", "账户"),
             t(
                 "The service account its requests count for",
                 "Das Dienstkonto, dem seine Anfragen zugerechnet werden",
@@ -1020,7 +1020,7 @@ fn security_fields() -> Vec<Col> {
             t(
                 "TWO-FACTOR REQUIRED",
                 "ZWEI FAKTOREN PFLICHT",
-                "强制两步验证",
+                "强制双重验证",
             ),
             "/require_2fa",
         ),
@@ -1091,8 +1091,8 @@ pub fn security() -> Group {
         "orgs/{org}/security/require-2fa",
         t(
             "Say whether every member needs two-factor sign-in",
-            "Festlegen, ob jedes Mitglied die Zwei-Faktor-Anmeldung braucht",
-            "设置是否要求所有成员使用两步验证",
+            "Festlegen, ob jedes Mitglied die Zwei-Faktor-Authentifizierung braucht",
+            "设置是否要求所有成员使用双重验证",
         ),
     ))
     .cmd(
@@ -1130,7 +1130,7 @@ fn scim_fields() -> Vec<Col> {
         col(t("ON", "AN", "启用"), "/enabled"),
         col(t("ADDRESS", "ADRESSE", "地址"), "/base_url"),
         col(
-            t("TOKEN ENDS IN", "TOKEN ENDET AUF", "令牌末四位"),
+            t("TOKEN ENDS IN", "TOKEN ENDET AUF", "Token 末四位"),
             "/last4",
         ),
         col(

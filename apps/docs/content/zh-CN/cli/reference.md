@@ -86,17 +86,272 @@ kaeso instance list --json
 
 ## 资源
 
-#### `kaeso org list`
+管理实例内容的命令对每种资源的写法都相同：`kaeso <资源> <动词>`。大多数资源也接受复数形式，例如 `kaeso keys list`。`kaeso <资源> <动词> --help` 列出一个命令的全部选项。
 
-别名：`ls`
+```bash
+kaeso key list --project "Checkout assistant"
+kaeso key create deploy --expires-in-days 90
+```
 
-列出此登录可见的组织，以及您在其中的角色。
+### 各命令的共同之处
 
-#### `kaeso project list`
+#### `list`, `show`, `create`, `update`, `delete`
 
-别名：`ls` · 选项：`--org`、`--archived`、`--limit`
+别名：`ls` 对应 `list`，`get` 对应 `show`，`rm` 对应 `delete`
 
-列出某个组织的项目。`--org` 接受组织的名称或 ID，仅当您属于多个组织时才需要。`--archived` 包含已归档的项目，`--limit` 在达到该数量后停止。
+只要实例提供，每种资源都使用这些动词。只能归档而不能删除的资源使用 `archive`。`show`、`update` 和 `delete` 接受名称或 ID；两个资源同名时，命令会要求提供 ID。
+
+#### `--org`, `--project`
+
+文本 · 默认：您唯一的组织及其唯一的项目
+
+命令所操作的组织和项目，可用名称或 ID。仅当您属于多个组织时才需要 `--org`，仅当组织有多个项目时才需要 `--project`。
+
+#### `--limit`, `--after`
+
+用于列表 · 默认：全部
+
+`--limit` 让列表在达到该行数后停止。还有剩余时，命令会输出可传给 `--after` 的游标；使用 `--json` 时它是 `next_cursor`。
+
+#### `--yes`, `-y`
+
+开关
+
+跳过命令在删除、归档或替换密文之前的确认。没有终端或使用 `--json` 时，命令从不询问；未传入 `--yes` 时以退出码 `2` 失败。
+
+#### `--body`
+
+JSON 文本、`@文件`，或用 `-` 表示标准输入
+
+以 JSON 给出资源，用于字段多于选项的资源：自定义服务商、防护规则、MCP 服务器、提示词版本和评估。字段与 [Platform API](../api/platform-api.md) 的相同。同时传入的选项优先于请求体中的同名字段。
+
+#### `--output`, `-o`
+
+路径 · 用于 `export`
+
+将导出内容写入文件，而不是标准输出。
+
+### 密文
+
+创建或替换密文的命令只输出它一次：`key create`、`key rotate`、`platform-key create`、`platform-key rotate`、`source create`、`source rotate`、`guardrail secret`、`webhook create`、`webhook secret` 和 `shared-link create`。使用 `--json` 时，密文是结果中的一个字段。其他命令都不会再次显示它，命令也从不把它写入文件或日志。
+
+`provider-key create` 和 `provider-key replace` 从 `--secret-file` 读取服务商的密钥，可以是文件，或用 `-` 表示标准输入。这样密钥就不会出现在 shell 的历史记录中。
+
+### 组织和项目
+
+#### `kaeso org`
+
+动词：`list`、`show`、`create`、`update`、`delete`、`restore`、`leave`
+
+您所属的组织。`update` 设置 `--name`、`--currency` 和 `--limits-time-zone`。`delete` 安排删除组织，`restore` 在宽限期内撤销删除。
+
+#### `kaeso project`
+
+动词：`list`、`show`、`create`、`update`、`archive`
+
+组织的项目。`list --archived` 包含已归档的项目。`update` 设置 `--name` 和 `--retries`。
+
+### 人员和访问
+
+#### `kaeso member`
+
+动词：`list`、`show`、`add`、`update`、`remove`
+
+组织的成员，加上 `--project` 则是项目的成员。`add` 把组织的成员加入项目。`--role`、`--add-right` 和 `--remove-right` 决定成员可以做什么。
+
+#### `kaeso invite`
+
+动词：`list`、`show`、`create`、`resend`、`delete`
+
+加入组织的邀请。`create` 接受电子邮件地址和 `--role`。
+
+#### `kaeso role`
+
+动词：`list`、`show`、`create`、`update`、`delete`
+
+内置角色和自定义角色。`create` 接受 `--scope`（`org` 或 `project`）和角色的 `--rights`。
+
+#### `kaeso key`
+
+动词：`list`、`show`、`create`、`rename`、`rotate`、`networks`、`enable`、`disable`、`archive`
+
+项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥。`create --service-account` 让密钥归属于服务账号。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
+
+#### `kaeso service-account`
+
+动词：`list`、`show`、`create`、`update`、`archive`
+
+项目的服务账号。`archive` 同时归档该账号的密钥。
+
+#### `kaeso platform-key`
+
+动词：`list`、`show`、`create`、`rotate`、`enable`、`disable`、`archive`
+
+组织用于 Platform API 的平台密钥。
+
+### 服务商和模型
+
+#### `kaeso provider`
+
+动词：`list`、`custom list`、`custom show`、`custom create`、`custom update`、`custom delete`
+
+Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`create` 和 `update` 以 `--body` 接受它们。
+
+#### `kaeso provider-key`
+
+动词：`list`、`show`、`create`、`update`、`replace`、`check`、`default`、`assign`、`delete`
+
+组织保存的服务商密钥。`check` 向服务商询问密钥是否可用，`default` 把它设为该服务商的默认密钥，`assign` 指定使用它的项目。
+
+#### `kaeso model`
+
+动词：`list`、`show`、`add`、`update`、`search`、`check`、`delete`
+
+项目的模型目录。`search` 查找项目可以添加的模型，`add` 用 `--provider` 添加一个。`check` 向服务商询问它们仍然提供哪些模型。
+
+#### `kaeso alias`
+
+动词：`list`、`show`、`create`、`update`、`delete`
+
+项目的别名。`--model` 把每个请求发往一个模型；`--route` 以 JSON 接受完整的[别名路由](../concepts/alias-routes.md)。
+
+#### `kaeso limit`
+
+动词：`list`、`show`、`create`、`update`、`delete`
+
+组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。
+
+### 用量和日志
+
+#### `kaeso usage`
+
+动词：`show`、`timeline`
+
+组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，`--by` 设置分组方式。费用带有货币。
+
+#### `kaeso request`
+
+动词：`list`、`show`、`follow`、`export`、`errors`
+
+项目记录的请求。`list`、`follow` 和 `export` 使用相同的筛选条件，例如 `--status`、`--failed`、`--model`、`--key` 和 `--min-cost`。`follow` 在每个请求开始和结束时输出它，直到您按下 Ctrl+C；使用 `--json` 时每行输出一个 JSON 事件。`export` 写出 NDJSON，`errors` 按原因汇总失败的请求。
+
+#### `kaeso audit`
+
+动词：`list`、`show`、`export`
+
+组织的审计事件，加上 `--project` 则是项目的。`--actor`、`--action`、`--target`、`--from` 和 `--to` 用于筛选。`export` 写出 NDJSON。
+
+### 项目的其他资源
+
+#### `kaeso prompt`
+
+动词：`list`、`show`、`create`、`update`、`archive`、`versions`、`publish`
+
+项目的提示词库。`publish` 添加一个以 `--body` 给出的版本。
+
+#### `kaeso dataset`
+
+动词：`list`、`show`、`create`、`update`、`archive`、`items`、`export`
+
+项目的数据集。`export` 写出 JSON Lines，每行一个条目。
+
+#### `kaeso eval`
+
+动词：`list`、`show`、`start`、`cancel`、`export`
+
+项目的评估。`start` 以 `--body` 接受评估，`export` 把结果写成 CSV。
+
+#### `kaeso source`
+
+动词：`list`、`show`、`create`、`update`、`rotate`、`archive`
+
+项目的来源，用于接收其他工具发来的请求。`create` 接受 `--kind`。
+
+### 组织的其他资源
+
+#### `kaeso guardrail`
+
+动词：`list`、`show`、`create`、`update`、`secret`、`delete`
+
+组织的防护规则，以 `--body` 给出。`secret` 为防护规则生成新的签名密文。
+
+#### `kaeso mcp-server`
+
+动词：`list`、`show`、`create`、`update`、`refresh`、`tools`、`delete`
+
+组织的 MCP 服务器，以 `--body` 给出。`refresh` 重新读取服务器的工具，`tools` 列出这些工具。
+
+#### `kaeso webhook`
+
+动词：`list`、`show`、`create`、`update`、`test`、`secret`、`deliveries`、`delete`
+
+组织的 Webhook。`create` 接受 `--url` 和 `--events`。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
+
+#### `kaeso shared-link`
+
+动词：`list`、`create`、`delete`
+
+向组织外的人共享用量的链接。`create` 接受 `--kind`，并只输出链接一次。
+
+#### `kaeso security`
+
+动词：`show`、`require-2fa`、`key-lifetime`
+
+组织的安全设置。`require-2fa` 接受 `true` 或 `false`，`key-lifetime` 接受新 API 密钥最长的有效天数。
+
+#### `kaeso scim`
+
+动词：`show`
+
+SCIM 配置的状态。
+
+### 实例
+
+这些命令需要实例管理员，并且其登录已获得实例的权限。
+
+#### `kaeso admin system`
+
+显示实例的版本及其各部分的状态。
+
+#### `kaeso admin settings`
+
+动词：`show`、`update`
+
+实例的设置：谁可以创建账户和组织、允许的域名、时区、日志保留多久、组织的删除以及共享链接。
+
+#### `kaeso admin user`
+
+动词：`list`、`show`、`deactivate`、`reactivate`
+
+实例的用户。`list` 接受 `--search` 和 `--state`。
+
+#### `kaeso admin org`
+
+动词：`list`、`show`、`create`、`rename`、`delete`、`restore`
+
+实例的所有组织。`create --owner` 为其他人创建组织。
+
+#### `kaeso admin audit`
+
+选项：`--actor`、`--action`、`--from`、`--to`、`--limit`、`--after`
+
+列出实例的审计事件，最新的在前。
+
+### 任意端点
+
+#### `kaeso api <方法> <路径>`
+
+选项：`--query`、`-q` · `--body` · `--output`、`-o`
+
+以您的身份调用 [Platform API](../api/platform-api.md) 的任意端点。方法是 `get`、`post`、`put`、`patch` 或 `delete`，路径是 `/platform/v1/` 之后的部分。`--query 名称=值` 添加一个查询参数，可以重复。命令按原样输出 JSON 响应，其他响应也保持不变。
+
+```bash
+kaeso api get orgs/org_01hw/webhooks/kinds
+```
+
+### 仅限控制台
+
+命令的登录是您账户的一个智能体，而实例会拒绝智能体执行某些操作。请在控制台中完成这些操作：您自己的会话和智能体、组织的单点登录和允许的网络、SCIM Token，以及任命实例管理员和删除实例的用户。
 
 ## Shell
 

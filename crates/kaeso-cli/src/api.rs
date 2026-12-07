@@ -374,7 +374,7 @@ impl Api {
             Code::SignInNeeded if self.uses_environment_token() => Some(tr!(
                 "The token in {TOKEN_VAR} isn't valid for {host}; set a current one or unset it.",
                 "Das Token in {TOKEN_VAR} gilt nicht für {host}; setzen Sie ein aktuelles oder entfernen Sie es.",
-                "{TOKEN_VAR} 中的令牌对 {host} 无效；请设置有效令牌或取消该变量。"
+                "{TOKEN_VAR} 中的Token 对 {host} 无效；请设置有效Token 或取消该变量。"
             )),
             Code::SignInNeeded => Some(sign_in_hint(&self.instance)),
             Code::PermissionDenied => {

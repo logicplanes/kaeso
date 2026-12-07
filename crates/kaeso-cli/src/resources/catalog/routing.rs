@@ -12,24 +12,24 @@ use crate::resources::render;
 use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
 
 const PROVIDER: Noun = Noun {
-    a: ["a provider", "einen Anbieter", "提供商"],
+    a: ["a provider", "einen Anbieter", "服务商"],
     many: [
         "the providers Kaeso knows",
         "die Anbieter, die Kaeso kennt",
-        "Kaeso 支持的提供商",
+        "Kaeso 支持的服务商",
     ],
 };
 const PROVIDER_KEY: Noun = Noun {
-    a: ["a provider key", "einen Anbieterschlüssel", "提供商密钥"],
-    many: ["provider keys", "Anbieterschlüssel", "提供商密钥"],
+    a: ["a provider key", "einen Anbieterschlüssel", "服务商密钥"],
+    many: ["provider keys", "Anbieterschlüssel", "服务商密钥"],
 };
 const CUSTOM: Noun = Noun {
     a: [
         "a custom provider",
         "einen eigenen Anbieter",
-        "自定义提供商",
+        "自定义服务商",
     ],
-    many: ["custom providers", "eigene Anbieter", "自定义提供商"],
+    many: ["custom providers", "eigene Anbieter", "自定义服务商"],
 };
 const MODEL: Noun = Noun {
     a: [
@@ -89,7 +89,7 @@ fn provider_option(help: String) -> Param {
     text(
         "provider",
         "provider",
-        t("PROVIDER", "ANBIETER", "提供商"),
+        t("PROVIDER", "ANBIETER", "服务商"),
         help,
     )
 }
@@ -110,7 +110,7 @@ fn custom() -> Group {
         t(
             "Takes the provider as JSON with --body",
             "Nimmt den Anbieter als JSON mit --body",
-            "通过 --body 以 JSON 提供提供商定义",
+            "通过 --body 以 JSON 提供服务商定义",
         )
     };
     Group::new(
@@ -118,7 +118,7 @@ fn custom() -> Group {
         t(
             "Work with an organization's own providers",
             "Mit den eigenen Anbietern einer Organisation arbeiten",
-            "管理组织的自定义提供商",
+            "管理组织的自定义服务商",
         ),
     )
     .cmd(list(
@@ -171,7 +171,7 @@ pub fn provider() -> Group {
         t(
             "See the providers and work with your own",
             "Die Anbieter ansehen und mit eigenen arbeiten",
-            "查看提供商并管理自定义提供商",
+            "查看服务商并管理自定义服务商",
         ),
     )
     .alias("providers")
@@ -227,7 +227,7 @@ fn secret_file(required: bool) -> Param {
         t(
             "The file that holds the provider's key, or - for standard input; never an argument, so it stays out of the shell history",
             "Die Datei mit dem Schlüssel des Anbieters, oder - für die Standardeingabe; nie ein Argument, damit er nicht im Shell-Verlauf landet",
-            "存有提供商密钥的文件，或 -（标准输入）；密钥不作为参数传入，以免留在 shell 历史中",
+            "存有服务商密钥的文件，或 -（标准输入）；密钥不作为参数传入，以免留在 shell 历史中",
         ),
     )
     .secret_file();
@@ -243,7 +243,7 @@ fn placement() -> [Param; 4] {
             t(
                 "The endpoint, for providers with one per resource such as Azure",
                 "Der Endpunkt, für Anbieter mit einem je Ressource wie Azure",
-                "端点，适用于每个资源各有端点的提供商（如 Azure）",
+                "端点，适用于每个资源各有端点的服务商（如 Azure）",
             ),
         ),
         text(
@@ -253,7 +253,7 @@ fn placement() -> [Param; 4] {
             t(
                 "The region, for providers that serve by region",
                 "Die Region, für Anbieter, die nach Region ausliefern",
-                "区域，适用于按区域提供服务的提供商",
+                "区域，适用于按区域提供服务的服务商",
             ),
         ),
         text(
@@ -263,7 +263,7 @@ fn placement() -> [Param; 4] {
             t(
                 "The account at the provider, where it asks for one",
                 "Das Konto beim Anbieter, wo er eines verlangt",
-                "提供商处的账号（如其要求）",
+                "服务商处的账户（如其要求）",
             ),
         ),
         text(
@@ -273,7 +273,7 @@ fn placement() -> [Param; 4] {
             t(
                 "The provider's own gateway, where it has one",
                 "Das eigene Gateway des Anbieters, wo er eines hat",
-                "提供商自身的网关（如有）",
+                "服务商自身的网关（如有）",
             ),
         ),
     ]
@@ -287,7 +287,7 @@ pub fn provider_key() -> Group {
         t(
             "Work with the keys Kaeso calls providers with",
             "Mit den Schlüsseln arbeiten, mit denen Kaeso Anbieter aufruft",
-            "管理 Kaeso 调用提供商所用的密钥",
+            "管理 Kaeso 调用服务商所用的密钥",
         ),
     )
     .alias("provider-keys")
@@ -306,7 +306,7 @@ pub fn provider_key() -> Group {
             t(
                 "Store a provider's key",
                 "Den Schlüssel eines Anbieters hinterlegen",
-                "保存提供商的密钥",
+                "保存服务商的密钥",
             ),
             super::words::item(credential_fields()),
         )
@@ -315,7 +315,7 @@ pub fn provider_key() -> Group {
             provider_option(t(
                 "The provider it is a key of, by id such as openai",
                 "Der Anbieter, zu dem der Schlüssel gehört, nach ID wie openai",
-                "密钥所属的提供商 ID，如 openai",
+                "密钥所属的服务商 ID，如 openai",
             ))
             .required(),
         )
@@ -347,7 +347,7 @@ pub fn provider_key() -> Group {
                 t(
                     "Make it the provider's default key",
                     "Zum Standardschlüssel des Anbieters machen",
-                    "设为该提供商的默认密钥",
+                    "设为该服务商的默认密钥",
                 ),
             )
             .switch(),
@@ -373,7 +373,7 @@ pub fn provider_key() -> Group {
             t(
                 "Put a new secret in a provider key",
                 "Ein neues Geheimnis in einen Anbieterschlüssel legen",
-                "更换提供商密钥中的密钥值",
+                "更换服务商密钥中的密钥值",
             ),
             credential_fields(),
             t("Replaced.", "Ersetzt.", "已更换。"),
@@ -390,7 +390,7 @@ pub fn provider_key() -> Group {
             t(
                 "Ask the provider whether a key works",
                 "Den Anbieter fragen, ob ein Schlüssel funktioniert",
-                "向提供商验证密钥是否有效",
+                "向服务商验证密钥是否有效",
             ),
             vec![
                 col(t("RESULT", "ERGEBNIS", "结果"), "/result"),
@@ -409,7 +409,7 @@ pub fn provider_key() -> Group {
             t(
                 "Make a key its provider's default",
                 "Einen Schlüssel zum Standard seines Anbieters machen",
-                "将密钥设为其提供商的默认密钥",
+                "将密钥设为其服务商的默认密钥",
             ),
             credential_fields(),
             saved_done(),
@@ -424,7 +424,7 @@ pub fn provider_key() -> Group {
             t(
                 "Say which projects use a provider key",
                 "Festlegen, welche Projekte einen Anbieterschlüssel benutzen",
-                "指定哪些项目使用某个提供商密钥",
+                "指定哪些项目使用某个服务商密钥",
             ),
             credential_fields(),
             saved_done(),
@@ -476,7 +476,7 @@ pub fn model() -> Group {
             t(
                 "The provider's model id such as gpt-5, or the catalogue id",
                 "Die Modell-ID des Anbieters wie gpt-5 oder die Katalog-ID",
-                "提供商的模型 ID（如 gpt-5）或目录 ID",
+                "服务商的模型 ID（如 gpt-5）或目录 ID",
             ),
         )
         .lookup(MODEL_LOOKUP)
@@ -500,7 +500,7 @@ pub fn model() -> Group {
             t(
                 "Add a provider's model to a project's catalogue",
                 "Ein Modell eines Anbieters in den Katalog eines Projekts aufnehmen",
-                "将提供商的模型加入项目目录",
+                "将服务商的模型加入项目目录",
             ),
             super::words::item(model_fields()),
         )
@@ -510,14 +510,14 @@ pub fn model() -> Group {
             t(
                 "The provider's model id, such as gpt-5",
                 "Die Modell-ID des Anbieters, etwa gpt-5",
-                "提供商的模型 ID，如 gpt-5",
+                "服务商的模型 ID，如 gpt-5",
             ),
         ))
         .param(
             provider_option(t(
                 "The provider that serves it, by id such as openai",
                 "Der Anbieter, der es ausliefert, nach ID wie openai",
-                "提供该模型的提供商 ID，如 openai",
+                "提供该模型的服务商 ID，如 openai",
             ))
             .required(),
         )
@@ -608,8 +608,8 @@ pub fn model() -> Group {
         .param(filter(
             "provider",
             "provider",
-            t("PROVIDER", "ANBIETER", "提供商"),
-            t("Only this provider", "Nur dieser Anbieter", "仅此提供商"),
+            t("PROVIDER", "ANBIETER", "服务商"),
+            t("Only this provider", "Nur dieser Anbieter", "仅此服务商"),
         ))
         .param(
             filter(
@@ -645,7 +645,7 @@ pub fn model() -> Group {
         t(
             "Ask the providers which of a project's models they still serve",
             "Die Anbieter fragen, welche Modelle eines Projekts sie noch ausliefern",
-            "向提供商确认项目中的哪些模型仍可用",
+            "向服务商确认项目中的哪些模型仍可用",
         ),
         vec![],
         t("Checked.", "Geprüft.", "已检查。"),
@@ -793,7 +793,7 @@ fn limit_columns() -> Vec<Col> {
 fn limit_fields() -> Vec<Col> {
     let mut fields = limit_columns();
     fields.push(col(t("MODELS", "MODELLE", "模型"), "/models"));
-    fields.push(col(t("PROVIDERS", "ANBIETER", "提供商"), "/providers"));
+    fields.push(col(t("PROVIDERS", "ANBIETER", "服务商"), "/providers"));
     fields.push(col(
         t("ALERTS AT %", "WARNUNGEN BEI %", "告警阈值 %"),
         "/alert_thresholds",
@@ -822,7 +822,7 @@ fn limit_scope() -> Vec<Param> {
             t(
                 "Only count these providers, by id",
                 "Nur diese Anbieter zählen, nach ID",
-                "仅统计这些提供商（ID）",
+                "仅统计这些服务商（ID）",
             ),
         )
         .many(),
@@ -885,11 +885,11 @@ pub fn limit() -> Group {
             .param(filter(
                 "provider",
                 "provider",
-                t("PROVIDER", "ANBIETER", "提供商"),
+                t("PROVIDER", "ANBIETER", "服务商"),
                 t(
                     "Only limits that name this provider",
                     "Nur Limits, die diesen Anbieter nennen",
-                    "仅列出涉及此提供商的限额",
+                    "仅列出涉及此服务商的限额",
                 ),
             ))
             .param(filter(
@@ -994,7 +994,7 @@ pub fn limit() -> Group {
                 text(
                     "service-account",
                     "service_account",
-                    t("ACCOUNT", "KONTO", "账号"),
+                    t("ACCOUNT", "KONTO", "账户"),
                     t(
                         "The service account, for --level member",
                         "Das Dienstkonto, für --level member",

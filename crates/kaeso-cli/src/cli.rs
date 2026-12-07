@@ -375,7 +375,7 @@ pub fn build() -> Command {
             tr!(
                 "An access token to use instead of the stored sign-in",
                 "Ein Zugriffstoken anstelle der gespeicherten Anmeldung",
-                "用于替代已保存登录的访问令牌"
+                "用于替代已保存登录的访问Token "
             ),
         ),
         (

@@ -86,17 +86,272 @@ Zeigt, wer bei der Instanz angemeldet ist, wo die Anmeldung liegt, und Ihre Orga
 
 ## Ressourcen
 
-#### `kaeso org list`
+Befehle für das, was eine Instanz enthält, lesen sich bei jeder Ressource gleich: `kaeso <Ressource> <Verb>`. Die meisten Ressourcen nehmen auch ihren Plural, etwa `kaeso keys list`. `kaeso <Ressource> <Verb> --help` listet jede Option eines Befehls.
 
-Alias: `ls`
+```bash
+kaeso key list --project "Checkout assistant"
+kaeso key create deploy --expires-in-days 90
+```
 
-Listet die Organisationen, die die Anmeldung sieht, mit Ihrer Rolle in jeder.
+### Was die Befehle gemeinsam haben
 
-#### `kaeso project list`
+#### `list`, `show`, `create`, `update`, `delete`
 
-Alias: `ls` · Optionen: `--org`, `--archived`, `--limit`
+Aliasse: `ls` für `list`, `get` für `show`, `rm` für `delete`
 
-Listet die Projekte einer Organisation. `--org` nimmt den Namen oder die ID der Organisation und ist nur nötig, wenn Sie mehreren angehören. `--archived` schließt archivierte Projekte ein, und `--limit` hört nach so vielen auf.
+Die Verben, die jede Ressource nutzt, soweit die Instanz sie hat. Eine Ressource, die archiviert statt gelöscht wird, hat `archive`. `show`, `update` und `delete` nehmen den Namen oder die ID; tragen zwei denselben Namen, verlangt der Befehl die ID.
+
+#### `--org`, `--project`
+
+Text · Standard: Ihre einzige Organisation, deren einziges Projekt
+
+Die Organisation und das Projekt, in denen ein Befehl arbeitet, als Name oder ID. Sie brauchen `--org` nur, wenn Sie mehreren Organisationen angehören, und `--project` nur, wenn die Organisation mehrere Projekte hat.
+
+#### `--limit`, `--after`
+
+Bei Listen · Standard: alles
+
+`--limit` beendet eine Liste nach so vielen Zeilen. Bleibt etwas übrig, gibt der Befehl den Cursor für `--after` aus; mit `--json` ist es `next_cursor`.
+
+#### `--yes`, `-y`
+
+Schalter
+
+Überspringt die Frage, bevor ein Befehl löscht, archiviert oder ein Geheimnis ersetzt. Ohne Terminal oder mit `--json` fragt der Befehl nie und scheitert mit Exit-Code `2`, wenn Sie `--yes` nicht übergeben.
+
+#### `--body`
+
+JSON-Text, `@DATEI` oder `-` für die Standardeingabe
+
+Die Ressource als JSON, für Ressourcen mit mehr Feldern als Optionen: eigene Provider, Guardrails, MCP-Server, Prompt-Versionen und Evals. Die Felder sind die der [Platform API](../api/platform-api.md). Optionen, die Sie zusätzlich übergeben, gehen den gleichen Feldern im Body vor.
+
+#### `--output`, `-o`
+
+Pfad · bei `export`
+
+Schreibt einen Export in eine Datei statt auf die Standardausgabe.
+
+### Geheimnisse
+
+Ein Befehl, der ein Geheimnis anlegt oder ersetzt, gibt es einmal aus: `key create`, `key rotate`, `platform-key create`, `platform-key rotate`, `source create`, `source rotate`, `guardrail secret`, `webhook create`, `webhook secret` und `shared-link create`. Mit `--json` ist das Geheimnis ein Feld des Ergebnisses. Kein anderer Befehl zeigt es noch einmal, und der Befehl schreibt es nie in eine Datei oder ein Protokoll.
+
+`provider-key create` und `provider-key replace` lesen den Schlüssel eines Providers aus `--secret-file`, einer Datei oder `-` für die Standardeingabe. So erscheint der Schlüssel nie im Verlauf Ihrer Shell.
+
+### Organisationen und Projekte
+
+#### `kaeso org`
+
+Verben: `list`, `show`, `create`, `update`, `delete`, `restore`, `leave`
+
+Organisationen, denen Sie angehören. `update` setzt `--name`, `--currency` und `--limits-time-zone`. `delete` plant die Löschung der Organisation, und `restore` nimmt sie während der Frist zurück.
+
+#### `kaeso project`
+
+Verben: `list`, `show`, `create`, `update`, `archive`
+
+Die Projekte einer Organisation. `list --archived` schließt archivierte Projekte ein. `update` setzt `--name` und `--retries`.
+
+### Personen und Zugriff
+
+#### `kaeso member`
+
+Verben: `list`, `show`, `add`, `update`, `remove`
+
+Mitglieder der Organisation oder mit `--project` eines Projekts. `add` nimmt ein Mitglied der Organisation in ein Projekt auf. `--role`, `--add-right` und `--remove-right` legen fest, was das Mitglied darf.
+
+#### `kaeso invite`
+
+Verben: `list`, `show`, `create`, `resend`, `delete`
+
+Einladungen in die Organisation. `create` nimmt die E-Mail-Adresse und `--role`.
+
+#### `kaeso role`
+
+Verben: `list`, `show`, `create`, `update`, `delete`
+
+Eingebaute und eigene Rollen. `create` nimmt `--scope`, `org` oder `project`, und die `--rights` der Rolle.
+
+#### `kaeso key`
+
+Verben: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
+
+Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
+
+#### `kaeso service-account`
+
+Verben: `list`, `show`, `create`, `update`, `archive`
+
+Die Dienstkonten eines Projekts. `archive` archiviert auch die Schlüssel des Kontos.
+
+#### `kaeso platform-key`
+
+Verben: `list`, `show`, `create`, `rotate`, `enable`, `disable`, `archive`
+
+Die Schlüssel der Organisation für die Platform API.
+
+### Provider und Modelle
+
+#### `kaeso provider`
+
+Verben: `list`, `custom list`, `custom show`, `custom create`, `custom update`, `custom delete`
+
+Die Provider, die Kaeso kennt, und unter `custom` die eigenen Provider der Organisation, die `create` und `update` als `--body` nehmen.
+
+#### `kaeso provider-key`
+
+Verben: `list`, `show`, `create`, `update`, `replace`, `check`, `default`, `assign`, `delete`
+
+Die Provider-Schlüssel, die eine Organisation speichert. `check` fragt den Provider, ob der Schlüssel funktioniert, `default` macht ihn zum Standard des Providers, und `assign` nennt die Projekte, die ihn nutzen.
+
+#### `kaeso model`
+
+Verben: `list`, `show`, `add`, `update`, `search`, `check`, `delete`
+
+Der Modellkatalog eines Projekts. `search` findet Modelle, die das Projekt hinzufügen könnte, und `add` nimmt eines mit `--provider` auf. `check` fragt die Provider, welche Modelle sie noch anbieten.
+
+#### `kaeso alias`
+
+Verben: `list`, `show`, `create`, `update`, `delete`
+
+Die Aliasse eines Projekts. `--model` sendet jede Anfrage an ein Modell; `--route` nimmt eine ganze [Alias-Route](../concepts/alias-routes.md) als JSON.
+
+#### `kaeso limit`
+
+Verben: `list`, `show`, `create`, `update`, `delete`
+
+Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird.
+
+### Nutzung und Protokolle
+
+#### `kaeso usage`
+
+Verben: `show`, `timeline`
+
+Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum und `--by` die Gruppierung. Kosten tragen ihre Währung.
+
+#### `kaeso request`
+
+Verben: `list`, `show`, `follow`, `export`, `errors`
+
+Die protokollierten Anfragen eines Projekts. `list`, `follow` und `export` teilen ihre Filter, etwa `--status`, `--failed`, `--model`, `--key` und `--min-cost`. `follow` gibt jede Anfrage aus, wenn sie beginnt und endet, bis Sie Strg+C drücken; mit `--json` gibt es ein JSON-Ereignis je Zeile aus. `export` schreibt NDJSON, und `errors` gruppiert fehlgeschlagene Anfragen nach Ursache.
+
+#### `kaeso audit`
+
+Verben: `list`, `show`, `export`
+
+Audit-Ereignisse der Organisation oder mit `--project` eines Projekts. `--actor`, `--action`, `--target`, `--from` und `--to` filtern sie. `export` schreibt NDJSON.
+
+### Mehr von einem Projekt
+
+#### `kaeso prompt`
+
+Verben: `list`, `show`, `create`, `update`, `archive`, `versions`, `publish`
+
+Die Prompt-Bibliothek des Projekts. `publish` fügt eine Version hinzu, angegeben als `--body`.
+
+#### `kaeso dataset`
+
+Verben: `list`, `show`, `create`, `update`, `archive`, `items`, `export`
+
+Die Datensätze des Projekts. `export` schreibt JSON Lines, einen Eintrag je Zeile.
+
+#### `kaeso eval`
+
+Verben: `list`, `show`, `start`, `cancel`, `export`
+
+Die Evals des Projekts. `start` nimmt das Eval als `--body`, und `export` schreibt die Ergebnisse als CSV.
+
+#### `kaeso source`
+
+Verben: `list`, `show`, `create`, `update`, `rotate`, `archive`
+
+Die Quellen des Projekts für Anfragen aus anderen Werkzeugen. `create` nimmt `--kind`.
+
+### Mehr von einer Organisation
+
+#### `kaeso guardrail`
+
+Verben: `list`, `show`, `create`, `update`, `secret`, `delete`
+
+Die Guardrails der Organisation, angegeben als `--body`. `secret` gibt einem Guardrail ein neues Signaturgeheimnis.
+
+#### `kaeso mcp-server`
+
+Verben: `list`, `show`, `create`, `update`, `refresh`, `tools`, `delete`
+
+Die MCP-Server der Organisation, angegeben als `--body`. `refresh` liest die Tools eines Servers neu ein, und `tools` listet sie.
+
+#### `kaeso webhook`
+
+Verben: `list`, `show`, `create`, `update`, `test`, `secret`, `deliveries`, `delete`
+
+Die Webhooks der Organisation. `create` nimmt `--url` und `--events`. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
+
+#### `kaeso shared-link`
+
+Verben: `list`, `create`, `delete`
+
+Links, die Nutzung mit Personen außerhalb der Organisation teilen. `create` nimmt `--kind` und gibt den Link einmal aus.
+
+#### `kaeso security`
+
+Verben: `show`, `require-2fa`, `key-lifetime`
+
+Die Sicherheitseinstellungen der Organisation. `require-2fa` nimmt `true` oder `false`, und `key-lifetime` die Höchstzahl an Tagen, die ein neuer API-Schlüssel gelten darf.
+
+#### `kaeso scim`
+
+Verb: `show`
+
+Wie es um die SCIM-Bereitstellung steht.
+
+### Die Instanz
+
+Diese Befehle brauchen einen Instanz-Admin, dessen Anmeldung die Rechte der Instanz erhalten hat.
+
+#### `kaeso admin system`
+
+Zeigt die Version der Instanz und den Zustand ihrer Teile.
+
+#### `kaeso admin settings`
+
+Verben: `show`, `update`
+
+Die Einstellungen der Instanz: wer Konten und Organisationen anlegen darf, die erlaubten Domains, die Zeitzone, wie lange Protokolle aufbewahrt werden, das Löschen von Organisationen und geteilte Links.
+
+#### `kaeso admin user`
+
+Verben: `list`, `show`, `deactivate`, `reactivate`
+
+Die Benutzer der Instanz. `list` nimmt `--search` und `--state`.
+
+#### `kaeso admin org`
+
+Verben: `list`, `show`, `create`, `rename`, `delete`, `restore`
+
+Jede Organisation der Instanz. `create --owner` legt eine für jemand anderen an.
+
+#### `kaeso admin audit`
+
+Optionen: `--actor`, `--action`, `--from`, `--to`, `--limit`, `--after`
+
+Listet die Audit-Ereignisse der Instanz, die neuesten zuerst.
+
+### Jeder Endpunkt
+
+#### `kaeso api <Methode> <Pfad>`
+
+Optionen: `--query`, `-q` · `--body` · `--output`, `-o`
+
+Ruft jeden Endpunkt der [Platform API](../api/platform-api.md) auf, angemeldet als Sie. Die Methode ist `get`, `post`, `put`, `patch` oder `delete`, und der Pfad ist der Teil nach `/platform/v1/`. `--query NAME=WERT` fügt einen Abfrageparameter hinzu und lässt sich wiederholen. Der Befehl gibt eine JSON-Antwort so aus, wie sie kam, und jede andere Antwort unverändert.
+
+```bash
+kaeso api get orgs/org_01hw/webhooks/kinds
+```
+
+### Nur in der Konsole
+
+Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Agenten für einige Dinge ab. Erledigen Sie diese in der Konsole: Ihre eigenen Sitzungen und Agenten, Single Sign-on und erlaubte Netze einer Organisation, das SCIM-Token sowie das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
 
 ## Shell
 

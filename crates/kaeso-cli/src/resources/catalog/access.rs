@@ -158,7 +158,7 @@ fn org_fields() -> Vec<Col> {
             t(
                 "TWO-FACTOR REQUIRED",
                 "ZWEI FAKTOREN PFLICHT",
-                "强制两步验证",
+                "强制双重验证",
             ),
             "/require_2fa",
         ),
@@ -309,7 +309,7 @@ pub fn project() -> Group {
                     t(
                         "How often a failed provider call is tried again, 0 to 5",
                         "Wie oft ein fehlgeschlagener Anbieteraufruf wiederholt wird, 0 bis 5",
-                        "提供商调用失败后的重试次数，0 到 5",
+                        "服务商调用失败后的重试次数，0 到 5",
                     ),
                 )
                 .int(),
@@ -840,7 +840,7 @@ pub fn key() -> Group {
             filter(
                 "service-account",
                 "service_account",
-                t("ACCOUNT", "KONTO", "账号"),
+                t("ACCOUNT", "KONTO", "账户"),
                 t(
                     "Only this service account's keys",
                     "Nur die Schlüssel dieses Dienstkontos",
@@ -873,7 +873,7 @@ pub fn key() -> Group {
         .param(
             Param::arg(
                 "service-account",
-                t("ACCOUNT", "KONTO", "账号"),
+                t("ACCOUNT", "KONTO", "账户"),
                 t(
                     "Make it this service account's key instead of your own",
                     "Den Schlüssel diesem Dienstkonto statt Ihnen selbst geben",

@@ -90,7 +90,7 @@ pub fn email_head() -> String {
 }
 
 pub fn provider_head() -> String {
-    t("PROVIDER", "ANBIETER", "提供商")
+    t("PROVIDER", "ANBIETER", "服务商")
 }
 
 pub fn model_head() -> String {

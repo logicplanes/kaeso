@@ -51,10 +51,10 @@ fn usage_filters() -> Vec<Param> {
         ),
         only(
             "provider",
-            t("PROVIDER", "ANBIETER", "提供商"),
+            t("PROVIDER", "ANBIETER", "服务商"),
             "Only this provider, such as openai",
             "Nur dieser Anbieter, etwa openai",
-            "仅此提供商，如 openai",
+            "仅此服务商，如 openai",
         ),
         only(
             "key",
@@ -347,15 +347,15 @@ fn request_filters() -> Vec<Param> {
             t("MODEL", "MODELL", "模型"),
             "Only this provider model id, such as gpt-5",
             "Nur diese Modell-ID des Anbieters, etwa gpt-5",
-            "仅此提供商模型 ID，如 gpt-5",
+            "仅此服务商模型 ID，如 gpt-5",
         ),
         only(
             "provider",
             "provider",
-            t("PROVIDER", "ANBIETER", "提供商"),
+            t("PROVIDER", "ANBIETER", "服务商"),
             "Only this provider, such as openai",
             "Nur dieser Anbieter, etwa openai",
-            "仅此提供商，如 openai",
+            "仅此服务商，如 openai",
         ),
         only(
             "requested-model",
@@ -394,7 +394,7 @@ fn request_filters() -> Vec<Param> {
         only(
             "service-account",
             "service_account",
-            t("ACCOUNT", "KONTO", "账号"),
+            t("ACCOUNT", "KONTO", "账户"),
             "Only this service account's requests",
             "Nur die Anfragen dieses Dienstkontos",
             "仅此服务账号的请求",
@@ -506,7 +506,7 @@ fn request_filters() -> Vec<Param> {
             t("ACTION", "AKTION", "动作"),
             "Only requests a guardrail allowed, blocked or rewrote",
             "Nur Anfragen, die ein Guardrail erlaubte, blockierte oder umschrieb",
-            "仅护栏放行、拦截或改写的请求",
+            "仅防护规则放行、拦截或改写的请求",
         ),
         only(
             "prompt",

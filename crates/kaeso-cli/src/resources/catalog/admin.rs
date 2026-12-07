@@ -63,7 +63,7 @@ const ORG_LOOKUP: Lookup = Lookup {
 fn settings_fields() -> Vec<Col> {
     vec![
         col(
-            t("ACCOUNT CREATION", "KONTOERSTELLUNG", "账号创建"),
+            t("ACCOUNT CREATION", "KONTOERSTELLUNG", "账户创建"),
             "/account_creation",
         ),
         col(
@@ -164,7 +164,7 @@ fn settings() -> Group {
                 t(
                     "Who may create an account without an invitation",
                     "Wer ohne Einladung ein Konto anlegen darf",
-                    "谁可以不经邀请创建账号",
+                    "谁可以不经邀请创建账户",
                 ),
             )
             .choices(&["invitation_only", "allowed_domains", "everyone"]),
