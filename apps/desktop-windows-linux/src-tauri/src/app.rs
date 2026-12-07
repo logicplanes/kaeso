@@ -158,14 +158,18 @@ fn changed(app: &AppHandle) {
     refresh_menu(app);
 }
 
-fn refresh_menu(app: &AppHandle) {
-    let kaeso = state(app);
-    let front = *lock(&kaeso.front);
-    let showing = Showing {
+fn showing(app: &AppHandle) -> Showing {
+    let front = *lock(&state(app).front);
+    Showing {
         page: front.page(),
         instance: front.instance(),
         updates: updates::enabled(),
-    };
+    }
+}
+
+fn refresh_menu(app: &AppHandle) {
+    let kaeso = state(app);
+    let showing = showing(app);
     // Building a menu waits for the main thread, which may itself be waiting for the store.
     let instances = lock(&kaeso.store).all().to_vec();
     let built = menu::build(app, kaeso.locale, kaeso.platform, &instances, showing);
@@ -277,6 +281,39 @@ fn allow_bridge(app: &AppHandle, known: &Instance) {
         .webview(label(known.id))
         .permission("allow-shell-post");
     let _ = app.add_capability(capability);
+}
+
+#[cfg(windows)]
+fn open_menu(app: &AppHandle, key: Option<char>) {
+    if let Some(window) = app.get_window(MAIN) {
+        crate::accelerators::open_menu(&window, key);
+    }
+}
+
+#[cfg(windows)]
+fn listen_for_shortcuts(app: &AppHandle, webview: &Webview) {
+    let app = app.clone();
+    let locale = state(&app).locale;
+    crate::accelerators::listen(webview, locale, move |pressed| {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || match pressed {
+            menu::Pressed::Menu(key) => open_menu(&handle, Some(key)),
+            menu::Pressed::MenuBar => open_menu(&handle, None),
+            menu::Pressed::Command(command) if showing(&handle).offers(command) => {
+                run(&handle, command);
+            }
+            menu::Pressed::Command(_) => {}
+            menu::Pressed::Instance(place) => {
+                let known = lock(&state(&handle).store)
+                    .all()
+                    .get(place)
+                    .map(|known| known.id);
+                if let Some(id) = known {
+                    open(&handle, id);
+                }
+            }
+        });
+    });
 }
 
 fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Result<Webview> {
@@ -412,11 +449,14 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
     let size = window
         .inner_size()?
         .to_logical::<f64>(window.scale_factor()?);
-    window.add_child(
+    let page = window.add_child(
         builder,
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(size.width, size.height),
-    )
+    )?;
+    #[cfg(windows)]
+    listen_for_shortcuts(app, &page);
+    Ok(page)
 }
 
 fn open(app: &AppHandle, id: Uuid) {
@@ -882,11 +922,13 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .zoom_hotkeys_enabled(false)
         .devtools(cfg!(debug_assertions))
         .auto_resize();
-    window.add_child(
+    let ui = window.add_child(
         ui,
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(size.width, size.height),
     )?;
+    #[cfg(windows)]
+    listen_for_shortcuts(app, &ui);
 
     {
         let app = app.clone();

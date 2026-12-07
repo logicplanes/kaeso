@@ -157,6 +157,96 @@ impl Command {
     }
 }
 
+const F10: u32 = 0x79;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Keys {
+    pub ctrl: bool,
+    pub shift: bool,
+    pub alt: bool,
+    pub key: u32,
+}
+
+impl Keys {
+    // The names the shortcuts above are written in, for Windows' virtual-key codes.
+    fn shortcut(self) -> Option<String> {
+        let key = match self.key {
+            0x25 => "Left".to_owned(),
+            0x27 => "Right".to_owned(),
+            0x30..=0x39 | 0x41..=0x5a => char::from_u32(self.key)?.to_string(),
+            // The number pad's digits, plus and minus do what the same keys of the main block do.
+            0x60..=0x69 => (self.key - 0x60).to_string(),
+            0x70..=0x7b => format!("F{}", self.key - 0x6f),
+            0x6b | 0xbb => "=".to_owned(),
+            0xbc => ",".to_owned(),
+            0x6d | 0xbd => "-".to_owned(),
+            _ => return None,
+        };
+        let held = [
+            (self.ctrl, "Ctrl+"),
+            (self.shift, "Shift+"),
+            (self.alt, "Alt+"),
+        ];
+        let held: String = held
+            .into_iter()
+            .filter_map(|(held, name)| held.then_some(name))
+            .collect();
+        Some(held + &key)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pressed {
+    Command(Command),
+    // The place in the Instance menu, from 0.
+    Instance(usize),
+    // A menu of the menu bar, by the letter underlined in its title.
+    Menu(char),
+    MenuBar,
+}
+
+const TITLES: [&str; 5] = [
+    "menu.file",
+    "menu.edit",
+    "menu.view",
+    "menu.instance",
+    "menu.help",
+];
+
+fn access_keys(locale: Locale) -> impl Iterator<Item = char> {
+    TITLES.into_iter().filter_map(move |title| {
+        let title = locale.text(title);
+        let (_, marked) = title.split_once('&')?;
+        marked.chars().next().map(|key| key.to_ascii_uppercase())
+    })
+}
+
+pub fn pressed(keys: Keys, platform: Platform, locale: Locale) -> Option<Pressed> {
+    if keys.key == F10 && !keys.ctrl && !keys.shift && !keys.alt {
+        return Some(Pressed::MenuBar);
+    }
+    if keys.alt && !keys.ctrl && !keys.shift {
+        let letter = char::from_u32(keys.key).filter(char::is_ascii_uppercase);
+        if let Some(key) = letter.filter(|key| access_keys(locale).any(|known| known == *key)) {
+            return Some(Pressed::Menu(key));
+        }
+    }
+    let shortcut = keys.shortcut()?;
+    if let Some(command) = Command::ALL
+        .into_iter()
+        .find(|command| command.shortcut(platform) == Some(shortcut.as_str()))
+    {
+        return Some(Pressed::Command(command));
+    }
+    (0..9)
+        .find(|index| shortcut == instance_shortcut(*index))
+        .map(Pressed::Instance)
+}
+
+fn instance_shortcut(index: usize) -> String {
+    format!("Ctrl+{}", index + 1)
+}
+
 pub fn instance_id(id: &str) -> Option<Uuid> {
     id.strip_prefix(INSTANCE)
         .and_then(|id| Uuid::parse_str(id).ok())
@@ -169,6 +259,13 @@ pub struct Showing {
     pub updates: bool,
 }
 
+impl Showing {
+    pub const fn offers(self, command: Command) -> bool {
+        (!command.needs_page() || self.page.is_some())
+            && (!command.needs_instance() || self.instance.is_some())
+    }
+}
+
 pub fn build<R: Runtime>(
     app: &AppHandle<R>,
     locale: Locale,
@@ -177,13 +274,11 @@ pub fn build<R: Runtime>(
     showing: Showing,
 ) -> tauri::Result<Menu<R>> {
     let item = |command: Command| {
-        let enabled = (!command.needs_page() || showing.page.is_some())
-            && (!command.needs_instance() || showing.instance.is_some());
         MenuItem::with_id(
             app,
             command.id(),
             locale.text(command.text(platform)),
-            enabled,
+            showing.offers(command),
             command.shortcut(platform),
         )
     };
@@ -239,7 +334,7 @@ pub fn build<R: Runtime>(
 
     let instance = Submenu::new(app, locale.text("menu.instance"), true)?;
     for (index, known) in instances.iter().enumerate() {
-        let shortcut = (index < 9).then(|| format!("Ctrl+{}", index + 1));
+        let shortcut = (index < 9).then(|| instance_shortcut(index));
         // An ampersand in a name would otherwise mark the next letter as the item's access key.
         let name = known.name.replace('&', "&&");
         instance.append(&CheckMenuItem::with_id(
@@ -306,6 +401,146 @@ mod tests {
                 );
             }
         }
+    }
+
+    fn keys(shortcut: &str) -> Keys {
+        let mut parts: Vec<&str> = shortcut.split('+').collect();
+        let key = match parts.pop() {
+            Some("Left") => 0x25,
+            Some("Right") => 0x27,
+            Some("=") => 0xbb,
+            Some(",") => 0xbc,
+            Some("-") => 0xbd,
+            Some(name) => match name.strip_prefix('F').and_then(|n| n.parse::<u32>().ok()) {
+                Some(number) => 0x6f + number,
+                None => name.chars().next().map_or(0, u32::from),
+            },
+            None => 0,
+        };
+        Keys {
+            ctrl: parts.contains(&"Ctrl"),
+            shift: parts.contains(&"Shift"),
+            alt: parts.contains(&"Alt"),
+            key,
+        }
+    }
+
+    #[test]
+    fn the_keys_of_every_shortcut_in_the_menu_run_its_command() {
+        for platform in [Platform::Windows, Platform::Linux] {
+            for command in Command::ALL {
+                if let Some(shortcut) = command.shortcut(platform) {
+                    assert_eq!(
+                        pressed(keys(shortcut), platform, Locale::En),
+                        Some(Pressed::Command(command)),
+                        "{shortcut}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn ctrl_and_a_number_open_one_of_the_first_nine_instances() {
+        assert_eq!(
+            pressed(keys("Ctrl+1"), Platform::Windows, Locale::En),
+            Some(Pressed::Instance(0))
+        );
+        assert_eq!(
+            pressed(keys("Ctrl+9"), Platform::Windows, Locale::En),
+            Some(Pressed::Instance(8))
+        );
+        assert_eq!(
+            pressed(keys("Ctrl+0"), Platform::Windows, Locale::En),
+            Some(Pressed::Command(Command::ActualSize))
+        );
+    }
+
+    #[test]
+    fn the_number_pad_zooms_and_opens_instances_too() {
+        let pad = |key| Keys {
+            ctrl: true,
+            shift: false,
+            alt: false,
+            key,
+        };
+        let on_windows = |key| pressed(pad(key), Platform::Windows, Locale::En);
+        assert_eq!(on_windows(0x6b), Some(Pressed::Command(Command::ZoomIn)));
+        assert_eq!(on_windows(0x6d), Some(Pressed::Command(Command::ZoomOut)));
+        assert_eq!(
+            on_windows(0x60),
+            Some(Pressed::Command(Command::ActualSize))
+        );
+        assert_eq!(on_windows(0x63), Some(Pressed::Instance(2)));
+    }
+
+    #[test]
+    fn alt_and_a_menus_underlined_letter_open_it_in_every_language() {
+        let opened = |shortcut, locale| pressed(keys(shortcut), Platform::Windows, locale);
+        assert_eq!(opened("Alt+F", Locale::En), Some(Pressed::Menu('F')));
+        assert_eq!(opened("Alt+H", Locale::En), Some(Pressed::Menu('H')));
+        assert_eq!(opened("Alt+D", Locale::De), Some(Pressed::Menu('D')));
+        assert_eq!(opened("Alt+A", Locale::De), Some(Pressed::Menu('A')));
+        assert_eq!(opened("Alt+F", Locale::De), None);
+        assert_eq!(opened("Alt+V", Locale::ZhCn), Some(Pressed::Menu('V')));
+        assert_eq!(opened("F10", Locale::ZhCn), Some(Pressed::MenuBar));
+        for locale in Locale::ALL {
+            let keys: HashSet<char> = access_keys(locale).collect();
+            assert_eq!(keys.len(), TITLES.len(), "{}", locale.tag());
+        }
+    }
+
+    #[test]
+    fn keys_that_are_no_shortcut_stay_with_the_page() {
+        for other in [
+            "Ctrl+K",
+            "Ctrl+C",
+            "Ctrl+Shift+1",
+            "Alt+1",
+            "O",
+            "Shift+F11",
+            "Ctrl+Q",
+            "Alt+K",
+            "Ctrl+Alt+F",
+            "Shift+F10",
+        ] {
+            assert_eq!(
+                pressed(keys(other), Platform::Windows, Locale::En),
+                None,
+                "{other}"
+            );
+        }
+        let tab = Keys {
+            ctrl: true,
+            shift: false,
+            alt: false,
+            key: 0x09,
+        };
+        assert_eq!(pressed(tab, Platform::Windows, Locale::En), None);
+    }
+
+    #[test]
+    fn what_acts_on_a_page_is_offered_only_while_one_is_in_front() {
+        let id = Uuid::new_v4();
+        let selector = Showing {
+            page: None,
+            instance: None,
+            updates: false,
+        };
+        let problem = Showing {
+            instance: Some(id),
+            ..selector
+        };
+        let page = Showing {
+            page: Some(id),
+            ..problem
+        };
+        assert!(!selector.offers(Command::Print));
+        assert!(!selector.offers(Command::Reload));
+        assert!(selector.offers(Command::SwitchInstance));
+        assert!(!problem.offers(Command::ZoomIn));
+        assert!(problem.offers(Command::Reload));
+        assert!(Command::ALL.into_iter().all(|command| page.offers(command)));
     }
 
     #[test]
