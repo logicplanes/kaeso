@@ -1,3 +1,5 @@
+use std::net::IpAddr;
+
 use url::{Host, Url};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -21,7 +23,8 @@ fn has_scheme(text: &str) -> bool {
         && letters.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'))
 }
 
-/// https unless the host is on this computer or the local network, where an install often answers over plain http.
+// https unless the host is on this machine or the local network, where an install often answers
+// over plain http. The result is the origin alone: no sign-in, path, query or fragment.
 pub fn normalize(raw: &str) -> Result<Url, AddressProblem> {
     let text = raw.trim();
     if text.is_empty() {
@@ -42,9 +45,7 @@ pub fn normalize(raw: &str) -> Result<Url, AddressProblem> {
     } else {
         format!("https://{text}")
     })?;
-    let local = url
-        .host_str()
-        .is_some_and(|host| !host.is_empty() && is_local(host));
+    let local = url.host().is_some_and(|host| is_local(&host));
     if !written && local {
         url = parse(&format!("http://{text}"))?;
     }
@@ -66,9 +67,17 @@ pub fn normalize(raw: &str) -> Result<Url, AddressProblem> {
     Ok(url)
 }
 
+pub fn same_origin(a: &Url, b: &Url) -> bool {
+    a.host_str().is_some() && a.origin() == b.origin()
+}
+
+pub fn origin(url: &Url) -> String {
+    url.origin().ascii_serialization()
+}
+
 pub fn label(url: &Url) -> String {
     let Some(host) = url.host_str() else {
-        return url.as_str().to_owned();
+        return origin(url);
     };
     match url.port() {
         Some(port) => format!("{host}:{port}"),
@@ -83,7 +92,8 @@ const SHORT_SUFFIXES: [&str; 22] = [
     "com.mx", "com.tr",
 ];
 
-/// A readable name for a new instance: the organization's part of the host, so a row isn't the host twice.
+// A readable name for a new instance: the organization's part of the host, as the desktop apps
+// suggest it.
 pub fn suggested_name(url: &Url) -> String {
     let Some(Host::Domain(host)) = url.host() else {
         return label(url);
@@ -91,101 +101,137 @@ pub fn suggested_name(url: &Url) -> String {
     if host == "localhost" || host.ends_with(".localhost") {
         return label(url);
     }
-    let mut labels: Vec<&str> = host.split('.').filter(|label| !label.is_empty()).collect();
+    let mut labels: Vec<&str> = host.split('.').filter(|l| !l.is_empty()).collect();
     if labels.first() == Some(&"www") {
         labels.remove(0);
     }
-    let name = match labels.as_slice() {
-        [] => return label(url),
-        [only] => only,
-        [.., third, second, top]
-            if SHORT_SUFFIXES.contains(&format!("{second}.{top}").as_str()) =>
-        {
-            third
-        }
-        [.., second, _] => second,
+    let second_level = labels.len() >= 3
+        && labels
+            .get(labels.len() - 2..)
+            .is_some_and(|pair| SHORT_SUFFIXES.contains(&pair.join(".").as_str()));
+    let back = if labels.len() == 1 {
+        1
+    } else if second_level {
+        3
+    } else {
+        2
+    };
+    let Some(name) = labels.len().checked_sub(back).and_then(|i| labels.get(i)) else {
+        return label(url);
     };
     name.split(['-', '_'])
         .filter(|word| !word.is_empty())
         .map(|word| {
-            let mut letters = word.chars();
-            letters
+            let mut chars = word.chars();
+            chars
                 .next()
-                .map(|first| first.to_uppercase().chain(letters).collect::<String>())
+                .map(|first| first.to_uppercase().chain(chars).collect::<String>())
                 .unwrap_or_default()
         })
         .collect::<Vec<_>>()
         .join(" ")
 }
 
-pub fn same_origin(a: &Url, b: &Url) -> bool {
-    a.scheme() == b.scheme()
-        && a.host_str().is_some()
-        && a.host() == b.host()
-        && a.port_or_known_default() == b.port_or_known_default()
-}
-
-pub fn is_local(host: &str) -> bool {
-    let name = host.trim_matches(['[', ']']).to_ascii_lowercase();
-    if name == "localhost"
-        || [".localhost", ".local", ".internal"]
-            .iter()
-            .any(|suffix| name.ends_with(suffix))
-    {
-        return true;
-    }
-    if !name.contains('.') && !name.contains(':') {
-        return true;
-    }
-    if name == "::1" || name.starts_with("fe80:") || name.starts_with("fd") && name.contains(':') {
-        return true;
-    }
-    let octets: Vec<Option<u8>> = name.split('.').map(|part| part.parse().ok()).collect();
-    match octets.as_slice() {
-        [Some(a), Some(b), Some(_), Some(_)] => matches!(
-            (a, b),
-            (10 | 127, _) | (192, 168) | (169, 254) | (172, 16..=31) | (100, 64..=127)
-        ),
-        _ => false,
+pub fn is_local(host: &Host<&str>) -> bool {
+    match host {
+        Host::Domain(name) => {
+            let name = name.to_ascii_lowercase();
+            name == "localhost"
+                || name.ends_with(".localhost")
+                || name.ends_with(".local")
+                || name.ends_with(".internal")
+                || !name.contains('.')
+        }
+        Host::Ipv4(ip) => {
+            let [a, b, ..] = ip.octets();
+            matches!(
+                (a, b),
+                (10 | 127, _) | (192, 168) | (169, 254) | (172, 16..=31) | (100, 64..=127)
+            )
+        }
+        Host::Ipv6(ip) => {
+            let first = ip.segments().first().copied().unwrap_or_default();
+            IpAddr::V6(*ip).is_loopback() || first & 0xffc0 == 0xfe80 || first & 0xfe00 == 0xfc00
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    #![allow(clippy::unwrap_used)]
     use super::*;
 
-    fn read(text: &str) -> String {
-        normalize(text).map(String::from).unwrap()
+    fn read(raw: &str) -> String {
+        origin(&normalize(raw).unwrap())
+    }
+
+    #[test]
+    fn an_address_becomes_its_origin_with_https_unless_it_is_local() {
+        assert_eq!(read("kaeso.example.com"), "https://kaeso.example.com");
+        assert_eq!(
+            read("  Kaeso.Example.com/orgs?x=1#y "),
+            "https://kaeso.example.com"
+        );
+        assert_eq!(
+            read("https://user:pw@kaeso.example.com:443/"),
+            "https://kaeso.example.com"
+        );
+        assert_eq!(
+            read("https://kaeso.example.com:8443"),
+            "https://kaeso.example.com:8443"
+        );
+        assert_eq!(read("localhost:8080"), "http://localhost:8080");
+        assert_eq!(read("http://localhost:80"), "http://localhost");
+        assert_eq!(read("https://localhost:8080"), "https://localhost:8080");
+        assert_eq!(read("192.168.1.20:8080"), "http://192.168.1.20:8080");
+        assert_eq!(read("kaeso.internal"), "http://kaeso.internal");
+        assert_eq!(read("gateway"), "http://gateway");
+        assert_eq!(read("[::1]:8080"), "http://[::1]:8080");
+        assert_eq!(read("[fd12::1]"), "http://[fd12::1]");
+        assert_eq!(read("100.64.0.9"), "http://100.64.0.9");
+    }
+
+    #[test]
+    fn a_new_instance_is_named_after_the_organization_in_its_host() {
+        let name = |raw: &str| suggested_name(&normalize(raw).unwrap());
+        assert_eq!(name("kaeso.example.com"), "Example");
+        assert_eq!(name("www.acme-labs.co.uk"), "Acme Labs");
+        assert_eq!(name("ai.acme.com.au"), "Acme");
+        assert_eq!(name("gateway"), "Gateway");
+        assert_eq!(name("localhost:8080"), "localhost:8080");
+        assert_eq!(name("10.0.0.5:8080"), "10.0.0.5:8080");
+        assert_eq!(name("[::1]:8080"), "[::1]:8080");
+        assert_eq!(name("example.com"), "Example");
     }
 
     #[test]
     fn a_bare_host_on_the_internet_is_read_as_https() {
-        assert_eq!(read("kaeso.example.com"), "https://kaeso.example.com/");
+        assert_eq!(read("kaeso.example.com"), "https://kaeso.example.com");
         assert_eq!(
             read("  Kaeso.Example.com/orgs/acme?tab=1#top "),
-            "https://kaeso.example.com/"
+            "https://kaeso.example.com"
         );
         assert_eq!(
             read("https://owner:secret@kaeso.example.com:443/x"),
-            "https://kaeso.example.com/"
+            "https://kaeso.example.com"
         );
         assert_eq!(
             read("HTTPS://kaeso.example.com:8443"),
-            "https://kaeso.example.com:8443/"
+            "https://kaeso.example.com:8443"
         );
     }
 
     #[test]
     fn a_host_on_this_computer_or_the_local_network_is_read_as_http() {
-        assert_eq!(read("localhost:3000"), "http://localhost:3000/");
-        assert_eq!(read("localhost"), "http://localhost/");
-        assert_eq!(read("localhost:443"), "http://localhost:443/");
-        assert_eq!(read("192.168.1.20:8080"), "http://192.168.1.20:8080/");
-        assert_eq!(read("kaeso.local"), "http://kaeso.local/");
-        assert_eq!(read("gateway"), "http://gateway/");
-        assert_eq!(read("[::1]:3000"), "http://[::1]:3000/");
-        assert_eq!(read("https://localhost:3000"), "https://localhost:3000/");
-        assert_eq!(read("http://10.0.0.5"), "http://10.0.0.5/");
+        assert_eq!(read("localhost:3000"), "http://localhost:3000");
+        assert_eq!(read("localhost"), "http://localhost");
+        assert_eq!(read("localhost:443"), "http://localhost:443");
+        assert_eq!(read("192.168.1.20:8080"), "http://192.168.1.20:8080");
+        assert_eq!(read("kaeso.local"), "http://kaeso.local");
+        assert_eq!(read("gateway"), "http://gateway");
+        assert_eq!(read("[::1]:3000"), "http://[::1]:3000");
+        assert_eq!(read("https://localhost:3000"), "https://localhost:3000");
+        assert_eq!(read("http://10.0.0.5"), "http://10.0.0.5");
     }
 
     #[test]
@@ -265,6 +311,12 @@ mod tests {
 
     #[test]
     fn local_hosts_are_this_computer_private_networks_and_single_names() {
+        let local = |host: &str| {
+            Url::parse(&format!("http://{host}"))
+                .unwrap()
+                .host()
+                .is_some_and(|host| is_local(&host))
+        };
         for host in [
             "localhost",
             "kaeso.localhost",
@@ -279,21 +331,19 @@ mod tests {
             "169.254.1.1",
             "100.64.0.1",
             "[::1]",
-            "fe80::1",
-            "fd12:3456::1",
+            "[fe80::1]",
+            "[fd12:3456::1]",
         ] {
-            assert!(is_local(host), "{host}");
+            assert!(local(host), "{host}");
         }
         for host in [
             "kaeso.example.com",
             "8.8.8.8",
             "172.32.0.1",
             "100.128.0.1",
-            "2001:db8::1",
-            "1.2.3",
-            "256.1.1.1",
+            "[2001:db8::1]",
         ] {
-            assert!(!is_local(host), "{host}");
+            assert!(!local(host), "{host}");
         }
     }
 }

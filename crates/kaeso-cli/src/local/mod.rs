@@ -14,7 +14,7 @@ use crate::cli::{command, flag, group, options, positional};
 use crate::commands::Ctx;
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
-use crate::instances::{INSTANCE_VAR, Instance};
+use crate::instances::{INSTANCE_VAR, Instance, Named};
 use crate::output::Reply;
 use crate::{address, instances};
 

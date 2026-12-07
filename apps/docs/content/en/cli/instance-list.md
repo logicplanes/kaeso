@@ -49,13 +49,13 @@ The format's version, now `1`. `kaeso` refuses a file with a higher version and 
 
 UUID or `null`
 
-The `id` of the instance that commands run against.
+The `id` of the instance that `kaeso` commands run against. Opening an instance in an app doesn't change it.
 
 #### `instances`
 
 Array
 
-Your instances, in the order they were added.
+Your instances, in your order: new ones go last, and the app can move them.
 
 #### `id`
 
@@ -85,9 +85,15 @@ When the instance was added.
 
 RFC 3339 time in UTC, or `null`
 
-When you last signed in to the instance or made it the current one.
+When you last signed in to the instance, made it the current one or opened it in the app. The app starts with the newest.
 
 A program keeps every field it doesn't know, in the object and in each instance, when it writes the file. That way, an app can keep fields of its own beside these.
+
+## The list in the Kaeso app
+
+The [Kaeso app for Windows and Linux](../console/desktop-app-windows-linux.md#share-instances-with-kaeso) reads and writes the same file and looks for changes twice a second. It keeps each instance's cookies and storage in a folder named after the `id`.
+
+`kaeso instance remove` takes an instance off the list, and the app then deletes that folder: at once when it runs, otherwise when it next starts. Removing an instance in the app deletes the sign-in stored for it here, from the credential store and from `credentials.json`, without ending it at the instance.
 
 ## Writing the file
 

@@ -32,6 +32,7 @@
   - changed-files:
       - any-glob-to-any-file:
           - crates/kaeso-cli/**
+          - crates/kaeso-instances/**
 
 "area: desktop":
   - changed-files:

@@ -3010,6 +3010,7 @@ dependencies = [
  "clap_complete",
  "futures",
  "kaeso-crypto",
+ "kaeso-instances",
  "kaeso-update",
  "keyring",
  "reqwest",
@@ -3114,6 +3115,19 @@ dependencies = [
  "tokio-rustls",
  "tracing",
  "url",
+]
+
+[[package]]
+name = "kaeso-instances"
+version = "0.7.9"
+dependencies = [
+ "keyring",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "time",
+ "url",
+ "uuid",
 ]
 
 [[package]]
