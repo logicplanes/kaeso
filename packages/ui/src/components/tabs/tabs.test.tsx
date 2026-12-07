@@ -29,6 +29,11 @@ describe("Tabs with pills", () => {
     rerender(<InsetContent>{pills}</InsetContent>);
     expect(screen.getByRole("tablist").className).not.toMatch(/(^|\s)-m[xl]?-\d+/);
   });
+  it("keeps room in the scrolling row for each pill's 44px hit area on a touch screen, so the row doesn't cut it to 32px", () => {
+    render(pills);
+    expect(screen.getByRole("tablist")).toHaveClass("tap-room", "overflow-y-hidden");
+    for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveClass("tap-target", "h-32");
+  });
   it("draws the focus ring inside the pill, so it never touches the next pill or gets cut by the scroller", () => {
     render(pills);
     for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveClass("focus-ring-inset");
