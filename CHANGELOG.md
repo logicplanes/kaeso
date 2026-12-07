@@ -4,6 +4,12 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+#### Desktop
+
+- The Kaeso app for Mac opens again. 0.7.8 crashed every time it started, before it could look for updates, so an installed 0.7.8 can't update itself: download `Kaeso-0.7.9.dmg` from this release and drag Kaeso into Applications to replace it. ([#1822](https://github.com/logicplanes/kaeso/pull/1822))
+
 ## [0.7.8] - 2026-12-06
 
 Kaeso 0.7.8 adds a native app for Mac that signs in through your browser, and Kaeso and that app now install updates by themselves where they can, with no update button. Installs set to manual updates move to automatic, while major versions and releases with steps by hand still wait for an instance admin. The gateway does less work per model request, starts with about 30% less peak memory, and spends less on request logging for long agent conversations. The request log's session summary also becomes a waterfall of prompts and agents.
