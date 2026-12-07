@@ -141,6 +141,13 @@ describe("the list of instances", () => {
     expect(shell.openInstance).not.toHaveBeenCalled();
   });
 
+  it("opens the only match by a name with punctuation", async () => {
+    const shell = show({ instances: [{ ...work, name: "Work / Production" }, lab], current: "b" });
+    await userEvent.type(search(), "work / prod{Enter}");
+    expect(shell.openInstance).toHaveBeenCalledExactlyOnceWith("a");
+    expect(shell.checkAddress).not.toHaveBeenCalled();
+  });
+
   it("opens the only match when its whole address is typed", async () => {
     const shell = show(three);
     await userEvent.type(search(), "Lab.Example.com:8443{Enter}");

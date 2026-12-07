@@ -16,10 +16,10 @@ function matches(instance: Instance, query: string): boolean {
   return needle === "" || instance.name.toLowerCase().includes(needle) || instance.address.toLowerCase().includes(needle);
 }
 
-// A search opens its only match; something typed as an address is checked and added, unless it is that match's own address.
+// A search opens its only match; something typed as an address that is only part of that match's address is checked and added.
 function addressLike(query: string, match: Instance): boolean {
   const typed = query.trim().toLowerCase();
-  return /[.:/]/.test(typed) && typed !== match.address.toLowerCase();
+  return /[.:/]/.test(typed) && typed !== match.address.toLowerCase() && !match.name.toLowerCase().includes(typed);
 }
 
 export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; snapshot: Snapshot }) {
