@@ -1366,6 +1366,7 @@ jobs:
           tool: cargo-deny
       - name: Every dependency has an allowed licence and no known advisory
         run: cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
+      - run: pnpm --filter kaeso-desktop test
       - name: The app's page is built before the Rust side embeds it
         run: pnpm --filter kaeso-desktop build
       - run: cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
@@ -1403,8 +1404,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/node
-        with:
-          libraries: true
+      # The UI library's full build also writes its agent reference through a POSIX-only path, which the app does not use.
+      - name: The libraries the page is built from
+        run: |
+          pnpm --filter @logicplanes/kaeso-tokens build
+          pnpm --filter @logicplanes/kaeso-ui exec vite build
+          pnpm --filter @logicplanes/kaeso-ui exec tsc -p tsconfig.build.json
+          pnpm --filter @logicplanes/kaeso-ui exec node scripts/build-css.mjs
       - run: rustup toolchain install
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
