@@ -45,7 +45,9 @@ export const BUDGETS = [
   // preload helper and React Query 5.108.4, and 0.04 kB the request log's client session filters, as on the project overview.
   // 0.6 kB are the sidebar's head and foot, 0.05 kB the app for Mac's bridge and the head's tooltip, as on the project
   // overview, and 0.05 kB dashboards that lay their columns out by their own width; 0.2 kB are the app's browser sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.35, languages: { de: 279.6, "zh-CN": 278.65 } },
+  // 0.05 kB (in English and Chinese) are the sidebar's scroll lines moving from its root to the bands on either side of
+  // its list, which remember the band they marked, so the line under the top sits under the search, not on it.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.4, languages: { de: 279.6, "zh-CN": 278.7 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

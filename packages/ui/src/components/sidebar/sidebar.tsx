@@ -775,17 +775,16 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
   useEffect(() => {
     const el = own.current;
     if (!el) return;
-    const bands: { above: Element | null; below: Element | null } = { above: null, below: null };
-    const mark = (side: keyof typeof bands, band: Element | null) => {
-      if (bands[side] === band) return;
-      bands[side]?.removeAttribute("data-rows-under");
-      band?.setAttribute("data-rows-under", "");
-      bands[side] = band;
-    };
-    const check = () => {
-      mark("above", el.scrollTop > 1 ? el.previousElementSibling : null);
-      mark("below", el.scrollHeight - el.scrollTop - el.clientHeight > 1 ? el.nextElementSibling : null);
-    };
+    const marked: (Element | null)[] = [];
+    const mark = (...bands: (Element | null)[]) =>
+      bands.forEach((band, i) => {
+        if (marked[i] === band) return;
+        marked[i]?.removeAttribute("data-rows-under");
+        band?.setAttribute("data-rows-under", "");
+        marked[i] = band;
+      });
+    const check = () =>
+      mark(el.scrollTop > 1 ? el.previousElementSibling : null, el.scrollHeight - el.scrollTop - el.clientHeight > 1 ? el.nextElementSibling : null);
     check();
     el.addEventListener("scroll", check, { passive: true });
     let stop = observeResize([el, ...el.children], check);
@@ -804,8 +803,7 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
       el.removeEventListener("scroll", check);
       rows?.disconnect();
       stop();
-      mark("above", null);
-      mark("below", null);
+      mark(null, null);
     };
   }, []);
   // Browsers read touch-action only up to the nearest scroller, so this list has to leave sideways drags to the
