@@ -38,8 +38,8 @@ final class SelectorModel: ObservableObject {
     @Published var renaming: Instance?
     @Published var removing: Instance?
 
-    static let demo = URL(string: "https://demo.kaeso.app")!
-    static let installGuide = URL(string: "https://docs.kaeso.app/self-hosting/installation")!
+    static let demo = URL(link: "https://demo.kaeso.app")
+    static let installGuide = URL(link: "https://docs.kaeso.app/self-hosting/installation")
 
     let store: InstanceStore
     var probe = InstanceProbe()
