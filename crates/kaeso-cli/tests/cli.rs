@@ -678,7 +678,19 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
     );
     assert_eq!(
         key_by_name.error()["hint"],
-        "Name the organization by its id with `--org org_…`, or sign in with `kaeso login`."
+        "Name the organization by its id, as in `--org org_…`."
+    );
+
+    let key_orgs = Ran::of(
+        kaeso(&dir, &["org", "list", "--json"])
+            .env("KAESO_TOKEN", KEY)
+            .output()
+            .await
+            .unwrap(),
+    );
+    assert_eq!(
+        key_orgs.error()["hint"],
+        "Unset KAESO_TOKEN and sign in with `kaeso login` to see your organizations."
     );
 
     let by_token = Ran::of(

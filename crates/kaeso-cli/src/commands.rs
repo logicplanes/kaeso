@@ -602,11 +602,19 @@ async fn memberships(api: &Api) -> Outcome<Vec<Value>> {
                 "Diese Anmeldedaten gehören zu einer Organisation und können die Organisationen eines Kontos nicht auflisten.",
                 "此凭据属于单个组织，无法列出账户的组织。"
             ),
-            hint: Some(tr!(
-                "Name the organization by its id with `--org org_…`, or sign in with `kaeso login`.",
-                "Nennen Sie die Organisation über ihre ID mit `--org org_…`, oder melden Sie sich mit `kaeso login` an.",
-                "请用 `--org org_…` 按 ID 指定组织，或用 `kaeso login` 登录。"
-            )),
+            hint: Some(if api.uses_environment_token() {
+                tr!(
+                    "Unset {TOKEN_VAR} and sign in with `kaeso login` to see your organizations.",
+                    "Entfernen Sie {TOKEN_VAR} und melden Sie sich mit `kaeso login` an, um Ihre Organisationen zu sehen.",
+                    "请取消 {TOKEN_VAR} 并用 `kaeso login` 登录，以查看您的组织。"
+                )
+            } else {
+                tr!(
+                    "Sign in with `kaeso login` to see your organizations.",
+                    "Melden Sie sich mit `kaeso login` an, um Ihre Organisationen zu sehen.",
+                    "请用 `kaeso login` 登录，以查看您的组织。"
+                )
+            }),
             ..e
         }
     })?;
@@ -753,6 +761,16 @@ pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
     let orgs = match (memberships(api).await, id) {
         (Ok(orgs), _) => orgs,
         (Err(_), Some(id)) => return Ok(id.to_owned()),
+        (Err(e), None) if e.code == Code::PermissionDenied && wanted.is_some() => {
+            return Err(Failure {
+                hint: Some(tr!(
+                    "Name the organization by its id, as in `--org org_…`.",
+                    "Nennen Sie die Organisation über ihre ID, etwa `--org org_…`.",
+                    "请按 ID 指定组织，例如 `--org org_…`。"
+                )),
+                ..e
+            });
+        }
         (Err(e), None) => return Err(e),
     };
     if let Some(id) = id
