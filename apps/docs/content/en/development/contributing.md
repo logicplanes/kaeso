@@ -37,7 +37,7 @@ Remove API keys, provider keys, session cookies and personal data from anything 
 After a Platform API change, write `openapi.json` again and commit it with the change:
 
 ```bash
-cargo run -q -p kaeso-gateway -- openapi > openapi.json
+cargo run -q -p kaeso-instance -- openapi > openapi.json
 ```
 
 A change to rights, roles or settings changes a [reference snapshot](testing.md#snapshots-and-references). Review its diff and update the page it belongs to.
@@ -86,23 +86,33 @@ Every change follows these rules, and CI checks most of them:
 
 The gateway adds rules of its own, such as no panics and no floats for money ([gateway rules](architecture/gateway.md#rules)). So does KPP ([design principles](kpp/index.md#design-principles)).
 
-The root of the repository and each of `crates`, `packages`, `apps/console`, `apps/docs`, `apps/showcase` and `apps/desktop` have an `AGENTS.md`. Each sums up the rules and checks of its part, for coding agents and for people. `packages/ui/AGENTS.md` holds the rules for apps that build interfaces with the UI library and ships in its npm package.
+The root of the repository and each of `crates`, `packages`, `apps/console`, `apps/docs`, `apps/showcase`, `apps/desktop` and `apps/desktop-windows-linux` have an `AGENTS.md`. Each sums up the rules and checks of its part, for coding agents and for people. `packages/ui/AGENTS.md` holds the rules for apps that build interfaces with the UI library and ships in its npm package.
 
 ## Add a dependency
 
 Add a JavaScript dependency at an exact version with `pnpm --filter <package> add --save-exact <name>`, and a Rust one with `cargo add`. Say in one line of the pull request's description why it is needed.
 
-Kaeso is MIT licensed, and everything it ships depends only on permissively licensed code. GPL, LGPL and AGPL code is never allowed. Two checks enforce the policy:
+Kaeso is MIT licensed, and everything it ships depends only on permissively licensed code. GPL, LGPL and AGPL code is never allowed, with the one exception of the [app for Windows and Linux](#the-app-for-windows-and-linux). Two checks enforce the policy:
 
 | What ships | Allowed licenses | Checked by |
 | --- | --- | --- |
 | The gateway and the updater | The list in `deny.toml`: MIT, MIT-0, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, ISC, Unicode and Zlib | `cargo deny check` |
 | `kaeso-kpp`, `kaeso-codecs` | The same list, without exceptions | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` |
 | The UI library, the console and the docs | MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 and 0BSD | `pnpm licenses:check`, after `pnpm build` |
+| The app for Windows and Linux | The same list, and MPL-2.0 for five named crates | `cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check` |
 
 `cargo deny check` also refuses crates with security advisories, yanked crates, wildcard versions, and crates from unknown registries or Git repositories. A few crates that the gateway only reaches through other crates have an exception for another permissive license. `deny.toml` names each one. An advisory that cannot affect Kaeso and has no fixed version is ignored with its reason in both `deny.toml` and `osv-scanner.toml`, which the OpenSSF Scorecard reads; `pnpm test` fails when the two lists differ.
 
 Tools that run only in tests or builds, such as axe-core, never reach a package, an image or a published site. The UI library's fonts, Inter and Geist Mono, are under the SIL Open Font License, and `pnpm release:check` refuses a package without their license files.
+
+### The app for Windows and Linux
+
+The [app for Windows and Linux](../console/desktop-app-windows-linux.md) is built with Tauri, and Tauri brings two exceptions to the rule above. The app's own code stays MIT.
+
+- **Five MPL-2.0 crates.** `cssparser`, `cssparser-macros`, `selectors` and `dtoa-short` come with Tauri, and `option-ext` with the crate that finds a person's folders. MPL-2.0 is a copyleft for single files. The app uses the five crates unchanged, and `apps/desktop-windows-linux/src-tauri/deny.toml` names each one.
+- **LGPL libraries in the AppImage.** On Linux the app draws its window with GTK and its pages with WebKitGTK, both under the LGPL. The deb and rpm packages use the copies of the distribution. The AppImage carries both libraries, and the libraries they need, unchanged and as separate files, so anyone can replace them.
+
+The Windows installer carries neither: it uses Microsoft Edge WebView2, which is part of Windows. No other crate or package may use these exceptions.
 
 KPP's library code may depend only on `serde`, `serde_json`, `bytes`, `thiserror`, `indexmap`, `base64` and `mime`, and its policy bans `tokio`, `reqwest`, `hyper` and `axum`. Anything else needs the maintainer's agreement first.
 

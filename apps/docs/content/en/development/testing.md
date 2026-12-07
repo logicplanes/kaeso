@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
+cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 ```
 
 Then run these for the parts you changed:
@@ -44,6 +44,7 @@ Then run these for the parts you changed:
 | `deploy/`, a Dockerfile, packaging | The [install test](#install-test) and `docker build -f deploy/console.Dockerfile .` |
 | `.github/workflows` | `actionlint` |
 | `apps/desktop` | The [app for Mac's tests](#the-app-for-mac) |
+| `apps/desktop-windows-linux` | The [app for Windows and Linux's tests](#the-app-for-windows-and-linux) |
 | An interface | Look at every screen you changed in light and dark, at desktop and phone widths, in English, German and Chinese |
 
 [Continuous integration](#continuous-integration) runs the same checks on every pull request.
@@ -117,7 +118,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | Licenses, advisories, bans and sources of every dependency (`deny.toml`) |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP's stricter policy: no runtime or HTTP crates in the library |
 | `cargo sqlx prepare --workspace --check` | The offline query data in `.sqlx/` matches the queries |
-| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` is current |
+| `cargo run -q -p kaeso-instance -- openapi \| diff - openapi.json` | `openapi.json` is current |
 
 The coverage commands are aliases in `.cargo/config.toml`, which also holds their thresholds and the files they leave out. Tests that need the databases fail, rather than skip, when the databases aren't there.
 
@@ -342,6 +343,22 @@ xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso \
 
 `apps/desktop/AGENTS.md` holds the app's rules, among them the bridge between the app and the console. [Kaeso app for Mac](../console/desktop-app.md) describes the app for the people who use it.
 
+## The app for Windows and Linux
+
+The Kaeso app for Windows and Linux is in `apps/desktop-windows-linux`: a Rust crate in `src-tauri`, outside the Cargo workspace and with its own `Cargo.lock`, and the page of the instance selector in `src`. On Linux, the crate needs GTK and WebKitGTK ([build the app yourself](../console/desktop-app-windows-linux.md#build-the-app-yourself)). Run the crate's checks, then the page's:
+
+```bash
+cargo fmt --check --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml
+cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
+pnpm --filter kaeso-desktop test
+```
+
+Start the app against the page's development server with `pnpm --filter kaeso-desktop app dev`, and look at each window you changed in light and dark, in English, German and Chinese. The app follows the system's language, so start it with `LANGUAGE=de` or `LANGUAGE=zh_CN` on Linux.
+
+`apps/desktop-windows-linux/AGENTS.md` holds the app's rules. [Kaeso app for Windows and Linux](../console/desktop-app-windows-linux.md) describes the app for the people who use it.
+
 ## Continuous integration
 
 The CI workflow, `.github/workflows/ci.yml`, runs on every pull request, on every push to `dev` and `prod`, and inside the Release workflow. On a pull request, its first job decides which areas changed, and the jobs of unchanged areas are skipped. The console's, the docs site's and the showcase's own suites (their unit tests and end-to-end tests, and the images and install test for the console) run only when that app, `packages/` or the workspace's Node.js setup changed, so a change to a docs page doesn't run the console's. The app for Mac's tests run only when `apps/desktop` changed. Everywhere else, every job runs. A job that runs several checks runs each of them, also after one failed, so one run shows everything that is wrong. A new push to a pull request or to `dev` cancels the run before it, so `dev` runs every job only for its latest commit.
@@ -371,6 +388,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check` |
 | End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
 | App for Mac | On the newest macOS image, with Xcode 27: checks that the Xcode project isn't committed, generates it with XcodeGen and runs the [app's tests](#the-app-for-mac), signed ad hoc |
+| App for Linux, App for Windows | The [app's checks](#the-app-for-windows-and-linux), then the packages: deb, rpm and AppImage on Linux, where the installed deb must start, and the installer on Windows. The packages are the artifacts `desktop-linux` and `desktop-windows` |
 
 Jobs that need `packages/tokens` and `packages/ui` built restore the build from a cache whose key is the content of every tracked file the build reads, and build them when that content is new.
 

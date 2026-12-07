@@ -22,7 +22,7 @@ tofu apply -var project=my-project -var domain=kaeso.example.com -var 'ssh_sourc
 | `domain` | The domain Kaeso answers on; without `dns_zone`, point its A record at the `public_ip` output |
 | `kaeso_version` | A release to install; empty installs the newest stable release |
 | `machine_type`, `disk_size_gb` | `e2-medium` and 40 GB by default ([requirements](../requirements.md)) |
-| `ssh_source_ranges` | Who may reach SSH, which `kaeso-gateway setup-link` and upgrades by hand need |
+| `ssh_source_ranges` | Who may reach SSH, which `kaeso-instance setup-link` and upgrades by hand need |
 | `dns_zone` | A Cloud DNS managed zone of the domain, to create its record |
 
 Once the instance is up and the certificate is issued, run the `setup_link` output to print the one-time setup link. The installer leaves it out of the instance's startup script log. Updates work as on any Compose install: new releases install by themselves in the update window ([upgrades](../upgrades.md)).

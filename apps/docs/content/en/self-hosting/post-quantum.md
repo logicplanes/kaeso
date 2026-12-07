@@ -38,10 +38,10 @@ A hybrid key exchange needs both sides. When a peer has no ML-KEM, the connectio
 
 ## Check an install
 
-`kaeso-gateway tls check` connects to addresses with the gateway's own TLS settings and prints what each one settled on. Without addresses, it checks every TLS address the settings name. Run it in the gateway container, with your domain and any provider:
+`kaeso-instance tls check` connects to addresses with the gateway's own TLS settings and prints what each one settled on. Without addresses, it checks every TLS address the settings name. Run it in the gateway container, with your domain and any provider:
 
 ```bash
-docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+docker compose exec gateway kaeso-instance tls check https://kaeso.example.com https://api.openai.com
 ```
 
 ```text

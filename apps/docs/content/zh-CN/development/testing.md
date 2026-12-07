@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
+cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 ```
 
 然后针对改动的部分运行：
@@ -44,6 +44,7 @@ cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
 | `deploy/`、Dockerfile、打包 | [安装测试](#安装测试)和 `docker build -f deploy/console.Dockerfile .` |
 | `.github/workflows` | `actionlint` |
 | `apps/desktop` | [Mac 版应用的测试](#mac-版应用) |
+| `apps/desktop-windows-linux` | [Windows 和 Linux 版应用的测试](#windows-和-linux-版应用) |
 | 界面 | 在浅色和深色主题、桌面和手机宽度下，用英语、德语和中文查看每个改动过的界面 |
 
 [持续集成](#持续集成)会对每个拉取请求运行同样的检查。
@@ -117,7 +118,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | 每个依赖的许可证、安全公告、禁用项和来源（`deny.toml`） |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP 更严格的政策：库中不允许运行时或 HTTP crate |
 | `cargo sqlx prepare --workspace --check` | `.sqlx/` 中的离线查询数据与查询一致 |
-| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
+| `cargo run -q -p kaeso-instance -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
 
 覆盖率命令是 `.cargo/config.toml` 中的别名，该文件也包含它们的阈值和排除的文件。需要数据库的测试在数据库不可用时会失败，而不是跳过。
 
@@ -342,6 +343,22 @@ xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso \
 
 `apps/desktop/AGENTS.md` 收录应用的规则，其中包括应用与控制台之间的桥接。[Mac 版 Kaeso 应用](../console/desktop-app.md)面向使用者介绍这款应用。
 
+## Windows 和 Linux 版应用
+
+Windows 和 Linux 版 Kaeso 应用位于 `apps/desktop-windows-linux`：`src-tauri` 中是一个 Rust crate，它不属于 Cargo 工作区，有自己的 `Cargo.lock`；`src` 中是实例选择器的页面。在 Linux 上，该 crate 需要 GTK 和 WebKitGTK（见[自行构建应用](../console/desktop-app-windows-linux.md#自行构建应用)）。先运行 crate 的检查，再运行页面的检查：
+
+```bash
+cargo fmt --check --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml
+cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
+pnpm --filter kaeso-desktop test
+```
+
+用 `pnpm --filter kaeso-desktop app dev` 让应用连接页面的开发服务器启动，并在浅色和深色下，以英语、德语和中文查看您改动的每个窗口。应用跟随系统语言，因此在 Linux 上用 `LANGUAGE=de` 或 `LANGUAGE=zh_CN` 启动它。
+
+`apps/desktop-windows-linux/AGENTS.md` 收录应用的规则。[Windows 和 Linux 版 Kaeso 应用](../console/desktop-app-windows-linux.md)面向使用者介绍这款应用。
+
 ## 持续集成
 
 CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 `dev` 和 `prod` 时运行，也在 Release 工作流中运行。在拉取请求上，它的第一个作业判断哪些领域有改动，未改动领域的作业会被跳过。控制台、文档站点和展示站点各自的套件（它们的单元测试和端到端测试，以及控制台的镜像和安装测试）只在该应用、`packages/` 或工作区的 Node.js 配置有改动时运行，因此修改文档页面不会运行控制台的套件。Mac 版应用的测试只在 `apps/desktop` 有改动时运行。在其他所有情况下，每个作业都会运行。包含多项检查的作业会运行其中每一项，即使某一项已经失败，因此一次运行就能显示所有问题。对拉取请求或 `dev` 的新推送会取消之前的运行，因此 `dev` 只为最新提交运行全部作业。
@@ -371,6 +388,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | TypeScript build | `pnpm build`、`pnpm licenses:check` 和 `pnpm release:check` |
 | End-to-end console、docs 和 showcase | 每个包的 `e2e`；控制台分五部分，展示站点分多个分片，其无障碍检查使用单独的分片，其 WebKit 测试在单独的一个作业中运行 |
 | App for Mac | 在最新的 macOS 镜像上使用 Xcode 27：检查 Xcode 项目没有被提交，用 XcodeGen 生成项目，并以临时签名运行[应用的测试](#mac-版应用) |
+| App for Linux、App for Windows | [应用的检查](#windows-和-linux-版应用)，然后构建软件包：Linux 上是 deb、rpm 和 AppImage，并且安装后的 deb 必须能启动；Windows 上是安装程序。软件包即产物 `desktop-linux` 和 `desktop-windows` |
 
 需要已构建的 `packages/tokens` 和 `packages/ui` 的作业会从缓存中恢复构建结果，缓存键是构建所读取的每个已跟踪文件的内容；内容是新的时才构建它们。
 

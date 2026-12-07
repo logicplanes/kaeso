@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
+cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 ```
 
 Führen Sie dann diese für die Teile aus, die Sie geändert haben:
@@ -44,6 +44,7 @@ Führen Sie dann diese für die Teile aus, die Sie geändert haben:
 | `deploy/`, ein Dockerfile, die Paketierung | Den [Installationstest](#installationstest) und `docker build -f deploy/console.Dockerfile .` |
 | `.github/workflows` | `actionlint` |
 | `apps/desktop` | Die [Tests der App für den Mac](#die-app-für-den-mac) |
+| `apps/desktop-windows-linux` | Die [Tests der App für Windows und Linux](#die-app-für-windows-und-linux) |
 | Eine Oberfläche | Sehen Sie sich jeden geänderten Bildschirm in Hell und Dunkel, in Desktop- und Telefonbreite, auf Englisch, Deutsch und Chinesisch an |
 
 Die [Continuous Integration](#continuous-integration) führt dieselben Prüfungen für jeden Pull Request aus.
@@ -117,7 +118,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | Lizenzen, Sicherheitshinweise, Verbote und Quellen jeder Abhängigkeit (`deny.toml`) |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | Die strengere Richtlinie von KPP: keine Runtime- oder HTTP-Crates in der Bibliothek |
 | `cargo sqlx prepare --workspace --check` | Die Offline-Abfragedaten in `.sqlx/` passen zu den Abfragen |
-| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` ist aktuell |
+| `cargo run -q -p kaeso-instance -- openapi \| diff - openapi.json` | `openapi.json` ist aktuell |
 
 Die Coverage-Befehle sind Aliasse in `.cargo/config.toml`, wo auch ihre Schwellen und die ausgelassenen Dateien stehen. Tests, die die Datenbanken brauchen, schlagen fehl, statt übersprungen zu werden, wenn die Datenbanken fehlen.
 
@@ -342,6 +343,22 @@ xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso \
 
 `apps/desktop/AGENTS.md` enthält die Regeln der App, darunter die Brücke zwischen App und Konsole. [Kaeso-App für den Mac](../console/desktop-app.md) beschreibt die App für die Menschen, die sie nutzen.
 
+## Die App für Windows und Linux
+
+Die Kaeso-App für Windows und Linux liegt in `apps/desktop-windows-linux`: ein Rust-Crate in `src-tauri`, außerhalb des Cargo-Workspace und mit eigener `Cargo.lock`, und die Seite der Instanzauswahl in `src`. Unter Linux braucht das Crate GTK und WebKitGTK ([App selbst bauen](../console/desktop-app-windows-linux.md#app-selbst-bauen)). Führen Sie die Prüfungen des Crates aus, dann die der Seite:
+
+```bash
+cargo fmt --check --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml
+cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
+pnpm --filter kaeso-desktop test
+```
+
+Starten Sie die App mit `pnpm --filter kaeso-desktop app dev` gegen den Entwicklungsserver der Seite, und sehen Sie sich jedes geänderte Fenster in Hell und Dunkel an, auf Englisch, Deutsch und Chinesisch. Die App folgt der Sprache des Systems; starten Sie sie unter Linux daher mit `LANGUAGE=de` oder `LANGUAGE=zh_CN`.
+
+`apps/desktop-windows-linux/AGENTS.md` enthält die Regeln der App. [Kaeso-App für Windows und Linux](../console/desktop-app-windows-linux.md) beschreibt die App für die Menschen, die sie nutzen.
+
 ## Continuous Integration
 
 Der CI-Workflow, `.github/workflows/ci.yml`, läuft für jeden Pull Request, bei jedem Push auf `dev` und `prod` und innerhalb des Release-Workflows. Bei einem Pull Request entscheidet sein erster Job, welche Bereiche sich geändert haben, und die Jobs unveränderter Bereiche werden übersprungen. Die eigenen Suiten der Konsole, der Docs-Site und des Showcase (ihre Unit- und End-to-End-Tests, für die Konsole auch die Images und der Installationstest) laufen nur, wenn sich diese App, `packages/` oder das Node.js-Setup des Workspace geändert hat; eine Änderung an einer Docs-Seite startet also nicht die der Konsole. Die Tests der App für den Mac laufen nur, wenn sich `apps/desktop` geändert hat. Überall sonst läuft jeder Job. Ein Job mit mehreren Prüfungen führt jede davon aus, auch nachdem eine fehlgeschlagen ist; ein Lauf zeigt also alles, was nicht stimmt. Ein neuer Push auf einen Pull Request oder auf `dev` bricht den Lauf davor ab, sodass `dev` nur für seinen neuesten Commit alle Jobs ausführt.
@@ -371,6 +388,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | TypeScript build | `pnpm build`, `pnpm licenses:check` und `pnpm release:check` |
 | End-to-end console, docs und showcase | Das `e2e` jedes Pakets; die Konsole in fünf Teilen, der Showcase in Shards, seine Barrierefreiheitsprüfungen in eigenen Shards und sein WebKit-Test in einem eigenen Job |
 | App for Mac | Auf dem neuesten macOS-Image, mit Xcode 27: prüft, dass das Xcode-Projekt nicht committet ist, erzeugt es mit XcodeGen und führt die [Tests der App](#die-app-für-den-mac) aus, ad hoc signiert |
+| App for Linux, App for Windows | Die [Prüfungen der App](#die-app-für-windows-und-linux), dann die Pakete: deb, rpm und AppImage unter Linux, wo das installierte deb starten muss, und das Installationsprogramm unter Windows. Die Pakete sind die Artefakte `desktop-linux` und `desktop-windows` |
 
 Jobs, die `packages/tokens` und `packages/ui` gebaut brauchen, holen den Build aus einem Cache, dessen Schlüssel der Inhalt jeder versionierten Datei ist, die der Build liest, und bauen sie, wenn dieser Inhalt neu ist.
 

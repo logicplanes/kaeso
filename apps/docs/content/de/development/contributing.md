@@ -37,7 +37,7 @@ Entfernen Sie API-Schlüssel, Anbieter-Schlüssel, Sitzungscookies und personenb
 Schreiben Sie nach einer Änderung an der Platform API `openapi.json` neu und committen Sie die Datei mit der Änderung:
 
 ```bash
-cargo run -q -p kaeso-gateway -- openapi > openapi.json
+cargo run -q -p kaeso-instance -- openapi > openapi.json
 ```
 
 Eine Änderung an Rechten, Rollen oder Einstellungen ändert einen [Referenz-Snapshot](testing.md#snapshots-und-referenzen). Prüfen Sie seinen Diff und aktualisieren Sie die Seite, zu der er gehört.
@@ -86,23 +86,33 @@ Jede Änderung folgt diesen Regeln, und CI prüft die meisten davon:
 
 Das Gateway hat eigene Regeln, etwa keine Panics und keine Gleitkommazahlen für Geld ([Regeln des Gateways](architecture/gateway.md#regeln)). KPP ebenso ([Entwurfsprinzipien](kpp/index.md#entwurfsprinzipien)).
 
-Das Wurzelverzeichnis des Repositorys sowie `crates`, `packages`, `apps/console`, `apps/docs`, `apps/showcase` und `apps/desktop` haben je eine `AGENTS.md`. Jede fasst die Regeln und Prüfungen ihres Teils zusammen, für Coding-Agents und für Menschen. `packages/ui/AGENTS.md` enthält die Regeln für Apps, die Oberflächen mit der UI-Bibliothek bauen, und wird in deren npm-Paket ausgeliefert.
+Das Wurzelverzeichnis des Repositorys sowie `crates`, `packages`, `apps/console`, `apps/docs`, `apps/showcase`, `apps/desktop` und `apps/desktop-windows-linux` haben je eine `AGENTS.md`. Jede fasst die Regeln und Prüfungen ihres Teils zusammen, für Coding-Agents und für Menschen. `packages/ui/AGENTS.md` enthält die Regeln für Apps, die Oberflächen mit der UI-Bibliothek bauen, und wird in deren npm-Paket ausgeliefert.
 
 ## Abhängigkeit hinzufügen
 
 Fügen Sie eine JavaScript-Abhängigkeit mit `pnpm --filter <package> add --save-exact <name>` in einer exakten Version hinzu und eine Rust-Abhängigkeit mit `cargo add`. Begründen Sie in einer Zeile der Beschreibung des Pull Requests, warum sie nötig ist.
 
-Kaeso steht unter der MIT-Lizenz, und alles, was Kaeso ausliefert, hängt nur von freizügig lizenziertem Code ab. Code unter GPL, LGPL und AGPL ist nie erlaubt. Zwei Prüfungen setzen die Richtlinie durch:
+Kaeso steht unter der MIT-Lizenz, und alles, was Kaeso ausliefert, hängt nur von freizügig lizenziertem Code ab. Code unter GPL, LGPL und AGPL ist nie erlaubt, mit der einen Ausnahme der [App für Windows und Linux](#die-app-für-windows-und-linux). Zwei Prüfungen setzen die Richtlinie durch:
 
 | Was ausgeliefert wird | Erlaubte Lizenzen | Geprüft von |
 | --- | --- | --- |
 | Das Gateway und der Updater | Die Liste in `deny.toml`: MIT, MIT-0, Apache-2.0, Apache-2.0 WITH LLVM-exception, BSD-2-Clause, BSD-3-Clause, ISC, Unicode und Zlib | `cargo deny check` |
 | `kaeso-kpp`, `kaeso-codecs` | Dieselbe Liste, ohne Ausnahmen | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` |
 | Die UI-Bibliothek, die Konsole und die Dokumentation | MIT, ISC, BSD-2-Clause, BSD-3-Clause, Apache-2.0 und 0BSD | `pnpm licenses:check`, nach `pnpm build` |
+| Die App für Windows und Linux | Dieselbe Liste und MPL-2.0 für fünf benannte Crates | `cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check` |
 
 `cargo deny check` lehnt außerdem Crates mit Sicherheitshinweisen, zurückgezogene Crates, Wildcard-Versionen und Crates aus unbekannten Registries oder Git-Repositorys ab. Einige Crates, die das Gateway nur über andere Crates erreicht, haben eine Ausnahme für eine andere freizügige Lizenz. `deny.toml` nennt jede davon. Ein Sicherheitshinweis, der Kaeso nicht betreffen kann und für den es keine behobene Version gibt, wird mit seiner Begründung sowohl in `deny.toml` als auch in `osv-scanner.toml` ignoriert, das die OpenSSF Scorecard liest; `pnpm test` schlägt fehl, wenn die beiden Listen voneinander abweichen.
 
 Werkzeuge, die nur in Tests oder Builds laufen, etwa axe-core, erreichen nie ein Paket, ein Image oder eine veröffentlichte Website. Die Schriften der UI-Bibliothek, Inter und Geist Mono, stehen unter der SIL Open Font License, und `pnpm release:check` lehnt ein Paket ohne ihre Lizenzdateien ab.
+
+### Die App für Windows und Linux
+
+Die [App für Windows und Linux](../console/desktop-app-windows-linux.md) ist mit Tauri gebaut, und Tauri bringt zwei Ausnahmen von der Regel oben mit. Der eigene Code der App bleibt unter MIT.
+
+- **Fünf Crates unter MPL-2.0.** `cssparser`, `cssparser-macros`, `selectors` und `dtoa-short` kommen mit Tauri, `option-ext` mit dem Crate, das die Ordner einer Person findet. MPL-2.0 ist ein Copyleft für einzelne Dateien. Die App nutzt die fünf Crates unverändert, und `apps/desktop-windows-linux/src-tauri/deny.toml` nennt jedes davon.
+- **LGPL-Bibliotheken im AppImage.** Unter Linux zeichnet die App ihr Fenster mit GTK und ihre Seiten mit WebKitGTK, beide unter der LGPL. Die deb- und rpm-Pakete nutzen die Kopien der Distribution. Das AppImage enthält beide Bibliotheken und die Bibliotheken, die sie brauchen, unverändert und als getrennte Dateien, sodass jeder sie ersetzen kann.
+
+Das Windows-Installationsprogramm enthält keine davon: Es nutzt Microsoft Edge WebView2, das zu Windows gehört. Kein anderes Crate oder Paket darf diese Ausnahmen nutzen.
 
 Der Bibliothekscode von KPP darf nur von `serde`, `serde_json`, `bytes`, `thiserror`, `indexmap`, `base64` und `mime` abhängen, und seine Richtlinie verbietet `tokio`, `reqwest`, `hyper` und `axum`. Alles andere braucht vorher die Zustimmung des Maintainers.
 

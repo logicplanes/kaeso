@@ -1,0 +1,192 @@
+---
+title: Kaeso-App für Windows und Linux
+nav: App für Windows und Linux
+description: Nutzen Sie die Konsole unter Windows oder Linux in einem eigenen Fenster und wechseln Sie zwischen Ihren Kaeso-Installationen.
+order: 27
+---
+
+Die Kaeso-App für Windows und Linux zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit den Menüs und Tastenkürzeln Ihres Systems. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit Strg+Umschalt+O zwischen ihnen. Auf einem Mac nutzen Sie die [Kaeso-App für den Mac](desktop-app.md).
+
+## Bevor Sie beginnen
+
+- Ein PC mit Windows 10 oder neuer und einem 64-Bit-Prozessor von Intel oder AMD, oder ein Linux-Desktop mit GTK 3 und WebKitGTK 4.1, etwa Ubuntu 22.04, Debian 12 oder Fedora 38 oder neuer, auf x86_64 oder aarch64.
+- Die Adresse einer Kaeso-Installation, etwa `kaeso.example.com`. Ohne eine probieren Sie die Demo aus.
+
+## App installieren
+
+Laden Sie das Paket für Ihr System aus den Dateien des [neuesten Release von Kaeso](https://github.com/logicplanes/kaeso/releases/latest) auf GitHub herunter. Linux-Pakete für ARM-Computer enden auf `aarch64` statt auf `x86_64`.
+
+| System | Paket | Installation |
+| --- | --- | --- |
+| Windows | `Kaeso-{{version}}-windows-x86_64-setup.exe` | Öffnen Sie das Installationsprogramm. Es installiert Kaeso für Ihr Konto, ohne Administratorrechte. |
+| Debian, Ubuntu | `Kaeso-{{version}}-linux-x86_64.deb` | `sudo apt install ./Kaeso-{{version}}-linux-x86_64.deb` |
+| Fedora, openSUSE | `Kaeso-{{version}}-linux-x86_64.rpm` | `sudo dnf install ./Kaeso-{{version}}-linux-x86_64.rpm` |
+| Jedes andere Linux | `Kaeso-{{version}}-linux-x86_64.AppImage` | `chmod +x Kaeso-{{version}}-linux-x86_64.AppImage`, dann öffnen Sie die Datei. |
+
+Öffnen Sie **Kaeso** aus dem Startmenü oder der App-Liste Ihres Desktops. Die App öffnet sich mit der Instanzauswahl.
+
+Unter Windows zeigt die App Seiten mit Microsoft Edge WebView2, das Windows 11 mitbringt; unter Windows 10 lädt das Installationsprogramm es herunter, wenn es fehlt. Unter Linux nutzen die deb- und rpm-Pakete GTK und WebKitGTK Ihrer Distribution, und das AppImage bringt eigene Kopien mit ([Lizenzen](../development/contributing.md#die-app-für-windows-und-linux)).
+
+> [!NOTE]
+> Das Windows-Installationsprogramm ist nicht mit einem Codesignatur-Zertifikat signiert, daher warnt Microsoft Defender SmartScreen womöglich vor dem Start. Wählen Sie **Weitere Informationen** und dann **Trotzdem ausführen**, oder [prüfen Sie zuerst, dass der Release-Workflow von Kaeso die Datei gebaut hat](../development/releasing.md#pakete-eines-release-prüfen).
+
+### App selbst bauen
+
+Um die App zu ändern, bauen Sie sie stattdessen aus dem Repository von Kaeso. Sie brauchen Node.js 24, pnpm und Rust ([lokale Einrichtung](../development/local-setup.md)). Installieren Sie unter Windows außerdem die Microsoft C++ Build Tools. Installieren Sie unter Debian oder Ubuntu GTK, WebKitGTK und die Werkzeuge für die Pakete:
+
+```bash
+sudo apt-get install libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm
+```
+
+Holen Sie den Code dieses Release und bauen Sie dann die Pakete:
+
+```bash
+git clone --depth 1 --branch v{{version}} \
+  https://github.com/logicplanes/kaeso.git
+cd kaeso
+pnpm install
+pnpm --filter kaeso-desktop app build
+```
+
+Die Pakete liegen in `apps/desktop-windows-linux/src-tauri/target/release/bundle`. Eine selbst gebaute App sucht nie nach Updates; bauen Sie daher jedes neue Release auf dieselbe Weise.
+
+## Instanz hinzufügen
+
+Eine Instanz ist eine Kaeso-Installation in der App.
+
+1. Öffnen Sie die Auswahl mit Strg+Umschalt+O. Beim ersten Start öffnet die App sie von selbst.
+2. Geben Sie die Adresse der Installation ein, etwa `kaeso.example.com`, und drücken Sie die Eingabetaste.
+3. Die App prüft, ob dort Kaeso antwortet, fügt die Instanz hinzu und öffnet ihre Anmeldeseite.
+
+Eine Adresse ohne `https://` oder `http://` verwendet HTTPS. Adressen auf diesem Computer oder im lokalen Netz, etwa `localhost`, `kaeso.local` oder `192.168.1.20`, verwenden HTTP, solange Sie nicht `https://` eingeben. Die App benennt die Instanz nach ihrer Adresse.
+
+Bevor Sie Ihre erste Instanz hinzufügen, fügt **Demo öffnen** am Fuß der Auswahl die schreibgeschützte Demo von Kaeso hinzu.
+
+## Zwischen Instanzen wechseln
+
+Drücken Sie Strg+Umschalt+O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie die Eingabetaste. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
+
+Sie öffnen eine Instanz auch über das Menü **Instanz** oder mit Strg+1 bis Strg+9 für die ersten neun. Die App startet mit der Instanz, die Sie zuletzt genutzt haben.
+
+Jede Instanz in der Auswahl hat eine Schaltfläche **…** mit einem Menü: **Umbenennen …**, **Nach oben** und **Nach unten**, **Im Browser öffnen**, **Adresse kopieren** und **Entfernen …**. Der Name erscheint nur in der App.
+
+Wenn Sie das Fenster schließen, beendet sich die App.
+
+## Anmelden
+
+Die App meldet Sie in Ihrem Standardbrowser an, wo Single Sign-on, Passkeys und Ihr Passwortmanager wie gewohnt funktionieren.
+
+1. Wählen Sie auf der Anmeldeseite der Instanz in der App **Im Browser fortfahren**.
+2. Melden Sie sich im Browser an, wenn Sie dort noch nicht angemeldet sind.
+3. Der Browser fragt „Die Kaeso-App als … öffnen?“, mit Ihrem Namen und Ihrer E-Mail-Adresse. Wählen Sie **Kaeso öffnen**, und erlauben Sie dem Browser, den Link zu öffnen, wenn er fragt.
+
+Die App kommt nach vorn und zeigt die Konsole, angemeldet. Die Schritte zwischen App, Browser und Installation sind die der App für den Mac ([Anmelden](desktop-app.md#anmelden)): ein Einmalcode, der 60 Sekunden gilt, und nur zusammen mit einem Geheimnis, das die App nie verlässt.
+
+Die Sitzung der App ist eine eigene: Sie erscheint unter **Konto** › **Sitzungen**, und eine Abmeldung im Browser meldet die App nicht ab. Auf Installationen mit Anmeldung im Browser läuft Single Sign-on nie in der App. Wenn eine Seite zu einem Identitätsanbieter wechselt, startet die App stattdessen die Anmeldung im Browser.
+
+Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsole Sie zu bestätigen, dass Sie es sind. Wählen Sie **Im Browser fortfahren** und dann **Bestätigen**; die App macht mit dem weiter, was Sie gerade getan haben.
+
+Ältere Installationen zeigen kein **Im Browser fortfahren**. Melden Sie sich auf der Seite in der App mit Ihrem Passwort oder über Single Sign-on an.
+
+## Konsole in der App nutzen
+
+- **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung eines Anbieters, öffnen sich als kleine Fenster der App.
+- **Downloads** landen in Ihrem Download-Ordner. Ist ein Dateiname vergeben, bekommt die Datei eine Nummer, etwa `usage (1).csv`.
+- **Zoomen** Sie mit Strg+=, Strg+- und Strg+0. Jede Instanz merkt sich ihren Zoom.
+- **Drucken** Sie die Seite mit Strg+P.
+- **Im Browser öffnen** und **Adresse kopieren** im Menü **Instanz** öffnen die Seite in Ihrem Standardbrowser oder kopieren ihre Adresse.
+- **Einstellungen …** im Menü **Datei** öffnet **Konto** › **Darstellung**. Das Fenster folgt dem **Design** der Konsole, und **System** folgt Ihrem Desktop. Die Zeilen für die Seitenleiste der App für den Mac gibt es hier nicht.
+
+Die App spricht Englisch, Deutsch oder vereinfachtes Chinesisch und folgt dabei der Sprache Ihres Systems.
+
+## So aktualisiert sich die App
+
+Die App sucht beim Start und danach einmal am Tag nach einer neuen Version und lädt sie im Hintergrund herunter. Dann fragt sie Sie: **Neu starten und aktualisieren** installiert die Version und öffnet dieselbe Instanz wieder, und **Später** fragt am nächsten Tag erneut. **Hilfe** › **Nach Updates suchen …** sucht sofort.
+
+Unter Windows und mit dem AppImage braucht das Update kein Passwort. Ein deb- oder rpm-Paket wird über die Paketverwaltung Ihres Systems installiert, die nach dem Passwort eines Administrators fragt.
+
+Die App nimmt Updates nur von den stabilen Releases von Kaeso auf GitHub an, und nur mit der Signatur von Kaeso. Eine Vorabversion installiert sie nie.
+
+## Tastenkürzel
+
+Die eigenen Tastenkürzel der Konsole, etwa Strg+K, funktionieren auch in der App ([In der Konsole zurechtfinden](index.md#in-der-konsole-zurechtfinden)). Unter Windows öffnen Alt und der unterstrichene Buchstabe eines Menüs dieses Menü.
+
+### Instanzen
+
+| Tastenkürzel | Aktion |
+| --- | --- |
+| Strg+Umschalt+O | Instanz wechseln |
+| Strg+1 bis Strg+9 | Eine der ersten neun Instanzen öffnen |
+| Strg+Umschalt+N | Instanz hinzufügen |
+| Strg+Alt+O | Seite im Browser öffnen |
+| Strg+Umschalt+Alt+C | Adresse der Seite kopieren |
+
+### Seiten
+
+| Tastenkürzel | Aktion |
+| --- | --- |
+| Alt+← und Alt+→ | Zurück und vorwärts |
+| Strg+R | Seite neu laden |
+| Strg+=, Strg+- und Strg+0 | Vergrößern, verkleinern und Originalgröße |
+| Strg+P | Seite drucken |
+
+### Das Fenster
+
+| Tastenkürzel | Aktion |
+| --- | --- |
+| Strg+Alt+S | Seitenleiste ein- oder ausblenden |
+| Strg+, | Einstellungen zur Darstellung öffnen |
+| F11 | Vollbild ein- oder ausschalten |
+| Strg+Q unter Linux, Alt+F4 unter Windows | App beenden |
+| F1 | Diese Seite öffnen |
+
+### Die Instanzauswahl
+
+| Tastenkürzel | Aktion |
+| --- | --- |
+| ↑ und ↓ | Instanz wählen |
+| Eingabetaste | Instanz öffnen oder die eingegebene Adresse hinzufügen |
+| Esc | Eingabe löschen oder die Auswahl schließen |
+
+## Datenschutz
+
+Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den anderen Instanzen und Ihren Browsern. Sie können bei mehreren Installationen gleichzeitig angemeldet sein, auch als verschiedene Personen.
+
+Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
+
+Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Ihre Liste der Instanzen und deren Daten liegen in Ihrem Benutzerprofil: unter `%APPDATA%\app.kaeso.desktop` unter Windows und unter `~/.local/share/app.kaeso.desktop` unter Linux.
+
+## Probleme beheben
+
+### „Unter dieser Adresse antwortet keine Kaeso-Installation.“
+
+Unter der Adresse antwortet etwas, aber nicht Kaeso, etwa ein Proxy vor der Installation, der zuerst eine Anmeldung verlangt.
+
+1. Öffnen Sie die Adresse im Browser und prüfen Sie, ob sie die Anmeldeseite der Konsole zeigt.
+2. Wenn ja, wählen Sie in der Auswahl **Trotzdem hinzufügen**.
+
+### „Diese Adresse ist nicht erreichbar.“
+
+Der Name lässt sich nicht auflösen, der Server läuft nicht, ein VPN ist aus, oder dem Zertifikat wird nicht vertraut. Öffnen Sie die Adresse im Browser, beheben Sie, was er meldet, und drücken Sie in der Auswahl erneut die Eingabetaste.
+
+### „Adressen im Internet brauchen https://.“
+
+Die App öffnet öffentliche Adressen nur über HTTPS; reines HTTP funktioniert nur auf diesem Computer und im lokalen Netz. Stellen Sie die Installation über HTTPS bereit ([Domains und TLS](../self-hosting/domains-and-tls.md)), oder geben Sie ihre Adresse im lokalen Netz ein.
+
+### Der Browser kommt nicht zur App zurück
+
+Der Browser übergibt die Anmeldung über einen `kaeso://`-Link an die App. Unter Linux registriert ein AppImage diesen Link beim ersten Start; öffnen Sie die App daher einmal aus der Datei, die Sie behalten, und verschieben Sie die Datei danach nicht. Fragt der Browser, ob er den Link öffnen darf, erlauben Sie es. Wählen Sie dann in der App erneut **Im Browser fortfahren**.
+
+### „kaeso.example.com ist nicht erreichbar“
+
+Die Installation antwortet nicht, oder dieser Computer ist offline. Die App versucht es weiter und zeigt die Konsole, sobald die Installation antwortet. Wählen Sie **Erneut versuchen**, um sofort neu zu laden, **Im Browser öffnen**, um zu sehen, was ein Browser meldet, oder **Instanz wechseln**, um eine andere Instanz zu öffnen.
+
+### „Dieser Build aktualisiert sich nicht selbst.“
+
+Sie haben die App selbst gebaut, oder sie stammt aus einem Build ohne den Update-Schlüssel von Kaeso. Laden Sie das neueste Paket von der Release-Seite herunter und installieren Sie es über das alte.
+
+## Nächste Schritte
+
+- [Konto und Sprache](account.md): Schützen Sie Ihr Konto und wählen Sie Design und Sprache.
+- [Anmeldung und Single Sign-on](../self-hosting/sign-in.md): Sehen Sie, was die Anmeldeseite anbietet und wie Sie wieder hineinkommen.
+- [Installation](../self-hosting/installation.md): Installieren Sie Kaeso auf einem Server, mit dem Sie die App verbinden.

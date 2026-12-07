@@ -7,7 +7,7 @@ export interface DesktopAppearance {
 }
 
 interface DesktopShell {
-  platform: string;
+  platform: "macos" | "windows" | "linux";
   post: (message: Record<string, unknown>) => void;
   appearance?: DesktopAppearance;
 }

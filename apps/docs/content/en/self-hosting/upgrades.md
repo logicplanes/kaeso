@@ -253,19 +253,21 @@ To go back to an older release:
 2. If the newer release migrated ClickHouse, restore ClickHouse too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
 
-## The gateway's command is `kaeso-gateway`
+## The gateway's command is `kaeso-instance`
 
-The gateway's command in its image is `kaeso-gateway`, at `/usr/local/bin/kaeso-gateway`. Commands you run in its container start with it:
+The gateway's command in its image is `kaeso-instance`, at `/usr/local/bin/kaeso-instance`. Commands you run in its container start with it:
 
 ```bash
-docker compose exec gateway kaeso-gateway setup-link
+docker compose exec gateway kaeso-instance setup-link
 ```
 
-Its old name, `kaeso`, still runs the same command, at least through the 0.8 releases. It adds a note on standard error; standard output and the exit code stay the same. The release that removes it says so in its notes.
+It is the only name. The earlier names, `kaeso-gateway` and `kaeso`, are gone from the image, and nothing answers to them. The image itself keeps its name, `ghcr.io/logicplanes/kaeso-gateway`, and so do the `gateway` service, its container and its Kubernetes Deployment.
 
-- **Nothing to change** for Kaeso's `compose.yaml`, the Helm chart, the platform templates and the updater, also when an update goes back to the previous release.
-- **Your own scripts**, cron jobs, runbooks and health checks that run `kaeso` in the gateway's container keep working. Change them to `kaeso-gateway` before the old name goes.
-- **An older release** has only `kaeso`. Use that name in the commands these pages show.
+- **Nothing to change** for Kaeso's `compose.yaml`, the Helm chart, the platform templates and the updater, also when an update goes back to the previous release. They start the image's own command.
+- **Your own scripts**, cron jobs and runbooks that run `kaeso-gateway` or `kaeso` in the gateway's container stop working. Change them to `kaeso-instance` when you upgrade.
+- **Your own health check or entrypoint** that names `/usr/local/bin/kaeso-gateway` or `/usr/local/bin/kaeso`, as in a `compose.override.yaml` or a task definition, fails on the new image. Change it to `/usr/local/bin/kaeso-instance` in the same step as the upgrade, or remove it and the image's own applies.
+- **One command moved.** `instance admin-sso` is now `kaeso-instance sso instance-admins`.
+- **An older release** has `kaeso-gateway` or only `kaeso`. Use that name in the commands these pages show.
 
 ## Upgrading to 0.7.5
 
@@ -280,8 +282,8 @@ What changes for the install:
 - **PostgreSQL failover.** A pooled connection to a server that vanished, as after a failover, no longer costs a console request a 503: the gateway checks each connection before use for at most 2 seconds and replaces the ones opened before it, and connections are replaced after 30 minutes. It also keeps no connection to an old primary that came back as a standby. For PostgreSQL that fails over, turn on the new settings `KAESO_POSTGRES_TCP_KEEPALIVE` and `KAESO_POSTGRES_TCP_USER_TIMEOUT`, so a statement whose server vanished fails after 30 seconds instead of waiting for good. They cost every statement some time and are off by default ([databases](configuration.md#databases)).
 - **Guardrails check every request with text.** A project's request guardrails now also check embeddings, reranking, decisions, image, video, speech, sound and music prompts, token counts and batch files ([what Kaeso checks](../console/guardrails.md#what-kaeso-checks)). A guardrail service sees these requests, tells them apart by the new `endpoint` field, and they wait for its answer.
 - **Batches and guardrails.** A project with a reply guardrail can't upload batch files or create batches any more. In a project with request guardrails, a batch takes only a file they checked on upload, so upload a file from before the upgrade again ([batches](../api/batches.md#what-kaeso-checks)).
-- **The gateway's command** is `kaeso-gateway`; `kaeso` still works ([the gateway's command](#the-gateways-command-is-kaeso-gateway)).
-- **Post-quantum TLS.** Every TLS connection the gateway and the updater open offers `X25519MLKEM768` first, and falls back to a classical group for a peer without it. The Compose package's Caddy also takes clients that offer only P-384, and the AWS template's load balancer moves to a post-quantum policy. `kaeso-gateway tls check` shows what each address settles on ([post-quantum cryptography](post-quantum.md#check-an-install)).
+- **The gateway's command** has since become `kaeso-instance`, the only name ([the gateway's command](#the-gateways-command-is-kaeso-instance)).
+- **Post-quantum TLS.** Every TLS connection the gateway and the updater open offers `X25519MLKEM768` first, and falls back to a classical group for a peer without it. The Compose package's Caddy also takes clients that offer only P-384, and the AWS template's load balancer moves to a post-quantum policy. `kaeso-instance tls check` shows what each address settles on ([post-quantum cryptography](post-quantum.md#check-an-install)).
 - **Search engines.** The console and the gateway ask search engines and AI crawlers to stay away, with `robots.txt` and `X-Robots-Tag`. To let them index the sign-in page, set `KAESO_SEARCH_ENGINES` ([search engines](domains-and-tls.md#search-engines)).
 - **Anonymous usage report.** Once a day, the gateway tells `update.kaeso.app` its version, update channel, how it runs, its CPU architecture and replica count, and the previous day's model requests as a range, without any identifier; never names, addresses or content. It's off until you agree: the console asks an instance admin once, with the exact report and two equal answers, and nothing is sent before a yes. Installs nobody signs in to send it only with `KAESO_USAGE_REPORT=on` in `.env`; `off` never sends it and doesn't ask ([what Kaeso sends home](usage-report.md)).
 - **Send feedback.** Everyone signed in to the console finds **Send feedback** in the account menu. The gateway forwards what they write, signed with a key it makes at the first feedback, to `update.kaeso.app`; turning off the usage report leaves it on. To hide it, add `KAESO_FEEDBACK=off` to `.env` or turn it off under **Instance** › **Updates** ([feedback from the console](feedback.md)).
@@ -318,7 +320,7 @@ While gateways of the previous release and this one run side by side, as during 
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL` (`mcp_servers.sync_interval`) | Raised a shorter interval to a minute | At least `1m` |
 | `KAESO_SMTP_USER` (`smtp.user`) | Sent mail without authentication when no password was set | Needs `KAESO_SMTP_PASSWORD`; for a server without authentication, remove the user |
 
-A gateway with one of these settings stops at startup, before it touches the databases, and its error names the setting, the value and how to fix it. `kaeso-gateway config check` prints the same error ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). How an update with such a setting ends:
+A gateway with one of these settings stops at startup, before it touches the databases, and its error names the setting, the value and how to fix it. `kaeso-instance config check` prints the same error ([the gateway keeps restarting](troubleshooting.md#the-gateway-keeps-restarting)). How an update with such a setting ends:
 
 - **Through the updater:** the update stops before it switches anything, puts `compose.yaml` back, and 0.6.0 keeps running. **Instance** › **Updates** lists the update as **Not installed**, with the reason that your Compose files have changes the updater can't apply; `GET /platform/v1/instance/updates/jobs` and `docker compose logs updater` show the refusal, which names the setting. Correct the setting and apply it with `docker compose up -d --wait`; the next update window tries again. When `KAESO_CONFIG` names a file the updater can't read from the install's folder, such as one in a named volume, the update stops the same way: update with the installer instead.
 - **With the installer:** it checks the settings with the new gateway before it stops the old one, prints the error, puts `compose.yaml` back and leaves 0.6.0 running. Run again after an update that stopped before 0.7.0 started, such as on a failed image download, it checks the settings again before it starts 0.7.0.

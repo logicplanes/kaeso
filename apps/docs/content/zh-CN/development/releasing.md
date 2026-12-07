@@ -70,7 +70,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 ### 打标签前的审阅
 
-每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
+每个使用机密、写入仓库或发布内容的任务都在 `release` 环境中运行（[Mac 版应用](#mac-版应用)的任务在 `release-macos` 中运行，[Windows 和 Linux 版应用](#windows-和-linux-版应用)的任务在 `release-desktop` 中运行），因此都要等待维护者批准。批准 **Release notes** 后，模型开始起草。随后 **Prepare** 写出变更日志，并在其摘要中显示该分节和 GitHub 发布页，内容与发布时完全一致。
 
 之后 **Tag** 等待您的批准，所以请先阅读摘要。如果其中有任何问题，请拒绝 **Tag**，在 `dev` 上修正原因，然后重新运行 Release。
 
@@ -132,7 +132,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 | 位置 | 内容 |
 | --- | --- |
-| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件和 [Mac 版应用](#mac-版应用) |
+| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件、[Mac 版应用](#mac-版应用)和 [Windows 和 Linux 版应用](#windows-和-linux-版应用) |
 | GitHub Container Registry | 面向 `linux/amd64` 和 `linux/arm64` 的 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，带构建来源证明和软件物料清单（SBOM）；以及作为 `charts/kaeso` 的 Helm chart，带构建来源证明（[Kubernetes](../self-hosting/platforms/kubernetes.md)） |
 | crates.io | `kaeso-kpp` 和 `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens` |
@@ -239,6 +239,51 @@ xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 ```
 
 不带任何设置运行 `apps/desktop/scripts/package.sh`，会在您的 Mac 上构建同样的磁盘映像，采用临时签名且不经公证；`--help` 会列出它的设置。
+
+## Windows 和 Linux 版应用
+
+Release 工作流的 **App for Linux** 和 **App for Windows** 作业从标签构建 [Windows 和 Linux 版 Kaeso 应用](../console/desktop-app-windows-linux.md)：在 Ubuntu 22.04 上为 x86_64 和 aarch64 各构建一个 deb、一个 rpm 和一个 AppImage，在 Windows 上为 x86_64 构建安装程序。每个软件包命名为 `Kaeso-X.Y.Z-<系统>-<架构>`，例如 `Kaeso-X.Y.Z-linux-x86_64.deb` 或 `Kaeso-X.Y.Z-windows-x86_64-setup.exe`，旁边有同名并以 `.sig` 结尾的签名文件。
+
+**Attest the app for Windows and Linux** 记录每个软件包的构建来源。对于稳定版本，**GitHub release** 写出 `desktop-update.json`，其中列出版本，以及每种系统、架构和软件包类型的地址和签名（`scripts/desktop-update.mjs`）。它把软件包、签名和该文件放到发布页上。
+
+已安装的应用从最新版本读取 `desktop-update.json`，而预发布版本永远不是最新版本。预发布版本只有软件包，没有该文件，因此不会有应用把它当作更新。不含应用的稳定版本会保留上一个版本的 `desktop-update.json`。
+
+这些作业在 `release-desktop` 环境中运行。只要缺少下文的机密或变量，它们就只在摘要中列出缺少的名称，发布时不含应用。Windows 安装程序没有代码签名证书，因此打开它时 SmartScreen 可能会发出警告。
+
+AppImage 包含采用 LGPL 的 GTK 和 WebKitGTK（见[许可证](contributing.md#windows-和-linux-版应用)）。
+
+### 设置应用的更新
+
+只需做一次：
+
+1. 在仓库的 **Settings** › **Environments** 下创建 `release-desktop`，把您自己设为必需的审核者，把 `prod` 设为唯一的部署分支。
+2. 生成带密码的更新密钥对。该命令把私钥写入 `kaeso-desktop.key`，把公钥写入 `kaeso-desktop.key.pub`：
+
+   ```bash
+   pnpm --filter kaeso-desktop app signer generate --write-keys kaeso-desktop.key
+   ```
+
+3. 把私钥及其密码存为机密，把公钥存为仓库变量，此后构建的每个应用都信任它。然后把私钥从这台电脑上移走：
+
+   ```bash
+   gh secret set TAURI_SIGNING_PRIVATE_KEY --env release-desktop --repo logicplanes/kaeso < kaeso-desktop.key
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env release-desktop --repo logicplanes/kaeso
+   gh variable set KAESO_UPDATER_PUBLIC_KEY --repo logicplanes/kaeso < kaeso-desktop.key.pub
+   ```
+
+> [!IMPORTANT]
+> 请备份私钥及其密码。已安装的应用只接受用它签名的更新：没有它，每份副本都会停留在当前版本，直到人们重新下载应用。
+
+### 检查某个版本的软件包
+
+下载一个软件包，并检查它确实由此工作流构建：
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'Kaeso-*-linux-x86_64.deb'
+gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
+```
+
+`pnpm --filter kaeso-desktop app build` 会在您的电脑上构建同样的软件包，但不带更新密钥，因此它们永远不会自行更新。
 
 ## 制作预发布版本
 

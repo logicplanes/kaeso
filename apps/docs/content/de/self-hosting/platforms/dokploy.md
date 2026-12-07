@@ -44,7 +44,7 @@ Jeder Dienst behält die Härtung des Compose-Pakets: keine neuen Privilegien, a
 7. Öffnen Sie den Einrichtungslink, um den ersten Benutzer anzulegen ([der erste Start](../how-it-works.md#der-erste-start)). Mit SMTP kommt er an `KAESO_SETUP_EMAIL`. Sonst geben Sie ihn auf dem Server aus, mit dem App-Namen des Dienstes aus seinem Reiter **General** statt `kaeso-example`:
 
    ```bash
-   docker exec kaeso-example-gateway-1 kaeso-gateway setup-link
+   docker exec kaeso-example-gateway-1 kaeso-instance setup-link
    ```
 
 Das Gateway-Image hat keine Shell, das Terminal von Dokploy für den Container des Gateways kann den Befehl also nicht ausführen.
