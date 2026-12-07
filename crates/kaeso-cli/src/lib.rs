@@ -13,6 +13,8 @@ pub mod instances;
 pub mod oauth;
 pub mod output;
 pub mod paths;
+pub mod release;
+pub mod upgrade;
 
 use std::io::{IsTerminal, Write};
 use std::process::ExitCode;

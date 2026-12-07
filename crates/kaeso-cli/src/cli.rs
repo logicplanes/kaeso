@@ -36,7 +36,7 @@ fn template() -> String {
     format!("{{about}}\n\n{style}{usage}{style:#} {{usage}}\n\n{{all-args}}{{after-help}}")
 }
 
-fn command(name: &'static str, about: String) -> Command {
+pub(crate) fn command(name: &'static str, about: String) -> Command {
     Command::new(name)
         .about(about)
         .disable_help_flag(true)
@@ -72,7 +72,7 @@ fn positional(name: &'static str, value: String, help: String) -> Arg {
         .help_heading(arguments())
 }
 
-fn flag(name: &'static str, help: String) -> Arg {
+pub(crate) fn flag(name: &'static str, help: String) -> Arg {
     Arg::new(name)
         .long(name)
         .action(ArgAction::SetTrue)
@@ -393,6 +393,14 @@ pub fn build() -> Command {
             ),
         ),
         (
+            crate::upgrade::DOWNLOAD_VAR,
+            tr!(
+                "A copy of the releases page for `kaeso upgrade` to download from",
+                "Eine Kopie der Release-Seite, von der `kaeso upgrade` lädt",
+                "供 `kaeso upgrade` 下载的发布页镜像地址"
+            ),
+        ),
+        (
             LANG_VAR,
             tr!(
                 "The language: en, de or zh",
@@ -440,7 +448,10 @@ pub fn build() -> Command {
             org,
             project,
             completions,
-        ],
+        ]
+        .into_iter()
+        .chain(crate::release::commands())
+        .collect(),
     )
     .version(env!("CARGO_PKG_VERSION"))
     .styles(styles())

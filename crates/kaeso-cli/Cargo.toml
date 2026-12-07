@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 publish.workspace = true
+build = "build.rs"
 
 [[bin]]
 name = "kaeso"
@@ -17,8 +18,11 @@ path = "src/main.rs"
 kaeso-crypto.workspace = true
 clap = { workspace = true, features = ["string", "unicode"] }
 clap_complete = "4.6"
+clap_mangen = "0.3"
+kaeso-update.workspace = true
+semver.workspace = true
 futures.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
 reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true
 serde_json.workspace = true
@@ -31,7 +35,17 @@ secrecy.workspace = true
 keyring = "4.2"
 unicode-width = "0.2"
 
+[target.'cfg(not(windows))'.dependencies]
+flate2.workspace = true
+tar = { version = "0.4", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
 [dev-dependencies]
+flate2.workspace = true
+tar = { version = "0.4", default-features = false }
+zip = { version = "9.9", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 axum = { workspace = true, features = ["form", "query"] }
 tokio = { workspace = true, features = ["process"] }
 
