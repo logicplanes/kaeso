@@ -4,8 +4,9 @@ import AppKit
 let hostedTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
 
 MainActor.assumeIsolated {
-    let delegate = hostedTests ? nil : AppDelegate()
+    // The app comes first: building the delegate builds the updater, and NSApp is nil until NSApplication.shared runs.
     let app = NSApplication.shared
+    let delegate = hostedTests ? nil : AppDelegate()
     app.delegate = delegate
     app.setActivationPolicy(hostedTests ? .prohibited : .regular)
     withExtendedLifetime(delegate) { app.run() }

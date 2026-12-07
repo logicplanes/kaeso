@@ -27,7 +27,7 @@ final class QuietInstaller {
     var isBusy: @MainActor () async -> Bool = { false }
     var prepare: @MainActor () -> Void = {}
     private let now: () -> Date
-    private let moment: @MainActor () -> Moment
+    private let moment: @MainActor () -> Moment?
     private var install: (() -> Void)?
     private var backgroundSince: Date?
     private var question = 0
@@ -37,14 +37,14 @@ final class QuietInstaller {
 
     init(
         now: @escaping () -> Date = Date.init,
-        moment: @escaping @MainActor () -> Moment = QuietInstaller.current,
+        moment: @escaping @MainActor () -> Moment? = QuietInstaller.current,
         center: NotificationCenter = .default,
         every interval: TimeInterval? = 60
     ) {
         self.now = now
         self.moment = moment
         self.interval = interval
-        backgroundSince = moment().active ? nil : now()
+        backgroundSince = moment()?.active == true ? nil : now()
         observers = [
             center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.backgroundSince = self?.now() }
@@ -81,14 +81,22 @@ final class QuietInstaller {
     }
 
     private var isQuiet: Bool {
-        time.allows(moment(), inBackgroundFor: backgroundSince.map { now().timeIntervalSince($0) })
+        guard let moment = moment() else { return false }
+        return time.allows(moment, inBackgroundFor: backgroundSince.map { now().timeIntervalSince($0) })
     }
 
-    static func current() -> Moment {
-        Moment(
-            active: NSApp.isActive,
+    // The app delegate, and with it this installer, can be built before NSApplication.shared, while NSApp is still nil:
+    // NSApp is implicitly unwrapped, so reading it unchecked would crash the launch.
+    static func current() -> Moment? {
+        moment(of: NSApp)
+    }
+
+    static func moment(of app: NSApplication?) -> Moment? {
+        guard let app else { return nil }
+        return Moment(
+            active: app.isActive,
             idle: secondsSinceInput(),
-            onScreen: NSApp.windows.contains { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) }
+            onScreen: app.windows.contains { $0.isVisible && !$0.isMiniaturized && $0.occlusionState.contains(.visible) }
         )
     }
 
