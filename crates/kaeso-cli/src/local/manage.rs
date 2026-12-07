@@ -573,6 +573,12 @@ fn log_line(line: &str) -> Value {
     }
 }
 
+// How Docker ends when Ctrl+C stops it: killed by the signal, 130 from its own handler, or
+// Windows' STATUS_CONTROL_C_EXIT.
+fn interrupted(code: Option<i32>) -> bool {
+    matches!(code, None | Some(130 | -1_073_741_510))
+}
+
 pub(super) async fn logs(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     let wanted = many(matches, "services");
@@ -595,8 +601,9 @@ pub(super) async fn logs(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         args.push("--since".to_owned());
         args.push(since.clone());
     }
+    let follow = matches.get_flag("follow");
     let failed = |code: Option<i32>| {
-        (code != Some(0)).then(|| {
+        (code != Some(0) && !(follow && interrupted(code))).then(|| {
             Failure::failed(tr!(
                 "Docker couldn't show the logs.",
                 "Docker konnte die Protokolle nicht anzeigen.",

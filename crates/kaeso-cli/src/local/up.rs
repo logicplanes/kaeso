@@ -17,6 +17,9 @@ use super::{chosen, enlist, named, release, root, string};
 const NEEDED_GB: u64 = 5;
 const WAIT_SECONDS: &str = "900";
 const UPDATER_ENGINE: u64 = 25;
+// Before 28.0.0 a port published on 127.0.0.1 took packets routed from a neighbour on the LAN:
+// https://docs.docker.com/engine/release-notes/28/#2800
+const LOOPBACK_ENGINE: u64 = 28;
 // The gateway reads its master key as this user.
 const GATEWAY_USER: u32 = 65532;
 
@@ -546,7 +549,17 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(&ctx.out).await?;
     let (install, created) = match existing {
         Ok(install) => (install, false),
-        Err(name) => (create(ctx, &name, matches, &engine).await?, true),
+        Err(name) => {
+            if !engine.desktop && !docker::at_least(&engine.version, LOOPBACK_ENGINE, 0) {
+                let version = &engine.version;
+                ctx.out.progress(&tr!(
+                    "Docker {version} lets other machines on your network reach ports meant for this machine only; update Docker to 28 or newer.",
+                    "Docker {version} lässt andere Rechner in Ihrem Netz auf Ports zugreifen, die nur für diesen Rechner gedacht sind; aktualisieren Sie Docker auf 28 oder neuer.",
+                    "Docker {version} 会让同一网络中的其他机器访问仅供本机使用的端口；请将 Docker 更新到 28 或更高版本。"
+                ));
+            }
+            (create(ctx, &name, matches, &engine).await?, true)
+        }
     };
     let _locked = install.lock()?;
     let name = install.name.clone();

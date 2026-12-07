@@ -16,7 +16,7 @@ Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdess
 ## Bevor Sie beginnen
 
 - Der Befehl `kaeso` ([den Befehl installieren](index.md#den-befehl-installieren)).
-- Docker mit Compose 2.24 oder neuer, gestartet: Docker Desktop unter macOS und Windows, Docker Engine oder Docker Desktop unter Linux.
+- Docker mit Compose 2.24 oder neuer, gestartet: Docker Desktop unter macOS und Windows, Docker Engine 28 oder neuer oder Docker Desktop unter Linux. Eine ältere Docker Engine lässt andere Rechner in Ihrem Netz auf die Installation zugreifen.
 - 4 GB Arbeitsspeicher und 5 GB freier Speicherplatz für Docker, auf einem 64-Bit-Rechner mit Intel-, AMD- oder Arm-Prozessor.
 
 ## Kaeso starten

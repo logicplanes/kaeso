@@ -38,10 +38,16 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     };
     tokio::select! {
         reply = commands::run(&ctx, matches) => reply,
-        _ = tokio::signal::ctrl_c() => Err(Failure::new(
-            Code::Cancelled,
-            i18n::tr!("Stopped.", "Abgebrochen.", "已停止。"),
-        )),
+        _ = tokio::signal::ctrl_c() => {
+            if local::ends_with_interrupt(matches) {
+                Ok(output::Reply::nothing())
+            } else {
+                Err(Failure::new(
+                    Code::Cancelled,
+                    i18n::tr!("Stopped.", "Abgebrochen.", "已停止。"),
+                ))
+            }
+        }
     }
 }
 

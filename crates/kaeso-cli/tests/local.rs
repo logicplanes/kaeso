@@ -41,7 +41,7 @@ case "$*" in
       echo '{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}'
       exit 1
     fi
-    echo '{"ServerVersion":"29.1.0","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":8000000000,"SecurityOptions":["name=seccomp"]}' ;;
+    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":8000000000,"SecurityOptions":["name=seccomp"]}' ;;
   "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
@@ -64,7 +64,8 @@ case "$*" in
   "compose restart"*) ;;
   "compose logs "*)
     echo 'gateway-1  | {"level":"INFO","message":"listening"}'
-    echo 'caddy-1    | serving' ;;
+    echo 'caddy-1    | serving'
+    [ ! -f "$state/interrupted" ] || exit "$(cat "$state/interrupted")" ;;
   "compose exec -T gateway kaeso-instance --version")
     [ -f "$state/running-$(project)" ] || { echo 'service "gateway" is not running' >&2; exit 1; } ;;
   "compose exec -T gateway kaeso-instance setup-link")
@@ -554,6 +555,17 @@ async fn logs_follow_services_and_are_lines_of_json_for_agents() {
             &"compose logs --tail 20 --follow --timestamps --since 10m gateway".to_owned()
         )
     );
+    machine.set("interrupted", "130");
+    for args in [&["logs", "-f"][..], &["--json", "logs", "-f"]] {
+        let stopped = machine.run(args).await;
+        assert_eq!((stopped.code, stopped.err.as_str()), (0, ""));
+    }
+    let failed = machine.run(&["logs"]).await;
+    assert_eq!(
+        (failed.code, failed.err.as_str()),
+        (1, "Error: Docker couldn't show the logs.\n")
+    );
+    std::fs::remove_file(machine.fake.join("interrupted")).unwrap();
     let logs = machine.run(&["logs", "--json"]).await;
     let lines: Vec<Value> = logs
         .out
@@ -1008,4 +1020,20 @@ async fn every_local_command_has_help_in_three_languages() {
             assert!(help.out.contains(usage), "{}", help.out);
         }
     }
+}
+
+#[tokio::test]
+async fn an_engine_that_opens_local_ports_to_the_network_is_named_at_install() {
+    let machine = Machine::new("loopback").await;
+    machine.set("engine-version", "27.5.1\n");
+    let ran = machine
+        .run(&["up", "--port", &free_port().to_string()])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let warned = ran.err.contains(
+        "Docker 27.5.1 lets other machines on your network reach ports meant for this machine only; update Docker to 28 or newer.\n",
+    );
+    assert_eq!(warned, !cfg!(target_os = "macos"));
+    let again = machine.run(&["up"]).await;
+    assert!(!again.err.contains("Docker 27.5.1"));
 }

@@ -16,7 +16,7 @@ kaeso up
 ## 开始之前
 
 - `kaeso` 命令（[安装命令](index.md#安装命令)）。
-- 已启动的 Docker，Compose 版本为 2.24 或更高：macOS 和 Windows 上用 Docker Desktop，Linux 上用 Docker Engine 或 Docker Desktop。
+- 已启动的 Docker，Compose 版本为 2.24 或更高：macOS 和 Windows 上用 Docker Desktop，Linux 上用 Docker Engine 28 或更高版本，或 Docker Desktop。更旧的 Docker Engine 会让同一网络中的其他机器访问该安装。
 - 供 Docker 使用的 4 GB 内存和 5 GB 可用磁盘，64 位 Intel、AMD 或 Arm 机器。
 
 ## 启动 Kaeso

@@ -16,7 +16,7 @@ For a server that others reach under a domain, use [the installer](../self-hosti
 ## Before you begin
 
 - The `kaeso` command ([install the command](index.md#install-the-command)).
-- Docker with Compose 2.24 or newer, running: Docker Desktop on macOS and Windows, Docker Engine or Docker Desktop on Linux.
+- Docker with Compose 2.24 or newer, running: Docker Desktop on macOS and Windows, Docker Engine 28 or newer, or Docker Desktop, on Linux. An older Docker Engine lets other machines on your network reach the install.
 - 4 GB of memory and 5 GB of free disk for Docker, on a 64-bit Intel, AMD or Arm machine.
 
 ## Start Kaeso
