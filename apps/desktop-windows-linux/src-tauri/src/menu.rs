@@ -187,7 +187,8 @@ impl Keys {
             (Some('+'), ..) => Some("="),
             (Some('-'), ..) => Some("-"),
             (Some('0'..='9'), ..) => None,
-            (_, Some('+'), _) | (_, Some('='), Some('+')) => Some("="),
+            // A Czech keyboard's equals key has no plus: its Shift types a percent sign.
+            (_, Some('+'), _) | (_, Some('='), Some('+')) | (Some('='), Some('='), _) => Some("="),
             (_, Some('-'), _) => Some("-"),
             (_, None, None) => match self.key {
                 0xbb => Some("="),
@@ -587,6 +588,26 @@ mod tests {
             on_layout("Ctrl+8", 0x38, '_', '8'),
             Some(Pressed::Instance(7))
         );
+    }
+
+    #[test]
+    fn a_czech_keyboards_equals_zooms_in_though_shift_makes_it_a_percent_sign() {
+        assert_eq!(on_layout("Ctrl+=", 0xbb, '=', '%'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+Shift+=", 0xbb, '=', '%'), None);
+        assert_eq!(on_layout("Ctrl+1", 0x31, '+', '1'), ZOOM_IN);
+        assert_eq!(
+            on_layout("Ctrl+Shift+1", 0x31, '+', '1'),
+            Some(Pressed::Instance(0))
+        );
+    }
+
+    #[test]
+    fn caps_lock_on_an_older_french_keyboard_swaps_six_and_minus() {
+        assert_eq!(
+            on_layout("Ctrl+6", 0x36, '6', '-'),
+            Some(Pressed::Instance(5))
+        );
+        assert_eq!(on_layout("Ctrl+Shift+6", 0x36, '6', '-'), ZOOM_OUT);
     }
 
     #[test]
