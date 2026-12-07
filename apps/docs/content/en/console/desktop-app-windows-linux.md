@@ -109,7 +109,7 @@ The app takes updates only from Kaeso's stable releases on GitHub, and only with
 
 ## Keyboard shortcuts
 
-The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way around the console](index.md#find-your-way-around-the-console)). On Windows, Alt and a menu's underlined letter open that menu.
+The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way around the console](index.md#find-your-way-around-the-console)). On Windows, Alt and a menu's underlined letter open that menu. On Windows, plus and minus zoom wherever your keyboard layout has them: on a French keyboard, Ctrl and the key that types a minus zoom out, and Ctrl+Shift+6 opens the sixth instance. A key that types a letter with AltGr on your layout, such as O on a Polish keyboard, types that letter and runs no shortcut.
 
 ### Instances
 

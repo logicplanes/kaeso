@@ -159,32 +159,76 @@ impl Command {
 
 const F10: u32 = 0x79;
 
+// What a key types on the keyboard layout in use. A layout the app can't read types nothing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Typed {
+    pub plain: Option<char>,
+    pub shifted: Option<char>,
+    // With Ctrl and Alt, which is what Windows reports for AltGr: ó on the O of a Polish keyboard.
+    pub with_ctrl_and_alt: bool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Keys {
     pub ctrl: bool,
     pub shift: bool,
     pub alt: bool,
     pub key: u32,
+    pub typed: Typed,
 }
 
 impl Keys {
+    // Plus and minus are where the layout has them, as in Chromium: the 6 of a French keyboard types a minus, and
+    // the key beside the German Ü a plus. Shift doesn't count, because some layouts need it for the plus.
+    fn sign(self) -> Option<&'static str> {
+        let Typed { plain, shifted, .. } = self.typed;
+        let now = if self.shift { shifted } else { plain };
+        match (now, plain, shifted) {
+            (Some('+'), ..) => Some("="),
+            (Some('-'), ..) => Some("-"),
+            (Some('0'..='9'), ..) => None,
+            (_, Some('+'), _) | (_, Some('='), Some('+')) => Some("="),
+            (_, Some('-'), _) => Some("-"),
+            (_, None, None) => match self.key {
+                0xbb => Some("="),
+                0xbd => Some("-"),
+                _ => None,
+            },
+            _ => None,
+        }
+    }
+
+    // A French keyboard types its digits with Shift, and its 6 is a minus without.
+    fn shifted_digit(self) -> Option<char> {
+        let Typed { plain, shifted, .. } = self.typed;
+        let digit = shifted.filter(char::is_ascii_digit)?;
+        (self.shift && !plain.is_some_and(|plain| plain.is_ascii_digit())).then_some(digit)
+    }
+
     // The names the shortcuts above are written in, for Windows' virtual-key codes.
     fn shortcut(self) -> Option<String> {
+        if self.ctrl && self.alt && self.typed.with_ctrl_and_alt {
+            return None;
+        }
+        let sign = self.sign();
+        let digit = self.shifted_digit();
         let key = match self.key {
+            // The number pad's digits, plus and minus do what the same keys of the main block do.
+            0x6b => "=".to_owned(),
+            0x6d => "-".to_owned(),
+            0x60..=0x69 => (self.key - 0x60).to_string(),
+            _ if sign.is_some() => sign?.to_owned(),
+            _ if digit.is_some() => digit?.to_string(),
             0x25 => "Left".to_owned(),
             0x27 => "Right".to_owned(),
             0x30..=0x39 | 0x41..=0x5a => char::from_u32(self.key)?.to_string(),
-            // The number pad's digits, plus and minus do what the same keys of the main block do.
-            0x60..=0x69 => (self.key - 0x60).to_string(),
             0x70..=0x7b => format!("F{}", self.key - 0x6f),
-            0x6b | 0xbb => "=".to_owned(),
             0xbc => ",".to_owned(),
-            0x6d | 0xbd => "-".to_owned(),
             _ => return None,
         };
         let held = [
             (self.ctrl, "Ctrl+"),
-            (self.shift, "Shift+"),
+            (self.shift && sign.is_none() && digit.is_none(), "Shift+"),
             (self.alt, "Alt+"),
         ];
         let held: String = held
@@ -422,6 +466,7 @@ mod tests {
             shift: parts.contains(&"Shift"),
             alt: parts.contains(&"Alt"),
             key,
+            typed: Typed::default(),
         }
     }
 
@@ -463,6 +508,7 @@ mod tests {
             shift: false,
             alt: false,
             key,
+            typed: Typed::default(),
         };
         let on_windows = |key| pressed(pad(key), Platform::Windows, Locale::En);
         assert_eq!(on_windows(0x6b), Some(Pressed::Command(Command::ZoomIn)));
@@ -472,6 +518,101 @@ mod tests {
             Some(Pressed::Command(Command::ActualSize))
         );
         assert_eq!(on_windows(0x63), Some(Pressed::Instance(2)));
+    }
+
+    fn on_layout(shortcut: &str, key: u32, plain: char, shifted: char) -> Option<Pressed> {
+        let typed = Typed {
+            plain: Some(plain),
+            shifted: Some(shifted),
+            with_ctrl_and_alt: false,
+        };
+        let keys = Keys {
+            key,
+            typed,
+            ..keys(shortcut)
+        };
+        pressed(keys, Platform::Windows, Locale::En)
+    }
+
+    const ZOOM_IN: Option<Pressed> = Some(Pressed::Command(Command::ZoomIn));
+    const ZOOM_OUT: Option<Pressed> = Some(Pressed::Command(Command::ZoomOut));
+    const ACTUAL_SIZE: Option<Pressed> = Some(Pressed::Command(Command::ActualSize));
+
+    #[test]
+    fn plus_and_minus_zoom_where_an_american_keyboard_has_them() {
+        assert_eq!(on_layout("Ctrl+=", 0xbb, '=', '+'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+Shift+=", 0xbb, '=', '+'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+-", 0xbd, '-', '_'), ZOOM_OUT);
+        assert_eq!(on_layout("Ctrl+Shift+-", 0xbd, '-', '_'), ZOOM_OUT);
+        assert_eq!(on_layout("Ctrl+0", 0x30, '0', ')'), ACTUAL_SIZE);
+        assert_eq!(
+            on_layout("Ctrl+6", 0x36, '6', '^'),
+            Some(Pressed::Instance(5))
+        );
+    }
+
+    #[test]
+    fn plus_and_minus_zoom_where_a_german_keyboard_has_them() {
+        assert_eq!(on_layout("Ctrl+=", 0xbb, '+', '*'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+Shift+=", 0xbb, '+', '*'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+-", 0xbd, '-', '_'), ZOOM_OUT);
+        assert_eq!(on_layout("Ctrl+0", 0x30, '0', '='), ACTUAL_SIZE);
+        assert_eq!(on_layout("Ctrl+Shift+0", 0x30, '0', '='), None);
+        assert_eq!(
+            on_layout("Ctrl+7", 0x37, '7', '/'),
+            Some(Pressed::Instance(6))
+        );
+    }
+
+    #[test]
+    fn a_french_keyboards_minus_zooms_out_and_shift_makes_it_the_sixth_instance() {
+        assert_eq!(on_layout("Ctrl+6", 0x36, '-', '6'), ZOOM_OUT);
+        assert_eq!(
+            on_layout("Ctrl+Shift+6", 0x36, '-', '6'),
+            Some(Pressed::Instance(5))
+        );
+        assert_eq!(
+            on_layout("Ctrl+Shift+1", 0x31, '&', '1'),
+            Some(Pressed::Instance(0))
+        );
+        assert_eq!(on_layout("Ctrl+Shift+1", 0x31, '1', '!'), None);
+        assert_eq!(on_layout("Ctrl+=", 0xbb, '=', '+'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+Shift+=", 0xbb, '=', '+'), ZOOM_IN);
+        assert_eq!(on_layout("Ctrl+0", 0x30, 'à', '0'), ACTUAL_SIZE);
+        assert_eq!(
+            on_layout("Ctrl+1", 0x31, '&', '1'),
+            Some(Pressed::Instance(0))
+        );
+        assert_eq!(
+            on_layout("Ctrl+8", 0x38, '_', '8'),
+            Some(Pressed::Instance(7))
+        );
+    }
+
+    #[test]
+    fn a_swiss_keyboards_one_opens_the_first_instance_though_shift_makes_it_a_plus() {
+        assert_eq!(
+            on_layout("Ctrl+1", 0x31, '1', '+'),
+            Some(Pressed::Instance(0))
+        );
+        assert_eq!(on_layout("Ctrl+Shift+1", 0x31, '1', '+'), ZOOM_IN);
+    }
+
+    #[test]
+    fn a_key_that_types_a_letter_with_alt_gr_stays_with_the_page() {
+        let with = |with_ctrl_and_alt| Keys {
+            typed: Typed {
+                plain: Some('o'),
+                shifted: Some('O'),
+                with_ctrl_and_alt,
+            },
+            ..keys("Ctrl+Alt+O")
+        };
+        assert_eq!(pressed(with(true), Platform::Windows, Locale::En), None);
+        assert_eq!(
+            pressed(with(false), Platform::Windows, Locale::En),
+            Some(Pressed::Command(Command::OpenInBrowser))
+        );
     }
 
     #[test]
@@ -515,6 +656,7 @@ mod tests {
             shift: false,
             alt: false,
             key: 0x09,
+            typed: Typed::default(),
         };
         assert_eq!(pressed(tab, Platform::Windows, Locale::En), None);
     }
