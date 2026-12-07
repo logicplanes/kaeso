@@ -42,8 +42,6 @@ pub fn groups() -> Vec<Group> {
         more::shared_link(),
         more::security(),
         more::scim(),
-        access::session(),
-        access::agent(),
         admin::admin(),
     ]
 }

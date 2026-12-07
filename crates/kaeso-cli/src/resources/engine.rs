@@ -744,7 +744,7 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             "在命令后加 --help 可查看可更改的内容。"
         )));
     }
-    let body = (takes_body || !cmd.fixed.is_empty()).then(|| Value::Object(body));
+    let body = (takes_body || !cmd.fixed.is_empty()).then_some(Value::Object(body));
 
     let target = cmd
         .params

@@ -1,0 +1,777 @@
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use std::path::Path;
+use std::process::{Output, Stdio};
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Response};
+use serde_json::{Value, json};
+use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+use tokio::process::Command;
+
+const TOKEN: &str = "kso_at_test";
+
+#[derive(Clone, Debug)]
+struct Seen {
+    method: String,
+    path: String,
+    query: String,
+    body: Value,
+}
+
+struct Answer {
+    status: u16,
+    kind: &'static str,
+    body: String,
+}
+
+fn ok(body: Value) -> Answer {
+    Answer {
+        status: 200,
+        kind: "application/json",
+        body: body.to_string(),
+    }
+}
+
+fn empty() -> Answer {
+    Answer {
+        status: 204,
+        kind: "application/json",
+        body: String::new(),
+    }
+}
+
+fn text(kind: &'static str, body: &str) -> Answer {
+    Answer {
+        status: 200,
+        kind,
+        body: body.to_owned(),
+    }
+}
+
+fn refused(status: u16, code: &str, message: &str) -> Answer {
+    Answer {
+        status,
+        kind: "application/json",
+        body: json!({ "error": { "type": "invalid_request", "code": code, "message": message } })
+            .to_string(),
+    }
+}
+
+fn page(items: Value) -> Answer {
+    ok(json!({ "data": items, "has_more": false, "next_cursor": null }))
+}
+
+type Rule = Arc<dyn Fn(&Seen) -> Option<Answer> + Send + Sync>;
+
+#[derive(Clone)]
+struct Mock {
+    seen: Arc<Mutex<Vec<Seen>>>,
+    rule: Rule,
+}
+
+impl Mock {
+    fn calls(&self) -> Vec<String> {
+        self.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| !s.path.ends_with("/auth/methods"))
+            .map(|s| {
+                let query = if s.query.is_empty() {
+                    String::new()
+                } else {
+                    format!("?{}", s.query)
+                };
+                format!(
+                    "{} {}{query}",
+                    s.method,
+                    s.path.trim_start_matches("/platform/v1/")
+                )
+            })
+            .collect()
+    }
+
+    fn last(&self) -> Seen {
+        self.seen.lock().unwrap().last().cloned().unwrap()
+    }
+
+    fn forget(&self) {
+        self.seen.lock().unwrap().clear();
+    }
+}
+
+async fn answer(
+    State(mock): State<Mock>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let seen = Seen {
+        method: method.to_string(),
+        path: uri.path().to_owned(),
+        query: uri.query().unwrap_or_default().to_owned(),
+        body: serde_json::from_slice(&body).unwrap_or(Value::Null),
+    };
+    if seen.path == "/platform/v1/auth/methods" {
+        return axum::Json(json!({ "password": true, "setup_required": false })).into_response();
+    }
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    let reply = if bearer == format!("Bearer {TOKEN}") {
+        (mock.rule)(&seen).unwrap_or_else(|| refused(404, "not_found", "Nothing is here."))
+    } else {
+        refused(401, "unauthenticated", "Sign in first.")
+    };
+    mock.seen.lock().unwrap().push(seen);
+    (
+        StatusCode::from_u16(reply.status).unwrap(),
+        [(header::CONTENT_TYPE, reply.kind)],
+        reply.body,
+    )
+        .into_response()
+}
+
+const ORG: &str = "org_northwind";
+const PROJECT: &str = "prj_console";
+
+fn org_path(rest: &str) -> String {
+    format!("/platform/v1/orgs/{ORG}/{rest}")
+}
+
+fn project_path(rest: &str) -> String {
+    format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}/{rest}")
+}
+
+// One organization with one project, so no command needs --org or --project.
+fn scope(seen: &Seen) -> Option<Answer> {
+    match (seen.method.as_str(), seen.path.as_str()) {
+        ("GET", "/platform/v1/me/memberships") => Some(page(json!([
+            { "org_id": ORG, "org_name": "Northwind", "org_state": "active", "role": { "kind": "builtin", "id": "owner", "name": "Owner" } }
+        ]))),
+        ("GET", path) if path == format!("/platform/v1/orgs/{ORG}/projects") => Some(page(json!([
+            { "id": PROJECT, "name": "Console", "created_at": "2026-01-15T09:00:00Z", "archived_at": null }
+        ]))),
+        _ => None,
+    }
+}
+
+struct Stand {
+    dir: std::path::PathBuf,
+    mock: Mock,
+}
+
+async fn stand(
+    name: &str,
+    rule: impl Fn(&Seen) -> Option<Answer> + Send + Sync + 'static,
+) -> Stand {
+    let mock = Mock {
+        seen: Arc::default(),
+        rule: Arc::new(move |seen| rule(seen).or_else(|| scope(seen))),
+    };
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = Router::new().fallback(answer).with_state(mock.clone());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let dir = std::env::temp_dir().join(format!("kaeso-cli-{name}-{}", uuid::Uuid::now_v7()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let stand = Stand { dir, mock };
+    let added = stand.run(&["instance", "add", &origin]).await;
+    assert_eq!(added.code, 0, "{}", added.err);
+    stand.mock.forget();
+    stand
+}
+
+struct Ran {
+    code: i32,
+    out: String,
+    err: String,
+}
+
+impl Ran {
+    fn of(output: Output) -> Ran {
+        Ran {
+            code: output.status.code().unwrap(),
+            out: String::from_utf8(output.stdout).unwrap(),
+            err: String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.out)
+            .unwrap_or_else(|_| panic!("not JSON: {}\n{}", self.out, self.err))
+    }
+
+    fn error(&self) -> Value {
+        serde_json::from_str::<Value>(&self.err)
+            .unwrap_or_else(|_| panic!("not JSON: {}", self.err))["error"]
+            .clone()
+    }
+}
+
+fn kaeso(dir: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kaeso"));
+    command
+        .args(args)
+        .env_clear()
+        .env("KAESO_CONFIG_DIR", dir)
+        .env("KAESO_CREDENTIAL_STORE", "file")
+        .env("KAESO_TOKEN", TOKEN)
+        .env("KAESO_LANG", "en")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    // Windows can't open a socket without it.
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        command.env("SystemRoot", root);
+    }
+    command
+}
+
+impl Stand {
+    async fn run(&self, args: &[&str]) -> Ran {
+        Ran::of(kaeso(&self.dir, args).output().await.unwrap())
+    }
+
+    async fn run_in(&self, lang: &str, args: &[&str]) -> Ran {
+        Ran::of(
+            kaeso(&self.dir, args)
+                .env("KAESO_LANG", lang)
+                .output()
+                .await
+                .unwrap(),
+        )
+    }
+
+    async fn fed(&self, input: &str, args: &[&str]) -> Ran {
+        let mut child = kaeso(&self.dir, args)
+            .stdin(Stdio::piped())
+            .spawn()
+            .unwrap();
+        let mut stdin = child.stdin.take().unwrap();
+        stdin.write_all(input.as_bytes()).await.unwrap();
+        drop(stdin);
+        Ran::of(child.wait_with_output().await.unwrap())
+    }
+}
+
+fn key(id: &str, name: &str) -> Value {
+    json!({
+        "id": id,
+        "name": name,
+        "redacted": "sk-kso-AbCdEf…wxyz",
+        "state": "active",
+        "access": "inference",
+        "owner": { "kind": "user", "id": "usr_ada" },
+        "allowed_networks": [],
+        "created_at": "2026-02-01T10:00:00Z",
+        "last_used_at": null,
+        "expires_at": "2027-02-01T10:00:00Z"
+    })
+}
+
+const SECRET: &str = "sk-kso-AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+
+fn keys(seen: &Seen) -> Option<Answer> {
+    let list = project_path("keys");
+    match (seen.method.as_str(), seen.path.as_str()) {
+        ("GET", p) if p == list => Some(page(json!([key("key_1", "Laptop"), key("key_2", "CI")]))),
+        ("GET", p) if p == format!("{list}/key_1") => Some(ok(key("key_1", "Laptop"))),
+        ("POST", p) if p == list => Some(ok(
+            json!({ "key": key("key_3", "Deploy"), "secret": SECRET }),
+        )),
+        ("POST", p) if p == format!("{list}/key_1/archive") => {
+            let mut archived = key("key_1", "Laptop");
+            archived["state"] = json!("archived");
+            Some(ok(archived))
+        }
+        _ => None,
+    }
+}
+
+#[tokio::test]
+async fn a_list_is_a_table_for_people_and_an_object_for_scripts() {
+    let stand = stand("list", keys).await;
+
+    let table = stand.run(&["key", "list"]).await;
+    assert_eq!(table.code, 0, "{}", table.err);
+    let lines: Vec<&str> = table.out.lines().collect();
+    assert_eq!(lines.len(), 3, "{}", table.out);
+    for head in ["NAME", "KEY", "STATE", "LAST USED", "EXPIRES", "ID"] {
+        assert!(lines[0].contains(head), "{}", table.out);
+    }
+    assert!(lines[1].starts_with("Laptop"), "{}", table.out);
+    assert!(lines[1].contains("sk-kso-AbCdEf…wxyz"), "{}", table.out);
+    assert!(lines[1].contains("2027-02-01"), "{}", table.out);
+    assert!(lines[1].ends_with("key_1"), "{}", table.out);
+    assert_eq!(
+        stand.mock.calls(),
+        [
+            "GET me/memberships",
+            &format!("GET orgs/{ORG}/projects?limit=2"),
+            &format!("GET orgs/{ORG}/projects/{PROJECT}/keys?limit=100"),
+        ]
+    );
+
+    let json = stand.run(&["key", "list", "--json"]).await;
+    assert_eq!(json.code, 0, "{}", json.err);
+    assert_eq!(json.err, "");
+    let data = json.json();
+    assert_eq!(data["keys"][0], key("key_1", "Laptop"));
+    assert_eq!(data["keys"][1]["id"], "key_2");
+    assert_eq!(data["next_cursor"], Value::Null);
+    assert_eq!(data["organization"], ORG);
+    assert_eq!(data["project"], PROJECT);
+
+    let german = stand.run_in("de", &["key", "list"]).await;
+    assert!(german.out.starts_with("NAME"), "{}", german.out);
+    assert!(german.out.contains("SCHLÜSSEL"), "{}", german.out);
+    let chinese = stand.run_in("zh-CN", &["key", "list"]).await;
+    assert!(chinese.out.contains("密钥"), "{}", chinese.out);
+}
+
+#[tokio::test]
+async fn a_list_stops_at_the_limit_and_says_how_to_go_on() {
+    let stand = stand("pages", |seen| {
+        if seen.method != "GET" || seen.path != project_path("keys") {
+            return None;
+        }
+        let after = seen.query.contains("after=c2");
+        Some(ok(if after {
+            json!({ "data": [key("key_3", "Third")], "has_more": false, "next_cursor": null })
+        } else {
+            json!({ "data": [key("key_1", "First"), key("key_2", "Second")], "has_more": true, "next_cursor": "c2" })
+        }))
+    })
+    .await;
+
+    let all = stand.run(&["key", "list", "--json"]).await;
+    let all = all.json();
+    let ids: Vec<&str> = all["keys"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|k| k["id"].as_str())
+        .collect();
+    assert_eq!(ids, ["key_1", "key_2", "key_3"]);
+
+    let some = stand.run(&["key", "list", "--limit", "2"]).await;
+    assert_eq!(some.code, 0, "{}", some.err);
+    assert_eq!(some.out.lines().count(), 4, "{}", some.out);
+    assert!(some.out.contains("--after c2"), "{}", some.out);
+    let some = stand.run(&["key", "list", "--limit", "2", "--json"]).await;
+    assert_eq!(some.json()["next_cursor"], "c2");
+    assert_eq!(some.err, "");
+
+    stand.mock.forget();
+    let rest = stand.run(&["key", "list", "--after", "c2"]).await;
+    assert!(rest.out.contains("Third"), "{}", rest.out);
+    assert!(stand.mock.last().query.contains("after=c2"));
+}
+
+#[tokio::test]
+async fn an_empty_list_says_so_and_is_an_empty_array_as_json() {
+    let stand = stand("empty", |seen| {
+        (seen.path == project_path("keys")).then(|| page(json!([])))
+    })
+    .await;
+    let none = stand.run(&["key", "list"]).await;
+    assert_eq!(none.code, 0);
+    assert_eq!(none.out.trim(), "There is nothing to list.");
+    assert_eq!(
+        stand.run(&["key", "list", "--json"]).await.json()["keys"],
+        json!([])
+    );
+}
+
+#[tokio::test]
+async fn a_thing_is_found_by_its_name_or_its_id() {
+    let stand = stand("show", keys).await;
+
+    let named = stand.run(&["key", "show", "Laptop"]).await;
+    assert_eq!(named.code, 0, "{}", named.err);
+    assert!(named.out.contains("NAME"), "{}", named.out);
+    assert!(named.out.contains("Laptop"), "{}", named.out);
+    assert!(named.out.contains("key_1"), "{}", named.out);
+    assert!(!named.out.contains(SECRET));
+
+    stand.mock.forget();
+    let by_id = stand.run(&["key", "show", "key_1", "--json"]).await;
+    assert_eq!(by_id.json(), key("key_1", "Laptop"));
+    assert_eq!(
+        stand.mock.last().path,
+        format!("{}/key_1", project_path("keys"))
+    );
+
+    let missing = stand.run(&["key", "show", "Nope"]).await;
+    assert_eq!(missing.code, 6, "{}", missing.err);
+    assert!(missing.err.contains("\"Nope\""), "{}", missing.err);
+    assert!(missing.err.contains("kaeso key list"), "{}", missing.err);
+    let missing = stand.run(&["key", "show", "Nope", "--json"]).await;
+    assert_eq!(missing.out, "");
+    assert_eq!(missing.error()["code"], "not_found");
+    assert_eq!(missing.error()["exit_code"], 6);
+}
+
+#[tokio::test]
+async fn a_new_secret_is_shown_once_and_apart_from_the_rest() {
+    let stand = stand("secret", keys).await;
+
+    let made = stand
+        .run(&[
+            "key",
+            "create",
+            "Deploy",
+            "--expires-in-days",
+            "30",
+            "--models",
+            "a,b",
+        ])
+        .await;
+    assert_eq!(made.code, 0, "{}", made.err);
+    assert_eq!(made.out.matches(SECRET).count(), 1, "{}", made.out);
+    assert!(!made.err.contains(SECRET), "{}", made.err);
+    assert!(made.out.contains("can't be read again"), "{}", made.out);
+    assert_eq!(
+        stand.mock.last().body,
+        json!({ "name": "Deploy", "expires_in_days": 30, "models": ["a", "b"] })
+    );
+
+    let made = stand.run(&["key", "create", "Deploy", "--json"]).await;
+    assert_eq!(made.err, "");
+    assert_eq!(made.json()["secret"], SECRET);
+    assert_eq!(made.json()["key"]["id"], "key_3");
+
+    for args in [
+        &["key", "list"][..],
+        &["key", "show", "Laptop"],
+        &["key", "list", "--json"],
+    ] {
+        let seen = stand.run(args).await;
+        assert!(!seen.out.contains(SECRET) && !seen.err.contains(SECRET));
+    }
+}
+
+#[tokio::test]
+async fn a_destructive_command_asks_first_and_takes_yes_from_scripts() {
+    let stand = stand("confirm", keys).await;
+    let archive = format!("POST orgs/{ORG}/projects/{PROJECT}/keys/key_1/archive");
+
+    let unasked = stand.run(&["key", "archive", "Laptop"]).await;
+    assert_eq!(unasked.code, 2, "{}", unasked.err);
+    assert!(unasked.err.contains("--yes"), "{}", unasked.err);
+    assert!(!stand.mock.calls().contains(&archive));
+
+    let unasked = stand.run(&["key", "archive", "Laptop", "--json"]).await;
+    assert_eq!(unasked.code, 2);
+    assert_eq!(unasked.error()["code"], "usage");
+    assert!(!stand.mock.calls().contains(&archive));
+
+    let done = stand.run(&["key", "archive", "Laptop", "--yes"]).await;
+    assert_eq!(done.code, 0, "{}", done.err);
+    assert!(done.out.contains("Archived."), "{}", done.out);
+    assert!(done.out.contains("archived"), "{}", done.out);
+    assert!(stand.mock.calls().contains(&archive));
+
+    let done = stand
+        .run(&["key", "archive", "key_1", "--yes", "--json"])
+        .await;
+    assert_eq!(done.json()["state"], "archived");
+}
+
+#[tokio::test]
+async fn a_delete_answers_with_what_went() {
+    let stand = stand("delete", |seen| {
+        let one = org_path("webhooks/whk_1");
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("DELETE", p) if p == one => Some(empty()),
+            _ => None,
+        }
+    })
+    .await;
+    let gone = stand.run(&["webhook", "delete", "whk_1", "--yes"]).await;
+    assert_eq!(gone.code, 0, "{}", gone.err);
+    assert_eq!(gone.out.trim(), "✓ Deleted.");
+    let gone = stand
+        .run(&["webhook", "delete", "whk_1", "--yes", "--json"])
+        .await;
+    assert_eq!(gone.json(), json!({ "deleted": true, "id": "whk_1" }));
+}
+
+#[tokio::test]
+async fn an_update_sends_only_what_changed_and_wants_a_change() {
+    let stand = stand("update", |seen| {
+        let one = format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}");
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("PATCH", p) if p == one => Some(ok(json!({
+                "id": PROJECT, "name": "Console 2", "created_at": "2026-01-15T09:00:00Z", "archived_at": null
+            }))),
+            _ => None,
+        }
+    })
+    .await;
+    let renamed = stand
+        .run(&["project", "update", "Console", "--name", "Console 2"])
+        .await;
+    assert_eq!(renamed.code, 0, "{}", renamed.err);
+    assert!(renamed.out.contains("Saved."), "{}", renamed.out);
+    assert!(renamed.out.contains("Console 2"), "{}", renamed.out);
+    assert_eq!(stand.mock.last().body, json!({ "name": "Console 2" }));
+
+    stand.mock.forget();
+    let nothing = stand.run(&["project", "update", "Console"]).await;
+    assert_eq!(nothing.code, 2, "{}", nothing.err);
+    assert!(
+        nothing.err.contains("Say what to change."),
+        "{}",
+        nothing.err
+    );
+    assert!(stand.mock.calls().iter().all(|c| c.starts_with("GET")));
+}
+
+#[tokio::test]
+async fn a_refusal_is_told_with_its_exit_code_and_request_id() {
+    let stand = stand("refused", |seen| {
+        (seen.path == org_path("members")).then(|| {
+            refused(
+                403,
+                "permission_denied",
+                "You don't have the right `members.view`.",
+            )
+        })
+    })
+    .await;
+    let denied = stand.run(&["member", "list"]).await;
+    assert_eq!(denied.code, 5);
+    assert_eq!(denied.out, "");
+    assert!(denied.err.contains("members.view"), "{}", denied.err);
+    let denied = stand.run(&["member", "list", "--json"]).await;
+    assert_eq!(denied.error()["code"], "permission_denied");
+    assert_eq!(denied.error()["exit_code"], 5);
+}
+
+#[tokio::test]
+async fn an_export_goes_to_standard_output_or_a_file_as_it_came() {
+    const LINES: &str = "{\"id\":\"req_1\"}\n{\"id\":\"req_2\"}\n";
+    let stand = stand("export", |seen| {
+        (seen.path == project_path("logs/export")).then(|| text("application/x-ndjson", LINES))
+    })
+    .await;
+    let piped = stand.run(&["request", "export", "--failed", "true"]).await;
+    assert_eq!(piped.code, 0, "{}", piped.err);
+    assert_eq!(piped.out, LINES);
+    assert!(stand.mock.last().query.contains("failed=true"));
+
+    let file = stand.dir.join("requests.jsonl");
+    let saved = stand
+        .run(&[
+            "request",
+            "export",
+            "--output",
+            file.to_str().unwrap(),
+            "--json",
+        ])
+        .await;
+    assert_eq!(saved.code, 0, "{}", saved.err);
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), LINES);
+    assert_eq!(saved.json()["bytes"], LINES.len());
+    assert_eq!(saved.json()["output"], file.to_str().unwrap());
+}
+
+#[tokio::test]
+async fn following_requests_prints_each_as_it_starts_and_ends() {
+    let running = json!({
+        "id": "req_1", "started_at": "2026-03-04T08:30:00Z", "model": "gpt-6-sol",
+        "provider": "openai", "endpoint": "chat/completions", "stream": true
+    });
+    let ended = json!({
+        "id": "req_1", "at": "2026-03-04T08:30:02Z", "status": 200, "model": "gpt-6-sol",
+        "provider": "openai", "duration_ms": 2000, "input_tokens": 10, "output_tokens": 20,
+        "cost": "0.0012"
+    });
+    let stream = format!(
+        "event: snapshot\ndata: {}\n\nevent: update\ndata: {}\n\n",
+        json!({ "kind": "snapshot", "running": [running], "ended": [], "progress": [], "total": 1 }),
+        json!({ "kind": "update", "running": [], "ended": [ended], "progress": [], "total": 0 }),
+    );
+    let stand = stand("follow", move |seen| {
+        (seen.path == project_path("logs/running")).then(|| text("text/event-stream", &stream))
+    })
+    .await;
+
+    let mut child = kaeso(&stand.dir, &["request", "follow", "--model", "gpt-6-sol"])
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let started = lines.next_line().await.unwrap().unwrap();
+    assert!(
+        started.contains("req_1") && started.contains("gpt-6-sol"),
+        "{started}"
+    );
+    let finished = lines.next_line().await.unwrap().unwrap();
+    assert!(
+        finished.contains("req_1") && finished.contains("200"),
+        "{finished}"
+    );
+    child.kill().await.unwrap();
+    assert!(stand.mock.last().query.contains("model=gpt-6-sol"));
+
+    let mut child = kaeso(&stand.dir, &["request", "follow", "--json"])
+        .spawn()
+        .unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    let first: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+    assert_eq!(first["kind"], "snapshot");
+    assert_eq!(first["running"][0]["id"], "req_1");
+    let second: Value = serde_json::from_str(&lines.next_line().await.unwrap().unwrap()).unwrap();
+    assert_eq!(second["ended"][0]["status"], 200);
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn any_endpoint_is_reachable_through_api() {
+    let stand = stand("api", |seen| {
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("GET", "/platform/v1/me") => Some(ok(json!({ "id": "usr_ada", "name": "Ada" }))),
+            ("POST", "/platform/v1/orgs") => {
+                Some(ok(json!({ "id": "org_new", "sent": seen.body })))
+            }
+            ("DELETE", "/platform/v1/me/keys/key_1") => Some(empty()),
+            ("GET", "/platform/v1/report") => Some(text("text/csv", "a,b\n1,2\n")),
+            _ => None,
+        }
+    })
+    .await;
+
+    let me = stand
+        .run(&[
+            "api",
+            "get",
+            "/platform/v1/me",
+            "-q",
+            "limit=5",
+            "-q",
+            "x=a b",
+        ])
+        .await;
+    assert_eq!(me.code, 0, "{}", me.err);
+    assert_eq!(me.json(), json!({ "id": "usr_ada", "name": "Ada" }));
+    assert_eq!(stand.mock.last().query, "limit=5&x=a+b");
+    assert_eq!(
+        stand.run(&["api", "GET", "me", "--json"]).await.json()["id"],
+        "usr_ada"
+    );
+
+    let inline = stand
+        .run(&["api", "post", "orgs", "--body", r#"{"name":"New"}"#])
+        .await;
+    assert_eq!(inline.json()["sent"], json!({ "name": "New" }));
+    let file = stand.dir.join("body.json");
+    std::fs::write(&file, r#"{"name":"File"}"#).unwrap();
+    let from_file = stand
+        .run(&[
+            "api",
+            "post",
+            "orgs",
+            "--body",
+            &format!("@{}", file.display()),
+        ])
+        .await;
+    assert_eq!(from_file.json()["sent"], json!({ "name": "File" }));
+    let piped = stand
+        .fed(
+            r#"{"name":"Piped"}"#,
+            &["api", "post", "orgs", "--body", "-"],
+        )
+        .await;
+    assert_eq!(piped.json()["sent"], json!({ "name": "Piped" }));
+
+    let broken = stand.run(&["api", "post", "orgs", "--body", "{name"]).await;
+    assert_eq!(broken.code, 2, "{}", broken.err);
+    assert!(broken.err.contains("--body"), "{}", broken.err);
+
+    let gone = stand.run(&["api", "delete", "me/keys/key_1"]).await;
+    assert_eq!(gone.code, 0);
+    assert_eq!(gone.out.trim(), "✓ Done.");
+    assert_eq!(
+        stand
+            .run(&["api", "delete", "me/keys/key_1", "--json"])
+            .await
+            .json(),
+        Value::Null
+    );
+
+    let csv = stand.run(&["api", "get", "report"]).await;
+    assert_eq!(csv.out, "a,b\n1,2\n");
+    let to = stand.dir.join("report.csv");
+    let saved = stand
+        .run(&["api", "get", "report", "-o", to.to_str().unwrap()])
+        .await;
+    assert_eq!(saved.code, 0, "{}", saved.err);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "a,b\n1,2\n");
+
+    let missing = stand.run(&["api", "get", "nowhere"]).await;
+    assert_eq!(missing.code, 6);
+    let unknown = stand.run(&["api", "head", "me"]).await;
+    assert_eq!(unknown.code, 2);
+}
+
+#[tokio::test]
+async fn every_group_explains_itself_in_three_languages() {
+    let stand = stand("help", |_| None).await;
+    let top = stand.run(&["--help"]).await;
+    for group in [
+        "org",
+        "project",
+        "member",
+        "invite",
+        "role",
+        "key",
+        "service-account",
+        "platform-key",
+        "provider",
+        "provider-key",
+        "model",
+        "alias",
+        "limit",
+        "usage",
+        "request",
+        "audit",
+        "guardrail",
+        "mcp-server",
+        "prompt",
+        "dataset",
+        "eval",
+        "source",
+        "webhook",
+        "shared-link",
+        "security",
+        "scim",
+        "admin",
+        "api",
+    ] {
+        assert!(
+            top.out.contains(&format!("\n  {group} ")),
+            "{group}\n{}",
+            top.out
+        );
+        for lang in ["en", "de", "zh-CN"] {
+            let help = stand.run_in(lang, &[group, "--help"]).await;
+            assert_eq!(help.code, 0, "{group} {lang}: {}", help.err);
+            assert!(help.out.contains("kaeso "), "{}", help.out);
+        }
+    }
+    let german = stand.run_in("de", &["key", "create", "--help"]).await;
+    assert!(german.out.contains("Einen API-Schlüssel"), "{}", german.out);
+    let chinese = stand.run_in("zh-CN", &["key", "create", "--help"]).await;
+    assert!(chinese.out.contains("密钥"), "{}", chinese.out);
+    assert_eq!(stand.mock.calls(), Vec::<String>::new());
+}

@@ -51,8 +51,9 @@ mod tests {
     use super::spec::{Cmd, Col, Group, To, View};
 
     fn document() -> Value {
-        let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../openapi.json"))
-            .unwrap_or_default();
+        let text =
+            std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../openapi.json"))
+                .unwrap_or_default();
         serde_json::from_str(&text).unwrap_or_default()
     }
 
@@ -154,8 +155,46 @@ mod tests {
 
     fn rows<'a>(document: &'a Value, schema: &'a Value) -> Option<&'a Value> {
         let schema = resolved(document, schema);
-        let list = schema.pointer("/properties/data").map_or(schema, |d| resolved(document, d));
+        let list = schema
+            .pointer("/properties/data")
+            .map_or(schema, |d| resolved(document, d));
         list.get("items")
+    }
+
+    // `kaeso login` signs the command in as an agent, which a session-only endpoint refuses.
+    #[test]
+    fn every_command_is_one_a_sign_in_of_the_command_can_run() {
+        let document = document();
+        let mut groups = catalog::groups();
+        groups.push(catalog::org());
+        groups.push(catalog::project());
+        let mut all = Vec::new();
+        for group in &groups {
+            commands(group, "kaeso", &mut all);
+        }
+        let mut refused = Vec::new();
+        for (name, cmd) in &all {
+            for path in cmd.paths() {
+                let method = cmd.method.as_str().to_lowercase();
+                let described = document
+                    .get("paths")
+                    .and_then(Value::as_object)
+                    .and_then(|paths| {
+                        paths.iter().find(|(known, _)| {
+                            shape(known) == shape(&format!("/platform/v1/{path}"))
+                        })
+                    })
+                    .and_then(|(_, p)| p.pointer(&format!("/{method}/description")))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default();
+                if described.contains("Agents can't use it")
+                    || described.contains("a console session only")
+                {
+                    refused.push(format!("{name}: {path}"));
+                }
+            }
+        }
+        assert!(refused.is_empty(), "{}", refused.join("\n"));
     }
 
     #[test]
@@ -176,9 +215,9 @@ mod tests {
                     .get("paths")
                     .and_then(Value::as_object)
                     .and_then(|paths| {
-                        paths
-                            .iter()
-                            .find(|(known, _)| shape(known) == shape(&format!("/platform/v1/{path}")))
+                        paths.iter().find(|(known, _)| {
+                            shape(known) == shape(&format!("/platform/v1/{path}"))
+                        })
                     })
                     .and_then(|(_, p)| p.pointer(&format!("/{method}/responses")))
                     .and_then(|r| r.get("200").or_else(|| r.get("201")))
@@ -243,9 +282,9 @@ mod tests {
                     .get("paths")
                     .and_then(Value::as_object)
                     .and_then(|paths| {
-                        paths
-                            .iter()
-                            .find(|(known, _)| shape(known) == shape(&format!("/platform/v1/{path}")))
+                        paths.iter().find(|(known, _)| {
+                            shape(known) == shape(&format!("/platform/v1/{path}"))
+                        })
                     })
                     .and_then(|(_, p)| p.get(&method))
                 else {
@@ -301,7 +340,11 @@ mod tests {
                         wrong.push(format!("{name}: {path} needs {field}, which nothing sets"));
                     }
                 }
-                let chosen = cmd.alt.iter().find(|(_, p)| *p == path).map(|(flag, _)| *flag);
+                let chosen = cmd
+                    .alt
+                    .iter()
+                    .find(|(_, p)| *p == path)
+                    .map(|(flag, _)| *flag);
                 let fits = |when: Option<(&str, bool)>| {
                     when.is_none_or(|(flag, with)| (chosen == Some(flag)) == with)
                 };

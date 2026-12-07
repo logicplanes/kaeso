@@ -2,9 +2,9 @@ use reqwest::Method;
 
 use super::words::{
     Noun, act, archive_question, archived, count, create, created, days, delete, email_head,
-    expires_head, filter, id, ident, kind_head, list, list_value, name, named, new_name, on_off,
-    paged, remove_question, rename, role_head, saved_done, sentence, show, state, state_head, t,
-    text, update, used,
+    expires_head, filter, id, kind_head, list, list_value, name, named, new_name, on_off, paged,
+    remove_question, rename, role_head, saved_done, sentence, show, state, state_head, t, text,
+    update, used,
 };
 use crate::resources::engine::PROJECT;
 use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
@@ -41,15 +41,6 @@ const ACCOUNT: Noun = Noun {
     a: ["a service account", "ein Dienstkonto", "服务账号"],
     many: ["service accounts", "Dienstkonten", "服务账号"],
 };
-const SESSION: Noun = Noun {
-    a: ["a session", "eine Sitzung", "会话"],
-    many: ["your sessions", "Ihre Sitzungen", "您的会话"],
-};
-const AGENT: Noun = Noun {
-    a: ["an agent", "einen Agenten", "智能体"],
-    many: ["your agents", "Ihre Agenten", "您的智能体"],
-};
-
 pub const USER: Lookup = Lookup {
     list: "orgs/{org}/members",
     paged: true,
@@ -144,7 +135,13 @@ fn rights() -> [Param; 2] {
 }
 
 fn networks(help: String) -> Param {
-    text("allowed-networks", "allowed_networks", "CIDR,CIDR".to_owned(), help).many()
+    text(
+        "allowed-networks",
+        "allowed_networks",
+        "CIDR,CIDR".to_owned(),
+        help,
+    )
+    .many()
 }
 
 fn org_fields() -> Vec<Col> {
@@ -158,7 +155,11 @@ fn org_fields() -> Vec<Col> {
             "/limits_time_zone",
         ),
         col(
-            t("TWO-FACTOR REQUIRED", "ZWEI FAKTOREN PFLICHT", "强制两步验证"),
+            t(
+                "TWO-FACTOR REQUIRED",
+                "ZWEI FAKTOREN PFLICHT",
+                "强制两步验证",
+            ),
             "/require_2fa",
         ),
         col(t("SSO REQUIRED", "SSO PFLICHT", "强制 SSO"), "/require_sso"),
@@ -266,10 +267,7 @@ fn project_fields() -> Vec<Col> {
     vec![
         name(),
         id(),
-        col(
-            t("RETRIES", "WIEDERHOLUNGEN", "重试次数"),
-            "/retries",
-        ),
+        col(t("RETRIES", "WIEDERHOLUNGEN", "重试次数"), "/retries"),
         col(
             t("CONTENT LOGGING", "INHALTE PROTOKOLLIEREN", "记录内容"),
             "/content_logging",
@@ -286,25 +284,36 @@ fn project_fields() -> Vec<Col> {
 pub fn project() -> Group {
     let one = || named("project", PROJECT);
     Group::new("project", String::new())
-        .cmd(show(PROJECT_NOUN, "orgs/{org}/projects/{project}", project_fields()).param(one()))
+        .cmd(
+            show(
+                PROJECT_NOUN,
+                "orgs/{org}/projects/{project}",
+                project_fields(),
+            )
+            .param(one()),
+        )
         .cmd(create(PROJECT_NOUN, "orgs/{org}/projects", project_fields()).param(new_name()))
         .cmd(
-            update(PROJECT_NOUN, "orgs/{org}/projects/{project}", project_fields())
-                .param(one())
-                .param(rename())
-                .param(
-                    text(
-                        "retries",
-                        "retries",
-                        count(),
-                        t(
-                            "How often a failed provider call is tried again, 0 to 5",
-                            "Wie oft ein fehlgeschlagener Anbieteraufruf wiederholt wird, 0 bis 5",
-                            "提供商调用失败后的重试次数，0 到 5",
-                        ),
-                    )
-                    .int(),
-                ),
+            update(
+                PROJECT_NOUN,
+                "orgs/{org}/projects/{project}",
+                project_fields(),
+            )
+            .param(one())
+            .param(rename())
+            .param(
+                text(
+                    "retries",
+                    "retries",
+                    count(),
+                    t(
+                        "How often a failed provider call is tried again, 0 to 5",
+                        "Wie oft ein fehlgeschlagener Anbieteraufruf wiederholt wird, 0 bis 5",
+                        "提供商调用失败后的重试次数，0 到 5",
+                    ),
+                )
+                .int(),
+            ),
         )
         .cmd(
             act(
@@ -365,17 +374,19 @@ pub fn member() -> Group {
     .cmd(
         paged(MEMBER, "orgs/{org}/members", "members", member_columns())
             .alt("project", "orgs/{org}/projects/{project}/members")
-            .param(filter(
-                "role",
-                "role",
-                t("ROLE", "ROLLE", "角色"),
-                t(
-                    "Only members with this organization role",
-                    "Nur Mitglieder mit dieser Organisationsrolle",
-                    "仅列出具有此组织角色的成员",
-                ),
-            )
-            .off("project")),
+            .param(
+                filter(
+                    "role",
+                    "role",
+                    t("ROLE", "ROLLE", "角色"),
+                    t(
+                        "Only members with this organization role",
+                        "Nur Mitglieder mit dieser Organisationsrolle",
+                        "仅列出具有此组织角色的成员",
+                    ),
+                )
+                .off("project"),
+            ),
     )
     .cmd(
         show(MEMBER, ORG_PATH, member_fields())
@@ -559,7 +570,11 @@ pub fn role() -> Group {
             "description",
             "description",
             t("TEXT", "TEXT", "文本"),
-            t("What the role is for", "Wofür die Rolle da ist", "角色的用途"),
+            t(
+                "What the role is for",
+                "Wofür die Rolle da ist",
+                "角色的用途",
+            ),
         )
     };
     let rights = |required: bool| {
@@ -787,50 +802,55 @@ pub fn key() -> Group {
     )
     .alias("keys")
     .cmd(
-        paged(KEY, "orgs/{org}/projects/{project}/keys", "keys", key_columns())
-            .alt("mine", "me/keys")
-            .param(
-                Param::arg(
-                    "mine",
-                    String::new(),
-                    t(
-                        "Your own keys in every project instead",
-                        "Stattdessen Ihre eigenen Schlüssel in allen Projekten",
-                        "改为列出您在所有项目中的密钥",
-                    ),
-                )
-                .flagged()
-                .switch(),
+        paged(
+            KEY,
+            "orgs/{org}/projects/{project}/keys",
+            "keys",
+            key_columns(),
+        )
+        .alt("mine", "me/keys")
+        .param(
+            Param::arg(
+                "mine",
+                String::new(),
+                t(
+                    "Your own keys in every project instead",
+                    "Stattdessen Ihre eigenen Schlüssel in allen Projekten",
+                    "改为列出您在所有项目中的密钥",
+                ),
             )
-            .param(
-                filter(
-                    "user",
-                    "user",
-                    t("MEMBER", "MITGLIED", "成员"),
-                    t(
-                        "Only this member's keys",
-                        "Nur die Schlüssel dieses Mitglieds",
-                        "仅列出此成员的密钥",
-                    ),
-                )
-                .lookup(USER)
-                .off("mine"),
+            .flagged()
+            .switch(),
+        )
+        .param(
+            filter(
+                "user",
+                "user",
+                t("MEMBER", "MITGLIED", "成员"),
+                t(
+                    "Only this member's keys",
+                    "Nur die Schlüssel dieses Mitglieds",
+                    "仅列出此成员的密钥",
+                ),
             )
-            .param(
-                filter(
-                    "service-account",
-                    "service_account",
-                    t("ACCOUNT", "KONTO", "账号"),
-                    t(
-                        "Only this service account's keys",
-                        "Nur die Schlüssel dieses Dienstkontos",
-                        "仅列出此服务账号的密钥",
-                    ),
-                )
-                .lookup(ACCOUNT_LOOKUP)
-                .off("mine"),
+            .lookup(USER)
+            .off("mine"),
+        )
+        .param(
+            filter(
+                "service-account",
+                "service_account",
+                t("ACCOUNT", "KONTO", "账号"),
+                t(
+                    "Only this service account's keys",
+                    "Nur die Schlüssel dieses Dienstkontos",
+                    "仅列出此服务账号的密钥",
+                ),
             )
-            .param(archived()),
+            .lookup(ACCOUNT_LOOKUP)
+            .off("mine"),
+        )
+        .param(archived()),
     )
     .cmd(show(KEY, ONE, key_fields()).param(one()))
     .cmd(
@@ -1015,7 +1035,14 @@ pub fn platform_key() -> Group {
         )
         .param(archived()),
     )
-    .cmd(show(PLATFORM_KEY, "orgs/{org}/platform-keys/{key}", platform_key_fields()).param(one()))
+    .cmd(
+        show(
+            PLATFORM_KEY,
+            "orgs/{org}/platform-keys/{key}",
+            platform_key_fields(),
+        )
+        .param(one()),
+    )
     .cmd(
         Cmd::new(
             "create",
@@ -1139,123 +1166,5 @@ pub fn service_account() -> Group {
         )
         .param(one())
         .confirm(archive_question),
-    )
-}
-
-pub fn session() -> Group {
-    Group::new(
-        "session",
-        t(
-            "Work with the places you are signed in",
-            "Mit den Orten arbeiten, an denen Sie angemeldet sind",
-            "管理您的登录会话",
-        ),
-    )
-    .alias("sessions")
-    .cmd(list(
-        SESSION,
-        "me/sessions",
-        "sessions",
-        vec![
-            col(t("SIGNED IN", "ANGEMELDET", "登录时间"), "/signed_in_at").date(),
-            col(t("METHOD", "VERFAHREN", "方式"), "/method"),
-            used(),
-            col(t("ADDRESS", "ADRESSE", "地址"), "/ip"),
-            col(t("THIS ONE", "DIESE", "当前"), "/current"),
-            id(),
-        ],
-    ))
-    .cmd(
-        Cmd::new(
-            "revoke",
-            Method::DELETE,
-            "me/sessions/{session}",
-            t(
-                "End one of your sessions",
-                "Eine Ihrer Sitzungen beenden",
-                "结束您的某个会话",
-            ),
-            View::Gone { flag: "revoked" },
-        )
-        .param(ident("session"))
-        .confirm(|target| {
-            match crate::i18n::lang() {
-                crate::i18n::Lang::En => format!("End the session {target}?"),
-                crate::i18n::Lang::De => format!("Die Sitzung {target} beenden?"),
-                crate::i18n::Lang::Zh => format!("结束会话 {target}？"),
-            }
-        })
-        .done(t("Ended.", "Beendet.", "已结束。")),
-    )
-}
-
-fn agent_fields() -> Vec<Col> {
-    vec![
-        name(),
-        col(t("CLIENT", "CLIENT", "客户端"), "/client"),
-        col(t("RIGHTS", "RECHTE", "权限"), "/grant/preset"),
-        used(),
-        created(),
-        id(),
-    ]
-}
-
-pub fn agent() -> Group {
-    Group::new(
-        "agent",
-        t(
-            "Work with the agents and apps signed in as you",
-            "Mit den Agenten und Apps arbeiten, die als Sie angemeldet sind",
-            "管理以您身份登录的智能体和应用",
-        ),
-    )
-    .alias("agents")
-    .cmd(list(AGENT, "me/agents", "agents", agent_fields()))
-    .cmd(show(AGENT, "me/agents/{agent}", agent_fields()).param(ident("agent")))
-    .cmd(
-        act(
-            "rename",
-            Method::PATCH,
-            "me/agents/{agent}",
-            t(
-                "Give an agent another name",
-                "Einem Agenten einen anderen Namen geben",
-                "重命名智能体",
-            ),
-            agent_fields(),
-            saved_done(),
-        )
-        .param(ident("agent"))
-        .param(Param::body_arg(
-            "name",
-            t("NEW-NAME", "NEUER-NAME", "新名称"),
-            t("The new name", "Der neue Name", "新名称"),
-        )),
-    )
-    .cmd(
-        Cmd::new(
-            "revoke",
-            Method::DELETE,
-            "me/agents/{agent}",
-            t(
-                "End an agent's sign-in",
-                "Die Anmeldung eines Agenten beenden",
-                "终止智能体的登录",
-            ),
-            View::Gone { flag: "revoked" },
-        )
-        .param(ident("agent"))
-        .confirm(|target| {
-            match crate::i18n::lang() {
-                crate::i18n::Lang::En => {
-                    format!("End the sign-in of {target}? It has to sign in again.")
-                }
-                crate::i18n::Lang::De => {
-                    format!("Die Anmeldung von {target} beenden? Er muss sich neu anmelden.")
-                }
-                crate::i18n::Lang::Zh => format!("终止 {target} 的登录？它需要重新登录。"),
-            }
-        })
-        .done(t("Ended.", "Beendet.", "已结束。")),
     )
 }

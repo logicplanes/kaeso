@@ -1,22 +1,46 @@
 use reqwest::Method;
 
 use super::words::{
-    Noun, act, capped, created, days, email_head, filter, id, list_value, name, new_name,
-    on_off, paged, saved_done, show, state, t, text,
+    Noun, act, capped, created, days, email_head, filter, id, list_value, name, new_name, on_off,
+    paged, saved_done, show, state, t, text,
 };
-use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
+use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, col};
 
 const USER: Noun = Noun {
-    a: ["a user of the instance", "einen Benutzer der Instanz", "实例的用户"],
-    many: ["the users of the instance", "die Benutzer der Instanz", "实例的用户"],
+    a: [
+        "a user of the instance",
+        "einen Benutzer der Instanz",
+        "实例的用户",
+    ],
+    many: [
+        "the users of the instance",
+        "die Benutzer der Instanz",
+        "实例的用户",
+    ],
 };
 const ORG: Noun = Noun {
-    a: ["any organization of the instance", "eine beliebige Organisation der Instanz", "实例中的任一组织"],
-    many: ["every organization of the instance", "alle Organisationen der Instanz", "实例中的所有组织"],
+    a: [
+        "any organization of the instance",
+        "eine beliebige Organisation der Instanz",
+        "实例中的任一组织",
+    ],
+    many: [
+        "every organization of the instance",
+        "alle Organisationen der Instanz",
+        "实例中的所有组织",
+    ],
 };
 const EVENT: Noun = Noun {
-    a: ["an audit event of the instance", "ein Audit-Ereignis der Instanz", "实例的审计事件"],
-    many: ["the audit events of the instance, newest first", "die Audit-Ereignisse der Instanz, neueste zuerst", "实例的审计事件，最新的在前"],
+    a: [
+        "an audit event of the instance",
+        "ein Audit-Ereignis der Instanz",
+        "实例的审计事件",
+    ],
+    many: [
+        "the audit events of the instance, newest first",
+        "die Audit-Ereignisse der Instanz, neueste zuerst",
+        "实例的审计事件，最新的在前",
+    ],
 };
 
 const USER_LOOKUP: Lookup = Lookup {
@@ -38,15 +62,55 @@ const ORG_LOOKUP: Lookup = Lookup {
 
 fn settings_fields() -> Vec<Col> {
     vec![
-        col(t("ACCOUNT CREATION", "KONTOERSTELLUNG", "账号创建"), "/account_creation"),
-        col(t("ORGANIZATION CREATION", "ORGANISATIONSERSTELLUNG", "组织创建"), "/org_creation"),
-        col(t("ALLOWED DOMAINS", "ERLAUBTE DOMAINS", "允许的域名"), "/allowed_domains"),
+        col(
+            t("ACCOUNT CREATION", "KONTOERSTELLUNG", "账号创建"),
+            "/account_creation",
+        ),
+        col(
+            t(
+                "ORGANIZATION CREATION",
+                "ORGANISATIONSERSTELLUNG",
+                "组织创建",
+            ),
+            "/org_creation",
+        ),
+        col(
+            t("ALLOWED DOMAINS", "ERLAUBTE DOMAINS", "允许的域名"),
+            "/allowed_domains",
+        ),
         col(t("TIME ZONE", "ZEITZONE", "时区"), "/timezone"),
-        col(t("METADATA KEPT (DAYS)", "METADATEN AUFBEWAHRT (TAGE)", "元数据保留（天）"), "/metadata_retention_days"),
-        col(t("CONTENT KEPT (DAYS)", "INHALTE AUFBEWAHRT (TAGE)", "内容保留（天）"), "/content_retention_days"),
-        col(t("ORGANIZATION DELETION", "ORGANISATIONSLÖSCHUNG", "组织删除"), "/org_deletion"),
-        col(t("DELETION GRACE (DAYS)", "LÖSCHFRIST (TAGE)", "删除宽限期（天）"), "/org_deletion_grace_days"),
-        col(t("SHARED LINKS", "GETEILTE LINKS", "分享链接"), "/shared_links"),
+        col(
+            t(
+                "METADATA KEPT (DAYS)",
+                "METADATEN AUFBEWAHRT (TAGE)",
+                "元数据保留（天）",
+            ),
+            "/metadata_retention_days",
+        ),
+        col(
+            t(
+                "CONTENT KEPT (DAYS)",
+                "INHALTE AUFBEWAHRT (TAGE)",
+                "内容保留（天）",
+            ),
+            "/content_retention_days",
+        ),
+        col(
+            t("ORGANIZATION DELETION", "ORGANISATIONSLÖSCHUNG", "组织删除"),
+            "/org_deletion",
+        ),
+        col(
+            t(
+                "DELETION GRACE (DAYS)",
+                "LÖSCHFRIST (TAGE)",
+                "删除宽限期（天）",
+            ),
+            "/org_deletion_grace_days",
+        ),
+        col(
+            t("SHARED LINKS", "GETEILTE LINKS", "分享链接"),
+            "/shared_links",
+        ),
     ]
 }
 
@@ -185,7 +249,11 @@ fn user_fields() -> Vec<Col> {
         col(email_head(), "/email"),
         state(),
         col(t("ADMIN", "ADMIN", "管理员"), "/is_instance_admin"),
-        col(t("LAST SIGN-IN", "LETZTE ANMELDUNG", "上次登录"), "/last_signed_in_at").ago(),
+        col(
+            t("LAST SIGN-IN", "LETZTE ANMELDUNG", "上次登录"),
+            "/last_signed_in_at",
+        )
+        .ago(),
         id(),
     ]
 }
@@ -273,50 +341,6 @@ fn user() -> Group {
             t("Reactivated.", "Reaktiviert.", "已重新启用。"),
         )
         .param(one()),
-    )
-    .cmd(
-        act(
-            "admin",
-            Method::PUT,
-            "instance/users/{user}/instance-admin",
-            t(
-                "Make a user an instance admin, or take that away",
-                "Einen Benutzer zum Instanz-Admin machen oder ihm das nehmen",
-                "将用户设为实例管理员或取消其管理员身份",
-            ),
-            user_fields(),
-            saved_done(),
-        )
-        .param(one())
-        .param(
-            Param::body_arg(
-                "is_instance_admin",
-                on_off(),
-                t(
-                    "An admin (true) or not (false)",
-                    "Admin (true) oder nicht (false)",
-                    "是管理员（true）或不是（false）",
-                ),
-            )
-            .bool(),
-        ),
-    )
-    .cmd(
-        Cmd::new(
-            "delete",
-            Method::DELETE,
-            "instance/users/{user}",
-            t(
-                "Delete a user and their personal data",
-                "Einen Benutzer und seine persönlichen Daten löschen",
-                "删除用户及其个人数据",
-            ),
-            View::Gone { flag: "deleted" },
-        )
-        .alias("rm")
-        .param(one())
-        .confirm(super::words::delete_question)
-        .done(super::words::deleted_done()),
     )
 }
 
@@ -477,9 +501,10 @@ fn system() -> Cmd {
 }
 
 fn audit() -> Cmd {
-    let only = |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
-        filter(id, field, value, t(en, de, zh))
-    };
+    let only =
+        |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
+            filter(id, field, value, t(en, de, zh))
+        };
     let mut cmd = capped(
         EVENT,
         "instance/audit-log",
@@ -488,8 +513,22 @@ fn audit() -> Cmd {
         Some(20),
     )
     .params(vec![
-        only("actor", "actor", "ID".to_owned(), "Only what this user or key did, by id", "Nur was dieser Benutzer oder Schlüssel tat, nach ID", "仅此用户或密钥的操作（ID）"),
-        only("action", "action", t("ACTION", "AKTION", "操作"), "Only this action, such as instance.settings_changed", "Nur diese Aktion, etwa instance.settings_changed", "仅此操作，如 instance.settings_changed"),
+        only(
+            "actor",
+            "actor",
+            "ID".to_owned(),
+            "Only what this user or key did, by id",
+            "Nur was dieser Benutzer oder Schlüssel tat, nach ID",
+            "仅此用户或密钥的操作（ID）",
+        ),
+        only(
+            "action",
+            "action",
+            t("ACTION", "AKTION", "操作"),
+            "Only this action, such as instance.settings_changed",
+            "Nur diese Aktion, etwa instance.settings_changed",
+            "仅此操作，如 instance.settings_changed",
+        ),
         super::words::from(),
         super::words::to(),
     ]);

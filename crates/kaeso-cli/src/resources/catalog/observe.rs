@@ -9,8 +9,16 @@ use crate::resources::render;
 use crate::resources::spec::{Cmd, Col, Group, Param, View, col};
 
 const REQUEST: Noun = Noun {
-    a: ["a logged request with everything Kaeso kept of it", "eine protokollierte Anfrage mit allem, was Kaeso davon aufbewahrt hat", "已记录的请求及 Kaeso 保存的全部内容"],
-    many: ["a project's logged requests, newest first", "die protokollierten Anfragen eines Projekts, neueste zuerst", "项目的请求日志，最新的在前"],
+    a: [
+        "a logged request with everything Kaeso kept of it",
+        "eine protokollierte Anfrage mit allem, was Kaeso davon aufbewahrt hat",
+        "已记录的请求及 Kaeso 保存的全部内容",
+    ],
+    many: [
+        "a project's logged requests, newest first",
+        "die protokollierten Anfragen eines Projekts, neueste zuerst",
+        "项目的请求日志，最新的在前",
+    ],
 };
 const EVENT: Noun = Noun {
     a: ["an audit event", "ein Audit-Ereignis", "审计事件"],
@@ -284,7 +292,10 @@ fn request_columns() -> Vec<Col> {
 fn request_fields() -> Vec<Col> {
     let mut fields = request_columns();
     fields.extend([
-        col(t("ASKED FOR", "ANGEFRAGT", "请求的模型"), "/requested_model"),
+        col(
+            t("ASKED FOR", "ANGEFRAGT", "请求的模型"),
+            "/requested_model",
+        ),
         col(t("ALIAS", "ALIAS", "别名"), "/alias"),
         col(t("ENDPOINT", "ENDPUNKT", "端点"), "/endpoint"),
         col(t("STREAMED", "GESTREAMT", "流式"), "/stream"),
@@ -295,43 +306,224 @@ fn request_fields() -> Vec<Col> {
         col(t("CLIENT", "CLIENT", "客户端"), "/client"),
         col(t("TAGS", "TAGS", "标签"), "/tags"),
         col(t("ERROR", "FEHLER", "错误"), "/error_kind"),
-        col(t("ERROR MESSAGE", "FEHLERMELDUNG", "错误信息"), "/error_message"),
+        col(
+            t("ERROR MESSAGE", "FEHLERMELDUNG", "错误信息"),
+            "/error_message",
+        ),
     ]);
     fields
 }
 
 fn request_filters() -> Vec<Param> {
-    let only = |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
-        filter(id, field, value, t(en, de, zh))
-    };
+    let only =
+        |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
+            filter(id, field, value, t(en, de, zh))
+        };
     let word = || t("TEXT", "TEXT", "文本");
     vec![
         from(),
         to(),
-        only("status", "status", "CODE".to_owned(), "Only this HTTP status, such as 429", "Nur dieser HTTP-Status, etwa 429", "仅此 HTTP 状态码，如 429").int(),
-        only("failed", "failed", on_off(), "Only failed (true) or successful (false) requests", "Nur fehlgeschlagene (true) oder erfolgreiche (false) Anfragen", "仅失败（true）或成功（false）的请求").bool(),
-        only("model", "model", t("MODEL", "MODELL", "模型"), "Only this provider model id, such as gpt-5", "Nur diese Modell-ID des Anbieters, etwa gpt-5", "仅此提供商模型 ID，如 gpt-5"),
-        only("provider", "provider", t("PROVIDER", "ANBIETER", "提供商"), "Only this provider, such as openai", "Nur dieser Anbieter, etwa openai", "仅此提供商，如 openai"),
-        only("requested-model", "requested_model", t("MODEL", "MODELL", "模型"), "Only requests that named this model or alias, as the app sent it", "Nur Anfragen, die dieses Modell oder diesen Alias nannten, wie die App es sandte", "仅列出请求中指定了此模型或别名的请求（按应用发送的原样）"),
-        only("alias", "alias", t("ALIAS", "ALIAS", "别名"), "Only requests to this alias", "Nur Anfragen an diesen Alias", "仅发往此别名的请求"),
-        only("key", "key", t("KEY", "SCHLÜSSEL", "密钥"), "Only this API key's requests, by name or id", "Nur die Anfragen dieses API-Schlüssels, nach Name oder ID", "仅此 API 密钥的请求（名称或 ID）").lookup(super::access::KEY_LOOKUP),
-        only("user", "user", t("MEMBER", "MITGLIED", "成员"), "Only this member's requests", "Nur die Anfragen dieses Mitglieds", "仅此成员的请求").lookup(super::access::USER),
-        only("service-account", "service_account", t("ACCOUNT", "KONTO", "账号"), "Only this service account's requests", "Nur die Anfragen dieses Dienstkontos", "仅此服务账号的请求").lookup(super::access::ACCOUNT_LOOKUP),
-        only("error-kind", "error_kind", t("KIND", "ART", "类型"), "Only this kind of error, such as rate_limited", "Nur diese Fehlerart, etwa rate_limited", "仅此错误类型，如 rate_limited"),
-        only("error-message", "error_message", word(), "Only requests whose error message contains this text", "Nur Anfragen, deren Fehlermeldung diesen Text enthält", "仅错误信息包含此文本的请求"),
-        only("endpoint", "endpoint", t("ENDPOINT", "ENDPUNKT", "端点"), "Only requests to this endpoint, as the log names it", "Nur Anfragen an diesen Endpunkt, wie das Protokoll ihn nennt", "仅发往此端点的请求（按日志中的名称）"),
-        only("stream", "stream", on_off(), "Only streamed (true) or complete (false) requests", "Nur gestreamte (true) oder vollständige (false) Anfragen", "仅流式（true）或非流式（false）请求").bool(),
-        only("source", "source", t("SOURCE", "QUELLE", "来源"), "Only requests from this source, such as api or playground", "Nur Anfragen aus dieser Quelle, etwa api oder playground", "仅来自此来源的请求，如 api 或 playground"),
-        only("tag", "tag", "TAG".to_owned(), "Only requests the app tagged with this tag", "Nur Anfragen, die die App mit diesem Tag versehen hat", "仅应用标记了此标签的请求"),
-        only("client", "client", t("APP", "APP", "应用"), "Only requests from this client app", "Nur Anfragen von dieser Client-App", "仅来自此客户端应用的请求"),
-        only("client-session", "client_session", "ID".to_owned(), "Only the requests of this session of a client app", "Nur die Anfragen dieser Sitzung einer Client-App", "仅客户端应用此会话的请求"),
-        only("min-duration-ms", "min_duration_ms", "MS".to_owned(), "Only requests that took at least this many milliseconds", "Nur Anfragen, die mindestens so viele Millisekunden dauerten", "仅耗时不少于此毫秒数的请求").int(),
-        only("min-cost", "min_cost", t("AMOUNT", "BETRAG", "金额"), "Only requests that cost at least this much", "Nur Anfragen, die mindestens so viel kosteten", "仅费用不低于此金额的请求"),
-        only("fell-back", "fell_back", on_off(), "Only requests where an alias route fell back (true) or didn't (false)", "Nur Anfragen, bei denen eine Alias-Route auswich (true) oder nicht (false)", "仅别名路由发生回退（true）或未回退（false）的请求").bool(),
-        only("response-cache", "response_cache", t("RESULT", "ERGEBNIS", "结果"), "Only requests the response cache answered, sent on or passed by", "Nur Anfragen, die der Antwort-Cache beantwortete, weitergab oder ausließ", "仅响应缓存命中、未命中或绕过的请求").choices(&["hit", "miss", "bypass"]),
-        only("guardrail-action", "guardrail_action", t("ACTION", "AKTION", "动作"), "Only requests a guardrail allowed, blocked or rewrote", "Nur Anfragen, die ein Guardrail erlaubte, blockierte oder umschrieb", "仅护栏放行、拦截或改写的请求"),
-        only("prompt", "prompt", "PROMPT".to_owned(), "Only requests filled in from this prompt of the library", "Nur Anfragen, die aus diesem Prompt der Bibliothek gefüllt wurden", "仅使用提示词库中此提示词的请求"),
-        only("eval", "eval", "ID".to_owned(), "Only the requests of this eval run", "Nur die Anfragen dieses Eval-Laufs", "仅此评测运行的请求"),
+        only(
+            "status",
+            "status",
+            "CODE".to_owned(),
+            "Only this HTTP status, such as 429",
+            "Nur dieser HTTP-Status, etwa 429",
+            "仅此 HTTP 状态码，如 429",
+        )
+        .int(),
+        only(
+            "failed",
+            "failed",
+            on_off(),
+            "Only failed (true) or successful (false) requests",
+            "Nur fehlgeschlagene (true) oder erfolgreiche (false) Anfragen",
+            "仅失败（true）或成功（false）的请求",
+        )
+        .bool(),
+        only(
+            "model",
+            "model",
+            t("MODEL", "MODELL", "模型"),
+            "Only this provider model id, such as gpt-5",
+            "Nur diese Modell-ID des Anbieters, etwa gpt-5",
+            "仅此提供商模型 ID，如 gpt-5",
+        ),
+        only(
+            "provider",
+            "provider",
+            t("PROVIDER", "ANBIETER", "提供商"),
+            "Only this provider, such as openai",
+            "Nur dieser Anbieter, etwa openai",
+            "仅此提供商，如 openai",
+        ),
+        only(
+            "requested-model",
+            "requested_model",
+            t("MODEL", "MODELL", "模型"),
+            "Only requests that named this model or alias, as the app sent it",
+            "Nur Anfragen, die dieses Modell oder diesen Alias nannten, wie die App es sandte",
+            "仅列出请求中指定了此模型或别名的请求（按应用发送的原样）",
+        ),
+        only(
+            "alias",
+            "alias",
+            t("ALIAS", "ALIAS", "别名"),
+            "Only requests to this alias",
+            "Nur Anfragen an diesen Alias",
+            "仅发往此别名的请求",
+        ),
+        only(
+            "key",
+            "key",
+            t("KEY", "SCHLÜSSEL", "密钥"),
+            "Only this API key's requests, by name or id",
+            "Nur die Anfragen dieses API-Schlüssels, nach Name oder ID",
+            "仅此 API 密钥的请求（名称或 ID）",
+        )
+        .lookup(super::access::KEY_LOOKUP),
+        only(
+            "user",
+            "user",
+            t("MEMBER", "MITGLIED", "成员"),
+            "Only this member's requests",
+            "Nur die Anfragen dieses Mitglieds",
+            "仅此成员的请求",
+        )
+        .lookup(super::access::USER),
+        only(
+            "service-account",
+            "service_account",
+            t("ACCOUNT", "KONTO", "账号"),
+            "Only this service account's requests",
+            "Nur die Anfragen dieses Dienstkontos",
+            "仅此服务账号的请求",
+        )
+        .lookup(super::access::ACCOUNT_LOOKUP),
+        only(
+            "error-kind",
+            "error_kind",
+            t("KIND", "ART", "类型"),
+            "Only this kind of error, such as rate_limited",
+            "Nur diese Fehlerart, etwa rate_limited",
+            "仅此错误类型，如 rate_limited",
+        ),
+        only(
+            "error-message",
+            "error_message",
+            word(),
+            "Only requests whose error message contains this text",
+            "Nur Anfragen, deren Fehlermeldung diesen Text enthält",
+            "仅错误信息包含此文本的请求",
+        ),
+        only(
+            "endpoint",
+            "endpoint",
+            t("ENDPOINT", "ENDPUNKT", "端点"),
+            "Only requests to this endpoint, as the log names it",
+            "Nur Anfragen an diesen Endpunkt, wie das Protokoll ihn nennt",
+            "仅发往此端点的请求（按日志中的名称）",
+        ),
+        only(
+            "stream",
+            "stream",
+            on_off(),
+            "Only streamed (true) or complete (false) requests",
+            "Nur gestreamte (true) oder vollständige (false) Anfragen",
+            "仅流式（true）或非流式（false）请求",
+        )
+        .bool(),
+        only(
+            "source",
+            "source",
+            t("SOURCE", "QUELLE", "来源"),
+            "Only requests from this source, such as api or playground",
+            "Nur Anfragen aus dieser Quelle, etwa api oder playground",
+            "仅来自此来源的请求，如 api 或 playground",
+        ),
+        only(
+            "tag",
+            "tag",
+            "TAG".to_owned(),
+            "Only requests the app tagged with this tag",
+            "Nur Anfragen, die die App mit diesem Tag versehen hat",
+            "仅应用标记了此标签的请求",
+        ),
+        only(
+            "client",
+            "client",
+            t("APP", "APP", "应用"),
+            "Only requests from this client app",
+            "Nur Anfragen von dieser Client-App",
+            "仅来自此客户端应用的请求",
+        ),
+        only(
+            "client-session",
+            "client_session",
+            "ID".to_owned(),
+            "Only the requests of this session of a client app",
+            "Nur die Anfragen dieser Sitzung einer Client-App",
+            "仅客户端应用此会话的请求",
+        ),
+        only(
+            "min-duration-ms",
+            "min_duration_ms",
+            "MS".to_owned(),
+            "Only requests that took at least this many milliseconds",
+            "Nur Anfragen, die mindestens so viele Millisekunden dauerten",
+            "仅耗时不少于此毫秒数的请求",
+        )
+        .int(),
+        only(
+            "min-cost",
+            "min_cost",
+            t("AMOUNT", "BETRAG", "金额"),
+            "Only requests that cost at least this much",
+            "Nur Anfragen, die mindestens so viel kosteten",
+            "仅费用不低于此金额的请求",
+        ),
+        only(
+            "fell-back",
+            "fell_back",
+            on_off(),
+            "Only requests where an alias route fell back (true) or didn't (false)",
+            "Nur Anfragen, bei denen eine Alias-Route auswich (true) oder nicht (false)",
+            "仅别名路由发生回退（true）或未回退（false）的请求",
+        )
+        .bool(),
+        only(
+            "response-cache",
+            "response_cache",
+            t("RESULT", "ERGEBNIS", "结果"),
+            "Only requests the response cache answered, sent on or passed by",
+            "Nur Anfragen, die der Antwort-Cache beantwortete, weitergab oder ausließ",
+            "仅响应缓存命中、未命中或绕过的请求",
+        )
+        .choices(&["hit", "miss", "bypass"]),
+        only(
+            "guardrail-action",
+            "guardrail_action",
+            t("ACTION", "AKTION", "动作"),
+            "Only requests a guardrail allowed, blocked or rewrote",
+            "Nur Anfragen, die ein Guardrail erlaubte, blockierte oder umschrieb",
+            "仅护栏放行、拦截或改写的请求",
+        ),
+        only(
+            "prompt",
+            "prompt",
+            "PROMPT".to_owned(),
+            "Only requests filled in from this prompt of the library",
+            "Nur Anfragen, die aus diesem Prompt der Bibliothek gefüllt wurden",
+            "仅使用提示词库中此提示词的请求",
+        ),
+        only(
+            "eval",
+            "eval",
+            "ID".to_owned(),
+            "Only the requests of this eval run",
+            "Nur die Anfragen dieses Eval-Laufs",
+            "仅此评测运行的请求",
+        ),
     ]
 }
 
@@ -423,7 +615,11 @@ pub fn request() -> Group {
 }
 
 fn actor(item: &Value) -> String {
-    let field = |key: &str| item.pointer(key).and_then(Value::as_str).unwrap_or_default();
+    let field = |key: &str| {
+        item.pointer(key)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+    };
     for key in ["/actor/email", "/actor/name", "/actor/id", "/actor/kind"] {
         if !field(key).is_empty() {
             return field(key).to_owned();
@@ -461,14 +657,44 @@ fn event_fields() -> Vec<Col> {
 }
 
 fn event_filters() -> Vec<Param> {
-    let only = |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
-        filter(id, field, value, t(en, de, zh))
-    };
+    let only =
+        |id: &'static str, field: &'static str, value: String, en: &str, de: &str, zh: &str| {
+            filter(id, field, value, t(en, de, zh))
+        };
     vec![
-        only("actor", "actor", "ID".to_owned(), "Only what this user, service account or key did, by id", "Nur was dieser Benutzer, dieses Dienstkonto oder dieser Schlüssel tat, nach ID", "仅此用户、服务账号或密钥的操作（ID）"),
-        only("action", "action", t("ACTION", "AKTION", "操作"), "Only this action, such as key.created", "Nur diese Aktion, etwa key.created", "仅此操作，如 key.created"),
-        only("target", "target", "ID".to_owned(), "Only what happened to this thing, by id", "Nur was mit dieser Sache geschah, nach ID", "仅针对此对象的事件（ID）"),
-        only("by-agents", "by_agents", on_off(), "Only what agents did (true) or what people did (false)", "Nur was Agenten taten (true) oder was Menschen taten (false)", "仅智能体的操作（true）或人的操作（false）").bool(),
+        only(
+            "actor",
+            "actor",
+            "ID".to_owned(),
+            "Only what this user, service account or key did, by id",
+            "Nur was dieser Benutzer, dieses Dienstkonto oder dieser Schlüssel tat, nach ID",
+            "仅此用户、服务账号或密钥的操作（ID）",
+        ),
+        only(
+            "action",
+            "action",
+            t("ACTION", "AKTION", "操作"),
+            "Only this action, such as key.created",
+            "Nur diese Aktion, etwa key.created",
+            "仅此操作，如 key.created",
+        ),
+        only(
+            "target",
+            "target",
+            "ID".to_owned(),
+            "Only what happened to this thing, by id",
+            "Nur was mit dieser Sache geschah, nach ID",
+            "仅针对此对象的事件（ID）",
+        ),
+        only(
+            "by-agents",
+            "by_agents",
+            on_off(),
+            "Only what agents did (true) or what people did (false)",
+            "Nur was Agenten taten (true) oder was Menschen taten (false)",
+            "仅智能体的操作（true）或人的操作（false）",
+        )
+        .bool(),
         from(),
         to(),
     ]

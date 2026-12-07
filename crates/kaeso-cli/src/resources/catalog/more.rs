@@ -42,7 +42,12 @@ const LINK: Noun = Noun {
     many: ["shared links", "geteilte Links", "分享链接"],
 };
 
-const fn lookup(list: &'static str, paged: bool, prefix: &'static str, command: &'static str) -> Lookup {
+const fn lookup(
+    list: &'static str,
+    paged: bool,
+    prefix: &'static str,
+    command: &'static str,
+) -> Lookup {
     Lookup {
         list,
         paged,
@@ -108,7 +113,10 @@ fn webhook_fields() -> Vec<Col> {
         col("URL".to_owned(), "/url"),
         col(t("EVENTS", "EREIGNISSE", "事件"), "/kinds"),
         col(t("ON", "AN", "启用"), "/enabled"),
-        col(t("LAST STATUS", "LETZTER STATUS", "最近状态"), "/last_status"),
+        col(
+            t("LAST STATUS", "LETZTER STATUS", "最近状态"),
+            "/last_status",
+        ),
         id(),
     ]
 }
@@ -445,7 +453,10 @@ pub fn mcp_server() -> Group {
                 key: "tools",
                 columns: vec![
                     name(),
-                    col(t("OFFERED AS", "ANGEBOTEN ALS", "对外名称"), "/exposed_name"),
+                    col(
+                        t("OFFERED AS", "ANGEBOTEN ALS", "对外名称"),
+                        "/exposed_name",
+                    ),
                     state(),
                     id(),
                 ],
@@ -695,7 +706,11 @@ pub fn eval() -> Group {
             "cancel",
             Method::POST,
             "orgs/{org}/projects/{project}/evals/{eval}/cancel",
-            t("Stop a running eval", "Einen laufenden Eval anhalten", "停止运行中的评测"),
+            t(
+                "Stop a running eval",
+                "Einen laufenden Eval anhalten",
+                "停止运行中的评测",
+            ),
             eval_fields(),
             t("Stopping.", "Wird angehalten.", "正在停止。"),
         )
@@ -722,17 +737,18 @@ fn source_fields() -> Vec<Col> {
         name(),
         col(kind_head(), "/kind"),
         col(state_head(), "/status"),
-        col(t("LAST EVENT", "LETZTES EREIGNIS", "最近事件"), "/last_event_at").ago(),
+        col(
+            t("LAST EVENT", "LETZTES EREIGNIS", "最近事件"),
+            "/last_event_at",
+        )
+        .ago(),
         id(),
     ]
 }
 
 fn source_details() -> Vec<Col> {
     let mut fields = source_fields();
-    fields.push(col(
-        t("SENDS TO", "SENDET AN", "上报地址"),
-        "/ingest_url",
-    ));
+    fields.push(col(t("SENDS TO", "SENDET AN", "上报地址"), "/ingest_url"));
     fields.push(col(t("KEY", "SCHLÜSSEL", "密钥"), "/key"));
     fields.push(col(
         t("KEEPS CONTENT", "BEWAHRT INHALTE AUF", "保存内容"),
@@ -795,11 +811,7 @@ pub fn source() -> Group {
     const ALL: &str = "orgs/{org}/projects/{project}/sources";
     const ONE: &str = "orgs/{org}/projects/{project}/sources/{source}";
     let one = || named("source", SOURCE_LOOKUP);
-    let shown = t(
-        "Its key:",
-        "Ihr Schlüssel:",
-        "其密钥：",
-    );
+    let shown = t("Its key:", "Ihr Schlüssel:", "其密钥：");
     Group::new(
         "source",
         t(
@@ -1005,7 +1017,11 @@ pub fn shared_link() -> Group {
 fn security_fields() -> Vec<Col> {
     vec![
         col(
-            t("TWO-FACTOR REQUIRED", "ZWEI FAKTOREN PFLICHT", "强制两步验证"),
+            t(
+                "TWO-FACTOR REQUIRED",
+                "ZWEI FAKTOREN PFLICHT",
+                "强制两步验证",
+            ),
             "/require_2fa",
         ),
         col(t("SSO REQUIRED", "SSO PFLICHT", "强制 SSO"), "/require_sso"),
@@ -1014,7 +1030,11 @@ fn security_fields() -> Vec<Col> {
             "/allowed_networks",
         ),
         col(
-            t("LONGEST KEY LIFETIME (DAYS)", "LÄNGSTE SCHLÜSSELLAUFZEIT (TAGE)", "密钥最长有效期（天）"),
+            t(
+                "LONGEST KEY LIFETIME (DAYS)",
+                "LÄNGSTE SCHLÜSSELLAUFZEIT (TAGE)",
+                "密钥最长有效期（天）",
+            ),
             "/max_key_lifetime_days",
         ),
         col("SSO".to_owned(), "/sso"),
@@ -1023,7 +1043,15 @@ fn security_fields() -> Vec<Col> {
 
 pub fn security() -> Group {
     let switch = |name: &'static str, path: &'static str, about: String| {
-        act(name, Method::PUT, path, about, security_fields(), saved_done()).param(
+        act(
+            name,
+            Method::PUT,
+            path,
+            about,
+            security_fields(),
+            saved_done(),
+        )
+        .param(
             Param::body_arg(
                 "enabled",
                 on_off(),
@@ -1067,41 +1095,6 @@ pub fn security() -> Group {
             "设置是否要求所有成员使用两步验证",
         ),
     ))
-    .cmd(switch(
-        "require-sso",
-        "orgs/{org}/security/require-sso",
-        t(
-            "Say whether every member has to sign in through SSO",
-            "Festlegen, ob sich jedes Mitglied über SSO anmelden muss",
-            "设置是否要求所有成员通过 SSO 登录",
-        ),
-    ))
-    .cmd(
-        act(
-            "networks",
-            Method::PUT,
-            "orgs/{org}/security/allowed-networks",
-            t(
-                "Set the networks the organization's keys take requests from",
-                "Die Netze festlegen, aus denen die Schlüssel der Organisation Anfragen annehmen",
-                "设置组织密钥接受请求的网络",
-            ),
-            security_fields(),
-            saved_done(),
-        )
-        .param(
-            Param::body_arg(
-                "allowed_networks",
-                "CIDR,CIDR".to_owned(),
-                t(
-                    "The networks, such as 203.0.113.0/24; \"\" for every network",
-                    "Die Netze, etwa 203.0.113.0/24; \"\" für jedes Netz",
-                    "网络，如 203.0.113.0/24；\"\" 表示任意网络",
-                ),
-            )
-            .many(),
-        ),
-    )
     .cmd(
         act(
             "key-lifetime",
@@ -1136,8 +1129,15 @@ fn scim_fields() -> Vec<Col> {
     vec![
         col(t("ON", "AN", "启用"), "/enabled"),
         col(t("ADDRESS", "ADRESSE", "地址"), "/base_url"),
-        col(t("TOKEN ENDS IN", "TOKEN ENDET AUF", "令牌末四位"), "/last4"),
-        col(t("PROVISIONED", "BEREITGESTELLT", "已同步人数"), "/provisioned").count(),
+        col(
+            t("TOKEN ENDS IN", "TOKEN ENDET AUF", "令牌末四位"),
+            "/last4",
+        ),
+        col(
+            t("PROVISIONED", "BEREITGESTELLT", "已同步人数"),
+            "/provisioned",
+        )
+        .count(),
         used(),
         col(t("LAST ERROR", "LETZTER FEHLER", "最近错误"), "/last_error"),
     ]
@@ -1165,47 +1165,5 @@ pub fn scim() -> Group {
             super::words::item(scim_fields()),
         )
         .alias("get"),
-    )
-    .cmd(
-        Cmd::new(
-            "token",
-            Method::POST,
-            "orgs/{org}/scim/token",
-            t(
-                "Create the SCIM token, or replace it",
-                "Das SCIM-Token anlegen oder ersetzen",
-                "创建或替换 SCIM 令牌",
-            ),
-            secret_view("/token", "/scim", scim_fields()),
-        )
-        .confirm(|_| {
-            t(
-                "Create a new SCIM token? One in use keeps working for a day.",
-                "Ein neues SCIM-Token anlegen? Ein benutztes funktioniert noch einen Tag.",
-                "创建新的 SCIM 令牌？正在使用的令牌还可继续使用一天。",
-            )
-        })
-        .done(t("The SCIM token:", "Das SCIM-Token:", "SCIM 令牌：")),
-    )
-    .cmd(
-        Cmd::new(
-            "disable",
-            Method::DELETE,
-            "orgs/{org}/scim/token",
-            t(
-                "Turn SCIM provisioning off",
-                "Die SCIM-Bereitstellung ausschalten",
-                "关闭 SCIM 同步",
-            ),
-            View::Gone { flag: "disabled" },
-        )
-        .confirm(|_| {
-            t(
-                "Turn SCIM provisioning off? The token stops working at once.",
-                "Die SCIM-Bereitstellung ausschalten? Das Token funktioniert sofort nicht mehr.",
-                "关闭 SCIM 同步？令牌将立即失效。",
-            )
-        })
-        .done(t("Turned off.", "Ausgeschaltet.", "已关闭。")),
     )
 }

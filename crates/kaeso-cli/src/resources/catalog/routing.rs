@@ -4,7 +4,7 @@ use serde_json::Value;
 use super::access::{ACCOUNT_LOOKUP, KEY_LOOKUP, USER};
 use super::words::{
     Noun, act, count, create, created, delete, filter, id, kind_head, list, list_value, model_head,
-    name, named, new_name, on_off, provider_head, projects_head, rename, saved_done, show, t, text,
+    name, named, new_name, on_off, projects_head, provider_head, rename, saved_done, show, t, text,
     update, used,
 };
 use crate::resources::engine::PROJECT;
@@ -13,19 +13,35 @@ use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
 
 const PROVIDER: Noun = Noun {
     a: ["a provider", "einen Anbieter", "提供商"],
-    many: ["the providers Kaeso knows", "die Anbieter, die Kaeso kennt", "Kaeso 支持的提供商"],
+    many: [
+        "the providers Kaeso knows",
+        "die Anbieter, die Kaeso kennt",
+        "Kaeso 支持的提供商",
+    ],
 };
 const PROVIDER_KEY: Noun = Noun {
     a: ["a provider key", "einen Anbieterschlüssel", "提供商密钥"],
     many: ["provider keys", "Anbieterschlüssel", "提供商密钥"],
 };
 const CUSTOM: Noun = Noun {
-    a: ["a custom provider", "einen eigenen Anbieter", "自定义提供商"],
+    a: [
+        "a custom provider",
+        "einen eigenen Anbieter",
+        "自定义提供商",
+    ],
     many: ["custom providers", "eigene Anbieter", "自定义提供商"],
 };
 const MODEL: Noun = Noun {
-    a: ["a model of the catalogue", "ein Modell des Katalogs", "目录中的模型"],
-    many: ["a project's models", "die Modelle eines Projekts", "项目的模型"],
+    a: [
+        "a model of the catalogue",
+        "ein Modell des Katalogs",
+        "目录中的模型",
+    ],
+    many: [
+        "a project's models",
+        "die Modelle eines Projekts",
+        "项目的模型",
+    ],
 };
 const ALIAS: Noun = Noun {
     a: ["an alias", "einen Alias", "别名"],
@@ -70,7 +86,12 @@ const ALIAS_LOOKUP: Lookup = Lookup {
 };
 
 fn provider_option(help: String) -> Param {
-    text("provider", "provider", t("PROVIDER", "ANBIETER", "提供商"), help)
+    text(
+        "provider",
+        "provider",
+        t("PROVIDER", "ANBIETER", "提供商"),
+        help,
+    )
 }
 
 fn custom_fields() -> Vec<Col> {
@@ -106,7 +127,14 @@ fn custom() -> Group {
         "providers",
         custom_fields(),
     ))
-    .cmd(show(CUSTOM, "orgs/{org}/custom-providers/{provider}", custom_fields()).param(one()))
+    .cmd(
+        show(
+            CUSTOM,
+            "orgs/{org}/custom-providers/{provider}",
+            custom_fields(),
+        )
+        .param(one()),
+    )
     .cmd({
         let mut cmd = create(CUSTOM, "orgs/{org}/custom-providers", custom_fields()).body();
         cmd.about = format!("{}. {}", cmd.about, body_help());
@@ -601,29 +629,28 @@ pub fn model() -> Group {
                 "max",
                 "limit",
                 count(),
-                t("Stop after this many", "Nach so vielen aufhören", "最多返回的数量"),
+                t(
+                    "Stop after this many",
+                    "Nach so vielen aufhören",
+                    "最多返回的数量",
+                ),
             )
             .int(),
         ),
     )
-    .cmd(
-        act(
-            "check",
-            Method::POST,
-            "orgs/{org}/projects/{project}/models/check",
-            t(
-                "Ask the providers which of a project's models they still serve",
-                "Die Anbieter fragen, welche Modelle eines Projekts sie noch ausliefern",
-                "向提供商确认项目中的哪些模型仍可用",
-            ),
-            vec![],
-            t("Checked.", "Geprüft.", "已检查。"),
+    .cmd(act(
+        "check",
+        Method::POST,
+        "orgs/{org}/projects/{project}/models/check",
+        t(
+            "Ask the providers which of a project's models they still serve",
+            "Die Anbieter fragen, welche Modelle eines Projekts sie noch ausliefern",
+            "向提供商确认项目中的哪些模型仍可用",
         ),
-    )
-    .cmd(
-        delete(MODEL, ONE)
-            .param(one()),
-    )
+        vec![],
+        t("Checked.", "Geprüft.", "已检查。"),
+    ))
+    .cmd(delete(MODEL, ONE).param(one()))
 }
 
 fn route(item: &Value) -> String {
@@ -633,13 +660,9 @@ fn route(item: &Value) -> String {
         .map(|models| {
             models
                 .iter()
-                .map(|m| {
-                    let field = |key: &str| m.get(key).and_then(Value::as_str).unwrap_or_default();
-                    match (field("provider"), field("model_id")) {
-                        ("", "") => render::plain(m),
-                        ("", model) => model.to_owned(),
-                        (provider, model) => format!("{provider}/{model}"),
-                    }
+                .map(|m| match m.get("target").and_then(Value::as_str) {
+                    Some(target) => target.to_owned(),
+                    None => render::plain(m),
                 })
                 .collect()
         })
@@ -650,6 +673,7 @@ fn route(item: &Value) -> String {
 fn alias_fields() -> Vec<Col> {
     vec![
         name(),
+        col(t("ROUTE", "ROUTE", "路由"), "/route/type"),
         col(t("MODELS", "MODELLE", "模型"), "").with(route),
         col(t("CHANGED", "GEÄNDERT", "修改时间"), "/updated_at").date(),
         id(),
@@ -726,7 +750,11 @@ fn subject(item: &Value) -> String {
     match (field("/subject/type"), field("/subject/id")) {
         ("", _) => {
             let projects = item.get("projects").map(render::plain).unwrap_or_default();
-            if projects == "-" { String::new() } else { projects }
+            if projects == "-" {
+                String::new()
+            } else {
+                projects
+            }
         }
         ("project", _) => "project".to_owned(),
         (kind, id) => format!("{kind} {id}"),

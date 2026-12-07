@@ -22,9 +22,7 @@ pub async fn download(
     query: &[(&str, String)],
     to: Option<&str>,
 ) -> Outcome<u64> {
-    let reply = api
-        .open(Method::GET, path, query, None, Some(OPEN))
-        .await?;
+    let reply = api.open(Method::GET, path, query, None, Some(OPEN)).await?;
     let mut sink: Box<dyn Write> = match to {
         Some(file) => {
             let path = std::path::Path::new(file);
@@ -58,17 +56,12 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
+#[derive(Default)]
 pub struct Told {
     running: HashSet<String>,
 }
 
 impl Told {
-    pub fn new() -> Told {
-        Told {
-            running: HashSet::new(),
-        }
-    }
-
     // The lines a person reads for one event: a request once when it starts and once when it
     // ends. A snapshot after a reconnect names requests already told.
     pub fn lines(&mut self, event: &Value) -> Vec<String> {
@@ -141,11 +134,9 @@ pub async fn follow(out: &Out, api: &Api, path: &str, query: &[(&str, String)]) 
         "Folge den Anfragen, die jetzt laufen; Strg+C beendet.",
         "正在跟踪当前运行的请求；按 Ctrl+C 停止。"
     ));
-    let mut told = Told::new();
+    let mut told = Told::default();
     loop {
-        let reply = api
-            .open(Method::GET, path, query, None, Some(OPEN))
-            .await?;
+        let reply = api.open(Method::GET, path, query, None, Some(OPEN)).await?;
         let mut body = reply.bytes_stream();
         let mut pending = String::new();
         while let Some(Ok(chunk)) = body.next().await {
@@ -177,7 +168,7 @@ mod tests {
 
     #[test]
     fn a_request_is_told_once_when_it_starts_and_once_when_it_ends() {
-        let mut told = Told::new();
+        let mut told = Told::default();
         let snapshot = json!({"kind": "snapshot", "running": [
             {"id": "req_2", "endpoint": "chat", "model": "", "requested_model": "fast", "provider": ""},
             {"id": "req_1", "endpoint": "responses", "model": "gpt-5", "provider": "openai"}

@@ -8,6 +8,8 @@ use crate::i18n::tr;
 use crate::output::{Out, ago};
 
 const NONE: &str = "-";
+// Decimal places of an amount of money: a request often costs less than a cent.
+const SHOWN: usize = 4;
 
 fn moment(value: &Value) -> Option<OffsetDateTime> {
     OffsetDateTime::parse(value.as_str()?, &Rfc3339).ok()
@@ -15,7 +17,9 @@ fn moment(value: &Value) -> Option<OffsetDateTime> {
 
 fn digits(n: &str) -> String {
     let (sign, n) = n.strip_prefix('-').map_or(("", n), |rest| ("-", rest));
-    let (whole, rest) = n.split_once('.').map_or((n, ""), |(w, _)| (w, &n[w.len()..]));
+    let (whole, rest) = n
+        .split_once('.')
+        .map_or((n, ""), |(w, _)| (w, &n[w.len()..]));
     let mut out = String::new();
     for (i, c) in whole.chars().enumerate() {
         if i > 0 && (whole.len() - i).is_multiple_of(3) {
@@ -51,7 +55,11 @@ pub fn cell(col: &Col, item: &Value) -> String {
     let value = item.pointer(col.at).unwrap_or(&Value::Null);
     if let Fmt::With(f) = col.fmt {
         let text = f(if col.at.is_empty() { item } else { value });
-        return if text.is_empty() { NONE.to_owned() } else { text };
+        return if text.is_empty() {
+            NONE.to_owned()
+        } else {
+            text
+        };
     }
     if value.is_null() {
         return NONE.to_owned();
@@ -76,8 +84,9 @@ pub fn cell(col: &Col, item: &Value) -> String {
                 )
             },
         ),
-        Fmt::Ago => moment(value)
-            .map_or_else(|| plain(value), |t| ago(t, OffsetDateTime::now_utc())),
+        Fmt::Ago => {
+            moment(value).map_or_else(|| plain(value), |t| ago(t, OffsetDateTime::now_utc()))
+        }
         Fmt::Count => digits(&plain(value)),
         Fmt::Ms => format!("{} ms", digits(&plain(value))),
         Fmt::Text | Fmt::With(_) => plain(value),
@@ -128,10 +137,33 @@ pub fn money(value: &Value) -> String {
                 Value::String(text) => text.clone(),
                 other => other.to_string(),
             };
-            let (whole, cents) = text.split_once('.').unwrap_or((&text, ""));
-            let cents = cents.trim_end_matches('0');
-            let cents = format!("{cents:0<2}");
-            format!("{}.{cents}", digits(whole))
+            let (sign, text) = text
+                .strip_prefix('-')
+                .map_or(("", text.as_str()), |t| ("-", t));
+            let (whole, rest) = text.split_once('.').unwrap_or((text, ""));
+            let rest = rest.trim_end_matches('0');
+            let rounded = rest
+                .get(..SHOWN)
+                .zip(rest.as_bytes().get(SHOWN))
+                .and_then(|(kept, next)| {
+                    let n = format!("{whole}{kept}").parse::<u128>().ok()?;
+                    Some(n + u128::from(*next >= b'5'))
+                })
+                // An amount below what four places show stays as exact as the instance gave it.
+                .filter(|n| *n > 0);
+            let (whole, rest) = match rounded {
+                Some(n) => {
+                    let scale = 10_u128.pow(SHOWN as u32);
+                    (
+                        (n / scale).to_string(),
+                        format!("{:0SHOWN$}", n % scale)
+                            .trim_end_matches('0')
+                            .to_owned(),
+                    )
+                }
+                None => (whole.to_owned(), rest.to_owned()),
+            };
+            format!("{sign}{}.{rest:0<2}", digits(&whole))
         }
     }
 }
@@ -147,7 +179,8 @@ mod tests {
     fn cells_read_like_a_person_writes_them() {
         let item = json!({
             "name": "Acme", "n": 1234567, "at": "2026-03-04T05:06:07Z",
-            "tags": ["a", "b"], "none": null, "on": true, "cost": "1234.5", "tiny": "0.000120"
+            "tags": ["a", "b"], "none": null, "on": true, "cost": "1234.5", "tiny": "0.000120",
+            "long": "7.573788705", "up": "0.99995", "dust": "0.0000201", "owed": "-12.345678"
         });
         let text = |c: Col| cell(&c, &item);
         assert_eq!(text(col("N".into(), "/name")), "Acme");
@@ -159,7 +192,11 @@ mod tests {
         assert_eq!(text(col("N".into(), "/missing").count()), "-");
         assert_eq!(text(col("N".into(), "/on")), "yes");
         assert_eq!(text(col("N".into(), "/cost").with(money)), "1,234.50");
-        assert_eq!(text(col("N".into(), "/tiny").with(money)), "0.00012");
+        assert_eq!(text(col("N".into(), "/tiny").with(money)), "0.0001");
+        assert_eq!(text(col("N".into(), "/long").with(money)), "7.5738");
+        assert_eq!(text(col("N".into(), "/up").with(money)), "1.00");
+        assert_eq!(text(col("N".into(), "/dust").with(money)), "0.0000201");
+        assert_eq!(text(col("N".into(), "/owed").with(money)), "-12.3457");
         assert_eq!(text(col("N".into(), "/none").with(money)), "-");
     }
 
