@@ -21,6 +21,7 @@ const UPDATER_ENGINE: u64 = 25;
 // https://docs.docker.com/engine/release-notes/28/#2800
 const LOOPBACK_ENGINE: u64 = 28;
 // The gateway reads its master key as this user.
+#[cfg(unix)]
 const GATEWAY_USER: u32 = 65532;
 
 fn secret() -> String {
