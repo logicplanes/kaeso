@@ -70,19 +70,22 @@ pub struct InstanceStore {
     shared: Store,
     list: List,
     trouble: Option<Trouble>,
+    left: Vec<Uuid>,
 }
 
 fn seconds(now: OffsetDateTime) -> OffsetDateTime {
     now.replace_nanosecond(0).unwrap_or(now)
 }
 
+fn used(list: &List, name: &str) -> bool {
+    let lower = name.to_lowercase();
+    list.instances
+        .iter()
+        .any(|known| known.name.to_lowercase() == lower)
+}
+
 fn free_name(list: &List, url: &Url) -> String {
-    let used = |name: &str| {
-        let lower = name.to_lowercase();
-        list.instances
-            .iter()
-            .any(|known| known.name.to_lowercase() == lower)
-    };
+    let used = |name: &str| used(list, name);
     let host = address::label(url);
     [address::suggested_name(url), host.clone()]
         .into_iter()
@@ -102,6 +105,7 @@ impl InstanceStore {
             shared,
             list,
             trouble,
+            left: Vec::new(),
         }
     }
 
@@ -138,9 +142,24 @@ impl InstanceStore {
 
     /// Reads the file again, for the changes the `kaeso` command or another app made. A file that stopped being
     /// readable keeps the instances the app has, so no browsing data is deleted for a list nobody can read.
+    /// A list without its file, moved aside for a repair or looked for in another folder, takes no instance's data
+    /// with it.
+    pub fn absent(&self) -> bool {
+        !self.path().exists()
+    }
+
     pub fn refresh(&mut self) -> Seen {
         match self.shared.load() {
-            Ok(list) => self.took(list),
+            Ok(list) => {
+                let absent = self.absent();
+                let mut seen = self.took(list);
+                if absent {
+                    seen.gone.clear();
+                }
+                seen.gone.append(&mut self.left);
+                seen.changed |= !seen.gone.is_empty();
+                seen
+            }
             Err(error) => {
                 let trouble = Some(Trouble::from(&error));
                 let changed = trouble != self.trouble;
@@ -175,7 +194,9 @@ impl InstanceStore {
         });
         match written {
             Ok((result, list)) => {
-                self.took(list);
+                // The write may be the first to read what the command removed; the next look still reports it.
+                let mut seen = self.took(list);
+                self.left.append(&mut seen.gone);
                 Ok(result)
             }
             Err(error) => {
@@ -282,16 +303,25 @@ impl InstanceStore {
 
         let renumbered = self.change(|list| {
             let mut renumbered = Vec::new();
-            for instance in readable {
+            let first = list.instances.is_empty();
+            for mut instance in readable {
                 if list.get(instance.id).is_some() {
                     continue;
                 }
-                match list.of_origin(&instance.url) {
-                    Some(known) => renumbered.push((instance.id, known.id)),
-                    None => list.instances.push(instance),
+                if let Some(known) = list.of_origin(&instance.url) {
+                    renumbered.push((instance.id, known.id));
+                    continue;
                 }
+                // The app's own list let two instances share a name; the command finds an instance by it.
+                if used(list, &instance.name) {
+                    let name = (2..)
+                        .map(|n| format!("{} {n}", instance.name))
+                        .find(|name| !used(list, name));
+                    instance.name = name.unwrap_or(instance.name);
+                }
+                list.instances.push(instance);
             }
-            if list.current().is_none() {
+            if first && list.current().is_none() {
                 list.current = list
                     .instances
                     .iter()
@@ -308,8 +338,9 @@ impl InstanceStore {
             let _ = fs::remove_file(former);
         } else {
             let kept = serde_json::json!({ "version": FORMER_VERSION, "instances": unreadable });
-            let _ = fs::write(&aside, kept.to_string());
-            let _ = fs::remove_file(former);
+            if fs::write(&aside, kept.to_string()).is_ok() {
+                let _ = fs::remove_file(former);
+            }
         }
         Ok(Adopted { renumbered })
     }
@@ -539,6 +570,75 @@ mod tests {
         assert_eq!(names(&app), ["Work", "Example"]);
         command.refresh();
         assert_eq!(names(&command), ["Work", "Example"]);
+    }
+
+    #[test]
+    fn a_removal_the_app_first_reads_while_writing_is_still_reported() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut app = InstanceStore::open(folder.path().to_owned());
+        let mut command = InstanceStore::open(folder.path().to_owned());
+        let kept = app.add(url("a.example.com"), at(0)).unwrap();
+        let removed = app.add(url("b.example.com"), at(1)).unwrap();
+
+        command.remove(removed).unwrap();
+        app.opened(kept, at(2)).unwrap();
+        assert_eq!(
+            app.refresh(),
+            Seen {
+                changed: true,
+                gone: vec![removed]
+            }
+        );
+        assert_eq!(app.refresh(), Seen::default());
+    }
+
+    #[test]
+    fn a_list_whose_file_is_moved_away_costs_no_instance_its_data() {
+        let folder = tempfile::tempdir().unwrap();
+        let mut app = InstanceStore::open(folder.path().to_owned());
+        assert!(app.absent());
+        app.add(url("a.example.com"), at(0)).unwrap();
+        assert!(!app.absent());
+
+        fs::remove_file(app.path()).unwrap();
+        assert_eq!(
+            app.refresh(),
+            Seen {
+                changed: true,
+                gone: Vec::new()
+            }
+        );
+        assert!(app.absent());
+        assert!(app.all().is_empty());
+    }
+
+    #[test]
+    fn instances_the_app_gave_one_name_get_names_of_their_own_in_the_shared_list() {
+        let folder = tempfile::tempdir().unwrap();
+        let former = folder.path().join("app").join("instances.json");
+        fs::create_dir_all(former.parent().unwrap()).unwrap();
+        let (one, two) = (Uuid::new_v4(), Uuid::new_v4());
+        fs::write(
+            &former,
+            json!({ "version": 1, "instances": [
+                { "id": one, "name": "Example", "url": "https://a.example.com/", "added_at": "2026-01-01T00:00:00Z" },
+                { "id": two, "name": "example", "url": "https://b.example.com/", "added_at": "2026-01-02T00:00:00Z" },
+            ] })
+            .to_string(),
+        )
+        .unwrap();
+
+        let shared = folder.path().join("shared");
+        let mut command = InstanceStore::open(shared.clone());
+        let theirs = command.add(url("c.example.com"), at(0)).unwrap();
+        command.remove(theirs).unwrap();
+        command.add(url("d.example.com"), at(1)).unwrap();
+        command.change(|list| list.current = None).unwrap();
+
+        let mut store = InstanceStore::open(shared.clone());
+        store.adopt(&former).unwrap();
+        assert_eq!(names(&store), ["Example", "Example 2", "example 3"]);
+        assert_eq!(file(&shared)["current"], Value::Null);
     }
 
     #[test]

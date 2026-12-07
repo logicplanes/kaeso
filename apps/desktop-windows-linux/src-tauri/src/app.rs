@@ -860,7 +860,10 @@ fn look(app: &AppHandle) {
 // under another id keeps its browsing data and zoom under that id.
 fn adopt(folder: &Path, store: &mut InstanceStore, settings: &mut Settings) {
     let former = folder.join(paths::INSTANCES_FILE);
-    if former == store.path() {
+    let same = |a: &Path, b: &Path| {
+        a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    };
+    if same(folder, store.folder()) {
         return;
     }
     let Ok(adopted) = store.adopt(&former) else {
@@ -878,7 +881,7 @@ fn adopt(folder: &Path, store: &mut InstanceStore, settings: &mut Settings) {
 
 // A web view's folder outlives its instance when Windows still holds it open at removal; the next launch clears it.
 fn sweep(folder: &Path, store: &InstanceStore) {
-    if store.trouble().is_some() {
+    if store.trouble().is_some() || store.absent() {
         return;
     }
     let Ok(entries) = std::fs::read_dir(folder.join("instances")) else {
