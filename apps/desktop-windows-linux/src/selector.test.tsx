@@ -132,6 +132,22 @@ describe("the list of instances", () => {
     expect(screen.getByText("Work")).toBeInTheDocument();
   });
 
+  it("adds a new address that is part of a saved one instead of opening that instance", async () => {
+    const shell = show(three, { checkAddress: () => Promise.resolve({ status: "kaeso", url: "https://example.com:8443" }) });
+    await userEvent.type(search(), "example.com:8443");
+    expect(screen.queryByText("Work")).not.toBeInTheDocument();
+    await userEvent.click(add());
+    await waitFor(() => expect(shell.addInstance).toHaveBeenCalledExactlyOnceWith("https://example.com:8443"));
+    expect(shell.openInstance).not.toHaveBeenCalled();
+  });
+
+  it("opens the only match when its whole address is typed", async () => {
+    const shell = show(three);
+    await userEvent.type(search(), "Lab.Example.com:8443{Enter}");
+    expect(shell.openInstance).toHaveBeenCalledExactlyOnceWith("b");
+    expect(shell.checkAddress).not.toHaveBeenCalled();
+  });
+
   it("says when nothing matches, and adds what was typed as a new address", async () => {
     const shell = show(three);
     await userEvent.type(search(), "new.example.com");

@@ -16,6 +16,12 @@ function matches(instance: Instance, query: string): boolean {
   return needle === "" || instance.name.toLowerCase().includes(needle) || instance.address.toLowerCase().includes(needle);
 }
 
+// A search opens its only match; something typed as an address is checked and added, unless it is that match's own address.
+function addressLike(query: string, match: Instance): boolean {
+  const typed = query.trim().toLowerCase();
+  return /[.:/]/.test(typed) && typed !== match.address.toLowerCase();
+}
+
 export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; snapshot: Snapshot }) {
   const { instances, current } = snapshot;
   const [query, setQuery] = useState("");
@@ -66,7 +72,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
   const submit = () => {
     if (busy) return;
     const [only] = shown;
-    if (only && query.trim() !== "" && shown.length === 1) void shell.openInstance(only.id);
+    if (only && shown.length === 1 && query.trim() !== "" && !addressLike(query, only)) void shell.openInstance(only.id);
     else void add(query);
   };
 
