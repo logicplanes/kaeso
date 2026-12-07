@@ -304,6 +304,10 @@ impl InstanceStore {
         let renumbered = self.change(|list| {
             let mut renumbered = Vec::new();
             let first = list.instances.is_empty();
+            let theirs: Vec<String> = readable
+                .iter()
+                .map(|instance| instance.name.to_lowercase())
+                .collect();
             for mut instance in readable {
                 if list.get(instance.id).is_some() {
                     continue;
@@ -312,11 +316,12 @@ impl InstanceStore {
                     renumbered.push((instance.id, known.id));
                     continue;
                 }
-                // The app's own list let two instances share a name; the command finds an instance by it.
+                // The app's own list let two instances share a name; the command finds an instance by it. A new
+                // name is one no instance still to come has, so each keeps the name a person gave it.
                 if used(list, &instance.name) {
                     let name = (2..)
                         .map(|n| format!("{} {n}", instance.name))
-                        .find(|name| !used(list, name));
+                        .find(|name| !used(list, name) && !theirs.contains(&name.to_lowercase()));
                     instance.name = name.unwrap_or(instance.name);
                 }
                 list.instances.push(instance);
@@ -623,6 +628,7 @@ mod tests {
             json!({ "version": 1, "instances": [
                 { "id": one, "name": "Example", "url": "https://a.example.com/", "added_at": "2026-01-01T00:00:00Z" },
                 { "id": two, "name": "example", "url": "https://b.example.com/", "added_at": "2026-01-02T00:00:00Z" },
+                { "id": Uuid::new_v4(), "name": "Example 2", "url": "https://e.example.com/", "added_at": "2026-01-03T00:00:00Z" },
             ] })
             .to_string(),
         )
@@ -637,7 +643,10 @@ mod tests {
 
         let mut store = InstanceStore::open(shared.clone());
         store.adopt(&former).unwrap();
-        assert_eq!(names(&store), ["Example", "Example 2", "example 3"]);
+        assert_eq!(
+            names(&store),
+            ["Example", "Example 3", "example 4", "Example 2"]
+        );
         assert_eq!(file(&shared)["current"], Value::Null);
     }
 
