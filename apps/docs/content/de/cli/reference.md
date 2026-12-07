@@ -109,7 +109,7 @@ Die Organisation und das Projekt, in denen ein Befehl arbeitet, als Name oder ID
 
 #### `--limit`, `--after`
 
-Bei Listen · Standard: alles
+Bei Listen, die die Instanz seitenweise liefert · Standard: alles
 
 `--limit` beendet eine Liste nach so vielen Zeilen. Bleibt etwas übrig, gibt der Befehl den Cursor für `--after` aus; mit `--json` ist es `next_cursor`.
 
@@ -123,7 +123,7 @@ Schalter
 
 JSON-Text, `@DATEI` oder `-` für die Standardeingabe
 
-Die Ressource als JSON, für Ressourcen mit mehr Feldern als Optionen: eigene Provider, Guardrails, MCP-Server, Prompt-Versionen und Evals. Die Felder sind die der [Platform API](../api/platform-api.md). Optionen, die Sie zusätzlich übergeben, gehen den gleichen Feldern im Body vor.
+Die Ressource als JSON, für Ressourcen mit mehr Feldern als Optionen: eigene Anbieter, Guardrails, MCP-Server, Prompt-Versionen und Evals. Die Felder sind die der [Platform API](../api/platform-api.md). Optionen, die Sie zusätzlich übergeben, gehen den gleichen Feldern im Body vor.
 
 #### `--output`, `-o`
 
@@ -133,15 +133,15 @@ Schreibt einen Export in eine Datei statt auf die Standardausgabe.
 
 ### Geheimnisse
 
-Ein Befehl, der ein Geheimnis anlegt oder ersetzt, gibt es einmal aus: `key create`, `key rotate`, `platform-key create`, `platform-key rotate`, `source create`, `source rotate`, `guardrail secret`, `webhook create`, `webhook secret` und `shared-link create`. Mit `--json` ist das Geheimnis ein Feld des Ergebnisses. Kein anderer Befehl zeigt es noch einmal, und der Befehl schreibt es nie in eine Datei oder ein Protokoll.
+Ein Befehl, der ein Geheimnis anlegt oder ersetzt, gibt es einmal aus: `key create`, `key rotate`, `source create`, `source rotate`, `guardrail secret`, `webhook create`, `webhook secret` und `shared-link create`. Mit `--json` ist das Geheimnis ein Feld des Ergebnisses. Kein anderer Befehl zeigt es noch einmal, und der Befehl schreibt es nie in eine Datei oder ein Protokoll.
 
-`provider-key create` und `provider-key replace` lesen den Schlüssel eines Providers aus `--secret-file`, einer Datei oder `-` für die Standardeingabe. So erscheint der Schlüssel nie im Verlauf Ihrer Shell.
+`provider-key create` und `provider-key replace` lesen den Schlüssel eines Anbieters aus `--secret-file`, einer Datei oder `-` für die Standardeingabe. So erscheint der Schlüssel nie im Verlauf Ihrer Shell.
 
 ### Organisationen und Projekte
 
 #### `kaeso org`
 
-Verben: `list`, `show`, `create`, `update`, `delete`, `restore`, `leave`
+Verben: `list`, `show`, `update`, `delete`, `restore`, `leave`
 
 Organisationen, denen Sie angehören. `update` setzt `--name`, `--currency` und `--limits-time-zone`. `delete` plant die Löschung der Organisation, und `restore` nimmt sie während der Frist zurück.
 
@@ -185,29 +185,29 @@ Die Dienstkonten eines Projekts. `archive` archiviert auch die Schlüssel des Ko
 
 #### `kaeso platform-key`
 
-Verben: `list`, `show`, `create`, `rotate`, `enable`, `disable`, `archive`
+Verben: `list`, `show`, `enable`, `disable`, `archive`
 
-Die Schlüssel der Organisation für die Platform API.
+Die Plattform-Schlüssel der Organisation für die Platform API.
 
-### Provider und Modelle
+### Anbieter und Modelle
 
 #### `kaeso provider`
 
 Verben: `list`, `custom list`, `custom show`, `custom create`, `custom update`, `custom delete`
 
-Die Provider, die Kaeso kennt, und unter `custom` die eigenen Provider der Organisation, die `create` und `update` als `--body` nehmen.
+Die Anbieter, die Kaeso kennt, und unter `custom` die eigenen Anbieter der Organisation, die `create` und `update` als `--body` nehmen.
 
 #### `kaeso provider-key`
 
 Verben: `list`, `show`, `create`, `update`, `replace`, `check`, `default`, `assign`, `delete`
 
-Die Provider-Schlüssel, die eine Organisation speichert. `check` fragt den Provider, ob der Schlüssel funktioniert, `default` macht ihn zum Standard des Providers, und `assign` nennt die Projekte, die ihn nutzen.
+Die Anbieter-Schlüssel, die eine Organisation speichert. `check` fragt den Anbieter, ob der Schlüssel funktioniert, `default` macht ihn zum Standard des Anbieters, und `assign` nennt die Projekte, die ihn nutzen.
 
 #### `kaeso model`
 
 Verben: `list`, `show`, `add`, `update`, `search`, `check`, `delete`
 
-Der Modellkatalog eines Projekts. `search` findet Modelle, die das Projekt hinzufügen könnte, und `add` nimmt eines mit `--provider` auf. `check` fragt die Provider, welche Modelle sie noch anbieten.
+Der Modellkatalog eines Projekts. `search` findet Modelle, die das Projekt hinzufügen könnte, und `add` nimmt eines mit `--provider` auf. `check` fragt die Anbieter, welche Modelle sie noch anbieten.
 
 #### `kaeso alias`
 
@@ -351,7 +351,7 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 ### Nur in der Konsole
 
-Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Agenten für einige Dinge ab. Erledigen Sie diese in der Konsole: Ihre eigenen Sitzungen und Agenten, Single Sign-on und erlaubte Netze einer Organisation, das SCIM-Token sowie das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
+Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Agenten für einige Dinge ab. Erledigen Sie diese in der Konsole: das Anlegen einer eigenen Organisation, das Anlegen oder Rotieren eines Plattform-Schlüssels, Ihre eigenen Sitzungen und Agenten, Single Sign-on und erlaubte Netze einer Organisation, das SCIM-Token sowie das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
 
 ## Shell
 

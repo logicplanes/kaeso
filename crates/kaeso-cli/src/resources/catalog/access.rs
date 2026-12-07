@@ -34,8 +34,8 @@ const KEY: Noun = Noun {
     many: ["API keys", "API-Schlüssel", "API 密钥"],
 };
 const PLATFORM_KEY: Noun = Noun {
-    a: ["a platform key", "einen Plattformschlüssel", "平台密钥"],
-    many: ["platform keys", "Plattformschlüssel", "平台密钥"],
+    a: ["a platform key", "einen Plattform-Schlüssel", "平台密钥"],
+    many: ["platform keys", "Plattform-Schlüssel", "平台密钥"],
 };
 const ACCOUNT: Noun = Noun {
     a: ["a service account", "ein Dienstkonto", "服务账号"],
@@ -175,9 +175,6 @@ fn org_fields() -> Vec<Col> {
 pub fn org() -> Group {
     Group::new("org", String::new())
         .cmd(show(ORG, "orgs/{org}", org_fields()))
-        .cmd(
-            create(ORG, "me/orgs", org_fields()).param(new_name()),
-        )
         .cmd(
             update(ORG, "orgs/{org}", org_fields())
                 .param(rename())
@@ -1003,20 +1000,6 @@ fn platform_key_fields() -> Vec<Col> {
 
 pub fn platform_key() -> Group {
     let one = || named("key", PLATFORM_KEY_LOOKUP);
-    let (created_view, created_text) = secret(
-        t("Created the key:", "Schlüssel angelegt:", "已创建密钥："),
-        "",
-        platform_key_fields(),
-    );
-    let (rotated_view, rotated_text) = secret(
-        t(
-            "Rotated; the new key:",
-            "Rotiert; der neue Schlüssel:",
-            "已轮换；新密钥：",
-        ),
-        "",
-        platform_key_fields(),
-    );
     let group = Group::new(
         "platform-key",
         t(
@@ -1042,37 +1025,6 @@ pub fn platform_key() -> Group {
             platform_key_fields(),
         )
         .param(one()),
-    )
-    .cmd(
-        Cmd::new(
-            "create",
-            Method::POST,
-            "orgs/{org}/platform-keys",
-            sentence("Create", "anlegen", "创建", PLATFORM_KEY.one()),
-            created_view,
-        )
-        .param(new_name())
-        .params(lifetime().into())
-        .param(key_networks())
-        .done(created_text),
-    )
-    .cmd(
-        Cmd::new(
-            "rotate",
-            Method::POST,
-            "orgs/{org}/platform-keys/{key}/rotate",
-            t(
-                "Replace a platform key with a new one",
-                "Einen Plattformschlüssel durch einen neuen ersetzen",
-                "用新密钥替换平台密钥",
-            ),
-            rotated_view,
-        )
-        .param(one())
-        .param(grace())
-        .params(lifetime().into())
-        .fixed("grace_hours", serde_json::json!(0))
-        .done(rotated_text),
     );
     switches(
         group,

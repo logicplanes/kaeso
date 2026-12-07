@@ -1090,7 +1090,7 @@ pub fn security() -> Group {
         "require-2fa",
         "orgs/{org}/security/require-2fa",
         t(
-            "Say whether every member needs two-factor sign-in",
+            "Say whether every member needs two-factor authentication",
             "Festlegen, ob jedes Mitglied die Zwei-Faktor-Authentifizierung braucht",
             "设置是否要求所有成员使用双重验证",
         ),
@@ -1147,9 +1147,9 @@ pub fn scim() -> Group {
     Group::new(
         "scim",
         t(
-            "See and set up SCIM provisioning",
-            "Die SCIM-Bereitstellung ansehen und einrichten",
-            "查看和设置 SCIM 同步",
+            "See where SCIM provisioning stands",
+            "Den Stand der SCIM-Bereitstellung ansehen",
+            "查看 SCIM 预配的状态",
         ),
     )
     .cmd(
@@ -1160,7 +1160,7 @@ pub fn scim() -> Group {
             t(
                 "Show where SCIM provisioning stands",
                 "Anzeigen, wie es um die SCIM-Bereitstellung steht",
-                "查看 SCIM 同步的状态",
+                "查看 SCIM 预配的状态",
             ),
             super::words::item(scim_fields()),
         )

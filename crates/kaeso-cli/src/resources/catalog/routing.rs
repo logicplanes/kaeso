@@ -20,8 +20,8 @@ const PROVIDER: Noun = Noun {
     ],
 };
 const PROVIDER_KEY: Noun = Noun {
-    a: ["a provider key", "einen Anbieterschlüssel", "服务商密钥"],
-    many: ["provider keys", "Anbieterschlüssel", "服务商密钥"],
+    a: ["a provider key", "einen Anbieter-Schlüssel", "服务商密钥"],
+    many: ["provider keys", "Anbieter-Schlüssel", "服务商密钥"],
 };
 const CUSTOM: Noun = Noun {
     a: [
@@ -108,9 +108,9 @@ fn custom() -> Group {
     let one = || named("provider", CUSTOM_LOOKUP);
     let body_help = || {
         t(
-            "Takes the provider as JSON with --body",
-            "Nimmt den Anbieter als JSON mit --body",
-            "通过 --body 以 JSON 提供服务商定义",
+            ", given as JSON with --body",
+            ", als JSON mit --body angegeben",
+            "，通过 --body 以 JSON 提供",
         )
     };
     Group::new(
@@ -137,7 +137,7 @@ fn custom() -> Group {
     )
     .cmd({
         let mut cmd = create(CUSTOM, "orgs/{org}/custom-providers", custom_fields()).body();
-        cmd.about = format!("{}. {}", cmd.about, body_help());
+        cmd.about = format!("{}{}", cmd.about, body_help());
         cmd
     })
     .cmd({
@@ -159,7 +159,7 @@ fn custom() -> Group {
             ),
         ))
         .body();
-        cmd.about = format!("{}. {}", cmd.about, body_help());
+        cmd.about = format!("{}{}", cmd.about, body_help());
         cmd
     })
     .cmd(delete(CUSTOM, "orgs/{org}/custom-providers/{provider}").param(one()))
@@ -372,7 +372,7 @@ pub fn provider_key() -> Group {
             "orgs/{org}/credentials/{credential}/replace",
             t(
                 "Put a new secret in a provider key",
-                "Ein neues Geheimnis in einen Anbieterschlüssel legen",
+                "Ein neues Geheimnis in einen Anbieter-Schlüssel legen",
                 "更换服务商密钥中的密钥值",
             ),
             credential_fields(),
@@ -423,7 +423,7 @@ pub fn provider_key() -> Group {
             "orgs/{org}/credentials/{credential}/projects",
             t(
                 "Say which projects use a provider key",
-                "Festlegen, welche Projekte einen Anbieterschlüssel benutzen",
+                "Festlegen, welche Projekte einen Anbieter-Schlüssel benutzen",
                 "指定哪些项目使用某个服务商密钥",
             ),
             credential_fields(),

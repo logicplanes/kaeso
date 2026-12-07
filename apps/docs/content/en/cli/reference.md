@@ -109,7 +109,7 @@ The organization and the project a command works in, by name or id. You need `--
 
 #### `--limit`, `--after`
 
-On lists · default: everything
+On lists the instance returns in pages · default: everything
 
 `--limit` stops a list after that many rows. When more remain, the command prints the cursor to pass to `--after`; with `--json` it is `next_cursor`.
 
@@ -133,7 +133,7 @@ Writes an export to a file instead of standard output.
 
 ### Secrets
 
-A command that creates or replaces a secret prints it once: `key create`, `key rotate`, `platform-key create`, `platform-key rotate`, `source create`, `source rotate`, `guardrail secret`, `webhook create`, `webhook secret` and `shared-link create`. With `--json` the secret is a field of the result. No other command shows it again, and the command never writes it to a file or a log.
+A command that creates or replaces a secret prints it once: `key create`, `key rotate`, `source create`, `source rotate`, `guardrail secret`, `webhook create`, `webhook secret` and `shared-link create`. With `--json` the secret is a field of the result. No other command shows it again, and the command never writes it to a file or a log.
 
 `provider-key create` and `provider-key replace` read a provider's key from `--secret-file`, a file or `-` for standard input, so the key never appears in your shell history.
 
@@ -141,7 +141,7 @@ A command that creates or replaces a secret prints it once: `key create`, `key r
 
 #### `kaeso org`
 
-Verbs: `list`, `show`, `create`, `update`, `delete`, `restore`, `leave`
+Verbs: `list`, `show`, `update`, `delete`, `restore`, `leave`
 
 Organizations you belong to. `update` sets `--name`, `--currency` and `--limits-time-zone`. `delete` schedules the organization for deletion, and `restore` takes that back during the grace period.
 
@@ -185,7 +185,7 @@ A project's service accounts. `archive` also archives the account's keys.
 
 #### `kaeso platform-key`
 
-Verbs: `list`, `show`, `create`, `rotate`, `enable`, `disable`, `archive`
+Verbs: `list`, `show`, `enable`, `disable`, `archive`
 
 The organization's keys for the Platform API.
 
@@ -351,7 +351,7 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 ### Only in the console
 
-A sign-in of the command is an agent of your account, and an instance refuses agents for a few things. Do these in the console: your own sessions and agents, an organization's single sign-on and allowed networks, the SCIM token, and making instance admins or deleting users of the instance.
+A sign-in of the command is an agent of your account, and an instance refuses agents for a few things. Do these in the console: creating an organization of your own, creating or rotating a platform key, your own sessions and agents, an organization's single sign-on and allowed networks, the SCIM token, and making instance admins or deleting users of the instance.
 
 ## Shell
 

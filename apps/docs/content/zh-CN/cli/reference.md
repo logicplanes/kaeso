@@ -109,7 +109,7 @@ kaeso key create deploy --expires-in-days 90
 
 #### `--limit`, `--after`
 
-用于列表 · 默认：全部
+用于实例分页返回的列表 · 默认：全部
 
 `--limit` 让列表在达到该行数后停止。还有剩余时，命令会输出可传给 `--after` 的游标；使用 `--json` 时它是 `next_cursor`。
 
@@ -133,7 +133,7 @@ JSON 文本、`@文件`，或用 `-` 表示标准输入
 
 ### 密文
 
-创建或替换密文的命令只输出它一次：`key create`、`key rotate`、`platform-key create`、`platform-key rotate`、`source create`、`source rotate`、`guardrail secret`、`webhook create`、`webhook secret` 和 `shared-link create`。使用 `--json` 时，密文是结果中的一个字段。其他命令都不会再次显示它，命令也从不把它写入文件或日志。
+创建或替换密文的命令只输出它一次：`key create`、`key rotate`、`source create`、`source rotate`、`guardrail secret`、`webhook create`、`webhook secret` 和 `shared-link create`。使用 `--json` 时，密文是结果中的一个字段。其他命令都不会再次显示它，命令也从不把它写入文件或日志。
 
 `provider-key create` 和 `provider-key replace` 从 `--secret-file` 读取服务商的密钥，可以是文件，或用 `-` 表示标准输入。这样密钥就不会出现在 shell 的历史记录中。
 
@@ -141,7 +141,7 @@ JSON 文本、`@文件`，或用 `-` 表示标准输入
 
 #### `kaeso org`
 
-动词：`list`、`show`、`create`、`update`、`delete`、`restore`、`leave`
+动词：`list`、`show`、`update`、`delete`、`restore`、`leave`
 
 您所属的组织。`update` 设置 `--name`、`--currency` 和 `--limits-time-zone`。`delete` 安排删除组织，`restore` 在宽限期内撤销删除。
 
@@ -185,7 +185,7 @@ JSON 文本、`@文件`，或用 `-` 表示标准输入
 
 #### `kaeso platform-key`
 
-动词：`list`、`show`、`create`、`rotate`、`enable`、`disable`、`archive`
+动词：`list`、`show`、`enable`、`disable`、`archive`
 
 组织用于 Platform API 的平台密钥。
 
@@ -303,7 +303,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`show`
 
-SCIM 配置的状态。
+SCIM 预配的状态。
 
 ### 实例
 
@@ -351,7 +351,7 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 ### 仅限控制台
 
-命令的登录是您账户的一个智能体，而实例会拒绝智能体执行某些操作。请在控制台中完成这些操作：您自己的会话和智能体、组织的单点登录和允许的网络、SCIM Token，以及任命实例管理员和删除实例的用户。
+命令的登录是您账户的一个智能体，而实例会拒绝智能体执行某些操作。请在控制台中完成这些操作：创建自己的组织、创建或轮换平台密钥、您自己的会话和智能体、组织的单点登录和允许的网络、SCIM Token，以及任命实例管理员和删除实例的用户。
 
 ## Shell
 

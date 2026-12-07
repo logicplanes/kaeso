@@ -76,8 +76,7 @@ fn usage_filters() -> Vec<Param> {
 pub fn usage() -> Group {
     let rows = || {
         vec![
-            col(t("GROUP", "GRUPPE", "分组"), "/key"),
-            col(t("NAME", "NAME", "名称"), "/name"),
+            col(t("GROUP", "GRUPPE", "分组"), "").with(group),
             col(t("REQUESTS", "ANFRAGEN", "请求数"), "/requests").count(),
             col(t("ERRORS", "FEHLER", "错误数"), "/errors").count(),
             tokens("/input_tokens"),
@@ -614,13 +613,28 @@ pub fn request() -> Group {
     )
 }
 
+fn group(item: &Value) -> String {
+    ["/name", "/key"]
+        .iter()
+        .filter_map(|key| item.pointer(key).and_then(Value::as_str))
+        .find(|text| !text.is_empty())
+        .unwrap_or_default()
+        .to_owned()
+}
+
 fn actor(item: &Value) -> String {
     let field = |key: &str| {
         item.pointer(key)
             .and_then(Value::as_str)
             .unwrap_or_default()
     };
-    for key in ["/actor/email", "/actor/name", "/actor/id", "/actor/kind"] {
+    for key in [
+        "/actor/agent/name",
+        "/actor/email",
+        "/actor/name",
+        "/actor/id",
+        "/actor/kind",
+    ] {
         if !field(key).is_empty() {
             return field(key).to_owned();
         }

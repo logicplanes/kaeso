@@ -163,7 +163,12 @@ pub fn money(value: &Value) -> String {
                 }
                 None => (whole.to_owned(), rest.to_owned()),
             };
-            format!("{sign}{}.{rest:0<2}", digits(&whole))
+            let places = if rest.len() > 2 {
+                SHOWN.max(rest.len())
+            } else {
+                2
+            };
+            format!("{sign}{}.{rest:0<places$}", digits(&whole))
         }
     }
 }

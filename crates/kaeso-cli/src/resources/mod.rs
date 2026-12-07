@@ -184,11 +184,22 @@ mod tests {
                             shape(known) == shape(&format!("/platform/v1/{path}"))
                         })
                     })
-                    .and_then(|(_, p)| p.pointer(&format!("/{method}/description")))
-                    .and_then(Value::as_str)
+                    .and_then(|(_, p)| p.get(&method))
+                    .map(|operation| {
+                        ["summary", "description"]
+                            .iter()
+                            .filter_map(|key| operation.get(key).and_then(Value::as_str))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    })
                     .unwrap_or_default();
+                let access = described
+                    .split_once("**Access:**")
+                    .map_or("", |(_, access)| access);
                 if described.contains("Agents can't use it")
                     || described.contains("a console session only")
+                    || described.contains("Only with a console session")
+                    || (access.contains("console session") && !access.contains("agent"))
                 {
                     refused.push(format!("{name}: {path}"));
                 }
