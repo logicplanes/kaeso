@@ -1,0 +1,126 @@
+---
+title: Instanzliste und Anmeldungen
+nav: Instanzliste
+description: Wo kaeso Ihre Instanzen und Anmeldungen unter macOS, Linux und Windows ablegt, und das Dateiformat der Instanzliste.
+order: 2
+---
+
+`kaeso` legt zwei Dinge auf Ihrem Rechner ab: die Liste Ihrer Instanzen in einer JSON-Datei und Ihre Anmeldungen im Anmeldedatenspeicher des Betriebssystems. Die Datei enthält nie ein Token, Sie können sie also lesen, kopieren und sichern.
+
+```json
+{
+  "version": 1,
+  "current": "01a2517e-5512-724f-8397-aa2b6f7d8076",
+  "instances": [
+    {
+      "id": "01a2517e-5512-724f-8397-aa2b6f7d8076",
+      "name": "Example",
+      "url": "https://kaeso.example.com",
+      "added_at": "2026-12-07T10:00:00Z",
+      "last_opened_at": null
+    }
+  ]
+}
+```
+
+## Wo die Liste liegt
+
+Die Datei heißt `instances.json` und liegt in Kaesos Einstellungsordner:
+
+| System | Ordner |
+| --- | --- |
+| macOS | `~/Library/Application Support/Kaeso` |
+| Linux | `$XDG_CONFIG_HOME/kaeso`, oder `~/.config/kaeso`, wenn das nicht gesetzt oder kein absoluter Pfad ist |
+| Windows | `%APPDATA%\Kaeso` |
+
+`KAESO_CONFIG_DIR` nennt einen anderen Ordner. `kaeso instance list --json` gibt den Pfad der Datei als `file` aus. Unter macOS und Linux legt der Befehl den Ordner nur für Sie an (Modus `0700`) und die Datei nur für Sie lesbar (`0600`).
+
+## Dateiformat
+
+Die Datei ist ein JSON-Objekt in UTF-8.
+
+#### `version`
+
+Ganzzahl · erforderlich
+
+Die Version des Formats, derzeit `1`. `kaeso` lehnt eine Datei mit höherer Version ab und bittet Sie um ein Update.
+
+#### `current`
+
+UUID oder `null`
+
+Die `id` der Instanz, gegen die Befehle laufen.
+
+#### `instances`
+
+Array
+
+Ihre Instanzen in der Reihenfolge, in der sie hinzugefügt wurden.
+
+#### `id`
+
+UUID · erforderlich
+
+Die Identität der Instanz auf diesem Rechner, kleingeschrieben mit Bindestrichen. Sie ändert sich nie, und Anmeldungen werden unter ihr gespeichert.
+
+#### `name`
+
+Text · erforderlich
+
+Wie Sie die Instanz nennen, 1 bis 100 Zeichen.
+
+#### `url`
+
+Text · erforderlich
+
+Der Origin der Instanz: Schema, Host und, sofern nicht der Standard des Schemas, Port, ohne Pfad und ohne Schrägstrich am Ende. Zwei Einträge teilen nie einen Origin.
+
+#### `added_at`
+
+RFC-3339-Zeit in UTC · erforderlich
+
+Wann die Instanz hinzugefügt wurde.
+
+#### `last_opened_at`
+
+RFC-3339-Zeit in UTC, oder `null`
+
+Wann Sie sich zuletzt bei der Instanz angemeldet oder sie zur aktuellen gemacht haben.
+
+Ein Programm behält beim Schreiben der Datei jedes Feld, das es nicht kennt, im Objekt und in jeder Instanz. So kann eine App eigene Felder neben diesen führen.
+
+## Die Datei schreiben
+
+Mehrere Programme können die Liste gleichzeitig ändern, daher folgt jedes denselben Schritten:
+
+1. `instances.lock` im selben Ordner öffnen, bei Bedarf anlegen, und darauf eine exklusive, beratende Sperre nehmen: `flock` unter macOS und Linux, `LockFileEx` unter Windows.
+2. `instances.json` lesen.
+3. Den neuen Inhalt in eine temporäre Datei im selben Ordner schreiben und sie über `instances.json` umbenennen.
+4. Die Sperre freigeben.
+
+Ein Leser braucht keine Sperre, weil das Umbenennen die Datei auf einmal ersetzt. `kaeso` wartet bis zu 10 Sekunden auf die Sperre. Nichts löscht `instances.lock` je.
+
+## Wo Anmeldungen liegen
+
+Eine Anmeldung besteht aus einem Zugriffstoken und einem Refresh-Token. `kaeso` erneuert das Zugriffstoken selbst und legt beide im Anmeldedatenspeicher Ihres Systems ab:
+
+| System | Speicher |
+| --- | --- |
+| macOS | Schlüsselbund |
+| Linux | Secret Service, etwa GNOME Keyring oder KWallet |
+| Windows | Anmeldeinformationsverwaltung |
+
+Jeder Eintrag hat den Dienst `app.kaeso.cli` und die `id` der Instanz als Konto.
+
+Ist der Speicher nicht nutzbar, etwa auf einem Server ohne Secret Service, legt `kaeso` Anmeldungen in `credentials.json` neben der Liste ab, nur für Sie lesbar. `kaeso whoami` zeigt, welcher der beiden eine Anmeldung hält. `KAESO_CREDENTIAL_STORE` entscheidet:
+
+| Wert | Anmeldungen gehen in |
+| --- | --- |
+| `auto` | Den Anmeldedatenspeicher, oder die Datei, wenn der Speicher nicht nutzbar ist |
+| `keyring` | Nur den Anmeldedatenspeicher; ohne ihn scheitert der Befehl |
+| `file` | Nur die Datei |
+
+> [!IMPORTANT]
+> `credentials.json` enthält Tokens im Klartext. Halten Sie die Datei aus Backups und Images heraus, die Sie teilen, und nutzen Sie in der CI lieber `KAESO_TOKEN`.
+
+`kaeso logout` beendet die Anmeldung bei der Instanz und entfernt sie aus dem Speicher und der Datei.

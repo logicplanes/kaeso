@@ -1182,5 +1182,7 @@
   "errors.feedback.refused": "{host} hat das Feedback abgelehnt; später erneut versuchen.",
   "errors.feedback.proof": "Der Arbeitsnachweis wurde nicht rechtzeitig fertig; erneut versuchen.",
   "errors.feedback.perUser": "Sie haben in der letzten Stunde viel Feedback gesendet; in {wait} erneut versuchen.",
-  "errors.feedback.perInstance": "Diese Installation hat heute viel Feedback gesendet; in {wait} erneut versuchen."
+  "errors.feedback.perInstance": "Diese Installation hat heute viel Feedback gesendet; in {wait} erneut versuchen.",
+  "errors.deviceCodeUnknown": "Zu diesem Code wartet keine Anmeldung; prüfen Sie ihn oder starten Sie die Anmeldung neu.",
+  "errors.deviceCodesThrottled": "Zu viele Codes versucht; versuchen Sie es in {wait} erneut."
 }

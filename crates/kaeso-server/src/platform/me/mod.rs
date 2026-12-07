@@ -52,6 +52,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Session, routes!(agents::get, agents::update, agents::revoke)))
         .routes(s.route(Access::Session, routes!(agents::set_rights)))
         .routes(s.route(Access::Session, routes!(agents::activity)))
+        .routes(s.route(Access::Session, routes!(agents::device_request)))
         .routes(s.route(Access::Session, routes!(agents::request)))
         .routes(s.route(Access::Session, routes!(agents::approve)))
         .routes(s.route(Access::Session, routes!(agents::approve_portal)))

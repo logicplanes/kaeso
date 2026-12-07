@@ -371,6 +371,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Repository checks | No `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
 | Rust checks | `cargo fmt` and `cargo clippy` for the workspace and `fuzz/`, `cargo check` of the fuzz targets, then the PostgreSQL migrations and `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` and the doc tests of `kaeso-kpp` and `kaeso-codecs` |
+| Test CLI | `cargo test -p kaeso-cli` on macOS and Windows; Linux runs it with the gateway's tests |
 | Minimum Rust version | `cargo check` and `cargo test` of each KPP crate with its `rust-version` |
 | Test gateway | `cargo coverage-gateway`, with the development stack, in four shards whose line coverage is merged and checked against the alias's threshold in one more job |
 | Repository tooling | `node scripts/version.mjs check` and `cargo test -p xtask -p kpp-conformance` |

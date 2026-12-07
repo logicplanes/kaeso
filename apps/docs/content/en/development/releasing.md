@@ -81,7 +81,7 @@ Every job that uses a secret, writes to the repository or publishes runs in the 
 | `added`, `changed`, `deprecated`, `removed`, `fixed`, `security` | The section, such as Added. Without one, the title's first word decides: Add, Fix, Remove and so on, otherwise Changed |
 | `breaking` | Also named at the top, as a breaking change |
 | `internal` | Left out |
-| `area: gateway`, `area: kpp`, `area: console`, `area: desktop`, `area: ui library`, `area: documentation`, `area: self-hosting` | The topic within the section. Exactly one area label sets it |
+| `area: gateway`, `area: kpp`, `area: console`, `area: cli`, `area: desktop`, `area: ui library`, `area: documentation`, `area: self-hosting` | The topic within the section. Exactly one area label sets it |
 
 The **Labels** workflow sets the area labels and `internal` from the files a pull request changes, following `.github/labeler.yml`, on every push. It doesn't run for a pull request from a fork, whose labels the maintainer sets. A label you set by hand holds until the next push. The maintainer sets the type label when the title's first word doesn't choose the right section, and `breaking` when people must change something to upgrade.
 

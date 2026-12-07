@@ -36,6 +36,10 @@ pub fn router(state: &AppState, platform: Router) -> Router<AppState> {
         )
         .route("/oauth/register", post(oauth::register))
         .route("/oauth/authorize", get(oauth::authorize))
+        .route(
+            "/oauth/device_authorization",
+            post(oauth::device_authorization),
+        )
         .route("/oauth/token", post(oauth::token))
         .route("/oauth/revoke", post(oauth::revoke))
         .route("/oauth/client.json", get(upstream::client_document))
