@@ -44,6 +44,7 @@ jobs:
       docs: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' || steps.filter.outputs.workflows == 'true' }}
       showcase: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' || steps.filter.outputs.workflows == 'true' }}
       desktop: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' || steps.filter.outputs.workflows == 'true' }}
+      desktop-windows-linux: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' || steps.filter.outputs.workflows == 'true' }}
       deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.workflows == 'true' }}
       repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.workflows == 'true' }}
       workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
@@ -143,6 +144,20 @@ jobs:
               - apps/showcase/**
             desktop:
               - apps/desktop/**
+            # The app's page is built with the UI library, and its packages are named by scripts/desktop-update.mjs.
+            desktop-windows-linux:
+              - apps/desktop-windows-linux/**
+              - packages/**
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - .node-version
+              - tsconfig.base.json
+              - rust-toolchain.toml
+              - rustfmt.toml
+              - clippy.toml
+              - LICENSE
+              - scripts/desktop-update.mjs
             # The platform templates are read by the install test, the version check and prettier.
             deploy:
               - deploy/**
@@ -175,6 +190,7 @@ jobs:
           DOCS: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.docs == 'true' }}
           SHOWCASE: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' }}
           DESKTOP: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' }}
+          DESKTOP_WINDOWS_LINUX: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' }}
           DEPLOY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' }}
           REPOSITORY: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' }}
           WORKFLOWS: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
@@ -189,6 +205,7 @@ jobs:
             echo "| Docs site | $DOCS |"
             echo "| Showcase | $SHOWCASE |"
             echo "| App for Mac | $DESKTOP |"
+            echo "| App for Windows and Linux | $DESKTOP_WINDOWS_LINUX |"
             echo "| Deployment | $DEPLOY |"
             echo "| Repository | $REPOSITORY |"
             echo "| Workflows | $WORKFLOWS |"
@@ -1320,6 +1337,94 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+  desktop-linux:
+    name: App for Linux
+    needs: changes
+    if: needs.changes.outputs.desktop-windows-linux == 'true'
+    # The image the Release workflow builds the packages on.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: GTK, WebKitGTK and the tools that write the rpm and the AppImage
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm xvfb x11-utils
+      - uses: ./.github/actions/node
+        with:
+          libraries: true
+      - run: rustup toolchain install
+      - run: cargo fmt --check --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: apps/desktop-windows-linux/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
+        with:
+          tool: cargo-deny
+      - name: Every dependency has an allowed licence and no known advisory
+        run: cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check
+      - name: The app's page is built before the Rust side embeds it
+        run: pnpm --filter kaeso-desktop build
+      - run: cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+      - name: The deb, the rpm and the AppImage
+        env:
+          # The runner has no FUSE, which linuxdeploy's own AppImage would otherwise need.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: pnpm --filter kaeso-desktop app build --ci --bundles deb,rpm,appimage
+      - name: The packages carry the names a release publishes
+        run: node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$(node -p 'require("./package.json").version')" x86_64
+      - name: The installed deb starts and shows its window
+        run: |
+          set -euo pipefail
+          sudo apt-get install --no-install-recommends -y "$RUNNER_TEMP"/packages/*.deb
+          xvfb-run -a apps/desktop-windows-linux/scripts/starts.sh kaeso-desktop
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-linux
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+          retention-days: 3
+
+  desktop-windows:
+    name: App for Windows
+    needs: changes
+    if: needs.changes.outputs.desktop-windows-linux == 'true'
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/node
+        with:
+          libraries: true
+      - run: rustup toolchain install
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: apps/desktop-windows-linux/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      - name: The app's page is built before the Rust side embeds it
+        run: pnpm --filter kaeso-desktop build
+      - run: cargo clippy --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --all-targets --locked -- -D warnings
+      - run: cargo test --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml --locked
+      - name: The installer
+        run: pnpm --filter kaeso-desktop app build --ci --bundles nsis
+      - name: The installer carries the name a release publishes
+        run: node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$(node -p 'require("./package.json").version')" x86_64
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: desktop-windows
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+          retention-days: 3
+
   ci:
     name: CI
     if: always()
@@ -1354,6 +1459,8 @@ jobs:
       - e2e-docs
       - e2e-showcase
       - desktop
+      - desktop-linux
+      - desktop-windows
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
