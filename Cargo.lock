@@ -3010,6 +3010,7 @@ dependencies = [
  "clap_complete",
  "futures",
  "kaeso-crypto",
+ "kaeso-update",
  "keyring",
  "reqwest",
  "secrecy",

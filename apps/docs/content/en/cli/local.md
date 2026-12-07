@@ -1,0 +1,111 @@
+---
+title: Run Kaeso on your machine
+nav: Local installs
+description: Install, start, update and delete a Kaeso on your own machine with kaeso up and Docker, several side by side.
+order: 1
+---
+
+`kaeso up` installs Kaeso on your machine and starts it in Docker. One command gives you a running instance to try Kaeso or to develop against, and `kaeso` manages it from then on.
+
+```bash
+kaeso up
+```
+
+For a server that others reach under a domain, use [the installer](../self-hosting/installation.md) instead.
+
+## Before you begin
+
+- The `kaeso` command ([install the command](index.md#install-the-command)).
+- Docker with Compose 2.24 or newer, running: Docker Desktop on macOS and Windows, Docker Engine or Docker Desktop on Linux.
+- 4 GB of memory and 5 GB of free disk for Docker, on a 64-bit Intel, AMD or Arm machine.
+
+## Start Kaeso
+
+1. Run `kaeso up`. The first run downloads Kaeso's images and takes a few minutes.
+2. The command prints `Kaeso "local" runs at http://localhost:8080.` and opens the setup link in your browser.
+3. Create the first user on the page that opens.
+
+The install is named `local` and is now the current instance in your [instance list](instance-list.md). It answers only on your machine, on the first free port from 8080; `--port` chooses another one. `--no-open` prints the setup link without opening it.
+
+Kaeso doesn't send email from a local install. Links from emails, such as an invitation, appear in `kaeso logs gateway` instead.
+
+## Stop and start it
+
+```bash
+kaeso down
+kaeso up
+kaeso restart gateway
+```
+
+`kaeso down` stops the install and keeps its data, and `kaeso up` starts it again. `kaeso restart` restarts every service, or only the ones you name.
+
+## See what it does
+
+`kaeso status` shows whether the install runs, its address, version and folder, and the state of each service:
+
+```bash
+kaeso status
+kaeso logs gateway --follow
+```
+
+`kaeso logs` prints the last 100 lines of every service, or of the ones you name. `--follow` keeps printing new lines until you press Ctrl+C.
+
+## Run several installs
+
+Give `kaeso up` a name to install another Kaeso beside the first. Each install has its own port, data and entry in the instance list:
+
+```bash
+kaeso up work --port 9000
+kaeso local list
+kaeso status --instance work
+```
+
+A name has 1 to 32 lowercase letters, digits and hyphens. The other commands act on the install you name with `--instance`, otherwise on the current instance's install, or on the only one.
+
+## Update it
+
+```bash
+kaeso update
+```
+
+The command moves the install to the newest stable release, or to the one `--version` names, and restarts it. It checks the release against its manifest and lets the new release check your settings before anything changes. When a release's notes list steps by hand, the command asks first; `--yes` answers for you.
+
+On Linux with Docker Engine, a new install also runs Kaeso's [updater](../self-hosting/upgrades.md#the-updater), so instance admins can update from the console. `kaeso up --no-updater` leaves it out.
+
+## Run the install's Kaeso commands
+
+`kaeso admin` runs a command of the install's `kaeso-instance` binary, such as a new setup link or removing a user's two-factor authentication ([run Kaeso's commands](../self-hosting/installation.md#run-kaesos-commands)):
+
+```bash
+kaeso admin setup-link
+kaeso admin user reset-2fa owner@example.com
+```
+
+`kaeso admin help` lists the commands. Options of `kaeso` itself, such as `--instance`, go before `admin`.
+
+## Delete an install
+
+```bash
+kaeso local remove work
+```
+
+> [!WARNING]
+> This deletes the install's users, keys, settings and request logs for good. No command brings them back.
+
+On a terminal the command asks you to type the install's name. With `--json` or without a terminal it deletes only with `--yes`. The install also leaves your instance list.
+
+## When something fails
+
+| The command says | Do this |
+| --- | --- |
+| Docker isn't installed | Install Docker Desktop or Docker Engine |
+| Docker isn't running | Start Docker Desktop, or the Docker service |
+| The port is taken | Pass another `--port`, or stop the other program |
+| Docker's disk is full | Free space with `docker system prune`, or enlarge Docker Desktop's disk |
+| The install didn't start | Read `kaeso logs`, fix the cause, run `kaeso up` again |
+
+## Next steps
+
+- [Commands](reference.md#local-installs): Look up every option of the commands for local installs.
+- [Instance list and sign-ins](instance-list.md#local-installs): See where the files of a local install are.
+- [Kaeso CLI](index.md#sign-in-to-an-instance): Sign in to the install to manage it from the terminal.

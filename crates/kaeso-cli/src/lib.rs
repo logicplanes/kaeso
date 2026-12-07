@@ -10,6 +10,7 @@ pub mod error;
 pub mod files;
 pub mod i18n;
 pub mod instances;
+pub mod local;
 pub mod oauth;
 pub mod output;
 pub mod paths;

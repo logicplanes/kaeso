@@ -2,7 +2,7 @@
 title: Instance list and sign-ins
 nav: Instance list
 description: Where kaeso keeps your instances and sign-ins on macOS, Linux and Windows, and the format of the instance list's file.
-order: 2
+order: 3
 ---
 
 `kaeso` keeps two things on your machine: the list of your instances, in one JSON file, and your sign-ins, in the operating system's credential store. The file never holds a token, so you can read, copy and back it up.
@@ -99,6 +99,15 @@ Several programs may change the list at once, so each one follows the same steps
 4. Release the lock.
 
 A reader needs no lock, because the rename replaces the file at once. `kaeso` waits up to 10 seconds for the lock. Nothing ever deletes `instances.lock`.
+
+## Local installs
+
+`kaeso up` keeps each install in a folder of its own, `local/<name>`, beside the list. The folder holds what [the installer](../self-hosting/installation.md) writes: `compose.yaml`, `.env` with the install's passwords, the `master-keys` file and `compose.override.yaml` with its port. The install's data is in Docker volumes of the Compose project `kaeso-<name>`.
+
+An install is the instance in the list whose `url` is `http://localhost:<port>`, with the port from the install's `.env`. The list has no field of its own for it.
+
+> [!IMPORTANT]
+> Back up `master-keys` with the data. Without it, nothing reads the secrets the install has stored.
 
 ## Where sign-ins are kept
 

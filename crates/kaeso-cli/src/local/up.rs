@@ -1,0 +1,844 @@
+use clap::ArgMatches;
+use kaeso_update::Version;
+use serde_json::{Value, json};
+
+use crate::commands::{Ctx, confirmed};
+use crate::error::{Code, Failure, Outcome};
+use crate::i18n::tr;
+use crate::output::Reply;
+use crate::{browser, files};
+
+use super::docker::{self, Engine, Trouble};
+use super::install::{self, Install};
+use super::manage::{self, State};
+use super::{chosen, enlist, named, release, root, string};
+
+// The images take about 2 GB and the databases grow from there.
+const NEEDED_GB: u64 = 5;
+const WAIT_SECONDS: &str = "900";
+const UPDATER_ENGINE: u64 = 25;
+// The gateway reads its master key as this user.
+const GATEWAY_USER: u32 = 65532;
+
+fn secret() -> String {
+    kaeso_crypto::random_bytes::<24>()
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+async fn used_subnets(installs: &[Install]) -> Outcome<Vec<String>> {
+    let mut used: Vec<String> = installs
+        .iter()
+        .filter_map(|install| install.subnet().map(str::to_owned))
+        .collect();
+    let networks = docker::run(None, ["network", "ls", "-q"]).await?;
+    let ids: Vec<&str> = networks.out.split_whitespace().collect();
+    if ids.is_empty() {
+        return Ok(used);
+    }
+    let mut args = vec![
+        "network",
+        "inspect",
+        "--format",
+        "{{range .IPAM.Config}}{{.Subnet}} {{end}}",
+    ];
+    args.extend(ids);
+    let inspected = docker::run(None, &args).await?;
+    used.extend(inspected.out.split_whitespace().map(str::to_owned));
+    Ok(used)
+}
+
+fn no_subnet() -> Failure {
+    Failure::failed(tr!(
+        "No address range is free for Kaeso's network in Docker.",
+        "In Docker ist kein Adressbereich für Kaesos Netzwerk frei.",
+        "Docker 中没有可供 Kaeso 网络使用的空闲地址段。"
+    ))
+    .hint(tr!(
+        "Remove networks nothing uses with `docker network prune`, then run this again.",
+        "Entfernen Sie ungenutzte Netzwerke mit `docker network prune` und führen Sie den Befehl erneut aus.",
+        "请用 `docker network prune` 删除未使用的网络，然后重新运行。"
+    ))
+}
+
+async fn rootless_socket(engine: &Engine) -> Option<String> {
+    if !engine.rootless {
+        return None;
+    }
+    let ran = docker::run(
+        None,
+        [
+            "context",
+            "inspect",
+            "--format",
+            "{{.Endpoints.docker.Host}}",
+        ],
+    )
+    .await
+    .ok()?;
+    ran.out.trim().strip_prefix("unix://").map(str::to_owned)
+}
+
+async fn images(install: &Install) -> Outcome<(String, String)> {
+    let ran = docker::run(Some(&install.dir), ["compose", "config", "--images"]).await?;
+    let image = |name: &str| {
+        ran.out
+            .lines()
+            .map(str::trim)
+            .find(|line| line.contains(name))
+            .map(str::to_owned)
+    };
+    match (image("/kaeso-gateway"), image("/kaeso-console")) {
+        (Some(gateway), Some(console)) if ran.ok() => Ok((gateway, console)),
+        _ => Err(docker::with_what_docker_said(
+            Failure::failed(tr!(
+                "Docker Compose couldn't read this install's files.",
+                "Docker Compose konnte die Dateien dieser Installation nicht lesen.",
+                "Docker Compose 无法读取此安装的文件。"
+            )),
+            &ran.err,
+        )),
+    }
+}
+
+#[cfg(unix)]
+fn group_of(dir: &std::path::Path) -> Option<u32> {
+    std::os::unix::fs::MetadataExt::gid(&std::fs::metadata(dir).ok()?).into()
+}
+
+#[cfg(unix)]
+fn mode(path: &std::path::Path, mode: u32) -> Outcome<()> {
+    let permissions = std::os::unix::fs::PermissionsExt::from_mode(mode);
+    std::fs::set_permissions(path, permissions).map_err(|e| Failure::file(path, &e))
+}
+
+async fn master_key(ctx: &Ctx, install: &Install, engine: &Engine) -> Outcome<()> {
+    let path = install.dir.join(install::MASTER_KEYS_FILE);
+    if path.is_file() {
+        return Ok(());
+    }
+    ctx.out.progress(&tr!(
+        "Creating the master key…",
+        "Der Hauptschlüssel wird erstellt …",
+        "正在创建主密钥…"
+    ));
+    let (gateway, console) = images(install).await?;
+    let failed = |ran: &docker::Ran| {
+        let failure = match docker::trouble(&ran.all()) {
+            Some(Trouble::Disk) => docker::disk_full(None, NEEDED_GB),
+            _ => Failure::failed(tr!(
+                "The master key couldn't be created.",
+                "Der Hauptschlüssel ließ sich nicht erstellen.",
+                "无法创建主密钥。"
+            )),
+        };
+        docker::with_what_docker_said(failure, &ran.err)
+    };
+    let ran = docker::run(
+        None,
+        [
+            "run",
+            "--rm",
+            "--log-driver",
+            "none",
+            &gateway,
+            "master-key",
+            "generate",
+        ],
+    )
+    .await?;
+    if !ran.ok() || ran.out.trim().is_empty() {
+        return Err(failed(&ran));
+    }
+    files::replace(&path, ran.out.as_bytes())?;
+    // Docker Desktop reads the folder as you; an engine on this machine reads it as the gateway's user.
+    #[cfg(unix)]
+    if engine.desktop {
+        mode(&path, 0o400)?;
+    } else {
+        let group = group_of(&install.dir).unwrap_or(GATEWAY_USER);
+        let mount = format!("{}:/kaeso", install.dir.display());
+        let own = format!(
+            "chown {GATEWAY_USER}:{group} /kaeso/master-keys && chmod 0440 /kaeso/master-keys"
+        );
+        let ran = docker::run(
+            None,
+            [
+                "run",
+                "--rm",
+                "--user",
+                "0:0",
+                "--volume",
+                &mount,
+                "--entrypoint",
+                "sh",
+                &console,
+                "-c",
+                &own,
+            ],
+        )
+        .await?;
+        if !ran.ok() {
+            let _ = std::fs::remove_file(&path);
+            return Err(failed(&ran));
+        }
+    }
+    #[cfg(not(unix))]
+    let _ = (engine, console);
+    Ok(())
+}
+
+async fn pull(ctx: &Ctx, install: &Install) -> Outcome<()> {
+    ctx.out.progress(&tr!(
+        "Downloading Kaeso's images…",
+        "Kaesos Images werden heruntergeladen …",
+        "正在下载 Kaeso 的镜像…"
+    ));
+    ctx.out.event(&json!({ "event": "pulling" }));
+    // Compose draws its progress in place on a terminal and prints a line per step elsewhere.
+    if !ctx.out.json
+        && std::io::IsTerminal::is_terminal(&std::io::stderr())
+        && docker::pass(Some(&install.dir), ["compose", "pull"], false).await? == Some(0)
+    {
+        return Ok(());
+    }
+    let ran = docker::run(Some(&install.dir), ["compose", "pull", "--quiet"]).await?;
+    if ran.ok() {
+        return Ok(());
+    }
+    let failure = match docker::trouble(&ran.all()) {
+        Some(Trouble::Disk) => docker::disk_full(None, NEEDED_GB),
+        Some(Trouble::RateLimit) => Failure::new(
+            Code::RateLimited,
+            tr!(
+                "The image registry answers that this machine downloaded too much for now.",
+                "Die Image-Registry meldet, dass dieser Rechner vorerst zu viel heruntergeladen hat.",
+                "镜像仓库提示本机当前的下载量已超出限制。"
+            ),
+        )
+        .hint(tr!(
+            "Wait a while or sign in with `docker login`, then run this again.",
+            "Warten Sie eine Weile oder melden Sie sich mit `docker login` an und führen Sie den Befehl erneut aus.",
+            "请稍候或使用 `docker login` 登录，然后重新运行。"
+        )),
+        _ => Failure::new(
+            Code::Unreachable,
+            tr!(
+                "Kaeso's images couldn't be downloaded.",
+                "Kaesos Images ließen sich nicht herunterladen.",
+                "无法下载 Kaeso 的镜像。"
+            ),
+        )
+        .hint(tr!(
+            "Check the connection, then run this again.",
+            "Prüfen Sie die Verbindung und führen Sie den Befehl erneut aus.",
+            "请检查网络连接，然后重新运行。"
+        )),
+    };
+    Err(docker::with_what_docker_said(failure, &ran.err))
+}
+
+async fn move_subnet(ctx: &Ctx, install: &Install) -> Outcome<()> {
+    let others: Vec<Install> = install::all(&root(ctx))?
+        .into_iter()
+        .filter(|other| other.name != install.name)
+        .collect();
+    let mut used = used_subnets(&others).await?;
+    used.extend(install.subnet().map(str::to_owned));
+    let subnet = install::free_subnet(&used).ok_or_else(no_subnet)?;
+    let path = install.dir.join(install::ENV_FILE);
+    let env = files::read(&path)?.unwrap_or_default();
+    let env = install::with_subnet(&String::from_utf8_lossy(&env), &subnet);
+    files::replace(&path, env.as_bytes())
+}
+
+async fn didnt_start(ctx: &Ctx, install: &Install, said: &str) -> Failure {
+    let name = &install.name;
+    let mut failing = Vec::new();
+    if let Ok(services) = manage::services(install).await {
+        for service in services.iter().filter(|s| s.failing()) {
+            failing.push(service.name.clone());
+            if ctx.out.json {
+                continue;
+            }
+            let service = &service.name;
+            ctx.out.progress(&tr!(
+                "\n{service}, the last lines of its log:",
+                "\n{service}, die letzten Zeilen des Protokolls:",
+                "\n{service} 日志的最后几行："
+            ));
+            let _ = docker::pass(
+                Some(&install.dir),
+                [
+                    "compose",
+                    "logs",
+                    "--no-log-prefix",
+                    "--tail",
+                    "15",
+                    service,
+                ],
+                false,
+            )
+            .await;
+        }
+    }
+    let failure = Failure::failed(if failing.is_empty() {
+        tr!(
+            "Kaeso \"{name}\" didn't start.",
+            "Kaeso „{name}“ ist nicht gestartet.",
+            "Kaeso“{name}”未能启动。"
+        )
+    } else {
+        let failing = failing.join(&super::comma());
+        tr!(
+            "Kaeso \"{name}\" didn't start: {failing} didn't become healthy.",
+            "Kaeso „{name}“ ist nicht gestartet: {failing} wurde nicht gesund.",
+            "Kaeso“{name}”未能启动：{failing} 未能进入健康状态。"
+        )
+    })
+    .hint(tr!(
+        "`kaeso logs -i {name}` shows more; fix the cause, then run `kaeso up {name}` again.",
+        "`kaeso logs -i {name}` zeigt mehr; beheben Sie die Ursache und führen Sie `kaeso up {name}` erneut aus.",
+        "`kaeso logs -i {name}` 可查看更多信息；排除原因后请重新运行 `kaeso up {name}`。"
+    ));
+    docker::with_what_docker_said(failure, said)
+}
+
+fn port_in_use(install: &Install, port: u16) -> Failure {
+    let name = &install.name;
+    install::port_taken(port).hint(tr!(
+        "Kaeso \"{name}\" answers on that port. Stop the other program, then run `kaeso up {name}` again.",
+        "Kaeso „{name}“ antwortet auf diesem Port. Beenden Sie das andere Programm und führen Sie `kaeso up {name}` erneut aus.",
+        "Kaeso“{name}”使用该端口。请停止另一个程序，然后重新运行 `kaeso up {name}`。"
+    ))
+}
+
+// Brings every service up and waits until all of them are healthy.
+pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> Outcome<Install> {
+    let services = manage::services(&install).await?;
+    let serving = services
+        .iter()
+        .any(|s| s.name == "caddy" && s.state == "running");
+    if !serving
+        && let Some(port) = install.port()
+        && !install::port_free(port)
+    {
+        return Err(port_in_use(&install, port));
+    }
+    master_key(ctx, &install, engine).await?;
+    ctx.out.event(&json!({ "event": "starting" }));
+    let mut moved = false;
+    loop {
+        let ran = docker::run(
+            Some(&install.dir),
+            [
+                "compose",
+                "up",
+                "--detach",
+                "--wait",
+                "--wait-timeout",
+                WAIT_SECONDS,
+            ],
+        )
+        .await?;
+        if ran.ok() {
+            return Ok(install);
+        }
+        match docker::trouble(&ran.all()) {
+            Some(Trouble::Subnet) if !moved => {
+                moved = true;
+                move_subnet(ctx, &install).await?;
+                install = install::load(&root(ctx), &install.name)?.unwrap_or(install);
+            }
+            Some(Trouble::Subnet) => return Err(no_subnet()),
+            Some(Trouble::Port) => {
+                let _ = docker::run(Some(&install.dir), ["compose", "down"]).await;
+                return Err(port_in_use(&install, install.port().unwrap_or_default()));
+            }
+            Some(Trouble::Disk) => {
+                return Err(docker::disk_full(
+                    docker::free_bytes(engine).await,
+                    NEEDED_GB,
+                ));
+            }
+            _ => return Err(didnt_start(ctx, &install, &ran.err).await),
+        }
+    }
+}
+
+async fn left_behind(name: &str) -> Outcome<()> {
+    let project = install::project(name);
+    let filter = format!("label=com.docker.compose.project={project}");
+    let volumes = docker::run(None, ["volume", "ls", "-q", "--filter", &filter]).await?;
+    if volumes.out.trim().is_empty() {
+        return Ok(());
+    }
+    Err(Failure::new(
+        Code::Conflict,
+        tr!(
+            "Docker still holds the data of an earlier install named \"{name}\", without the passwords that open it.",
+            "Docker hält noch die Daten einer früheren Installation namens „{name}“, ohne die Passwörter, die sie öffnen.",
+            "Docker 中仍保留着名为“{name}”的旧安装的数据，但打开它们的密码已不存在。"
+        ),
+    )
+    .hint(tr!(
+        "Take another name, or delete that data with `docker compose -p {project} down -v` and run this again.",
+        "Nehmen Sie einen anderen Namen oder löschen Sie diese Daten mit `docker compose -p {project} down -v` und führen Sie den Befehl erneut aus.",
+        "请换一个名称，或用 `docker compose -p {project} down -v` 删除这些数据后重新运行。"
+    )))
+}
+
+async fn create(ctx: &Ctx, name: &str, matches: &ArgMatches, engine: &Engine) -> Outcome<Install> {
+    let root = root(ctx);
+    let config = root.parent().unwrap_or(&root).to_path_buf();
+    let wanted = release::wanted(string(matches, "version"))?;
+    let _locked = files::lock(&config, install::LOCK)?;
+    left_behind(name).await?;
+    if let Some(free) = docker::free_bytes(engine).await
+        && free < NEEDED_GB * 1_000_000_000
+    {
+        return Err(docker::disk_full(Some(free), NEEDED_GB));
+    }
+    let installs = install::all(&root)?;
+    let reserved: Vec<(String, u16)> = installs
+        .iter()
+        .filter_map(|other| Some((other.name.clone(), other.port()?)))
+        .collect();
+    let port = install::choose_port(
+        matches.get_one::<u16>("port").copied(),
+        &reserved,
+        install::port_free,
+    )?;
+    let subnet = install::free_subnet(&used_subnets(&installs).await?).ok_or_else(no_subnet)?;
+    ctx.out.progress(&tr!(
+        "Installing Kaeso \"{name}\" on port {port}…",
+        "Kaeso „{name}“ wird auf Port {port} installiert …",
+        "正在安装 Kaeso“{name}”，端口 {port}…"
+    ));
+    ctx.out
+        .event(&json!({ "event": "installing", "name": name, "port": port }));
+    let release = release::fetch(wanted.as_ref()).await?;
+    let dir = root.join(name);
+    let _install_locked = files::lock(&dir, install::INSTALL_LOCK)?;
+    let with_updater = !matches.get_flag("no-updater")
+        && cfg!(target_os = "linux")
+        && !engine.desktop
+        && docker::at_least(&engine.version, UPDATER_ENGINE, 0);
+    let socket = rootless_socket(engine).await;
+    let settings = install::Settings {
+        name,
+        port,
+        subnet: &subnet,
+        secrets: [secret(), secret(), secret(), secret()],
+        updater: with_updater.then(|| install::Updater {
+            token: format!("{}{}", secret(), secret()),
+            dir: &dir,
+            socket: socket.as_deref(),
+        }),
+    };
+    write_compose(&dir, &release.compose)?;
+    files::replace(
+        &dir.join(install::OVERRIDE_FILE),
+        install::override_file(port).as_bytes(),
+    )?;
+    files::replace(
+        &dir.join(install::ENV_FILE),
+        install::env_file(&settings).as_bytes(),
+    )?;
+    install::load(&root, name)?.ok_or_else(|| {
+        Failure::failed(tr!(
+            "The new install's files couldn't be read back.",
+            "Die Dateien der neuen Installation ließen sich nicht wieder lesen.",
+            "无法读回新安装的文件。"
+        ))
+    })
+}
+
+// The updater's container reads compose.yaml as another user, so it is the one file here
+// that isn't private; it holds no secret.
+fn write_compose(dir: &std::path::Path, compose: &[u8]) -> Outcome<()> {
+    let path = dir.join(install::COMPOSE_FILE);
+    files::replace(&path, compose)?;
+    #[cfg(unix)]
+    mode(&path, 0o644)?;
+    Ok(())
+}
+
+fn link_in(text: &str) -> Option<String> {
+    text.split_whitespace()
+        .find(|word| {
+            (word.starts_with("http://") || word.starts_with("https://"))
+                && word.contains("/setup#token=")
+        })
+        .map(str::to_owned)
+}
+
+async fn setup_link(install: &Install) -> Option<String> {
+    let binary = manage::binary(install).await.ok()?;
+    let ran = docker::run(
+        Some(&install.dir),
+        ["compose", "exec", "-T", "gateway", binary, "setup-link"],
+    )
+    .await
+    .ok()?;
+    link_in(&ran.out)
+}
+
+fn fixed_at_creation(install: &Install, matches: &ArgMatches) -> Outcome<()> {
+    let name = &install.name;
+    if let Some(port) = matches.get_one::<u16>("port").copied()
+        && let Some(own) = install.port()
+        && port != own
+    {
+        return Err(Failure::new(
+            Code::Conflict,
+            tr!(
+                "Kaeso \"{name}\" is installed already and answers on port {own}.",
+                "Kaeso „{name}“ ist bereits installiert und antwortet auf Port {own}.",
+                "Kaeso“{name}”已安装，使用端口 {own}。"
+            ),
+        )
+        .hint(tr!(
+            "Leave --port out to start it, or give another name to install a second Kaeso on port {port}.",
+            "Lassen Sie --port weg, um es zu starten, oder geben Sie einen anderen Namen an, um ein zweites Kaeso auf Port {port} zu installieren.",
+            "省略 --port 即可启动它；如需在端口 {port} 上安装第二个 Kaeso，请使用其他名称。"
+        )));
+    }
+    if string(matches, "version").is_some() {
+        return Err(Failure::new(
+            Code::Conflict,
+            tr!(
+                "Kaeso \"{name}\" is installed already, and --version only chooses a new install's release.",
+                "Kaeso „{name}“ ist bereits installiert, und --version wählt nur das Release einer neuen Installation.",
+                "Kaeso“{name}”已安装，而 --version 仅用于选择新安装的版本。"
+            ),
+        )
+        .hint(tr!(
+            "Change its release with `kaeso update -i {name} --version <version>`.",
+            "Ändern Sie das Release mit `kaeso update -i {name} --version <Version>`.",
+            "请用 `kaeso update -i {name} --version <版本>` 更改其版本。"
+        )));
+    }
+    Ok(())
+}
+
+pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    let installs = install::all(&root(ctx))?;
+    let existing = match string(matches, "name") {
+        Some(name) => {
+            let name = install::valid_name(name)?;
+            installs
+                .iter()
+                .find(|i| i.name == name)
+                .cloned()
+                .ok_or(name)
+        }
+        None if ctx.chosen.is_some() || !installs.is_empty() => Ok(match &ctx.chosen {
+            Some(wanted) => named(ctx, &installs, wanted)?,
+            None => chosen(ctx)?,
+        }),
+        None => Err(install::DEFAULT_NAME.to_owned()),
+    };
+    if let Ok(install) = &existing {
+        fixed_at_creation(install, matches)?;
+    }
+    let engine = docker::ready(&ctx.out).await?;
+    let (install, created) = match existing {
+        Ok(install) => (install, false),
+        Err(name) => (create(ctx, &name, matches, &engine).await?, true),
+    };
+    let _locked = install.lock()?;
+    let name = install.name.clone();
+    if created {
+        pull(ctx, &install).await?;
+    }
+    master_key(ctx, &install, &engine).await?;
+    ctx.out.progress(&if created {
+        tr!(
+            "Starting Kaeso \"{name}\"; the first start takes a minute or two…",
+            "Kaeso „{name}“ wird gestartet; der erste Start dauert ein bis zwei Minuten …",
+            "正在启动 Kaeso“{name}”；首次启动需要一两分钟…"
+        )
+    } else {
+        tr!(
+            "Starting Kaeso \"{name}\"…",
+            "Kaeso „{name}“ wird gestartet …",
+            "正在启动 Kaeso“{name}”…"
+        )
+    });
+    let install = start(ctx, install, &engine).await?;
+    let (instance, added) = enlist(ctx, &install, !matches.get_flag("no-use"))?;
+    let list = ctx.store.load()?;
+    let current = list.current == Some(instance.id);
+    let setup = setup_link(&install).await;
+    let address = install.address();
+    let mut text = ctx.out.done(&tr!(
+        "Kaeso \"{name}\" runs at {address}.",
+        "Kaeso „{name}“ läuft unter {address}.",
+        "Kaeso“{name}”正在运行，地址为 {address}。"
+    ));
+    let listed = &instance.name;
+    if added {
+        text.push('\n');
+        text.push_str(&if current {
+            tr!(
+                "It is in your instance list as \"{listed}\" and is the current instance.",
+                "Es steht als „{listed}“ in Ihrer Instanzliste und ist die aktuelle Instanz.",
+                "它已作为“{listed}”加入实例列表，并成为当前实例。"
+            )
+        } else {
+            tr!(
+                "It is in your instance list as \"{listed}\"; make it the current one with `kaeso instance use {listed}`.",
+                "Es steht als „{listed}“ in Ihrer Instanzliste; machen Sie es mit `kaeso instance use {listed}` zur aktuellen Instanz.",
+                "它已作为“{listed}”加入实例列表；可用 `kaeso instance use {listed}` 将其设为当前实例。"
+            )
+        });
+    }
+    let mut opened = false;
+    if let Some(link) = &setup {
+        opened = ctx.out.interactive && !matches.get_flag("no-open") && browser::open(link);
+        text.push_str("\n\n");
+        text.push_str(&if opened {
+            tr!(
+                "Create the first user on the page that opened in your browser, or with this link:",
+                "Legen Sie den ersten Benutzer auf der Seite an, die sich im Browser geöffnet hat, oder mit diesem Link:",
+                "请在浏览器打开的页面中创建第一个用户，或使用此链接："
+            )
+        } else {
+            tr!(
+                "Open this link to create the first user:",
+                "Öffnen Sie diesen Link, um den ersten Benutzer anzulegen:",
+                "请打开此链接创建第一个用户："
+            )
+        });
+        text.push_str(&format!("\n  {link}"));
+    } else if created || added {
+        text.push('\n');
+        text.push_str(&tr!(
+            "Sign in to it with `kaeso login`.",
+            "Melden Sie sich mit `kaeso login` dort an.",
+            "请用 `kaeso login` 登录。"
+        ));
+    }
+    let mut data = manage::install_json(&install, State::Running, Some(&(instance, current)));
+    if let Some(object) = data.as_object_mut() {
+        object.insert("created".to_owned(), json!(created));
+        object.insert("setup_url".to_owned(), json!(setup));
+        object.insert("opened".to_owned(), json!(opened));
+    }
+    Ok(Reply { data, text })
+}
+
+fn restore(install: &Install, earlier: Option<&[u8]>) -> Outcome<()> {
+    let previous = install.dir.join(install::PREVIOUS_FILE);
+    if let Some(running) = files::read(&previous)? {
+        write_compose(&install.dir, &running)?;
+    }
+    match earlier {
+        Some(earlier) => files::replace(&previous, earlier),
+        None => {
+            let _ = std::fs::remove_file(&previous);
+            Ok(())
+        }
+    }
+}
+
+fn update_json(install: &Install, from: Option<&Version>, to: &Version, updated: bool) -> Value {
+    json!({
+        "name": install.name,
+        "url": install.address(),
+        "from": from.map(Version::to_string),
+        "version": to.to_string(),
+        "updated": updated,
+        "release_notes": release::notes(to),
+    })
+}
+
+pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    let install = chosen(ctx)?;
+    let wanted = release::wanted(string(matches, "version"))?;
+    let _locked = install.lock()?;
+    let engine = docker::ready(&ctx.out).await?;
+    let name = install.name.clone();
+    ctx.out.progress(&tr!(
+        "Looking for the release…",
+        "Das Release wird gesucht …",
+        "正在查找版本…"
+    ));
+    let release = release::fetch(wanted.as_ref()).await?;
+    let target = release.version.clone();
+    let on_disk = install.version().and_then(|v| Version::parse(&v).ok());
+    let services = manage::services(&install).await?;
+    let running = manage::running_version(&services).and_then(|v| Version::parse(&v).ok());
+    // After an update that stopped halfway, compose.yaml already names the new release while
+    // the old one still runs.
+    let from = running.clone().or_else(|| on_disk.clone());
+    if on_disk.as_ref() == Some(&target) && running.as_ref().is_none_or(|r| *r == target) {
+        let text = tr!(
+            "Kaeso \"{name}\" is on {target} already.",
+            "Kaeso „{name}“ ist bereits auf {target}.",
+            "Kaeso“{name}”已是 {target} 版本。"
+        );
+        return Ok(Reply {
+            data: update_json(&install, from.as_ref(), &target, false),
+            text,
+        });
+    }
+    if let Some(from) = from.as_ref().filter(|from| **from > target) {
+        return Err(Failure::new(
+            Code::Conflict,
+            tr!(
+                "Kaeso \"{name}\" is on {from}, which is newer than {target}.",
+                "Kaeso „{name}“ ist auf {from} und damit neuer als {target}.",
+                "Kaeso“{name}”当前为 {from}，比 {target} 更新。"
+            ),
+        )
+        .hint(tr!(
+            "Kaeso's data only moves forward; going back needs a backup from before the update: https://docs.kaeso.app/self-hosting/upgrades#downgrade",
+            "Kaesos Daten gehen nur vorwärts; der Weg zurück braucht eine Sicherung von vor dem Update: https://docs.kaeso.app/de/self-hosting/upgrades#downgrade",
+            "Kaeso 的数据只能向前迁移；回退需要更新前的备份：https://docs.kaeso.app/zh-CN/self-hosting/upgrades#降级"
+        )));
+    }
+    let notes = release::notes(&target);
+    let by_hand = from
+        .as_ref()
+        .is_none_or(|from| release.manifest.asks_for_steps_after(from));
+    if by_hand && !matches.get_flag("yes") {
+        let cancelled = || {
+            Failure::new(
+                Code::Cancelled,
+                tr!(
+                    "Kaeso {target} asks for steps by hand, so nothing was updated.",
+                    "Kaeso {target} verlangt Handarbeit; nichts wurde aktualisiert.",
+                    "Kaeso {target} 需要手动步骤，因此未进行更新。"
+                ),
+            )
+            .hint(tr!(
+                "Read {notes}, do what it lists, then run this again with --yes.",
+                "Lesen Sie {notes}, erledigen Sie, was dort steht, und führen Sie den Befehl mit --yes erneut aus.",
+                "请阅读 {notes} 并完成其中列出的步骤，然后加上 --yes 重新运行。"
+            ))
+        };
+        if !ctx.out.interactive {
+            return Err(cancelled());
+        }
+        ctx.out.progress(&tr!(
+            "Kaeso {target} asks for steps by hand before or after the update: {notes}",
+            "Kaeso {target} verlangt Handarbeit vor oder nach dem Update: {notes}",
+            "Kaeso {target} 在更新前后需要手动步骤：{notes}"
+        ));
+        if !confirmed(&tr!(
+            "Have you done them, and should the update go on?",
+            "Haben Sie sie erledigt, und soll das Update fortfahren?",
+            "您已完成这些步骤并要继续更新吗？"
+        ))? {
+            return Err(cancelled());
+        }
+    }
+    let previous = install.dir.join(install::PREVIOUS_FILE);
+    let earlier = files::read(&previous)?;
+    let halfway = on_disk.is_some() && running.is_some() && on_disk != running;
+    if !halfway && let Some(current) = files::read(&install.dir.join(install::COMPOSE_FILE))? {
+        files::replace(&previous, &current)?;
+    }
+    write_compose(&install.dir, &release.compose)?;
+    let was = from.as_ref().map_or_else(
+        || tr!("its release", "ihrem Release", "原版本"),
+        Version::to_string,
+    );
+    ctx.out.progress(&tr!(
+        "Updating Kaeso \"{name}\" from {was} to {target}…",
+        "Kaeso „{name}“ wird von {was} auf {target} aktualisiert …",
+        "正在将 Kaeso“{name}”从 {was} 更新到 {target}…"
+    ));
+    ctx.out.event(&json!({ "event": "updating", "from": from.as_ref().map(Version::to_string), "version": target.to_string() }));
+    if let Err(failure) = pull(ctx, &install).await {
+        restore(&install, earlier.as_deref())?;
+        return Err(failure);
+    }
+    let checked = docker::run(
+        Some(&install.dir),
+        [
+            "compose",
+            "run",
+            "--rm",
+            "--no-deps",
+            "-T",
+            "gateway",
+            "config",
+            "check",
+        ],
+    )
+    .await?;
+    // 2 is a check the release doesn't know; Compose answers its own errors with 1, which
+    // starting explains better.
+    if !matches!(checked.code, Some(0 | 2)) && checked.all().contains("Error: configuration: ") {
+        restore(&install, earlier.as_deref())?;
+        return Err(docker::with_what_docker_said(
+            Failure::failed(tr!(
+                "Kaeso {target} refused this install's settings, so \"{name}\" stays on {was}.",
+                "Kaeso {target} hat die Einstellungen dieser Installation abgelehnt; „{name}“ bleibt daher auf {was}.",
+                "Kaeso {target} 拒绝了此安装的设置，因此“{name}”保持在 {was}。"
+            ))
+            .hint(tr!(
+                "Correct them in the install's .env, then update again; {notes} says what changed.",
+                "Korrigieren Sie sie in der .env der Installation und aktualisieren Sie erneut; {notes} nennt die Änderungen.",
+                "请在该安装的 .env 中更正后再次更新；{notes} 说明了变更内容。"
+            )),
+            &checked.all(),
+        ));
+    }
+    let install = match start(ctx, install.clone(), &engine).await {
+        Ok(install) => install,
+        Err(failure) => {
+            let hint = tr!(
+                "The compose.yaml of {was} is in {}. Going back to it needs the database backup from before the update: https://docs.kaeso.app/self-hosting/upgrades#downgrade",
+                "Die compose.yaml von {was} liegt in {}. Der Weg zurück braucht die Datenbanksicherung von vor dem Update: https://docs.kaeso.app/de/self-hosting/upgrades#downgrade",
+                "{was} 的 compose.yaml 位于 {}。回退需要更新前的数据库备份：https://docs.kaeso.app/zh-CN/self-hosting/upgrades#降级",
+                previous.display()
+            );
+            let hint = match &failure.hint {
+                Some(first) => format!("{first}\n{hint}"),
+                None => hint,
+            };
+            return Err(failure.hint(hint));
+        }
+    };
+    let address = install.address();
+    let text = ctx.out.done(&tr!(
+        "Kaeso \"{name}\" is on {target} now and runs at {address}.\nWhat changed: {notes}",
+        "Kaeso „{name}“ ist jetzt auf {target} und läuft unter {address}.\nWas sich geändert hat: {notes}",
+        "Kaeso“{name}”现已更新到 {target}，地址为 {address}。\n变更内容：{notes}"
+    ));
+    Ok(Reply {
+        data: update_json(&install, from.as_ref(), &target, true),
+        text,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_setup_link_is_found_in_what_the_instance_prints() {
+        let printed = "Open this link to create the first user:\n\n  http://localhost:8080/setup#token=abc123\n\nIt works once.\n";
+        assert_eq!(
+            link_in(printed).as_deref(),
+            Some("http://localhost:8080/setup#token=abc123")
+        );
+        assert_eq!(
+            link_in("Kaeso is set up already; sign in at http://localhost:8080"),
+            None
+        );
+    }
+
+    #[test]
+    fn passwords_are_48_hex_characters_and_never_the_same() {
+        let (a, b) = (secret(), secret());
+        assert_eq!(a.len(), 48);
+        assert!(a.bytes().all(|byte| byte.is_ascii_hexdigit()));
+        assert_ne!(a, b);
+    }
+}
