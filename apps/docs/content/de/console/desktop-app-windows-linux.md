@@ -64,11 +64,21 @@ Bevor Sie Ihre erste Instanz hinzufügen, fügt **Demo öffnen** am Fuß der Aus
 
 ## Zwischen Instanzen wechseln
 
-Drücken Sie Strg+Umschalt+O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie die Eingabetaste. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
+Drücken Sie Strg+Umschalt+O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie die Eingabetaste. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Geöffnet**.
 
-Sie öffnen eine Instanz auch über das Menü **Instanz** oder mit Strg+1 bis Strg+9 für die ersten neun. Die App startet mit der Instanz, die Sie zuletzt genutzt haben.
+Sie öffnen eine Instanz auch über das Menü **Instanz** oder mit Strg+1 bis Strg+9 für die ersten neun. Die App startet mit der Instanz, die Sie zuletzt genutzt haben, in der App oder mit `kaeso`.
 
-Jede Instanz in der Auswahl hat eine Schaltfläche **…** mit einem Menü: **Umbenennen …**, **Nach oben** und **Nach unten**, **Im Browser öffnen**, **Adresse kopieren** und **Entfernen …**. Der Name erscheint nur in der App.
+Jede Instanz in der Auswahl hat eine Schaltfläche **…** mit einem Menü: **Umbenennen …**, **Nach oben** und **Nach unten**, **Im Browser öffnen**, **Adresse kopieren** und **Entfernen …**. Der Name erscheint in der App und in `kaeso`, und zwei Instanzen können nicht gleich heißen.
+
+## Instanzen mit kaeso teilen
+
+Die App und der [Befehl `kaeso`](../cli/index.md) führen auf diesem Computer eine gemeinsame Liste der Instanzen. Eine Instanz, die Sie in einem von beiden hinzufügen, umbenennen oder entfernen, erscheint binnen einer Sekunde im anderen, solange beide laufen.
+
+- **Anmeldungen bleiben getrennt.** Die App meldet sich mit dem Cookie der Konsole an und `kaeso` mit einem eigenen Token, Sie melden sich also in jedem einmal an.
+- **Eine Instanz in der App zu öffnen ändert nicht, gegen welche `kaeso` läuft.** Das tun nur `kaeso instance use` und `kaeso login`. Die erste Instanz, die Sie hinzufügen, wird zu dieser Instanz.
+- **Eine Instanz zu entfernen entfernt sie aus beiden.** Die App löscht ihre Cookies und ihren Speicher, und `kaeso` verliert seine Anmeldung auf diesem Computer.
+
+Wenn Sie von einer Version aktualisieren, die eine eigene Liste führte, übernimmt die App diese Instanzen einmalig in die gemeinsame Liste. Jede behält ihren Namen, ihren Platz und ihre Anmeldung.
 
 Wenn Sie das Fenster schließen, beendet sich die App.
 
@@ -152,9 +162,9 @@ Die eigenen Tastenkürzel der Konsole, etwa Strg+K, funktionieren auch in der Ap
 
 Jede Instanz hat eigene Cookies, eigenen Speicher und Cache, getrennt von den anderen Instanzen und Ihren Browsern. Sie können bei mehreren Installationen gleichzeitig angemeldet sein, auch als verschiedene Personen.
 
-Wenn Sie eine Instanz entfernen, löscht die App ihre Cookies und ihren Speicher und vergisst ihre Adresse. Die Installation und Ihr Konto ändern sich nicht. Die Sitzung der App bleibt unter **Konto** › **Sitzungen**, bis sie abläuft; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
+Wenn Sie eine Instanz entfernen, in der App oder mit `kaeso instance remove`, löscht die App ihre Cookies und ihren Speicher, und die App und `kaeso` vergessen ihre Adresse. Das Entfernen in der App löscht auch die Anmeldung, die `kaeso` auf diesem Computer für sie gespeichert hat. Die Installation und Ihr Konto ändern sich nicht. Die Sitzungen der App und des Befehls bleiben unter **Konto** › **Sitzungen**, bis sie ablaufen; beenden Sie sie dort, um sie sofort abzumelden ([Andere Browser abmelden](account.md#andere-browser-abmelden)).
 
-Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Ihre Liste der Instanzen und deren Daten liegen in Ihrem Benutzerprofil: unter `%APPDATA%\app.kaeso.desktop` unter Windows und unter `~/.local/share/app.kaeso.desktop` unter Linux.
+Die App verbindet sich nur mit den Instanzen, die Sie hinzufügen, und mit GitHub, um nach Updates zu suchen. Die Daten jeder Instanz liegen in Ihrem Benutzerprofil: unter `%APPDATA%\app.kaeso.desktop` unter Windows und unter `~/.local/share/app.kaeso.desktop` unter Linux. Die Liste der Instanzen ist die [Datei, die sie mit `kaeso` teilt](../cli/instance-list.md#wo-die-liste-liegt).
 
 ## Probleme beheben
 
@@ -184,6 +194,10 @@ Die Installation antwortet nicht, oder dieser Computer ist offline. Die App vers
 ### „Dieser Build aktualisiert sich nicht selbst.“
 
 Sie haben die App selbst gebaut, oder sie stammt aus einem Build ohne den Update-Schlüssel von Kaeso. Laden Sie das neueste Paket von der Release-Seite herunter und installieren Sie es über das alte.
+
+### Die Auswahl meldet, dass Ihre Instanzliste nicht gelesen werden kann
+
+Die App hat eine `instances.json` gefunden, die sie nicht nutzen kann: Eine neuere Version von Kaeso hat sie geschrieben, sie ist kein gültiges JSON, oder die App darf sie nicht lesen oder schreiben. Die App zeigt die Instanzen, die sie zuletzt gelesen hat, ändert nichts an der Datei und löscht keine Daten. Aktualisieren Sie die App, oder reparieren oder verschieben Sie die Datei, die die Meldung nennt; der Hinweis verschwindet von selbst.
 
 ## Nächste Schritte
 

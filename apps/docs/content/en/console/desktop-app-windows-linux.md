@@ -64,11 +64,21 @@ Before you add your first instance, **Open the demo** at the foot of the selecto
 
 ## Switch between instances
 
-Press Ctrl+Shift+O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Enter. Esc takes you back to the instance you came from, which the list marks **Current**.
+Press Ctrl+Shift+O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Enter. Esc takes you back to the instance you came from, which the list marks **Open**.
 
-You can also open an instance from the **Instance** menu, or with Ctrl+1 to Ctrl+9 for the first nine. The app starts with the instance you used last.
+You can also open an instance from the **Instance** menu, or with Ctrl+1 to Ctrl+9 for the first nine. The app starts with the instance you used last, in the app or with `kaeso`.
 
-Each instance in the selector has a **…** button with a menu: **Rename…**, **Move up** and **Move down**, **Open in browser**, **Copy address** and **Remove…**. The name shows only in the app.
+Each instance in the selector has a **…** button with a menu: **Rename…**, **Move up** and **Move down**, **Open in browser**, **Copy address** and **Remove…**. The name shows in the app and in `kaeso`, and two instances can't share one.
+
+## Share instances with kaeso
+
+The app and the [`kaeso` command](../cli/index.md) keep one list of instances on this computer. An instance you add, rename or remove in one shows in the other within a second, while both run.
+
+- **Sign-ins stay apart.** The app signs in with the console's cookie and `kaeso` with a token of its own, so you sign in once in each.
+- **Opening an instance in the app doesn't change the one `kaeso` runs against.** Only `kaeso instance use` and `kaeso login` do. The first instance you add becomes that instance.
+- **Removing an instance removes it from both.** The app deletes its cookies and storage, and `kaeso` loses its sign-in on this computer.
+
+When you update from a version that kept a list of its own, the app moves those instances into the shared list once. Each keeps its name, its place and its sign-in.
 
 Closing the window quits the app.
 
@@ -152,9 +162,9 @@ The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way
 
 Each instance keeps its own cookies, storage and cache, apart from the other instances and your browsers. You can be signed in to several installs at once, even as different people.
 
-Removing an instance deletes its cookies and storage, and the app forgets its address. The install and your account don't change. The app's session stays under **Account** › **Sessions** until it expires; end it there to sign it out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
+Removing an instance, in the app or with `kaeso instance remove`, deletes its cookies and storage, and the app and `kaeso` forget its address. Removing it in the app also deletes the sign-in `kaeso` stored for it on this computer. The install and your account don't change. The app's and the command's sessions stay under **Account** › **Sessions** until they expire; end them there to sign them out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
 
-The app connects only to the instances you add, and to GitHub to check for updates. It keeps its list of instances and their data in your user profile: under `%APPDATA%\app.kaeso.desktop` on Windows and `~/.local/share/app.kaeso.desktop` on Linux.
+The app connects only to the instances you add, and to GitHub to check for updates. It keeps each instance's data in your user profile: under `%APPDATA%\app.kaeso.desktop` on Windows and `~/.local/share/app.kaeso.desktop` on Linux. The list of instances is the [file it shares with `kaeso`](../cli/instance-list.md#where-the-list-is).
 
 ## Fix problems
 
@@ -184,6 +194,10 @@ The install doesn't answer, or this computer is offline. The app keeps trying an
 ### "This build doesn't update itself."
 
 You built the app yourself, or it comes from a build without Kaeso's update key. Download the newest package from the release page and install it over the old one.
+
+### The selector says your instance list can't be read
+
+The app found an `instances.json` it can't use: a newer version of Kaeso wrote it, it isn't valid JSON, or the app may not read or write it. The app shows the instances it last read, changes nothing in the file and deletes no data. Update the app, or repair or move the file the message names; the notice goes away by itself.
 
 ## Next steps
 

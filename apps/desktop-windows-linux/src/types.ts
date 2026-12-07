@@ -24,6 +24,8 @@ export interface Snapshot {
   front: Front;
   current: string | null;
   instances: Instance[];
+  trouble: "newer" | "broken" | "unusable" | null;
+  list: string;
 }
 
 export type AddressCheck =

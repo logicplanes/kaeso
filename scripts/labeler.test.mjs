@@ -53,7 +53,7 @@ test("a pull request gets the area of every part it changes", () => {
   );
   assert.deepEqual(labelsFor(["apps/console/src/routes/keys.tsx", "packages/ui/src/dialog.tsx"]), ["area: console", "area: ui library"]);
   assert.deepEqual(labelsFor(["apps/docs/content/en/index.md"]), ["area: documentation"]);
-  assert.deepEqual(labelsFor(["crates/kaeso-cli/src/commands.rs"]), ["area: cli"]);
+  assert.deepEqual(labelsFor(["crates/kaeso-cli/src/commands.rs", "crates/kaeso-instances/src/list.rs"]), ["area: cli"]);
   assert.deepEqual(labelsFor(["apps/desktop/Kaeso/Web/ShellScript.swift", "apps/desktop/project.yml"]), ["area: desktop"]);
   assert.deepEqual(labelsFor(["deploy/compose.yaml"]), ["area: self-hosting"]);
   assert.deepEqual(labelsFor(["crates/kaeso-update/src/policy.rs"]), ["area: gateway"]);

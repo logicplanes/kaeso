@@ -1,35 +1,12 @@
 use std::path::PathBuf;
 
+pub use kaeso_instances::paths::{CONFIG_DIR_VAR, CREDENTIALS_FILE, CREDENTIALS_LOCK};
+
 use crate::error::{Failure, Outcome};
 use crate::i18n::tr;
 
-pub const CONFIG_DIR_VAR: &str = "KAESO_CONFIG_DIR";
-pub const INSTANCES_FILE: &str = "instances.json";
-pub const INSTANCES_LOCK: &str = "instances.lock";
-pub const CREDENTIALS_FILE: &str = "credentials.json";
-pub const CREDENTIALS_LOCK: &str = "credentials.lock";
-
-fn var(name: &str) -> Option<PathBuf> {
-    std::env::var_os(name)
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-}
-
 pub fn config_dir() -> Outcome<PathBuf> {
-    if let Some(dir) = var(CONFIG_DIR_VAR) {
-        return Ok(dir);
-    }
-    let found = if cfg!(target_os = "macos") {
-        var("HOME").map(|home| home.join("Library/Application Support/Kaeso"))
-    } else if cfg!(windows) {
-        var("APPDATA").map(|roaming| roaming.join("Kaeso"))
-    } else {
-        var("XDG_CONFIG_HOME")
-            .filter(|dir| dir.is_absolute())
-            .or_else(|| var("HOME").map(|home| home.join(".config")))
-            .map(|config| config.join("kaeso"))
-    };
-    found.ok_or_else(|| {
+    kaeso_instances::paths::config_dir().ok_or_else(|| {
         Failure::failed(tr!(
             "Can't tell where your Kaeso settings live: this account has no home folder.",
             "Der Ort Ihrer Kaeso-Einstellungen ist unbekannt: Dieses Konto hat keinen Benutzerordner.",

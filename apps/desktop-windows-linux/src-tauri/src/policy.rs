@@ -1,6 +1,6 @@
 use url::Url;
 
-use crate::address::same_origin;
+use kaeso_instances::address::same_origin;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Navigation {

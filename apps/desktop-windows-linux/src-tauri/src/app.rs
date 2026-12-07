@@ -1,7 +1,8 @@
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
 
 use serde::Serialize;
 use serde_json::Value;
@@ -19,8 +20,10 @@ use tauri_plugin_opener::OpenerExt;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::address::{self, AddressProblem};
-use crate::instances::{Instance, InstanceStore};
+use kaeso_instances::address::{self, AddressProblem};
+use kaeso_instances::paths;
+
+use crate::instances::{Instance, InstanceStore, Refused, Seen, Trouble};
 use crate::menu::{self, Command, Showing};
 use crate::policy::{self, Navigation, NewWindow};
 use crate::probe::{self, Problem};
@@ -35,6 +38,8 @@ const MAIN: &str = "main";
 const UI: &str = "ui";
 const PAGE: &str = "instance-";
 const CHANGED: &str = "changed";
+// How soon a change the kaeso command or another app makes to the list shows here.
+const LOOK: Duration = Duration::from_millis(500);
 const DOCUMENTATION: &str = "https://docs.kaeso.app/console/desktop-app-windows-linux";
 const REPOSITORY: &str = "https://github.com/logicplanes/kaeso";
 const SETTINGS: &str = "/settings/account/appearance";
@@ -131,6 +136,8 @@ pub struct Snapshot {
     front: Front,
     current: Option<Uuid>,
     instances: Vec<Row>,
+    trouble: Option<Trouble>,
+    list: String,
 }
 
 #[derive(Serialize)]
@@ -700,12 +707,15 @@ fn run(app: &AppHandle, command: Command) {
 
 #[tauri::command]
 fn snapshot(kaeso: State<'_, Kaeso>) -> Snapshot {
+    let store = lock(&kaeso.store);
     Snapshot {
         locale: kaeso.locale.tag(),
         platform: kaeso.platform.name(),
         front: *lock(&kaeso.front),
         current: *lock(&kaeso.current),
-        instances: lock(&kaeso.store)
+        trouble: store.trouble(),
+        list: store.path().display().to_string(),
+        instances: store
             .all()
             .iter()
             .map(|instance| Row {
@@ -750,7 +760,7 @@ async fn check_address(app: AppHandle, text: String) -> AddressCheck {
 async fn add_instance(app: AppHandle, address: String) -> Result<Uuid, ()> {
     let url = address::normalize(&address).map_err(|_| ())?;
     let id = lock(&state(&app).store)
-        .add(url, None, OffsetDateTime::now_utc())
+        .add(url, OffsetDateTime::now_utc())
         .map_err(|_| ())?;
     open(&app, id);
     Ok(id)
@@ -762,8 +772,11 @@ async fn open_instance(app: AppHandle, id: Uuid) {
 }
 
 #[tauri::command]
-fn rename_instance(app: AppHandle, id: Uuid, name: String) -> Result<(), ()> {
-    lock(&state(&app).store).rename(id, &name).map_err(|_| ())?;
+fn rename_instance(app: AppHandle, id: Uuid, name: String) -> Result<(), Refused> {
+    lock(&state(&app).store).rename(id, &name)?;
+    if lock(&state(&app).front).instance() == Some(id) {
+        set_title(&app, Some(name.trim()));
+    }
     changed(&app);
     Ok(())
 }
@@ -772,19 +785,7 @@ fn rename_instance(app: AppHandle, id: Uuid, name: String) -> Result<(), ()> {
 async fn remove_instance(app: AppHandle, id: Uuid) -> Result<(), ()> {
     let kaeso = state(&app);
     lock(&kaeso.store).remove(id).map_err(|_| ())?;
-    if let Some(webview) = app.get_webview(&label(id)) {
-        let _ = webview.clear_all_browsing_data();
-        let _ = webview.close();
-    }
-    let _ = std::fs::remove_dir_all(data_folder(&app, id));
-    lock(&kaeso.settings).forget(id);
-    lock(&kaeso.handoff).remove(&id);
-    lock(&kaeso.themes).remove(&id);
-    let mut current = lock(&kaeso.current);
-    if *current == Some(id) {
-        *current = None;
-    }
-    drop(current);
+    forget(&app, id);
     changed(&app);
     Ok(())
 }
@@ -865,8 +866,72 @@ fn shell_post(app: AppHandle, webview: Webview, message: Value) {
     }
 }
 
+// Everything the app keeps for an instance that left the list, here or through the kaeso command.
+fn forget(app: &AppHandle, id: Uuid) {
+    let kaeso = state(app);
+    if let Some(webview) = app.get_webview(&label(id)) {
+        let _ = webview.clear_all_browsing_data();
+        let _ = webview.close();
+    }
+    let _ = std::fs::remove_dir_all(data_folder(app, id));
+    lock(&kaeso.settings).forget(id);
+    lock(&kaeso.handoff).remove(&id);
+    lock(&kaeso.themes).remove(&id);
+    let mut current = lock(&kaeso.current);
+    if *current == Some(id) {
+        *current = None;
+    }
+}
+
+fn look(app: &AppHandle) {
+    let kaeso = state(app);
+    let Seen { changed: any, gone } = lock(&kaeso.store).refresh();
+    if !any {
+        return;
+    }
+    let front = *lock(&kaeso.front);
+    for id in &gone {
+        forget(app, *id);
+    }
+    match front.instance() {
+        Some(id) if gone.contains(&id) => return show_ui(app, Front::Selector),
+        Some(id) => {
+            let name = instance(app, id).map(|instance| instance.name);
+            set_title(app, name.as_deref());
+        }
+        None => {}
+    }
+    changed(app);
+}
+
+// The list the app kept for itself before it shared one. An instance whose address the shared list already had
+// under another id keeps its browsing data and zoom under that id.
+fn adopt(folder: &Path, store: &mut InstanceStore, settings: &mut Settings) {
+    let former = folder.join(paths::INSTANCES_FILE);
+    let same = |a: &Path, b: &Path| {
+        a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    };
+    if same(folder, store.folder()) {
+        return;
+    }
+    let Ok(adopted) = store.adopt(&former) else {
+        return;
+    };
+    for (from, to) in adopted.renumbered {
+        let data = folder.join("instances");
+        let (from_data, to_data) = (data.join(from.to_string()), data.join(to.to_string()));
+        if !to_data.exists() {
+            let _ = std::fs::rename(from_data, to_data);
+        }
+        settings.renumber(from, to);
+    }
+}
+
 // A web view's folder outlives its instance when Windows still holds it open at removal; the next launch clears it.
-fn sweep(folder: &std::path::Path, store: &InstanceStore) {
+fn sweep(folder: &Path, store: &InstanceStore) {
+    if store.trouble().is_some() || store.absent() {
+        return;
+    }
     let Ok(entries) = std::fs::read_dir(folder.join("instances")) else {
         return;
     };
@@ -885,9 +950,10 @@ fn sweep(folder: &std::path::Path, store: &InstanceStore) {
 fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let folder = app.path().app_data_dir()?;
     std::fs::create_dir_all(&folder)?;
-    let store = InstanceStore::open(folder.join("instances.json"));
+    let mut settings = Settings::open(folder.join("settings.json"));
+    let mut store = InstanceStore::open(paths::config_dir().unwrap_or_else(|| folder.clone()));
+    adopt(&folder, &mut store, &mut settings);
     sweep(&folder, &store);
-    let settings = Settings::open(folder.join("settings.json"));
     let frame = settings.window();
     let locale = Locale::system();
     let platform = Platform::current();
@@ -971,6 +1037,17 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 
     if let Some(id) = first {
         open(app, id);
+    }
+    {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut every = tokio::time::interval(LOOK);
+            every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                every.tick().await;
+                look(&app);
+            }
+        });
     }
     updates::start(app, locale);
     Ok(())
