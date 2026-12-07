@@ -974,7 +974,7 @@ def test_no_setup_link_keeps_the_link_out_of_the_installers_output(left_out, tmp
         assert "compose exec -T gateway kaeso-instance setup-link" in calls
 
 
-@pytest.mark.parametrize(("status", "binary"), [(0, "kaeso-gateway"), (126, "kaeso"), (127, "kaeso"), (1, "kaeso-gateway")], ids=["new", "old-126", "old-127", "down"])
+@pytest.mark.parametrize(("status", "binary"), [(0, "kaeso-instance"), (126, "kaeso"), (127, "kaeso"), (1, "kaeso-instance")], ids=["new", "old-126", "old-127", "down"])
 def test_the_setup_command_the_installer_names_is_the_one_the_image_has(status, binary, tmp_path):
     (tmp_path / ".env").write_text("KAESO_PUBLIC_URL=https://kaeso.example.com\n")
     fake = f'docker() {{ echo "$*" >>"{tmp_path}/calls"; return {status}; }}'

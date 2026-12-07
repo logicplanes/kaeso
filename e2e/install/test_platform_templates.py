@@ -613,7 +613,7 @@ def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter
     for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/outputs.tf"]:
         text = (ROOT / file).read_text()
         assert "cd /opt/kaeso" not in text, f"{file}: the installer makes /opt/kaeso root-only, so cd fails before sudo"
-        for binary in ("kaeso-gateway", "kaeso"):
+        for binary in ("kaeso-instance", "kaeso"):
             assert f"sudo docker compose --project-directory /opt/kaeso exec -T gateway {binary} setup-link" in text, file
 
 
