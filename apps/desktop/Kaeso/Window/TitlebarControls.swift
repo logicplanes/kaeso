@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 
 enum Titlebar {
     static let height: CGFloat = 52
@@ -15,6 +16,8 @@ final class TitlebarButton: NSButton {
     private var tracking: NSTrackingArea?
     private var shortcut = ""
     private var label = ""
+    private var windowWatch: AnyCancellable?
+    var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow }
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
@@ -27,8 +30,11 @@ final class TitlebarButton: NSButton {
         bezelStyle = .regularSquare
         imagePosition = .imageOnly
         setButtonType(.momentaryChange)
+        // The tint already says the button is off; AppKit would halve it once more.
+        (cell as? NSButtonCell)?.imageDimsWhenDisabled = false
         image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14.5, weight: .regular))
+        refreshTint()
         relabel(label)
         translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
@@ -58,7 +64,41 @@ final class TitlebarButton: NSButton {
         NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
     }
 
-    override var isEnabled: Bool { didSet { needsDisplay = true } }
+    override var isEnabled: Bool { didSet { refreshTint() } }
+
+    // AppKit's toolbars draw their symbols this way: the label color, the tertiary label color for a button that is off or a
+    // window behind another, and a little fainter still for both at once.
+    static func tint(enabled: Bool, inFront: Bool) -> NSColor {
+        switch (enabled, inFront) {
+        case (true, true): .labelColor
+        case (false, false): fadedTertiaryLabel
+        default: .tertiaryLabelColor
+        }
+    }
+
+    // withAlphaComponent(_:) on a system color keeps the look it had when it was called, so each look resolves on its own.
+    private static let fadedTertiaryLabel = NSColor(name: nil) { appearance in
+        var color = NSColor.tertiaryLabelColor
+        appearance.performAsCurrentDrawingAppearance {
+            color = NSColor.tertiaryLabelColor.usingColorSpace(.sRGB) ?? color
+        }
+        return color.withAlphaComponent(color.alphaComponent * 0.8)
+    }
+
+    private func refreshTint() {
+        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false)
+        if contentTintColor != tint { contentTintColor = tint }
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        windowWatch = window.map { window in
+            let changes = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification]
+            return Publishers.MergeMany(changes.map { NotificationCenter.default.publisher(for: $0, object: window) })
+                .sink { [weak self] _ in self?.refreshTint() }
+        }
+        refreshTint()
+    }
 
     override func mouseDown(with event: NSEvent) {
         guard isEnabled, historyMenu != nil, let window else { return super.mouseDown(with: event) }
@@ -103,16 +143,7 @@ final class TitlebarButton: NSButton {
             NSColor.labelColor.withAlphaComponent(pressed ? 0.12 : 0.07).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
         }
-        guard let image else { return }
-        let tint: NSColor = !isEnabled ? .tertiaryLabelColor : (hovering || pressed) ? .labelColor : .secondaryLabelColor
-        let tinted = NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
-            tint.set()
-            rect.fill(using: .sourceAtop)
-            return true
-        }
-        let origin = NSPoint(x: (bounds.width - image.size.width) / 2, y: (bounds.height - image.size.height) / 2)
-        tinted.draw(in: NSRect(origin: origin, size: image.size).integral)
+        super.draw(dirtyRect)
     }
 }
 
