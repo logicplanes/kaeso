@@ -57,7 +57,22 @@ const escapeHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
 
 const meta = (key: "name" | "property", name: string, content: string | number) => `<meta ${key}="${name}" content="${escapeHtml(String(content))}" />`;
 
-const scriptJson = (value: object) => JSON.stringify(value).replace(/</g, "\\u003c");
+const ESCAPES: Readonly<Record<string, string>> = {
+  "<": "\\u003C",
+  ">": "\\u003E",
+  "\b": "\\b",
+  "\f": "\\f",
+  "\n": "\\n",
+  "\r": "\\r",
+  "\t": "\\t",
+  "\0": "\\u0000",
+  "\u2028": "\\u2028",
+  "\u2029": "\\u2029",
+};
+
+// Every value written into a module or a script goes through here: these characters occur only inside JSON's strings, so their
+// escapes keep the value while no value can close a <script> or end a line of code (CodeQL js/bad-code-sanitization).
+export const literal = (value: unknown): string => JSON.stringify(value).replace(/[<>\b\f\n\r\t\0\u2028\u2029]/g, (c) => ESCAPES[c] ?? c);
 
 export function pageHtml(template: string, head: PageHead): string {
   const title = escapeHtml(head.title);
@@ -77,7 +92,7 @@ export function pageHtml(template: string, head: PageHead): string {
     meta("name", "twitter:title", head.title),
     meta("name", "twitter:description", head.description),
     meta("name", "twitter:image", head.image),
-    ...(head.structured ? [`<script type="application/ld+json">${scriptJson(head.structured)}</script>`] : []),
+    ...(head.structured ? [`<script type="application/ld+json">${literal(head.structured)}</script>`] : []),
     ...head.preloads.map((file) => `<link rel="modulepreload" crossorigin href="/${file}" />`),
   ];
   return template
@@ -170,14 +185,14 @@ function withAssets(page: SitePage, root: string): string {
     description: page.meta.description,
     file: page.rel,
   };
-  let json = JSON.stringify(content);
+  let value = literal(content);
   const imports: string[] = [];
   for (const [r, token] of refs) {
     const id = token.replace(/^__|__$/g, "");
-    imports.push(`import ${id} from ${JSON.stringify(`${resolve(root, r)}?url`)};`);
-    json = json.split(JSON.stringify(token)).join(id);
+    imports.push(`import ${id} from ${literal(`${resolve(root, r)}?url`)};`);
+    value = value.split(literal(token)).join(id);
   }
-  return [...imports, `export default ${json};`, ""].join("\n");
+  return [...imports, `export default ${value};`, ""].join("\n");
 }
 
 function pageModule(docs: Docs, name: string, root: string): string {
@@ -191,12 +206,12 @@ function pageModule(docs: Docs, name: string, root: string): string {
 // Every page of the language, in reading order, by address and title, and its chunk's loader at the same place.
 // Descriptions and files travel with each page's own chunk: only an open page shows them.
 function siteModule(site: Site, editBase: string, stars: number | null): string {
-  const loaders = site.metas.map((m) => `  () => import(${JSON.stringify(`${VIRTUAL}${pageModuleId(m.path)}`)}),`);
+  const loaders = site.metas.map((m) => `  () => import(${literal(`${VIRTUAL}${pageModuleId(m.path)}`)}),`);
   return [
-    `export const editBase = ${JSON.stringify(editBase)};`,
-    `export const stars = ${JSON.stringify(stars)};`,
-    `export const nav = ${JSON.stringify(site.nav)};`,
-    `export const pages = ${JSON.stringify(Object.fromEntries(site.metas.map((m) => [m.path, m.title])))};`,
+    `export const editBase = ${literal(editBase)};`,
+    `export const stars = ${literal(stars)};`,
+    `export const nav = ${literal(site.nav)};`,
+    `export const pages = ${literal(Object.fromEntries(site.metas.map((m) => [m.path, m.title])))};`,
     `export const load = [`,
     ...loaders,
     `];`,
@@ -335,7 +350,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
       if (kind === "page") return pageModule(d, name, options.root);
       if (!isLocale(locale)) return null;
       if (kind === "site") return siteModule(d.sites[locale], options.editBase, stars);
-      if (kind === "search") return `export default ${JSON.stringify(d.sites[locale].search)};\n`;
+      if (kind === "search") return `export default ${literal(d.sites[locale].search)};\n`;
       return null;
     },
     writeBundle(output, bundle) {
