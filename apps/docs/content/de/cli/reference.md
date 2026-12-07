@@ -111,7 +111,7 @@ Die Organisation und das Projekt, in denen ein Befehl arbeitet, als Name oder ID
 
 Bei Listen, die die Instanz seitenweise liefert · Standard: alles
 
-`--limit` beendet eine Liste nach so vielen Zeilen. Bleibt etwas übrig, gibt der Befehl den Cursor für `--after` aus; mit `--json` ist es `next_cursor`.
+`--limit` beendet eine Liste nach so vielen Zeilen. Bleibt etwas übrig, nennt der Befehl den Wert für `--after`, mit dem es weitergeht; mit `--json` ist es `next_cursor`.
 
 #### `--yes`, `-y`
 
