@@ -85,8 +85,8 @@ final class QuietInstaller {
         return time.allows(moment, inBackgroundFor: backgroundSince.map { now().timeIntervalSince($0) })
     }
 
-    // The app delegate builds the installer, and NSApp, an implicitly unwrapped optional, is nil until NSApplication.shared
-    // runs: reading it unwrapped there crashed every launch of 0.7.8.
+    // The app delegate, and with it this installer, can be built before NSApplication.shared, while NSApp is still nil:
+    // NSApp is implicitly unwrapped, so reading it unchecked would crash the launch.
     static func current() -> Moment? {
         moment(of: NSApp)
     }

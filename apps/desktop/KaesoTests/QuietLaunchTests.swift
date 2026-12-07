@@ -2,9 +2,9 @@ import AppKit
 import XCTest
 @testable import Kaeso
 
-// The app delegate builds the updater, and with it the quiet installer, as the app launches. 0.7.8 built it before
-// NSApplication.shared, while NSApp was still nil, and crashed on every launch at any hour. These tests take NSApp away
-// to stand in for that moment: nothing else runs on the main thread meanwhile, and it comes back before the test goes on.
+// The app delegate builds the updater, and with it the quiet installer, as the app launches, which can be before
+// NSApplication.shared, while NSApp is still nil. These tests take NSApp away to stand in for that moment: nothing else
+// runs on the main thread meanwhile, and it comes back before the test goes on.
 @MainActor
 final class QuietLaunchTests: XCTestCase {
     private struct Day {
