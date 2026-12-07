@@ -268,8 +268,9 @@ fn binary_in(archive: &[u8]) -> Option<Vec<u8>> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(archive)).ok()?;
     let name = archive
         .file_names()
+        .filter_map(Result::ok)
         .find(|name| *name == "kaeso.exe" || name.ends_with("/kaeso.exe"))?
-        .to_owned();
+        .into_owned();
     let mut binary = Vec::new();
     archive.by_name(&name).ok()?.read_to_end(&mut binary).ok()?;
     Some(binary)
