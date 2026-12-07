@@ -326,10 +326,18 @@ async fn up_installs_starts_and_lists_a_kaeso_and_says_how_to_create_the_first_u
     } else {
         assert!(!env.contains("KAESO_UPDATER_TOKEN"));
     }
-    assert!(machine.calls().iter().any(|call| call.starts_with(&format!(
-        "run --rm --user 0:0 --volume {}:/kaeso --entrypoint sh ghcr.io/logicplanes/kaeso-console:1.4.0@sha256:def -c chown 65532:",
-        dir.display()
-    ))));
+    let owned = machine.calls().iter().any(|call| {
+        call.starts_with(&format!(
+            "run --rm --user 0:0 --volume {}:/kaeso --entrypoint sh ghcr.io/logicplanes/kaeso-console:1.4.0@sha256:def -c chown 65532:",
+            dir.display()
+        ))
+    });
+    if cfg!(target_os = "macos") {
+        assert!(!owned);
+        assert_eq!(mode(&dir.join("master-keys")), 0o400);
+    } else {
+        assert!(owned);
+    }
     assert!(
         machine
             .calls()
