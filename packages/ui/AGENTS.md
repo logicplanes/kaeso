@@ -84,14 +84,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
 9. **Use the icon vocabulary**: `icons.key`, `icons.model`, never an icon picked by look.
 10. **Copy follows the voice**: sentence case, a verb first on buttons, no exclamation points or emoji, errors that say what to do next.
 11. **Leave room.** Let the panel breathe: the components bring their own spacing, so don't pack screens with extra wrappers, borders or headings. Fewer elements, each one clear.
-12. **One edge per page.** Every box, from a button to a row's hover fill, starts on the gutter (24px, 16px on phones), and the text inside a box 12px further in. Never pull a component into the gutter with a negative margin.
+12. **One edge per page.** Every box, from a button to a row's hover fill, starts on the gutter (24px, 16px on phones), and the text inside a box 12px further in. Lists, tables, logs and dashboards keep that gutter on the panel; a settings page or a form (`AppFrame.Settings`) keeps it on a 760px column centred beside the sidebar, with its title. Never pull a component into the gutter with a negative margin.
 
 ## Which component for which job
 
 | Job                                      | Use                                                                                         |
 | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | App layout                               | `AppFrame` with `Sidebar`, `PageHeader`, `AppFrame.Body`                                    |
-| Settings page                            | `AppFrame.Settings`, `SettingsGroup`, `SettingsRow`                                         |
+| Settings page or form                    | `AppFrame.Settings` (a column centred beside the sidebar), `SettingsGroup`, `SettingsRow`   |
 | A collection people scan and act on      | `List` with group headers                                                                   |
 | A collection people compare by column    | `DataTable` (virtualized, sortable)                                                         |
 | Filters above a collection               | `Toolbar` with `FilterChip`, `Input type="search"`, `DisplayOptions`                        |

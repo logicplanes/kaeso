@@ -2,6 +2,15 @@
 
 One edge per page. The components bring their own insets, so a page composed of them lines up without a margin of its own. Values: `../ai/tokens.md`.
 
+## Where the edge is
+
+| Page                                                                                      | Its edge                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Collections, tables, logs, dashboards, the playground (`PageHeader` over `AppFrame.Body`) | The panel's gutter. They fill the panel beside the sidebar at every width.                                                                                                                                           |
+| Settings and forms (`AppFrame.Settings`)                                                  | The gutter of a 760px column centred in the panel beside the sidebar, open or collapsed. The title, its actions and description, and every section move with the column, so the page keeps one left edge, inside it. |
+
+The column centres in the panel, never in the window, and only beside the sidebar: below 1024px, where the sidebar gives way to the phone bar, it fills the panel on the panel's gutter, as a full-width page does. A settings page or a form never sits under a `PageHeader`: the header's title would stay on the panel's gutter while the form moves away from it, and the page would have two edges.
+
 ## The gutter
 
 | Where                                         | Gutter                                                                                                                  |
