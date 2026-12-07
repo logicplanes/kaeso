@@ -54,7 +54,7 @@ impl Manager {
         match self {
             Manager::Homebrew => Some("brew upgrade kaeso"),
             Manager::Scoop => Some("scoop update kaeso"),
-            Manager::Winget => Some("winget upgrade Logicplanes.Kaeso"),
+            Manager::Winget => Some("winget upgrade Logicplanes.KaesoCLI"),
             Manager::Nix | Manager::Deb | Manager::Rpm => None,
         }
     }
@@ -124,7 +124,7 @@ pub fn install() -> Outcome<Install> {
                 "kaeso 无法确定自己的安装位置：{e}"
             ))
         })?;
-    let dpkg_knows = Path::new("/var/lib/dpkg/info/kaeso.list").exists();
+    let dpkg_knows = Path::new("/var/lib/dpkg/info/kaeso-cli.list").exists();
     let manager = manager_of(&binary, dpkg_knows);
     Ok(Install { binary, manager })
 }

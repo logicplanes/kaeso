@@ -1,0 +1,15 @@
+PackageIdentifier: Logicplanes.KaesoCLI
+PackageVersion: {{version}}
+PackageLocale: zh-CN
+Publisher: Logicplanes
+PublisherUrl: https://kaeso.app
+PublisherSupportUrl: https://github.com/logicplanes/kaeso/issues
+PackageName: Kaeso CLI
+PackageUrl: https://docs.kaeso.app/zh-CN/cli
+License: MIT
+LicenseUrl: https://github.com/logicplanes/kaeso/blob/v{{version}}/LICENSE
+ShortDescription: 用一个命令管理您使用的所有 Kaeso 实例
+Description: kaeso 用一个命令管理您使用的所有 Kaeso 实例，供人和智能体使用：它维护实例列表，通过浏览器或设备码登录每个实例，并管理其中的组织和项目。
+ReleaseNotesUrl: https://github.com/logicplanes/kaeso/releases/tag/v{{version}}
+ManifestType: locale
+ManifestVersion: 1.6.0

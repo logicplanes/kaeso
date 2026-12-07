@@ -2,7 +2,7 @@
 title: Instance list and sign-ins
 nav: Instance list
 description: Where kaeso keeps your instances and sign-ins on macOS, Linux and Windows, and the format of the instance list's file.
-order: 2
+order: 3
 ---
 
 `kaeso` keeps two things on your machine: the list of your instances, in one JSON file, and your sign-ins, in the operating system's credential store. The file never holds a token, so you can read, copy and back it up.

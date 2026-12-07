@@ -15,19 +15,20 @@ kaeso project list
 ## Before you begin
 
 - The address of a Kaeso instance, such as `kaeso.example.com`, and an account there.
-- [rustup](https://rustup.rs), to build the command from Kaeso's repository.
 
 ## Install the command
 
-Get the code of this release and install `kaeso` into Cargo's `bin` folder:
+Run the installer for your system. It downloads the newest release, checks it and installs `kaeso`:
 
-```bash
-git clone --depth 1 --branch v{{version}} \
-  https://github.com/logicplanes/kaeso.git
-cargo install --locked --path kaeso/crates/kaeso-cli
+```bash tab="macOS and Linux"
+curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
 ```
 
-`kaeso --version` then prints `kaeso {{version}}`.
+```powershell tab="Windows"
+irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+```
+
+`kaeso --version` then prints `kaeso {{version}}`. [Install and update the CLI](install.md) has every download, the Linux packages and `kaeso upgrade`.
 
 ## Sign in to an instance
 
@@ -94,16 +95,8 @@ A failed command prints its error as JSON on standard error and exits with a cod
 
 In CI, give the command an access token in `KAESO_TOKEN` and the instance in `KAESO_INSTANCE`, and it uses neither the credential store nor a browser.
 
-## Complete commands in your shell
-
-`kaeso completions` prints the completion script for `bash`, `zsh`, `fish`, `powershell` or `elvish`. For zsh, write it into a folder of your `fpath`, here one that `~/.zshrc` adds with `fpath=(~/.zfunc $fpath)` before it calls `compinit`:
-
-```bash
-mkdir -p ~/.zfunc
-kaeso completions zsh > ~/.zfunc/_kaeso
-```
-
 ## Next steps
 
+- [Install and update the CLI](install.md): Download the command for your system, update it, and set up completions and the manual.
 - [Commands](reference.md): Look up every command, option, environment variable and exit code.
 - [Instance list and sign-ins](instance-list.md): See where the list and your sign-ins are kept, and the list's file format.

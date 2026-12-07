@@ -2,7 +2,7 @@
 title: Instanzliste und Anmeldungen
 nav: Instanzliste
 description: Wo kaeso Ihre Instanzen und Anmeldungen unter macOS, Linux und Windows ablegt, und das Dateiformat der Instanzliste.
-order: 2
+order: 3
 ---
 
 `kaeso` legt zwei Dinge auf Ihrem Rechner ab: die Liste Ihrer Instanzen in einer JSON-Datei und Ihre Anmeldungen im Anmeldedatenspeicher des Betriebssystems. Die Datei enthält nie ein Token, Sie können sie also lesen, kopieren und sichern.
