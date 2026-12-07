@@ -1,7 +1,7 @@
 ---
 title: 命令
 description: 每个 kaeso 命令及其选项、环境变量、JSON 输出和退出码。
-order: 1
+order: 2
 ---
 
 `kaeso` 接受一个命令及其选项：`kaeso <命令> [选项]`。`kaeso --help` 和 `kaeso <命令> --help` 会在终端中输出同样的参考内容。
@@ -309,29 +309,29 @@ SCIM 预配的状态。
 
 这些命令需要实例管理员，并且其登录已获得实例的权限。
 
-#### `kaeso admin system`
+#### `kaeso system show`
 
 显示实例的版本及其各部分的状态。
 
-#### `kaeso admin settings`
+#### `kaeso system settings`
 
 动词：`show`、`update`
 
 实例的设置：谁可以创建账户和组织、允许的域名、时区、日志保留多久、组织的删除以及共享链接。
 
-#### `kaeso admin user`
+#### `kaeso system user`
 
 动词：`list`、`show`、`deactivate`、`reactivate`
 
 实例的用户。`list` 接受 `--search` 和 `--state`。
 
-#### `kaeso admin org`
+#### `kaeso system org`
 
 动词：`list`、`show`、`create`、`rename`、`delete`、`restore`
 
 实例的所有组织。`create --owner` 为其他人创建组织。
 
-#### `kaeso admin audit`
+#### `kaeso system audit`
 
 选项：`--actor`、`--action`、`--from`、`--to`、`--limit`、`--after`
 
@@ -352,6 +352,56 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 ### 仅限控制台
 
 命令的登录是您账户的一个智能体，而实例会拒绝智能体执行某些操作。请在控制台中完成这些操作：创建自己的组织、创建或轮换平台密钥、您自己的会话和智能体、组织的单点登录和允许的网络、SCIM Token，以及任命实例管理员和删除实例的用户。
+
+## 本地安装
+
+这些命令需要 Docker（[在本机运行 Kaeso](local.md)）。除 `kaeso up` 和 `kaeso local` 外，它们都作用于 `--instance` 指定的安装，否则作用于当前实例对应的安装，或唯一的安装。
+
+#### `kaeso up [名称]`
+
+选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`
+
+启动该名称的安装，默认为 `local`。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
+
+#### `kaeso down`
+
+停止安装并保留数据。
+
+#### `kaeso restart [服务…]`
+
+重启安装，或只重启指定的服务，例如 `gateway`。
+
+#### `kaeso status`
+
+显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态。
+
+#### `kaeso logs [服务…]`
+
+选项：`--follow`、`-f` · `--tail` · `--since` · `--timestamps`、`-t`
+
+输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。
+
+#### `kaeso update`
+
+选项：`--version` · `--yes`、`-y`
+
+把安装更新到最新稳定版，或 `--version` 指定的版本。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
+
+#### `kaeso admin <命令…>`
+
+运行安装中 `kaeso-instance` 程序的命令，并原样传递其参数，因此 `kaeso` 的选项须写在 `admin` 之前。使用 `--json` 时，结果包含 `exit_code`、`stdout` 和 `stderr`。
+
+#### `kaeso local list`
+
+别名：`ls`
+
+列出本机的安装及其状态、地址和版本。`*` 标记当前实例对应的安装。
+
+#### `kaeso local remove [名称]`
+
+别名：`rm` · 选项：`--yes`、`-y`
+
+删除安装及其全部数据，并把它从列表中移除。在终端中，命令会要求您输入安装的名称；`--yes` 跳过询问。没有终端或使用 `--json` 时，只有加上 `--yes` 才会删除。
 
 ## Shell
 
@@ -417,7 +467,7 @@ Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。
 
 ## 退出码
 

@@ -105,5 +105,6 @@ kaeso completions zsh > ~/.zfunc/_kaeso
 
 ## Next steps
 
+- [Run Kaeso on your machine](local.md): Install and start a Kaeso of your own with `kaeso up` and Docker.
 - [Commands](reference.md): Look up every command, option, environment variable and exit code.
 - [Instance list and sign-ins](instance-list.md): See where the list and your sign-ins are kept, and the list's file format.

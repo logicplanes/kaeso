@@ -908,6 +908,7 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             _ => resource(ctx, matches).await,
         },
         Some(("completions", m)) => Ok(completions(m)),
+        Some((name, m)) if crate::local::handles(name) => crate::local::run(ctx, name, m).await,
         _ => resource(ctx, matches).await,
     }
 }

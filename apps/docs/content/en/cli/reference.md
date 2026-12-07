@@ -1,7 +1,7 @@
 ---
 title: Commands
 description: Every kaeso command with its options, the environment variables, the JSON output and the exit codes.
-order: 1
+order: 2
 ---
 
 `kaeso` takes a command and its options: `kaeso <command> [options]`. `kaeso --help` and `kaeso <command> --help` print the same reference in your terminal.
@@ -309,29 +309,29 @@ Where SCIM provisioning stands.
 
 These commands need an instance admin whose sign-in was granted the instance's rights.
 
-#### `kaeso admin system`
+#### `kaeso system show`
 
 Shows the instance's version and the health of its parts.
 
-#### `kaeso admin settings`
+#### `kaeso system settings`
 
 Verbs: `show`, `update`
 
 The instance's settings: who may create accounts and organizations, the allowed domains, the time zone, how long logs are kept, organization deletion and shared links.
 
-#### `kaeso admin user`
+#### `kaeso system user`
 
 Verbs: `list`, `show`, `deactivate`, `reactivate`
 
 The instance's users. `list` takes `--search` and `--state`.
 
-#### `kaeso admin org`
+#### `kaeso system org`
 
 Verbs: `list`, `show`, `create`, `rename`, `delete`, `restore`
 
 Every organization of the instance. `create --owner` creates one for someone else.
 
-#### `kaeso admin audit`
+#### `kaeso system audit`
 
 Options: `--actor`, `--action`, `--from`, `--to`, `--limit`, `--after`
 
@@ -352,6 +352,56 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 ### Only in the console
 
 A sign-in of the command is an agent of your account, and an instance refuses agents for a few things. Do these in the console: creating an organization of your own, creating or rotating a platform key, your own sessions and agents, an organization's single sign-on and allowed networks, the SCIM token, and making instance admins or deleting users of the instance.
+
+## Local installs
+
+These commands need Docker ([run Kaeso on your machine](local.md)). All but `kaeso up` and `kaeso local` act on the install that `--instance` names, otherwise on the current instance's install, or on the only one.
+
+#### `kaeso up [name]`
+
+Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
+
+Starts the install with that name, by default `local`. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+
+#### `kaeso down`
+
+Stops the install and keeps its data.
+
+#### `kaeso restart [service…]`
+
+Restarts the install, or only the services you name, such as `gateway`.
+
+#### `kaeso status`
+
+Shows whether the install runs, its address, version and folder, and the state of each service.
+
+#### `kaeso logs [service…]`
+
+Options: `--follow`, `-f` · `--tail` · `--since` · `--timestamps`, `-t`
+
+Prints what the services logged, by default the last 100 lines of each. `--follow` keeps printing, `--tail` sets the number of lines, and `--since` takes a duration such as `10m` or a timestamp. With `--json`, each line is an object with `service` and `line`.
+
+#### `kaeso update`
+
+Options: `--version` · `--yes`, `-y`
+
+Updates the install to the newest stable release, or to the one `--version` names. It never moves to an earlier release. `--yes` agrees to a release whose notes list steps by hand; without it, and without a terminal or with `--json`, such an update ends with exit code 11.
+
+#### `kaeso admin <command…>`
+
+Runs a command of the install's `kaeso-instance` binary and passes its arguments on unchanged, so options of `kaeso` go before `admin`. With `--json`, the result has `exit_code`, `stdout` and `stderr`.
+
+#### `kaeso local list`
+
+Alias: `ls`
+
+Lists the installs on this machine with their state, address and version. `*` marks the current instance's install.
+
+#### `kaeso local remove [name]`
+
+Alias: `rm` · option: `--yes`, `-y`
+
+Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`.
 
 ## Shell
 
@@ -417,7 +467,7 @@ A command that fails prints nothing on standard output and this object on standa
 }
 ```
 
-`request_id` is the instance's request id when the instance refused the request. While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`.
+`request_id` is the instance's request id when the instance refused the request. While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way.
 
 ## Exit codes
 

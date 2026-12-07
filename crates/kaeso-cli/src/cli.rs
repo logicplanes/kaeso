@@ -437,6 +437,7 @@ pub fn build() -> Command {
         [instance_commands(), login, logout, whoami, org, project]
             .into_iter()
             .chain(crate::resources::commands())
+            .chain(crate::local::commands())
             .chain([completions])
             .collect(),
     )

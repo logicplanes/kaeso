@@ -1,8 +1,8 @@
 pub mod access;
-pub mod admin;
 pub mod more;
 pub mod observe;
 pub mod routing;
+pub mod system;
 pub mod words;
 
 use super::spec::Group;
@@ -42,6 +42,6 @@ pub fn groups() -> Vec<Group> {
         more::shared_link(),
         more::security(),
         more::scim(),
-        admin::admin(),
+        system::system(),
     ]
 }

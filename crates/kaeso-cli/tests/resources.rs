@@ -768,7 +768,7 @@ async fn every_group_explains_itself_in_three_languages() {
         "shared-link",
         "security",
         "scim",
-        "admin",
+        "system",
         "api",
     ] {
         assert!(

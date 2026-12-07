@@ -49,7 +49,7 @@ const USER_LOOKUP: Lookup = Lookup {
     by: &["/email"],
     id: "/id",
     prefix: "usr_",
-    command: "admin user list",
+    command: "system user list",
 };
 const ORG_LOOKUP: Lookup = Lookup {
     list: "instance/orgs",
@@ -57,7 +57,7 @@ const ORG_LOOKUP: Lookup = Lookup {
     by: &["/name"],
     id: "/id",
     prefix: "org_",
-    command: "admin org list",
+    command: "system org list",
 };
 
 fn settings_fields() -> Vec<Col> {
@@ -446,9 +446,9 @@ fn org() -> Group {
             ),
             org_fields(),
             t(
-                "Scheduled for deletion; `kaeso admin org restore` brings it back until then.",
-                "Zur Löschung vorgemerkt; bis dahin holt `kaeso admin org restore` sie zurück.",
-                "已计划删除；在此之前可用 `kaeso admin org restore` 恢复。",
+                "Scheduled for deletion; `kaeso system org restore` brings it back until then.",
+                "Zur Löschung vorgemerkt; bis dahin holt `kaeso system org restore` sie zurück.",
+                "已计划删除；在此之前可用 `kaeso system org restore` 恢复。",
             ),
         )
         .alias("rm")
@@ -480,9 +480,9 @@ fn org() -> Group {
     )
 }
 
-fn system() -> Cmd {
+fn health() -> Cmd {
     Cmd::new(
-        "system",
+        "show",
         Method::GET,
         "instance/system",
         t(
@@ -537,9 +537,9 @@ fn audit() -> Cmd {
     cmd
 }
 
-pub fn admin() -> Group {
+pub fn system() -> Group {
     Group::new(
-        "admin",
+        "system",
         t(
             "Run an instance as its admin: settings, users, organizations",
             "Eine Instanz als Admin betreiben: Einstellungen, Benutzer, Organisationen",
@@ -549,6 +549,6 @@ pub fn admin() -> Group {
     .group(settings())
     .group(user())
     .group(org())
-    .cmd(system())
+    .cmd(health())
     .cmd(audit())
 }

@@ -19,6 +19,16 @@ pub struct Reply {
     pub text: String,
 }
 
+impl Reply {
+    // For a command whose output already went to the terminal as it ran.
+    pub fn nothing() -> Reply {
+        Reply {
+            data: Value::Null,
+            text: String::new(),
+        }
+    }
+}
+
 // no-color.org: any non-empty NO_COLOR turns colors off; a pipe or a file never gets them.
 pub fn colors(terminal: bool) -> bool {
     terminal

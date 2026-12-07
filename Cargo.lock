@@ -3011,6 +3011,7 @@ dependencies = [
  "futures",
  "kaeso-crypto",
  "kaeso-instances",
+ "kaeso-update",
  "keyring",
  "reqwest",
  "secrecy",
