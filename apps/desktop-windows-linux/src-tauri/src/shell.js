@@ -1,13 +1,22 @@
 (() => {
   if (window.kaesoShell || window.top !== window) return;
-  const root = document.documentElement;
+  // WebView2 runs this before the document has its <html> element; WebKitGTK runs it after.
+  const whenRoot = (run) => {
+    if (document.documentElement) return run(document.documentElement);
+    const waiting = new MutationObserver(() => {
+      if (!document.documentElement) return;
+      waiting.disconnect();
+      run(document.documentElement);
+    });
+    waiting.observe(document, { childList: true });
+  };
   const invoke = window.__TAURI_INTERNALS__ && window.__TAURI_INTERNALS__.invoke;
   const post = (message) => {
     try {
       if (invoke) invoke("shell_post", { message }).catch(() => {});
     } catch {}
   };
-  root.setAttribute("data-shell", "__PLATFORM__");
+  whenRoot((root) => root.setAttribute("data-shell", "__PLATFORM__"));
   Object.defineProperty(window, "kaesoShell", {
     value: Object.freeze({ platform: "__PLATFORM__", post: (message) => post(message) }),
     enumerable: false,
@@ -43,14 +52,16 @@
     },
     false,
   );
-  let theme;
-  const sendTheme = () => {
-    const chosen = root.getAttribute("data-theme");
-    const value = chosen === "light" || chosen === "dark" ? chosen : null;
-    if (value === theme) return;
-    theme = value;
-    post({ type: "theme", value });
-  };
-  new MutationObserver(sendTheme).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-  sendTheme();
+  whenRoot((root) => {
+    let theme;
+    const sendTheme = () => {
+      const chosen = root.getAttribute("data-theme");
+      const value = chosen === "light" || chosen === "dark" ? chosen : null;
+      if (value === theme) return;
+      theme = value;
+      post({ type: "theme", value });
+    };
+    new MutationObserver(sendTheme).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    sendTheme();
+  });
 })();
