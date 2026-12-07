@@ -28,6 +28,11 @@
       - any-glob-to-any-file:
           - apps/console/**
 
+"area: cli":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/kaeso-cli/**
+
 "area: desktop":
   - changed-files:
       - any-glob-to-any-file:
