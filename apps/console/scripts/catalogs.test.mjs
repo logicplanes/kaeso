@@ -1,3 +1,4 @@
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import { catalogModules } from "./catalogs.mjs";
 import { catalogPlan, extract } from "./i18n.mjs";
@@ -40,5 +41,16 @@ describe("the catalogs a translated language loads", () => {
     expect(modules.get("de-1")).toBe('export default {"logs.title":"logs in de"};');
     expect(modules.get("zh-CN-0")).toBe('export default {"keys.title":"keys in zh-CN"};');
     expect([...modules.keys()].sort()).toEqual(["de", "de-0", "de-1", "zh-CN", "zh-CN-0", "zh-CN-1"]);
+  });
+
+  it("write every text as data, whatever characters it holds", () => {
+    const text = "Close </script><!-- x --> with \u2028 and \u2029 in it";
+    const routes = new Map([["/a", { file: "src/routes/a.tsx", texts: ["keys.title"] }]]);
+    const modules = catalogModules({ shell: ["common.save"], routes, problems: [] }, () => ({ "common.save": text, "keys.title": text }));
+    const shell = modules.get("de") ?? "";
+    const page = modules.get("de-0") ?? "";
+    for (const code of [shell.replaceAll("() => import(", ""), page]) expect(code).not.toMatch(/[<>\u2028\u2029]/);
+    expect(runInNewContext(`(${/^export const shell = (.*);$/m.exec(shell)?.[1]})`)).toEqual({ "common.save": text });
+    expect(runInNewContext(`(${/^export default (.*);$/.exec(page)?.[1]})`)).toEqual({ "keys.title": text });
   });
 });
