@@ -52,3 +52,4 @@ Am Ende verlinkt die Seite die Website, die Dokumentation, das Änderungsprotoko
 - [Konto und Sprache](account.md): Schützen Sie Ihr Konto und wählen Sie Design und Sprache.
 - [Instanzverwaltung](instance-administration.md): Verwalten Sie Benutzer, Organisationen, Einstellungen und Updates der Installation.
 - [Kaeso-App für den Mac](desktop-app.md): Nutzen Sie die Konsole in einem eigenen Mac-Fenster und wechseln Sie zwischen Ihren Installationen.
+- [Kaeso-App für Windows und Linux](desktop-app-windows-linux.md): Nutzen Sie die Konsole unter Windows oder Linux in einem eigenen Fenster und wechseln Sie zwischen Ihren Installationen.

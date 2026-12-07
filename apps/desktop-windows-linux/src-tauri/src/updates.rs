@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use tauri::{AppHandle, Url};
-use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_dialog::{MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_updater::UpdaterExt;
 
 use crate::text::Locale;
@@ -33,8 +33,7 @@ pub enum Asked {
 }
 
 fn tell(app: &AppHandle, kind: MessageDialogKind, title: String, body: String) {
-    app.dialog()
-        .message(body)
+    crate::app::message(app, body)
         .title(title)
         .kind(kind)
         .blocking_show();
@@ -78,15 +77,16 @@ pub async fn check(app: AppHandle, locale: Locale, asked: Asked) {
     let Ok(bytes) = update.download(|_, _| {}, || {}).await else {
         return failed(&app);
     };
-    let install = app
-        .dialog()
-        .message(locale.with("update.ready.body", &[("version", &update.version)]))
-        .title(locale.text("update.ready.title"))
-        .buttons(MessageDialogButtons::OkCancelCustom(
-            locale.text("update.ready.install"),
-            locale.text("update.ready.later"),
-        ))
-        .blocking_show();
+    let install = crate::app::message(
+        &app,
+        locale.with("update.ready.body", &[("version", &update.version)]),
+    )
+    .title(locale.text("update.ready.title"))
+    .buttons(MessageDialogButtons::OkCancelCustom(
+        locale.text("update.ready.install"),
+        locale.text("update.ready.later"),
+    ))
+    .blocking_show();
     if !install {
         return;
     }

@@ -45,7 +45,7 @@
   "update.unavailable.body": "Dieser Build aktualisiert sich nicht selbst. Laden Sie die neueste Version von der Release-Seite herunter.",
   "window.title": "{name} – Kaeso",
   "selector.title": "Instanzen",
-  "selector.search": "Instanzen durchsuchen oder Adresse eingeben",
+  "selector.search": "Suchen oder Adresse eingeben",
   "selector.none": "Keine passenden Instanzen",
   "selector.first.title": "Geben Sie die Adresse Ihrer Kaeso-Installation ein",
   "selector.first.hint": "Geben Sie eine Adresse wie kaeso.example.com ein und drücken Sie die Eingabetaste, oder probieren Sie die Demo aus.",

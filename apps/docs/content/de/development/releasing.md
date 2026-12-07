@@ -70,7 +70,7 @@ Ein Entwurf, der nach einer Korrektur noch scheitert, fällt auf die Titel zurü
 
 ### Prüfung vor dem Tag
 
-Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
+Jeder Job, der ein Secret nutzt, ins Repository schreibt oder veröffentlicht, läuft in der Umgebung `release`, für die [App für den Mac](#die-app-für-den-mac) in `release-macos` und für die [App für Windows und Linux](#die-app-für-windows-und-linux) in `release-desktop`, und wartet daher auf die Freigabe des Maintainers. Die Freigabe von **Release notes** lässt das Modell entwerfen. **Prepare** schreibt danach das Changelog und zeigt den Abschnitt und das GitHub-Release in seiner Zusammenfassung, genau so, wie das Release sie veröffentlicht.
 
 **Tag** wartet danach auf Ihre Freigabe, lesen Sie also zuerst die Zusammenfassung. Stimmt darin etwas nicht, lehnen Sie **Tag** ab, beheben Sie die Ursache auf `dev` und starten Sie Release erneut.
 
@@ -132,7 +132,7 @@ Ein Release veröffentlicht:
 
 | Wo | Was |
 | --- | --- |
-| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien und der [App für den Mac](#die-app-für-den-mac) |
+| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien , der [App für den Mac](#die-app-für-den-mac) und der [App für Windows und Linux](#die-app-für-windows-und-linux) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` und `kaeso-updater` für `linux/amd64` und `linux/arm64`, mit Build-Provenienz und einer Software-Stückliste (SBOM), und das Helm-Chart als `charts/kaeso` mit Build-Provenienz ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` und `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens` |
@@ -239,6 +239,51 @@ xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 ```
 
 `apps/desktop/scripts/package.sh` ohne Einstellungen baut dasselbe Disk-Image auf Ihrem Mac, ad hoc signiert und nicht notarisiert, und `--help` listet seine Einstellungen.
+
+## Die App für Windows und Linux
+
+Die Jobs **App for Linux** und **App for Windows** des Release-Workflows bauen die [Kaeso-App für Windows und Linux](../console/desktop-app-windows-linux.md) aus dem Tag: ein deb, ein rpm und ein AppImage für x86_64 und für aarch64 unter Ubuntu 22.04 und das Installationsprogramm für x86_64 unter Windows. Jedes Paket heißt `Kaeso-X.Y.Z-<System>-<Architektur>`, etwa `Kaeso-X.Y.Z-linux-x86_64.deb` oder `Kaeso-X.Y.Z-windows-x86_64-setup.exe`, und hat seine Signatur neben sich, in einer Datei gleichen Namens mit der Endung `.sig`.
+
+**Attest the app for Windows and Linux** hält die Build-Herkunft jedes Pakets fest. Bei einem stabilen Release schreibt **GitHub release** die Datei `desktop-update.json`, die die Version und für jedes System, jede Architektur und jede Paketart Adresse und Signatur nennt (`scripts/desktop-update.mjs`). Der Job legt die Pakete, ihre Signaturen und diese Datei auf das Release.
+
+Installierte Apps lesen `desktop-update.json` vom neuesten Release, und das ist eine Vorabversion nie. Eine Vorabversion bekommt ihre Pakete ohne die Datei, sodass keine App sie als Update anbietet. Ein stabiles Release ohne die App behält die `desktop-update.json` des Release davor.
+
+Die Jobs laufen in der Umgebung `release-desktop`. Solange das Secret oder die Variable unten fehlt, nennen sie beide nur in ihrer Zusammenfassung, und das Release erscheint ohne die App. Das Windows-Installationsprogramm hat kein Codesignatur-Zertifikat, daher warnt SmartScreen womöglich, wenn jemand es öffnet.
+
+Das AppImage enthält GTK und WebKitGTK, die unter der LGPL stehen ([Lizenzen](contributing.md#die-app-für-windows-und-linux)).
+
+### Updates der App einrichten
+
+Tun Sie dies einmal:
+
+1. Legen Sie unter **Settings** › **Environments** des Repositorys `release-desktop` an, mit sich selbst als erforderlichem Reviewer und `prod` als einzigem Deployment-Branch.
+2. Erzeugen Sie das Schlüsselpaar für Updates, mit einem Passwort. Der Befehl schreibt den privaten Schlüssel nach `kaeso-desktop.key` und den öffentlichen nach `kaeso-desktop.key.pub`:
+
+   ```bash
+   pnpm --filter kaeso-desktop app signer generate --write-keys kaeso-desktop.key
+   ```
+
+3. Speichern Sie den privaten Schlüssel und sein Passwort als Secrets und den öffentlichen Schlüssel als Repository-Variable, der jede von da an gebaute App vertraut. Entfernen Sie den privaten Schlüssel danach von diesem Computer:
+
+   ```bash
+   gh secret set TAURI_SIGNING_PRIVATE_KEY --env release-desktop --repo logicplanes/kaeso < kaeso-desktop.key
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env release-desktop --repo logicplanes/kaeso
+   gh variable set KAESO_UPDATER_PUBLIC_KEY --repo logicplanes/kaeso < kaeso-desktop.key.pub
+   ```
+
+> [!IMPORTANT]
+> Sichern Sie den privaten Schlüssel und sein Passwort. Installierte Apps nehmen nur Updates an, die damit signiert sind: Ohne ihn bleibt jede Kopie auf ihrer Version, bis die App neu heruntergeladen wird.
+
+### Pakete eines Release prüfen
+
+Laden Sie ein Paket herunter und prüfen Sie, dass dieser Workflow es gebaut hat:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'Kaeso-*-linux-x86_64.deb'
+gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
+```
+
+`pnpm --filter kaeso-desktop app build` baut dieselben Pakete auf Ihrem Computer, ohne den Update-Schlüssel, sodass sie sich nie selbst aktualisieren.
 
 ## Vorabversion erstellen
 

@@ -76,7 +76,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
       id: instance.id,
       title: instance.name,
       textValue: instance.name,
-      subtitle: instance.address,
+      subtitle: instance.address === instance.name ? undefined : instance.address,
       meta: instance.id === current ? <Badge>{t("selector.current")}</Badge> : undefined,
       actions: (
         <Menu>
@@ -178,9 +178,11 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
           ghost={false}
           onOpen={(item) => void shell.openInstance(item.id)}
           empty={
-            <Text tone="secondary" variant="small">
-              {t("selector.none")}
-            </Text>
+            notice ? undefined : (
+              <Text tone="secondary" variant="small">
+                {t("selector.none")}
+              </Text>
+            )
           }
         />
       )}

@@ -14,7 +14,7 @@ use tauri::{
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
+use tauri_plugin_dialog::{DialogExt, MessageDialogBuilder, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -35,7 +35,7 @@ const MAIN: &str = "main";
 const UI: &str = "ui";
 const PAGE: &str = "instance-";
 const CHANGED: &str = "changed";
-const DOCUMENTATION: &str = "https://docs.kaeso.app/console/desktop-app";
+const DOCUMENTATION: &str = "https://docs.kaeso.app/console/desktop-app-windows-linux";
 const REPOSITORY: &str = "https://github.com/logicplanes/kaeso";
 const SETTINGS: &str = "/settings/account/appearance";
 
@@ -384,11 +384,13 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                                 })
                                 .unwrap_or_else(|| downloads::file_name(url.path()));
                             let locale = kaeso.locale;
-                            app.dialog()
-                                .message(locale.with("download.failed.body", &[("name", &name)]))
-                                .title(locale.text("download.failed.title"))
-                                .kind(MessageDialogKind::Warning)
-                                .show(|_| {});
+                            message(
+                                &app,
+                                locale.with("download.failed.body", &[("name", &name)]),
+                            )
+                            .title(locale.text("download.failed.title"))
+                            .kind(MessageDialogKind::Warning)
+                            .show(|_| {});
                         }
                     }
                     true
@@ -549,11 +551,19 @@ fn zoom(app: &AppHandle, by: i32) {
     let _ = webview.set_zoom(zoom);
 }
 
+// A dialog without a parent opens wherever the window manager likes instead of over the app's window.
+pub fn message(app: &AppHandle, body: String) -> MessageDialogBuilder<tauri::Wry> {
+    let dialog = app.dialog().message(body);
+    match app.get_window(MAIN) {
+        Some(window) => dialog.parent(&window),
+        None => dialog,
+    }
+}
+
 fn about(app: &AppHandle) {
     let locale = state(app).locale;
     let version = app.package_info().version.to_string();
-    app.dialog()
-        .message(locale.with("about.body", &[("version", &version)]))
+    message(app, locale.with("about.body", &[("version", &version)]))
         .title(locale.text("about.title"))
         .kind(MessageDialogKind::Info)
         .show(|_| {});

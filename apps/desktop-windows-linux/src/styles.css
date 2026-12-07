@@ -1,2 +1,8 @@
 @import "tailwindcss";
 @import "@logicplanes/kaeso-ui/tailwind.css";
+
+/* The page is an app surface, so Select All (Ctrl+A) outside a field must not highlight its labels. */
+body {
+  -webkit-user-select: none;
+  user-select: none;
+}
