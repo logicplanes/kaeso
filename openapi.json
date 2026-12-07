@@ -5141,6 +5141,70 @@
         "x-kaeso-access": "session"
       }
     },
+    "/platform/v1/me/agent-requests/device": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Finds the sign-in request a device or terminal started, by the code it shows.",
+        "description": "An agent without a browser, such as the `kaeso` command on a server, asks for a\ndevice code at `/oauth/device_authorization` and shows its user a code. The console's\n`/device` page sends that code here and goes on to the consent page with the answer.\nEach user has 10 tries in 15 minutes.\n\n**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "postMeAgentRequestsDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRequest"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      }
+    },
     "/platform/v1/me/agent-requests/view": {
       "post": {
         "tags": [
@@ -35632,9 +35696,6 @@
       "AgentRedirect": {
         "type": "object",
         "description": "Where to send the browser after a decision.",
-        "required": [
-          "redirect_to"
-        ],
         "properties": {
           "agent": {
             "oneOf": [
@@ -35648,8 +35709,11 @@
             ]
           },
           "redirect_to": {
-            "type": "string",
-            "description": "The agent's address, with the authorization code or the refusal."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent's address, with the authorization code or the refusal; `null` for a\ndevice sign-in, whose agent learns of the decision by itself."
           }
         }
       },
@@ -35703,6 +35767,7 @@
         "required": [
           "client",
           "redirect_host",
+          "device",
           "expires_at"
         ],
         "properties": {
@@ -35710,6 +35775,10 @@
             "type": "string",
             "description": "The name its client registered with.",
             "example": "Claude Code"
+          },
+          "device": {
+            "type": "boolean",
+            "description": "Whether the agent waits on another device or in a terminal for the decision,\ninstead of the browser going back to it."
           },
           "expires_at": {
             "type": "string",
@@ -35729,7 +35798,7 @@
           },
           "redirect_host": {
             "type": "string",
-            "description": "Where the browser goes back to after the decision.",
+            "description": "Where the browser goes back to after the decision; empty for a device sign-in.",
             "example": "localhost"
           }
         }
@@ -38727,6 +38796,34 @@
             "description": "The output limit, when the listing gives it.",
             "example": null,
             "minimum": 0
+          }
+        }
+      },
+      "DeviceCode": {
+        "type": "object",
+        "description": "The code a device or terminal shows for its sign-in.",
+        "required": [
+          "user_code"
+        ],
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "description": "The code as shown; case, the dash and spaces don't matter.",
+            "example": "BCDF-GHJK"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "description": "A device's sign-in request, found by its code.",
+        "required": [
+          "request"
+        ],
+        "properties": {
+          "request": {
+            "type": "string",
+            "description": "The request token the consent page continues with, as it would from `#request=`."
           }
         }
       },

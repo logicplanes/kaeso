@@ -3958,3 +3958,228 @@ async fn results_name_the_server_and_destructive_tools_ask_the_user_first() {
         "older versions name the server in initialize"
     );
 }
+
+async fn device_start(app: &App, client: &str) -> Value {
+    oauth_post(
+        app,
+        "/oauth/device_authorization",
+        form(&[("client_id", client), ("scope", "kaeso")]),
+    )
+    .await
+    .expect_status(StatusCode::OK)
+    .body
+}
+
+async fn device_poll(app: &App, client: &str, device_code: &str) -> common::Resp {
+    oauth_post(
+        app,
+        "/oauth/token",
+        form(&[
+            ("grant_type", "urn:ietf:params:oauth:grant-type:device_code"),
+            ("device_code", device_code),
+            ("client_id", client),
+        ]),
+    )
+    .await
+}
+
+async fn device_request(app: &App, cookie: &str, user_code: &str) -> common::Resp {
+    app.post(
+        "/me/agent-requests/device",
+        json!({ "user_code": user_code }),
+        Some(cookie),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_device_signs_in_with_the_code_its_user_types_into_the_console() {
+    let (_s, app, owner) = setup().await;
+    let meta = app
+        .raw(
+            Request::builder()
+                .uri("/.well-known/oauth-authorization-server")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(
+        meta.body["device_authorization_endpoint"],
+        "https://kaeso.test/oauth/device_authorization"
+    );
+    assert!(
+        meta.body["grant_types_supported"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("urn:ietf:params:oauth:grant-type:device_code"))
+    );
+    let client = register(&app, "Kaeso CLI").await;
+    let started = device_start(&app, &client).await;
+    let device_code = started["device_code"].as_str().unwrap();
+    let user_code = started["user_code"].as_str().unwrap();
+    assert!(device_code.starts_with("kso_dc_"));
+    assert_eq!(user_code.len(), 9);
+    assert_eq!(user_code.as_bytes()[4], b'-');
+    assert!(
+        user_code
+            .chars()
+            .all(|c| c == '-' || "BCDFGHJKLMNPQRSTVWXZ".contains(c))
+    );
+    assert_eq!(started["verification_uri"], "https://kaeso.test/device");
+    assert_eq!(
+        started["verification_uri_complete"],
+        format!("https://kaeso.test/device?user_code={user_code}")
+    );
+    assert_eq!(started["expires_in"], 900);
+    assert_eq!(started["interval"], 5);
+
+    let waiting = device_poll(&app, &client, device_code).await;
+    assert_eq!(waiting.status, StatusCode::BAD_REQUEST);
+    assert_eq!(waiting.body["error"], "authorization_pending");
+    let hasty = device_poll(&app, &client, device_code).await;
+    assert_eq!(hasty.body["error"], "slow_down");
+    app.clock.advance(time::Duration::seconds(5));
+
+    let typed = user_code.to_lowercase().replace('-', " ");
+    let found = device_request(&app, &owner.cookie, &typed)
+        .await
+        .expect_status(StatusCode::OK);
+    let request = found.body["request"].as_str().unwrap();
+    let view = app
+        .post(
+            "/me/agent-requests/view",
+            json!({ "request": request }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(view.body["client"], "Kaeso CLI");
+    assert_eq!(view.body["device"], true);
+    assert_eq!(view.body["redirect_host"], "");
+    assert_eq!(view.body["portal"], Value::Null);
+
+    let approved = approve(&app, &owner.cookie, request, builder(&owner.org_id))
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(approved.body["redirect_to"], Value::Null);
+    let agent = approved.body["agent"].as_str().unwrap();
+
+    let tokens = device_poll(&app, &client, device_code)
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(tokens.body["token_type"], "Bearer");
+    let access = tokens.body["access_token"].as_str().unwrap();
+    let me = app
+        .raw(
+            Request::builder()
+                .uri("/platform/v1/me")
+                .header(header::AUTHORIZATION, format!("Bearer {access}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(me.body["id"], owner.user_id);
+
+    let again = device_poll(&app, &client, device_code).await;
+    assert_eq!(again.status, StatusCode::BAD_REQUEST);
+    assert_eq!(again.body["error"], "invalid_grant");
+    let gone = device_request(&app, &owner.cookie, user_code).await;
+    assert_eq!(gone.status, StatusCode::BAD_REQUEST);
+
+    let audit = app
+        .get("/instance/audit-log?action=agent.", &owner.cookie)
+        .await
+        .expect_status(StatusCode::OK);
+    let entry = &audit.body["data"][0];
+    assert_eq!(entry["target_id"], agent);
+    assert_eq!(entry["after"]["device"], true);
+    assert_eq!(entry["after"]["client"], "Kaeso CLI");
+}
+
+#[tokio::test]
+async fn a_denied_or_expired_device_sign_in_tells_the_device_and_gives_no_tokens() {
+    let (_s, app, owner) = setup().await;
+    let client = register(&app, "Kaeso CLI").await;
+
+    let started = device_start(&app, &client).await;
+    let device_code = started["device_code"].as_str().unwrap();
+    let found = device_request(&app, &owner.cookie, started["user_code"].as_str().unwrap())
+        .await
+        .expect_status(StatusCode::OK);
+    let denied = app
+        .post(
+            "/me/agent-requests/deny",
+            json!({ "request": found.body["request"] }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(denied.body["redirect_to"], Value::Null);
+    let told = device_poll(&app, &client, device_code).await;
+    assert_eq!(told.status, StatusCode::BAD_REQUEST);
+    assert_eq!(told.body["error"], "access_denied");
+    assert_eq!(
+        device_poll(&app, &client, device_code).await.body["error"],
+        "invalid_grant"
+    );
+
+    let late = device_start(&app, &client).await;
+    app.clock.advance(time::Duration::minutes(16));
+    let unknown = device_request(&app, &owner.cookie, late["user_code"].as_str().unwrap()).await;
+    assert_eq!(unknown.status, StatusCode::BAD_REQUEST);
+    assert_eq!(unknown.body["error"]["param"], "user_code");
+    assert_eq!(
+        unknown.body["error"]["message"],
+        "No sign-in is waiting for this code; check it or start the sign-in again."
+    );
+    let expired = device_poll(&app, &client, late["device_code"].as_str().unwrap()).await;
+    assert_eq!(expired.body["error"], "expired_token");
+}
+
+#[tokio::test]
+async fn device_codes_belong_to_their_client_and_guesses_are_limited() {
+    let (_s, app, owner) = setup().await;
+    let client = register(&app, "Kaeso CLI").await;
+    let other = register(&app, "Another CLI").await;
+    let started = device_start(&app, &client).await;
+    let device_code = started["device_code"].as_str().unwrap();
+
+    let stolen = device_poll(&app, &other, device_code).await;
+    assert_eq!(stolen.body["error"], "invalid_grant");
+    let stranger = oauth_post(
+        &app,
+        "/oauth/device_authorization",
+        form(&[("client_id", "agc_00000000000000000000000000")]),
+    )
+    .await;
+    assert_eq!(stranger.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(stranger.body["error"], "invalid_client");
+    let portal = oauth_post(
+        &app,
+        "/oauth/device_authorization",
+        form(&[("client_id", &client), ("scope", "everything")]),
+    )
+    .await;
+    assert_eq!(portal.body["error"], "invalid_scope");
+    let signed_out = app
+        .post(
+            "/me/agent-requests/device",
+            json!({ "user_code": "BCDF-GHJK" }),
+            None,
+        )
+        .await;
+    assert_eq!(signed_out.status, StatusCode::UNAUTHORIZED);
+
+    for _ in 0..10 {
+        let wrong = device_request(&app, &owner.cookie, "BBBB-BBBB").await;
+        assert_eq!(wrong.status, StatusCode::BAD_REQUEST);
+    }
+    let throttled =
+        device_request(&app, &owner.cookie, started["user_code"].as_str().unwrap()).await;
+    assert_eq!(throttled.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        throttled.body["error"]["message"],
+        "Too many codes tried; try again in 15 minutes."
+    );
+}

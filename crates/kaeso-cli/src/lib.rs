@@ -1,0 +1,84 @@
+#![forbid(unsafe_code)]
+
+pub mod address;
+pub mod api;
+pub mod browser;
+pub mod cli;
+pub mod commands;
+pub mod credentials;
+pub mod error;
+pub mod files;
+pub mod i18n;
+pub mod instances;
+pub mod oauth;
+pub mod output;
+pub mod paths;
+
+use std::process::ExitCode;
+
+use clap::error::ErrorKind;
+
+use crate::commands::Ctx;
+use crate::error::{Code, Failure, Outcome};
+use crate::output::{Out, Reply};
+
+async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
+    let dir = paths::config_dir()?;
+    let ctx = Ctx {
+        out,
+        store: instances::Store::at(dir.clone()),
+        vault: credentials::Vault::open(dir)?,
+        http: api::http()?,
+        chosen: matches
+            .get_one::<String>(cli::INSTANCE)
+            .filter(|chosen| !chosen.trim().is_empty())
+            .cloned(),
+    };
+    tokio::select! {
+        reply = commands::run(&ctx, matches) => reply,
+        _ = tokio::signal::ctrl_c() => Err(Failure::new(
+            Code::Cancelled,
+            i18n::tr!("Stopped.", "Abgebrochen.", "已停止。"),
+        )),
+    }
+}
+
+pub fn main() -> ExitCode {
+    let matches = match cli::build().try_get_matches() {
+        Ok(matches) => matches,
+        Err(e) if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => {
+            let _ = e.print();
+            return ExitCode::SUCCESS;
+        }
+        Err(e) if e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
+            let _ = e.print();
+            return ExitCode::from(Code::Usage.exit());
+        }
+        Err(e) => {
+            let json = std::env::args().any(|arg| arg == "--json");
+            Out::detect(json).fail(&cli::refused(&e));
+            return ExitCode::from(Code::Usage.exit());
+        }
+    };
+    let out = Out::detect(matches.get_flag(cli::JSON));
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(e) => {
+            out.fail(&Failure::failed(e.to_string()));
+            return ExitCode::from(Code::Failed.exit());
+        }
+    };
+    match runtime.block_on(run(out, &matches)) {
+        Ok(reply) => {
+            out.print(&reply);
+            ExitCode::SUCCESS
+        }
+        Err(failure) => {
+            out.fail(&failure);
+            ExitCode::from(failure.code.exit())
+        }
+    }
+}

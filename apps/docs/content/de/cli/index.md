@@ -1,0 +1,108 @@
+---
+title: Kaeso-CLI
+nav: Überblick
+description: Verwalten Sie alle Ihre Kaeso-Instanzen mit einem Befehl, kaeso, als Mensch am Terminal oder als Agent.
+order: 3
+---
+
+`kaeso` ist ein Befehl für alle Kaeso-Instanzen, die Sie nutzen. Sie fügen Ihre Instanzen einmal hinzu, melden sich bei jeder im Browser an und führen Befehle gegen jede davon aus. Er läuft unter macOS, Linux und Windows.
+
+```bash
+kaeso login kaeso.example.com
+kaeso project list
+```
+
+## Bevor Sie beginnen
+
+- Die Adresse einer Kaeso-Instanz, etwa `kaeso.example.com`, und ein Konto dort.
+- [rustup](https://rustup.rs), um den Befehl aus Kaesos Repository zu bauen.
+
+## Den Befehl installieren
+
+Holen Sie den Code dieser Version und installieren Sie `kaeso` in Cargos `bin`-Ordner:
+
+```bash
+git clone --depth 1 --branch v{{version}} \
+  https://github.com/logicplanes/kaeso.git
+cargo install --locked --path kaeso/crates/kaeso-cli
+```
+
+`kaeso --version` gibt danach `kaeso {{version}}` aus.
+
+## Bei einer Instanz anmelden
+
+1. Führen Sie `kaeso login` mit der Adresse der Instanz aus:
+
+   ```bash
+   kaeso login kaeso.example.com
+   ```
+
+2. Ihr Browser öffnet die Zustimmungsseite der Instanz. Melden Sie sich dort an, wenn die Konsole danach fragt.
+3. Wählen Sie, was der Befehl tun darf, und wählen Sie **Autorisieren**.
+4. Das Terminal gibt `Bei Example (kaeso.example.com) als … angemeldet` aus.
+
+Der Befehl prüft, ob Kaeso unter der Adresse antwortet, fügt die Instanz Ihrer Liste hinzu und macht sie zur aktuellen. Die Anmeldung legt er im Anmeldedatenspeicher Ihres Betriebssystems ab ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
+
+Die Anmeldung ist ein Agent Ihres Kontos mit dem Namen Kaeso CLI. Er kann nie mehr als Sie, und Sie widerrufen ihn in der Konsole unter **Konto** › **Agenten** ([Agenten](../api/mcp.md)).
+
+### Ohne Browser anmelden
+
+Auf einem Server, in einem Container oder über SSH melden Sie sich stattdessen mit einem Code an:
+
+```bash
+kaeso login kaeso.example.com --device
+```
+
+Der Befehl gibt einen Code wie `BCDF-GHJK` und die Adresse `https://kaeso.example.com/device` aus. Öffnen Sie die Adresse auf einem beliebigen Gerät, melden Sie sich an, geben Sie den Code ein und autorisieren Sie. Der Code gilt 15 Minuten.
+
+> [!WARNING]
+> Geben Sie einen Code nur ein, wenn Sie die Anmeldung selbst gestartet haben. Ein Code, den Ihnen jemand anderes gibt, meldet dessen Rechner bei Ihrem Konto an.
+
+## Mehrere Instanzen nutzen
+
+Fügen Sie weitere Instanzen hinzu, wechseln Sie dann zwischen ihnen oder nennen Sie eine für einen einzelnen Befehl:
+
+```bash
+kaeso instance add staging.kaeso.example.com --name Staging
+kaeso instance list
+kaeso instance use Staging
+kaeso whoami --instance kaeso.example.com
+```
+
+`kaeso instance list` markiert die aktuelle Instanz mit `*`. `--instance` und `KAESO_INSTANCE` nehmen den Namen, die Adresse oder die ID einer Instanz und gelten für jeden Befehl.
+
+## Befehle ausführen
+
+Befehle für die Ressourcen einer Instanz lesen sich überall gleich: eine Ressource, dann was damit geschieht.
+
+```bash
+kaeso org list
+kaeso project list --org Northwind
+```
+
+`--org` nimmt den Namen oder die ID einer Organisation. Sie lassen es weg, wenn Sie einer einzigen Organisation angehören.
+
+## In Skripten und Agenten nutzen
+
+Hängen Sie `--json` an einen beliebigen Befehl. Das Ergebnis ist dann ein JSON-Dokument auf der Standardausgabe, und der Befehl stellt nie eine Frage:
+
+```bash
+kaeso project list --json
+```
+
+Ein fehlgeschlagener Befehl gibt seinen Fehler als JSON auf der Standardfehlerausgabe aus. Sein Exit-Code sagt, was schiefging, etwa `4`, wenn eine Anmeldung nötig ist ([Exit-Codes](reference.md#exit-codes)).
+
+In der CI geben Sie dem Befehl ein Zugriffstoken in `KAESO_TOKEN` und die Instanz in `KAESO_INSTANCE`. Er nutzt dann weder den Anmeldedatenspeicher noch einen Browser.
+
+## Befehle in Ihrer Shell vervollständigen
+
+`kaeso completions` gibt das Vervollständigungsskript für `bash`, `zsh`, `fish`, `powershell` oder `elvish` aus. Für zsh schreiben Sie es in einen Ordner Ihres `fpath`:
+
+```bash
+kaeso completions zsh > ~/.zfunc/_kaeso
+```
+
+## Nächste Schritte
+
+- [Befehle](reference.md): Schlagen Sie jeden Befehl, jede Option, Umgebungsvariable und jeden Exit-Code nach.
+- [Instanzliste und Anmeldungen](instance-list.md): Sehen Sie, wo die Liste und Ihre Anmeldungen liegen, und das Dateiformat der Liste.

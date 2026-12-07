@@ -202,6 +202,7 @@ pub struct Request {
     pub code_challenge: String,
     pub expires_at: OffsetDateTime,
     pub resource: Option<String>,
+    pub device: bool,
 }
 
 pub async fn pending_request(
@@ -211,8 +212,11 @@ pub async fn pending_request(
 ) -> Result<Option<Request>, StoreError> {
     Ok(sqlx::query_as!(
         Request,
-        "SELECT r.id, r.client_id, c.name AS client_name, c.software_id, r.redirect_uri, r.state, \
-         r.code_challenge, r.expires_at, r.resource FROM agent_requests r JOIN agent_clients c ON c.id = r.client_id \
+        "SELECT r.id, r.client_id, c.name AS client_name, c.software_id, \
+         COALESCE(r.redirect_uri, '') AS \"redirect_uri!\", r.state, \
+         COALESCE(r.code_challenge, '') AS \"code_challenge!\", r.expires_at, r.resource, \
+         r.device_hash IS NOT NULL AS \"device!\" \
+         FROM agent_requests r JOIN agent_clients c ON c.id = r.client_id \
          WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > $2",
         token_hash,
         now
@@ -234,6 +238,143 @@ pub async fn use_request(
     .execute(db)
     .await?;
     Ok(done.rows_affected() == 1)
+}
+
+#[derive(Clone, Debug)]
+pub struct NewDeviceRequest<'a> {
+    pub id: Uuid,
+    pub token_hash: &'a [u8],
+    pub device_hash: &'a [u8],
+    pub user_code_hash: &'a [u8],
+    pub client_id: Uuid,
+    pub requested_from: &'a [u8],
+    pub now: OffsetDateTime,
+    pub expires_at: OffsetDateTime,
+}
+
+pub async fn insert_device_request(
+    db: impl PgExecutor<'_>,
+    r: &NewDeviceRequest<'_>,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "INSERT INTO agent_requests (id, token_hash, device_hash, user_code_hash, client_id, created_at, expires_at, requested_from) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)",
+        r.id,
+        r.token_hash,
+        r.device_hash,
+        r.user_code_hash,
+        r.client_id,
+        r.now,
+        r.expires_at,
+        r.requested_from,
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+// The console's consent page knows a request by its token, and a device request's token is known
+// to nobody until its user types the code, so typing it gives the request a new one.
+pub async fn claim_device_request(
+    db: impl PgExecutor<'_>,
+    user_code_hash: &[u8],
+    token_hash: &[u8],
+    now: OffsetDateTime,
+) -> Result<bool, StoreError> {
+    let done = sqlx::query!(
+        "UPDATE agent_requests SET token_hash = $2 \
+         WHERE user_code_hash = $1 AND used_at IS NULL AND expires_at > $3",
+        user_code_hash,
+        token_hash,
+        now
+    )
+    .execute(db)
+    .await?;
+    Ok(done.rows_affected() == 1)
+}
+
+pub async fn approve_device_request(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    agent: Uuid,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE agent_requests SET agent_id = $2 WHERE id = $1",
+        id,
+        agent
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+pub async fn deny_device_request(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+    now: OffsetDateTime,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE agent_requests SET denied_at = $2 WHERE id = $1",
+        id,
+        now
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DevicePoll {
+    Unknown,
+    Expired,
+    TooFast,
+    Pending,
+    Denied,
+    Approved { agent: Uuid },
+}
+
+// One statement locks the request, so of two polls racing for an approved sign-in only one
+// gets its agent; a decided request is deleted, which makes its device code good once.
+pub async fn poll_device_request(
+    db: &mut sqlx::PgConnection,
+    device_hash: &[u8],
+    client: Uuid,
+    now: OffsetDateTime,
+    interval: time::Duration,
+) -> Result<DevicePoll, StoreError> {
+    let found = sqlx::query!(
+        "SELECT id, agent_id, denied_at, expires_at, polled_at FROM agent_requests \
+         WHERE device_hash = $1 AND client_id = $2 FOR UPDATE",
+        device_hash,
+        client
+    )
+    .fetch_optional(&mut *db)
+    .await?;
+    let Some(found) = found else {
+        return Ok(DevicePoll::Unknown);
+    };
+    let decided = found.denied_at.is_some() || found.agent_id.is_some();
+    if decided || found.expires_at <= now {
+        sqlx::query!("DELETE FROM agent_requests WHERE id = $1", found.id)
+            .execute(&mut *db)
+            .await?;
+        return Ok(match found.agent_id {
+            _ if found.denied_at.is_some() => DevicePoll::Denied,
+            Some(agent) if found.expires_at > now => DevicePoll::Approved { agent },
+            _ => DevicePoll::Expired,
+        });
+    }
+    sqlx::query!(
+        "UPDATE agent_requests SET polled_at = $2 WHERE id = $1",
+        found.id,
+        now
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(match found.polled_at {
+        Some(last) if now - last < interval => DevicePoll::TooFast,
+        _ => DevicePoll::Pending,
+    })
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

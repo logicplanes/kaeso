@@ -1182,5 +1182,7 @@
   "errors.feedback.refused": "{host} 拒绝了此反馈，请稍后重试。",
   "errors.feedback.proof": "工作量证明未能及时完成，请重试。",
   "errors.feedback.perUser": "您在过去一小时内发送了较多反馈，请 {wait}后重试。",
-  "errors.feedback.perInstance": "此实例今天发送了较多反馈，请 {wait}后重试。"
+  "errors.feedback.perInstance": "此实例今天发送了较多反馈，请 {wait}后重试。",
+  "errors.deviceCodeUnknown": "没有与此验证码对应的待处理登录；请检查验证码或重新开始登录。",
+  "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。"
 }

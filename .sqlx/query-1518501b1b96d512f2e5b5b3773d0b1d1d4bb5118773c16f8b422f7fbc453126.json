@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT r.id, r.client_id, c.name AS client_name, c.software_id, r.redirect_uri, r.state, r.code_challenge, r.expires_at, r.resource FROM agent_requests r JOIN agent_clients c ON c.id = r.client_id WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > $2",
+  "query": "SELECT r.id, r.client_id, c.name AS client_name, c.software_id, COALESCE(r.redirect_uri, '') AS \"redirect_uri!\", r.state, COALESCE(r.code_challenge, '') AS \"code_challenge!\", r.expires_at, r.resource, r.device_hash IS NOT NULL AS \"device!\" FROM agent_requests r JOIN agent_clients c ON c.id = r.client_id WHERE r.token_hash = $1 AND r.used_at IS NULL AND r.expires_at > $2",
   "describe": {
     "columns": [
       {
@@ -49,14 +49,9 @@
       },
       {
         "ordinal": 4,
-        "name": "redirect_uri",
+        "name": "redirect_uri!",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "agent_requests",
-            "name": "redirect_uri"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 5,
@@ -71,14 +66,9 @@
       },
       {
         "ordinal": 6,
-        "name": "code_challenge",
+        "name": "code_challenge!",
         "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "agent_requests",
-            "name": "code_challenge"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 7,
@@ -101,6 +91,12 @@
             "name": "resource"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "device!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -114,12 +110,13 @@
       false,
       false,
       true,
+      null,
+      true,
+      null,
       false,
       true,
-      false,
-      false,
-      true
+      null
     ]
   },
-  "hash": "d04a2e06ad88f06ef587689be7bc65ed1eebc19f4897fe9ce9acb0a15932be0d"
+  "hash": "1518501b1b96d512f2e5b5b3773d0b1d1d4bb5118773c16f8b422f7fbc453126"
 }

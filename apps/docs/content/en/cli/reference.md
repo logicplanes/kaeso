@@ -1,0 +1,182 @@
+---
+title: Commands
+description: Every kaeso command with its options, the environment variables, the JSON output and the exit codes.
+order: 1
+---
+
+`kaeso` takes a command and its options: `kaeso <command> [options]`. `kaeso --help` and `kaeso <command> --help` print the same reference in your terminal.
+
+```bash
+kaeso instance list --json
+```
+
+## On every command
+
+#### `--instance`, `-i`
+
+Text · default: the current instance
+
+The instance the command runs against: its name, its address, or its id. A name is matched without regard to case.
+
+#### `--json`
+
+Flag
+
+Prints the result as JSON on standard output and never asks a question ([JSON output](#json-output)).
+
+#### `--help`, `-h`
+
+Flag
+
+Prints the command's help. `kaeso --version` prints the version.
+
+## Instances
+
+#### `kaeso instance add <address>`
+
+Options: `--name`, `--no-use`
+
+Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP. `--name` sets the name, by default one from the address. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
+
+#### `kaeso instance list`
+
+Alias: `ls`
+
+Lists your instances with their address, whether you are signed in, and when you last used each. `*` marks the current one.
+
+#### `kaeso instance use <instance>`
+
+Alias: `switch`
+
+Makes an instance the current one.
+
+#### `kaeso instance rename <instance> <name>`
+
+Gives an instance another name, of at most 100 characters.
+
+#### `kaeso instance remove <instance>`
+
+Alias: `rm` · option: `--yes`, `-y`
+
+Signs out of an instance and takes it off your list. On a terminal the command asks first; `--yes` skips the question. Without a terminal, or with `--json`, it never asks.
+
+#### `kaeso instance current`
+
+Alias: `show`
+
+Shows the instance commands run against.
+
+## Sign-in
+
+#### `kaeso login [instance]`
+
+Alias: `sign-in` · options: `--device`, `--no-browser`
+
+Signs in through your browser. The instance is one from your list or the address of a new one, which the command adds; by default the current one. `--no-browser` prints the sign-in address instead of opening it. `--device` shows a code to enter at the instance's `/device` page on any device.
+
+#### `kaeso logout`
+
+Alias: `sign-out`
+
+Ends the sign-in at the instance and removes it from this machine.
+
+#### `kaeso whoami`
+
+Shows who is signed in to the instance, where the sign-in is kept, and your organizations.
+
+## Resources
+
+#### `kaeso org list`
+
+Alias: `ls`
+
+Lists the organizations the sign-in sees, with your role in each.
+
+#### `kaeso project list`
+
+Alias: `ls` · options: `--org`, `--archived`, `--limit`
+
+Lists an organization's projects. `--org` takes the organization's name or id and is needed only when you belong to several. `--archived` includes archived projects, and `--limit` stops after that many.
+
+## Shell
+
+#### `kaeso completions <shell>`
+
+Shells: `bash`, `elvish`, `fish`, `powershell`, `zsh`
+
+Prints the completion script for the shell.
+
+## Environment variables
+
+#### `KAESO_INSTANCE`
+
+Text
+
+The instance to use, as `--instance`. The option wins when both are set.
+
+#### `KAESO_TOKEN`
+
+Text
+
+An access token to use instead of the stored sign-in. The command never renews or stores it.
+
+#### `KAESO_CREDENTIAL_STORE`
+
+`auto`, `keyring` or `file` · default: `auto`
+
+Where sign-ins are kept ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
+
+#### `KAESO_CONFIG_DIR`
+
+Path
+
+The folder that holds the instance list, instead of [your system's folder](instance-list.md#where-the-list-is).
+
+#### `KAESO_LANG`
+
+`en`, `de` or `zh` · default: your system's language
+
+The language of help, messages and errors. JSON keys and error codes are the same in every language.
+
+#### `NO_COLOR`
+
+Any value
+
+Turns colors off. The command uses colors only on a terminal.
+
+## JSON output
+
+With `--json`, a command that succeeds prints one JSON document on standard output. Lists are objects with a named array, such as `instances`, `organizations` or `projects`, so fields can be added later.
+
+A command that fails prints nothing on standard output and this object on standard error:
+
+```json
+{
+  "error": {
+    "code": "sign_in_needed",
+    "exit_code": 4,
+    "message": "You aren't signed in to Example.",
+    "hint": "Sign in with `kaeso login --instance \"Example\"`.",
+    "request_id": null
+  }
+}
+```
+
+`request_id` is the instance's request id when the instance refused the request. While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`.
+
+## Exit codes
+
+| Code | `code` in JSON | Meaning |
+| --- | --- | --- |
+| 0 | | Done |
+| 1 | `failed` | Failed for another reason |
+| 2 | `usage` | Wrong command, option or value |
+| 3 | `no_instance` | No instance is chosen, or the named one isn't in your list |
+| 4 | `sign_in_needed` | Not signed in, or the sign-in has ended |
+| 5 | `permission_denied` | The sign-in may not do this |
+| 6 | `not_found` | The resource doesn't exist |
+| 7 | `conflict` | The change conflicts with the resource's state |
+| 8 | `rate_limited` | Too many requests |
+| 9 | `unreachable` | The instance doesn't answer, or isn't Kaeso |
+| 10 | `instance_error` | The instance failed |
+| 11 | `cancelled` | You declined a question or denied the sign-in |

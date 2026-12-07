@@ -147,12 +147,12 @@ function PortalConsent({ token, account, request, portal }: { token: string; acc
   const connect = () =>
     submit(async () => {
       const result = data(await api.POST("/platform/v1/me/agent-requests/approve-portal", { body: { request: token } }));
-      leave(result.redirect_to);
+      if (result.redirect_to) leave(result.redirect_to);
     });
   const deny = () =>
     submit(async () => {
       const result = data(await api.POST("/platform/v1/me/agent-requests/deny", { body: { request: token } }));
-      leave(result.redirect_to);
+      if (result.redirect_to) leave(result.redirect_to);
     });
   if (leaving) return <Leaving host={request.redirect_host} />;
   const toolCount = portal.servers.reduce((n, s) => n + s.tools.length, 0);
@@ -249,11 +249,14 @@ function ConsentForm({
   const [draft, setDraft] = useState<AgentDraft>(() => presetDraft(cat, grantable, DEFAULT_PRESET));
   const [confirming, setConfirming] = useState<string[] | null>(null);
   const [leaving, setLeaving] = useState(false);
+  const [decided, setDecided] = useState<"authorized" | "denied" | null>(null);
   const { busy, error, submit } = useSubmit();
 
-  const leave = (to: string) => {
-    setLeaving(true);
+  // A device learns of the decision by itself, so there is nowhere to send the browser.
+  const leave = (to: string | null | undefined, decision: "authorized" | "denied") => {
     forget(token);
+    if (!to) return setDecided(decision);
+    setLeaving(true);
     window.location.assign(to);
   };
   const authorize = () =>
@@ -265,12 +268,12 @@ function ConsentForm({
           }),
         ),
       );
-      leave(result.redirect_to);
+      leave(result.redirect_to, "authorized");
     });
   const deny = () =>
     submit(async () => {
       const result = data(await api.POST("/platform/v1/me/agent-requests/deny", { body: { request: token } }));
-      leave(result.redirect_to);
+      leave(result.redirect_to, "denied");
     });
   const askFirst = () => {
     const sensitive = gainedSensitive(cat, null, draft);
@@ -280,16 +283,41 @@ function ConsentForm({
 
   if (leaving) return <Leaving host={request.redirect_host} />;
   const shownName = name.trim() || request.client;
+  if (decided) {
+    return (
+      <PublicPage
+        title={decided === "authorized" ? t("public.deviceConnected", "{name} is connected", { name: shownName }) : t("public.deviceDenied", "Sign-in denied")}
+        description={
+          decided === "authorized"
+            ? t("public.deviceConnectedHint", "Go back to the device or terminal that showed the code; you can close this tab.")
+            : t("public.deviceDeniedHint", "{name} got no access; you can close this tab.", { name: shownName })
+        }
+      >
+        <Button size="xl" fullWidth href="/">
+          {t("public.openKaeso", "Open Kaeso")}
+        </Button>
+      </PublicPage>
+    );
+  }
   return (
     <PublicPage
       title={t("public.connectAgentTitle", "Connect {name}", { name: shownName })}
       description={t("public.connectAgentLead", "It acts for you in Kaeso, only with the rights you give it.")}
       footer={
         <Text variant="small" tone="tertiary">
-          {t("public.agentSignedInAs", "Signed in as {account} · returns to {host}", { account, host: request.redirect_host })}
+          {request.device
+            ? t("public.deviceSignedInAs", "Signed in as {account}", { account })
+            : t("public.agentSignedInAs", "Signed in as {account} · returns to {host}", { account, host: request.redirect_host })}
         </Text>
       }
     >
+      {request.device && (
+        <div className="mb-16">
+          <Banner tone="warning" title={t("public.deviceWarningTitle", "Continue only if you started this sign-in")}>
+            {t("public.deviceWarning", "A code someone sent you would give their device this access to your account.")}
+          </Banner>
+        </div>
+      )}
       <PresetPicker cat={cat} grantable={grantable} value={draft} onChange={setDraft} />
       <GrantSummary
         aria-label={t("public.agentCan", "What it can do")}
