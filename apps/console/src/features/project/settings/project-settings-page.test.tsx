@@ -47,13 +47,14 @@ describe("project settings", () => {
     expect(picture()?.style.backgroundColor).toBe(head?.style.backgroundColor);
   });
 
-  it("starts its column on the page's edge, under the title, rather than centring it away from the title", async () => {
+  it("centres its title and its settings in one column beside the sidebar, the way every settings page does", async () => {
     setUp();
     await renderApp(projectPath("settings"));
 
-    const column = (await screen.findByRole("textbox", { name: "Project name" })).closest(".max-w-720");
-    expect(column).toBeInTheDocument();
-    expect(column?.className).not.toMatch(/mx-auto/);
+    const column = (await screen.findByRole("textbox", { name: "Project name" })).closest("[data-frame-body] > div");
+    expect(column).toHaveClass("w-full", "px-gutter", "lg:mx-auto", "lg:max-w-settings");
+    expect(column).toContainElement(within(screen.getByRole("main")).getByRole("heading", { level: 1, name: "Settings" }));
+    expect(document.title).toBe("Settings · Checkout assistant · Kaeso");
   });
 
   it("renames the project with the trimmed name on Enter", async () => {
