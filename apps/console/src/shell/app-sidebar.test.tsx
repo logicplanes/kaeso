@@ -317,9 +317,9 @@ describe("the account switcher", () => {
     expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
   });
 
-  it("switches to another instance from the Kaeso app for Mac, and only there", async () => {
+  it.each(["macos", "windows", "linux"] as const)("switches to another instance from the Kaeso app on %s, and only there", async (platform) => {
     const posted: Record<string, unknown>[] = [];
-    Object.defineProperty(window, "kaesoShell", { configurable: true, value: { platform: "macos", post: (m: Record<string, unknown>) => posted.push(m) } });
+    Object.defineProperty(window, "kaesoShell", { configurable: true, value: { platform, post: (m: Record<string, unknown>) => posted.push(m) } });
     try {
       signedIn();
       const { user } = await renderApp(`/orgs/${ORG}/projects`);

@@ -13,6 +13,7 @@ order: 8
 | `apps/docs` | 本文档 | Markdown、TypeScript |
 | `apps/showcase` | UI 库的展示站点 ui.kaeso.app | Astro、React |
 | `apps/desktop` | Mac 版 Kaeso 应用，在原生窗口中显示控制台 | Swift、AppKit、SwiftUI |
+| `apps/desktop-windows-linux` | Windows 和 Linux 版 Kaeso 应用，在原生窗口中显示控制台 | Rust、Tauri、React |
 | `apps/mcp-views` | Kaeso 的 MCP 服务器在支持 MCP Apps 的客户端中显示的交互视图，内置于网关 | TypeScript、React |
 | `packages/ui`、`packages/tokens` | 组件库和设计令牌，所有界面都由它们构建 | TypeScript、React |
 | `e2e/` | 用官方 Python SDK 测试 KPP、网关、其 MCP 门户、全新实例和 Helm chart | Python |

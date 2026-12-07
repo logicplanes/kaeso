@@ -52,3 +52,4 @@ order: 2
 - [账户和语言](account.md)：保护账户安全，并选择主题和语言。
 - [实例管理](instance-administration.md)：管理实例的用户、组织、设置和更新。
 - [Mac 版 Kaeso 应用](desktop-app.md)：在独立的 Mac 窗口中使用控制台，并在多个实例之间切换。
+- [Windows 和 Linux 版 Kaeso 应用](desktop-app-windows-linux.md)：在 Windows 或 Linux 的独立窗口中使用控制台，并在多个实例之间切换。
