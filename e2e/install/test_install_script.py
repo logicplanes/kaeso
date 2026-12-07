@@ -404,13 +404,13 @@ def test_the_setup_link_opens_in_the_browser_on_this_computer(setting, opened, t
         assert "It's open in your browser." in out
 
 
-NOT_FOUND = 'echo \'OCI runtime exec failed: exec failed: unable to start container process: exec: "kaeso-gateway": executable file not found in $PATH: unknown\' >&2; return 126'
+NOT_FOUND = 'echo \'OCI runtime exec failed: exec failed: unable to start container process: exec: "kaeso-instance": executable file not found in $PATH: unknown\' >&2; return 126'
 LINK = 'echo "https://kaeso.example.com/setup#token=stp_1"; echo; echo "The link works once, for 24 hours."'
 SETUP_ANSWERS = {
-    "link": ({"kaeso-gateway": LINK}, ["kaeso-gateway"]),
-    "set up": ({"kaeso-gateway": 'echo "Kaeso is already set up: a user exists. Sign in instead."'}, ["kaeso-gateway"]),
-    "failed": ({"kaeso-gateway": 'echo "Error: cannot connect to PostgreSQL" >&2; return 1'}, ["kaeso-gateway"]),
-    "older release": ({"kaeso-gateway": NOT_FOUND, "kaeso": LINK}, ["kaeso-gateway", "kaeso"]),
+    "link": ({"kaeso-instance": LINK}, ["kaeso-instance"]),
+    "set up": ({"kaeso-instance": 'echo "Kaeso is already set up: a user exists. Sign in instead."'}, ["kaeso-instance"]),
+    "failed": ({"kaeso-instance": 'echo "Error: cannot connect to PostgreSQL" >&2; return 1'}, ["kaeso-instance"]),
+    "older release": ({"kaeso-instance": NOT_FOUND, "kaeso": LINK}, ["kaeso-instance", "kaeso"]),
 }
 
 
@@ -431,7 +431,7 @@ def test_the_setup_link_comes_from_the_running_gateway_under_either_name_and_a_f
         assert "Kaeso is running at https://kaeso.example.com. Sign in there." in result.stdout
     else:
         assert "Error: cannot connect to PostgreSQL" in result.stderr
-        assert f"couldn't print the setup link. Print it in {tmp_path} with: docker compose exec gateway kaeso-gateway setup-link" in result.stdout
+        assert f"couldn't print the setup link. Print it in {tmp_path} with: docker compose exec gateway kaeso-instance setup-link" in result.stdout
         assert "Sign in there" not in result.stdout
 
 
@@ -870,8 +870,8 @@ case "$*" in
     fi
     echo "The configuration is valid." ;;
   "compose up "*) sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
-  "compose exec -T gateway kaeso-gateway setup-link") exit 1 ;;
-  "compose exec -T gateway kaeso-gateway --version") echo "kaeso-gateway 40.7.0" ;;
+  "compose exec -T gateway kaeso-instance setup-link") exit 1 ;;
+  "compose exec -T gateway kaeso-instance --version") echo "kaeso-instance 40.7.0" ;;
   *) echo "unexpected: docker $*" >&2; exit 99 ;;
 esac''',
     )
@@ -969,9 +969,9 @@ def test_no_setup_link_keeps_the_link_out_of_the_installers_output(left_out, tmp
     calls = (state / "calls").read_text()
     if left_out:
         assert "setup-link" not in calls, "the gateway never printed a link the boot log could keep"
-        assert f"Kaeso is running at http://localhost. If it has no users yet, print the one-time setup link in {install.resolve()} with: docker compose exec gateway kaeso-gateway setup-link" in result.stdout
+        assert f"Kaeso is running at http://localhost. If it has no users yet, print the one-time setup link in {install.resolve()} with: docker compose exec gateway kaeso-instance setup-link" in result.stdout
     else:
-        assert "compose exec -T gateway kaeso-gateway setup-link" in calls
+        assert "compose exec -T gateway kaeso-instance setup-link" in calls
 
 
 @pytest.mark.parametrize(("status", "binary"), [(0, "kaeso-gateway"), (126, "kaeso"), (127, "kaeso"), (1, "kaeso-gateway")], ids=["new", "old-126", "old-127", "down"])
@@ -980,7 +980,7 @@ def test_the_setup_command_the_installer_names_is_the_one_the_image_has(status, 
     fake = f'docker() {{ echo "$*" >>"{tmp_path}/calls"; return {status}; }}'
     result = run_part(f'{fake}\nhere="{tmp_path}"; say_setup_command', tmp_path)
     assert result.returncode == 0, result.stderr
-    assert (tmp_path / "calls").read_text() == "compose exec -T gateway kaeso-gateway --version\n", "asks for the version, never for a link"
+    assert (tmp_path / "calls").read_text() == "compose exec -T gateway kaeso-instance --version\n", "asks for the version, never for a link"
     assert result.stdout.strip().endswith(f"docker compose exec gateway {binary} setup-link")
 
 

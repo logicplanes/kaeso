@@ -9,7 +9,7 @@ use rustls::crypto::SupportedKxGroup;
 use rustls::crypto::aws_lc_rs::{self, kx_group};
 use rustls::pki_types::PrivateKeyDer;
 
-const GATEWAY: &str = env!("CARGO_BIN_EXE_kaeso-gateway");
+const GATEWAY: &str = env!("CARGO_BIN_EXE_kaeso-instance");
 
 // A server that speaks TLS with only `groups`; returns its port and its certificate's PEM file.
 async fn server(groups: &[&'static dyn SupportedKxGroup], name: &str) -> (u16, std::path::PathBuf) {

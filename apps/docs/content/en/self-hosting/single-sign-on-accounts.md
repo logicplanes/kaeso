@@ -62,7 +62,7 @@ Choosing it needs an instance admin's recent sign-in with a password or a sign-i
 When no instance admin can sign in that way, an operator chooses the organization on the server instead, by its id. The same rules and the same audit entry apply, and `none` chooses none:
 
 ```bash
-docker compose exec gateway kaeso-gateway instance admin-sso org_…
+docker compose exec gateway kaeso-instance sso instance-admins org_…
 ```
 
 ## Next steps

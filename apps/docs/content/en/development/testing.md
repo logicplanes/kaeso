@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
+cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 ```
 
 Then run these for the parts you changed:
@@ -117,7 +117,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | Licenses, advisories, bans and sources of every dependency (`deny.toml`) |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP's stricter policy: no runtime or HTTP crates in the library |
 | `cargo sqlx prepare --workspace --check` | The offline query data in `.sqlx/` matches the queries |
-| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` is current |
+| `cargo run -q -p kaeso-instance -- openapi \| diff - openapi.json` | `openapi.json` is current |
 
 The coverage commands are aliases in `.cargo/config.toml`, which also holds their thresholds and the files they leave out. Tests that need the databases fail, rather than skip, when the databases aren't there.
 

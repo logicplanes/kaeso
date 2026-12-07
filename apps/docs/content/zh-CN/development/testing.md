@@ -32,7 +32,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
+cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 ```
 
 然后针对改动的部分运行：
@@ -117,7 +117,7 @@ cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 | `cargo deny check` | 每个依赖的许可证、安全公告、禁用项和来源（`deny.toml`） |
 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` | KPP 更严格的政策：库中不允许运行时或 HTTP crate |
 | `cargo sqlx prepare --workspace --check` | `.sqlx/` 中的离线查询数据与查询一致 |
-| `cargo run -q -p kaeso-gateway -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
+| `cargo run -q -p kaeso-instance -- openapi \| diff - openapi.json` | `openapi.json` 是最新的 |
 
 覆盖率命令是 `.cargo/config.toml` 中的别名，该文件也包含它们的阈值和排除的文件。需要数据库的测试在数据库不可用时会失败，而不是跳过。
 

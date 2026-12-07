@@ -133,7 +133,7 @@ def install(tmp_path_factory):
         printed = run("exec", "-T", "gateway", "kaeso-gateway", "setup-link", capture_output=True).stdout
         token = SETUP_LINK.search(printed).group(1)
         logs = run("logs", "gateway", capture_output=True).stdout
-        assert "kaeso-gateway setup-link" in logs, "the gateway's log points to the setup link command"
+        assert "kaeso-instance setup-link" in logs, "the gateway's log points to the setup link command"
         assert token not in logs, "the setup token reached the gateway's log"
         assert "usage spool folder can't be written" not in logs, "the gateway can write its usage spool"
         yield Install(url, token, env, run, health, work, console)

@@ -14,7 +14,7 @@ Kaeso, the open-source, self-hosted AI gateway ([kaeso.app](https://kaeso.app)):
 
 | Path            | Holds                                                                                                                                                                             | Agent file                                           |
 | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `crates/`       | The gateway (`kaeso-gateway`, `kaeso-server`, `kaeso-core`, …), the updater (`kaeso-update`, `kaeso-updater`), KPP (`kaeso-kpp`, `kaeso-codecs`), `xtask`                         | [`crates/AGENTS.md`](crates/AGENTS.md)               |
+| `crates/`       | The gateway (`kaeso-instance`, `kaeso-server`, `kaeso-core`, …), the updater (`kaeso-update`, `kaeso-updater`), KPP (`kaeso-kpp`, `kaeso-codecs`), `xtask`                        | [`crates/AGENTS.md`](crates/AGENTS.md)               |
 | `apps/console`  | The web console                                                                                                                                                                   | [`apps/console/AGENTS.md`](apps/console/AGENTS.md)   |
 | `apps/desktop`  | The Kaeso app for Mac, a native window around the console (Swift, AppKit, SwiftUI, XcodeGen)                                                                                      | [`apps/desktop/AGENTS.md`](apps/desktop/AGENTS.md)   |
 | `apps/docs`     | The documentation site and its pages in `apps/docs/content`                                                                                                                       | [`apps/docs/AGENTS.md`](apps/docs/AGENTS.md)         |
@@ -67,7 +67,7 @@ cargo test -p xtask -p kpp-conformance
 cargo deny check
 cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check
 cargo sqlx prepare --workspace --check
-cargo run -q -p kaeso-gateway -- openapi | diff - openapi.json
+cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 ```
 
 Then, for the parts you changed:

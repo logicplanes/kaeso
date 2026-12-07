@@ -30,7 +30,7 @@ Adds a prompt library, datasets and evals, hybrid post-quantum TLS and ML-DSA-87
 
 ### Security
 
-- Every TLS connection Kaeso opens prefers hybrid post-quantum key exchange (`X25519MLKEM768`), with classical groups as fallback. The Compose front door also accepts clients that offer only P-384, and the AWS template's load balancer uses the `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09` policy. `kaeso-gateway tls check` shows what an address settles on, and `kaeso_tls_key_exchanges_total` counts the groups used. [#1675](https://github.com/logicplanes/kaeso/pull/1675)
+- Every TLS connection Kaeso opens prefers hybrid post-quantum key exchange (`X25519MLKEM768`), with classical groups as fallback. The Compose front door also accepts clients that offer only P-384, and the AWS template's load balancer uses the `ELBSecurityPolicy-TLS13-1-2-PQ-2025-09` policy. `kaeso-instance tls check` shows what an address settles on, and `kaeso_tls_key_exchanges_total` counts the groups used. [#1675](https://github.com/logicplanes/kaeso/pull/1675)
 - The KPMR catalogue and release manifests can carry ML-DSA-87 signatures beside Ed25519. An install that trusts an ML-DSA-87 key requires its signature, while an install that trusts only the Ed25519 key reads the catalogue as before. `KAESO_KPMR_PUBLIC_KEYS` accepts keys that name their algorithm, and the built-in release key list is empty for now, so the updater's checks are unchanged. [#1683](https://github.com/logicplanes/kaeso/pull/1683)
 
 **Contributors:** @dvnold

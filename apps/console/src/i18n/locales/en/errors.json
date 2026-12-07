@@ -1020,7 +1020,7 @@
   "errors.sessionsByValues": "Use `session`, `prompt` or `agent`.",
   "errors.sessionsSortValues": "Use `recent`, `started` or `cost`.",
   "errors.setUpSsoFirst": "Set up an SSO connection before requiring SSO.",
-  "errors.setupLinkInvalid": "The setup link is invalid or expired; run `kaeso-gateway setup-link` for a new one.",
+  "errors.setupLinkInvalid": "The setup link is invalid or expired; run `kaeso-instance setup-link` for a new one.",
   "errors.setupPasswordOff": "Password sign-in is turned off on this install; leave `password` out.",
   "errors.share.costs": "Showing costs needs the right to see them.",
   "errors.share.days": "`days` must be 1 to 400.",
