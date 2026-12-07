@@ -1419,7 +1419,15 @@ jobs:
       - if: steps.secrets.outputs.ready == 'true'
         uses: ./.github/actions/node
         with:
-          libraries: true
+          libraries: ${{ runner.os != 'Windows' }}
+      # The UI library's full build also writes its agent reference through a POSIX-only path, which the app does not use.
+      - name: The libraries the page is built from
+        if: steps.secrets.outputs.ready == 'true' && runner.os == 'Windows'
+        run: |
+          pnpm --filter @logicplanes/kaeso-tokens build
+          pnpm --filter @logicplanes/kaeso-ui exec vite build
+          pnpm --filter @logicplanes/kaeso-ui exec tsc -p tsconfig.build.json
+          pnpm --filter @logicplanes/kaeso-ui exec node scripts/build-css.mjs
       - if: steps.secrets.outputs.ready == 'true'
         run: rustup toolchain install
       - name: Build the packages and sign each for the app's updates
@@ -1434,7 +1442,7 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
           set -euo pipefail
-          pnpm --filter kaeso-desktop app build --ci --bundles "$BUNDLES" --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          pnpm --filter kaeso-desktop app build --ci --bundles "$BUNDLES" --config "$(node -p 'JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.KAESO_UPDATER_PUBLIC_KEY } } })')"
           {
             echo "### App for $NAME"
             echo
