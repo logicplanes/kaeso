@@ -10,7 +10,7 @@ use crate::api::{self, Api, TOKEN_VAR};
 use crate::credentials::{Place, Vault, keyring_name};
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
-use crate::instances::{INSTANCE_VAR, Instance, List, Store, valid_name};
+use crate::instances::{INSTANCE_VAR, Instance, List, Named, Store, valid_name};
 use crate::output::{Out, Reply, ago};
 use crate::{address, cli, oauth};
 

@@ -104,14 +104,15 @@ describe("an address that can't be added as typed", () => {
 });
 
 describe("the list of instances", () => {
-  it("lists every instance by name and address and marks the current one", () => {
+  it("lists every instance by name and address and marks the open one", () => {
     show(three);
     expect(screen.getByText("Instances")).toBeInTheDocument();
     for (const instance of [work, lab, home]) {
       expect(screen.getByText(instance.name)).toBeInTheDocument();
       expect(screen.getByText(instance.address)).toBeInTheDocument();
     }
-    expect(screen.getAllByText("Current")).toHaveLength(1);
+    expect(screen.getAllByText("Open")).toHaveLength(1);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Open the demo" })).not.toBeInTheDocument();
   });
 
@@ -219,7 +220,7 @@ describe("the actions of an instance", () => {
     const shell = show(three);
     await userEvent.click((await menuOf("Lab")).getByRole("menuitem", { name: "Rename…" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Rename instance" }));
-    expect(dialog.getByText("The name shows only in this app; the install keeps its own.")).toBeInTheDocument();
+    expect(dialog.getByText("The name shows in this app and in the kaeso command; the install keeps its own.")).toBeInTheDocument();
     const name = dialog.getByRole("textbox", { name: "Name" });
     expect(name).toHaveValue("Lab");
     await userEvent.clear(name);
@@ -231,6 +232,48 @@ describe("the actions of an instance", () => {
     await userEvent.click(dialog.getByRole("button", { name: "Rename" }));
     expect(shell.renameInstance).toHaveBeenCalledExactlyOnceWith("b", "Laboratory");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  });
+
+  it("says when another instance already has the name", async () => {
+    show(three, { renameInstance: () => Promise.reject("taken") });
+    await userEvent.click((await menuOf("Lab")).getByRole("menuitem", { name: "Rename…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Rename instance" }));
+    const name = dialog.getByRole("textbox", { name: "Name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Work{Enter}");
+    expect((await screen.findAllByText("Another instance is already called “Work”. Choose a different name."))[0]).toBeInTheDocument();
+  });
+
+  it("says when a new name couldn't be saved", async () => {
+    show(three, { renameInstance: () => Promise.reject("unsaved") });
+    await userEvent.click((await menuOf("Lab")).getByRole("menuitem", { name: "Rename…" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Rename instance" }));
+    await userEvent.type(dialog.getByRole("textbox", { name: "Name" }), "2{Enter}");
+    expect(await saveFailed()).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      "newer",
+      "A newer version of Kaeso changed your instance list",
+      "This version can’t read /home/owner/.config/kaeso/instances.json, so it shows no changes and saves none. Update the app to use your instances again.",
+    ],
+    [
+      "broken",
+      "Your instance list can’t be read",
+      "The app left /home/owner/.config/kaeso/instances.json as it is and saves no changes. Repair the file, or move it away to start a new list.",
+    ],
+    [
+      "unusable",
+      "Your instance list can’t be opened or saved",
+      "Check that you may read and write /home/owner/.config/kaeso/instances.json and that your disk has free space.",
+    ],
+  ] as const)("says why the list can't be used when it is %s", (trouble, title, hint) => {
+    show({ ...three, trouble });
+    const notice = within(screen.getByRole("status"));
+    expect(notice.getByText(title)).toBeInTheDocument();
+    expect(notice.getByText(hint)).toBeInTheDocument();
+    expect(screen.getByText("Work")).toBeInTheDocument();
   });
 
   it("keeps the name when renaming is cancelled", async () => {
@@ -247,7 +290,11 @@ describe("the actions of an instance", () => {
     const shell = show(three);
     await userEvent.click((await menuOf("Lab")).getByRole("menuitem", { name: "Remove…" }));
     let dialog = within(await screen.findByRole("alertdialog", { name: "Remove “Lab”?" }));
-    expect(dialog.getByText("The app signs you out of this instance and forgets its address. The install itself doesn’t change.")).toBeInTheDocument();
+    expect(
+      dialog.getByText(
+        "The app and the kaeso command sign you out of this instance on this computer and forget its address. The install itself doesn’t change.",
+      ),
+    ).toBeInTheDocument();
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(shell.removeInstance).not.toHaveBeenCalled();

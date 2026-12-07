@@ -20,7 +20,7 @@ describe("the app's own page", () => {
     shell.snapshot.mockResolvedValueOnce(snapshotOf({ instances: [work, lab], current: "a" }));
     act(change);
     expect(await screen.findByText("lab.example.com:8443")).toBeInTheDocument();
-    expect(screen.getByText("Current")).toBeInTheDocument();
+    expect(screen.getByText("Open")).toBeInTheDocument();
   });
 
   it("falls back to the selector when the instance in front was removed", () => {
