@@ -300,7 +300,7 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       data-rail={rail || undefined}
       data-sidebar-root=""
       className={cn(
-        "group/sidebar relative flex h-full shrink-0 flex-col bg-panel text-fg",
+        "relative flex h-full shrink-0 flex-col bg-panel text-fg",
         !floating && "divider-r",
         rail ? KAESO_SIDEBAR_VARIANTS.mode.rail.classes : KAESO_SIDEBAR_VARIANTS.mode.expanded.classes,
         className,
@@ -377,14 +377,13 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
 });
 Root.displayName = "Sidebar";
 
+// The line shows where rows go under, so it belongs to whichever band touches the list (Sidebar.Content marks it):
+// drawn by the head, it would run along the top of a search that stands under the switcher.
+const EDGE_ABOVE_LIST = "transition-control data-rows-under:hairline-b-strong";
+const EDGE_BELOW_LIST = "transition-control data-rows-under:hairline-t-strong";
+
 const Header = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarHeader({ className, ...props }, ref) {
-  return (
-    <div
-      ref={ref}
-      className={cn("mt-8 flex h-52 shrink-0 items-center gap-4 px-8 transition-control group-data-scrolled-over/sidebar:hairline-b-strong", className)}
-      {...props}
-    />
-  );
+  return <div ref={ref} className={cn("mt-8 flex h-52 shrink-0 items-center gap-4 px-8", EDGE_ABOVE_LIST, className)} {...props} />;
 });
 Header.displayName = "Sidebar.Header";
 
@@ -775,12 +774,17 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   useEffect(() => {
     const el = own.current;
-    const root = el?.closest("[data-sidebar-root]");
-    if (!el || !root) return;
-    const check = () => {
-      root.toggleAttribute("data-scrolled-under", el.scrollHeight - el.scrollTop - el.clientHeight > 1);
-      root.toggleAttribute("data-scrolled-over", el.scrollTop > 1);
-    };
+    if (!el) return;
+    const marked: (Element | null)[] = [];
+    const mark = (...bands: (Element | null)[]) =>
+      bands.forEach((band, i) => {
+        if (marked[i] === band) return;
+        marked[i]?.removeAttribute("data-rows-under");
+        band?.setAttribute("data-rows-under", "");
+        marked[i] = band;
+      });
+    const check = () =>
+      mark(el.scrollTop > 1 ? el.previousElementSibling : null, el.scrollHeight - el.scrollTop - el.clientHeight > 1 ? el.nextElementSibling : null);
     check();
     el.addEventListener("scroll", check, { passive: true });
     let stop = observeResize([el, ...el.children], check);
@@ -799,8 +803,7 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
       el.removeEventListener("scroll", check);
       rows?.disconnect();
       stop();
-      root.removeAttribute("data-scrolled-under");
-      root.removeAttribute("data-scrolled-over");
+      mark(null, null);
     };
   }, []);
   // Browsers read touch-action only up to the nearest scroller, so this list has to leave sideways drags to the
@@ -825,8 +828,9 @@ const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(functi
     <div
       ref={ref}
       className={cn(
-        "mb-8 flex min-h-52 shrink-0 items-center gap-8 transition-control sidebar-foot group-data-scrolled-under/sidebar:hairline-t-strong",
-        rail ? "flex-col-reverse justify-center gap-4 px-8 py-8" : "px-12",
+        "mb-8 flex min-h-52 shrink-0 items-center gap-8 py-8 sidebar-foot",
+        EDGE_BELOW_LIST,
+        rail ? "flex-col-reverse justify-center gap-4 px-8" : "px-12",
         className,
       )}
       {...props}
@@ -1062,13 +1066,13 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
   const sheet = useContext(SidebarSheetContext);
   if (rail) {
     return (
-      <div className="flex shrink-0 justify-center pb-8">
+      <div className={cn("flex shrink-0 justify-center pb-8", EDGE_ABOVE_LIST)}>
         <Action ref={ref} icon={icons.search} label={label} shortcut={shortcut} onClick={onClick} className={className} />
       </div>
     );
   }
   return (
-    <div className="shrink-0 px-12 pb-8">
+    <div className={cn("shrink-0 px-12 pb-8", EDGE_ABOVE_LIST)}>
       <button
         ref={ref}
         type="button"
@@ -1110,7 +1114,7 @@ const Filter = forwardRef<HTMLInputElement, SidebarFilterProps>(function Sidebar
   if (rail) return null;
   const filled = value !== undefined && String(value) !== "";
   return (
-    <div className="shrink-0 px-12 pb-8">
+    <div className={cn("shrink-0 px-12 pb-8", EDGE_ABOVE_LIST)}>
       <div
         onMouseDown={focusInputOnPress}
         className={cn(
