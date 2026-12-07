@@ -76,6 +76,10 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 
 The first visit to an English address follows the browser's languages and moves to `/de` or `/zh-CN` without a navigation. A language chosen in the menu or the search is remembered as `kaeso-docs:locale`. The tab a reader chooses in a code group is remembered as `kaeso-docs:code-tab`, and every group with a tab of that name opens on it, on every page.
 
+## Navigation
+
+The sidebar opens the group that holds the page you're on and keeps the others as the reader left them, closed at first. A page's sub-pages fold under it, with a chevron beside it, unless you're on it or one of them. **On this page** stands beside the text from 1280 pixels wide and scrolls by itself when it is taller than the window. Narrower, it folds under the page's description.
+
 ## Output
 
 `pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. **Copy page**, under every page's description, copies that file; its menu opens it, or asks ChatGPT or Claude to read it. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.

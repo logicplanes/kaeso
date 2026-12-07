@@ -144,6 +144,37 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: "Request logs" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("link", { name: "Usage" })).not.toHaveAttribute("aria-current");
   });
+  it("opens the group that holds the current page from its first paint, whatever was remembered, and lets the person close it", () => {
+    localStorage.setItem("kaeso:docs-test:group:api", "false");
+    const groups = (here: string) => (
+      <Sidebar.Provider storageKey="docs-test">
+        <Sidebar aria-label="Docs" resizable={false}>
+          <Sidebar.Content>
+            <Sidebar.Group id="guides" label="Guides" defaultOpen={false} current={here === "guides"}>
+              <Sidebar.Item href="/guides/keys">Keys</Sidebar.Item>
+            </Sidebar.Group>
+            <Sidebar.Group id="api" label="API" defaultOpen={false} current={here === "api"}>
+              <Sidebar.Item href="/api/errors" active={here === "api"}>
+                Errors
+              </Sidebar.Item>
+            </Sidebar.Group>
+          </Sidebar.Content>
+        </Sidebar>
+      </Sidebar.Provider>
+    );
+    const { rerender } = render(groups("api"));
+    const api = screen.getByRole("button", { name: "API" });
+    expect(api).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(api);
+    expect(api).toHaveAttribute("aria-expanded", "false");
+    rerender(groups("guides"));
+    expect(screen.getByRole("button", { name: "Guides" })).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("button", { name: "API" })).toHaveAttribute("aria-expanded", "false");
+    rerender(groups("api"));
+    expect(screen.getByRole("button", { name: "API" })).toHaveAttribute("aria-expanded", "true");
+    localStorage.clear();
+  });
   it("puts an action at the foot as a lone icon named by its label", async () => {
     const onClick = vi.fn();
     render(
