@@ -6,7 +6,7 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: The tag or commit to build; the caller's commit when empty
+        description: The release tag to build, as vX.Y.Z; the caller's commit when empty
         type: string
         default: ""
 
@@ -47,9 +47,21 @@ jobs:
       TARGET: ${{ matrix.target }}
       CARGO_PROFILE_DIST_STRIP: symbols
     steps:
+      # Only a release's tag or the caller's own commit is ever built.
+      - name: The commit to build
+        id: ref
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [[ -n "$REF" && ! "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$REF is no release tag."
+            exit 1
+          fi
+          echo "ref=${REF:+refs/tags/$REF}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.ref.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
@@ -64,7 +76,9 @@ jobs:
         run: |
           rustup toolchain install
           rustup target add "$TARGET"
+      # A release restores no cache that another run could have written.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: inputs.ref == ''
         with:
           key: cli-${{ matrix.target }}
           save-if: ${{ github.ref == 'refs/heads/dev' }}
@@ -118,9 +132,21 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
+      # Only a release's tag or the caller's own commit is ever built.
+      - name: The commit to build
+        id: ref
+        shell: bash
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          if [[ -n "$REF" && ! "$REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$REF is no release tag."
+            exit 1
+          fi
+          echo "ref=${REF:+refs/tags/$REF}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ steps.ref.outputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
