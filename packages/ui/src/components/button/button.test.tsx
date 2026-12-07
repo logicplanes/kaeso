@@ -7,6 +7,24 @@ import { SwapText } from "../swap-text/swap-text.js";
 import { icons } from "../../icons/vocabulary.js";
 
 describe("Button", () => {
+  it("says it opens a new tab when it does, as Link does, and only then", () => {
+    render(
+      <>
+        <Button href="https://docs.example.com">Docs</Button>
+        <Button href="https://docs.example.com" target="_self">
+          Here
+        </Button>
+        <Button href="/settings">Settings</Button>
+        <Button href="/report.pdf" target="_blank">
+          Report
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("link", { name: "Docs (opens in a new tab)" })).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("link", { name: "Here" })).toHaveAttribute("target", "_self");
+    expect(screen.getByRole("link", { name: "Settings" })).not.toHaveAttribute("target");
+    expect(screen.getByRole("link", { name: "Report (opens in a new tab)" })).toHaveAttribute("target", "_blank");
+  });
   it("keeps focus when it becomes disabled while focused, and disables natively once focus leaves", async () => {
     const onClick = vi.fn();
     const { rerender } = render(
