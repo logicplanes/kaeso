@@ -106,6 +106,15 @@ Several programs may change the list at once, so each one follows the same steps
 
 A reader needs no lock, because the rename replaces the file at once. `kaeso` waits up to 10 seconds for the lock. Nothing ever deletes `instances.lock`.
 
+## Local installs
+
+`kaeso up` keeps each install in a folder of its own, `local/<name>`, beside the list. The folder holds what [the installer](../self-hosting/installation.md) writes: `compose.yaml`, `.env` with the install's passwords, the `master-keys` file and `compose.override.yaml` with its port. The install's data is in Docker volumes of the Compose project `kaeso-<name>`.
+
+An install is the instance in the list whose `url` is `http://localhost:<port>`, with the port from the install's `.env`. The list has no field of its own for it.
+
+> [!IMPORTANT]
+> Back up `master-keys` with the data. Without it, nothing reads the secrets the install has stored.
+
 ## Where sign-ins are kept
 
 A sign-in is an access token and a refresh token. `kaeso` renews the access token by itself and keeps both in your system's credential store:

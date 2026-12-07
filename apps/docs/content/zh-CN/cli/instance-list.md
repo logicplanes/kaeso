@@ -106,6 +106,15 @@ UTC 的 RFC 3339 时间，或 `null`
 
 读取方不需要锁，因为重命名会一次性替换文件。`kaeso` 最多等待锁 10 秒。任何程序都不会删除 `instances.lock`。
 
+## 本地安装
+
+`kaeso up` 把每个安装保存在列表旁各自的文件夹 `local/<名称>` 中。文件夹里是[安装脚本](../self-hosting/installation.md)写入的内容：`compose.yaml`、包含该安装密码的 `.env`、`master-keys` 文件，以及记录端口的 `compose.override.yaml`。安装的数据保存在 Compose 项目 `kaeso-<名称>` 的 Docker 卷中。
+
+列表中 `url` 为 `http://localhost:<端口>` 的实例就是该安装，端口取自安装的 `.env`。列表没有为它单设字段。
+
+> [!IMPORTANT]
+> 请把 `master-keys` 与数据一起备份。没有它，就无法读取该安装保存的机密。
+
 ## 登录信息保存在哪里
 
 一次登录由访问令牌和刷新令牌组成。`kaeso` 会自行续期访问令牌，并把两者保存在系统的凭据存储中：

@@ -106,6 +106,15 @@ Mehrere Programme können die Liste gleichzeitig ändern, daher folgt jedes dens
 
 Ein Leser braucht keine Sperre, weil das Umbenennen die Datei auf einmal ersetzt. `kaeso` wartet bis zu 10 Sekunden auf die Sperre. Nichts löscht `instances.lock` je.
 
+## Lokale Installationen
+
+`kaeso up` legt jede Installation in einem eigenen Ordner ab, `local/<Name>`, neben der Liste. Der Ordner enthält, was [das Installationsskript](../self-hosting/installation.md) schreibt: `compose.yaml`, `.env` mit den Passwörtern der Installation, die Datei `master-keys` und `compose.override.yaml` mit ihrem Port. Die Daten der Installation liegen in Docker-Volumes des Compose-Projekts `kaeso-<Name>`.
+
+Eine Installation ist die Instanz der Liste, deren `url` `http://localhost:<Port>` ist, mit dem Port aus der `.env` der Installation. Die Liste hat dafür kein eigenes Feld.
+
+> [!IMPORTANT]
+> Sichern Sie `master-keys` zusammen mit den Daten. Ohne die Datei liest nichts die Geheimnisse, die die Installation gespeichert hat.
+
 ## Wo Anmeldungen liegen
 
 Eine Anmeldung besteht aus einem Zugriffstoken und einem Refresh-Token. `kaeso` erneuert das Zugriffstoken selbst und legt beide im Anmeldedatenspeicher Ihres Systems ab:

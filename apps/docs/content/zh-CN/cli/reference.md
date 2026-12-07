@@ -98,6 +98,56 @@ kaeso instance list --json
 
 列出某个组织的项目。`--org` 接受组织的名称或 ID，仅当您属于多个组织时才需要。`--archived` 包含已归档的项目，`--limit` 在达到该数量后停止。
 
+## 本地安装
+
+这些命令需要 Docker（[在本机运行 Kaeso](local.md)）。除 `kaeso up` 和 `kaeso local` 外，它们都作用于 `--instance` 指定的安装，否则作用于当前实例对应的安装，或唯一的安装。
+
+#### `kaeso up [名称]`
+
+选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`
+
+启动该名称的安装，默认为 `local`。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
+
+#### `kaeso down`
+
+停止安装并保留数据。
+
+#### `kaeso restart [服务…]`
+
+重启安装，或只重启指定的服务，例如 `gateway`。
+
+#### `kaeso status`
+
+显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态。
+
+#### `kaeso logs [服务…]`
+
+选项：`--follow`、`-f` · `--tail` · `--since` · `--timestamps`、`-t`
+
+输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。
+
+#### `kaeso update`
+
+选项：`--version` · `--yes`、`-y`
+
+把安装更新到最新稳定版，或 `--version` 指定的版本。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
+
+#### `kaeso admin <命令…>`
+
+运行安装中 `kaeso-instance` 程序的命令，并原样传递其参数，因此 `kaeso` 的选项须写在 `admin` 之前。使用 `--json` 时，结果包含 `exit_code`、`stdout` 和 `stderr`。
+
+#### `kaeso local list`
+
+别名：`ls`
+
+列出本机的安装及其状态、地址和版本。`*` 标记当前实例对应的安装。
+
+#### `kaeso local remove [名称]`
+
+别名：`rm` · 选项：`--yes`、`-y`
+
+删除安装及其全部数据，并把它从列表中移除。在终端中，命令会要求您输入安装的名称；`--yes` 跳过询问。没有终端或使用 `--json` 时，只有加上 `--yes` 才会删除。
+
 ## 命令本身
 
 #### `kaeso version`
@@ -186,7 +236,7 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。
 
 ## 退出码
 

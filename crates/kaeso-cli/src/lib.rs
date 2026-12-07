@@ -10,6 +10,7 @@ pub mod error;
 pub mod files;
 pub mod i18n;
 pub mod instances;
+pub mod local;
 pub mod oauth;
 pub mod output;
 pub mod paths;
@@ -39,10 +40,16 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     };
     tokio::select! {
         reply = commands::run(&ctx, matches) => reply,
-        _ = tokio::signal::ctrl_c() => Err(Failure::new(
-            Code::Cancelled,
-            i18n::tr!("Stopped.", "Abgebrochen.", "已停止。"),
-        )),
+        _ = tokio::signal::ctrl_c() => {
+            if local::ends_with_interrupt(matches) {
+                Ok(output::Reply::nothing())
+            } else {
+                Err(Failure::new(
+                    Code::Cancelled,
+                    i18n::tr!("Stopped.", "Abgebrochen.", "已停止。"),
+                ))
+            }
+        }
     }
 }
 

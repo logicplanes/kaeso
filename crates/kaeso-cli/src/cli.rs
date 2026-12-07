@@ -25,7 +25,7 @@ fn arguments() -> String {
     tr!("Arguments", "Argumente", "参数")
 }
 
-fn options() -> String {
+pub(crate) fn options() -> String {
     tr!("Options", "Optionen", "选项")
 }
 
@@ -57,7 +57,7 @@ fn everywhere() -> String {
     tr!("On every command", "Bei jedem Befehl", "适用于所有命令")
 }
 
-fn group(name: &'static str, about: String, commands: Vec<Command>) -> Command {
+pub(crate) fn group(name: &'static str, about: String, commands: Vec<Command>) -> Command {
     command(name, about)
         .subcommand_required(true)
         .arg_required_else_help(true)
@@ -65,7 +65,7 @@ fn group(name: &'static str, about: String, commands: Vec<Command>) -> Command {
         .subcommands(commands)
 }
 
-fn positional(name: &'static str, value: String, help: String) -> Arg {
+pub(crate) fn positional(name: &'static str, value: String, help: String) -> Arg {
     Arg::new(name)
         .value_name(value)
         .help(help)
@@ -450,6 +450,7 @@ pub fn build() -> Command {
             completions,
         ]
         .into_iter()
+        .chain(crate::local::commands())
         .chain(crate::release::commands())
         .collect(),
     )

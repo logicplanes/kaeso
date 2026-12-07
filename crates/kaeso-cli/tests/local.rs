@@ -1,0 +1,1039 @@
+#![cfg(unix)]
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
+
+use axum::Router;
+use axum::http::StatusCode;
+use axum::routing::get;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use tokio::process::Command;
+
+// A `docker` that answers as Docker and Compose do, keeps what runs in files and writes down
+// every call, so the tests see what kaeso asks of Docker without a Docker engine.
+const DOCKER: &str = r#"#!/bin/sh
+state="$FAKE_DOCKER"
+printf '%s\n' "$*" >>"$state/calls"
+project() { sed -n 's/^COMPOSE_PROJECT_NAME=//p' .env; }
+address() { sed -n 's/^KAESO_PUBLIC_URL=//p' .env; }
+release() { sed -n 's/.*kaeso-gateway:\([0-9.]*\).*/\1/p' compose.yaml | head -n 1; }
+listing() {
+  for running in "$state"/running-*; do
+    [ -f "$running" ] || continue
+    name="${running##*/running-}"
+    case "$1" in *"=$name" | label=com.docker.compose.project) ;; *) continue ;; esac
+    version="$(cat "$running")"
+    if [ -f "$state/unhealthy" ]; then
+      printf '%s\tgateway\trunning\tUp 2 minutes (unhealthy)\tghcr.io/logicplanes/kaeso-gateway:%s@sha256:abc\n' "$name" "$version"
+    else
+      printf '%s\tgateway\trunning\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-gateway:%s@sha256:abc\n' "$name" "$version"
+    fi
+    printf '%s\tcaddy\trunning\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
+    printf '%s\tcaddy-init\texited\tExited (0) 2 minutes ago\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
+  done
+}
+case "$*" in
+  "info "*)
+    if [ -f "$state/stopped" ]; then
+      echo '{"ServerErrors":["Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?"]}'
+      exit 1
+    fi
+    echo '{"ServerVersion":"'"$(cat "$state/engine-version" 2>/dev/null || echo 29.1.0)"'","OperatingSystem":"Ubuntu 24.04","DockerRootDir":"/nowhere/docker","Architecture":"x86_64","MemTotal":8000000000,"SecurityOptions":["name=seccomp"]}' ;;
+  "compose version --short") cat "$state/compose-version" 2>/dev/null || echo 2.40.0 ;;
+  "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
+  "network inspect "*) cat "$state/networks" ;;
+  "volume ls "*) cat "$state/volumes" 2>/dev/null ;;
+  "ps "*) listing "$4" ;;
+  "run --rm --log-driver none "*) echo "1:c29tZSBrZXkgbWF0ZXJpYWw" ;;
+  "run --rm --user 0:0 "*) ;;
+  "compose config --images")
+    echo "ghcr.io/logicplanes/kaeso-gateway:$(release)@sha256:abc"
+    echo "ghcr.io/logicplanes/kaeso-console:$(release)@sha256:def" ;;
+  "compose config --services") printf 'gateway\ncaddy\ncaddy-init\npostgres\n' ;;
+  "compose pull"*)
+    if [ -f "$state/pull-fails" ]; then cat "$state/pull-fails" >&2; exit 1; fi ;;
+  "compose run "*)
+    if [ -f "$state/refuses" ]; then echo "Error: configuration: smtp.port is not a port" >&2; exit 1; fi ;;
+  "compose up "*)
+    if [ -f "$state/up-fails" ]; then cat "$state/up-fails" >&2; rm -f "$state/up-fails"; exit 1; fi
+    release >"$state/running-$(project)" ;;
+  "compose down" | "compose --profile * down --volumes --remove-orphans") rm -f "$state/running-$(project)" ;;
+  "compose restart"*) ;;
+  "compose logs "*)
+    echo 'gateway-1  | {"level":"INFO","message":"listening"}'
+    echo 'caddy-1    | serving'
+    [ ! -f "$state/interrupted" ] || exit "$(cat "$state/interrupted")" ;;
+  "compose exec -T gateway kaeso-instance --version")
+    [ -f "$state/running-$(project)" ] || { echo 'service "gateway" is not running' >&2; exit 1; } ;;
+  "compose exec -T gateway kaeso-instance setup-link")
+    if [ ! -f "$state/set-up" ]; then printf '%s/setup#token=first-start\n\nThe link works once.\n' "$(address)"; fi ;;
+  "compose exec -T gateway kaeso-instance user reset-2fa nobody@example.com")
+    echo "No account matches." >&2
+    exit 3 ;;
+  "compose exec -T gateway kaeso-instance "*)
+    shift 5
+    echo "kaeso-instance ran: $*" ;;
+  *)
+    echo "unexpected: $*" >&2
+    exit 64 ;;
+esac
+"#;
+
+const COMPOSE: &str = "name: kaeso\nservices:\n  gateway:\n    image: ghcr.io/logicplanes/kaeso-gateway:VERSION@sha256:abc\n";
+
+fn compose(version: &str) -> String {
+    COMPOSE.replace("VERSION", version)
+}
+
+fn manifest(version: &str, manual: bool) -> String {
+    let hash: String = Sha256::digest(compose(version).as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let digest = format!("sha256:{}", "a".repeat(64));
+    json!({
+        "schema": 1, "version": version, "commit": "f".repeat(40), "manual": manual,
+        "manual_since": manual.then_some(version), "updater_protocol": 2,
+        "images": {
+            "gateway": { "name": "ghcr.io/logicplanes/kaeso-gateway", "digest": digest },
+            "console": { "name": "ghcr.io/logicplanes/kaeso-console", "digest": digest },
+            "updater": { "name": "ghcr.io/logicplanes/kaeso-updater", "digest": digest },
+        },
+        "compose": { "name": "compose.yaml", "sha256": hash },
+        "migrations": { "postgres": "20260101000000_first", "clickhouse": "0001_first" },
+    })
+    .to_string()
+}
+
+// Releases as GitHub serves them: 1.4.0 is the latest, 1.3.0 an earlier one, 2.0.0 asks for
+// steps by hand, and 1.3.9's compose.yaml is not the one its manifest names.
+async fn releases() -> String {
+    let mut app = Router::new();
+    for (path, version, manual) in [
+        ("/latest/download", "1.4.0", false),
+        ("/download/v1.4.0", "1.4.0", false),
+        ("/download/v1.3.0", "1.3.0", false),
+        ("/download/v2.0.0", "2.0.0", true),
+    ] {
+        let (release, file) = (manifest(version, manual), compose(version));
+        app = app
+            .route(
+                &format!("{path}/release.json"),
+                get(move || async move { release }),
+            )
+            .route(
+                &format!("{path}/compose.yaml"),
+                get(move || async move { file }),
+            );
+    }
+    let tampered = manifest("1.3.9", false);
+    app = app
+        .route(
+            "/download/v1.3.9/release.json",
+            get(move || async move { tampered }),
+        )
+        .route(
+            "/download/v1.3.9/compose.yaml",
+            get(|| async { "services: {}\n" }),
+        )
+        .fallback(|| async { StatusCode::NOT_FOUND });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{address}")
+}
+
+struct Machine {
+    config: PathBuf,
+    fake: PathBuf,
+    releases: String,
+}
+
+struct Ran {
+    code: i32,
+    out: String,
+    err: String,
+}
+
+impl Ran {
+    fn of(output: Output) -> Ran {
+        Ran {
+            code: output.status.code().unwrap(),
+            out: String::from_utf8(output.stdout).unwrap(),
+            err: String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.out).unwrap_or_else(|_| panic!("not JSON: {}", self.out))
+    }
+
+    fn error(&self) -> Value {
+        let start = if self.err.starts_with("{\n") {
+            0
+        } else {
+            self.err.find("\n{\n").map_or(0, |at| at + 1)
+        };
+        serde_json::from_str::<Value>(&self.err[start..])
+            .unwrap_or_else(|_| panic!("not JSON: {}", self.err))["error"]
+            .clone()
+    }
+}
+
+impl Machine {
+    async fn new(name: &str) -> Machine {
+        let root =
+            std::env::temp_dir().join(format!("kaeso-local-{name}-{}", uuid::Uuid::now_v7()));
+        let (config, fake) = (root.join("config"), root.join("docker"));
+        std::fs::create_dir_all(&config).unwrap();
+        std::fs::create_dir_all(&fake).unwrap();
+        let docker = fake.join("docker");
+        std::fs::write(&docker, DOCKER).unwrap();
+        std::fs::set_permissions(&docker, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Machine {
+            config,
+            fake,
+            releases: releases().await,
+        }
+    }
+
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_kaeso"));
+        command
+            .args(args)
+            .env_clear()
+            .env("KAESO_CONFIG_DIR", &self.config)
+            .env("KAESO_CREDENTIAL_STORE", "file")
+            .env("KAESO_LANG", "en")
+            .env("KAESO_RELEASES_URL", &self.releases)
+            .env("FAKE_DOCKER", &self.fake)
+            .env("PATH", format!("{}:/usr/bin:/bin", self.fake.display()))
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        command
+    }
+
+    async fn run(&self, args: &[&str]) -> Ran {
+        Ran::of(self.command(args).output().await.unwrap())
+    }
+
+    fn set(&self, name: &str, content: &str) {
+        std::fs::write(self.fake.join(name), content).unwrap();
+    }
+
+    fn calls(&self) -> Vec<String> {
+        std::fs::read_to_string(self.fake.join("calls"))
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    fn forget_calls(&self) {
+        let _ = std::fs::remove_file(self.fake.join("calls"));
+    }
+
+    fn install(&self, name: &str) -> PathBuf {
+        self.config.join("local").join(name)
+    }
+
+    fn file(&self, name: &str, file: &str) -> String {
+        std::fs::read_to_string(self.install(name).join(file)).unwrap()
+    }
+
+    fn list(&self) -> Value {
+        serde_json::from_str(&std::fs::read_to_string(self.config.join("instances.json")).unwrap())
+            .unwrap()
+    }
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+fn setting<'a>(env: &'a str, key: &str) -> &'a str {
+    env.lines()
+        .find_map(|line| line.strip_prefix(key)?.strip_prefix('='))
+        .unwrap_or_else(|| panic!("no {key} in {env}"))
+}
+
+fn mode(path: &Path) -> u32 {
+    std::fs::metadata(path).unwrap().permissions().mode() & 0o777
+}
+
+#[tokio::test]
+async fn up_installs_starts_and_lists_a_kaeso_and_says_how_to_create_the_first_user() {
+    let machine = Machine::new("up").await;
+    let port = free_port().to_string();
+    let ran = machine.run(&["up", "--port", &port]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(
+        ran.out,
+        format!(
+            "✓ Kaeso \"local\" runs at http://localhost:{port}.\nIt is in your instance list as \"local\" and is the current instance.\n\nOpen this link to create the first user:\n  http://localhost:{port}/setup#token=first-start\n"
+        )
+    );
+    assert_eq!(
+        ran.err,
+        format!(
+            "Installing Kaeso \"local\" on port {port}…\nDownloading Kaeso's images…\nCreating the master key…\nStarting Kaeso \"local\"; the first start takes a minute or two…\n"
+        )
+    );
+
+    let env = machine.file("local", ".env");
+    assert_eq!(setting(&env, "COMPOSE_PROJECT_NAME"), "kaeso-local");
+    assert_eq!(setting(&env, "KAESO_DOMAIN"), ":80");
+    assert_eq!(
+        setting(&env, "KAESO_PUBLIC_URL"),
+        format!("http://localhost:{port}")
+    );
+    assert_eq!(setting(&env, "EDGE_SUBNET"), "172.30.83.0/24");
+    let passwords: Vec<&str> = [
+        "POSTGRES_PASSWORD",
+        "POSTGRES_SUPERUSER_PASSWORD",
+        "CLICKHOUSE_PASSWORD",
+        "VALKEY_PASSWORD",
+    ]
+    .iter()
+    .map(|key| setting(&env, key))
+    .collect();
+    for (i, password) in passwords.iter().enumerate() {
+        assert_eq!(password.len(), 48);
+        assert!(!passwords[..i].contains(password));
+    }
+    assert_eq!(mode(&machine.install("local").join(".env")), 0o600);
+    assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+    assert_eq!(
+        machine.file("local", "compose.override.yaml"),
+        format!("services:\n  caddy:\n    ports: !override\n      - \"127.0.0.1:{port}:80\"\n")
+    );
+    assert_eq!(
+        machine.file("local", "master-keys"),
+        "1:c29tZSBrZXkgbWF0ZXJpYWw\n"
+    );
+    let dir = machine.install("local");
+    if cfg!(target_os = "linux") {
+        assert_eq!(setting(&env, "COMPOSE_PROFILES"), "updater");
+        assert_eq!(setting(&env, "KAESO_UPDATER_TOKEN").len(), 96);
+        assert_eq!(setting(&env, "KAESO_DIR"), dir.display().to_string());
+    } else {
+        assert!(!env.contains("KAESO_UPDATER_TOKEN"));
+    }
+    let owned = machine.calls().iter().any(|call| {
+        call.starts_with(&format!(
+            "run --rm --user 0:0 --volume {}:/kaeso --entrypoint sh ghcr.io/logicplanes/kaeso-console:1.4.0@sha256:def -c chown 65532:",
+            dir.display()
+        ))
+    });
+    if cfg!(target_os = "macos") {
+        assert!(!owned);
+        assert_eq!(mode(&dir.join("master-keys")), 0o400);
+    } else {
+        assert!(owned);
+    }
+    assert!(
+        machine
+            .calls()
+            .contains(&"compose up --detach --wait --wait-timeout 900".to_owned())
+    );
+
+    let list = machine.list();
+    assert_eq!(list["instances"][0]["name"], "local");
+    assert_eq!(
+        list["instances"][0]["url"],
+        format!("http://localhost:{port}")
+    );
+    assert_eq!(list["current"], list["instances"][0]["id"]);
+}
+
+#[tokio::test]
+async fn several_installs_run_side_by_side_under_their_names_and_ports() {
+    let machine = Machine::new("several").await;
+    let (first, second) = (free_port(), free_port());
+    let ran = machine
+        .run(&["up", "--port", &first.to_string(), "--json"])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let events: Vec<Value> = ran
+        .err
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        events,
+        [
+            json!({ "event": "installing", "name": "local", "port": first }),
+            json!({ "event": "pulling" }),
+            json!({ "event": "starting" }),
+        ]
+    );
+    let up = ran.json();
+    assert_eq!(up["name"], "local");
+    assert_eq!(up["created"], true);
+    assert_eq!(up["state"], "running");
+    assert_eq!(up["version"], "1.4.0");
+    assert_eq!(up["port"], first);
+    assert_eq!(up["project"], "kaeso-local");
+    assert_eq!(up["opened"], false);
+    assert_eq!(
+        up["setup_url"],
+        format!("http://localhost:{first}/setup#token=first-start")
+    );
+    assert_eq!(up["instance"]["current"], true);
+
+    machine.set("networks", "172.30.83.0/24 \n");
+    let ran = machine
+        .run(&[
+            "up",
+            "work",
+            "--port",
+            &second.to_string(),
+            "--version",
+            "1.3.0",
+            "--no-use",
+            "--no-updater",
+        ])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains(&format!(
+        "✓ Kaeso \"work\" runs at http://localhost:{second}.\nIt is in your instance list as \"work\"; make it the current one with `kaeso instance use work`."
+    )));
+    let env = machine.file("work", ".env");
+    assert_eq!(setting(&env, "COMPOSE_PROJECT_NAME"), "kaeso-work");
+    assert_eq!(setting(&env, "EDGE_SUBNET"), "10.83.30.0/24");
+    assert!(!env.contains("KAESO_UPDATER_TOKEN"));
+    assert_eq!(machine.file("work", "compose.yaml"), compose("1.3.0"));
+
+    let listed = machine.run(&["local", "list"]).await;
+    assert_eq!(
+        listed.out,
+        format!(
+            "   NAME   STATE    ADDRESS                 VERSION\n*  local  running  http://localhost:{first}  1.4.0\n   work   running  http://localhost:{second}  1.3.0\n"
+        )
+    );
+    let listed = machine.run(&["local", "ls", "--json"]).await.json();
+    assert_eq!(listed["installs"][1]["name"], "work");
+    assert_eq!(listed["installs"][1]["instance"]["current"], false);
+
+    let taken = machine
+        .run(&["up", "third", "--port", &first.to_string()])
+        .await;
+    assert_eq!(taken.code, 7);
+    assert_eq!(
+        taken.err,
+        format!(
+            "Error: Port {first} belongs to the local install \"local\".\nGive another port with --port, or leave it out and kaeso takes a free one.\n"
+        )
+    );
+
+    let down = machine.run(&["down", "--instance", "work"]).await;
+    assert_eq!(
+        down.out,
+        "✓ Kaeso \"work\" is stopped. Its data is kept; start it again with `kaeso up work`.\n"
+    );
+    let status = machine
+        .run(&["status", "-i", "work", "--json"])
+        .await
+        .json();
+    assert_eq!(status["state"], "stopped");
+    assert_eq!(status["services"], json!([]));
+    let status = machine.run(&["status", "--json"]).await.json();
+    assert_eq!(status["name"], "local");
+    assert_eq!(status["state"], "running");
+    assert_eq!(
+        status["services"][2],
+        json!({ "name": "gateway", "state": "running", "health": "healthy", "exit_code": null })
+    );
+}
+
+#[tokio::test]
+async fn status_shows_the_install_and_each_service() {
+    let machine = Machine::new("status").await;
+    let port = free_port();
+    assert_eq!(
+        machine.run(&["up", "--port", &port.to_string()]).await.code,
+        0
+    );
+    let status = machine.run(&["status"]).await;
+    let dir = machine.install("local");
+    let updates = if cfg!(target_os = "linux") {
+        "by the updater, from the console"
+    } else {
+        "with `kaeso update`"
+    };
+    assert_eq!(
+        status.out,
+        format!(
+            "Kaeso \"local\" runs at http://localhost:{port}.\n\nVersion   1.4.0\nFolder    {}\nUpdates   {updates}\nInstance  local, the current one\n\nSERVICE     STATE\ncaddy       running\ncaddy-init  finished\ngateway     running\n",
+            dir.display()
+        )
+    );
+    machine.set("unhealthy", "");
+    let status = machine.run(&["status"]).await;
+    assert!(status.out.starts_with(&format!(
+        "Kaeso \"local\" at http://localhost:{port} isn't healthy; `kaeso logs` shows why.\n"
+    )));
+    assert!(status.out.ends_with("gateway     not healthy\n"));
+}
+
+#[tokio::test]
+async fn up_again_only_starts_and_restart_names_what_it_restarted() {
+    let machine = Machine::new("again").await;
+    let port = free_port().to_string();
+    assert_eq!(machine.run(&["up", "--port", &port]).await.code, 0);
+    machine.set("set-up", "");
+    machine.forget_calls();
+    let again = machine.run(&["up"]).await;
+    assert_eq!(again.err, "Starting Kaeso \"local\"…\n");
+    assert_eq!(
+        again.out,
+        format!("✓ Kaeso \"local\" runs at http://localhost:{port}.\n")
+    );
+    let calls = machine.calls();
+    assert!(!calls.iter().any(|call| call.starts_with("compose pull")));
+    assert!(!calls.iter().any(|call| call.starts_with("run ")));
+
+    let other = machine.run(&["up", "local", "--port", "1"]).await;
+    assert_eq!(other.code, 7);
+    assert_eq!(
+        other.err,
+        format!(
+            "Error: Kaeso \"local\" is installed already and answers on port {port}.\nLeave --port out to start it, or give another name to install a second Kaeso on port 1.\n"
+        )
+    );
+
+    machine.forget_calls();
+    let restarted = machine.run(&["restart", "gateway", "caddy"]).await;
+    assert_eq!(
+        restarted.out,
+        "✓ Restarted gateway, caddy of Kaeso \"local\".\n"
+    );
+    assert!(
+        machine
+            .calls()
+            .contains(&"compose restart gateway caddy".to_owned())
+    );
+    let all = machine.run(&["restart", "--json"]).await.json();
+    assert_eq!(all["state"], "running");
+    assert_eq!(all["restarted"], json!([]));
+    let unknown = machine.run(&["restart", "redis"]).await;
+    assert_eq!(unknown.code, 2);
+    assert_eq!(
+        unknown.err,
+        "Error: Kaeso has no service \"redis\".\nIts services are: caddy, caddy-init, gateway, postgres.\n"
+    );
+}
+
+#[tokio::test]
+async fn logs_follow_services_and_are_lines_of_json_for_agents() {
+    let machine = Machine::new("logs").await;
+    assert_eq!(
+        machine
+            .run(&["up", "--port", &free_port().to_string()])
+            .await
+            .code,
+        0
+    );
+    machine.forget_calls();
+    let logs = machine
+        .run(&[
+            "logs", "gateway", "-f", "--tail", "20", "--since", "10m", "-t",
+        ])
+        .await;
+    assert_eq!(logs.code, 0, "{}", logs.err);
+    assert!(logs.out.starts_with("gateway-1  | {\"level\":\"INFO\""));
+    assert!(
+        machine.calls().contains(
+            &"compose logs --tail 20 --follow --timestamps --since 10m gateway".to_owned()
+        )
+    );
+    machine.set("interrupted", "130");
+    for args in [&["logs", "-f"][..], &["--json", "logs", "-f"]] {
+        let stopped = machine.run(args).await;
+        assert_eq!((stopped.code, stopped.err.as_str()), (0, ""));
+    }
+    let failed = machine.run(&["logs"]).await;
+    assert_eq!(
+        (failed.code, failed.err.as_str()),
+        (1, "Error: Docker couldn't show the logs.\n")
+    );
+    std::fs::remove_file(machine.fake.join("interrupted")).unwrap();
+    let logs = machine.run(&["logs", "--json"]).await;
+    let lines: Vec<Value> = logs
+        .out
+        .lines()
+        .map(|line| serde_json::from_str(line).unwrap())
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            json!({ "service": "gateway", "line": "{\"level\":\"INFO\",\"message\":\"listening\"}" }),
+            json!({ "service": "caddy", "line": "serving" }),
+        ]
+    );
+    assert!(
+        machine
+            .calls()
+            .contains(&"compose logs --tail 100 --no-color".to_owned())
+    );
+}
+
+#[tokio::test]
+async fn admin_runs_the_instance_s_operator_commands() {
+    let machine = Machine::new("admin").await;
+    assert_eq!(
+        machine
+            .run(&["up", "--port", &free_port().to_string()])
+            .await
+            .code,
+        0
+    );
+    let ran = machine
+        .run(&[
+            "admin",
+            "user",
+            "sign-in-link",
+            "owner@example.com",
+            "--hours",
+            "2",
+        ])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(
+        ran.out,
+        "kaeso-instance ran: user sign-in-link owner@example.com --hours 2\n"
+    );
+    let help = machine.run(&["admin", "help"]).await;
+    assert_eq!(help.out, "kaeso-instance ran: --help\n");
+    let passed = machine.run(&["admin", "user", "list", "--json"]).await;
+    assert_eq!(passed.out, "kaeso-instance ran: user list --json\n");
+    let ran = machine
+        .run(&["--json", "admin", "master-key", "generate"])
+        .await;
+    assert_eq!(
+        ran.json(),
+        json!({ "exit_code": 0, "stdout": "kaeso-instance ran: master-key generate\n", "stderr": "" })
+    );
+    let refused = machine
+        .run(&["admin", "user", "reset-2fa", "nobody@example.com"])
+        .await;
+    assert_eq!(refused.code, 1);
+    assert_eq!(
+        refused.err,
+        "No account matches.\nError: The command ended with exit code 3.\n"
+    );
+    let refused = machine
+        .run(&["--json", "admin", "user", "reset-2fa", "nobody@example.com"])
+        .await;
+    assert_eq!(refused.error()["hint"], "No account matches.");
+
+    assert_eq!(machine.run(&["down"]).await.code, 0);
+    let stopped = machine.run(&["admin", "setup-link"]).await;
+    assert_eq!(stopped.code, 1);
+    assert_eq!(
+        stopped.err,
+        "Error: Kaeso \"local\" isn't running.\nStart it with `kaeso up local`.\n"
+    );
+    assert_eq!(machine.run(&["up"]).await.code, 0);
+    let nothing = machine.run(&["admin"]).await;
+    assert_eq!(nothing.out, "kaeso-instance ran: --help\n");
+    let topic = machine.run(&["admin", "help", "user"]).await;
+    assert_eq!(topic.out, "kaeso-instance ran: user --help\n");
+}
+
+#[tokio::test]
+async fn update_moves_to_the_newest_release_and_keeps_the_one_before() {
+    let machine = Machine::new("update").await;
+    let port = free_port().to_string();
+    let ran = machine
+        .run(&["up", "--port", &port, "--version", "1.3.0"])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    machine.forget_calls();
+
+    let tampered = machine.run(&["update", "--version", "1.3.9"]).await;
+    assert_eq!(tampered.code, 1);
+    assert!(tampered.err.contains(
+        "Error: The downloaded release doesn't match its manifest, so nothing was changed.\n"
+    ));
+    let missing = machine.run(&["update", "--version", "7.0.0"]).await;
+    assert_eq!(missing.code, 6);
+    assert!(missing.err.contains("Error: Kaeso has no release 7.0.0.\n"));
+    assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+
+    machine.set("refuses", "");
+    let refused = machine.run(&["update"]).await;
+    assert_eq!(refused.code, 1);
+    assert!(refused.err.contains(
+        "Error: Kaeso 1.4.0 refused this install's settings, so \"local\" stays on 1.3.0.\n"
+    ));
+    assert!(
+        refused
+            .err
+            .ends_with("Docker said: Error: configuration: smtp.port is not a port\n")
+    );
+    assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+    assert!(
+        !machine
+            .install("local")
+            .join("compose.yaml.previous")
+            .exists()
+    );
+    std::fs::remove_file(machine.fake.join("refuses")).unwrap();
+
+    let updated = machine.run(&["update"]).await;
+    assert_eq!(updated.code, 0, "{}", updated.err);
+    assert_eq!(
+        updated.err,
+        "Looking for the release…\nUpdating Kaeso \"local\" from 1.3.0 to 1.4.0…\nDownloading Kaeso's images…\n"
+    );
+    assert_eq!(
+        updated.out,
+        format!(
+            "✓ Kaeso \"local\" is on 1.4.0 now and runs at http://localhost:{port}.\nWhat changed: https://github.com/logicplanes/kaeso/releases/tag/v1.4.0\n"
+        )
+    );
+    assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+    assert_eq!(
+        machine.file("local", "compose.yaml.previous"),
+        compose("1.3.0")
+    );
+    let calls = machine.calls();
+    let position = |call: &str| calls.iter().rposition(|c| c == call).unwrap();
+    assert!(
+        position("compose pull --quiet")
+            < position("compose run --rm --no-deps -T gateway config check")
+    );
+    assert!(
+        position("compose run --rm --no-deps -T gateway config check")
+            < position("compose up --detach --wait --wait-timeout 900")
+    );
+
+    let already = machine.run(&["update", "--json"]).await.json();
+    assert_eq!(
+        already,
+        json!({
+            "name": "local", "url": format!("http://localhost:{port}"), "from": "1.4.0",
+            "version": "1.4.0", "updated": false,
+            "release_notes": "https://github.com/logicplanes/kaeso/releases/tag/v1.4.0",
+        })
+    );
+    let back = machine.run(&["update", "--version", "1.3.0"]).await;
+    assert_eq!(back.code, 7);
+    assert!(
+        back.err
+            .contains("Error: Kaeso \"local\" is on 1.4.0, which is newer than 1.3.0.\n")
+    );
+
+    let by_hand = machine
+        .run(&["update", "--version", "2.0.0", "--json"])
+        .await;
+    assert_eq!(by_hand.code, 11);
+    assert_eq!(
+        by_hand.error()["message"],
+        "Kaeso 2.0.0 asks for steps by hand, so nothing was updated."
+    );
+    assert_eq!(
+        by_hand.error()["hint"],
+        "Read https://github.com/logicplanes/kaeso/releases/tag/v2.0.0, do what it lists, then run this again with --yes."
+    );
+    assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+    let agreed = machine
+        .run(&["update", "--version", "2.0.0", "--yes", "--json"])
+        .await;
+    assert_eq!(agreed.code, 0, "{}", agreed.err);
+    assert_eq!(agreed.json()["from"], "1.4.0");
+    assert_eq!(agreed.json()["updated"], true);
+    assert_eq!(
+        machine.run(&["status", "--json"]).await.json()["version"],
+        "2.0.0"
+    );
+}
+
+#[tokio::test]
+async fn removing_an_install_needs_a_yes_and_deletes_it_everywhere() {
+    let machine = Machine::new("remove").await;
+    let (first, second) = (free_port().to_string(), free_port().to_string());
+    assert_eq!(machine.run(&["up", "--port", &first]).await.code, 0);
+    assert_eq!(
+        machine.run(&["up", "work", "--port", &second]).await.code,
+        0
+    );
+    machine.forget_calls();
+
+    let asked = machine.run(&["local", "remove", "work"]).await;
+    assert_eq!(asked.code, 11);
+    assert_eq!(
+        asked.err,
+        "Error: Nothing was deleted.\nDeleting \"work\" deletes its users, keys, settings and request logs for good; pass --yes to do it without a question.\n"
+    );
+    assert!(machine.install("work").exists());
+    assert!(machine.calls().is_empty());
+    let asked = machine.run(&["local", "remove", "work", "--json"]).await;
+    assert_eq!(asked.error()["code"], "cancelled");
+
+    let removed = machine.run(&["local", "rm", "work", "--yes"]).await;
+    assert_eq!(removed.code, 0, "{}", removed.err);
+    assert_eq!(removed.err, "Deleting Kaeso \"work\"…\n");
+    assert_eq!(
+        removed.out,
+        "✓ Deleted Kaeso \"work\" and its data.\nNo instance is the current one now; choose one with `kaeso instance use <instance>`.\n"
+    );
+    assert!(
+        machine
+            .calls()
+            .contains(&"compose --profile * down --volumes --remove-orphans".to_owned())
+    );
+    assert!(!machine.install("work").exists());
+    let list = machine.list();
+    assert_eq!(list["instances"].as_array().unwrap().len(), 1);
+    assert_eq!(list["instances"][0]["name"], "local");
+    assert_eq!(list["current"], Value::Null);
+
+    let removed = machine.run(&["local", "remove", "-y", "--json"]).await;
+    assert_eq!(removed.json()["removed"]["name"], "local");
+    assert_eq!(removed.json()["removed"]["version"], "1.4.0");
+    let none = machine.run(&["status"]).await;
+    assert_eq!(none.code, 3);
+    assert_eq!(
+        none.err,
+        "Error: No Kaeso is installed on this machine yet.\nInstall and start one with `kaeso up`.\n"
+    );
+    assert_eq!(
+        machine.run(&["local", "list"]).await.out,
+        "No Kaeso is installed on this machine yet. Install and start one with `kaeso up`.\n"
+    );
+}
+
+#[tokio::test]
+async fn docker_that_is_missing_stopped_or_too_old_is_said_before_anything_is_written() {
+    let machine = Machine::new("docker").await;
+    machine.set("stopped", "");
+    let stopped = machine.run(&["up"]).await;
+    assert_eq!(stopped.code, 1);
+    assert!(stopped.err.starts_with("Error: Docker isn't running.\n"));
+    std::fs::remove_file(machine.fake.join("stopped")).unwrap();
+
+    machine.set("compose-version", "2.20.1\n");
+    let old = machine.run(&["up", "--json"]).await;
+    assert_eq!(
+        old.error()["message"],
+        "Kaeso needs Docker Compose 2.24 or newer; this is 2.20.1."
+    );
+    std::fs::remove_file(machine.fake.join("compose-version")).unwrap();
+
+    let mut command = machine.command(&["up"]);
+    command.env("PATH", "/nowhere");
+    let missing = Ran::of(command.output().await.unwrap());
+    assert_eq!(missing.code, 1);
+    assert!(
+        missing
+            .err
+            .starts_with("Error: Docker isn't installed, and a local Kaeso runs in it.\n")
+    );
+
+    machine.set("volumes", "kaeso-local_postgres\n");
+    let left = machine.run(&["up"]).await;
+    assert_eq!(left.code, 7);
+    assert_eq!(
+        left.err,
+        "Error: Docker still holds the data of an earlier install named \"local\", without the passwords that open it.\nTake another name, or delete that data with `docker compose -p kaeso-local down -v` and run this again.\n"
+    );
+    assert!(!machine.config.join("local").exists());
+}
+
+#[tokio::test]
+async fn a_taken_port_a_full_disk_and_an_unhealthy_service_each_say_what_to_do() {
+    let machine = Machine::new("trouble").await;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let taken = listener.local_addr().unwrap().port();
+    let ran = machine.run(&["up", "--port", &taken.to_string()]).await;
+    assert_eq!(ran.code, 7);
+    assert_eq!(
+        ran.err,
+        format!(
+            "Error: Port {taken} on this machine is taken by another program.\nGive another port with --port, or leave it out and kaeso takes a free one.\n"
+        )
+    );
+    assert!(!machine.config.join("local").exists());
+
+    machine.set(
+        "pull-fails",
+        "failed to register layer: write /usr/bin/clickhouse: no space left on device\n",
+    );
+    let port = free_port().to_string();
+    let full = machine.run(&["up", "--port", &port]).await;
+    assert_eq!(full.code, 1);
+    assert!(full.err.contains(
+        "Error: Docker's disk is full.\nFree space, for example with `docker system prune`, or give Docker Desktop a larger disk in its settings, then run this again.\n"
+    ));
+    machine.set(
+        "pull-fails",
+        "toomanyrequests: You have reached your pull rate limit.\n",
+    );
+    let limited = machine
+        .run(&["update", "--version", "2.0.0", "--yes", "--json"])
+        .await;
+    assert_eq!(limited.code, 8);
+    assert_eq!(limited.error()["code"], "rate_limited");
+    assert_eq!(machine.file("local", "compose.yaml"), compose("1.4.0"));
+    std::fs::remove_file(machine.fake.join("pull-fails")).unwrap();
+
+    machine.set(
+        "up-fails",
+        "failed to create network kaeso-local_edge: Error response from daemon: invalid pool request: Pool overlaps with other one on this address space\n",
+    );
+    let moved = machine.run(&["up"]).await;
+    assert_eq!(moved.code, 0, "{}", moved.err);
+    assert_eq!(
+        setting(&machine.file("local", ".env"), "EDGE_SUBNET"),
+        "10.83.30.0/24"
+    );
+
+    assert_eq!(machine.run(&["down"]).await.code, 0);
+    machine.set(
+        "up-fails",
+        "Error response from daemon: Bind for 127.0.0.1:1 failed: port is already allocated\n",
+    );
+    let bound = machine.run(&["up"]).await;
+    assert_eq!(bound.code, 7);
+    assert!(bound.err.contains(&format!(
+        "Error: Port {port} on this machine is taken by another program.\nKaeso \"local\" answers on that port. Stop the other program, then run `kaeso up local` again.\n"
+    )));
+
+    machine.set("up-fails", "container kaeso-local-gateway-1 is unhealthy\n");
+    let unhealthy = machine.run(&["up", "--json"]).await;
+    assert_eq!(unhealthy.code, 1);
+    assert_eq!(
+        unhealthy.error()["message"],
+        "Kaeso \"local\" didn't start."
+    );
+    assert_eq!(
+        unhealthy.error()["hint"],
+        "`kaeso logs -i local` shows more; fix the cause, then run `kaeso up local` again.\nDocker said: container kaeso-local-gateway-1 is unhealthy"
+    );
+}
+
+#[tokio::test]
+async fn the_install_is_the_named_one_the_current_instance_s_or_the_only_one() {
+    let machine = Machine::new("choose").await;
+    let none = machine.run(&["down"]).await;
+    assert_eq!(none.code, 3);
+    let (first, second) = (free_port().to_string(), free_port().to_string());
+    assert_eq!(machine.run(&["up", "--port", &first]).await.code, 0);
+    assert_eq!(
+        machine.run(&["status", "--json"]).await.json()["name"],
+        "local"
+    );
+    assert_eq!(
+        machine.run(&["up", "work", "--port", &second]).await.code,
+        0
+    );
+    assert_eq!(
+        machine.run(&["status", "--json"]).await.json()["name"],
+        "work"
+    );
+    let by_address = machine
+        .run(&[
+            "status",
+            "--json",
+            "-i",
+            &format!("http://localhost:{first}"),
+        ])
+        .await;
+    assert_eq!(by_address.json()["name"], "local");
+    let mut command = machine.command(&["status", "--json"]);
+    command.env("KAESO_INSTANCE", "local");
+    assert_eq!(
+        Ran::of(command.output().await.unwrap()).json()["name"],
+        "local"
+    );
+
+    assert_eq!(
+        machine
+            .run(&["instance", "remove", "work", "--yes"])
+            .await
+            .code,
+        0
+    );
+    let unclear = machine.run(&["status"]).await;
+    assert_eq!(unclear.code, 3);
+    assert_eq!(
+        unclear.err,
+        "Error: Several installs are on this machine, and the current instance is none of them.\nName one with --instance or KAESO_INSTANCE: local, work.\n"
+    );
+    let unknown = machine.run(&["logs", "-i", "nope"]).await;
+    assert_eq!(unknown.code, 3);
+    assert_eq!(
+        unknown.err,
+        "Error: \"nope\" isn't an install on this machine.\nThe installs here are: local, work. `kaeso local list` shows them.\n"
+    );
+    let back = machine.run(&["up", "work"]).await;
+    assert_eq!(back.code, 0, "{}", back.err);
+    assert!(
+        back.out
+            .contains("It is in your instance list as \"work\" and is the current instance.\n")
+    );
+    let bad = machine.run(&["up", "Work Laptop"]).await;
+    assert_eq!(bad.code, 2);
+}
+
+#[tokio::test]
+async fn every_local_command_has_help_in_three_languages() {
+    let machine = Machine::new("help").await;
+    for (lang, usage, about) in [
+        (
+            "en",
+            "Usage:",
+            "Start a Kaeso on this machine with Docker; the first time, install it",
+        ),
+        (
+            "de",
+            "Aufruf:",
+            "Ein Kaeso auf diesem Rechner mit Docker starten; beim ersten Mal installieren",
+        ),
+        (
+            "zh",
+            "用法：",
+            "用 Docker 在本机启动 Kaeso；首次运行时会先安装",
+        ),
+    ] {
+        let mut command = machine.command(&["--help"]);
+        command.env("KAESO_LANG", lang);
+        let root = Ran::of(command.output().await.unwrap());
+        assert!(root.out.contains(about), "{}", root.out);
+        for name in [
+            "up", "down", "restart", "status", "logs", "update", "admin", "local",
+        ] {
+            let mut command = machine.command(&[name, "--help"]);
+            command.env("KAESO_LANG", lang);
+            let help = Ran::of(command.output().await.unwrap());
+            assert_eq!(help.code, 0);
+            assert!(help.out.contains(usage), "{}", help.out);
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_engine_that_opens_local_ports_to_the_network_is_named_at_install() {
+    let machine = Machine::new("loopback").await;
+    machine.set("engine-version", "27.5.1\n");
+    let ran = machine
+        .run(&["up", "--port", &free_port().to_string()])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let warned = ran.err.contains(
+        "Docker 27.5.1 lets other machines on your network reach ports meant for this machine only; update Docker to 28 or newer.\n",
+    );
+    assert_eq!(warned, !cfg!(target_os = "macos"));
+    let again = machine.run(&["up"]).await;
+    assert!(!again.err.contains("Docker 27.5.1"));
+}

@@ -98,6 +98,56 @@ Alias: `ls` · options: `--org`, `--archived`, `--limit`
 
 Lists an organization's projects. `--org` takes the organization's name or id and is needed only when you belong to several. `--archived` includes archived projects, and `--limit` stops after that many.
 
+## Local installs
+
+These commands need Docker ([run Kaeso on your machine](local.md)). All but `kaeso up` and `kaeso local` act on the install that `--instance` names, otherwise on the current instance's install, or on the only one.
+
+#### `kaeso up [name]`
+
+Options: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
+
+Starts the install with that name, by default `local`. The first time, it installs Kaeso first, adds it to your list, makes it the current instance and opens the setup link. `--port` sets the port, by default the first free one from 8080, and `--version` the release, by default the newest stable one. `--no-open` only prints the setup link, `--no-use` keeps the current instance, and `--no-updater` leaves the updater out.
+
+#### `kaeso down`
+
+Stops the install and keeps its data.
+
+#### `kaeso restart [service…]`
+
+Restarts the install, or only the services you name, such as `gateway`.
+
+#### `kaeso status`
+
+Shows whether the install runs, its address, version and folder, and the state of each service.
+
+#### `kaeso logs [service…]`
+
+Options: `--follow`, `-f` · `--tail` · `--since` · `--timestamps`, `-t`
+
+Prints what the services logged, by default the last 100 lines of each. `--follow` keeps printing, `--tail` sets the number of lines, and `--since` takes a duration such as `10m` or a timestamp. With `--json`, each line is an object with `service` and `line`.
+
+#### `kaeso update`
+
+Options: `--version` · `--yes`, `-y`
+
+Updates the install to the newest stable release, or to the one `--version` names. It never moves to an earlier release. `--yes` agrees to a release whose notes list steps by hand; without it, and without a terminal or with `--json`, such an update ends with exit code 11.
+
+#### `kaeso admin <command…>`
+
+Runs a command of the install's `kaeso-instance` binary and passes its arguments on unchanged, so options of `kaeso` go before `admin`. With `--json`, the result has `exit_code`, `stdout` and `stderr`.
+
+#### `kaeso local list`
+
+Alias: `ls`
+
+Lists the installs on this machine with their state, address and version. `*` marks the current instance's install.
+
+#### `kaeso local remove [name]`
+
+Alias: `rm` · option: `--yes`, `-y`
+
+Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`.
+
 ## The command itself
 
 #### `kaeso version`
@@ -186,7 +236,7 @@ A command that fails prints nothing on standard output and this object on standa
 }
 ```
 
-`request_id` is the instance's request id when the instance refused the request. While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`.
+`request_id` is the instance's request id when the instance refused the request. While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way.
 
 ## Exit codes
 
