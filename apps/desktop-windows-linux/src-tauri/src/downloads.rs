@@ -27,7 +27,7 @@ pub fn destination(folder: &Path, suggested: &str, taken: impl Fn(&Path) -> bool
         Some((stem, extension)) if !stem.is_empty() => (stem.to_owned(), format!(".{extension}")),
         _ => (name.clone(), String::new()),
     };
-    (2u32..)
+    (1u32..)
         .map(|n| folder.join(format!("{stem} ({n}){extension}")))
         .find(|path| !taken(path))
         .unwrap_or(first)
@@ -48,14 +48,14 @@ mod tests {
     #[test]
     fn a_second_download_of_the_same_name_is_numbered_not_overwritten() {
         let folder = Path::new("/home/owner/Downloads");
-        let taken = |path: &Path| path.ends_with("usage.csv") || path.ends_with("usage (2).csv");
+        let taken = |path: &Path| path.ends_with("usage.csv") || path.ends_with("usage (1).csv");
         assert_eq!(
             destination(folder, "usage.csv", taken),
-            folder.join("usage (3).csv")
+            folder.join("usage (2).csv")
         );
         assert_eq!(
             destination(folder, "LICENSE", |path: &Path| path.ends_with("LICENSE")),
-            folder.join("LICENSE (2)")
+            folder.join("LICENSE (1)")
         );
     }
 

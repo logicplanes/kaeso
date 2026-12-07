@@ -91,7 +91,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 ## Konsole in der App nutzen
 
 - **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung eines Anbieters, öffnen sich als kleine Fenster der App.
-- **Downloads** landen in Ihrem Download-Ordner. Ist ein Dateiname vergeben, bekommt die Datei eine Nummer, etwa `usage (2).csv`.
+- **Downloads** landen in Ihrem Download-Ordner. Ist ein Dateiname vergeben, bekommt die Datei eine Nummer, etwa `usage (1).csv`.
 - **Zoomen** Sie mit Strg+=, Strg+- und Strg+0. Jede Instanz merkt sich ihren Zoom.
 - **Drucken** Sie die Seite mit Strg+P.
 - **Im Browser öffnen** und **Adresse kopieren** im Menü **Instanz** öffnen die Seite in Ihrem Standardbrowser oder kopieren ihre Adresse.
