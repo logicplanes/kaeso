@@ -666,7 +666,7 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
     assert_eq!(by_key.json()["organization"], "org_northwind");
     let key_by_name = Ran::of(
         kaeso(&dir, &["project", "list", "--org", "Northwind", "--json"])
-            .env("KAESO_TOKEN", KEY)
+            .env("KAESO_TOKEN", format!(" {KEY}"))
             .output()
             .await
             .unwrap(),

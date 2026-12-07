@@ -181,6 +181,7 @@ impl Api {
     pub fn new(http: reqwest::Client, instance: Instance, vault: Vault) -> Api {
         let bearer = std::env::var(TOKEN_VAR)
             .ok()
+            .map(|token| token.trim().to_owned())
             .filter(|token| !token.is_empty())
             .map_or(Bearer::Stored, |token| Bearer::Environment(token.into()));
         Api {
