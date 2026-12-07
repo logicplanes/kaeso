@@ -1499,7 +1499,7 @@ jobs:
       contents: read
     uses: ./.github/workflows/cli.yml
     with:
-      ref: v${{ needs.validate.outputs.version }}
+      version: ${{ needs.validate.outputs.version }}
 
   # Like Attest release.json: it sees nothing but the archives, the packages and the list of their checksums.
   attest-cli:
