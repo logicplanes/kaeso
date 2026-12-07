@@ -232,8 +232,9 @@ export function serve(folder, version) {
     const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
     const latest = /^\/latest\/download\/([^/]+)$/.exec(path);
     if (latest) return response.writeHead(302, { location: `/download/v${version}/${latest[1]}` }).end();
-    const file = new RegExp(`^/download/v${version.replaceAll(".", "\\.")}/([^/]+)$`).exec(path);
-    const name = file && (Object.keys(INSTALLERS).find((own) => INSTALLERS[own] === file[1]) ?? file[1]);
+    const prefix = `/download/v${version}/`;
+    const file = path.startsWith(prefix) && !path.slice(prefix.length).includes("/") ? path.slice(prefix.length) : "";
+    const name = file && (Object.keys(INSTALLERS).find((own) => INSTALLERS[own] === file) ?? file);
     const from = name && [join(folder, name), join(PACKAGING, name)].find((candidate) => existsSync(candidate) && statSync(candidate).isFile());
     if (!from) return response.writeHead(404).end();
     response.writeHead(200).end(readFileSync(from));
