@@ -721,9 +721,16 @@ async fn org_list(ctx: &Ctx) -> Outcome<Reply> {
 
 // A resource in an organization is named with --org, by name or id; someone in one
 // organization never has to say which.
+fn is_id(orgs: &[Value], id: &str) -> bool {
+    orgs.iter().any(|m| text(m, "org_id") == id)
+        || !orgs
+            .iter()
+            .any(|m| text(m, "org_name").to_lowercase() == id.to_lowercase())
+}
+
 pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
     // A platform key or a narrow sign-in may list projects without seeing memberships, so
-    // an id is taken as given unless an organization is named exactly like it.
+    // an id is taken as given unless it is only the name of another organization.
     let id = wanted.filter(|w| w.starts_with("org_"));
     let orgs = match (memberships(api).await, id) {
         (Ok(orgs), _) => orgs,
@@ -731,9 +738,7 @@ pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
         (Err(e), None) => return Err(e),
     };
     if let Some(id) = id
-        && !orgs.iter().any(|m| {
-            text(m, "org_id") != id && text(m, "org_name").to_lowercase() == id.to_lowercase()
-        })
+        && is_id(&orgs, id)
     {
         return Ok(id.to_owned());
     }
@@ -866,5 +871,22 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         },
         Some(("completions", m)) => Ok(completions(m)),
         _ => Err(Failure::usage(String::new())),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_id;
+    use serde_json::json;
+
+    #[test]
+    fn an_id_among_the_memberships_wins_over_an_organization_named_like_it() {
+        let orgs = [
+            json!({ "org_id": "org_a", "org_name": "Northwind" }),
+            json!({ "org_id": "org_b", "org_name": "ORG_A" }),
+        ];
+        assert!(is_id(&orgs, "org_a"));
+        assert!(is_id(&orgs, "org_unseen"));
+        assert!(!is_id(&orgs[1..], "org_a"));
     }
 }
