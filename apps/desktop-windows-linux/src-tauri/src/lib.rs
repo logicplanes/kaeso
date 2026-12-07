@@ -1,3 +1,5 @@
+#[cfg(windows)]
+pub mod accelerators;
 pub mod app;
 pub mod downloads;
 pub mod instances;
