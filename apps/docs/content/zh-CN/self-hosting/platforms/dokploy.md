@@ -44,7 +44,7 @@ order: 9
 7. 打开设置链接创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。使用 SMTP 时，链接会发送到 `KAESO_SETUP_EMAIL`。否则在服务器上输出它，把 `kaeso-example` 换成该服务 **General** 标签页中的应用名称：
 
    ```bash
-   docker exec kaeso-example-gateway-1 kaeso-gateway setup-link
+   docker exec kaeso-example-gateway-1 kaeso-instance setup-link
    ```
 
 网关镜像没有 shell，因此 Dokploy 中网关容器的终端无法运行该命令。

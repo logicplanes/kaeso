@@ -62,7 +62,7 @@ Die Wahl verlangt die kürzliche Anmeldung eines Instanz-Admins mit Passwort ode
 Kann sich kein Instanz-Admin so anmelden, wählt ein Operator die Organisation stattdessen auf dem Server über ihre ID. Es gelten dieselben Regeln und derselbe Audit-Eintrag, und `none` wählt keine:
 
 ```bash
-docker compose exec gateway kaeso-gateway instance admin-sso org_…
+docker compose exec gateway kaeso-instance sso instance-admins org_…
 ```
 
 ## Nächste Schritte

@@ -253,19 +253,21 @@ version={{version}}
 2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
 
-## 网关的命令是 `kaeso-gateway`
+## 网关的命令是 `kaeso-instance`
 
-网关镜像中的命令是 `kaeso-gateway`，位于 `/usr/local/bin/kaeso-gateway`。您在其容器中运行的命令都以它开头：
+网关镜像中的命令是 `kaeso-instance`，位于 `/usr/local/bin/kaeso-instance`。您在其容器中运行的命令都以它开头：
 
 ```bash
-docker compose exec gateway kaeso-gateway setup-link
+docker compose exec gateway kaeso-instance setup-link
 ```
 
-旧名称 `kaeso` 仍会运行同一个命令，至少保留到 0.8 系列版本结束。它会在标准错误输出中加一条提示；标准输出和退出码保持不变。移除它的版本会在发布说明中写明。
+这是唯一的名称。早先的名称 `kaeso-gateway` 和 `kaeso` 已从镜像中移除，不再有任何响应。镜像本身仍叫 `ghcr.io/logicplanes/kaeso-gateway`，`gateway` 服务、它的容器和 Kubernetes Deployment 的名称也不变。
 
-- **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。
-- **您自己的脚本**、cron 任务、运维手册和健康检查若在网关容器中运行 `kaeso`，仍可继续使用。请在旧名称移除之前改为 `kaeso-gateway`。
-- **较旧的版本**只有 `kaeso`。请在这些页面所示的命令中使用该名称。
+- **无需改动**：Kaeso 的 `compose.yaml`、Helm chart、各平台模板和更新器，更新回退到上一个版本时也一样。它们启动的是镜像自带的命令。
+- **您自己的脚本**、cron 任务和运维手册若在网关容器中运行 `kaeso-gateway` 或 `kaeso`，将不再可用。请在升级时改为 `kaeso-instance`。
+- **您自己的健康检查或入口点**若写了 `/usr/local/bin/kaeso-gateway` 或 `/usr/local/bin/kaeso`，例如在 `compose.override.yaml` 或任务定义中，在新镜像上会失败。请在升级的同一步改为 `/usr/local/bin/kaeso-instance`，或者删除它，改用镜像自带的检查。
+- **有一个命令换了位置。**`instance admin-sso` 现在是 `kaeso-instance sso instance-admins`。
+- **较旧的版本**有 `kaeso-gateway`，或只有 `kaeso`。请在这些页面所示的命令中使用该名称。
 
 ## 升级到 0.7.5
 
@@ -280,8 +282,8 @@ docker compose exec gateway kaeso-gateway setup-link
 - **PostgreSQL 故障切换。** 连接池中通往已消失服务器的连接（例如故障切换之后）不再让控制台请求得到 503：网关在使用每个连接前最多检查 2 秒，并更换在它之前打开的连接，连接也会在 30 分钟后更换。网关也不再保留通往以备库身份重新上线的旧主库的连接。对会故障切换的 PostgreSQL，请开启新设置 `KAESO_POSTGRES_TCP_KEEPALIVE` 和 `KAESO_POSTGRES_TCP_USER_TIMEOUT`，这样服务器中途消失的语句会在 30 秒后失败，而不是一直等待。这两项会让每条语句多花一些时间，默认关闭（见[数据库](configuration.md#数据库)）。
 - **防护规则检查所有带文本的请求。** 项目的请求防护规则现在还会检查嵌入、重排序、决策、图像、视频、语音、音效和音乐的提示词、Token 计数以及批处理文件（见 [Kaeso 检查哪些请求](../console/guardrails.md#kaeso-检查哪些请求)）。防护规则服务会收到这些请求，可通过新字段 `endpoint` 区分它们，这些请求会等待它的回答。
 - **批处理与防护规则。** 带有回复防护规则的项目不能再上传批处理文件或创建批处理。在带有请求防护规则的项目中，批处理只接受上传时经过这些规则检查的文件，因此请重新上传升级前的文件（见[批处理](../api/batches.md#kaeso-检查什么)）。
-- **网关的命令**是 `kaeso-gateway`；`kaeso` 仍然可用（见[网关的命令](#网关的命令是-kaeso-gateway)）。
-- **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-gateway tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
+- **网关的命令**此后已改为 `kaeso-instance`，这是唯一的名称（见[网关的命令](#网关的命令是-kaeso-instance)）。
+- **后量子 TLS。** 网关和更新器建立的每个 TLS 连接都优先提供 `X25519MLKEM768`，对方不支持时回退到经典算法组。Compose 包中的 Caddy 也接受只提供 P-384 的客户端，AWS 模板的负载均衡器改用后量子策略。`kaeso-instance tls check` 会显示每个地址协商的结果（见[后量子密码学](post-quantum.md#检查安装实例)）。
 - **搜索引擎。** 控制台和网关通过 `robots.txt` 和 `X-Robots-Tag` 要求搜索引擎和 AI 爬虫不要访问。要允许它们索引登录页，请设置 `KAESO_SEARCH_ENGINES`（见[搜索引擎](domains-and-tls.md#搜索引擎)）。
 - **匿名使用报告。** 网关每天一次告知 `update.kaeso.app` 其版本、更新渠道、运行方式、CPU 架构和副本数量，以及前一天模型请求数量的范围，不带任何标识；从不发送名称、地址或内容。在您同意之前它保持关闭：控制台会询问实例管理员一次，展示确切的报告并提供两个同等的回答，得到同意之前不会发送任何内容。无人登录的实例只有在 `.env` 中设置 `KAESO_USAGE_REPORT=on` 时才会发送；设置为 `off` 则从不发送，也不会询问（[Kaeso 回传的数据](usage-report.md)）。
 - **发送反馈。** 所有登录控制台的人都能在账户菜单中找到**发送反馈**。网关用首次反馈时生成的密钥签名后，把他们写的内容转发给 `update.kaeso.app`；关闭使用报告不会关闭它。若要隐藏，请在 `.env` 中添加 `KAESO_FEEDBACK=off`，或在**实例** › **更新**中关闭（[来自控制台的反馈](feedback.md)）。
@@ -318,7 +320,7 @@ docker compose exec gateway kaeso-gateway setup-link
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL`（`mcp_servers.sync_interval`） | 把更短的间隔提高到一分钟 | 至少 `1m` |
 | `KAESO_SMTP_USER`（`smtp.user`） | 未设置密码时，不经身份验证发送邮件 | 需要 `KAESO_SMTP_PASSWORD`；对于无需身份验证的服务器，请删除该用户名 |
 
-带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso-gateway config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
+带有其中任何一项设置的网关会在启动时、在访问数据库之前停止，其错误信息会写出该设置、它的值以及修正方法。`kaeso-instance config check` 会输出同样的错误（[网关不断重启](troubleshooting.md#网关不断重启)）。带有这类设置的更新会这样结束：
 
 - **通过更新器更新：** 更新会在切换任何内容之前停止，放回 `compose.yaml`，0.6.0 继续运行。**实例** › **更新**将这次更新列为**未安装**，原因是您的 Compose 文件包含更新器无法应用的修改；`GET /platform/v1/instance/updates/jobs` 和 `docker compose logs updater` 会显示写出该设置的拒绝信息。请更正该设置，并用 `docker compose up -d --wait` 使其生效；下一个更新窗口会重试。如果 `KAESO_CONFIG` 指向更新器无法从安装目录读取的文件，例如位于命名卷中的文件，更新也会这样停止：此时请改用安装脚本更新。
 - **使用安装脚本：** 它会在停止旧网关之前用新网关检查设置，输出错误，放回 `compose.yaml`，并让 0.6.0 继续运行。如果某次更新在 0.7.0 启动之前就中断了（例如镜像下载失败），再次运行安装脚本时，它会在启动 0.7.0 之前再次检查设置。

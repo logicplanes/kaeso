@@ -590,11 +590,11 @@ jobs:
       - uses: ./.github/actions/python
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
       - name: Build the gateway and the test kit once, for every step below
-        run: cargo build -p kaeso-gateway -p kaeso-testkit --bins
+        run: cargo build -p kaeso-instance -p kaeso-testkit --bins
       - name: The OpenAPI document is current
         run: |
           set -o pipefail
-          target/debug/kaeso-gateway openapi | diff - openapi.json
+          target/debug/kaeso-instance openapi | diff - openapi.json
       - if: ${{ !cancelled() }}
         run: pytest -q --durations=15 e2e/sdk
       - if: ${{ !cancelled() }}
@@ -620,7 +620,7 @@ jobs:
         name: Version of the gateway
         run: |
           set -euo pipefail
-          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-gateway") | .version')" >> "$GITHUB_OUTPUT"
+          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-instance") | .version')" >> "$GITHUB_OUTPUT"
       - name: Gateway image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -699,7 +699,7 @@ jobs:
         name: Version of the gateway
         run: |
           set -euo pipefail
-          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-gateway") | .version')" >> "$GITHUB_OUTPUT"
+          echo "gateway=$(cargo +stable metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-instance") | .version')" >> "$GITHUB_OUTPUT"
       - name: Updater image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:

@@ -227,8 +227,8 @@ mod tests {
                 "Image": "ghcr.io/logicplanes/kaeso-gateway:40.2.0",
                 "Env": ["KAESO_PUBLIC_URL=https://kaeso.example.com", "PATH=/usr/local/bin:/usr/bin", "KAESO_LISTEN=0.0.0.0:8080"],
                 "Cmd": ["serve"],
-                "Entrypoint": ["/usr/local/bin/kaeso-gateway"],
-                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"] },
+                "Entrypoint": ["/usr/local/bin/kaeso-instance"],
+                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-instance", "healthcheck"] },
                 "User": "nonroot:nonroot",
                 "ExposedPorts": { "8080/tcp": {}, "9100/tcp": {} },
                 "Labels": {
@@ -260,8 +260,8 @@ mod tests {
             "Config": {
                 "Env": ["PATH=/usr/local/bin:/usr/bin", "KAESO_LISTEN=0.0.0.0:8080"],
                 "Cmd": ["serve"],
-                "Entrypoint": ["/usr/local/bin/kaeso-gateway"],
-                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"] },
+                "Entrypoint": ["/usr/local/bin/kaeso-instance"],
+                "Healthcheck": { "Test": ["CMD", "/usr/local/bin/kaeso-instance", "healthcheck"] },
                 "User": "nonroot:nonroot",
                 "ExposedPorts": { "8080/tcp": {}, "9100/tcp": {} },
                 "Labels": { "org.opencontainers.image.version": "40.2.0", "org.opencontainers.image.title": "Kaeso gateway" }
@@ -316,7 +316,7 @@ mod tests {
                 "Healthcheck": { "Test": ["CMD", program, "healthcheck"] },
             })
         };
-        let old_name = named("/usr/local/bin/kaeso");
+        let old_name = named("/usr/local/bin/kaeso-gateway");
         let mut c = container();
         let mut old = old_image();
         for config in [&mut c["Config"], &mut old["Config"]] {
@@ -325,7 +325,7 @@ mod tests {
         }
         let mut new = old_image();
         new["Id"] = json!("sha256:new");
-        let new_name = named("/usr/local/bin/kaeso-gateway");
+        let new_name = named("/usr/local/bin/kaeso-instance");
         new["Config"]["Entrypoint"] = new_name["Entrypoint"].clone();
         new["Config"]["Healthcheck"] = new_name["Healthcheck"].clone();
 
@@ -338,12 +338,13 @@ mod tests {
             "Docker takes the test from the new image"
         );
 
-        let own = json!({ "Test": ["CMD", "/usr/local/bin/kaeso", "healthcheck", "--ready"] });
+        let own =
+            json!({ "Test": ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck", "--ready"] });
         c["Config"]["Healthcheck"] = own.clone();
         assert_eq!(
             spec(&c, &old, &new, "x").unwrap()["Healthcheck"],
             own,
-            "an operator's own check keeps the old name, which the image still answers to"
+            "an operator's own check stays as written; the operator renames the command in it"
         );
     }
 

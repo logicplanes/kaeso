@@ -14,8 +14,37 @@ use secrecy::ExposeSecret;
 
 mod tls_check;
 
+const GROUPS: [(&str, &[&str]); 5] = [
+    ("Run", &["serve", "migrate"]),
+    ("First start and sign-in", &["setup-link", "user", "sso"]),
+    ("Settings and keys", &["config", "master-key", "kpmr"]),
+    ("Checks", &["mail", "tls"]),
+    (
+        "For containers and development",
+        &["healthcheck", "openapi"],
+    ),
+];
+
+const AFTER_HELP: &str = "\
+Examples:
+  kaeso-instance config check
+  kaeso-instance setup-link
+  kaeso-instance user list --instance-admins
+  docker compose exec gateway kaeso-instance setup-link
+
+Settings come from KAESO_… environment variables and the file KAESO_CONFIG names.
+A failing command prints its error on standard error and exits 1; a mistyped one exits 2.
+Run `kaeso-instance <COMMAND> --help` for a command's own options.
+Documentation: https://docs.kaeso.app/self-hosting/installation#run-kaesos-commands";
+
 #[derive(Parser)]
-#[command(name = "kaeso-gateway", version, about = "The Kaeso gateway", long_about = None)]
+#[command(
+    name = "kaeso-instance",
+    version,
+    about = "The server of a Kaeso instance: the gateway, and the commands its operator runs beside it",
+    long_about = None,
+    disable_help_subcommand = true
+)]
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
@@ -27,40 +56,45 @@ enum Command {
     Serve,
     #[command(about = "Run pending PostgreSQL and ClickHouse migrations, then exit")]
     Migrate,
-    #[command(subcommand, about = "Create and rotate master keys")]
-    MasterKey(MasterKeyCommand),
-    #[command(about = "Print a first-start setup link (only while no user exists)")]
+    #[command(about = "Print a one-time setup link while no user exists")]
     SetupLink,
-    #[command(subcommand, about = "Operator actions on user accounts")]
-    User(UserCommand),
-    #[command(subcommand, about = "Operator actions on single sign-on")]
-    Sso(SsoCommand),
-    #[command(subcommand, about = "Operator actions on the instance settings")]
-    Instance(InstanceCommand),
-    #[command(subcommand, about = "Check the settings without starting the gateway")]
-    Config(ConfigCommand),
-    #[command(subcommand, about = "Test sending email")]
-    Mail(MailCommand),
     #[command(
         subcommand,
-        about = "Model data from KPMR, the Kaeso Provider & Model Registry"
+        about = "List accounts, print a sign-in link, reset two-factor authentication"
+    )]
+    User(UserCommand),
+    #[command(
+        subcommand,
+        about = "Verify an SSO domain, choose the SSO that may administer the instance"
+    )]
+    Sso(SsoCommand),
+    #[command(subcommand, about = "Check the settings without starting the gateway")]
+    Config(ConfigCommand),
+    #[command(subcommand, about = "Create and rotate master keys")]
+    MasterKey(MasterKeyCommand),
+    #[command(
+        subcommand,
+        about = "Fetch model data from KPMR, the Kaeso Provider & Model Registry"
     )]
     Kpmr(KpmrCommand),
+    #[command(subcommand, about = "Send a test email")]
+    Mail(MailCommand),
     #[command(subcommand, about = "Check the TLS connections Kaeso opens")]
     Tls(TlsCommand),
     #[command(
-        hide = true,
-        about = "Exit 0 when the local gateway answers `GET /healthz`, or with --ready `GET /readyz` (for container health checks)"
+        about = "Exit 0 when the local gateway answers, for container health checks",
+        long_about = "Exit 0 when the local gateway answers `GET /healthz`, or with --ready `GET /readyz`, for container health checks"
     )]
     Healthcheck {
-        /// Ask `/readyz` instead, print its answer, and exit 0 only while PostgreSQL and Valkey
-        /// answer: for a readiness check, not a liveness check.
-        #[arg(long)]
+        #[arg(
+            long,
+            help = "Ask `/readyz` instead, print its answer, and exit 0 only while PostgreSQL and Valkey answer: for a readiness check, not a liveness check"
+        )]
         ready: bool,
     },
     #[command(
-        hide = true,
-        about = "Print the Platform API's OpenAPI document (`kaeso-gateway openapi > openapi.json`)"
+        about = "Print the Platform API's OpenAPI document",
+        long_about = "Print the Platform API's OpenAPI document (`kaeso-instance openapi > openapi.json`)"
     )]
     Openapi,
 }
@@ -68,27 +102,34 @@ enum Command {
 #[derive(Subcommand)]
 enum UserCommand {
     #[command(
-        about = "List the accounts with their address, name, state, whether they are instance admins and use two-factor authentication, and when they were created"
+        about = "List the accounts, one tab-separated line each",
+        long_about = "List the accounts with their address, name, state, whether they are instance admins and use two-factor authentication, and when they were created, one tab-separated line each"
     )]
     List {
         #[arg(long, help = "Only instance admins")]
         instance_admins: bool,
-        #[arg(long, help = "Only accounts whose address or name contains this text")]
+        #[arg(
+            long,
+            value_name = "TEXT",
+            help = "Only accounts whose address or name contains this text"
+        )]
         search: Option<String>,
     },
     #[command(
-        name = "reset-2fa",
-        about = "Remove a user's TOTP and recovery codes and end their sessions, as a last resort when they lost their device"
+        name = "sign-in-link",
+        about = "Print a one-time sign-in link for a user",
+        long_about = "Print a one-time sign-in link for a user, for when no other way to sign in works, such as before single sign-on is set up"
     )]
-    Reset2fa {
+    SignInLink {
         #[arg(help = "The user's email address")]
         email: String,
     },
     #[command(
-        name = "sign-in-link",
-        about = "Print a one-time sign-in link for a user, for when no other way to sign in works, such as before single sign-on is set up"
+        name = "reset-2fa",
+        about = "Remove a user's two-factor authentication and end their sessions",
+        long_about = "Remove a user's TOTP and recovery codes and end their sessions, as a last resort when they lost their device"
     )]
-    SignInLink {
+    Reset2fa {
         #[arg(help = "The user's email address")]
         email: String,
     },
@@ -98,23 +139,25 @@ enum UserCommand {
 enum SsoCommand {
     #[command(
         name = "verify-domain",
-        about = "Mark an SSO email domain as verified without its DNS TXT record, for a domain public DNS doesn't answer for"
+        about = "Mark an SSO email domain as verified without its DNS record",
+        long_about = "Mark an SSO email domain as verified without its DNS TXT record, for a domain public DNS doesn't answer for"
     )]
     VerifyDomain {
         #[arg(help = "The email domain, such as acme.example")]
         domain: String,
-        #[arg(long, help = "The organization, when several list the domain")]
+        #[arg(
+            long,
+            value_name = "ORG",
+            help = "The organization's id, when several list the domain"
+        )]
         org: Option<String>,
     },
-}
-
-#[derive(Subcommand)]
-enum InstanceCommand {
     #[command(
-        name = "admin-sso",
-        about = "Choose the organization whose single sign-on may administer the instance, or none, for when no instance admin can change it in the console"
+        name = "instance-admins",
+        about = "Choose the organization whose SSO may administer the instance, or none",
+        long_about = "Choose the organization whose single sign-on may administer the instance, or none, for when no instance admin can change it in the console"
     )]
-    AdminSso {
+    InstanceAdmins {
         #[arg(help = "The organization's id, such as org_…, or none")]
         org: String,
     },
@@ -123,7 +166,8 @@ enum InstanceCommand {
 #[derive(Subcommand)]
 enum ConfigCommand {
     #[command(
-        about = "Load the settings and parse the master keys, without a database; exit 1 with the error the gateway would stop with"
+        about = "Load the settings and parse the master keys, without a database",
+        long_about = "Load the settings and parse the master keys, without a database; exit 1 with the error the gateway would stop with"
     )]
     Check,
 }
@@ -131,7 +175,8 @@ enum ConfigCommand {
 #[derive(Subcommand)]
 enum MailCommand {
     #[command(
-        about = "Send a test email with the configured mail settings and print what the mail server answered"
+        about = "Send a test email and print what the mail server answered",
+        long_about = "Send a test email with the configured mail settings and print what the mail server answered"
     )]
     Test {
         #[arg(help = "The address to send it to")]
@@ -148,15 +193,18 @@ enum KpmrCommand {
 #[derive(Subcommand)]
 enum TlsCommand {
     #[command(
-        about = "Connect to each address as Kaeso does and print the TLS version, the key exchange, whether it is post-quantum, and the certificate's key; without addresses, check the ones the settings name"
+        about = "Connect to each address as Kaeso does and print what TLS settled on",
+        long_about = "Connect to each address as Kaeso does and print the TLS version, the key exchange, whether it is post-quantum, and the certificate's key; without addresses, check the ones the settings name"
     )]
     Check {
         #[arg(
+            value_name = "ADDRESS",
             help = "Addresses such as https://api.openai.com, kaeso.example.com or rediss://valkey.example.com"
         )]
         addresses: Vec<String>,
         #[arg(
             long,
+            value_name = "FILE",
             help = "A PEM file of authorities to trust besides the system's, such as a private one's"
         )]
         ca: Option<std::path::PathBuf>,
@@ -173,9 +221,73 @@ enum MasterKeyCommand {
     #[command(about = "Print a new master key as `id:base64` for KAESO_MASTER_KEYS")]
     Generate,
     #[command(
-        about = "Re-wrap every stored data key with the active (first) master key and report which key ids are still in use"
+        about = "Re-wrap every stored data key with the active (first) master key",
+        long_about = "Re-wrap every stored data key with the active (first) master key and report which key ids are still in use"
     )]
     Rewrap,
+}
+
+fn wrapped(text: &str, width: usize) -> String {
+    let mut lines: Vec<String> = Vec::new();
+    for paragraph in text.split('\n') {
+        let mut line = String::new();
+        for word in paragraph.split(' ') {
+            if !line.is_empty() && line.chars().count() + 1 + word.chars().count() > width {
+                lines.push(std::mem::take(&mut line));
+            }
+            if !line.is_empty() {
+                line.push(' ');
+            }
+            line.push_str(word);
+        }
+        lines.push(line);
+    }
+    lines.join("\n")
+}
+
+// clap wraps help only with a terminal-size dependency, so the long texts are wrapped here.
+fn wrap_help(command: clap::Command) -> clap::Command {
+    let long = command
+        .get_long_about()
+        .map(|about| wrapped(&about.to_string(), 90));
+    let command = match long {
+        Some(about) => command.long_about(about),
+        None => command,
+    };
+    command
+        .mut_args(|arg| match arg.get_help().map(ToString::to_string) {
+            Some(help) => arg.help(wrapped(&help, 80)),
+            None => arg,
+        })
+        .mut_subcommands(wrap_help)
+}
+
+// clap 4 lists subcommands under one heading, so the grouped list is the help's own template.
+fn cli() -> clap::Command {
+    use clap::CommandFactory as _;
+    let command = wrap_help(Cli::command());
+    let width = GROUPS
+        .iter()
+        .flat_map(|(_, names)| names.iter())
+        .map(|name| name.len())
+        .max()
+        .unwrap_or(0);
+    let mut groups = String::new();
+    for (heading, names) in GROUPS {
+        groups.push_str(&format!("{heading}:\n"));
+        for name in names {
+            let about = command
+                .find_subcommand(name)
+                .and_then(|c| c.get_about())
+                .map(ToString::to_string)
+                .unwrap_or_default();
+            groups.push_str(&format!("  {name:width$}  {about}\n"));
+        }
+        groups.push('\n');
+    }
+    command.help_template(format!(
+        "{{about}}\n\n{{usage-heading}} {{usage}}\n\n{groups}Options:\n{{options}}\n\n{AFTER_HELP}\n"
+    ))
 }
 
 macro_rules! say {
@@ -191,23 +303,10 @@ macro_rules! say {
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-// The image keeps the old name as a link to this binary, so health checks and scripts written
-// for it keep working; the note goes to standard error, so what a script reads stays the same.
-const OLD_NAME: &str = "kaeso";
-const OLD_NAME_NOTE: &str = "note: `kaeso` is the old name of this command and still works for now; use `kaeso-gateway` instead (https://docs.kaeso.app/self-hosting/upgrades#the-gateways-command-is-kaeso-gateway)";
-
-fn called_by_old_name(program: Option<&std::ffi::OsStr>) -> bool {
-    program
-        .and_then(|p| std::path::Path::new(p).file_stem())
-        .is_some_and(|name| name == OLD_NAME)
-}
-
 fn main() -> Result<()> {
-    if called_by_old_name(std::env::args_os().next().as_deref()) {
-        writeln!(std::io::stderr(), "{OLD_NAME_NOTE}").ok();
-    }
     kaeso_crypto::tls::install();
-    let cli = Cli::parse();
+    use clap::FromArgMatches as _;
+    let cli = Cli::from_arg_matches(&cli().get_matches()).unwrap_or_else(|e| e.exit());
     match cli.command.unwrap_or(Command::Serve) {
         Command::MasterKey(MasterKeyCommand::Generate) => {
             say!("{}", kaeso_crypto::generate_master_key().expose_secret());
@@ -387,7 +486,7 @@ async fn run(command: Command) -> Result<()> {
         Command::User(UserCommand::Reset2fa { email }) => {
             let state = kaeso_server::serve::prepare(config).await?;
             match kaeso_server::services::users::operator_reset_2fa(&state, &email).await? {
-                OperatorReset::UnknownEmail => anyhow::bail!("no user has the address {email}"),
+                OperatorReset::UnknownEmail => anyhow::bail!("{}", unknown_email(&email)),
                 OperatorReset::Removed => say!(
                     "Two-factor authentication of {email} was reset and every session ended. They set it up again at their next sign-in."
                 ),
@@ -400,9 +499,11 @@ async fn run(command: Command) -> Result<()> {
         Command::User(UserCommand::SignInLink { email }) => {
             let state = kaeso_server::serve::prepare(config).await?;
             match kaeso_server::services::users::operator_sign_in_link(&state, &email).await? {
-                OperatorSignIn::UnknownEmail => anyhow::bail!("no user has the address {email}"),
+                OperatorSignIn::UnknownEmail => anyhow::bail!("{}", unknown_email(&email)),
                 OperatorSignIn::Deactivated => {
-                    anyhow::bail!("the account of {email} is deactivated; reactivate it first")
+                    anyhow::bail!(
+                        "the account of {email} is deactivated; reactivate it in the console first"
+                    )
                 }
                 OperatorSignIn::Link(url) => say!(
                     "{}\n\nThe link signs {email} in once, within 15 minutes, even while sign-in links by email are off. Anyone who has it can sign in as {email}: open it yourself and don't share it.",
@@ -447,7 +548,7 @@ async fn run(command: Command) -> Result<()> {
                 ),
             }
         }
-        Command::Instance(InstanceCommand::AdminSso { org }) => {
+        Command::Sso(SsoCommand::InstanceAdmins { org }) => {
             let state = kaeso_server::serve::prepare(config).await?;
             match notifying(
                 &state,
@@ -462,7 +563,7 @@ async fn run(command: Command) -> Result<()> {
                 }
                 OperatorAdminSso::UnknownOrg => anyhow::bail!("no organization has the id {org}"),
                 OperatorAdminSso::NotConnected => {
-                    anyhow::bail!("{org} has no SSO connection; connect one first")
+                    anyhow::bail!("{org} has no SSO connection; connect one in the console first")
                 }
                 OperatorAdminSso::Chosen { org, name } => say!(
                     "Instance admins may now sign in through the single sign-on of {name} ({org})."
@@ -545,6 +646,10 @@ async fn run(command: Command) -> Result<()> {
 }
 
 // Tab-separated, so it reads in a terminal and splits with `cut -f`.
+fn unknown_email(email: &str) -> String {
+    format!("no user has the address {email}; `kaeso-instance user list` shows every account")
+}
+
 fn user_table(listed: &[kaeso_server::services::users::Listed]) -> String {
     if listed.is_empty() {
         return "No account matches.".to_owned();
@@ -646,22 +751,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_the_old_name_gets_the_note_wherever_it_lives() {
-        let called = |program: &str| called_by_old_name(Some(std::ffi::OsStr::new(program)));
-        for old in ["kaeso", "/usr/local/bin/kaeso", "./kaeso", "kaeso.exe"] {
-            assert!(called(old), "{old}");
-        }
-        for other in [
-            "kaeso-gateway",
-            "/usr/local/bin/kaeso-gateway",
-            "target/debug/kaeso-gateway",
-            "/usr/local/bin/kaeso/serve",
-            "kaeso-testkit",
-            "",
-        ] {
-            assert!(!called(other), "{other}");
-        }
-        assert!(!called_by_old_name(None));
+    fn every_command_is_in_exactly_one_group_of_the_help() {
+        let mut grouped: Vec<&str> = GROUPS
+            .iter()
+            .flat_map(|(_, names)| names.iter().copied())
+            .collect();
+        let command = cli();
+        let mut commands: Vec<&str> = command.get_subcommands().map(|c| c.get_name()).collect();
+        grouped.sort_unstable();
+        commands.sort_unstable();
+        assert_eq!(grouped, commands);
+    }
+
+    #[test]
+    fn an_unknown_address_points_at_the_list_of_accounts() {
+        assert_eq!(
+            unknown_email("owner@example.com"),
+            "no user has the address owner@example.com; `kaeso-instance user list` shows every account"
+        );
     }
 
     #[cfg(unix)]

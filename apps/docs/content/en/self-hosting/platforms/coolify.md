@@ -36,7 +36,7 @@ Coolify fills in the values whose names start with `SERVICE_`: `SERVICE_URL_EDGE
 6. Open the setup link to create the first user ([the first start](../how-it-works.md#the-first-start)). With SMTP, it arrives at `KAESO_SETUP_EMAIL`. Otherwise, print it on the server, in a terminal or Coolify's terminal for the server:
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=gateway-) kaeso-gateway setup-link
+   docker exec $(docker ps --quiet --filter name=gateway-) kaeso-instance setup-link
    ```
 
 The gateway image has no shell, so Coolify's terminal for the gateway's container can't run the command. On a server with several Kaeso resources, give `docker exec` the gateway container that `docker ps` lists for this one.
