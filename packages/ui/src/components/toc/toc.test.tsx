@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { TableOfContents, KAESO_TABLE_OF_CONTENTS_VARIANTS } from "./toc.js";
 
 const items = [
@@ -37,5 +38,22 @@ describe("TableOfContents", () => {
   it("keeps every row at least 32px tall, 44px under a coarse pointer", () => {
     render(<TableOfContents items={items} />);
     for (const link of screen.getAllByRole("link")) expect(link).toHaveClass("min-h-32", "coarse:min-h-44");
+  });
+  it("scrolls its own list when it is taller than the window, keeping the page's scroll where it is", () => {
+    const { container } = render(<TableOfContents items={items} active="usage" />);
+    expect(container.querySelector("nav")).toHaveClass("toc-limits");
+    expect(screen.getByRole("list")).toHaveClass("min-h-0", "overflow-y-auto", "overscroll-contain");
+  });
+  it("folds the list under its title when collapsible, closed until the title is pressed, and marks no heading by itself", async () => {
+    render(<TableOfContents items={items} collapsible />);
+    const nav = screen.getByRole("navigation", { name: "On this page" });
+    const title = screen.getByRole("button", { name: "On this page" });
+    expect(nav).toContainElement(title);
+    expect(title).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(title);
+    expect(title).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "Usage" })).toBeVisible();
+    for (const link of screen.getAllByRole("link")) expect(link).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("list")).not.toHaveClass("overflow-y-auto");
   });
 });

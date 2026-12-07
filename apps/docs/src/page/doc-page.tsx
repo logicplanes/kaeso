@@ -8,6 +8,9 @@ import { usePageTitle } from "~/shell/title";
 import type { LoadedPage } from "./load";
 import { PageActions } from "./page-actions";
 
+// Below 1280px, where the list beside the text doesn't fit, a page of three headings or more folds it under its title.
+const FOLDED_CONTENTS = 2;
+
 export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage) {
   usePageTitle(meta.title);
   useEffect(() => {
@@ -28,7 +31,8 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
             </Text>
             <PageActions path={meta.path} />
           </header>
-          <Separator className="mt-32" />
+          {toc.length > FOLDED_CONTENTS && <TableOfContents collapsible items={toc} className="mt-24 xl:hidden" />}
+          <Separator className={toc.length > FOLDED_CONTENTS ? "mt-12 xl:mt-32" : "mt-32"} />
           {content.blocks.length > 0 && <Markdown blocks={content.blocks} className="mt-32" />}
           <PageFooter meta={meta} editBase={editBase} prev={prev} next={next} />
         </article>

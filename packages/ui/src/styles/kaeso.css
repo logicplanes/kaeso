@@ -1913,6 +1913,9 @@
 @utility picker-limits {
   max-height: min(480px, 70dvh);
 }
+@utility toc-limits {
+  max-height: calc(100dvh - 128px);
+}
 
 .base-ui-disable-scrollbar {
   scrollbar-width: none;

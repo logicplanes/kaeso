@@ -1,6 +1,8 @@
-import { forwardRef, useEffect, useState } from "react";
+import { forwardRef, useEffect, useRef, useState } from "react";
+import { Collapsible } from "@base-ui/react/collapsible";
 import { cn } from "../../utils/cn.js";
 import { useUiText } from "../../i18n/context.js";
+import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 
 export const KAESO_TABLE_OF_CONTENTS_VARIANTS = {
   state: {
@@ -23,6 +25,7 @@ export interface TableOfContentsProps {
   items: TocItem[];
   title?: string | undefined;
   active?: string | undefined;
+  collapsible?: boolean | undefined;
   className?: string | undefined;
 }
 
@@ -35,12 +38,16 @@ function scrollParent(el: HTMLElement): Element {
   return document.scrollingElement ?? document.documentElement;
 }
 
-export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(function TableOfContents({ items, title: titleProp, active, className }, ref) {
+export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(function TableOfContents(
+  { items, title: titleProp, active, collapsible = false, className },
+  ref,
+) {
   const t = useUiText();
   const title = titleProp ?? t("tableOfContents.title", "On this page");
   const [seen, setSeen] = useState(items[0]?.id);
+  const list = useRef<HTMLUListElement>(null);
   useEffect(() => {
-    if (active !== undefined) return;
+    if (active !== undefined || collapsible) return;
     const headings = items.map((i) => document.getElementById(i.id)).filter((el): el is HTMLElement => el !== null);
     const first = headings[0];
     if (!first) return;
@@ -67,31 +74,60 @@ export const TableOfContents = forwardRef<HTMLElement, TableOfContentsProps>(fun
       document.removeEventListener("scroll", schedule, { capture: true });
       window.removeEventListener("resize", schedule);
     };
-  }, [items, active]);
-  const current = active ?? seen;
+  }, [items, active, collapsible]);
+  const current = collapsible ? active : (active ?? seen);
+  // A list taller than the window scrolls by itself; the heading in view stays inside it, without moving the page.
+  useEffect(() => {
+    const ul = list.current;
+    const row = ul?.querySelector<HTMLElement>("[aria-current]")?.parentElement;
+    if (!ul || !row || ul.scrollHeight <= ul.clientHeight) return;
+    const top = row.offsetTop - ul.offsetTop;
+    if (top < ul.scrollTop) ul.scrollTop = top;
+    else if (top + row.offsetHeight > ul.scrollTop + ul.clientHeight) ul.scrollTop = top + row.offsetHeight - ul.clientHeight;
+  }, [current]);
+  const rows = (
+    <ul ref={list} className={cn("flex flex-col hairline-t-strong", !collapsible && "min-h-0 overflow-y-auto overscroll-contain scrollbar-quiet")}>
+      {items.map((i) => {
+        const on = i.id === current;
+        return (
+          <li key={i.id} className={cn("relative flex shrink-0 hairline-b-strong", i.depth && "ms-12")}>
+            <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-1 bg-ink transition-control forced-line", !on && "opacity-0")} />
+            <a
+              href={`#${i.id}`}
+              aria-current={on ? "location" : undefined}
+              className={cn(
+                "flex min-h-32 w-full items-center rounded-item py-8 pe-8 text-small transition-control focus-ring coarse:min-h-44",
+                KAESO_TABLE_OF_CONTENTS_VARIANTS.state[on ? "active" : "default"].classes,
+              )}
+            >
+              {i.label}
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  );
+  if (collapsible)
+    return (
+      <Collapsible.Root render={<nav ref={ref} aria-label={title} />} className={cn("flex flex-col", className)}>
+        <Collapsible.Trigger
+          className={cn(
+            DISCLOSURE_TRIGGER,
+            "-mx-12 min-h-40 w-auto text-small font-medium text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2 coarse:min-h-44",
+          )}
+        >
+          <span className="min-w-0 flex-1">{title}</span>
+          <DisclosureChevron />
+        </Collapsible.Trigger>
+        <Collapsible.Panel className="collapse-motion">
+          <div className="pt-4">{rows}</div>
+        </Collapsible.Panel>
+      </Collapsible.Root>
+    );
   return (
-    <nav ref={ref} aria-label={title} className={cn("flex flex-col", className)}>
-      <span className="pb-8 text-small font-medium text-fg-secondary">{title}</span>
-      <ul className="flex flex-col hairline-t-strong">
-        {items.map((i) => {
-          const on = i.id === current;
-          return (
-            <li key={i.id} className={cn("relative flex hairline-b-strong", i.depth && "ms-12")}>
-              <span aria-hidden className={cn("absolute inset-x-0 bottom-0 h-1 bg-ink transition-control forced-line", !on && "opacity-0")} />
-              <a
-                href={`#${i.id}`}
-                aria-current={on ? "location" : undefined}
-                className={cn(
-                  "flex min-h-32 w-full items-center rounded-item py-8 pe-8 text-small transition-control focus-ring coarse:min-h-44",
-                  KAESO_TABLE_OF_CONTENTS_VARIANTS.state[on ? "active" : "default"].classes,
-                )}
-              >
-                {i.label}
-              </a>
-            </li>
-          );
-        })}
-      </ul>
+    <nav ref={ref} aria-label={title} className={cn("flex toc-limits flex-col", className)}>
+      <span className="shrink-0 pb-8 text-small font-medium text-fg-secondary">{title}</span>
+      {rows}
     </nav>
   );
 });

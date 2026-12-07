@@ -76,6 +76,10 @@ Die Zeichnungen sind in `apps/docs/diagrams/` committet, benannt nach einem Hash
 
 Der erste Besuch einer englischen Adresse folgt den Sprachen des Browsers und wechselt ohne Navigation nach `/de` oder `/zh-CN`. Eine im Menü oder in der Suche gewählte Sprache wird als `kaeso-docs:locale` gespeichert. Der Tab, den jemand in einer Code-Gruppe wählt, wird als `kaeso-docs:code-tab` gespeichert, und jede Gruppe mit einem Tab dieses Namens öffnet sich auf jeder Seite mit ihm.
 
+## Navigation
+
+Die Seitenleiste öffnet die Gruppe mit der aktuellen Seite und lässt die anderen so, wie die Leserin oder der Leser sie verlassen hat, anfangs geschlossen. Die Unterseiten einer Seite sind unter ihr eingeklappt, mit einem Pfeil daneben, außer Sie sind auf ihr oder einer von ihnen. **Auf dieser Seite** steht ab 1280 Pixel Breite neben dem Text und scrollt selbst, wenn es höher als das Fenster ist. Schmaler ist es unter der Beschreibung der Seite eingeklappt.
+
 ## Ausgabe
 
 `pnpm --filter kaeso-docs build` schreibt `apps/docs/dist`: eine HTML-Datei für jede Seite in jeder Sprache, mit ihrem `<head>` für Suchmaschinen und Linkvorschauen. Jede Seite liegt außerdem als Markdown unter ihrer Adresse mit `.md`, und eine `llms.txt` pro Sprache listet diese Dateien für Coding-Agenten und KI-Suche auf. **Seite kopieren** unter der Beschreibung jeder Seite kopiert diese Datei; sein Menü öffnet sie oder bittet ChatGPT oder Claude, sie zu lesen. Daneben liegen eine `404.html` pro Sprache, `sitemap.xml`, `robots.txt` und die [Content Security Policy](../releasing.md#content-security-policy) der Website in `csp.txt` und `_headers`.

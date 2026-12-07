@@ -1348,5 +1348,6 @@
   "How the axis counts: `elapsed` from the first start for spans of seconds or minutes, `clock` with the time of day for a run of hours.": "坐标轴的计数方式：`elapsed` 从第一个片段开始计时，适合几秒或几分钟的片段；`clock` 显示一天中的时间，适合持续数小时的运行。",
   "The id of the row that narrows what follows; it draws filled and the other bars step back.": "用于收窄后续内容的那一行的 id；它的横条以实色绘制，其他横条退后。",
   "Where the axis ends, when it should run past the last span.": "坐标轴的终点，用于让它延伸到最后一个片段之后。",
-  "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.": "按查询筛选并排序条目（默认 true）；设为 false 则按传入的样子显示，适用于自行排序结果的搜索。"
+  "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.": "按查询筛选并排序条目（默认 true）；设为 false 则按传入的样子显示，适用于自行排序结果的搜索。",
+  "Folds the list under its title, for the top of a page on a phone or tablet; it starts closed and marks no heading unless `active` names one.": "把列表折叠到标题下，用于手机或平板上页面的开头；默认收起，除非 `active` 指定了标题，否则不标记任何标题。"
 }
