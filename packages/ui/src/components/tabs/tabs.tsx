@@ -99,7 +99,7 @@ const List = forwardRef<HTMLDivElement, TabsListProps>(function TabsList({ class
       ref={refs}
       className={cn(
         "relative flex min-w-0 items-center overflow-x-auto overflow-y-hidden overscroll-x-contain scroll-px-16 scrollbar-none scroll-fade-x",
-        variant === "underline" ? "gap-24 hairline-b-strong" : "gap-4",
+        variant === "underline" ? "gap-24 hairline-b-strong" : "gap-4 tap-room",
         className,
       )}
       {...props}
