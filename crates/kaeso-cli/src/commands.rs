@@ -722,8 +722,19 @@ async fn org_list(ctx: &Ctx) -> Outcome<Reply> {
 // A resource in an organization is named with --org, by name or id; someone in one
 // organization never has to say which.
 pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
-    let orgs = memberships(api).await?;
-    if let Some(id) = wanted.filter(|w| orgs.iter().any(|m| text(m, "org_id") == *w)) {
+    // A platform key or a narrow sign-in may list projects without seeing memberships, so
+    // an id is taken as given unless an organization is named exactly like it.
+    let id = wanted.filter(|w| w.starts_with("org_"));
+    let orgs = match (memberships(api).await, id) {
+        (Ok(orgs), _) => orgs,
+        (Err(_), Some(id)) => return Ok(id.to_owned()),
+        (Err(e), None) => return Err(e),
+    };
+    if let Some(id) = id
+        && !orgs.iter().any(|m| {
+            text(m, "org_id") != id && text(m, "org_name").to_lowercase() == id.to_lowercase()
+        })
+    {
         return Ok(id.to_owned());
     }
     let list_hint = tr!(

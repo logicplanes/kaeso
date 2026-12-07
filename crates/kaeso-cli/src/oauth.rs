@@ -23,6 +23,8 @@ pub const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 const REDIRECT: &str = "http://127.0.0.1/callback";
 const WAIT: Duration = Duration::from_secs(15 * 60);
 const MAX_CALLBACK: usize = 16 * 1024;
+// A browser opens a handful of connections; more than this at once is another local process.
+const MAX_OPEN: usize = 32;
 const CALLBACK_READ: Duration = Duration::from_secs(5);
 
 fn random<const N: usize>() -> String {
@@ -404,11 +406,15 @@ impl Browser {
         let mut open = FuturesUnordered::new();
         loop {
             tokio::select! {
-                accepted = self.listener.accept() => {
+                accepted = self.listener.accept(), if open.len() < MAX_OPEN => {
                     let (stream, _) = accepted.map_err(|e| Failure::failed(e.to_string()))?;
                     open.push(self.answer(stream));
                 }
-                Some(Some(result)) = open.next() => return result,
+                Some(answered) = open.next() => {
+                    if let Some(result) = answered {
+                        return result;
+                    }
+                }
             }
         }
     }

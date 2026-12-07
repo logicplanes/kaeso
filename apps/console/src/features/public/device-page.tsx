@@ -6,6 +6,7 @@ import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { sessionQuery } from "~/auth/session";
 import { t } from "~/i18n";
+import { readStored, writeStored } from "~/storage";
 import { PublicPage } from "~/shell/public-page";
 import { toast } from "~/shell/toast";
 import { usePageTitle } from "~/shell/title";
@@ -21,8 +22,8 @@ const KEPT = "kaeso.device.code";
 
 function arrived(): string {
   const linked = new URLSearchParams(window.location.hash.slice(1)).get("user_code");
-  const code = (linked ?? sessionStorage.getItem(KEPT) ?? "").slice(0, 20);
-  sessionStorage.removeItem(KEPT);
+  const code = (linked ?? readStored(KEPT, "session") ?? "").slice(0, 20);
+  writeStored(KEPT, null, "session");
   if (linked) window.history.replaceState(window.history.state, "", window.location.pathname);
   return code;
 }
@@ -35,7 +36,7 @@ export function DevicePage() {
   const signedOut = session.isError || (session.isSuccess && !session.data.user);
   useEffect(() => {
     if (!signedOut) return;
-    if (code) sessionStorage.setItem(KEPT, code);
+    if (code) writeStored(KEPT, code, "session");
     void navigate({ to: "/sign-in", search: { next: "/device" }, replace: true });
   }, [signedOut, navigate, code]);
   if (!session.data?.user) {
