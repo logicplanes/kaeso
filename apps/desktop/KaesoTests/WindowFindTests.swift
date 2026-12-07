@@ -142,6 +142,52 @@ final class WindowFindTests: XCTestCase {
         findNext(expecting: "1 of 2 matches")
     }
 
+    // WebKit draws the match's text in black over its find highlight, so the match must not keep the console's dark
+    // selection: it takes the find highlight's colors while it is the match, after the bar closes too.
+    func testTheMatchTakesTheFindHighlightsColorsUntilTheSelectionLeavesIt() {
+        open(#"<p>kaeso</p><p id="other">other</p>"#)
+        XCTAssertEqual(selectionColors, "")
+
+        search("kaeso")
+        expect("1 of 1 match")
+        harness.settle { self.selectionColors != "" }
+        XCTAssertEqual(selectionColors, "mark marktext")
+
+        bar.close(nil)
+        harness.settle { self.findWorld("return typeof window.kaesoFind?.follow === 'function'") as? Bool == true }
+        XCTAssertEqual(harness.string("String(getSelection())"), "kaeso")
+        XCTAssertEqual(selectionColors, "mark marktext")
+
+        harness.evaluate("getSelection().selectAllChildren(document.getElementById('other'))")
+        harness.settle { self.selectionColors == "" }
+        XCTAssertEqual(selectionColors, "")
+
+        harness.press("g")
+        expect("1 of 1 match")
+        harness.settle { self.selectionColors != "" }
+        XCTAssertEqual(selectionColors, "mark marktext")
+    }
+
+    func testClosingTheBarWithNothingSelectedGivesTheSelectionBackItsColors() {
+        open("<p>kaeso</p>")
+        search("kaeso")
+        expect("1 of 1 match")
+        harness.settle { self.selectionColors != "" }
+        harness.evaluate("getSelection().removeAllRanges()")
+
+        bar.close(nil)
+        harness.settle { self.selectionColors == "" }
+        XCTAssertEqual(selectionColors, "")
+    }
+
+    private var selectionColors: String {
+        harness.string("""
+        [...document.adoptedStyleSheets].flatMap((sheet) => [...sheet.cssRules])
+          .filter((rule) => rule.selectorText === '::selection')
+          .map((rule) => (rule.style.backgroundColor + ' ' + rule.style.color).toLowerCase()).join(',')
+        """)
+    }
+
     private func findWorld(_ script: String) -> Any? {
         var value: Any?
         var finished = false

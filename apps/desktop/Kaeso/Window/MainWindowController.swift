@@ -34,6 +34,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private var findGeneration = 0
     private var findWatch = 0
     private weak var findWatched: InstancePage?
+    private weak var findHighlighted: InstancePage?
     private lazy var sidebarButton = TitlebarButton(symbol: "sidebar.left", label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
     private lazy var backButton = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = TitlebarButton(symbol: "chevron.right", label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
@@ -178,6 +179,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         findBar.onClose = { [weak self] in
             guard let self else { return }
             self.stopWatchingForFind()
+            if let page = self.findHighlighted { PageFind.release(page.webView) }
+            self.findHighlighted = nil
             guard let page = self.currentPage else { return }
             self.window?.makeFirstResponder(page.webView)
         }
@@ -681,6 +684,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         configuration.wraps = true
         findGeneration += 1
         let generation = findGeneration
+        PageFind.highlight(page.webView)
+        findHighlighted = page
         page.webView.find(text, configuration: configuration) { [weak self] result in
             guard let self, generation == self.findGeneration else { return }
             guard result.matchFound else { return self.findBar.report(FindMatches(total: 0)) }
