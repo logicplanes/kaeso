@@ -23,9 +23,6 @@ describe("identity parts", () => {
       <>
         <ProviderBadge provider="openai" name="OpenAI" withName />
         <ProviderBadge provider="custom:acme" name="Zenith Labs" size="xl" />
-        <ProviderBadge provider="amazon-bedrock" name="Amazon Bedrock" />
-        <ProviderBadge provider="fal" name="fal" />
-        <ProviderBadge provider="qianfan" name="Baidu Qianfan" />
         <ProviderBadge provider="sglang" name="SGLang" />
         <ProviderBadge provider="mlx-lm" name="MLX LM" />
       </>,
@@ -34,8 +31,9 @@ describe("identity parts", () => {
     const other = screen.getByRole("img", { name: "Zenith Labs" });
     expect(other).toHaveTextContent(/^$/);
     expect(other.querySelector("svg")).toHaveClass("size-24");
-    // Their owners' terms don't allow their logos here (NOTICE.md), so they show the provider icon like a custom provider.
-    for (const name of ["Amazon Bedrock", "fal", "Baidu Qianfan", "SGLang", "MLX LM"]) {
+    // SGLang's logo licence allows no altered copies and MLX LM has no logo of its own (NOTICE.md), so they show the provider
+    // icon like a custom provider.
+    for (const name of ["SGLang", "MLX LM"]) {
       const badge = screen.getByRole("img", { name });
       expect(badge).toHaveTextContent(/^$/);
       expect(badge).toHaveClass("text-fg-secondary");
@@ -64,10 +62,25 @@ describe("identity parts", () => {
     expect(llama.querySelector("path")).toHaveAttribute("d", VENDOR_MARKS.meta!.d);
   });
 
-  it("shows the provider's tile for a model whose maker's logo Kaeso doesn't show", () => {
-    render(<ProviderBadge provider="amazon-bedrock" name="Amazon Bedrock" model="us.amazon.nova-pro-v1:0" />);
-    const tile = screen.getByRole("img", { name: "Amazon Bedrock" });
-    expect(tile).toHaveClass("text-fg-secondary");
+  it("shows Amazon Bedrock's mark for Amazon's models and Baidu Qianfan's for Baidu's, on their own platforms and elsewhere", () => {
+    render(
+      <>
+        <ProviderBadge provider="amazon-bedrock" name="Amazon Bedrock" model="us.amazon.nova-pro-v1:0" />
+        <ProviderBadge provider="openrouter" name="OpenRouter" model="amazon/nova-2-lite-v1" />
+        <ProviderBadge provider="qianfan" name="Baidu Qianfan" model="ernie-5.1" />
+        <ProviderBadge provider="novita-ai" name="Novita AI" model="baidu/ernie-4.5-300b-a47b-paddle" />
+      </>,
+    );
+    for (const [name, mark] of [
+      ["Amazon Bedrock", "amazon-bedrock"],
+      ["Amazon model on OpenRouter", "amazon-bedrock"],
+      ["Baidu Qianfan", "qianfan"],
+      ["Baidu model on Novita AI", "qianfan"],
+    ] as const) {
+      const tile = screen.getByRole("img", { name });
+      expect(tile).not.toHaveClass("text-fg-secondary");
+      expect([...tile.querySelectorAll("path")].map((path) => path.getAttribute("d"))).toEqual(PROVIDER_MARKS[mark]!.parts!.map((part) => part.d));
+    }
   });
 
   it("reads the maker's mark in German and Chinese too", async () => {
@@ -274,6 +287,9 @@ const MARKED_PROVIDERS = {
   deepgram: "Deepgram",
   cartesia: "Cartesia",
   assemblyai: "AssemblyAI",
+  "amazon-bedrock": "Amazon Bedrock",
+  fal: "fal",
+  qianfan: "Baidu Qianfan",
   vllm: "vLLM",
   ollama: "Ollama",
   "lm-studio": "LM Studio",
