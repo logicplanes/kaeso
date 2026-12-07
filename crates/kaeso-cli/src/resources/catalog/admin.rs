@@ -245,7 +245,7 @@ fn settings() -> Group {
 
 fn user_fields() -> Vec<Col> {
     vec![
-        name(),
+        col(t("NAME", "NAME", "姓名"), "/name"),
         col(email_head(), "/email"),
         state(),
         col(t("ADMIN", "ADMIN", "管理员"), "/is_instance_admin"),

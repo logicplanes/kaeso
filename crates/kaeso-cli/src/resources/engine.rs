@@ -830,7 +830,7 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
                 lines.push(String::new());
                 lines.push(tr!(
                     "Keep it now; it is shown this once and can't be read again.",
-                    "Bewahren Sie es jetzt auf; es wird nur dieses eine Mal gezeigt und lässt sich nicht erneut lesen.",
+                    "Bewahren Sie diesen Wert jetzt auf; er wird nur dieses eine Mal gezeigt und lässt sich nicht erneut lesen.",
                     "请立即保存；它只显示这一次，之后无法再次查看。"
                 ));
             }
