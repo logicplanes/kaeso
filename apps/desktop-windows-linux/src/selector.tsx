@@ -16,12 +16,6 @@ function matches(instance: Instance, query: string): boolean {
   return needle === "" || instance.name.toLowerCase().includes(needle) || instance.address.toLowerCase().includes(needle);
 }
 
-// A search opens its only match; something typed as an address that is only part of that match's address is checked and added.
-function addressLike(query: string, match: Instance): boolean {
-  const typed = query.trim().toLowerCase();
-  return /[.:/]/.test(typed) && typed !== match.address.toLowerCase() && !match.name.toLowerCase().includes(typed);
-}
-
 export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; snapshot: Snapshot }) {
   const { instances, current } = snapshot;
   const [query, setQuery] = useState("");
@@ -72,7 +66,7 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
   const submit = () => {
     if (busy) return;
     const [only] = shown;
-    if (only && shown.length === 1 && query.trim() !== "" && !addressLike(query, only)) void shell.openInstance(only.id);
+    if (only && shown.length === 1 && query.trim() !== "") void shell.openInstance(only.id);
     else void add(query);
   };
 
@@ -159,7 +153,15 @@ export function Selector({ t, shell, snapshot }: { t: Translate; shell: Shell; s
               setNotice(undefined);
             }}
           />
-          <Button type="submit" size="lg" variant="primary" loading={busy} disabled={query.trim() === ""} reserveLabels={[t("selector.addAction")]}>
+          <Button
+            type="button"
+            size="lg"
+            variant="primary"
+            loading={busy}
+            onClick={() => !busy && void add(query)}
+            disabled={query.trim() === ""}
+            reserveLabels={[t("selector.addAction")]}
+          >
             {t("selector.addAction")}
           </Button>
         </div>

@@ -132,7 +132,7 @@ describe("the list of instances", () => {
     expect(screen.getByText("Work")).toBeInTheDocument();
   });
 
-  it("adds a new address that is part of a saved one instead of opening that instance", async () => {
+  it("adds what was typed from the Add button, even when it is part of a saved address", async () => {
     const shell = show(three, { checkAddress: () => Promise.resolve({ status: "kaeso", url: "https://example.com:8443" }) });
     await userEvent.type(search(), "example.com:8443");
     expect(screen.queryByText("Work")).not.toBeInTheDocument();
