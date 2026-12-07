@@ -766,7 +766,7 @@ async fn every_group_explains_itself_in_three_languages() {
         for lang in ["en", "de", "zh-CN"] {
             let help = stand.run_in(lang, &[group, "--help"]).await;
             assert_eq!(help.code, 0, "{group} {lang}: {}", help.err);
-            assert!(help.out.contains("kaeso "), "{}", help.out);
+            assert!(help.out.contains(&format!(" {group} [")), "{}", help.out);
         }
     }
     let german = stand.run_in("de", &["key", "create", "--help"]).await;
