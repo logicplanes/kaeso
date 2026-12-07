@@ -436,6 +436,8 @@ fn open(app: &AppHandle, id: Uuid) {
                 lock(&kaeso.handoff).insert(id, methods.app_handoff);
                 show_page(&app, &known);
             }
+            // A server answered, so its page is shown: an install behind a proxy that asks for a sign-in first answers like this.
+            Err(Problem::NotKaeso) => show_page(&app, &known),
             Err(problem) => show_ui(
                 &app,
                 Front::Problem {
