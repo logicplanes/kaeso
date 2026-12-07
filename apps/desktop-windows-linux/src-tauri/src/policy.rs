@@ -79,9 +79,27 @@ pub fn new_window(url: &Url, instance: &Url) -> NewWindow {
     }
 }
 
+/// A window the console opened is named after the page in it, and after its instance while that page has no title.
+pub fn popup_title<'a>(page: &'a str, instance: &'a str) -> &'a str {
+    let page = page.trim();
+    if page.is_empty() || page == "about:blank" {
+        instance
+    } else {
+        page
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_opened_window_is_named_after_its_page_once_the_page_has_a_title() {
+        assert_eq!(popup_title("Sign in", "Work"), "Sign in");
+        assert_eq!(popup_title("", "Work"), "Work");
+        assert_eq!(popup_title("  ", "Work"), "Work");
+        assert_eq!(popup_title("about:blank", "Work"), "Work");
+    }
 
     fn url(text: &str) -> Url {
         Url::parse(text).unwrap()

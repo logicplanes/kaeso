@@ -370,6 +370,12 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                 )
                 .window_features(features)
                 .title(&name)
+                .on_document_title_changed({
+                    let name = name.clone();
+                    move |window, title| {
+                        let _ = window.set_title(policy::popup_title(&title, &name));
+                    }
+                })
                 .data_directory(data_folder(&app, id))
                 .on_navigation(move |to| {
                     let stays = policy::PAGE_SCHEMES.contains(&to.scheme())
