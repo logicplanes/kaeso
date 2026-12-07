@@ -591,7 +591,25 @@ fn user_json(me: &Value) -> Value {
 }
 
 async fn memberships(api: &Api) -> Outcome<Vec<Value>> {
-    let reply: Value = api.get("me/memberships").await?;
+    // The gateway refuses a platform key here without naming a right: a key has no account.
+    let reply: Value = api.get("me/memberships").await.map_err(|e| {
+        if e.code != Code::PermissionDenied || e.hint.is_some() {
+            return e;
+        }
+        Failure {
+            message: tr!(
+                "This credential belongs to one organization and can't list the organizations of an account.",
+                "Diese Anmeldedaten gehören zu einer Organisation und können die Organisationen eines Kontos nicht auflisten.",
+                "此凭据属于单个组织，无法列出账户的组织。"
+            ),
+            hint: Some(tr!(
+                "Name the organization by its id with `--org org_…`, or sign in with `kaeso login`.",
+                "Nennen Sie die Organisation über ihre ID mit `--org org_…`, oder melden Sie sich mit `kaeso login` an.",
+                "请用 `--org org_…` 按 ID 指定组织，或用 `kaeso login` 登录。"
+            )),
+            ..e
+        }
+    })?;
     Ok(reply
         .get("data")
         .and_then(Value::as_array)

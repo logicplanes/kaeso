@@ -672,6 +672,14 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
             .unwrap(),
     );
     assert_eq!(key_by_name.code, 5);
+    assert_eq!(
+        key_by_name.error()["message"],
+        "This credential belongs to one organization and can't list the organizations of an account."
+    );
+    assert_eq!(
+        key_by_name.error()["hint"],
+        "Name the organization by its id with `--org org_…`, or sign in with `kaeso login`."
+    );
 
     let by_token = Ran::of(
         kaeso(&dir, &["whoami", "--json"])
