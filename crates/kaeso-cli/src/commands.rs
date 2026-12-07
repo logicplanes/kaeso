@@ -318,7 +318,7 @@ fn taken(name: &str) -> Failure {
     ))
 }
 
-fn confirmed(question: &str) -> Outcome<bool> {
+pub(crate) fn confirmed(question: &str) -> Outcome<bool> {
     let mut stderr = std::io::stderr();
     let choices = tr!("[y/N]", "[j/N]", "[y/N]");
     let _ = write!(stderr, "{question} {choices} ");
@@ -901,6 +901,7 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             None => project_list(ctx, sub).await,
         },
         Some(("completions", m)) => Ok(completions(m)),
+        Some((name, m)) if crate::local::handles(name) => crate::local::run(ctx, name, m).await,
         _ => Err(Failure::usage(String::new())),
     }
 }

@@ -25,7 +25,7 @@ fn arguments() -> String {
     tr!("Arguments", "Argumente", "参数")
 }
 
-fn options() -> String {
+pub(crate) fn options() -> String {
     tr!("Options", "Optionen", "选项")
 }
 
@@ -36,7 +36,7 @@ fn template() -> String {
     format!("{{about}}\n\n{style}{usage}{style:#} {{usage}}\n\n{{all-args}}{{after-help}}")
 }
 
-fn command(name: &'static str, about: String) -> Command {
+pub(crate) fn command(name: &'static str, about: String) -> Command {
     Command::new(name)
         .about(about)
         .disable_help_flag(true)
@@ -57,7 +57,7 @@ fn everywhere() -> String {
     tr!("On every command", "Bei jedem Befehl", "适用于所有命令")
 }
 
-fn group(name: &'static str, about: String, commands: Vec<Command>) -> Command {
+pub(crate) fn group(name: &'static str, about: String, commands: Vec<Command>) -> Command {
     command(name, about)
         .subcommand_required(true)
         .arg_required_else_help(true)
@@ -65,14 +65,14 @@ fn group(name: &'static str, about: String, commands: Vec<Command>) -> Command {
         .subcommands(commands)
 }
 
-fn positional(name: &'static str, value: String, help: String) -> Arg {
+pub(crate) fn positional(name: &'static str, value: String, help: String) -> Arg {
     Arg::new(name)
         .value_name(value)
         .help(help)
         .help_heading(arguments())
 }
 
-fn flag(name: &'static str, help: String) -> Arg {
+pub(crate) fn flag(name: &'static str, help: String) -> Arg {
     Arg::new(name)
         .long(name)
         .action(ArgAction::SetTrue)
@@ -440,7 +440,10 @@ pub fn build() -> Command {
             org,
             project,
             completions,
-        ],
+        ]
+        .into_iter()
+        .chain(crate::local::commands())
+        .collect(),
     )
     .version(env!("CARGO_PKG_VERSION"))
     .styles(styles())

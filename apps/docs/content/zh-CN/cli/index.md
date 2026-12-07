@@ -105,5 +105,6 @@ kaeso completions zsh > ~/.zfunc/_kaeso
 
 ## 后续步骤
 
+- [在本机运行 Kaeso](local.md)：用 `kaeso up` 和 Docker 安装并启动自己的 Kaeso。
 - [命令](reference.md)：查阅每个命令、选项、环境变量和退出码。
 - [实例列表和登录信息](instance-list.md)：了解列表和登录信息保存在哪里，以及列表的文件格式。

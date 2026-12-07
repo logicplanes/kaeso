@@ -1,7 +1,7 @@
 ---
 title: Befehle
 description: Jeder kaeso-Befehl mit seinen Optionen, die Umgebungsvariablen, die JSON-Ausgabe und die Exit-Codes.
-order: 1
+order: 2
 ---
 
 `kaeso` nimmt einen Befehl und dessen Optionen: `kaeso <Befehl> [Optionen]`. `kaeso --help` und `kaeso <Befehl> --help` geben dieselbe Referenz in Ihrem Terminal aus.
@@ -98,6 +98,56 @@ Alias: `ls` · Optionen: `--org`, `--archived`, `--limit`
 
 Listet die Projekte einer Organisation. `--org` nimmt den Namen oder die ID der Organisation und ist nur nötig, wenn Sie mehreren angehören. `--archived` schließt archivierte Projekte ein, und `--limit` hört nach so vielen auf.
 
+## Lokale Installationen
+
+Diese Befehle brauchen Docker ([Kaeso auf Ihrem Rechner betreiben](local.md)). Alle außer `kaeso up` und `kaeso local` wirken auf die Installation, die `--instance` nennt, sonst auf die der aktuellen Instanz oder auf die einzige.
+
+#### `kaeso up [Name]`
+
+Optionen: `--port`, `--version`, `--no-open`, `--no-use`, `--no-updater`
+
+Startet die Installation mit diesem Namen, ohne Angabe `local`. Beim ersten Mal installiert der Befehl Kaeso zuerst, fügt es Ihrer Liste hinzu, macht es zur aktuellen Instanz und öffnet den Einrichtungslink. `--port` setzt den Port, ohne Angabe den ersten freien ab 8080, und `--version` das Release, ohne Angabe das neueste stabile. `--no-open` gibt den Einrichtungslink nur aus, `--no-use` behält die aktuelle Instanz bei, und `--no-updater` lässt den Updater weg.
+
+#### `kaeso down`
+
+Hält die Installation an und behält ihre Daten.
+
+#### `kaeso restart [Dienst…]`
+
+Startet die Installation neu oder nur die genannten Dienste, etwa `gateway`.
+
+#### `kaeso status`
+
+Zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und den Zustand jedes Dienstes.
+
+#### `kaeso logs [Dienst…]`
+
+Optionen: `--follow`, `-f` · `--tail` · `--since` · `--timestamps`, `-t`
+
+Gibt aus, was die Dienste protokolliert haben, ohne Angabe die letzten 100 Zeilen jedes Dienstes. `--follow` gibt laufend weiter aus, `--tail` setzt die Zeilenzahl, und `--since` nimmt eine Dauer wie `10m` oder einen Zeitstempel. Mit `--json` ist jede Zeile ein Objekt mit `service` und `line`.
+
+#### `kaeso update`
+
+Optionen: `--version` · `--yes`, `-y`
+
+Aktualisiert die Installation auf das neueste stabile Release oder auf das mit `--version` genannte. Der Befehl wechselt nie auf ein früheres Release. `--yes` stimmt einem Release zu, dessen Hinweise Schritte von Hand nennen; ohne die Option und ohne Terminal oder mit `--json` endet ein solches Update mit dem Exit-Code 11.
+
+#### `kaeso admin <Befehl…>`
+
+Führt einen Befehl des Programms `kaeso-instance` der Installation aus und reicht dessen Argumente unverändert weiter; Optionen von `kaeso` stehen deshalb vor `admin`. Mit `--json` enthält das Ergebnis `exit_code`, `stdout` und `stderr`.
+
+#### `kaeso local list`
+
+Alias: `ls`
+
+Listet die Installationen auf diesem Rechner mit Zustand, Adresse und Version auf. `*` markiert die Installation der aktuellen Instanz.
+
+#### `kaeso local remove [Name]`
+
+Alias: `rm` · Option: `--yes`, `-y`
+
+Löscht eine Installation mit all ihren Daten und nimmt sie von Ihrer Liste. In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben; `--yes` überspringt die Frage. Ohne Terminal oder mit `--json` löscht er nur mit `--yes`.
+
 ## Shell
 
 #### `kaeso completions <Shell>`
@@ -162,7 +212,7 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
 }
 ```
 
-`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`.
+`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus.
 
 ## Exit-Codes
 

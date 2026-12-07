@@ -105,5 +105,6 @@ kaeso completions zsh > ~/.zfunc/_kaeso
 
 ## Nächste Schritte
 
+- [Kaeso auf Ihrem Rechner betreiben](local.md): Installieren und starten Sie ein eigenes Kaeso mit `kaeso up` und Docker.
 - [Befehle](reference.md): Schlagen Sie jeden Befehl, jede Option, Umgebungsvariable und jeden Exit-Code nach.
 - [Instanzliste und Anmeldungen](instance-list.md): Sehen Sie, wo die Liste und Ihre Anmeldungen liegen, und das Dateiformat der Liste.
