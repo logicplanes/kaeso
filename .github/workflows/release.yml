@@ -1438,7 +1438,7 @@ jobs:
           {
             echo "### App for $NAME"
             echo
-            node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$VERSION" "$ARCH" | sed 's/.*/- `&`/'
+            node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$VERSION" "$ARCH" | sed "s/.*/- \`&\`/"
           } >> "$GITHUB_STEP_SUMMARY"
       - if: steps.secrets.outputs.ready == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
