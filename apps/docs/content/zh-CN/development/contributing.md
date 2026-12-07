@@ -86,23 +86,33 @@ gh stack submit
 
 网关有自己的附加规则，例如不允许 panic、金额不使用浮点数（[网关规则](architecture/gateway.md#规则)）。KPP 也是如此（[设计原则](kpp/index.md#设计原则)）。
 
-仓库根目录以及 `crates`、`packages`、`apps/console`、`apps/docs`、`apps/showcase` 和 `apps/desktop` 各有一个 `AGENTS.md`，概括该部分的规则和检查，供编码代理和人阅读。`packages/ui/AGENTS.md` 收录用 UI 库构建界面的应用须遵守的规则，并随该库的 npm 包一起发布。
+仓库根目录以及 `crates`、`packages`、`apps/console`、`apps/docs`、`apps/showcase`、`apps/desktop` 和 `apps/desktop-windows-linux` 各有一个 `AGENTS.md`，概括该部分的规则和检查，供编码代理和人阅读。`packages/ui/AGENTS.md` 收录用 UI 库构建界面的应用须遵守的规则，并随该库的 npm 包一起发布。
 
 ## 添加依赖
 
 用 `pnpm --filter <package> add --save-exact <name>` 以精确版本添加 JavaScript 依赖，用 `cargo add` 添加 Rust 依赖。在拉取请求的描述中用一行说明为什么需要它。
 
-Kaeso 采用 MIT 许可证，它发布的所有内容都只依赖宽松许可证的代码。GPL、LGPL 和 AGPL 代码一律不允许。两项检查负责执行这一政策：
+Kaeso 采用 MIT 许可证，它发布的所有内容都只依赖宽松许可证的代码。GPL、LGPL 和 AGPL 代码一律不允许，唯一的例外是 [Windows 和 Linux 版应用](#windows-和-linux-版应用)。两项检查负责执行这一政策：
 
 | 发布的内容 | 允许的许可证 | 检查方式 |
 | --- | --- | --- |
 | 网关和更新器 | `deny.toml` 中的列表：MIT、MIT-0、Apache-2.0、Apache-2.0 WITH LLVM-exception、BSD-2-Clause、BSD-3-Clause、ISC、Unicode 和 Zlib | `cargo deny check` |
 | `kaeso-kpp`、`kaeso-codecs` | 同一列表，没有例外 | `cargo deny --manifest-path crates/kaeso-codecs/Cargo.toml check` |
 | UI 库、控制台和文档 | MIT、ISC、BSD-2-Clause、BSD-3-Clause、Apache-2.0 和 0BSD | `pnpm build` 之后运行 `pnpm licenses:check` |
+| Windows 和 Linux 版应用 | 同一列表，另有五个指名的 crate 可用 MPL-2.0 | `cargo deny --manifest-path apps/desktop-windows-linux/src-tauri/Cargo.toml check` |
 
 `cargo deny check` 还会拒绝有安全公告的 crate、已撤回的 crate、通配符版本，以及来自未知注册表或 Git 仓库的 crate。少数只通过其他 crate 间接进入网关的 crate 对另一种宽松许可证有例外。`deny.toml` 逐一列出了它们。不会影响 Kaeso 且没有修复版本的安全公告，会连同原因同时在 `deny.toml` 和 OpenSSF Scorecard 读取的 `osv-scanner.toml` 中忽略；两份列表不一致时 `pnpm test` 会失败。
 
 只在测试或构建中运行的工具（例如 axe-core）永远不会进入软件包、镜像或发布的网站。UI 库的字体 Inter 和 Geist Mono 采用 SIL Open Font License，缺少其许可证文件的软件包会被 `pnpm release:check` 拒绝。
+
+### Windows 和 Linux 版应用
+
+[Windows 和 Linux 版应用](../console/desktop-app-windows-linux.md)用 Tauri 构建，Tauri 给上述规则带来两处例外。应用自己的代码仍采用 MIT 许可证。
+
+- **五个 MPL-2.0 的 crate。** `cssparser`、`cssparser-macros`、`selectors` 和 `dtoa-short` 随 Tauri 而来，`option-ext` 随查找用户文件夹的 crate 而来。MPL-2.0 是以单个文件为范围的 copyleft。应用原样使用这五个 crate，`apps/desktop-windows-linux/src-tauri/deny.toml` 逐一列出了它们。
+- **AppImage 中的 LGPL 库。** 在 Linux 上，应用用 GTK 绘制窗口，用 WebKitGTK 绘制页面，两者都采用 LGPL。deb 和 rpm 软件包使用发行版自带的副本。AppImage 则原样携带这两个库及其依赖的库，并保持为独立文件，任何人都可以替换。
+
+Windows 安装程序不携带这些库：它使用 Windows 自带的 Microsoft Edge WebView2。其他 crate 和软件包都不得使用这些例外。
 
 KPP 的库代码只能依赖 `serde`、`serde_json`、`bytes`、`thiserror`、`indexmap`、`base64` 和 `mime`，其政策禁止 `tokio`、`reqwest`、`hyper` 和 `axum`。其他任何依赖都要先征得维护者同意。
 

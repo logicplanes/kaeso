@@ -1,0 +1,83 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Connecting, ProblemScreen } from "./problem";
+import { fakeShell, work } from "./test/shell";
+import { translator } from "./text";
+import type { Problem } from "./types";
+
+const t = translator("en");
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("while an instance loads", () => {
+  it("names the instance it connects to", () => {
+    render(<Connecting t={t} instance={work} />);
+    expect(screen.getByText("Connecting to Work…")).toBeInTheDocument();
+  });
+});
+
+describe("when an instance can't be opened", () => {
+  const cases: [Problem, string, string][] = [
+    [
+      { kind: "not-kaeso" },
+      "Can’t open Work",
+      "No Kaeso install answers at kaeso.example.com. Check the address in your browser, or switch to another instance.",
+    ],
+    [
+      { kind: "host-not-found" },
+      "Can’t find Work",
+      "No server answers to kaeso.example.com. Check your internet connection, the address, or your network’s DNS. Trying again automatically…",
+    ],
+    [{ kind: "unreachable" }, "Can’t reach Work", "The install isn’t answering. It may be restarting, or it’s stopped. Trying again automatically…"],
+    [{ kind: "timed-out" }, "Work isn’t responding", "The install took too long to answer. Trying again automatically…"],
+    [
+      { kind: "gateway", status: 502 },
+      "Work is unavailable",
+      "The server in front of Kaeso answered with error 502. The gateway may be restarting. Trying again automatically…",
+    ],
+    [{ kind: "certificate" }, "Can’t connect securely to Work", "The install’s certificate isn’t valid, or this computer doesn’t trust it."],
+  ];
+
+  it.each(cases)("says what is wrong and what to do: %o", (problem, title, hint) => {
+    render(<ProblemScreen t={t} shell={fakeShell().shell} instance={work} problem={problem} />);
+    expect(screen.getByText(title)).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+  });
+
+  it("tries again, opens the browser or switches instance on request", async () => {
+    const { shell } = fakeShell();
+    render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "certificate" }} />);
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(shell.openInstance).toHaveBeenCalledExactlyOnceWith("a");
+    await userEvent.click(screen.getByRole("button", { name: "Open in browser" }));
+    expect(shell.openInBrowser).toHaveBeenCalledExactlyOnceWith("a");
+    await userEvent.click(screen.getByRole("button", { name: "Switch instance" }));
+    expect(shell.showSelector).toHaveBeenCalledOnce();
+  });
+
+  it("tries again by itself every five seconds while the install may come back, and stops when the screen goes", () => {
+    vi.useFakeTimers();
+    const { shell } = fakeShell();
+    const { unmount } = render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "unreachable" }} />);
+    vi.advanceTimersByTime(4999);
+    expect(shell.openInstance).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(shell.openInstance).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(5000);
+    expect(shell.openInstance).toHaveBeenCalledTimes(2);
+    unmount();
+    vi.advanceTimersByTime(20_000);
+    expect(shell.openInstance).toHaveBeenCalledTimes(2);
+  });
+
+  it("never retries by itself what only a person can fix", () => {
+    vi.useFakeTimers();
+    const { shell } = fakeShell();
+    render(<ProblemScreen t={t} shell={shell} instance={work} problem={{ kind: "not-kaeso" }} />);
+    vi.advanceTimersByTime(60_000);
+    expect(shell.openInstance).not.toHaveBeenCalled();
+  });
+});

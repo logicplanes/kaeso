@@ -236,7 +236,7 @@ test("the command line writes the manifest from the digest files, the migrations
 test("the app for Mac goes on the GitHub release before it is published, since a published release takes no more files", () => {
   const workflow = readFileSync(join(here, "..", ".github", "workflows", "release.yml"), "utf8");
   const release = workflow.slice(workflow.indexOf("\n  github-release:"), workflow.indexOf("\n  app-for-mac:"));
-  assert.match(release, /\n {4}needs: \[[^\]]*\bapp-for-mac, attest-app-for-mac\]\n/);
+  assert.match(release, /\n {4}needs:\n(?: {6}- [\w-]+\n)* {6}- app-for-mac\n {6}- attest-app-for-mac\n/);
   assert.match(release, /name: app-for-mac\n/);
   const attest = workflow.slice(workflow.indexOf("\n  attest-app-for-mac:"));
   assert.match(attest, /subject-path: \$\{\{ runner\.temp \}\}\/app\/Kaeso-\$\{\{ needs\.validate\.outputs\.version \}\}\.dmg/);

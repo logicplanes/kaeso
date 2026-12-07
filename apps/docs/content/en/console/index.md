@@ -52,3 +52,4 @@ The page ends with links to the website, the documentation, the changelog and th
 - [Account and language](account.md): Secure your account, and choose your theme and language.
 - [Instance administration](instance-administration.md): Manage the users, organizations, settings and updates of the install.
 - [Kaeso app for Mac](desktop-app.md): Use the console in a Mac window of its own, and switch between your installs.
+- [Kaeso app for Windows and Linux](desktop-app-windows-linux.md): Use the console in a window of its own on Windows or Linux, and switch between your installs.

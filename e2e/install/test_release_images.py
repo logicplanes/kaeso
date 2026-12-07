@@ -46,7 +46,7 @@ def test_the_chart_is_attested_with_docker_credentials_and_pulled_without_any():
 
 
 def test_the_github_release_waits_until_anyone_can_pull_the_images():
-    assert re.search(r"^    needs: \[[^\]]*\bpublic-images\b[^\]]*\]$", job("github-release"), re.M)
+    assert re.search(r"^    needs:\n(?:      - [\w-]+\n)*      - public-images$", job("github-release"), re.M)
 
 
 def test_release_json_names_the_commit_the_attestations_name():
@@ -80,7 +80,7 @@ def test_only_the_app_attest_job_signs_the_disk_image_and_it_sees_nothing_but_th
 
 def test_the_release_is_published_only_when_installs_would_trust_it():
     release = job("github-release")
-    assert re.search(r"^    needs: \[[^\]]*\battest-manifest\b[^\]]*\]$", release, re.M)
+    assert re.search(r"^    needs:\n(?:      - [\w-]+\n)*      - attest-manifest$", release, re.M)
     assert "attestations: read" in release
     check = release.index("gh attestation verify \"$manifest\"")
     assert '--signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml"' in release
