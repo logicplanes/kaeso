@@ -9,7 +9,7 @@ use webview2_com::Microsoft::Web::WebView2::Win32::{
 };
 use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_SHIFT,
+    GetAsyncKeyState, VK_CONTROL, VK_MENU, VK_RMENU, VK_SHIFT,
 };
 use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SC_KEYMENU, WM_SYSCOMMAND};
 
@@ -63,6 +63,10 @@ fn read(args: &ICoreWebView2AcceleratorKeyPressedEventArgs, locale: Locale) -> O
     // The keys go to the web view's process and never through this thread's messages, which is all GetKeyState knows.
     // SAFETY: reads the keyboard's state and touches no memory.
     let down = |key: u16| unsafe { GetAsyncKeyState(i32::from(key)) } < 0;
+    // Windows reports AltGr as Ctrl with the right Alt, and many layouts type letters with it: AltGr+O is ó in Polish.
+    if down(VK_CONTROL.0) && down(VK_RMENU.0) {
+        return None;
+    }
     let pressed = menu::pressed(
         Keys {
             ctrl: down(VK_CONTROL.0),

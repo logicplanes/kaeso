@@ -316,6 +316,9 @@ fn listen_for_shortcuts(app: &AppHandle, webview: &Webview) {
     });
 }
 
+#[cfg(not(windows))]
+const fn listen_for_shortcuts(_: &AppHandle, _: &Webview) {}
+
 fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Result<Webview> {
     let kaeso = state(app);
     let id = known.id;
@@ -454,7 +457,6 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(size.width, size.height),
     )?;
-    #[cfg(windows)]
     listen_for_shortcuts(app, &page);
     Ok(page)
 }
@@ -927,7 +929,6 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         LogicalPosition::new(0.0, 0.0),
         LogicalSize::new(size.width, size.height),
     )?;
-    #[cfg(windows)]
     listen_for_shortcuts(app, &ui);
 
     {
