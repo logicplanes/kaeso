@@ -674,7 +674,7 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
     assert_eq!(key_by_name.code, 5);
     assert_eq!(
         key_by_name.error()["message"],
-        "This credential belongs to one organization and can't list the organizations of an account."
+        "The key in KAESO_TOKEN belongs to one organization and can't list the organizations of an account."
     );
     assert_eq!(
         key_by_name.error()["hint"],
@@ -688,9 +688,11 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
             .await
             .unwrap(),
     );
-    assert_eq!(
-        key_orgs.error()["hint"],
-        "Unset KAESO_TOKEN and sign in with `kaeso login` to see your organizations."
+    let hint = key_orgs.error()["hint"].as_str().unwrap().to_owned();
+    assert!(
+        hint.starts_with("Unset KAESO_TOKEN and sign in with `kaeso login --instance \"")
+            && hint.ends_with("\"` to see your organizations."),
+        "{hint}"
     );
 
     let by_token = Ran::of(

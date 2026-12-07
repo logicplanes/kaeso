@@ -199,6 +199,11 @@ impl Api {
         matches!(self.bearer, Bearer::Environment(_))
     }
 
+    // Kaeso's API keys start with `sk-kso-`; a sign-in's tokens start with `kso_`.
+    pub fn uses_api_key(&self) -> bool {
+        matches!(&self.bearer, Bearer::Environment(token) if token.expose_secret().starts_with("sk-kso-"))
+    }
+
     async fn renewed(&self, stale: Option<&SecretString>) -> Outcome<Credential> {
         let _lock = self.vault.lock()?;
         let Some((stored, _)) = self.vault.get(self.instance.id)? else {

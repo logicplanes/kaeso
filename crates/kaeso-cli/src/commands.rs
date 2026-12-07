@@ -591,30 +591,23 @@ fn user_json(me: &Value) -> Value {
 }
 
 async fn memberships(api: &Api) -> Outcome<Vec<Value>> {
-    // The gateway refuses a platform key here without naming a right: a key has no account.
+    // The gateway refuses an API key here in its own words; a key has no account to list.
     let reply: Value = api.get("me/memberships").await.map_err(|e| {
-        if e.code != Code::PermissionDenied || e.hint.is_some() {
+        if !api.uses_api_key() || e.code != Code::PermissionDenied {
             return e;
         }
+        let name = &api.instance().name;
         Failure {
             message: tr!(
-                "This credential belongs to one organization and can't list the organizations of an account.",
-                "Diese Anmeldedaten gehören zu einer Organisation und können die Organisationen eines Kontos nicht auflisten.",
-                "此凭据属于单个组织，无法列出账户的组织。"
+                "The key in {TOKEN_VAR} belongs to one organization and can't list the organizations of an account.",
+                "Der Schlüssel in {TOKEN_VAR} gehört zu einer Organisation und kann die Organisationen eines Kontos nicht auflisten.",
+                "{TOKEN_VAR} 中的密钥属于单个组织，无法列出账户的组织。"
             ),
-            hint: Some(if api.uses_environment_token() {
-                tr!(
-                    "Unset {TOKEN_VAR} and sign in with `kaeso login` to see your organizations.",
-                    "Entfernen Sie {TOKEN_VAR} und melden Sie sich mit `kaeso login` an, um Ihre Organisationen zu sehen.",
-                    "请取消 {TOKEN_VAR} 并用 `kaeso login` 登录，以查看您的组织。"
-                )
-            } else {
-                tr!(
-                    "Sign in with `kaeso login` to see your organizations.",
-                    "Melden Sie sich mit `kaeso login` an, um Ihre Organisationen zu sehen.",
-                    "请用 `kaeso login` 登录，以查看您的组织。"
-                )
-            }),
+            hint: Some(tr!(
+                "Unset {TOKEN_VAR} and sign in with `kaeso login --instance \"{name}\"` to see your organizations.",
+                "Entfernen Sie {TOKEN_VAR} und melden Sie sich mit `kaeso login --instance \"{name}\"` an, um Ihre Organisationen zu sehen.",
+                "请取消 {TOKEN_VAR} 并用 `kaeso login --instance \"{name}\"` 登录，以查看您的组织。"
+            )),
             ..e
         }
     })?;
@@ -761,7 +754,9 @@ pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
     let orgs = match (memberships(api).await, id) {
         (Ok(orgs), _) => orgs,
         (Err(_), Some(id)) => return Ok(id.to_owned()),
-        (Err(e), None) if e.code == Code::PermissionDenied && wanted.is_some() => {
+        (Err(e), None)
+            if api.uses_api_key() && e.code == Code::PermissionDenied && wanted.is_some() =>
+        {
             return Err(Failure {
                 hint: Some(tr!(
                     "Name the organization by its id, as in `--org org_…`.",
