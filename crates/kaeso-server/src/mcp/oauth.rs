@@ -765,7 +765,8 @@ pub async fn device_authorization(
         Json(DeviceAuthorization {
             device_code,
             verification_uri: endpoint(&state, "device"),
-            verification_uri_complete: endpoint(&state, &format!("device?user_code={shown}")),
+            verification_uri_complete: // In the fragment, so the code reaches no server log, proxy or Referer header.
+            endpoint(&state, &format!("device#user_code={shown}")),
             user_code: shown,
             expires_in: REQUEST_LIFETIME.whole_seconds(),
             interval: DEVICE_INTERVAL.whole_seconds(),

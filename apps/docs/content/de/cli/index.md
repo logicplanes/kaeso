@@ -96,9 +96,10 @@ In der CI geben Sie dem Befehl ein Zugriffstoken in `KAESO_TOKEN` und die Instan
 
 ## Befehle in Ihrer Shell vervollständigen
 
-`kaeso completions` gibt das Vervollständigungsskript für `bash`, `zsh`, `fish`, `powershell` oder `elvish` aus. Für zsh schreiben Sie es in einen Ordner Ihres `fpath`:
+`kaeso completions` gibt das Vervollständigungsskript für `bash`, `zsh`, `fish`, `powershell` oder `elvish` aus. Für zsh schreiben Sie es in einen Ordner Ihres `fpath`, hier einen, den `~/.zshrc` mit `fpath=(~/.zfunc $fpath)` hinzufügt, bevor sie `compinit` aufruft:
 
 ```bash
+mkdir -p ~/.zfunc
 kaeso completions zsh > ~/.zfunc/_kaeso
 ```
 

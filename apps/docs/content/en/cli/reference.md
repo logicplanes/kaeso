@@ -36,7 +36,7 @@ Prints the command's help. `kaeso --version` prints the version.
 
 Options: `--name`, `--no-use`
 
-Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP. `--name` sets the name, by default one from the address. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
+Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP. `--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
 
 #### `kaeso instance list`
 
@@ -72,7 +72,7 @@ Shows the instance commands run against.
 
 Alias: `sign-in` · options: `--device`, `--no-browser`
 
-Signs in through your browser. The instance is one from your list or the address of a new one, which the command adds; by default the current one. `--no-browser` prints the sign-in address instead of opening it. `--device` shows a code to enter at the instance's `/device` page on any device.
+Signs in through your browser. The instance is one from your list or the address of a new one, which the command adds; by default the current one. An instance you name becomes the current one. `--no-browser` prints the sign-in address instead of opening it. `--device` shows a code to enter at the instance's `/device` page on any device.
 
 #### `kaeso logout`
 
@@ -140,13 +140,13 @@ The language of help, messages and errors. JSON keys and error codes are the sam
 
 #### `NO_COLOR`
 
-Any value
+Any value but an empty one
 
 Turns colors off. The command uses colors only on a terminal.
 
 ## JSON output
 
-With `--json`, a command that succeeds prints one JSON document on standard output. Lists are objects with a named array, such as `instances`, `organizations` or `projects`, so fields can be added later.
+With `--json`, a command that succeeds prints one JSON document on standard output; `--help` and `--version` stay plain text. Lists are objects with a named array, such as `instances`, `organizations` or `projects`, so fields can be added later.
 
 A command that fails prints nothing on standard output and this object on standard error:
 

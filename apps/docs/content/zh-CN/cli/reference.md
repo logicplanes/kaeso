@@ -36,7 +36,7 @@ kaeso instance list --json
 
 选项：`--name`、`--no-use`
 
-检查 Kaeso 是否在该地址响应，并将其添加到您的列表。不带协议的地址使用 HTTPS；本机或本地网络上的地址使用 HTTP。`--name` 设置名称，默认取自地址。新实例会成为当前实例，除非您传入 `--no-use`。添加已在列表中的地址不会改变任何内容。
+检查 Kaeso 是否在该地址响应，并将其添加到您的列表。不带协议的地址使用 HTTPS；本机或本地网络上的地址使用 HTTP。`--name` 设置名称，默认取自地址。两个实例不能同名。新实例会成为当前实例，除非您传入 `--no-use`。添加已在列表中的地址不会改变任何内容。
 
 #### `kaeso instance list`
 
@@ -72,7 +72,7 @@ kaeso instance list --json
 
 别名：`sign-in` · 选项：`--device`、`--no-browser`
 
-通过浏览器登录。实例可以是列表中的某一个，也可以是新实例的地址，命令会将其添加；默认为当前实例。`--no-browser` 输出登录地址而不打开它。`--device` 显示一个验证码，供您在任意设备上打开实例的 `/device` 页面输入。
+通过浏览器登录。实例可以是列表中的某一个，也可以是新实例的地址，命令会将其添加；默认为当前实例。您指定的实例会成为当前实例。`--no-browser` 输出登录地址而不打开它。`--device` 显示一个验证码，供您在任意设备上打开实例的 `/device` 页面输入。
 
 #### `kaeso logout`
 
@@ -140,13 +140,13 @@ Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
 
 #### `NO_COLOR`
 
-任意值
+任意非空值
 
 关闭颜色。命令只在终端中使用颜色。
 
 ## JSON 输出
 
-使用 `--json` 时，成功的命令会在标准输出上输出一个 JSON 文档。列表是带有具名数组的对象，例如 `instances`、`organizations` 或 `projects`，以便日后添加字段。
+使用 `--json` 时，成功的命令会在标准输出上输出一个 JSON 文档；`--help` 和 `--version` 仍为纯文本。列表是带有具名数组的对象，例如 `instances`、`organizations` 或 `projects`，以便日后添加字段。
 
 失败的命令不会在标准输出上输出任何内容，而是在标准错误上输出此对象：
 
@@ -155,8 +155,8 @@ Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
   "error": {
     "code": "sign_in_needed",
     "exit_code": 4,
-    "message": "You aren't signed in to Example.",
-    "hint": "Sign in with `kaeso login --instance \"Example\"`.",
+    "message": "您尚未登录 Example。",
+    "hint": "请用 `kaeso login --instance \"Example\"` 登录。",
     "request_id": null
   }
 }

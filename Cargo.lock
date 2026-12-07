@@ -908,6 +908,8 @@ dependencies = [
  "anstyle",
  "clap_lex",
  "strsim",
+ "unicase",
+ "unicode-width",
 ]
 
 [[package]]
@@ -3006,6 +3008,7 @@ dependencies = [
  "base64 0.23.1",
  "clap",
  "clap_complete",
+ "futures",
  "kaeso-crypto",
  "keyring",
  "reqwest",

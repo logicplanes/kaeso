@@ -12,11 +12,21 @@ function request() {
 }
 
 describe("signing in a device with its code", () => {
-  it("sends a signed-out visitor to sign in and back with the code", async () => {
+  it("sends a signed-out visitor to sign in and back, keeping the code out of every address", async () => {
     signedOut();
-    await renderApp("/device?user_code=BCDF-GHJK");
+    await renderApp("/device#user_code=BCDF-GHJK");
     await waitFor(() => expect(window.location.pathname).toBe("/sign-in"));
-    expect(new URLSearchParams(window.location.search).get("next")).toBe("/device?user_code=BCDF-GHJK");
+    expect(window.location.search).toBe("?next=%2Fdevice");
+    expect(window.location.hash).toBe("");
+    expect(sessionStorage.getItem("kaeso.device.code")).toBe("BCDF-GHJK");
+  });
+
+  it("fills in the code that waited through the sign-in, once", async () => {
+    signedIn();
+    sessionStorage.setItem("kaeso.device.code", "BCDF-GHJK");
+    await renderApp("/device");
+    expect(await screen.findByLabelText("Code")).toHaveValue("BCDF-GHJK");
+    expect(sessionStorage.getItem("kaeso.device.code")).toBeNull();
   });
 
   it("sends a signed-out visitor without a code to sign in and back", async () => {
@@ -51,8 +61,9 @@ describe("signing in a device with its code", () => {
     signedIn();
     request();
     on("POST", "me/agent-requests/device", { request: "req_tok" });
-    const { user } = await renderApp("/device?user_code=BCDF-GHJK");
+    const { user } = await renderApp("/device#user_code=BCDF-GHJK");
     expect(await screen.findByLabelText("Code")).toHaveValue("BCDF-GHJK");
+    expect(window.location.hash).toBe("");
     expect(requests("POST", "me/agent-requests/device")).toEqual([]);
     await user.click(screen.getByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("heading", { name: "Connect Kaeso CLI" })).toBeInTheDocument();
@@ -63,9 +74,16 @@ describe("signing in a device with its code", () => {
     on("POST", "me/agent-requests/device", () =>
       apiError(400, "invalid_request", "No sign-in is waiting for this code; check it or start the sign-in again.", { param: "user_code" }),
     );
-    const { user } = await renderApp("/device?user_code=BCDF-GHJK");
+    const { user } = await renderApp("/device#user_code=BCDF-GHJK");
     await user.click(await screen.findByRole("button", { name: "Continue" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("No sign-in is waiting for this code; check it or start the sign-in again.");
+  });
+
+  it("waits for eight of the code's letters, so digits never reach the gateway", async () => {
+    signedIn();
+    const { user } = await renderApp("/device");
+    await user.type(await screen.findByLabelText("Code"), "1111-1111");
+    expect(screen.getByRole("button", { name: "Continue" })).toBeDisabled();
   });
 
   it("tells the person to go back to the device once it is connected", async () => {

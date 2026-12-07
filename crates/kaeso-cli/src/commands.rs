@@ -112,12 +112,6 @@ async fn add_instance(
     let url = address::normalize(raw)?;
     let name = name.map(valid_name).transpose()?;
     if let Some(known) = ctx.store.load()?.of_origin(&url).cloned() {
-        if switch {
-            ctx.store.change(|list| {
-                list.current = Some(known.id);
-                Ok(())
-            })?;
-        }
         return Ok((known, false));
     }
     let methods = api::probe(&ctx.http, &url).await?;
@@ -133,9 +127,28 @@ async fn add_instance(
         if let Some(known) = list.of_origin(&url).cloned() {
             return Ok((known, false));
         }
+        let used = |name: &str| {
+            let lower = name.to_lowercase();
+            list.instances
+                .iter()
+                .any(|i| i.name.to_lowercase() == lower)
+        };
+        let name = match name {
+            Some(name) if used(&name) => return Err(taken(&name)),
+            Some(name) => name,
+            None => {
+                let suggested = address::suggested_name(&url);
+                let label = address::label(&url);
+                match (used(&suggested), used(&label)) {
+                    (false, _) => suggested,
+                    (true, false) => label,
+                    (true, true) => return Err(taken(&label)),
+                }
+            }
+        };
         let instance = Instance {
             id: Uuid::now_v7(),
-            name: name.unwrap_or_else(|| address::suggested_name(&url)),
+            name,
             url: url.clone(),
             added_at: OffsetDateTime::now_utc()
                 .replace_nanosecond(0)
@@ -143,7 +156,7 @@ async fn add_instance(
             last_opened_at: None,
             extra: serde_json::Map::new(),
         };
-        if switch || list.current().is_none() {
+        if switch {
             list.current = Some(instance.id);
         }
         list.instances.push(instance.clone());
@@ -264,6 +277,14 @@ fn instance_rename(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let name = valid_name(string(matches, "name"))?;
     let (instance, old, current) = ctx.store.change(|list| {
         let id = list.find(string(matches, "target"))?.id;
+        let lower = name.to_lowercase();
+        if list
+            .instances
+            .iter()
+            .any(|i| i.id != id && i.name.to_lowercase() == lower)
+        {
+            return Err(taken(&name));
+        }
         let current = list.current;
         let Some(found) = list.instances.iter_mut().find(|i| i.id == id) else {
             return Err(Failure::failed(String::new()));
@@ -281,9 +302,26 @@ fn instance_rename(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     })
 }
 
+fn taken(name: &str) -> Failure {
+    Failure::new(
+        Code::Conflict,
+        tr!(
+            "Another instance is already called \"{name}\".",
+            "Eine andere Instanz heißt bereits „{name}“.",
+            "已有另一个实例名为“{name}”。"
+        ),
+    )
+    .hint(tr!(
+        "Choose another name; `kaeso instance list` shows the ones in use.",
+        "Wählen Sie einen anderen Namen; `kaeso instance list` zeigt die vergebenen.",
+        "请换一个名称；`kaeso instance list` 可查看已用名称。"
+    ))
+}
+
 fn confirmed(question: &str) -> Outcome<bool> {
     let mut stderr = std::io::stderr();
-    let _ = write!(stderr, "{question} [y/N] ");
+    let choices = tr!("[y/N]", "[j/N]", "[y/N]");
+    let _ = write!(stderr, "{question} {choices} ");
     let _ = stderr.flush();
     let mut answer = String::new();
     std::io::stdin()
@@ -335,7 +373,12 @@ async fn instance_remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                     "Nichts wurde entfernt.",
                     "未移除任何内容。"
                 ),
-            ));
+            )
+            .hint(tr!(
+                "Answer y to remove it, or pass --yes to skip the question.",
+                "Antworten Sie mit j, um sie zu entfernen, oder übergeben Sie --yes, um die Frage zu überspringen.",
+                "输入 y 即可移除，或传入 --yes 跳过询问。"
+            )));
         }
     }
     end_sign_in(ctx, &instance).await?;
@@ -404,7 +447,14 @@ async fn login(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 Ok(_) if wanted.contains(['.', ':']) || wanted == "localhost" => {
                     add_instance(ctx, wanted, None, true).await?.0
                 }
-                _ => return Err(unknown),
+                // A single word is a host on the local network only if Kaeso answers there.
+                Ok(_) => {
+                    add_instance(ctx, wanted, None, true)
+                        .await
+                        .map_err(|_| unknown)?
+                        .0
+                }
+                Err(_) => return Err(unknown),
             },
         },
         None => ctx.target(&list)?,
@@ -458,13 +508,19 @@ async fn login(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         }
         place
     };
-    ctx.store.change(|list| {
-        if let Some(found) = list.instances.iter_mut().find(|i| i.id == instance.id) {
-            found.last_opened_at = OffsetDateTime::now_utc().replace_nanosecond(0).ok();
+    let named = matches.contains_id("target");
+    let instance = ctx.store.change(|list| {
+        let Some(found) = list.instances.iter_mut().find(|i| i.id == instance.id) else {
+            return Ok(instance.clone());
+        };
+        found.last_opened_at = OffsetDateTime::now_utc().replace_nanosecond(0).ok();
+        let found = found.clone();
+        if named {
+            list.current = Some(found.id);
         }
-        Ok(())
+        Ok(found)
     })?;
-    let api = Api::new(ctx.http.clone(), instance.clone(), ctx.vault.clone());
+    let api = Api::stored(ctx.http.clone(), instance.clone(), ctx.vault.clone());
     let me: Value = api.get("me").await?;
     let who = person(&me);
     let kept = place_name(place);
@@ -543,11 +599,23 @@ async fn memberships(api: &Api) -> Outcome<Vec<Value>> {
         .unwrap_or_default())
 }
 
-fn role(membership: &Value) -> &str {
-    membership
-        .get("role")
-        .map(|role| text(role, "name"))
-        .unwrap_or_default()
+// The built-in roles are named as the console names them; a custom role keeps the name it was given.
+fn role(membership: &Value) -> String {
+    let Some(role) = membership.get("role") else {
+        return String::new();
+    };
+    if text(role, "kind") != "builtin" {
+        return text(role, "name").to_owned();
+    }
+    match text(role, "id") {
+        "owner" => tr!("Owner", "Inhaber", "所有者"),
+        "admin" => tr!("Admin", "Admin", "管理员"),
+        "member" => tr!("Member", "Mitglied", "成员"),
+        "developer" => tr!("Developer", "Entwickler", "开发者"),
+        "billing" => tr!("Billing", "Abrechnung", "财务"),
+        "auditor" => tr!("Auditor", "Prüfer", "审计员"),
+        _ => text(role, "name").to_owned(),
+    }
 }
 
 async fn whoami(ctx: &Ctx) -> Outcome<Reply> {
@@ -625,7 +693,7 @@ async fn org_list(ctx: &Ctx) -> Outcome<Reply> {
                     "（已计划删除）"
                 ));
             }
-            vec![name, role(m).to_owned(), text(m, "org_id").to_owned()]
+            vec![name, role(m), text(m, "org_id").to_owned()]
         })
         .collect();
     let name = &api.instance().name;
@@ -654,10 +722,10 @@ async fn org_list(ctx: &Ctx) -> Outcome<Reply> {
 // A resource in an organization is named with --org, by name or id; someone in one
 // organization never has to say which.
 pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
-    if let Some(id) = wanted.filter(|w| w.starts_with("org_")) {
+    let orgs = memberships(api).await?;
+    if let Some(id) = wanted.filter(|w| orgs.iter().any(|m| text(m, "org_id") == *w)) {
         return Ok(id.to_owned());
     }
-    let orgs = memberships(api).await?;
     let list_hint = tr!(
         "`kaeso org list` shows the organizations and their ids.",
         "`kaeso org list` zeigt die Organisationen und ihre IDs.",

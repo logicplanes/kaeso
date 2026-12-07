@@ -96,9 +96,10 @@ kaeso project list --json
 
 ## 在 shell 中补全命令
 
-`kaeso completions` 输出 `bash`、`zsh`、`fish`、`powershell` 或 `elvish` 的补全脚本。对于 zsh，请把它写入 `fpath` 中的某个文件夹：
+`kaeso completions` 输出 `bash`、`zsh`、`fish`、`powershell` 或 `elvish` 的补全脚本。对于 zsh，请把它写入 `fpath` 中的某个文件夹，这里是 `~/.zshrc` 在调用 `compinit` 之前用 `fpath=(~/.zfunc $fpath)` 添加的文件夹：
 
 ```bash
+mkdir -p ~/.zfunc
 kaeso completions zsh > ~/.zfunc/_kaeso
 ```
 

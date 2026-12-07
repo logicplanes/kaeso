@@ -2,13 +2,14 @@ use std::time::Duration;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use futures::stream::{FuturesUnordered, StreamExt};
 use reqwest::StatusCode;
 use secrecy::ExposeSecret;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, TcpStream};
 use url::Url;
 
 use crate::api::{join, unreachable};
@@ -22,6 +23,7 @@ pub const DEVICE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 const REDIRECT: &str = "http://127.0.0.1/callback";
 const WAIT: Duration = Duration::from_secs(15 * 60);
 const MAX_CALLBACK: usize = 16 * 1024;
+const CALLBACK_READ: Duration = Duration::from_secs(5);
 
 fn random<const N: usize>() -> String {
     URL_SAFE_NO_PAD.encode(kaeso_crypto::random_bytes::<N>())
@@ -44,6 +46,39 @@ fn refused(base: &Url, description: Option<String>) -> Failure {
         "Starten Sie die Anmeldung erneut; eine Instanz, die älter als dieses kaeso ist, bietet sie womöglich nicht an.",
         "请重新开始登录；比此 kaeso 旧的实例可能不支持此登录方式。"
     ))
+}
+
+// The instance words its OAuth errors in English only, so this one is said here.
+fn limited(base: &Url, reply: &reqwest::Response) -> Failure {
+    let host = crate::address::label(base);
+    let failure = Failure::new(
+        Code::RateLimited,
+        tr!(
+            "{host} got too many sign-in attempts from your address.",
+            "{host} hat zu viele Anmeldeversuche von Ihrer Adresse erhalten.",
+            "{host} 收到来自您地址的登录尝试过多。"
+        ),
+    );
+    let seconds = reply
+        .headers()
+        .get(reqwest::header::RETRY_AFTER)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<u64>().ok());
+    match seconds {
+        Some(seconds) => {
+            let minutes = seconds.div_ceil(60).max(1);
+            failure.hint(tr!(
+                "Try again in {minutes} min.",
+                "Versuchen Sie es in {minutes} Min. erneut.",
+                "请在 {minutes} 分钟后重试。"
+            ))
+        }
+        None => failure.hint(tr!(
+            "Wait a while, then try again.",
+            "Warten Sie eine Weile und versuchen Sie es dann erneut.",
+            "请稍候再试。"
+        )),
+    }
 }
 
 #[derive(Deserialize)]
@@ -95,6 +130,9 @@ async fn post_form(
         .await
         .map_err(|e| unreachable(base, &e))?;
     let status = reply.status();
+    if status == StatusCode::TOO_MANY_REQUESTS {
+        return Err(limited(base, &reply));
+    }
     let bytes = reply.bytes().await.map_err(|e| unreachable(base, &e))?;
     Ok((status, bytes.to_vec()))
 }
@@ -129,6 +167,9 @@ async fn register(http: &reqwest::Client, base: &Url) -> Outcome<String> {
         .send()
         .await
         .map_err(|e| unreachable(base, &e))?;
+    if reply.status() == StatusCode::TOO_MANY_REQUESTS {
+        return Err(limited(base, &reply));
+    }
     if !reply.status().is_success() {
         let description = reply
             .json::<OAuthError>()
@@ -284,8 +325,13 @@ pub async fn browser(http: &reqwest::Client, base: &Url) -> Outcome<Browser> {
 }
 
 fn page(title: &str, text: &str) -> String {
+    let lang = match crate::i18n::lang() {
+        crate::i18n::Lang::En => "en",
+        crate::i18n::Lang::De => "de",
+        crate::i18n::Lang::Zh => "zh-CN",
+    };
     let body = format!(
-        "<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" \
+        "<!doctype html><html lang=\"{lang}\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" \
          content=\"width=device-width,initial-scale=1\"><meta name=\"color-scheme\" \
          content=\"light dark\"><title>{title} · Kaeso</title><style>body{{font:16px/1.5 \
          system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0}}\
@@ -352,18 +398,28 @@ impl Browser {
         }
     }
 
+    // Connections are answered side by side: any local process can connect, and one that
+    // sends nothing must not hold up the browser's own callback.
     async fn code(&self) -> Outcome<String> {
+        let mut open = FuturesUnordered::new();
         loop {
-            let (mut stream, _) = self
-                .listener
-                .accept()
-                .await
-                .map_err(|e| Failure::failed(e.to_string()))?;
+            tokio::select! {
+                accepted = self.listener.accept() => {
+                    let (stream, _) = accepted.map_err(|e| Failure::failed(e.to_string()))?;
+                    open.push(self.answer(stream));
+                }
+                Some(Some(result)) = open.next() => return result,
+            }
+        }
+    }
+
+    async fn answer(&self, mut stream: TcpStream) -> Option<Outcome<String>> {
+        {
             let mut buffer = Vec::new();
             let mut chunk = [0_u8; 2048];
             while !buffer.windows(4).any(|w| w == b"\r\n\r\n") && buffer.len() < MAX_CALLBACK {
-                match stream.read(&mut chunk).await {
-                    Ok(n) if n > 0 => buffer.extend(chunk.iter().take(n)),
+                match tokio::time::timeout(CALLBACK_READ, stream.read(&mut chunk)).await {
+                    Ok(Ok(n)) if n > 0 => buffer.extend(chunk.iter().take(n)),
                     _ => break,
                 }
             }
@@ -384,9 +440,9 @@ impl Browser {
                     page(
                         &tr!("Sign-in denied", "Anmeldung abgelehnt", "登录已拒绝"),
                         &tr!(
-                            "kaeso got no access. Close this tab.",
-                            "kaeso hat keinen Zugriff erhalten. Schließen Sie diesen Tab.",
-                            "kaeso 未获得访问权限。请关闭此标签页。"
+                            "The kaeso command got no access. Close this tab.",
+                            "Der Befehl kaeso hat keinen Zugriff erhalten. Schließen Sie diesen Tab.",
+                            "kaeso 命令未获得访问权限。请关闭此标签页。"
                         ),
                     ),
                     Some(Err(denied())),
@@ -423,9 +479,7 @@ impl Browser {
             };
             let _ = stream.write_all(answer.as_bytes()).await;
             let _ = stream.shutdown().await;
-            if let Some(result) = result {
-                return result;
-            }
+            result
         }
     }
 }

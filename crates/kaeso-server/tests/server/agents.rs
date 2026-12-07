@@ -4028,7 +4028,7 @@ async fn a_device_signs_in_with_the_code_its_user_types_into_the_console() {
     assert_eq!(started["verification_uri"], "https://kaeso.test/device");
     assert_eq!(
         started["verification_uri_complete"],
-        format!("https://kaeso.test/device?user_code={user_code}")
+        format!("https://kaeso.test/device#user_code={user_code}")
     );
     assert_eq!(started["expires_in"], 900);
     assert_eq!(started["interval"], 5);

@@ -96,9 +96,10 @@ In CI, give the command an access token in `KAESO_TOKEN` and the instance in `KA
 
 ## Complete commands in your shell
 
-`kaeso completions` prints the completion script for `bash`, `zsh`, `fish`, `powershell` or `elvish`. For zsh, write it into a folder of your `fpath`:
+`kaeso completions` prints the completion script for `bash`, `zsh`, `fish`, `powershell` or `elvish`. For zsh, write it into a folder of your `fpath`, here one that `~/.zshrc` adds with `fpath=(~/.zfunc $fpath)` before it calls `compinit`:
 
 ```bash
+mkdir -p ~/.zfunc
 kaeso completions zsh > ~/.zfunc/_kaeso
 ```
 

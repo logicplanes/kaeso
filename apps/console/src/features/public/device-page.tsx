@@ -7,22 +7,36 @@ import { fieldError } from "~/api/field-error";
 import { sessionQuery } from "~/auth/session";
 import { t } from "~/i18n";
 import { PublicPage } from "~/shell/public-page";
+import { toast } from "~/shell/toast";
 import { usePageTitle } from "~/shell/title";
 import { useSubmit } from "./form";
 
-const CODE_LETTERS = 8;
+// The gateway draws codes from these letters: no vowels, so no words, and nothing that reads as a digit.
+const CODE = /^[BCDFGHJKLMNPQRSTVWXZ]{8}$/;
 
 const letters = (typed: string) => typed.replace(/[\s-]/g, "").toUpperCase();
 
-export function DevicePage({ code }: { code: string }) {
+// The code arrives in the fragment and waits here across a sign-in, so it is never part of an address a server sees.
+const KEPT = "kaeso.device.code";
+
+function arrived(): string {
+  const linked = new URLSearchParams(window.location.hash.slice(1)).get("user_code");
+  const code = (linked ?? sessionStorage.getItem(KEPT) ?? "").slice(0, 20);
+  sessionStorage.removeItem(KEPT);
+  if (linked) window.history.replaceState(window.history.state, "", window.location.pathname);
+  return code;
+}
+
+export function DevicePage() {
+  const [code] = useState(arrived);
   usePageTitle(t("public.deviceTitle", "Sign in a device"));
   const navigate = useNavigate();
   const session = useQuery({ ...sessionQuery, retry: false });
   const signedOut = session.isError || (session.isSuccess && !session.data.user);
   useEffect(() => {
     if (!signedOut) return;
-    const next = code ? `/device?user_code=${encodeURIComponent(code)}` : "/device";
-    void navigate({ to: "/sign-in", search: { next }, replace: true });
+    if (code) sessionStorage.setItem(KEPT, code);
+    void navigate({ to: "/sign-in", search: { next: "/device" }, replace: true });
   }, [signedOut, navigate, code]);
   if (!session.data?.user) {
     return (
@@ -41,10 +55,11 @@ function CodeForm({ initial }: { initial: string }) {
   const navigate = useNavigate();
   const [code, setCode] = useState(initial);
   const { busy, error, setError, submit } = useSubmit();
-  const complete = letters(code).length === CODE_LETTERS;
+  const complete = CODE.test(letters(code));
   const find = () =>
     submit(async () => {
       const found = data(await api.POST("/platform/v1/me/agent-requests/device", { body: { user_code: code } }));
+      toast.dismiss();
       await navigate({ to: "/authorize", hash: `request=${found.request}`, replace: true });
     });
   return (

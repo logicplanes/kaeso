@@ -100,6 +100,12 @@ impl List {
         {
             return Ok(found);
         }
+        if wanted.contains("://")
+            && let Ok(url) = address::normalize(wanted)
+            && let Some(found) = self.of_origin(&url)
+        {
+            return Ok(found);
+        }
         let lower = wanted.to_lowercase();
         let named: Vec<&Instance> = self
             .instances
@@ -258,6 +264,19 @@ mod tests {
             last_opened_at: None,
             extra: Map::new(),
         }
+    }
+
+    #[test]
+    fn a_full_address_names_its_own_instance_before_one_called_like_it() {
+        let owner = instance("Acme", "kaeso.example.com");
+        let list = List {
+            instances: vec![
+                instance("https://kaeso.example.com", "other.example.com"),
+                owner.clone(),
+            ],
+            ..List::default()
+        };
+        assert_eq!(list.find("https://kaeso.example.com").unwrap().id, owner.id);
     }
 
     #[test]

@@ -36,7 +36,7 @@ Gibt die Hilfe des Befehls aus. `kaeso --version` gibt die Version aus.
 
 Optionen: `--name`, `--no-use`
 
-Prüft, ob Kaeso unter der Adresse antwortet, und fügt sie Ihrer Liste hinzu. Eine Adresse ohne Schema nutzt HTTPS; Adressen auf diesem Rechner oder im lokalen Netz nutzen HTTP. `--name` setzt den Namen, ohne Angabe einen aus der Adresse. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
+Prüft, ob Kaeso unter der Adresse antwortet, und fügt sie Ihrer Liste hinzu. Eine Adresse ohne Schema nutzt HTTPS; Adressen auf diesem Rechner oder im lokalen Netz nutzen HTTP. `--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
 
 #### `kaeso instance list`
 
@@ -72,7 +72,7 @@ Zeigt die Instanz, gegen die Befehle laufen.
 
 Alias: `sign-in` · Optionen: `--device`, `--no-browser`
 
-Meldet Sie über Ihren Browser an. Die Instanz ist eine aus Ihrer Liste oder die Adresse einer neuen, die der Befehl hinzufügt; ohne Angabe die aktuelle. `--no-browser` gibt die Anmeldeadresse aus, statt sie zu öffnen. `--device` zeigt einen Code, den Sie auf einem beliebigen Gerät auf der Seite `/device` der Instanz eingeben.
+Meldet Sie über Ihren Browser an. Die Instanz ist eine aus Ihrer Liste oder die Adresse einer neuen, die der Befehl hinzufügt; ohne Angabe die aktuelle. Eine Instanz, die Sie nennen, wird zur aktuellen. `--no-browser` gibt die Anmeldeadresse aus, statt sie zu öffnen. `--device` zeigt einen Code, den Sie auf einem beliebigen Gerät auf der Seite `/device` der Instanz eingeben.
 
 #### `kaeso logout`
 
@@ -140,13 +140,13 @@ Die Sprache von Hilfe, Meldungen und Fehlern. JSON-Schlüssel und Fehlercodes si
 
 #### `NO_COLOR`
 
-Beliebiger Wert
+Beliebiger nicht leerer Wert
 
 Schaltet Farben aus. Der Befehl nutzt Farben nur an einem Terminal.
 
 ## JSON-Ausgabe
 
-Mit `--json` gibt ein erfolgreicher Befehl ein JSON-Dokument auf der Standardausgabe aus. Listen sind Objekte mit einem benannten Array, etwa `instances`, `organizations` oder `projects`, damit später Felder hinzukommen können.
+Mit `--json` gibt ein erfolgreicher Befehl ein JSON-Dokument auf der Standardausgabe aus; `--help` und `--version` bleiben reiner Text. Listen sind Objekte mit einem benannten Array, etwa `instances`, `organizations` oder `projects`, damit später Felder hinzukommen können.
 
 Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses Objekt auf der Standardfehlerausgabe:
 
@@ -155,8 +155,8 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
   "error": {
     "code": "sign_in_needed",
     "exit_code": 4,
-    "message": "You aren't signed in to Example.",
-    "hint": "Sign in with `kaeso login --instance \"Example\"`.",
+    "message": "Sie sind bei Example nicht angemeldet.",
+    "hint": "Melden Sie sich mit `kaeso login --instance \"Example\"` an.",
     "request_id": null
   }
 }

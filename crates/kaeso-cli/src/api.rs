@@ -169,6 +169,15 @@ pub struct Api {
 }
 
 impl Api {
+    pub fn stored(http: reqwest::Client, instance: Instance, vault: Vault) -> Api {
+        Api {
+            http,
+            instance,
+            vault,
+            bearer: Bearer::Stored,
+        }
+    }
+
     pub fn new(http: reqwest::Client, instance: Instance, vault: Vault) -> Api {
         let bearer = std::env::var(TOKEN_VAR)
             .ok()
@@ -318,7 +327,14 @@ impl Api {
                     "{host} 拒绝了请求（HTTP {status}）。"
                 )
             },
-            |e| e.message.clone(),
+            |e| match (&code, e.right.as_ref()) {
+                (Code::PermissionDenied, Some(right)) => tr!(
+                    "This sign-in to {host} doesn't have the right {right}.",
+                    "Diese Anmeldung bei {host} hat das Recht {right} nicht.",
+                    "此 {host} 登录没有权限 {right}。"
+                ),
+                _ => e.message.clone(),
+            },
         );
         let hint = match code {
             Code::SignInNeeded if self.uses_environment_token() => Some(tr!(
@@ -330,9 +346,9 @@ impl Api {
             Code::PermissionDenied => {
                 error.as_ref().and_then(|e| e.right.as_ref()).map(|right| {
                     tr!(
-                        "This sign-in lacks the right {right}; sign in again and allow it, or ask an admin of the organization.",
-                        "Dieser Anmeldung fehlt das Recht {right}; melden Sie sich erneut an und erlauben Sie es, oder fragen Sie einen Admin der Organisation.",
-                        "此登录缺少权限 {right}；请重新登录并授予该权限，或联系组织管理员。"
+                        "Sign in again with `kaeso login` and allow {right}, or ask an admin of the organization.",
+                        "Melden Sie sich mit `kaeso login` erneut an und erlauben Sie {right}, oder fragen Sie einen Admin der Organisation.",
+                        "请用 `kaeso login` 重新登录并授予 {right}，或联系组织管理员。"
                     )
                 })
             }
@@ -340,6 +356,16 @@ impl Api {
                 "Try again shortly; if it stays, the instance's operator can find the request by its id.",
                 "Versuchen Sie es gleich noch einmal; bleibt es dabei, findet der Betreiber der Instanz die Anfrage über ihre ID.",
                 "请稍后重试；若问题持续，实例运维人员可凭请求 ID 查找该请求。"
+            )),
+            Code::NotFound => Some(tr!(
+                "Check the name or id; this sign-in sees only what you allowed when you signed in, and `kaeso login` changes that.",
+                "Prüfen Sie den Namen oder die ID; diese Anmeldung sieht nur, was Sie beim Anmelden erlaubt haben, und `kaeso login` ändert das.",
+                "请检查名称或 ID；此登录只能看到您登录时允许的内容，可用 `kaeso login` 更改。"
+            )),
+            Code::RateLimited => Some(tr!(
+                "Wait a while, then try again.",
+                "Warten Sie eine Weile und versuchen Sie es dann erneut.",
+                "请稍候再试。"
             )),
             _ => None,
         };

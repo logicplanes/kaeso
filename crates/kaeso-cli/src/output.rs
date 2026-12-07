@@ -20,7 +20,7 @@ pub struct Reply {
 }
 
 // no-color.org: any non-empty NO_COLOR turns colors off; a pipe or a file never gets them.
-fn colors(terminal: bool) -> bool {
+pub fn colors(terminal: bool) -> bool {
     terminal
         && std::env::var_os("NO_COLOR").is_none_or(|v| v.is_empty())
         && std::env::var_os("TERM").is_none_or(|v| v != "dumb")

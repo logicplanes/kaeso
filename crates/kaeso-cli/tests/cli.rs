@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::extract::{Path as Segment, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::IntoResponse;
 use axum::routing::{get, post};
 use axum::{Form, Json, Router};
 use serde_json::{Value, json};
@@ -19,6 +20,7 @@ struct Instance {
     revoked: Vec<String>,
     approved: bool,
     denied: bool,
+    limited: bool,
     polls: u32,
     challenge: String,
     refreshes: u32,
@@ -126,8 +128,8 @@ async fn me(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
 async fn memberships(State(shared): State<Shared>, headers: HeaderMap) -> Answer {
     signed_in(&shared, &headers)?;
     Ok(Json(json!({ "data": [
-        { "org_id": "org_northwind", "org_name": "Northwind", "org_state": "active", "role": { "id": "rol_owner", "name": "Owner" } },
-        { "org_id": "org_contoso", "org_name": "Contoso 团队", "org_state": "scheduled_for_deletion", "role": { "id": "rol_member", "name": "Member" } },
+        { "org_id": "org_northwind", "org_name": "Northwind", "org_state": "active", "role": { "kind": "builtin", "id": "owner", "name": "Owner" } },
+        { "org_id": "org_contoso", "org_name": "Contoso 团队", "org_state": "scheduled_for_deletion", "role": { "kind": "custom", "id": "rol_member", "name": "Member" } },
     ] })))
 }
 
@@ -182,10 +184,21 @@ async fn start() -> (String, Shared) {
         )
         .route(
             "/oauth/register",
-            post(|Json(body): Json<Value>| async move {
-                assert_eq!(body["client_name"], "Kaeso CLI");
-                assert_eq!(body["redirect_uris"][0], "http://127.0.0.1/callback");
-                (StatusCode::CREATED, Json(json!({ "client_id": "agc_cli" })))
+            post({
+                let shared = shared.clone();
+                move |Json(body): Json<Value>| async move {
+                    assert_eq!(body["client_name"], "Kaeso CLI");
+                    assert_eq!(body["redirect_uris"][0], "http://127.0.0.1/callback");
+                    if shared.lock().unwrap().limited {
+                        return (
+                            StatusCode::TOO_MANY_REQUESTS,
+                            [(header::RETRY_AFTER, "3360")],
+                            Json(json!({ "error": "temporarily_unavailable" })),
+                        )
+                            .into_response();
+                    }
+                    (StatusCode::CREATED, Json(json!({ "client_id": "agc_cli" }))).into_response()
+                }
             }),
         )
         .route(
@@ -195,7 +208,7 @@ async fn start() -> (String, Shared) {
                     "device_code": "kso_dc_1",
                     "user_code": "BCDF-GHJK",
                     "verification_uri": format!("{device_origin}/device"),
-                    "verification_uri_complete": format!("{device_origin}/device?user_code=BCDF-GHJK"),
+                    "verification_uri_complete": format!("{device_origin}/device#user_code=BCDF-GHJK"),
                     "expires_in": 900,
                     "interval": 1,
                 }))
@@ -229,6 +242,10 @@ fn kaeso(dir: &Path, args: &[&str]) -> Command {
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // Windows can't open a socket without it.
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        command.env("SystemRoot", root);
+    }
     command
 }
 
@@ -329,6 +346,12 @@ async fn the_instance_list_is_added_to_switched_renamed_and_emptied() {
     );
     let current = run(&dir, &["instance", "current", "--json"]).await;
     assert_eq!(current.json()["name"], "Staging");
+    let taken = run(&dir, &["instance", "rename", "Staging", "work"]).await;
+    assert_eq!(taken.code, 7);
+    assert_eq!(
+        taken.err,
+        "Error: Another instance is already called \"work\".\nChoose another name; `kaeso instance list` shows the ones in use.\n"
+    );
     let flagged = run(&dir, &["instance", "current", "-i", "work", "--json"]).await;
     assert_eq!(flagged.json()["name"], "Work");
     let by_env = Ran::of(
@@ -415,6 +438,20 @@ async fn a_device_sign_in_shows_its_code_keeps_the_tokens_apart_and_signs_out() 
             "Ada Okafor <owner@example.com>\nInstance         {host}\nSign-in kept in  a file only you can read\nOrganizations    Northwind (Owner), Contoso 团队 (Member)\n"
         )
     );
+    let german = Ran::of(
+        kaeso(&dir, &["whoami"])
+            .env("KAESO_LANG", "de")
+            .output()
+            .await
+            .unwrap(),
+    );
+    assert!(
+        german
+            .out
+            .contains("Northwind (Inhaber), Contoso 团队 (Member)"),
+        "{}",
+        german.out
+    );
     let orgs = run(&dir, &["org", "list"]).await;
     assert_eq!(
         orgs.out,
@@ -436,6 +473,22 @@ async fn a_device_sign_in_shows_its_code_keeps_the_tokens_apart_and_signs_out() 
         nobody.err,
         format!(
             "Error: You aren't signed in to {host}.\nSign in with `kaeso login --instance \"{host}\"`.\n"
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_throttled_sign_in_says_when_to_try_again() {
+    let (origin, shared) = start().await;
+    shared.lock().unwrap().limited = true;
+    let dir = temp("limited");
+    let host = origin.trim_start_matches("http://");
+    let limited = run(&dir, &["login", &origin, "--device"]).await;
+    assert_eq!(limited.code, 8, "{}", limited.err);
+    assert_eq!(
+        limited.err,
+        format!(
+            "Error: {host} got too many sign-in attempts from your address.\nTry again in 56 min.\n"
         )
     );
 }
@@ -480,6 +533,13 @@ async fn the_browser_sign_in_takes_only_its_own_callback_and_proves_its_verifier
     let redirect = &q["redirect_uri"];
     assert!(redirect.starts_with("http://127.0.0.1:") && redirect.ends_with("/callback"));
 
+    let port = redirect
+        .trim_start_matches("http://127.0.0.1:")
+        .trim_end_matches("/callback");
+    let _silent = tokio::net::TcpStream::connect(format!("127.0.0.1:{port}"))
+        .await
+        .unwrap();
+
     let http = reqwest::Client::new();
     let forged = http
         .get(format!("{redirect}?code=kso_ac_evil&state=guess"))
@@ -497,6 +557,7 @@ async fn the_browser_sign_in_takes_only_its_own_callback_and_proves_its_verifier
         .unwrap();
     let page = answered.text().await.unwrap();
     assert!(page.contains("You're signed in"), "{page}");
+    assert!(page.contains("<html lang=\"en\">"), "{page}");
 
     let mut out = String::new();
     child
@@ -570,7 +631,14 @@ async fn projects_page_through_the_api_and_errors_keep_their_meaning() {
     assert_eq!(forbidden.error()["code"], "permission_denied");
     assert_eq!(
         forbidden.error()["message"],
-        "You need View projects; ask an owner for it."
+        format!(
+            "This sign-in to {} doesn't have the right projects.view.",
+            origin.trim_start_matches("http://")
+        )
+    );
+    assert_eq!(
+        forbidden.error()["hint"],
+        "Sign in again with `kaeso login` and allow projects.view, or ask an admin of the organization."
     );
 
     let by_token = Ran::of(
@@ -634,6 +702,9 @@ async fn help_usage_errors_and_completions_read_the_same_for_people_and_agents()
     assert_eq!(typo.code, 2);
     assert!(typo.err.starts_with("Error: "), "{}", typo.err);
     assert!(typo.err.contains("instance"), "{}", typo.err);
+    let bare_json = run(&dir, &["instance", "--json"]).await;
+    assert_eq!(bare_json.code, 2);
+    assert_eq!(bare_json.error()["code"], "usage");
     let typo_json = run(&dir, &["whoami", "--nope", "--json"]).await;
     assert_eq!(typo_json.code, 2);
     assert_eq!(typo_json.error()["code"], "usage");
@@ -656,6 +727,22 @@ async fn help_usage_errors_and_completions_read_the_same_for_people_and_agents()
             .unwrap(),
     );
     assert!(chinese.out.contains("用法："), "{}", chinese.out);
+    assert!(chinese.out.contains("[选项] <命令>"), "{}", chinese.out);
+    assert!(chinese.out.contains("[别名：ls]"), "{}", chinese.out);
+    assert!(!chinese.out.contains("alias"), "{}", chinese.out);
+    let shells = Ran::of(
+        kaeso(&dir, &["completions", "--help"])
+            .env("KAESO_LANG", "de")
+            .output()
+            .await
+            .unwrap(),
+    );
+    assert!(shells.out.contains("[OPTIONEN]"), "{}", shells.out);
+    assert!(
+        shells.out.contains("[mögliche Werte: bash"),
+        "{}",
+        shells.out
+    );
 
     for shell in ["bash", "zsh", "fish", "powershell", "elvish"] {
         let script = run(&dir, &["completions", shell]).await;

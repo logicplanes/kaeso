@@ -14,6 +14,7 @@ pub mod oauth;
 pub mod output;
 pub mod paths;
 
+use std::io::{IsTerminal, Write};
 use std::process::ExitCode;
 
 use clap::error::ErrorKind;
@@ -47,11 +48,16 @@ pub fn main() -> ExitCode {
     let matches = match cli::build().try_get_matches() {
         Ok(matches) => matches,
         Err(e) if matches!(e.kind(), ErrorKind::DisplayHelp | ErrorKind::DisplayVersion) => {
-            let _ = e.print();
+            let colors = output::colors(std::io::stdout().is_terminal());
+            let _ = write!(std::io::stdout(), "{}", cli::help(&e, colors));
             return ExitCode::SUCCESS;
         }
-        Err(e) if e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand => {
-            let _ = e.print();
+        Err(e)
+            if e.kind() == ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand
+                && !std::env::args().any(|arg| arg == "--json") =>
+        {
+            let colors = output::colors(std::io::stderr().is_terminal());
+            let _ = write!(std::io::stderr(), "{}", cli::help(&e, colors));
             return ExitCode::from(Code::Usage.exit());
         }
         Err(e) => {

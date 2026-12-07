@@ -192,7 +192,13 @@ impl Vault {
         files::replace(&path, &bytes)
     }
 
+    // `put` clears the file's copy whenever the OS store takes one, so a copy in the file is the newer one.
     pub fn get(&self, instance: Uuid) -> Outcome<Option<(Credential, Place)>> {
+        if self.choice == Choice::Auto
+            && let Some(stored) = self.file()?.credentials.remove(&instance)
+        {
+            return Ok(Some((stored.into(), Place::File)));
+        }
         if self.choice != Choice::File {
             match Self::from_keyring(instance) {
                 Ok(Some(found)) => return Ok(Some((found, Place::Keyring))),
@@ -275,6 +281,21 @@ mod tests {
             refresh_token: "kso_rt_r".to_owned().into(),
             expires_at: time::macros::datetime!(2026-12-07 11:00:00 UTC),
         }
+    }
+
+    #[test]
+    fn a_sign_in_the_file_had_to_take_is_read_before_the_os_store() {
+        let file = vault();
+        let instance = Uuid::now_v7();
+        let _lock = file.lock().unwrap();
+        file.put(instance, &credential("kso_at_newer")).unwrap();
+        let auto = Vault {
+            dir: file.dir.clone(),
+            choice: Choice::Auto,
+        };
+        let (found, place) = auto.get(instance).unwrap().unwrap();
+        assert_eq!(found.access_token.expose_secret(), "kso_at_newer");
+        assert_eq!(place, Place::File);
     }
 
     #[test]

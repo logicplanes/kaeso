@@ -403,9 +403,9 @@ pub fn build() -> Command {
         (
             "NO_COLOR",
             tr!(
-                "Any value turns colors off",
-                "Jeder Wert schaltet Farben aus",
-                "任意值即关闭颜色"
+                "Any value but an empty one turns colors off",
+                "Jeder nicht leere Wert schaltet Farben aus",
+                "任意非空值即关闭颜色"
             ),
         ),
     ];
@@ -489,11 +489,29 @@ fn templated(command: Command) -> Command {
     command
         .arg(help_flag())
         .help_template(template())
+        .subcommand_value_name(tr!("COMMAND", "BEFEHL", "命令"))
         .mut_subcommands(templated)
 }
 
 // clap words its refusals in English only, so they are said again here, in the reader's language
 // and with what to do next.
+// clap has no hook for these words, so its rendered help is translated after the fact.
+pub fn help(e: &clap::Error, colors: bool) -> String {
+    let rendered = e.render();
+    let text = if colors {
+        rendered.ansi().to_string()
+    } else {
+        rendered.to_string()
+    };
+    text.replace("[OPTIONS]", &tr!("[OPTIONS]", "[OPTIONEN]", "[选项]"))
+        .replace("[aliases: ", &tr!("[aliases: ", "[Aliasse: ", "[别名："))
+        .replace("[alias: ", &tr!("[alias: ", "[Alias: ", "[别名："))
+        .replace(
+            "[possible values: ",
+            &tr!("[possible values: ", "[mögliche Werte: ", "[可选值："),
+        )
+}
+
 pub fn refused(e: &clap::Error) -> Failure {
     let named = |kind: ContextKind| e.get(kind).map(ToString::to_string);
     let message = match e.kind() {
@@ -539,6 +557,11 @@ pub fn refused(e: &clap::Error) -> Failure {
                 "{name} 与 {other} 不能同时使用。"
             )
         }
+        ErrorKind::DisplayHelpOnMissingArgumentOrSubcommand | ErrorKind::MissingSubcommand => tr!(
+            "This command needs a subcommand.",
+            "Dieser Befehl braucht einen Unterbefehl.",
+            "此命令需要一个子命令。"
+        ),
         _ => tr!(
             "kaeso can't read this command line.",
             "kaeso kann diesen Aufruf nicht lesen.",
