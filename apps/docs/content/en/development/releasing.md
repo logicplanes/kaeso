@@ -70,7 +70,7 @@ A draft that still fails after one correction falls back to the titles. A title 
 
 ### Review before the tag
 
-Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, or in `release-macos` for the [app for Mac](#the-app-for-mac), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and shows the section and the GitHub release in its summary, exactly as the release publishes them.
+Every job that uses a secret, writes to the repository or publishes runs in the `release` environment, in `release-macos` for the [app for Mac](#the-app-for-mac) or in `release-desktop` for the [app for Windows and Linux](#the-app-for-windows-and-linux), so it waits for the maintainer's approval. Approving **Release notes** lets the model draft. **Prepare** then writes the changelog and shows the section and the GitHub release in its summary, exactly as the release publishes them.
 
 **Tag** waits for your approval after that, so read the summary first. If anything in it is wrong, reject **Tag**, fix the cause on `dev` and run Release again.
 
@@ -81,7 +81,7 @@ Every job that uses a secret, writes to the repository or publishes runs in the 
 | `added`, `changed`, `deprecated`, `removed`, `fixed`, `security` | The section, such as Added. Without one, the title's first word decides: Add, Fix, Remove and so on, otherwise Changed |
 | `breaking` | Also named at the top, as a breaking change |
 | `internal` | Left out |
-| `area: gateway`, `area: kpp`, `area: console`, `area: desktop`, `area: ui library`, `area: documentation`, `area: self-hosting` | The topic within the section. Exactly one area label sets it |
+| `area: gateway`, `area: kpp`, `area: console`, `area: cli`, `area: desktop`, `area: ui library`, `area: documentation`, `area: self-hosting` | The topic within the section. Exactly one area label sets it |
 
 The **Labels** workflow sets the area labels and `internal` from the files a pull request changes, following `.github/labeler.yml`, on every push. It doesn't run for a pull request from a fork, whose labels the maintainer sets. A label you set by hand holds until the next push. The maintainer sets the type label when the title's first word doesn't choose the right section, and `breaking` when people must change something to upgrade.
 
@@ -132,7 +132,7 @@ A release publishes:
 
 | Where | What |
 | --- | --- |
-| GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files and the [app for Mac](#the-app-for-mac) |
+| GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files , the [app for Mac](#the-app-for-mac), the [app for Windows and Linux](#the-app-for-windows-and-linux) and the [`kaeso` command](#the-kaeso-command) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` and `kaeso-updater` for `linux/amd64` and `linux/arm64`, with build provenance and a software bill of materials, and the Helm chart as `charts/kaeso` with build provenance ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` and `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` |
@@ -167,7 +167,7 @@ The command prints the two public key lines for `release-keys.txt`. Add them in 
 
 ## The app for Mac
 
-The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml`. **Attest the app for Mac** records the disk image's build provenance, and **GitHub release** waits for both jobs and puts the disk image and `appcast.xml` on the release with everything else: a published release takes no more files.
+The Release workflow's **App for Mac** job builds the [Kaeso app for Mac](../console/desktop-app.md) from the tag on a macOS runner, with `apps/desktop/scripts/package.sh`. It signs the app with a Developer ID and the hardened runtime, has Apple notarize it, and staples the ticket to the app and to `Kaeso-X.Y.Z.dmg`. For a stable release, `apps/desktop/scripts/appcast.sh` then signs the disk image for Sparkle, the app's updater, and writes `appcast.xml` with the GitHub release's notes, which the app shows to people who chose to be asked before an update installs. **Attest the app for Mac** records the disk image's build provenance, and **GitHub release** waits for both jobs and puts the disk image and `appcast.xml` on the release with everything else: a published release takes no more files.
 
 Installed apps read `appcast.xml` from the latest release, which a pre-release never is. A pre-release gets its disk image without `appcast.xml`, so no app offers it as an update. A stable release that ships without the app keeps the `appcast.xml` of the release before it, so installed apps always find their feed.
 
@@ -239,6 +239,83 @@ xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 ```
 
 `apps/desktop/scripts/package.sh` without settings builds the same disk image on your Mac, signed ad hoc and not notarized, and `--help` lists its settings.
+
+## The app for Windows and Linux
+
+The Release workflow's **App for Linux** and **App for Windows** jobs build the [Kaeso app for Windows and Linux](../console/desktop-app-windows-linux.md) from the tag: a deb, an rpm and an AppImage for x86_64 and for aarch64 on Ubuntu 22.04, and the installer for x86_64 on Windows. Each package is named `Kaeso-X.Y.Z-<system>-<architecture>`, such as `Kaeso-X.Y.Z-linux-x86_64.deb` or `Kaeso-X.Y.Z-windows-x86_64-setup.exe`, and has a signature beside it, in a file of the same name that ends in `.sig`.
+
+**Attest the app for Windows and Linux** records each package's build provenance. For a stable release, **GitHub release** writes `desktop-update.json`, which names the version and, for each system, architecture and kind of package, its address and signature (`scripts/desktop-update.mjs`). It puts the packages, their signatures and that file on the release.
+
+Installed apps read `desktop-update.json` from the latest release, which a pre-release never is. A pre-release gets its packages without the file, so no app offers it as an update. A stable release that ships without the app keeps the `desktop-update.json` of the release before it.
+
+The jobs run in the `release-desktop` environment. While the secret or the variable below is missing, they only name them in their summary, and the release goes out without the app. The Windows installer has no code-signing certificate, so SmartScreen may warn people who open it.
+
+The AppImage contains GTK and WebKitGTK, which are under the LGPL ([licenses](contributing.md#the-app-for-windows-and-linux)).
+
+### Set up the app's updates
+
+Do this once:
+
+1. Under the repository's **Settings** › **Environments**, create `release-desktop`, with you as required reviewer and `prod` as its only deployment branch.
+2. Make the update key pair, with a password. The command writes the private key to `kaeso-desktop.key` and the public key to `kaeso-desktop.key.pub`:
+
+   ```bash
+   pnpm --filter kaeso-desktop app signer generate --write-keys kaeso-desktop.key
+   ```
+
+3. Store the private key and its password as secrets, and the public key as a repository variable, which every app built from then on trusts. Then move the private key off this computer:
+
+   ```bash
+   gh secret set TAURI_SIGNING_PRIVATE_KEY --env release-desktop --repo logicplanes/kaeso < kaeso-desktop.key
+   gh secret set TAURI_SIGNING_PRIVATE_KEY_PASSWORD --env release-desktop --repo logicplanes/kaeso
+   gh variable set KAESO_UPDATER_PUBLIC_KEY --repo logicplanes/kaeso < kaeso-desktop.key.pub
+   ```
+
+> [!IMPORTANT]
+> Back up the private key and its password. Installed apps take only updates signed with it: without it, every copy stays on its version until people download the app again.
+
+### Check a release's packages
+
+Download a package and check that this workflow built it:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'Kaeso-*-linux-x86_64.deb'
+gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
+```
+
+`pnpm --filter kaeso-desktop app build` builds the same packages on your computer, without the update key, so they never update themselves.
+
+## The kaeso command
+
+The Release workflow's **CLI** jobs build the [`kaeso` command](../cli/install.md) from the tag for eight targets, each on a runner of its own system and processor: macOS and Windows for `aarch64` and `x86_64`, and Linux for both with glibc on Ubuntu 22.04 and as a static musl build. Each job packs `kaeso-X.Y.Z-<target>.tar.gz`, or `.zip` for Windows, with the command, its completions, its manual pages and the license (`scripts/cli-release.mjs`). The static builds also become `kaeso-cli-X.Y.Z-linux-<architecture>.deb` and `.rpm`.
+
+Before a job uploads its archive, it installs the archive with the installer and upgrades it with `kaeso upgrade`, both from a copy of the release on the runner. CI runs the same jobs for every pull request that changes the command, so a release is never the first build of a target.
+
+**kaeso downloads** then writes `kaeso-checksums.txt`, the SHA-256 of every archive and package, and adds the installers as `install-cli.sh` and `install-cli.ps1`. **Attest the CLI** records the build provenance of all of them. **GitHub release** signs `kaeso-checksums.txt` like `release.json` ([signing releases](#signing-releases)) and puts everything on the release. The installers and `kaeso upgrade` read `kaeso-checksums.txt` from the latest release, which a pre-release never is.
+
+### Publish the package manifests
+
+A release carries `kaeso-cli-X.Y.Z-package-manifests.tar.gz`: a Homebrew formula, a Scoop manifest and the winget manifests of `Logicplanes.KaesoCLI`, filled in with the release's addresses and checksums from the templates in `crates/kaeso-cli/packaging`. The workflow publishes none of them. To offer a release through a package manager, download the archive and put its files where that manager reads them:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-cli-*-package-manifests.tar.gz'
+tar -xzf kaeso-cli-0.2.0-package-manifests.tar.gz
+```
+
+- `homebrew/kaeso.rb` goes into the `Formula` folder of a tap.
+- `scoop/kaeso.json` goes into the `bucket` folder of a bucket.
+- The files in `winget` go into `manifests/l/Logicplanes/KaesoCLI/0.2.0` of a pull request to `microsoft/winget-pkgs`.
+
+`kaeso upgrade` leaves a command alone that one of them installed, and names the manager's own update.
+
+### Check a release's command
+
+Download an archive and check that this workflow built it:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz'
+gh attestation verify kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo logicplanes/kaeso
+```
 
 ## Make a pre-release
 

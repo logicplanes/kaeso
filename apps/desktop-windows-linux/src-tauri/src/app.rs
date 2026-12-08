@@ -1,0 +1,1095 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard};
+use std::time::Duration;
+
+use serde::Serialize;
+use serde_json::Value;
+use tauri::ipc::CapabilityBuilder;
+use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewBuilder};
+use tauri::window::WindowBuilder;
+use tauri::{
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Url, Webview, WebviewUrl,
+    WebviewWindowBuilder, Window, WindowEvent,
+};
+use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_deep_link::DeepLinkExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogBuilder, MessageDialogKind};
+use tauri_plugin_opener::OpenerExt;
+use time::OffsetDateTime;
+use uuid::Uuid;
+
+use kaeso_instances::address::{self, AddressProblem};
+use kaeso_instances::paths;
+
+use crate::instances::{Instance, InstanceStore, Refused, Seen, Trouble};
+use crate::menu::{self, Command, Showing};
+use crate::policy::{self, Navigation, NewWindow};
+use crate::probe::{self, Problem};
+use crate::settings::{Settings, WindowFrame, zoom_step};
+use crate::shell::{self, Platform, ShellMessage, Theme};
+use crate::sign_in::{Attempt, Outcome};
+use crate::text::Locale;
+use crate::{downloads, layout, updates};
+
+const APP: &str = "Kaeso";
+const MAIN: &str = "main";
+const UI: &str = "ui";
+const PAGE: &str = "instance-";
+const CHANGED: &str = "changed";
+// How soon a change the kaeso command or another app makes to the list shows here.
+const LOOK: Duration = Duration::from_millis(500);
+const DOCUMENTATION: &str = "https://docs.kaeso.app/console/desktop-app-windows-linux";
+const REPOSITORY: &str = "https://github.com/logicplanes/kaeso";
+const SETTINGS: &str = "/settings/account/appearance";
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "kebab-case")]
+pub enum Front {
+    Selector,
+    Connecting { instance: Uuid },
+    Problem { instance: Uuid, problem: Problem },
+    Page { instance: Uuid },
+}
+
+impl Front {
+    pub const fn instance(self) -> Option<Uuid> {
+        match self {
+            Self::Selector => None,
+            Self::Connecting { instance }
+            | Self::Problem { instance, .. }
+            | Self::Page { instance } => Some(instance),
+        }
+    }
+
+    pub const fn page(self) -> Option<Uuid> {
+        match self {
+            Self::Page { instance } => Some(instance),
+            _ => None,
+        }
+    }
+}
+
+pub struct Kaeso {
+    locale: Locale,
+    platform: Platform,
+    folder: PathBuf,
+    store: Mutex<InstanceStore>,
+    settings: Mutex<Settings>,
+    front: Mutex<Front>,
+    current: Mutex<Option<Uuid>>,
+    handoff: Mutex<HashMap<Uuid, bool>>,
+    themes: Mutex<HashMap<Uuid, Option<Theme>>>,
+    attempt: Mutex<Option<Attempt>>,
+    saving: Mutex<HashMap<String, PathBuf>>,
+    popups: AtomicU32,
+}
+
+// A panic while a lock is held leaves plain data behind, never a half-made change, so the app keeps going with it.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+fn state(app: &AppHandle) -> State<'_, Kaeso> {
+    app.state::<Kaeso>()
+}
+
+fn label(instance: Uuid) -> String {
+    format!("{PAGE}{instance}")
+}
+
+fn instance_of(label: &str) -> Option<Uuid> {
+    label
+        .strip_prefix(PAGE)
+        .and_then(|id| Uuid::parse_str(id).ok())
+}
+
+fn instance(app: &AppHandle, id: Uuid) -> Option<Instance> {
+    lock(&state(app).store).get(id).cloned()
+}
+
+fn data_folder(app: &AppHandle, instance: Uuid) -> PathBuf {
+    state(app)
+        .folder
+        .join("instances")
+        .join(instance.to_string())
+}
+
+fn open_url(app: &AppHandle, url: &Url) {
+    let _ = app.opener().open_url(url.as_str(), None::<&str>);
+}
+
+#[derive(Serialize)]
+struct Row {
+    id: Uuid,
+    name: String,
+    address: String,
+}
+
+#[derive(Serialize)]
+pub struct Snapshot {
+    locale: &'static str,
+    platform: &'static str,
+    front: Front,
+    current: Option<Uuid>,
+    instances: Vec<Row>,
+    trouble: Option<Trouble>,
+    list: String,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "status", rename_all = "kebab-case")]
+pub enum AddressCheck {
+    Invalid {
+        reason: &'static str,
+    },
+    Known {
+        id: Uuid,
+        name: String,
+    },
+    Kaeso {
+        url: Url,
+    },
+    Problem {
+        url: Url,
+        address: String,
+        problem: Problem,
+    },
+}
+
+fn changed(app: &AppHandle) {
+    let _ = app.emit_to(UI, CHANGED, ());
+    refresh_menu(app);
+}
+
+fn showing(app: &AppHandle) -> Showing {
+    let front = *lock(&state(app).front);
+    Showing {
+        page: front.page(),
+        instance: front.instance(),
+        updates: updates::enabled(),
+    }
+}
+
+fn refresh_menu(app: &AppHandle) {
+    let kaeso = state(app);
+    let showing = showing(app);
+    // Building a menu waits for the main thread, which may itself be waiting for the store.
+    let instances = lock(&kaeso.store).all().to_vec();
+    let built = menu::build(app, kaeso.locale, kaeso.platform, &instances, showing);
+    if let (Ok(built), Some(window)) = (built, app.get_window(MAIN)) {
+        let _ = window.set_menu(built);
+    }
+}
+
+fn pages(app: &AppHandle) -> Vec<(Uuid, Webview)> {
+    app.webviews()
+        .into_iter()
+        .filter_map(|(label, webview)| instance_of(&label).map(|id| (id, webview)))
+        .collect()
+}
+
+fn page(app: &AppHandle) -> Option<(Instance, Webview)> {
+    let id = lock(&state(app).front).page()?;
+    Some((instance(app, id)?, app.get_webview(&label(id))?))
+}
+
+// Only the instance's own page takes what the app sends it: a provider's sign-in page that is in front gets nothing.
+fn own_page(app: &AppHandle) -> Option<(Instance, Webview)> {
+    page(app).filter(|(instance, webview)| {
+        webview
+            .url()
+            .is_ok_and(|url| address::same_origin(&url, &instance.url))
+    })
+}
+
+fn set_title(app: &AppHandle, name: Option<&str>) {
+    let Some(window) = app.get_window(MAIN) else {
+        return;
+    };
+    let title = name.filter(|name| *name != APP).map_or_else(
+        || APP.to_owned(),
+        |name| state(app).locale.with("window.title", &[("name", name)]),
+    );
+    let _ = window.set_title(&title);
+}
+
+fn set_theme(app: &AppHandle, theme: Option<Theme>) {
+    let Some(window) = app.get_window(MAIN) else {
+        return;
+    };
+    let _ = window.set_theme(theme.map(|theme| match theme {
+        Theme::Light => tauri::Theme::Light,
+        Theme::Dark => tauri::Theme::Dark,
+    }));
+}
+
+fn show_ui(app: &AppHandle, front: Front) {
+    *lock(&state(app).front) = front;
+    if let Some(ui) = app.get_webview(UI) {
+        let others: Vec<Webview> = pages(app).into_iter().map(|(_, page)| page).collect();
+        layout::bring_front(&ui, &others);
+    }
+    let name = front
+        .instance()
+        .and_then(|id| instance(app, id))
+        .map(|instance| instance.name);
+    set_title(app, name.as_deref());
+    set_theme(app, None);
+    changed(app);
+}
+
+fn show_page(app: &AppHandle, known: &Instance) {
+    let kaeso = state(app);
+    let Some(window) = app.get_window(MAIN) else {
+        return;
+    };
+    let webview = match app.get_webview(&label(known.id)) {
+        Some(webview) => webview,
+        None => match create_page(app, &window, known) {
+            Ok(webview) => webview,
+            Err(_) => {
+                return show_ui(
+                    app,
+                    Front::Problem {
+                        instance: known.id,
+                        problem: Problem::Unreachable,
+                    },
+                );
+            }
+        },
+    };
+    let others: Vec<Webview> = pages(app)
+        .into_iter()
+        .filter(|(id, _)| *id != known.id)
+        .map(|(_, page)| page)
+        .chain(app.get_webview(UI))
+        .collect();
+    let zoom = lock(&kaeso.settings).zoom(known.id);
+    let _ = webview.set_zoom(zoom);
+    layout::bring_front(&webview, &others);
+    *lock(&kaeso.front) = Front::Page { instance: known.id };
+    *lock(&kaeso.current) = Some(known.id);
+    let _ = lock(&kaeso.store).opened(known.id, OffsetDateTime::now_utc());
+    set_title(app, Some(&known.name));
+    let theme = lock(&kaeso.themes).get(&known.id).copied().flatten();
+    set_theme(app, theme);
+    changed(app);
+}
+
+fn allow_bridge(app: &AppHandle, known: &Instance) {
+    let origin = known.url.as_str().trim_end_matches('/');
+    let capability = CapabilityBuilder::new(format!("bridge-{}", known.id))
+        .local(false)
+        .remote(format!("{origin}/*"))
+        .webview(label(known.id))
+        .permission("allow-shell-post");
+    let _ = app.add_capability(capability);
+}
+
+#[cfg(windows)]
+fn open_menu(app: &AppHandle, key: Option<char>) {
+    if let Some(window) = app.get_window(MAIN) {
+        crate::accelerators::open_menu(&window, key);
+    }
+}
+
+#[cfg(windows)]
+fn listen_for_shortcuts(app: &AppHandle, webview: &Webview) {
+    let app = app.clone();
+    let locale = state(&app).locale;
+    crate::accelerators::listen(webview, locale, move |pressed| {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || match pressed {
+            menu::Pressed::Menu(key) => open_menu(&handle, Some(key)),
+            menu::Pressed::MenuBar => open_menu(&handle, None),
+            menu::Pressed::Command(command) if showing(&handle).offers(command) => {
+                run(&handle, command);
+            }
+            menu::Pressed::Command(_) => {}
+            menu::Pressed::Instance(place) => {
+                let known = lock(&state(&handle).store)
+                    .all()
+                    .get(place)
+                    .map(|known| known.id);
+                if let Some(id) = known {
+                    open(&handle, id);
+                }
+            }
+        });
+    });
+}
+
+#[cfg(not(windows))]
+const fn listen_for_shortcuts(_: &AppHandle, _: &Webview) {}
+
+fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Result<Webview> {
+    let kaeso = state(app);
+    let id = known.id;
+    let origin = known.url.clone();
+    allow_bridge(app, known);
+
+    let navigate = {
+        let (app, origin) = (app.clone(), origin.clone());
+        move |to: &Url| {
+            let from = app
+                .get_webview(&label(id))
+                .and_then(|webview| webview.url().ok());
+            let handoff = lock(&state(&app).handoff)
+                .get(&id)
+                .copied()
+                .unwrap_or(false);
+            match policy::navigation(to, from.as_ref(), &origin, handoff) {
+                Navigation::Allow => true,
+                Navigation::OpenExternally => {
+                    open_url(&app, to);
+                    false
+                }
+                Navigation::SignInInBrowser => {
+                    sign_in(&app, id, false);
+                    false
+                }
+            }
+        }
+    };
+
+    let open = {
+        let (app, origin, name) = (app.clone(), origin.clone(), known.name.clone());
+        move |url: Url, features| match policy::new_window(&url, &origin) {
+            NewWindow::OpenExternally => {
+                open_url(&app, &url);
+                NewWindowResponse::Deny
+            }
+            NewWindow::OpenInApp => {
+                let number = state(&app).popups.fetch_add(1, Ordering::Relaxed);
+                let Ok(blank) = Url::parse("about:blank") else {
+                    return NewWindowResponse::Deny;
+                };
+                let origin = origin.clone();
+                let opener = app.clone();
+                let built = WebviewWindowBuilder::new(
+                    &app,
+                    format!("opened-{number}"),
+                    WebviewUrl::External(blank),
+                )
+                .window_features(features)
+                .title(&name)
+                .on_document_title_changed({
+                    let name = name.clone();
+                    move |window, title| {
+                        let _ = window.set_title(policy::popup_title(&title, &name));
+                    }
+                })
+                .data_directory(data_folder(&app, id))
+                .on_navigation(move |to| {
+                    let stays = policy::PAGE_SCHEMES.contains(&to.scheme())
+                        || matches!(to.scheme(), "http" | "https");
+                    if !stays {
+                        open_url(&opener, to);
+                    }
+                    let _ = &origin;
+                    stays
+                })
+                .build();
+                built.map_or(NewWindowResponse::Deny, |window| {
+                    NewWindowResponse::Create { window }
+                })
+            }
+        }
+    };
+
+    let download = {
+        let app = app.clone();
+        move |_: Webview, event: DownloadEvent<'_>| {
+            let kaeso = state(&app);
+            match event {
+                DownloadEvent::Requested { url, destination } => {
+                    let Ok(folder) = app.path().download_dir() else {
+                        return false;
+                    };
+                    let suggested = destination
+                        .file_name()
+                        .map(|name| name.to_string_lossy().into_owned())
+                        .or_else(|| {
+                            url.path_segments()
+                                .and_then(|mut parts| parts.next_back().map(str::to_owned))
+                        })
+                        .unwrap_or_default();
+                    *destination =
+                        downloads::destination(&folder, &suggested, |path| path.exists());
+                    lock(&kaeso.saving).insert(url.to_string(), destination.clone());
+                    true
+                }
+                DownloadEvent::Finished { url, path, success } => {
+                    let saved = lock(&kaeso.saving).remove(url.as_str()).or(path);
+                    match saved {
+                        Some(path) if success => {
+                            let _ = app.opener().reveal_item_in_dir(path);
+                        }
+                        saved => {
+                            let name = saved
+                                .and_then(|path| {
+                                    path.file_name()
+                                        .map(|name| name.to_string_lossy().into_owned())
+                                })
+                                .unwrap_or_else(|| downloads::file_name(url.path()));
+                            let locale = kaeso.locale;
+                            message(
+                                &app,
+                                locale.with("download.failed.body", &[("name", &name)]),
+                            )
+                            .title(locale.text("download.failed.title"))
+                            .kind(MessageDialogKind::Warning)
+                            .show(|_| {});
+                        }
+                    }
+                    true
+                }
+                _ => true,
+            }
+        }
+    };
+
+    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(origin))
+        .data_directory(data_folder(app, id))
+        .initialization_script(shell::script(kaeso.platform))
+        .zoom_hotkeys_enabled(false)
+        .devtools(cfg!(debug_assertions))
+        .auto_resize()
+        .on_navigation(navigate)
+        .on_new_window(open)
+        .on_download(download);
+    let size = window
+        .inner_size()?
+        .to_logical::<f64>(window.scale_factor()?);
+    let page = window.add_child(
+        builder,
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(size.width, size.height),
+    )?;
+    listen_for_shortcuts(app, &page);
+    Ok(page)
+}
+
+fn open(app: &AppHandle, id: Uuid) {
+    let Some(known) = instance(app, id) else {
+        return show_ui(app, Front::Selector);
+    };
+    show_ui(app, Front::Connecting { instance: id });
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = probe::check(&known.url).await;
+        let kaeso = state(&app);
+        if *lock(&kaeso.front) != (Front::Connecting { instance: id }) {
+            return;
+        }
+        match result {
+            Ok(methods) => {
+                lock(&kaeso.handoff).insert(id, methods.app_handoff);
+                show_page(&app, &known);
+            }
+            // A server answered, so its page is shown: an install behind a proxy that asks for a sign-in first answers like this.
+            Err(Problem::NotKaeso) => show_page(&app, &known),
+            Err(problem) => show_ui(
+                &app,
+                Front::Problem {
+                    instance: id,
+                    problem,
+                },
+            ),
+        }
+    });
+}
+
+fn sign_in(app: &AppHandle, id: Uuid, recent: bool) {
+    let Some(known) = instance(app, id) else {
+        return;
+    };
+    let kaeso = state(app);
+    let mut pending = lock(&kaeso.attempt);
+    // A second request of the same kind opens the same sign-in again, so the code that comes back still fits.
+    let same = pending
+        .as_ref()
+        .is_some_and(|attempt| attempt.instance == id && attempt.recent == recent);
+    if !same {
+        *pending = Attempt::begin(id, known.url, recent);
+    }
+    let start = pending.as_ref().map(Attempt::start_url);
+    drop(pending);
+    if let Some(start) = start {
+        open_url(app, &start);
+    }
+}
+
+fn bring_forward(app: &AppHandle) {
+    if let Some(window) = app.get_window(MAIN) {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+fn signed_in(app: &AppHandle, callback: &str) {
+    let kaeso = state(app);
+    let (id, outcome) = {
+        let mut pending = lock(&kaeso.attempt);
+        let Some(outcome) = pending
+            .as_ref()
+            .and_then(|attempt| attempt.outcome(callback))
+        else {
+            return;
+        };
+        let Some(attempt) = pending.take() else {
+            return;
+        };
+        (attempt.instance, outcome)
+    };
+    bring_forward(app);
+    let Some(known) = instance(app, id) else {
+        return;
+    };
+    let Some(webview) = app.get_webview(&label(id)) else {
+        return;
+    };
+    match outcome {
+        Outcome::Page(url) => {
+            let _ = webview.navigate(url);
+            if lock(&kaeso.front).page() != Some(id) {
+                show_page(app, &known);
+            }
+        }
+        Outcome::Handoff { code, verifier } => {
+            if webview
+                .url()
+                .is_ok_and(|url| address::same_origin(&url, &known.url))
+            {
+                let _ = webview.eval(shell::sign_in_code_event(&code, &verifier));
+            }
+        }
+    }
+}
+
+pub fn remember_window(app: &AppHandle) {
+    let Some(window) = app.get_window(MAIN) else {
+        return;
+    };
+    let kaeso = state(app);
+    let maximized = window.is_maximized().unwrap_or(false);
+    let size = (!maximized && !window.is_fullscreen().unwrap_or(false))
+        .then(|| window.inner_size().ok().zip(window.scale_factor().ok()))
+        .flatten()
+        .map(|(size, scale)| size.to_logical::<f64>(scale));
+    let mut settings = lock(&kaeso.settings);
+    let mut frame = settings.window();
+    frame.maximized = maximized;
+    if let Some(size) = size {
+        frame.width = size.width;
+        frame.height = size.height;
+    }
+    settings.set_window(frame);
+}
+
+fn zoom(app: &AppHandle, by: i32) {
+    let Some((known, webview)) = page(app) else {
+        return;
+    };
+    let kaeso = state(app);
+    let mut settings = lock(&kaeso.settings);
+    let zoom = if by == 0 {
+        1.0
+    } else {
+        zoom_step(settings.zoom(known.id), by)
+    };
+    settings.set_zoom(known.id, zoom);
+    drop(settings);
+    let _ = webview.set_zoom(zoom);
+}
+
+// A dialog without a parent opens wherever the window manager likes instead of over the app's window.
+pub fn message(app: &AppHandle, body: String) -> MessageDialogBuilder<tauri::Wry> {
+    let dialog = app.dialog().message(body);
+    match app.get_window(MAIN) {
+        Some(window) => dialog.parent(&window),
+        None => dialog,
+    }
+}
+
+fn about(app: &AppHandle) {
+    let locale = state(app).locale;
+    let version = app.package_info().version.to_string();
+    message(app, locale.with("about.body", &[("version", &version)]))
+        .title(locale.text("about.title"))
+        .kind(MessageDialogKind::Info)
+        .show(|_| {});
+}
+
+fn run(app: &AppHandle, command: Command) {
+    let kaeso = state(app);
+    match command {
+        Command::AddInstance | Command::SwitchInstance => show_ui(app, Front::Selector),
+        Command::Quit => {
+            remember_window(app);
+            app.exit(0);
+        }
+        Command::Reload => {
+            let front = *lock(&kaeso.front);
+            if let Some((_, webview)) = page(app) {
+                let _ = webview.reload();
+            } else if let Some(id) = front.instance() {
+                open(app, id);
+            }
+        }
+        Command::Print => {
+            if let Some((_, webview)) = page(app) {
+                let _ = webview.print();
+            }
+        }
+        Command::Back | Command::Forward => {
+            if let Some((_, webview)) = page(app) {
+                let _ = webview.eval(if command == Command::Back {
+                    "window.history.back();"
+                } else {
+                    "window.history.forward();"
+                });
+            }
+        }
+        Command::Settings => {
+            if let Some((_, webview)) = own_page(app) {
+                let _ = webview.eval(shell::show_path(SETTINGS));
+            }
+        }
+        Command::ToggleSidebar => {
+            if let Some((_, webview)) = own_page(app) {
+                let _ = webview.eval(shell::toggle_sidebar_event());
+            }
+        }
+        Command::ActualSize => zoom(app, 0),
+        Command::ZoomIn => zoom(app, 1),
+        Command::ZoomOut => zoom(app, -1),
+        Command::FullScreen => {
+            if let Some(window) = app.get_window(MAIN) {
+                let _ = window.set_fullscreen(!window.is_fullscreen().unwrap_or(false));
+            }
+        }
+        Command::OpenInBrowser => {
+            if let Some(url) = page(app).and_then(|(_, webview)| webview.url().ok()) {
+                open_url(app, &url);
+            }
+        }
+        Command::CopyAddress => {
+            if let Some(url) = page(app).and_then(|(_, webview)| webview.url().ok()) {
+                let _ = app.clipboard().write_text(url.as_str());
+            }
+        }
+        Command::Help => {
+            if let Ok(url) = Url::parse(DOCUMENTATION) {
+                open_url(app, &url);
+            }
+        }
+        Command::GitHub => {
+            if let Ok(url) = Url::parse(REPOSITORY) {
+                open_url(app, &url);
+            }
+        }
+        Command::Updates => {
+            tauri::async_runtime::spawn(updates::check(
+                app.clone(),
+                kaeso.locale,
+                updates::Asked::ByPerson,
+            ));
+        }
+        Command::About => about(app),
+    }
+}
+
+#[tauri::command]
+fn snapshot(kaeso: State<'_, Kaeso>) -> Snapshot {
+    let store = lock(&kaeso.store);
+    Snapshot {
+        locale: kaeso.locale.tag(),
+        platform: kaeso.platform.name(),
+        front: *lock(&kaeso.front),
+        current: *lock(&kaeso.current),
+        trouble: store.trouble(),
+        list: store.path().display().to_string(),
+        instances: store
+            .all()
+            .iter()
+            .map(|instance| Row {
+                id: instance.id,
+                name: instance.name.clone(),
+                address: address::label(&instance.url),
+            })
+            .collect(),
+    }
+}
+
+#[tauri::command]
+async fn check_address(app: AppHandle, text: String) -> AddressCheck {
+    let url = match address::normalize(&text) {
+        Ok(url) => url,
+        Err(problem) => {
+            return AddressCheck::Invalid {
+                reason: match problem {
+                    AddressProblem::Empty | AddressProblem::Invalid => "empty",
+                    AddressProblem::Insecure => "insecure",
+                },
+            };
+        }
+    };
+    if let Some(known) = lock(&state(&app).store).owner_of(&url) {
+        return AddressCheck::Known {
+            id: known.id,
+            name: known.name.clone(),
+        };
+    }
+    match probe::check(&url).await {
+        Ok(_) => AddressCheck::Kaeso { url },
+        Err(problem) => AddressCheck::Problem {
+            address: address::label(&url),
+            url,
+            problem,
+        },
+    }
+}
+
+#[tauri::command]
+async fn add_instance(app: AppHandle, address: String) -> Result<Uuid, ()> {
+    let url = address::normalize(&address).map_err(|_| ())?;
+    let id = lock(&state(&app).store)
+        .add(url, OffsetDateTime::now_utc())
+        .map_err(|_| ())?;
+    open(&app, id);
+    Ok(id)
+}
+
+#[tauri::command]
+async fn open_instance(app: AppHandle, id: Uuid) {
+    open(&app, id);
+}
+
+#[tauri::command]
+fn rename_instance(app: AppHandle, id: Uuid, name: String) -> Result<(), Refused> {
+    lock(&state(&app).store).rename(id, &name)?;
+    if lock(&state(&app).front).instance() == Some(id) {
+        set_title(&app, Some(name.trim()));
+    }
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+async fn remove_instance(app: AppHandle, id: Uuid) -> Result<(), ()> {
+    let kaeso = state(&app);
+    lock(&kaeso.store).remove(id).map_err(|_| ())?;
+    forget(&app, id);
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn move_instance(app: AppHandle, id: Uuid, to: usize) -> Result<(), ()> {
+    lock(&state(&app).store).reorder(id, to).map_err(|_| ())?;
+    changed(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn show_selector(app: AppHandle) {
+    show_ui(&app, Front::Selector);
+}
+
+#[tauri::command]
+async fn close_selector(app: AppHandle) {
+    let current = *lock(&state(&app).current);
+    if let Some(known) = current.and_then(|id| instance(&app, id))
+        && app.get_webview(&label(known.id)).is_some()
+    {
+        show_page(&app, &known);
+    }
+}
+
+#[tauri::command]
+fn open_in_browser(app: AppHandle, id: Uuid) {
+    if let Some(known) = instance(&app, id) {
+        open_url(&app, &known.url);
+    }
+}
+
+#[tauri::command]
+fn copy_address(app: AppHandle, id: Uuid) {
+    if let Some(known) = instance(&app, id) {
+        let _ = app.clipboard().write_text(known.url.as_str());
+    }
+}
+
+// The capability lets only an instance's own origin call this, and only in that instance's web view; the checks here
+// hold even if a page were to navigate between the call and its arrival.
+#[tauri::command]
+fn shell_post(app: AppHandle, webview: Webview, message: Value) {
+    let Some(id) = instance_of(webview.label()) else {
+        return;
+    };
+    let Some(known) = instance(&app, id) else {
+        return;
+    };
+    let Some(message) = ShellMessage::read(&message) else {
+        return;
+    };
+    let own = webview
+        .url()
+        .is_ok_and(|url| address::same_origin(&url, &known.url));
+    if message.needs_instance_origin() && !own {
+        return;
+    }
+    let kaeso = state(&app);
+    let in_front = lock(&kaeso.front).page() == Some(id);
+    match message {
+        ShellMessage::Theme(theme) => {
+            lock(&kaeso.themes).insert(id, theme);
+            if in_front {
+                set_theme(&app, theme);
+            }
+        }
+        ShellMessage::SwitchInstance if in_front => show_ui(&app, Front::Selector),
+        ShellMessage::BrowserSignIn { recent } if in_front => sign_in(&app, id, recent),
+        ShellMessage::OpenLink(link)
+            if in_front
+                && policy::opens_in_browser(&link, webview.url().ok().as_ref(), &known.url) =>
+        {
+            open_url(&app, &link);
+        }
+        _ => {}
+    }
+}
+
+// Everything the app keeps for an instance that left the list, here or through the kaeso command.
+fn forget(app: &AppHandle, id: Uuid) {
+    let kaeso = state(app);
+    if let Some(webview) = app.get_webview(&label(id)) {
+        let _ = webview.clear_all_browsing_data();
+        let _ = webview.close();
+    }
+    let _ = std::fs::remove_dir_all(data_folder(app, id));
+    lock(&kaeso.settings).forget(id);
+    lock(&kaeso.handoff).remove(&id);
+    lock(&kaeso.themes).remove(&id);
+    let mut current = lock(&kaeso.current);
+    if *current == Some(id) {
+        *current = None;
+    }
+}
+
+fn look(app: &AppHandle) {
+    let kaeso = state(app);
+    let Seen { changed: any, gone } = lock(&kaeso.store).refresh();
+    if !any {
+        return;
+    }
+    let front = *lock(&kaeso.front);
+    for id in &gone {
+        forget(app, *id);
+    }
+    match front.instance() {
+        Some(id) if gone.contains(&id) => return show_ui(app, Front::Selector),
+        Some(id) => {
+            let name = instance(app, id).map(|instance| instance.name);
+            set_title(app, name.as_deref());
+        }
+        None => {}
+    }
+    changed(app);
+}
+
+// The list the app kept for itself before it shared one. An instance whose address the shared list already had
+// under another id keeps its browsing data and zoom under that id.
+fn adopt(folder: &Path, store: &mut InstanceStore, settings: &mut Settings) {
+    let former = folder.join(paths::INSTANCES_FILE);
+    let same = |a: &Path, b: &Path| {
+        a == b || matches!((a.canonicalize(), b.canonicalize()), (Ok(a), Ok(b)) if a == b)
+    };
+    if same(folder, store.folder()) {
+        return;
+    }
+    let Ok(adopted) = store.adopt(&former) else {
+        return;
+    };
+    for (from, to) in adopted.renumbered {
+        let data = folder.join("instances");
+        let (from_data, to_data) = (data.join(from.to_string()), data.join(to.to_string()));
+        if !to_data.exists() {
+            let _ = std::fs::rename(from_data, to_data);
+        }
+        settings.renumber(from, to);
+    }
+}
+
+// A web view's folder outlives its instance when Windows still holds it open at removal; the next launch clears it.
+fn sweep(folder: &Path, store: &InstanceStore) {
+    if store.trouble().is_some() || store.absent() {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(folder.join("instances")) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let known = entry
+            .file_name()
+            .to_str()
+            .and_then(|name| Uuid::parse_str(name).ok())
+            .is_some_and(|id| store.get(id).is_some());
+        if !known {
+            let _ = std::fs::remove_dir_all(entry.path());
+        }
+    }
+}
+
+fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+    let folder = app.path().app_data_dir()?;
+    std::fs::create_dir_all(&folder)?;
+    let mut settings = Settings::open(folder.join("settings.json"));
+    let mut store = InstanceStore::open(paths::config_dir().unwrap_or_else(|| folder.clone()));
+    adopt(&folder, &mut store, &mut settings);
+    sweep(&folder, &store);
+    let frame = settings.window();
+    let locale = Locale::system();
+    let platform = Platform::current();
+    let first = store
+        .most_recent()
+        .or_else(|| store.all().first())
+        .map(|instance| instance.id);
+    let showing = Showing {
+        page: None,
+        instance: None,
+        updates: updates::enabled(),
+    };
+    let built = menu::build(app, locale, platform, store.all(), showing)?;
+    app.manage(Kaeso {
+        locale,
+        platform,
+        folder,
+        store: Mutex::new(store),
+        settings: Mutex::new(settings),
+        front: Mutex::new(Front::Selector),
+        current: Mutex::new(None),
+        handoff: Mutex::new(HashMap::new()),
+        themes: Mutex::new(HashMap::new()),
+        attempt: Mutex::new(None),
+        saving: Mutex::new(HashMap::new()),
+        popups: AtomicU32::new(0),
+    });
+
+    let window = WindowBuilder::new(app, MAIN)
+        .title(APP)
+        .inner_size(frame.width, frame.height)
+        .min_inner_size(WindowFrame::MIN_WIDTH, WindowFrame::MIN_HEIGHT)
+        .maximized(frame.maximized)
+        .menu(built)
+        .build()?;
+    let size = window
+        .inner_size()?
+        .to_logical::<f64>(window.scale_factor()?);
+    let ui = WebviewBuilder::new(UI, WebviewUrl::App("index.html".into()))
+        .zoom_hotkeys_enabled(false)
+        .devtools(cfg!(debug_assertions))
+        .auto_resize();
+    let ui = window.add_child(
+        ui,
+        LogicalPosition::new(0.0, 0.0),
+        LogicalSize::new(size.width, size.height),
+    )?;
+    listen_for_shortcuts(app, &ui);
+
+    {
+        let app = app.clone();
+        window.on_window_event(move |event| match event {
+            WindowEvent::CloseRequested { .. } => remember_window(&app),
+            WindowEvent::Destroyed => app.exit(0),
+            _ => {}
+        });
+    }
+    {
+        let handle = app.clone();
+        app.on_menu_event(move |_, event| {
+            let id = event.id().as_ref();
+            if let Some(command) = Command::of(id) {
+                run(&handle, command);
+            } else if let Some(instance) = menu::instance_id(id) {
+                open(&handle, instance);
+            }
+        });
+    }
+    {
+        let handle = app.clone();
+        app.deep_link().on_open_url(move |event| {
+            for url in event.urls() {
+                signed_in(&handle, url.as_str());
+            }
+        });
+    }
+    // An installer registers the kaeso scheme; an AppImage and a build run from its folder have none, so they register themselves.
+    if cfg!(any(target_os = "linux", debug_assertions)) {
+        let _ = app.deep_link().register_all();
+    }
+
+    if let Some(id) = first {
+        open(app, id);
+    }
+    {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+            let mut every = tokio::time::interval(LOOK);
+            every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                every.tick().await;
+                look(&app);
+            }
+        });
+    }
+    updates::start(app, locale);
+    Ok(())
+}
+
+pub fn run_app() {
+    let mut builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            bring_forward(app)
+        }))
+        .plugin(tauri_plugin_deep_link::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_clipboard_manager::init());
+    if let Some(updater) = updates::plugin() {
+        builder = builder.plugin(updater);
+    }
+    let built = builder
+        .setup(|app| setup(app.handle()))
+        .invoke_handler(tauri::generate_handler![
+            snapshot,
+            check_address,
+            add_instance,
+            open_instance,
+            rename_instance,
+            remove_instance,
+            move_instance,
+            show_selector,
+            close_selector,
+            open_in_browser,
+            copy_address,
+            shell_post
+        ])
+        .build(tauri::generate_context!());
+    match built {
+        Ok(app) => app.run(|_, _| {}),
+        Err(error) => {
+            #[allow(clippy::print_stderr)]
+            {
+                eprintln!("Kaeso couldn't start: {error}");
+            }
+            std::process::exit(1);
+        }
+    }
+}

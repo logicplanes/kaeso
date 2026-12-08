@@ -16,7 +16,6 @@ from test_install import ROOT, SETUP_LINK, Install, as_runner, built, free_port,
 
 RELEASES = "https://github.com/logicplanes/kaeso/releases/download"
 KAESO_SERVICES = ("gateway", "console", "caddy")
-OLD_NAME_NOTE = "note: `kaeso` is the old name of this command and still works for now; use `kaeso-gateway` instead"
 
 
 def last_release() -> str:
@@ -254,23 +253,19 @@ def test_the_kaeso_services_run_the_expected_build_with_the_command_and_health_c
         assert gateway["Config"]["Entrypoint"] == image["Config"]["Entrypoint"]
         assert gateway["Config"]["Healthcheck"]["Test"] == image["Config"]["Healthcheck"]["Test"]
     if not switched.back:
-        assert image["Config"]["Entrypoint"] == ["/usr/local/bin/kaeso-gateway"]
-        assert image["Config"]["Healthcheck"]["Test"] == ["CMD", "/usr/local/bin/kaeso-gateway", "healthcheck"]
+        assert image["Config"]["Entrypoint"] == ["/usr/local/bin/kaeso-instance"]
+        assert image["Config"]["Healthcheck"]["Test"] == ["CMD", "/usr/local/bin/kaeso-instance", "healthcheck"]
 
 
-def test_the_old_name_still_runs_the_gateways_commands(switched):
-    old = in_gateway(switched.install, "kaeso", "user", "list")
-    assert old.returncode == 0 and "owner@example.com" in old.stdout, old.stderr
+def test_the_gateway_answers_to_kaeso_instance_alone(switched):
     if switched.back:
         return
-    new = in_gateway(switched.install, "kaeso-gateway", "user", "list")
-    assert new.returncode == 0, new.stderr
-    accounts = lambda out: [line for line in out.splitlines() if line.startswith(("EMAIL\t", "owner@example.com\t"))]
-    assert accounts(old.stdout) == accounts(new.stdout) != [], "the same table on standard output"
-    assert OLD_NAME_NOTE in old.stderr and OLD_NAME_NOTE not in new.stderr
-    healthcheck = in_gateway(switched.install, "/usr/local/bin/kaeso", "healthcheck")
-    assert healthcheck.returncode == 0, "a health check of an operator's own that names the old path passes"
-    assert OLD_NAME_NOTE in healthcheck.stderr
+    listed = in_gateway(switched.install, "kaeso-instance", "user", "list")
+    assert listed.returncode == 0 and "owner@example.com\t" in listed.stdout, listed.stderr
+    assert listed.stderr == "", "nothing but the table"
+    for gone in ("kaeso-gateway", "kaeso"):
+        old = in_gateway(switched.install, gone, "user", "list")
+        assert old.returncode != 0 and "owner@example.com" not in old.stdout, f"{gone} is no command of the image any more"
 
 
 def test_the_session_the_key_and_the_logged_request_of_the_release_still_work(switched):

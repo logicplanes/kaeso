@@ -89,6 +89,14 @@ pub const APP_HANDOFFS_PER_USER: Throttle = Throttle {
     on_outage: Outage::Refuse,
 };
 
+// A user code has eight letters of twenty; this keeps guessing someone else's out of reach.
+pub const DEVICE_CODES_PER_USER: Throttle = Throttle {
+    name: "device_code_user",
+    limit: 10,
+    window: Duration::from_secs(15 * 60),
+    on_outage: Outage::Refuse,
+};
+
 pub const METHODS_PER_IP: Throttle = Throttle {
     name: "methods_ip",
     limit: 150,
@@ -112,6 +120,14 @@ pub const AGENT_SIGN_INS_PER_IP: Throttle = Throttle {
 pub const AGENT_TOKENS_PER_IP: Throttle = Throttle {
     name: "agent_token_ip",
     limit: 120,
+    window: Duration::from_secs(15 * 60),
+    on_outage: Outage::Allow,
+};
+// A device asks every five seconds for the 15 minutes its sign-in lasts (RFC 8628 section 3.5),
+// 180 times; this leaves room for a few devices behind one address.
+pub const DEVICE_POLLS_PER_IP: Throttle = Throttle {
+    name: "device_poll_ip",
+    limit: 900,
     window: Duration::from_secs(15 * 60),
     on_outage: Outage::Allow,
 };

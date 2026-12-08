@@ -11,14 +11,11 @@ RUN cargo chef prepare --recipe-path recipe.json
 FROM chef AS build
 ARG PROFILE=release
 COPY --from=plan /src/recipe.json recipe.json
-RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-gateway --recipe-path recipe.json
+RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-instance --recipe-path recipe.json
 COPY . .
-# `kaeso`, the gateway's old name, stays a link to it so health checks and scripts written for
-# that name keep working; the gateway prints a note when it runs under it.
-RUN cargo build --profile "${PROFILE}" --locked -p kaeso-gateway \
+RUN cargo build --profile "${PROFILE}" --locked -p kaeso-instance \
  && mkdir /bin-out \
- && cp "target/${PROFILE}/kaeso-gateway" /bin-out/kaeso-gateway \
- && ln -s kaeso-gateway /bin-out/kaeso \
+ && cp "target/${PROFILE}/kaeso-instance" /bin-out/kaeso-instance \
  && mkdir -p /state/kaeso/spool \
  && rm -rf target
 
@@ -56,6 +53,6 @@ USER nonroot:nonroot
 # host's loopback reaches them; Compose publishes 9100 nowhere and Caddy never routes it.
 ENV KAESO_LISTEN=0.0.0.0:8080 KAESO_METRICS_LISTEN=0.0.0.0:9100
 EXPOSE 8080 9100
-HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --start-interval=1s --retries=3 CMD ["/usr/local/bin/kaeso-gateway", "healthcheck"]
-ENTRYPOINT ["/usr/local/bin/kaeso-gateway"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --start-interval=1s --retries=3 CMD ["/usr/local/bin/kaeso-instance", "healthcheck"]
+ENTRYPOINT ["/usr/local/bin/kaeso-instance"]
 CMD ["serve"]

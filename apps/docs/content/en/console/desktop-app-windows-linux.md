@@ -1,0 +1,206 @@
+---
+title: Kaeso app for Windows and Linux
+nav: App for Windows and Linux
+description: Use the console in a window of its own on Windows or Linux, switch between your Kaeso installs, and sign in through your browser.
+order: 27
+---
+
+The Kaeso app for Windows and Linux shows the console of every install you use in a native window, with the menus and keyboard shortcuts of your system. Add your installs once, then switch between them with Ctrl+Shift+O. On a Mac, use the [Kaeso app for Mac](desktop-app.md).
+
+## Before you begin
+
+- A PC with Windows 10 or later on a 64-bit Intel or AMD processor, or a Linux desktop with GTK 3 and WebKitGTK 4.1, such as Ubuntu 22.04, Debian 12 or Fedora 38 or later, on x86_64 or aarch64.
+- The address of a Kaeso install, such as `kaeso.example.com`. Without one, try the demo.
+
+## Install the app
+
+Download the package for your system from the assets of [Kaeso's latest release](https://github.com/logicplanes/kaeso/releases/latest) on GitHub. Linux packages for ARM computers end in `aarch64` instead of `x86_64`.
+
+| System | Package | Install it |
+| --- | --- | --- |
+| Windows | `Kaeso-{{version}}-windows-x86_64-setup.exe` | Open the installer. It installs Kaeso for your account, without administrator rights. |
+| Debian, Ubuntu | `Kaeso-{{version}}-linux-x86_64.deb` | `sudo apt install ./Kaeso-{{version}}-linux-x86_64.deb` |
+| Fedora, openSUSE | `Kaeso-{{version}}-linux-x86_64.rpm` | `sudo dnf install ./Kaeso-{{version}}-linux-x86_64.rpm` |
+| Any other Linux | `Kaeso-{{version}}-linux-x86_64.AppImage` | `chmod +x Kaeso-{{version}}-linux-x86_64.AppImage`, then open the file. |
+
+Open **Kaeso** from the Start menu or your desktop's app list. The app opens with the instance selector.
+
+On Windows, the app shows pages with Microsoft Edge WebView2, which Windows 11 includes; on Windows 10 the installer downloads it when it is missing. On Linux, the deb and rpm packages use your distribution's GTK and WebKitGTK, and the AppImage carries its own copies ([licenses](../development/contributing.md#the-app-for-windows-and-linux)).
+
+> [!NOTE]
+> The Windows installer isn't signed with a code-signing certificate, so Microsoft Defender SmartScreen may warn before it runs. Choose **More info**, then **Run anyway**, or [check that Kaeso's Release workflow built the file](../development/releasing.md#check-a-releases-packages) first.
+
+### Build the app yourself
+
+To change the app, build it from Kaeso's repository instead. You need Node.js 24, pnpm and Rust ([local setup](../development/local-setup.md)). On Windows, also install the Microsoft C++ Build Tools. On Debian or Ubuntu, install GTK, WebKitGTK and the packaging tools:
+
+```bash
+sudo apt-get install libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm
+```
+
+Get the code of this release, then build the packages:
+
+```bash
+git clone --depth 1 --branch v{{version}} \
+  https://github.com/logicplanes/kaeso.git
+cd kaeso
+pnpm install
+pnpm --filter kaeso-desktop app build
+```
+
+The packages are in `apps/desktop-windows-linux/src-tauri/target/release/bundle`. An app you built yourself never checks for updates, so build each new release the same way.
+
+## Add an instance
+
+An instance is one Kaeso install in the app.
+
+1. Open the selector with Ctrl+Shift+O. The app opens it by itself at first launch.
+2. Type the install's address, such as `kaeso.example.com`, and press Enter.
+3. The app checks that Kaeso answers there, adds the instance and opens its sign-in page.
+
+An address without `https://` or `http://` uses HTTPS. Addresses on this computer or the local network, such as `localhost`, `kaeso.local` or `192.168.1.20`, use HTTP unless you type `https://`. The app names the instance after its address.
+
+Before you add your first instance, **Open the demo** at the foot of the selector adds Kaeso's read-only demo.
+
+## Switch between instances
+
+Press Ctrl+Shift+O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Enter. Esc takes you back to the instance you came from, which the list marks **Open**.
+
+You can also open an instance from the **Instance** menu, or with Ctrl+1 to Ctrl+9 for the first nine. The app starts with the instance you used last, in the app or with `kaeso`.
+
+Each instance in the selector has a **…** button with a menu: **Rename…**, **Move up** and **Move down**, **Open in browser**, **Copy address** and **Remove…**. The name shows in the app and in `kaeso`, and two instances can't share one.
+
+## Share instances with kaeso
+
+The app and the [`kaeso` command](../cli/index.md) keep one list of instances on this computer. An instance you add, rename or remove in one shows in the other within a second, while both run.
+
+- **Sign-ins stay apart.** The app signs in with the console's cookie and `kaeso` with a token of its own, so you sign in once in each.
+- **Opening an instance in the app doesn't change the one `kaeso` runs against.** Only `kaeso instance use` and `kaeso login` do. The first instance you add becomes that instance.
+- **Removing an instance removes it from both.** The app deletes its cookies and storage, and `kaeso` loses its sign-in on this computer.
+
+When you update from a version that kept a list of its own, the app moves those instances into the shared list once. Each keeps its name, its place and its sign-in.
+
+Closing the window quits the app.
+
+## Sign in
+
+The app signs you in through your default browser, where single sign-on, passkeys and your password manager work as usual.
+
+1. On the instance's sign-in page in the app, choose **Continue in browser**.
+2. Sign in in the browser, if you aren't signed in there already.
+3. The browser asks "Open the Kaeso app as …?" with your name and email address. Choose **Open Kaeso**, and let the browser open the link if it asks.
+
+The app comes to the front with the console open, signed in. The steps between the app, the browser and the install are those of the app for Mac ([sign in](desktop-app.md#sign-in)): a one-time code, good for 60 seconds, that works only with a secret that never leaves the app.
+
+The app's session is its own: it shows under **Account** › **Sessions**, and signing out in the browser doesn't sign out the app. On installs with browser sign-in, single sign-on never runs inside the app. When a page heads for an identity provider, the app starts the browser sign-in instead.
+
+Before a sensitive action, such as rotating a key, the console asks you to confirm it's you. Choose **Continue in browser** and then **Confirm**; the app carries on with what you were doing.
+
+Older installs show no **Continue in browser**. Sign in on the page in the app with your password, or through single sign-on.
+
+## Use the console in the app
+
+- **Other sites.** A link to another site opens in your default browser. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+- **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage (1).csv`.
+- **Zoom** with Ctrl+=, Ctrl+- and Ctrl+0. Each instance remembers its zoom.
+- **Print** the page with Ctrl+P.
+- **Open in Browser** and **Copy Address**, in the **Instance** menu, open the page in your default browser or copy its address.
+- **Settings…**, in the **File** menu, opens **Account** › **Appearance**. The window follows the console's **Theme**, and **System** follows your desktop. The sidebar rows of the app for Mac don't exist here.
+
+The app speaks English, German or Simplified Chinese, following your system's language.
+
+## How the app updates
+
+The app looks for a new version when it starts and then once a day, and downloads it in the background. It then asks you: **Restart and Update** installs the version and opens the same instance again, and **Later** asks again the next day. **Help** › **Check for Updates…** looks at once.
+
+On Windows and with the AppImage, the update needs no password. A deb or rpm package installs through your system's package manager, which asks for an administrator's password.
+
+The app takes updates only from Kaeso's stable releases on GitHub, and only with Kaeso's signature. It never installs a pre-release.
+
+## Keyboard shortcuts
+
+The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way around the console](index.md#find-your-way-around-the-console)). On Windows, Alt and a menu's underlined letter open that menu. On Windows, plus and minus zoom wherever your keyboard layout has them: on a French keyboard, Ctrl and the key that types a minus zoom out, and Ctrl+Shift+6 opens the sixth instance. A key that types a letter with AltGr on your layout, such as O on a Polish keyboard, types that letter and runs no shortcut.
+
+### Instances
+
+| Shortcut | Does |
+| --- | --- |
+| Ctrl+Shift+O | Switch instance |
+| Ctrl+1 to Ctrl+9 | Open one of the first nine instances |
+| Ctrl+Shift+N | Add an instance |
+| Ctrl+Alt+O | Open the page in your browser |
+| Ctrl+Shift+Alt+C | Copy the page's address |
+
+### Pages
+
+| Shortcut | Does |
+| --- | --- |
+| Alt+← and Alt+→ | Go back and forward |
+| Ctrl+R | Reload the page |
+| Ctrl+=, Ctrl+- and Ctrl+0 | Zoom in, zoom out and actual size |
+| Ctrl+P | Print the page |
+
+### The window
+
+| Shortcut | Does |
+| --- | --- |
+| Ctrl+Alt+S | Show or hide the sidebar |
+| Ctrl+, | Open the appearance settings |
+| F11 | Enter or leave full screen |
+| Ctrl+Q on Linux, Alt+F4 on Windows | Quit the app |
+| F1 | Open this page |
+
+### The instance selector
+
+| Shortcut | Does |
+| --- | --- |
+| ↑ and ↓ | Choose an instance |
+| Enter | Open it, or add the address you typed |
+| Esc | Clear what you typed, or close the selector |
+
+## Privacy
+
+Each instance keeps its own cookies, storage and cache, apart from the other instances and your browsers. You can be signed in to several installs at once, even as different people.
+
+Removing an instance, in the app or with `kaeso instance remove`, deletes its cookies and storage, and the app and `kaeso` forget its address. Removing it in the app also deletes the sign-in `kaeso` stored for it on this computer. The install and your account don't change. The app's and the command's sessions stay under **Account** › **Sessions** until they expire; end them there to sign them out at once ([sign out other browsers](account.md#sign-out-other-browsers)).
+
+The app connects only to the instances you add, and to GitHub to check for updates. It keeps each instance's data in your user profile: under `%APPDATA%\app.kaeso.desktop` on Windows and `~/.local/share/app.kaeso.desktop` on Linux. The list of instances is the [file it shares with `kaeso`](../cli/instance-list.md#where-the-list-is).
+
+## Fix problems
+
+### "No Kaeso install answers at this address."
+
+Something answers at the address, but not Kaeso, such as a proxy in front of the install that asks you to sign in first.
+
+1. Open the address in your browser and check that it shows the console's sign-in page.
+2. If it does, choose **Add anyway** in the selector.
+
+### "Can't reach this address."
+
+The name doesn't resolve, the server is down, a VPN is off, or the certificate isn't trusted. Open the address in your browser, fix what it reports, and press Enter in the selector again.
+
+### "Addresses on the internet need https://."
+
+The app opens public addresses only over HTTPS; plain HTTP works only on this computer and the local network. Serve the install over HTTPS ([domains and TLS](../self-hosting/domains-and-tls.md)), or enter its address on the local network.
+
+### The browser doesn't come back to the app
+
+The browser hands the sign-in to the app through a `kaeso://` link. On Linux, an AppImage registers that link when it first runs, so open the app once from the file you keep and don't move the file afterwards. If the browser asks whether to open the link, allow it. Then choose **Continue in browser** in the app again.
+
+### "Can't reach kaeso.example.com"
+
+The install doesn't answer, or this computer is offline. The app keeps trying and shows the console once the install answers. Choose **Try again** to reload at once, **Open in browser** to see what a browser reports, or **Switch instance** to open another instance.
+
+### "This build doesn't update itself."
+
+You built the app yourself, or it comes from a build without Kaeso's update key. Download the newest package from the release page and install it over the old one.
+
+### The selector says your instance list can't be read
+
+The app found an `instances.json` it can't use: a newer version of Kaeso wrote it, it isn't valid JSON, or the app may not read or write it. The app shows the instances it last read, changes nothing in the file and deletes no data. Update the app, or repair or move the file the message names; the notice goes away by itself.
+
+## Next steps
+
+- [Account and language](account.md): Keep your account secure, and choose your theme and language.
+- [Sign-in and single sign-on](../self-hosting/sign-in.md): See what the sign-in page offers, and how to get back in.
+- [Installation](../self-hosting/installation.md): Install Kaeso on a server to connect the app to.

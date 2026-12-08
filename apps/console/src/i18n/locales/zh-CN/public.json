@@ -156,5 +156,16 @@
   "public.unsubscribeFromHint": "Kaeso 将不再向 {email} 发送这类邮件；安全邮件仍会送达。",
   "public.unsubscribeAction": "退订",
   "public.portalServerTools": "{count, plural, other {# 个工具}}",
-  "public.portalToolsUntil": "{org} › {project} 中的 {count, plural, other {# 个工具}}，直到您或项目管理员断开连接"
+  "public.portalToolsUntil": "{org} › {project} 中的 {count, plural, other {# 个工具}}，直到您或项目管理员断开连接",
+  "public.deviceTitle": "登录设备",
+  "public.deviceOpening": "正在检查您的登录状态",
+  "public.deviceLead": "输入您的设备或终端显示的验证码。",
+  "public.deviceCode": "验证码",
+  "public.deviceConnected": "{name} 已连接",
+  "public.deviceDenied": "已拒绝登录",
+  "public.deviceConnectedHint": "请回到显示验证码的设备或终端；您可以关闭此标签页。",
+  "public.deviceDeniedHint": "{name} 未获得任何访问权限；您可以关闭此标签页。",
+  "public.deviceSignedInAs": "当前登录账户：{account}",
+  "public.deviceWarningTitle": "仅当此登录由您发起时才继续",
+  "public.deviceWarning": "他人发给您的验证码会让对方的设备获得对您账户的这些访问权限。"
 }

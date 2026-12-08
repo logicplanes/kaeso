@@ -37,7 +37,7 @@ Kaeso 会打开您组织的 **概览**。您是该组织的所有者，也是这
 链接只能使用一次，须在 24 小时内使用。要输出新链接，请在 `kaeso` 文件夹中运行：
 
 ```bash
-docker compose exec gateway kaeso-gateway setup-link
+docker compose exec gateway kaeso-instance setup-link
 ```
 
 ## 连接服务商

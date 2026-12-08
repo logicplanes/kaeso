@@ -12,6 +12,7 @@ KAESO_BUILD               The build number the app was built with, taken from th
 SPARKLE_PRIVATE_KEY       The private EdDSA key, as generate_keys -x exports it
 KAESO_SPARKLE_PUBLIC_KEY  The public key the app was built with; the signature must verify with it
 REPOSITORY                owner/name of the repository whose releases hold the disk image
+RELEASE_NOTES             A Markdown file with the release's notes, which the app's update window shows
 SPARKLE_TOOLS             A folder with Sparkle's sign_update, downloaded when unset
 EOF
 }
@@ -49,6 +50,7 @@ grep -qx "    exactVersion: $sparkle_version" "$desktop/project.yml" || fail "pr
 [[ "$minimum" =~ ^[0-9]+\.[0-9]+$ ]] || fail "project.yml has no macOS deployment target."
 [[ -n "${SPARKLE_PRIVATE_KEY:-}" ]] || fail "Set SPARKLE_PRIVATE_KEY."
 [[ -n "${KAESO_SPARKLE_PUBLIC_KEY:-}" ]] || fail "Set KAESO_SPARKLE_PUBLIC_KEY to the public key the app was built with."
+[[ -z "${RELEASE_NOTES:-}" || -s "$RELEASE_NOTES" ]] || fail "RELEASE_NOTES names $RELEASE_NOTES, which doesn't exist or is empty."
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
@@ -84,6 +86,12 @@ length="$(stat -f %z "$dmg")"
 notes="https://github.com/$repository/releases/tag/v$version"
 url="https://github.com/$repository/releases/download/v$version/$(basename "$dmg")"
 published="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+description=""
+if [[ -n "${RELEASE_NOTES:-}" ]]; then
+  # A CDATA section ends at the first "]]>", so one in the notes is split across two sections.
+  description="      <description sparkle:format=\"markdown\"><![CDATA[$(sed 's/]]>/]]]]><![CDATA[>/g' "$RELEASE_NOTES")]]></description>
+"
+fi
 
 cat >"$work/appcast.xml" <<EOF
 <?xml version="1.0" encoding="utf-8"?>
@@ -101,7 +109,7 @@ cat >"$work/appcast.xml" <<EOF
       <sparkle:shortVersionString>$version</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>$minimum</sparkle:minimumSystemVersion>
       <sparkle:fullReleaseNotesLink>$notes</sparkle:fullReleaseNotesLink>
-      <enclosure url="$url" length="$length" type="application/octet-stream" sparkle:edSignature="$signature"/>
+${description}      <enclosure url="$url" length="$length" type="application/octet-stream" sparkle:edSignature="$signature"/>
     </item>
   </channel>
 </rss>

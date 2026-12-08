@@ -27,3 +27,5 @@ apps/docs/e2e/fixtures/content
 .terraform
 # Icon Composer writes it in its own format.
 apps/desktop/Kaeso/Resources/AppIcon.icon
+# Tauri generates them on every build.
+apps/desktop-windows-linux/src-tauri/gen

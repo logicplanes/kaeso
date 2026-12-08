@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE agent_requests SET token_hash = $2 WHERE user_code_hash = $1 AND used_at IS NULL AND expires_at > $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Bytea",
+        "Bytea",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "33f0dc404f826f026a9ccbb551b37cfdb00b5fac8587b6232b76204d3d672398"
+}

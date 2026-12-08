@@ -38,10 +38,10 @@ Ein hybrider Schlüsselaustausch braucht beide Seiten. Hat eine Gegenseite kein 
 
 ## Eine Installation prüfen
 
-`kaeso-gateway tls check` verbindet sich mit den eigenen TLS-Einstellungen des Gateways mit Adressen und gibt aus, worauf sich jede geeinigt hat. Ohne Adressen prüft es jede TLS-Adresse, die die Einstellungen nennen. Führen Sie es im Gateway-Container aus, mit Ihrer Domain und einem beliebigen Anbieter:
+`kaeso-instance tls check` verbindet sich mit den eigenen TLS-Einstellungen des Gateways mit Adressen und gibt aus, worauf sich jede geeinigt hat. Ohne Adressen prüft es jede TLS-Adresse, die die Einstellungen nennen. Führen Sie es im Gateway-Container aus, mit Ihrer Domain und einem beliebigen Anbieter:
 
 ```bash
-docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+docker compose exec gateway kaeso-instance tls check https://kaeso.example.com https://api.openai.com
 ```
 
 ```text

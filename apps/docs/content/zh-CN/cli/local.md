@@ -1,0 +1,111 @@
+---
+title: 在本机运行 Kaeso
+nav: 本地安装
+description: 用 kaeso up 和 Docker 在自己的机器上安装、启动、更新和删除 Kaeso，可同时运行多个。
+order: 1
+---
+
+`kaeso up` 在您的机器上安装 Kaeso，并在 Docker 中启动它。一条命令就能得到一个运行中的实例，用来试用 Kaeso 或针对它开发，之后由 `kaeso` 管理。
+
+```bash
+kaeso up
+```
+
+如果是供他人通过域名访问的服务器，请改用[安装脚本](../self-hosting/installation.md)。
+
+## 开始之前
+
+- `kaeso` 命令（[安装命令](index.md#安装命令)）。
+- 已启动的 Docker，Compose 版本为 2.24 或更高：macOS 和 Windows 上用 Docker Desktop，Linux 上用 Docker Engine 28 或更高版本，或 Docker Desktop。更旧的 Docker Engine 会让同一网络中的其他机器访问该安装。
+- 供 Docker 使用的 4 GB 内存和 5 GB 可用磁盘，64 位 Intel、AMD 或 Arm 机器。
+
+## 启动 Kaeso
+
+1. 运行 `kaeso up`。首次运行会下载 Kaeso 的镜像，需要几分钟。
+2. 命令输出 `Kaeso“local”正在运行，地址为 http://localhost:8080。`，并在浏览器中打开设置链接。
+3. 在打开的页面上创建第一个用户。
+
+该安装名为 `local`，现在是[实例列表](instance-list.md)中的当前实例。它只在本机响应，使用从 8080 起第一个空闲的端口；`--port` 可指定其他端口。`--no-open` 只输出设置链接而不打开。
+
+本地安装不发送邮件。邮件中的链接（例如邀请链接）会出现在 `kaeso logs gateway` 中。
+
+## 停止和启动
+
+```bash
+kaeso down
+kaeso up
+kaeso restart gateway
+```
+
+`kaeso down` 停止安装并保留数据，`kaeso up` 再次启动它。`kaeso restart` 重启所有服务，或只重启指定的服务。
+
+## 查看运行情况
+
+`kaeso status` 显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态：
+
+```bash
+kaeso status
+kaeso logs gateway --follow
+```
+
+`kaeso logs` 输出所有服务或指定服务的最后 100 行。加上 `--follow` 会持续输出新行，直到您按 Ctrl+C。
+
+## 运行多个安装
+
+给 `kaeso up` 一个名称，即可在第一个旁边再安装一个 Kaeso。每个安装都有自己的端口、数据和实例列表条目：
+
+```bash
+kaeso up work --port 9000
+kaeso local list
+kaeso status --instance work
+```
+
+名称由 1 到 32 个小写字母、数字和连字符组成。其他命令作用于 `--instance` 指定的安装，否则作用于当前实例对应的安装，或唯一的安装。
+
+## 更新
+
+```bash
+kaeso update
+```
+
+该命令把安装更新到最新稳定版，或 `--version` 指定的版本，然后重启。它会对照清单校验版本，并在更改之前让新版本检查您的设置。如果版本说明列出了手动步骤，命令会先询问；`--yes` 代您确认。
+
+在使用 Docker Engine 的 Linux 上，新安装还会运行 Kaeso 的[更新器](../self-hosting/upgrades.md#更新器)，实例管理员可以在控制台中更新。`kaeso up --no-updater` 不启用它。
+
+## 运行安装中的 Kaeso 命令
+
+`kaeso admin` 运行安装中 `kaeso-instance` 程序的命令，例如生成新的设置链接或移除用户的双重验证（[运行 Kaeso 的命令](../self-hosting/installation.md#运行-kaeso-的命令)）：
+
+```bash
+kaeso admin setup-link
+kaeso admin user reset-2fa owner@example.com
+```
+
+`kaeso admin help` 列出这些命令。`kaeso` 自身的选项（如 `--instance`）须写在 `admin` 之前。
+
+## 删除安装
+
+```bash
+kaeso local remove work
+```
+
+> [!WARNING]
+> 这会永久删除该安装的用户、密钥、设置和请求日志。没有命令能恢复它们。
+
+在终端中，命令会要求您输入安装的名称。使用 `--json` 或没有终端时，只有加上 `--yes` 才会删除。该安装也会从实例列表中移除。
+
+## 出现问题时
+
+| 命令提示 | 处理方法 |
+| --- | --- |
+| 未安装 Docker | 安装 Docker Desktop 或 Docker Engine |
+| Docker 未运行 | 启动 Docker Desktop 或 Docker 服务 |
+| 端口被占用 | 用 `--port` 指定其他端口，或停止占用它的程序 |
+| Docker 的磁盘已满 | 用 `docker system prune` 释放空间，或扩大 Docker Desktop 的磁盘 |
+| 安装未能启动 | 查看 `kaeso logs`，排除原因后再次运行 `kaeso up` |
+
+## 后续步骤
+
+- [命令](reference.md#本地安装)：查阅本地安装各命令的每个选项。
+- [实例列表和登录信息](instance-list.md#本地安装)：了解本地安装的文件保存在哪里。
+- [Kaeso CLI](index.md#登录实例)：登录该安装，以便在终端中管理它。

@@ -1,0 +1,77 @@
+[package]
+name = "kaeso-desktop"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.100"
+description = "The Kaeso app for Windows and Linux, a native window around the console of every Kaeso instance."
+license = "MIT"
+authors = ["Devin Oldenburg"]
+homepage = "https://kaeso.app"
+repository = "https://github.com/logicplanes/kaeso"
+publish = false
+
+[workspace]
+
+[lib]
+name = "kaeso_desktop"
+
+[[bin]]
+name = "kaeso-desktop"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+base64 = "0.22"
+getrandom = "0.3"
+kaeso-instances = { path = "../../../crates/kaeso-instances" }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+sys-locale = "0.3"
+tauri = { version = "2", features = ["unstable"] }
+tauri-plugin-clipboard-manager = "2"
+tauri-plugin-deep-link = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = { version = "2", features = ["deep-link"] }
+tauri-plugin-updater = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+time = { version = "0.3", features = ["formatting", "parsing", "serde"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gtk = "0.18"
+webkit2gtk = "2"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "deny"
+unreachable_pub = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"
+indexing_slicing = "deny"
+dbg_macro = "deny"
+print_stdout = "deny"
+print_stderr = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

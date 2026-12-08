@@ -1,0 +1,22 @@
+PackageIdentifier: Logicplanes.KaesoCLI
+PackageVersion: {{version}}
+InstallerType: zip
+NestedInstallerType: portable
+Commands:
+  - kaeso
+ReleaseDate: {{date}}
+Installers:
+  - Architecture: x64
+    InstallerUrl: {{url x86_64-pc-windows-msvc}}
+    InstallerSha256: {{SHA256 x86_64-pc-windows-msvc}}
+    NestedInstallerFiles:
+      - RelativeFilePath: kaeso-{{version}}-x86_64-pc-windows-msvc\kaeso.exe
+        PortableCommandAlias: kaeso
+  - Architecture: arm64
+    InstallerUrl: {{url aarch64-pc-windows-msvc}}
+    InstallerSha256: {{SHA256 aarch64-pc-windows-msvc}}
+    NestedInstallerFiles:
+      - RelativeFilePath: kaeso-{{version}}-aarch64-pc-windows-msvc\kaeso.exe
+        PortableCommandAlias: kaeso
+ManifestType: installer
+ManifestVersion: 1.6.0

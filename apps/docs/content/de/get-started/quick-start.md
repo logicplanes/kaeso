@@ -37,7 +37,7 @@ Kaeso öffnet die **Übersicht** Ihrer Organisation. Sie sind Inhaber der Organi
 Der Link funktioniert einmal, innerhalb von 24 Stunden. Einen neuen geben Sie im Ordner `kaeso` aus:
 
 ```bash
-docker compose exec gateway kaeso-gateway setup-link
+docker compose exec gateway kaeso-instance setup-link
 ```
 
 ## Einen Anbieter verbinden

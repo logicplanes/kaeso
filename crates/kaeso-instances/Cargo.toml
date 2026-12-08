@@ -1,0 +1,22 @@
+[package]
+name = "kaeso-instances"
+description = "The list of Kaeso instances a person uses, in the one file the kaeso command and the desktop apps share."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+uuid.workspace = true
+time.workspace = true
+thiserror.workspace = true
+keyring = "4.2"
+
+[lints]
+workspace = true

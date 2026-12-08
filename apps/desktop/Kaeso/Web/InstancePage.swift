@@ -9,6 +9,7 @@ protocol InstancePageDelegate: AnyObject {
     func pageDidChange(_ page: InstancePage)
     func pageRequestsSwitch(_ page: InstancePage)
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?)
+    func page(_ page: InstancePage, choosesAutomaticUpdates automatic: Bool)
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool)
 }
 
@@ -72,7 +73,15 @@ final class InstancePage: NSView {
         ])
     }
 
-    init(instance: Instance, geometry: ShellGeometry, appearance: ShellAppearance, methods: AuthMethodsReader = AuthMethodsReader(), defaults: UserDefaults = .standard, start: URL? = nil) {
+    init(
+        instance: Instance,
+        geometry: ShellGeometry,
+        appearance: ShellAppearance,
+        updates: ShellUpdates? = nil,
+        methods: AuthMethodsReader = AuthMethodsReader(),
+        defaults: UserDefaults = .standard,
+        start: URL? = nil
+    ) {
         self.instance = instance
         methodsReader = methods
         self.defaults = defaults
@@ -82,7 +91,7 @@ final class InstancePage: NSView {
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.isTextInteractionEnabled = true
         configuration.userContentController.addUserScript(
-            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates), injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
         configuration.userContentController.add(bridge, name: ShellScript.handlerName)
         webView = ShellWebView(frame: .zero, configuration: configuration)
@@ -192,6 +201,10 @@ final class InstancePage: NSView {
         webView.evaluateJavaScript(ShellScript.appearanceEvent(appearance))
     }
 
+    func apply(_ updates: ShellUpdates) {
+        webView.evaluateJavaScript(ShellScript.updatesEvent(updates))
+    }
+
     func toggleSidebar() {
         webView.evaluateJavaScript(ShellScript.toggleSidebarEvent)
     }
@@ -298,6 +311,8 @@ final class InstancePage: NSView {
             changed()
         case .appearance(let sidebar, let transparency):
             delegate?.page(self, choosesSidebar: sidebar, transparency: transparency)
+        case .updates(let automatic):
+            delegate?.page(self, choosesAutomaticUpdates: automatic)
         case .switchInstance:
             delegate?.pageRequestsSwitch(self)
         case .browserSignIn(let recent):

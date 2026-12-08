@@ -1,0 +1,15 @@
+PackageIdentifier: Logicplanes.KaesoCLI
+PackageVersion: {{version}}
+PackageLocale: de-DE
+Publisher: Logicplanes
+PublisherUrl: https://kaeso.app
+PublisherSupportUrl: https://github.com/logicplanes/kaeso/issues
+PackageName: Kaeso CLI
+PackageUrl: https://docs.kaeso.app/de/cli
+License: MIT
+LicenseUrl: https://github.com/logicplanes/kaeso/blob/v{{version}}/LICENSE
+ShortDescription: Ein Befehl für alle Ihre Kaeso-Instanzen
+Description: kaeso verwaltet alle Ihre Kaeso-Instanzen mit einem Befehl, für Menschen und Agenten. Es führt eine Liste der Instanzen, meldet sich bei jeder über den Browser oder einen Gerätecode an und arbeitet mit ihren Organisationen und Projekten.
+ReleaseNotesUrl: https://github.com/logicplanes/kaeso/releases/tag/v{{version}}
+ManifestType: locale
+ManifestVersion: 1.6.0

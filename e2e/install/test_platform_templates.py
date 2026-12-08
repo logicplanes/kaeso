@@ -233,11 +233,11 @@ def managed_aws() -> dict:
     return yaml.load((ROOT / "deploy/aws/managed.yaml").read_text(), Loader=Tagged)
 
 
-def test_the_aws_health_check_runs_a_name_the_pinned_image_and_this_build_both_have(managed_aws):
+def test_the_aws_health_check_runs_the_only_command_the_image_has(managed_aws):
     [gateway] = managed_aws["Resources"]["GatewayTask"]["Properties"]["ContainerDefinitions"]
-    assert gateway["HealthCheck"]["Command"] == ["CMD", "/usr/local/bin/kaeso", "healthcheck"]
+    assert gateway["HealthCheck"]["Command"] == ["CMD", "/usr/local/bin/kaeso-instance", "healthcheck"]
     dockerfile = (ROOT / "deploy" / "gateway.Dockerfile").read_text()
-    assert "ln -s kaeso-gateway /bin-out/kaeso" in dockerfile and "COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/" in dockerfile
+    assert "ln -s" not in dockerfile and 'cp "target/${PROFILE}/kaeso-instance" /bin-out/kaeso-instance' in dockerfile and "COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/" in dockerfile
 
 
 def test_aws_offers_hybrid_post_quantum_key_exchange_at_the_load_balancer(managed_aws):
@@ -531,7 +531,7 @@ def test_azure_keeps_secrets_out_of_the_template_and_follows_resource_manager_pr
     [script] = [r for r in azure["resources"] if r["type"] == "Microsoft.Compute/virtualMachines/extensions"]
     assert "--dir /opt/kaeso --install-docker --no-open" in script["properties"]["protectedSettings"]["commandToExecute"]
     assert {"url", "fqdn", "publicIp", "setupLink"} == set(azure["outputs"])
-    command = "(docker compose exec -T gateway kaeso-gateway setup-link || docker compose exec -T gateway kaeso setup-link)"
+    command = "(docker compose exec -T gateway kaeso-instance setup-link || docker compose exec -T gateway kaeso setup-link)"
     assert command in azure["outputs"]["setupLink"]["value"], "exec, so the link never reaches a log; the old name for older releases"
 
 
@@ -613,7 +613,7 @@ def test_the_quick_server_setup_link_outputs_work_for_an_ssh_user_who_cant_enter
     for file in ["deploy/aws/quick-server.yaml", "deploy/gcp/quick-server/outputs.tf"]:
         text = (ROOT / file).read_text()
         assert "cd /opt/kaeso" not in text, f"{file}: the installer makes /opt/kaeso root-only, so cd fails before sudo"
-        for binary in ("kaeso-gateway", "kaeso"):
+        for binary in ("kaeso-instance", "kaeso"):
             assert f"sudo docker compose --project-directory /opt/kaeso exec -T gateway {binary} setup-link" in text, file
 
 
