@@ -10,6 +10,7 @@ protocol InstancePageDelegate: AnyObject {
     func pageRequestsSwitch(_ page: InstancePage)
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?)
     func page(_ page: InstancePage, choosesAutomaticUpdates automatic: Bool)
+    func pageChecksForUpdates(_ page: InstancePage)
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool)
 }
 
@@ -313,6 +314,8 @@ final class InstancePage: NSView {
             delegate?.page(self, choosesSidebar: sidebar, transparency: transparency)
         case .updates(let automatic):
             delegate?.page(self, choosesAutomaticUpdates: automatic)
+        case .checkForUpdates:
+            delegate?.pageChecksForUpdates(self)
         case .switchInstance:
             delegate?.pageRequestsSwitch(self)
         case .browserSignIn(let recent):

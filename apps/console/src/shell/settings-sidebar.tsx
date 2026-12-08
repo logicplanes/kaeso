@@ -9,7 +9,7 @@ import { useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
 import { orgPath, placePath } from "./pages";
-import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, type SettingsPage } from "./settings-pages";
+import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
 
 export function SettingsSidebar() {
   const params = useParams({ strict: false });
@@ -26,6 +26,7 @@ export function SettingsSidebar() {
     p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
   const back = last ? placePath(last) : org ? orgPath(org) : "/";
   const match = (p: SettingsPage) => !query.trim() || p.label().toLowerCase().includes(query.trim().toLowerCase());
+  const ownPages = accountPages();
   const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -34,7 +35,7 @@ export function SettingsSidebar() {
     if (href) prefetchSettingsLink(queryClient, href);
   };
   const matches = [
-    ...ACCOUNT_PAGES.filter(match).map((p) => `/settings/account/${p.path}`),
+    ...ownPages.filter(match).map((p) => `/settings/account/${p.path}`),
     ...orgPages.filter(match).map((p) => `/settings/orgs/${org}/${p.path}`),
     ...(session.user.is_instance_admin ? INSTANCE_PAGES.filter(match).map((p) => `/settings/instance/${p.path}`) : []),
     ...ABOUT_PAGES.filter(match).map((p) => `/settings/${p.path}`),
@@ -72,7 +73,7 @@ export function SettingsSidebar() {
         onKeyDown={(e) => e.key === "Enter" && query.trim() && matches[0] && void navigate({ href: matches[0] })}
       />
       <Sidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
-        {group(t("shell.account", "Account"), "/settings/account", ACCOUNT_PAGES)}
+        {group(t("shell.account", "Account"), "/settings/account", ownPages)}
         {org && group(orgName, `/settings/orgs/${org}`, orgPages)}
         {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}
         {group(undefined, "/settings", ABOUT_PAGES)}

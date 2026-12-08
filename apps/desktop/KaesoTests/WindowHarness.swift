@@ -12,7 +12,7 @@ final class WindowHarness {
     let appearance: AppearanceSettings
     let updates: UpdateChoice?
     let controller: MainWindowController
-    let commands = AppCommands()
+    let commands: AppCommands
     let pasteboard = NSPasteboard(name: NSPasteboard.Name("app.kaeso.desktop.tests.\(UUID().uuidString)"))
     let findPasteboard = NSPasteboard(name: NSPasteboard.Name("app.kaeso.desktop.tests.find.\(UUID().uuidString)"))
     private(set) var opened: [URL] = []
@@ -41,8 +41,12 @@ final class WindowHarness {
         appearance = AppearanceSettings(defaults: defaults, reduceTransparency: { false })
         appearance.sidebar = style
         let source = PageSource()
-        updates = updatesItself ? UpdateChoice(defaults: defaults) : nil
-        controller = MainWindowController(store: store, appearance: appearance, updates: updates, defaults: defaults) { instance, geometry, shell, choice, defaults, start in
+        updates = updatesItself ? UpdateChoice(defaults: defaults, version: "9.4.2") : nil
+        let commands = AppCommands()
+        self.commands = commands
+        controller = MainWindowController(
+            store: store, appearance: appearance, updates: updates, checkForUpdates: { commands.updateChecks += 1 }, defaults: defaults
+        ) { instance, geometry, shell, choice, defaults, start in
             WindowHarness.refuseNetwork(WKWebsiteDataStore(forIdentifier: instance.id))
             let page = InstancePage(
                 instance: instance, geometry: geometry, appearance: shell, updates: choice, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults
@@ -255,6 +259,7 @@ final class ActionRecorder: NSObject {
 final class AppCommands: NSObject {
     var switches = 0
     var adds = 0
+    var updateChecks = 0
     var help = 0
     var openedInstances: [UUID] = []
 

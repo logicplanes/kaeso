@@ -54,9 +54,10 @@ final class UpdatesTests: XCTestCase {
         let info: [String: Any] = ["SUPublicEDKey": " \(key)\n", "SUFeedURL": feed]
         XCTAssertEqual(UpdateFeed(info: info), UpdateFeed(info: ["SUPublicEDKey": key, "SUFeedURL": feed]))
         XCTAssertEqual(UpdateFeed(info: info)?.url.absoluteString, feed)
-        let updates = Updates(info: info, startingUpdater: false, defaults: suite.defaults)
+        let updates = Updates(info: info.merging(["CFBundleShortVersionString": "1.4.2"]) { $1 }, startingUpdater: false, defaults: suite.defaults)
         XCTAssertNotNil(updates.controller)
         XCTAssertEqual(updates.choice?.automatic, true)
+        XCTAssertEqual(updates.choice?.shellState, ShellUpdates(automatic: true, version: "1.4.2"), "the console shows the version that runs")
     }
 
     func testAKeyThatIsNoEd25519KeyOrAFeedWithoutHTTPSLeavesTheUpdaterOff() {

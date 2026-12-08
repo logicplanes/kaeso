@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { act, screen, waitFor } from "@testing-library/react";
+import { screen, waitFor } from "@testing-library/react";
 import { signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { apiError, on, requests } from "~/test/network";
@@ -80,26 +80,6 @@ describe.each(["windows", "linux"] as const)("appearance in the Kaeso app for %s
       await renderApp(PATH);
       expect(await screen.findByRole("combobox", { name: "Language" })).toBeInTheDocument();
       expect(screen.queryByRole("combobox", { name: "Sidebar" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("switch", { name: "Install updates automatically" })).not.toBeInTheDocument();
-    } finally {
-      Reflect.deleteProperty(window, "kaesoShell");
-    }
-  });
-
-  it("offers the update choice with the same messages once the app updates itself", async () => {
-    const posted: Record<string, unknown>[] = [];
-    Object.defineProperty(window, "kaesoShell", {
-      configurable: true,
-      value: { platform, post: (message: Record<string, unknown>) => posted.push(message), updates: { automatic: false } },
-    });
-    try {
-      signedIn();
-      const { user } = await renderApp(PATH);
-      const automatic = await screen.findByRole("switch", { name: "Install updates automatically" });
-      expect(automatic).not.toBeChecked();
-      expect(screen.queryByRole("combobox", { name: "Sidebar" })).not.toBeInTheDocument();
-      await user.click(automatic);
-      expect(posted).toEqual([{ type: "updates", automatic: true }]);
     } finally {
       Reflect.deleteProperty(window, "kaesoShell");
     }
@@ -107,10 +87,9 @@ describe.each(["windows", "linux"] as const)("appearance in the Kaeso app for %s
 });
 
 describe("appearance in the Kaeso app for Mac", () => {
-  function inTheApp(appearance: { sidebar: string; transparency: number; styles: string[] }, updates?: { automatic: boolean }) {
+  function inTheApp(appearance: { sidebar: string; transparency: number; styles: string[] }, updates?: { automatic: boolean; version: string }) {
     const posted: Record<string, unknown>[] = [];
     let current = appearance;
-    let choice = updates;
     Object.defineProperty(window, "kaesoShell", {
       configurable: true,
       value: {
@@ -119,22 +98,15 @@ describe("appearance in the Kaeso app for Mac", () => {
         get appearance() {
           return current;
         },
-        get updates() {
-          return choice;
-        },
+        updates,
       },
     });
     const change = (next: typeof appearance) => {
       current = next;
       window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "appearance", ...next } }));
     };
-    const choose = (next: { automatic: boolean }) => {
-      choice = next;
-      window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "updates", ...next } }));
-    };
-    return { posted, change, choose };
+    return { posted, change };
   }
-  const look = { sidebar: "translucent", transparency: 0.5, styles: ["translucent", "glass", "solid"] };
   const leave = () => Reflect.deleteProperty(window, "kaesoShell");
 
   it("sets how the app's sidebar looks and how much of the desktop shows through it", async () => {
@@ -174,52 +146,14 @@ describe("appearance in the Kaeso app for Mac", () => {
     }
   });
 
-  it("chooses whether the app installs its updates by itself, and shows the app's choice", async () => {
-    const app = inTheApp(look, { automatic: true });
-    try {
-      signedIn();
-      const { user } = await renderApp(PATH);
-      const automatic = await screen.findByRole("switch", { name: "Install updates automatically" });
-      expect(screen.getByRole("heading", { name: "App updates", level: 2 })).toBeInTheDocument();
-      expect(screen.getByText("When off, the app asks first and shows what's new.")).toBeInTheDocument();
-      expect(automatic).toBeChecked();
-      await user.click(automatic);
-      expect(app.posted).toEqual([{ type: "updates", automatic: false }]);
-      expect(automatic).toBeChecked();
-      act(() => app.choose({ automatic: false }));
-      await waitFor(() => expect(screen.getByRole("switch", { name: "Install updates automatically" })).not.toBeChecked());
-      await user.click(screen.getByRole("switch", { name: "Install updates automatically" }));
-      expect(app.posted.at(-1)).toEqual({ type: "updates", automatic: true });
-      act(() => app.choose({ automatic: true }));
-      await waitFor(() => expect(screen.getByRole("switch", { name: "Install updates automatically" })).toBeChecked());
-    } finally {
-      leave();
-    }
-  });
-
-  it.each([
-    ["de", "Updates automatisch installieren", "App-Updates"],
-    ["zh-CN", "自动安装更新", "应用更新"],
-  ] as const)("names the update choice in %s", async (locale, name, heading) => {
-    inTheApp(look, { automatic: false });
-    try {
-      signedIn({ session: whoAmI({ locale }) });
-      await renderApp(PATH, { locale });
-      expect(await screen.findByRole("switch", { name })).not.toBeChecked();
-      expect(screen.getByRole("heading", { name: heading, level: 2 })).toBeInTheDocument();
-    } finally {
-      leave();
-    }
-  });
-
-  it("offers no update choice in a build of the app that can't update itself", async () => {
-    inTheApp(look);
+  it("leaves the app's updates to the Desktop page", async () => {
+    inTheApp({ sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"] }, { automatic: true, version: "9.4.2" });
     try {
       signedIn();
       await renderApp(PATH);
-      expect(await screen.findByRole("combobox", { name: "Sidebar" })).toBeInTheDocument();
+      expect(await screen.findByRole("combobox", { name: "Sidebar" })).toHaveTextContent("Liquid Glass");
       expect(screen.queryByRole("switch", { name: "Install updates automatically" })).not.toBeInTheDocument();
-      expect(screen.queryByRole("heading", { name: "App updates" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Check for updates" })).not.toBeInTheDocument();
     } finally {
       leave();
     }
@@ -231,7 +165,5 @@ describe("appearance in the Kaeso app for Mac", () => {
     await screen.findByRole("combobox", { name: "Theme" });
     expect(screen.queryByRole("combobox", { name: "Sidebar" })).not.toBeInTheDocument();
     expect(screen.queryByRole("slider", { name: "Transparency" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("switch", { name: "Install updates automatically" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "App updates" })).not.toBeInTheDocument();
   });
 });

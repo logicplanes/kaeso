@@ -21,8 +21,9 @@ struct ShellAppearance: Equatable, Sendable {
 
 struct ShellUpdates: Equatable, Sendable {
     var automatic: Bool
+    var version = ""
 
-    var json: String { "{\"automatic\":\(automatic)}" }
+    var json: String { "{\"automatic\":\(automatic),\"version\":\(ShellScript.literal(version))}" }
 }
 
 struct ShellFrame: Equatable, Sendable {
@@ -39,6 +40,7 @@ enum ShellMessage: Equatable, Sendable {
     case switchInstance
     case appearance(sidebar: String?, transparency: Double?)
     case updates(automatic: Bool)
+    case checkForUpdates
     case browserSignIn(recent: Bool)
 
     init?(_ body: Any) {
@@ -66,6 +68,7 @@ enum ShellMessage: Equatable, Sendable {
             // A JavaScript boolean arrives as a CFBoolean; a number or a string isn't a choice.
             guard let value = body["automatic"] as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() else { return nil }
             self = .updates(automatic: value.boolValue)
+        case "check-for-updates": self = .checkForUpdates
         case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
         default: return nil
         }
@@ -75,7 +78,7 @@ enum ShellMessage: Equatable, Sendable {
     var needsInstanceOrigin: Bool {
         switch self {
         case .drag, .theme: false
-        case .frame, .switchInstance, .appearance, .updates, .browserSignIn: true
+        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
         }
     }
 }
@@ -106,7 +109,7 @@ enum ShellScript {
           };
           style(appearance);
           let updates;
-          const choose = (u) => { updates = Object.freeze({ automatic: u.automatic === true }); };
+          const choose = (u) => { updates = Object.freeze({ automatic: u.automatic === true, version: String(u.version) }); };
           \(updates.map { "choose(\($0.json));" } ?? "")
           const place = (g) => {
             band = g.titlebar;
@@ -231,7 +234,7 @@ enum ShellScript {
     }
 
     static func updatesEvent(_ updates: ShellUpdates) -> String {
-        dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic)}")
+        dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic),\"version\":\(literal(updates.version))}")
     }
 
     static func appearanceEvent(_ appearance: ShellAppearance) -> String {

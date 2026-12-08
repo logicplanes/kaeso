@@ -99,6 +99,13 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertNil(message(["type": "updates", "mode": "manual"]))
     }
 
+    func testCheckForUpdatesNeedsNothingElse() {
+        XCTAssertEqual(message(["type": "check-for-updates"]), .checkForUpdates)
+        XCTAssertEqual(message(["type": "check-for-updates", "automatic": true]), .checkForUpdates)
+        XCTAssertNil(message(["type": "check_for_updates"]))
+        XCTAssertNil(message(["type": "checkForUpdates"]))
+    }
+
     func testOnlyTheInstanceMaySteerTheApp() {
         XCTAssertFalse(ShellMessage.drag.needsInstanceOrigin)
         XCTAssertFalse(ShellMessage.theme("dark").needsInstanceOrigin)
@@ -108,6 +115,7 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertTrue(ShellMessage.appearance(sidebar: "glass", transparency: nil).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.updates(automatic: false).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.updates(automatic: true).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.checkForUpdates.needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: false).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: true).needsInstanceOrigin)
     }

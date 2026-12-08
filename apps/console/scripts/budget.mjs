@@ -16,7 +16,8 @@ export const BUDGETS = [
   // 2.1 kB of the ceiling (2.7 kB in German and Chinese) are the app for Mac's browser sign-in: the check for the app's
   // shell, the Continue in browser screen with its texts, and the link to a password instead. 0.1 kB (up to 0.35 kB in German
   // and Chinese) are the /device route's name and the gateway's two messages about a device's code, on every budget here.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.2, languages: { de: 202.3, "zh-CN": 201.25 } },
+  // 0.15 kB are the route of the Kaeso apps' Desktop page, its name in German and Chinese, and the bridge's check for updates.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.35, languages: { de: 202.45, "zh-CN": 201.4 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -30,14 +31,15 @@ export const BUDGETS = [
   // that drops the scroll lines when the rows change. 0.1 kB are the app for Mac's bridge in the shell (its appearance and
   // the Switch item in the account menu) and the sidebar head's tooltip with a cut name. 0.2 kB (0.4 kB in German) are the
   // app's browser sign-in in the shell and the gateway's messages about it. 0.05 kB are sidebar groups that can open
-  // around the current page (the docs site's sidebar).
+  // around the current page (the docs site's sidebar). 0.1 kB (0.15 kB in German and Chinese) are the route of the Kaeso
+  // apps' Desktop page and its name.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.7,
-    languages: { de: 278.4, "zh-CN": 277.35 },
+    ceiling: 220.8,
+    languages: { de: 278.55, "zh-CN": 277.5 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -47,8 +49,9 @@ export const BUDGETS = [
   // 0.6 kB are the sidebar's head and foot, 0.05 kB the app for Mac's bridge and the head's tooltip, as on the project
   // overview, and 0.05 kB dashboards that lay their columns out by their own width; 0.2 kB are the app's browser sign-in.
   // 0.05 kB (in English and Chinese) are the sidebar's scroll lines moving from its root to the bands on either side of
-  // its list, which remember the band they marked, so the line under the top sits under the search, not on it.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.5, languages: { de: 279.95, "zh-CN": 278.9 } },
+  // its list, which remember the band they marked, so the line under the top sits under the search, not on it. 0.1 kB
+  // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.6, languages: { de: 280.1, "zh-CN": 279.05 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
