@@ -32,13 +32,14 @@ export const BUDGETS = [
   // app's browser sign-in in the shell and the gateway's messages about it. 0.05 kB are sidebar groups that can open
   // around the current page (the docs site's sidebar). 0.1 kB (0.15 kB in German and Chinese) are the route of the Kaeso
   // apps' Desktop page and its name.
+  // 0.05 kB (0.1 kB in Chinese) are buttons that say to screen readers they open a new tab, as links do.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.8,
-    languages: { de: 278.55, "zh-CN": 277.5 },
+    ceiling: 220.85,
+    languages: { de: 278.55, "zh-CN": 277.55 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -49,8 +50,9 @@ export const BUDGETS = [
   // overview, and 0.05 kB dashboards that lay their columns out by their own width; 0.2 kB are the app's browser sign-in.
   // 0.05 kB (in English and Chinese) are the sidebar's scroll lines moving from its root to the bands on either side of
   // its list, which remember the band they marked, so the line under the top sits under the search, not on it. 0.1 kB
-  // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.6, languages: { de: 280.1, "zh-CN": 279.05 } },
+  // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview. 0.05 kB in
+  // Chinese are buttons that say to screen readers they open a new tab, as links do.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.6, languages: { de: 280.1, "zh-CN": 279.1 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

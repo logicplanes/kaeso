@@ -773,7 +773,7 @@
   "What unset shows (temperature 1 and top P 1 unless given): the model's defaults.": "未设置时显示的内容（未提供时温度为 1、Top P 为 1）：模型的默认值。",
   "When set, the icon is announced with this name; otherwise it is decorative and hidden.": "设置后，图标以此名称朗读；否则为装饰性图标并被隐藏。",
   "Where it stands: waiting, running, done, stopped or failed.": "当前状态：等待、运行、完成、已停止或失败。",
-  "Where the link opens, as on an `a` element.": "链接打开的位置，与 `a` 元素相同。",
+  "Where the link opens, as on an `a` element. An outside address opens in a new tab unless you set one. A button that opens a new tab says so to screen readers after its label, as `Link` does; an `aria-label` replaces that note, so put \"(opens in a new tab)\" into the label yourself.": "链接打开的位置，与 `a` 元素相同。未设置时，外部地址在新标签页中打开。在新标签页中打开的按钮会在其文字之后告诉屏幕阅读器，与 `Link` 相同；`aria-label` 会取代这条提示，因此请自行把“（在新标签页中打开）”写进标签。",
   "Where the phone bar's wordmark links to (the app's home), as `Sidebar.Brand`'s `href`; without it the wordmark is not a link.": "手机顶栏中文字标志的链接目标（应用首页），同 `Sidebar.Brand` 的 `href`；不设置时文字标志不是链接。",
   "Where the reply stands: waiting, streaming, done, stopped, cut off by the model (incomplete) or failed.": "回复所处的状态：等待中、流式输出中、已完成、已停止、被模型截断（incomplete）或失败。",
   "Where the row lines up: the start (in the composer) or the end (above a sent prompt).": "这一行的对齐方式：靠开头（在输入框中）或靠末尾（在已发送的提示词上方）。",

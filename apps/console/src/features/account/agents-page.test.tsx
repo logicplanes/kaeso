@@ -60,7 +60,7 @@ describe("the agents tab", () => {
     const url = `${window.location.origin}/mcp`;
     await user.click(await screen.findByRole("button", { name: "Add to Claude" }));
     let dialog = await screen.findByRole("dialog", { name: "Add Kaeso to Claude" });
-    const connector = new URL(within(dialog).getByRole("link", { name: "Add to Claude" }).getAttribute("href") ?? "");
+    const connector = new URL(within(dialog).getByRole("link", { name: "Add to Claude (opens in a new tab)" }).getAttribute("href") ?? "");
     expect(`${connector.origin}${connector.pathname}`).toBe("https://claude.ai/customize/connectors");
     expect(connector.searchParams.get("modal")).toBe("add-custom-connector");
     expect(connector.searchParams.get("connectorName")).toBe("Kaeso");
@@ -88,7 +88,7 @@ describe("the agents tab", () => {
     dialog = await screen.findByRole("dialog", { name: "Add Kaeso to GitHub Copilot" });
     const vscode = within(dialog).getByRole("link", { name: "Add to VS Code" }).getAttribute("href") ?? "";
     expect(JSON.parse(decodeURIComponent(vscode.slice("vscode:mcp/install?".length)))).toEqual({ name: "kaeso", type: "http", url });
-    expect(within(dialog).getByRole("link", { name: "Read the documentation" })).toHaveAttribute("href", "https://docs.kaeso.app/api/mcp");
+    expect(within(dialog).getByRole("link", { name: "Read the documentation (opens in a new tab)" })).toHaveAttribute("href", "https://docs.kaeso.app/api/mcp");
   });
 
   it("names an agent's model as unknown until its first call, not the agent itself", async () => {
