@@ -31,7 +31,11 @@ The Rust side embeds the built page, so `build` runs before `clippy` and `test`.
 
 ## Updates and releases
 
-Release builds update themselves with Tauri's updater. `updates.rs` registers it only when the build has the updater's public key, `KAESO_UPDATER_PUBLIC_KEY`, which only the Release workflow passes; every other build has no updater and no **Check for Updates** item. The feed is `desktop-update.json` of the latest GitHub release, which a pre-release never is. A package's signature carries the version it was signed for, and `requireSignedVersion` in `tauri.conf.json` refuses a feed that names another, so an older signed package can't be offered as a newer one. On Linux only the AppImage replaces itself; a deb or an rpm is updated by the system's package manager.
+Release builds update themselves with Tauri's updater. `updates.rs` registers it only when the build has the updater's public key, `KAESO_UPDATER_PUBLIC_KEY`, which only the Release workflow passes; every other build has no updater and no **Check for Updates…** item. The feed is `desktop-update.json` of the latest GitHub release, which a pre-release never is. A package's signature carries the version it was signed for, and `requireSignedVersion` in `tauri.conf.json` refuses a feed that names another, so an older signed package can't be offered as a newer one.
+
+`Installed` reads the kind of package the bundler wrote into the binary. The NSIS installer and the AppImage update themselves; a deb or an rpm belongs to the system's package manager, so the app never replaces it, gives the page no `updates`, and only says once per version that a new one is out, with **Open Release Page**. A binary run from where it was built can't say what it would replace and doesn't update.
+
+A copy that updates itself checks at launch and once a day, and `settings.json` keeps the choice the console's **Account** › **Desktop** page makes (`automatic_updates`, on by default). On, a found update downloads in the background and `Pending` installs it as the app quits (`RunEvent::Exit`), without opening the app again. Off, the app asks first: a dialog shows the version and what's new, the feed's notes (the release's Markdown, which `whats_new` turns into its summary and highlights as plain text), with **Install and Relaunch** and **Later**; nothing downloads before that. **Check for Updates…**, from the Help menu or the page's `check-for-updates`, always asks. To try an update, build with `--debug` and a test key from `tauri signer generate`, sign a package with `tauri signer sign --app-version`, and point `KAESO_UPDATE_FEED` at a feed of your own; only a debug build reads it.
 
 The Release workflow's **App for Windows and Linux** job builds and signs the NSIS installer, the deb, the rpm and the AppImage, and `scripts/desktop-update.mjs` gives them the names a release publishes and writes the feed. [Releasing](https://docs.kaeso.app/development/releasing#the-app-for-windows-and-linux) has the secrets and keys.
 
@@ -69,14 +73,16 @@ The Release workflow's **App for Windows and Linux** job builds and signs the NS
 
 The app and the console talk only through the bridge, the same one as the app for Mac ([`apps/desktop/AGENTS.md`](../desktop/AGENTS.md)). Its halves here are `src-tauri/src/shell.rs` with `shell.js`, and `apps/console/src/shell/desktop.ts`; change them in the same pull request, with tests on both sides.
 
-Before the page's own code runs, the app injects `shell.js` into the main frame of every page of an instance. It sets `data-shell` on `<html>` to `windows` or `linux` and defines a frozen `window.kaesoShell` with `platform` (the same value) and `post(msg)`. There is no `appearance`: the window has the system's title bar and no sidebar material, so the console shows neither the Mac's title bar room nor its sidebar settings. The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`: `toggle-sidebar`, from the View menu, and `sign-in-code`, with `code` and `verifier`.
+Before the page's own code runs, the app injects `shell.js` into the main frame of every page of an instance. It sets `data-shell` on `<html>` to `windows` or `linux` and defines a frozen `window.kaesoShell` with `platform` (the same value), `post(msg)` and, in a copy that updates itself, `updates`: `{ automatic, version }`, the update choice and the app's version. There is no `appearance`: the window has the system's title bar and no sidebar material, so the console shows neither the Mac's title bar room nor its sidebar settings. The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`: `toggle-sidebar`, from the View menu, `sign-in-code`, with `code` and `verifier`, and `updates`, with `automatic` and `version`, when the choice changes in any instance and after every page load, since a web view keeps the script it was made with.
 
-| `type`            | Fields                                | Accepted from            |
-| ----------------- | ------------------------------------- | ------------------------ |
-| `theme`           | `value`: `light`, `dark` or none      | Any page                 |
-| `switch-instance` |                                       | The instance, main frame |
-| `browser-sign-in` | `recent`: `true` for a recent sign-in | The instance, main frame |
-| `open-link`       | `url`: an `http`, `https` or `mailto` | The instance, main frame |
+| `type`              | Fields                                | Accepted from            |
+| ------------------- | ------------------------------------- | ------------------------ |
+| `theme`             | `value`: `light`, `dark` or none      | Any page                 |
+| `switch-instance`   |                                       | The instance, main frame |
+| `browser-sign-in`   | `recent`: `true` for a recent sign-in | The instance, main frame |
+| `open-link`         | `url`: an `http`, `https` or `mailto` | The instance, main frame |
+| `updates`           | `automatic`: `true` or `false`        | The instance, main frame |
+| `check-for-updates` |                                       | The instance, main frame |
 
 `theme` only colors the window, so an identity provider's page may send it too. Everything that steers the app needs the instance's own origin in the main frame (`ShellMessage::needs_instance_origin`). Never widen that rule for a new message.
 

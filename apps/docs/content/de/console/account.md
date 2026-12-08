@@ -163,7 +163,7 @@ Unter **Darstellung**:
 
 Produktnamen und Modell-IDs bleiben in jeder Sprache, wie sie sind.
 
-In der Kaeso-App für den Mac wählt **Darstellung** auch das Aussehen der Seitenleiste der App ([Aussehen der Seitenleiste wählen](desktop-app.md#aussehen-der-seitenleiste-wählen)), und **Desktop** zeigt die Version der App, sucht nach Updates und wählt, ob die App sie selbst installiert oder zuerst fragt ([Updates der App wählen](desktop-app.md#updates-der-app-wählen)).
+In der Kaeso-App für den Mac wählt **Darstellung** auch das Aussehen der Seitenleiste der App ([Aussehen der Seitenleiste wählen](desktop-app.md#aussehen-der-seitenleiste-wählen)). In den Kaeso-Apps für Mac, Windows und Linux zeigt **Desktop** die Version der App, sucht nach Updates und wählt, ob die App sie selbst installiert oder zuerst fragt ([App für den Mac](desktop-app.md#updates-der-app-wählen), [App für Windows und Linux](desktop-app-windows-linux.md#so-aktualisiert-sich-die-app)).
 
 ## Feedback senden
 

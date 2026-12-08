@@ -61,6 +61,20 @@ struct Stored {
     window: Option<WindowFrame>,
     #[serde(default)]
     zoom: BTreeMap<Uuid, f64>,
+    #[serde(default, deserialize_with = "or_none")]
+    automatic_updates: Option<bool>,
+    #[serde(default, deserialize_with = "or_none")]
+    told_version: Option<String>,
+}
+
+// One unreadable value costs only itself, not the window's size and every zoom beside it.
+fn or_none<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 #[derive(Debug)]
@@ -118,7 +132,25 @@ impl Settings {
         }
     }
 
-    // The window's size and a page's zoom are a convenience: when the disk refuses, the app carries on with what it has.
+    pub fn automatic_updates(&self) -> bool {
+        self.stored.automatic_updates.unwrap_or(true)
+    }
+
+    pub fn set_automatic_updates(&mut self, automatic: bool) {
+        self.stored.automatic_updates = Some(automatic);
+        self.save();
+    }
+
+    pub fn told_version(&self) -> Option<&str> {
+        self.stored.told_version.as_deref()
+    }
+
+    pub fn set_told_version(&mut self, version: &str) {
+        self.stored.told_version = Some(version.to_owned());
+        self.save();
+    }
+
+    // What the app keeps here is a convenience: when the disk refuses, the app carries on with what it has.
     fn save(&self) {
         if let Ok(bytes) = serde_json::to_vec_pretty(&self.stored) {
             let _ = files::replace(&self.path, &bytes);
@@ -192,5 +224,21 @@ mod tests {
         );
         std::fs::write(&path, b"{").unwrap();
         assert_eq!(Settings::open(path).window(), WindowFrame::DEFAULT);
+    }
+
+    #[test]
+    fn updates_install_by_themselves_until_someone_chooses_to_be_asked() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("settings.json");
+        let mut settings = Settings::open(path.clone());
+        assert!(settings.automatic_updates());
+        assert_eq!(settings.told_version(), None);
+        settings.set_automatic_updates(false);
+        settings.set_told_version("1.4.2");
+        let reopened = Settings::open(path.clone());
+        assert!(!reopened.automatic_updates());
+        assert_eq!(reopened.told_version(), Some("1.4.2"));
+        std::fs::write(&path, br#"{"automatic_updates":"no"}"#).unwrap();
+        assert!(Settings::open(path).automatic_updates());
     }
 }
