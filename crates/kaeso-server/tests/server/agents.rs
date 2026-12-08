@@ -407,14 +407,15 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         !names.contains(&"get_orgs_org".to_owned()),
         "old names aren't listed"
     );
-    let by_old_name = tool(
+    let by_old_name = mcp(
         &app,
         &a.access,
-        "get_orgs_org",
-        json!({ "org": owner.org_id }),
+        "tools/call",
+        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
     )
-    .await;
-    assert_eq!(by_old_name["structuredContent"]["name"], "Acme");
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(by_old_name.body["error"]["code"], -32602);
 
     let refused = tool(
         &app,
@@ -448,16 +449,13 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         .await
         .expect_status(StatusCode::OK);
     let calls = activity.body["data"].as_array().unwrap();
-    assert_eq!(calls.len(), 3);
+    assert_eq!(calls.len(), 2);
     assert_eq!(calls[0]["tool"], "post_org_projects");
-    assert_eq!(
-        calls[1]["tool"], "get_org",
-        "an old name is recorded as the tool it reaches"
-    );
+    assert_eq!(calls[1]["tool"], "get_org");
     assert_eq!(calls[0]["result"], "insufficient_rights");
     assert_eq!(calls[0]["status"], 403);
     assert_eq!(calls[0]["org_id"], owner.org_id);
-    assert_eq!(calls[2]["result"], "ok");
+    assert_eq!(calls[1]["result"], "ok");
 }
 
 #[tokio::test]
@@ -3484,14 +3482,18 @@ async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_tools
         called["structuredContent"]["running"].is_array(),
         "{called}"
     );
-    let by_old_name = tool(
+    let by_old_name = mcp(
         &app,
         &a.access,
-        "call_tool",
-        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+        "tools/call",
+        json!({
+            "name": "call_tool",
+            "arguments": { "name": "get_orgs_org", "arguments": { "org": owner.org_id } },
+        }),
     )
-    .await;
-    assert_eq!(by_old_name["isError"], false, "{by_old_name}");
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(by_old_name.body["error"]["code"], -32602);
     let nested = tool(
         &app,
         &a.access,

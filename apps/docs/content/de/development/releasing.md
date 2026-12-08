@@ -244,7 +244,7 @@ xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 
 Die Jobs **App for Linux** und **App for Windows** des Release-Workflows bauen die [Kaeso-App für Windows und Linux](../console/desktop-app-windows-linux.md) aus dem Tag: ein deb, ein rpm und ein AppImage für x86_64 und für aarch64 unter Ubuntu 22.04 und das Installationsprogramm für x86_64 unter Windows. Jedes Paket heißt `Kaeso-X.Y.Z-<System>-<Architektur>`, etwa `Kaeso-X.Y.Z-linux-x86_64.deb` oder `Kaeso-X.Y.Z-windows-x86_64-setup.exe`, und hat seine Signatur neben sich, in einer Datei gleichen Namens mit der Endung `.sig`.
 
-**Attest the app for Windows and Linux** hält die Build-Herkunft jedes Pakets fest. Bei einem stabilen Release schreibt **GitHub release** die Datei `desktop-update.json`, die die Version und für jedes System, jede Architektur und jede Paketart Adresse und Signatur nennt (`scripts/desktop-update.mjs`). Der Job legt die Pakete, ihre Signaturen und diese Datei auf das Release.
+**Attest the app for Windows and Linux** hält die Build-Herkunft jedes Pakets fest. Bei einem stabilen Release schreibt **GitHub release** die Datei `desktop-update.json`, die die Version und für jedes System, jede Architektur und jede Paketart Adresse und Signatur nennt und die Release-Notizen des GitHub-Releases enthält, die die App zeigt, bevor sie fragt, ob sie installieren soll (`scripts/desktop-update.mjs`). Der Job legt die Pakete, ihre Signaturen und diese Datei auf das Release.
 
 Installierte Apps lesen `desktop-update.json` vom neuesten Release, und das ist eine Vorabversion nie. Eine Vorabversion bekommt ihre Pakete ohne die Datei, sodass keine App sie als Update anbietet. Ein stabiles Release ohne die App behält die `desktop-update.json` des Release davor.
 

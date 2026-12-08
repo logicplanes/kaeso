@@ -387,13 +387,10 @@ mod tests {
             .iter()
             .map(|t| t["name"].as_str().unwrap())
             .collect();
-        assert_eq!(
-            names,
-            ["get_project_logs_running", "show_usage_stats", "get_org"]
-        );
+        assert_eq!(names, ["get_project_logs_running", "show_usage_stats"]);
         assert_eq!(d["tools"][0]["toolset"], "core");
         assert!(d["tools"][0]["inputSchema"]["properties"]["project"].is_object());
-        assert_eq!(d["unknown"], json!(["delete_org"]));
+        assert_eq!(d["unknown"], json!(["delete_org", "get_orgs_org"]));
         assert!(
             c.describe(json!({ "names": [] }).as_object().unwrap())
                 .is_err()

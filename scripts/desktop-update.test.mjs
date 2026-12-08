@@ -52,6 +52,15 @@ test("a published name reads back as its version, system, architecture and insta
   assert.equal(parsePublished("Kaeso-3.4.6-linux-x86_64.deb.sig"), null);
 });
 
+test("the feed carries the release's notes for the app's update dialog, or a link to the release without them", () => {
+  const packages = [{ name: "Kaeso-3.4.6-linux-x86_64.AppImage", signature: "appimage" }];
+  const notes = "Kaeso 3.4.6 fixes a crash.\n\n### Fixed\n\n- The app opens again.\n";
+  assert.equal(feed({ version: "3.4.6", date, repository, packages, notes }).notes, notes.trim());
+  for (const none of [undefined, "", " \n"]) {
+    assert.equal(feed({ version: "3.4.6", date, repository, packages, notes: none }).notes, "https://github.com/logicplanes/kaeso/releases/tag/v3.4.6");
+  }
+});
+
 test("the feed offers each installer its own package and falls back to the AppImage and the Windows installer", () => {
   const offered = feed({
     version: "3.4.6",
@@ -109,6 +118,9 @@ test("collect copies the packages and their signatures out of Tauri's bundle fol
     const written = JSON.parse(readFileSync(join(root, "out", "desktop-update.json"), "utf8"));
     assert.deepEqual(Object.keys(written.platforms), ["linux-x86_64", "linux-x86_64-appimage", "linux-x86_64-deb", "linux-x86_64-rpm"]);
     assert.match(written.pub_date, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    writeFileSync(join(root, "notes.md"), "Kaeso 3.4.6 fixes a crash.\n");
+    execFileSync("node", [script, "feed", join(root, "out"), "3.4.6", repository, join(root, "notes.md")], { encoding: "utf8" });
+    assert.equal(JSON.parse(readFileSync(join(root, "out", "desktop-update.json"), "utf8")).notes, "Kaeso 3.4.6 fixes a crash.");
   }));
 
 test("a package without its signature stops the feed, and an empty folder stops collect", () =>

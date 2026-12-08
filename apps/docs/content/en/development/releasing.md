@@ -244,7 +244,7 @@ xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 
 The Release workflow's **App for Linux** and **App for Windows** jobs build the [Kaeso app for Windows and Linux](../console/desktop-app-windows-linux.md) from the tag: a deb, an rpm and an AppImage for x86_64 and for aarch64 on Ubuntu 22.04, and the installer for x86_64 on Windows. Each package is named `Kaeso-X.Y.Z-<system>-<architecture>`, such as `Kaeso-X.Y.Z-linux-x86_64.deb` or `Kaeso-X.Y.Z-windows-x86_64-setup.exe`, and has a signature beside it, in a file of the same name that ends in `.sig`.
 
-**Attest the app for Windows and Linux** records each package's build provenance. For a stable release, **GitHub release** writes `desktop-update.json`, which names the version and, for each system, architecture and kind of package, its address and signature (`scripts/desktop-update.mjs`). It puts the packages, their signatures and that file on the release.
+**Attest the app for Windows and Linux** records each package's build provenance. For a stable release, **GitHub release** writes `desktop-update.json`, which names the version and, for each system, architecture and kind of package, its address and signature, and carries the release's notes, which the app shows before it asks to install (`scripts/desktop-update.mjs`). It puts the packages, their signatures and that file on the release.
 
 Installed apps read `desktop-update.json` from the latest release, which a pre-release never is. A pre-release gets its packages without the file, so no app offers it as an update. A stable release that ships without the app keeps the `desktop-update.json` of the release before it.
 

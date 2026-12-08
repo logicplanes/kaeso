@@ -111,9 +111,16 @@ The app speaks English, German or Simplified Chinese, following your system's la
 
 ## How the app updates
 
-The app looks for a new version when it starts and then once a day, and downloads it in the background. It then asks you: **Restart and Update** installs the version and opens the same instance again, and **Later** asks again the next day. **Help** › **Check for Updates…** looks at once.
+The app for Windows and the AppImage update themselves. They look for a new version when the app starts and then once a day. **Help** › **Check for Updates…** looks at once, and says when you have the newest version.
 
-On Windows and with the AppImage, the update needs no password. A deb or rpm package installs through your system's package manager, which asks for an administrator's password.
+In the app, **Account** › **Desktop**, which browsers don't show, has the app's version, **Check for updates**, which looks at once as the menu item does, and one switch, **Install updates automatically**:
+
+- **On**, at first: the app downloads a new version in the background and installs it when you quit the app. On Windows the installer shows its progress for a moment; the AppImage is replaced, and the next start opens the new version.
+- **Off**: the app asks first. A dialog shows the new version and what's new in it. **Install and Relaunch** downloads and installs it and opens the same instance again, and **Later** asks again the next day. Nothing downloads before you choose.
+
+**Check for Updates…** always asks before it installs, whichever you chose. The app keeps the choice for your user account, for every instance. An update it downloaded before you turned the switch off installs when you quit the app.
+
+A deb or rpm package belongs to your system's package manager, so the app doesn't replace it: **Desktop** says the app doesn't update itself. When a new version comes out, the app tells you once, and **Open Release Page** shows its packages. Install the new package the way you installed this one.
 
 The app takes updates only from Kaeso's stable releases on GitHub, and only with Kaeso's signature. It never installs a pre-release.
 
@@ -191,9 +198,9 @@ The browser hands the sign-in to the app through a `kaeso://` link. On Linux, an
 
 The install doesn't answer, or this computer is offline. The app keeps trying and shows the console once the install answers. Choose **Try again** to reload at once, **Open in browser** to see what a browser reports, or **Switch instance** to open another instance.
 
-### "This build doesn't update itself."
+### "This copy of the app doesn't update itself."
 
-You built the app yourself, or it comes from a build without Kaeso's update key. Download the newest package from the release page and install it over the old one.
+**Account** › **Desktop** says this when your system's package manager installs the app, from a deb or rpm package ([how the app updates](#how-the-app-updates)), or when you built the app yourself or it comes from a build without Kaeso's update key. Download the newest package from the release page and install it over the old one.
 
 ### The selector says your instance list can't be read
 
