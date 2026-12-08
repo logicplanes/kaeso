@@ -149,15 +149,6 @@ function stateText(u: UpdatesView): ReactNode {
 function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (release: ReleaseView) => void; onProgress: (job: string) => void }) {
   const running = u.job?.state === "running" ? u.job : null;
   const latest = u.latest;
-  const check = useApiMutation({
-    mutationFn: async () => data(await api.POST("/platform/v1/instance/updates/check")),
-    invalidates: [["instance", "updates"]],
-    onSuccess: (after) => {
-      if (after.check.error) toast.error(t("instance.updates.checkFailed", "The last release check failed; Kaeso tries again shortly."));
-      else if (after.latest) toast.success(t("instance.updates.found", "Kaeso {version} is out", { version: after.latest.version }));
-      else toast.success(t("instance.updates.noneNewer", "Kaeso is up to date"));
-    },
-  });
   const status = running ? (
     <>
       <Status tone="info">{t("instance.updates.updating", "Updating")}</Status>
@@ -189,11 +180,6 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
               <Button size="sm" variant="ghost" onClick={showWhatsNew}>
                 {t("instance.updates.whatsNew", "See what's new")}
               </Button>
-              {!running && (
-                <Button size="sm" variant="ghost" loading={check.isPending} onClick={() => check.mutate()}>
-                  {t("instance.updates.checkNow", "Check now")}
-                </Button>
-              )}
               {status}
               {!running && latest && u.can_apply && (
                 <Button size="sm" variant={manual(u) ? "primary" : "secondary"} leadingIcon={icons.update} onClick={() => onUpdate(latest)}>
@@ -422,6 +408,16 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
   });
   const s = u.settings;
   const schedule = s.schedule;
+  const check = useApiMutation({
+    mutationFn: async () => data(await api.POST("/platform/v1/instance/updates/check")),
+    invalidates: [["instance", "updates"]],
+    onSuccess: (after) => {
+      if (after.check.error) toast.error(t("instance.updates.checkFailed", "The last release check failed; Kaeso tries again shortly."));
+      else if (after.latest) toast.success(t("instance.updates.found", "Kaeso {version} is out", { version: after.latest.version }));
+      else toast.success(t("instance.updates.noneNewer", "Kaeso is up to date"));
+    },
+  });
+
   const plan = (change: Partial<UpdateSchedule>) =>
     save.mutate({ schedule: { frequency: schedule.frequency, weekday: schedule.weekday, hour: schedule.hour, ...change } });
   return (
@@ -453,6 +449,19 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
                 ]}
               />
             </div>
+          }
+        />
+        <SettingsRow
+          title={t("instance.updates.checks", "Release checks")}
+          description={
+            s.check
+              ? t("instance.updates.checksHint", "Kaeso looks for new releases every 5 minutes.")
+              : t("instance.updates.checksOffHint", "Off in the configuration; Check now still looks once.")
+          }
+          control={
+            <Button size="sm" loading={check.isPending} onClick={() => check.mutate()}>
+              {t("instance.updates.checkNow", "Check now")}
+            </Button>
           }
         />
         {u.installed_with !== "helm" && (

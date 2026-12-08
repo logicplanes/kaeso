@@ -537,5 +537,8 @@
   "instance.updates.waitsForYou": "Kaeso {version} 正在等待您安装。",
   "instance.updates.signInFirst": "如果您上次登录已有一段时间，Kaeso 会先请您重新登录。",
   "instance.updates.backup": "请先备份 PostgreSQL 和 ClickHouse：新版本迁移它们之后，只能通过恢复这些备份回退。",
-  "instance.updates.verifyNote": "更新器只安装由 Kaeso 发布工作流构建并签名的镜像；如果新版本无法启动，且数据库尚未迁移，它会回退到当前版本。"
+  "instance.updates.verifyNote": "更新器只安装由 Kaeso 发布工作流构建并签名的镜像；如果新版本无法启动，且数据库尚未迁移，它会回退到当前版本。",
+  "instance.updates.checks": "版本检查",
+  "instance.updates.checksHint": "Kaeso 每 5 分钟检查一次新版本。",
+  "instance.updates.checksOffHint": "已在配置中关闭；“立即检查”仍会检查一次。"
 }

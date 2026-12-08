@@ -537,5 +537,8 @@
   "instance.updates.waitsForYou": "Kaeso {version} wartet darauf, dass Sie es installieren.",
   "instance.updates.signInFirst": "Liegt Ihre letzte Anmeldung länger zurück, bittet Kaeso Sie zuerst, sich erneut anzumelden.",
   "instance.updates.backup": "Sichern Sie zuerst PostgreSQL und ClickHouse: Hat die neue Version sie migriert, führt der Weg zurück nur über diese Sicherungen.",
-  "instance.updates.verifyNote": "Der Updater spielt nur Images ein, die Kaesos Release-Workflow gebaut und signiert hat; startet die neue Version nicht, kehrt er zu dieser zurück, sofern die Datenbank noch nicht migriert wurde."
+  "instance.updates.verifyNote": "Der Updater spielt nur Images ein, die Kaesos Release-Workflow gebaut und signiert hat; startet die neue Version nicht, kehrt er zu dieser zurück, sofern die Datenbank noch nicht migriert wurde.",
+  "instance.updates.checks": "Release-Suche",
+  "instance.updates.checksHint": "Kaeso sucht alle 5 Minuten nach neuen Releases.",
+  "instance.updates.checksOffHint": "In der Konfiguration aus; „Jetzt prüfen“ sucht trotzdem einmal."
 }

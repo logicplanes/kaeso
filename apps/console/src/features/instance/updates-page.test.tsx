@@ -236,7 +236,6 @@ describe("instance updates page", () => {
     );
     const { user } = await renderApp(PATH);
     expect(await screen.findByText("Updating to Kaeso 40.4.3")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Check now" }), "nothing to look for while an update runs").not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Show progress" }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("The new version didn't start.")).toBeInTheDocument();
