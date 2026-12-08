@@ -5,3 +5,15 @@ reason = "chrono is unmaintained, but openidconnect and oauth2, which sign peopl
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0459"
 reason = "libsqlite3-sys is in Cargo.lock only because sqlx names its optional sqlx-sqlite in weak features such as sqlx-sqlite?/json, which Cargo's lockfile always resolves; no Kaeso crate enables SQLite, so the bundled SQLite is never built (cargo tree -i libsqlite3-sys --all-features --target all prints nothing), and sqlx-sqlite 0.9.0, the newest release, still caps libsqlite3-sys below 0.38"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant is unmaintained because zbus 6 took it in as zbus::wire, but it comes with zbus 5 through keyring's Secret Service store on Linux, which keeps the kaeso command's sign-ins: zbus-secret-service-keyring-store 1.0.1, the newest release, still needs secret-service 5 and zbus 5, and no other crate uses it"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names is unmaintained because zbus 6 took it in as zbus::names, but it comes with zbus 5 through keyring's Secret Service store on Linux, which keeps the kaeso command's sign-ins: zbus-secret-service-keyring-store 1.0.1, the newest release, still needs secret-service 5 and zbus 5, and no other crate uses it"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive is unmaintained because zbus 6 took it in with zvariant, but it comes with zbus 5 through keyring's Secret Service store on Linux, which keeps the kaeso command's sign-ins: zbus-secret-service-keyring-store 1.0.1, the newest release, still needs secret-service 5 and zbus 5, and no other crate uses it"

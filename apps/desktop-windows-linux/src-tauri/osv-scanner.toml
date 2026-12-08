@@ -1,3 +1,15 @@
 [[IgnoredVulns]]
 id = "RUSTSEC-2026-0543"
 reason = "chrono is unmaintained, and it is in this Cargo.lock only as an optional dependency of serde_with, which tauri-utils uses without the chrono feature; no crate of the app enables it, so it is never built (cargo tree -i chrono --target all -e all prints nothing). The app's own code uses time"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0370"
+reason = "zvariant is unmaintained because zbus 6 took it in as zbus::wire, but it comes with zbus 5, which tauri-plugin-opener 2.7.3 and tauri-plugin-single-instance 2.5.5, the newest releases, use for D-Bus on Linux, and which keyring's Secret Service store needs through kaeso-instances (zbus-secret-service-keyring-store 1.0.1, the newest, still needs zbus 5)"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0371"
+reason = "zbus_names is unmaintained because zbus 6 took it in as zbus::names, but it comes with zbus 5, which tauri-plugin-opener 2.7.3 and tauri-plugin-single-instance 2.5.5, the newest releases, use for D-Bus on Linux, and which keyring's Secret Service store needs through kaeso-instances (zbus-secret-service-keyring-store 1.0.1, the newest, still needs zbus 5)"
+
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0372"
+reason = "zvariant_derive is unmaintained because zbus 6 took it in with zvariant, but it comes with zbus 5, which tauri-plugin-opener 2.7.3 and tauri-plugin-single-instance 2.5.5, the newest releases, use for D-Bus on Linux, and which keyring's Secret Service store needs through kaeso-instances (zbus-secret-service-keyring-store 1.0.1, the newest, still needs zbus 5)"
