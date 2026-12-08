@@ -1,7 +1,6 @@
 import { forwardRef, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
-import { useLinkComponent, isExternalHref } from "../../utils/link-provider.js";
-import { useUiText } from "../../i18n/context.js";
+import { useLinkComponent, isExternalHref, NewTabNote } from "../../utils/link-provider.js";
 import { warnMissingName, warnStylingClassName } from "../../utils/dev.js";
 import { Icon, type IconData, type IconSize } from "../icon/icon.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
@@ -176,7 +175,6 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     ...rest
   } = props;
   const LinkComp = useLinkComponent();
-  const t = useUiText();
   const [focused, setFocused] = useState(false);
   const labelRef = useRef<HTMLSpanElement>(null);
   warnStylingClassName("Button", className);
@@ -307,7 +305,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
         onBlur={handleBlur}
       >
         {content}
-        {newTab ? <span className="sr-only">{t("link.opensInNewTab", " (opens in a new tab)")}</span> : null}
+        {newTab ? <NewTabNote /> : null}
       </LinkComp>
     );
   } else {

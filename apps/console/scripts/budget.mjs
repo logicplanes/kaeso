@@ -33,12 +33,13 @@ export const BUDGETS = [
   // app's browser sign-in in the shell and the gateway's messages about it. 0.05 kB are sidebar groups that can open
   // around the current page (the docs site's sidebar). 0.1 kB (0.15 kB in German and Chinese) are the route of the Kaeso
   // apps' Desktop page and its name.
+  // 0.05 kB are buttons that say to screen readers they open a new tab, as links do.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.8,
+    ceiling: 220.85,
     languages: { de: 278.55, "zh-CN": 277.5 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.

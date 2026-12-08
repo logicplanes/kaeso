@@ -623,7 +623,7 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     expect(await screen.findByText("The update status couldn't load")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Star on GitHub" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
+    expect(screen.getByRole("link", { name: "Star on GitHub (opens in a new tab)" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
   });
 
   it("holds the GitHub count's place while the update status loads, so the header never changes height", async () => {
@@ -644,7 +644,7 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ github_stars: 99 }));
     history();
     await renderApp(PATH);
-    const star = await screen.findByRole("link", { name: "Star on GitHub" });
+    const star = await screen.findByRole("link", { name: "Star on GitHub (opens in a new tab)" });
     expect(star).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
     expect(star).toHaveAttribute("target", "_blank");
     expect(star).toHaveAttribute("rel", "noopener noreferrer");
@@ -655,7 +655,7 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ github_stars: null }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByRole("link", { name: "Star on GitHub" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Star on GitHub (opens in a new tab)" })).toBeInTheDocument();
   });
 
   it("shows the star count from 100 on", async () => {
@@ -663,7 +663,10 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ github_stars: 100 }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByRole("link", { name: "Star on GitHub 100" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
+    expect(await screen.findByRole("link", { name: "Star on GitHub 100 (opens in a new tab)" })).toHaveAttribute(
+      "href",
+      "https://github.com/logicplanes/kaeso",
+    );
   });
 
   it("writes a large star count short", async () => {
@@ -671,7 +674,7 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ github_stars: 1234 }));
     history();
     await renderApp(PATH);
-    expect(await screen.findByRole("link", { name: "Star on GitHub 1.2K" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Star on GitHub 1.2K (opens in a new tab)" })).toBeInTheDocument();
   });
 
   it("says Star on GitHub in German, with the count as German writes it", async () => {
@@ -679,7 +682,10 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ github_stars: 12_345 }));
     history();
     await renderApp(PATH, { locale: "de" });
-    expect(await screen.findByRole("link", { name: "GitHub-Stern geben 12.345" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
+    expect(await screen.findByRole("link", { name: "GitHub-Stern geben 12.345 (öffnet in einem neuen Tab)" })).toHaveAttribute(
+      "href",
+      "https://github.com/logicplanes/kaeso",
+    );
   });
 
   it("says Star on GitHub in Chinese, with the count as Chinese writes it", async () => {
@@ -687,7 +693,10 @@ describe("instance updates page", () => {
     on("GET", "instance/updates", updates({ github_stars: 12_345 }));
     history();
     await renderApp(PATH, { locale: "zh-CN" });
-    expect(await screen.findByRole("link", { name: "在 GitHub 上加星标 1.2万" })).toHaveAttribute("href", "https://github.com/logicplanes/kaeso");
+    expect(await screen.findByRole("link", { name: "在 GitHub 上加星标 1.2万 （在新标签页中打开）" })).toHaveAttribute(
+      "href",
+      "https://github.com/logicplanes/kaeso",
+    );
   });
 
   it("marks Updates in the settings sidebar while a release waits for an admin", async () => {
