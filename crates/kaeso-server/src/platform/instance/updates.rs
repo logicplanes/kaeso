@@ -6,7 +6,7 @@ use kaeso_store::pg::updates::{self, Choices, JobRow, NewJob, Window};
 use kaeso_update::UPGRADE_GUIDE;
 use kaeso_update::policy::{self, Channel};
 use kaeso_update::protocol::JobState;
-use kaeso_update::schedule::{Frequency, Weekday};
+use kaeso_update::schedule::{Frequency, Mode, Weekday};
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use time::OffsetDateTime;
@@ -51,22 +51,32 @@ impl From<UpdateChannel> for Channel {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, ToSchema)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-#[schema(description = "How the install takes updates through the updater: always by itself.")]
+#[schema(description = "How the install takes updates through the updater.")]
 pub enum UpdateMode {
+    #[doc = "Nothing installs until an instance admin starts an update."]
+    Manual,
     #[doc = "The gateway installs new releases by itself in the update window."]
     Automatic,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-#[schema(description = "How updates install, as a request names it; only `automatic` is taken.")]
-pub enum RequestedUpdateMode {
-    #[doc = "Refused with 400: there is no manual mode."]
-    Manual,
-    #[doc = "The one mode, which changes nothing."]
-    Automatic,
+impl From<Mode> for UpdateMode {
+    fn from(m: Mode) -> Self {
+        match m {
+            Mode::Manual => UpdateMode::Manual,
+            Mode::Automatic => UpdateMode::Automatic,
+        }
+    }
+}
+
+impl From<UpdateMode> for Mode {
+    fn from(m: UpdateMode) -> Self {
+        match m {
+            UpdateMode::Manual => Mode::Manual,
+            UpdateMode::Automatic => Mode::Automatic,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -189,11 +199,11 @@ pub struct UpdateSettingsView {
     pub check: bool,
     #[doc = "Which releases are offered."]
     pub channel: UpdateChannel,
-    #[doc = "Always `automatic`; `next_auto_update_at` says whether new releases install by themselves here."]
+    #[doc = "`automatic` (the gateway installs new releases in the update window) or `manual` (nothing installs until an instance admin starts an update)."]
     pub mode: UpdateMode,
     #[doc = "When the update window opens."]
     pub schedule: UpdateScheduleView,
-    #[doc = "When the next update window opens; `null` where nothing installs by itself: with checks off, on Helm, or without the updater."]
+    #[doc = "When the next update window opens; `null` where nothing installs by itself: with manual updates, with checks off, on Helm, or without the updater."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub next_auto_update_at: Option<OffsetDateTime>,
 }
@@ -379,7 +389,7 @@ async fn overview(state: &AppState) -> ApiResult<UpdatesView> {
         settings: UpdateSettingsView {
             check: state.config.updates.check,
             channel: service::channel(&settings).into(),
-            mode: UpdateMode::Automatic,
+            mode: service::mode(&settings).into(),
             schedule: UpdateScheduleView {
                 frequency: plan_of_auto.frequency.into(),
                 weekday: plan_of_auto.weekday.into(),
@@ -458,8 +468,8 @@ pub struct UpdateSchedule {
 pub struct UpdateSettingsChange {
     #[doc = "Which releases are offered."]
     pub channel: Option<UpdateChannel>,
-    #[doc = "Only `automatic`, the one mode left; `manual` is refused."]
-    pub mode: Option<RequestedUpdateMode>,
+    #[doc = "`manual` or `automatic`; choosing `automatic` needs `instance.updates.apply` and a recent sign-in."]
+    pub mode: Option<UpdateMode>,
     #[doc = "When the update window opens."]
     pub schedule: Option<UpdateSchedule>,
 }
@@ -499,8 +509,8 @@ fn window_audit(window: &Window) -> serde_json::Value {
 #[utoipa::path(
     patch,
     path = "/instance/updates/settings",
-    summary = "Changes which releases the gateway offers and the update window it installs them in.",
-    description = "`channel` and `schedule` decide what installs by itself and when, so changing them also needs `instance.updates.apply` and a recent sign-in.",
+    summary = "Changes which releases the gateway offers, and whether updates install by hand or in the update window.",
+    description = "Choosing `automatic`, or changing `channel` or `schedule` while updates are `automatic`, also needs `instance.updates.apply` and a recent sign-in.",
     tag = "instance",
     request_body = UpdateSettingsChange,
     responses((status = 200, body = UpdatesView))
@@ -510,18 +520,15 @@ pub async fn settings(
     ctx: Ctx,
     Body(req): Body<UpdateSettingsChange>,
 ) -> ApiResult<Json<UpdatesView>> {
-    if req.mode == Some(RequestedUpdateMode::Manual) {
-        return Err(ApiError::invalid(
-            "mode",
-            "There is no manual mode; `mode` takes only `automatic`.",
-        ));
-    }
     let mut tx = state.pg.begin().await?;
     let before = updates::settings_for_update(&mut tx).await?;
     let after = Choices {
         channel: req.channel.map_or(before.channel.clone(), |c| {
             Channel::from(c).as_str().to_owned()
         }),
+        mode: req
+            .mode
+            .map_or(before.mode.clone(), |m| Mode::from(m).as_str().to_owned()),
     };
     let window_before = Window {
         frequency: before.auto_frequency.clone(),
@@ -529,7 +536,12 @@ pub async fn settings(
         hour: before.auto_hour,
     };
     let window_after = window(&before, &req)?;
-    if after.channel != before.channel || window_after != window_before {
+    let automatic = Mode::Automatic.as_str();
+    let changes_automatic = after.mode == automatic
+        && (before.mode != automatic
+            || after.channel != before.channel
+            || window_after != window_before);
+    if changes_automatic {
         ctx.require_instance_right(
             &state,
             kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
@@ -541,10 +553,12 @@ pub async fn settings(
     ctx.audit(None, Action::InstanceUpdateSettings)
         .before(json!({
             "channel": before.channel,
+            "mode": before.mode,
             "window": window_audit(&window_before),
         }))
         .after(json!({
             "channel": after.channel,
+            "mode": after.mode,
             "window": window_audit(&window_after),
         }))
         .write(&mut tx)
@@ -565,7 +579,7 @@ pub struct ApplyUpdate {
 #[utoipa::path(
     post,
     path = "/instance/updates/apply",
-    summary = "Updates the install to the newest offered release through the updater now, instead of in the update window, with a recent sign-in; the console and the APIs are unavailable for about a minute.",
+    summary = "Updates the install to the newest offered release through the updater now, with a recent sign-in; the console and the APIs are unavailable for about a minute.",
     description = "The updater checks the release's signed provenance, downloads the images, switches the console and then the gateway, or applies the release's compose.yaml with Docker Compose when it changes, and waits for the gateway's migrations and health. Once the update has succeeded, the updater replaces itself. When the new version fails it goes back to the previous one, unless the new gateway may already have migrated the database: then it leaves the new gateway in place and ends `needs_attention`. Poll `instance/updates/jobs/{update}` for the progress; when the updater doesn't confirm the start, the update stays `running` until the updater reports on it.",
     tag = "instance",
     request_body = ApplyUpdate,

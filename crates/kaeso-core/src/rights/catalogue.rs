@@ -280,8 +280,8 @@ rights!(
     InstanceRight, view = InstanceSystemView {
         InstanceSystemView = "instance.system.view", Instance, "View the system", false, false, false, [], "See the system and its model data, the instance settings and the update status.";
         InstanceSettingsManage = "instance.settings.manage", Instance, "Change instance settings", true, false, false, [], "Change general, mail, logging, time zone and account settings, send a test email, and fetch model data now.";
-        InstanceUpdatesManage = "instance.updates.manage", Instance, "Manage updates", true, false, false, [], "Look for new releases now.";
-        InstanceUpdatesApply = "instance.updates.apply", Instance, "Apply updates", true, false, false, [InstanceUpdatesManage], "Choose which releases install by themselves and when, or install one now.";
+        InstanceUpdatesManage = "instance.updates.manage", Instance, "Manage updates", true, false, false, [], "Look for new releases now, and change the update settings while updates are manual.";
+        InstanceUpdatesApply = "instance.updates.apply", Instance, "Apply updates", true, false, false, [InstanceUpdatesManage], "Install a release now, turn automatic updates on, and choose when they install.";
         InstanceUsersView = "instance.users.view", Instance, "View users", false, false, false, [], "See every account of the instance and its organizations.";
         InstanceUsersManage = "instance.users.manage", Instance, "Manage users", true, false, false, [InstanceUsersView], "Invite, deactivate and reactivate accounts, end their sessions and reset their two-factor.";
         InstanceOrgsView = "instance.orgs.view", Instance, "View organizations", false, false, false, [], "See every organization with its members, projects and usage.";

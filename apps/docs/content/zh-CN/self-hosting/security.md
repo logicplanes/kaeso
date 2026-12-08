@@ -54,7 +54,7 @@ Caddy 为您的域名获取证书，并通过 HTTPS 提供控制台、各个 API
 
 ## 保持更新并留意变化
 
-- **更新。** 安全修复只在最新版本中发布（[安全策略](https://github.com/logicplanes/kaeso/security/policy)）。更新器会在您的更新窗口内安装新版本（[更新器](upgrades.md#更新器)）。
+- **更新。** 安全修复只在最新版本中发布（[安全策略](https://github.com/logicplanes/kaeso/security/policy)）。更新器会在您的更新窗口内安装新版本，或在您点击**立即更新**时安装（[更新器](upgrades.md#更新器)）。
 - **审计日志。** 实例的审计日志记录对用户、组织和实例设置的更改，以及每项更改由谁做出（[查看审计日志](../console/instance-administration.md#查看审计日志)）。
 - **猜测密钥。** 某个客户端地址查找密钥失败次数过多时，网关会封锁该地址（[API 密钥限流](configuration.md#api-密钥限流)）。
 - **量子计算机。** [后量子密码学](post-quantum.md)说明哪些措施保护实例免受其威胁，哪些取决于其他方。

@@ -350,5 +350,6 @@
   "account.agentNameHint": "Erscheint in Ihrer Agentenliste und im Audit-Log.",
   "account.about.installsNext": "Kaeso {version} wird im nächsten Update-Fenster installiert",
   "account.about.updatedAt": "Zuletzt aktualisiert",
-  "account.about.nextWindow": "Nächstes Update-Fenster"
+  "account.about.nextWindow": "Nächstes Update-Fenster",
+  "account.about.openUpdates": "Updates öffnen"
 }

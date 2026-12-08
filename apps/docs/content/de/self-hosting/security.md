@@ -54,7 +54,7 @@ Jede Organisation legt fest, ob ihre Anfrageprotokolle die Inhalte von Anfragen 
 
 ## Aktuell bleiben und hinschauen
 
-- **Updates.** Sicherheitskorrekturen erscheinen nur im neuesten Release ([Sicherheitsrichtlinie](https://github.com/logicplanes/kaeso/security/policy)). Der Updater installiert neue Releases in Ihrem Update-Fenster ([Der Updater](upgrades.md#der-updater)).
+- **Updates.** Sicherheitskorrekturen erscheinen nur im neuesten Release ([Sicherheitsrichtlinie](https://github.com/logicplanes/kaeso/security/policy)). Der Updater installiert neue Releases in Ihrem Update-Fenster oder wenn Sie auf **Jetzt aktualisieren** klicken ([Der Updater](upgrades.md#der-updater)).
 - **Audit-Log.** Das Audit-Log der Instanz hält Änderungen an Benutzern, Organisationen und den Einstellungen der Installation fest, jeweils mit der Person, die sie gemacht hat ([Audit-Log lesen](../console/instance-administration.md#audit-log-lesen)).
 - **Erratene Schlüssel.** Das Gateway sperrt eine Client-Adresse nach zu vielen fehlgeschlagenen Schlüsselsuchen ([Drosselung von API-Schlüsseln](configuration.md#drosselung-von-api-schlüsseln)).
 - **Quantencomputer.** [Post-Quanten-Kryptografie](post-quantum.md) erklärt, was eine Installation vor ihnen schützt und was von anderen abhängt.

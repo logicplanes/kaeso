@@ -2304,7 +2304,7 @@ mod tests {
         };
         let available = || Update::Available {
             running: "0.5.6",
-            install: Install::ByHand,
+            install: Install::FromConsole,
         };
         for change in [available(), Update::Finished] {
             let drawn = update(change, Some(own));
@@ -2375,6 +2375,12 @@ mod tests {
                 Install::Window { at, zone: "UTC" },
                 "It installs by itself in the next update window.",
                 "By itself, 9 Nov 2026, 03:00 UTC",
+            ),
+            (
+                Locale::En,
+                Install::FromConsole,
+                "Install it from the updates page when it suits you.",
+                "From the updates page",
             ),
             (
                 Locale::En,

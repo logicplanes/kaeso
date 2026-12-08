@@ -30,7 +30,7 @@ async function openUpdates(page: Page, s: Scenario): Promise<Offered> {
   await signInAsOwner(page);
   const res = await page.request.patch("/platform/v1/instance/updates/settings", {
     headers: { origin: CONSOLE_URL },
-    data: { channel: "stable", schedule: { frequency: "weekly", weekday: farWeekday(3), hour: 3 } },
+    data: { channel: "stable", mode: "automatic", schedule: { frequency: "weekly", weekday: farWeekday(3), hour: 3 } },
   });
   expect(res.ok()).toBe(true);
   const offered = await scenario(s);
@@ -50,7 +50,7 @@ async function lookNow(page: Page): Promise<void> {
   await expect(page.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
 }
 
-// Nothing in the console starts an update; operators and scripts can, through the Platform API.
+// The update Update now starts, without its dialog, for the suites about how an update ends.
 async function updateNowThroughTheApi(page: Page, version: string): Promise<void> {
   const res = await page.request.post("/platform/v1/instance/updates/apply", { headers: { origin: CONSOLE_URL }, data: { version } });
   expect(res.status()).toBe(202);
@@ -62,16 +62,14 @@ async function choose(page: Page, select: string, option: string): Promise<void>
   await page.getByRole("option", { name: new RegExp(`^${option}`) }).click();
 }
 
-const NO_UPDATE_BUTTON = /update|install/i;
-
-test("up to date: a look finds nothing newer, and the next update window is named", async ({ page }) => {
+test("up to date: Check now finds nothing newer, and the next update window is named", async ({ page }) => {
   await openUpdates(page, { releases: "none" });
-  await expect(page.getByRole("button", { name: "Check now" })).toHaveCount(0);
-  await lookNow(page);
+  await page.getByRole("button", { name: "Check now" }).click();
+  await expect(toastText(page, "Kaeso is up to date")).toBeVisible();
   await expect(page.getByText("Up to date", { exact: true })).toBeVisible();
   await expect(page.getByText(/^Next update window /)).toBeVisible();
   await expect(page.getByText("No updates yet")).toBeVisible();
-  await expect(page.getByRole("button", { name: NO_UPDATE_BUTTON })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Update now" })).toHaveCount(0);
 });
 
 test("check failed: the reason shows and nothing changes", async ({ page }) => {
@@ -80,7 +78,7 @@ test("check failed: the reason shows and nothing changes", async ({ page }) => {
   await expect(page.getByText("The last release check failed; Kaeso tries again shortly.")).toBeVisible();
 });
 
-test("a new release installs by itself in the next update window, with nothing to press", async ({ page }) => {
+test("a new release installs by itself in the next update window, unless you update now", async ({ page }) => {
   const { versions } = await openUpdates(page, { releases: "patch" });
   await lookNow(page);
   await expect(page.getByText(`${versions.patch} installs next`)).toBeVisible();
@@ -88,20 +86,39 @@ test("a new release installs by itself in the next update window, with nothing t
   await expect(page.locator(`nav[aria-label="Settings"]`).getByText("New", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "Send the usage report" })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Let people send feedback" })).toBeVisible();
-  await expect(page.getByRole("button", { name: NO_UPDATE_BUTTON })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Update now" })).toBeVisible();
 });
 
-test("an update started through the API shows on the page while it runs and lands in the history", async ({ page }) => {
+test("Update now installs after a confirmation with the release's notes, follows each step and lands in the history", async ({ page }) => {
   const { versions } = await openUpdates(page, { releases: "patch" });
   await lookNow(page);
-  await updateNowThroughTheApi(page, versions.patch);
-  await expect(page.getByText(`Updating to Kaeso ${versions.patch}`)).toBeVisible();
-  await expect(page.getByText(`Updating to Kaeso ${versions.patch}`)).toHaveCount(0, { timeout: 30_000 });
-  await page.reload();
+  await page.getByRole("button", { name: "Update now" }).click();
+  const confirm = page.getByRole("dialog", { name: `Update to Kaeso ${versions.patch}?` });
+  await expect(confirm.getByRole("region", { name: `Release notes of ${versions.patch}` })).toBeVisible();
+  await confirm.getByRole("button", { name: "Update now" }).click();
+  const done = page.getByRole("dialog", { name: `Kaeso ${versions.patch} is running` });
+  await expect(done).toBeVisible({ timeout: 30_000 });
+  await done.getByRole("button", { name: "Reload the console" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Updates" })).toBeVisible();
   const history = page.getByRole("table", { name: "History" });
   await expect(history.getByText("Updated")).toBeVisible();
   await expect(history.getByText("Ada Okafor")).toBeVisible();
-  await expect(page.getByRole("button", { name: NO_UPDATE_BUTTON })).toHaveCount(0);
+});
+
+test("manual updates: nothing installs by itself, a release waits with Update now and the New mark", async ({ page }) => {
+  const { versions } = await openUpdates(page, { releases: "patch" });
+  await choose(page, "How updates install", "Manually");
+  await expect(toastText(page, "You now install each update yourself")).toBeVisible();
+  await expect(page.getByText("Update window", { exact: true })).toHaveCount(0);
+  await lookNow(page);
+  await expect(page.getByText(`Kaeso ${versions.patch} waits for you to install it.`)).toBeVisible();
+  await expect(page.getByText(`${versions.patch} available`)).toBeVisible();
+  await expect(page.getByText(/^Next update window /)).toHaveCount(0);
+  await expect(page.locator(`nav[aria-label="Settings"]`).getByText("New", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Update now" })).toBeVisible();
+  await choose(page, "How updates install", "Automatically");
+  await expect(toastText(page, "Updates now install automatically")).toBeVisible();
+  await expect(page.getByText("Update window", { exact: true })).toBeVisible();
 });
 
 test("rolled back: the page says what runs now and that the window skips the release", async ({ page }) => {
@@ -133,7 +150,7 @@ test("major release: it waits for an admin, with the upgrade guide instead of a 
   await expect(page.getByText(`curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version ${versions.major}`)).toBeVisible();
   await expect(page.getByRole("link", { name: /Open the upgrade guide/ })).toBeVisible();
   await expect(page.locator(`nav[aria-label="Settings"]`).getByText("New", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Update to / })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Update now" })).toHaveCount(0);
 });
 
 test("manual steps: a release that asks for them is never installed by the updater", async ({ page }) => {

@@ -92,19 +92,24 @@ function attribute(raw: string, name: string): string | undefined {
 
 const PROSE = new Set(["markdown", "md", "text", "txt", "plaintext"]);
 
-export function fenceInfo(info: string | undefined): { lang: CodeLang; title?: string; tab?: string; wrap?: true } {
+export function fenceInfo(info: string | undefined): { lang: CodeLang; title?: string; tab?: string; wrap?: true; collapsed?: true } {
   const raw = (info ?? "").trim();
   const name = raw.split(/\s+/)[0]?.toLowerCase() ?? "";
   const title = attribute(raw, "title");
   const tab = attribute(raw, "tab");
-  const wrap =
-    PROSE.has(name) ||
-    raw
-      .replace(/"[^"]*"|'[^']*'/g, "")
-      .split(/\s+/)
-      .slice(1)
-      .includes("wrap");
-  return { lang: resolveCodeLang(name), ...(title ? { title } : {}), ...(tab ? { tab } : {}), ...(wrap ? { wrap: true as const } : {}) };
+  const words = raw
+    .replace(/"[^"]*"|'[^']*'/g, "")
+    .split(/\s+/)
+    .slice(1);
+  const wrap = PROSE.has(name) || words.includes("wrap");
+  const collapsed = words.includes("collapsed");
+  return {
+    lang: resolveCodeLang(name),
+    ...(title ? { title } : {}),
+    ...(tab ? { tab } : {}),
+    ...(wrap ? { wrap: true as const } : {}),
+    ...(collapsed ? { collapsed: true as const } : {}),
+  };
 }
 
 export function safeExternal(href: string): string | null {
@@ -373,16 +378,16 @@ function blocks(tokens: Token[], ctx: Ctx, state: { headings: Heading[]; next: n
           out.push({ t: "code", code: code.text, ...info });
           break;
         }
-        if (info.title) ctx.problems.push(`:${line}: the fence has both \`tab="${tab}"\` and \`title=\`; a fence in a code group is named by its tab alone`);
         if (group?.block.tabs.some((x) => x.label === tab))
           ctx.problems.push(`:${line}: the code group has two tabs named "${tab}"; give each fence its own \`tab=\``);
-        const entry = { label: tab, lang: info.lang, code: code.text };
+        const entry = { label: tab, lang: info.lang, code: code.text, ...(info.title ? { title: info.title } : {}) };
         if (group) group.block.tabs.push(entry);
         else {
           group = { block: { t: "codegroup", tabs: [entry] }, line };
           groups.push(group);
           out.push(group.block);
         }
+        if (info.collapsed) group.block.collapsed = true;
         break;
       }
       case "blockquote": {
@@ -494,10 +499,26 @@ function sectionsOf(bs: Block[], labels: Map<Block, string[]>): SearchSection[] 
   return out;
 }
 
-export function compile(page: Lexed, resolver: Resolver): Compiled {
+// A page of steps numbers its `##` sections, except a first one that lists what to have ready in bullets, with no
+// code or numbered list ("Before you begin"), and a last one that is link cards ("Next steps").
+function numberSteps(bs: Block[]): void {
+  const starts = bs.flatMap((b, i) => (b.t === "heading" && b.level === 2 ? [i] : []));
+  let step = 0;
+  starts.forEach((start, k) => {
+    const heading = bs[start] as Extract<Block, { t: "heading" }>;
+    const body = bs.slice(start + 1, starts[k + 1] ?? bs.length);
+    const doing = body.some((b) => b.t === "code" || b.t === "codegroup" || (b.t === "list" && b.ordered));
+    if (k === 0 && !doing && body.some((b) => b.t === "list" && !b.ordered)) return;
+    if (k === starts.length - 1 && body.some((b) => b.t === "links") && body.every((b) => b.t === "links" || b.t === "paragraph")) return;
+    heading.step = ++step;
+  });
+}
+
+export function compile(page: Lexed, resolver: Resolver, options: { steps?: boolean } = {}): Compiled {
   const ctx: Ctx = { resolver, problems: [], source: page.source ?? "", offset: page.offset ?? 0, cursor: 0, labels: new Map() };
   const first = page.tokens.find((t) => t.type !== "space");
   const tokens = page.h1 !== undefined ? page.tokens.filter((t) => t !== first) : page.tokens;
   const out = blocks(tokens, ctx, { headings: page.headings, next: 0 });
+  if (options.steps) numberSteps(out);
   return { blocks: out, sections: sectionsOf(out, ctx.labels), problems: ctx.problems };
 }

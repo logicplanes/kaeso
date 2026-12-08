@@ -3,9 +3,10 @@ export interface Frontmatter {
   description: string;
   order?: number;
   nav?: string;
+  steps?: boolean;
 }
 
-const FIELDS = new Set(["title", "description", "order", "nav"]);
+const FIELDS = new Set(["title", "description", "order", "nav", "steps"]);
 
 export interface Parsed {
   data: Frontmatter;
@@ -75,6 +76,10 @@ export function parseFrontmatter(source: string): Parsed {
   if (raw.nav !== undefined) {
     if (!raw.nav) problems.push("`nav` is empty: leave it out to use the title");
     else data.nav = raw.nav;
+  }
+  if (raw.steps !== undefined) {
+    if (raw.steps !== "true" && raw.steps !== "false") problems.push(`\`steps\` is \`true\` or \`false\`, not "${raw.steps}"`);
+    else if (raw.steps === "true") data.steps = true;
   }
   const lines = (match[0].match(/\n/g) ?? []).length;
   return { data, body: text.slice(match[0].length), lines, problems };

@@ -1,4 +1,4 @@
-import { forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, forwardRef, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Tabs as BaseTabs } from "@base-ui/react/tabs";
 import { cn } from "../../utils/cn.js";
 import { CopyButton } from "../copy-button/copy-button.js";
@@ -6,7 +6,7 @@ import { SwapText } from "../swap-text/swap-text.js";
 import { highlight, highlightNow, type CodeLang, type CodeToken } from "./highlighter.js";
 import { INDENT, dropIndent } from "./indent.js";
 import { numberWidth } from "./numbers.js";
-import { splitWords, type WordPart } from "./words.js";
+import { softBreaks, splitWords, type WordPart } from "./words.js";
 import { Text } from "../text/text.js";
 import { Icon } from "../icon/icon.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -28,7 +28,7 @@ function diffLineClass(line: string): string | false {
   return false;
 }
 
-// Each word is one inline box, so a wrapped line breaks only at its spaces: never after a flag's hyphen or inside an identifier, which browsers allow in text. A word wider than the line still wraps inside itself.
+// Each word is one inline box, so a wrapped line breaks only at its spaces: never after a flag's hyphen or inside an identifier, which browsers allow in text. A word wider than the line breaks after a separator (/ . _ : = , -) or between camel-case parts, and only past those anywhere.
 function Words({ tokens }: { tokens: readonly WordPart[] }) {
   const words = splitWords(tokens);
   if (!words.length) return " ";
@@ -39,7 +39,12 @@ function Words({ tokens }: { tokens: readonly WordPart[] }) {
       <span key={i} className="inline-block max-w-full indent-0 align-top wrap-anywhere">
         {word.map((part, j) => (
           <span key={j} className={part.className || undefined}>
-            {part.content}
+            {softBreaks(part.content).map((piece, k) => (
+              <Fragment key={k}>
+                {k > 0 && <wbr />}
+                {piece}
+              </Fragment>
+            ))}
           </span>
         ))}
       </span>
@@ -51,6 +56,7 @@ export interface CodeTab {
   label: string;
   code: string;
   lang?: CodeLang | undefined;
+  title?: ReactNode | undefined;
 }
 
 export interface CodeBlockProps {
@@ -118,6 +124,16 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
   const collapsed = collapseAfter > 0 && lines.length > collapseAfter && !expanded;
   const visible = collapsed ? collapseAfter : lines.length;
   const scroller = useRef<HTMLDivElement | null>(null);
+  const tabList = useRef<HTMLDivElement | null>(null);
+  // Tabs past the header's width scroll sideways; the chosen one is brought into view without moving the page.
+  useEffect(() => {
+    const list = tabList.current;
+    const el = list?.children[tab] as HTMLElement | undefined;
+    if (!list || !el) return;
+    if (el.offsetLeft < list.scrollLeft) list.scrollLeft = el.offsetLeft;
+    else if (el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = el.offsetLeft + el.offsetWidth - list.clientWidth;
+  }, [tab]);
+  const tabTitle = tabs?.[tab]?.title;
   useScrollFadeX(scroller, "code", !!tabs);
   const header = !!(title || tabs);
   const digits = numberWidth(lines.length);
@@ -191,13 +207,17 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
               </Text>
             )}
             {tabs && (
-              <BaseTabs.List aria-label={t("codeBlock.language", "Language")} className="flex items-center gap-2">
+              <BaseTabs.List
+                ref={tabList}
+                aria-label={t("codeBlock.language", "Language")}
+                className="flex min-w-0 shrink items-center gap-2 self-stretch overflow-x-auto overscroll-x-contain px-2 scrollbar-quiet"
+              >
                 {tabs.map((item, i) => (
                   <BaseTabs.Tab
                     key={item.label}
                     value={i}
                     className={cn(
-                      "relative inline-flex h-28 cursor-pointer items-center rounded-pill px-10 text-small font-medium transition-control tap-target focus-ring",
+                      "relative inline-flex h-28 shrink-0 cursor-pointer items-center rounded-pill px-10 text-small font-medium whitespace-nowrap transition-control tap-target focus-ring",
                       i === tab ? "segment-indicator-raised text-fg shadow-segment" : "text-fg-secondary hover:text-fg active:bg-fill-2",
                     )}
                   >
@@ -205,6 +225,11 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
                   </BaseTabs.Tab>
                 ))}
               </BaseTabs.List>
+            )}
+            {tabTitle && (
+              <Text as="span" variant="small" tone="secondary" mono truncate className="min-w-0 px-10">
+                {tabTitle}
+              </Text>
             )}
             {copy && (
               <span className="ml-auto shrink-0">

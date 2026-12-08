@@ -238,6 +238,34 @@ describe("CodeBlock", () => {
     expect(copy.closest(".opacity-0")).toBeNull();
   });
 
+  it("keeps tab labels on one line in a tab bar that scrolls sideways, and names the chosen tab's file", async () => {
+    render(
+      <CodeBlock
+        tabs={[
+          { label: "Claude Code", code: '{"env": {}}', lang: "json", title: "~/.claude/settings.json" },
+          { label: "Grok Build", code: "{}", lang: "json", title: ".cursor/mcp.json" },
+          { label: "OpenCode", code: "{}", lang: "json" },
+        ]}
+      />,
+    );
+    const list = screen.getByRole("tablist");
+    expect(list).toHaveClass("min-w-0", "overflow-x-auto");
+    for (const tab of screen.getAllByRole("tab")) expect(tab).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(screen.getByText("~/.claude/settings.json")).toHaveClass("truncate");
+    await userEvent.click(screen.getByRole("tab", { name: "Grok Build" }));
+    expect(screen.getByText(".cursor/mcp.json")).toBeInTheDocument();
+    expect(screen.queryByText("~/.claude/settings.json")).toBeNull();
+    await userEvent.click(screen.getByRole("tab", { name: "OpenCode" }));
+    expect(screen.queryByText(".cursor/mcp.json")).toBeNull();
+  });
+
+  it("breaks a wrapped word too long for its line after its separators, and copies it whole", () => {
+    const { container } = render(<CodeBlock code="curl https://kaeso.example.com/v1/responses" lang="bash" wrap />);
+    const url = [...container.querySelectorAll("code span.inline-block")].find((w) => w.textContent === "https://kaeso.example.com/v1/responses");
+    expect(url?.querySelectorAll("wbr")).toHaveLength(5);
+    expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument();
+  });
+
   it("sizes line numbers by the largest one and keeps a highlighted line's number and comment legible", async () => {
     const code = Array.from({ length: 1002 }, (_, i) => `// line ${i + 1}`).join("\n");
     const { container } = render(<CodeBlock code={code} lang="ts" lineNumbers highlightLines={[2]} collapseAfter={4} />);
