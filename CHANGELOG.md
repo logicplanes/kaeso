@@ -4,6 +4,66 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-08
+
+Kaeso 0.8.0 introduces the `kaeso` client command, a Kaeso app for Windows and Linux, and a choice of how updates install in the gateway and in the apps. The gateway's command is renamed `kaeso-instance`, and the former MCP tool names are removed, so own scripts, health checks and client allowlists may need changes. The release also refreshes the bundled model catalog and moves the Windows and Linux app to Tauri 2.13.
+
+- **Breaking:** The gateway's command is now `kaeso-instance`, and `kaeso-gateway` and `kaeso` are gone from the image. Own scripts, cron jobs and runbooks that run `kaeso-gateway` or `kaeso` in the gateway's container must change to `kaeso-instance`, as must an own health check or entrypoint naming `/usr/local/bin/kaeso-gateway` or `/usr/local/bin/kaeso` (or remove it). `instance admin-sso` becomes `sso instance-admins`. Kaeso's own `compose.yaml`, Helm chart, platform templates and updater need no change. ([#1830](https://github.com/logicplanes/kaeso/pull/1830))
+- **Breaking:** The former MCP tool names are removed: MCP calls and tool discovery accept the names the server lists. Scripts and client allowlists that use the former names must be updated; the upgrade notes show how. ([#1845](https://github.com/logicplanes/kaeso/pull/1845))
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.9...v0.8.0](https://github.com/logicplanes/kaeso/compare/v0.7.9...v0.8.0)
+
+### Added
+
+- Docs quick starts can number their steps with `steps: true` in the frontmatter, long examples fold with `collapsed` on a fence, and a fence in a code group takes `title=` to name its tab's file. In the UI library, CodeBlock tab labels no longer wrap and the tab bar scrolls sideways, and a wrapped word wider than its line breaks after a separator or between camel-case parts before it breaks anywhere. Copying still gives the code as written. ([#1820](https://github.com/logicplanes/kaeso/pull/1820))
+- The new `kaeso` command manages many instances from a terminal: `kaeso instance` adds, lists, switches, renames and removes instances, and `kaeso login` signs in through the browser, or with `--device` for machines without a browser. The gateway gains the device authorization grant, and the console a `/device` page where a signed-in person enters the code. ([#1832](https://github.com/logicplanes/kaeso/pull/1832))
+- The `kaeso` command has downloads for macOS, Linux and Windows, installers that compare the download's SHA-256 with `kaeso-checksums.txt`, `kaeso upgrade`, `kaeso version` and `kaeso man`. `kaeso upgrade` refuses a command that Homebrew, Scoop, winget, Nix, a deb or an rpm installed and names that manager's update. ([#1836](https://github.com/logicplanes/kaeso/pull/1836))
+- `kaeso up [name]` installs and starts a local Kaeso with Docker, and `kaeso down`, `restart`, `status`, `logs`, `update`, `admin`, `local list` and `local remove` manage it afterwards. Several installs run side by side, each in its own folder and Compose project, on a free local port picked from 8080. `kaeso local remove` deletes an install with its data after the name is typed, or with `--yes`. ([#1837](https://github.com/logicplanes/kaeso/pull/1837))
+- The `kaeso` command manages organizations, projects, members, keys, providers, models, aliases, limits, usage, request logs, audit and more of the Platform API, with `--json` on every command and `--yes` to skip the question before a removal. `kaeso api <method> <path>` covers everything else. What an instance refuses to an agent, such as creating a platform key, is left to the console. ([#1838](https://github.com/logicplanes/kaeso/pull/1838))
+- Kaeso has an app for Windows and Linux with a native window around the console of every instance you add, an instance selector, cookies and storage isolated per instance, browser sign-in and downloads to the Downloads folder. It ships as an NSIS installer for Windows and as deb, rpm and AppImage packages for Linux, with signed self-updates for the installer and the AppImage. The Windows installer is not code-signed, so SmartScreen may warn. ([#1833](https://github.com/logicplanes/kaeso/pull/1833))
+- The app for Mac has Check for Updates… again, below About, in builds that update themselves, and a switch for how updates install. On, the default, a downloaded update installs when the app quits or with a quiet relaunch while nobody uses the Mac; off, Sparkle's window shows the release notes with Install Update, Remind Me Later and Skip This Version, and nothing downloads before that. ([#1839](https://github.com/logicplanes/kaeso/pull/1839))
+- The app for Windows and Linux lets people choose on Account › Desktop whether updates install by themselves (the default: checked at launch and once a day, installed when the app quits) or the app asks first with what's new. The NSIS installer and the AppImage update themselves; a deb or rpm copy belongs to the package manager, so the Desktop page says it doesn't update itself and the app says once when a new version is out, with Open Release Page. ([#1844](https://github.com/logicplanes/kaeso/pull/1844))
+
+### Changed
+
+- The gateway's command is now `kaeso-instance`, the only name: `kaeso-gateway` and `kaeso` are gone from the image, and `instance admin-sso` is now `sso instance-admins`. The image keeps its name, `ghcr.io/logicplanes/kaeso-gateway`. Own scripts, cron jobs, runbooks, health checks or entrypoints that name the old commands or their paths in `/usr/local/bin` must change. `--help` now groups the commands, and `healthcheck` and `openapi` are no longer hidden. ([#1830](https://github.com/logicplanes/kaeso/pull/1830))
+- Amazon Bedrock, fal and Baidu Qianfan get distinct provider icons in provider pickers, lists and model badges. Amazon and Baidu models show the corresponding icon on other hosts too, and the provider names remain accessible. ([#1831](https://github.com/logicplanes/kaeso/pull/1831))
+- The Kaeso app for Windows and Linux and the `kaeso` command share one instance list: an instance added, renamed or removed in one shows in the other within a second. The file format is unchanged. Removing an instance in the app also deletes the command's stored sign-in for it, and an older app list is merged into the shared one once. Opening or switching in the app never changes the command's current instance; the app sets it only when adding an instance while none is current, and clears it when removing the one it names. ([#1835](https://github.com/logicplanes/kaeso/pull/1835))
+- Instance admins choose again how releases install: Automatically, in the update window and still the default for new installs, or Manually, where nothing installs until an admin presses Update now, which installs in both modes. `updates.mode` and `KAESO_UPDATES_MODE` take `automatic` or `manual` again, and `PATCH instance/updates/settings` accepts `manual`. Existing installs stay automatic; an admin who wants them to wait chooses Manually after the upgrade. ([#1840](https://github.com/logicplanes/kaeso/pull/1840))
+- The Kaeso apps get an Account › Desktop page, shown only inside a Kaeso app, with the app's running version, a Check for updates button and the switch for installing updates automatically. Appearance keeps only the look. In a browser there is no tab, and the page address leads to Account. A copy of the app that can't update itself shows its name and a note, with no button or switch. ([#1841](https://github.com/logicplanes/kaeso/pull/1841))
+- The bundled model catalog is refreshed and holds 3,168 models. Amazon's Ergo model IDs are recognized on Hugging Face and Ollama, and Subquadratic models use their hosting provider's icon. ([#1847](https://github.com/logicplanes/kaeso/pull/1847))
+
+#### Desktop
+
+- The dependency checks (`cargo deny`) now report every unmaintained crate, and the root and the Windows and Linux app configurations ignore the zbus 5 advisories RUSTSEC-2026-0370, -0371 and -0372, with the reason they stay: the newest `keyring` Linux store and two Tauri plugins still need zbus 5. ([#1843](https://github.com/logicplanes/kaeso/pull/1843))
+
+### Removed
+
+- The former MCP tool names are removed: MCP calls and tool discovery accept the names the server lists. A separate lookup keeps redaction working for tool calls from earlier versions that are still in the activity log. The upgrade notes show how to update scripts and client allowlists. ([#1845](https://github.com/logicplanes/kaeso/pull/1845))
+
+### Fixed
+
+- `Button` now adds the hidden text "(opens in a new tab)", as `Link` does, whenever it opens a new tab: an external `href` without a `target`, or `target="_blank"`. Before, screen-reader users heard only "link". `target="_self"` and internal addresses are unchanged, and an icon-only button keeps its `aria-label` as its name. ([#1821](https://github.com/logicplanes/kaeso/pull/1821))
+- Project settings sit in one 760px column centred beside the sidebar, title included, like the organization, account and instance settings. Below 1024px the column fills the panel. Lists, tables, logs and dashboards still fill the panel. ([#1823](https://github.com/logicplanes/kaeso/pull/1823))
+- While the sidebar's list scrolls, its line is now drawn under Search, where the list goes under, instead of along the Search button's top edge. With nothing between the head and the list, as in the docs and the showcase, it stays at the head's foot. ([#1826](https://github.com/logicplanes/kaeso/pull/1826))
+- Pill tabs keep their 44px hit area under a coarse pointer, through a new `tap-room` utility; before, their sideways-scrolling row cut it back to 32px. The underline row is unchanged. ([#1827](https://github.com/logicplanes/kaeso/pull/1827))
+- The app for Mac's find in page keeps the current match readable in light mode, where it was a dark block with black text. While the find bar is open, and after it closes until the selection leaves the match, the selection takes the find highlight's colors. Only the current match is marked, as before. ([#1829](https://github.com/logicplanes/kaeso/pull/1829))
+- The Kaeso app for Windows gets its menu shortcuts, Alt menu keys, dark title bar, browser sign-in and external links, which WebView2 had kept from it. The bridge with the console never started because WebView2 runs `shell.js` before the document has its root element, and menu keys pressed while a page had the focus never reached the window's menu. ([#1834](https://github.com/logicplanes/kaeso/pull/1834))
+
+#### CLI
+
+- The CLI installer now requires a nonempty output file as well as a successful downloader exit, so it keeps its missing-release message when the downloader succeeds without leaving a checksum file. ([#1849](https://github.com/logicplanes/kaeso/pull/1849))
+
+#### Desktop
+
+- The app for Mac's titlebar sidebar, back and forward buttons look off when there is nowhere to go and dim while the window is in the background, as macOS's own toolbar buttons do. In light mode every button used to come out opaque black whatever its state. ([#1828](https://github.com/logicplanes/kaeso/pull/1828))
+
+### Security
+
+- The app for Windows and Linux runs on Tauri 2.13 with glib 0.22, which removes glib 0.18 from its lockfile and closes RUSTSEC-2024-0429, an unsound `VariantStrIter` in glib below 0.20. No crate in the app's tree called `VariantStrIter`, so the bug wasn't reachable. Two Linux layout problems that came with the version bump, a second instance staying on top and pages a menu bar too tall, are fixed in the same change. ([#1842](https://github.com/logicplanes/kaeso/pull/1842))
+
 ## [0.7.9] - 2026-12-07
 
 Kaeso 0.7.9 fixes the crash that stopped the Kaeso app for Mac 0.7.8 from opening; an installed 0.7.8 has to be replaced with the disk image from this release. Most of the rest is documentation: ranked search, Copy page, a Secure your install page, a sidebar that opens only your section, and long pages split into pages of their own. The Tabs component also no longer scrolls the page to itself.
@@ -2206,7 +2266,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.9...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.0
 [0.7.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.9
 [0.7.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.8
 [0.7.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.7
