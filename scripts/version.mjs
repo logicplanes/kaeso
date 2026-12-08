@@ -33,6 +33,7 @@ export const ALLOWED = [
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.6.0", why: "the release the upgrade notes compare with" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.0", why: "the upgrade notes of that release" },
   { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.7.5", why: "the upgrade notes of that release" },
+  { path: "apps/docs/content/*/self-hosting/upgrades.md", version: "0.8.0", why: "the upgrade notes of that release" },
   {
     path: "apps/docs/content/*/self-hosting/performance.md",
     version: "0.7.0",
