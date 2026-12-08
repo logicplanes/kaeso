@@ -540,5 +540,6 @@
   "instance.updates.verifyNote": "更新器只安装由 Kaeso 发布工作流构建并签名的镜像；如果新版本无法启动，且数据库尚未迁移，它会回退到当前版本。",
   "instance.updates.checks": "版本检查",
   "instance.updates.checksHint": "Kaeso 每 5 分钟检查一次新版本。",
-  "instance.updates.checksOffHint": "已在配置中关闭；“立即检查”仍会检查一次。"
+  "instance.updates.checksOffHint": "已在配置中关闭；“立即检查”仍会检查一次。",
+  "instance.updates.tryAgain": "没有任何更改；“立即更新”会再次尝试。"
 }

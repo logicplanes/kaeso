@@ -4,7 +4,6 @@ import {
   Badge,
   Banner,
   Button,
-  Code,
   CodeBlock,
   DataTable,
   DialogScope,
@@ -33,9 +32,10 @@ import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
 import { UpdateDialog, type Opened } from "./update-dialog";
+import { UpdateOutcome } from "./update-outcome";
 import { UsageReportSettings } from "./usage-report-settings";
 import { FeedbackSettings } from "./feedback-settings";
-import { checkErrorText, jobResult, reasonText, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
+import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
 import { manual, manualText, outcomeShown, skipped, updaterInstalls, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
@@ -79,7 +79,7 @@ export function InstanceUpdatesPage() {
           <FeedbackSettings />
         </>
       )}
-      <DialogScope open={open}>{opened && <UpdateDialog opened={opened} open={open} onOpenChange={setOpen} />}</DialogScope>
+      <DialogScope open={open}>{opened && u && <UpdateDialog opened={opened} manual={manual(u)} open={open} onOpenChange={setOpen} />}</DialogScope>
     </InstancePage>
   );
 }
@@ -135,7 +135,8 @@ function stateText(u: UpdatesView): ReactNode {
     }
   const updater = updaterText(u);
   if (updater) return updater;
-  if (latest && skipped(u)) return t("instance.updates.skipped", "Kaeso {version} failed, so the update window skips it.", { version: latest.version });
+  if (latest && skipped(u) && !manual(u))
+    return t("instance.updates.skipped", "Kaeso {version} failed, so the update window skips it.", { version: latest.version });
   if (u.check.error)
     return (
       <Tooltip content={checkErrorText(u.check.error)}>
@@ -190,50 +191,8 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
           }
         />
       </SettingsGroup>
-      {job && outcomeShown(u, job) && <Outcome job={job} />}
+      {job && outcomeShown(u, job) && <UpdateOutcome job={job} manual={manual(u)} className="mt-16" />}
     </>
-  );
-}
-
-// The last update ended in a way someone should know about; nothing here asks for a decision.
-function Outcome({ job: j }: { job: UpdateJobView }) {
-  const result = jobResult(j);
-  return (
-    <Banner
-      className="mt-16"
-      tone={result.tone === "danger" ? "danger" : "warning"}
-      title={j.state === "succeeded" ? t("instance.updates.leftToDo", "One step is left") : result.label}
-    >
-      <span className="flex flex-col gap-8">
-        <span>{reasonText(j.reason) ?? t("instance.updates.whyUnknown", "The update didn't finish.")}</span>
-        {j.state === "succeeded" && (
-          <span>{t("instance.updates.composeByHand", "Download the compose.yaml of Kaeso {version} over the install's.", { version: j.to })}</span>
-        )}
-        {j.state === "failed" && <span>{t("instance.updates.windowRetries", "The next update window tries again.")}</span>}
-        {j.state === "rolled_back" && (
-          <span>
-            {t("instance.updates.rolledBackHint", "Kaeso {version} runs again, unchanged.", { version: j.from })}{" "}
-            {t("instance.updates.windowSkips", "The update window skips this release; a newer one installs as usual.")}
-          </span>
-        )}
-        {j.state === "rollback_failed" && (
-          <span>{t("instance.updates.rollbackFailedHint", "The previous version didn't start again; follow the upgrade guide to recover.")}</span>
-        )}
-        {j.state === "needs_attention" && j.reason !== "migrated" && (
-          <span>{t("instance.updates.attentionHint", "Kaeso needs someone to look at its containers; the detail below says what happened.")}</span>
-        )}
-        {j.state === "needs_attention" && j.reason === "migrated" && (
-          <span>
-            {t(
-              "instance.updates.needsAttentionHint",
-              "The new gateway may have migrated the database, so Kaeso {version} wasn't started again; follow the upgrade guide.",
-              { version: j.from },
-            )}
-          </span>
-        )}
-        {j.detail && <Code>{j.detail}</Code>}
-      </span>
-    </Banner>
   );
 }
 

@@ -239,7 +239,7 @@ describe("instance updates page", () => {
     await user.click(screen.getByRole("button", { name: "Show progress" }));
     const dialog = await screen.findByRole("dialog");
     expect(await within(dialog).findByText("The new version didn't start.")).toBeInTheDocument();
-    expect(within(dialog).getByText("Kaeso 40.4.2 runs again, unchanged.")).toBeInTheDocument();
+    expect(within(dialog).getByText(/^Kaeso 40\.4\.2 runs again, unchanged\./)).toBeInTheDocument();
     expect(within(dialog).getByText("the new gateway reported itself unhealthy")).toBeInTheDocument();
     expect(within(dialog).getByText("Stopped")).toBeInTheDocument();
     await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
@@ -419,6 +419,50 @@ describe("instance updates page", () => {
     expect(screen.getByText("The new images couldn't be downloaded.")).toBeInTheDocument();
     expect(screen.getByText("The next update window tries again.")).toBeInTheDocument();
     expect(screen.getByText("40.4.3 installs next")).toBeInTheDocument();
+  });
+
+  it("with manual updates, says how an update ended without promising an update window", async () => {
+    signedIn();
+    const manualSettings = updateSettings({ mode: "manual", next_auto_update_at: null });
+    on(
+      "GET",
+      "instance/updates",
+      available({
+        settings: manualSettings,
+        job: updateJob({ state: "rolled_back", step: "migrating", reason: "unhealthy", finished_at: "2026-10-15T03:02:00Z" }),
+      }),
+    );
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("Kaeso 40.4.2 runs again, unchanged.")).toBeInTheDocument();
+    expect(screen.getByText("Kaeso 40.4.3 waits for you to install it.")).toBeInTheDocument();
+    expect(screen.queryByText(/update window/i)).not.toBeInTheDocument();
+    on(
+      "GET",
+      "instance/updates",
+      available({
+        settings: manualSettings,
+        job: updateJob({ state: "failed", step: "downloading", reason: "pull_failed", finished_at: "2026-10-15T03:01:00Z" }),
+      }),
+    );
+    const { queryClient } = await import("~/query");
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText("Nothing changed; Update now tries again.")).toBeInTheDocument();
+    expect(screen.queryByText("The next update window tries again.")).not.toBeInTheDocument();
+  });
+
+  it("keeps the confirmation open when the updater refuses to start, and says why", async () => {
+    signedIn();
+    on("GET", "instance/updates", available({ latest: release({ notes: " " }), releases: [release({ notes: " " })] }));
+    history();
+    on("POST", "instance/updates/apply", apiError(409, "conflict", "The updater is busy with another update; try again later."));
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Update now" }));
+    const confirm = await screen.findByRole("dialog", { name: "Update to Kaeso 40.4.3?" });
+    expect(within(confirm).getByText("This release has no notes.")).toBeInTheDocument();
+    await user.click(within(confirm).getByRole("button", { name: "Update now" }));
+    expect(await notifications().findByText("The updater is busy with another update; try again later.")).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Update to Kaeso 40.4.3?" })).toBeInTheDocument();
   });
 
   it("says when the previous version doesn't come back", async () => {

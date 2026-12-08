@@ -450,6 +450,7 @@
   "instance.updates.thenUpdateTitle": "Then update, in the install's folder",
   "instance.updates.time": "Time",
   "instance.updates.title": "Updates",
+  "instance.updates.tryAgain": "Nothing changed; Update now tries again.",
   "instance.updates.turnOnTitle": "Turn the updater on, in the install's folder",
   "instance.updates.upToDate": "Up to date",
   "instance.updates.updateNow": "Update now",

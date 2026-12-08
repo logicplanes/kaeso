@@ -1,13 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Banner, Button, Code, Dialog, Link, SettingsGroup, SettingsRow, Status, Text } from "@logicplanes/kaeso-ui";
+import { Button, Dialog, Link, SettingsGroup, SettingsRow, Status, Text } from "@logicplanes/kaeso-ui";
 import { Markdown } from "@logicplanes/kaeso-ui/markdown";
 import { api, data } from "~/api/client";
 import type { ReleaseView, UpdateJobView } from "~/api/generated/types";
 import { updateJobQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { common } from "~/i18n/common";
-import { BACKUP_DOCS, STEPS, jobResult, reasonText, stepLabel, type Tone } from "./update-words";
+import { BACKUP_DOCS, STEPS, stepLabel, type Tone } from "./update-words";
+import { UpdateOutcome } from "./update-outcome";
 import { t } from "~/i18n";
 
 export type Opened = { release: ReleaseView } | { job: string };
@@ -17,7 +18,7 @@ interface Shown {
   onOpenChange: (open: boolean) => void;
 }
 
-export function UpdateDialog({ opened, open, onOpenChange }: Shown & { opened: Opened }) {
+export function UpdateDialog({ opened, manual, open, onOpenChange }: Shown & { opened: Opened; manual: boolean }) {
   const [started, setStarted] = useState<string | null>("job" in opened ? opened.job : null);
   const queryClient = useQueryClient();
   const start = useApiMutation({
@@ -137,7 +138,7 @@ export function UpdateDialog({ opened, open, onOpenChange }: Shown & { opened: O
             })}
           </SettingsGroup>
         )}
-        {finished && j && <Outcome job={j} />}
+        {finished && j && (j.state !== "succeeded" || !!j.reason) && <UpdateOutcome job={j} manual={manual} />}
       </div>
     </Dialog>
   );
@@ -150,39 +151,4 @@ function stepState(job: UpdateJobView, step: string): { tone: Tone; label: strin
   if (index > at) return { tone: "neutral", label: t("instance.updates.stepWaiting", "Waiting") };
   if (job.state === "running") return { tone: "info", label: t("instance.updates.stepNow", "In progress") };
   return { tone: "danger", label: t("instance.updates.stepFailed", "Stopped") };
-}
-
-function Outcome({ job: j }: { job: UpdateJobView }): ReactNode {
-  const result = jobResult(j);
-  if (j.state === "succeeded" && !j.reason) return null;
-  return (
-    <Banner
-      tone={result.tone === "danger" ? "danger" : "warning"}
-      title={j.state === "succeeded" ? t("instance.updates.leftToDo", "One step is left") : result.label}
-    >
-      <span className="flex flex-col gap-8">
-        <span>{reasonText(j.reason) ?? t("instance.updates.whyUnknown", "The update didn't finish.")}</span>
-        {j.state === "succeeded" && (
-          <span>{t("instance.updates.composeByHand", "Download the compose.yaml of Kaeso {version} over the install's.", { version: j.to })}</span>
-        )}
-        {j.state === "rolled_back" && <span>{t("instance.updates.rolledBackHint", "Kaeso {version} runs again, unchanged.", { version: j.from })}</span>}
-        {j.state === "rollback_failed" && (
-          <span>{t("instance.updates.rollbackFailedHint", "The previous version didn't start again; follow the upgrade guide to recover.")}</span>
-        )}
-        {j.state === "needs_attention" && j.reason !== "migrated" && (
-          <span>{t("instance.updates.attentionHint", "Kaeso needs someone to look at its containers; the detail below says what happened.")}</span>
-        )}
-        {j.state === "needs_attention" && j.reason === "migrated" && (
-          <span>
-            {t(
-              "instance.updates.needsAttentionHint",
-              "The new gateway may have migrated the database, so Kaeso {version} wasn't started again; follow the upgrade guide.",
-              { version: j.from },
-            )}
-          </span>
-        )}
-        {j.detail && <Code>{j.detail}</Code>}
-      </span>
-    </Banner>
-  );
 }
