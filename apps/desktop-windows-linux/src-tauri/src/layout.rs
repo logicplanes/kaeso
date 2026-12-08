@@ -15,6 +15,19 @@ pub fn bring_front(shown: &Webview, others: &[Webview]) {
 // size would stay a menu bar taller than the room and lose its bottom edge.
 #[cfg(target_os = "linux")]
 pub fn room(window: &Window) -> tauri::Result<LogicalSize<f64>> {
+    let (sender, measured) = std::sync::mpsc::channel();
+    let measuring = window.clone();
+    // GTK may only be touched on the main thread, and an instance's page is created from a task.
+    window.run_on_main_thread(move || {
+        let _ = sender.send(measure(&measuring));
+    })?;
+    measured
+        .recv()
+        .map_err(|_| tauri::Error::FailedToReceiveMessage)?
+}
+
+#[cfg(target_os = "linux")]
+fn measure(window: &Window) -> tauri::Result<LogicalSize<f64>> {
     use gtk::prelude::{ContainerExt, ObjectExt, WidgetExt};
 
     let inner = window
