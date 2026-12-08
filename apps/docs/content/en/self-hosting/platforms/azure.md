@@ -57,7 +57,7 @@ SSH needs `sshSourceAddress`. Never print the key with `setupLink` or another ru
 
 ## Update
 
-Updates work as on any Compose install: new releases install by themselves in the update window ([upgrades](../upgrades.md)). The template only creates the server; deploying it again doesn't update Kaeso.
+Updates work as on any Compose install: new releases install by themselves in the update window, or from the console if you choose ([upgrades](../upgrades.md)). The template only creates the server; deploying it again doesn't update Kaeso.
 
 ## Limits
 
@@ -72,4 +72,4 @@ The template follows the Resource Manager references for virtual machines, the C
 
 - [Installation](../installation.md): What the installer sets up on the server, and how to change it.
 - [Backups and master keys](../backups.md): Back up the server and keep the master key outside Azure.
-- [Upgrades](../upgrades.md): See how Kaeso installs new releases by itself.
+- [Upgrades](../upgrades.md): Choose how Kaeso installs new releases.

@@ -137,6 +137,7 @@
   "shell.settings.agents": "Agents",
   "shell.settings.appearance": "Appearance",
   "shell.settings.connections": "Connections",
+  "shell.settings.desktop": "Desktop",
   "shell.settings.general": "General",
   "shell.settings.guardrails": "Guardrails",
   "shell.settings.limits": "Limits",

@@ -7,6 +7,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     let store: InstanceStore
     let appearance: AppearanceSettings
     let updates: UpdateChoice?
+    private let checkForUpdates: @MainActor () -> Void
     typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, ShellUpdates?, UserDefaults, URL?) -> InstancePage
 
     var onSwitchInstance: () -> Void = {}
@@ -73,12 +74,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         store: InstanceStore,
         appearance: AppearanceSettings,
         updates: UpdateChoice? = nil,
+        checkForUpdates: @escaping @MainActor () -> Void = {},
         defaults: UserDefaults = .standard,
         makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, updates: $3, defaults: $4, start: $5) }
     ) {
         self.store = store
         self.appearance = appearance
         self.updates = updates
+        self.checkForUpdates = checkForUpdates
         self.defaults = defaults
         memory = PageMemory(defaults: defaults)
         makeInstancePage = makePage
@@ -652,6 +655,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         updates?.automatic = automatic
     }
 
+    func pageChecksForUpdates(_ page: InstancePage) {
+        if updates != nil { checkForUpdates() }
+    }
+
     func pageRequestsSwitch(_ page: InstancePage) {
         if page === currentPage { onSwitchInstance() }
     }
@@ -767,7 +774,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         currentPage?.webView.go(to: entry)
     }
 
-    // The app keeps no settings window: the console's Appearance page holds the sidebar's look and the update choice.
+    // The app keeps no settings window: the console's Appearance page holds the sidebar's look, its Desktop page the updates.
     @objc func openSettings(_ sender: Any?) {
         currentPage?.show(path: "settings/account/appearance")
     }

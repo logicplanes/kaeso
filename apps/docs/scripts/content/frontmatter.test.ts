@@ -27,6 +27,12 @@ describe("parseFrontmatter", () => {
     expect(p.problems.join("\n")).toMatch(/`nav` is empty/);
   });
 
+  it("reads steps as true or false, and names any other value", () => {
+    expect(parseFrontmatter(page("title: Quick start\ndescription: Start here.\nsteps: true")).data.steps).toBe(true);
+    expect(parseFrontmatter(page("title: Quick start\ndescription: Start here.\nsteps: false")).data.steps).toBeUndefined();
+    expect(parseFrontmatter(page("title: Quick start\ndescription: Start here.\nsteps: yes")).problems).toEqual(['`steps` is `true` or `false`, not "yes"']);
+  });
+
   it("keeps descriptions to one short sentence", () => {
     expect(parseFrontmatter(page("title: A\ndescription: One sentence. And another.")).problems).toEqual([expect.stringMatching(/more than one sentence/)]);
     expect(parseFrontmatter(page(`title: A\ndescription: ${"word ".repeat(40)}`)).problems).toEqual([expect.stringMatching(/characters/)]);

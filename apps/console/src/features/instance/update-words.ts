@@ -3,6 +3,7 @@ import type { UpdateJobView } from "~/api/generated/types";
 import { t } from "~/i18n";
 
 export const UPDATER_DOCS = "https://docs.kaeso.app/self-hosting/upgrades#the-updater";
+export const BACKUP_DOCS = "https://docs.kaeso.app/self-hosting/backups";
 export const REPOSITORY = "https://github.com/logicplanes/kaeso";
 
 const STARS_SHOWN_FROM = 100;
@@ -12,7 +13,24 @@ export function starsText(stars: number | null | undefined): string | null {
   return formatNumber(stars, { notation: "compact", maximumFractionDigits: 1 });
 }
 
-type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+export const STEPS = ["verifying", "downloading", "switching", "migrating", "online"] as const;
+
+export type Tone = "success" | "warning" | "danger" | "info" | "neutral";
+
+export function stepLabel(step: string): string {
+  switch (step) {
+    case "downloading":
+      return t("instance.updates.stepDownloading", "Download the images");
+    case "verifying":
+      return t("instance.updates.stepVerifying", "Check the release's signatures");
+    case "switching":
+      return t("instance.updates.stepSwitching", "Switch to the new version");
+    case "migrating":
+      return t("instance.updates.stepMigrating", "Migrate the database");
+    default:
+      return t("instance.updates.stepOnline", "Back online");
+  }
+}
 
 export function reasonText(reason: string | null | undefined): string | null {
   switch (reason) {

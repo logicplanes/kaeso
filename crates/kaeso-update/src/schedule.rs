@@ -9,6 +9,28 @@ pub const DEFAULT_HOUR: u8 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum Mode {
+    Manual,
+    Automatic,
+}
+
+impl Mode {
+    pub const ALL: [Mode; 2] = [Mode::Manual, Mode::Automatic];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Mode::Manual => "manual",
+            Mode::Automatic => "automatic",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Mode> {
+        Mode::ALL.into_iter().find(|m| m.as_str() == s)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Frequency {
     Daily,
     Weekly,
@@ -156,6 +178,10 @@ mod tests {
         for f in Frequency::ALL {
             assert_eq!(Frequency::parse(f.as_str()), Some(f));
         }
+        for m in Mode::ALL {
+            assert_eq!(Mode::parse(m.as_str()), Some(m));
+        }
+        assert_eq!(Mode::parse("scheduled"), None);
         for d in Weekday::ALL {
             assert_eq!(Weekday::from_number(d.number()), Some(d));
         }

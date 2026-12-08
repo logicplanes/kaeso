@@ -16,7 +16,8 @@ Ihr Konto finden Sie unter **Konto** im Menü am Fuß der Seitenleiste. Es hat d
 | Mitgliedschaften | Ihre Organisationen und deren Projekte mit Ihren Rollen sowie das Verlassen einer Organisation |
 | Verbindungen | Ihre eigenen Konten bei MCP-Servern, bei denen sich jede Person anmeldet, und wann jedes zuletzt genutzt wurde ([MCP-Portal](../concepts/mcp-portal.md#verbindungen)) |
 | Benachrichtigungen | Welche E-Mails Sie erhalten, und wann |
-| Darstellung | Design und Sprache, und die Seitenleiste und die Updates der Kaeso-App für den Mac |
+| Darstellung | Design und Sprache, und die Seitenleiste der Kaeso-App für den Mac |
+| Desktop | Nur in den Kaeso-Apps: die Version der App, die Suche nach Updates und wie Updates installiert werden |
 
 ## E-Mail-Adresse ändern
 
@@ -81,7 +82,7 @@ Manche Aktionen verlangen eine Anmeldung innerhalb der letzten 15 Minuten. Ist I
 - In Ihrem Konto: die E-Mail-Adresse ändern, ein Passwort festlegen, wenn Sie keines haben, und das Konto löschen. Ebenso die Zwei-Faktor-Authentifizierung einrichten oder ausschalten, Wiederherstellungscodes neu erzeugen sowie **Verknüpfen** und **Trennen** unter **Single Sign-on**.
 - In einer Organisation: die Aktionen, deren Recht laut [Rechte](../concepts/rights.md) eine kürzliche Anmeldung erfordert, etwa Anbieter-Schlüssel hinzufügen, Plattform-Schlüssel erstellen oder Protokolle löschen.
 - Für Ihre Agenten: einem davon ein mit ⚠ gekennzeichnetes, sensibles Recht geben ([Agenten](../concepts/rights.md#sensible-rechte)).
-- Als Instanz-Admin: jemanden zum Instanz-Admin machen oder das zurücknehmen, einen Benutzer löschen, die Zwei-Faktor-Authentifizierung eines Benutzers zurücksetzen und einen Inhaber einer Organisation einsetzen. Ebenso eine Organisation zur Löschung vormerken, **Jetzt löschen**, die Releases, das Update-Fenster oder die Zeitzone ändern sowie die Kontoerstellung, die Organisationserstellung oder die erlaubten Domains ändern. **Single Sign-on für Instanz-Admins** verlangt eine Anmeldung mit Passwort oder Anmeldelink.
+- Als Instanz-Admin: jemanden zum Instanz-Admin machen oder das zurücknehmen, einen Benutzer löschen, die Zwei-Faktor-Authentifizierung eines Benutzers zurücksetzen und einen Inhaber einer Organisation einsetzen. Ebenso eine Organisation zur Löschung vormerken, **Jetzt löschen**, **Jetzt aktualisieren**, **Automatisch** für Updates wählen oder bei **Automatisch** die Releases, das Update-Fenster oder die Zeitzone ändern sowie die Kontoerstellung, die Organisationserstellung oder die erlaubten Domains ändern. **Single Sign-on für Instanz-Admins** verlangt eine Anmeldung mit Passwort oder Anmeldelink.
 
 Die Konsole fragt nach Ihrem Passwort oder sendet einen Anmeldelink oder einen Link, um ein Passwort festzulegen. Nur wenn Ihr Konto nichts davon hat, etwa weil die Organisation, die es verwaltet, Single Sign-on verlangt, bestätigt sie über Ihren Identitätsanbieter.
 
@@ -162,7 +163,7 @@ Unter **Darstellung**:
 
 Produktnamen und Modell-IDs bleiben in jeder Sprache, wie sie sind.
 
-In der Kaeso-App für den Mac wählt **Darstellung** auch das Aussehen der Seitenleiste der App ([Aussehen der Seitenleiste wählen](desktop-app.md#aussehen-der-seitenleiste-wählen)) und ob die App Updates selbst installiert oder zuerst fragt ([Updates der App wählen](desktop-app.md#updates-der-app-wählen)).
+In der Kaeso-App für den Mac wählt **Darstellung** auch das Aussehen der Seitenleiste der App ([Aussehen der Seitenleiste wählen](desktop-app.md#aussehen-der-seitenleiste-wählen)), und **Desktop** zeigt die Version der App, sucht nach Updates und wählt, ob die App sie selbst installiert oder zuerst fragt ([Updates der App wählen](desktop-app.md#updates-der-app-wählen)).
 
 ## Feedback senden
 

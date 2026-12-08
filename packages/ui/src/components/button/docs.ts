@@ -23,7 +23,8 @@ export const docs = {
       shortcut: "A shortcut hint: after the label (lg and xl, and in menus), or in the tooltip of an icon-only button.",
       size: "The height, from `xs` (24px) to `xl` (48px).",
       static: "Keeps the button still when pressed, for a control whose 0.97 press would distract; it still darkens.",
-      target: "Where the link opens, as on an `a` element.",
+      target:
+        'Where the link opens, as on an `a` element. An outside address opens in a new tab unless you set one. A button that opens a new tab says so to screen readers after its label, as `Link` does; an `aria-label` replaces that note, so put "(opens in a new tab)" into the label yourself.',
       tooltip: "Turns off an icon-only button's tooltip, for when a visible label sits next to it or the button has a tooltip of its own.",
       tooltipSide: "Where an icon-only button's tooltip appears.",
       trailingIcon: "An icon after the text.",

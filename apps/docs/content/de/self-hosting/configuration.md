@@ -389,7 +389,7 @@ Der Ordner, aus dem die Euro-Referenzkurse der EZB kommen, der der EZB oder ein 
 
 ### Updates
 
-`updates.channel` legt nur den Anfangswert einer neuen Installation fest. Danach ändern Instanz-Admins ihn unter **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Mit dem Updater und eingeschaltetem `updates.check` installieren sich neue Releases immer im Update-Fenster selbst; ist es aus, fragt das Gateway keinen Release-Server und installiert nichts von selbst. Das Gateway überspringt `updates.mode` und `KAESO_UPDATES_MODE`, die frühere Releases lasen, und schreibt eine Warnung ins Log, sie zu entfernen.
+`updates.channel` und `updates.mode` legen nur die Anfangswerte einer neuen Installation fest. Danach ändern Instanz-Admins sie unter **Instanz** › **Updates**, wo sie auch das Update-Fenster festlegen ([Upgrades](upgrades.md)). `updates.check` gilt bei jeder Prüfung. Ist es aus, fragt das Gateway keinen Release-Server und installiert nichts von selbst.
 
 #### `KAESO_UPDATES_CHECK`
 
@@ -402,6 +402,12 @@ Alle 5 Minuten nach neuen Kaeso-Releases suchen.
 `updates.channel` · Text · Standard `stable`
 
 Die angebotenen Releases: `stable` oder `prerelease`, um auch Vorabversionen zu erhalten.
+
+#### `KAESO_UPDATES_MODE`
+
+`updates.mode` · Text · Standard `automatic`
+
+Wie eine neue Installation Updates über den Updater erhält: `automatic`, im Update-Fenster, oder `manual`, wobei nichts installiert wird, bis ein Instanz-Admin auf **Jetzt aktualisieren** klickt.
 
 #### `KAESO_UPDATES_RELEASES_URL`
 

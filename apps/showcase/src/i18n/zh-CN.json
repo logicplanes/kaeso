@@ -773,7 +773,7 @@
   "What unset shows (temperature 1 and top P 1 unless given): the model's defaults.": "未设置时显示的内容（未提供时温度为 1、Top P 为 1）：模型的默认值。",
   "When set, the icon is announced with this name; otherwise it is decorative and hidden.": "设置后，图标以此名称朗读；否则为装饰性图标并被隐藏。",
   "Where it stands: waiting, running, done, stopped or failed.": "当前状态：等待、运行、完成、已停止或失败。",
-  "Where the link opens, as on an `a` element.": "链接打开的位置，与 `a` 元素相同。",
+  "Where the link opens, as on an `a` element. An outside address opens in a new tab unless you set one. A button that opens a new tab says so to screen readers after its label, as `Link` does; an `aria-label` replaces that note, so put \"(opens in a new tab)\" into the label yourself.": "链接打开的位置，与 `a` 元素相同。未设置时，外部地址在新标签页中打开。在新标签页中打开的按钮会在其文字之后告诉屏幕阅读器，与 `Link` 相同；`aria-label` 会取代这条提示，因此请自行把“（在新标签页中打开）”写进标签。",
   "Where the phone bar's wordmark links to (the app's home), as `Sidebar.Brand`'s `href`; without it the wordmark is not a link.": "手机顶栏中文字标志的链接目标（应用首页），同 `Sidebar.Brand` 的 `href`；不设置时文字标志不是链接。",
   "Where the reply stands: waiting, streaming, done, stopped, cut off by the model (incomplete) or failed.": "回复所处的状态：等待中、流式输出中、已完成、已停止、被模型截断（incomplete）或失败。",
   "Where the row lines up: the start (in the composer) or the end (above a sent prompt).": "这一行的对齐方式：靠开头（在输入框中）或靠末尾（在已发送的提示词上方）。",
@@ -1349,5 +1349,7 @@
   "The id of the row that narrows what follows; it draws filled and the other bars step back.": "用于收窄后续内容的那一行的 id；它的横条以实色绘制，其他横条退后。",
   "Where the axis ends, when it should run past the last span.": "坐标轴的终点，用于让它延伸到最后一个片段之后。",
   "Filters and orders the items by the query (default true); false shows them as given, for a search that ranks its own results.": "按查询筛选并排序条目（默认 true）；设为 false 则按传入的样子显示，适用于自行排序结果的搜索。",
+  "Several versions: \"Python · Node · curl\", shown as pill tabs in the title bar, the chosen one raised on the plate as in a segmented control. Labels stay on one line and the bar scrolls sideways when they don't fit; a tab's `title` names its file beside them.": "多个版本：“Python · Node · curl”，以胶囊标签显示在标题栏中，所选标签像分段控件一样凸起在底板上。标签保持在一行，放不下时标签栏可横向滚动；标签的 `title` 在旁边显示其文件名。",
+  "Long lines wrap instead of scrolling sideways: code in a narrow column (a model's response). They break at spaces, never inside a flag or a name unless it is wider than the line, and then after a separator such as / or _. `phone` wraps them only below 640px, with wrapped parts indented, and scrolls from there up.": "长行换行而不横向滚动：适用于窄栏中的代码（模型的回复）。它们在空格处换行，绝不在标志或名称内部换行，除非它比整行还宽，此时在 / 或 _ 等分隔符之后换行。`phone` 只在 640px 以下换行，续行缩进，更宽时可横向滚动。",
   "Folds the list under its title, for the top of a page on a phone or tablet; it starts closed and marks no heading unless `active` names one.": "把列表折叠到标题下，用于手机或平板上页面的开头；默认收起，除非 `active` 指定了标题，否则不标记任何标题。"
 }

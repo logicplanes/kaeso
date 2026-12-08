@@ -1,6 +1,6 @@
 import { forwardRef, useRef, useState, type ButtonHTMLAttributes, type FocusEvent, type MouseEvent, type ReactElement, type ReactNode, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
-import { useLinkComponent, isExternalHref } from "../../utils/link-provider.js";
+import { useLinkComponent, isExternalHref, NewTabNote } from "../../utils/link-provider.js";
 import { warnMissingName, warnStylingClassName } from "../../utils/dev.js";
 import { Icon, type IconData, type IconSize } from "../icon/icon.js";
 import { Spinner, useDelayedLoading } from "../loader/loader.js";
@@ -288,6 +288,8 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     );
   } else if (href && !disabled) {
     const external = isExternalHref(href);
+    // The label names the action; where it opens is said after it, as Link says it, so both read the same.
+    const newTab = target ? target === "_blank" : external;
     el = (
       <LinkComp
         ref={ref as Ref<HTMLAnchorElement>}
@@ -303,6 +305,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
         onBlur={handleBlur}
       >
         {content}
+        {newTab ? <NewTabNote /> : null}
       </LinkComp>
     );
   } else {

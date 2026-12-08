@@ -43,15 +43,17 @@ extension SPUUpdater: AutomaticUpdates {}
 @MainActor
 final class UpdateChoice: ObservableObject {
     @Published var automatic: Bool { didSet { defaults.set(automatic, forKey: Self.key) } }
+    let version: String
     private let defaults: UserDefaults
     private static let key = "updates.automatic"
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, version: String = "") {
         self.defaults = defaults
+        self.version = version
         automatic = defaults.object(forKey: Self.key) as? Bool ?? true
     }
 
-    var shellState: ShellUpdates { ShellUpdates(automatic: automatic) }
+    var shellState: ShellUpdates { ShellUpdates(automatic: automatic, version: version) }
 
     // Sparkle checks either way: asking first needs a check to ask about, and a stored "no" must not stop checks silently.
     func apply(to updater: AutomaticUpdates) {
@@ -82,7 +84,7 @@ final class Updates: NSObject, SPUUpdaterDelegate {
         self.quiet = quiet
         super.init()
         guard UpdateFeed(info: info) != nil else { return }
-        let choice = UpdateChoice(defaults: defaults)
+        let choice = UpdateChoice(defaults: defaults, version: info["CFBundleShortVersionString"] as? String ?? "")
         self.choice = choice
         let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
         self.controller = controller
@@ -107,6 +109,10 @@ final class Updates: NSObject, SPUUpdaterDelegate {
             self?.quiet.paused = !automatic
             if let updater, updater.automaticallyDownloadsUpdates != automatic { updater.automaticallyDownloadsUpdates = automatic }
         }
+    }
+
+    func checkForUpdates() {
+        controller?.checkForUpdates(nil)
     }
 
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {

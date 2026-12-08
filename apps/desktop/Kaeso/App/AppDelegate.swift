@@ -16,7 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var activations: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let main = MainWindowController(store: store, appearance: appearance, updates: updates.choice)
+        let main = MainWindowController(store: store, appearance: appearance, updates: updates.choice, checkForUpdates: { [updates] in updates.checkForUpdates() })
         self.main = main
         let instanceMenu = InstanceMenu(store: store, window: main)
         self.instanceMenu = instanceMenu

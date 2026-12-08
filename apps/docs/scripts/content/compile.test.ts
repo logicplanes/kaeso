@@ -3,13 +3,13 @@ import type { Block, Inline } from "../../src/markdown/ast.ts";
 import { tocOf } from "../../src/markdown/plain.ts";
 import { SECTION_TEXT, compile, fenceInfo, lex, safeExternal, type DiagramTarget, type Resolver, type Target } from "./compile.ts";
 
-function md(body: string, targets: Record<string, Target> = {}) {
+function md(body: string, targets: Record<string, Target> = {}, options: { steps?: boolean } = {}) {
   const lexed = lex(body);
   const resolver: Resolver = {
     anchors: new Set(lexed.headings.map((h) => h.id)),
     resolve: (href) => targets[href] ?? { kind: "problem", message: `links to ${href}, which doesn't exist` },
   };
-  return compile(lexed, resolver);
+  return compile(lexed, resolver, options);
 }
 const json = (x: unknown) => JSON.stringify(x);
 const texts = (bs: Block[]): string => json(bs);
@@ -376,7 +376,46 @@ describe("code groups", () => {
     const twice = md([fence("python", "Python", "a"), fence("python", "Python", "b")].join("\n\n"));
     expect(twice.problems).toEqual([':5: the code group has two tabs named "Python"; give each fence its own `tab=`']);
     const titled = md(['```ts tab="TypeScript" title="client.ts"\nx\n```', fence("python", "Python", "y")].join("\n\n"));
-    expect(titled.problems).toEqual([':1: the fence has both `tab="TypeScript"` and `title=`; a fence in a code group is named by its tab alone']);
+    expect(titled.problems).toEqual([]);
+    expect(titled.blocks[0]).toEqual({
+      t: "codegroup",
+      tabs: [
+        { label: "TypeScript", lang: "ts", code: "x", title: "client.ts" },
+        { label: "Python", lang: "python", code: "y" },
+      ],
+    });
+  });
+
+  it("folds a fence marked collapsed, and a code group when any of its fences is", () => {
+    expect(fenceInfo("json collapsed")).toEqual({ lang: "json", collapsed: true });
+    expect(fenceInfo('json title="reply.json" collapsed wrap')).toEqual({ lang: "json", title: "reply.json", wrap: true, collapsed: true });
+    const out = md(["```json collapsed\n{}\n```", '```bash tab="curl"\na\n```', '```python tab="Python" collapsed\nb\n```'].join("\n\n"));
+    expect(out.blocks[0]).toEqual({ t: "code", lang: "json", code: "{}", collapsed: true });
+    expect(out.blocks[1]).toMatchObject({ t: "codegroup", collapsed: true });
+  });
+
+  it("numbers the steps of a page of steps, leaving out what to have ready and the next steps", () => {
+    const body = [
+      "Send a first request.",
+      "## Before you begin\n\n- A key.",
+      "## Set the key\n\nPut it in the environment.",
+      "## Send the request\n\n```bash\ncurl https://kaeso.example.com\n```\n\n### Read the reply\n\nIt holds text.",
+      "## Next steps\n\n- [Keys](keys.md): Limit a key.",
+    ].join("\n\n");
+    const targets = { "keys.md": { kind: "page" as const, href: "/keys" } };
+    const steps = md(body, targets, { steps: true });
+    const headings = steps.blocks.flatMap((b) => (b.t === "heading" ? [[b.id, b.step]] : []));
+    expect(headings).toEqual([
+      ["before-you-begin", undefined],
+      ["set-the-key", 1],
+      ["send-the-request", 2],
+      ["read-the-reply", undefined],
+      ["next-steps", undefined],
+    ]);
+    expect(tocOf(steps.blocks).map((t) => t.label)).toEqual(["Before you begin", "1. Set the key", "2. Send the request", "Read the reply", "Next steps"]);
+    const first = md("## Add a key\n\nOpen **Providers**.\n\n## Assign it\n\nChoose a project.", {}, { steps: true });
+    expect(first.blocks.flatMap((b) => (b.t === "heading" ? [b.step] : []))).toEqual([1, 2]);
+    expect(md(body, targets).blocks.some((b) => b.t === "heading" && b.step !== undefined)).toBe(false);
   });
 
   it("reads a tab like a title, quoted or not", () => {

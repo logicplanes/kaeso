@@ -54,7 +54,7 @@ Each organization chooses whether its request logs keep the bodies of requests a
 
 ## Stay current and watch
 
-- **Updates.** Security fixes ship only in the latest release ([security policy](https://github.com/logicplanes/kaeso/security/policy)). The updater installs new releases in your update window ([the updater](upgrades.md#the-updater)).
+- **Updates.** Security fixes ship only in the latest release ([security policy](https://github.com/logicplanes/kaeso/security/policy)). The updater installs new releases in your update window, or when you press **Update now** ([the updater](upgrades.md#the-updater)).
 - **Audit log.** The instance's audit log records changes to users, organizations and the install's settings, with who made each one ([read the audit log](../console/instance-administration.md#read-the-audit-log)).
 - **Guessed keys.** The gateway blocks a client address after too many failed key lookups ([API key throttling](configuration.md#api-key-throttling)).
 - **Quantum computers.** [Post-quantum cryptography](post-quantum.md) explains what protects an install against them, and what depends on others.

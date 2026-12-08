@@ -292,7 +292,7 @@ pub struct SettingsUpdate {
     summary = "Changes who may create accounts and orgs and the allowed domains (with a\n\
     recent sign-in), org deletion, and the retention defaults and maximums.\n\
     Content is never kept longer than metadata.",
-    description = "Changing `timezone` also needs `instance.updates.apply` and a recent sign-in, since the update window follows it.",
+    description = "Changing `timezone` while updates are `automatic` also needs `instance.updates.apply` and a recent sign-in, since the update window follows it.",
     tag = "instance",
     request_body = SettingsUpdate,
     responses((status = 200, body = SettingsView))
@@ -375,15 +375,18 @@ pub async fn update(
     if let Some(zone) = &req.timezone {
         after.timezone = crate::platform::validate::validate_time_zone("timezone", zone)?;
     }
-    // The update window follows the time zone, and every update installs in it.
+    // The update window follows the time zone, so moving it moves when automatic updates install.
     if after.timezone != before.timezone {
-        ctx.require_instance_right(
-            &state,
-            kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
-        )
-        .await?;
-        ctx.require_recent_sign_in()?;
-        kaeso_store::pg::updates::reset_window(&mut *tx, ctx.now).await?;
+        let updates = kaeso_store::pg::updates::settings_for_update(&mut tx).await?;
+        if updates.mode == kaeso_update::schedule::Mode::Automatic.as_str() {
+            ctx.require_instance_right(
+                &state,
+                kaeso_core::rights::InstanceRight::InstanceUpdatesApply,
+            )
+            .await?;
+            ctx.require_recent_sign_in()?;
+            kaeso_store::pg::updates::reset_window(&mut *tx, ctx.now).await?;
+        }
     }
     if after.content_retention_days > after.metadata_retention_days {
         return Err(ApiError::invalid(
