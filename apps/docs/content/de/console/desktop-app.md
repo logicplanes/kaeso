@@ -120,11 +120,16 @@ In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser ni
 
 Mit ⌘, öffnen Sie die Seite. Die App speichert beides auf diesem Mac für jede Instanz. Das Fenster folgt dem **Design** der Konsole, und **System** folgt macOS.
 
-## So aktualisiert sich die App
+## Updates der App wählen
 
-Die App hält sich selbst aktuell, ohne zu fragen und ohne dass Sie etwas klicken. Sie sucht einmal am Tag nach einer neuen Version, lädt sie im Hintergrund und installiert sie, wenn Sie die App beenden.
+Die App sucht einmal am Tag nach einer neuen Version. **Kaeso** › **Nach Updates suchen …** sucht sofort und meldet, wenn es nichts Neueres gibt.
 
-Bleibt die App offen, installiert sie die neue Version, sobald sie 10 Minuten im Hintergrund war und einige Minuten niemand den Mac benutzt hat. Danach öffnet sie sich wieder mit derselben Instanz, Seite und demselben Fenster, und die App, die Sie zuletzt benutzt haben, bleibt vorne. Sie wartet, solange auf einer Seite ein Dialog offen ist oder Text steht, den Sie getippt haben, und solange ein Download läuft.
+In der App hat **Konto** › **Darstellung** den Abschnitt **App-Updates**, den Browser nicht zeigen, mit einem Schalter, **Updates automatisch installieren**:
+
+- **Ein**, anfangs: Die App lädt eine neue Version im Hintergrund und installiert sie, wenn Sie die App beenden. Bleibt die App offen, installiert sie die neue Version, sobald sie 10 Minuten im Hintergrund war und einige Minuten niemand den Mac benutzt hat. Danach öffnet sie sich wieder mit derselben Instanz, Seite und demselben Fenster, und die App, die Sie zuletzt benutzt haben, bleibt vorne. Sie wartet, solange auf einer Seite ein Dialog offen ist oder Text steht, den Sie getippt haben, und solange ein Download läuft.
+- **Aus**: Die App fragt zuerst. Ein Fenster zeigt die neue Version und was neu ist. **Installieren** lädt und installiert sie und öffnet die App wieder, **Später erinnern** fragt am nächsten Tag erneut, und **Diese Version überspringen** fragt erst bei einer späteren Version wieder, oder wenn Sie **Nach Updates suchen …** wählen. Kreuzen Sie in diesem Fenster **Updates in Zukunft automatisch laden und installieren** an, schaltet das den Schalter ein.
+
+Die App speichert die Wahl auf diesem Mac für jede Instanz. Ein Update, das sie geladen hat, bevor Sie den Schalter ausgeschaltet haben, installiert sie, wenn Sie die App beenden.
 
 Die App nimmt Updates nur aus den stabilen Releases von Kaeso auf GitHub an, und nur mit der Signatur von Kaeso. Eine Vorabversion installiert sie nie.
 

@@ -6,10 +6,19 @@ export interface DesktopAppearance {
   styles: readonly string[];
 }
 
+// The app's update choice has the same messages in every app: an app that installs its own updates sets
+// `kaesoShell.updates` to `{ automatic }` (an app that can't, such as one a package manager updates, leaves it out), tells
+// the page about a new choice with a `kaeso:shell` event `{ type: "updates", automatic }`, and takes the same message
+// from the instance's own page to set it.
+export interface DesktopUpdates {
+  automatic: boolean;
+}
+
 interface DesktopShell {
   platform: "macos" | "windows" | "linux";
   post: (message: Record<string, unknown>) => void;
   appearance?: DesktopAppearance;
+  updates?: DesktopUpdates;
 }
 
 const EVENT = "kaeso:shell";
@@ -64,4 +73,12 @@ function subscribe(change: () => void) {
 
 export function useDesktopAppearance(): DesktopAppearance | undefined {
   return useSyncExternalStore(subscribe, () => desktopShell()?.appearance);
+}
+
+export function chooseAutomaticUpdates(automatic: boolean) {
+  desktopShell()?.post({ type: "updates", automatic });
+}
+
+export function useDesktopUpdates(): DesktopUpdates | undefined {
+  return useSyncExternalStore(subscribe, () => desktopShell()?.updates);
 }

@@ -16,7 +16,7 @@ Your account is under **Account**, in the menu at the foot of the sidebar. It ha
 | Memberships | Your organizations and their projects, with your roles, and leaving an organization |
 | Connections | Your own accounts at MCP servers that each person signs in to, and when each was last used ([MCP portal](../concepts/mcp-portal.md#connections)) |
 | Notifications | Which emails you receive, and when |
-| Appearance | Theme and language, and the sidebar of the Kaeso app for Mac |
+| Appearance | Theme and language, and the sidebar and updates of the Kaeso app for Mac |
 
 ## Change your email address
 
@@ -162,7 +162,7 @@ Under **Appearance**:
 
 Product names and model ids stay as they are in every language.
 
-In the Kaeso app for Mac, **Appearance** also chooses how the app's sidebar looks ([choose how the sidebar looks](desktop-app.md#choose-how-the-sidebar-looks)).
+In the Kaeso app for Mac, **Appearance** also chooses how the app's sidebar looks ([choose how the sidebar looks](desktop-app.md#choose-how-the-sidebar-looks)) and whether the app installs updates by itself or asks first ([choose how the app updates](desktop-app.md#choose-how-the-app-updates)).
 
 ## Send feedback
 

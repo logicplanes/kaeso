@@ -16,13 +16,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var activations: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let main = MainWindowController(store: store, appearance: appearance)
+        let main = MainWindowController(store: store, appearance: appearance, updates: updates.choice)
         self.main = main
         let instanceMenu = InstanceMenu(store: store, window: main)
         self.instanceMenu = instanceMenu
         instanceMenu.current = { [weak self] in self?.currentInstance }
         instanceMenu.open = { [weak self] id in self?.open(id) }
-        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu)
+        NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu, updater: updates.controller)
         updates.quiet.isBusy = { [weak self] in await self?.main?.isBusy() ?? false }
         updates.quiet.prepare = { [weak self] in self?.prepareForRelaunch() }
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
