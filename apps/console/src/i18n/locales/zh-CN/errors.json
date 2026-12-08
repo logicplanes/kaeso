@@ -1199,5 +1199,11 @@
   "errors.feedback.perUser": "您在过去一小时内发送了较多反馈，请 {wait}后重试。",
   "errors.feedback.perInstance": "此实例今天发送了较多反馈，请 {wait}后重试。",
   "errors.deviceCodeUnknown": "没有与此验证码对应的待处理登录；请检查验证码或重新开始登录。",
-  "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。"
+  "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。",
+  "errors.modelTokenAudienceTaken": "项目中已经存在使用此受众的令牌条目。",
+  "errors.modelTokenInvalid": "身份提供商令牌或项目无效。",
+  "errors.modelTokenMember": "请通过 SSO 登录 Kaeso，并向项目管理员申请模型访问权限。",
+  "errors.modelTokenUnavailable": "Kaeso 暂时无法检查身份提供商令牌。请稍后重试。",
+  "errors.modelTokenStateless": "使用身份提供商令牌时，请将 `store` 设为 false 并发送完整输入。",
+  "errors.modelTokenSsoAudience": "请使用与 SSO 客户端 ID 不同的 API 受众。"
 }

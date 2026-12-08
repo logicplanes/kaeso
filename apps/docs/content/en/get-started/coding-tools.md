@@ -273,6 +273,30 @@ Set `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` and `OPENAI_API_KEY` ([Op
 
 For its document search through Kaeso, also set `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` and `RAG_OPENAI_API_KEY`; it doesn't take the chat connection's. Name an embeddings model of the project in `RAG_EMBEDDING_MODEL`.
 
+To attribute chats to each person, forward their OAuth access token from Open WebUI. Use the same OIDC issuer for both services and an API audience reserved for Kaeso.
+
+1. In Kaeso, open the project’s **API keys**, then **Identity provider tokens**. Choose **Add token entry**, enter a name and the exact API audience, and copy the project header value. Set any shared model restrictions or limits, then turn on **Accept tokens**.
+2. In [Open WebUI's connection settings](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/), select **OAuth** authentication and add the `x-kaeso-project` header. You can also configure it in the environment. Replace `<project-id>` and `<kaeso-api-scope>` with your values.
+
+```dotenv
+OPENAI_API_BASE_URL=https://kaeso.example.com/v1
+OPENAI_API_KEY=
+OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-kaeso-project":"<project-id>"}}}
+OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
+```
+
+3. Sign in to Kaeso through SSO once before opening a chat. Kaeso matches the token’s issuer and subject to the linked account. Each person needs **Call models** in the project. Removed members lose access even if a token is still valid.
+
+Open WebUI loads models with the person’s token. They see the models allowed by the project, member and entry. Title, tag and follow-up generation also count towards that person’s usage. Choose an inexpensive **Task Model** in Open WebUI if these tasks use a costly model.
+
+Request `offline_access` where your provider uses it to issue refresh tokens. Without a refresh token, users must sign in again after expiry. Open WebUI can refresh within five minutes of expiry, so a lifetime of 15 minutes avoids refreshing on every request. Open WebUI API-key calls need a stored OAuth session for that user and depend on the Open WebUI version.
+
+- Microsoft Entra ID issues access tokens for an exposed API scope. Request v2 access tokens on the API registration and use the exact tenant-specific issuer. Entra subjects can differ between app registrations. The access token must carry the same `sub` as Kaeso’s sign-in.
+- Okta, Auth0, Keycloak and Authentik need an API or resource with the entry’s audience. Configure them to issue the same subject for access and sign-in tokens.
+- Google’s opaque access tokens and organizations connected only through SAML do not support this setup.
+
+Use the token for model listing, Chat Completions, embeddings or stateless Responses with `store: false`. Use a Kaeso API key for the Platform API, MCP portal and stored model jobs.
+
 ## Next steps
 
 - [API keys](../console/api-keys.md): Limit a tool's key to the models it needs, or give it an expiry date.

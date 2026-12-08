@@ -216,7 +216,7 @@ Every change of roles and rights follows these rules:
 
 | Right | Name | What it allows | Notes |
 | --- | --- | --- | --- |
-| `api.request` | Call models with keys | Call the project's models with one's own API keys. |  |
+| `api.request` | Call models | Call the project's models through the Model API. |  |
 | `playground.use` | Use the Playground | Call the project's models from the console Playground. |  |
 
 ### Keys

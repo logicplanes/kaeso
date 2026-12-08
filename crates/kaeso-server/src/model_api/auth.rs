@@ -8,6 +8,7 @@ use kaeso_store::pg::keys::KeyAuth;
 
 use super::errors::error;
 use crate::auth::keys::{self, Blocked, KeyCaller, LookupError, Refusal};
+use crate::auth::model_tokens;
 use crate::state::AppState;
 
 pub fn presented(headers: &HeaderMap) -> Option<&str> {
@@ -51,6 +52,69 @@ pub async fn identify(
         return Err(missing_key().into());
     };
     identify_secret(state, secret, client).await
+}
+
+pub async fn identify_model(
+    state: &AppState,
+    headers: &HeaderMap,
+    client: Option<IpAddr>,
+) -> Result<(Arc<KeyAuth>, bool), Refused> {
+    let token = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(keys::bearer)
+        .filter(|value| {
+            !["x-api-key", "x-goog-api-key", "xi-api-key"]
+                .iter()
+                .any(|name| headers.contains_key(*name))
+                && !value.starts_with("sk-kso-")
+                && value.matches('.').count() == 2
+        });
+    let Some(token) = token else {
+        return identify(state, headers, client)
+            .await
+            .map(|key| (key, false));
+    };
+    let refusal = |reason| match reason {
+        model_tokens::Refused::Address(blocked) => Refused {
+            err: error(
+                ErrorKind::PermissionDenied,
+                403,
+                keys::not_allowed_from(blocked.address),
+            ),
+            blocked: Some(blocked),
+        },
+        model_tokens::Refused::Invalid => error(
+            ErrorKind::Authentication,
+            401,
+            "The identity provider token or project is invalid.",
+        )
+        .into(),
+        model_tokens::Refused::Member => error(
+            ErrorKind::Authentication,
+            401,
+            "Sign in to Kaeso through SSO and ask a project admin for model access.",
+        )
+        .into(),
+        model_tokens::Refused::Unavailable => error(
+            ErrorKind::Overloaded,
+            503,
+            "Kaeso cannot check identity provider tokens right now. Try again shortly.",
+        )
+        .into(),
+    };
+    if headers.get_all("authorization").iter().count() != 1 {
+        return Err(refusal(model_tokens::Refused::Invalid));
+    }
+    let mut projects = headers.get_all("x-kaeso-project").iter();
+    let project = projects.next().and_then(|v| v.to_str().ok());
+    let Some(project) = project.filter(|_| projects.next().is_none()) else {
+        return Err(refusal(model_tokens::Refused::Invalid));
+    };
+    model_tokens::authenticate(state, project, token, client)
+        .await
+        .map(|key| (Arc::new(key), true))
+        .map_err(refusal)
 }
 
 pub fn missing_key() -> KppError {

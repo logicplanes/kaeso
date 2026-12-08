@@ -1,0 +1,386 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.project_id, p.archived_at AS project_archived_at, u.id AS \"user_id?\", u.state AS \"user_state?\", k.service_account_id, NULL::timestamptz AS service_account_archived_at, k.inference, k.platform, k.tools, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, om.preset AS \"org_preset?\", om.rights_added AS org_rights_added, om.rights_removed AS org_rights_removed, om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", pm.preset AS \"project_preset?\", pm.role_id AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", pm.rights_added AS project_rights_added, pm.rights_removed AS project_rights_removed, o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id JOIN org_oidc c ON c.org_id = k.org_id JOIN sso_identities i ON i.org_id = k.org_id AND i.issuer = c.issuer AND i.subject = $3 JOIN users u ON u.id = i.user_id JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = u.id JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = u.id LEFT JOIN org_roles orr ON orr.id = om.role_id LEFT JOIN org_roles prr ON prr.id = pm.role_id WHERE k.id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($4) AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer AND NOT c.client_id = ANY($4) AND u.state = 'active' AND o.state = 'active' AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "secret_hash",
+        "type_info": "Bytea",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "secret_hash"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "org_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "org_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "org_state",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "project_archived_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "archived_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "user_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "user_state?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "state"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "service_account_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "service_account_id"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "service_account_archived_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 10,
+        "name": "inference",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "inference"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "platform",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "platform"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "tools",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "tools"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "disabled_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "disabled_at"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "archived_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "archived_at"
+          }
+        }
+      },
+      {
+        "ordinal": 16,
+        "name": "last_used_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "last_used_at"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
+        "name": "org_preset?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "preset"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "org_rights_added",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "rights_added"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "org_rights_removed",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "rights_removed"
+          }
+        }
+      },
+      {
+        "ordinal": 20,
+        "name": "org_role_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "role_id"
+          }
+        }
+      },
+      {
+        "ordinal": 21,
+        "name": "org_role_rights?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_roles",
+            "name": "rights"
+          }
+        }
+      },
+      {
+        "ordinal": 22,
+        "name": "org_role_project_rights?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_roles",
+            "name": "project_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 23,
+        "name": "project_preset?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "preset"
+          }
+        }
+      },
+      {
+        "ordinal": 24,
+        "name": "project_role_id?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "role_id"
+          }
+        }
+      },
+      {
+        "ordinal": 25,
+        "name": "project_role_rights?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_roles",
+            "name": "rights"
+          }
+        }
+      },
+      {
+        "ordinal": 26,
+        "name": "project_rights_added",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "rights_added"
+          }
+        }
+      },
+      {
+        "ordinal": 27,
+        "name": "project_rights_removed",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "rights_removed"
+          }
+        }
+      },
+      {
+        "ordinal": 28,
+        "name": "org_allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "organizations",
+            "name": "allowed_networks"
+          }
+        }
+      },
+      {
+        "ordinal": 29,
+        "name": "project_allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "projects",
+            "name": "allowed_networks"
+          }
+        }
+      },
+      {
+        "ordinal": 30,
+        "name": "allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "allowed_networks"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      true,
+      null,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a2506e6539f91386524be58f78b28f92c345ae187ced079e099039bc880de42f"
+}

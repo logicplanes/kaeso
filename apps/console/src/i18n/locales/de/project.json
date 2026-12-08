@@ -740,5 +740,8 @@
   "project.evals.state.completed": "Abgeschlossen",
   "project.evals.state.cancelled": "Abgebrochen",
   "project.evals.state.budgetExhausted": "Budget aufgebraucht",
-  "project.evals.state.failed": "Fehlgeschlagen"
+  "project.evals.state.failed": "Fehlgeschlagen",
+  "project.members.noTokenRequests": "Keine Tokenanfragen in den letzten 24 Stunden.",
+  "project.members.tokenRequests": "Letzte Anfragen per Identitätsanbieter",
+  "project.members.tokenRequestsFailed": "Die Tokenanfragen konnten nicht geladen werden"
 }

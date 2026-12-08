@@ -216,7 +216,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 
 | Recht | Name | Was es erlaubt | Hinweise |
 | --- | --- | --- | --- |
-| `api.request` | Modelle mit Schlüsseln aufrufen | Die Modelle des Projekts mit eigenen API-Schlüsseln aufrufen. |  |
+| `api.request` | Modelle aufrufen | Die Modelle des Projekts über die Modell-API aufrufen. |  |
 | `playground.use` | Playground nutzen | Die Modelle des Projekts im Playground der Konsole aufrufen. |  |
 
 ### Schlüssel

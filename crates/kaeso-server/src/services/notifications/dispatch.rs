@@ -107,6 +107,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::SecurityScimDelete
         | A::SecurityScimRotate
         | A::SecuritySsoGroupsUpdate
+        | A::ModelTokenArchive
+        | A::ModelTokenCreate
+        | A::ModelTokenUpdate
         | A::PlatformKeyCreate
         | A::PlatformKeyRotate
         | A::SharedLinkCreate => &[Kind::OrgSecurity],

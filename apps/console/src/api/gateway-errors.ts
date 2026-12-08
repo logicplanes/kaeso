@@ -21,6 +21,12 @@ const rule = (key: ErrorKey, text: (values: Values) => string, convert?: Readonl
   convert ? { key, text, convert } : { key, text };
 
 const messages = (): Rule[] => [
+  rule("errors.modelTokenSsoAudience", () => t("errors.modelTokenSsoAudience", "Use an API audience separate from the SSO client ID.")),
+  rule("errors.modelTokenAudienceTaken", () => t("errors.modelTokenAudienceTaken", "This audience already has a token entry in the project.")),
+  rule("errors.modelTokenInvalid", () => t("errors.modelTokenInvalid", "The identity provider token or project is invalid.")),
+  rule("errors.modelTokenMember", () => t("errors.modelTokenMember", "Sign in to Kaeso through SSO and ask a project admin for model access.")),
+  rule("errors.modelTokenUnavailable", () => t("errors.modelTokenUnavailable", "Kaeso cannot check identity provider tokens right now. Try again shortly.")),
+  rule("errors.modelTokenStateless", () => t("errors.modelTokenStateless", "With an identity provider token, set `store` to false and send the full input.")),
   rule("errors.keyDisabledByPerson", () =>
     t("errors.keyDisabledByPerson", "A person disabled this key, so only a person can enable it; use a console session."),
   ),

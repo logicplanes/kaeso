@@ -1,0 +1,394 @@
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::time::Duration;
+
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+use kaeso_core::id::ProjectId;
+use kaeso_core::rights::ProjectRight;
+use kaeso_store::pg::{keys::KeyAuth, model_tokens};
+use openidconnect::core::{
+    CoreJsonWebKey, CoreJsonWebKeySet, CoreJsonWebKeyType, CoreJwsSigningAlgorithm,
+};
+use openidconnect::{JsonWebKey, JsonWebKeyAlgorithm, JsonWebKeyUse, JwsSigningAlgorithm};
+use serde::Deserialize;
+use sha2::{Digest, Sha256};
+use time::OffsetDateTime;
+use tokio::sync::{Mutex, RwLock};
+use uuid::Uuid;
+
+use super::{keys, oidc};
+use crate::state::AppState;
+
+const CLOCK_SKEW: i64 = 30;
+const REFRESH_INTERVAL: time::Duration = time::Duration::minutes(1);
+const MAX_KEY_AGE: time::Duration = time::Duration::minutes(10);
+
+#[derive(Debug)]
+pub enum Refused {
+    Invalid,
+    Member,
+    Address(keys::Blocked),
+    Unavailable,
+}
+
+impl From<kaeso_store::StoreError> for Refused {
+    fn from(error: kaeso_store::StoreError) -> Self {
+        tracing::error!(%error, "identity provider token lookup failed");
+        Self::Unavailable
+    }
+}
+
+#[derive(Deserialize)]
+struct Header {
+    alg: CoreJwsSigningAlgorithm,
+    kid: String,
+    typ: Option<String>,
+    crit: Option<serde_json::Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Audience {
+    One(String),
+    Many(Vec<String>),
+}
+
+impl Audience {
+    fn as_slice(&self) -> &[String] {
+        match self {
+            Self::One(audience) => std::slice::from_ref(audience),
+            Self::Many(audiences) => audiences,
+        }
+    }
+}
+
+#[derive(Deserialize)]
+struct Claims {
+    iss: String,
+    sub: String,
+    aud: Audience,
+    exp: i64,
+    nbf: Option<i64>,
+    token_use: Option<String>,
+    typ: Option<String>,
+    nonce: Option<String>,
+    at_hash: Option<String>,
+    scope: Option<String>,
+    scp: Option<Audience>,
+}
+
+impl Claims {
+    fn within_lifetime(&self, now: OffsetDateTime) -> bool {
+        let now = now.unix_timestamp();
+        self.exp > now - CLOCK_SKEW
+            && self
+                .nbf
+                .is_none_or(|nbf| nbf <= now + CLOCK_SKEW && nbf < self.exp)
+    }
+
+    fn is_access_token(&self, typ: Option<&str>) -> bool {
+        // RFC 9068 uses at+jwt. Some providers mark access tokens in the claims instead.
+        typ.is_some_and(|typ| {
+            ["at+jwt", "application/at+jwt"]
+                .iter()
+                .any(|t| typ.eq_ignore_ascii_case(t))
+        }) || self.token_use.as_deref() == Some("access")
+            || self
+                .typ
+                .as_deref()
+                .is_some_and(|typ| typ.eq_ignore_ascii_case("bearer"))
+            || self
+                .scope
+                .as_deref()
+                .is_some_and(|scope| !scope.trim().is_empty())
+            || self.scp.as_ref().is_some_and(|scopes| {
+                scopes
+                    .as_slice()
+                    .iter()
+                    .any(|scope| !scope.trim().is_empty())
+            })
+    }
+}
+
+fn asymmetric(alg: &CoreJwsSigningAlgorithm) -> bool {
+    matches!(
+        alg.key_type(),
+        Some(
+            CoreJsonWebKeyType::RSA
+                | CoreJsonWebKeyType::EllipticCurve
+                | CoreJsonWebKeyType::OctetKeyPair
+        )
+    )
+}
+
+pub fn continuity_id(entry: Uuid, member: Uuid) -> Option<Uuid> {
+    let hash = Sha256::new()
+        .chain_update(b"kaeso identity provider token continuity")
+        .chain_update(entry.as_bytes())
+        .chain_update(member.as_bytes())
+        .finalize();
+    hash.as_slice()
+        .first_chunk::<16>()
+        .map(|bytes| uuid::Builder::from_custom_bytes(*bytes).into_uuid())
+}
+
+struct Token<'a> {
+    message: &'a [u8],
+    signature: Vec<u8>,
+    header: Header,
+    claims: Claims,
+}
+
+impl<'a> Token<'a> {
+    fn parse(value: &'a str, now: OffsetDateTime) -> Result<Self, Refused> {
+        if value.len() > 16_384 {
+            return Err(Refused::Invalid);
+        }
+        let (message, signature) = value.rsplit_once('.').ok_or(Refused::Invalid)?;
+        let (header, claims) = message.split_once('.').ok_or(Refused::Invalid)?;
+        let header: Header = from_segment(header)?;
+        let claims: Claims = from_segment(claims)?;
+        if !asymmetric(&header.alg)
+            || header.crit.is_some()
+            || header.kid.is_empty()
+            || header.typ.as_ref().is_some_and(|typ| {
+                !["JWT", "at+jwt", "application/at+jwt"]
+                    .iter()
+                    .any(|supported| typ.eq_ignore_ascii_case(supported))
+            })
+            || !claims.within_lifetime(now)
+            || !claims.is_access_token(header.typ.as_deref())
+            || claims.sub.is_empty()
+            || claims.aud.as_slice().is_empty()
+            || claims
+                .token_use
+                .as_deref()
+                .is_some_and(|usage| usage != "access")
+            || claims
+                .typ
+                .as_ref()
+                .is_some_and(|typ| typ.eq_ignore_ascii_case("id"))
+            || claims.nonce.is_some()
+            || claims.at_hash.is_some()
+        {
+            return Err(Refused::Invalid);
+        }
+        Ok(Self {
+            message: message.as_bytes(),
+            signature: URL_SAFE_NO_PAD
+                .decode(signature)
+                .map_err(|_| Refused::Invalid)?,
+            header,
+            claims,
+        })
+    }
+}
+
+fn from_segment<T: serde::de::DeserializeOwned>(segment: &str) -> Result<T, Refused> {
+    let bytes = URL_SAFE_NO_PAD
+        .decode(segment)
+        .map_err(|_| Refused::Invalid)?;
+    serde_json::from_slice(&bytes).map_err(|_| Refused::Invalid)
+}
+
+#[derive(Debug, Default)]
+struct CachedKeys {
+    keys: Option<(OffsetDateTime, Arc<CoreJsonWebKeySet>)>,
+    next_refresh: Option<OffsetDateTime>,
+    failed: bool,
+}
+
+impl CachedKeys {
+    fn current(&self, now: OffsetDateTime, kid: &str) -> Option<Arc<CoreJsonWebKeySet>> {
+        self.keys
+            .as_ref()
+            .filter(|(until, keys)| *until > now && keys.keys().iter().any(|key| has_id(key, kid)))
+            .map(|(_, keys)| keys.clone())
+    }
+}
+
+#[derive(Debug, Default)]
+struct IssuerCache {
+    cached: RwLock<CachedKeys>,
+    refresh: Mutex<()>,
+}
+
+#[derive(Debug)]
+pub struct Jwks {
+    issuers: moka::future::Cache<String, Arc<IssuerCache>>,
+}
+
+impl Default for Jwks {
+    fn default() -> Self {
+        Self {
+            issuers: moka::future::Cache::builder()
+                .max_capacity(256)
+                .time_to_idle(Duration::from_secs(900))
+                .build(),
+        }
+    }
+}
+
+impl Jwks {
+    async fn get(
+        &self,
+        state: &AppState,
+        issuer: &str,
+        kid: &str,
+    ) -> Result<Arc<CoreJsonWebKeySet>, Refused> {
+        let cache = self
+            .issuers
+            .get_with(issuer.to_owned(), async {
+                Arc::new(IssuerCache::default())
+            })
+            .await;
+        if let Some(keys) = cache.cached.read().await.current(state.clock.now(), kid) {
+            return Ok(keys);
+        }
+        let _refresh = cache.refresh.lock().await;
+        let now = state.clock.now();
+        {
+            let cached = cache.cached.read().await;
+            if let Some(keys) = cached.current(now, kid) {
+                return Ok(keys);
+            }
+            if cached.next_refresh.is_some_and(|after| after > now) {
+                return if cached.failed {
+                    Err(Refused::Unavailable)
+                } else {
+                    Err(Refused::Invalid)
+                };
+            }
+        }
+        {
+            let mut cached = cache.cached.write().await;
+            cached.next_refresh = Some(now + REFRESH_INTERVAL);
+            cached.failed = true;
+        }
+        // An unknown kid must never keep requests with known signing keys behind an IdP call.
+        let fetch = oidc::discover(issuer, state.config.auth.oidc_allow_private_networks).await;
+        let mut cached = cache.cached.write().await;
+        match fetch {
+            Ok(metadata) => {
+                let keys = Arc::new(metadata.jwks().clone());
+                cached.keys = Some((state.clock.now() + MAX_KEY_AGE, keys.clone()));
+                cached.failed = false;
+                Ok(keys)
+            }
+            Err(_) => {
+                tracing::warn!("could not refresh the identity provider's signing keys");
+                Err(Refused::Unavailable)
+            }
+        }
+    }
+}
+
+fn has_id(key: &CoreJsonWebKey, kid: &str) -> bool {
+    key.key_id().is_some_and(|id| id.as_str() == kid)
+}
+
+fn verify(keys: &CoreJsonWebKeySet, token: &Token<'_>) -> Result<(), Refused> {
+    use CoreJwsSigningAlgorithm::RsaSsaPkcs1V15Sha256;
+    let mut keys = keys.keys().iter().filter(|key| {
+        has_id(key, &token.header.kid)
+            && key.key_use().is_none_or(JsonWebKeyUse::allows_signature)
+            && match key.signing_alg() {
+                JsonWebKeyAlgorithm::Algorithm(alg) => alg == &token.header.alg,
+                // Entra publishes RSA keys without an alg. Only its standard RS256 is implied.
+                JsonWebKeyAlgorithm::Unspecified => {
+                    *key.key_type() == CoreJsonWebKeyType::RSA
+                        && token.header.alg == RsaSsaPkcs1V15Sha256
+                }
+                JsonWebKeyAlgorithm::Unsupported => false,
+            }
+    });
+    let key = keys.next().ok_or(Refused::Invalid)?;
+    if keys.next().is_some() {
+        return Err(Refused::Invalid);
+    }
+    key.verify_signature(&token.header.alg, token.message, &token.signature)
+        .map_err(|_| Refused::Invalid)
+}
+
+pub async fn authenticate(
+    state: &AppState,
+    project: &str,
+    bearer: &str,
+    client: Option<IpAddr>,
+) -> Result<KeyAuth, Refused> {
+    let project = project
+        .parse::<ProjectId>()
+        .map(|id| id.uuid())
+        .or_else(|_| uuid::Uuid::parse_str(project))
+        .map_err(|_| Refused::Invalid)?;
+    let token = Token::parse(bearer, state.clock.now())?;
+    let claims = &token.claims;
+    let id = model_tokens::candidate(&state.pg, project, &claims.iss, claims.aud.as_slice())
+        .await?
+        .ok_or(Refused::Invalid)?;
+    let jwks = state
+        .model_token_jwks
+        .get(state, &claims.iss, &token.header.kid)
+        .await?;
+    verify(&jwks, &token)?;
+    if !claims.within_lifetime(state.clock.now()) {
+        return Err(Refused::Invalid);
+    }
+    let key = model_tokens::member(
+        &state.pg,
+        id,
+        &claims.iss,
+        &claims.sub,
+        claims.aud.as_slice(),
+    )
+    .await?
+    .ok_or(Refused::Member)?;
+    if !keys::project_rights(&key).contains(ProjectRight::ApiRequest) {
+        return Err(Refused::Member);
+    }
+    keys::check_project_address(&key, client).map_err(|refused| match refused {
+        keys::Refusal::Address(blocked) => Refused::Address(blocked),
+        _ => Refused::Invalid,
+    })?;
+    keys::touch(state, key.id, key.last_used_at, state.clock.now(), false).await;
+    Ok(key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use CoreJwsSigningAlgorithm::*;
+
+    #[test]
+    fn only_asymmetric_algorithms_can_verify_model_tokens() {
+        for alg in [
+            HmacSha256,
+            HmacSha384,
+            HmacSha512,
+            CoreJwsSigningAlgorithm::None,
+        ] {
+            assert!(!asymmetric(&alg));
+        }
+        for alg in [
+            RsaSsaPkcs1V15Sha256,
+            RsaSsaPssSha256,
+            EcdsaP256Sha256,
+            EdDsa,
+        ] {
+            assert!(asymmetric(&alg));
+        }
+    }
+
+    #[test]
+    fn a_shared_entry_has_distinct_continuity_for_each_member() {
+        let entry = Uuid::now_v7();
+        let first = Uuid::now_v7();
+        let second = Uuid::now_v7();
+        let scope = continuity_id(entry, first).unwrap();
+        assert_eq!(continuity_id(entry, first), Some(scope));
+        assert_ne!(continuity_id(entry, second), Some(scope));
+        assert_ne!(continuity_id(Uuid::now_v7(), first), Some(scope));
+        assert_ne!(scope, entry);
+    }
+}

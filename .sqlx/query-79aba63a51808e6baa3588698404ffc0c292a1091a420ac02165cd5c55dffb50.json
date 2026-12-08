@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT k.id FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id WHERE k.project_id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer AND NOT c.client_id = ANY($3) LIMIT 2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "TextArray"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "79aba63a51808e6baa3588698404ffc0c292a1091a420ac02165cd5c55dffb50"
+}

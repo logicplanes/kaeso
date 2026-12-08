@@ -15,6 +15,7 @@ export interface LogFilters {
   /** `from` and `to` are days in UTC, as Analytics counts them, not in the install's time zone. */
   utc?: boolean;
   key?: string;
+  identity_provider_tokens?: boolean;
   member?: string;
   model?: string;
   provider?: string;
@@ -118,6 +119,7 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     from,
     ...(to ? { to } : {}),
     ...(f.key ? { key: f.key } : {}),
+    ...(f.identity_provider_tokens ? { identity_provider_tokens: true } : {}),
     ...(f.member?.startsWith("user:") ? { user: f.member.slice(5) } : {}),
     ...(f.member?.startsWith("sa:") ? { service_account: f.member.slice(3) } : {}),
     ...(f.model ? { model: f.model } : {}),

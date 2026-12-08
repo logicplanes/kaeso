@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE api_keys SET name = $3, oidc_audience = $4, disabled_at = CASE WHEN NOT $5 THEN COALESCE(disabled_at, now()) END, disabled_reason = CASE WHEN NOT $5 THEN 'manual' END, archived_at = CASE WHEN $6 THEN now() END, updated_at = now() WHERE project_id = $1 AND id = $2 AND oidc_audience IS NOT NULL AND archived_at IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "Bool"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1da284e7366656ca66048c9e9a91235b5657d075a7c10fff6ef9f1b84010494d"
+}

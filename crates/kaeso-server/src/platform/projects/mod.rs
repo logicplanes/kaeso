@@ -10,6 +10,7 @@ pub mod limits;
 pub mod lines;
 pub mod members;
 pub mod model_check;
+pub mod model_tokens;
 pub mod models;
 pub mod playground;
 pub mod playground_media;
@@ -107,6 +108,9 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::disable)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::enable)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::archive)))
+        .routes(s.route(Access::Project(R::KeysAllView), routes!(model_tokens::list)))
+        .routes(s.route(Access::ProjectSession(R::KeysAllManage), routes!(model_tokens::create)))
+        .routes(s.route(Access::ProjectSession(R::KeysAllManage), routes!(model_tokens::update, model_tokens::archive)))
         .routes(s.route(Access::Project(R::KeysOwnCreate), routes!(keys::rotate)))
         .routes(s.route(Access::Project(R::ServiceAccountsKeysCreate), routes!(keys::rotate_for_service_account)))
         .routes(s.route(Access::Project(R::ModelsView), routes!(models::search)))

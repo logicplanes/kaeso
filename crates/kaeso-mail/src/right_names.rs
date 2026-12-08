@@ -39,12 +39,7 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "Konto ansehen",
         "查看账户",
     ),
-    (
-        "api.request",
-        "Call models with keys",
-        "Modelle mit Schlüsseln aufrufen",
-        "使用密钥调用模型",
-    ),
+    ("api.request", "Call models", "Modelle aufrufen", "调用模型"),
     (
         "audit_log.export",
         "Export audit log",

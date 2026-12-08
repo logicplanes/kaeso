@@ -243,6 +243,8 @@ xi-api-key: sk-kso-…
 
 仅具有平台访问权限的密钥和组织平台密钥（`sk-kso-org-…`），Kaeso 以 403 拒绝：它们从不调用模型。如何创建和限制密钥，见 [API 密钥](../console/api-keys.md)。
 
+项目也可以接受其组织 OIDC 提供商签发的访问令牌。在 `Authorization: Bearer <token>` 中发送令牌，并在 `x-kaeso-project` 中发送项目 ID。令牌适用于模型列表、Chat Completions、嵌入和设置了 `store: false` 的 Responses。按照 [Open WebUI 设置](../get-started/coding-tools.md#open-webui)配置受众和成员访问权限。
+
 ## 模型名称
 
 请求可以用三种形式指定模型。Kaeso 按以下顺序在项目目录中查找：

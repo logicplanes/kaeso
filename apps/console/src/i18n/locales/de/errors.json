@@ -1199,5 +1199,11 @@
   "errors.feedback.perUser": "Sie haben in der letzten Stunde viel Feedback gesendet; in {wait} erneut versuchen.",
   "errors.feedback.perInstance": "Diese Installation hat heute viel Feedback gesendet; in {wait} erneut versuchen.",
   "errors.deviceCodeUnknown": "Zu diesem Code wartet keine Anmeldung; prüfen Sie ihn oder starten Sie die Anmeldung neu.",
-  "errors.deviceCodesThrottled": "Zu viele Codes versucht; versuchen Sie es in {wait} erneut."
+  "errors.deviceCodesThrottled": "Zu viele Codes versucht; versuchen Sie es in {wait} erneut.",
+  "errors.modelTokenAudienceTaken": "Für diese Zielgruppe gibt es im Projekt bereits einen Tokeneintrag.",
+  "errors.modelTokenInvalid": "Das Identitätsanbieter-Token oder das Projekt ist ungültig.",
+  "errors.modelTokenMember": "Melden Sie sich per SSO bei Kaeso an und bitten Sie einen Projektadmin um Modellzugriff.",
+  "errors.modelTokenUnavailable": "Kaeso kann Identitätsanbieter-Token gerade nicht prüfen. Versuchen Sie es gleich erneut.",
+  "errors.modelTokenStateless": "Setzen Sie mit einem Identitätsanbieter-Token `store` auf false und senden Sie die vollständige Eingabe.",
+  "errors.modelTokenSsoAudience": "Verwenden Sie eine API-Zielgruppe, die sich von der SSO-Client-ID unterscheidet."
 }

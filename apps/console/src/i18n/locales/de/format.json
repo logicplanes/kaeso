@@ -358,5 +358,8 @@
   "format.targetKind.eval": "Eval",
   "format.audit.action.instanceUsageReport": "Nutzungsbericht zugestimmt oder abgelehnt",
   "format.audit.action.instanceFeedback": "Feedback senden ein- oder ausgeschaltet",
-  "format.audit.action.instanceFeedbackSent": "Feedback an Kaesos Entwickler gesendet"
+  "format.audit.action.instanceFeedbackSent": "Feedback an Kaesos Entwickler gesendet",
+  "format.audit.action.modelTokenArchive": "Tokeneintrag archiviert",
+  "format.audit.action.modelTokenCreate": "Tokeneintrag hinzugefügt",
+  "format.audit.action.modelTokenUpdate": "Tokeneintrag geändert"
 }

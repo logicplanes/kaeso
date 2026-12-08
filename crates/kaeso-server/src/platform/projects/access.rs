@@ -308,7 +308,7 @@ pub(crate) fn check_key_list(list: &BTreeSet<Uuid>, allowed: &BTreeSet<Uuid>) ->
 
 async fn key_row(state: &AppState, project: Uuid, raw: &str) -> ApiResult<keys::KeyRow> {
     let id: ApiKeyId = raw.parse().map_err(|_| ApiError::not_found("key"))?;
-    keys::get(&state.pg, project, id.uuid())
+    keys::get_subject(&state.pg, project, id.uuid(), true)
         .await?
         .ok_or_else(|| ApiError::not_found("key"))
 }
@@ -362,6 +362,9 @@ pub async fn key_set(
         return Err(ApiError::Conflict(
             "The key is archived and cannot change.".into(),
         ));
+    }
+    if key.user_id.is_none() && key.service_account_id.is_none() {
+        super::model_tokens::may_change_policy(&ctx)?;
     }
     let list = req.list()?;
     let allowed = member_allowed(&state, project, &key).await?;

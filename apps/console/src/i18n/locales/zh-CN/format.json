@@ -358,5 +358,8 @@
   "format.targetKind.eval": "评估",
   "format.audit.action.instanceUsageReport": "已同意或拒绝使用报告",
   "format.audit.action.instanceFeedback": "已开启或关闭发送反馈",
-  "format.audit.action.instanceFeedbackSent": "已向 Kaeso 的开发者发送反馈"
+  "format.audit.action.instanceFeedbackSent": "已向 Kaeso 的开发者发送反馈",
+  "format.audit.action.modelTokenArchive": "令牌条目已归档",
+  "format.audit.action.modelTokenCreate": "已添加令牌条目",
+  "format.audit.action.modelTokenUpdate": "令牌条目已更改"
 }
