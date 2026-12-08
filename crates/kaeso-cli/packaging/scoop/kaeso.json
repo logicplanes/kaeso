@@ -1,0 +1,37 @@
+{
+  "version": "{{version}}",
+  "description": "One command for every Kaeso instance you use",
+  "homepage": "https://kaeso.app",
+  "license": "MIT",
+  "architecture": {
+    "64bit": {
+      "url": "{{url x86_64-pc-windows-msvc}}",
+      "hash": "{{sha256 x86_64-pc-windows-msvc}}",
+      "extract_dir": "kaeso-{{version}}-x86_64-pc-windows-msvc"
+    },
+    "arm64": {
+      "url": "{{url aarch64-pc-windows-msvc}}",
+      "hash": "{{sha256 aarch64-pc-windows-msvc}}",
+      "extract_dir": "kaeso-{{version}}-aarch64-pc-windows-msvc"
+    }
+  },
+  "bin": "kaeso.exe",
+  "checkver": {
+    "github": "https://github.com/logicplanes/kaeso"
+  },
+  "autoupdate": {
+    "architecture": {
+      "64bit": {
+        "url": "https://github.com/logicplanes/kaeso/releases/download/v$version/kaeso-$version-x86_64-pc-windows-msvc.zip",
+        "extract_dir": "kaeso-$version-x86_64-pc-windows-msvc"
+      },
+      "arm64": {
+        "url": "https://github.com/logicplanes/kaeso/releases/download/v$version/kaeso-$version-aarch64-pc-windows-msvc.zip",
+        "extract_dir": "kaeso-$version-aarch64-pc-windows-msvc"
+      }
+    },
+    "hash": {
+      "url": "$baseurl/kaeso-checksums.txt"
+    }
+  }
+}

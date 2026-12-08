@@ -28,7 +28,7 @@ Prints the result as JSON on standard output and never asks a question ([JSON ou
 
 Flag
 
-Prints the command's help. `kaeso --version` prints the version.
+Prints the command's help. `kaeso --version` prints the version alone; [`kaeso version`](#kaeso-version) adds what it was built from.
 
 ## Instances
 
@@ -403,13 +403,31 @@ Alias: `rm` · option: `--yes`, `-y`
 
 Deletes an install with all of its data and takes it off your list. On a terminal, the command asks you to type the install's name; `--yes` skips the question. Without a terminal, or with `--json`, it deletes only with `--yes`.
 
-## Shell
+## The command itself
+
+#### `kaeso version`
+
+Shows the version, the commit and its date, the system the command was built for, the compiler, where the command lies, and how it is updated. With `--json` the fields are `version`, `commit`, `commit_date`, `target`, `rustc`, `path`, `installed_by` and `upgrade_command`.
+
+#### `kaeso upgrade`
+
+Options: `--check`, `--to`, `--force`
+
+Installs the newest release of `kaeso` over the command you run, after it checked the download ([update the command](install.md#update-the-command)). `--check` only says whether a newer release exists. `--to` names the release to install, also an older one, and `--force` installs the release again when it is the one in use.
+
+When a package installed the command, `kaeso upgrade` fails with exit code 1 and names the package's own update. It never changes an instance.
+
+#### `kaeso man`
+
+Option: `--dir`
+
+Prints the manual page of `kaeso`. `--dir` writes one page per command into that folder instead, such as `kaeso-upgrade.1`.
 
 #### `kaeso completions <shell>`
 
 Shells: `bash`, `elvish`, `fish`, `powershell`, `zsh`
 
-Prints the completion script for the shell.
+Prints the completion script for the shell ([set it up](install.md#read-the-manual-and-complete-commands)).
 
 ## Environment variables
 
@@ -436,6 +454,12 @@ Where sign-ins are kept ([where sign-ins are kept](instance-list.md#where-sign-i
 Path
 
 The folder that holds the instance list, instead of [your system's folder](instance-list.md#where-the-list-is).
+
+#### `KAESO_DOWNLOAD_URL`
+
+URL · default: `https://github.com/logicplanes/kaeso/releases`
+
+A copy of Kaeso's releases that `kaeso upgrade` and the installers download from. It must use HTTPS.
 
 #### `KAESO_LANG`
 

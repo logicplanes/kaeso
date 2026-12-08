@@ -132,7 +132,7 @@ Ein Release veröffentlicht:
 
 | Wo | Was |
 | --- | --- |
-| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien , der [App für den Mac](#die-app-für-den-mac) und der [App für Windows und Linux](#die-app-für-windows-und-linux) |
+| GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien , der [App für den Mac](#die-app-für-den-mac), der [App für Windows und Linux](#die-app-für-windows-und-linux) und dem [Befehl `kaeso`](#der-befehl-kaeso) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` und `kaeso-updater` für `linux/amd64` und `linux/arm64`, mit Build-Provenienz und einer Software-Stückliste (SBOM), und das Helm-Chart als `charts/kaeso` mit Build-Provenienz ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` und `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens` |
@@ -284,6 +284,38 @@ gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
 ```
 
 `pnpm --filter kaeso-desktop app build` baut dieselben Pakete auf Ihrem Computer, ohne den Update-Schlüssel, sodass sie sich nie selbst aktualisieren.
+
+## Der Befehl kaeso
+
+Die **CLI**-Jobs des Release-Workflows bauen den [Befehl `kaeso`](../cli/install.md) aus dem Tag für acht Ziele, jedes auf einem Runner mit dessen System und Prozessor: macOS und Windows für `aarch64` und `x86_64`, und Linux für beide mit glibc auf Ubuntu 22.04 und als statischen musl-Build. Jeder Job packt `kaeso-X.Y.Z-<Ziel>.tar.gz`, für Windows `.zip`, mit dem Befehl, seinen Vervollständigungen, seinen Handbuchseiten und der Lizenz (`scripts/cli-release.mjs`). Aus den statischen Builds entstehen außerdem `kaeso-cli-X.Y.Z-linux-<Architektur>.deb` und `.rpm`.
+
+Bevor ein Job sein Archiv hochlädt, installiert er es mit dem Installationsprogramm und aktualisiert es mit `kaeso upgrade`, beides aus einer Kopie des Release auf dem Runner. CI führt dieselben Jobs für jeden Pull Request aus, der den Befehl ändert; ein Release ist also nie der erste Build eines Ziels.
+
+**kaeso downloads** schreibt danach `kaeso-checksums.txt`, die SHA-256 jedes Archivs und Pakets, und fügt die Installationsprogramme als `install-cli.sh` und `install-cli.ps1` hinzu. **Attest the CLI** hält die Build-Herkunft von allen fest. **GitHub release** signiert `kaeso-checksums.txt` wie `release.json` ([Releases signieren](#releases-signieren)) und legt alles auf das Release. Die Installationsprogramme und `kaeso upgrade` lesen `kaeso-checksums.txt` aus dem neuesten Release, was eine Vorabversion nie ist.
+
+### Die Paketmanifeste veröffentlichen
+
+Ein Release enthält `kaeso-cli-X.Y.Z-package-manifests.tar.gz`: eine Homebrew-Formel, ein Scoop-Manifest und die winget-Manifeste von `Logicplanes.KaesoCLI`, aus den Vorlagen in `crates/kaeso-cli/packaging` mit den Adressen und Prüfsummen des Release gefüllt. Der Workflow veröffentlicht keines davon. Um ein Release über einen Paketmanager anzubieten, laden Sie das Archiv herunter und legen Sie seine Dateien dorthin, wo dieser Manager sie liest:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-cli-*-package-manifests.tar.gz'
+tar -xzf kaeso-cli-0.2.0-package-manifests.tar.gz
+```
+
+- `homebrew/kaeso.rb` gehört in den Ordner `Formula` eines Taps.
+- `scoop/kaeso.json` gehört in den Ordner `bucket` eines Buckets.
+- Die Dateien in `winget` gehören nach `manifests/l/Logicplanes/KaesoCLI/0.2.0` eines Pull Requests an `microsoft/winget-pkgs`.
+
+`kaeso upgrade` rührt einen Befehl nicht an, den einer von ihnen installiert hat, und nennt die Aktualisierung des Managers.
+
+### Den Befehl eines Release prüfen
+
+Laden Sie ein Archiv herunter und prüfen Sie, dass dieser Workflow es gebaut hat:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz'
+gh attestation verify kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo logicplanes/kaeso
+```
 
 ## Vorabversion erstellen
 

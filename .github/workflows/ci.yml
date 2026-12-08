@@ -45,6 +45,7 @@ jobs:
       showcase: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.showcase == 'true' || steps.filter.outputs.workflows == 'true' }}
       desktop: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop == 'true' || steps.filter.outputs.workflows == 'true' }}
       desktop-windows-linux: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.desktop-windows-linux == 'true' || steps.filter.outputs.workflows == 'true' }}
+      cli: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.cli == 'true' || steps.filter.outputs.workflows == 'true' }}
       deploy: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.deploy == 'true' || steps.filter.outputs.workflows == 'true' }}
       repository: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.repository == 'true' || steps.filter.outputs.workflows == 'true' }}
       workflows: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.workflows == 'true' }}
@@ -160,6 +161,19 @@ jobs:
               - clippy.toml
               - LICENSE
               - scripts/desktop-update.mjs
+            # What the kaeso command's downloads are built from; the crates are the ones kaeso-cli depends on.
+            cli:
+              - Cargo.toml
+              - Cargo.lock
+              - rust-toolchain.toml
+              - .cargo/**
+              - .node-version
+              - LICENSE
+              - crates/kaeso-cli/**
+              - crates/kaeso-update/**
+              - crates/kaeso-crypto/**
+              - scripts/cli-release.mjs
+              - scripts/version.mjs
             # The platform templates are read by the install test, the version check and prettier.
             deploy:
               - deploy/**
@@ -371,6 +385,15 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - run: cargo test -p kaeso-cli -p kaeso-instances
+
+  # Every archive the Release workflow publishes, built, installed and upgraded the same way.
+  cli-downloads:
+    name: CLI downloads
+    needs: changes
+    if: needs.changes.outputs.cli == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/cli.yml
 
   msrv:
     name: Minimum Rust version (${{ matrix.crate }})
@@ -1462,6 +1485,7 @@ jobs:
       - rust-lint
       - test-kpp
       - test-cli
+      - cli-downloads
       - msrv
       - published-crates
       - fuzz-runs

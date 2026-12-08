@@ -1,0 +1,21 @@
+PackageIdentifier: Logicplanes.KaesoCLI
+PackageVersion: {{version}}
+PackageLocale: en-US
+Publisher: Logicplanes
+PublisherUrl: https://kaeso.app
+PublisherSupportUrl: https://github.com/logicplanes/kaeso/issues
+PackageName: Kaeso CLI
+PackageUrl: https://docs.kaeso.app/cli
+License: MIT
+LicenseUrl: https://github.com/logicplanes/kaeso/blob/v{{version}}/LICENSE
+ShortDescription: One command for every Kaeso instance you use
+Description: kaeso manages every Kaeso instance you use from one command, as a person or an agent. It keeps a list of instances, signs in to each through the browser or a device code, and works with their organizations and projects.
+Moniker: kaeso
+Tags:
+  - ai
+  - cli
+  - gateway
+  - kaeso
+ReleaseNotesUrl: https://github.com/logicplanes/kaeso/releases/tag/v{{version}}
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

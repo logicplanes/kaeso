@@ -15,19 +15,20 @@ kaeso project list
 ## 开始之前
 
 - 一个 Kaeso 实例的地址，例如 `kaeso.example.com`，以及该实例上的账户。
-- [rustup](https://rustup.rs)，用于从 Kaeso 的代码仓库构建该命令。
 
 ## 安装命令
 
-获取此版本的代码，并将 `kaeso` 安装到 Cargo 的 `bin` 文件夹：
+运行适用于您系统的安装程序。它会下载最新版本、校验并安装 `kaeso`：
 
-```bash
-git clone --depth 1 --branch v{{version}} \
-  https://github.com/logicplanes/kaeso.git
-cargo install --locked --path kaeso/crates/kaeso-cli
+```bash tab="macOS 和 Linux"
+curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
 ```
 
-之后 `kaeso --version` 会输出 `kaeso {{version}}`。
+```powershell tab="Windows"
+irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+```
+
+之后 `kaeso --version` 会输出 `kaeso {{version}}`。[安装和更新 CLI](install.md)列出了所有下载文件、Linux 软件包以及 `kaeso upgrade`。
 
 ## 登录实例
 
@@ -94,17 +95,9 @@ kaeso project list --json
 
 在 CI 中，通过 `KAESO_TOKEN` 提供访问令牌，通过 `KAESO_INSTANCE` 指定实例。这样命令既不使用凭据存储，也不使用浏览器。
 
-## 在 shell 中补全命令
-
-`kaeso completions` 输出 `bash`、`zsh`、`fish`、`powershell` 或 `elvish` 的补全脚本。对于 zsh，请把它写入 `fpath` 中的某个文件夹，这里是 `~/.zshrc` 在调用 `compinit` 之前用 `fpath=(~/.zfunc $fpath)` 添加的文件夹：
-
-```bash
-mkdir -p ~/.zfunc
-kaeso completions zsh > ~/.zfunc/_kaeso
-```
-
 ## 后续步骤
 
+- [安装和更新 CLI](install.md)：下载适用于您系统的命令、更新它，并设置补全和手册。
 - [在本机运行 Kaeso](local.md)：用 `kaeso up` 和 Docker 安装并启动自己的 Kaeso。
 - [命令](reference.md)：查阅每个命令、选项、环境变量和退出码。
 - [实例列表和登录信息](instance-list.md)：了解列表和登录信息保存在哪里，以及列表的文件格式。
