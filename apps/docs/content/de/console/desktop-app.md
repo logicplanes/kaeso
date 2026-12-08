@@ -124,7 +124,7 @@ Mit ⌘, öffnen Sie die Seite. Die App speichert beides auf diesem Mac für jed
 
 Die App sucht einmal am Tag nach einer neuen Version. **Kaeso** › **Nach Updates suchen …** sucht sofort und meldet, wenn es nichts Neueres gibt.
 
-In der App hat **Konto** › **Darstellung** den Abschnitt **App-Updates**, den Browser nicht zeigen, mit einem Schalter, **Updates automatisch installieren**:
+In der App zeigt **Konto** › **Desktop**, das Browser nicht zeigen, die Version der App, **Nach Updates suchen**, das wie der Menübefehl sofort sucht, und einen Schalter, **Updates automatisch installieren**:
 
 - **Ein**, anfangs: Die App lädt eine neue Version im Hintergrund und installiert sie, wenn Sie die App beenden. Bleibt die App offen, installiert sie die neue Version, sobald sie 10 Minuten im Hintergrund war und einige Minuten niemand den Mac benutzt hat. Danach öffnet sie sich wieder mit derselben Instanz, Seite und demselben Fenster, und die App, die Sie zuletzt benutzt haben, bleibt vorne. Sie wartet, solange auf einer Seite ein Dialog offen ist oder Text steht, den Sie getippt haben, und solange ein Download läuft.
 - **Aus**: Die App fragt zuerst. Ein Fenster zeigt die neue Version und was neu ist. **Installieren** lädt und installiert sie und öffnet die App wieder, **Später erinnern** fragt am nächsten Tag erneut, und **Diese Version überspringen** fragt erst bei einer späteren Version wieder, oder wenn Sie **Nach Updates suchen …** wählen. Kreuzen Sie in diesem Fenster **Updates in Zukunft automatisch laden und installieren** an, schaltet das den Schalter ein.

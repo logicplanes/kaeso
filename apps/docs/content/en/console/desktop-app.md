@@ -124,7 +124,7 @@ Press ⌘, to open the page. The app keeps both on this Mac for every instance. 
 
 The app looks for a new version once a day. **Kaeso** › **Check for Updates…** looks at once, and says "You're up to date!" when there's nothing newer.
 
-In the app, **Account** › **Appearance** has an **App updates** section, which browsers don't show, with one switch, **Install updates automatically**:
+In the app, **Account** › **Desktop**, which browsers don't show, has the app's version, **Check for updates**, which looks at once as the menu item does, and one switch, **Install updates automatically**:
 
 - **On**, at first: the app downloads a new version in the background and installs it when you quit the app. When the app stays open, it installs the new version once it has been in the background for 10 minutes and nobody has used the Mac for a few minutes. It then opens again with the same instance, page and window, and the app you used last stays in front. It waits while a page has a dialog open or text you typed, and while a download runs.
 - **Off**: the app asks first. A window shows the new version and what's new in it. **Install Update** downloads and installs it and opens the app again, **Remind Me Later** asks again the next day, and **Skip This Version** asks again only for a later version, or when you choose **Check for Updates…**. Ticking **Automatically download and install updates in the future** in that window turns the switch on.
