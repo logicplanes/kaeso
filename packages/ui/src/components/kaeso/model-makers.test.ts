@@ -17,11 +17,12 @@ const providers = Object.keys(catalogue.providers);
 const models = Object.entries(catalogue.providers).flatMap(([provider, p]) => Object.values(p.models).map((m) => ({ provider, ...m })));
 const servers = [...readFileSync(join(repo, "crates/kaeso-core/src/servers.rs"), "utf8").matchAll(/suggested_id: "([^"]+)"/g)].map((m) => m[1]!);
 
-// The namespaces in the catalogue's model ids that name no maker with a published logo, and why each shows its host's mark.
+// The namespaces in the catalogue's model ids that show their host's mark, with the reason for each.
 const UNMARKED_NAMESPACES: Record<string, string> = {
   aisingapore: "publishes its logo only as a raster too detailed to redraw",
   convaiinnovations: "publishes its logo only as a raster with small text",
   scaledown: "publishes its logo only as a raster of gradient halos",
+  subquadratic: "Kaeso has no mark for Subquadratic",
   "sentence-transformers": "an open-source library without a logo",
   hexgrad: "a developer's own account",
   jaredpalmer: "a developer's own account",
@@ -77,7 +78,7 @@ const FAMILY_MAKERS: readonly (readonly [RegExp, string])[] = [
   [/^jina-/, "Jina AI"],
   [/^voyage/, "Voyage AI"],
   [/^(llama|muse)$/, "Meta"],
-  [/^nova/, "Amazon"],
+  [/^(nova|ergo$)/, "Amazon"],
   [/^(phi|mai|e5)$/, "Microsoft"],
   [/^granite$/, "IBM"],
   [/^palmyra$/, "Writer"],
@@ -140,6 +141,8 @@ describe("model makers", () => {
     ["openai.gpt-6.2-astra", "OpenAI"],
     ["eu.anthropic.claude-sonnet-4-5-20250929-v1:0", "Anthropic"],
     ["apac.amazon.nova-lite-v1:0", "Amazon"],
+    ["Amazon-FMR/Ergo", "Amazon"],
+    ["ergo:cloud", "Amazon"],
     ["us-gov.anthropic.claude-sonnet-4-5", "Anthropic"],
     ["us.meta.llama4-maverick-17b-instruct-v1:0", "Meta"],
     ["us.writer.palmyra-x5-v1:0", "Writer"],
