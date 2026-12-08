@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.7.8"
+    "version": "0.7.9"
   },
   "paths": {
     "/platform/v1/auth/app-handoff": {
@@ -471,7 +471,7 @@
           "auth"
         ],
         "summary": "Signs in with a sign-in link. The link works once. With TOTP set up,\nanswers with a challenge for `auth/totp` instead of a session.",
-        "description": "A link from `kaeso-gateway user sign-in-link` works even while sign-in links by email are turned off, and for an account whose managing org requires SSO.\n\n**Access:** public; no authentication.",
+        "description": "A link from `kaeso-instance user sign-in-link` works even while sign-in links by email are turned off, and for an account whose managing org requires SSO.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthMagicLinkVerify",
         "requestBody": {
           "content": {
@@ -1409,7 +1409,7 @@
           "auth"
         ],
         "summary": "Creates the first user (an instance admin) and the first organization,\nwhose owner they become, and signs them in. The setup link works once.",
-        "description": "With password sign-in off, the first user has no password: they connect the organization's identity provider in this session, and `kaeso-gateway user sign-in-link` prints a one-time sign-in link for them until it works.\n\n**Access:** public; no authentication.",
+        "description": "With password sign-in off, the first user has no password: they connect the organization's identity provider in this session, and `kaeso-instance user sign-in-link` prints a one-time sign-in link for them until it works.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthSetup",
         "requestBody": {
           "content": {
@@ -1587,7 +1587,7 @@
           "auth"
         ],
         "summary": "Completes a password or sign-in link sign-in with a TOTP or recovery\ncode. A code of the same 30-second step is accepted only once.",
-        "description": "A challenge takes 3 codes; after 3 wrong ones it ends, and the next try needs the password or sign-in link again. After 10 wrong codes in a row, across challenges, codes from the authenticator app are refused with `permission_denied` and the account's owner gets an email: only a recovery code signs in, until one does or the password is reset by email. It refuses an account whose managing org requires SSO, even with a challenge from before the org turned that on, unless its sign-in link came from `kaeso-gateway user sign-in-link`.\n\n**Access:** public; no authentication.",
+        "description": "A challenge takes 3 codes; after 3 wrong ones it ends, and the next try needs the password or sign-in link again. After 10 wrong codes in a row, across challenges, codes from the authenticator app are refused with `permission_denied` and the account's owner gets an email: only a recovery code signs in, until one does or the password is reset by email. It refuses an account whose managing org requires SSO, even with a challenge from before the org turned that on, unless its sign-in link came from `kaeso-instance user sign-in-link`.\n\n**Access:** public; no authentication.",
         "operationId": "postAuthTotp",
         "requestBody": {
           "content": {
@@ -5101,6 +5101,70 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AgentRedirect"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "session"
+      }
+    },
+    "/platform/v1/me/agent-requests/device": {
+      "post": {
+        "tags": [
+          "agents"
+        ],
+        "summary": "Finds the sign-in request a device or terminal started, by the code it shows.",
+        "description": "An agent without a browser, such as the `kaeso` command on a server, asks for a\ndevice code at `/oauth/device_authorization` and shows its user a code. The console's\n`/device` page sends that code here and goes on to the consent page with the answer.\nEach user has 10 tries in 15 minutes.\n\n**Access:** a signed-in console session; no right is needed. Agents can't use it.",
+        "operationId": "postMeAgentRequestsDevice",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeviceCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceRequest"
                 }
               }
             }
@@ -33020,7 +33084,7 @@
           "orgs"
         ],
         "summary": "Requires (or stops requiring) the accounts the org manages to sign in\nonly through its SSO. Needs an SSO connection.",
-        "description": "The accounts at the org's verified email domains then can't sign in with a password or a sign-in link anywhere on the install, and their sessions from those end, with the agents and portal grants approved in them, except the session making the request. Guests, members at other domains, keep their own sign-in. A sign-in link from `kaeso-gateway user sign-in-link` still works.\n\n**Right:** `security.sso.require` on the organization in the path; a console session only, signed in within the last 15 minutes.",
+        "description": "The accounts at the org's verified email domains then can't sign in with a password or a sign-in link anywhere on the install, and their sessions from those end, with the agents and portal grants approved in them, except the session making the request. Guests, members at other domains, keep their own sign-in. A sign-in link from `kaeso-instance user sign-in-link` still works.\n\n**Right:** `security.sso.require` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgSecurityRequireSso",
         "parameters": [
           {
@@ -35632,9 +35696,6 @@
       "AgentRedirect": {
         "type": "object",
         "description": "Where to send the browser after a decision.",
-        "required": [
-          "redirect_to"
-        ],
         "properties": {
           "agent": {
             "oneOf": [
@@ -35648,8 +35709,11 @@
             ]
           },
           "redirect_to": {
-            "type": "string",
-            "description": "The agent's address, with the authorization code or the refusal."
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The agent's address, with the authorization code or the refusal; `null` for a\ndevice sign-in, whose agent learns of the decision by itself."
           }
         }
       },
@@ -35703,6 +35767,7 @@
         "required": [
           "client",
           "redirect_host",
+          "device",
           "expires_at"
         ],
         "properties": {
@@ -35710,6 +35775,10 @@
             "type": "string",
             "description": "The name its client registered with.",
             "example": "Claude Code"
+          },
+          "device": {
+            "type": "boolean",
+            "description": "Whether the agent waits on another device or in a terminal for the decision,\ninstead of the browser going back to it."
           },
           "expires_at": {
             "type": "string",
@@ -35729,7 +35798,7 @@
           },
           "redirect_host": {
             "type": "string",
-            "description": "Where the browser goes back to after the decision.",
+            "description": "Where the browser goes back to after the decision; empty for a device sign-in.",
             "example": "localhost"
           }
         }
@@ -38691,7 +38760,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version this gateway runs.",
-            "example": "0.7.8"
+            "example": "0.7.9"
           }
         },
         "additionalProperties": false
@@ -38727,6 +38796,34 @@
             "description": "The output limit, when the listing gives it.",
             "example": null,
             "minimum": 0
+          }
+        }
+      },
+      "DeviceCode": {
+        "type": "object",
+        "description": "The code a device or terminal shows for its sign-in.",
+        "required": [
+          "user_code"
+        ],
+        "properties": {
+          "user_code": {
+            "type": "string",
+            "description": "The code as shown; case, the dash and spaces don't matter.",
+            "example": "BCDF-GHJK"
+          }
+        },
+        "additionalProperties": false
+      },
+      "DeviceRequest": {
+        "type": "object",
+        "description": "A device's sign-in request, found by its code.",
+        "required": [
+          "request"
+        ],
+        "properties": {
+          "request": {
+            "type": "string",
+            "description": "The request token the consent page continues with, as it would from `#request=`."
           }
         }
       },
@@ -39730,7 +39827,7 @@
           "version": {
             "type": "string",
             "description": "`details.version` of a feedback: the Kaeso version this gateway runs.",
-            "example": "0.7.8"
+            "example": "0.7.9"
           }
         }
       },
@@ -61250,7 +61347,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.7.8"
+            "example": "0.7.9"
           }
         }
       },
@@ -62710,7 +62807,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.8"
+            "example": "0.7.9"
           },
           "github_stars": {
             "type": [
@@ -62881,7 +62978,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version the gateway runs.",
-            "example": "0.7.8"
+            "example": "0.7.9"
           }
         },
         "additionalProperties": false
@@ -63649,7 +63746,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.7.8"
+            "example": "0.7.9"
           },
           "releases": {
             "type": "array",

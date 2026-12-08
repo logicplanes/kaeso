@@ -46,7 +46,7 @@ CapRover's nginx appends to the caller's `X-Forwarded-For`, so the edge reads `X
 7. Open the setup link to create the first user ([the first start](../how-it-works.md#the-first-start)). With SMTP, it arrives at the setup email. Otherwise, print it on the server:
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso-gateway setup-link
+   docker exec $(docker ps --quiet --filter name=srv-captain--kaeso-gateway) kaeso-instance setup-link
    ```
 
 ## Update and roll back

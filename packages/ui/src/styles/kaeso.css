@@ -136,6 +136,16 @@
   }
 }
 
+/* A row that scrolls sideways clips what reaches out of it on the other axis too, its 32px controls' 44px hit areas
+   among them. With a coarse pointer the row takes their 6px above and below as its own padding and gives it back as
+   negative margin, so it takes the same room and the hit areas stay whole. */
+@utility tap-room {
+  @media (pointer: coarse) {
+    padding-block: 6px;
+    margin-block: -6px;
+  }
+}
+
 @utility transition-arrive {
   transition-property: opacity;
   transition-duration: var(--k-duration-dialog);

@@ -72,6 +72,20 @@ describe("appearance", () => {
   });
 });
 
+describe.each(["windows", "linux"] as const)("appearance in the Kaeso app for %s", (platform) => {
+  it("offers no sidebar look, which only the app for Mac has", async () => {
+    Object.defineProperty(window, "kaesoShell", { configurable: true, value: { platform, post: () => undefined } });
+    try {
+      signedIn();
+      await renderApp(PATH);
+      expect(await screen.findByRole("combobox", { name: "Language" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Sidebar" })).not.toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(window, "kaesoShell");
+    }
+  });
+});
+
 describe("appearance in the Kaeso app for Mac", () => {
   function inTheApp(appearance: { sidebar: string; transparency: number; styles: string[] }) {
     const posted: Record<string, unknown>[] = [];

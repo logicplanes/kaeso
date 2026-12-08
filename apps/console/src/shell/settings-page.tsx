@@ -10,7 +10,7 @@ export function SettingsPage({
   children,
 }: {
   title: string;
-  context?: string;
+  context?: string | undefined;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;

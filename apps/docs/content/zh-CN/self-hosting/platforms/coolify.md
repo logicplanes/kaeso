@@ -36,7 +36,7 @@ Coolify 会填写名称以 `SERVICE_` 开头的值：`SERVICE_URL_EDGE_8080` 是
 6. 打开设置链接创建第一个用户（[首次启动](../how-it-works.md#首次启动)）。使用 SMTP 时，链接会发送到 `KAESO_SETUP_EMAIL`。否则在服务器上的终端或 Coolify 的服务器终端中输出它：
 
    ```bash
-   docker exec $(docker ps --quiet --filter name=gateway-) kaeso-gateway setup-link
+   docker exec $(docker ps --quiet --filter name=gateway-) kaeso-instance setup-link
    ```
 
 网关镜像没有 shell，因此 Coolify 中网关容器的终端无法运行该命令。如果服务器上有多个 Kaeso 资源，请把 `docker ps` 为本资源列出的网关容器交给 `docker exec`。

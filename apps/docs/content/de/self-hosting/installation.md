@@ -225,78 +225,76 @@ Schalten Sie dann das mitgelieferte ClickHouse mit derselben `compose.override.y
 Das Gateway-Image ist zugleich die Kommandozeile von Kaeso. Führen Sie einen Befehl im laufenden Gateway-Container aus, wo er die Einstellungen des Gateways verwendet:
 
 ```bash
-docker compose exec gateway kaeso-gateway user reset-2fa owner@example.com
+docker compose exec gateway kaeso-instance user reset-2fa owner@example.com
 ```
-
-Der alte Name des Befehls, `kaeso`, funktioniert vorerst weiter ([der Befehl des Gateways](upgrades.md#der-befehl-des-gateways-heißt-kaeso-gateway)).
 
 `setup-link`, `user sign-in-link` und `master-key generate` geben Geheimnisse aus. Führen Sie sie mit `docker compose exec` aus, dessen Ausgabe Docker nicht protokolliert, oder in einem einmaligen Container mit `docker run --rm --log-driver none`.
 
 ### Konten und Anmeldung
 
-#### `kaeso-gateway setup-link`
+#### `kaeso-instance setup-link`
 
 Gibt den Einrichtungslink aus, solange die Installation keine Benutzer hat. Der Link funktioniert einmal, 24 Stunden lang, und ein neuer macht die älteren ungültig.
 
-#### `kaeso-gateway user list`
+#### `kaeso-instance user list`
 
 Listet die Konten mit Adresse, Name, Status, ob sie Instanz-Admins sind und Zwei-Faktor-Authentifizierung nutzen, und wann sie angelegt wurden. `--instance-admins` listet nur Instanz-Admins, `--search <text>` nur Konten, deren Adresse oder Name den Text enthält.
 
-#### `kaeso-gateway user sign-in-link`
+#### `kaeso-instance user sign-in-link`
 
-`kaeso-gateway user sign-in-link <email>`
+`kaeso-instance user sign-in-link <email>`
 
 Gibt einen einmaligen Anmeldelink für einen aktiven Benutzer aus, 15 Minuten gültig ([Wieder hineinkommen](sign-in.md#wieder-hineinkommen)).
 
-#### `kaeso-gateway user reset-2fa`
+#### `kaeso-instance user reset-2fa`
 
-`kaeso-gateway user reset-2fa <email>`
+`kaeso-instance user reset-2fa <email>`
 
 Entfernt die Zwei-Faktor-Authentifizierung und die Wiederherstellungscodes eines Benutzers, beendet seine Sitzungen und benachrichtigt ihn per E-Mail. Das Audit-Log der Instanz hält es fest.
 
-#### `kaeso-gateway sso verify-domain`
+#### `kaeso-instance sso verify-domain`
 
-`kaeso-gateway sso verify-domain <domain>`
+`kaeso-instance sso verify-domain <domain>`
 
 Markiert eine E-Mail-Domain der SSO ohne ihren TXT-Eintrag als bestätigt, für eine Domain, für die das öffentliche DNS nicht antwortet. `--org <org>` nennt die Organisation, wenn mehrere die Domain führen. Das Audit-Log der Organisation verzeichnet es.
 
-#### `kaeso-gateway instance admin-sso`
+#### `kaeso-instance sso instance-admins`
 
-`kaeso-gateway instance admin-sso <org|none>`
+`kaeso-instance sso instance-admins <org|none>`
 
 Wählt die Organisation, deren Single Sign-on die Instanz verwalten darf, über eine ID wie `org_…`, oder mit `none` keine, wenn kein Instanz-Admin es in der Konsole ändern kann ([Instanz-Admins](single-sign-on-accounts.md#instanz-admins)). Die Organisation braucht eine SSO-Verbindung. Das Audit-Log der Instanz hält es fest.
 
 ### Hauptschlüssel und Einstellungen
 
-#### `kaeso-gateway master-key generate`
+#### `kaeso-instance master-key generate`
 
 Gibt einen neuen Hauptschlüssel als `id:base64` aus.
 
-#### `kaeso-gateway master-key rewrap`
+#### `kaeso-instance master-key rewrap`
 
 Verschlüsselt gespeicherte Secrets mit dem ersten Hauptschlüssel neu und meldet, welche Schlüssel-IDs noch verwendet werden ([Hauptschlüssel rotieren](backups.md#hauptschlüssel-rotieren)).
 
-#### `kaeso-gateway config check`
+#### `kaeso-instance config check`
 
 Prüft die Einstellungen und die Hauptschlüssel ohne Datenbank, gibt den Fehler aus, mit dem das Gateway anhalten würde, und endet mit 1, oder nennt die `KAESO_`-Variablen, die keine Einstellung benennen ([Fehlerbehebung](troubleshooting.md#das-gateway-startet-immer-wieder-neu)).
 
-#### `kaeso-gateway mail test`
+#### `kaeso-instance mail test`
 
-`kaeso-gateway mail test <email>`
+`kaeso-instance mail test <email>`
 
 Sendet eine Test-E-Mail mit den Mail-Einstellungen des Gateways und gibt aus, was der SMTP-Server geantwortet hat ([Test-E-Mail senden](email.md#test-e-mail-senden)).
 
 ### Gateway betreiben
 
-#### `kaeso-gateway kpmr sync`
+#### `kaeso-instance kpmr sync`
 
 Ruft die Modelldaten sofort von KPMR ab, wie es die geplante Synchronisierung tut, und jedes Gateway übernimmt sie. Braucht eingeschaltetes `kpmr.sync` ([KPMR](../kpmr/sync.md#jetzt-synchronisieren)).
 
-#### `kaeso-gateway migrate`
+#### `kaeso-instance migrate`
 
 Führt die Migrationen von PostgreSQL aus, bei eingeschalteten Anfrageprotokollen auch die von ClickHouse, und beendet sich.
 
-#### `kaeso-gateway serve`
+#### `kaeso-instance serve`
 
 Startet das Gateway. Das ist der Standardbefehl des Images.
 

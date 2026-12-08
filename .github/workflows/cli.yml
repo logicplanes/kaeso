@@ -1,0 +1,166 @@
+name: CLI
+
+# The archives of the kaeso command for every system it is released for. CI builds them for each pull request
+# that changes the command, so a release is never the first build of a target; Release attests and publishes them.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: The release whose tag is built, as X.Y.Z; the caller's commit when empty
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  archive:
+    name: kaeso for ${{ matrix.target }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: aarch64-apple-darwin
+            runner: macos-15
+          - target: x86_64-apple-darwin
+            runner: macos-15-intel
+          # The oldest supported Ubuntu, so the gnu builds start on every distribution with its glibc or a newer one;
+          # crates/kaeso-cli/packaging/install.sh names that glibc and installs the musl build on anything older.
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-22.04
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-22.04-arm
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-22.04
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-22.04-arm
+          - target: x86_64-pc-windows-msvc
+            runner: windows-2025
+          - target: aarch64-pc-windows-msvc
+            runner: windows-11-arm
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: ${{ matrix.target }}
+      CARGO_PROFILE_DIST_STRIP: symbols
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: inputs.version == ''
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: inputs.version != ''
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: The C compiler of musl and the tools that write the deb and the rpm
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y musl-tools rpm
+      - name: Install Rust for the target
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      # A release restores no cache that another run could have written.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        if: inputs.version == ''
+        with:
+          key: cli-${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+      # A kaeso.exe that needs no Visual C++ runtime installed beside it.
+      - name: Link the C runtime into the Windows build
+        if: runner.os == 'Windows'
+        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+      - name: Build
+        run: cargo build --locked --profile dist -p kaeso-cli --target "$TARGET"
+      - name: Pack the archive
+        run: |
+          set -euo pipefail
+          version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-cli") | .version')"
+          binary="target/$TARGET/dist/kaeso"
+          if [[ "$RUNNER_OS" == Windows ]]; then binary="$binary.exe"; fi
+          node scripts/cli-release.mjs package "$binary" "$version" "$TARGET" "$RUNNER_TEMP/cli"
+          node scripts/cli-release.mjs checksums "$RUNNER_TEMP/cli"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: A static build that needs no library of the system
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          set -euo pipefail
+          if ! file "target/$TARGET/dist/kaeso" | grep -q 'static'; then
+            echo "::error::kaeso for $TARGET is not statically linked."
+            exit 1
+          fi
+      - name: Install it with the installer and upgrade it with kaeso upgrade
+        run: node scripts/cli-release.mjs smoke "$RUNNER_TEMP/cli" "$VERSION" "$TARGET" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Install and remove the deb
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          set -euo pipefail
+          sudo dpkg -i "$RUNNER_TEMP"/cli/*.deb
+          [[ "$(/usr/bin/kaeso --version)" == "kaeso $VERSION" ]]
+          if /usr/bin/kaeso upgrade; then
+            echo "::error::kaeso upgrade replaced a binary that dpkg installed."
+            exit 1
+          fi
+          sudo dpkg -r kaeso-cli
+      - run: rm "$RUNNER_TEMP/cli/kaeso-checksums.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: cli-${{ matrix.target }}
+          path: ${{ runner.temp }}/cli/*
+          if-no-files-found: error
+          retention-days: 7
+
+  downloads:
+    name: kaeso downloads
+    needs: archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: inputs.version == ''
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: inputs.version != ''
+        with:
+          ref: v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/cli
+      - name: Write the checksums, the installers and the package manifests
+        run: |
+          set -euo pipefail
+          version="$(jq -r .version package.json)"
+          node scripts/cli-release.mjs checksums "$RUNNER_TEMP/cli"
+          node scripts/cli-release.mjs manifests "$version" "$RUNNER_TEMP/cli" "$RUNNER_TEMP/cli"
+          cp crates/kaeso-cli/packaging/install.sh "$RUNNER_TEMP/cli/install-cli.sh"
+          cp crates/kaeso-cli/packaging/install.ps1 "$RUNNER_TEMP/cli/install-cli.ps1"
+          {
+            echo "### kaeso $version"
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/cli/kaeso-checksums.txt"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: kaeso-downloads
+          path: ${{ runner.temp }}/cli/*
+          if-no-files-found: error
+          retention-days: 7

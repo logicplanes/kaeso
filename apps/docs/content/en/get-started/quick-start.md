@@ -37,7 +37,7 @@ Kaeso opens your organization's **Overview**. You own the organization and are t
 The link works once, within 24 hours. To print a new one, run this in the `kaeso` folder:
 
 ```bash
-docker compose exec gateway kaeso-gateway setup-link
+docker compose exec gateway kaeso-instance setup-link
 ```
 
 ## Connect a provider

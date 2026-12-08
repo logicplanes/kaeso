@@ -1,0 +1,111 @@
+---
+title: Kaeso auf Ihrem Rechner betreiben
+nav: Lokale Installationen
+description: Mit kaeso up und Docker ein Kaeso auf dem eigenen Rechner installieren, starten, aktualisieren und löschen, auch mehrere nebeneinander.
+order: 1
+---
+
+`kaeso up` installiert Kaeso auf Ihrem Rechner und startet es in Docker. Ein Befehl gibt Ihnen eine laufende Instanz, um Kaeso auszuprobieren oder dagegen zu entwickeln. Danach verwaltet `kaeso` sie.
+
+```bash
+kaeso up
+```
+
+Für einen Server, den andere unter einer Domain erreichen, nutzen Sie stattdessen [das Installationsskript](../self-hosting/installation.md).
+
+## Bevor Sie beginnen
+
+- Der Befehl `kaeso` ([den Befehl installieren](index.md#den-befehl-installieren)).
+- Docker mit Compose 2.24 oder neuer, gestartet: Docker Desktop unter macOS und Windows, Docker Engine 28 oder neuer oder Docker Desktop unter Linux. Eine ältere Docker Engine lässt andere Rechner in Ihrem Netz auf die Installation zugreifen.
+- 4 GB Arbeitsspeicher und 5 GB freier Speicherplatz für Docker, auf einem 64-Bit-Rechner mit Intel-, AMD- oder Arm-Prozessor.
+
+## Kaeso starten
+
+1. Führen Sie `kaeso up` aus. Der erste Lauf lädt die Images von Kaeso herunter und dauert einige Minuten.
+2. Der Befehl gibt `Kaeso „local“ läuft unter http://localhost:8080.` aus und öffnet den Einrichtungslink in Ihrem Browser.
+3. Legen Sie auf der geöffneten Seite den ersten Benutzer an.
+
+Die Installation heißt `local` und ist jetzt die aktuelle Instanz Ihrer [Instanzliste](instance-list.md). Sie antwortet nur auf Ihrem Rechner, auf dem ersten freien Port ab 8080; `--port` wählt einen anderen. `--no-open` gibt den Einrichtungslink aus, ohne ihn zu öffnen.
+
+Eine lokale Installation versendet keine E-Mails. Links aus E-Mails, etwa einer Einladung, stehen stattdessen in `kaeso logs gateway`.
+
+## Anhalten und starten
+
+```bash
+kaeso down
+kaeso up
+kaeso restart gateway
+```
+
+`kaeso down` hält die Installation an und behält ihre Daten, `kaeso up` startet sie wieder. `kaeso restart` startet alle Dienste neu oder nur die genannten.
+
+## Sehen, was sie tut
+
+`kaeso status` zeigt, ob die Installation läuft, ihre Adresse, ihre Version, ihren Ordner und den Zustand jedes Dienstes:
+
+```bash
+kaeso status
+kaeso logs gateway --follow
+```
+
+`kaeso logs` gibt die letzten 100 Zeilen aller Dienste aus oder die der genannten. Mit `--follow` folgen neue Zeilen, bis Sie Strg+C drücken.
+
+## Mehrere Installationen betreiben
+
+Geben Sie `kaeso up` einen Namen, um ein weiteres Kaeso neben dem ersten zu installieren. Jede Installation hat ihren eigenen Port, ihre eigenen Daten und ihren Eintrag in der Instanzliste:
+
+```bash
+kaeso up work --port 9000
+kaeso local list
+kaeso status --instance work
+```
+
+Ein Name hat 1 bis 32 Kleinbuchstaben, Ziffern und Bindestriche. Die anderen Befehle wirken auf die Installation, die Sie mit `--instance` nennen, sonst auf die der aktuellen Instanz oder auf die einzige.
+
+## Aktualisieren
+
+```bash
+kaeso update
+```
+
+Der Befehl bringt die Installation auf das neueste stabile Release oder auf das mit `--version` genannte und startet sie neu. Er prüft das Release gegen sein Manifest und lässt das neue Release Ihre Einstellungen prüfen, bevor sich etwas ändert. Nennen die Hinweise eines Release Schritte von Hand, fragt der Befehl zuerst; `--yes` antwortet für Sie.
+
+Unter Linux mit Docker Engine läuft in einer neuen Installation auch der [Updater](../self-hosting/upgrades.md#der-updater) von Kaeso, sodass Instanzadmins aus der Konsole aktualisieren können. `kaeso up --no-updater` lässt ihn weg.
+
+## Kaeso-Befehle der Installation ausführen
+
+`kaeso admin` führt einen Befehl des Programms `kaeso-instance` der Installation aus, etwa für einen neuen Einrichtungslink oder das Entfernen der Zwei-Faktor-Authentifizierung eines Benutzers ([Kaeso-Befehle ausführen](../self-hosting/installation.md#kaeso-befehle-ausführen)):
+
+```bash
+kaeso admin setup-link
+kaeso admin user reset-2fa owner@example.com
+```
+
+`kaeso admin help` listet die Befehle auf. Optionen von `kaeso` selbst, etwa `--instance`, stehen vor `admin`.
+
+## Eine Installation löschen
+
+```bash
+kaeso local remove work
+```
+
+> [!WARNING]
+> Das löscht Benutzer, Schlüssel, Einstellungen und Anfrageprotokolle der Installation endgültig. Kein Befehl stellt sie wieder her.
+
+In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben. Mit `--json` oder ohne Terminal löscht er nur mit `--yes`. Die Installation verschwindet auch aus Ihrer Instanzliste.
+
+## Wenn etwas fehlschlägt
+
+| Der Befehl meldet | Das tun Sie |
+| --- | --- |
+| Docker ist nicht installiert | Docker Desktop oder Docker Engine installieren |
+| Docker läuft nicht | Docker Desktop oder den Docker-Dienst starten |
+| Der Port ist belegt | Einen anderen `--port` angeben oder das andere Programm beenden |
+| Dockers Speicherplatz ist voll | Mit `docker system prune` Platz schaffen oder Docker Desktops Datenträger vergrößern |
+| Die Installation ist nicht gestartet | `kaeso logs` lesen, die Ursache beheben, `kaeso up` erneut ausführen |
+
+## Nächste Schritte
+
+- [Befehle](reference.md#lokale-installationen): Schlagen Sie jede Option der Befehle für lokale Installationen nach.
+- [Instanzliste und Anmeldungen](instance-list.md#lokale-installationen): Sehen Sie, wo die Dateien einer lokalen Installation liegen.
+- [Kaeso CLI](index.md#bei-einer-instanz-anmelden): Melden Sie sich bei der Installation an, um sie im Terminal zu verwalten.

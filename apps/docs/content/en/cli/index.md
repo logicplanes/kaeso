@@ -1,0 +1,103 @@
+---
+title: Kaeso CLI
+nav: Overview
+description: Manage every Kaeso instance you use from one command, kaeso, as a person at a terminal or as an agent.
+order: 3
+---
+
+`kaeso` is one command for every Kaeso instance you use. You add your instances once, sign in to each through your browser, and run commands against any of them. It runs on macOS, Linux and Windows.
+
+```bash
+kaeso login kaeso.example.com
+kaeso project list
+```
+
+## Before you begin
+
+- The address of a Kaeso instance, such as `kaeso.example.com`, and an account there.
+
+## Install the command
+
+Run the installer for your system. It downloads the newest release, checks it and installs `kaeso`:
+
+```bash tab="macOS and Linux"
+curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
+```
+
+```powershell tab="Windows"
+irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+```
+
+`kaeso --version` then prints `kaeso {{version}}`. [Install and update the CLI](install.md) has every download, the Linux packages and `kaeso upgrade`.
+
+## Sign in to an instance
+
+1. Run `kaeso login` with the instance's address:
+
+   ```bash
+   kaeso login kaeso.example.com
+   ```
+
+2. Your browser opens the instance's consent page. Sign in there if the console asks you to.
+3. Choose what the command may do, and choose **Authorize**.
+4. The terminal prints `Signed in to Example (kaeso.example.com) as …`.
+
+The command checks that Kaeso answers at the address, adds the instance to your list and makes it the current one. It keeps the sign-in in your operating system's credential store ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
+
+The sign-in is an agent of your account, named Kaeso CLI. It can never do more than you can, and you revoke it under **Account** › **Agents** in the console ([agents](../api/mcp.md)).
+
+### Sign in without a browser
+
+On a server, in a container or over SSH, sign in with a code instead:
+
+```bash
+kaeso login kaeso.example.com --device
+```
+
+The command prints a code such as `BCDF-GHJK` and the address `https://kaeso.example.com/device`. Open that address on any device, sign in, enter the code and authorize. The code is valid for 15 minutes.
+
+> [!WARNING]
+> Enter a code only when you started the sign-in yourself. A code someone else gives you signs their machine in to your account.
+
+## Use several instances
+
+Add more instances, then switch between them or name one for a single command:
+
+```bash
+kaeso instance add staging.kaeso.example.com --name Staging
+kaeso instance list
+kaeso instance use Staging
+kaeso whoami --instance kaeso.example.com
+```
+
+`kaeso instance list` marks the current instance with `*`. `--instance` and `KAESO_INSTANCE` take an instance's name, address or id, and work with every command.
+
+## Run commands
+
+Commands for an instance's resources read the same everywhere: a resource, then what to do with it.
+
+```bash
+kaeso org list
+kaeso project list --org Northwind
+```
+
+`--org` takes an organization's name or id. You leave it out when you belong to one organization.
+
+## Use it from scripts and agents
+
+Add `--json` to any command. The result is then one JSON document on standard output, and the command never asks a question:
+
+```bash
+kaeso project list --json
+```
+
+A failed command prints its error as JSON on standard error and exits with a code that says what went wrong, such as `4` when a sign-in is needed ([exit codes](reference.md#exit-codes)).
+
+In CI, give the command an access token in `KAESO_TOKEN` and the instance in `KAESO_INSTANCE`, and it uses neither the credential store nor a browser.
+
+## Next steps
+
+- [Install and update the CLI](install.md): Download the command for your system, update it, and set up completions and the manual.
+- [Run Kaeso on your machine](local.md): Install and start a Kaeso of your own with `kaeso up` and Docker.
+- [Commands](reference.md): Look up every command, option, environment variable and exit code.
+- [Instance list and sign-ins](instance-list.md): See where the list and your sign-ins are kept, and the list's file format.

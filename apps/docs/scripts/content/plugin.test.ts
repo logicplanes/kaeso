@@ -1,12 +1,13 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { runInNewContext } from "node:vm";
 import type { Plugin, Rollup } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagramKey, mermaidVersion } from "./diagram.ts";
 import type { Render } from "./diagrams.ts";
 import { buildDocs } from "./docs.ts";
-import { absoluteUrl, alternatesFor, htmlFiles, kaesoDocs, pageHtml, pageModuleId, sitemap, structuredData, type PageHead } from "./plugin.ts";
+import { absoluteUrl, alternatesFor, htmlFiles, kaesoDocs, literal, pageHtml, pageModuleId, sitemap, structuredData, type PageHead } from "./plugin.ts";
 
 let root = "";
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
@@ -137,7 +138,7 @@ describe("addresses and HTML", () => {
     expect(html).toContain('<meta name="twitter:title" content="Schlüssel · Kaeso-Dokumentation" />');
     expect(html).toContain('<meta name="twitter:description" content="Schlüssel anlegen." />');
     expect(html).toContain('<meta name="twitter:image" content="https://docs.kaeso.app/og.png" />');
-    expect(html).toContain('<script type="application/ld+json">{"@type":"TechArticle","headline":"a \\u003c/script> b"}</script>');
+    expect(html).toContain('<script type="application/ld+json">{"@type":"TechArticle","headline":"a \\u003C/script\\u003E b"}</script>');
   });
 
   it("calls a language's home page a website and every other page a technical article of it", () => {
@@ -179,6 +180,22 @@ describe("addresses and HTML", () => {
     expect(html).toContain('<meta property="og:title" content="Costs in $1 and $&amp; steps" />');
     expect(html).toContain(`<meta property="og:description" content="Pay $2 or $$ per $' key." />`);
     expect(html).toContain('<meta property="og:site_name" content="Kaeso $1 documentation" />');
+  });
+
+  it("writes a value as a literal that JSON and JavaScript read back the same, with nothing that ends a script or a line", () => {
+    const value = {
+      title: "a </script><script>alert(1)</script> b",
+      comment: "<!-- c --> d",
+      lines: "e \u2028 f \u2029 g\n\t\b\f\r\0",
+      path: 'C:\\docs\\"keys".md',
+      list: [1, null, true, "<>"],
+    };
+    const text = literal(value);
+    expect(text).not.toMatch(/[<>\u2028\u2029\n\r\t\b\f\0]/);
+    expect(JSON.parse(text)).toEqual(value);
+    expect(runInNewContext(`(${text})`)).toEqual(value);
+    expect(literal("__kaeso_asset_0__")).toBe(JSON.stringify("__kaeso_asset_0__"));
+    expect(literal(null)).toBe("null");
   });
 
   it("lists every page in every language in the sitemap", () => {
@@ -362,6 +379,23 @@ describe("the Vite plugin", () => {
     expect(p.load("\0kaeso-docs:site/fr")).toBeNull();
     expect(p.load("\0kaeso-docs:other/en")).toBeNull();
     expect(p.load("/src/main.tsx")).toBeNull();
+  });
+
+  it("writes a page's title and text into its modules as data, whatever characters they hold", () => {
+    repo();
+    const title = "Keys </script><!-- x -->";
+    const text = "Text with </script>, <!-- -->, \u2028 and \u2029 in it.";
+    writeFileSync(join(root, "content/en/guides/keys.md"), page(title, text));
+    const p = hooks(plugin());
+    p.config({}, { command: "serve" });
+    const site = p.load("\0kaeso-docs:site/en") ?? "";
+    const keys = p.load("\0kaeso-docs:page/en/guides/keys") ?? "";
+    const search = p.load("\0kaeso-docs:search/en") ?? "";
+    for (const code of [site.replaceAll("() => import(", ""), keys, search]) expect(code).not.toMatch(/[<>\u2028\u2029]/);
+    const value = (code: string, start: string) => runInNewContext(`(${new RegExp(`^export ${start} (.*);$`, "m").exec(code)?.[1]})`) as unknown;
+    expect((value(site, "const pages =") as Record<string, string>)["/guides/keys"]).toBe(title);
+    expect(JSON.stringify(value(keys, "default"))).toContain(JSON.stringify(text).slice(1, -1));
+    expect(JSON.stringify(value(search, "default"))).toContain(JSON.stringify(title));
   });
 
   it("asks GitHub for the star count once a build, and gives the sidebar none while serving", async () => {

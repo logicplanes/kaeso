@@ -1,7 +1,7 @@
 "area: gateway":
   - changed-files:
       - any-glob-to-any-file:
-          - crates/kaeso-gateway/**
+          - crates/kaeso-instance/**
           - crates/kaeso-core/**
           - crates/kaeso-crypto/**
           - crates/kaeso-mail/**
@@ -28,10 +28,17 @@
       - any-glob-to-any-file:
           - apps/console/**
 
+"area: cli":
+  - changed-files:
+      - any-glob-to-any-file:
+          - crates/kaeso-cli/**
+          - crates/kaeso-instances/**
+
 "area: desktop":
   - changed-files:
       - any-glob-to-any-file:
           - apps/desktop/**
+          - apps/desktop-windows-linux/**
 
 "area: ui library":
   - changed-files:

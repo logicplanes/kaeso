@@ -2,6 +2,15 @@
 
 One edge per page. The components bring their own insets, so a page composed of them lines up without a margin of its own. Values: `../ai/tokens.md`.
 
+## Where the edge is
+
+| Page                                                                                      | Its edge                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Collections, tables, logs, dashboards, the playground (`PageHeader` over `AppFrame.Body`) | The panel's gutter. They fill the panel beside the sidebar at every width.                                                                                                                                           |
+| Settings and forms (`AppFrame.Settings`)                                                  | The gutter of a 760px column centred in the panel beside the sidebar, open or collapsed. The title, its actions and description, and every section move with the column, so the page keeps one left edge, inside it. |
+
+The column centres in the panel, never in the window, and only beside the sidebar: below 1024px, where the sidebar gives way to the phone bar, it fills the panel on the panel's gutter, as a full-width page does. A settings page or a form never sits under a `PageHeader`: the header's title would stay on the panel's gutter while the form moves away from it, and the page would have two edges.
+
 ## The gutter
 
 | Where                                         | Gutter                                                                                                                  |
@@ -34,6 +43,7 @@ The same holds at the right edge: the last box ends on the gutter, the last colu
 ## Vertical rhythm
 
 - The page header is 52px and the toolbar under it 48px. Neither draws a line until content scrolls under them; then a hairline at the foot of the band shows where the page goes on.
+- The sidebar's list does the same at both ends: its line sits at the foot of everything fixed above the list, under the search when there is one and never between it and the switcher, and at the top of the foot. It never touches a control.
 - A list or table starts 8px under the toolbar (`AppFrame.Body padding="list"`); a content page 16px under the header (`padding="page"`).
 - List rows are 44px (36px compact, 56px with a second line); table rows 40px; group headers 36px, with 16px above every one after the first.
 - A row's height never depends on its content: badges, pills and avatars fit inside it.

@@ -401,7 +401,7 @@
   "errors.samlSignInHttps": "Die Anmeldeadresse des Identitätsanbieters muss eine https-URL sein.",
   "errors.samlNameIdFormat": "`name_id_format` ist `email`, `persistent` oder `unspecified`.",
   "errors.samlAttributeLength": "`{field}` darf höchstens 200 Zeichen lang sein.",
-  "errors.setupLinkInvalid": "Der Einrichtungslink ist ungültig oder abgelaufen; mit `kaeso-gateway setup-link` einen neuen erzeugen.",
+  "errors.setupLinkInvalid": "Der Einrichtungslink ist ungültig oder abgelaufen; mit `kaeso-instance setup-link` einen neuen erzeugen.",
   "errors.setupPasswordOff": "Die Anmeldung per Passwort ist in dieser Installation ausgeschaltet; `password` weglassen.",
   "errors.signInExpired": "Die Anmeldung ist abgelaufen; E-Mail und Passwort erneut eingeben.",
   "errors.signInFirst": "Bitte zuerst anmelden.",
@@ -1182,5 +1182,7 @@
   "errors.feedback.refused": "{host} hat das Feedback abgelehnt; später erneut versuchen.",
   "errors.feedback.proof": "Der Arbeitsnachweis wurde nicht rechtzeitig fertig; erneut versuchen.",
   "errors.feedback.perUser": "Sie haben in der letzten Stunde viel Feedback gesendet; in {wait} erneut versuchen.",
-  "errors.feedback.perInstance": "Diese Installation hat heute viel Feedback gesendet; in {wait} erneut versuchen."
+  "errors.feedback.perInstance": "Diese Installation hat heute viel Feedback gesendet; in {wait} erneut versuchen.",
+  "errors.deviceCodeUnknown": "Zu diesem Code wartet keine Anmeldung; prüfen Sie ihn oder starten Sie die Anmeldung neu.",
+  "errors.deviceCodesThrottled": "Zu viele Codes versucht; versuchen Sie es in {wait} erneut."
 }

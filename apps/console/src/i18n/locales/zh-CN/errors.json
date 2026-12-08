@@ -401,7 +401,7 @@
   "errors.samlSignInHttps": "身份提供商的登录地址必须是 https URL。",
   "errors.samlNameIdFormat": "`name_id_format` 为 `email`、`persistent` 或 `unspecified`。",
   "errors.samlAttributeLength": "`{field}` 最多 200 个字符。",
-  "errors.setupLinkInvalid": "设置链接无效或已过期，请运行 `kaeso-gateway setup-link` 获取新链接。",
+  "errors.setupLinkInvalid": "设置链接无效或已过期，请运行 `kaeso-instance setup-link` 获取新链接。",
   "errors.setupPasswordOff": "此实例已关闭密码登录，请不要发送 `password`。",
   "errors.signInExpired": "登录已过期，请重新输入邮箱和密码。",
   "errors.signInFirst": "请先登录。",
@@ -1182,5 +1182,7 @@
   "errors.feedback.refused": "{host} 拒绝了此反馈，请稍后重试。",
   "errors.feedback.proof": "工作量证明未能及时完成，请重试。",
   "errors.feedback.perUser": "您在过去一小时内发送了较多反馈，请 {wait}后重试。",
-  "errors.feedback.perInstance": "此实例今天发送了较多反馈，请 {wait}后重试。"
+  "errors.feedback.perInstance": "此实例今天发送了较多反馈，请 {wait}后重试。",
+  "errors.deviceCodeUnknown": "没有与此验证码对应的待处理登录；请检查验证码或重新开始登录。",
+  "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。"
 }

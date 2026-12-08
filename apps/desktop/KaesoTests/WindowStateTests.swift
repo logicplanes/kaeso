@@ -142,6 +142,85 @@ final class WindowStateTests: XCTestCase {
         XCTAssertEqual(harness.titlebarButton(#selector(MainWindowController.goForward(_:))).toolTip, "\(String(localized: "Forward")) (⌘])")
     }
 
+    func testTheTitlebarButtonsDrawTheirSymbolsInAToolbarsColors() throws {
+        for name in [NSAppearance.Name.aqua, .darkAqua] {
+            let appearance = try XCTUnwrap(NSAppearance(named: name))
+            let label = resolved(.labelColor, in: appearance)
+            let tertiary = resolved(.tertiaryLabelColor, in: appearance)
+            let wanted: [(enabled: Bool, inFront: Bool, ink: NSColor)] = [
+                (true, true, label),
+                (false, true, tertiary),
+                (true, false, tertiary),
+                (false, false, tertiary.withAlphaComponent(tertiary.alphaComponent * 0.8)),
+            ]
+            for state in wanted {
+                let ink = drawnInk(enabled: state.enabled, inFront: state.inFront, in: appearance)
+                let what = "\(name.rawValue), \(state.enabled ? "on" : "off"), \(state.inFront ? "in front" : "behind")"
+                XCTAssertEqual(ink.redComponent, state.ink.redComponent, accuracy: 0.02, what)
+                XCTAssertEqual(ink.alphaComponent, state.ink.alphaComponent, accuracy: 0.03, what)
+            }
+        }
+    }
+
+    func testTheTitlebarButtonsDimWhileTheWindowIsBehindAnother() {
+        harness = WindowHarness(style: .glass)
+        harness.show()
+        let sidebar = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
+        let back = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))
+        let forward = harness.titlebarButton(#selector(MainWindowController.goForward(_:)))
+        var inFront = true
+        for button in [sidebar, back, forward] { button.isInFront = { _ in inFront } }
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: harness.window)
+        XCTAssertEqual([sidebar, back, forward].map(\.contentTintColor), [.labelColor, .tertiaryLabelColor, .tertiaryLabelColor])
+
+        back.isEnabled = true
+        XCTAssertEqual(back.contentTintColor, .labelColor)
+
+        inFront = false
+        NotificationCenter.default.post(name: NSWindow.didResignMainNotification, object: harness.window)
+        let behindOff = TitlebarButton.tint(enabled: false, inFront: false)
+        XCTAssertEqual([sidebar, back, forward].map(\.contentTintColor), [.tertiaryLabelColor, .tertiaryLabelColor, behindOff])
+
+        inFront = true
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: harness.window)
+        XCTAssertEqual([sidebar, back, forward].map(\.contentTintColor), [.labelColor, .labelColor, .tertiaryLabelColor])
+    }
+
+    private func resolved(_ color: NSColor, in appearance: NSAppearance) -> NSColor {
+        var sRGB = color
+        appearance.performAsCurrentDrawingAppearance { sRGB = color.usingColorSpace(.sRGB) ?? color }
+        return sRGB
+    }
+
+    // The button draws into a bitmap of its own at twice its size, so every display gives the same pixels; its most opaque
+    // pixel is the symbol's ink where the stroke covers it whole.
+    private func drawnInk(enabled: Bool, inFront: Bool, in appearance: NSAppearance) -> NSColor {
+        let button = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: nil, action: #selector(MainWindowController.goBack(_:)))
+        button.isInFront = { _ in inFront }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.borderless], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView?.addSubview(button)
+        button.isEnabled = enabled
+        button.layoutSubtreeIfNeeded()
+        let scale = 2
+        let size = button.bounds.size
+        let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(size.width) * scale, pixelsHigh: Int(size.height) * scale, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        )!
+        bitmap.size = size
+        button.cacheDisplay(in: button.bounds, to: bitmap)
+        var ink = NSColor.clear
+        for x in 0 ..< bitmap.pixelsWide {
+            for y in 0 ..< bitmap.pixelsHigh {
+                guard let pixel = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), pixel.alphaComponent > ink.alphaComponent else { continue }
+                ink = pixel
+            }
+        }
+        return ink
+    }
+
     func testAPopupAsksForTextAndFilesLikeTheConsole() {
         let configuration = WKWebViewConfiguration()
         let popup = PopupWindowController(configuration: configuration, features: WKWindowFeatures(), parent: nil, instance: .example("Northwind", url: "https://kaeso.example.com"))

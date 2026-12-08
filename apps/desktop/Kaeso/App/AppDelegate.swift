@@ -6,26 +6,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let appearance = AppearanceSettings()
     private let updates = Updates()
     private lazy var selectorModel = SelectorModel(store: store)
-    private var main: MainWindowController!
-    private var selector: SelectorWindowController!
-    private var instanceMenu: InstanceMenu!
+    // The windows exist from applicationDidFinishLaunching on; the Dock can ask for its menu or a reopen before that.
+    private var main: MainWindowController?
+    private var selector: SelectorWindowController?
+    private var instanceMenu: InstanceMenu?
     private let launched = Date()
     private var relaunch: Relaunch?
     private var lastUsed: String?
     private var activations: (any NSObjectProtocol)?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        main = MainWindowController(store: store, appearance: appearance)
-        instanceMenu = InstanceMenu(store: store, window: main)
+        let main = MainWindowController(store: store, appearance: appearance)
+        self.main = main
+        let instanceMenu = InstanceMenu(store: store, window: main)
+        self.instanceMenu = instanceMenu
         instanceMenu.current = { [weak self] in self?.currentInstance }
         instanceMenu.open = { [weak self] id in self?.open(id) }
         NSApp.mainMenu = MainMenu.build(app: self, window: main, instances: instanceMenu.menu)
-        updates.quiet.isBusy = { [weak self] in await self?.main.isBusy() ?? false }
+        updates.quiet.isBusy = { [weak self] in await self?.main?.isBusy() ?? false }
         updates.quiet.prepare = { [weak self] in self?.prepareForRelaunch() }
         main.onSwitchInstance = { [weak self] in self?.showSelector() }
         main.onOpenInstance = { [weak self] id in self?.open(id) }
         selectorModel.open = { [weak self] id in self?.open(id) }
-        selector = SelectorWindowController(model: selectorModel, store: store)
+        let selector = SelectorWindowController(model: selectorModel, store: store)
+        self.selector = selector
         selector.onDismiss = { [weak self] in self?.selectorDismissed() }
         watchActivations()
         let now = Date()
@@ -66,6 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func prepareForRelaunch() {
+        guard let main, let selector else { return }
         main.prepareForRelaunch()
         let window = store.current == nil ? selector.window : main.window
         Relaunch.remember(Relaunch(look: .of(appHidden: NSApp.isHidden, window: window), at: Date(), front: lastUsed), in: .standard)
@@ -96,6 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
     private func open(_ id: UUID, showing: Bool = true) {
+        guard let main, let selector else { return }
         guard store[id] != nil else { return showSelector() }
         main.show(id)
         selector.hide()
@@ -105,6 +111,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func showSelector() {
+        guard let main, let selector else { return }
         let from = main.isShowingInstance ? main.window?.frame : nil
         selectorModel.prepare(returnTo: from == nil ? nil : store.current?.id)
         store.showSelector()
@@ -115,7 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let id = selectorModel.returnTo, store[id] != nil { open(id) }
     }
 
-    private var currentInstance: UUID? { main.isShowingInstance ? store.current?.id : nil }
+    private var currentInstance: UUID? { main?.isShowingInstance == true ? store.current?.id : nil }
 
     func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
         let menu = NSMenu()
@@ -142,6 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func showInstanceSelector(_ sender: Any?) {
+        guard let selector else { return }
         if selector.isShown { return selector.present(over: nil) }
         showSelector()
     }
@@ -151,12 +159,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func openDocumentation(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(string: "https://docs.kaeso.app/console/desktop-app")!)
+        NSWorkspace.shared.open(Self.documentation)
     }
 
     @objc func openRepository(_ sender: Any?) {
-        NSWorkspace.shared.open(URL(string: "https://github.com/logicplanes/kaeso")!)
+        NSWorkspace.shared.open(Self.repository)
     }
+
+    static let documentation = URL(link: "https://docs.kaeso.app/console/desktop-app")
+    static let repository = URL(link: "https://github.com/logicplanes/kaeso")
 
     @objc func showAbout(_ sender: Any?) {
         NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.aboutCredits])

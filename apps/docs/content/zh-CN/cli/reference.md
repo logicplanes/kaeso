@@ -1,0 +1,511 @@
+---
+title: 命令
+description: 每个 kaeso 命令及其选项、环境变量、JSON 输出和退出码。
+order: 2
+---
+
+`kaeso` 接受一个命令及其选项：`kaeso <命令> [选项]`。`kaeso --help` 和 `kaeso <命令> --help` 会在终端中输出同样的参考内容。
+
+```bash
+kaeso instance list --json
+```
+
+## 适用于所有命令
+
+#### `--instance`, `-i`
+
+文本 · 默认值：当前实例
+
+命令所针对的实例：名称、地址或 ID。名称不区分大小写。
+
+#### `--json`
+
+开关
+
+在标准输出上以 JSON 输出结果，且从不提问（[JSON 输出](#json-输出)）。
+
+#### `--help`, `-h`
+
+开关
+
+输出命令的帮助。`kaeso --version` 只输出版本；[`kaeso version`](#kaeso-version) 还会显示构建信息。
+
+## 实例
+
+#### `kaeso instance add <地址>`
+
+选项：`--name`、`--no-use`
+
+检查 Kaeso 是否在该地址响应，并将其添加到您的列表。不带协议的地址使用 HTTPS；本机或本地网络上的地址使用 HTTP。`--name` 设置名称，默认取自地址。两个实例不能同名。新实例会成为当前实例，除非您传入 `--no-use`。添加已在列表中的地址不会改变任何内容。
+
+#### `kaeso instance list`
+
+别名：`ls`
+
+列出您的实例及其地址、是否已登录以及上次使用的时间。`*` 标记当前实例。
+
+#### `kaeso instance use <实例>`
+
+别名：`switch`
+
+将某个实例设为当前实例。
+
+#### `kaeso instance rename <实例> <名称>`
+
+为实例改名，最多 100 个字符。
+
+#### `kaeso instance remove <实例>`
+
+别名：`rm` · 选项：`--yes`、`-y`
+
+退出某个实例的登录，并将其从列表中移除。在终端中，命令会先询问；`--yes` 跳过询问。没有终端或使用 `--json` 时，它从不询问。
+
+#### `kaeso instance current`
+
+别名：`show`
+
+显示命令所针对的实例。
+
+## 登录
+
+#### `kaeso login [实例]`
+
+别名：`sign-in` · 选项：`--device`、`--no-browser`
+
+通过浏览器登录。实例可以是列表中的某一个，也可以是新实例的地址，命令会将其添加；默认为当前实例。您指定的实例会成为当前实例。`--no-browser` 输出登录地址而不打开它。`--device` 显示一个验证码，供您在任意设备上打开实例的 `/device` 页面输入。
+
+#### `kaeso logout`
+
+别名：`sign-out`
+
+在实例上结束登录，并将其从本机移除。
+
+#### `kaeso whoami`
+
+显示谁登录了该实例、登录信息保存在哪里，以及您的组织。
+
+## 资源
+
+管理实例内容的命令对每种资源的写法都相同：`kaeso <资源> <动词>`。大多数资源也接受复数形式，例如 `kaeso keys list`。`kaeso <资源> <动词> --help` 列出一个命令的全部选项。
+
+```bash
+kaeso key list --project "Checkout assistant"
+kaeso key create deploy --expires-in-days 90
+```
+
+### 各命令的共同之处
+
+#### `list`, `show`, `create`, `update`, `delete`
+
+别名：`ls` 对应 `list`，`get` 对应 `show`，`rm` 对应 `delete`
+
+只要实例提供，每种资源都使用这些动词。只能归档而不能删除的资源使用 `archive`。`show`、`update` 和 `delete` 接受名称或 ID；两个资源同名时，命令会要求提供 ID。
+
+#### `--org`, `--project`
+
+文本 · 默认：您唯一的组织及其唯一的项目
+
+命令所操作的组织和项目，可用名称或 ID。仅当您属于多个组织时才需要 `--org`，仅当组织有多个项目时才需要 `--project`。
+
+#### `--limit`, `--after`
+
+用于实例分页返回的列表 · 默认：全部
+
+`--limit` 让列表在达到该行数后停止。还有剩余时，命令会输出可传给 `--after` 的游标；使用 `--json` 时它是 `next_cursor`。
+
+#### `--yes`, `-y`
+
+开关
+
+跳过命令在删除、归档或替换密文之前的确认。没有终端或使用 `--json` 时，命令从不询问；未传入 `--yes` 时以退出码 `2` 失败。
+
+#### `--body`
+
+JSON 文本、`@文件`，或用 `-` 表示标准输入
+
+以 JSON 给出资源，用于字段多于选项的资源：自定义服务商、防护规则、MCP 服务器、提示词版本和评估。字段与 [Platform API](../api/platform-api.md) 的相同。同时传入的选项优先于请求体中的同名字段。
+
+#### `--output`, `-o`
+
+路径 · 用于 `export`
+
+将导出内容写入文件，而不是标准输出。
+
+### 密文
+
+创建或替换密文的命令只输出它一次：`key create`、`key rotate`、`source create`、`source rotate`、`guardrail secret`、`webhook create`、`webhook secret` 和 `shared-link create`。使用 `--json` 时，密文是结果中的一个字段。其他命令都不会再次显示它，命令也从不把它写入文件或日志。
+
+`provider-key create` 和 `provider-key replace` 从 `--secret-file` 读取服务商的密钥，可以是文件，或用 `-` 表示标准输入。这样密钥就不会出现在 shell 的历史记录中。
+
+### 组织和项目
+
+#### `kaeso org`
+
+动词：`list`、`show`、`update`、`delete`、`restore`、`leave`
+
+您所属的组织。`update` 设置 `--name`、`--currency` 和 `--limits-time-zone`。`delete` 安排删除组织，`restore` 在宽限期内撤销删除。
+
+#### `kaeso project`
+
+动词：`list`、`show`、`create`、`update`、`archive`
+
+组织的项目。`list --archived` 包含已归档的项目。`update` 设置 `--name` 和 `--retries`。
+
+### 人员和访问
+
+#### `kaeso member`
+
+动词：`list`、`show`、`add`、`update`、`remove`
+
+组织的成员，加上 `--project` 则是项目的成员。`add` 把组织的成员加入项目。`--role`、`--add-right` 和 `--remove-right` 决定成员可以做什么。
+
+#### `kaeso invite`
+
+动词：`list`、`show`、`create`、`resend`、`delete`
+
+加入组织的邀请。`create` 接受电子邮件地址和 `--role`。
+
+#### `kaeso role`
+
+动词：`list`、`show`、`create`、`update`、`delete`
+
+内置角色和自定义角色。`create` 接受 `--scope`（`org` 或 `project`）和角色的 `--rights`。
+
+#### `kaeso key`
+
+动词：`list`、`show`、`create`、`rename`、`rotate`、`networks`、`enable`、`disable`、`archive`
+
+项目的 API 密钥。`list --mine` 列出您在所有项目中的密钥。`create --service-account` 让密钥归属于服务账号。`rotate` 替换密钥，`--grace-hours` 让旧密钥在这段时间内继续有效。
+
+#### `kaeso service-account`
+
+动词：`list`、`show`、`create`、`update`、`archive`
+
+项目的服务账号。`archive` 同时归档该账号的密钥。
+
+#### `kaeso platform-key`
+
+动词：`list`、`show`、`enable`、`disable`、`archive`
+
+组织用于 Platform API 的平台密钥。
+
+### 服务商和模型
+
+#### `kaeso provider`
+
+动词：`list`、`custom list`、`custom show`、`custom create`、`custom update`、`custom delete`
+
+Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`create` 和 `update` 以 `--body` 接受它们。
+
+#### `kaeso provider-key`
+
+动词：`list`、`show`、`create`、`update`、`replace`、`check`、`default`、`assign`、`delete`
+
+组织保存的服务商密钥。`check` 向服务商询问密钥是否可用，`default` 把它设为该服务商的默认密钥，`assign` 指定使用它的项目。
+
+#### `kaeso model`
+
+动词：`list`、`show`、`add`、`update`、`search`、`check`、`delete`
+
+项目的模型目录。`search` 查找项目可以添加的模型，`add` 用 `--provider` 添加一个。`check` 向服务商询问它们仍然提供哪些模型。
+
+#### `kaeso alias`
+
+动词：`list`、`show`、`create`、`update`、`delete`
+
+项目的别名。`--model` 把每个请求发往一个模型；`--route` 以 JSON 接受完整的[别名路由](../concepts/alias-routes.md)。
+
+#### `kaeso limit`
+
+动词：`list`、`show`、`create`、`update`、`delete`
+
+组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。
+
+### 用量和日志
+
+#### `kaeso usage`
+
+动词：`show`、`timeline`
+
+组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，`--by` 设置分组方式。费用带有货币。
+
+#### `kaeso request`
+
+动词：`list`、`show`、`follow`、`export`、`errors`
+
+项目记录的请求。`list`、`follow` 和 `export` 使用相同的筛选条件，例如 `--status`、`--failed`、`--model`、`--key` 和 `--min-cost`。`follow` 在每个请求开始和结束时输出它，直到您按下 Ctrl+C；使用 `--json` 时每行输出一个 JSON 事件。`export` 写出 NDJSON，`errors` 按原因汇总失败的请求。
+
+#### `kaeso audit`
+
+动词：`list`、`show`、`export`
+
+组织的审计事件，加上 `--project` 则是项目的。`--actor`、`--action`、`--target`、`--from` 和 `--to` 用于筛选。`export` 写出 NDJSON。
+
+### 项目的其他资源
+
+#### `kaeso prompt`
+
+动词：`list`、`show`、`create`、`update`、`archive`、`versions`、`publish`
+
+项目的提示词库。`publish` 添加一个以 `--body` 给出的版本。
+
+#### `kaeso dataset`
+
+动词：`list`、`show`、`create`、`update`、`archive`、`items`、`export`
+
+项目的数据集。`export` 写出 JSON Lines，每行一个条目。
+
+#### `kaeso eval`
+
+动词：`list`、`show`、`start`、`cancel`、`export`
+
+项目的评估。`start` 以 `--body` 接受评估，`export` 把结果写成 CSV。
+
+#### `kaeso source`
+
+动词：`list`、`show`、`create`、`update`、`rotate`、`archive`
+
+项目的来源，用于接收其他工具发来的请求。`create` 接受 `--kind`。
+
+### 组织的其他资源
+
+#### `kaeso guardrail`
+
+动词：`list`、`show`、`create`、`update`、`secret`、`delete`
+
+组织的防护规则，以 `--body` 给出。`secret` 为防护规则生成新的签名密文。
+
+#### `kaeso mcp-server`
+
+动词：`list`、`show`、`create`、`update`、`refresh`、`tools`、`delete`
+
+组织的 MCP 服务器，以 `--body` 给出。`refresh` 重新读取服务器的工具，`tools` 列出这些工具。
+
+#### `kaeso webhook`
+
+动词：`list`、`show`、`create`、`update`、`test`、`secret`、`deliveries`、`delete`
+
+组织的 Webhook。`create` 接受 `--url` 和 `--events`。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
+
+#### `kaeso shared-link`
+
+动词：`list`、`create`、`delete`
+
+向组织外的人共享用量的链接。`create` 接受 `--kind`，并只输出链接一次。
+
+#### `kaeso security`
+
+动词：`show`、`require-2fa`、`key-lifetime`
+
+组织的安全设置。`require-2fa` 接受 `true` 或 `false`，`key-lifetime` 接受新 API 密钥最长的有效天数。
+
+#### `kaeso scim`
+
+动词：`show`
+
+SCIM 预配的状态。
+
+### 实例
+
+这些命令需要实例管理员，并且其登录已获得实例的权限。
+
+#### `kaeso system show`
+
+显示实例的版本及其各部分的状态。
+
+#### `kaeso system settings`
+
+动词：`show`、`update`
+
+实例的设置：谁可以创建账户和组织、允许的域名、时区、日志保留多久、组织的删除以及共享链接。
+
+#### `kaeso system user`
+
+动词：`list`、`show`、`deactivate`、`reactivate`
+
+实例的用户。`list` 接受 `--search` 和 `--state`。
+
+#### `kaeso system org`
+
+动词：`list`、`show`、`create`、`rename`、`delete`、`restore`
+
+实例的所有组织。`create --owner` 为其他人创建组织。
+
+#### `kaeso system audit`
+
+选项：`--actor`、`--action`、`--from`、`--to`、`--limit`、`--after`
+
+列出实例的审计事件，最新的在前。
+
+### 任意端点
+
+#### `kaeso api <方法> <路径>`
+
+选项：`--query`、`-q` · `--body` · `--output`、`-o`
+
+以您的身份调用 [Platform API](../api/platform-api.md) 的任意端点。方法是 `get`、`post`、`put`、`patch` 或 `delete`，路径是 `/platform/v1/` 之后的部分。`--query 名称=值` 添加一个查询参数，可以重复。命令按原样输出 JSON 响应，其他响应也保持不变。
+
+```bash
+kaeso api get orgs/org_01hw/webhooks/kinds
+```
+
+### 仅限控制台
+
+命令的登录是您账户的一个智能体，而实例会拒绝智能体执行某些操作。请在控制台中完成这些操作：创建自己的组织、创建或轮换平台密钥、您自己的会话和智能体、组织的单点登录和允许的网络、SCIM Token，以及任命实例管理员和删除实例的用户。
+
+## 本地安装
+
+这些命令需要 Docker（[在本机运行 Kaeso](local.md)）。除 `kaeso up` 和 `kaeso local` 外，它们都作用于 `--instance` 指定的安装，否则作用于当前实例对应的安装，或唯一的安装。
+
+#### `kaeso up [名称]`
+
+选项：`--port`、`--version`、`--no-open`、`--no-use`、`--no-updater`
+
+启动该名称的安装，默认为 `local`。首次运行时会先安装 Kaeso，把它加入列表，设为当前实例，并打开设置链接。`--port` 设置端口，默认为 8080 起第一个空闲端口；`--version` 设置版本，默认为最新稳定版。`--no-open` 只输出设置链接，`--no-use` 保持当前实例不变，`--no-updater` 不启用更新器。
+
+#### `kaeso down`
+
+停止安装并保留数据。
+
+#### `kaeso restart [服务…]`
+
+重启安装，或只重启指定的服务，例如 `gateway`。
+
+#### `kaeso status`
+
+显示安装是否在运行、它的地址、版本和文件夹，以及每个服务的状态。
+
+#### `kaeso logs [服务…]`
+
+选项：`--follow`、`-f` · `--tail` · `--since` · `--timestamps`、`-t`
+
+输出各服务的日志，默认为每个服务的最后 100 行。`--follow` 持续输出，`--tail` 设置行数，`--since` 接受 `10m` 这样的时长或时间戳。使用 `--json` 时，每行是一个包含 `service` 和 `line` 的对象。
+
+#### `kaeso update`
+
+选项：`--version` · `--yes`、`-y`
+
+把安装更新到最新稳定版，或 `--version` 指定的版本。该命令从不切换到更早的版本。`--yes` 同意安装说明中列有手动步骤的版本；不加该选项且没有终端或使用 `--json` 时，这类更新以退出码 11 结束。
+
+#### `kaeso admin <命令…>`
+
+运行安装中 `kaeso-instance` 程序的命令，并原样传递其参数，因此 `kaeso` 的选项须写在 `admin` 之前。使用 `--json` 时，结果包含 `exit_code`、`stdout` 和 `stderr`。
+
+#### `kaeso local list`
+
+别名：`ls`
+
+列出本机的安装及其状态、地址和版本。`*` 标记当前实例对应的安装。
+
+#### `kaeso local remove [名称]`
+
+别名：`rm` · 选项：`--yes`、`-y`
+
+删除安装及其全部数据，并把它从列表中移除。在终端中，命令会要求您输入安装的名称；`--yes` 跳过询问。没有终端或使用 `--json` 时，只有加上 `--yes` 才会删除。
+
+## 命令本身
+
+#### `kaeso version`
+
+显示版本、提交及其日期、命令所面向的系统、编译器、命令所在位置以及更新方式。使用 `--json` 时，字段为 `version`、`commit`、`commit_date`、`target`、`rustc`、`path`、`installed_by` 和 `upgrade_command`。
+
+#### `kaeso upgrade`
+
+选项：`--check`、`--to`、`--force`
+
+校验下载内容后，用 `kaeso` 的最新版本覆盖您正在运行的命令（[更新命令](install.md#更新命令)）。`--check` 仅检查是否有新版本。`--to` 指定要安装的版本，也可以是较早的版本；`--force` 在该版本已在使用时重新安装。
+
+如果命令是通过软件包安装的，`kaeso upgrade` 会以退出码 1 失败，并给出该软件包自己的更新方式。它从不改动实例。
+
+#### `kaeso man`
+
+选项：`--dir`
+
+输出 `kaeso` 的手册页。`--dir` 则改为在该文件夹中为每个命令写入一页，例如 `kaeso-upgrade.1`。
+
+#### `kaeso completions <shell>`
+
+Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
+
+输出该 shell 的补全脚本（[设置方法](install.md#阅读手册和补全命令)）。
+
+## 环境变量
+
+#### `KAESO_INSTANCE`
+
+文本
+
+要使用的实例，同 `--instance`。两者都设置时，以选项为准。
+
+#### `KAESO_TOKEN`
+
+文本
+
+用于替代已保存登录的访问令牌。命令从不续期或保存它。
+
+#### `KAESO_CREDENTIAL_STORE`
+
+`auto`、`keyring` 或 `file` · 默认值：`auto`
+
+登录信息的保存位置（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
+
+#### `KAESO_CONFIG_DIR`
+
+路径
+
+存放实例列表的文件夹，用于替代[系统的文件夹](instance-list.md#列表在哪里)。
+
+#### `KAESO_DOWNLOAD_URL`
+
+URL · 默认值：`https://github.com/logicplanes/kaeso/releases`
+
+Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下载。必须使用 HTTPS。
+
+#### `KAESO_LANG`
+
+`en`、`de` 或 `zh` · 默认值：系统语言
+
+帮助、消息和错误的语言。JSON 键和错误代码在每种语言中都相同。
+
+#### `NO_COLOR`
+
+任意非空值
+
+关闭颜色。命令只在终端中使用颜色。
+
+## JSON 输出
+
+使用 `--json` 时，成功的命令会在标准输出上输出一个 JSON 文档；`--help` 和 `--version` 仍为纯文本。列表是带有具名数组的对象，例如 `instances`、`organizations` 或 `projects`，以便日后添加字段。
+
+失败的命令不会在标准输出上输出任何内容，而是在标准错误上输出此对象：
+
+```json
+{
+  "error": {
+    "code": "sign_in_needed",
+    "exit_code": 4,
+    "message": "您尚未登录 Example。",
+    "hint": "请用 `kaeso login --instance \"Example\"` 登录。",
+    "request_id": null
+  }
+}
+```
+
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。
+
+## 退出码
+
+| 代码 | JSON 中的 `code` | 含义 |
+| --- | --- | --- |
+| 0 | | 完成 |
+| 1 | `failed` | 因其他原因失败 |
+| 2 | `usage` | 命令、选项或值有误 |
+| 3 | `no_instance` | 未选择实例，或指定的实例不在列表中 |
+| 4 | `sign_in_needed` | 未登录，或登录已结束 |
+| 5 | `permission_denied` | 此登录无权执行该操作 |
+| 6 | `not_found` | 资源不存在 |
+| 7 | `conflict` | 更改与资源的状态冲突 |
+| 8 | `rate_limited` | 请求过多 |
+| 9 | `unreachable` | 实例没有响应，或不是 Kaeso |
+| 10 | `instance_error` | 实例出错 |
+| 11 | `cancelled` | 您拒绝了询问或拒绝了登录 |

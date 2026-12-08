@@ -89,14 +89,14 @@ export function Providers({ children }: { children: React.ReactNode }) {
 9. **Das Symbolvokabular verwenden**: `icons.key`, `icons.model`, nie ein Symbol, das nach Aussehen gewählt wurde.
 10. **Texte folgen der Stimme**: Satzanfang groß, auf Buttons zuerst das Verb, keine Ausrufezeichen oder Emoji, Fehler, die sagen, was als Nächstes zu tun ist.
 11. **Raum lassen.** Das Panel atmen lassen: Die Komponenten bringen ihre eigenen Abstände mit, also Ansichten nicht mit zusätzlichen Hüllen, Rahmen oder Überschriften füllen. Weniger Elemente, jedes klar.
-12. **Eine Kante pro Seite.** Jede Fläche, vom Button bis zur Hover-Fläche einer Zeile, beginnt am 24px-Seitenrand, der Text in einer Fläche 12px weiter innen. Nie eine Komponente mit negativem Außenabstand in den Seitenrand ziehen.
+12. **Eine Kante pro Seite.** Jede Fläche, vom Button bis zur Hover-Fläche einer Zeile, beginnt am 24px-Seitenrand (16px auf Telefonen), der Text in einer Fläche 12px weiter innen. Listen, Tabellen, Logs und Dashboards haben diesen Rand an der Fläche; eine Einstellungsseite oder ein Formular (`AppFrame.Settings`) hat ihn an einer 760px breiten Spalte, die neben der Seitenleiste mittig steht, mitsamt ihrem Titel. Nie eine Komponente mit negativem Außenabstand in den Seitenrand ziehen.
 
 ## Welche Komponente für welche Aufgabe
 
 | Aufgabe                                          | Verwenden                                                                                       |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
 | App-Layout                                       | `AppFrame` mit `Sidebar`, `PageHeader`, `AppFrame.Body`                                         |
-| Einstellungsseite                                | `AppFrame.Settings`, `SettingsGroup`, `SettingsRow`                                             |
+| Einstellungsseite oder Formular                  | `AppFrame.Settings` (eine Spalte mittig neben der Seitenleiste), `SettingsGroup`, `SettingsRow` |
 | Eine Sammlung, die man überfliegt und bearbeitet | `List` mit Gruppenköpfen                                                                        |
 | Eine Sammlung, die man spaltenweise vergleicht   | `DataTable` (virtualisiert, sortierbar)                                                         |
 | Filter über einer Sammlung                       | `Toolbar` mit `FilterChip`, `Input type="search"`, `DisplayOptions`                             |

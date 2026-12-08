@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
   AlertDialog,
-  AppFrame,
   Button,
   DialogScope,
   Field,
@@ -16,7 +15,7 @@ import {
   Switch,
   Text,
 } from "@logicplanes/kaeso-ui";
-import { SettingsLoading } from "~/shell/settings-page";
+import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { awaitingFirst } from "~/api/first-answer";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
@@ -28,7 +27,6 @@ import { projectListKey, projectQuery, projectViewKey } from "~/api/queries/proj
 import { useApiMutation } from "~/auth/mutation";
 import { PictureControl, toPictureUpload } from "~/kaeso/picture";
 import { useProjectColors } from "~/kaeso/project-picture";
-import { ProjectHeader } from "~/shell/project-header";
 import { GuardrailsSection } from "./guardrails-section";
 import { ResponseCacheSection } from "./response-cache-section";
 import { RetriesSection } from "./retries-section";
@@ -59,62 +57,57 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
   const usageCost = useQuery(projectUsageCostQuery(org, project));
   const p = view.data;
   return (
-    <>
-      <ProjectHeader org={org} project={project} page={common.settings()} path="settings" />
-      <AppFrame.Body padding="page">
-        <div className="flex w-full max-w-720 flex-col">
-          {!p || awaitingFirst(usageCost) || (models && awaitingFirst(lifecycle)) ? (
-            <SettingsLoading rows={4} />
-          ) : (
-            <>
-              <General
-                org={org}
-                project={project}
-                name={p.name}
-                src={p.avatar_url}
-                archived={!!p.archived_at}
-                id={p.id}
-                createdAt={p.created_at}
-                canUpdate={rights.has("project.update")}
-              />
-              {rights.has("security.key_policy.project.manage") && (
-                <KeyLifetime org={org} project={project} days={p.max_key_lifetime_days ?? null} archived={!!p.archived_at} />
-              )}
-              {rights.has("security.allowed_networks.project.manage") && (
-                <AllowedNetworksSection
-                  spacing="settings"
-                  networks={p.allowed_networks}
-                  description={t("project.settings.networksDescription", "Where this project's keys work from, inside the organization's list.")}
-                  empty={t("project.settings.networksEmpty", "The organization's networks apply.")}
-                  hint={t("project.settings.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
-                  canEdit={!p.archived_at}
-                  warnsOwnAddress
-                  invalidates={[projectViewKey(org, project)]}
-                  save={async (allowed_networks) =>
-                    data(
-                      await api.PUT("/platform/v1/orgs/{org}/projects/{project}/allowed-networks", {
-                        params: { path: { org, project } },
-                        body: { allowed_networks },
-                      }),
-                    )
-                  }
-                />
-              )}
-              {requestLogs && <ContentLogging org={org} project={project} canChange={rights.has("logs.content.manage")} archived={!!p.archived_at} />}
-              <RetriesSection org={org} project={project} retries={p.retries} canChange={rights.has("project.update")} archived={!!p.archived_at} />
-              <ResponseCacheSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
-              <GuardrailsSection org={org} project={project} />
-              <StoredResponsesSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
-              <UsageCostSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
-              {rights.has("models.view") && (
-                <ModelLifecycleSection org={org} project={project} canChange={rights.has("models.manage")} archived={!!p.archived_at} />
-              )}
-              {p.archived_at ? <ArchivedOn date={p.archived_at} /> : rights.has("project.archive") && <Archive org={org} project={project} name={p.name} />}
-            </>
+    <SettingsPage title={common.settings()} context={p?.name}>
+      {!p || awaitingFirst(usageCost) || (models && awaitingFirst(lifecycle)) ? (
+        <SettingsLoading rows={4} />
+      ) : (
+        <>
+          <General
+            org={org}
+            project={project}
+            name={p.name}
+            src={p.avatar_url}
+            archived={!!p.archived_at}
+            id={p.id}
+            createdAt={p.created_at}
+            canUpdate={rights.has("project.update")}
+          />
+          {rights.has("security.key_policy.project.manage") && (
+            <KeyLifetime org={org} project={project} days={p.max_key_lifetime_days ?? null} archived={!!p.archived_at} />
           )}
-        </div>
-      </AppFrame.Body>
-    </>
+          {rights.has("security.allowed_networks.project.manage") && (
+            <AllowedNetworksSection
+              spacing="settings"
+              networks={p.allowed_networks}
+              description={t("project.settings.networksDescription", "Where this project's keys work from, inside the organization's list.")}
+              empty={t("project.settings.networksEmpty", "The organization's networks apply.")}
+              hint={t("project.settings.networksHint", "One network per line, inside the organization's list; empty leaves just that list.")}
+              canEdit={!p.archived_at}
+              warnsOwnAddress
+              invalidates={[projectViewKey(org, project)]}
+              save={async (allowed_networks) =>
+                data(
+                  await api.PUT("/platform/v1/orgs/{org}/projects/{project}/allowed-networks", {
+                    params: { path: { org, project } },
+                    body: { allowed_networks },
+                  }),
+                )
+              }
+            />
+          )}
+          {requestLogs && <ContentLogging org={org} project={project} canChange={rights.has("logs.content.manage")} archived={!!p.archived_at} />}
+          <RetriesSection org={org} project={project} retries={p.retries} canChange={rights.has("project.update")} archived={!!p.archived_at} />
+          <ResponseCacheSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
+          <GuardrailsSection org={org} project={project} />
+          <StoredResponsesSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
+          <UsageCostSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
+          {rights.has("models.view") && (
+            <ModelLifecycleSection org={org} project={project} canChange={rights.has("models.manage")} archived={!!p.archived_at} />
+          )}
+          {p.archived_at ? <ArchivedOn date={p.archived_at} /> : rights.has("project.archive") && <Archive org={org} project={project} name={p.name} />}
+        </>
+      )}
+    </SettingsPage>
   );
 }
 
@@ -149,7 +142,7 @@ function General({
   const locked = !canUpdate ? needs("project.update") : archived ? archivedReadOnly() : undefined;
   const reason = locked ?? (!next ? t("org.general.enterName", "Enter a name") : next === name ? t("org.noChange", "No change to save") : undefined);
   return (
-    <Section title={common.project()}>
+    <Section spacing="settings" title={common.project()}>
       <SettingsGroup>
         <PictureRow
           org={org}

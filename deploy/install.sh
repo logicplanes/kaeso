@@ -737,7 +737,7 @@ create_master_key() {
 }
 
 say_setup_command() {
-  binary=kaeso-gateway
+  binary=kaeso-instance
   status=0
   docker compose exec -T gateway "$binary" --version </dev/null >/dev/null 2>&1 || status=$?
   case $status in 126 | 127) binary=kaeso ;; esac
@@ -745,10 +745,10 @@ say_setup_command() {
 }
 
 # exec, not a one-off container: what a container prints goes to Docker's logging driver, and the
-# link signs up the first admin. Releases before kaeso-gateway, which --version may install, call it kaeso.
+# link signs up the first admin. Releases before kaeso-instance, which --version may install, call it kaeso.
 print_setup_link() {
   log="$(mktemp)"
-  binary=kaeso-gateway
+  binary=kaeso-instance
   status=0
   setup="$(docker compose exec -T gateway "$binary" setup-link </dev/null 2>"$log")" || status=$?
   if [ "$status" -eq 126 ] || [ "$status" -eq 127 ] || { [ "$status" -ne 0 ] && grep -q 'executable file not found' "$log"; }; then

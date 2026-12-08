@@ -13,6 +13,7 @@ These pages are for people who change Kaeso itself. Everything lives in one repo
 | `apps/docs` | This documentation | Markdown, TypeScript |
 | `apps/showcase` | The UI library's showcase at ui.kaeso.app | Astro, React |
 | `apps/desktop` | The Kaeso app for Mac, which shows the console in a native window | Swift, AppKit, SwiftUI |
+| `apps/desktop-windows-linux` | The Kaeso app for Windows and Linux, which shows the console in a native window | Rust, Tauri, React |
 | `apps/mcp-views` | The interactive views Kaeso's MCP server shows in clients that support MCP Apps, built into the gateway | TypeScript, React |
 | `packages/ui`, `packages/tokens` | The component library and the design tokens every interface is built from | TypeScript, React |
 | `e2e/` | The official Python SDKs against KPP, the gateway, its MCP portal, a fresh install and the Helm chart | Python |

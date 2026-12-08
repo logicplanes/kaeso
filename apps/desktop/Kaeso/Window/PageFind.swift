@@ -39,6 +39,18 @@ enum PageFind {
         webView.callAsyncJavaScript("window.kaesoFind?.stop?.('stopped'); return true;", arguments: [:], in: nil, in: world, completionHandler: nil)
     }
 
+    // WebKit's find marks the match it selects with the find highlight and draws its text in black, whatever the page's
+    // ::selection says, but paints the page's selection over the highlight: under the console's ink in light mode the
+    // match reads black on black. While the bar is open the selection takes the highlight's colors, as Safari's find does.
+    static func highlight(_ webView: WKWebView) {
+        webView.callAsyncJavaScript(highlightScript, arguments: ["open": true], in: nil, in: world, completionHandler: nil)
+    }
+
+    // The match WebKit marked stays marked after the bar closes, so it keeps those colors until the selection leaves it.
+    static func release(_ webView: WKWebView) {
+        webView.callAsyncJavaScript(highlightScript, arguments: ["open": false], in: nil, in: world, completionHandler: nil)
+    }
+
     // WebKit's find compares the rendered text: hidden text, alt text and menus' options don't count, the text of fields and
     // open shadow roots does, and a match never runs from one block, table cell or line break into the next. It ignores
     // case, and an unaccented letter matches its accented forms too, as do straight and curly quotes, a no-break space and
@@ -198,6 +210,39 @@ enum PageFind {
       current = index + 1;
     }
     return [matches.length, current];
+    """#
+
+    // A constructed sheet, which the console's content security policy allows, and no attribute on the page, which the
+    // watch would take for a change of its text.
+    private static let highlightScript = #"""
+    const state = window.kaesoFind ??= {};
+    if (!state.sheet) {
+      state.sheet = new CSSStyleSheet();
+      state.sheet.replaceSync('::selection { background-color: Mark; color: MarkText; }');
+    }
+    const adopt = (on) => {
+      const others = document.adoptedStyleSheets.filter((sheet) => sheet !== state.sheet);
+      document.adoptedStyleSheets = on ? [...others, state.sheet] : others;
+    };
+    if (state.follow) document.removeEventListener('selectionchange', state.follow);
+    state.follow = null;
+    const selection = getSelection();
+    if (open || !selection || !selection.rangeCount || selection.isCollapsed) {
+      adopt(open);
+      return true;
+    }
+    const range = selection.getRangeAt(0);
+    const match = [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+    state.follow = () => {
+      const now = getSelection();
+      const here = now && now.rangeCount ? now.getRangeAt(0) : null;
+      if (here && [here.startContainer, here.startOffset, here.endContainer, here.endOffset].every((part, i) => part === match[i])) return;
+      document.removeEventListener('selectionchange', state.follow);
+      state.follow = null;
+      adopt(false);
+    };
+    document.addEventListener('selectionchange', state.follow);
+    return true;
     """#
 
     // Text changes in bursts, as when a list renders, so the page answers once, a moment after the first change.

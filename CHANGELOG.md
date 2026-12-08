@@ -4,6 +4,46 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-07
+
+Kaeso 0.7.9 fixes the crash that stopped the Kaeso app for Mac 0.7.8 from opening; an installed 0.7.8 has to be replaced with the disk image from this release. Most of the rest is documentation: ranked search, Copy page, a Secure your install page, a sidebar that opens only your section, and long pages split into pages of their own. The Tabs component also no longer scrolls the page to itself.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.7.8...v0.7.9](https://github.com/logicplanes/kaeso/compare/v0.7.8...v0.7.9)
+
+### Added
+
+- The docs search ranks results in three groups: pages whose title holds every word, then headings, then sections whose text holds them. Each result shows a line of the matching text with the searched words in semibold, a plural finds its singular, and when nothing is found a longer word may have one typo. The index loads only when someone points at or focuses the search button or opens the search. In the UI library, `CommandItem` gains `description` and `highlight`, and `CommandPalette` accepts `filter={false}` to show items as given. ([#1805](https://github.com/logicplanes/kaeso/pull/1805))
+
+#### Documentation
+
+- Copy page under every docs page's description puts the page's Markdown on the clipboard. Its menu has View as Markdown, Open in ChatGPT and Open in Claude, and the last two open a new chat that asks the assistant to read the page's Markdown, in the page's language. ([#1816](https://github.com/logicplanes/kaeso/pull/1816))
+- Operations gains Secure your install, one page of checks that harden an install, each with a pointer to the page that has the details. The upgrades page now leads with the updater before updating by hand, and the Operations sidebar follows the order of its overview. ([#1803](https://github.com/logicplanes/kaeso/pull/1803))
+
+### Changed
+
+- The docs sidebar opens only the group you're in, folds sub-pages under their page unless you're on it or one of them, and scrolls the current page into view. On this page scrolls by itself when taller than the window, and below 1280 px it folds under the page's description on pages with three or more headings. In the UI library, `Sidebar.Group` gains `current` and `TableOfContents` gains `collapsible`. ([#1812](https://github.com/logicplanes/kaeso/pull/1812))
+
+#### Documentation
+
+- Every one of the 101 settings on the configuration page is an entry with its own anchor named for its variable, such as `#kaeso_listen`, with its TOML key, type, secret and default. The 50 provider base URL rows become one table. A test reads the gateway's settings snapshot and fails when an entry is missing or duplicated, or its key, type, secret or default differs from the gateway's. ([#1802](https://github.com/logicplanes/kaeso/pull/1802))
+- Long prose tables in the docs become entries and lists with their wording kept: the model API's response headers, the Platform API paths, the metrics, a model's values, the Concepts terms, error causes per status with an anchor such as `#429`, and the commands on the installation page. Tables of short facts stay tables. ([#1804](https://github.com/logicplanes/kaeso/pull/1804), [#1817](https://github.com/logicplanes/kaeso/pull/1817))
+- Long console guides are split into pages of their own: reading a request and keeping, exporting and deleting logs leave request logs, aliases and model names leave models and aliases, single sign-on leaves organizations and projects, and self-hosted model servers leave custom providers. Reading usage moves to a page now titled Read and share usage. The existing page addresses stay. ([#1806](https://github.com/logicplanes/kaeso/pull/1806), [#1809](https://github.com/logicplanes/kaeso/pull/1809), [#1810](https://github.com/logicplanes/kaeso/pull/1810), [#1811](https://github.com/logicplanes/kaeso/pull/1811))
+- The model API reference moves realtime sessions and replies' costs, headers and feedback to their own pages, the MCP server reference moves its protocol, tokens and policies to one, and the sign-in guide moves the rules for single sign-on accounts to one. The API pages now take their sidebar order from the API overview's list. ([#1808](https://github.com/logicplanes/kaeso/pull/1808), [#1813](https://github.com/logicplanes/kaeso/pull/1813), [#1814](https://github.com/logicplanes/kaeso/pull/1814))
+- A second German pass on the rewritten docs pages changes wording only: sentence splits, word order, the provider names in the configuration base URL table (the Groq and OpenRouter rows said Azure), and the usage page's title. No heading, link, anchor, code block or command changes. ([#1807](https://github.com/logicplanes/kaeso/pull/1807), [#1818](https://github.com/logicplanes/kaeso/pull/1818))
+- Every docs page loads about 10 kB less: each language's site module now holds only the sidebar, page addresses and titles, and loaders, and a page's description and file travel with its own chunk. On this page is built from the page's headings when it loads. Nothing changes on screen. ([#1819](https://github.com/logicplanes/kaeso/pull/1819))
+
+### Fixed
+
+#### Desktop
+
+- The Kaeso app for Mac opens again. 0.7.8 crashed every time it started, before it could look for updates, so an installed 0.7.8 can't update itself: download `Kaeso-0.7.9.dmg` from this release and drag Kaeso into Applications to replace it. ([#1822](https://github.com/logicplanes/kaeso/pull/1822))
+
+#### UI library
+
+- `Tabs.List` keeps the selected tab in view by scrolling its own row instead of calling `scrollIntoView`, so a page whose tabs sit below the first screen no longer scrolls down to them by itself after it loads or when the row resizes. It does nothing when the row doesn't overflow. ([#1815](https://github.com/logicplanes/kaeso/pull/1815))
+
 ## [0.7.8] - 2026-12-06
 
 Kaeso 0.7.8 adds a native app for Mac that signs in through your browser, and Kaeso and that app now install updates by themselves where they can, with no update button. Installs set to manual updates move to automatic, while major versions and releases with steps by hand still wait for an instance admin. The gateway does less work per model request, starts with about 30% less peak memory, and spends less on request logging for long agent conversations. The request log's session summary also becomes a waterfall of prompts and agents.
@@ -2166,7 +2206,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.8...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.7.9...HEAD
+[0.7.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.9
 [0.7.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.8
 [0.7.7]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.7
 [0.7.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.6

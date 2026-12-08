@@ -253,19 +253,21 @@ So gehen Sie zu einem älteren Release zurück:
 2. Hat das neuere Release ClickHouse migriert, stellen Sie auch ClickHouse wieder her.
 3. Laden Sie die `compose.yaml` des älteren Releases und starten Sie sie mit `docker compose up -d --wait`.
 
-## Der Befehl des Gateways heißt `kaeso-gateway`
+## Der Befehl des Gateways heißt `kaeso-instance`
 
-Der Befehl des Gateways in seinem Image heißt `kaeso-gateway` und liegt unter `/usr/local/bin/kaeso-gateway`. Befehle, die Sie in seinem Container ausführen, beginnen damit:
+Der Befehl des Gateways in seinem Image heißt `kaeso-instance` und liegt unter `/usr/local/bin/kaeso-instance`. Befehle, die Sie in seinem Container ausführen, beginnen damit:
 
 ```bash
-docker compose exec gateway kaeso-gateway setup-link
+docker compose exec gateway kaeso-instance setup-link
 ```
 
-Sein alter Name `kaeso` führt weiter denselben Befehl aus, mindestens bis einschließlich der 0.8-Releases. Er schreibt dann einen Hinweis in die Standardfehlerausgabe; Standardausgabe und Exit-Code bleiben gleich. Das Release, das ihn entfernt, sagt das in seinen Release-Notizen.
+Es ist der einzige Name. Die früheren Namen `kaeso-gateway` und `kaeso` gibt es im Image nicht mehr, und nichts reagiert auf sie. Das Image selbst behält seinen Namen `ghcr.io/logicplanes/kaeso-gateway`, ebenso der Dienst `gateway`, sein Container und sein Kubernetes-Deployment.
 
-- **Nichts zu ändern** für Kaesos `compose.yaml`, das Helm-Chart, die Plattformvorlagen und den Updater, auch wenn ein Update zum vorherigen Release zurückkehrt.
-- **Eigene Skripte**, Cronjobs, Runbooks und Health-Checks, die `kaeso` im Container des Gateways ausführen, funktionieren weiter. Stellen Sie sie auf `kaeso-gateway` um, bevor der alte Name wegfällt.
-- **Ein älteres Release** hat nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten.
+- **Nichts zu ändern** für Kaesos `compose.yaml`, das Helm-Chart, die Plattformvorlagen und den Updater, auch wenn ein Update zum vorherigen Release zurückkehrt. Sie starten den Befehl des Images.
+- **Eigene Skripte**, Cronjobs und Runbooks, die `kaeso-gateway` oder `kaeso` im Container des Gateways ausführen, funktionieren nicht mehr. Stellen Sie sie beim Upgrade auf `kaeso-instance` um.
+- **Ein eigener Health-Check oder Entrypoint**, der `/usr/local/bin/kaeso-gateway` oder `/usr/local/bin/kaeso` nennt, etwa in einer `compose.override.yaml` oder einer Task-Definition, schlägt mit dem neuen Image fehl. Ändern Sie ihn im selben Schritt wie das Upgrade auf `/usr/local/bin/kaeso-instance`, oder entfernen Sie ihn, dann gilt der des Images.
+- **Ein Befehl ist umgezogen.** `instance admin-sso` heißt jetzt `kaeso-instance sso instance-admins`.
+- **Ein älteres Release** hat `kaeso-gateway` oder nur `kaeso`. Verwenden Sie diesen Namen in den Befehlen dieser Seiten.
 
 ## Upgrade auf 0.7.5
 
@@ -280,8 +282,8 @@ Was sich für die Installation ändert:
 - **PostgreSQL-Failover.** Eine Verbindung aus dem Pool zu einem verschwundenen Server, wie nach einem Failover, kostet keine Anfrage der Konsole mehr eine 503: Das Gateway prüft jede Verbindung vor der Nutzung höchstens 2 Sekunden lang und ersetzt die vor ihr geöffneten, und Verbindungen werden nach 30 Minuten ersetzt. Es behält auch keine Verbindung zu einem alten Primary, der als Standby zurückkam. Für PostgreSQL mit Failover schalten Sie die neuen Einstellungen `KAESO_POSTGRES_TCP_KEEPALIVE` und `KAESO_POSTGRES_TCP_USER_TIMEOUT` ein, damit eine Anweisung, deren Server verschwand, nach 30 Sekunden scheitert, statt dauerhaft zu warten. Sie kosten jede Anweisung etwas Zeit und sind standardmäßig aus ([Datenbanken](configuration.md#datenbanken)).
 - **Guardrails prüfen jede Anfrage mit Text.** Die Anfrage-Guardrails eines Projekts prüfen jetzt auch Embeddings, Reranking, Entscheidungen, Prompts für Bilder, Videos, Sprache, Geräusche und Musik, Token-Zählungen und Batch-Dateien ([Was Kaeso prüft](../console/guardrails.md#was-kaeso-prüft)). Ein Guardrail-Dienst sieht diese Anfragen, unterscheidet sie am neuen Feld `endpoint`, und sie warten auf seine Antwort.
 - **Batches und Guardrails.** Ein Projekt mit einer Antwort-Guardrail kann keine Batch-Dateien mehr hochladen und keine Batches mehr anlegen. In einem Projekt mit Anfrage-Guardrails nimmt ein Batch nur eine Datei, die sie beim Hochladen geprüft haben; laden Sie eine Datei von vor dem Upgrade daher erneut hoch ([Batches](../api/batches.md#was-kaeso-prüft)).
-- **Der Befehl des Gateways** heißt `kaeso-gateway`; `kaeso` funktioniert weiter ([Der Befehl des Gateways](#der-befehl-des-gateways-heißt-kaeso-gateway)).
-- **Post-Quanten-TLS.** Jede TLS-Verbindung, die das Gateway und der Updater öffnen, bietet zuerst `X25519MLKEM768` an und fällt bei einer Gegenstelle ohne es auf eine klassische Gruppe zurück. Caddy im Compose-Paket nimmt auch Clients an, die nur P-384 anbieten, und der Load Balancer der AWS-Vorlage wechselt auf eine Post-Quanten-Richtlinie. `kaeso-gateway tls check` zeigt, worauf sich jede Adresse einigt ([Post-Quanten-Kryptografie](post-quantum.md#eine-installation-prüfen)).
+- **Der Befehl des Gateways** heißt inzwischen `kaeso-instance`, und das ist der einzige Name ([Der Befehl des Gateways](#der-befehl-des-gateways-heißt-kaeso-instance)).
+- **Post-Quanten-TLS.** Jede TLS-Verbindung, die das Gateway und der Updater öffnen, bietet zuerst `X25519MLKEM768` an und fällt bei einer Gegenstelle ohne es auf eine klassische Gruppe zurück. Caddy im Compose-Paket nimmt auch Clients an, die nur P-384 anbieten, und der Load Balancer der AWS-Vorlage wechselt auf eine Post-Quanten-Richtlinie. `kaeso-instance tls check` zeigt, worauf sich jede Adresse einigt ([Post-Quanten-Kryptografie](post-quantum.md#eine-installation-prüfen)).
 - **Suchmaschinen.** Die Konsole und das Gateway bitten Suchmaschinen und KI-Crawler mit `robots.txt` und `X-Robots-Tag`, fernzubleiben. Damit sie die Anmeldeseite indexieren dürfen, setzen Sie `KAESO_SEARCH_ENGINES` ([Suchmaschinen](domains-and-tls.md#suchmaschinen)).
 - **Anonymer Nutzungsbericht.** Einmal am Tag teilt das Gateway `update.kaeso.app` seine Version, seinen Update-Kanal, wie es läuft, seine CPU-Architektur und Replikazahl sowie die Modellanfragen des Vortags als Bereich mit, ohne jede Kennung; nie Namen, Adressen oder Inhalte. Er ist aus, bis Sie zustimmen: Die Konsole fragt einen Instanz-Admin einmal, mit dem genauen Bericht und zwei gleichwertigen Antworten, und vor einem Ja wird nichts gesendet. Installationen, bei denen sich niemand anmeldet, senden ihn nur mit `KAESO_USAGE_REPORT=on` in der `.env`; `off` sendet ihn nie und fragt nicht ([Was Kaeso nach Hause sendet](usage-report.md)).
 - **Feedback senden.** Alle, die in der Konsole angemeldet sind, finden **Feedback senden** im Kontomenü. Das Gateway leitet weiter, was sie schreiben, signiert mit einem Schlüssel, den es beim ersten Feedback erzeugt, an `update.kaeso.app`; ein ausgeschalteter Nutzungsbericht lässt es an. Um es auszublenden, ergänzen Sie `KAESO_FEEDBACK=off` in der `.env` oder schalten es unter **Instanz** › **Updates** aus ([Feedback aus der Konsole](feedback.md)).
@@ -318,7 +320,7 @@ Solange Gateways des vorigen Releases und dieses nebeneinander laufen, etwa wäh
 | `KAESO_MCP_SERVERS_SYNC_INTERVAL` (`mcp_servers.sync_interval`) | Hob ein kürzeres Intervall auf eine Minute an | Mindestens `1m` |
 | `KAESO_SMTP_USER` (`smtp.user`) | Sendete E-Mails ohne Anmeldung, wenn kein Passwort gesetzt war | Braucht `KAESO_SMTP_PASSWORD`; für einen Server ohne Anmeldung entfernen Sie den Benutzer |
 
-Ein Gateway mit einer dieser Einstellungen hält beim Start an, bevor es die Datenbanken berührt, und seine Fehlermeldung nennt die Einstellung, den Wert und die Abhilfe. `kaeso-gateway config check` gibt denselben Fehler aus ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). So endet ein Update mit einer solchen Einstellung:
+Ein Gateway mit einer dieser Einstellungen hält beim Start an, bevor es die Datenbanken berührt, und seine Fehlermeldung nennt die Einstellung, den Wert und die Abhilfe. `kaeso-instance config check` gibt denselben Fehler aus ([Das Gateway startet immer wieder neu](troubleshooting.md#das-gateway-startet-immer-wieder-neu)). So endet ein Update mit einer solchen Einstellung:
 
 - **Über den Updater:** Das Update hält an, bevor es etwas umstellt, legt die `compose.yaml` zurück, und 0.6.0 läuft weiter. **Instanz** › **Updates** führt das Update als **Nicht eingespielt**, mit dem Grund, dass Ihre Compose-Dateien Änderungen haben, die der Updater nicht übernehmen kann; `GET /platform/v1/instance/updates/jobs` und `docker compose logs updater` zeigen die Ablehnung, die die Einstellung nennt. Korrigieren Sie die Einstellung und übernehmen Sie sie mit `docker compose up -d --wait`; das nächste Update-Fenster versucht es erneut. Nennt `KAESO_CONFIG` eine Datei, die der Updater nicht aus dem Ordner der Installation lesen kann, etwa eine in einem benannten Volume, hält das Update ebenso an: Aktualisieren Sie dann mit dem Installationsskript.
 - **Mit dem Installationsskript:** Es prüft die Einstellungen mit dem neuen Gateway, bevor es das alte anhält, gibt den Fehler aus, legt die `compose.yaml` zurück und lässt 0.6.0 laufen. Führen Sie es nach einem Update erneut aus, das vor dem Start von 0.7.0 abbrach, etwa weil der Download der Images fehlschlug, prüft es die Einstellungen erneut, bevor es 0.7.0 startet.

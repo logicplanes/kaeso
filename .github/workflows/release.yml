@@ -1015,8 +1015,20 @@ jobs:
 
   github-release:
     name: GitHub release
-    # GitHub releases are immutable once published, so the app for Mac goes on with everything else.
-    needs: [validate, manifest, public-images, chart, npm, crates, attest-manifest, app-for-mac, attest-app-for-mac]
+    # GitHub releases are immutable once published, so the apps go on with everything else.
+    needs:
+      - validate
+      - manifest
+      - public-images
+      - chart
+      - npm
+      - crates
+      - attest-manifest
+      - app-for-mac
+      - attest-app-for-mac
+      - app-for-windows-and-linux
+      - attest-app-for-windows-and-linux
+      - attest-cli
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1027,6 +1039,7 @@ jobs:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
       MAC_BUILT: ${{ needs.app-for-mac.outputs.built }}
+      DESKTOP_BUILT: ${{ needs.app-for-windows-and-linux.outputs.built }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -1049,6 +1062,15 @@ jobs:
         run: node scripts/release-signature.mjs sign "$RUNNER_TEMP/assets/release.json"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
+          name: kaeso-downloads
+          path: ${{ runner.temp }}/assets
+      # `kaeso upgrade` built with release keys refuses a kaeso-checksums.txt without a valid signature of each.
+      - name: Sign kaeso-checksums.txt
+        env:
+          KAESO_RELEASE_SIGNING_KEYS: ${{ secrets.KAESO_RELEASE_SIGNING_KEYS }}
+        run: node scripts/release-signature.mjs sign "$RUNNER_TEMP/assets/kaeso-checksums.txt"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
           name: release-compose
           path: ${{ runner.temp }}/assets
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -1065,6 +1087,12 @@ jobs:
         with:
           name: app-for-mac
           path: ${{ runner.temp }}/app
+      - if: needs.app-for-windows-and-linux.outputs.built == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: app-for-{windows,linux}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packages
       - name: Collect the assets
         run: |
           set -euo pipefail
@@ -1095,6 +1123,24 @@ jobs:
               echo "Keeps the \`appcast.xml\` already on the draft of v$VERSION." >> "$GITHUB_STEP_SUMMARY"
             elif gh release download --repo "$GITHUB_REPOSITORY" --pattern appcast.xml --dir "$assets" 2>/dev/null; then
               echo "Carried \`appcast.xml\` over from the latest release, so installed apps for Mac keep their feed." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          # Installed apps for Windows and Linux read desktop-update.json from the latest release, as the app for Mac reads appcast.xml.
+          if [[ "$DESKTOP_BUILT" == true ]]; then
+            if [[ "$PRERELEASE" == false ]]; then
+              node scripts/desktop-update.mjs feed "$RUNNER_TEMP/packages" "$VERSION" "$GITHUB_REPOSITORY"
+              echo "Attaches the app for Windows and Linux and \`desktop-update.json\`: the app offers $VERSION to everyone on an older version." >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "Attaches the app for Windows and Linux. A pre-release has no \`desktop-update.json\`, so the app never offers it." >> "$GITHUB_STEP_SUMMARY"
+            fi
+            rm -f "$RUNNER_TEMP"/packages/*.sig
+            cp "$RUNNER_TEMP"/packages/* "$assets/"
+          elif [[ "$PRERELEASE" == false ]]; then
+            draft="$(gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if grep -qxF desktop-update.json <<<"$draft"; then
+              echo "Keeps the \`desktop-update.json\` already on the draft of v$VERSION." >> "$GITHUB_STEP_SUMMARY"
+            elif gh release download --repo "$GITHUB_REPOSITORY" --pattern desktop-update.json --dir "$assets" 2>/dev/null; then
+              echo "Carried \`desktop-update.json\` over from the latest release, so installed apps for Windows and Linux keep their feed." >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
           ls -l "$assets"
@@ -1310,3 +1356,173 @@ jobs:
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         with:
           subject-path: ${{ runner.temp }}/app/Kaeso-${{ needs.validate.outputs.version }}.dmg
+
+  app-for-windows-and-linux:
+    name: App for ${{ matrix.name }}
+    needs: [validate, tag]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    environment: release-desktop
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The oldest supported Ubuntu, so the packages start on every distribution with its glibc or a newer one.
+          - name: Linux (x86_64)
+            runner: ubuntu-22.04
+            arch: x86_64
+            bundles: deb,rpm,appimage
+          - name: Linux (aarch64)
+            runner: ubuntu-22.04-arm
+            arch: aarch64
+            bundles: deb,rpm,appimage
+          - name: Windows (x86_64)
+            runner: windows-2025
+            arch: x86_64
+            bundles: nsis
+    outputs:
+      built: ${{ steps.secrets.outputs.ready }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.validate.outputs.version }}
+      NAME: ${{ matrix.name }}
+    steps:
+      - id: secrets
+        name: Check the update key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          KAESO_UPDATER_PUBLIC_KEY: ${{ vars.KAESO_UPDATER_PUBLIC_KEY }}
+        run: |
+          missing=()
+          for name in TAURI_SIGNING_PRIVATE_KEY KAESO_UPDATER_PUBLIC_KEY; do
+            if [[ -z "${!name}" ]]; then missing+=("$name"); fi
+          done
+          if [[ ${#missing[@]} -eq 0 ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          echo "::notice title=App for $NAME::Kaeso $VERSION ships without the app for $NAME, which needs ${missing[*]}."
+          {
+            echo "### App for $NAME"
+            echo
+            echo "Kaeso $VERSION ships without the app for $NAME: nothing was built, signed or published, because the secrets of the \`release-desktop\` environment or the repository's variables lack:"
+            echo
+            for name in "${missing[@]}"; do echo "- \`$name\`"; done
+            echo
+            echo "[Releasing](https://docs.kaeso.app/development/releasing#the-app-for-windows-and-linux) shows how to set them up."
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: v${{ needs.validate.outputs.version }}
+          persist-credentials: false
+      - name: GTK, WebKitGTK and the tools that write the rpm and the AppImage
+        if: steps.secrets.outputs.ready == 'true' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: ./.github/actions/node
+        with:
+          libraries: ${{ runner.os != 'Windows' }}
+      # The UI library's full build also writes its agent reference through a POSIX-only path, which the app does not use.
+      - name: The libraries the page is built from
+        if: steps.secrets.outputs.ready == 'true' && runner.os == 'Windows'
+        run: |
+          pnpm --filter @logicplanes/kaeso-tokens build
+          pnpm --filter @logicplanes/kaeso-ui exec vite build
+          pnpm --filter @logicplanes/kaeso-ui exec tsc -p tsconfig.build.json
+          pnpm --filter @logicplanes/kaeso-ui exec node scripts/build-css.mjs
+      - if: steps.secrets.outputs.ready == 'true'
+        run: rustup toolchain install
+      - name: Build the packages and sign each for the app's updates
+        if: steps.secrets.outputs.ready == 'true'
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          KAESO_UPDATER_PUBLIC_KEY: ${{ vars.KAESO_UPDATER_PUBLIC_KEY }}
+          BUNDLES: ${{ matrix.bundles }}
+          ARCH: ${{ matrix.arch }}
+          # The runner has no FUSE, which linuxdeploy's own AppImage would otherwise need.
+          APPIMAGE_EXTRACT_AND_RUN: 1
+        run: |
+          set -euo pipefail
+          pnpm --filter kaeso-desktop app build --ci --bundles "$BUNDLES" --config "$(node -p 'JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.KAESO_UPDATER_PUBLIC_KEY } } })')"
+          {
+            echo "### App for $NAME"
+            echo
+            node scripts/desktop-update.mjs collect apps/desktop-windows-linux/src-tauri/target/release/bundle "$RUNNER_TEMP/packages" "$VERSION" "$ARCH" | sed "s/.*/- \`&\`/"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.secrets.outputs.ready == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: app-for-${{ runner.os == 'Windows' && 'windows' || 'linux' }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/packages
+          if-no-files-found: error
+          retention-days: 7
+
+  # Like Attest the app for Mac: it sees nothing but the packages.
+  attest-app-for-windows-and-linux:
+    name: Attest the app for Windows and Linux
+    needs: [validate, app-for-windows-and-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - if: needs.app-for-windows-and-linux.outputs.built == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: app-for-{windows,linux}-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/packages
+      - if: needs.app-for-windows-and-linux.outputs.built == 'true'
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: |
+            ${{ runner.temp }}/packages/*.AppImage
+            ${{ runner.temp }}/packages/*.deb
+            ${{ runner.temp }}/packages/*.rpm
+            ${{ runner.temp }}/packages/*.exe
+
+  cli:
+    name: CLI
+    needs: [validate, tag]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/cli.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+
+  # Like Attest release.json: it sees nothing but the archives, the packages and the list of their checksums.
+  attest-cli:
+    name: Attest the CLI
+    needs: [validate, cli]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: kaeso-downloads
+          path: ${{ runner.temp }}/cli
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: |
+            ${{ runner.temp }}/cli/kaeso-checksums.txt
+            ${{ runner.temp }}/cli/*.tar.gz
+            ${{ runner.temp }}/cli/*.zip
+            ${{ runner.temp }}/cli/*.deb
+            ${{ runner.temp }}/cli/*.rpm
+            ${{ runner.temp }}/cli/install-cli.sh
+            ${{ runner.temp }}/cli/install-cli.ps1

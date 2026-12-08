@@ -38,10 +38,10 @@ order: 18
 
 ## 检查安装实例
 
-`kaeso-gateway tls check` 使用网关自己的 TLS 设置连接各个地址，并打印每个地址协商出的结果。不给地址时，它检查设置中出现的每个 TLS 地址。请在网关容器中运行，带上您的域名和任意一个服务商：
+`kaeso-instance tls check` 使用网关自己的 TLS 设置连接各个地址，并打印每个地址协商出的结果。不给地址时，它检查设置中出现的每个 TLS 地址。请在网关容器中运行，带上您的域名和任意一个服务商：
 
 ```bash
-docker compose exec gateway kaeso-gateway tls check https://kaeso.example.com https://api.openai.com
+docker compose exec gateway kaeso-instance tls check https://kaeso.example.com https://api.openai.com
 ```
 
 ```text

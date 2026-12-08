@@ -62,7 +62,7 @@ Kaeso 绝不会占用其他账户已在使用的地址，不管理该账户的�
 如果没有实例管理员能以这种方式登录，运维人员可以改在服务器上按 ID 选择该组织。规则和审计记录都相同，`none` 表示不选：
 
 ```bash
-docker compose exec gateway kaeso-gateway instance admin-sso org_…
+docker compose exec gateway kaeso-instance sso instance-admins org_…
 ```
 
 ## 下一步

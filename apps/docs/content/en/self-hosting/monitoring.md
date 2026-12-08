@@ -18,15 +18,15 @@ The gateway reports its health on two endpoints, serves Prometheus metrics on a 
 Both endpoints are on the gateway's port 8080. Caddy routes only `/v1/`, `/v1beta/`, `/v2/`, `/platform/`, `/mcp`, `/mcp/`, `/oauth/`, `/ingest/` and `/.well-known/oauth-` there, so on your domain these paths reach the console. The gateway's container health check calls `/healthz`, and `docker compose ps` shows the result. To read `/readyz` on the server:
 
 ```bash
-docker compose exec gateway kaeso-gateway healthcheck --ready
+docker compose exec gateway kaeso-instance healthcheck --ready
 ```
 
-The gateway's image has no shell or `curl`, so a platform that probes by running a command inside the container uses `kaeso-gateway healthcheck`:
+The gateway's image has no shell or `curl`, so a platform that probes by running a command inside the container uses `kaeso-instance healthcheck`:
 
 | Command | Asks | Exits 0 | Suits |
 | --- | --- | --- | --- |
-| `kaeso-gateway healthcheck` | `/healthz` | while the process answers | a liveness check, which restarts the container: a database outage must not restart every gateway |
-| `kaeso-gateway healthcheck --ready` | `/readyz`, and prints its answer | on `ready` and `degraded`, not on `not_ready` | a readiness check, which keeps traffic away from a gateway that can't reach PostgreSQL or Valkey |
+| `kaeso-instance healthcheck` | `/healthz` | while the process answers | a liveness check, which restarts the container: a database outage must not restart every gateway |
+| `kaeso-instance healthcheck --ready` | `/readyz`, and prints its answer | on `ready` and `degraded`, not on `not_ready` | a readiness check, which keeps traffic away from a gateway that can't reach PostgreSQL or Valkey |
 
 ## Metrics
 
@@ -57,7 +57,7 @@ Each metric, and what to watch for in it:
 - `kaeso_gateway_overhead_seconds{provider}`: Kaeso's own time before it calls the provider, without the request upload and the time an alias's failed steps waited for their providers: checking the key, translating and checking limits. Its buckets start at 0.1 ms. A rise that `kaeso_time_to_first_byte_seconds` doesn't show is Kaeso's, not the provider's.
 - `kaeso_request_upload_seconds{provider}`: The time apps take to send their request bodies. It grows with the size of the prompt and the app's connection; a rise here is the apps' or the network's, not Kaeso's.
 - `kaeso_upstream_errors_total{kind, provider}`: `overloaded`, `timeout` or `connect`: a provider outage. `authentication` or `billing`: a provider key needs attention.
-- `kaeso_tls_key_exchanges_total{group, post_quantum}`: TLS connections the gateway opened, by the key exchange they settled on. `post_quantum="false"` on a connection that matters, such as to a provider: that peer doesn't offer ML-KEM yet. `kaeso-gateway tls check` shows which address it is ([key exchange](domains-and-tls.md#key-exchange)).
+- `kaeso_tls_key_exchanges_total{group, post_quantum}`: TLS connections the gateway opened, by the key exchange they settled on. `post_quantum="false"` on a connection that matters, such as to a provider: that peer doesn't offer ML-KEM yet. `kaeso-instance tls check` shows which address it is ([key exchange](domains-and-tls.md#key-exchange)).
 - `kaeso_alias_fallbacks_total{provider, reason}`: Steps of [alias routes](../concepts/alias-routes.md) that failed and fell back, or were skipped because they had failed moments ago, by the step's provider. A rise for one provider is an outage your routes are covering.
 - `kaeso_upstream_retries_total{provider, outcome}`: Requests a step sent to its model again after a dropped connection, a 5xx or an overload ([alias routes](../concepts/alias-routes.md#fallbacks)), by whether a try was answered (`answered`) or every try failed (`gave_up`). Many `gave_up` mean the retries only delay a failure.
 - `kaeso_retired_model_requests_total{outcome}`: Steps that named a model past its shutdown day ([model lifecycle](../concepts/model-lifecycle.md)), by whether they were `refused` or answered by the replacement (`replaced`). Any `refused` are apps or aliases still on a retired model.
@@ -77,7 +77,7 @@ Each metric, and what to watch for in it:
 - `kaeso_valkey_failures_total{operation}`, `kaeso_limits_fail_open_total{reason}`: Valkey trouble. Meanwhile, hard budgets refuse requests with 503, and other limits let them through unchecked.
 - `kaeso_job_runs_total{job, outcome}`: `outcome="failed"` for background jobs. `job="kpmr_sync"` is the [KPMR](../kpmr/index.md) sync.
 - `kaeso_kpmr_fetched_timestamp_seconds`: When KPMR published the model data in use, or generated the built-in snapshot, as **Instance** › **System** shows it. It moves only when KPMR publishes new data, so its age matters mainly where `kpmr.sync` is off.
-- `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed`: When the gateway last tried to fetch KPMR's data, and 1 while that attempt failed, 0 after one succeeded. A run that found the sync not due isn't an attempt. To hear about a failing sync, alert on `kaeso_kpmr_last_attempt_failed == 1` held for a few hours; with several gateways, use `max()` across them. `kaeso-gateway kpmr sync` tries again at once and prints why it fails.
+- `kaeso_kpmr_last_attempt_timestamp_seconds`, `kaeso_kpmr_last_attempt_failed`: When the gateway last tried to fetch KPMR's data, and 1 while that attempt failed, 0 after one succeeded. A run that found the sync not due isn't an attempt. To hear about a failing sync, alert on `kaeso_kpmr_last_attempt_failed == 1` held for a few hours; with several gateways, use `max()` across them. `kaeso-instance kpmr sync` tries again at once and prints why it fails.
 - `kaeso_auth_failures_total{method, reason}`: Bursts of failed sign-ins or keys. `reason="throttled"` counts requests refused by [API key throttling](configuration.md#api-key-throttling).
 - `kaeso_key_failure_blocks_total`: Any increase: an address is guessing API keys.
 - `kaeso_ip_allowlist_refusals_total{list}`: Requests refused outside the [allowed networks](../console/api-keys.md#allowed-networks) of the `org`, `project` or `key` list. A sudden rise: a leaked key, or a wrong `KAESO_TRUSTED_PROXIES`.

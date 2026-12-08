@@ -44,7 +44,7 @@ Each service keeps the Compose package's hardening: no new privileges, all Linux
 7. Open the setup link to create the first user ([the first start](../how-it-works.md#the-first-start)). With SMTP, it arrives at `KAESO_SETUP_EMAIL`. Otherwise, print it on the server, with the service's app name from its **General** tab in place of `kaeso-example`:
 
    ```bash
-   docker exec kaeso-example-gateway-1 kaeso-gateway setup-link
+   docker exec kaeso-example-gateway-1 kaeso-instance setup-link
    ```
 
 The gateway image has no shell, so Dokploy's terminal for the gateway's container can't run the command.

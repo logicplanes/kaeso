@@ -7,6 +7,7 @@ final class QuietInstallTests: XCTestCase {
     private let clock = SteppingClock()
     private let center = NotificationCenter()
     private var moment = QuietInstaller.Moment(active: true, idle: 0, onScreen: true)
+    private var launching: QuietInstaller.Moment?
     private var busy = false
     private var events: [String] = []
     private var unanswered: [CheckedContinuation<Bool, Never>] = []
@@ -180,8 +181,22 @@ final class QuietInstallTests: XCTestCase {
         XCTAssertFalse(time.allows(QuietInstaller.Moment(active: false, idle: 899, onScreen: true), inBackgroundFor: 9_999))
     }
 
+    func testAnInstallerBuiltBeforeTheAppExistsCountsTheBackgroundFromItsStart() async {
+        let installer = QuietInstaller(now: clock.reading, moment: { [unowned self] in launching }, center: center, every: nil)
+        installer.prepare = { [unowned self] in events.append("prepare") }
+        installer.ready { self.events.append("install") }
+        wait(minutes: 20)
+        await installer.tick()
+        XCTAssertEqual(events, [], "with no app to ask, no moment is quiet")
+        launching = QuietInstaller.Moment(active: false, idle: 180, onScreen: false)
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"], "an app that hasn't started is in nobody's way")
+    }
+
     func testTheMacsOwnReadingsAreSane() {
         XCTAssertGreaterThanOrEqual(QuietInstaller.secondsSinceInput(), 0)
-        XCTAssertEqual(QuietInstaller.current().active, NSApp.isActive)
+        XCTAssertEqual(QuietInstaller.current()?.active, NSApp.isActive)
+        XCTAssertEqual(QuietInstaller.moment(of: NSApp)?.active, NSApp.isActive)
+        XCTAssertNil(QuietInstaller.moment(of: nil))
     }
 }
