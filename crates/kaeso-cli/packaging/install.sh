@@ -132,7 +132,7 @@ download() {
     wget -q "$only" -O "$2" "$1"
   else
     wget -q -O "$2" "$1"
-  fi
+  fi && [ -s "$2" ]
 }
 
 sha256() {

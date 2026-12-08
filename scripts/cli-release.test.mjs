@@ -257,6 +257,19 @@ test("the installer installs nothing when the archive is not the one the release
   }),
 );
 
+test("the installer treats a download with no file as a failure even if curl exits successfully", { skip: !posix }, () =>
+  folder(async (root) => {
+    const tools = join(root, "tools");
+    const dir = join(root, "bin");
+    mkdirSync(tools);
+    writeFileSync(join(tools, "curl"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const said = await install({ url: RELEASES, dir, version: "9.9.9", home: root, path: `${tools}:${process.env.PATH}` });
+    assert.equal(said.code, 1);
+    assert.equal(said.stderr, `kaeso install: There is no kaeso 9.9.9 to download. ${RELEASES} lists every release.\n`);
+    assert.equal(existsSync(dir), false);
+  }),
+);
+
 test("the installer says when a release or a download for this machine is missing", { skip: !posix }, () =>
   folder(async (root) => {
     const other = here.startsWith("x86_64") ? here.replace("x86_64", "aarch64") : here.replace("aarch64", "x86_64");
