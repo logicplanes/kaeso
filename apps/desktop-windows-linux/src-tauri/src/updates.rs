@@ -95,19 +95,25 @@ pub fn next(
 }
 
 // An update downloaded in the background waits here until the app quits.
-pub struct Staged<T>(Mutex<Option<(String, T, Vec<u8>)>>);
+pub struct Staged<T> {
+    download: Mutex<Option<(String, T, Vec<u8>)>>,
+    check: tauri::async_runtime::Mutex<()>,
+}
 
 pub type Pending = Staged<Update>;
 
 impl<T> Default for Staged<T> {
     fn default() -> Self {
-        Self(Mutex::new(None))
+        Self {
+            download: Mutex::new(None),
+            check: tauri::async_runtime::Mutex::new(()),
+        }
     }
 }
 
 impl<T> Staged<T> {
     fn lock(&self) -> std::sync::MutexGuard<'_, Option<(String, T, Vec<u8>)>> {
-        self.0
+        self.download
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -159,6 +165,9 @@ pub async fn check(app: AppHandle, locale: Locale, asked: Asked) {
     if installed == Installed::NotUpdated {
         return;
     }
+    let pending = app.state::<Pending>();
+    // Keep an older scheduled download from staging itself during a manual install.
+    let _check = pending.check.lock().await;
     let current = app.package_info().version.to_string();
     let failed = |app: &AppHandle| {
         if asked == Asked::ByPerson {
@@ -204,7 +213,6 @@ pub async fn check(app: AppHandle, locale: Locale, asked: Asked) {
         Next::Nothing => {}
         Next::PointToPackage => point_to_package(&app, locale, &update),
         Next::InstallOnQuit => {
-            let pending = app.state::<Pending>();
             if pending.holds(&update.version) {
                 return;
             }
@@ -475,8 +483,11 @@ mod tests {
         let staged = Staged::<()>::default();
         staged.hold("2.0.0", (), vec![2]);
         assert!(staged.holds("2.0.0") && !staged.holds("2.1.0"));
+        let manual_check = staged.check.try_lock().unwrap();
+        assert!(staged.check.try_lock().is_err());
         assert_eq!(staged.take_for("2.1.0"), None);
         assert_eq!(staged.take(), None);
+        drop(manual_check);
 
         staged.hold("2.1.0", (), vec![21]);
         assert_eq!(staged.take_for("2.1.0"), Some(vec![21]));
