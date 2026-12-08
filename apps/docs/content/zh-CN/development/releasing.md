@@ -244,7 +244,7 @@ xcrun stapler validate /Volumes/Kaeso/Kaeso.app
 
 Release 工作流的 **App for Linux** 和 **App for Windows** 作业从标签构建 [Windows 和 Linux 版 Kaeso 应用](../console/desktop-app-windows-linux.md)：在 Ubuntu 22.04 上为 x86_64 和 aarch64 各构建一个 deb、一个 rpm 和一个 AppImage，在 Windows 上为 x86_64 构建安装程序。每个软件包命名为 `Kaeso-X.Y.Z-<系统>-<架构>`，例如 `Kaeso-X.Y.Z-linux-x86_64.deb` 或 `Kaeso-X.Y.Z-windows-x86_64-setup.exe`，旁边有同名并以 `.sig` 结尾的签名文件。
 
-**Attest the app for Windows and Linux** 记录每个软件包的构建来源。对于稳定版本，**GitHub release** 写出 `desktop-update.json`，其中列出版本，以及每种系统、架构和软件包类型的地址和签名（`scripts/desktop-update.mjs`）。它把软件包、签名和该文件放到发布页上。
+**Attest the app for Windows and Linux** 记录每个软件包的构建来源。对于稳定版本，**GitHub release** 写出 `desktop-update.json`，其中列出版本，以及每种系统、架构和软件包类型的地址和签名，并附上发布说明，应用会在询问是否安装之前显示这些说明（`scripts/desktop-update.mjs`）。它把软件包、签名和该文件放到发布页上。
 
 已安装的应用从最新版本读取 `desktop-update.json`，而预发布版本永远不是最新版本。预发布版本只有软件包，没有该文件，因此不会有应用把它当作更新。不含应用的稳定版本会保留上一个版本的 `desktop-update.json`。
 

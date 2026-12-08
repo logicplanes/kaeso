@@ -265,7 +265,11 @@ version={{version}}
 2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
 
-## 自动或手动更新
+## 升级到 0.8.0
+
+从此版本起，MCP 工具的旧名称不再有效。请按[工具列表](../api/mcp.md#工具)中的现用名称更新脚本和客户端的允许列表，例如 Claude Code 的 `permissions.allow`。例如，将 `get_orgs_org_projects_project_logs` 改为 `get_project_logs`。
+
+### 自动或手动更新
 
 实例管理员可以再次选择新版本的安装方式，位于**实例** › **更新** › **更新的安装方式**（[更新的安装方式](#更新的安装方式)）：
 

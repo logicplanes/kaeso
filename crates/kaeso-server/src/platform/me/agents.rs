@@ -517,11 +517,9 @@ pub struct AgentActivityView {
     pub ip: Option<String>,
 }
 
-// Activity keeps the name a tool had when it was called, so a name from an earlier release finds
-// its route too.
 fn reaches(tool: &str, route: &str) -> bool {
     crate::mcp::tools::catalogue()
-        .get(tool)
+        .get_recorded(tool)
         .is_some_and(|t| t.path.starts_with(route))
 }
 

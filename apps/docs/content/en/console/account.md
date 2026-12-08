@@ -163,7 +163,7 @@ Under **Appearance**:
 
 Product names and model ids stay as they are in every language.
 
-In the Kaeso app for Mac, **Appearance** also chooses how the app's sidebar looks ([choose how the sidebar looks](desktop-app.md#choose-how-the-sidebar-looks)), and **Desktop** shows the app's version, checks for updates and chooses whether the app installs them by itself or asks first ([choose how the app updates](desktop-app.md#choose-how-the-app-updates)).
+In the Kaeso app for Mac, **Appearance** also chooses how the app's sidebar looks ([choose how the sidebar looks](desktop-app.md#choose-how-the-sidebar-looks)). In the Kaeso apps for Mac, Windows and Linux, **Desktop** shows the app's version, checks for updates and chooses whether the app installs them by itself or asks first ([app for Mac](desktop-app.md#choose-how-the-app-updates), [app for Windows and Linux](desktop-app-windows-linux.md#how-the-app-updates)).
 
 ## Send feedback
 

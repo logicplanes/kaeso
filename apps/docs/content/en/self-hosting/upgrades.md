@@ -265,7 +265,11 @@ To go back to an older release:
 2. If the newer release migrated ClickHouse, restore ClickHouse too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
 
-## Updates install automatically or manually
+## Upgrading to 0.8.0
+
+The former MCP tool names stop working in this release. Update scripts and client allowlists such as Claude Code's `permissions.allow` to use the current names from [the tool list](../api/mcp.md#tools). For example, change `get_orgs_org_projects_project_logs` to `get_project_logs`.
+
+### Updates install automatically or manually
 
 Instance admins choose again how new releases install, under **Instance** › **Updates** › **How updates install** ([choose how updates install](#choose-how-updates-install)):
 

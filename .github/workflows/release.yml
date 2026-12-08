@@ -1093,6 +1093,11 @@ jobs:
           pattern: app-for-{windows,linux}-*
           merge-multiple: true
           path: ${{ runner.temp }}/packages
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        continue-on-error: true
+        with:
+          name: release-brief
+          path: ${{ runner.temp }}/brief
       - name: Collect the assets
         run: |
           set -euo pipefail
@@ -1128,7 +1133,16 @@ jobs:
           # Installed apps for Windows and Linux read desktop-update.json from the latest release, as the app for Mac reads appcast.xml.
           if [[ "$DESKTOP_BUILT" == true ]]; then
             if [[ "$PRERELEASE" == false ]]; then
-              node scripts/desktop-update.mjs feed "$RUNNER_TEMP/packages" "$VERSION" "$GITHUB_REPOSITORY"
+              brief=()
+              if [[ -s "$RUNNER_TEMP/brief/brief.json" ]]; then brief=(--brief "$RUNNER_TEMP/brief/brief.json"); fi
+              # The app shows what's new from these notes before it asks to install; without them, it still updates.
+              notes=()
+              if node scripts/release-notes.mjs body --version "$VERSION" "${brief[@]}" > "$RUNNER_TEMP/feed-notes.md" && [[ -s "$RUNNER_TEMP/feed-notes.md" ]]; then
+                notes=("$RUNNER_TEMP/feed-notes.md")
+              else
+                echo "::warning title=App for Windows and Linux::The app's update dialog shows no release notes for $VERSION: they couldn't be written."
+              fi
+              node scripts/desktop-update.mjs feed "$RUNNER_TEMP/packages" "$VERSION" "$GITHUB_REPOSITORY" "${notes[@]}"
               echo "Attaches the app for Windows and Linux and \`desktop-update.json\`: the app offers $VERSION to everyone on an older version." >> "$GITHUB_STEP_SUMMARY"
             else
               echo "Attaches the app for Windows and Linux. A pre-release has no \`desktop-update.json\`, so the app never offers it." >> "$GITHUB_STEP_SUMMARY"
@@ -1173,11 +1187,6 @@ jobs:
             gh attestation verify "oci://ghcr.io/logicplanes/kaeso-$image@$digest" "${trust[@]}"
           done
           echo "release.json and every image verify against this workflow on prod at \`${GITHUB_SHA:0:12}\`." >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
-        continue-on-error: true
-        with:
-          name: release-brief
-          path: ${{ runner.temp }}/brief
       - name: Create the release
         run: |
           set -euo pipefail

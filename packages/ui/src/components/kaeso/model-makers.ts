@@ -50,7 +50,7 @@ const MAKERS = {
   deepgram: { name: "Deepgram", mark: "deepgram", namespaces: ["deepgram"] },
   assemblyai: { name: "AssemblyAI", mark: "assemblyai", namespaces: ["assemblyai"] },
   elevenlabs: { name: "ElevenLabs", mark: "elevenlabs", namespaces: ["elevenlabs"], names: /^eleven_/ },
-  amazon: { name: "Amazon", mark: "amazon-bedrock", namespaces: ["amazon"] },
+  amazon: { name: "Amazon", mark: "amazon-bedrock", namespaces: ["amazon", "amazon-fmr"], names: /^ergo(?::|$)/ },
   meta: { name: "Meta", mark: "meta", namespaces: ["meta", "meta-llama", "meta-models", "facebook"], names: /^(llama|muse-)/ },
   microsoft: { name: "Microsoft", mark: "microsoft", namespaces: ["microsoft", "intfloat"], names: /^(phi-\d|mai-|(multilingual-)?e5-)/ },
   ibm: { name: "IBM", mark: "ibm", namespaces: ["ibm-granite", "ibm"], names: /^granite/ },

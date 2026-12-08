@@ -224,7 +224,6 @@ sequenceDiagram
 智能体可以使用的每个 Platform API 操作都是一个工具，名称取自其方法和路由。集合与其 ID（例如 `projects/{project}`）合为一个词，项目之前的组织省略：`GET /platform/v1/orgs/{org}/usage` 对应 `get_org_usage`，`GET /platform/v1/orgs/{org}/projects/{project}/logs/running` 对应 `get_project_logs_running`。名称最长 48 个字符，因此加上客户端的前缀（例如 Claude Code 和 Codex 的 `mcp__kaeso__`、Gemini CLI 的 `mcp_kaeso_`）后，仍在模型允许的 64 个字符以内。另有一个工具 `show_usage_stats`，以交互视图展示用量；参见[交互视图](#交互视图)。
 
 - **列出。** `tools/list` 显示智能体的[工具集](#工具集)中、它当前在其任一组织和项目中可以使用的工具。
-- **以前的名称。** 工具以前的名称，即其 operation id 的蛇形命名（例如 `get_orgs_org_usage`），已弃用：在下一个次版本发布之前仍可调用该工具，但工具列表只显示新名称，智能体的活动也记录新名称。
 - **参数。** 工具接受操作的路径参数（例如 `org` 和 `project`）、查询参数，以及作为请求体的 `body`。路径参数必填，工具没有的参数会被 Kaeso 拒绝。
 - **Schema。** 工具 `inputSchema` 中的每个 schema 只有一个 `type`：可以为 `null` 的字段写成其类型与 `null` 的 `anyOf`，可以是任意 JSON 的值会列出每种类型。这样，把 schema 映射到单一类型方言的客户端（例如 Gemini 的函数声明）可以直接使用每个工具。
 - **结果。** 工具以紧凑文本和 `structuredContent` 两种形式返回 Platform API 的 JSON。如果工具的路由以一个 JSON 对象响应，工具会以 `outputSchema` 声明其结构；客户端据此检查结果，编写代码的客户端据此为结果加上类型。字段的含义写在工具的描述中，因此该 schema 省略描述和示例。超过 48,000 字节的结果会被截断，且不带 `structuredContent`，这样在 Claude Code 等会把较长结果移到文件中的客户端里，它仍留在对话中；带有 `outputSchema` 的工具会把这种结果作为错误发送，因为它的结果必须包含完整的对象。请用 `limit` 请求更小的一页。
