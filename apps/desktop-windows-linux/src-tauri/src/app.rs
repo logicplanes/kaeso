@@ -10,7 +10,7 @@ use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewBuilder};
 use tauri::window::WindowBuilder;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, State, Url, Webview, WebviewUrl,
+    AppHandle, Emitter, LogicalPosition, Manager, State, Url, Webview, WebviewUrl,
     WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -462,13 +462,10 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
         .on_navigation(navigate)
         .on_new_window(open)
         .on_download(download);
-    let size = window
-        .inner_size()?
-        .to_logical::<f64>(window.scale_factor()?);
     let page = window.add_child(
         builder,
         LogicalPosition::new(0.0, 0.0),
-        LogicalSize::new(size.width, size.height),
+        layout::room(window)?,
     )?;
     listen_for_shortcuts(app, &page);
     Ok(page)
@@ -989,18 +986,11 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .maximized(frame.maximized)
         .menu(built)
         .build()?;
-    let size = window
-        .inner_size()?
-        .to_logical::<f64>(window.scale_factor()?);
     let ui = WebviewBuilder::new(UI, WebviewUrl::App("index.html".into()))
         .zoom_hotkeys_enabled(false)
         .devtools(cfg!(debug_assertions))
         .auto_resize();
-    let ui = window.add_child(
-        ui,
-        LogicalPosition::new(0.0, 0.0),
-        LogicalSize::new(size.width, size.height),
-    )?;
+    let ui = window.add_child(ui, LogicalPosition::new(0.0, 0.0), layout::room(&window)?)?;
     listen_for_shortcuts(app, &ui);
 
     {

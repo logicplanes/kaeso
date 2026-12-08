@@ -35,7 +35,7 @@ Windows 和 Linux 版 Kaeso 应用在原生窗口中显示您使用的每个实�
 如果要修改应用，请改为从 Kaeso 的仓库构建。您需要 Node.js 24、pnpm 和 Rust（见[本地环境](../development/local-setup.md)）。在 Windows 上，还要安装 Microsoft C++ 生成工具。在 Debian 或 Ubuntu 上，安装 GTK、WebKitGTK 和打包工具：
 
 ```bash
-sudo apt-get install libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm
+sudo apt-get install libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm
 ```
 
 获取此版本的代码，然后构建软件包：

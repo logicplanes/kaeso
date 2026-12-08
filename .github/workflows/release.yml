@@ -1444,7 +1444,7 @@ jobs:
         if: steps.secrets.outputs.ready == 'true' && runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm
+          sudo apt-get install --no-install-recommends -y libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm
       - if: steps.secrets.outputs.ready == 'true'
         uses: ./.github/actions/node
         with:
