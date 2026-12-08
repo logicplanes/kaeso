@@ -62,7 +62,7 @@ describe("identity parts", () => {
     expect(llama.querySelector("path")).toHaveAttribute("d", VENDOR_MARKS.meta!.d);
   });
 
-  it("shows Amazon Bedrock's mark for Amazon's models and Baidu Qianfan's for Baidu's, on their own platforms and elsewhere", () => {
+  it("shows the Kaeso icons for Amazon and Baidu models on their own platforms and elsewhere", () => {
     render(
       <>
         <ProviderBadge provider="amazon-bedrock" name="Amazon Bedrock" model="us.amazon.nova-pro-v1:0" />
@@ -79,7 +79,7 @@ describe("identity parts", () => {
     ] as const) {
       const tile = screen.getByRole("img", { name });
       expect(tile).not.toHaveClass("text-fg-secondary");
-      expect([...tile.querySelectorAll("path")].map((path) => path.getAttribute("d"))).toEqual(PROVIDER_MARKS[mark]!.parts!.map((part) => part.d));
+      expect(tile.querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS[mark]!.d);
     }
   });
 

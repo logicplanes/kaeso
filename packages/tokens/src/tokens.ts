@@ -352,15 +352,9 @@ export const providerMark = {
   // AssemblyAI's logomark as its media kit colours it on light and on dark backgrounds.
   "assemblyai-front": mode("#1d1b16", "#c7c3b2"),
   "assemblyai-back": mode("#777673", "#ffffff"),
-  // Amazon Bedrock's service icon as AWS draws it: a white glyph on the teal of its category, which reads on both tiles.
-  "amazon-bedrock-teal": mode("#01a88d", "#01a88d"),
-  "amazon-bedrock-inner-white": mode("#ffffff", "#ffffff"),
-  // fal's app icon: its symbol in white on fal's pink, darkened on light only as far as 3:1 against white.
-  "fal-pink": mode("#f25cb3", "#f57ec3"),
-  "fal-inner-white": mode("#ffffff", "#ffffff"),
-  "qianfan-green": mode("#36a864", "#5bca87"),
-  "qianfan-orange": mode("#ec5d3e", "#ec5d3e"),
-  "qianfan-blue": mode("#2464f5", "#447bf6"),
+  "amazon-bedrock-layers": mode("#5c596a", "#b8b2c7"),
+  "fal-lens": mode("#275d85", "#9ac7ec"),
+  "qianfan-sails": mode("#965526", "#e1ab79"),
   huggingface: mode("#b49000", "#ffd21e"),
   nvidia: mode("#69a500", "#76b900"),
   siliconflow: mode("#6e29f6", "#9163fe"),
