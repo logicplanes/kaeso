@@ -54,7 +54,7 @@ const MAKERS = {
   assemblyai: { name: "AssemblyAI", mark: "assemblyai", namespaces: ["assemblyai"] },
   elevenlabs: { name: "ElevenLabs", mark: "elevenlabs", namespaces: ["elevenlabs"], names: /^eleven_/ },
   // AWS's trademark guidelines allow its marks in plain text only.
-  amazon: { name: "Amazon", namespaces: ["amazon"] },
+  amazon: { name: "Amazon", namespaces: ["amazon", "amazon-fmr"], names: /^ergo(?::|$)/ },
   meta: { name: "Meta", mark: "meta", namespaces: ["meta", "meta-llama", "meta-models", "facebook"], names: /^(llama|muse-)/ },
   microsoft: { name: "Microsoft", mark: "microsoft", namespaces: ["microsoft", "intfloat"], names: /^(phi-\d|mai-|(multilingual-)?e5-)/ },
   ibm: { name: "IBM", mark: "ibm", namespaces: ["ibm-granite", "ibm"], names: /^granite/ },
