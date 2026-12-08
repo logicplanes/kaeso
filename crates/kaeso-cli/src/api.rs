@@ -108,6 +108,14 @@ pub async fn probe(http: &reqwest::Client, base: &Url) -> Outcome<Methods> {
     }
 }
 
+pub fn request_id(reply: &reqwest::Response) -> Option<String> {
+    reply
+        .headers()
+        .get("kaeso-request-id")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned)
+}
+
 #[derive(Deserialize)]
 struct Envelope {
     error: ErrorBody,
@@ -242,11 +250,15 @@ impl Api {
         url: &Url,
         body: Option<&Value>,
         token: &SecretString,
+        wait: Option<Duration>,
     ) -> Outcome<reqwest::Response> {
         let mut request = self
             .http
             .request(method.clone(), url.clone())
             .bearer_auth(token.expose_secret());
+        if let Some(wait) = wait {
+            request = request.timeout(wait);
+        }
         if let Some(body) = body {
             request = request.json(body);
         }
@@ -256,6 +268,52 @@ impl Api {
             .map_err(|e| unreachable(&self.instance.url, &e))
     }
 
+    // The answer as it arrives, for the commands that stream it; a refusal is read and told
+    // like any other.
+    pub async fn open(
+        &self,
+        method: Method,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<&Value>,
+        wait: Option<Duration>,
+    ) -> Outcome<reqwest::Response> {
+        let base = join(&self.instance.url, API_BASE)?;
+        let mut url = join(&base, path)?;
+        // A path that is an address of its own, or climbs with `..`, would carry the
+        // sign-in outside the instance's Platform API.
+        if !url.as_str().starts_with(base.as_str()) {
+            return Err(Failure::usage(tr!(
+                "{path} isn't a path of the Platform API.",
+                "{path} ist kein Pfad der Platform API.",
+                "{path} 不是 Platform API 的路径。"
+            )));
+        }
+        if !query.is_empty() {
+            url.query_pairs_mut().extend_pairs(query);
+        }
+        let token = self.token().await?;
+        let mut reply = self.once(&method, &url, body, &token, wait).await?;
+        if reply.status() == StatusCode::UNAUTHORIZED && matches!(self.bearer, Bearer::Stored) {
+            let renewed = self.renewed(Some(&token)).await?;
+            reply = self
+                .once(&method, &url, body, &renewed.access_token, wait)
+                .await?;
+        }
+        let status = reply.status();
+        if status.is_success() {
+            return Ok(reply);
+        }
+        let request_id = request_id(&reply);
+        let bytes = reply
+            .bytes()
+            .await
+            .map_err(|e| unreachable(&self.instance.url, &e))?;
+        let mut failure = self.refused(status, &bytes);
+        failure.request_id = request_id;
+        Err(failure)
+    }
+
     pub async fn send<T: DeserializeOwned>(
         &self,
         method: Method,
@@ -263,50 +321,30 @@ impl Api {
         query: &[(&str, String)],
         body: Option<&Value>,
     ) -> Outcome<T> {
-        let mut url = join(&join(&self.instance.url, API_BASE)?, path)?;
-        if !query.is_empty() {
-            url.query_pairs_mut().extend_pairs(query);
-        }
-        let token = self.token().await?;
-        let mut reply = self.once(&method, &url, body, &token).await?;
-        if reply.status() == StatusCode::UNAUTHORIZED && matches!(self.bearer, Bearer::Stored) {
-            let renewed = self.renewed(Some(&token)).await?;
-            reply = self
-                .once(&method, &url, body, &renewed.access_token)
-                .await?;
-        }
-        let status = reply.status();
-        let request_id = reply
-            .headers()
-            .get("kaeso-request-id")
-            .and_then(|v| v.to_str().ok())
-            .map(str::to_owned);
+        let reply = self.open(method, path, query, body, None).await?;
         let bytes = reply
             .bytes()
             .await
             .map_err(|e| unreachable(&self.instance.url, &e))?;
-        if status.is_success() {
-            let content: &[u8] = if bytes.is_empty() { b"null" } else { &bytes };
-            return serde_json::from_slice(content).map_err(|_| {
-                let host = self.instance.host();
-                Failure::new(
-                    Code::InstanceError,
-                    tr!(
-                        "{host} sent an answer this kaeso can't read.",
-                        "{host} hat eine Antwort gesendet, die dieses kaeso nicht lesen kann.",
-                        "{host} 返回了此 kaeso 无法读取的响应。"
-                    ),
-                )
-                .hint(tr!(
-                    "Update kaeso; the instance may be newer than this version.",
-                    "Aktualisieren Sie kaeso; die Instanz ist womöglich neuer als diese Version.",
-                    "请更新 kaeso；实例可能比此版本新。"
-                ))
-            });
-        }
-        let mut failure = self.refused(status, &bytes);
-        failure.request_id = request_id;
-        Err(failure)
+        let content: &[u8] = if bytes.is_empty() { b"null" } else { &bytes };
+        serde_json::from_slice(content).map_err(|_| self.unreadable())
+    }
+
+    pub fn unreadable(&self) -> Failure {
+        let host = self.instance.host();
+        Failure::new(
+            Code::InstanceError,
+            tr!(
+                "{host} sent an answer this kaeso can't read.",
+                "{host} hat eine Antwort gesendet, die dieses kaeso nicht lesen kann.",
+                "{host} 返回了此 kaeso 无法读取的响应。"
+            ),
+        )
+        .hint(tr!(
+            "Update kaeso; the instance may be newer than this version.",
+            "Aktualisieren Sie kaeso; die Instanz ist womöglich neuer als diese Version.",
+            "请更新 kaeso；实例可能比此版本新。"
+        ))
     }
 
     fn refused(&self, status: StatusCode, bytes: &[u8]) -> Failure {
@@ -346,7 +384,7 @@ impl Api {
             Code::SignInNeeded if self.uses_environment_token() => Some(tr!(
                 "The token in {TOKEN_VAR} isn't valid for {host}; set a current one or unset it.",
                 "Das Token in {TOKEN_VAR} gilt nicht für {host}; setzen Sie ein aktuelles oder entfernen Sie es.",
-                "{TOKEN_VAR} 中的令牌对 {host} 无效；请设置有效令牌或取消该变量。"
+                "{TOKEN_VAR} 中的Token 对 {host} 无效；请设置有效Token 或取消该变量。"
             )),
             Code::SignInNeeded => Some(sign_in_hint(&self.instance)),
             Code::PermissionDenied => {

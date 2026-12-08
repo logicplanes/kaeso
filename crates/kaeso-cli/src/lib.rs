@@ -15,6 +15,7 @@ pub mod oauth;
 pub mod output;
 pub mod paths;
 pub mod release;
+pub mod resources;
 pub mod upgrade;
 
 use std::io::{IsTerminal, Write};

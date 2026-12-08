@@ -238,6 +238,7 @@ fn resource_commands() -> [Command; 2] {
             .visible_alias("ls"),
         ],
     )
+    .subcommands(crate::resources::org_commands())
     .visible_alias("orgs");
     let project = group(
         "project",
@@ -285,6 +286,7 @@ fn resource_commands() -> [Command; 2] {
             ),
         ],
     )
+    .subcommands(crate::resources::project_commands())
     .visible_alias("projects");
     [org, project]
 }
@@ -373,7 +375,7 @@ pub fn build() -> Command {
             tr!(
                 "An access token to use instead of the stored sign-in",
                 "Ein Zugriffstoken anstelle der gespeicherten Anmeldung",
-                "用于替代已保存登录的访问令牌"
+                "用于替代已保存登录的访问Token "
             ),
         ),
         (
@@ -440,19 +442,13 @@ pub fn build() -> Command {
             "Ein Befehl für alle Ihre Kaeso-Instanzen",
             "用一个命令管理您使用的所有 Kaeso 实例"
         ),
-        vec![
-            instance_commands(),
-            login,
-            logout,
-            whoami,
-            org,
-            project,
-            completions,
-        ]
-        .into_iter()
-        .chain(crate::local::commands())
-        .chain(crate::release::commands())
-        .collect(),
+        [instance_commands(), login, logout, whoami, org, project]
+            .into_iter()
+            .chain(crate::resources::commands())
+            .chain(crate::local::commands())
+            .chain(crate::release::commands())
+            .chain([completions])
+            .collect(),
     )
     .version(env!("CARGO_PKG_VERSION"))
     .styles(styles())

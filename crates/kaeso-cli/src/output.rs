@@ -129,7 +129,7 @@ impl Out {
 
     pub fn print(&self, reply: &Reply) {
         if self.json {
-            if !reply.data.is_null() {
+            if !(reply.data.is_null() && reply.text.is_empty()) {
                 let _ = writeln!(std::io::stdout(), "{:#}", reply.data);
             }
         } else if !reply.text.is_empty() {

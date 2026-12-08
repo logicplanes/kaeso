@@ -882,6 +882,13 @@ fn completions(matches: &ArgMatches) -> Reply {
     }
 }
 
+async fn resource(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    match crate::resources::run(ctx, matches).await {
+        Some(reply) => reply,
+        None => Err(Failure::usage(String::new())),
+    }
+}
+
 pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     match matches.subcommand() {
         Some(("instance", sub)) => match sub.subcommand() {
@@ -895,17 +902,17 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         Some(("login", m)) => login(ctx, m).await,
         Some(("logout", _)) => logout(ctx).await,
         Some(("whoami", _)) => whoami(ctx).await,
-        Some(("org", _)) => org_list(ctx).await,
+        Some(("org", sub)) if sub.subcommand_name() == Some("list") => org_list(ctx).await,
         Some(("project", sub)) => match sub.subcommand() {
-            Some((_, m)) => project_list(ctx, m).await,
-            None => project_list(ctx, sub).await,
+            Some(("list", m)) => project_list(ctx, m).await,
+            _ => resource(ctx, matches).await,
         },
         Some(("completions", m)) => Ok(completions(m)),
         Some(("version", _)) => crate::release::version(&ctx.out),
         Some(("upgrade", m)) => crate::upgrade::run(ctx, m).await,
         Some(("man", m)) => crate::release::man(m),
         Some((name, m)) if crate::local::handles(name) => crate::local::run(ctx, name, m).await,
-        _ => Err(Failure::usage(String::new())),
+        _ => resource(ctx, matches).await,
     }
 }
 
