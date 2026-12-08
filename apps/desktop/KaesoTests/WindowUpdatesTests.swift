@@ -128,7 +128,6 @@ final class WindowUpdatesTests: XCTestCase {
     }
 
     func testOnlyTheInstancesOwnPageMayCheckForUpdates() async {
-        let delegate = RecordingPageDelegate()
         for (address, checks) in [("https://idp.example.com/sign-in", 0), ("https://kaeso.example.com/settings/account/desktop", 1)] {
             let page = InstancePage(
                 instance: .example("Northwind", url: "https://kaeso.example.com"),
@@ -138,10 +137,12 @@ final class WindowUpdatesTests: XCTestCase {
                 methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }
             )
             pages.append(page)
-            delegate.updateChecks = 0
+            let delegate = RecordingPageDelegate()
             let themed = expectation(description: "the page's later message arrives")
             themed.assertForOverFulfill = false
-            delegate.onChange = { if $0.theme == "dark" { themed.fulfill() } }
+            delegate.onChange = { [weak page] changed in
+                if changed === page && changed.theme == "dark" { themed.fulfill() }
+            }
             page.delegate = delegate
             page.webView.loadHTMLString(
                 #"<script>window.kaesoShell.post({ type: "check-for-updates" }); window.kaesoShell.post({ type: "theme", value: "dark" })</script>"#,
