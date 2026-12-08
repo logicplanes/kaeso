@@ -39,7 +39,7 @@ Diese Optionen ändern, was es tut:
 
 Führen Sie das Skript im Ordner der Installation erneut aus, um Kaeso wieder zu starten. Es behält die Einstellungen und den Hauptschlüssel und lässt das Gateway die Einstellungen prüfen, bevor es startet. Auf einem Rechner läuft ein Kaeso, deshalb lehnt das Skript eine zweite Installation in einem anderen Ordner ab.
 
-Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern. Bis Sie [Ihren SMTP-Server eintragen](email.md), schreibt das Gateway seine E-Mails nur in sein Log; Anmeldelinks und Einladungen kommen also nicht an.
+Das Skript schaltet den Updater ein, sodass sich neue Releases im [Update-Fenster](upgrades.md#das-update-fenster) selbst installieren, täglich um 03:00, sofern Sie es nicht unter **Instanz** › **Updates** ändern; dort können Sie auch wählen, jedes Release selbst zu installieren. Bis Sie [Ihren SMTP-Server eintragen](email.md), schreibt das Gateway seine E-Mails nur in sein Log; Anmeldelinks und Einladungen kommen also nicht an.
 
 ## Von Hand installieren
 

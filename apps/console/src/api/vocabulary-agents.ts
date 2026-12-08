@@ -15,11 +15,11 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
   ],
   "instance.updates.manage": () => [
     t("rights.instanceUpdatesManage.name", "Manage updates"),
-    t("rights.instanceUpdatesManage.description", "Look for new releases now."),
+    t("rights.instanceUpdatesManage.description", "Look for new releases now, and change the update settings while updates are manual."),
   ],
   "instance.updates.apply": () => [
     t("rights.instanceUpdatesApply.name", "Apply updates"),
-    t("rights.instanceUpdatesApply.description", "Choose which releases install by themselves and when, or install one now."),
+    t("rights.instanceUpdatesApply.description", "Install a release now, turn automatic updates on, and choose when they install."),
   ],
   "instance.users.view": () => [
     t("rights.instanceUsersView.name", "View users"),

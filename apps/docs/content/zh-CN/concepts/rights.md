@@ -299,8 +299,8 @@ order: 4
 | --- | --- | --- | --- |
 | `instance.system.view` | 查看系统 | 查看系统及其模型数据、实例设置和更新状态。 |  |
 | `instance.settings.manage` | 更改实例设置 | 更改常规、邮件、日志、时区和账户设置，发送测试邮件，并立即获取模型数据。 | 敏感 |
-| `instance.updates.manage` | 管理更新 | 立即检查新版本。 | 敏感 |
-| `instance.updates.apply` | 安装更新 | 选择哪些版本在何时自动安装，或立即安装一个版本。 | 敏感；需要 `instance.updates.manage` |
+| `instance.updates.manage` | 管理更新 | 立即检查新版本，并在手动更新时更改更新设置。 | 敏感 |
+| `instance.updates.apply` | 安装更新 | 立即安装一个版本，开启自动更新，并选择其安装时间。 | 敏感；需要 `instance.updates.manage` |
 | `instance.users.view` | 查看用户 | 查看实例的每个账户及其所在组织。 |  |
 | `instance.users.manage` | 管理用户 | 邀请、停用和重新启用账户，结束其会话并重置其双重验证。 | 敏感；需要 `instance.users.view` |
 | `instance.orgs.view` | 查看组织 | 查看每个组织及其成员、项目和用量。 |  |
@@ -308,7 +308,7 @@ order: 4
 | `instance.audit_log.view` | 查看实例审计日志 | 查看实例的审计日志。 |  |
 | `instance.audit_log.export` | 导出实例审计日志 | 导出实例的审计日志。 | 需要 `instance.audit_log.view` |
 
-更改时区会移动更新窗口，因此除了 `instance.settings.manage`，还需要 `instance.updates.apply`。
+自动更新开启时，更改发布渠道、更新窗口或时区会改变安装的内容和时间，因此还需要 `instance.updates.apply` 和最近一次登录。切换到手动更新只需要 `instance.updates.manage`。
 
 ## 账户权限
 

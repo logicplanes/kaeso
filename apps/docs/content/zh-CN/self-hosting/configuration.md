@@ -389,7 +389,7 @@ SMTP 密码。
 
 ### 更新
 
-`updates.channel` 只用于初始化新实例。之后由实例管理员在**实例** › **更新**中修改，更新窗口也在那里设置（[升级](upgrades.md)）。`updates.check` 在每次检查时读取。有更新器且开启 `updates.check` 时，新版本总是在更新窗口内自行安装；关闭它时，网关不会访问任何发布服务器，也不会自行安装任何版本。网关会跳过早期版本读取的 `updates.mode` 和 `KAESO_UPDATES_MODE`，并在日志中警告您删除它们。
+`updates.channel` 和 `updates.mode` 只用于初始化新实例。之后由实例管理员在**实例** › **更新**中修改，更新窗口也在那里设置（[升级](upgrades.md)）。`updates.check` 在每次检查时读取。关闭它时，网关不会访问任何发布服务器，也不会自行安装任何版本。
 
 #### `KAESO_UPDATES_CHECK`
 
@@ -402,6 +402,12 @@ SMTP 密码。
 `updates.channel` · 文本 · 默认值 `stable`
 
 提供哪些版本：`stable`，或 `prerelease` 同时提供预发布版本。
+
+#### `KAESO_UPDATES_MODE`
+
+`updates.mode` · 文本 · 默认值 `automatic`
+
+新实例如何通过更新器接收更新：`automatic`，在更新窗口内安装；或 `manual`，在实例管理员点击**立即更新**之前不会安装任何内容。
 
 #### `KAESO_UPDATES_RELEASES_URL`
 

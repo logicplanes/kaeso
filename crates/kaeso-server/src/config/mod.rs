@@ -15,10 +15,7 @@ use url::Url;
 
 pub use crate::http::cors::AllowedOrigins;
 
-pub use load::{
-    ConfigError, MapSource, ProcessSource, Retired, Source, load, retired_settings,
-    unknown_variables,
-};
+pub use load::{ConfigError, MapSource, ProcessSource, Source, load, unknown_variables};
 
 /// `kaeso-instance config check`: the settings load and the master keys parse, without a database. Gives
 /// the variables that name no setting, or the error the gateway would stop with.
@@ -310,6 +307,7 @@ fn kpmr_keys<'de, D: serde::Deserializer<'de>>(
 pub struct UpdatesConfig {
     pub check: bool,
     pub channel: kaeso_update::policy::Channel,
+    pub mode: kaeso_update::schedule::Mode,
     pub releases_url: Url,
     pub installed_with: InstalledWith,
 }

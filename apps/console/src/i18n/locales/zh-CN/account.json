@@ -350,5 +350,6 @@
   "account.agentNameHint": "显示在您的智能体列表和审计日志中。",
   "account.about.installsNext": "Kaeso {version} 将在下一个更新窗口安装",
   "account.about.updatedAt": "上次更新",
-  "account.about.nextWindow": "下一个更新窗口"
+  "account.about.nextWindow": "下一个更新窗口",
+  "account.about.openUpdates": "打开更新"
 }

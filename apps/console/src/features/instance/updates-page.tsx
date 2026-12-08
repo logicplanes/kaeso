@@ -1,4 +1,4 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   Badge,
@@ -7,6 +7,7 @@ import {
   Code,
   CodeBlock,
   DataTable,
+  DialogScope,
   Empty,
   Link,
   Section,
@@ -23,7 +24,7 @@ import {
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { Markdown } from "@logicplanes/kaeso-ui/markdown";
 import { api, data } from "~/api/client";
-import type { ReleaseView, UpdateChannel, UpdateJobView, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
+import type { ReleaseView, UpdateChannel, UpdateJobView, UpdateMode, UpdateSchedule, UpdatesView, UpdateWeekday } from "~/api/generated/types";
 import { updateJobsQuery, updatesQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { httpsHref } from "~/format/links";
@@ -31,15 +32,22 @@ import { toast } from "~/shell/toast";
 import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
+import { UpdateDialog, type Opened } from "./update-dialog";
 import { UsageReportSettings } from "./usage-report-settings";
 import { FeedbackSettings } from "./feedback-settings";
 import { checkErrorText, jobResult, reasonText, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
-import { installsByItself, outcomeShown, skipped, waitsForAdmin, windowText } from "./update-status";
+import { manual, manualText, outcomeShown, skipped, updaterInstalls, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
 import { showWhatsNew } from "~/shell/whats-new-request";
 
 export function InstanceUpdatesPage() {
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const [open, setOpen] = useState(false);
+  const show = (o: Opened) => {
+    setOpened(o);
+    setOpen(true);
+  };
   const updates = useQuery({
     ...updatesQuery,
     refetchInterval: (q) => (q.state.data?.job?.state === "running" ? 5_000 : false),
@@ -49,9 +57,11 @@ export function InstanceUpdatesPage() {
     <InstancePage
       title={t("instance.updates.title", "Updates")}
       description={
-        u && !installsByItself(u)
+        u && !updaterInstalls(u)
           ? t("instance.updates.hintByHand", "The version this install runs, and how to update it.")
-          : t("instance.updates.hint", "The version this install runs; new releases install by themselves.")
+          : u && manual(u)
+            ? t("instance.updates.hintManual", "The version this install runs; you install new releases here.")
+            : t("instance.updates.hint", "The version this install runs; new releases install by themselves.")
       }
       actions={<StarOnGitHub stars={u?.github_stars} loading={!u && updates.isPending} />}
     >
@@ -61,7 +71,7 @@ export function InstanceUpdatesPage() {
         <SettingsLoading rows={3} />
       ) : (
         <>
-          <UpdateState u={u} />
+          <UpdateState u={u} onUpdate={(release) => show({ release })} onProgress={(job) => show({ job })} />
           <UpdateSettings u={u} />
           {u.latest && <Latest u={u} latest={u.latest} />}
           <History />
@@ -69,6 +79,7 @@ export function InstanceUpdatesPage() {
           <FeedbackSettings />
         </>
       )}
+      <DialogScope open={open}>{opened && <UpdateDialog opened={opened} open={open} onOpenChange={setOpen} />}</DialogScope>
     </InstancePage>
   );
 }
@@ -132,16 +143,32 @@ function stateText(u: UpdatesView): ReactNode {
       </Tooltip>
     );
   if (!u.settings.check) return t("instance.updates.checkOffHint", "Checking is off in the gateway's configuration.");
-  return windowText(u);
+  return manual(u) ? manualText(u) : windowText(u);
 }
 
-function UpdateState({ u }: { u: UpdatesView }) {
+function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (release: ReleaseView) => void; onProgress: (job: string) => void }) {
   const running = u.job?.state === "running" ? u.job : null;
   const latest = u.latest;
+  const check = useApiMutation({
+    mutationFn: async () => data(await api.POST("/platform/v1/instance/updates/check")),
+    invalidates: [["instance", "updates"]],
+    onSuccess: (after) => {
+      if (after.check.error) toast.error(t("instance.updates.checkFailed", "The last release check failed; Kaeso tries again shortly."));
+      else if (after.latest) toast.success(t("instance.updates.found", "Kaeso {version} is out", { version: after.latest.version }));
+      else toast.success(t("instance.updates.noneNewer", "Kaeso is up to date"));
+    },
+  });
   const status = running ? (
-    <Status tone="info">{t("instance.updates.updating", "Updating")}</Status>
+    <>
+      <Status tone="info">{t("instance.updates.updating", "Updating")}</Status>
+      <Button size="sm" onClick={() => onProgress(running.id)}>
+        {t("instance.updates.showProgress", "Show progress")}
+      </Button>
+    </>
   ) : latest && waitsForAdmin(u) ? (
-    <Badge tone="warning">{t("instance.updates.availableVersion", "{version} available", { version: latest.version })}</Badge>
+    <Badge tone={manual(u) && u.can_apply && !skipped(u) ? "info" : "warning"}>
+      {t("instance.updates.availableVersion", "{version} available", { version: latest.version })}
+    </Badge>
   ) : latest ? (
     <Badge tone="info">{t("instance.updates.installsNext", "{version} installs next", { version: latest.version })}</Badge>
   ) : u.state === "up_to_date" ? (
@@ -162,7 +189,17 @@ function UpdateState({ u }: { u: UpdatesView }) {
               <Button size="sm" variant="ghost" onClick={showWhatsNew}>
                 {t("instance.updates.whatsNew", "See what's new")}
               </Button>
+              {!running && (
+                <Button size="sm" variant="ghost" loading={check.isPending} onClick={() => check.mutate()}>
+                  {t("instance.updates.checkNow", "Check now")}
+                </Button>
+              )}
               {status}
+              {!running && latest && u.can_apply && (
+                <Button size="sm" variant={manual(u) ? "primary" : "secondary"} leadingIcon={icons.update} onClick={() => onUpdate(latest)}>
+                  {t("instance.updates.updateNow", "Update now")}
+                </Button>
+              )}
             </div>
           }
         />
@@ -302,7 +339,7 @@ function Latest({ u, latest }: { u: UpdatesView; latest: ReleaseView }) {
             collapseAfter={0}
           />
         ) : (
-          (u.updater.state === "outdated" || skipped(u) || !installsByItself(u)) && (
+          (u.updater.state === "outdated" || skipped(u) || !updaterInstalls(u)) && (
             <CodeBlock
               title={t("instance.updates.updateOnceTitle", "Update once with the installer, in the install's folder")}
               lang="bash"
@@ -361,8 +398,18 @@ function Notes({ release, named }: { release: ReleaseView; named: boolean }) {
 
 type SettingsChange = {
   channel?: UpdateChannel;
+  mode?: UpdateMode;
   schedule?: UpdateSchedule;
 };
+
+function savedText(body: SettingsChange): string {
+  if (body.mode !== undefined)
+    return body.mode === "automatic"
+      ? t("instance.updates.autoOn", "Updates now install automatically")
+      : t("instance.updates.autoOff", "You now install each update yourself");
+  if (body.schedule) return t("instance.updates.scheduleSaved", "Update window saved");
+  return t("instance.updates.channelSaved", "Channel saved");
+}
 
 const WEEKDAYS: UpdateWeekday[] = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -371,8 +418,7 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
   const save = useApiMutation({
     mutationFn: async (body: SettingsChange) => data(await api.PATCH("/platform/v1/instance/updates/settings", { body })),
     invalidates: [["instance", "updates"]],
-    onSuccess: (_, body) =>
-      toast.success(body.schedule ? t("instance.updates.scheduleSaved", "Update window saved") : t("instance.updates.channelSaved", "Channel saved")),
+    onSuccess: (_, body) => toast.success(savedText(body)),
   });
   const s = u.settings;
   const schedule = s.schedule;
@@ -410,6 +456,41 @@ function UpdateSettings({ u }: { u: UpdatesView }) {
           }
         />
         {u.installed_with !== "helm" && (
+          <SettingsRow
+            title={t("instance.updates.mode", "How updates install")}
+            description={
+              s.mode === "automatic"
+                ? t("instance.updates.automaticHint", "In the update window; major versions wait for you.")
+                : t("instance.updates.manualHint", "You start each update on this page once one is out.")
+            }
+            control={
+              <div className="w-240">
+                <Select
+                  aria-label={t("instance.updates.mode", "How updates install")}
+                  size="sm"
+                  fullWidth
+                  value={s.mode}
+                  disabled={save.isPending}
+                  onValueChange={(mode) => mode !== s.mode && save.mutate({ mode: mode === "automatic" ? "automatic" : "manual" })}
+                  options={[
+                    {
+                      value: "automatic",
+                      label: t("instance.updates.automatic", "Automatically"),
+                      description: t("instance.updates.automaticOption", "Kaeso installs new releases in the update window."),
+                      disabled: s.mode !== "automatic" && u.updater.state === "not_installed",
+                    },
+                    {
+                      value: "manual",
+                      label: t("instance.updates.manual", "Manually"),
+                      description: t("instance.updates.manualOption", "Nothing installs until an admin presses Update now."),
+                    },
+                  ]}
+                />
+              </div>
+            }
+          />
+        )}
+        {u.installed_with !== "helm" && s.mode === "automatic" && (
           <SettingsRow
             title={t("instance.updates.window", "Update window")}
             description={t("instance.updates.windowHint", "When updates install by themselves, in {zone} time.", { zone: schedule.timezone })}
