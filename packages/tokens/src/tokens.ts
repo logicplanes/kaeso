@@ -352,6 +352,9 @@ export const providerMark = {
   // AssemblyAI's logomark as its media kit colours it on light and on dark backgrounds.
   "assemblyai-front": mode("#1d1b16", "#c7c3b2"),
   "assemblyai-back": mode("#777673", "#ffffff"),
+  "amazon-bedrock-layers": mode("#5c596a", "#b8b2c7"),
+  "fal-lens": mode("#275d85", "#9ac7ec"),
+  "qianfan-sails": mode("#965526", "#e1ab79"),
   huggingface: mode("#b49000", "#ffd21e"),
   nvidia: mode("#69a500", "#76b900"),
   siliconflow: mode("#6e29f6", "#9163fe"),

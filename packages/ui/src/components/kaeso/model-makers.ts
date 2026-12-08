@@ -1,11 +1,8 @@
 /** A company that makes models, and the mark that stands for it. */
 export interface ModelMaker {
   name: string;
-  /**
-   * Its mark: a provider's mark when the maker is a built-in provider, else one of the vendor marks. None when the owner's
-   * terms don't allow its logo here (NOTICE.md); a row about its model then shows the provider's mark.
-   */
-  mark?: string | undefined;
+  /** Its mark: a provider's mark when the maker is a built-in provider or runs one, else one of the vendor marks. */
+  mark: string;
 }
 
 interface MakerRule extends ModelMaker {
@@ -53,14 +50,12 @@ const MAKERS = {
   deepgram: { name: "Deepgram", mark: "deepgram", namespaces: ["deepgram"] },
   assemblyai: { name: "AssemblyAI", mark: "assemblyai", namespaces: ["assemblyai"] },
   elevenlabs: { name: "ElevenLabs", mark: "elevenlabs", namespaces: ["elevenlabs"], names: /^eleven_/ },
-  // AWS's trademark guidelines allow its marks in plain text only.
-  amazon: { name: "Amazon", namespaces: ["amazon", "amazon-fmr"], names: /^ergo(?::|$)/ },
+  amazon: { name: "Amazon", mark: "amazon-bedrock", namespaces: ["amazon", "amazon-fmr"], names: /^ergo(?::|$)/ },
   meta: { name: "Meta", mark: "meta", namespaces: ["meta", "meta-llama", "meta-models", "facebook"], names: /^(llama|muse-)/ },
   microsoft: { name: "Microsoft", mark: "microsoft", namespaces: ["microsoft", "intfloat"], names: /^(phi-\d|mai-|(multilingual-)?e5-)/ },
   ibm: { name: "IBM", mark: "ibm", namespaces: ["ibm-granite", "ibm"], names: /^granite/ },
   writer: { name: "Writer", mark: "writer", namespaces: ["writer"], names: /^palmyra/ },
-  // Baidu's terms forbid copying its logos without its permission.
-  baidu: { name: "Baidu", namespaces: ["baidu", "paddlepaddle"], names: /^ernie/ },
+  baidu: { name: "Baidu", mark: "qianfan", namespaces: ["baidu", "paddlepaddle"], names: /^ernie/ },
   baai: { name: "BAAI", mark: "baai", namespaces: ["baai"], names: /^(text-embedding-)?bge-/ },
   bfl: { name: "Black Forest Labs", mark: "bfl", namespaces: ["black-forest-labs", "bfl"], names: /^flux/ },
   bytedance: {

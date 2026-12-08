@@ -41,18 +41,10 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   tbc: "a code name for an unannounced model",
 };
 
-// Providers and makers whose owners' terms don't allow their logos here (NOTICE.md): their tiles show the provider icon, and
-// a row about one of their models the provider's mark.
+// Inference servers whose logo Kaeso can't show (NOTICE.md): their tiles show the provider icon.
 const UNMARKED_PROVIDERS: Record<string, string> = {
-  "amazon-bedrock": "AWS's trademark guidelines allow its marks in plain text only",
-  fal: "fal's terms forbid using its logos without its written permission",
-  qianfan: "Baidu's terms forbid copying its logos without its permission",
   sglang: "SGLang's logo is licensed CC BY-NC-ND 4.0, which allows no altered copies",
   "mlx-lm": "MLX LM has no logo of its own, and Apple's guidelines don't allow its logo for compatibility references",
-};
-const UNMARKED_MAKERS: Record<string, string> = {
-  Amazon: UNMARKED_PROVIDERS["amazon-bedrock"]!,
-  Baidu: UNMARKED_PROVIDERS.qianfan!,
 };
 
 // Namespaces that are part of how a host writes ids, not a maker.
@@ -194,12 +186,8 @@ describe("model makers", () => {
     expect(modelMaker(id)).toBeUndefined();
   });
 
-  it("draws every maker with a provider or vendor mark unless its owner's terms forbid it, and keeps no vendor mark nobody uses", () => {
-    const unmarked = Object.values(MODEL_MAKERS)
-      .filter((maker) => !maker.mark)
-      .map((maker) => maker.name);
-    expect(unmarked.sort()).toEqual(Object.keys(UNMARKED_MAKERS).sort());
-    for (const maker of Object.values(MODEL_MAKERS)) if (maker.mark) expect(PROVIDER_MARKS[maker.mark] ?? VENDOR_MARKS[maker.mark], maker.name).toBeDefined();
+  it("draws every maker with a provider or vendor mark, and keeps no vendor mark nobody uses", () => {
+    for (const maker of Object.values(MODEL_MAKERS)) expect(PROVIDER_MARKS[maker.mark] ?? VENDOR_MARKS[maker.mark], maker.name).toBeDefined();
     const used = new Set(Object.values(MODEL_MAKERS).map((maker) => maker.mark));
     expect(Object.keys(VENDOR_MARKS).filter((mark) => !used.has(mark))).toEqual([]);
     expect(Object.keys(VENDOR_MARKS).filter((mark) => PROVIDER_MARKS[mark])).toEqual([]);
@@ -224,10 +212,8 @@ describe("model makers", () => {
 
   it("names a maker for every model of the shipped catalogue whose family names one, and the same one", () => {
     const makerMark = (name: string | undefined) => Object.values(MODEL_MAKERS).find((maker) => maker.name === name)?.mark;
-    // A provider's own model whose id names no maker shows the provider's mark: the maker's, or the platform the maker runs.
-    const PLATFORM_OF: Record<string, string> = { qianfan: "Baidu" };
-    const ownModel = (m: (typeof models)[number]) =>
-      !modelMaker(m.id) && (makerMark(familyMaker(m.family)) === m.provider || PLATFORM_OF[m.provider] === familyMaker(m.family));
+    // A provider's own model whose id names no maker shows the provider's mark, which is its maker's.
+    const ownModel = (m: (typeof models)[number]) => !modelMaker(m.id) && makerMark(familyMaker(m.family)) === m.provider;
     const wrong = models
       .filter((m) => !NOT_THE_FAMILY_MAKER.has(`${m.provider}/${m.id}`) && !ownModel(m))
       .filter((m) => familyMaker(m.family) !== undefined && modelMaker(m.id)?.name !== familyMaker(m.family))
