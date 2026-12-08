@@ -57,7 +57,7 @@ SSH 需要设置 `sshSourceAddress`。切勿通过 `setupLink` 或其他运行�
 
 ## 更新
 
-更新方式与任何 Compose 安装相同：新版本会在更新窗口内自行安装（[升级](../upgrades.md)）。模板只创建服务器；再次部署它不会更新 Kaeso。
+更新方式与任何 Compose 安装相同：新版本会在更新窗口内自行安装，或按您的选择从控制台安装（[升级](../upgrades.md)）。模板只创建服务器；再次部署它不会更新 Kaeso。
 
 ## 限制
 
@@ -72,4 +72,4 @@ SSH 需要设置 `sshSourceAddress`。切勿通过 `setupLink` 或其他运行�
 
 - [安装](../installation.md)：安装器在服务器上设置的内容，以及如何修改。
 - [备份和主密钥](../backups.md)：备份服务器，并把主密钥保存在 Azure 之外。
-- [升级](../upgrades.md)：了解 Kaeso 如何自行安装新版本。
+- [升级](../upgrades.md)：选择 Kaeso 如何安装新版本。

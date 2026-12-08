@@ -113,6 +113,9 @@ export function States() {
           <Banner tone="info" icon={icons.update}>
             A new version of Kaeso installs by itself in the next update window.
           </Banner>
+          <Banner tone="info" icon={icons.update} actions={<Button size="sm">Update now</Button>}>
+            A new version of Kaeso waits for you to install it.
+          </Banner>
         </div>
       </StateSection>
       <StateSection title="Full width over a page header: rest, restoring">

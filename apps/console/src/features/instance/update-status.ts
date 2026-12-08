@@ -14,8 +14,17 @@ export function waitsForAdmin(u: UpdatesView): boolean {
   return !!u.latest && u.job?.state !== "running" && (!u.can_apply || skipped(u) || !installsByItself(u));
 }
 
-export function installsByItself(u: UpdatesView): boolean {
+// Checks on, a Compose install and an updater: what both Update now and the update window need.
+export function updaterInstalls(u: UpdatesView): boolean {
   return u.settings.check && u.installed_with !== "helm" && u.updater.state !== "not_installed";
+}
+
+export function manual(u: UpdatesView): boolean {
+  return u.settings.mode === "manual";
+}
+
+export function installsByItself(u: UpdatesView): boolean {
+  return !manual(u) && updaterInstalls(u);
 }
 
 export function windowText(u: UpdatesView): string | null {
@@ -25,6 +34,13 @@ export function windowText(u: UpdatesView): string | null {
   return u.updated_at
     ? t("instance.updates.updatedNext", "Updated {updated}; next update window {next}.", { updated: formatDate(u.updated_at), next: at })
     : t("instance.updates.nextWindow", "Next update window {next}.", { next: at });
+}
+
+export function manualText(u: UpdatesView): string {
+  if (u.latest) return t("instance.updates.waitsForYou", "Kaeso {version} waits for you to install it.", { version: u.latest.version });
+  return u.updated_at
+    ? t("instance.updates.updatedManual", "Updated {updated}; you install each release.", { updated: formatDate(u.updated_at) })
+    : t("instance.updates.manualNoWindow", "You install each new release from this page.");
 }
 
 // Shown while the version it concerns still runs: an install updated another way since has moved past it.

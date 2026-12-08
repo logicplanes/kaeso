@@ -93,7 +93,7 @@ KAESO_UPDATE_MAIL_ASSETS=1 cargo test -p kaeso-mail assets
 
 Die E-Mail zu einer neuen oder installierten Version beginnt stattdessen mit dem eigenen Leuchten des Releases: der Grafik, die update.kaeso.app dafür gewählt hat, die das Gateway speichert und die auch das Release-Banner der Konsole und kaeso.app zeichnen. `crates/kaeso-mail/src/glow.rs` zeichnet sie so, wie `scripts/mail-covers.mjs` es täte, aus den Lichtern in `assets/glows.json`, rendert sie genauso, hält sie unter 40 KiB und zeichnet sie einmal pro Release. Tests halten die Zeichnung Byte für Byte an die des Skripts, über die fünf Titelbilder und `assets/release-covers.json`, 96 Proben über alle Lichter, die beide das Skript schreibt. Ein Release ohne gespeichertes Leuchten, etwa eines, das das Gateway sah, bevor es den Stil kannte, behält das feste Release-Titelbild. Der Alternativtext nennt das Licht des Releases.
 
-Die E-Mail zu einer neuen Version schreibt die Version als Text, nicht ins Titelbild. Sie führt die ersten vier Änderungen der Release-Notizen auf und wie viele weitere es gibt, sagt, ob sich das Release im Update-Fenster selbst installiert oder Schritte von Hand verlangt, und verlinkt die Notizen.
+Die E-Mail zu einer neuen Version schreibt die Version als Text, nicht ins Titelbild. Sie führt die ersten vier Änderungen der Release-Notizen auf und wie viele weitere es gibt, sagt, ob sich das Release im Update-Fenster selbst installiert, über die Update-Seite oder von Hand, und verlinkt die Notizen.
 
 ## Dunkelmodus
 

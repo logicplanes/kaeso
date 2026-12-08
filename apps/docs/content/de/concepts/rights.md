@@ -299,8 +299,8 @@ Jede Route unter `instance/*` prüft eines dieser Rechte. Die Konsolensitzung ei
 | --- | --- | --- | --- |
 | `instance.system.view` | System ansehen | Das System und seine Modelldaten, die Instanzeinstellungen und den Update-Status sehen. |  |
 | `instance.settings.manage` | Instanzeinstellungen ändern | Allgemeine, Mail-, Protokoll-, Zeitzonen- und Kontoeinstellungen ändern, eine Test-E-Mail senden und Modelldaten sofort abrufen. | sensibel |
-| `instance.updates.manage` | Updates verwalten | Sofort nach neuen Releases suchen. | sensibel |
-| `instance.updates.apply` | Updates installieren | Festlegen, welche Releases wann automatisch installiert werden, oder eines sofort installieren. | sensibel; erfordert `instance.updates.manage` |
+| `instance.updates.manage` | Updates verwalten | Sofort nach neuen Releases suchen und die Update-Einstellungen ändern, solange Updates von Hand installiert werden. | sensibel |
+| `instance.updates.apply` | Updates installieren | Ein Release sofort installieren, automatische Updates einschalten und festlegen, wann sie installiert werden. | sensibel; erfordert `instance.updates.manage` |
 | `instance.users.view` | Benutzer ansehen | Jedes Konto der Instanz und seine Organisationen sehen. |  |
 | `instance.users.manage` | Benutzer verwalten | Konten einladen, deaktivieren und reaktivieren, ihre Sitzungen beenden und ihre Zwei-Faktor-Authentifizierung zurücksetzen. | sensibel; erfordert `instance.users.view` |
 | `instance.orgs.view` | Organisationen ansehen | Jede Organisation mit ihren Mitgliedern, Projekten und ihrer Nutzung sehen. |  |
@@ -308,7 +308,7 @@ Jede Route unter `instance/*` prüft eines dieser Rechte. Die Konsolensitzung ei
 | `instance.audit_log.view` | Instanz-Audit-Log ansehen | Das Audit-Log der Instanz lesen. |  |
 | `instance.audit_log.export` | Instanz-Audit-Log exportieren | Das Audit-Log der Instanz exportieren. | erfordert `instance.audit_log.view` |
 
-Eine andere Zeitzone verschiebt das Update-Fenster, deshalb braucht sie neben `instance.settings.manage` auch `instance.updates.apply`.
+Solange Updates automatisch installiert werden, verschiebt ein anderer Release-Kanal, ein anderes Update-Fenster oder eine andere Zeitzone, was wann installiert wird; dafür braucht es zusätzlich `instance.updates.apply` und eine aktuelle Anmeldung. Für den Wechsel zu Updates von Hand genügt `instance.updates.manage`.
 
 ## Kontorechte
 

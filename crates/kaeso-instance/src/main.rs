@@ -434,14 +434,6 @@ async fn run(command: Command) -> Result<()> {
             "ignoring an environment variable that names no setting; see https://docs.kaeso.app/self-hosting/configuration"
         );
     }
-    for retired in config::retired_settings(&ProcessSource) {
-        tracing::warn!(
-            setting = retired.key,
-            variable = retired.env,
-            "ignoring a setting Kaeso no longer reads: {}; remove it",
-            retired.why
-        );
-    }
     match command {
         Command::Serve => {
             open_files(config.server.max_connections);
