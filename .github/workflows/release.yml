@@ -1028,6 +1028,7 @@ jobs:
       - attest-app-for-mac
       - app-for-windows-and-linux
       - attest-app-for-windows-and-linux
+      - attest-cli
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1059,6 +1060,15 @@ jobs:
         env:
           KAESO_RELEASE_SIGNING_KEYS: ${{ secrets.KAESO_RELEASE_SIGNING_KEYS }}
         run: node scripts/release-signature.mjs sign "$RUNNER_TEMP/assets/release.json"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: kaeso-downloads
+          path: ${{ runner.temp }}/assets
+      # `kaeso upgrade` built with release keys refuses a kaeso-checksums.txt without a valid signature of each.
+      - name: Sign kaeso-checksums.txt
+        env:
+          KAESO_RELEASE_SIGNING_KEYS: ${{ secrets.KAESO_RELEASE_SIGNING_KEYS }}
+        run: node scripts/release-signature.mjs sign "$RUNNER_TEMP/assets/kaeso-checksums.txt"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: release-compose
@@ -1481,3 +1491,38 @@ jobs:
             ${{ runner.temp }}/packages/*.deb
             ${{ runner.temp }}/packages/*.rpm
             ${{ runner.temp }}/packages/*.exe
+
+  cli:
+    name: CLI
+    needs: [validate, tag]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/cli.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+
+  # Like Attest release.json: it sees nothing but the archives, the packages and the list of their checksums.
+  attest-cli:
+    name: Attest the CLI
+    needs: [validate, cli]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: kaeso-downloads
+          path: ${{ runner.temp }}/cli
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-path: |
+            ${{ runner.temp }}/cli/kaeso-checksums.txt
+            ${{ runner.temp }}/cli/*.tar.gz
+            ${{ runner.temp }}/cli/*.zip
+            ${{ runner.temp }}/cli/*.deb
+            ${{ runner.temp }}/cli/*.rpm
+            ${{ runner.temp }}/cli/install-cli.sh
+            ${{ runner.temp }}/cli/install-cli.ps1

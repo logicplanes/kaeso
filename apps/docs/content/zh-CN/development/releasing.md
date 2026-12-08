@@ -132,7 +132,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 | 位置 | 内容 |
 | --- | --- |
-| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件、[Mac 版应用](#mac-版应用)和 [Windows 和 Linux 版应用](#windows-和-linux-版应用) |
+| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件、[Mac 版应用](#mac-版应用)、[Windows 和 Linux 版应用](#windows-和-linux-版应用)和 [`kaeso` 命令](#kaeso-命令) |
 | GitHub Container Registry | 面向 `linux/amd64` 和 `linux/arm64` 的 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，带构建来源证明和软件物料清单（SBOM）；以及作为 `charts/kaeso` 的 Helm chart，带构建来源证明（[Kubernetes](../self-hosting/platforms/kubernetes.md)） |
 | crates.io | `kaeso-kpp` 和 `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens` |
@@ -284,6 +284,38 @@ gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
 ```
 
 `pnpm --filter kaeso-desktop app build` 会在您的电脑上构建同样的软件包，但不带更新密钥，因此它们永远不会自行更新。
+
+## kaeso 命令
+
+Release 工作流的 **CLI** 作业从标签为八个目标构建 [`kaeso` 命令](../cli/install.md)，每个目标都在对应系统和处理器的运行器上构建：macOS 和 Windows 的 `aarch64` 与 `x86_64`，以及 Linux 的这两种架构，分别是在 Ubuntu 22.04 上使用 glibc 的构建和静态 musl 构建。每个作业打包 `kaeso-X.Y.Z-<目标>.tar.gz`（Windows 为 `.zip`），其中有命令、补全脚本、手册页和许可证（`scripts/cli-release.mjs`）。静态构建还会生成 `kaeso-cli-X.Y.Z-linux-<架构>.deb` 和 `.rpm`。
+
+作业在上传压缩包之前，会用安装程序安装它，并用 `kaeso upgrade` 升级它，两者都使用运行器上的一份发布版本副本。对于每个改动该命令的拉取请求，CI 都运行同样的作业，因此发布从来不是某个目标的首次构建。
+
+随后 **kaeso downloads** 写入 `kaeso-checksums.txt`，即每个压缩包和软件包的 SHA-256，并将安装程序添加为 `install-cli.sh` 和 `install-cli.ps1`。**Attest the CLI** 记录它们的构建来源。**GitHub release** 像对待 `release.json` 一样为 `kaeso-checksums.txt` 签名（[为版本签名](#为版本签名)），并把所有文件放到发布版本上。安装程序和 `kaeso upgrade` 从最新版本读取 `kaeso-checksums.txt`，而预发布版本永远不是最新版本。
+
+### 发布软件包清单
+
+发布版本带有 `kaeso-cli-X.Y.Z-package-manifests.tar.gz`：一个 Homebrew formula、一个 Scoop 清单和 `Logicplanes.KaesoCLI` 的 winget 清单，由 `crates/kaeso-cli/packaging` 中的模板填入该版本的地址和校验和生成。工作流不会发布其中任何一个。要通过包管理器提供某个版本，请下载该压缩包，并把其中的文件放到该管理器读取的位置：
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-cli-*-package-manifests.tar.gz'
+tar -xzf kaeso-cli-0.2.0-package-manifests.tar.gz
+```
+
+- `homebrew/kaeso.rb` 放入 tap 的 `Formula` 文件夹。
+- `scoop/kaeso.json` 放入 bucket 的 `bucket` 文件夹。
+- `winget` 中的文件放入提交给 `microsoft/winget-pkgs` 的拉取请求的 `manifests/l/Logicplanes/KaesoCLI/0.2.0`。
+
+对于由它们之一安装的命令，`kaeso upgrade` 不会改动，并会给出该管理器自己的更新方式。
+
+### 检查某个版本的命令
+
+下载一个压缩包，并检查它确实由此工作流构建：
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz'
+gh attestation verify kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo logicplanes/kaeso
+```
 
 ## 制作预发布版本
 

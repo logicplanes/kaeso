@@ -28,7 +28,7 @@ Gibt das Ergebnis als JSON auf der Standardausgabe aus und stellt nie eine Frage
 
 Schalter
 
-Gibt die Hilfe des Befehls aus. `kaeso --version` gibt die Version aus.
+Gibt die Hilfe des Befehls aus. `kaeso --version` gibt nur die Version aus; [`kaeso version`](#kaeso-version) ergänzt, woraus der Befehl gebaut wurde.
 
 ## Instanzen
 
@@ -148,13 +148,31 @@ Alias: `rm` · Option: `--yes`, `-y`
 
 Löscht eine Installation mit all ihren Daten und nimmt sie von Ihrer Liste. In einem Terminal bittet der Befehl Sie, den Namen der Installation einzugeben; `--yes` überspringt die Frage. Ohne Terminal oder mit `--json` löscht er nur mit `--yes`.
 
-## Shell
+## Der Befehl selbst
+
+#### `kaeso version`
+
+Zeigt die Version, den Commit und sein Datum, das System, für das der Befehl gebaut wurde, den Compiler, wo der Befehl liegt und wie er aktualisiert wird. Mit `--json` heißen die Felder `version`, `commit`, `commit_date`, `target`, `rustc`, `path`, `installed_by` und `upgrade_command`.
+
+#### `kaeso upgrade`
+
+Optionen: `--check`, `--to`, `--force`
+
+Installiert das neueste Release von `kaeso` über den Befehl, den Sie ausführen, nachdem es den Download geprüft hat ([den Befehl aktualisieren](install.md#den-befehl-aktualisieren)). `--check` meldet nur, ob es ein neueres Release gibt. `--to` nennt das Release, das installiert wird, auch ein älteres, und `--force` installiert das Release erneut, wenn es schon in Gebrauch ist.
+
+Hat ein Paket den Befehl installiert, schlägt `kaeso upgrade` mit Exit-Code 1 fehl und nennt die Aktualisierung des Pakets. Es ändert nie eine Instanz.
+
+#### `kaeso man`
+
+Option: `--dir`
+
+Gibt die Handbuchseite von `kaeso` aus. `--dir` schreibt stattdessen je Befehl eine Seite in diesen Ordner, etwa `kaeso-upgrade.1`.
 
 #### `kaeso completions <Shell>`
 
 Shells: `bash`, `elvish`, `fish`, `powershell`, `zsh`
 
-Gibt das Vervollständigungsskript für die Shell aus.
+Gibt das Vervollständigungsskript für die Shell aus ([einrichten](install.md#das-handbuch-lesen-und-befehle-vervollständigen)).
 
 ## Umgebungsvariablen
 
@@ -181,6 +199,12 @@ Wo Anmeldungen liegen ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-l
 Pfad
 
 Der Ordner mit der Instanzliste, anstelle [des Ordners Ihres Systems](instance-list.md#wo-die-liste-liegt).
+
+#### `KAESO_DOWNLOAD_URL`
+
+URL · Standard: `https://github.com/logicplanes/kaeso/releases`
+
+Eine Kopie von Kaesos Releases, von der `kaeso upgrade` und die Installationsprogramme herunterladen. Sie muss HTTPS verwenden.
 
 #### `KAESO_LANG`
 

@@ -901,6 +901,9 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             None => project_list(ctx, sub).await,
         },
         Some(("completions", m)) => Ok(completions(m)),
+        Some(("version", _)) => crate::release::version(&ctx.out),
+        Some(("upgrade", m)) => crate::upgrade::run(ctx, m).await,
+        Some(("man", m)) => crate::release::man(m),
         Some((name, m)) if crate::local::handles(name) => crate::local::run(ctx, name, m).await,
         _ => Err(Failure::usage(String::new())),
     }

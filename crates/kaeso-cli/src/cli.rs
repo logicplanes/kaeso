@@ -393,6 +393,14 @@ pub fn build() -> Command {
             ),
         ),
         (
+            crate::upgrade::DOWNLOAD_VAR,
+            tr!(
+                "A copy of the releases page for `kaeso upgrade` to download from",
+                "Eine Kopie der Release-Seite, von der `kaeso upgrade` lädt",
+                "供 `kaeso upgrade` 下载的发布页镜像地址"
+            ),
+        ),
+        (
             LANG_VAR,
             tr!(
                 "The language: en, de or zh",
@@ -443,6 +451,7 @@ pub fn build() -> Command {
         ]
         .into_iter()
         .chain(crate::local::commands())
+        .chain(crate::release::commands())
         .collect(),
     )
     .version(env!("CARGO_PKG_VERSION"))

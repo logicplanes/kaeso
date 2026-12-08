@@ -28,7 +28,7 @@ kaeso instance list --json
 
 开关
 
-输出命令的帮助。`kaeso --version` 输出版本。
+输出命令的帮助。`kaeso --version` 只输出版本；[`kaeso version`](#kaeso-version) 还会显示构建信息。
 
 ## 实例
 
@@ -148,13 +148,31 @@ kaeso instance list --json
 
 删除安装及其全部数据，并把它从列表中移除。在终端中，命令会要求您输入安装的名称；`--yes` 跳过询问。没有终端或使用 `--json` 时，只有加上 `--yes` 才会删除。
 
-## Shell
+## 命令本身
+
+#### `kaeso version`
+
+显示版本、提交及其日期、命令所面向的系统、编译器、命令所在位置以及更新方式。使用 `--json` 时，字段为 `version`、`commit`、`commit_date`、`target`、`rustc`、`path`、`installed_by` 和 `upgrade_command`。
+
+#### `kaeso upgrade`
+
+选项：`--check`、`--to`、`--force`
+
+校验下载内容后，用 `kaeso` 的最新版本覆盖您正在运行的命令（[更新命令](install.md#更新命令)）。`--check` 仅检查是否有新版本。`--to` 指定要安装的版本，也可以是较早的版本；`--force` 在该版本已在使用时重新安装。
+
+如果命令是通过软件包安装的，`kaeso upgrade` 会以退出码 1 失败，并给出该软件包自己的更新方式。它从不改动实例。
+
+#### `kaeso man`
+
+选项：`--dir`
+
+输出 `kaeso` 的手册页。`--dir` 则改为在该文件夹中为每个命令写入一页，例如 `kaeso-upgrade.1`。
 
 #### `kaeso completions <shell>`
 
 Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
 
-输出该 shell 的补全脚本。
+输出该 shell 的补全脚本（[设置方法](install.md#阅读手册和补全命令)）。
 
 ## 环境变量
 
@@ -181,6 +199,12 @@ Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
 路径
 
 存放实例列表的文件夹，用于替代[系统的文件夹](instance-list.md#列表在哪里)。
+
+#### `KAESO_DOWNLOAD_URL`
+
+URL · 默认值：`https://github.com/logicplanes/kaeso/releases`
+
+Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下载。必须使用 HTTPS。
 
 #### `KAESO_LANG`
 

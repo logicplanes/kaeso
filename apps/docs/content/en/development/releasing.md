@@ -132,7 +132,7 @@ A release publishes:
 
 | Where | What |
 | --- | --- |
-| GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files , the [app for Mac](#the-app-for-mac) and the [app for Windows and Linux](#the-app-for-windows-and-linux) |
+| GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files , the [app for Mac](#the-app-for-mac), the [app for Windows and Linux](#the-app-for-windows-and-linux) and the [`kaeso` command](#the-kaeso-command) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` and `kaeso-updater` for `linux/amd64` and `linux/arm64`, with build provenance and a software bill of materials, and the Helm chart as `charts/kaeso` with build provenance ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
 | crates.io | `kaeso-kpp` and `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` |
@@ -284,6 +284,38 @@ gh attestation verify Kaeso-0.2.0-linux-x86_64.deb --repo logicplanes/kaeso
 ```
 
 `pnpm --filter kaeso-desktop app build` builds the same packages on your computer, without the update key, so they never update themselves.
+
+## The kaeso command
+
+The Release workflow's **CLI** jobs build the [`kaeso` command](../cli/install.md) from the tag for eight targets, each on a runner of its own system and processor: macOS and Windows for `aarch64` and `x86_64`, and Linux for both with glibc on Ubuntu 22.04 and as a static musl build. Each job packs `kaeso-X.Y.Z-<target>.tar.gz`, or `.zip` for Windows, with the command, its completions, its manual pages and the license (`scripts/cli-release.mjs`). The static builds also become `kaeso-cli-X.Y.Z-linux-<architecture>.deb` and `.rpm`.
+
+Before a job uploads its archive, it installs the archive with the installer and upgrades it with `kaeso upgrade`, both from a copy of the release on the runner. CI runs the same jobs for every pull request that changes the command, so a release is never the first build of a target.
+
+**kaeso downloads** then writes `kaeso-checksums.txt`, the SHA-256 of every archive and package, and adds the installers as `install-cli.sh` and `install-cli.ps1`. **Attest the CLI** records the build provenance of all of them. **GitHub release** signs `kaeso-checksums.txt` like `release.json` ([signing releases](#signing-releases)) and puts everything on the release. The installers and `kaeso upgrade` read `kaeso-checksums.txt` from the latest release, which a pre-release never is.
+
+### Publish the package manifests
+
+A release carries `kaeso-cli-X.Y.Z-package-manifests.tar.gz`: a Homebrew formula, a Scoop manifest and the winget manifests of `Logicplanes.KaesoCLI`, filled in with the release's addresses and checksums from the templates in `crates/kaeso-cli/packaging`. The workflow publishes none of them. To offer a release through a package manager, download the archive and put its files where that manager reads them:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-cli-*-package-manifests.tar.gz'
+tar -xzf kaeso-cli-0.2.0-package-manifests.tar.gz
+```
+
+- `homebrew/kaeso.rb` goes into the `Formula` folder of a tap.
+- `scoop/kaeso.json` goes into the `bucket` folder of a bucket.
+- The files in `winget` go into `manifests/l/Logicplanes/KaesoCLI/0.2.0` of a pull request to `microsoft/winget-pkgs`.
+
+`kaeso upgrade` leaves a command alone that one of them installed, and names the manager's own update.
+
+### Check a release's command
+
+Download an archive and check that this workflow built it:
+
+```bash
+gh release download v0.2.0 --repo logicplanes/kaeso --pattern 'kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz'
+gh attestation verify kaeso-0.2.0-x86_64-unknown-linux-gnu.tar.gz --repo logicplanes/kaeso
+```
 
 ## Make a pre-release
 

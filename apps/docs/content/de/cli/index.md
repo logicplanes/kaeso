@@ -15,19 +15,20 @@ kaeso project list
 ## Bevor Sie beginnen
 
 - Die Adresse einer Kaeso-Instanz, etwa `kaeso.example.com`, und ein Konto dort.
-- [rustup](https://rustup.rs), um den Befehl aus Kaesos Repository zu bauen.
 
 ## Den Befehl installieren
 
-Holen Sie den Code dieser Version und installieren Sie `kaeso` in Cargos `bin`-Ordner:
+Führen Sie das Installationsprogramm für Ihr System aus. Es lädt das neueste Release herunter, prüft es und installiert `kaeso`:
 
-```bash
-git clone --depth 1 --branch v{{version}} \
-  https://github.com/logicplanes/kaeso.git
-cargo install --locked --path kaeso/crates/kaeso-cli
+```bash tab="macOS und Linux"
+curl -fsSL https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.sh | sh
 ```
 
-`kaeso --version` gibt danach `kaeso {{version}}` aus.
+```powershell tab="Windows"
+irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps1 | iex
+```
+
+`kaeso --version` gibt danach `kaeso {{version}}` aus. [CLI installieren und aktualisieren](install.md) nennt jeden Download, die Linux-Pakete und `kaeso upgrade`.
 
 ## Bei einer Instanz anmelden
 
@@ -94,17 +95,9 @@ Ein fehlgeschlagener Befehl gibt seinen Fehler als JSON auf der Standardfehlerau
 
 In der CI geben Sie dem Befehl ein Zugriffstoken in `KAESO_TOKEN` und die Instanz in `KAESO_INSTANCE`. Er nutzt dann weder den Anmeldedatenspeicher noch einen Browser.
 
-## Befehle in Ihrer Shell vervollständigen
-
-`kaeso completions` gibt das Vervollständigungsskript für `bash`, `zsh`, `fish`, `powershell` oder `elvish` aus. Für zsh schreiben Sie es in einen Ordner Ihres `fpath`, hier einen, den `~/.zshrc` mit `fpath=(~/.zfunc $fpath)` hinzufügt, bevor sie `compinit` aufruft:
-
-```bash
-mkdir -p ~/.zfunc
-kaeso completions zsh > ~/.zfunc/_kaeso
-```
-
 ## Nächste Schritte
 
+- [CLI installieren und aktualisieren](install.md): Laden Sie den Befehl für Ihr System herunter, aktualisieren Sie ihn und richten Sie Vervollständigungen und das Handbuch ein.
 - [Kaeso auf Ihrem Rechner betreiben](local.md): Installieren und starten Sie ein eigenes Kaeso mit `kaeso up` und Docker.
 - [Befehle](reference.md): Schlagen Sie jeden Befehl, jede Option, Umgebungsvariable und jeden Exit-Code nach.
 - [Instanzliste und Anmeldungen](instance-list.md): Sehen Sie, wo die Liste und Ihre Anmeldungen liegen, und das Dateiformat der Liste.

@@ -1,5 +1,6 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync, sign, verify } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { basename } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const KEYS_FILE = fileURLToPath(new URL("../crates/kaeso-update/data/release-keys.txt", import.meta.url));
@@ -65,7 +66,7 @@ function publicKeyOf({ algorithm, key }) {
 }
 
 // The same rule as kaeso_crypto::signature::verify: every listed key needs a signature of its id and algorithm that it verifies.
-export function verifyLine(body, line, keys) {
+export function verifyLine(body, line, keys, name = "release.json") {
   const signatures = line
     .split(",")
     .map((part) => part.trim().match(/^([a-z0-9-]+)=([^:]+):([A-Za-z0-9+/=]+)$/))
@@ -73,9 +74,9 @@ export function verifyLine(body, line, keys) {
     .map(([, algorithm, id, sig]) => ({ algorithm, id, sig: Buffer.from(sig, "base64") }));
   for (const key of keys) {
     const theirs = signatures.filter((s) => s.id === key.id && s.algorithm === key.algorithm);
-    if (!theirs.length) throw new Error(`release.json.sig lacks the ${key.algorithm} signature of ${key.id}`);
+    if (!theirs.length) throw new Error(`${name}.sig lacks the ${key.algorithm} signature of ${key.id}`);
     const publicKey = publicKeyOf(key);
-    if (!theirs.every((s) => verify(null, body, publicKey, s.sig))) throw new Error(`the ${key.algorithm} signature of ${key.id} does not match release.json`);
+    if (!theirs.every((s) => verify(null, body, publicKey, s.sig))) throw new Error(`the ${key.algorithm} signature of ${key.id} does not match ${name}`);
   }
 }
 
@@ -104,10 +105,11 @@ function main([command, ...args]) {
     return;
   }
   const [manifest] = args;
-  if (!["sign", "verify"].includes(command) || !manifest) throw new Error("usage: release-signature.mjs sign|verify <release.json>");
+  if (!["sign", "verify"].includes(command) || !manifest) throw new Error("usage: release-signature.mjs sign|verify <release.json or kaeso-checksums.txt>");
+  const name = basename(manifest);
   const keys = parseKeys(readFileSync(KEYS_FILE, "utf8"));
   if (!keys.length) {
-    process.stdout.write("No release keys are built in, so release.json goes out without release.json.sig.\n");
+    process.stdout.write(`No release keys are built in, so ${name} goes out without ${name}.sig.\n`);
     return;
   }
   const body = readFileSync(manifest);
@@ -116,8 +118,8 @@ function main([command, ...args]) {
     if (!secrets.length) throw new Error(`set ${SECRET} in the release environment to the PEM private keys of ${KEYS_FILE}`);
     writeFileSync(`${manifest}.sig`, `${signatureLine(body, keys, secrets)}\n`);
   }
-  verifyLine(body, readFileSync(`${manifest}.sig`, "utf8"), keys);
-  process.stdout.write(`release.json.sig verifies with ${keys.map((k) => `${k.id}:${k.algorithm}`).join(", ")}.\n`);
+  verifyLine(body, readFileSync(`${manifest}.sig`, "utf8"), keys, name);
+  process.stdout.write(`${name}.sig verifies with ${keys.map((k) => `${k.id}:${k.algorithm}`).join(", ")}.\n`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
