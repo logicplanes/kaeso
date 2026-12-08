@@ -299,8 +299,8 @@ Every route under `instance/*` checks one of these rights. An instance admin's c
 | --- | --- | --- | --- |
 | `instance.system.view` | View the system | See the system and its model data, the instance settings and the update status. |  |
 | `instance.settings.manage` | Change instance settings | Change general, mail, logging, time zone and account settings, send a test email, and fetch model data now. | sensitive |
-| `instance.updates.manage` | Manage updates | Look for new releases now. | sensitive |
-| `instance.updates.apply` | Apply updates | Choose which releases install by themselves and when, or install one now. | sensitive; needs `instance.updates.manage` |
+| `instance.updates.manage` | Manage updates | Look for new releases now, and change the update settings while updates are manual. | sensitive |
+| `instance.updates.apply` | Apply updates | Install a release now, turn automatic updates on, and choose when they install. | sensitive; needs `instance.updates.manage` |
 | `instance.users.view` | View users | See every account of the instance and its organizations. |  |
 | `instance.users.manage` | Manage users | Invite, deactivate and reactivate accounts, end their sessions and reset their two-factor. | sensitive; needs `instance.users.view` |
 | `instance.orgs.view` | View organizations | See every organization with its members, projects and usage. |  |
@@ -308,7 +308,7 @@ Every route under `instance/*` checks one of these rights. An instance admin's c
 | `instance.audit_log.view` | View instance audit log | Read the instance audit log. |  |
 | `instance.audit_log.export` | Export instance audit log | Export the instance audit log. | needs `instance.audit_log.view` |
 
-Changing the time zone moves the update window, so it needs `instance.updates.apply` as well as `instance.settings.manage`.
+While updates install automatically, changing the release channel, the update window or the time zone moves what installs and when, so it needs `instance.updates.apply` and a recent sign-in as well. Switching to manual updates needs only `instance.updates.manage`.
 
 ## Account rights
 

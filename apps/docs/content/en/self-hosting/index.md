@@ -18,7 +18,7 @@ Kaeso runs on your server as one Docker Compose project. The [quick start](../ge
 - [Sign-in and single sign-on](sign-in.md): Choose how people sign in, and get back in when nothing works.
 - [Single sign-on accounts](single-sign-on-accounts.md): See who signs in through an organization's identity provider, and which accounts it manages.
 - [SAML single sign-on](sign-in-saml.md): Connect an identity provider over SAML 2.0, with steps for Okta, Entra ID and Google Workspace.
-- [Upgrades](upgrades.md): See how new releases install by themselves, and update by hand when one waits for you.
+- [Upgrades](upgrades.md): Choose whether new releases install by themselves or when you say, and update by hand when one waits for you.
 - [Backups and master keys](backups.md): Back up the databases and master keys, and rotate the master key.
 - [Secure your install](security.md): Keep the master keys, sign-in, the network and request content safe, one check at a time.
 - [Health and metrics](monitoring.md): Check health, scrape Prometheus metrics and read the logs.

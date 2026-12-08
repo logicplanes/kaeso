@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Sparkle
 
 struct UpdateFeed: Equatable {
@@ -37,26 +38,81 @@ protocol AutomaticUpdates: AnyObject {
 
 extension SPUUpdater: AutomaticUpdates {}
 
+// Whether updates install by themselves, the default, or Sparkle asks first with the release notes. The app keeps the
+// choice itself: Sparkle's own setting can still hold an answer to the question Sparkle asks when Info.plist sets no default.
+@MainActor
+final class UpdateChoice: ObservableObject {
+    @Published var automatic: Bool { didSet { defaults.set(automatic, forKey: Self.key) } }
+    let version: String
+    private let defaults: UserDefaults
+    private static let key = "updates.automatic"
+
+    init(defaults: UserDefaults = .standard, version: String = "") {
+        self.defaults = defaults
+        self.version = version
+        automatic = defaults.object(forKey: Self.key) as? Bool ?? true
+    }
+
+    var shellState: ShellUpdates { ShellUpdates(automatic: automatic, version: version) }
+
+    // Sparkle checks either way: asking first needs a check to ask about, and a stored "no" must not stop checks silently.
+    func apply(to updater: AutomaticUpdates) {
+        updater.automaticallyChecksForUpdates = true
+        if updater.automaticallyDownloadsUpdates != automatic { updater.automaticallyDownloadsUpdates = automatic }
+    }
+
+    // Sparkle's update window has its own "Automatically download and install updates in the future"; ticking it chooses too.
+    func adopt(from updater: AutomaticUpdates) {
+        if automatic != updater.automaticallyDownloadsUpdates { automatic = updater.automaticallyDownloadsUpdates }
+    }
+}
+
 @MainActor
 final class Updates: NSObject, SPUUpdaterDelegate {
     private(set) var controller: SPUStandardUpdaterController?
+    private(set) var choice: UpdateChoice?
     let quiet: QuietInstaller
+    private var following: AnyCancellable?
+    private var sparkleChoice: NSKeyValueObservation?
 
-    init(info: [String: Any] = Bundle.main.infoDictionary ?? [:], startingUpdater: Bool = true, quiet: QuietInstaller = QuietInstaller()) {
+    init(
+        info: [String: Any] = Bundle.main.infoDictionary ?? [:],
+        startingUpdater: Bool = true,
+        quiet: QuietInstaller = QuietInstaller(),
+        defaults: UserDefaults = .standard
+    ) {
         self.quiet = quiet
         super.init()
         guard UpdateFeed(info: info) != nil else { return }
+        let choice = UpdateChoice(defaults: defaults, version: info["CFBundleShortVersionString"] as? String ?? "")
+        self.choice = choice
         let controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
         self.controller = controller
-        guard startingUpdater else { return }
-        Self.turnOn(controller.updater)
+        guard startingUpdater else {
+            follow(choice, in: nil)
+            return
+        }
+        let updater = controller.updater
+        follow(choice, in: updater)
+        sparkleChoice = updater.observe(\.automaticallyDownloadsUpdates) { [weak choice] updater, _ in
+            MainActor.assumeIsolated { choice?.adopt(from: updater) }
+        }
         controller.startUpdater()
     }
 
-    // Info.plist's keys are only defaults: an answer to an earlier version's question is stored, and would win.
-    static func turnOn(_ updater: AutomaticUpdates) {
-        updater.automaticallyChecksForUpdates = true
-        updater.automaticallyDownloadsUpdates = true
+    // A person who chose to be asked first gets no relaunch they didn't ask for: an update downloaded before they chose so
+    // installs when the app quits, or through Check for Updates….
+    func follow(_ choice: UpdateChoice, in updater: AutomaticUpdates?) {
+        if let updater { choice.apply(to: updater) }
+        quiet.paused = !choice.automatic
+        following = choice.$automatic.dropFirst().sink { [weak self, weak updater] automatic in
+            self?.quiet.paused = !automatic
+            if let updater, updater.automaticallyDownloadsUpdates != automatic { updater.automaticallyDownloadsUpdates = automatic }
+        }
+    }
+
+    func checkForUpdates() {
+        controller?.checkForUpdates(nil)
     }
 
     func updater(_ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock immediateInstallHandler: @escaping () -> Void) -> Bool {

@@ -84,6 +84,28 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertNil(message(["type": "appearance", "sidebar": 3, "transparency": "0.5"]))
     }
 
+    func testUpdatesTakeAChoiceThatIsABoolean() {
+        XCTAssertEqual(message(["type": "updates", "automatic": true]), .updates(automatic: true))
+        XCTAssertEqual(message(["type": "updates", "automatic": false]), .updates(automatic: false))
+        XCTAssertEqual(message(["type": "updates", "automatic": kCFBooleanFalse as Any]), .updates(automatic: false))
+    }
+
+    func testUpdatesWithoutAChoiceIsNoMessage() {
+        XCTAssertNil(message(["type": "updates"]))
+        XCTAssertNil(message(["type": "updates", "automatic": NSNumber(value: 1)]))
+        XCTAssertNil(message(["type": "updates", "automatic": NSNumber(value: 0)]))
+        XCTAssertNil(message(["type": "updates", "automatic": "false"]))
+        XCTAssertNil(message(["type": "updates", "automatic": NSNull()]))
+        XCTAssertNil(message(["type": "updates", "mode": "manual"]))
+    }
+
+    func testCheckForUpdatesNeedsNothingElse() {
+        XCTAssertEqual(message(["type": "check-for-updates"]), .checkForUpdates)
+        XCTAssertEqual(message(["type": "check-for-updates", "automatic": true]), .checkForUpdates)
+        XCTAssertNil(message(["type": "check_for_updates"]))
+        XCTAssertNil(message(["type": "checkForUpdates"]))
+    }
+
     func testOnlyTheInstanceMaySteerTheApp() {
         XCTAssertFalse(ShellMessage.drag.needsInstanceOrigin)
         XCTAssertFalse(ShellMessage.theme("dark").needsInstanceOrigin)
@@ -91,6 +113,9 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertTrue(ShellMessage.frame(ShellFrame()).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.switchInstance.needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.appearance(sidebar: "glass", transparency: nil).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.updates(automatic: false).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.updates(automatic: true).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.checkForUpdates.needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: false).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: true).needsInstanceOrigin)
     }

@@ -8,7 +8,7 @@ The **Kaeso app for Mac**: a native window around the [console](../console) of e
 
 - **Is:** an AppKit app, with SwiftUI for the instance selector and the page's problem screen, sandboxed and signed with the hardened runtime. Each instance is one `WKWebView` with a website data store of its own (`WKWebsiteDataStore(forIdentifier:)`), so cookies and storage never cross between installs.
 - **Is not:** a second console. Every screen of an install is the console's own page; the app adds the window, the selector and what the bridge below carries. A feature people see in the console belongs in `apps/console`, with the app's part in the same pull request.
-- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `appcast.xml` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the last page's look and the sidebar's appearance, and across an update's relaunch the page in front and how the window looked.
+- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `appcast.xml` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the last page's look, the sidebar's appearance and the update choice, and across an update's relaunch the page in front and how the window looked.
 
 ## Setup and commands
 
@@ -26,9 +26,14 @@ xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=ma
 
 ## Updates and releases
 
-Release builds update themselves with [Sparkle](https://sparkle-project.org) 2, pinned exactly in `project.yml`, and nothing about updates is shown or asked. `Updates` starts `SPUStandardUpdaterController` only when the build has the updater's public key, `KAESO_SPARKLE_PUBLIC_KEY`, which only the Release workflow passes; every other build has no updater. `SUEnableAutomaticChecks` and `SUAutomaticallyUpdate` in `Info.plist` have Sparkle check once a day and download without asking, and `Updates` turns both on at every launch, so an answer to an earlier version's question doesn't count. A downloaded update installs when the app quits. While the app stays open, `QuietInstaller` installs it and relaunches the app once the app has been in the background for 10 minutes and nobody has touched the Mac for 3, or 15 while a window is on screen. It waits while a page has a dialog open or text in its focused field, or a download runs. Before the relaunch the window saves its frame, `PageMemory` the page in front, and `Relaunch` whether the window was shown, minimized, closed or hidden, so the app comes back as it was. The page comes back on any launch within 10 minutes; how the window looked counts only while nobody has touched the Mac since, and so does the app used last, not counting the screen saver or the login window, which then gets the keyboard back. The feed is `appcast.xml` of the latest GitHub release, which a pre-release never is. The app is sandboxed, so Sparkle installs through its Installer XPC service: `SUEnableInstallerLauncherService` in `Info.plist` and the `-spks` and `-spki` mach-lookup entitlement.
+Release builds update themselves with [Sparkle](https://sparkle-project.org) 2, pinned exactly in `project.yml`. `Updates` starts `SPUStandardUpdaterController` only when the build has the updater's public key, `KAESO_SPARKLE_PUBLIC_KEY`, which only the Release workflow passes, and only then does the app menu show **Check for Updates…**, Sparkle's own check, below About; every other build has no updater and no choice. The feed is `appcast.xml` of the latest GitHub release, which a pre-release never is. The app is sandboxed, so Sparkle installs through its Installer XPC service: `SUEnableInstallerLauncherService` in `Info.plist` and the `-spks` and `-spki` mach-lookup entitlement.
 
-The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds Release, signs Sparkle's helpers and the app inside out with the hardened runtime, and notarizes and staples the app and `Kaeso-<version>.dmg`. For a stable release, `scripts/appcast.sh` then signs the disk image with Sparkle's `sign_update` and writes `appcast.xml`. Both take the build number Sparkle compares from the version (`scripts/build-number.sh`): `1.4.2` is 1040299 and `1.4.2-rc.3` is 1040203, so every release counts higher than the one before without a counter that could restart. Run `scripts/package.sh` without settings for an ad hoc signed disk image of your own; `--help` lists the settings. An ad hoc signature names no team, so the script turns library validation off for it, and a Release build from `xcodebuild` alone can't load Sparkle. [Releasing](https://docs.kaeso.app/development/releasing#the-app-for-mac) has the secrets and keys.
+The console's Desktop page, under Account and only inside the app, shows the app's version, a **Check for updates** button that runs the same check as the menu item (the bridge's `check-for-updates`, below), and the choice whether updates install by themselves, the default, or Sparkle asks first (the bridge's `updates`). `UpdateChoice` keeps the choice under its own key, `updates.automatic`, since Sparkle's own setting can still hold an answer to the question Sparkle asks when `Info.plist` sets no default. At every launch `Updates` turns Sparkle's checks on (`SUEnableAutomaticChecks`, once a day), so an earlier "no" never turns them off, and sets Sparkle's automatic downloads (`SUAutomaticallyUpdate`) to the choice. Ticking "Automatically download and install updates in the future" in Sparkle's update window changes Sparkle's setting, and `Updates` takes that as the choice too.
+
+- **Automatically:** a downloaded update installs when the app quits. While the app stays open, `QuietInstaller` installs it and relaunches the app once the app has been in the background for 10 minutes and nobody has touched the Mac for 3, or 15 while a window is on screen. It waits while a page has a dialog open or text in its focused field, or a download runs. Before the relaunch the window saves its frame, `PageMemory` the page in front, and `Relaunch` whether the window was shown, minimized, closed or hidden, so the app comes back as it was. The page comes back on any launch within 10 minutes; how the window looked counts only while nobody has touched the Mac since, and so does the app used last, not counting the screen saver or the login window, which then gets the keyboard back.
+- **Asking first:** Sparkle shows its update window with the release notes that `scripts/appcast.sh` puts in the feed, and **Install Update**, **Remind Me Later** and **Skip This Version**. `QuietInstaller` is paused, so an update downloaded before someone chose to be asked installs only when the app quits or through **Check for Updates…**, never with a relaunch of its own.
+
+The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds Release, signs Sparkle's helpers and the app inside out with the hardened runtime, and notarizes and staples the app and `Kaeso-<version>.dmg`. For a stable release, `scripts/appcast.sh` then signs the disk image with Sparkle's `sign_update` and writes `appcast.xml`, with the GitHub release's notes when `RELEASE_NOTES` names them. Both take the build number Sparkle compares from the version (`scripts/build-number.sh`): `1.4.2` is 1040299 and `1.4.2-rc.3` is 1040203, so every release counts higher than the one before without a counter that could restart. Run `scripts/package.sh` without settings for an ad hoc signed disk image of your own; `--help` lists the settings. An ad hoc signature names no team, so the script turns library validation off for it, and a Release build from `xcodebuild` alone can't load Sparkle. [Releasing](https://docs.kaeso.app/development/releasing#the-app-for-mac) has the secrets and keys.
 
 ## Where things are
 
@@ -63,16 +68,18 @@ The app and the console talk only through the bridge. Its two halves are `Kaeso/
 
 Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the titlebar's height and the room the window buttons need), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
 
-| Member       | Value                                                                                                 |
-| ------------ | ----------------------------------------------------------------------------------------------------- |
-| `platform`   | `"macos"`                                                                                             |
-| `post(msg)`  | Sends a message to the app; does nothing when the handler is gone                                     |
-| `appearance` | `{ sidebar, transparency, styles }`: the chosen material, 0 to 1, and the materials this Mac can show |
+| Member       | Value                                                                                                                       |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `platform`   | `"macos"`                                                                                                                   |
+| `post(msg)`  | Sends a message to the app; does nothing when the handler is gone                                                           |
+| `appearance` | `{ sidebar, transparency, styles }`: the chosen material, 0 to 1, and the materials this Mac can show                       |
+| `updates`    | `{ automatic, version }`: whether updates install by themselves, and the app's version; only in a build that updates itself |
 
 The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`, its `detail.type` one of:
 
 - `geometry`, with `titlebar` and `leading`, when the window's chrome changes;
 - `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
+- `updates`, with `automatic` and `version`, when the update choice changes in any instance or in Sparkle's update window;
 - `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
 - `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below).
 
@@ -80,16 +87,18 @@ The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `wind
 
 The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` parses it and ignores anything else.
 
-| `type`            | Fields                                   | Accepted from            |
-| ----------------- | ---------------------------------------- | ------------------------ |
-| `drag`            |                                          | Any page                 |
-| `theme`           | `value`: `light`, `dark` or none         | Any page                 |
-| `frame`           | `present`, `collapsed`, `width`, `panel` | The instance, main frame |
-| `switch-instance` |                                          | The instance, main frame |
-| `appearance`      | `sidebar`, `transparency`                | The instance, main frame |
-| `browser-sign-in` | `recent`: `true` for a recent sign-in    | The instance, main frame |
+| `type`              | Fields                                   | Accepted from            |
+| ------------------- | ---------------------------------------- | ------------------------ |
+| `drag`              |                                          | Any page                 |
+| `theme`             | `value`: `light`, `dark` or none         | Any page                 |
+| `frame`             | `present`, `collapsed`, `width`, `panel` | The instance, main frame |
+| `switch-instance`   |                                          | The instance, main frame |
+| `appearance`        | `sidebar`, `transparency`                | The instance, main frame |
+| `updates`           | `automatic`: `true` or `false`           | The instance, main frame |
+| `check-for-updates` |                                          | The instance, main frame |
+| `browser-sign-in`   | `recent`: `true` for a recent sign-in    | The instance, main frame |
 
-`drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in.
+The `updates` member, event and message, and the `check-for-updates` message, are the same in every app that updates itself, the app for Windows and Linux included; an app whose updates come from a package manager leaves `updates` out, and the console's Desktop page then shows no version, button or choice. `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in.
 
 ### Sign-in through the browser
 

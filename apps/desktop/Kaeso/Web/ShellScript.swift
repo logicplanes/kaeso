@@ -19,6 +19,13 @@ struct ShellAppearance: Equatable, Sendable {
     }
 }
 
+struct ShellUpdates: Equatable, Sendable {
+    var automatic: Bool
+    var version = ""
+
+    var json: String { "{\"automatic\":\(automatic),\"version\":\(ShellScript.literal(version))}" }
+}
+
 struct ShellFrame: Equatable, Sendable {
     var present = false
     var collapsed = false
@@ -32,6 +39,8 @@ enum ShellMessage: Equatable, Sendable {
     case frame(ShellFrame)
     case switchInstance
     case appearance(sidebar: String?, transparency: Double?)
+    case updates(automatic: Bool)
+    case checkForUpdates
     case browserSignIn(recent: Bool)
 
     init?(_ body: Any) {
@@ -55,6 +64,11 @@ enum ShellMessage: Equatable, Sendable {
             let amount = (body["transparency"] as? NSNumber).map(\.doubleValue).flatMap { $0.isFinite ? min(1, max(0, $0)) : nil }
             guard sidebar != nil || amount != nil else { return nil }
             self = .appearance(sidebar: sidebar, transparency: amount)
+        case "updates":
+            // A JavaScript boolean arrives as a CFBoolean; a number or a string isn't a choice.
+            guard let value = body["automatic"] as? NSNumber, CFGetTypeID(value) == CFBooleanGetTypeID() else { return nil }
+            self = .updates(automatic: value.boolValue)
+        case "check-for-updates": self = .checkForUpdates
         case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
         default: return nil
         }
@@ -64,7 +78,7 @@ enum ShellMessage: Equatable, Sendable {
     var needsInstanceOrigin: Bool {
         switch self {
         case .drag, .theme: false
-        case .frame, .switchInstance, .appearance, .browserSignIn: true
+        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
         }
     }
 }
@@ -80,7 +94,7 @@ enum ShellScript {
 
     // Runs before the page's own code, so the console's first paint already sits in the window.
     // The console's policy allows styles only from its own origin; a constructed sheet is outside that rule.
-    static func source(geometry: ShellGeometry, appearance: ShellAppearance, stylesheet: String = stylesheet) -> String {
+    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, stylesheet: String = stylesheet) -> String {
         """
         (() => {
           if (window.kaesoShell) return;
@@ -94,6 +108,9 @@ enum ShellScript {
             root.setAttribute("data-shell-sidebar", a.sidebar);
           };
           style(appearance);
+          let updates;
+          const choose = (u) => { updates = Object.freeze({ automatic: u.automatic === true, version: String(u.version) }); };
+          \(updates.map { "choose(\($0.json));" } ?? "")
           const place = (g) => {
             band = g.titlebar;
             root.style.setProperty("--k-shell-titlebar", g.titlebar + "px");
@@ -111,6 +128,7 @@ enum ShellScript {
               platform: "macos",
               post: (message) => post(message),
               get appearance() { return appearance; },
+              get updates() { return updates; },
             }),
             enumerable: false,
             configurable: false,
@@ -127,6 +145,7 @@ enum ShellScript {
             if (!e.detail) return;
             if (e.detail.type === "geometry") place(e.detail);
             if (e.detail.type === "appearance") style(e.detail);
+            if (e.detail.type === "updates") choose(e.detail);
             if (e.detail.type === "toggle-sidebar") toggleSidebar();
           });
           const INTERACTIVE = 'a[href],button,input,textarea,select,label,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="separator"],[role="combobox"],[role="textbox"],[role="option"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[draggable="true"],[data-no-window-drag]';
@@ -212,6 +231,10 @@ enum ShellScript {
 
     static func signInCodeEvent(_ handoff: BrowserSignInHandoff) -> String {
         dispatch("{\"type\":\"sign-in-code\",\"code\":\(literal(handoff.code)),\"verifier\":\(literal(handoff.verifier))}")
+    }
+
+    static func updatesEvent(_ updates: ShellUpdates) -> String {
+        dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic),\"version\":\(literal(updates.version))}")
     }
 
     static func appearanceEvent(_ appearance: ShellAppearance) -> String {

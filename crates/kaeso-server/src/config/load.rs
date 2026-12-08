@@ -119,9 +119,6 @@ pub fn load(source: &dyn Source) -> Result<Config, ConfigError> {
     }
     if let Some(ConfigFile { path, keys }) = config_file(source)? {
         for (key, value) in keys {
-            if retired(&key) {
-                continue;
-            }
             if setting(&key).is_none() {
                 return Err(unknown_file_key(key, path));
             }
@@ -190,42 +187,12 @@ fn config_file(source: &dyn Source) -> Result<Option<ConfigFile>, ConfigError> {
     Ok(Some(ConfigFile { path, keys }))
 }
 
-#[derive(Debug, PartialEq, Eq)]
-pub struct Retired {
-    pub key: &'static str,
-    pub env: &'static str,
-    pub why: &'static str,
-}
-
-// Skipped with a warning rather than refused like an unknown key: the updater checks that a new
-// gateway takes the install's settings before it switches, so refusing would strand the install.
-const RETIRED: [Retired; 1] = [Retired {
-    key: "updates.mode",
-    env: "KAESO_UPDATES_MODE",
-    why: "updates have no manual mode",
-}];
-
-fn retired(key: &str) -> bool {
-    RETIRED.iter().any(|r| r.key == key)
-}
-
-pub fn retired_settings(source: &dyn Source) -> Vec<&'static Retired> {
-    let file = config_file(source).ok().flatten().map(|f| f.keys);
-    RETIRED
-        .iter()
-        .filter(|r| {
-            source.var(r.env).is_some() || file.iter().flatten().any(|(key, _)| key == r.key)
-        })
-        .collect()
-}
-
 pub fn unknown_variables(source: &dyn Source) -> Vec<String> {
     let mut names: Vec<String> = source
         .var_names()
         .into_iter()
         .filter(|n| n.starts_with("KAESO_") && n != "KAESO_CONFIG")
         .filter(|n| !n.starts_with(PROVIDER_ENV_PREFIX))
-        .filter(|n| !RETIRED.iter().any(|r| r.env == n))
         .filter(|n| {
             !settings().iter().any(|s| {
                 s.env == n.as_str() || (s.secret && n.strip_suffix("_FILE") == Some(&s.env))
@@ -963,31 +930,20 @@ mod tests {
     }
 
     #[test]
-    fn the_retired_update_mode_is_skipped_and_named_to_warn_about() {
-        let both = Map::minimal()
-            .set("KAESO_CONFIG", "/etc/kaeso.toml")
-            .set("KAESO_UPDATES_MODE", "manual")
-            .file(
-                "/etc/kaeso.toml",
-                "[updates]\nchannel = \"prerelease\"\nmode = \"manual\"\n",
-            );
-        let c = load(&both).unwrap();
-        assert_eq!(c.updates.channel, kaeso_update::policy::Channel::Prerelease);
-        assert!(unknown_variables(&both).is_empty());
-        let named = retired_settings(&both);
-        assert_eq!(named.len(), 1);
-        assert_eq!(named[0].key, "updates.mode");
-        assert_eq!(named[0].env, "KAESO_UPDATES_MODE");
-        assert!(named[0].why.contains("no manual mode"));
+    fn the_update_mode_is_automatic_or_manual() {
+        use kaeso_update::schedule::Mode;
+        assert_eq!(load(&Map::minimal()).unwrap().updates.mode, Mode::Automatic);
         let file = Map::minimal()
             .set("KAESO_CONFIG", "/etc/kaeso.toml")
-            .file("/etc/kaeso.toml", "[updates]\nmode = \"automatic\"\n");
-        assert_eq!(retired_settings(&file).len(), 1);
-        let env = Map::minimal().set("KAESO_UPDATES_MODE", "automatic");
-        assert_eq!(retired_settings(&env).len(), 1);
-        assert!(retired_settings(&Map::minimal()).is_empty());
-        let unreadable = Map::minimal().set("KAESO_CONFIG", "/etc/missing.toml");
-        assert!(retired_settings(&unreadable).is_empty());
+            .file("/etc/kaeso.toml", "[updates]\nmode = \"manual\"\n");
+        assert_eq!(load(&file).unwrap().updates.mode, Mode::Manual);
+        let env = Map::minimal().set("KAESO_UPDATES_MODE", "manual");
+        assert_eq!(load(&env).unwrap().updates.mode, Mode::Manual);
+        assert!(unknown_variables(&env).is_empty());
+        let err = load(&Map::minimal().set("KAESO_UPDATES_MODE", "sometimes"))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("updates.mode"), "{err}");
     }
 
     #[test]

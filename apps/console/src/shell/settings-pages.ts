@@ -1,5 +1,6 @@
 import { icons, type IconData } from "@logicplanes/kaeso-ui";
 import { t } from "~/i18n";
+import { desktopShell } from "./desktop";
 
 export interface SettingsPage {
   id: string;
@@ -7,6 +8,7 @@ export interface SettingsPage {
   icon: IconData;
   path: string;
   right?: string;
+  appOnly?: boolean;
 }
 
 export const ACCOUNT_PAGES: SettingsPage[] = [
@@ -19,7 +21,9 @@ export const ACCOUNT_PAGES: SettingsPage[] = [
   { id: "memberships", label: () => t("shell.settings.memberships", "Memberships"), icon: icons.organization, path: "memberships" },
   { id: "notifications", label: () => t("shell.settings.notifications", "Notifications"), icon: icons.notification, path: "notifications" },
   { id: "appearance", label: () => t("shell.settings.appearance", "Appearance"), icon: icons.themeSystem, path: "appearance" },
+  { id: "desktop", label: () => t("shell.settings.desktop", "Desktop"), icon: icons.update, path: "desktop", appOnly: true },
 ];
+export const accountPages = () => ACCOUNT_PAGES.filter((p) => !p.appOnly || desktopShell() !== undefined);
 export const ORG_SETTINGS_PAGES: SettingsPage[] = [
   { id: "general", label: () => t("shell.settings.general", "General"), icon: icons.settings, path: "general", right: "org.view" },
   { id: "members", label: () => t("common.members", "Members"), icon: icons.members, path: "members", right: "members.view" },

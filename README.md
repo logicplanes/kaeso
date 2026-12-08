@@ -76,7 +76,7 @@ On a cloud or a hosting platform, the [platform templates](https://docs.kaeso.ap
 
 [Where to run Kaeso](https://kaeso.app/articles/where-to-run-kaeso) compares the deployment paths, with step-by-step guides for a [Linux server](https://kaeso.app/articles/deploy-kaeso-on-a-linux-server), [Kubernetes](https://kaeso.app/articles/deploy-kaeso-on-kubernetes), [Hetzner Cloud](https://kaeso.app/articles/deploy-kaeso-on-hetzner-cloud), [OVHcloud](https://kaeso.app/articles/deploy-kaeso-on-ovhcloud), [Scaleway](https://kaeso.app/articles/deploy-kaeso-on-scaleway), [Oracle Cloud](https://kaeso.app/articles/deploy-kaeso-on-oracle-cloud), [Proxmox VE](https://kaeso.app/articles/deploy-kaeso-on-proxmox) and a [Raspberry Pi](https://kaeso.app/articles/deploy-kaeso-on-a-raspberry-pi). (The DigitalOcean button carries a referral code that credits Kaeso's account, and the Railway button uses a template that pays a referral share to the template author; each platform guide also shows the non-referral CLI or repo path.)
 
-New releases install by themselves in an update window you choose, or with the installer's `--update`, and check the install's settings before they switch anything ([upgrades](https://docs.kaeso.app/self-hosting/upgrades), [how Kaeso updates itself](https://kaeso.app/articles/updates-and-config-check)).
+New releases install by themselves in an update window you choose, or only when you press **Update now** in the console, or with the installer's `--update`, and check the install's settings before they switch anything ([upgrades](https://docs.kaeso.app/self-hosting/upgrades), [how Kaeso updates itself](https://kaeso.app/articles/updates-and-config-check)).
 
 ## Send your first request
 

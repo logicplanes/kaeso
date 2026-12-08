@@ -180,6 +180,12 @@ final class RecordingPageDelegate: InstancePageDelegate {
     func pageRequestsSwitch(_ page: InstancePage) {}
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?) {}
 
+    var updates: [Bool] = []
+    func page(_ page: InstancePage, choosesAutomaticUpdates automatic: Bool) { updates.append(automatic) }
+
+    var updateChecks = 0
+    func pageChecksForUpdates(_ page: InstancePage) { updateChecks += 1 }
+
     func pageRequestsBrowserSignIn(_ page: InstancePage, recent: Bool) {
         browserSignIns += 1
         onBrowserSignIn(page, recent)

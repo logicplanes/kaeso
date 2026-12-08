@@ -389,7 +389,7 @@ The folder the ECB's euro reference rates are fetched from, the ECB's own or a m
 
 ### Updates
 
-`updates.channel` only seeds a new install. After that, instance admins change it under **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With the updater and `updates.check` on, new releases always install by themselves in the update window; with it off, the gateway talks to no release server and installs nothing by itself. The gateway skips `updates.mode` and `KAESO_UPDATES_MODE`, which earlier releases read, and logs a warning to remove them.
+`updates.channel` and `updates.mode` only seed a new install. After that, instance admins change them under **Instance** › **Updates**, where they also set the update window ([upgrades](upgrades.md)). `updates.check` is read on every check. With `updates.check` off, the gateway talks to no release server and installs nothing by itself.
 
 #### `KAESO_UPDATES_CHECK`
 
@@ -402,6 +402,12 @@ Look for new Kaeso releases every 5 minutes.
 `updates.channel` · text · default `stable`
 
 The releases offered: `stable`, or `prerelease` for pre-releases too.
+
+#### `KAESO_UPDATES_MODE`
+
+`updates.mode` · text · default `automatic`
+
+How a new install takes updates through the updater: `automatic`, in the update window, or `manual`, where nothing installs until an instance admin presses **Update now**.
 
 #### `KAESO_UPDATES_RELEASES_URL`
 

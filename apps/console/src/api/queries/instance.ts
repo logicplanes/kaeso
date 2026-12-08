@@ -11,6 +11,7 @@ import type {
   ProjectView,
   SettingsView,
   SystemView,
+  UpdateJobView,
   UpdatesView,
   UsageReportView,
 } from "../generated/types";
@@ -153,3 +154,9 @@ export const updateJobsQuery = infiniteQueryOptions({
   getNextPageParam: nextPageParam,
   refetchOnWindowFocus: refetchOnFocusWhileOnePage,
 });
+
+export const updateJobQuery = (update: string) =>
+  queryOptions({
+    queryKey: ["instance", "updates", "jobs", update],
+    queryFn: async (): Promise<UpdateJobView> => data(await api.GET("/platform/v1/instance/updates/jobs/{update}", { params: { path: { update } } })),
+  });

@@ -170,6 +170,35 @@ final class QuietInstallTests: XCTestCase {
         XCTAssertEqual(events, ["prepare", "install", "prepare", "install"])
     }
 
+    func testAnUpdateWaitsWhileThePersonWantsToBeAskedFirst() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        installer.paused = true
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 60)
+        await installer.tick()
+        XCTAssertEqual(events, [], "only quitting the app or Check for Updates… installs it")
+        XCTAssertTrue(installer.isWaiting)
+        installer.paused = false
+        await installer.tick()
+        XCTAssertEqual(events, ["prepare", "install"])
+    }
+
+    func testChoosingToBeAskedWhileThePageIsAskedKeepsTheApp() async {
+        let installer = installer()
+        installer.ready { self.events.append("install") }
+        leaveTheApp()
+        moment.onScreen = false
+        wait(minutes: 60)
+        installer.isBusy = { [unowned installer] in
+            installer.paused = true
+            return false
+        }
+        await installer.tick()
+        XCTAssertEqual(events, [])
+    }
+
     func testTheRuleItself() {
         let time = QuietTime()
         XCTAssertEqual(time, QuietTime(away: 600, idle: 180, idleOnScreen: 900))

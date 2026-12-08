@@ -10,8 +10,9 @@ final class WindowHarness {
     let suite: DefaultsSuite
     let store: InstanceStore
     let appearance: AppearanceSettings
+    let updates: UpdateChoice?
     let controller: MainWindowController
-    let commands = AppCommands()
+    let commands: AppCommands
     let pasteboard = NSPasteboard(name: NSPasteboard.Name("app.kaeso.desktop.tests.\(UUID().uuidString)"))
     let findPasteboard = NSPasteboard(name: NSPasteboard.Name("app.kaeso.desktop.tests.find.\(UUID().uuidString)"))
     private(set) var opened: [URL] = []
@@ -24,7 +25,13 @@ final class WindowHarness {
     var window: NSWindow { controller.window! }
 
     // A suite another harness used stands for the same app launched again, so the instances it saved come back with it.
-    init(style: SidebarStyle = .translucent, size: NSSize = NSSize(width: 1320, height: 860), names: [String] = ["Northwind", "Contoso", "Fabrikam"], suite: DefaultsSuite = DefaultsSuite()) {
+    init(
+        style: SidebarStyle = .translucent,
+        size: NSSize = NSSize(width: 1320, height: 860),
+        names: [String] = ["Northwind", "Contoso", "Fabrikam"],
+        suite: DefaultsSuite = DefaultsSuite(),
+        updatesItself: Bool = false
+    ) {
         self.suite = suite
         let defaults = suite.defaults
         store = InstanceStore(defaults: defaults)
@@ -34,9 +41,16 @@ final class WindowHarness {
         appearance = AppearanceSettings(defaults: defaults, reduceTransparency: { false })
         appearance.sidebar = style
         let source = PageSource()
-        controller = MainWindowController(store: store, appearance: appearance, defaults: defaults) { instance, geometry, shell, defaults, start in
+        updates = updatesItself ? UpdateChoice(defaults: defaults, version: "9.4.2") : nil
+        let commands = AppCommands()
+        self.commands = commands
+        controller = MainWindowController(
+            store: store, appearance: appearance, updates: updates, checkForUpdates: { commands.updateChecks += 1 }, defaults: defaults
+        ) { instance, geometry, shell, choice, defaults, start in
             WindowHarness.refuseNetwork(WKWebsiteDataStore(forIdentifier: instance.id))
-            let page = InstancePage(instance: instance, geometry: geometry, appearance: shell, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults)
+            let page = InstancePage(
+                instance: instance, geometry: geometry, appearance: shell, updates: choice, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults
+            )
             page.announce = { _ in }
             WindowHarness.refuseNetwork(page.webView.configuration.websiteDataStore)
             page.webView.stopLoading()
@@ -245,6 +259,7 @@ final class ActionRecorder: NSObject {
 final class AppCommands: NSObject {
     var switches = 0
     var adds = 0
+    var updateChecks = 0
     var help = 0
     var openedInstances: [UUID] = []
 

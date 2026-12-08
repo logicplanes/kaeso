@@ -279,8 +279,8 @@ expression: rights_reference()
 |---|---|---|---|---|:-:|:-:|
 | `instance.system.view` | Instance | View the system | See the system and its model data, the instance settings and the update status. |  |  |  |
 | `instance.settings.manage` ⚠ | Instance | Change instance settings | Change general, mail, logging, time zone and account settings, send a test email, and fetch model data now. |  |  |  |
-| `instance.updates.manage` ⚠ | Instance | Manage updates | Look for new releases now. |  |  |  |
-| `instance.updates.apply` ⚠ | Instance | Apply updates | Choose which releases install by themselves and when, or install one now. | `instance.updates.manage` |  |  |
+| `instance.updates.manage` ⚠ | Instance | Manage updates | Look for new releases now, and change the update settings while updates are manual. |  |  |  |
+| `instance.updates.apply` ⚠ | Instance | Apply updates | Install a release now, turn automatic updates on, and choose when they install. | `instance.updates.manage` |  |  |
 | `instance.users.view` | Instance | View users | See every account of the instance and its organizations. |  |  |  |
 | `instance.users.manage` ⚠ | Instance | Manage users | Invite, deactivate and reactivate accounts, end their sessions and reset their two-factor. | `instance.users.view` |  |  |
 | `instance.orgs.view` | Instance | View organizations | See every organization with its members, projects and usage. |  |  |  |

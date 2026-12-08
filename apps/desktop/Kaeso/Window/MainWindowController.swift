@@ -6,7 +6,9 @@ import WebKit
 final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, InstancePageDelegate {
     let store: InstanceStore
     let appearance: AppearanceSettings
-    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, UserDefaults, URL?) -> InstancePage
+    let updates: UpdateChoice?
+    private let checkForUpdates: @MainActor () -> Void
+    typealias PageMaker = @MainActor (Instance, ShellGeometry, ShellAppearance, ShellUpdates?, UserDefaults, URL?) -> InstancePage
 
     var onSwitchInstance: () -> Void = {}
     var onOpenInstance: (UUID) -> Void = { _ in }
@@ -65,16 +67,21 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private struct ShellState: Equatable {
         var geometry: ShellGeometry
         var appearance: ShellAppearance
+        var updates: ShellUpdates?
     }
 
     init(
         store: InstanceStore,
         appearance: AppearanceSettings,
+        updates: UpdateChoice? = nil,
+        checkForUpdates: @escaping @MainActor () -> Void = {},
         defaults: UserDefaults = .standard,
-        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, defaults: $3, start: $4) }
+        makePage: @escaping PageMaker = { InstancePage(instance: $0, geometry: $1, appearance: $2, updates: $3, defaults: $4, start: $5) }
     ) {
         self.store = store
         self.appearance = appearance
+        self.updates = updates
+        self.checkForUpdates = checkForUpdates
         self.defaults = defaults
         memory = PageMemory(defaults: defaults)
         makeInstancePage = makePage
@@ -98,6 +105,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             .dropFirst()
             .sink { [weak self] _ in
                 DispatchQueue.main.async { self?.appearanceChanged() }
+            }
+            .store(in: &subscriptions)
+        updates?.$automatic
+            .dropFirst()
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.placePages() }
             }
             .store(in: &subscriptions)
     }
@@ -394,12 +407,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func sync(_ page: InstancePage) {
         let id = page.instance.id
-        let next = ShellState(geometry: geometry(for: page), appearance: appearance.shellState)
+        let next = ShellState(geometry: geometry(for: page), appearance: appearance.shellState, updates: updates?.shellState)
         let last = sent[id]
         guard last != next else { return }
         if last?.geometry != next.geometry { page.place(next.geometry) }
         if last?.appearance != next.appearance { page.apply(next.appearance) }
-        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance)
+        if last?.updates != next.updates, let choice = next.updates { page.apply(choice) }
+        page.refreshShellScript(geometry: next.geometry, appearance: next.appearance, updates: next.updates)
         sent[id] = next
     }
 
@@ -522,11 +536,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
         let geometry = ChromeLayout.make(style: style, zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
         let state = appearance.shellState
-        let page = makeInstancePage(instance, geometry, state, defaults, memory.takeRelaunch(for: instance.id))
+        let choice = updates?.shellState
+        let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
         page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
         pages[instance.id] = page
-        sent[instance.id] = ShellState(geometry: geometry, appearance: state)
+        sent[instance.id] = ShellState(geometry: geometry, appearance: state, updates: choice)
         return page
     }
 
@@ -634,6 +649,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     func page(_ page: InstancePage, choosesSidebar style: String?, transparency: Double?) {
         if let style { appearance.choose(style) }
         if let transparency { appearance.transparency = transparency }
+    }
+
+    func page(_ page: InstancePage, choosesAutomaticUpdates automatic: Bool) {
+        updates?.automatic = automatic
+    }
+
+    func pageChecksForUpdates(_ page: InstancePage) {
+        if updates != nil { checkForUpdates() }
     }
 
     func pageRequestsSwitch(_ page: InstancePage) {
@@ -751,7 +774,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         currentPage?.webView.go(to: entry)
     }
 
-    // The app keeps no settings of its own beyond the sidebar's look, which the console's Appearance page holds.
+    // The app keeps no settings window: the console's Appearance page holds the sidebar's look, its Desktop page the updates.
     @objc func openSettings(_ sender: Any?) {
         currentPage?.show(path: "settings/account/appearance")
     }

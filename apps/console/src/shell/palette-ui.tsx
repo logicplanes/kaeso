@@ -15,7 +15,7 @@ import { readLast } from "./last";
 import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
 import { readRecent, recentHint, type RecentIcons } from "./recent";
-import { ABOUT_PAGES, ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
+import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages } from "./settings-pages";
 import { openShortcutSheet } from "./shortcuts-store";
 import { useProjectRights } from "~/auth/rights";
 import { portalUrl } from "~/kaeso/mcp-servers";
@@ -278,7 +278,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
         hint: t("shell.orgSettings", "Organization settings"),
         onSelect: go(`/settings/orgs/${org}/${p.path}`),
       })),
-      ...ACCOUNT_PAGES.map((p) => ({
+      ...accountPages().map((p) => ({
         id: `account:${p.id}`,
         label: p.label(),
         icon: p.icon,
