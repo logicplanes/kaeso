@@ -407,14 +407,15 @@ async fn an_agent_discovers_signs_in_and_calls_tools_for_its_user() {
         !names.contains(&"get_orgs_org".to_owned()),
         "old names aren't listed"
     );
-    let by_old_name = tool(
+    let by_old_name = mcp(
         &app,
         &a.access,
-        "get_orgs_org",
-        json!({ "org": owner.org_id }),
+        "tools/call",
+        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
     )
-    .await;
-    assert_eq!(by_old_name["structuredContent"]["name"], "Acme");
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(by_old_name.body["error"]["code"], -32602);
 
     let refused = tool(
         &app,
@@ -3484,14 +3485,18 @@ async fn an_agent_lists_the_core_tools_and_reaches_every_other_one_through_tools
         called["structuredContent"]["running"].is_array(),
         "{called}"
     );
-    let by_old_name = tool(
+    let by_old_name = mcp(
         &app,
         &a.access,
-        "call_tool",
-        json!({ "name": "get_orgs_org", "arguments": { "org": owner.org_id } }),
+        "tools/call",
+        json!({
+            "name": "call_tool",
+            "arguments": { "name": "get_orgs_org", "arguments": { "org": owner.org_id } },
+        }),
     )
-    .await;
-    assert_eq!(by_old_name["isError"], false, "{by_old_name}");
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(by_old_name.body["error"]["code"], -32602);
     let nested = tool(
         &app,
         &a.access,
