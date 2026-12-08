@@ -35,7 +35,7 @@ On Windows, the app shows pages with Microsoft Edge WebView2, which Windows 11 i
 To change the app, build it from Kaeso's repository instead. You need Node.js 24, pnpm and Rust ([local setup](../development/local-setup.md)). On Windows, also install the Microsoft C++ Build Tools. On Debian or Ubuntu, install GTK, WebKitGTK and the packaging tools:
 
 ```bash
-sudo apt-get install libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev libxdo-dev patchelf rpm
+sudo apt-get install libgtk-3-dev libwebkit2gtk-4.1-dev librsvg2-dev patchelf rpm
 ```
 
 Get the code of this release, then build the packages:

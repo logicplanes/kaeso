@@ -13,7 +13,7 @@ The **Kaeso app for Windows and Linux**: a native window around the [console](..
 
 ## Setup and commands
 
-Linux needs the GTK and WebKitGTK development packages (`libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `librsvg2-dev`, `libxdo-dev` on Debian and Ubuntu, and `patchelf` and `rpm` to write the packages); Windows needs the MSVC build tools and WebView2, which Windows 11 has.
+Linux needs the GTK and WebKitGTK development packages (`libgtk-3-dev`, `libwebkit2gtk-4.1-dev`, `librsvg2-dev` on Debian and Ubuntu, and `patchelf` and `rpm` to write the packages); Windows needs the MSVC build tools and WebView2, which Windows 11 has.
 
 ```sh
 pnpm build:packages
@@ -51,7 +51,7 @@ The Release workflow's **App for Windows and Linux** job builds and signs the NS
 | `src-tauri/src/shell.rs`, `shell.js`         | The bridge with the console                                                                                     |
 | `src-tauri/src/sign_in.rs`                   | The browser sign-in: PKCE, the `state` check and the `kaeso://` callback                                        |
 | `src-tauri/src/menu.rs`, `text.rs`           | The menu bar with each system's shortcuts, and the Rust side's words                                            |
-| `src-tauri/src/layout.rs`                    | Which web view is in front, with GTK's own stacking on Linux                                                    |
+| `src-tauri/src/layout.rs`                    | Which web view is in front, and the room under the menu bar that each one fills                                 |
 | `src-tauri/src/settings.rs`, `downloads.rs`  | The window's frame and each instance's zoom, and where a download is saved                                      |
 | `src-tauri/tauri.conf.json`, `capabilities/` | The bundle's settings and what the app's own page may call; an instance's page gets only `shell_post`           |
 | `scripts/starts.sh`                          | CI's check that the installed app shows its window                                                              |
