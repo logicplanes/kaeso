@@ -7,10 +7,10 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::ipc::CapabilityBuilder;
-use tauri::webview::{DownloadEvent, NewWindowResponse, WebviewBuilder};
+use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::WindowBuilder;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager, State, Url, Webview, WebviewUrl,
+    AppHandle, Emitter, LogicalPosition, Manager, RunEvent, State, Url, Webview, WebviewUrl,
     WebviewWindowBuilder, Window, WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
@@ -28,7 +28,7 @@ use crate::menu::{self, Command, Showing};
 use crate::policy::{self, Navigation, NewWindow};
 use crate::probe::{self, Problem};
 use crate::settings::{Settings, WindowFrame, zoom_step};
-use crate::shell::{self, Platform, ShellMessage, Theme};
+use crate::shell::{self, Platform, ShellMessage, ShellUpdates, Theme};
 use crate::sign_in::{Attempt, Outcome};
 use crate::text::Locale;
 use crate::{downloads, layout, updates};
@@ -118,7 +118,7 @@ fn data_folder(app: &AppHandle, instance: Uuid) -> PathBuf {
         .join(instance.to_string())
 }
 
-fn open_url(app: &AppHandle, url: &Url) {
+pub fn open_url(app: &AppHandle, url: &Url) {
     let _ = app.opener().open_url(url.as_str(), None::<&str>);
 }
 
@@ -170,7 +170,7 @@ fn showing(app: &AppHandle) -> Showing {
     Showing {
         page: front.page(),
         instance: front.instance(),
-        updates: updates::enabled(),
+        updates: updates::Installed::current().has_menu_item(),
     }
 }
 
@@ -455,10 +455,27 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
 
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(origin))
         .data_directory(data_folder(app, id))
-        .initialization_script(shell::script(kaeso.platform))
+        .initialization_script(shell::script(
+            kaeso.platform,
+            &known.url,
+            shell_updates(app).as_ref(),
+        ))
         .zoom_hotkeys_enabled(false)
         .devtools(cfg!(debug_assertions))
         .auto_resize()
+        .on_page_load({
+            let own = known.url.clone();
+            move |page, load| {
+                // The script a page starts with was written when its web view was made; a reload may follow a newer
+                // choice. Another site's page, such as an identity provider's, never hears it.
+                if load.event() == PageLoadEvent::Finished
+                    && address::same_origin(load.url(), &own)
+                    && let Some(updates) = shell_updates(page.app_handle())
+                {
+                    let _ = page.eval(shell::updates_event(&updates));
+                }
+            }
+        })
         .on_navigation(navigate)
         .on_new_window(open)
         .on_download(download);
@@ -567,6 +584,47 @@ fn signed_in(app: &AppHandle, callback: &str) {
             }
         }
     }
+}
+
+// What the console's Desktop page shows: only a copy that installs its own updates has a choice.
+fn shell_updates(app: &AppHandle) -> Option<ShellUpdates> {
+    (updates::Installed::current() == updates::Installed::UpdatesItself).then(|| ShellUpdates {
+        automatic: lock(&state(app).settings).automatic_updates(),
+        version: app.package_info().version.to_string(),
+    })
+}
+
+fn choose_updates(app: &AppHandle, automatic: bool) {
+    if updates::Installed::current() != updates::Installed::UpdatesItself {
+        return;
+    }
+    lock(&state(app).settings).set_automatic_updates(automatic);
+    let Some(chosen) = shell_updates(app) else {
+        return;
+    };
+    let event = shell::updates_event(&chosen);
+    for (id, page) in pages(app) {
+        let own = instance(app, id).is_some_and(|known| {
+            page.url()
+                .is_ok_and(|url| address::same_origin(&url, &known.url))
+        });
+        if own {
+            let _ = page.eval(&event);
+        }
+    }
+}
+
+pub fn update_choice(app: &AppHandle) -> (bool, Option<String>) {
+    let kaeso = state(app);
+    let settings = lock(&kaeso.settings);
+    (
+        settings.automatic_updates(),
+        settings.told_version().map(str::to_owned),
+    )
+}
+
+pub fn remember_told(app: &AppHandle, version: &str) {
+    lock(&state(app).settings).set_told_version(version);
 }
 
 pub fn remember_window(app: &AppHandle) {
@@ -853,6 +911,8 @@ fn shell_post(app: AppHandle, webview: Webview, message: Value) {
         }
         ShellMessage::SwitchInstance if in_front => show_ui(&app, Front::Selector),
         ShellMessage::BrowserSignIn { recent } if in_front => sign_in(&app, id, recent),
+        ShellMessage::Updates { automatic } => choose_updates(&app, automatic),
+        ShellMessage::CheckForUpdates if in_front => run(&app, Command::Updates),
         ShellMessage::OpenLink(link)
             if in_front
                 && policy::opens_in_browser(&link, webview.url().ok().as_ref(), &known.url) =>
@@ -961,9 +1021,10 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let showing = Showing {
         page: None,
         instance: None,
-        updates: updates::enabled(),
+        updates: updates::Installed::current().has_menu_item(),
     };
     let built = menu::build(app, locale, platform, store.all(), showing)?;
+    app.manage(updates::Pending::default());
     app.manage(Kaeso {
         locale,
         platform,
@@ -1073,7 +1134,11 @@ pub fn run_app() {
         ])
         .build(tauri::generate_context!());
     match built {
-        Ok(app) => app.run(|_, _| {}),
+        Ok(app) => app.run(|app, event| {
+            if let RunEvent::Exit = event {
+                updates::install_pending(app);
+            }
+        }),
         Err(error) => {
             #[allow(clippy::print_stderr)]
             {

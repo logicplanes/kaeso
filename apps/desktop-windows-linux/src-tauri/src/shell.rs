@@ -1,3 +1,4 @@
+use serde::Serialize;
 use serde_json::Value;
 use url::Url;
 
@@ -38,6 +39,15 @@ pub enum ShellMessage {
     SwitchInstance,
     BrowserSignIn { recent: bool },
     OpenLink(Url),
+    Updates { automatic: bool },
+    CheckForUpdates,
+}
+
+// Only a copy that installs its own updates hands these to the page; the console's Desktop page shows its choice from them.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ShellUpdates {
+    pub automatic: bool,
+    pub version: String,
 }
 
 impl ShellMessage {
@@ -57,6 +67,10 @@ impl ShellMessage {
             "open-link" => Url::parse(body.get("url")?.as_str()?)
                 .ok()
                 .map(Self::OpenLink),
+            "updates" => Some(Self::Updates {
+                automatic: body.get("automatic")?.as_bool()?,
+            }),
+            "check-for-updates" => Some(Self::CheckForUpdates),
             _ => None,
         }
     }
@@ -68,10 +82,14 @@ impl ShellMessage {
 }
 
 // Runs before the page's own code, in the main frame only: a frame inside the console never gets the bridge.
-pub fn script(platform: Platform) -> String {
+pub fn script(platform: Platform, origin: &Url, updates: Option<&ShellUpdates>) -> String {
+    let updates = serde_json::to_string(&updates).unwrap_or_else(|_| "null".into());
+    let origin = Value::from(origin.origin().ascii_serialization()).to_string();
     include_str!("shell.js")
         .replace("__PLATFORM__", platform.name())
         .replace("__EVENT__", EVENT)
+        .replace("__ORIGIN__", &origin)
+        .replace("__UPDATES__", &updates)
 }
 
 fn dispatch(detail: &Value) -> String {
@@ -80,6 +98,14 @@ fn dispatch(detail: &Value) -> String {
 
 pub fn toggle_sidebar_event() -> String {
     dispatch(&serde_json::json!({ "type": "toggle-sidebar" }))
+}
+
+pub fn updates_event(updates: &ShellUpdates) -> String {
+    dispatch(&serde_json::json!({
+        "type": "updates",
+        "automatic": updates.automatic,
+        "version": updates.version,
+    }))
 }
 
 pub fn sign_in_code_event(code: &str, verifier: &str) -> String {
@@ -142,9 +168,29 @@ mod tests {
             json!({ "type": "quit" }),
             json!({ "type": "open-link" }),
             json!({ "type": "open-link", "url": "docs" }),
+            json!({ "type": "updates" }),
+            json!({ "type": "updates", "automatic": "true" }),
+            json!({ "type": "updates", "automatic": 1 }),
+            json!({ "type": "updates", "automatic": null }),
         ] {
             assert_eq!(ShellMessage::read(&body), None, "{body}");
         }
+    }
+
+    #[test]
+    fn reads_the_update_choice_and_the_check() {
+        assert_eq!(
+            ShellMessage::read(&json!({ "type": "updates", "automatic": false })),
+            Some(ShellMessage::Updates { automatic: false })
+        );
+        assert_eq!(
+            ShellMessage::read(&json!({ "type": "updates", "automatic": true })),
+            Some(ShellMessage::Updates { automatic: true })
+        );
+        assert_eq!(
+            ShellMessage::read(&json!({ "type": "check-for-updates" })),
+            Some(ShellMessage::CheckForUpdates)
+        );
     }
 
     #[test]
@@ -156,16 +202,47 @@ mod tests {
             ShellMessage::OpenLink(Url::parse("https://example.com").unwrap())
                 .needs_instance_origin()
         );
+        assert!(ShellMessage::Updates { automatic: true }.needs_instance_origin());
+        assert!(ShellMessage::CheckForUpdates.needs_instance_origin());
     }
 
     #[test]
     fn the_script_names_its_platform() {
-        let script = script(Platform::Windows);
+        let origin = Url::parse("https://kaeso.example.com/console").unwrap();
+        let script = script(Platform::Windows, &origin, None);
         assert!(script.contains(r#"root.setAttribute("data-shell", "windows")"#));
         assert!(script.contains(r#"platform: "windows""#));
         assert!(script.contains(r#"window.addEventListener("kaeso:shell""#));
-        assert!(!script.contains("__PLATFORM__") && !script.contains("__EVENT__"));
-        assert!(super::script(Platform::Linux).contains(r#"platform: "linux""#));
+        assert!(script.contains(
+            r#"const initial = window.location.origin === "https://kaeso.example.com" ? null : null;"#
+        ));
+        assert!(
+            !script.contains("__PLATFORM__")
+                && !script.contains("__EVENT__")
+                && !script.contains("__ORIGIN__")
+                && !script.contains("__UPDATES__")
+        );
+        assert!(super::script(Platform::Linux, &origin, None).contains(r#"platform: "linux""#));
+    }
+
+    #[test]
+    fn a_copy_that_updates_itself_hands_the_page_its_choice_and_version() {
+        let updates = ShellUpdates {
+            automatic: false,
+            version: "1.4.2".into(),
+        };
+        let origin = Url::parse("http://127.0.0.1:8080/").unwrap();
+        let script = script(Platform::Linux, &origin, Some(&updates));
+        assert!(
+            script.contains(
+                r#"const initial = window.location.origin === "http://127.0.0.1:8080" ? {"automatic":false,"version":"1.4.2"} : null;"#
+            ),
+            "{script}"
+        );
+        assert_eq!(
+            updates_event(&updates),
+            r#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} }));"#
+        );
     }
 
     #[test]

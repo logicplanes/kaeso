@@ -183,37 +183,47 @@ test("provider keys: several per provider, one default, assigned to a project, r
     await expect(toastText(page, new RegExp(`^(Anthropic · ${name} added|${name} is the Anthropic default)$`))).toBeVisible();
   }
   const row = (name: string) => page.getByRole("row").filter({ hasText: name });
+  const keyActions = (name: string) => {
+    const label = `Actions for Anthropic · ${name}`;
+    return {
+      button: page.getByRole("button", { name: label, exact: true }),
+      menu: page.getByRole("menu", { name: label, exact: true }),
+    };
+  };
+  const batch = keyActions("Batch jobs");
+  const research = keyActions("Research");
 
-  await page.getByRole("button", { name: "Actions for Anthropic · Batch jobs" }).click();
-  await page.getByRole("menuitem", { name: "Make default" }).click();
+  await batch.button.click();
+  await batch.menu.getByRole("menuitem", { name: "Make default" }).click();
   await expect(toastText(page, "Batch jobs is the Anthropic default")).toBeVisible();
   await expect(row("Batch jobs").getByText("Default", { exact: true })).toBeVisible();
   await expect(row("Research").getByText("Default", { exact: true })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Actions for Anthropic · Research" }).click();
-  await page.getByRole("menuitem", { name: "Assign to projects" }).click();
+  await research.button.click();
+  await research.menu.getByRole("menuitem", { name: "Assign to projects" }).click();
   const assign = page.getByRole("dialog", { name: "Assign Anthropic · Research" });
   await assign.getByRole("checkbox").first().click();
   await assign.getByRole("button", { name: "Save" }).click();
   await expect(toastText(page, "Anthropic · Research assigned to 1 project")).toBeVisible();
 
-  await page.getByRole("button", { name: "Actions for Anthropic · Research" }).click();
-  await page.getByRole("menuitem", { name: "Replace" }).click();
+  await research.button.click();
+  await research.menu.getByRole("menuitem", { name: "Replace" }).click();
   const replace = page.getByRole("dialog", { name: "Replace Anthropic · Research" });
   await replace.getByLabel("Anthropic API key").fill("  sk-ant-mock-22222222222222anthr0p1c  ");
   await replace.getByRole("button", { name: "Replace key" }).click();
   await expect(toastText(page, "Anthropic · Research replaced")).toBeVisible();
   await expect(page.getByText("…0p1c")).toBeVisible();
 
-  await page.getByRole("button", { name: "Actions for Anthropic · Research" }).click();
-  await page.getByRole("menuitem", { name: "Rename" }).click();
+  await research.button.click();
+  await research.menu.getByRole("menuitem", { name: "Rename" }).click();
   const rename = page.getByRole("dialog", { name: "Rename Anthropic · Research" });
   await rename.getByLabel("Name").fill("Research v2");
   await rename.getByRole("button", { name: "Rename" }).click();
   await expect(toastText(page, "Renamed to Research v2")).toBeVisible();
 
-  await page.getByRole("button", { name: "Actions for Anthropic · Research v2" }).click();
-  await page.getByRole("menuitem", { name: "Delete" }).click();
+  const renamed = keyActions("Research v2");
+  await renamed.button.click();
+  await renamed.menu.getByRole("menuitem", { name: "Delete" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Delete Anthropic · Research v2?" });
   await expect(confirm.getByText("Its projects without another Anthropic key switch to the default.")).toBeVisible();
   await confirm.getByRole("button", { name: "Delete key" }).click();
