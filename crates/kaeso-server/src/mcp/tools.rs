@@ -13,7 +13,6 @@ pub const AGENT_MODEL: &str = "agent_model";
 #[derive(Clone, Debug)]
 pub struct Tool {
     pub name: String,
-    pub old_name: String,
     pub title: String,
     pub description: String,
     pub method: Method,
@@ -83,7 +82,7 @@ impl Tool {
 pub struct Tools {
     list: Vec<Tool>,
     by_name: HashMap<String, usize>,
-    by_old_name: HashMap<String, usize>,
+    recorded_names: HashMap<String, usize>,
 }
 
 impl Tools {
@@ -91,15 +90,17 @@ impl Tools {
         &self.list
     }
 
-    // A name from earlier releases (the operation id in snake case) still calls its tool, so
-    // scripts and client permission lists written for those names keep working; lists show only
-    // the new one. A deliberate exception to rule 9 of AGENTS.md (no aliases for renamed names)
-    // while the names are deprecated; `by_old_name` goes with #1739.
     pub fn get(&self, name: &str) -> Option<&Tool> {
-        self.by_name
-            .get(name)
-            .or_else(|| self.by_old_name.get(name))
-            .and_then(|i| self.list.get(*i))
+        self.by_name.get(name).and_then(|i| self.list.get(*i))
+    }
+
+    // Activity recorded on older versions still needs the route to decide what to redact.
+    pub(crate) fn get_recorded(&self, name: &str) -> Option<&Tool> {
+        self.get(name).or_else(|| {
+            self.recorded_names
+                .get(name)
+                .and_then(|i| self.list.get(*i))
+        })
     }
 }
 
@@ -112,7 +113,7 @@ pub fn catalogue() -> &'static Tools {
     })
 }
 
-pub fn snake(operation_id: &str) -> String {
+fn snake(operation_id: &str) -> String {
     let mut out = String::with_capacity(operation_id.len() + 8);
     for (i, c) in operation_id.chars().enumerate() {
         if c.is_ascii_uppercase() {
@@ -435,7 +436,6 @@ pub fn build(doc: &Value) -> Tools {
             };
             let tool = Tool {
                 name: route_name(&method, &short),
-                old_name: snake(id),
                 title: title(&summary),
                 description: format!(
                     "{summary}\n\n{details}{as_tool}\n\nPlatform API: `{method} {path}`."
@@ -449,24 +449,24 @@ pub fn build(doc: &Value) -> Tools {
                 input_schema,
                 output_schema: output_schema(doc, op),
             };
-            tools.insert(tool.name.clone(), tool);
+            tools.insert(tool.name.clone(), (tool, snake(id)));
         }
     }
-    let list: Vec<Tool> = tools.into_values().collect();
+    let (list, recorded): (Vec<_>, Vec<_>) = tools.into_values().unzip();
     let by_name = list
         .iter()
         .enumerate()
         .map(|(i, t)| (t.name.clone(), i))
         .collect();
-    let by_old_name = list
-        .iter()
+    let recorded_names = recorded
+        .into_iter()
         .enumerate()
-        .map(|(i, t)| (t.old_name.clone(), i))
+        .map(|(i, name)| (name, i))
         .collect();
     Tools {
         list,
         by_name,
-        by_old_name,
+        recorded_names,
     }
 }
 
@@ -840,7 +840,7 @@ mod tests {
     }
 
     #[test]
-    fn every_route_has_a_name_of_its_own_and_its_old_name_still_reaches_it() {
+    fn every_route_has_a_name_of_its_own() {
         let doc = serde_json::to_value(crate::platform::openapi()).unwrap();
         let routes = doc["paths"]
             .as_object()
@@ -857,15 +857,13 @@ mod tests {
             .count();
         let tools = catalogue();
         assert_eq!(tools.all().len(), routes, "two routes share a name");
-        for t in tools.all() {
-            assert_eq!(tools.get(&t.old_name).map(|o| &o.name), Some(&t.name));
+        for (name, &index) in &tools.recorded_names {
+            let tool = &tools.all()[index];
+            assert_eq!(tools.get_recorded(name).map(|t| &t.name), Some(&tool.name));
+            if name != &tool.name {
+                assert!(tools.get(name).is_none(), "{name}");
+            }
         }
-        assert_eq!(
-            tools
-                .get("get_orgs_org_projects_project_logs_running")
-                .map(|t| t.name.as_str()),
-            Some("get_project_logs_running")
-        );
         let longest = tools.all().iter().map(|t| t.name.len()).max().unwrap();
         assert!(longest <= MAX_NAME, "{longest}");
     }

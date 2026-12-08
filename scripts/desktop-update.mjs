@@ -30,7 +30,7 @@ export function parsePublished(name) {
   return { version: match[1], os: kind.os, arch: match[3], installer: kind.installer };
 }
 
-export function feed({ version, date, repository, packages }) {
+export function feed({ version, date, repository, packages, notes }) {
   if (!isVersion(version)) throw new Error(`${version} is not a version`);
   const platforms = {};
   for (const { name, signature } of packages) {
@@ -45,7 +45,8 @@ export function feed({ version, date, repository, packages }) {
   if (!Object.keys(platforms).length) throw new Error("no package to offer: the feed would be empty");
   return {
     version,
-    notes: `https://github.com/${repository}/releases/tag/v${version}`,
+    // The app shows what's new from the release's notes before it asks to install; without them, the release's page.
+    notes: notes?.trim() || `https://github.com/${repository}/releases/tag/v${version}`,
     pub_date: date,
     platforms: Object.fromEntries(Object.entries(platforms).sort(([a], [b]) => a.localeCompare(b))),
   };
@@ -77,7 +78,7 @@ export function collect({ bundles, out, version, arch }) {
   });
 }
 
-export function feedOf({ folder, version, date, repository }) {
+export function feedOf({ folder, version, date, repository, notes }) {
   const names = readdirSync(folder).filter((name) => parsePublished(name));
   const packages = names.sort().map((name) => {
     let signature = "";
@@ -88,7 +89,7 @@ export function feedOf({ folder, version, date, repository }) {
     }
     return { name, signature };
   });
-  return feed({ version, date, repository, packages });
+  return feed({ version, date, repository, packages, notes });
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
@@ -97,13 +98,14 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     if (command === "collect" && rest.length === 4) {
       const [bundles, out, version, arch] = rest;
       for (const name of collect({ bundles, out, version, arch })) console.log(name);
-    } else if (command === "feed" && rest.length === 3) {
-      const [folder, version, repository] = rest;
-      writeFileSync(join(folder, FEED), `${JSON.stringify(feedOf({ folder, version, date: new Date().toISOString(), repository }), null, 2)}\n`);
+    } else if (command === "feed" && (rest.length === 3 || rest.length === 4)) {
+      const [folder, version, repository, notesFile] = rest;
+      const notes = notesFile ? readFileSync(notesFile, "utf8") : undefined;
+      writeFileSync(join(folder, FEED), `${JSON.stringify(feedOf({ folder, version, date: new Date().toISOString(), repository, notes }), null, 2)}\n`);
       console.log(join(folder, FEED));
     } else {
       console.error(
-        "Usage: desktop-update.mjs collect <bundles> <out> <version> <x86_64|aarch64>\n       desktop-update.mjs feed <folder> <version> <owner/repository>",
+        "Usage: desktop-update.mjs collect <bundles> <out> <version> <x86_64|aarch64>\n       desktop-update.mjs feed <folder> <version> <owner/repository> [<notes.md>]",
       );
       process.exit(2);
     }

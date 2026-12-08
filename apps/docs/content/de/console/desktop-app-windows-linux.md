@@ -111,9 +111,16 @@ Die App spricht Englisch, Deutsch oder vereinfachtes Chinesisch und folgt dabei 
 
 ## So aktualisiert sich die App
 
-Die App sucht beim Start und danach einmal am Tag nach einer neuen Version und lädt sie im Hintergrund herunter. Dann fragt sie Sie: **Neu starten und aktualisieren** installiert die Version und öffnet dieselbe Instanz wieder, und **Später** fragt am nächsten Tag erneut. **Hilfe** › **Nach Updates suchen …** sucht sofort.
+Die App für Windows und das AppImage aktualisieren sich selbst. Sie suchen beim Start der App und danach einmal am Tag nach einer neuen Version. **Hilfe** › **Nach Updates suchen …** sucht sofort und meldet, wenn Sie die neueste Version haben.
 
-Unter Windows und mit dem AppImage braucht das Update kein Passwort. Ein deb- oder rpm-Paket wird über die Paketverwaltung Ihres Systems installiert, die nach dem Passwort eines Administrators fragt.
+In der App zeigt **Konto** › **Desktop**, das Browser nicht zeigen, die Version der App, **Nach Updates suchen**, das wie der Menübefehl sofort sucht, und einen Schalter, **Updates automatisch installieren**:
+
+- **Ein**, anfangs: Die App lädt eine neue Version im Hintergrund und installiert sie, wenn Sie die App beenden. Unter Windows zeigt das Installationsprogramm kurz seinen Fortschritt; das AppImage wird ersetzt, und der nächste Start öffnet die neue Version.
+- **Aus**: Die App fragt zuerst. Ein Dialog zeigt die neue Version und was neu ist. **Installieren und neu starten** lädt und installiert sie und öffnet dieselbe Instanz wieder, und **Später** fragt am nächsten Tag erneut. Bevor Sie wählen, lädt die App nichts.
+
+**Nach Updates suchen …** fragt immer, bevor es installiert, gleich was Sie gewählt haben. Die App speichert die Wahl für Ihr Benutzerkonto, für jede Instanz. Ein Update, das sie geladen hat, bevor Sie den Schalter ausgeschaltet haben, installiert sie, wenn Sie die App beenden.
+
+Ein deb- oder rpm-Paket gehört der Paketverwaltung Ihres Systems, deshalb ersetzt die App es nicht: **Desktop** meldet, dass sich die App nicht selbst aktualisiert. Erscheint eine neue Version, sagt die App es Ihnen einmal, und **Release-Seite öffnen** zeigt ihre Pakete. Installieren Sie das neue Paket so, wie Sie dieses installiert haben.
 
 Die App nimmt Updates nur von den stabilen Releases von Kaeso auf GitHub an, und nur mit der Signatur von Kaeso. Eine Vorabversion installiert sie nie.
 
@@ -191,9 +198,9 @@ Der Browser übergibt die Anmeldung über einen `kaeso://`-Link an die App. Unte
 
 Die Installation antwortet nicht, oder dieser Computer ist offline. Die App versucht es weiter und zeigt die Konsole, sobald die Installation antwortet. Wählen Sie **Erneut versuchen**, um sofort neu zu laden, **Im Browser öffnen**, um zu sehen, was ein Browser meldet, oder **Instanz wechseln**, um eine andere Instanz zu öffnen.
 
-### „Dieser Build aktualisiert sich nicht selbst.“
+### „Diese Kopie der App aktualisiert sich nicht selbst.“
 
-Sie haben die App selbst gebaut, oder sie stammt aus einem Build ohne den Update-Schlüssel von Kaeso. Laden Sie das neueste Paket von der Release-Seite herunter und installieren Sie es über das alte.
+Das meldet **Konto** › **Desktop**, wenn die Paketverwaltung Ihres Systems die App aus einem deb- oder rpm-Paket installiert ([so aktualisiert sich die App](#so-aktualisiert-sich-die-app)), oder wenn Sie die App selbst gebaut haben oder sie aus einem Build ohne den Update-Schlüssel von Kaeso stammt. Laden Sie das neueste Paket von der Release-Seite herunter und installieren Sie es über das alte.
 
 ### Die Auswahl meldet, dass Ihre Instanzliste nicht gelesen werden kann
 
