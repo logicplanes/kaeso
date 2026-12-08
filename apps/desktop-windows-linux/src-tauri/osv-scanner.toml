@@ -1,0 +1,3 @@
+[[IgnoredVulns]]
+id = "RUSTSEC-2026-0543"
+reason = "chrono is unmaintained, and it is in this Cargo.lock only as an optional dependency of serde_with, which tauri-utils uses without the chrono feature; no crate of the app enables it, so it is never built (cargo tree -i chrono --target all -e all prints nothing). The app's own code uses time"
