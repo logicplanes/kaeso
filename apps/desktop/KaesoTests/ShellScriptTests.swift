@@ -53,10 +53,12 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152.4)))
         try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.456, styles: ["translucent", "solid"])))
         try page.run(ShellScript.toggleSidebarEvent)
-        XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell"]"#)
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false)))
+        XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
         XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
         XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar"}"#)
+        XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false}"#)
     }
 
     func testSourceIsValidJavaScriptWithAnyStylesheet() throws {
@@ -81,6 +83,35 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.string("properties['--k-shell-leading']"), "146px")
         XCTAssertEqual(page.string("String(document.adoptedStyleSheets.length)"), "1")
         XCTAssertEqual(page.string("document.adoptedStyleSheets[0].text"), stylesheet)
+    }
+
+    func testTheShellOffersTheUpdateChoiceOnlyWhenTheAppUpdatesItself() throws {
+        XCTAssertEqual(ShellUpdates(automatic: true).json, #"{"automatic":true}"#)
+        let updating = try ShellPage()
+        try updating.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true), stylesheet: ""))
+        XCTAssertEqual(updating.json("kaesoShell.updates"), #"{"automatic":true}"#)
+        XCTAssertEqual(updating.string("String(Object.isFrozen(kaesoShell.updates))"), "true")
+
+        let asking = try ShellPage()
+        try asking.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: false), stylesheet: ""))
+        XCTAssertEqual(asking.json("kaesoShell.updates"), #"{"automatic":false}"#)
+
+        let notUpdating = try ShellPage()
+        try notUpdating.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        XCTAssertEqual(notUpdating.string("typeof kaesoShell.updates"), "undefined")
+    }
+
+    func testTheChoiceFollowsTheApp() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true), stylesheet: ""))
+        try page.run("var held = kaesoShell.updates;")
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false)))
+        XCTAssertEqual(page.json("kaesoShell.updates"), #"{"automatic":false}"#)
+        XCTAssertEqual(page.string("String(held !== kaesoShell.updates && held.automatic === true)"), "true", "a new object, so React sees the change")
+        try page.run(#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "updates", automatic: "yes" } }));"#)
+        XCTAssertEqual(page.json("kaesoShell.updates"), #"{"automatic":false}"#, "only true turns it on")
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: true)))
+        XCTAssertEqual(page.json("kaesoShell.updates"), #"{"automatic":true}"#)
     }
 
     func testShellCannotBeReplacedOrInjectedTwice() throws {

@@ -24,6 +24,7 @@ final class QuietInstaller {
     }
 
     var time = QuietTime()
+    var paused = false
     var isBusy: @MainActor () async -> Bool = { false }
     var prepare: @MainActor () -> Void = {}
     private let now: () -> Date
@@ -71,11 +72,11 @@ final class QuietInstaller {
     // The install handler stays: when the app doesn't quit after all, the next quiet moment tries again. A page stuck in a
     // script answers every check it missed at once when it comes free, and only the newest answer counts.
     func tick() async {
-        guard let install, isQuiet else { return }
+        guard let install, !paused, isQuiet else { return }
         question += 1
         let asked = question
         let busy = await isBusy()
-        guard asked == question, !busy, isQuiet else { return }
+        guard asked == question, !busy, !paused, isQuiet else { return }
         prepare()
         install()
     }
