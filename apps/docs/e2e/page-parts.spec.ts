@@ -102,15 +102,15 @@ for (const [path, copy, copied, more, chatgpt, ask] of [
   });
 }
 for (const [path, steps, more, file] of [
-  ["/guides/first-request", ["1Set up your tool", "2Send the request"], "Show all 14 lines", "~/.claude/settings.json"],
-  ["/de/guides/first-request", ["1Ihr Werkzeug einrichten", "2Die Anfrage senden"], "Alle 14 Zeilen anzeigen", "~/.claude/settings.json"],
-  ["/zh-CN/guides/first-request", ["1设置您的工具", "2发送请求"], "显示全部 14 行", "~/.claude/settings.json"],
+  ["/guides/first-request", ["1. Set up your tool", "2. Send the request"], "Show all 14 lines", "~/.claude/settings.json"],
+  ["/de/guides/first-request", ["1. Ihr Werkzeug einrichten", "2. Die Anfrage senden"], "Alle 14 Zeilen anzeigen", "~/.claude/settings.json"],
+  ["/zh-CN/guides/first-request", ["1. 设置您的工具", "2. 发送请求"], "显示全部 14 行", "~/.claude/settings.json"],
 ] as const) {
   test(`a page of steps numbers them, folds a long reply, and names each tab's file, at ${path}`, async ({ page }) => {
     await page.goto(path);
     await expect(page.locator("article h2").first()).toBeVisible();
+    for (const step of steps) await expect(page.getByRole("heading", { level: 2, name: step, exact: true })).toBeVisible();
     const headings = (await page.locator("article h2").allTextContents()).map((h) => h.replace(/#$/, ""));
-    expect(headings.slice(1, 3)).toEqual(steps);
     expect(headings[0]).not.toMatch(/^\d/);
     expect(headings.at(-1)).not.toMatch(/^\d/);
     await expect(page.getByRole("button", { name: more })).toBeVisible();

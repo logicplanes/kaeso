@@ -408,9 +408,13 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
           className={`${space} scroll-mt-24 text-balance wrap-break-word first:mt-0`}
         >
           {b.step !== undefined && (
-            <Text as="span" variant={variant} weight="semibold" tone="tertiary" tabular className="me-12">
-              {b.step}
-            </Text>
+            <>
+              {/* Read as "1. Install Kaeso", as On this page writes it: browsers join the number and the text without a space. */}
+              <Text as="span" variant={variant} weight="semibold" tone="tertiary" tabular aria-hidden="true" className="me-12">
+                {b.step}
+              </Text>
+              <VisuallyHidden>{`${b.step}.`}</VisuallyHidden>
+            </>
           )}
           {hasLink(b.c) ? (
             inline(b.c, ctx)

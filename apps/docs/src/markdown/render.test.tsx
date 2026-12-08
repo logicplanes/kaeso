@@ -14,7 +14,7 @@ describe("Markdown", () => {
       { t: "heading", level: 2, id: "before-you-begin", c: [{ t: "text", v: "Before you begin" }] },
       { t: "heading", level: 2, id: "set-the-key", c: [{ t: "text", v: "Set the key" }], step: 1 },
     ]);
-    const step = screen.getByRole("heading", { level: 2, name: /Set the key/ });
+    const step = screen.getByRole("heading", { level: 2, name: "1. Set the key" });
     expect(step.firstElementChild).toHaveTextContent("1");
     expect(step.firstElementChild).toHaveClass("text-fg-tertiary", "tabular");
     expect(within(step).getByRole("link")).toHaveAttribute("href", "#set-the-key");
