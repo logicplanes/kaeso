@@ -212,7 +212,7 @@ export function buildSite(contentDir: string, repoRoot: string, options: SiteOpt
     },
   });
   for (const page of pages) {
-    page.compiled = compile(page.lexed, resolver(page));
+    page.compiled = compile(page.lexed, resolver(page), { steps: page.meta.steps === true });
     for (const p of page.compiled.problems) problems.push(located(page.rel, p));
   }
 

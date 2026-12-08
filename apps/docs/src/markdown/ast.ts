@@ -16,6 +16,7 @@ export interface CodeTab {
   label: string;
   lang: CodeLang;
   code: string;
+  title?: string;
 }
 
 export interface LinkCard {
@@ -32,11 +33,11 @@ export interface ListItem {
 }
 
 export type Block =
-  | { t: "heading"; level: 2 | 3 | 4 | 5 | 6; id: string; c: Inline[] }
+  | { t: "heading"; level: 2 | 3 | 4 | 5 | 6; id: string; c: Inline[]; step?: number }
   | { t: "paragraph"; c: Inline[]; tight?: boolean }
   | { t: "list"; ordered: boolean; start: number; items: ListItem[] }
-  | { t: "code"; lang: CodeLang; code: string; title?: string; wrap?: true }
-  | { t: "codegroup"; tabs: CodeTab[] }
+  | { t: "code"; lang: CodeLang; code: string; title?: string; wrap?: true; collapsed?: true }
+  | { t: "codegroup"; tabs: CodeTab[]; collapsed?: true }
   | { t: "links"; items: LinkCard[] }
   | { t: "diagram"; light: string; dark: string; width: number; height: number; focus?: number; title: string; description?: string }
   | { t: "quote"; c: Block[] }
