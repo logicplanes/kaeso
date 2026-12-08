@@ -288,7 +288,7 @@ export const Button = forwardRef<HTMLButtonElement | HTMLAnchorElement, ButtonPr
     );
   } else if (href && !disabled) {
     const external = isExternalHref(href);
-    // A new tab is said to screen readers, as Link says it: the label names the action, not where it opens.
+    // The label names the action; where it opens is said after it, as Link says it, so both read the same.
     const newTab = target ? target === "_blank" : external;
     el = (
       <LinkComp

@@ -24,7 +24,7 @@ export function isExternalHref(href: string): boolean {
   return /^(?:https?:)?\/\//i.test(href) || href.startsWith("mailto:");
 }
 
-// Link and Button both say a new tab to screen readers; one copy keeps the text out of each component's chunk twice.
+// One note for Link and Button, so the text and its fallback ship once wherever both load.
 export function NewTabNote() {
   const t = useUiText();
   return <span className="sr-only">{t("link.opensInNewTab", " (opens in a new tab)")}</span>;
