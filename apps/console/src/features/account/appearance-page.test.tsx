@@ -147,7 +147,7 @@ describe("appearance in the Kaeso app for Mac", () => {
   });
 
   it("leaves the app's updates to the Desktop page", async () => {
-    inTheApp({ sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"] }, { automatic: true, version: "0.7.10" });
+    inTheApp({ sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"] }, { automatic: true, version: "9.4.2" });
     try {
       signedIn();
       await renderApp(PATH);

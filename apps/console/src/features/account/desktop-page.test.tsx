@@ -36,13 +36,13 @@ afterEach(() => {
 
 describe("desktop in the Kaeso app for Mac", () => {
   it("shows the app and its version, checks for updates and chooses how they install", async () => {
-    const app = inTheApp("macos", { automatic: true, version: "0.7.10" });
+    const app = inTheApp("macos", { automatic: true, version: "9.4.2" });
     signedIn();
     const { user } = await renderApp(PATH);
     expect(await screen.findByRole("heading", { name: "Desktop", level: 1 })).toBeInTheDocument();
     expect(screen.getByText("The Kaeso app on this computer and how it updates.")).toBeInTheDocument();
     expect(screen.getByText("Kaeso app for Mac")).toBeInTheDocument();
-    expect(screen.getByText("Version 0.7.10")).toBeInTheDocument();
+    expect(screen.getByText("Version 9.4.2")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Check for updates" }));
     expect(app.posted).toEqual([{ type: "check-for-updates" }]);
@@ -53,23 +53,23 @@ describe("desktop in the Kaeso app for Mac", () => {
     await user.click(automatic);
     expect(app.posted.at(-1)).toEqual({ type: "updates", automatic: false });
     expect(automatic).toBeChecked();
-    act(() => app.choose({ automatic: false, version: "0.7.10" }));
+    act(() => app.choose({ automatic: false, version: "9.4.2" }));
     await waitFor(() => expect(screen.getByRole("switch", { name: "Install updates automatically" })).not.toBeChecked());
     await user.click(screen.getByRole("switch", { name: "Install updates automatically" }));
     expect(app.posted.at(-1)).toEqual({ type: "updates", automatic: true });
   });
 
   it("follows a version the app installed while the page was open", async () => {
-    const app = inTheApp("macos", { automatic: true, version: "0.7.10" });
+    const app = inTheApp("macos", { automatic: true, version: "9.4.2" });
     signedIn();
     await renderApp(PATH);
-    expect(await screen.findByText("Version 0.7.10")).toBeInTheDocument();
-    act(() => app.choose({ automatic: true, version: "0.7.11" }));
-    expect(await screen.findByText("Version 0.7.11")).toBeInTheDocument();
+    expect(await screen.findByText("Version 9.4.2")).toBeInTheDocument();
+    act(() => app.choose({ automatic: true, version: "9.4.3" }));
+    expect(await screen.findByText("Version 9.4.3")).toBeInTheDocument();
   });
 
   it("sits next to Appearance in the account's settings", async () => {
-    inTheApp("macos", { automatic: true, version: "0.7.10" });
+    inTheApp("macos", { automatic: true, version: "9.4.2" });
     signedIn();
     await renderApp(PATH);
     await screen.findByRole("heading", { name: "Desktop", level: 1 });
@@ -80,10 +80,10 @@ describe("desktop in the Kaeso app for Mac", () => {
   });
 
   it.each([
-    ["de", "Einstellungen", "Desktop", "Kaeso-App für den Mac", "Version 0.7.10", "Nach Updates suchen", "Updates automatisch installieren"],
-    ["zh-CN", "设置", "桌面应用", "Mac 版 Kaeso 应用", "版本 0.7.10", "检查更新", "自动安装更新"],
+    ["de", "Einstellungen", "Desktop", "Kaeso-App für den Mac", "Version 9.4.2", "Nach Updates suchen", "Updates automatisch installieren"],
+    ["zh-CN", "设置", "桌面应用", "Mac 版 Kaeso 应用", "版本 9.4.2", "检查更新", "自动安装更新"],
   ] as const)("speaks %s", async (locale, settings, heading, app, version, check, automatic) => {
-    inTheApp("macos", { automatic: false, version: "0.7.10" });
+    inTheApp("macos", { automatic: false, version: "9.4.2" });
     signedIn({ session: whoAmI({ locale }) });
     await renderApp(PATH, { locale });
     expect(await screen.findByRole("heading", { name: heading, level: 1 })).toBeInTheDocument();
@@ -119,7 +119,7 @@ describe.each([
   ["linux", "Kaeso app for Linux"],
 ] as const)("desktop in the Kaeso app for %s", (platform, name) => {
   it("uses the same messages as the app for Mac", async () => {
-    const app = inTheApp(platform, { automatic: false, version: "0.7.10" });
+    const app = inTheApp(platform, { automatic: false, version: "9.4.2" });
     signedIn();
     const { user } = await renderApp(PATH);
     expect(await screen.findByText(name)).toBeInTheDocument();
