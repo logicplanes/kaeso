@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-version=0.8.0
+version=$(jq -er .version package.json)
 source_commit=87624810906690ad9c119f45961024c8fe5e561d
 release_commit=40fbc3b51efa62b43cd9e99ea57daac26e6c2aa7
 original_run=48101838657
@@ -50,7 +50,7 @@ done
   [[ $(wc -l < kaeso-checksums.txt) -eq 12 ]]
   sha256sum -c kaeso-checksums.txt
   while read -r _ file; do gh attestation verify "$file" "${trust[@]}"; done < kaeso-checksums.txt
-  for file in kaeso-checksums.txt kaeso-cli-0.8.0-package-manifests.tar.gz install-cli.sh install-cli.ps1; do
+  for file in kaeso-checksums.txt "kaeso-cli-$version-package-manifests.tar.gz" install-cli.sh install-cli.ps1; do
     gh attestation verify "$file" "${trust[@]}"
   done
 )
@@ -81,7 +81,7 @@ cp "$packages"/Kaeso-*.{exe,deb,rpm,AppImage} "$packages/desktop-update.json" "$
 workflow=.github/workflows/release.yml
 server=https://github.com
 jq -n --arg repo "$server/$repo" --arg workflow "$workflow" --arg source "$source_commit" \
-  --arg tag "$release_commit" --arg run "$original_run" --arg recovery "${GITHUB_SHA:?}" \
+  --arg tag "$release_commit" --arg version "$version" --arg run "$original_run" --arg recovery "${GITHUB_SHA:?}" \
   --arg invocation "${GITHUB_RUN_ID:?}/attempts/${GITHUB_RUN_ATTEMPT:?}" --arg sha "$manifest_sha" '
   {
     buildDefinition: {
@@ -89,7 +89,7 @@ jq -n --arg repo "$server/$repo" --arg workflow "$workflow" --arg source "$sourc
       externalParameters: {workflow: {repository: $repo, path: $workflow, ref: "refs/heads/prod"}},
       resolvedDependencies: [
         {uri: ("git+" + $repo + "@refs/heads/prod"), digest: {gitCommit: $source}},
-        {uri: ("git+" + $repo + "@refs/tags/v0.8.0"), digest: {gitCommit: $tag}},
+        {uri: ("git+" + $repo + "@refs/tags/v" + $version), digest: {gitCommit: $tag}},
         {uri: ("git+" + $repo + "@refs/heads/prod"), digest: {gitCommit: $recovery}},
         {uri: ($repo + "/actions/runs/" + $run + "/artifacts/16197920428"), digest: {sha256: $sha}, name: "release.json"}
       ]
