@@ -82,16 +82,19 @@ workflow=.github/workflows/release.yml
 server=https://github.com
 jq -n --arg repo "$server/$repo" --arg workflow "$workflow" --arg source "$source_commit" \
   --arg tag "$release_commit" --arg version "$version" --arg run "$original_run" --arg recovery "${GITHUB_SHA:?}" \
-  --arg invocation "${GITHUB_RUN_ID:?}/attempts/${GITHUB_RUN_ATTEMPT:?}" --arg sha "$manifest_sha" '
+  --arg invocation "${GITHUB_RUN_ID:?}/attempts/${GITHUB_RUN_ATTEMPT:?}" --arg sha "$manifest_sha" \
+  --arg repo_id "${GITHUB_REPOSITORY_ID:?}" --arg owner_id "${GITHUB_REPOSITORY_OWNER_ID:?}" \
+  --arg environment "${RUNNER_ENVIRONMENT:?}" --arg event "${GITHUB_EVENT_NAME:?}" '
   {
     buildDefinition: {
-      buildType: ($repo + "/blob/" + $recovery + "/" + $workflow + "#recover-0-8-0"),
+      buildType: "https://actions.github.io/buildtypes/workflow/v1",
       externalParameters: {workflow: {repository: $repo, path: $workflow, ref: "refs/heads/prod"}},
+      internalParameters: {github: {event_name: $event, repository_id: $repo_id, repository_owner_id: $owner_id, runner_environment: $environment}},
       resolvedDependencies: [
-        {uri: ("git+" + $repo + "@refs/heads/prod"), digest: {gitCommit: $source}},
-        {uri: ("git+" + $repo + "@refs/tags/v" + $version), digest: {gitCommit: $tag}},
         {uri: ("git+" + $repo + "@refs/heads/prod"), digest: {gitCommit: $recovery}},
-        {uri: ($repo + "/actions/runs/" + $run + "/artifacts/16197920428"), digest: {sha256: $sha}, name: "release.json"}
+        {uri: ("git+" + $repo + "@" + $source), digest: {gitCommit: $source}},
+        {uri: ("git+" + $repo + "@refs/tags/v" + $version), digest: {gitCommit: $tag}},
+        {uri: ($repo + "/actions/runs/" + $run + "/artifacts/16197920428#release.json"), digest: {sha256: $sha}, name: "release.json"}
       ]
     },
     runDetails: {
