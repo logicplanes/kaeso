@@ -9,9 +9,9 @@ use axum::{Json, Router};
 use base64::Engine;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
 use openidconnect::core::{
-    CoreClaimName, CoreGenderClaim, CoreJsonWebKeySet, CoreJweContentEncryptionAlgorithm,
-    CoreJwsSigningAlgorithm, CoreProviderMetadata, CoreResponseType, CoreRsaPrivateSigningKey,
-    CoreSubjectIdentifierType,
+    CoreClaimName, CoreGenderClaim, CoreHmacKey, CoreJsonWebKeySet,
+    CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm, CoreProviderMetadata,
+    CoreResponseType, CoreRsaPrivateSigningKey, CoreSubjectIdentifierType,
 };
 use openidconnect::{
     AccessToken, AdditionalClaims, Audience, AuthUrl, EmptyAdditionalProviderMetadata,
@@ -31,6 +31,9 @@ struct Extra {
 impl AdditionalClaims for Extra {}
 use sha2::{Digest, Sha256};
 
+type MockIdToken =
+    IdToken<Extra, CoreGenderClaim, CoreJweContentEncryptionAlgorithm, CoreJwsSigningAlgorithm>;
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Fault {
     #[default]
@@ -43,6 +46,9 @@ pub enum Fault {
     NoEmailVerified,
     StaleAuthTime,
     NoAuthTime,
+    WrongKey,
+    HmacSigned,
+    ShortSignature,
 }
 
 struct Grant {
@@ -465,27 +471,37 @@ async fn token(
         all.insert(access_token.clone(), grant.email.clone());
     }
     let access = AccessToken::new(access_token.clone());
-    let Ok(id_token) = IdToken::<
-        Extra,
-        CoreGenderClaim,
-        CoreJweContentEncryptionAlgorithm,
-        CoreJwsSigningAlgorithm,
-    >::new(
-        claims,
-        &inner.key,
-        CoreJwsSigningAlgorithm::RsaSsaPkcs1V15Sha256,
-        Some(&access),
-        None,
-    ) else {
+    let rs256 = CoreJwsSigningAlgorithm::RsaSsaPkcs1V15Sha256;
+    let signed = match fault {
+        Fault::WrongKey => {
+            MockIdToken::new(claims, &rsa_signing_key("test"), rs256, Some(&access), None)
+        }
+        Fault::HmacSigned => MockIdToken::new(
+            claims,
+            &CoreHmacKey::new(inner.client_secret.clone()),
+            CoreJwsSigningAlgorithm::HmacSha256,
+            Some(&access),
+            None,
+        ),
+        _ => MockIdToken::new(claims, &inner.key, rs256, Some(&access), None),
+    };
+    let Ok(id_token) = signed else {
         return error("server_error");
     };
+    let mut id_token = id_token.to_string();
+    if fault == Fault::ShortSignature
+        && let Some(dot) = id_token.rfind('.')
+    {
+        id_token.truncate(dot + 1);
+        id_token.push_str("AA");
+    }
     (
         StatusCode::OK,
         Json(serde_json::json!({
             "access_token": access_token,
             "token_type": "Bearer",
             "expires_in": 300,
-            "id_token": id_token.to_string(),
+            "id_token": id_token,
         })),
     )
 }

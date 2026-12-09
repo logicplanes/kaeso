@@ -137,11 +137,11 @@ print_stderr = "deny"
 large_enum_variant = "allow"
 result_large_err = "allow"
 
-# openidconnect 4.1.0 checks RSA signatures with rsa 0.9, which the Marvin attack (RUSTSEC-2023-0071)
-# affects and which gets no fix. This is 4.1.0 with ramosbugs/openidconnect-rs#259, which moves it to
-# rsa 0.10, the fixed release. Return to crates.io once a release includes it.
+# openidconnect 4.1.0 on crates.io checks RSA signatures with rsa 0.9, which the Marvin attack
+# (RUSTSEC-2023-0071) affects. This is upstream's merge of ramosbugs/openidconnect-rs#259, which moves it
+# to rsa 0.10; return to crates.io and drop allow-git in deny.toml once a release includes it.
 [patch.crates-io]
-openidconnect = { git = "https://github.com/logicplanes/openidconnect-rs", rev = "5dab0423f096891f745bfcf1175b4a6a14f1c8a4" }
+openidconnect = { git = "https://github.com/ramosbugs/openidconnect-rs", rev = "b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4" }
 
 [profile.dist]
 inherits = "release"
