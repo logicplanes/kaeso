@@ -537,7 +537,7 @@ The site's own words, such as **Edit on GitHub** or the search, are in `apps/doc
 
 ## The README's recording
 
-The README opens with a short recording of the console in a light and a dark version, `.github/assets/demo-light.gif` and `.github/assets/demo-dark.gif`; GitHub shows the one that matches the reader's theme. `apps/console/scripts/demo.mjs` records both with Playwright against the development stack and its seeded organization, so they show only the mock provider, its placeholder keys and the seed's made-up people. Before it records, it creates an API key through the Platform API. Then it takes three steps in the console:
+Near its top, the README shows a short recording of the console in a light and a dark version, `.github/assets/demo-light.gif` and `.github/assets/demo-dark.gif`; GitHub shows the one that matches the reader's theme. `apps/console/scripts/demo.mjs` records both with Playwright against the development stack and its seeded organization, so they show only the mock provider, its placeholder keys and the seed's made-up people. Before it records, it creates an API key through the Platform API. Then it takes three steps in the console:
 
 - It connects an Anthropic key on **Providers**.
 - It sends a request with the API key from a terminal panel it draws over the page.
