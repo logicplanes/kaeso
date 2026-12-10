@@ -78,15 +78,15 @@ export const docs = {
   },
   ModelCard: {
     description:
-      "A model worth a look, as a cell of a `Dashboard`: its provider's mark, name and id, a line about it, a few facts such as context and price, and one action.",
+      "A model worth a look, as a cell of a `Dashboard`: its provider's tile, name and id, a line about it, a few facts such as context and price, and one action.",
     props: {
       action: 'One button: "Add to this project", "Open in models".',
-      badge: 'A status beside the mark, such as "New".',
+      badge: 'A status beside the tile, such as "New".',
       detail: "One line about the model, such as when it was released.",
       facts: "Two to four label and value pairs: context, price per million tokens.",
       model: "The model's id, in mono.",
       name: "The model's name.",
-      mark: "The provider's mark: a `ProviderBadge` at size `lg`.",
+      mark: "The provider's tile: a `ProviderBadge` at size `lg`.",
     },
   },
   AboutHeader: {

@@ -70,9 +70,9 @@ const vendorMarks = lazyModule(() => import("./vendor-marks.js"), { base: () => 
 const isVendorMark = (key: string) => VENDOR_MARK_KEYS.has(key);
 
 /**
- * The mark a provider's tile shows and what it is called. Given the `model` a row is about, the tile shows the mark of
- * the model's maker, read from the model id (`openai.gpt-6.2-astra` on Amazon Bedrock shows OpenAI's), and the provider's
- * own mark when the id names no maker.
+ * The mark a provider's tile shows and what it is called. Given the `model` a row is about, the tile names the model's
+ * maker, read from the model id (`openai.gpt-6.2-astra` on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows
+ * the maker's mark where Kaeso may show it, else the provider's own.
  */
 export function useProviderTile({
   provider,

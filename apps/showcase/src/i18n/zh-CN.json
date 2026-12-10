@@ -953,7 +953,7 @@
   "A quiet action at the footer's start, such as a link to another way of doing the task.": "位于页脚开头的低调操作，例如以另一种方式完成任务的链接。",
   "Controls that stay under the title while the body scrolls, such as a search over the list below; a hairline shows once the body is scrolled.": "在正文滚动时固定于标题下方的控件，例如位于下方列表之上的搜索；正文一旦滚动便显示一条细线。",
   "The layers, each with its title, content and footer, and optionally a toolbar and a footer start; one shows at a time, and the ones below it stay mounted and hidden.": "各个层，每层都有标题、内容和页脚，并可选工具栏和页脚开头；一次显示一层，其下方的层保持挂载并隐藏。",
-  "An always-open list for a dialog step, tiles with each provider's mark for a dialog's first step, or a pill that opens the list.": "用于对话框步骤的常开列表、用于对话框第一步并带有各提供商标志的图块，或打开该列表的胶囊按钮。",
+  "An always-open list for a dialog step, tiles with each provider's icon and name for a dialog's first step, or a pill that opens the list.": "用于对话框步骤的常开列表、用于对话框第一步并带有各提供商图标和名称的图块，或打开该列表的胶囊按钮。",
   "With `grid`: called when a tile is pressed or clicked, not when the arrow keys move the choice, so a dialog step can continue at once.": "使用 `grid` 时：在按下或点击图块时调用，方向键移动选择时不调用，因此对话框步骤可以立即继续。",
   "Two versions in one column: removed lines on red, added on green, changed words marked, unchanged runs folded.": "两个版本合在一列：删除的行为红色，新增的行为绿色，标出改动的词，折叠未更改的部分。",
   "An audit event": "一条审计事件",
