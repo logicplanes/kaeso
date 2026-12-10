@@ -12,7 +12,6 @@ export const requirement = (version) => (version.includes("-") ? version : versi
 export const ALLOWED = [
   { path: "CHANGELOG.md", why: "the sections of released versions" },
   { path: "pnpm-lock.yaml", why: "the versions of npm dependencies" },
-  { path: "apps/desktop-windows-linux/src-tauri/Cargo.lock", why: "the versions of the app's Rust dependencies" },
   { path: "e2e/requirements.in", why: "the versions of Python dependencies" },
   { path: "e2e/requirements.txt", why: "the versions of Python dependencies" },
   { path: "scripts/version.mjs", why: "the versions this list names" },
@@ -215,7 +214,7 @@ const RULES = [
   },
   {
     what: "workspace crate version",
-    match: (file) => file === "fuzz/Cargo.lock",
+    match: (file) => file === "fuzz/Cargo.lock" || file === "apps/desktop-windows-linux/src-tauri/Cargo.lock",
     manifest: true,
     required: true,
     read: (text, repo) => {
@@ -342,6 +341,8 @@ const commands = {
     run("cargo", ["update", "--workspace"]);
     const fuzz = entriesOf(gitRepo(root), "fuzz/Cargo.lock").map((entry) => entry.name);
     run("cargo", ["update", "--manifest-path", "fuzz/Cargo.toml", ...fuzz]);
+    // Naming kaeso-instances here lets cargo re-resolve the app's Windows dependencies; --workspace moves only the path crates.
+    run("cargo", ["update", "--manifest-path", "apps/desktop-windows-linux/src-tauri/Cargo.toml", "--workspace"]);
     // Straight into the file: the document is larger than the 1 MiB execFileSync buffers.
     const openapi = openSync(join(root, "openapi.json"), "w");
     try {
