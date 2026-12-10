@@ -38,6 +38,9 @@ pub(super) struct Asking<'a> {
     pub request_id: RequestId,
     /// The `kaeso-timeout` the app sent, in seconds, which a step's own timeout never exceeds.
     pub timeout: Option<u32>,
+    /// The app sent `kaeso-log-content: off`, which holds for the decision requests too: they carry
+    /// the app's text.
+    pub content_off: bool,
 }
 
 /// Asks the decision model of every `classify` step the request reaches, steps one after another
@@ -202,6 +205,12 @@ async fn ask(
         header::CONTENT_TYPE,
         HeaderValue::from_static("application/json"),
     );
+    if asking.content_off {
+        headers.insert(
+            pipeline::LOG_CONTENT_HEADER,
+            HeaderValue::from_static("off"),
+        );
+    }
     let incoming = Incoming {
         ingress: DialectId::OpenAiDecisions,
         kind: RequestKind::Decide,

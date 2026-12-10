@@ -4176,6 +4176,7 @@ async fn route(
         models: sh.models,
         request_id: rec.outcome().request_id,
         timeout: sh.timeout,
+        content_off: content_off(sh.headers).unwrap_or(true),
     };
     let pass = in_box(|| super::labels::label(&asking, alias, &req, before)).await;
     rec.waited = rec.waited.saturating_add(pass.waited);

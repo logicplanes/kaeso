@@ -714,3 +714,43 @@ async fn the_request_log_keeps_each_label_filters_by_it_and_links_the_decision_r
     assert_eq!(text.lines().count(), 2, "{text}");
     assert!(text.contains(",\"route=complex\","), "{text}");
 }
+
+#[tokio::test]
+async fn log_content_off_also_keeps_the_decision_request_out_of_the_log() {
+    use axum::body::Body;
+    use axum::http::Request;
+    use tower::ServiceExt;
+    let env = env().await;
+    alias(&env, "smart", by_difficulty(&env).await).await;
+    let req = Request::builder()
+        .uri("/v1/chat/completions")
+        .method("POST")
+        .header("authorization", format!("Bearer {}", env.key))
+        .header("content-type", "application/json")
+        .header("kaeso-log-content", "off")
+        .body(Body::from(
+            serde_json::to_vec(&chat("smart", "My card is 4111 1111 1111 1111")).unwrap(),
+        ))
+        .unwrap();
+    let resp = env.app.router.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let id = resp
+        .headers()
+        .get("kaeso-request-id")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .to_owned();
+    let parent = env.capture.recorded(&id).await;
+    assert!(parent.request_body.is_none());
+    let decision = RequestId::from_uuid(parent.classified[0].request_id.unwrap());
+    let asked = env.capture.recorded(&decision.to_string()).await;
+    let kept = asked
+        .request_body
+        .as_ref()
+        .map(|b| String::from_utf8_lossy(b).into_owned());
+    assert!(
+        kept.is_none(),
+        "the decision request kept the text the app asked Kaeso not to log: {kept:?}"
+    );
+}
