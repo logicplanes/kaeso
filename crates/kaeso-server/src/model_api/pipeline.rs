@@ -1387,11 +1387,25 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         classifying,
         ..
     } = inc;
-    let caller = match caller {
-        Some(c) => c,
+    let (caller, identity_token) = match caller {
+        Some(c) => (c, false),
         None => {
-            let key = match auth::identify(state, &headers, client_ip).await {
-                Ok(key) => key,
+            // The formats Open WebUI calls with each person's token: chats, embeddings and images.
+            let identified = if matches!(
+                ingress,
+                DialectId::OpenAiChat
+                    | DialectId::OpenAiEmbeddings
+                    | DialectId::OpenAiResponses
+                    | DialectId::OpenAiImages
+            ) {
+                auth::identify_model(state, &headers, client_ip).await
+            } else {
+                auth::identify(state, &headers, client_ip)
+                    .await
+                    .map(|key| (key, false))
+            };
+            let (key, identity_token) = match identified {
+                Ok(identified) => identified,
                 Err(refused) => {
                     if let Some(b) = refused.blocked
                         && let Some(project_id) = b.project_id
@@ -1411,16 +1425,28 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             rec.outcome().sees_cost = rights.contains(kaeso_core::rights::ProjectRight::CostsView);
             rec.outcome().sees_limits =
                 rights.contains(kaeso_core::rights::ProjectRight::LimitsView);
-            Caller {
-                org_id: key.org_id,
-                project_id: key.project_id,
-                key_id: Some(key.id),
-                user_id: key.user_id,
-                service_account_id: key.service_account_id,
-            }
+            (
+                Caller {
+                    org_id: key.org_id,
+                    project_id: key.project_id,
+                    key_id: Some(key.id),
+                    user_id: key.user_id,
+                    service_account_id: key.service_account_id,
+                },
+                identity_token,
+            )
         }
     };
     rec.outcome().caller = Some(caller.clone());
+    // The entry is shared for limits and logs. Conversation state belongs to one member.
+    let continuity_id = if identity_token {
+        caller
+            .key_id
+            .zip(caller.user_id)
+            .and_then(|(entry, member)| crate::auth::model_tokens::continuity_id(entry, member))
+    } else {
+        caller.key_id
+    };
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
     rec.outcome().client_session = ClientSession::from_headers(&headers).map(Box::new);
     rec.start_live();
@@ -1613,6 +1639,34 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     .and_then(|r| r)
     .map_err(at(Stage::Request))?;
     let mut req = req;
+    if identity_token && let Some(user) = caller.user_id {
+        let user = kaeso_core::id::UserId::from_uuid(user);
+        match &mut req {
+            Request::Generate(generate) | Request::CountTokens(generate) => {
+                // Responses kept at the provider belong to the project, not to one member, so a
+                // token keeps none: `store` left out means false, as Open WebUI leaves it out.
+                if ingress == DialectId::OpenAiResponses {
+                    let wanted = kaeso_codecs::openai_responses::stored_state(generate);
+                    if wanted.asked() {
+                        return Err(at(Stage::Request)(
+                            error(
+                                ErrorKind::InvalidRequest,
+                                400,
+                                "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
+                            )
+                            .with_param(wanted.field()),
+                        ));
+                    }
+                    kaeso_codecs::openai_responses::without_store(generate);
+                }
+                generate.user.get_or_insert_with(|| user.to_string());
+            }
+            Request::Embed(embed) => {
+                embed.user.get_or_insert_with(|| user.to_string());
+            }
+            _ => {}
+        }
+    }
     if let (Request::Video(r), Some(source)) =
         (&mut req, video.as_ref().and_then(|v| v.remix.as_ref()))
     {
@@ -1762,7 +1816,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     {
         let keeps_text = pre.responses.stores_responses();
         let resolved = if keeps_text {
-            continuity::resolve_messages(state, caller.key_id, g).await
+            continuity::resolve_messages(state, continuity_id, g).await
         } else {
             kaeso_codecs::continuity::resolve_message_references(g, &[])
         };
@@ -1802,6 +1856,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         generation: generation.is_some(),
         headers: &headers,
         caller: &caller,
+        continuity_id,
         models: &models,
         stream,
         keep_content,
@@ -1979,6 +2034,7 @@ struct Shared<'a> {
     generation: bool,
     headers: &'a HeaderMap,
     caller: &'a Caller,
+    continuity_id: Option<Uuid>,
     models: &'a ProjectModels,
     stream: bool,
     keep_content: bool,
@@ -2855,7 +2911,7 @@ async fn attempt(
     let keeps_text = ingress == DialectId::OpenAiResponses && responses.stores_responses();
     let carry = continuity::carry(
         state,
-        caller.key_id,
+        sh.continuity_id,
         (ingress, plan.dialect),
         &app_req,
         keeps_text,
@@ -2877,7 +2933,7 @@ async fn attempt(
         let kept_there = keeping.is_some()
             && kaeso_codecs::openai_responses::stored_state(g).store != Some(false);
         let stateless = plan.dialect == DialectId::OpenAiResponses && !kept_there;
-        let resolved = continuity::resolve_references(state, caller.key_id, g, stateless)
+        let resolved = continuity::resolve_references(state, sh.continuity_id, g, stateless)
             .await
             .map_err(|u| fail(Stage::Request)(unkept(&u)))?;
         if resolved.left_out > 0 {

@@ -17,7 +17,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useProjectMember, useSession } from "~/auth/session";
 import { isApiError } from "~/api/errors";
 
-export type AccessSubject = Principal | { kind: "key"; id: string; owner: Principal };
+export type AccessSubject = Principal | { kind: "key"; id: string; owner?: Principal };
 
 export function ModelAccessSection({ org, project, subject, canEdit }: { org: string; project: string; subject: AccessSubject; canEdit: boolean }) {
   const self: Principal | { kind: "key"; id: string } = subject.kind === "key" ? { kind: "key", id: subject.id } : subject;
@@ -26,10 +26,11 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
   // in the catalogue, and their member models answer 404. For yourself that is known without asking.
   const me = useSession().user.id;
   const memberHere = useProjectMember(org, project);
-  const ownerUnlisted = subject.kind === "key" && subject.owner.kind === "user" && subject.owner.id === me && memberHere === false;
+  const keyOwner = subject.kind === "key" ? subject.owner : undefined;
+  const ownerUnlisted = keyOwner?.kind === "user" && keyOwner.id === me && memberHere === false;
   const owner = useQuery({
-    ...modelAccessQuery(org, project, subject.kind === "key" ? subject.owner : { kind: "user", id: "" }),
-    enabled: canEdit && subject.kind === "key" && !ownerUnlisted,
+    ...modelAccessQuery(org, project, keyOwner ?? { kind: "user", id: "" }),
+    enabled: canEdit && !!keyOwner && !ownerUnlisted,
   });
   const ownerNotMember = ownerUnlisted || (isApiError(owner.error) && owner.error.type === "not_found");
   const catalogue = useQuery(catalogueQuery(org, project));
@@ -41,8 +42,8 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
   };
   const prices = useOrgPrices(org);
   const choices = useMemo(
-    () => (subject.kind === "key" && !ownerNotMember ? (owner.data?.effective ?? []) : (catalogue.data ?? []).map((m) => m.id)),
-    [subject.kind, ownerNotMember, owner.data, catalogue.data],
+    () => (keyOwner && !ownerNotMember ? (owner.data?.effective ?? []) : (catalogue.data ?? []).map((m) => m.id)),
+    [keyOwner, ownerNotMember, owner.data, catalogue.data],
   );
   const options = useMemo(
     () =>
@@ -56,10 +57,9 @@ export function ModelAccessSection({ org, project, subject, canEdit }: { org: st
     org,
     useMemo(() => [...new Set(options.map((o) => o.provider))], [options]),
   );
-  const above =
-    subject.kind === "key"
-      ? t("kaeso.modelAccess.ownerModels", "Every model its owner may use")
-      : t("kaeso.modelAccess.catalogueModels", "Every model in the catalogue");
+  const above = keyOwner
+    ? t("kaeso.modelAccess.ownerModels", "Every model its owner may use")
+    : t("kaeso.modelAccess.catalogueModels", "Every model in the catalogue");
 
   const save = useApiMutation({
     mutationFn: async (models: string[]): Promise<ModelAccess> => {

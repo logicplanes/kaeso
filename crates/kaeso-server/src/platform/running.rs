@@ -211,6 +211,7 @@ pub(crate) fn matches(f: &Filter, s: &Snap) -> bool {
         && f.from.is_none_or(|from| s.started_at >= from)
         && f.to.is_none_or(|to| s.started_at < to)
         && f.key.is_none_or(|k| s.key == Some(k))
+        && f.token_keys.as_ref().is_none_or(|ids| s.key.is_some_and(|id| ids.contains(&id)))
         && f
             .principal
             .is_none_or(|p| s.user == Some(p) || s.service_account == Some(p))
@@ -461,8 +462,8 @@ pub async fn running(
 ) -> ApiResult<Response> {
     super::logs::log_store(&state)?;
     let money = Money::of(&state, &ctx.org()?.org.currency);
-    let filter = f.filter(&money)?;
     let p = &ctx.project()?.project;
+    let filter = f.filter(&state, p.id, &money).await?;
     let Some(watcher) = state.running.watch() else {
         return Err(ApiError::RateLimited {
             message: TOO_MANY.into(),

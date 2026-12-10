@@ -21,6 +21,25 @@ const rule = (key: ErrorKey, text: (values: Values) => string, convert?: Readonl
   convert ? { key, text, convert } : { key, text };
 
 const messages = (): Rule[] => [
+  rule("errors.modelTokenNeedsOidc", () =>
+    t("errors.modelTokenNeedsOidc", "Connect your organization's OIDC identity provider first; token entries use its issuer."),
+  ),
+  rule("errors.modelTokenAudienceTaken", () => t("errors.modelTokenAudienceTaken", "This audience already has a token entry in the project.")),
+  rule("errors.modelTokenElsewhere", () =>
+    t(
+      "errors.modelTokenElsewhere",
+      "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.",
+    ),
+  ),
+  rule("errors.modelTokenInvalid", () => t("errors.modelTokenInvalid", "The identity provider token or project is invalid.")),
+  rule("errors.modelTokenMember", () => t("errors.modelTokenMember", "Sign in to Kaeso through SSO and ask a project admin for model access.")),
+  rule("errors.modelTokenUnavailable", () => t("errors.modelTokenUnavailable", "Kaeso cannot check identity provider tokens right now. Try again shortly.")),
+  rule("errors.modelTokenStateless", () =>
+    t(
+      "errors.modelTokenStateless",
+      "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
+    ),
+  ),
   rule("errors.keyDisabledByPerson", () =>
     t("errors.keyDisabledByPerson", "A person disabled this key, so only a person can enable it; use a console session."),
   ),

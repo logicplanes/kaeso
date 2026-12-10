@@ -740,5 +740,8 @@
   "project.evals.state.completed": "已完成",
   "project.evals.state.cancelled": "已取消",
   "project.evals.state.budgetExhausted": "预算已用完",
-  "project.evals.state.failed": "失败"
+  "project.evals.state.failed": "失败",
+  "project.members.noTokenRequests": "过去 24 小时内没有令牌请求。",
+  "project.members.tokenRequests": "最近的身份提供商请求",
+  "project.members.tokenRequestsFailed": "无法加载令牌请求"
 }

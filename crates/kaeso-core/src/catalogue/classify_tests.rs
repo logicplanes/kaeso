@@ -252,29 +252,56 @@ fn an_answer_names_its_option_and_probabilities() {
 }
 
 #[test]
-fn the_cache_key_changes_with_what_the_model_is_asked_only() {
+fn the_cache_key_changes_with_what_the_model_is_asked_and_who_asks_only() {
     let project = Uuid::from_u128(5);
-    let base = fingerprint(project, &step(json!({})), "Prove it.");
+    let ada = [Some(Uuid::from_u128(20)), Some(Uuid::from_u128(21)), None];
+    let base = fingerprint(project, ada, &step(json!({})), "Prove it.");
     assert_eq!(base.len(), 64);
-    assert_eq!(base, fingerprint(project, &step(json!({})), "Prove it."));
+    assert_eq!(
+        base,
+        fingerprint(project, ada, &step(json!({})), "Prove it.")
+    );
     let mut sure = step(json!({}));
     sure.branches[0].min_probability = Some(90);
     sure.branches[1].step = Step::model(CatalogueModelId::from_uuid(Uuid::from_u128(7)));
     sure.timeout_ms = 300;
-    assert_eq!(base, fingerprint(project, &sure, "Prove it."));
+    assert_eq!(base, fingerprint(project, ada, &sure, "Prove it."));
     for other in [
-        fingerprint(Uuid::from_u128(6), &step(json!({})), "Prove it."),
-        fingerprint(project, &step(json!({})), "Prove it!"),
-        fingerprint(project, &step(json!({ "question": "Which?" })), "Prove it."),
+        fingerprint(Uuid::from_u128(6), ada, &step(json!({})), "Prove it."),
+        fingerprint(project, ada, &step(json!({})), "Prove it!"),
+        fingerprint(
+            project,
+            [Some(Uuid::from_u128(20)), Some(Uuid::from_u128(22)), None],
+            &step(json!({})),
+            "Prove it.",
+        ),
+        fingerprint(
+            project,
+            [Some(Uuid::from_u128(23)), Some(Uuid::from_u128(21)), None],
+            &step(json!({})),
+            "Prove it.",
+        ),
+        fingerprint(
+            project,
+            [Some(Uuid::from_u128(20)), None, Some(Uuid::from_u128(21))],
+            &step(json!({})),
+            "Prove it.",
+        ),
+        fingerprint(
+            project,
+            ada,
+            &step(json!({ "question": "Which?" })),
+            "Prove it.",
+        ),
         {
             let mut s = step(json!({}));
             s.branches[0].description = "Small talk.".to_owned();
-            fingerprint(project, &s, "Prove it.")
+            fingerprint(project, ada, &s, "Prove it.")
         },
         {
             let mut s = step(json!({}));
             s.model = CatalogueModelId::from_uuid(Uuid::from_u128(101));
-            fingerprint(project, &s, "Prove it.")
+            fingerprint(project, ada, &s, "Prove it.")
         },
     ] {
         assert_ne!(base, other);

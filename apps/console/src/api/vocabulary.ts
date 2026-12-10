@@ -209,10 +209,7 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.serviceAccountsArchive.name", "Archive service accounts"),
     t("rights.serviceAccountsArchive.description", "Archive service accounts and their keys."),
   ],
-  "api.request": () => [
-    t("rights.apiRequest.name", "Call models with keys"),
-    t("rights.apiRequest.description", "Call the project's models with one's own API keys."),
-  ],
+  "api.request": () => [t("rights.apiRequest.name", "Call models"), t("rights.apiRequest.description", "Call the project's models through the Model API.")],
   "playground.use": () => [
     t("rights.playgroundUse.name", "Use the Playground"),
     t("rights.playgroundUse.description", "Call the project's models from the console Playground."),

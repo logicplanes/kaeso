@@ -5,6 +5,7 @@ import { Button, DataTable, Empty, ModelLabel, ProviderBadge, Section, Text, col
 import { formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { UsageRow } from "~/api/generated/types";
 import { allKeysQuery } from "~/api/queries/keys";
+import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { keyLogFilter, useSourceNames } from "./sources/names";
 import { ReportedBy } from "./sources/reported-by";
 import { useProviders } from "~/kaeso/providers";
@@ -90,6 +91,7 @@ export function Breakdown({
   const money = useOrgMoney(org);
   const phone = usePhone();
   const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: by === "key" && rights.has("keys.all.view") });
+  const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: by === "key" && rights.has("keys.all.view") });
   const partyName = usePartyName(org, project);
   const partiesLoading = usePartyNamesLoading(org, project);
   const sources = useSourceNames(org, project);
@@ -97,11 +99,14 @@ export function Breakdown({
     if (id === "playground") return t("project.overview.playground", "Playground");
     if (id.startsWith("source:")) return sources.asKey(id.slice(7));
     const key = keys.data?.find((k) => k.id === id);
-    return key ? keyLabel(key) : id;
+    return key ? keyLabel(key) : (modelTokens.data?.items.find((token) => token.id === id)?.name ?? id);
   };
   const waiting =
     !failed &&
-    (loading || (by === "key" && (keys.isLoading || sources.loading)) || (by === "source" && sources.loading) || (by === "member" && partiesLoading));
+    (loading ||
+      (by === "key" && (keys.isLoading || modelTokens.isLoading || sources.loading)) ||
+      (by === "source" && sources.loading) ||
+      (by === "member" && partiesLoading));
   const sorted = waiting ? [] : by === "day" ? [...rows].sort((a, b) => b.key.localeCompare(a.key)) : [...rows].sort((a, b) => b.requests - a.requests);
   const shown = sortUsage(sorted, sorting);
   const memberOf = (key: string) => {

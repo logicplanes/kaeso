@@ -32,6 +32,7 @@ pub mod mcp_servers;
 pub mod mcp_tools;
 pub mod members;
 pub mod model_lifecycle;
+pub mod model_tokens;
 pub mod notifications;
 pub mod oidc;
 pub mod orgs;

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM api_keys WHERE project_id = $1 AND id = $2",
+  "query": "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks FROM api_keys WHERE project_id = $1 AND id = $2 AND ($3 OR oidc_audience IS NULL)",
   "describe": {
     "columns": [
       {
@@ -238,7 +238,8 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "Uuid",
+        "Bool"
       ]
     },
     "nullable": [
@@ -265,5 +266,5 @@
       false
     ]
   },
-  "hash": "800b4fea2a2781080658552cd7cc334935c3ef79b5c1339c1c139b039c96bf93"
+  "hash": "4fc395b9efd70d3bfc6299bcd9536740879d492c3f59c94e12bf3c7f21f5a1f1"
 }

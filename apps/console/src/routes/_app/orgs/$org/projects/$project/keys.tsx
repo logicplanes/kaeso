@@ -1,9 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { allKeysQuery, keyFilter } from "~/api/queries/keys";
+import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { KeysPage, type KeysSearch } from "~/features/project/keys/keys-page";
+import { ModelTokensPage } from "~/features/project/keys/model-tokens-page";
 import { isKeySort } from "~/kaeso/key-sort";
 
 const keysSearch = (s: Record<string, unknown>): KeysSearch => ({
+  ...(typeof s.tokenEntry === "string" ? { tokenEntry: s.tokenEntry } : {}),
   ...(typeof s.key === "string" ? { key: s.key } : {}),
   ...(typeof s.owner === "string" ? { owner: s.owner } : {}),
   ...(s.scope === "archived" || s.scope === "all" ? { scope: s.scope } : {}),
@@ -14,10 +17,13 @@ const keysSearch = (s: Record<string, unknown>): KeysSearch => ({
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
   validateSearch: keysSearch,
   loaderDeps: ({ search }) => {
-    const { owner, scope } = keysSearch(search);
-    return { owner, archived: !!scope };
+    const { owner, scope, tokenEntry } = keysSearch(search);
+    return { owner, archived: !!scope, tokens: !!tokenEntry };
   },
   loader: ({ context, params, deps }) => {
+    if (deps.tokens) {
+      return context.queryClient.prefetchQuery(modelTokensQuery(params.org, params.project));
+    }
     // A key's sheet shows its allowed networks, split from the page.
     void Promise.allSettled([import("~/kaeso/allowed-networks-section")]);
     return context.queryClient.prefetchQuery(allKeysQuery(params.org, params.project, keyFilter(deps)));
@@ -27,5 +33,7 @@ export const Route = createFileRoute("/_app/orgs/$org/projects/$project/keys")({
 
 function Keys() {
   const { org, project } = Route.useParams();
-  return <KeysPage org={org} project={project} search={Route.useSearch({ select: keysSearch, structuralSharing: true })} />;
+  const search = Route.useSearch({ select: keysSearch, structuralSharing: true });
+  if (search.tokenEntry) return <ModelTokensPage org={org} project={project} tokenId={search.tokenEntry} />;
+  return <KeysPage org={org} project={project} search={search} />;
 }

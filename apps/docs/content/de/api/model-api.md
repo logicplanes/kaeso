@@ -243,6 +243,8 @@ Sendet eine Anfrage mehrere, gilt `x-api-key`, dann `x-goog-api-key`, dann `xi-a
 
 Schlüssel nur mit Plattformzugriff und Plattform-Schlüssel der Organisation (`sk-kso-org-…`) lehnt Kaeso mit 403 ab: Sie rufen nie Modelle auf. [API-Schlüssel](../console/api-keys.md) erklärt, wie Sie Schlüssel erstellen und begrenzen.
 
+Ein Projekt kann auch Zugriffstoken des OIDC-Anbieters seiner Organisation annehmen, damit die Anfragen jeder Person als ihre zählen. Senden Sie das Token in `Authorization: Bearer <token>` und die Projekt-ID in `x-kaeso-project`. Token rufen Modelllisten, Chat Completions, Embeddings, Bilder und die Responses API auf, die für sie nichts beim Anbieter speichert: Lassen Sie `store` weg oder setzen Sie es auf false. [Chats jeder Person zuordnen](../get-started/coding-tools.md#chats-jeder-person-zuordnen) richtet das für Open WebUI ein.
+
 ## Modellnamen
 
 Eine Anfrage benennt ein Modell in einer von drei Formen. Kaeso sucht im Katalog des Projekts in dieser Reihenfolge:

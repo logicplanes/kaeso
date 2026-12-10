@@ -759,6 +759,34 @@ describe("LogsPage", () => {
     expect(chips.map((c) => c.getAttribute("aria-label"))).toEqual(["Filter: Status", "Filter: Key"]);
   });
 
+  it("names requests and the key filter by an identity provider token entry", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/identity-provider-tokens", {
+      issuer: "https://sso.example.com",
+      items: [
+        {
+          id: "key_owui",
+          name: "open-webui",
+          issuer: "https://sso.example.com",
+          audience: "https://api.example.com/kaeso",
+          enabled: true,
+          last_used_at: null,
+          archived_at: null,
+        },
+      ],
+    });
+    logsData({ rows: [logRow({ key_id: "key_owui" })] });
+    const { user, router } = await renderApp(projectPath("logs"));
+
+    expect(await screen.findByRole("row", { name: /open-webui/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Key" }));
+    expect(await screen.findByRole("menuitemradio", { name: "checkout-web" })).toBeInTheDocument();
+    await user.click(screen.getByRole("menuitemradio", { name: "open-webui" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ key: "key_owui" }));
+  });
+
   it("offers only the chosen provider's models, under their names", async () => {
     signedIn();
     projectData({

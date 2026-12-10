@@ -1,6 +1,6 @@
 {
-  "rights.apiRequest.description": "Die Modelle des Projekts mit eigenen API-Schlüsseln aufrufen.",
-  "rights.apiRequest.name": "Modelle mit Schlüsseln aufrufen",
+  "rights.apiRequest.description": "Die Modelle des Projekts über die Modell-API aufrufen.",
+  "rights.apiRequest.name": "Modelle aufrufen",
   "rights.auditLogExport.description": "Das Audit-Log der Organisation exportieren.",
   "rights.auditLogExport.name": "Audit-Log exportieren",
   "rights.auditLogView.description": "Das Audit-Log der Organisation lesen.",

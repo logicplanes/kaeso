@@ -239,7 +239,7 @@ rights!(
         ServiceAccountsCreate = "service_accounts.create", Members, "Create service accounts", false, false, false, [ServiceAccountsView], "Create service accounts with rights you hold yourself.";
         ServiceAccountsRightsUpdate = "service_accounts.rights.update", Members, "Change service accounts", false, false, false, [ServiceAccountsView], "Rename service accounts and change their roles and rights.";
         ServiceAccountsArchive = "service_accounts.archive", Members, "Archive service accounts", false, false, false, [ServiceAccountsView], "Archive service accounts and their keys.";
-        ApiRequest = "api.request", ModelUse, "Call models with keys", false, false, false, [], "Call the project's models with one's own API keys.";
+        ApiRequest = "api.request", ModelUse, "Call models", false, false, false, [], "Call the project's models through the Model API.";
         PlaygroundUse = "playground.use", ModelUse, "Use the Playground", false, false, false, [], "Call the project's models from the console Playground.";
         KeysOwnCreate = "keys.own.create", Keys, "Create own keys", false, false, false, [], "Create and rotate API keys for oneself.";
         KeysOwnManage = "keys.own.manage", Keys, "Manage own keys", false, false, false, [], "Disable, enable or archive one's own API keys.";

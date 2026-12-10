@@ -347,7 +347,12 @@ pub struct LimitCreate {
     pub alert_thresholds: Option<Vec<u8>>,
 }
 
-async fn subject_of(state: &AppState, project: Uuid, req: &LimitCreate) -> ApiResult<Subject> {
+async fn subject_of(
+    state: &AppState,
+    ctx: &Ctx,
+    project: Uuid,
+    req: &LimitCreate,
+) -> ApiResult<Subject> {
     match (req.level.as_str(), req.user, req.service_account, req.key) {
         ("project", None, None, None) => Ok(Subject::Project(project)),
         ("member", Some(u), None, None) => {
@@ -371,12 +376,13 @@ async fn subject_of(state: &AppState, project: Uuid, req: &LimitCreate) -> ApiRe
             Ok(Subject::ServiceAccount(s.uuid()))
         }
         ("key", None, None, Some(k)) => {
-            keys::get(&state.pg, project, k.uuid())
+            let key = keys::get_subject(&state.pg, project, k.uuid(), true)
                 .await?
                 .filter(|k| k.archived_at.is_none())
                 .ok_or_else(|| {
                     ApiError::invalid("key", "No active key with this id in the project.")
                 })?;
+            require_key_limit_access(ctx, &key)?;
             Ok(Subject::Key(k.uuid()))
         }
         ("project", ..) => Err(ApiError::bad_request(
@@ -391,6 +397,27 @@ async fn subject_of(state: &AppState, project: Uuid, req: &LimitCreate) -> ApiRe
             "Use `project`, `member` or `key`.",
         )),
     }
+}
+
+fn require_key_limit_access(ctx: &Ctx, key: &keys::KeyRow) -> ApiResult<()> {
+    if key.user_id.is_none() && key.service_account_id.is_none() {
+        super::model_tokens::may_change_policy(ctx)?;
+    }
+    Ok(())
+}
+
+async fn require_existing_key_limit_access(
+    db: &mut sqlx::PgConnection,
+    ctx: &Ctx,
+    project: Uuid,
+    key: Option<Uuid>,
+) -> ApiResult<()> {
+    if let Some(key) = key
+        && let Some(key) = keys::get_subject(db, project, key, true).await?
+    {
+        require_key_limit_access(ctx, &key)?;
+    }
+    Ok(())
 }
 
 pub(crate) async fn limit_from(
@@ -764,7 +791,7 @@ pub async fn create(
 )> {
     super::ensure_active(&ctx, super::MODELS_ARCHIVED)?;
     let project = ctx.project()?.project.id;
-    let subject = subject_of(&state, project, &req).await?;
+    let subject = subject_of(&state, &ctx, project, &req).await?;
     let org = &ctx.org()?.org;
     let l = limit_from(&state, (org.id, project), subject, &req, &org.currency).await?;
     let row = create_limit(&state, &ctx, &l).await?;
@@ -851,7 +878,7 @@ pub async fn preview(
     Body(req): Body<LimitCreate>,
 ) -> ApiResult<Json<LimitPreview>> {
     let project = ctx.project()?.project.id;
-    let subject = subject_of(&state, project, &req).await?;
+    let subject = subject_of(&state, &ctx, project, &req).await?;
     let org = &ctx.org()?.org;
     let mut l = limit_from(&state, (org.id, project), subject, &req, &org.currency).await?;
     l.zone = org
@@ -997,6 +1024,7 @@ pub async fn update(
         .await?
         .ok_or_else(|| ApiError::not_found("limit"))?;
     if_match.check(r.revision, "limit")?;
+    require_existing_key_limit_access(&mut tx, &ctx, project, r.api_key_id).await?;
     let before = r.limit()?;
     let mut l = before.clone();
     if let Some(a) = req.amount {
@@ -1089,6 +1117,7 @@ pub async fn delete(
         .await?
         .ok_or_else(|| ApiError::not_found("limit"))?;
     if_match.check(r.revision, "limit")?;
+    require_existing_key_limit_access(&mut tx, &ctx, project, r.api_key_id).await?;
     let l = r.limit()?;
     let all = all_limits(&mut *tx, project).await?;
     may_loosen(&state, &ctx, project, &l, &all, "limits").await?;

@@ -1,5 +1,6 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 use axum::extract::{Form, State};
@@ -64,6 +65,8 @@ struct Inner {
     client_id: String,
     client_secret: String,
     key: CoreRsaPrivateSigningKey,
+    jwks_requests: AtomicUsize,
+    jwks_available: AtomicBool,
     grants: Mutex<HashMap<String, Grant>>,
     // The extra claims of each address's ID tokens; none unless set.
     claims: Mutex<HashMap<String, serde_json::Map<String, serde_json::Value>>>,
@@ -184,6 +187,8 @@ impl MockIdp {
             client_id: client_id.to_owned(),
             client_secret: client_secret.to_owned(),
             key,
+            jwks_requests: AtomicUsize::new(0),
+            jwks_available: AtomicBool::new(true),
             grants: Mutex::new(HashMap::new()),
             claims: Mutex::new(HashMap::new()),
             memberships: Mutex::new(HashMap::new()),
@@ -207,6 +212,42 @@ impl MockIdp {
 
     pub fn issuer(&self) -> &str {
         &self.inner.issuer
+    }
+
+    pub fn jwks_requests(&self) -> usize {
+        self.inner.jwks_requests.load(Ordering::Relaxed)
+    }
+
+    pub fn set_jwks_available(&self, available: bool) {
+        self.inner
+            .jwks_available
+            .store(available, Ordering::Relaxed);
+    }
+
+    pub fn signed_access_token(&self, claims: &serde_json::Value, kid: &str) -> String {
+        self.signed(
+            &serde_json::json!({ "typ": "at+jwt", "alg": "RS256", "kid": kid }),
+            claims,
+        )
+    }
+
+    /// A JWT with this header and these claims, signed with the IdP's RS256 key, whatever the
+    /// header says.
+    pub fn signed(&self, header: &serde_json::Value, claims: &serde_json::Value) -> String {
+        let input = format!(
+            "{}.{}",
+            URL_SAFE_NO_PAD.encode(header.to_string()),
+            URL_SAFE_NO_PAD.encode(claims.to_string())
+        );
+        let signature = self
+            .inner
+            .key
+            .sign(
+                &CoreJwsSigningAlgorithm::RsaSsaPkcs1V15Sha256,
+                input.as_bytes(),
+            )
+            .expect("sign a mock access token");
+        format!("{input}.{}", URL_SAFE_NO_PAD.encode(signature))
     }
 
     pub fn set_fault(&self, fault: Fault) {
@@ -352,10 +393,14 @@ async fn discovery(State(inner): State<Arc<Inner>>) -> Json<CoreProviderMetadata
     Json(metadata)
 }
 
-async fn jwks(State(inner): State<Arc<Inner>>) -> Json<CoreJsonWebKeySet> {
-    Json(CoreJsonWebKeySet::new(vec![
+async fn jwks(State(inner): State<Arc<Inner>>) -> Result<Json<CoreJsonWebKeySet>, StatusCode> {
+    inner.jwks_requests.fetch_add(1, Ordering::Relaxed);
+    if !inner.jwks_available.load(Ordering::Relaxed) {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+    Ok(Json(CoreJsonWebKeySet::new(vec![
         inner.key.as_verification_key(),
-    ]))
+    ])))
 }
 
 #[derive(Deserialize)]

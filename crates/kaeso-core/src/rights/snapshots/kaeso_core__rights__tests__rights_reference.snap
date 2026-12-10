@@ -68,7 +68,7 @@ expression: rights_reference()
 | `service_accounts.create` | Members & access | Create service accounts | Create service accounts with rights you hold yourself. | `service_accounts.view` |  |  |
 | `service_accounts.rights.update` | Members & access | Change service accounts | Rename service accounts and change their roles and rights. | `service_accounts.view` |  |  |
 | `service_accounts.archive` | Members & access | Archive service accounts | Archive service accounts and their keys. | `service_accounts.view` |  |  |
-| `api.request` | Model use | Call models with keys | Call the project's models with one's own API keys. |  |  |  |
+| `api.request` | Model use | Call models | Call the project's models through the Model API. |  |  |  |
 | `playground.use` | Model use | Use the Playground | Call the project's models from the console Playground. |  |  |  |
 | `keys.own.create` | Keys | Create own keys | Create and rotate API keys for oneself. |  |  |  |
 | `keys.own.manage` | Keys | Manage own keys | Disable, enable or archive one's own API keys. |  |  |  |
