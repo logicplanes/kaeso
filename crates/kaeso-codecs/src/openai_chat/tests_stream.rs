@@ -691,7 +691,7 @@ fn an_empty_chunk_after_the_finish_opens_no_block() {
 }
 
 #[test]
-fn a_long_call_that_never_gets_an_id_is_released_whole_at_the_end() {
+fn a_long_call_that_never_gets_an_id_is_released_whole_with_a_kaeso_id() {
     let chunk = |delta: &str| {
         format!(
             "data: {{\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{{\"index\":0,\"delta\":{delta},\"finish_reason\":null}}]}}\n\n"
@@ -706,10 +706,11 @@ fn a_long_call_that_never_gets_an_id_is_released_whole_at_the_end() {
         ));
     }
     let mut decoder = OpenAiChat::stream_decoder(&ectx());
+    let mut events = Vec::new();
     for piece in sse.as_bytes().chunks(4096) {
-        assert!(decoder.feed(piece).is_empty(), "the call waits for its id");
+        events.extend(decoder.feed(piece));
     }
-    let events = decoder.finish();
+    events.extend(decoder.finish());
     let calls: Vec<&ToolCallHeader> = events
         .iter()
         .filter_map(|e| match e {
@@ -1868,4 +1869,49 @@ fn a_model_named_only_on_a_chunk_without_usage_still_adds_its_counts_up() {
         .collect();
     assert_eq!(usage.len(), 1, "{}", String::from_utf8_lossy(&out));
     assert_eq!(counts(&usage[0]), (json!(13), json!(3), json!(16)));
+}
+
+#[test]
+fn a_call_without_an_id_is_held_only_until_the_hold_is_full() {
+    let chunk = |delta: &str| {
+        format!(
+            "data: {{\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{{\"index\":0,\"delta\":{delta},\"finish_reason\":null}}]}}\n\n"
+        )
+    };
+    let mut decoder = OpenAiChat::stream_decoder(&ectx());
+    let opened = decoder.feed(
+        chunk(r#"{"role":"assistant","tool_calls":[{"index":0,"type":"function","function":{"name":"get_weather","arguments":""}}]}"#)
+            .as_bytes(),
+    );
+    assert!(opened.is_empty(), "a call without an id waits for it");
+    let delta = chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":"x"}}]}"#);
+    let mut released = Vec::new();
+    let mut fed = 1;
+    while released.is_empty() {
+        released = decoder.feed(delta.as_bytes());
+        fed += 1;
+        assert!(fed <= 1_024, "the hold is released by its 1,024th chunk");
+    }
+    let header = released.iter().find_map(|e| match e {
+        StreamEvent::BlockStart(BlockStart {
+            block: BlockHeader::ToolCall(call),
+            ..
+        }) => Some(call),
+        _ => None,
+    });
+    assert_eq!(
+        header,
+        Some(&ToolCallHeader::new("call_kaeso_c_0", "get_weather"))
+    );
+    let after = decoder.feed(delta.as_bytes());
+    assert!(
+        matches!(
+            after.as_slice(),
+            [StreamEvent::BlockDelta(BlockDelta {
+                delta: Delta::ToolArguments(_),
+                ..
+            })]
+        ),
+        "later pieces pass straight through: {after:?}"
+    );
 }
