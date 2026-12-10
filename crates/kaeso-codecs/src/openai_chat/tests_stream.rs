@@ -1915,3 +1915,58 @@ fn a_call_without_an_id_is_held_only_until_the_hold_is_full() {
         "later pieces pass straight through: {after:?}"
     );
 }
+
+#[test]
+fn a_chunk_with_many_entries_fills_the_hold_by_its_events() {
+    let chunk = |delta: &str| {
+        format!(
+            "data: {{\"id\":\"c\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"m\",\"choices\":[{{\"index\":0,\"delta\":{delta},\"finish_reason\":null}}]}}\n\n"
+        )
+    };
+    let mut decoder = OpenAiChat::stream_decoder(&ectx());
+    let opened = decoder.feed(
+        chunk(r#"{"role":"assistant","tool_calls":[{"index":0,"type":"function","function":{"name":"get_weather","arguments":""}}]}"#)
+            .as_bytes(),
+    );
+    assert!(opened.is_empty(), "a call without an id waits for it");
+    let entries = std::iter::repeat_n(r#"{"index":0,"function":{"arguments":"x"}}"#, 128)
+        .collect::<Vec<_>>()
+        .join(",");
+    let delta = chunk(&format!("{{\"tool_calls\":[{entries}]}}"));
+    let mut released = Vec::new();
+    let mut fed = 1;
+    while released.is_empty() {
+        released = decoder.feed(delta.as_bytes());
+        fed += 1;
+        assert!(fed <= 9, "eight chunks of 128 entries fill the hold");
+    }
+    assert_eq!(fed, 9, "seven chunks of 128 entries don't fill it");
+    let header = released.iter().find_map(|e| match e {
+        StreamEvent::BlockStart(BlockStart {
+            block: BlockHeader::ToolCall(call),
+            ..
+        }) => Some(call),
+        _ => None,
+    });
+    assert_eq!(
+        header,
+        Some(&ToolCallHeader::new("call_kaeso_c_0", "get_weather"))
+    );
+    let arguments = released
+        .iter()
+        .filter(|e| {
+            matches!(
+                e,
+                StreamEvent::BlockDelta(BlockDelta {
+                    delta: Delta::ToolArguments(_),
+                    ..
+                })
+            )
+        })
+        .count();
+    assert_eq!(
+        arguments,
+        1 + 8 * 128,
+        "every held piece is released, the first chunk's empty one too"
+    );
+}

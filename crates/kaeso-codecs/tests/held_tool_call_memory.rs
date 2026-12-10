@@ -28,9 +28,14 @@ fn request() -> Request {
     dispatch::decode_checked_request(RequestKind::Generate, &checked, &HeaderList::new()).unwrap()
 }
 
-fn stream(first: &str) -> Vec<u8> {
-    let delta =
-        "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0}]}}]}\n\n";
+// Each `tool_calls` entry of a chunk becomes an event of its own.
+fn stream(first: &str, entries_per_chunk: usize) -> Vec<u8> {
+    let entries = std::iter::repeat_n("{\"index\":0}", entries_per_chunk)
+        .collect::<Vec<_>>()
+        .join(",");
+    let delta = format!(
+        "data: {{\"choices\":[{{\"index\":0,\"delta\":{{\"tool_calls\":[{entries}]}}}}]}}\n\n"
+    );
     let mut out = format!("data: {first}\n\n").into_bytes();
     while out.len() < STREAM_BYTES {
         out.extend_from_slice(delta.as_bytes());
@@ -56,18 +61,19 @@ fn peak_while_decoding(raw: &[u8]) -> usize {
 
 #[test]
 fn a_call_that_never_gets_an_id_holds_no_more_than_the_gateway_charges_its_stream() {
-    let named = stream(
-        r#"{"id":"x","model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"f","arguments":""}}]}}]}"#,
-    );
-    let unnamed = stream(
-        r#"{"id":"x","model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":""}}]}}]}"#,
-    );
+    const NAMED: &str = r#"{"id":"x","model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"f","arguments":""}}]}}]}"#;
+    const UNNAMED: &str = r#"{"id":"x","model":"m","choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"type":"function","function":{"arguments":""}}]}}]}"#;
     let charged = STREAM_BYTES * CHARGED_PER_BYTE;
-    let streamed = peak_while_decoding(&named);
+    let streamed = peak_while_decoding(&stream(NAMED, 1));
     assert!(streamed < charged, "a named call held {streamed} bytes");
-    let held = peak_while_decoding(&unnamed);
+    let held = peak_while_decoding(&stream(UNNAMED, 1));
     assert!(
         held < charged,
         "a call without an id held {held} bytes of a {STREAM_BYTES}-byte stream; the gateway charges {charged}"
+    );
+    let crowded = peak_while_decoding(&stream(UNNAMED, 500));
+    assert!(
+        crowded < charged,
+        "a call without an id, 500 entries a chunk, held {crowded} bytes of a {STREAM_BYTES}-byte stream; the gateway charges {charged}"
     );
 }

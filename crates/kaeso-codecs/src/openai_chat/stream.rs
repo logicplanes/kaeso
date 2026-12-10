@@ -38,8 +38,9 @@ pub(crate) const FORM_SSE: &str = "sse";
 pub(crate) const FORM_RUNNING_USAGE: &str = "u";
 const FINISH_ERROR: &str = "error";
 // A held event takes far more memory than its bytes on the wire (about 4 KiB for a 60-byte
-// delta), so a reply that never names its call must not hold without bound.
-const MAX_HELD_ITEMS: usize = 1024;
+// delta, and one chunk's `tool_calls` can carry hundreds of entries), so a reply that never
+// names its call must not hold without bound, counted in events rather than chunks.
+const MAX_HELD_EVENTS: usize = 1024;
 const MAX_HELD_BYTES: usize = 1 << 20;
 
 pub(crate) const ENVELOPE_KEYS: &[&str] = &[
@@ -159,6 +160,7 @@ pub(crate) struct ChatStreamDecoder {
     base_id: String,
     chunk_env: Option<Obj>,
     queue: Vec<Held>,
+    held_events: usize,
     held_bytes: usize,
     next_block: u32,
     text: Option<u32>,
@@ -192,6 +194,7 @@ impl ChatStreamDecoder {
             base_id: String::new(),
             chunk_env: None,
             queue: Vec::new(),
+            held_events: 0,
             held_bytes: 0,
             next_block: 0,
             text: None,
@@ -248,11 +251,12 @@ impl ChatStreamDecoder {
             SseItem::Event(event) => self.event(event, &mut events),
         }
         let env = self.chunk_env.take();
-        self.queue.push(Held { env, events });
+        self.held_events = self.held_events.saturating_add(events.len());
         self.held_bytes = self.held_bytes.saturating_add(size);
+        self.queue.push(Held { env, events });
         if self.inert || !self.holding() {
             self.release(out);
-        } else if self.queue.len() >= MAX_HELD_ITEMS || self.held_bytes >= MAX_HELD_BYTES {
+        } else if self.held_events >= MAX_HELD_EVENTS || self.held_bytes >= MAX_HELD_BYTES {
             self.release_all(out);
         }
     }
@@ -270,6 +274,7 @@ impl ChatStreamDecoder {
     }
 
     fn release(&mut self, out: &mut Vec<StreamEvent>) {
+        self.held_events = 0;
         self.held_bytes = 0;
         for held in std::mem::take(&mut self.queue) {
             let mut events = held.events;
