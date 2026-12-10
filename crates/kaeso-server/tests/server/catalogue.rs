@@ -1080,6 +1080,30 @@ async fn a_sync_kpmr_asks_to_retry_runs_again_when_kpmr_said_and_logs_its_reason
 }
 
 #[tokio::test]
+async fn a_compressed_catalogue_is_checked_and_applied_as_kpmr_signed_it() {
+    let s = TestServices::start().await;
+    let mut doc = common::kpmr::built_in();
+    common::kpmr::model(&mut doc, "openai", "gpt-zipped")["id"] = json!("gpt-zipped");
+    let served = common::kpmr::Served::new(doc.to_string());
+    served.lock().unwrap().gzip = true;
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(&s, &[("KAESO_KPMR_URL", url.as_str())]).await;
+    assert!(matches!(
+        sync(&app).await,
+        Ok(kaeso_server::services::kpmr::Synced::Applied(_))
+    ));
+    assert!(
+        app.state
+            .kpmr
+            .current()
+            .snapshot
+            .model("openai", "gpt-zipped")
+            .is_some()
+    );
+    assert_eq!(served.lock().unwrap().encodings_asked, ["br, gzip"]);
+}
+
+#[tokio::test]
 async fn by_default_the_sync_job_follows_the_interval_kpmr_suggests() {
     let s = TestServices::start().await;
     let mut doc = common::kpmr::built_in();
