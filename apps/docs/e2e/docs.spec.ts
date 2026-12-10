@@ -48,12 +48,14 @@ test("every page is built with its own title, description and alternates", async
   const locs = [...sitemap.matchAll(/<loc>https:\/\/docs\.kaeso\.app([^<]*)<\/loc>/g)].map((m) => m[1] || "/");
   expect(locs.filter((l) => !/^\/(de|zh-CN)(\/|$)/.test(l))).toEqual(english);
   expect(locs).toHaveLength(english.length * 3);
-  expect(sitemap).not.toContain("<lastmod>");
+  const dates = JSON.parse(readFileSync(new URL("fixtures/lastmod.json", import.meta.url), "utf8")) as Record<string, { date: string }>;
+  const lastmods = [...sitemap.matchAll(/<loc>https:\/\/docs\.kaeso\.app([^<]*)<\/loc>\s*<lastmod>([^<]*)<\/lastmod>/g)].map((m) => [m[1] || "/", m[2]]);
+  expect(lastmods).toEqual(locs.map((l) => [l, dates[l]?.date]));
 });
 
 test("the build passes the site check: every page in the sitemap, with its alternates and link previews", () => {
   const docs = fileURLToPath(new URL("..", import.meta.url));
-  const out = execFileSync("node", ["../../scripts/check-site.mjs", "dist-e2e", "https://docs.kaeso.app"], { cwd: docs, encoding: "utf8" });
+  const out = execFileSync("node", ["../../scripts/check-site.mjs", "dist-e2e", "https://docs.kaeso.app", "--lastmod"], { cwd: docs, encoding: "utf8" });
   expect(out).toMatch(/^site: 27 pages, all 27 in sitemap\.xml/);
 });
 

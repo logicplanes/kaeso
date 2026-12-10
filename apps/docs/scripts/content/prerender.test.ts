@@ -86,6 +86,15 @@ describe("rendering the pages into their HTML", () => {
     }
   });
 
+  it("dates every page in the sitemap and in its article by the fixture pages' lastmod.json", () => {
+    const manifest = JSON.parse(readFileSync(join(docsRoot, "e2e/fixtures/lastmod.json"), "utf8")) as Record<string, { date: string }>;
+    const xml = readFileSync(join(outDir, "sitemap.xml"), "utf8");
+    expect(xml.match(/<lastmod>/g)).toHaveLength(sitemap().length);
+    expect(xml).toContain(`<loc>${SITE}/de/guides/keys-and-limits</loc>\n    <lastmod>${manifest["/de/guides/keys-and-limits"]?.date}</lastmod>`);
+    const keys = readFileSync(join(outDir, "zh-CN/guides/keys-and-limits.html"), "utf8");
+    expect(keys).toContain(`"dateModified":"${manifest["/zh-CN/guides/keys-and-limits"]?.date}"`);
+  });
+
   it("writes the page's own words in its language, and links to other pages as plain links", () => {
     const keys = readFileSync(join(outDir, "guides/keys-and-limits.html"), "utf8");
     expect(textOf(bodyOf(keys))).toContain("Keys and limits Create a key for an app and keep its spending inside a budget.");

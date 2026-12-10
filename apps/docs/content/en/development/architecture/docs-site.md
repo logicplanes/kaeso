@@ -94,4 +94,8 @@ The build renders every page into its HTML, so readers, search engines and link 
 
 `pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with the page rendered into it and its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. **Copy page**, under every page's description, copies that file; its menu opens it, or asks ChatGPT or Claude to read it. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
 
-The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
+The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap, with a `<lastmod>` for every page, and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
+
+### Dates
+
+`apps/docs/lastmod.json` holds the day each page's Markdown last changed, with a hash of the file. The production build runs from a release tag without history, so it can't ask git. The sitemap's `<lastmod>` and the article's `dateModified` come from that file. `check:content` and the build fail when a page's file no longer matches its hash. `pnpm --filter kaeso-docs lastmod` dates those pages today, and `--seed` dates every page from the last commit that touched it. `\{{version}}` is in the file, not its value, so a release dates no page. The fixture pages keep their own file in `e2e/fixtures/`.

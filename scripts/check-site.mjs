@@ -114,7 +114,7 @@ function checkRobots(dir, origin, problems) {
   if (!lines.includes(`Sitemap: ${origin}/sitemap.xml`)) problems.push(`robots.txt does not point to ${origin}/sitemap.xml`);
 }
 
-function checkSitemap(dir, origin, problems) {
+function checkSitemap(dir, origin, problems, requireLastmod) {
   const file = join(dir, "sitemap.xml");
   if (!existsSync(file)) {
     problems.push("sitemap.xml is missing");
@@ -133,6 +133,7 @@ function checkSitemap(dir, origin, problems) {
     if (!u.loc.startsWith(`${origin}/`)) problems.push(`sitemap.xml lists ${u.loc || "an empty <loc>"}, which is not on ${origin}`);
     if (locs.has(u.loc)) problems.push(`sitemap.xml lists ${u.loc} twice`);
     locs.add(u.loc);
+    if (requireLastmod && u.lastmod === undefined) problems.push(`sitemap.xml gives ${u.loc} no <lastmod>`);
     if (u.lastmod !== undefined && !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2}))?$/.test(u.lastmod))
       problems.push(`sitemap.xml gives ${u.loc} a <lastmod> that is not a W3C date: ${u.lastmod}`);
     const langs = u.alternates.map((a) => a.hreflang);
@@ -226,12 +227,12 @@ function checkPage(dir, origin, file, address, head, problems) {
   return description;
 }
 
-export function checkSite(dir, origin) {
+export function checkSite(dir, origin, { lastmod = false } = {}) {
   const problems = [];
   const root = resolve(dir);
   if (!existsSync(root)) return { problems: [`${dir} does not exist; build the site first`], pages: 0, listed: 0 };
   checkRobots(root, origin, problems);
-  const urls = checkSitemap(root, origin, problems);
+  const urls = checkSitemap(root, origin, problems, lastmod);
   const listed = new Set(urls.map((u) => u.loc));
   const indexed = new Map();
   const titles = new Map();
@@ -274,12 +275,12 @@ export function checkSite(dir, origin) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const [dir, origin] = process.argv.slice(2);
-  if (!dir || !origin) {
-    console.error("usage: node scripts/check-site.mjs <dist> <origin>");
+  const [dir, origin, ...flags] = process.argv.slice(2);
+  if (!dir || !origin || flags.some((f) => f !== "--lastmod")) {
+    console.error("usage: node scripts/check-site.mjs <dist> <origin> [--lastmod]");
     process.exit(2);
   }
-  const { problems, pages, listed } = checkSite(dir, origin.replace(/\/+$/, ""));
+  const { problems, pages, listed } = checkSite(dir, origin.replace(/\/+$/, ""), { lastmod: flags.includes("--lastmod") });
   if (problems.length) {
     console.error(`site: ${problems.length} to fix in ${dir}\n  ${problems.join("\n  ")}`);
     process.exit(1);

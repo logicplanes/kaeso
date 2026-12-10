@@ -2,6 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LANGUAGES, inLanguage, languageOf, readHead } from "../../../scripts/check-site.mjs";
+import { datePages, packageVersion } from "./lastmod.mjs";
 
 const escapeXml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -11,7 +12,7 @@ function htmlOf(dir, pathname) {
   return file ? readFileSync(join(dir, file), "utf8") : null;
 }
 
-export function sitemapXml(origin, addresses) {
+export function sitemapXml(origin, addresses, lastmod = {}) {
   const english = (address) => inLanguage(address, "en");
   const sorted = [...new Set(addresses)].sort(
     (a, b) => english(a).localeCompare(english(b)) || LANGUAGES.indexOf(languageOf(a)) - LANGUAGES.indexOf(languageOf(b)),
@@ -21,7 +22,10 @@ export function sitemapXml(origin, addresses) {
       const href = `${origin}${inLanguage(address, hreflang === "x-default" ? "en" : hreflang)}`;
       return `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${escapeXml(href)}" />`;
     });
-    return ["  <url>", `    <loc>${escapeXml(`${origin}${address}`)}</loc>`, ...links, "  </url>"].join("\n");
+    const date = lastmod[address]?.date;
+    return ["  <url>", `    <loc>${escapeXml(`${origin}${address}`)}</loc>`, ...(date ? [`    <lastmod>${date}</lastmod>`] : []), ...links, "  </url>"].join(
+      "\n",
+    );
   });
   return [
     `<?xml version="1.0" encoding="UTF-8"?>`,
@@ -48,7 +52,11 @@ export function sitemap() {
           const path = pathname.replace(/^\/+|\/+$/g, "");
           return [path ? `/${path}` : "/"];
         });
-        writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, addresses));
+        const root = fileURLToPath(new URL("..", import.meta.url));
+        const mode = process.env.KAESO_LASTMOD ?? "check";
+        const { manifest, problems } = datePages({ root, addresses, htmlOf: (address) => htmlOf(out, address) ?? "", version: packageVersion(root), mode });
+        if (problems.length) throw new Error(`lastmod: ${problems.length - 1} pages to date\n  ${problems.join("\n  ")}`);
+        writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, addresses, manifest));
       },
     },
   };

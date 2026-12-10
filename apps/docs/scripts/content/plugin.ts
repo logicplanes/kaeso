@@ -3,7 +3,17 @@ import { dirname, join, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import type { Plugin, Rollup } from "vite";
-import { DEFAULT_LOCALE, LOCALES, homePath, isLocale, localeOfPath, localePrefix, pathWithinLocale, type Locale } from "../../src/i18n/locales.ts";
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  homePath,
+  isLocale,
+  localeOfPath,
+  localePrefix,
+  localizedPath,
+  pathWithinLocale,
+  type Locale,
+} from "../../src/i18n/locales.ts";
 import { MESSAGES } from "../../src/i18n/messages/index.ts";
 import type { Block, Inline, PageContent, PageMeta } from "../../src/markdown/ast.ts";
 import { documentTitle } from "../../src/page/document-title.ts";
@@ -135,6 +145,7 @@ export function structuredData(
   locale: Locale,
   page: Pick<PageMeta, "path" | "title" | "description">,
   titles: ReadonlyMap<string, string>,
+  modified: string | undefined,
 ): object[] {
   const website = { "@type": "WebSite", name: siteName, url: absoluteUrl(siteUrl, homePath(locale)), inLanguage: locale };
   // A home page's trail would be the page alone, which tells search engines nothing.
@@ -146,6 +157,7 @@ export function structuredData(
     description: page.description,
     inLanguage: locale,
     url: absoluteUrl(siteUrl, page.path),
+    ...(modified ? { dateModified: modified } : {}),
     isPartOf: website,
   };
   return [article, breadcrumbs(siteUrl, siteName, locale, page.path, titles)];
@@ -163,7 +175,8 @@ export function sitemap(docs: Docs, siteUrl: string): string {
       const alternates = alternatesFor(siteUrl, meta.path);
       const own = alternates.find((a) => a.hreflang === locale)?.href ?? "";
       const links = alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${escapeHtml(a.href)}" />`);
-      return [`  <url>`, `    <loc>${escapeHtml(own)}</loc>`, ...links, `  </url>`].join("\n");
+      const date = docs.lastmod?.[localizedPath(pathWithinLocale(meta.path), locale)]?.date;
+      return [`  <url>`, `    <loc>${escapeHtml(own)}</loc>`, ...(date ? [`    <lastmod>${date}</lastmod>`] : []), ...links, `  </url>`].join("\n");
     }),
   );
   return [
@@ -438,7 +451,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
           preloads: [...new Set([...shared, ...extra])],
           image: absoluteUrl(options.siteUrl, OG_IMAGE.path),
           indexed: path !== null,
-          structured: path === null ? [] : structuredData(options.siteUrl, siteName, locale, { path, title, description }, titles),
+          structured: path === null ? [] : structuredData(options.siteUrl, siteName, locale, { path, title, description }, titles, d.lastmod?.[path]?.date),
         });
         for (const meta of site.metas) {
           const page = site.pages.find((p) => p.path === meta.path);

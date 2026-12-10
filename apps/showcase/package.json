@@ -18,7 +18,8 @@
   "scripts": {
     "gen": "node scripts/gen-pages.mjs",
     "dev": "node scripts/gen-pages.mjs && astro dev",
-    "build": "node scripts/gen-pages.mjs && astro build && node ../../scripts/check-site.mjs dist https://ui.kaeso.app",
+    "build": "node scripts/gen-pages.mjs && astro build && node ../../scripts/check-site.mjs dist https://ui.kaeso.app --lastmod",
+    "lastmod": "node scripts/gen-pages.mjs && node scripts/update-lastmod.mjs",
     "preview": "astro preview",
     "lint": "oxlint --deny-warnings .",
     "test": "node --test 'scripts/*.test.mjs'",

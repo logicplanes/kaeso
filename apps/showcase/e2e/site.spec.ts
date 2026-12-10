@@ -101,7 +101,8 @@ test.describe("for search engines and link previews", () => {
       ["zh-CN", `${SITE}/zh-CN/components/button`],
       ["x-default", `${SITE}/components/button`],
     ]);
-    expect(xml).not.toContain("<lastmod>");
+    const dated = [...xml.matchAll(/<loc>[^<]+<\/loc>\s*<lastmod>(\d{4}-\d{2}-\d{2})<\/lastmod>/g)];
+    expect(dated).toHaveLength(locs.length);
   });
 
   test("a page names itself, its languages and its preview image", async ({ page }) => {

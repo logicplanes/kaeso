@@ -1,9 +1,11 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkContent } from "./check.ts";
-import { buildDocs, kaesoVersion } from "./docs.ts";
+import { buildDocs, kaesoVersion, lastmodFileOf, pageHashes } from "./docs.ts";
+import { lastmodCommand, updateDocsLastmod } from "./lastmod.ts";
 
 let root = "";
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
@@ -105,5 +107,59 @@ describe("checkContent", () => {
       "  content/de/index.md: missing; translate content/en/index.md",
       "  content/zh-CN/index.md: missing; translate content/en/index.md",
     ]);
+  });
+});
+
+describe("the dates of the pages", () => {
+  const files = () => everyLanguage({ "index.md": page("Start"), "guides/index.md": page("Guides", "order: 1\n") });
+
+  it("are checked only where the content has a lastmod.json beside it", () => {
+    const docs = buildDocs(join(repo(files()), "content"), root, "1.4.0");
+    expect(docs.lastmod).toBeNull();
+    expect(docs.problems).toEqual([]);
+    expect(lastmodFileOf(join(root, "content"))).toBe(join(root, "lastmod.json"));
+  });
+
+  it("date a page when its Markdown changes, keep the others, and fail the check until they are dated", () => {
+    repo(files());
+    const first = updateDocsLastmod(root, "content", "1.4.0", { now: new Date("2026-11-21T08:00:00Z") });
+    expect(first).toEqual({ file: "lastmod.json", changed: ["/guides", "/", "/de/guides", "/de", "/zh-CN/guides", "/zh-CN"], removed: [] });
+    expect(checkContent(root, "content", "1.4.0").ok).toBe(true);
+    writeFileSync(join(root, "content/de/guides/index.md"), page("Anleitungen", "order: 1\n"));
+    const check = checkContent(root, "content", "1.4.0");
+    expect(check.ok).toBe(false);
+    expect(check.lines).toContain("  /de/guides changed since 2026-11-21, the date lastmod.json gives it");
+    expect(check.lines).toContain("  run `pnpm --filter kaeso-docs lastmod` to date them");
+    expect(updateDocsLastmod(root, "content", "1.4.0", { now: new Date("2026-12-10T08:00:00Z") }).changed).toEqual(["/de/guides"]);
+    const docs = buildDocs(join(root, "content"), root, "1.4.0");
+    expect(docs.problems).toEqual([]);
+    expect(docs.lastmod?.["/de/guides"]).toEqual({ hash: pageHashes(docs.sites).get("/de/guides"), date: "2026-12-10" });
+    expect(docs.lastmod?.["/guides"]?.date).toBe("2026-11-21");
+    expect(readFileSync(join(root, "lastmod.json"), "utf8").split("\n")).toHaveLength(9);
+  });
+
+  it("are written by the command, which says how many pages it dated", () => {
+    repo({});
+    const docsRoot = join(root, "apps/docs");
+    writeFileSync(join(root, "package.json"), JSON.stringify({ version: "1.4.0" }));
+    for (const [name, text] of Object.entries(files())) {
+      mkdirSync(dirname(join(docsRoot, "pages", name)), { recursive: true });
+      writeFileSync(join(docsRoot, "pages", name), text);
+    }
+    expect(lastmodCommand(docsRoot, ["node", "lastmod.ts"], "pages")).toBe("lastmod: 6 pages dated, 0 removed, in lastmod.json");
+    expect(lastmodCommand(docsRoot, ["node", "lastmod.ts"], "pages")).toBe("lastmod: 0 pages dated, 0 removed, in lastmod.json");
+    expect(lastmodCommand(docsRoot, ["node", "lastmod.ts", "--seed"], "pages")).toBe("lastmod: 6 pages dated, 0 removed, in lastmod.json");
+  });
+
+  it("can be seeded once from the last commit that touched each page", () => {
+    repo(files());
+    const env = { ...process.env, GIT_COMMITTER_DATE: "2026-10-17T12:00:00Z", GIT_AUTHOR_DATE: "2026-10-17T12:00:00Z" };
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, env });
+    git("init", "-q");
+    git("add", "content/en", "content/de");
+    git("-c", "user.name=Kaeso", "-c", "user.email=owner@example.com", "commit", "-q", "-m", "Pages");
+    updateDocsLastmod(root, "content", "1.4.0", { seed: true, now: new Date("2026-12-10T08:00:00Z") });
+    const docs = buildDocs(join(root, "content"), root, "1.4.0");
+    expect([docs.lastmod?.["/guides"]?.date, docs.lastmod?.["/de"]?.date, docs.lastmod?.["/zh-CN"]?.date]).toEqual(["2026-10-17", "2026-10-17", "2026-12-10"]);
   });
 });

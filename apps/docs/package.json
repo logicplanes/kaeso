@@ -17,9 +17,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && node scripts/budget.ts && node ../../scripts/check-site.mjs dist https://docs.kaeso.app",
+    "build": "tsc -b && vite build && node scripts/budget.ts && node ../../scripts/check-site.mjs dist https://docs.kaeso.app --lastmod",
     "preview": "vite preview",
     "check:content": "node scripts/content/check.ts",
+    "lastmod": "node scripts/content/lastmod.ts",
     "diagrams": "node scripts/content/diagrams.ts",
     "lint": "eslint . && pnpm check:content",
     "typecheck": "tsc -b",

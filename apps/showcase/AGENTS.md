@@ -12,7 +12,7 @@ pnpm --filter kaeso-showcase build
 pnpm --filter kaeso-showcase e2e
 ```
 
-`dev` serves the showcase at http://localhost:4321. `e2e` runs Playwright against the production build: accessibility (axe) in both themes, keyboard paths, type scale, motion, geometry, focus rings, phone width, resize loops, menu frames and even edges. Its test of the navigation sheet runs in WebKit too.
+`dev` serves the showcase at http://localhost:4321. `build` fails when a page's text no longer matches its date in `lastmod.json`, which the sitemap's `<lastmod>` comes from: after a change that changes what a page says, run `pnpm --filter kaeso-showcase lastmod`, which builds the site and dates those pages today. A page's text is its main element's, with the package version left out, so a release dates no page. `e2e` runs Playwright against the production build: accessibility (axe) in both themes, keyboard paths, type scale, motion, geometry, focus rings, phone width, resize loops, menu frames and even edges. Its test of the navigation sheet runs in WebKit too.
 
 ## Rules
 
