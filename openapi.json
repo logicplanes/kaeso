@@ -3689,7 +3689,7 @@
         "tags": [
           "instance"
         ],
-        "summary": "Changes which releases the gateway offers, and whether updates install by hand or in the update window.",
+        "summary": "Changes which releases the gateway offers, and whether updates install in the update window or only when an admin starts them.",
         "description": "Choosing `automatic`, or changing `channel` or `schedule` while updates are `automatic`, also needs `instance.updates.apply` and a recent sign-in.\n\n**Right:** `instance.updates.manage`. Instance admins hold every instance right with a console session that didn't come from an organization's SSO, or came from the SSO of the org chosen for instance admins; an agent of an instance admin needs it granted.",
         "operationId": "patchInstanceUpdatesSettings",
         "requestBody": {

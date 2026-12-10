@@ -32,11 +32,11 @@ import { SettingsLoading } from "~/shell/settings-page";
 import { LoadFailed } from "~/features/org/load-failed";
 import { InstancePage } from "./instance-page";
 import { UpdateDialog, type Opened } from "./update-dialog";
-import { UpdateOutcome } from "./update-outcome";
+import { UpdateOutcome, type Retry } from "./update-outcome";
 import { UsageReportSettings } from "./usage-report-settings";
 import { FeedbackSettings } from "./feedback-settings";
 import { checkErrorText, jobResult, REPOSITORY, starsText, UPDATER_DOCS } from "./update-words";
-import { manual, manualText, outcomeShown, skipped, updaterInstalls, waitsForAdmin, windowText } from "./update-status";
+import { installsByItself, manual, manualText, outcomeShown, skipped, updaterInstalls, waitsForAdmin, windowText } from "./update-status";
 import { hourLabel, weekdayName } from "~/format/time-zones";
 import { t } from "~/i18n";
 import { showWhatsNew } from "~/shell/whats-new-request";
@@ -79,7 +79,7 @@ export function InstanceUpdatesPage() {
           <FeedbackSettings />
         </>
       )}
-      <DialogScope open={open}>{opened && u && <UpdateDialog opened={opened} manual={manual(u)} open={open} onOpenChange={setOpen} />}</DialogScope>
+      <DialogScope open={open}>{opened && u && <UpdateDialog opened={opened} retry={retryOf(u)} open={open} onOpenChange={setOpen} />}</DialogScope>
     </InstancePage>
   );
 }
@@ -135,7 +135,7 @@ function stateText(u: UpdatesView): ReactNode {
     }
   const updater = updaterText(u);
   if (updater) return updater;
-  if (latest && skipped(u) && !manual(u))
+  if (latest && skipped(u) && installsByItself(u))
     return t("instance.updates.skipped", "Kaeso {version} failed, so the update window skips it.", { version: latest.version });
   if (u.check.error)
     return (
@@ -145,6 +145,11 @@ function stateText(u: UpdatesView): ReactNode {
     );
   if (!u.settings.check) return t("instance.updates.checkOffHint", "Checking is off in the gateway's configuration.");
   return manual(u) ? manualText(u) : windowText(u);
+}
+
+function retryOf(u: UpdatesView): Retry {
+  if (installsByItself(u)) return "window";
+  return manual(u) && updaterInstalls(u) ? "update-now" : null;
 }
 
 function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (release: ReleaseView) => void; onProgress: (job: string) => void }) {
@@ -191,7 +196,7 @@ function UpdateState({ u, onUpdate, onProgress }: { u: UpdatesView; onUpdate: (r
           }
         />
       </SettingsGroup>
-      {job && outcomeShown(u, job) && <UpdateOutcome job={job} manual={manual(u)} className="mt-16" />}
+      {job && outcomeShown(u, job) && <UpdateOutcome job={job} retry={retryOf(u)} className="mt-16" />}
     </>
   );
 }

@@ -14,7 +14,7 @@ export function waitsForAdmin(u: UpdatesView): boolean {
   return !!u.latest && u.job?.state !== "running" && (!u.can_apply || skipped(u) || !installsByItself(u));
 }
 
-// Checks on, a Compose install and an updater: what both Update now and the update window need.
+// With checks off the gateway talks to no release server, so nothing installs by itself there.
 export function updaterInstalls(u: UpdatesView): boolean {
   return u.settings.check && u.installed_with !== "helm" && u.updater.state !== "not_installed";
 }

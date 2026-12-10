@@ -451,6 +451,27 @@ describe("instance updates page", () => {
     expect(screen.queryByText("The next update window tries again.")).not.toBeInTheDocument();
   });
 
+  it("promises no update window or Update now for how an update ended when nothing installs by itself", async () => {
+    signedIn();
+    const job = (state: "failed" | "rolled_back") => updateJob({ state, step: "downloading", reason: "pull_failed", finished_at: "2026-10-15T03:01:00Z" });
+    on("GET", "instance/updates", available({ settings: updateSettings({ check: false, next_auto_update_at: null }), can_apply: false, job: job("failed") }));
+    history();
+    await renderApp(PATH);
+    expect(await screen.findByText("The new images couldn't be downloaded.")).toBeInTheDocument();
+    expect(screen.queryByText("The next update window tries again.")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Update now tries again/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/so the update window skips it/)).not.toBeInTheDocument();
+    on(
+      "GET",
+      "instance/updates",
+      available({ settings: updateSettings({ check: false, next_auto_update_at: null }), can_apply: false, job: job("rolled_back") }),
+    );
+    const { queryClient } = await import("~/query");
+    await queryClient.invalidateQueries();
+    expect(await screen.findByText(/^Kaeso 40\.4\.2 runs again, unchanged\.$/)).toBeInTheDocument();
+    expect(screen.queryByText(/update window skips/)).not.toBeInTheDocument();
+  });
+
   it("keeps the confirmation open when the updater refuses to start, and says why", async () => {
     signedIn();
     on("GET", "instance/updates", available({ latest: release({ notes: " " }), releases: [release({ notes: " " })] }));

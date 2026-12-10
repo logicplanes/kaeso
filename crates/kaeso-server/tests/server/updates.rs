@@ -1638,6 +1638,58 @@ async fn with_manual_updates_the_window_installs_nothing_and_update_now_still_do
 }
 
 #[tokio::test]
+async fn switching_back_to_automatic_inside_an_open_window_waits_for_the_next_one() {
+    let (s, app, owner, _, updater, window) = automatic_in_the_next_hour(stable()).await;
+    update_settings(&app, &owner, json!({ "mode": "manual" }))
+        .await
+        .expect_status(StatusCode::OK);
+    app.clock.set(window + time::Duration::minutes(5));
+    let fresh = app
+        .post(
+            "/auth/password",
+            json!({ "email": "owner@example.com", "password": common::PASSWORD }),
+            None,
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let back = app
+        .call(
+            Method::PATCH,
+            "/instance/updates/settings",
+            Some(json!({ "mode": "automatic" })),
+            Some(fresh.cookie().unwrap().as_str()),
+        )
+        .await;
+    assert_eq!(back.status, StatusCode::OK, "{:?}", back.body);
+    assert_eq!(
+        back.body["settings"]["next_auto_update_at"],
+        (window + time::Duration::days(1))
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap(),
+        "the open window counts as passed"
+    );
+    app.clock.advance(time::Duration::minutes(1));
+    let during = run_update_check(&app).await;
+    assert!(
+        !during.summary.contains("updating to"),
+        "{}",
+        during.summary
+    );
+    assert!(updater.lock().unwrap().started.is_empty());
+    app.clock
+        .set(window + time::Duration::days(1) + time::Duration::minutes(1));
+    let next = run_update_check(&app).await;
+    assert!(
+        next.summary
+            .ends_with(&format!("update window: updating to {}", next_patch())),
+        "{}",
+        next.summary
+    );
+    assert_eq!(updater.lock().unwrap().started.len(), 1);
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn the_update_mode_takes_only_automatic_or_manual() {
     let s = TestServices::start().await;
     let app = App::start(&s).await;

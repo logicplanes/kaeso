@@ -308,7 +308,7 @@ Every route under `instance/*` checks one of these rights. An instance admin's c
 | `instance.audit_log.view` | View instance audit log | Read the instance audit log. |  |
 | `instance.audit_log.export` | Export instance audit log | Export the instance audit log. | needs `instance.audit_log.view` |
 
-While updates install automatically, changing the release channel, the update window or the time zone moves what installs and when, so it needs `instance.updates.apply` and a recent sign-in as well. Switching to manual updates needs only `instance.updates.manage`.
+Turning automatic updates on needs `instance.updates.apply` and a recent sign-in. While they are on, changing the release channel or the update window moves what installs and when, so it needs the same; changing the time zone needs them besides `instance.settings.manage`. Switching to manual updates, and changing the settings while updates are manual, needs only `instance.updates.manage`.
 
 ## Account rights
 
