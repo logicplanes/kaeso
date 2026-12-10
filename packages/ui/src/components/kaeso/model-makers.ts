@@ -39,7 +39,7 @@ const MAKERS = {
   perplexity: { name: "Perplexity", mark: "perplexity", namespaces: ["perplexity"], names: /^(sonar|pplx-)/ },
   upstage: { name: "Upstage", mark: "upstage", namespaces: ["upstage"], names: /^solar/ },
   jina: { name: "Jina AI", mark: "jina", namespaces: ["jinaai", "jina"], names: /^jina-/ },
-  voyage: { name: "Voyage AI", mark: "voyage", namespaces: ["voyage", "voyageai"], names: /^voyage-/ },
+  voyage: { name: "Voyage AI", mark: "voyage", namespaces: ["voyage", "voyageai", "mongodb"], names: /^voyage-/ },
   togetherai: { name: "Together AI", mark: "togetherai", namespaces: ["togethercomputer", "togetherai"] },
   baseten: { name: "Baseten", mark: "baseten", namespaces: ["baseten"] },
   fireworks: { name: "Fireworks AI", mark: "fireworks-ai", namespaces: ["fireworks"] },

@@ -97,7 +97,7 @@ fn every_anthropic_model_in_the_shipped_catalogue_says_whether_it_takes_adaptive
     assert_eq!(fable.forced_tool_choice, Some(false));
     let mini = Fields::from_kpmr(snap.model("openai", "gpt-5.4-mini").unwrap());
     assert_eq!(mini.egress_dialect, Some(DialectId::OpenAiResponses));
-    let cohere = Fields::from_kpmr(snap.model("cohere", "north-mini-code-1-0").unwrap());
+    let cohere = Fields::from_kpmr(snap.model("cohere", "north-mini-code-1.0").unwrap());
     assert_eq!(
         cohere.efforts.as_deref(),
         Some(&["none".to_owned(), "high".to_owned()][..])
@@ -1674,7 +1674,7 @@ fn an_anthropic_end_user_id_longer_than_the_provider_takes_is_hashed() {
 fn an_output_limit_above_the_models_is_lowered_when_the_request_crosses_formats() {
     use DialectId::{AnthropicMessages as A, OpenAiChat as C, OpenAiResponses as R};
     let command_a = eff(&entry("cohere", "command-a-03-2025"));
-    assert_eq!(command_a.fields.output_limit, Some(8000));
+    assert_eq!(command_a.fields.output_limit, Some(8192));
     let asked = |n: u32, ingress: DialectId| {
         let mut g = user_request();
         g.sampling.max_output_tokens = Some(n);
@@ -1685,11 +1685,11 @@ fn an_output_limit_above_the_models_is_lowered_when_the_request_crosses_formats(
     };
     assert_eq!(
         asked(32_000, A),
-        (Some(8000), vec!["max_tokens".to_owned()])
+        (Some(8192), vec!["max_tokens".to_owned()])
     );
     assert_eq!(
         asked(32_000, R),
-        (Some(8000), vec!["max_output_tokens".to_owned()])
+        (Some(8192), vec!["max_output_tokens".to_owned()])
     );
     assert_eq!(asked(4_000, A), (Some(4000), Vec::new()));
     assert_eq!(asked(32_000, C), (Some(32_000), Vec::new()));
@@ -3066,7 +3066,7 @@ fn google_models_speak_gemini_with_kpmrs_prices_and_their_embeddings_embed() {
         )
     );
     assert_eq!(nearest("xhigh", A, &flash).0, Some(ReasoningEffort::High));
-    let budgeted = eff(&entry("google", "gemini-2.5-flash"));
+    let budgeted = eff(&entry("google", "gemini-2.5-flash-lite"));
     assert_eq!(effort_left_out("high", R, &budgeted), ["reasoning.effort"]);
     for model in [&budgeted, &flash] {
         let sent = check(with_budget(2_048, ReasoningMode::Enabled), A, model).unwrap();
@@ -3618,7 +3618,7 @@ fn deepinfra_models_speak_chat_completions_and_its_embedding_models_embed_with_t
             .values()
             .filter(|m| m.kind.as_deref() == Some("embedding"))
             .count(),
-        25
+        31
     );
 }
 
@@ -3633,7 +3633,7 @@ fn upstage_models_speak_chat_completions_and_its_embedding_models_embed_with_the
             pro.fields.output_price,
             pro.fields.cache_read_price
         ),
-        (Some(dec!(0.3)), Some(dec!(1.2)), Some(dec!(0.06)))
+        (Some(dec!(0.15)), Some(dec!(0.6)), Some(dec!(0.03)))
     );
     assert_eq!(
         effort_levels(&pro, DialectId::OpenAiChat),
@@ -3647,10 +3647,16 @@ fn upstage_models_speak_chat_completions_and_its_embedding_models_embed_with_the
         (DialectId::OpenAiEmbeddings, Some(dec!(0.02)))
     );
     let snap = snapshot();
-    for retired in ["solar-pro3", "solar-pro2", "solar-mini", "embedding-query"] {
+    for retired in [
+        "solar-pro3",
+        "solar-pro2",
+        "solar-mini4",
+        "solar-mini",
+        "embedding-query",
+    ] {
         assert!(entry("upstage", retired).is_deprecated(&snap), "{retired}");
     }
-    assert!(!entry("upstage", "solar-mini4").is_deprecated(&snap));
+    assert!(!entry("upstage", "solar-mini-4-5").is_deprecated(&snap));
     let models = &snap.providers["upstage"].models;
     assert_eq!(
         models
@@ -3679,11 +3685,11 @@ fn novita_ai_models_speak_chat_completions_with_kpmrs_prices_and_its_embedding_m
         ["low", "high", "max"]
     );
     assert_eq!(flash.provider.count_tokens_for(DialectId::OpenAiChat), None);
-    let embed = eff(&entry("novita-ai", "qwen/qwen3-embedding-8b"));
+    let embed = eff(&entry("novita-ai", "baai/bge-m3"));
     assert!(embed.is_embeddings());
     assert_eq!(
         (embed.dialect, embed.fields.input_price),
-        (DialectId::OpenAiEmbeddings, Some(dec!(0.07)))
+        (DialectId::OpenAiEmbeddings, Some(dec!(0.01)))
     );
     let models = &snapshot().providers["novita-ai"].models;
     assert_eq!(
@@ -3696,7 +3702,7 @@ fn novita_ai_models_speak_chat_completions_with_kpmrs_prices_and_its_embedding_m
 }
 
 #[test]
-fn volcengine_models_speak_chat_completions_with_their_prices_and_ark_marks_old_versions_deprecated()
+fn volcengine_models_speak_chat_completions_with_their_prices_and_ark_retires_old_versions_on_their_shutdown_day()
  {
     let pro = eff(&entry("volcengine", "doubao-seed-2-1-pro-260915"));
     assert_eq!(pro.dialect, DialectId::OpenAiChat);
@@ -3721,8 +3727,21 @@ fn volcengine_models_speak_chat_completions_with_their_prices_and_ark_marks_old_
         "doubao-seed-2-0-lite-260215",
         "doubao-seed-2-0-mini-260215",
     ] {
-        assert_eq!(models[old].status.as_deref(), Some("deprecated"), "{old}");
+        assert_eq!(models[old].status.as_deref(), Some("retired"), "{old}");
     }
+    let leaving = &models["doubao-seed-2-0-pro-260215"];
+    assert_eq!(leaving.status.as_deref(), Some("deprecated"));
+    let lifecycle = leaving.lifecycle.as_ref().unwrap();
+    assert_eq!(
+        (
+            lifecycle.shutdown_on.map(kpmr::day::format),
+            lifecycle.replacement.as_deref()
+        ),
+        (
+            Some("2027-01-22".to_owned()),
+            Some("doubao-seed-2-1-lite-260915")
+        )
+    );
     assert!(
         models
             .values()
@@ -4429,7 +4448,7 @@ fn a_custom_realtime_model_priced_by_its_session_needs_no_token_prices() {
 
 #[test]
 fn venice_models_speak_chat_completions_with_venices_prices_and_efforts_and_its_embedders_embed() {
-    let glm = eff(&entry("venice", "zai-org-glm-5-1"));
+    let glm = eff(&entry("venice", "zai-org-glm-5-2"));
     assert_eq!(glm.dialect, DialectId::OpenAiChat);
     assert_eq!(glm.provider.chat().provider, "Venice");
     assert_eq!(
@@ -4438,11 +4457,11 @@ fn venice_models_speak_chat_completions_with_venices_prices_and_efforts_and_its_
             glm.fields.output_price,
             glm.fields.cache_read_price
         ),
-        (Some(dec!(1.33)), Some(dec!(4.18)), Some(dec!(0.247)))
+        (Some(dec!(1.4)), Some(dec!(4.4)), Some(dec!(0.26)))
     );
     assert_eq!(
         effort_levels(&glm, DialectId::OpenAiChat),
-        ["none", "low", "medium", "high"]
+        ["none", "high", "max"]
     );
     assert_eq!(glm.provider.count_tokens_for(DialectId::OpenAiChat), None);
     let embed = eff(&entry("venice", "text-embedding-qwen3-0-6b"));

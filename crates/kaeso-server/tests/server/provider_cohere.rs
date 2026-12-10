@@ -33,7 +33,7 @@ async fn env() -> Env {
         )
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
-    for model in [COMMAND, REASONING] {
+    for model in [COMMAND, REASONING, EMBED] {
         let r = env
             .app
             .post(
@@ -44,23 +44,6 @@ async fn env() -> Env {
             .await;
         assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     }
-    let r = env
-        .app
-        .post(
-            &format!("/orgs/{org}/projects/{}/models", env.project),
-            json!({
-                "provider": "cohere", "model_id": EMBED, "custom": true,
-                "overrides": {
-                    "input_modalities": ["text"], "output_modalities": ["text"],
-                    "context_limit": 128000, "output_limit": 1536,
-                    "input_price": "0.12", "output_price": "0",
-                    "egress_dialect": "openai_embeddings"
-                }
-            }),
-            Some(&env.owner.cookie),
-        )
-        .await;
-    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     env
 }
 
@@ -303,7 +286,7 @@ async fn claude_codes_output_limit_is_lowered_to_command_as() {
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.header("kaeso-adapted"), Some("max_tokens"));
     let sent = sent_to_cohere(&env, "/v1/chat/completions", COMMAND);
-    assert_eq!(sent["max_completion_tokens"], 8000, "{sent}");
+    assert_eq!(sent["max_completion_tokens"], 8192, "{sent}");
 }
 
 #[tokio::test]
