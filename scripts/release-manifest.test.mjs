@@ -245,23 +245,8 @@ test("the app for Mac goes on the GitHub release before it is published, since a
   assert.ok(collect > 0 && publish > collect, "the disk image is collected before the release is published");
   // A draft made by hand keeps its appcast.xml instead of the latest release's.
   assert.ok(release.indexOf("grep -qxF appcast.xml") < release.indexOf("gh release download --repo"));
-  const recovery = workflow.slice(workflow.indexOf("\n  publish-recovered-0-8-0:"));
+  // Only the GitHub release job writes to the release, so nothing uploads after it is published.
   const uploads = workflow.split("\n").filter((line) => line.includes("gh release upload"));
-  assert.equal(uploads.length, 2);
-  assert.ok(release.includes(uploads[0]) && recovery.includes(uploads[1]));
-  assert.ok(release.indexOf(uploads[0]) < publish, "a normal draft receives its assets before it is published");
-});
-
-test("recovery keeps the verified Mac files on the original draft and checks all uploaded assets before publication", () => {
-  const workflow = readFileSync(join(here, "..", ".github", "workflows", "release.yml"), "utf8");
-  const recovery = workflow.slice(workflow.indexOf("\n  publish-recovered-0-8-0:"));
-  assert.match(recovery, /needs: attest-recovered-0-8-0/);
-  const draft = recovery.indexOf("and .isDraft and");
-  const dmg = recovery.search(/\.name == "Kaeso-[0-9.]+\.dmg" and \.digest/);
-  const appcast = recovery.indexOf('.name == "appcast.xml" and .digest');
-  const upload = recovery.indexOf("gh release upload");
-  const match = recovery.indexOf('"sha256:$digest"');
-  const publish = recovery.indexOf("--draft=false");
-  assert.ok(draft > 0 && dmg > draft && appcast > dmg && upload > appcast && match > upload && publish > match);
-  assert.doesNotMatch(recovery, /gh release create/);
+  assert.equal(uploads.length, 1);
+  assert.ok(release.includes(uploads[0]));
 });
