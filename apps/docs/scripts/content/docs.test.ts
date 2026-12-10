@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { checkContent } from "./check.ts";
-import { buildDocs, kaesoVersion, lastmodFileOf, pageHashes } from "./docs.ts";
+import { buildDocs, kaesoVersion, lastmodFileOf, markdownHash, pageHashes } from "./docs.ts";
 import { lastmodCommand, updateDocsLastmod } from "./lastmod.ts";
 
 let root = "";
@@ -136,6 +136,11 @@ describe("the dates of the pages", () => {
     expect(docs.lastmod?.["/de/guides"]).toEqual({ hash: pageHashes(docs.sites).get("/de/guides"), date: "2026-12-10" });
     expect(docs.lastmod?.["/guides"]?.date).toBe("2026-11-21");
     expect(readFileSync(join(root, "lastmod.json"), "utf8").split("\n")).toHaveLength(9);
+  });
+
+  it("don't change with a checkout's line endings", () => {
+    expect(markdownHash("---\r\ntitle: Keys\r\n---\r\n\r\nText.\r\n")).toBe(markdownHash("---\ntitle: Keys\n---\n\nText.\n"));
+    expect(markdownHash("Text.")).not.toBe(markdownHash("Text!"));
   });
 
   it("are written by the command, which says how many pages it dated", () => {

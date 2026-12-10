@@ -20,9 +20,12 @@ export const LASTMOD_COMMAND = "pnpm --filter kaeso-docs lastmod";
 // Beside content/, like diagrams/: the site's pages and the fixture pages each have their own.
 export const lastmodFileOf = (contentDir: string) => join(dirname(resolve(contentDir)), "lastmod.json");
 
-// A page's date follows its Markdown file, so a release's new {{version}} doesn't date every page that names it.
+// A page's date follows its Markdown file, so a release's new {{version}} doesn't date every page that names it. Line
+// endings don't count: a Windows checkout writes CRLF.
+export const markdownHash = (text: string) => contentHash(text.replace(/\r\n?/g, "\n"));
+
 export function pageHashes(sites: Record<Locale, Site>): Map<string, string> {
-  return new Map(LOCALES.flatMap((locale) => sites[locale].pages.map((page) => [page.path, contentHash(readFileSync(page.file))] as const)));
+  return new Map(LOCALES.flatMap((locale) => sites[locale].pages.map((page) => [page.path, markdownHash(readFileSync(page.file, "utf8"))] as const)));
 }
 
 export const diagramDirOf = (contentDir: string) => join(dirname(resolve(contentDir)), "diagrams");
