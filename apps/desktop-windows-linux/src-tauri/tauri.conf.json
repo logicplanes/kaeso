@@ -37,8 +37,13 @@
     "shortDescription": "The desktop app for Kaeso",
     "longDescription": "A native window around the console of every Kaeso install you add, with an instance selector and sign-in through your browser. Kaeso is the open-source, self-hosted AI gateway.",
     "homepage": "https://kaeso.app",
-    "license": "MIT",
+    "license": "MIT AND OFL-1.1",
     "licenseFile": "../../../LICENSE",
+    "resources": {
+      "../../../NOTICE.md": "licenses/NOTICE.md",
+      "../../../packages/ui/src/styles/fonts/LICENSE-Inter.txt": "licenses/LICENSE-Inter.txt",
+      "../../../packages/ui/src/styles/fonts/LICENSE-GeistMono.txt": "licenses/LICENSE-GeistMono.txt"
+    },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico", "icons/icon.png"],
     "windows": {
       "webviewInstallMode": { "type": "downloadBootstrapper", "silent": true },

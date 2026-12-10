@@ -111,5 +111,5 @@ Apps keep their OpenAI, Anthropic, Gemini or ElevenLabs SDK, and Kaeso [translat
 <p align="center">
   <a href="LICENSE">MIT</a> · <a href="https://github.com/logicplanes/kaeso/discussions">Discussions</a> · <a href="CONTRIBUTING.md">Contributing</a> · <a href="https://x.com/kaesoapp">X</a> · <a href="NOTICE.md">Notices</a>
   <br>
-  <sub>The Kaeso name and logo are not covered by the license. Other names and logos belong to their owners, and Kaeso is not affiliated with them.</sub>
+  <sub>The license covers neither the Kaeso name and logo nor other companies' names and logos, which belong to their owners; Kaeso is not affiliated with them. Owners can reach the maintainer through the <a href="NOTICE.md#concerns-about-a-mark-or-artwork">Notices</a>.</sub>
 </p>

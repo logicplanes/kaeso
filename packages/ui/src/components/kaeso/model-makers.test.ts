@@ -47,6 +47,17 @@ const UNMARKED_PROVIDERS: Record<string, string> = {
   "mlx-lm": "MLX LM has no logo of its own, and Apple's guidelines don't allow its logo for compatibility references",
 };
 
+interface HeldAsset {
+  distribution: { status: string };
+  restore?: { file: string; keys: string[] };
+}
+const registry = JSON.parse(readFileSync(join(repo, "packages/ui/brand-assets.json"), "utf8")) as { assets: HeldAsset[] };
+// The marks the registry holds back until their owners' rights are cleared, by the module they were drawn in.
+const heldBack = (file: string) =>
+  registry.assets.filter((a) => a.distribution.status === "excluded" && a.restore?.file.endsWith(file)).flatMap((a) => a.restore!.keys);
+const HELD_PROVIDER_MARKS = heldBack("provider-marks.ts");
+const HELD_VENDOR_MARKS = heldBack("vendor-marks.ts");
+
 // Namespaces that are part of how a host writes ids, not a maker.
 const HOST_SEGMENTS = new Set(["cf", "accounts", "models", "routers", "fal-ai"]);
 
@@ -186,17 +197,23 @@ describe("model makers", () => {
     expect(modelMaker(id)).toBeUndefined();
   });
 
-  it("draws every maker with a provider or vendor mark, and keeps no vendor mark nobody uses", () => {
-    for (const maker of Object.values(MODEL_MAKERS)) expect(PROVIDER_MARKS[maker.mark] ?? VENDOR_MARKS[maker.mark], maker.name).toBeDefined();
+  it("draws every maker with a provider or vendor mark unless the registry holds it back, and keeps no vendor mark nobody uses", () => {
+    const held = new Set([...HELD_PROVIDER_MARKS, ...HELD_VENDOR_MARKS]);
+    for (const maker of Object.values(MODEL_MAKERS))
+      expect(PROVIDER_MARKS[maker.mark] ?? VENDOR_MARKS[maker.mark] ?? (held.has(maker.mark) || undefined), maker.name).toBeDefined();
+    for (const mark of held) expect(PROVIDER_MARKS[mark] ?? VENDOR_MARKS[mark], mark).toBeUndefined();
     const used = new Set(Object.values(MODEL_MAKERS).map((maker) => maker.mark));
     expect(Object.keys(VENDOR_MARKS).filter((mark) => !used.has(mark))).toEqual([]);
     expect(Object.keys(VENDOR_MARKS).filter((mark) => PROVIDER_MARKS[mark])).toEqual([]);
   });
 
-  it("has a mark for every provider in the shipped catalogue and every inference server a custom provider can run", () => {
+  it("has a mark for every provider in the shipped catalogue and every inference server a custom provider can run, unless the registry holds it back", () => {
     expect(providers.length).toBeGreaterThan(40);
     expect(servers.length).toBeGreaterThan(10);
-    expect([...providers, ...servers].filter((id) => !PROVIDER_MARKS[id]).sort()).toEqual(Object.keys(UNMARKED_PROVIDERS).sort());
+    const known = new Set([...providers, ...servers]);
+    expect([...providers, ...servers].filter((id) => !PROVIDER_MARKS[id]).sort()).toEqual(
+      [...Object.keys(UNMARKED_PROVIDERS), ...HELD_PROVIDER_MARKS.filter((id) => known.has(id))].sort(),
+    );
     expect(Object.keys(UNMARKED_PROVIDERS).filter((id) => PROVIDER_MARKS[id])).toEqual([]);
   });
 

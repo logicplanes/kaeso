@@ -1,6 +1,7 @@
 *
 !package.json
 !LICENSE
+!NOTICE.md
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 !patches

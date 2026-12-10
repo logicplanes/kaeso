@@ -20,7 +20,7 @@ Then run `/mcp` in Claude Code and choose `kaeso` to sign in. Your browser opens
 
 Each client below signs in with OAuth on its own. It finds Kaeso's sign-in from the server's first answer, registers itself and opens your browser, so you never copy a key.
 
-**Account** › **Agents** in the console shows your install's MCP address next to the marks of Claude, Grok Build (formerly Cursor) and GitHub Copilot. Each opens the steps for that client, with your install's address filled in: **Add to Claude** and the Claude Code command and plugin, **Add to Grok Build**, and **Add to VS Code** for GitHub Copilot.
+**Account** › **Agents** in the console shows your install's MCP address next to a button for each of Claude, Grok Build (formerly Cursor) and GitHub Copilot. Each opens the steps for that client, with your install's address filled in: **Add to Claude** and the Claude Code command and plugin, **Add to Grok Build**, and **Add to VS Code** for GitHub Copilot.
 
 ### Claude Code
 

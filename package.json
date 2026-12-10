@@ -30,7 +30,7 @@
     "test": "pnpm build:packages && pnpm -r test && node --test 'scripts/*.test.mjs'",
     "i18n": "pnpm -r --if-present i18n",
     "knip": "pnpm build:packages && pnpm --filter kaeso-console generate && pnpm --filter kaeso-showcase gen && knip",
-    "licenses:check": "node scripts/licenses.mjs && pnpm -r --if-present licenses:check",
+    "licenses:check": "node scripts/licenses.mjs && node scripts/brand-assets.mjs && pnpm -r --if-present licenses:check",
     "release:check": "node scripts/check-pack.mjs",
     "release:notes": "node scripts/release-notes.mjs",
     "e2e": "pnpm -r --workspace-concurrency=1 --if-present e2e",

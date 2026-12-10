@@ -15,6 +15,7 @@ export type { Capability, KeyDisplayProps, KeyState, ModelLabelProps, ProviderTi
 export { PROVIDER_MARKS } from "./provider-marks.js";
 export type { ProviderMark } from "./provider-marks.js";
 export { MODEL_MAKERS, modelMaker } from "./model-makers.js";
+export { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
 export type { ModelMaker } from "./model-makers.js";
 export { KAESO_MOMENTS_DEFAULT_VARIANTS, KAESO_MOMENTS_VARIANTS, SecretReveal, sdkSnippets } from "./moments.js";
 export type { SecretRevealProps, SnippetOptions } from "./moments.js";
