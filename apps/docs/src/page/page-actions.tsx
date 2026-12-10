@@ -1,6 +1,7 @@
 import { forwardRef, lazy, Suspense, useEffect, useRef, useState, type HTMLAttributes } from "react";
 import { Button, icons } from "@logicplanes/kaeso-ui";
 import { useText } from "~/i18n/text";
+import { useHydrating } from "~/shell/hydrating";
 import { toast } from "~/shell/toast";
 
 const PageMenu = lazy(() => import("~/shell/menus").then((m) => ({ default: m.PageMenu })));
@@ -42,6 +43,8 @@ export function PageActions({ path }: { path: string }) {
   const t = useText();
   const [copied, setCopied] = useState(false);
   const [opening, setOpening] = useState(false);
+  const hydrating = useHydrating();
+  const moreButton = <MoreButton onClick={() => setOpening(true)} />;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const prefetch = () => void pageMarkdown(path).catch(() => undefined);
@@ -67,9 +70,13 @@ export function PageActions({ path }: { path: string }) {
       >
         {copied ? t("page.copied") : t("page.copy")}
       </Button>
-      <Suspense fallback={<MoreButton onClick={() => setOpening(true)} />}>
-        <PageMenu path={path} opening={opening} />
-      </Suspense>
+      {hydrating ? (
+        moreButton
+      ) : (
+        <Suspense fallback={moreButton}>
+          <PageMenu path={path} opening={opening} />
+        </Suspense>
+      )}
     </div>
   );
 }
