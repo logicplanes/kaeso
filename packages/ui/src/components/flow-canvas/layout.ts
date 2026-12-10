@@ -228,6 +228,8 @@ export function layoutFlow(root: FlowCanvasNode): FlowLayout {
     maxX = Math.max(maxX, p.x + p.w / 2);
   }
   const labelled = (edge: FlowCanvasEdge) => edge.label !== undefined && edge.label !== null && edge.label !== "";
+  const fanned = new Map<string, number>();
+  for (const p of items.values()) if (p.parent !== null) fanned.set(p.parent, (fanned.get(p.parent) ?? 0) + 1);
   for (const key of built.order) {
     const p = items.get(key)!;
     if (p.parent === null) continue;
@@ -237,7 +239,9 @@ export function layoutFlow(root: FlowCanvasNode): FlowLayout {
     const top = p.y;
     const turnY = parent.y + NODE_H + FORK;
     const d = elbow(parent.x, parent.y + NODE_H, p.x, top, turnY);
-    const firstY = Math.abs(p.x - parent.x) < 1 ? parent.y + NODE_H : turnY;
+    // A straight wire in a fan measures from the turn too, so its label lines up with its siblings'.
+    const straight = Math.abs(p.x - parent.x) < 1 && (fanned.get(parent.key) ?? 0) < 2;
+    const firstY = straight ? parent.y + NODE_H : turnY;
     const run = top - firstY;
     const labelAt = p.kind === "node" && labelled(edge) ? { x: p.x, y: round(firstY + Math.min(22, run / 3)) } : null;
     const insertAt = p.kind === "node" ? { x: p.x, y: round(labelAt ? top - 20 : firstY + run / 2) } : null;

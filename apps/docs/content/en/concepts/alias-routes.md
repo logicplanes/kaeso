@@ -4,7 +4,7 @@ description: Send each request that names an alias to the right model, and fall 
 order: 3
 ---
 
-An alias holds a route: the steps a request takes when an app sends the alias as `model`. A route can fall back to another model when one fails, branch on what the request asks for, and split traffic between models by weight. It can also choose the model that is cheapest, fastest or least busy right now.
+An alias holds a route: the steps a request takes when an app sends the alias as `model`. A route can fall back to another model when one fails, branch on what the request asks for, and split traffic between models by weight. It can also choose the model that is cheapest, fastest or least busy right now, or ask a decision model what kind of request it is, such as simple or complex, and send it to the model for that kind.
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
 
 ## Steps
 
-A route is a tree of four kinds of steps. A route of one model is the alias as it always was.
+A route is a tree of five kinds of steps. A route of one model is the alias as it always was.
 
 | Step | What it does |
 | --- | --- |
@@ -28,6 +28,7 @@ A route is a tree of four kinds of steps. A route of one model is the alias as i
 | Condition | Takes `then` when its rules hold for the request, otherwise `else`. `all` needs every rule, `any` one of them |
 | Split | Sends each request down one of 2 to 8 branches, by weights from 1 to 99 percent that add up to 100 |
 | Best | Sends each request down the best of 2 to 8 branches by `cost`, `latency`, `throughput` or `least_busy`, then the next best, then its fallback |
+| Classify | Asks a decision model which of 2 to 8 labels fits the request and takes that label's branch, otherwise `else` |
 
 A route has at most 32 steps and is at most 12 steps deep. Every model it names must be in the project's catalogue when you save it.
 
@@ -125,6 +126,80 @@ This one spreads requests over two models by what each is working on:
 }
 ```
 
+## Classify
+
+A classify step asks a [decision model](../api/decisions.md) one choice question about the request: which of its labels fits best. The request takes the branch of the label the model chose. It takes `else` when no label fits surely enough, and whenever the model can't answer in time, so a route never fails because of a classify step.
+
+```mermaid
+flowchart TD
+  accTitle: A route by difficulty
+  accDescr: Requests to the alias smart go to a classify step that asks a decision model whether they are simple or complex. Simple requests go to a small model, complex ones to a strong model, and requests the model can't label surely enough take else, to the strong model.
+  start([smart]) --> classify{Classify: simple or complex}
+  classify -->|simple| small[openai/gpt-5-mini]
+  classify -->|complex| strong[anthropic/claude-sonnet-5-5]
+  classify -.->|Else| fallback[anthropic/claude-sonnet-5-5]
+```
+
+```json
+{
+  "type": "classify",
+  "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz9",
+  "branches": [
+    {
+      "label": "simple",
+      "description": "Short questions, small edits and lookups that a small model answers well.",
+      "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" }
+    },
+    {
+      "label": "complex",
+      "description": "Reasoning over several steps, code across files, analysis or long writing.",
+      "min_probability": 60,
+      "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" }
+    }
+  ],
+  "else": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" },
+  "timeout_ms": 1500
+}
+```
+
+| Field | What it holds |
+| --- | --- |
+| `model` | The decision model: a model of the project's catalogue that answers choice questions. The console offers only those |
+| `question` | What the model is asked, up to 500 characters. Defaults to `Which of these describes the request best?` |
+| `branches` | 2 to 8 labels. A `label` has up to 32 lowercase letters, digits, `-` and `_`, and isn't `else`. Its `description`, up to 300 characters, tells the model which requests fit it. `min_probability`, 1 to 99 percent, makes it stricter: a request the model is less sure of takes `else` |
+| `else` | The step for every request no label took |
+| `reads` | `last_message` (the default), `first_message` or `all_messages` of the user's |
+| `system` | Whether the model also reads the request's system prompt; `false` by default |
+| `max_input_tokens` | The most text the model reads, 100 to 32,000 tokens at 4 bytes a token; 2,000 by default. A longer text keeps its first quarter and its end |
+| `timeout_ms` | How long the request waits for the label, 100 to 10,000 milliseconds; 1,500 by default. A shorter `kaeso-timeout` shortens it |
+
+The model reads only what the user wrote: the text of the user's messages, without tool results and without blocks a client wraps whole in a tag of its own, such as `<system-reminder>…</system-reminder>`. Choose what it reads by how your app talks to the alias. An agent sends the whole conversation with each request, so `last_message` labels what is asked now, and `first_message` keeps one label for the whole task.
+
+A classify step stands before every model: in a fallback or a `best` step it would label requests after a model already answered, so the route is refused. A route has at most 4 classify steps, and a request passes at most 2 of them, so it waits for at most two labels. Conditions and splits decide first, so a request asks only the classify steps on its own way through the route.
+
+### When a request takes else
+
+| Reason | When |
+| --- | --- |
+| `unsure` | The label the model chose has a lower probability than its `min_probability` |
+| `refused` | The model refused to answer |
+| `timeout` | No label within `timeout_ms` |
+| `failed` | The decision model failed, such as with a 5xx, or its answer couldn't be read |
+| `limited` | A [limit or budget](../console/limits-and-budgets.md) that counts the decision model, or the provider's rate limit |
+| `held` | The decision model failed moments ago and is skipped for a while, as a model step would be ([steps that are skipped](#steps-that-are-skipped)) |
+| `skipped` | The key may not use the decision model |
+| `no_text` | The request has no text of the user's, such as an embedding or a rerank request; nothing is asked |
+| `token_count` | A token count reuses a label an earlier request got, and never asks for one |
+| `removed` | The decision model was removed from the catalogue |
+
+A realtime session has no text when it opens, so it takes `else` at every classify step.
+
+### Labels, costs and the cache
+
+- Each label is a request of its own to the decision model, sent as the caller: the same key, member or service account. It counts against every limit and budget that counts its model, request limits included, and costs what the model's prices say. The request log shows it with the source `route`, linked to the request it labelled.
+- A request with the same text, at a step with the same model, question and labels, reuses the label an earlier one got, from Valkey and on every gateway of the install. A reused label costs nothing and counts against no limit. It is kept for an hour, or as long as `KAESO_ROUTES_CLASSIFY_CACHE_TTL` says; `0s` turns the cache off ([configuration](../self-hosting/configuration.md)).
+- Guardrails and the [response cache](../console/response-cache.md) check the request, not the question about it.
+
 ## Fallbacks
 
 When a model step fails, Kaeso moves on to its fallback if the step's `fall_back_on` lists the reason. Any other failure, and the last step's failure, goes back to the app as it would without a route.
@@ -153,20 +228,23 @@ A stream counts as answered once it carries output. One that fails before, such 
 - Every step a request tries counts against the limits for its model, request rates included. A step that fails gives back what it held of a budget before the next step asks. A step's retries count once.
 - Usage and cost are the answering step's, at its model's prices. Failed steps cost nothing in Kaeso. A provider may still bill a request it worked on before a step timed out.
 - The [response cache](../console/response-cache.md) is looked up for each step's model, so a cached reply of any step answers.
+- A classify step's label is a request of its own to its decision model, with its own usage and cost ([labels, costs and the cache](#labels-costs-and-the-cache)).
 
 ## What apps and logs see
 
 - `kaeso-model` and `kaeso-provider` name the step that answered, or the one that failed last.
 - `kaeso-route` names every step the request reached, in order, by its path in the route as a trace names it, with its model and status, and its time in milliseconds when it failed: `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`. A step the key may not use carries `skipped` and no model; a step skipped because it failed moments ago carries `skipped` and its model ([response headers](../api/replies.md#response-headers)). A step that sent the request more than once, because it tried its model again or tried more than one of the project's keys of its provider ([choose which key a project uses](../console/provider-keys.md#choose-which-key-a-project-uses)), carries `tries` with how many times it sent the request, such as `status=200;tries=2`.
+- A classify step the request reaches adds its own entry to `kaeso-route`, before the steps it led to: `"route";classify;model="openai/gpt-6-luna";label="complex";p=91;dur=212`. It names the decision model, the label, the probability the model gave it in percent, and the milliseconds the request waited. A reused label carries `cached`. A request that took `else` without a label names why, such as `label="else";else="timeout"`.
 - A best step the request reaches adds its own entry to `kaeso-route`, before the steps it led to, such as `"route";by=latency;branch=1;b0=812;b1=304`. It names what the step compared by, the branch it tried first from 0, and each branch's number. Latency is in milliseconds, throughput in tokens per second, cost in billionths of a US dollar; `explored` marks a branch tried to be measured. A branch the key may not use has no number, and neither has any branch of a `cost` step for a key whose owner may not see the project's costs.
-- The [request log](../console/request-logs.md) keeps the alias as the requested model, or the name the app sent when it spelled the alias out (`Opus 5.5` for `opus-5.5`), and lists the steps it tried or skipped first, each with its status, error and time. It also shows what every best step chose, with each branch's number. A try a step made again is listed too, marked as tried again, and doesn't count as a fallback in its filter.
+- The [request log](../console/request-logs.md) keeps the alias as the requested model, or the name the app sent when it spelled the alias out (`Opus 5.5` for `opus-5.5`), and lists the steps it tried or skipped first, each with its status, error and time. It also shows what every best step chose, with each branch's number, and the label of every classify step with the decision request it sent. Filter the log by a label with `route_label`. A try a step made again is listed too, marked as tried again, and doesn't count as a fallback in its filter.
 - `/v1/models` lists the alias with the details of its main model: the `then` side of conditions, the heaviest branch of splits and the first branch of best steps. When the key may not use that model, the alias shows the first other model it may use.
 - `kaeso_alias_fallbacks_total{provider, reason}` counts the steps that fell back or were skipped ([health and metrics](../self-hosting/monitoring.md)).
 - `kaeso_upstream_retries_total{provider, outcome}` counts the requests a step sent again, by whether a try was answered (`answered`) or every try failed (`gave_up`).
+- `kaeso_route_classifications_total{outcome}` counts the labels classify steps gave, by `label`, `cached` or the reason a request took `else`; `kaeso_route_classify_duration_seconds` is how long they waited for one.
 
 ## Test a route
 
-A trace sends a request through a route without calling a model or logging anything: it shows each condition with the rules that held, the number each split draws and the branch it takes, and every model the request would try, in order. For each best step it shows the numbers and the order it tries its branches in; its `rankings` hold every best step's numbers, also those the request doesn't reach. The route needn't be saved. In the console, use the alias's **Test** tab ([models and aliases](../console/aliases.md#test-a-route)); from a script, send the route and the request's facts to the Platform API:
+A trace sends a request through a route without calling a model or logging anything: it shows each condition with the rules that held, the number each split draws and the branch it takes, and every model the request would try, in order. For each best step it shows the numbers and the order it tries its branches in; its `rankings` hold every best step's numbers, also those the request doesn't reach. A trace asks no decision model: give each classify step the label to follow in `labels`, by its path, such as `"labels": { "route": "complex" }`; a step left out takes `else`. The route needn't be saved. In the console, use the alias's **Test** tab ([models and aliases](../console/aliases.md#test-a-route)); from a script, send the route and the request's facts to the Platform API:
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \
@@ -189,7 +267,7 @@ curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/
 
 With `alias`, splits by caller and by header draw as they do for that alias's requests. Splits that draw per request use `seed` in place of the request's id, so the same `seed` draws the same branches. Agents get the same trace as a read-only tool ([MCP](../api/mcp.md)).
 
-To send a real request through a route, saved or not, give the [Playground](../console/playground.md)'s request the route as `route`, the alias it edits as `alias` and the headers as `headers`. The request runs as you, is charged and logged with the source `playground`, and its `kaeso-route` header shows each step it tried.
+To send a real request through a route, saved or not, give the [Playground](../console/playground.md)'s request the route as `route`, the alias it edits as `alias` and the headers as `headers`. The request runs as you, is charged and logged with the source `playground`, and its `kaeso-route` header shows each step it tried and the label each classify step gave.
 
 ## Set a route
 

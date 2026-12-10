@@ -26,6 +26,7 @@ import { common } from "~/i18n/common";
 import { DeleteAliasDialog } from "../delete-alias-dialog";
 import {
   add,
+  classifyFits,
   defaultRemoval,
   edgeId,
   emptyModel,
@@ -51,8 +52,8 @@ import {
   type Template,
 } from "./draft";
 import { useHistory } from "./history";
-import { AliasPanel, BestPanel, ConditionPanel, ModelPanel, SplitPanel, type FieldErrors, type InspectorContext } from "./inspector";
-import { moveLabel, type Names } from "./labels";
+import { AliasPanel, BestPanel, ClassifyPanel, ConditionPanel, ModelPanel, SplitPanel, type FieldErrors, type InspectorContext } from "./inspector";
+import { moveLabel, templateLabels, type Names } from "./labels";
 import { RouteChangesDialog, RouteJsonDialog } from "./route-json";
 import { pathIds, toneOf, useRouteSend, type Walked } from "./send";
 import { TestPanel, asSent, firstRequest, sentHeaders, useBestNumbers, useTrace, type TestMode, type TestRequest } from "./test-panel";
@@ -62,8 +63,8 @@ import { AliasAuditLog, type Version } from "./audit";
 type Doc = { name: string; root: DraftStep };
 type Tab = "editor" | "test" | "audit";
 
-const KIND_ICON = { model: icons.model, condition: icons.condition, split: icons.split, best: icons.limit } as const;
-const KINDS = ["model", "condition", "split", "best"] as const;
+const KIND_ICON = { model: icons.model, condition: icons.condition, split: icons.split, best: icons.limit, classify: icons.classify } as const;
+const KINDS = ["model", "condition", "split", "best", "classify"] as const;
 type Saved = { id: string; name: string; route: RouteStep };
 
 function outcome(w: Walked): Outcome {
@@ -216,13 +217,15 @@ function Editor({
 
   const models = useMemo(() => new Map(catalogue.map((m) => [m.id, m])), [catalogue]);
   const known = useCallback((id: string) => models.has(id), [models]);
-  const problems = useMemo(() => findProblems(doc.root, known), [doc.root, known]);
+  const labels = useCallback((id: string) => models.get(id)?.labels_requests === true, [models]);
+  const problems = useMemo(() => findProblems(doc.root, known, labels), [doc.root, known, labels]);
   const shadows = useMemo(() => catalogue.some((m) => m.model_id === doc.name.trim()), [catalogue, doc.name]);
   const providerIds = useMemo(() => [...new Set(catalogue.map((m) => m.provider))], [catalogue]);
   const pickerProviders = useModelPickerProviders(org, providerIds);
   const providers = useProviders(org);
   const prices = useOrgPrices(org);
   const options = useMemo(() => catalogue.map((m) => catalogueModelOption(m, prices)), [catalogue, prices]);
+  const deciders = useMemo(() => options.filter((o) => labels(o.value)), [options, labels]);
 
   const usesWho = useMemo(() => {
     const fields = new Set<string>();
@@ -400,6 +403,7 @@ function Editor({
     root: doc.root,
     readOnly,
     options,
+    deciders,
     providers: pickerProviders,
     problems,
     numbers,
@@ -413,25 +417,29 @@ function Editor({
   };
 
   const kindLabel = (kind: StepKind, insert: boolean) =>
-    insert
-      ? kind === "model"
-        ? t("models.route.insertModel", "Try a model first")
-        : kind === "condition"
-          ? t("models.route.insertCondition", "Branch on a condition")
-          : kind === "split"
-            ? t("models.route.insertSplit", "Split the traffic")
-            : t("models.route.insertBest", "Choose the best model")
-      : kind === "model"
-        ? t("models.route.addModel", "Fall back to a model")
-        : kind === "condition"
-          ? t("models.route.addCondition", "Fall back by a condition")
-          : kind === "split"
-            ? t("models.route.addSplit", "Fall back to a split")
-            : t("models.route.addBest", "Fall back to the best model");
+    kind === "classify"
+      ? t("models.route.insertClassify", "Classify the request")
+      : insert
+        ? kind === "model"
+          ? t("models.route.insertModel", "Try a model first")
+          : kind === "condition"
+            ? t("models.route.insertCondition", "Branch on a condition")
+            : kind === "split"
+              ? t("models.route.insertSplit", "Split the traffic")
+              : t("models.route.insertBest", "Choose the best model")
+        : kind === "model"
+          ? t("models.route.addModel", "Fall back to a model")
+          : kind === "condition"
+            ? t("models.route.addCondition", "Fall back by a condition")
+            : kind === "split"
+              ? t("models.route.addSplit", "Fall back to a split")
+              : t("models.route.addBest", "Fall back to the best model");
+
+  const kindsAt = (edge: string) => KINDS.filter((kind) => kind !== "classify" || classifyFits(doc.root, parseEdge(edge)));
 
   const addMenu = (slot: { edge: string; insert: boolean }) => (
     <>
-      {KINDS.map((kind) => (
+      {kindsAt(slot.edge).map((kind) => (
         <Menu.Item key={kind} icon={KIND_ICON[kind]} onClick={() => addStep(slot.edge, kind, slot.insert)}>
           {kindLabel(kind, slot.insert)}
         </Menu.Item>
@@ -448,7 +456,7 @@ function Editor({
     return (
       <>
         {parent &&
-          KINDS.map((kind) => (
+          kindsAt(edgeId(parent)).map((kind) => (
             <Menu.Item key={kind} icon={KIND_ICON[kind]} onClick={() => addStep(edgeId(parent), kind, true)}>
               {kindLabel(kind, true)}
             </Menu.Item>
@@ -521,6 +529,8 @@ function Editor({
     <SplitPanel key={selectedStep.id} ctx={ctx} step={selectedStep} />
   ) : selectedStep?.type === "best" ? (
     <BestPanel key={selectedStep.id} ctx={ctx} step={selectedStep} />
+  ) : selectedStep?.type === "classify" ? (
+    <ClassifyPanel key={selectedStep.id} ctx={ctx} step={selectedStep} />
   ) : (
     <AliasPanel
       name={doc.name}
@@ -539,7 +549,14 @@ function Editor({
               onPick: (kind: Template) => {
                 const next = template(
                   kind,
-                  catalogue.map((m) => m.id),
+                  catalogue.filter((m) => !m.effective.decisions?.only).map((m) => m.id),
+                  deciders.map((o) => o.value),
+                  {
+                    simple: templateLabels.simple(),
+                    complex: templateLabels.complex(),
+                    code: templateLabels.code(),
+                    writing: templateLabels.writing(),
+                  },
                 );
                 reshape(next);
                 setStarted({ kind, root: next });

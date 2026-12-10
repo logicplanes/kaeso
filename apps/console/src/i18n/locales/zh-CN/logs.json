@@ -444,5 +444,16 @@
   "logs.inspector.onlyUserPrompt": "仅显示此用户提示词的请求",
   "logs.inspector.onlyAgent": "仅显示此智能体的请求",
   "logs.inspector.startedBy": "启动者",
-  "logs.inspector.onlyParentAgent": "仅显示启动它的智能体的请求"
+  "logs.inspector.onlyParentAgent": "仅显示启动它的智能体的请求",
+  "logs.filter.routeLabel": "路由类别",
+  "logs.inspector.removedDecider": "已移除的决策模型",
+  "logs.inspector.labelCached": "{model}，沿用此前文本相同的请求",
+  "logs.inspector.labelSure": "{model}，把握 {percent}，用时 {duration}",
+  "logs.inspector.labelIn": "{model}，用时 {duration}",
+  "logs.inspector.routeLabel": "路由类别",
+  "logs.inspector.onlyLabel": "只显示带有此类别的请求",
+  "logs.routeLabel.else": "否则",
+  "logs.inspector.openDecision": "打开决策请求",
+  "logs.inspector.labelledFor": "路由为另一个请求归类",
+  "logs.source.route": "路由"
 }

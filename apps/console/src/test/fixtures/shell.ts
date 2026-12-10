@@ -36,6 +36,7 @@ export function model(overrides: Partial<CatalogueModelView> = {}): CatalogueMod
     line_target: null,
     availability: "unchecked",
     egress_dialect: "openai",
+    labels_requests: false,
     effective: { display_name: "GPT-5 mini" },
     overrides: {},
     revision: 1,

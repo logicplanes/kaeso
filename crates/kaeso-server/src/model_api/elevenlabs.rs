@@ -73,6 +73,7 @@ pub(super) async fn generate(
             video: None,
             generation: None,
             eval_run: None,
+            classifying: None,
         },
     )
     .await

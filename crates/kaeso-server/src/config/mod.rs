@@ -83,6 +83,7 @@ pub struct Config {
     pub upstream: UpstreamConfig,
     pub streams: StreamsConfig,
     pub continuity: ContinuityConfig,
+    pub routes: RoutesConfig,
     pub response_cache: ResponseCacheConfig,
     pub body_limits: BodyLimitsConfig,
     pub logs: LogsConfig,
@@ -463,6 +464,13 @@ pub struct StreamsConfig {
 pub struct ContinuityConfig {
     #[serde(deserialize_with = "duration::deserialize")]
     pub reasoning_ttl: Duration,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RoutesConfig {
+    #[serde(deserialize_with = "duration::deserialize")]
+    pub classify_cache_ttl: Duration,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize)]
@@ -907,6 +915,15 @@ impl Config {
         {
             return invalid(
                 "continuity.reasoning_ttl",
+                "must be 0s (off) or between 1m and 24h".into(),
+            );
+        }
+        let labels = self.routes.classify_cache_ttl;
+        if !labels.is_zero()
+            && !(Duration::from_secs(60)..=Duration::from_secs(24 * 3600)).contains(&labels)
+        {
+            return invalid(
+                "routes.classify_cache_ttl",
                 "must be 0s (off) or between 1m and 24h".into(),
             );
         }

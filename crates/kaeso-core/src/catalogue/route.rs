@@ -25,6 +25,22 @@ pub const MAX_RETRIES: u8 = 3;
 pub const MAX_INPUT_TOKENS: u64 = 10_000_000;
 pub const MAX_HEADER_NAME: usize = 100;
 pub const MAX_HEADER_VALUE: usize = 200;
+/// The most `classify` steps a route has.
+pub const MAX_CLASSIFY_STEPS: usize = 4;
+/// The most `classify` steps a request passes on its way to a model; each one waits for a label.
+pub const MAX_CLASSIFY_ON_PATH: usize = 2;
+pub const MAX_LABEL: usize = 32;
+pub const MAX_DESCRIPTION: usize = 300;
+pub const MAX_QUESTION: usize = 500;
+pub const MIN_CLASSIFY_TIMEOUT_MS: u32 = 100;
+pub const MAX_CLASSIFY_TIMEOUT_MS: u32 = 10_000;
+pub const DEFAULT_CLASSIFY_TIMEOUT_MS: u32 = 1_500;
+pub const MIN_CLASSIFY_INPUT_TOKENS: u32 = 100;
+pub const MAX_CLASSIFY_INPUT_TOKENS: u32 = 32_000;
+pub const DEFAULT_CLASSIFY_INPUT_TOKENS: u32 = 2_000;
+pub const DEFAULT_QUESTION: &str = "Which of these describes the request best?";
+/// The label no branch may take: it names the step's `else` in traces and logs.
+pub const ELSE_LABEL: &str = "else";
 
 // Headers that carry credentials: a route never reads them, so a route can't be used to
 // probe a key by trying prefixes.
@@ -44,7 +60,8 @@ const SECRET_HEADERS: &[&str] = &[
     feature = "openapi",
     schema(
         description = "A step of an alias's route: call a model, branch on a condition,\n\
-    split requests by weight, or take the branch that is best by a measurement."
+    split requests by weight, take the branch that is best by a measurement, or take\n\
+    the branch of the label a decision model gives the request."
     )
 )]
 #[cfg_attr(feature = "openapi", schema(as = RouteStep))]
@@ -57,6 +74,20 @@ pub enum Step {
     Split(SplitStep),
     #[doc = "Takes the branch that is best right now by latency, throughput, cost or load."]
     Best(BestStep),
+    #[doc = "Asks a decision model which label fits the request and takes that label's\n\
+        branch."]
+    Classify(ClassifyStep),
+}
+
+/// What a route's validation knows about a model it names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Known {
+    /// Not in the project's catalogue.
+    Missing,
+    /// In the catalogue; it answers no decision questions.
+    Model,
+    /// In the catalogue and answers choice questions, so it can label requests.
+    Decides,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -531,6 +562,287 @@ pub struct BestBranch {
     pub step: Step,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(
+    feature = "openapi",
+    schema(
+        description = "Asks a decision model which label fits the request and takes that\n\
+    label's branch, or `else`; the request never fails because of it."
+    )
+)]
+#[cfg_attr(feature = "openapi", schema(as = RouteClassifyStep))]
+pub struct ClassifyStep {
+    #[doc = "A catalogue model that answers choice questions."]
+    pub model: CatalogueModelId,
+    #[doc = "Up to 500 characters; defaults to `Which of these describes the request best?`."]
+    #[serde(default = "default_question")]
+    pub question: String,
+    #[doc = "2 to 8 labels, each with its step."]
+    pub branches: Vec<ClassifyBranch>,
+    #[doc = "The step for requests no label takes."]
+    #[serde(rename = "else")]
+    #[cfg_attr(feature = "openapi", schema(no_recursion))]
+    pub otherwise: Box<Step>,
+    #[doc = "Defaults to `last_message`."]
+    #[serde(default)]
+    pub reads: Reads,
+    #[doc = "Whether the model also reads the system prompt."]
+    #[serde(default)]
+    pub system: bool,
+    #[doc = "Most text the model reads, 100 to 32,000 tokens of 4 bytes; defaults to 2,000."]
+    #[serde(default = "default_classify_tokens")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 100, maximum = 32_000))]
+    pub max_input_tokens: u32,
+    #[doc = "Wait for the label, 100 to 10,000 ms, then take `else`; defaults to 1,500."]
+    #[serde(default = "default_classify_timeout")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 100, maximum = 10_000))]
+    pub timeout_ms: u32,
+}
+
+fn default_question() -> String {
+    DEFAULT_QUESTION.to_owned()
+}
+
+fn default_classify_tokens() -> u32 {
+    DEFAULT_CLASSIFY_INPUT_TOKENS
+}
+
+fn default_classify_timeout() -> u32 {
+    DEFAULT_CLASSIFY_TIMEOUT_MS
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(deny_unknown_fields)]
+#[cfg_attr(
+    feature = "openapi",
+    schema(description = "A label of a `classify` step and its branch.")
+)]
+#[cfg_attr(feature = "openapi", schema(as = RouteClassifyBranch))]
+pub struct ClassifyBranch {
+    #[doc = "Up to 32 lowercase letters, digits, `-` and `_`; not `else`."]
+    #[cfg_attr(feature = "openapi", schema(example = "simple"))]
+    pub label: String,
+    #[doc = "What makes a request fit the label, up to 300 characters."]
+    pub description: String,
+    #[doc = "Least probability in percent, 1 to 99; a less sure label takes `else`."]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "openapi", schema(minimum = 1, maximum = 99))]
+    pub min_probability: Option<u8>,
+    #[doc = "The step for the requests the label fits."]
+    #[cfg_attr(feature = "openapi", schema(no_recursion))]
+    pub step: Step,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    feature = "openapi",
+    schema(description = "Which of the user's messages a `classify` step reads.")
+)]
+#[cfg_attr(feature = "openapi", schema(as = RouteClassifyReads))]
+pub enum Reads {
+    #[default]
+    LastMessage,
+    FirstMessage,
+    AllMessages,
+}
+
+impl Reads {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Reads::LastMessage => "last_message",
+            Reads::FirstMessage => "first_message",
+            Reads::AllMessages => "all_messages",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(
+    feature = "openapi",
+    schema(
+        description = "Why a request took a `classify` step's `else`; `unsure` is below the\n\
+    branch's least probability."
+    )
+)]
+#[cfg_attr(feature = "openapi", schema(as = RouteUnclassified))]
+pub enum Unclassified {
+    Unsure,
+    Refused,
+    Timeout,
+    Failed,
+    Limited,
+    Held,
+    Skipped,
+    NoText,
+    TokenCount,
+    Removed,
+}
+
+impl Unclassified {
+    pub const ALL: [Unclassified; 10] = [
+        Unclassified::Unsure,
+        Unclassified::Refused,
+        Unclassified::Timeout,
+        Unclassified::Failed,
+        Unclassified::Limited,
+        Unclassified::Held,
+        Unclassified::Skipped,
+        Unclassified::NoText,
+        Unclassified::TokenCount,
+        Unclassified::Removed,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Unclassified::Unsure => "unsure",
+            Unclassified::Refused => "refused",
+            Unclassified::Timeout => "timeout",
+            Unclassified::Failed => "failed",
+            Unclassified::Limited => "limited",
+            Unclassified::Held => "held",
+            Unclassified::Skipped => "skipped",
+            Unclassified::NoText => "no_text",
+            Unclassified::TokenCount => "token_count",
+            Unclassified::Removed => "removed",
+        }
+    }
+}
+
+/// What each `classify` step decided for a request, by the step's path as a trace names it: the
+/// branch it takes, or none for `else`. A step missing here takes `else`.
+pub type Labels = BTreeMap<String, Option<usize>>;
+
+/// A `classify` step a request reaches before its label is known.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Pending<'r> {
+    pub step: &'r ClassifyStep,
+    /// How many `classify` steps the request passed to get here.
+    pub depth: usize,
+}
+
+impl ClassifyStep {
+    /// The branch an answer takes: the chosen label's, unless the model gave it less than the
+    /// branch's least probability, or gave no probability for a branch that asks for one.
+    pub fn verdict(&self, option: usize, probability: Option<f64>) -> Result<usize, Unclassified> {
+        let branch = self.branches.get(option).ok_or(Unclassified::Failed)?;
+        let Some(min) = branch.min_probability else {
+            return Ok(option);
+        };
+        // In basis points, so that 0.8 meets 80 % although it isn't exactly 0.8 in binary.
+        let sure = probability.is_some_and(|p| (p * 10_000.0).round() >= f64::from(min) * 100.0);
+        if sure {
+            Ok(option)
+        } else {
+            Err(Unclassified::Unsure)
+        }
+    }
+
+    fn check_fields(
+        &self,
+        path: &str,
+        known: &dyn Fn(CatalogueModelId) -> Known,
+    ) -> Result<(), RouteError> {
+        match known(self.model) {
+            Known::Missing => {
+                return Err(refuse(
+                    path,
+                    "model",
+                    "This model is not in the project's catalogue.",
+                ));
+            }
+            Known::Model => {
+                return Err(refuse(
+                    path,
+                    "model",
+                    "This model answers no decision questions; choose a decision model.",
+                ));
+            }
+            Known::Decides => {}
+        }
+        if !plain_text(&self.question, MAX_QUESTION) {
+            return Err(refuse(
+                path,
+                "question",
+                "Ask a question of up to 500 characters.",
+            ));
+        }
+        if self.branches.len() < MIN_BRANCHES || self.branches.len() > MAX_BRANCHES {
+            return Err(refuse(
+                path,
+                "branches",
+                "A classify step has 2 to 8 labels.",
+            ));
+        }
+        let mut labels = BTreeSet::new();
+        for (i, b) in self.branches.iter().enumerate() {
+            let at = format!("{path}.branches.{i}");
+            if !valid_label(&b.label) {
+                return Err(refuse(
+                    &at,
+                    "label",
+                    "A label is up to 32 lowercase letters, digits, `-` and `_`, and not `else`.",
+                ));
+            }
+            if !labels.insert(b.label.as_str()) {
+                return Err(refuse(&at, "label", "Give each label once."));
+            }
+            if !plain_text(&b.description, MAX_DESCRIPTION) {
+                return Err(refuse(
+                    &at,
+                    "description",
+                    "Describe the label in up to 300 characters.",
+                ));
+            }
+            if b.min_probability.is_some_and(|p| p == 0 || p > 99) {
+                return Err(refuse(
+                    &at,
+                    "min_probability",
+                    "A least probability is 1 to 99 percent.",
+                ));
+            }
+        }
+        if !(MIN_CLASSIFY_INPUT_TOKENS..=MAX_CLASSIFY_INPUT_TOKENS).contains(&self.max_input_tokens)
+        {
+            return Err(refuse(
+                path,
+                "max_input_tokens",
+                "A classify step reads 100 to 32,000 tokens.",
+            ));
+        }
+        if !(MIN_CLASSIFY_TIMEOUT_MS..=MAX_CLASSIFY_TIMEOUT_MS).contains(&self.timeout_ms) {
+            return Err(refuse(
+                path,
+                "timeout_ms",
+                "A classify timeout is 100 to 10,000 milliseconds.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn label(&self, branch: Option<usize>) -> &str {
+        branch
+            .and_then(|b| self.branches.get(b))
+            .map_or(ELSE_LABEL, |b| b.label.as_str())
+    }
+
+    fn taken(&self, path: &str, facts: &Facts<'_>) -> (String, &Step, Option<usize>) {
+        match facts.labels.get(path).copied().flatten() {
+            Some(i) if i < self.branches.len() => match self.branches.get(i) {
+                Some(b) => (format!("{path}.branches.{i}.step"), &b.step, Some(i)),
+                None => (format!("{path}.else"), &self.otherwise, None),
+            },
+            _ => (format!("{path}.else"), &self.otherwise, None),
+        }
+    }
+}
+
 /// What is known about a model when a `best` step compares its branches.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Numbers {
@@ -599,6 +911,39 @@ fn refuse(path: &str, field: &str, message: &str) -> RouteError {
     }
 }
 
+pub fn valid_label(label: &str) -> bool {
+    label != ELSE_LABEL
+        && label.len() <= MAX_LABEL
+        && label
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        && label
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+fn plain_text(text: &str, max: usize) -> bool {
+    !text.trim().is_empty()
+        && text.chars().count() <= max
+        && !text.chars().any(|c| c.is_control() && c != '\n')
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Place {
+    depth: usize,
+    /// No model comes before the step, so a request reaches it before it tries any.
+    before_models: bool,
+    /// The `classify` steps above it.
+    classified: usize,
+}
+
+#[derive(Debug, Default)]
+struct Seen {
+    steps: usize,
+    classify: usize,
+}
+
 pub fn valid_header_name(name: &str) -> bool {
     !name.is_empty()
         && name.len() <= MAX_HEADER_NAME
@@ -623,28 +968,41 @@ impl Step {
         })
     }
 
-    pub fn validate(&self, known: &dyn Fn(CatalogueModelId) -> bool) -> Result<(), RouteError> {
-        let mut steps = 0;
-        self.check("route", 1, &mut steps, known)
+    pub fn validate(&self, known: &dyn Fn(CatalogueModelId) -> Known) -> Result<(), RouteError> {
+        let mut seen = Seen::default();
+        let first = Place {
+            depth: 1,
+            before_models: true,
+            classified: 0,
+        };
+        self.check("route", first, &mut seen, known)
     }
 
     fn check(
         &self,
         path: &str,
-        depth: usize,
-        steps: &mut usize,
-        known: &dyn Fn(CatalogueModelId) -> bool,
+        at: Place,
+        seen: &mut Seen,
+        known: &dyn Fn(CatalogueModelId) -> Known,
     ) -> Result<(), RouteError> {
-        *steps += 1;
-        if *steps > MAX_STEPS {
+        seen.steps += 1;
+        if seen.steps > MAX_STEPS {
             return Err(refuse(path, "", "A route has at most 32 steps."));
         }
-        if depth > MAX_DEPTH {
+        if at.depth > MAX_DEPTH {
             return Err(refuse(path, "", "A route is at most 12 steps deep."));
         }
+        let below = Place {
+            depth: at.depth + 1,
+            ..at
+        };
+        let after_a_model = Place {
+            before_models: false,
+            ..below
+        };
         match self {
             Step::Model(m) => {
-                if !known(m.model) {
+                if known(m.model) == Known::Missing {
                     return Err(refuse(
                         path,
                         "model",
@@ -675,7 +1033,7 @@ impl Step {
                             "Choose when this step falls back, or remove its fallback.",
                         ));
                     }
-                    f.check(&format!("{path}.fallback"), depth + 1, steps, known)?;
+                    f.check(&format!("{path}.fallback"), after_a_model, seen, known)?;
                 }
                 Ok(())
             }
@@ -686,10 +1044,9 @@ impl Step {
                 for (i, r) in c.rules.iter().enumerate() {
                     r.check(&format!("{path}.rules.{i}"))?;
                 }
-                c.then
-                    .check(&format!("{path}.then"), depth + 1, steps, known)?;
+                c.then.check(&format!("{path}.then"), below, seen, known)?;
                 c.otherwise
-                    .check(&format!("{path}.else"), depth + 1, steps, known)
+                    .check(&format!("{path}.else"), below, seen, known)
             }
             Step::Split(s) => {
                 match (s.by, s.header.as_deref()) {
@@ -727,12 +1084,8 @@ impl Step {
                     ));
                 }
                 for (i, b) in s.branches.iter().enumerate() {
-                    b.step.check(
-                        &format!("{path}.branches.{i}.step"),
-                        depth + 1,
-                        steps,
-                        known,
-                    )?;
+                    b.step
+                        .check(&format!("{path}.branches.{i}.step"), below, seen, known)?;
                 }
                 Ok(())
             }
@@ -754,23 +1107,56 @@ impl Step {
                 for (i, branch) in b.branches.iter().enumerate() {
                     branch.step.check(
                         &format!("{path}.branches.{i}.step"),
-                        depth + 1,
-                        steps,
+                        after_a_model,
+                        seen,
                         known,
                     )?;
                 }
                 if let Some(f) = &b.fallback {
-                    f.check(&format!("{path}.fallback"), depth + 1, steps, known)?;
+                    f.check(&format!("{path}.fallback"), after_a_model, seen, known)?;
                 }
                 Ok(())
+            }
+            Step::Classify(c) => {
+                if !at.before_models {
+                    return Err(refuse(
+                        path,
+                        "",
+                        "A classify step comes before every model, not in a fallback or `best` step.",
+                    ));
+                }
+                seen.classify += 1;
+                if seen.classify > MAX_CLASSIFY_STEPS {
+                    return Err(refuse(path, "", "A route has at most 4 classify steps."));
+                }
+                if at.classified >= MAX_CLASSIFY_ON_PATH {
+                    return Err(refuse(
+                        path,
+                        "",
+                        "A request passes at most 2 classify steps; nest them less deeply.",
+                    ));
+                }
+                c.check_fields(path, known)?;
+                let inside = Place {
+                    classified: at.classified + 1,
+                    ..below
+                };
+                for (i, b) in c.branches.iter().enumerate() {
+                    b.step
+                        .check(&format!("{path}.branches.{i}.step"), inside, seen, known)?;
+                }
+                c.otherwise
+                    .check(&format!("{path}.else"), inside, seen, known)
             }
         }
     }
 
+    /// Every model the route names: those its steps call and the decision models that label
+    /// requests.
     pub fn models(&self) -> BTreeSet<CatalogueModelId> {
         let mut out = BTreeSet::new();
         self.visit(&mut |m| {
-            out.insert(m.model);
+            out.insert(m);
         });
         out
     }
@@ -778,8 +1164,8 @@ impl Step {
     pub fn models_in_order(&self) -> Vec<CatalogueModelId> {
         let mut out = Vec::new();
         self.visit(&mut |m| {
-            if !out.contains(&m.model) {
-                out.push(m.model);
+            if !out.contains(&m) {
+                out.push(m);
             }
         });
         out
@@ -787,8 +1173,106 @@ impl Step {
 
     pub fn uses(&self, model: CatalogueModelId) -> bool {
         let mut found = false;
-        self.visit(&mut |m| found |= m.model == model);
+        self.visit(&mut |m| found |= m == model);
         found
+    }
+
+    /// The decision models of the route's `classify` steps.
+    pub fn classifiers(&self) -> BTreeSet<CatalogueModelId> {
+        let mut out = BTreeSet::new();
+        self.each_classify("route", &mut |_, c| {
+            out.insert(c.model);
+        });
+        out
+    }
+
+    /// Every `classify` step with its path, in the order a trace reaches them.
+    pub fn classify_steps(&self) -> Vec<(String, &ClassifyStep)> {
+        let mut out = Vec::new();
+        self.each_classify("route", &mut |path, c| out.push((path.to_owned(), c)));
+        out
+    }
+
+    fn each_classify<'r>(&'r self, path: &str, f: &mut dyn FnMut(&str, &'r ClassifyStep)) {
+        match self {
+            Step::Model(m) => {
+                if let Some(next) = &m.fallback {
+                    next.each_classify(&format!("{path}.fallback"), f);
+                }
+            }
+            Step::Condition(c) => {
+                c.then.each_classify(&format!("{path}.then"), f);
+                c.otherwise.each_classify(&format!("{path}.else"), f);
+            }
+            Step::Split(s) => {
+                for (i, b) in s.branches.iter().enumerate() {
+                    b.step
+                        .each_classify(&format!("{path}.branches.{i}.step"), f);
+                }
+            }
+            Step::Best(b) => {
+                for (i, branch) in b.branches.iter().enumerate() {
+                    branch
+                        .step
+                        .each_classify(&format!("{path}.branches.{i}.step"), f);
+                }
+                if let Some(next) = &b.fallback {
+                    next.each_classify(&format!("{path}.fallback"), f);
+                }
+            }
+            Step::Classify(c) => {
+                f(path, c);
+                for (i, b) in c.branches.iter().enumerate() {
+                    b.step
+                        .each_classify(&format!("{path}.branches.{i}.step"), f);
+                }
+                c.otherwise.each_classify(&format!("{path}.else"), f);
+            }
+        }
+    }
+
+    /// The `classify` steps a request reaches now: it follows conditions and splits as it will
+    /// and the labels it already has, and stops at each step whose label it doesn't know yet. So
+    /// a request is only ever labelled by decision models on its own way through the route.
+    pub fn pending<'r>(&'r self, facts: &Facts<'_>) -> Vec<(String, Pending<'r>)> {
+        let mut out = Vec::new();
+        self.collect_pending("route".to_owned(), 0, facts, &mut out);
+        out
+    }
+
+    fn collect_pending<'r>(
+        &'r self,
+        path: String,
+        depth: usize,
+        facts: &Facts<'_>,
+        out: &mut Vec<(String, Pending<'r>)>,
+    ) {
+        match self {
+            Step::Model(_) | Step::Best(_) => {}
+            Step::Condition(c) => {
+                let (next, step) = if c.holds(facts) {
+                    (format!("{path}.then"), &c.then)
+                } else {
+                    (format!("{path}.else"), &c.otherwise)
+                };
+                step.collect_pending(next, depth, facts, out);
+            }
+            Step::Split(s) => {
+                let i = s.pick(&path, facts);
+                if let Some(b) = s.branches.get(i) {
+                    b.step
+                        .collect_pending(format!("{path}.branches.{i}.step"), depth, facts, out);
+                }
+            }
+            Step::Classify(c) => {
+                if facts.labels.contains_key(&path) {
+                    let (next, step, _) = c.taken(&path, facts);
+                    step.collect_pending(next, depth + 1, facts, out);
+                } else {
+                    out.push((path, Pending { step: c, depth }));
+                }
+            }
+        }
     }
 
     /// The paths of every step that calls `model`, in every branch and fallback, as a trace
@@ -830,6 +1314,17 @@ impl Step {
                     next.collect_paths(&format!("{path}.fallback"), model, out);
                 }
             }
+            Step::Classify(c) => {
+                if c.model == model {
+                    out.push(path.to_owned());
+                }
+                for (i, b) in c.branches.iter().enumerate() {
+                    b.step
+                        .collect_paths(&format!("{path}.branches.{i}.step"), model, out);
+                }
+                c.otherwise
+                    .collect_paths(&format!("{path}.else"), model, out);
+            }
         }
     }
 
@@ -856,13 +1351,25 @@ impl Step {
                     .sum::<usize>()
                     + b.fallback.as_mut().map_or(0, |f| f.replace(from, to))
             }
+            Step::Classify(c) => {
+                let here = usize::from(c.model == from);
+                if here == 1 {
+                    c.model = to;
+                }
+                here + c
+                    .branches
+                    .iter_mut()
+                    .map(|b| b.step.replace(from, to))
+                    .sum::<usize>()
+                    + c.otherwise.replace(from, to)
+            }
         }
     }
 
-    fn visit(&self, f: &mut dyn FnMut(&ModelStep)) {
+    fn visit(&self, f: &mut dyn FnMut(CatalogueModelId)) {
         match self {
             Step::Model(m) => {
-                f(m);
+                f(m.model);
                 if let Some(next) = &m.fallback {
                     next.visit(f);
                 }
@@ -884,6 +1391,13 @@ impl Step {
                     next.visit(f);
                 }
             }
+            Step::Classify(c) => {
+                f(c.model);
+                for b in &c.branches {
+                    b.step.visit(f);
+                }
+                c.otherwise.visit(f);
+            }
         }
     }
 
@@ -898,6 +1412,8 @@ impl Step {
                 .max_by_key(|b| b.weight)
                 .and_then(|b| b.step.primary()),
             Step::Best(b) => b.branches.first().and_then(|branch| branch.step.primary()),
+            // `else` is where every request can end, labelled or not.
+            Step::Classify(c) => c.otherwise.primary(),
         }
     }
 
@@ -935,6 +1451,12 @@ impl Step {
                     next.collect_by(out);
                 }
             }
+            Step::Classify(c) => {
+                for b in &c.branches {
+                    b.step.collect_by(out);
+                }
+                c.otherwise.collect_by(out);
+            }
         }
     }
 
@@ -964,7 +1486,7 @@ impl Step {
                     passed: std::mem::take(&mut passed),
                 }),
                 Traced::Best { path, by, ranking } => passed.push(Ranked { path, by, ranking }),
-                Traced::Condition { .. } | Traced::Split { .. } => {}
+                Traced::Condition { .. } | Traced::Split { .. } | Traced::Classify { .. } => {}
             }
         }
         out
@@ -1015,6 +1537,14 @@ impl Step {
                 if let Some(next) = &b.fallback {
                     next.collect_rankings(&format!("{path}.fallback"), facts, out);
                 }
+            }
+            Step::Classify(c) => {
+                for (i, b) in c.branches.iter().enumerate() {
+                    b.step
+                        .collect_rankings(&format!("{path}.branches.{i}.step"), facts, out);
+                }
+                c.otherwise
+                    .collect_rankings(&format!("{path}.else"), facts, out);
             }
         }
     }
@@ -1119,6 +1649,11 @@ impl Step {
                     next.walk(fallback, facts, exits, out);
                 }
             }
+            Step::Classify(c) => {
+                let (next, step, branch) = c.taken(&path, facts);
+                out.push(Traced::Classify { path, branch });
+                step.walk(next, facts, exits, out);
+            }
         }
     }
 
@@ -1142,6 +1677,10 @@ impl Step {
                     .get(i)?
                     .step
                     .first(&format!("{path}.branches.{i}.step"), facts)
+            }
+            Step::Classify(c) => {
+                let (next, step, _) = c.taken(path, facts);
+                step.first(&next, facts)
             }
         }
     }
@@ -1459,6 +1998,11 @@ pub enum Traced<'r> {
         by: BestBy,
         ranking: Ranking,
     },
+    Classify {
+        path: String,
+        /// The label's branch; none for `else`.
+        branch: Option<usize>,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1497,6 +2041,7 @@ pub struct Facts<'a> {
     pub uses: &'a BTreeSet<Feature>,
     pub input_tokens: u64,
     pub scores: &'a Scores,
+    pub labels: &'a Labels,
     pub key: Option<ApiKeyId>,
     pub member: Option<UserId>,
     pub service_account: Option<ServiceAccountId>,

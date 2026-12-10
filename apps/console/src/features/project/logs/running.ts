@@ -70,6 +70,7 @@ export function view(r: RunningView): LogView {
     overhead_us: null,
     key_id: r.key_id ?? null,
     source: r.source,
+    route_labels: [],
     source_id: null,
     principal_kind: r.principal_kind,
     principal_id: r.principal_id,
