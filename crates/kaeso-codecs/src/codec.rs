@@ -266,6 +266,12 @@ pub struct EgressCtx {
     pub(crate) tool_names: IndexMap<String, String>,
     pub adaptive_thinking: Option<bool>,
     pub thinking_binding: Option<bool>,
+    /// Claude refused this conversation's signed thinking because something before it changed
+    /// since Claude wrote it, as when an app shortens an earlier tool result: an Anthropic
+    /// Messages app's own request then asks Claude to drop such blocks, as it does when the
+    /// request calls a tool it no longer declares. It takes effect only with
+    /// [`EgressCtx::thinking_binding`].
+    pub thinking_unbound: bool,
     pub reasoning: Option<bool>,
     pub tool_namespaces: Option<bool>,
     pub chat_profile: ChatProfile,
@@ -352,6 +358,7 @@ impl EgressCtx {
             tool_names: IndexMap::new(),
             adaptive_thinking: None,
             thinking_binding: None,
+            thinking_unbound: false,
             reasoning: None,
             tool_namespaces: None,
             chat_profile: ChatProfile::OPENAI,
@@ -388,6 +395,12 @@ impl EgressCtx {
     #[must_use]
     pub fn with_thinking_binding(mut self, checks: bool) -> Self {
         self.thinking_binding = Some(checks);
+        self
+    }
+
+    #[must_use]
+    pub fn with_thinking_unbound(mut self) -> Self {
+        self.thinking_unbound = true;
         self
     }
 
