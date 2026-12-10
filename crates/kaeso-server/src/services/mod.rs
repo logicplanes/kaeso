@@ -52,6 +52,7 @@ pub mod saml_metadata;
 pub mod sso;
 pub mod sso_groups;
 pub mod stored_responses;
+pub mod unbound_thinking;
 pub mod updater;
 pub mod updates;
 pub mod usage;

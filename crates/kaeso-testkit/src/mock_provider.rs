@@ -385,27 +385,48 @@ fn bound_elsewhere(body: &[u8], text: &str, headers: &HeaderMap) -> bool {
     let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
         return false;
     };
-    let signed = v["messages"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|m| m["content"].as_array())
-        .flatten()
-        .any(|b| b["type"] == "thinking" && b["signature"].as_str().is_some_and(|s| !s.is_empty()));
     let tools: Vec<&str> = v["tools"]
         .as_array()
         .into_iter()
         .flatten()
         .filter_map(|t| t["name"].as_str())
         .collect();
-    let drops = v["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
+    replays_signed_thinking(&v)
+        && tools != bound.split(',').collect::<Vec<_>>()
+        && !drops_unbound_thinking(&v, headers)
+}
+
+// `[mock:bound-content]` stands for the same check after an app shortened an earlier tool result
+// to its start and end around `[…trimmed…]`: a request that replays signed `thinking` with such a
+// result is refused unless it asks for the blocks to be dropped.
+fn shortened_before_thinking(body: &[u8], text: &str, headers: &HeaderMap) -> bool {
+    if marker(text, "bound-content").is_none() || !text.contains("[…trimmed…]") {
+        return false;
+    }
+    let Ok(v) = serde_json::from_slice::<serde_json::Value>(body) else {
+        return false;
+    };
+    replays_signed_thinking(&v) && !drops_unbound_thinking(&v, headers)
+}
+
+fn replays_signed_thinking(v: &serde_json::Value) -> bool {
+    v["messages"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m["content"].as_array())
+        .flatten()
+        .any(|b| b["type"] == "thinking" && b["signature"].as_str().is_some_and(|s| !s.is_empty()))
+}
+
+fn drops_unbound_thinking(v: &serde_json::Value, headers: &HeaderMap) -> bool {
+    v["thinking"]["block_binding"]["prefix_mismatch_behavior"] == "drop_block"
         && headers
             .get_all("anthropic-beta")
             .iter()
             .filter_map(|h| h.to_str().ok())
             .flat_map(|h| h.split(','))
-            .any(|b| b.trim() == "thinking-binding-controls-2026-08-01");
-    signed && tools != bound.split(',').collect::<Vec<_>>() && !drops
+            .any(|b| b.trim() == "thinking-binding-controls-2026-08-01")
 }
 
 fn claude_signatures(fixtures: &Path) -> std::collections::HashSet<String> {
@@ -800,6 +821,9 @@ async fn answer(ctx: Ctx, method: Method, uri: Uri, headers: HeaderMap, body: By
     }
     if anthropics_own && bound_elsewhere(&body, &text, &headers) {
         return error_response(&dir, "invalid-request-thinking-bound-tools");
+    }
+    if anthropics_own && shortened_before_thinking(&body, &text, &headers) {
+        return error_response(&dir, "invalid-request-thinking-bound-content");
     }
     if method == Method::POST
         && let Some(resp) = dashscope(&ctx.fixtures, &path, &text, &headers)

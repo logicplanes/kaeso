@@ -25,8 +25,10 @@
   }
 }
 
-/* The docked sidebar leaves its top band to the window buttons; the console's own collapse button gives way to the window's. */
-:root[data-shell] .sidebar-motion [data-sidebar-root] {
+/* The sidebar leaves its top band to the window buttons, docked or opened over the page in a narrow window; the console's own
+   collapse button gives way to the window's. */
+:root[data-shell] .sidebar-motion [data-sidebar-root],
+:root[data-shell] [data-nav-sheet] [data-sidebar-root] {
   padding-top: calc(var(--k-shell-titlebar, 52px) - 8px);
 }
 :root[data-shell] [data-sidebar-collapse] {
@@ -93,6 +95,19 @@
 }
 :root[data-shell] [data-phone-bar] button[aria-haspopup="dialog"] {
   display: none !important;
+}
+
+/* A sheet in a narrow window reaches the window buttons, so it opens under the bar; in a wide one it stays clear of them on the right. */
+@media (width < 64rem) {
+  :root[data-shell] .sheet-motion[data-side="right"],
+  :root[data-shell] .sheet-motion[data-side="left"]:not([data-nav-sheet]) {
+    top: var(--k-shell-titlebar, 52px) !important;
+  }
+}
+
+/* A centered dialog as tall as a short window would rise into the title band under the window buttons. */
+:root[data-shell] .dialog-limits:not(.dialog-limits-top) {
+  max-height: calc(100dvh - 2 * var(--k-shell-titlebar, 52px));
 }
 
 /* Sign-in pages: the window already says Kaeso and names the instance in its title bar. */

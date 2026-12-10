@@ -29,6 +29,7 @@ pub(crate) use blocks::{
 pub(crate) use profile::apply as apply_profile;
 pub use profile::{FixedValue, MINIMAX_VIDEO_MEDIA_TYPES, MessagesProfile};
 pub(crate) use request::decode_tool;
+pub use request::{refuses_unbound_thinking, unbound_thinking_id};
 
 pub const ANTHROPIC_VERSION: &str = "2023-06-01";
 
