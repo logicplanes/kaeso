@@ -6,7 +6,7 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ### Security
 
-- The OpenAI Chat Completions stream decoder holds a tool call that has no `id` yet for at most 1,024 events or 1 MiB, then passes it on with a generated id, so a provider's reply can no longer make the gateway hold several GiB of memory for one stream. ([GHSA-7pp9-858x-v2fq](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7pp9-858x-v2fq))
+- The OpenAI Chat Completions stream decoder holds a tool call that has no `id` yet for at most 1,024 events or 1 MiB, then passes it on with a generated id, so a provider's reply can no longer make the gateway hold several GiB of memory for one stream. Reported and fixed by @Ivole32. ([GHSA-7pp9-858x-v2fq](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7pp9-858x-v2fq))
 
 ## [0.8.0] - 2026-12-08
 
