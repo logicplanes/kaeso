@@ -18,7 +18,8 @@ export const BUDGETS = [
   // 0.15 kB are the route of the Kaeso apps' Desktop page, its name in German and Chinese, and the bridge's check for updates.
   // 0.4 kB in German and 0.45 kB in Chinese are the gateway's 17 messages about classify steps, route labels and their filter.
   // 0.05 kB (0.25 kB in German and Chinese) are the gateway's messages about identity provider tokens and their entries.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.4, languages: { de: 203.1, "zh-CN": 202.1 } },
+  // 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an eval's key.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.4, languages: { de: 203.2, "zh-CN": 202.2 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -37,14 +38,15 @@ export const BUDGETS = [
   // 0.05 kB (0.1 kB in Chinese) are buttons that say to screen readers they open a new tab, as links do.
   // 0.45 kB in German and 0.5 kB in Chinese are the gateway's messages about classify steps and route labels, as on sign-in.
   // 0.05 kB (0.3 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in,
-  // and the audit log's name for their entries.
+  // and the audit log's name for their entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool
+  // and inference access and an eval's key, as on sign-in.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 220.9,
-    languages: { de: 279.3, "zh-CN": 278.35 },
+    languages: { de: 279.4, "zh-CN": 278.45 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -59,8 +61,9 @@ export const BUDGETS = [
   // Chinese are buttons that say to screen readers they open a new tab, as links do. 0.05 kB (0.45 kB in German, 0.5 kB in
   // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.3 kB in German and
   // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
-  // entries.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 280.85, "zh-CN": 279.9 } },
+  // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
+  // eval's key, as on sign-in.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 280.95, "zh-CN": 280 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
