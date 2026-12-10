@@ -20,6 +20,7 @@ const tree = (version, extra = {}) => ({
   "crates/kaeso-core/README.md": "# kaeso-core\n\nThe gateway's domain.\n",
   "Cargo.lock": `version = 4\n\n[[package]]\nname = "kaeso-kpp"\nversion = "${version}"\ndependencies = [\n "serde",\n]\n\n[[package]]\nname = "serde"\nversion = "1.4.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n`,
   "fuzz/Cargo.lock": `version = 4\n\n[[package]]\nname = "kaeso-kpp"\nversion = "${version}"\n\n[[package]]\nname = "kpp-fuzz"\nversion = "0.0.0"\n`,
+  "apps/desktop-windows-linux/src-tauri/Cargo.lock": `version = 4\n\n[[package]]\nname = "kaeso-desktop"\nversion = "0.0.0"\n\n[[package]]\nname = "kaeso-kpp"\nversion = "${version}"\n\n[[package]]\nname = "serde"\nversion = "1.4.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n`,
   "openapi.json": `{\n  "openapi": "3.1.0",\n  "info": {\n    "title": "Kaeso Platform API",\n    "version": "${version}"\n  }\n}\n`,
   "deploy/compose.yaml": `services:\n  gateway:\n    image: ghcr.io/logicplanes/kaeso-gateway:${version}\n  console:\n    image: ghcr.io/logicplanes/kaeso-console:${version}\n  valkey:\n    image: valkey/valkey:1.4.0-alpine\n`,
   "CHANGELOG.md": `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-10-16\n`,
@@ -47,6 +48,7 @@ test("the release owns every manifest, lockfile, image tag and crate dependency,
   assert.deepEqual(owned(fake(tree("1.4.0"))), [
     "Cargo.lock",
     "Cargo.toml",
+    "apps/desktop-windows-linux/src-tauri/Cargo.lock",
     "crates/kaeso-kpp/README.md",
     "deploy/compose.yaml",
     "fuzz/Cargo.lock",
@@ -120,7 +122,12 @@ test("a repository whose files agree on its version passes", () => {
 
 test("a full release, the cargo steps included, leaves a repository that passes", () => {
   const before = tree("1.4.0");
-  const cargo = Object.fromEntries(["Cargo.toml", "Cargo.lock", "fuzz/Cargo.lock", "openapi.json"].map((file) => [file, tree("1.5.0")[file]]));
+  const cargo = Object.fromEntries(
+    ["Cargo.toml", "Cargo.lock", "fuzz/Cargo.lock", "apps/desktop-windows-linux/src-tauri/Cargo.lock", "openapi.json"].map((file) => [
+      file,
+      tree("1.5.0")[file],
+    ]),
+  );
   const released = {
     ...before,
     ...Object.fromEntries(apply(fake(before), "1.5.0")),
@@ -128,6 +135,15 @@ test("a full release, the cargo steps included, leaves a repository that passes"
     "CHANGELOG.md": `${before["CHANGELOG.md"]}\n## [1.5.0] - 2026-11-02\n`,
   };
   assert.deepEqual(check(fake(released)), []);
+});
+
+test("the app for Windows and Linux locks the release's version of the Kaeso crates it builds on", () => {
+  const lock = "apps/desktop-windows-linux/src-tauri/Cargo.lock";
+  const stale = tree("1.4.0")[lock].replace('name = "kaeso-kpp"\nversion = "1.4.0"', 'name = "kaeso-kpp"\nversion = "1.3.0"');
+  assert.deepEqual(
+    check(fake(tree("1.4.0", { [lock]: stale }))).map(({ file, line, message }) => `${file}:${line}: ${message.split(",")[0]}`),
+    [`${lock}:9: says 1.3.0 for its workspace crate version`],
+  );
 });
 
 test("a manifest that disagrees names the file, the line and how versions change", () => {
