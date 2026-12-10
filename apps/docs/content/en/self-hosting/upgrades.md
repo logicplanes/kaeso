@@ -276,7 +276,7 @@ Instance admins choose again how new releases install, under **Instance** › **
 - **Automatically** stays the default, so nothing changes for an install that updates in its window.
 - **Manually** comes back: nothing installs until an instance admin presses **Update now**, which shows the release, its notes and a confirmation. **Check now** looks for releases at once.
 - **Installs that took updates by hand before** were moved to automatic updates when Kaeso stopped offering the choice, and they stay automatic. To have such an install wait for you again, choose **Manually** after the upgrade.
-- **The settings.** `KAESO_UPDATES_MODE` and `updates.mode` take `automatic` or `manual` again, without a warning, and set how a new install takes updates; `automatic` is the default.
+- **The settings.** `KAESO_UPDATES_MODE` and `updates.mode` take `automatic` or `manual` again, without a warning, and set how a new install takes updates; `automatic` is the default. Releases 0.7.8 to 0.8.0 skipped any value; now any other value stops the gateway at startup, and through the updater the update ends **Not installed**, so check the value before you upgrade.
 - **The Platform API.** `PATCH /platform/v1/instance/updates/settings` takes `mode: manual` again, and `GET /platform/v1/instance/updates` reports the mode. `next_auto_update_at` is `null` while updates are manual.
 - **Rights.** Choosing automatic updates, and changing the release channel, the update window or the time zone while they are on, needs `instance.updates.apply` and a recent sign-in. Choosing manual updates, and changing the settings while they are on, needs only `instance.updates.manage`.
 

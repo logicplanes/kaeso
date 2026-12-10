@@ -81,7 +81,7 @@ Mit dem [Updater](../self-hosting/upgrades.md#der-updater), den das Installation
 - **Update-Fenster** legt fest, wann sich Releases automatisch installieren: **Täglich** oder **Wöchentlich** an einem Tag, zu einer Stunde in der Zeitzone der Installation. Zu Beginn täglich um 03:00. Eine Änderung verlangt bei automatischen Updates eine kürzliche Anmeldung.
 - **Jetzt aktualisieren** installiert das neueste Release, nachdem Sie bestätigt haben, in beiden Modi. Der Dialog zeigt das Release und seine Notizen, bittet Sie um eine erneute Anmeldung, wenn Ihre letzte nicht kürzlich war, und begleitet jeden Schritt, bis Kaeso wieder läuft.
 - Bei Updates von Hand wartet jedes Release auf Sie, in beiden Modi außerdem eine neue Hauptversion oder ein Release mit Schritten von Hand. Eine Markierung **Neu** neben **Updates** in der Seitenleiste der Einstellungen zeigt das an. Für ein Release, das der Updater nicht installieren kann, zeigt die Seite die Befehle und die Upgrade-Anleitung: die des Installers oder, bei einer Installation aus dem [Helm-Chart](../self-hosting/platforms/kubernetes.md), `helm upgrade`. Ohne Updater wartet so jedes Release.
-- Endet ein Update nicht wie geplant, sagt die Seite, wie es ausging und was zu tun ist. Das Update-Fenster überspringt dieses Release und installiert das nächste.
+- Endet ein Update nicht wie geplant, sagt die Seite, wie es ausging und was zu tun ist. Solange Updates automatisch installiert werden, überspringt das Update-Fenster dieses Release und installiert das nächste; bei Updates von Hand versucht es **Jetzt aktualisieren** erneut.
 
 Der Verlauf listet jedes Update mit der Person, die es gestartet hat, oder **Automatisch**, und seinem Ausgang.
 

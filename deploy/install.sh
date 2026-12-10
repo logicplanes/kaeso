@@ -617,7 +617,7 @@ is_install() {
   [ -f "$1/compose.yaml" ] && [ -f "$1/.env" ] && grep -q '^KAESO_DOMAIN=' "$1/.env" 2>/dev/null
 }
 
-# The updater is what installs new releases by themselves. Its proxy speaks Docker API 1.44, which Docker Engine 25 brought.
+# The updater is what installs new releases, in the update window or with Update now. Its proxy speaks Docker API 1.44, which Docker Engine 25 brought.
 turn_on_updater() {
   [ "$updater" = yes ] || return 0
   grep -q '^KAESO_UPDATER_TOKEN' .env && return 0
@@ -627,7 +627,7 @@ turn_on_updater() {
     note "The updater needs Docker Engine 25 or newer, and this is ${engine:-an older one}, so Kaeso updates by hand here: https://docs.kaeso.app/self-hosting/upgrades#update-by-hand"
     return 0
   fi
-  [ -n "$fresh" ] || say "Turning on the updater, so new releases install by themselves"
+  [ -n "$fresh" ] || say "Turning on the updater, so Kaeso can install new releases"
   {
     echo "KAESO_UPDATER_TOKEN=$(secret)$(secret)"
     echo "KAESO_DIR=$here"

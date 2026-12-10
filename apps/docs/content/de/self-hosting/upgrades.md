@@ -112,7 +112,7 @@ Unter **Instanz** › **Updates** wählt **Wie Updates installiert werden** eine
 
 **Jetzt aktualisieren** funktioniert in beiden Modi. Es zeigt das Release mit seinen Notizen und bittet um Bestätigung; liegt Ihre letzte Anmeldung länger zurück, bittet Kaeso Sie zuerst, sich erneut anzumelden. Danach begleitet es jeden Schritt, [bis Kaeso wieder läuft](#so-läuft-ein-update-ab).
 
-**Automatisch** zu wählen und bei **Automatisch** die **Releases**, das Update-Fenster oder die Zeitzone der Installation zu ändern, verlangt `instance.updates.apply` und eine Anmeldung innerhalb der letzten 15 Minuten. **Von Hand** zu wählen und die Einstellungen dabei zu ändern, verlangt nur `instance.updates.manage` ([Rechte](../concepts/rights.md)). Auf einer neuen Installation beginnt der Modus mit `KAESO_UPDATES_MODE`.
+**Automatisch** zu wählen und bei **Automatisch** die **Releases**, das Update-Fenster oder die Zeitzone der Installation zu ändern, verlangt `instance.updates.apply` und eine Anmeldung innerhalb der letzten 15 Minuten. **Von Hand** zu wählen und die Einstellungen zu ändern, solange Updates von Hand installiert werden, verlangt nur `instance.updates.manage` ([Rechte](../concepts/rights.md)). Auf einer neuen Installation beginnt der Modus mit `KAESO_UPDATES_MODE`.
 
 ### Das Update-Fenster
 
@@ -276,9 +276,9 @@ Instanz-Admins wählen wieder, wie sich neue Releases installieren, unter **Inst
 - **Automatisch** bleibt die Voreinstellung; für eine Installation, die sich in ihrem Fenster aktualisiert, ändert sich nichts.
 - **Von Hand** kommt zurück: Nichts wird installiert, bis ein Instanz-Admin auf **Jetzt aktualisieren** klickt, das das Release, seine Notizen und eine Bestätigung zeigt. **Jetzt prüfen** sucht sofort nach Releases.
 - **Installationen, die Updates früher von Hand installierten,** wurden auf automatische Updates umgestellt, als Kaeso die Wahl nicht mehr anbot, und bleiben automatisch. Soll eine solche Installation wieder auf Sie warten, wählen Sie nach dem Upgrade **Von Hand**.
-- **Die Einstellungen.** `KAESO_UPDATES_MODE` und `updates.mode` nehmen wieder `automatic` oder `manual`, ohne Warnung, und legen fest, wie eine neue Installation Updates erhält; Standard ist `automatic`.
+- **Die Einstellungen.** `KAESO_UPDATES_MODE` und `updates.mode` nehmen wieder `automatic` oder `manual`, ohne Warnung, und legen fest, wie eine neue Installation Updates erhält; Standard ist `automatic`. Die Releases 0.7.8 bis 0.8.0 übergingen jeden Wert; jetzt hält jeder andere Wert das Gateway beim Start an, und über den Updater endet das Update mit **Nicht eingespielt**, also prüfen Sie den Wert vor dem Upgrade.
 - **Die Platform API.** `PATCH /platform/v1/instance/updates/settings` nimmt wieder `mode: manual`, und `GET /platform/v1/instance/updates` nennt den Modus. `next_auto_update_at` ist `null`, solange Updates von Hand installiert werden.
-- **Rechte.** Automatische Updates zu wählen und dabei den Release-Kanal, das Update-Fenster oder die Zeitzone zu ändern, verlangt `instance.updates.apply` und eine kürzliche Anmeldung. Updates von Hand zu wählen und die Einstellungen dabei zu ändern, verlangt nur `instance.updates.manage`.
+- **Rechte.** Automatische Updates zu wählen und den Release-Kanal, das Update-Fenster oder die Zeitzone zu ändern, solange Updates automatisch installiert werden, verlangt `instance.updates.apply` und eine kürzliche Anmeldung. Updates von Hand zu wählen und die Einstellungen zu ändern, solange Updates von Hand installiert werden, verlangt nur `instance.updates.manage`.
 
 ## Der Befehl des Gateways heißt `kaeso-instance`
 

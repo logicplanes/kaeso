@@ -53,7 +53,7 @@ docker compose -f deploy/compose.dev.yaml up -d --wait
 
 ## Choose an update scenario
 
-The stack's gateway looks for releases every 5 minutes and installs them in its update window, like any install. So that it has nothing to install on its own, the mock releases answer as if no newer release were out and the updater worked. To see another state on the **Updates** page, post a scenario:
+The stack's gateway looks for releases every 5 minutes and installs them in its update window, like any install on automatic updates. So that it has nothing to install on its own, the mock releases answer as if no newer release were out and the updater worked. To see another state on the **Updates** page, post a scenario:
 
 ```bash
 curl -X POST http://127.0.0.1:18092/__scenario \

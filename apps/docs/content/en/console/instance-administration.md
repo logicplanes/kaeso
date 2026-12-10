@@ -81,7 +81,7 @@ With the [updater](../self-hosting/upgrades.md#the-updater), which the installer
 - **Update window** sets when releases install automatically: **Daily**, or **Weekly** on a day, at an hour in the install's time zone. It starts as daily at 03:00. Changing it while updates install automatically needs a recent sign-in.
 - **Update now** installs the newest release after you confirm, in either mode. The dialog shows the release and its notes, asks you to sign in again when your last sign-in isn't recent, and follows each step until Kaeso is back.
 - Every release waits for you while updates are manual, and a new major version, or a release with steps by hand, in either mode. A **New** mark beside **Updates** in the settings sidebar says so. For a release the updater can't install, the page shows the commands and the upgrade guide: the installer's, or on an install from the [Helm chart](../self-hosting/platforms/kubernetes.md), `helm upgrade`. Without the updater, every release waits this way.
-- When an update doesn't finish, the page says how it ended and what to do. The update window skips that release and installs the next one.
+- When an update doesn't finish, the page says how it ended and what to do. While updates install automatically, the update window skips that release and installs the next one; with manual updates, **Update now** tries again.
 
 The history lists every update, with who started it, or **Automatically**, and how it ended.
 

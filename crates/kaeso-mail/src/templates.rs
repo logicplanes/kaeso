@@ -2398,6 +2398,18 @@ mod tests {
                 "Automatisch, 9. Nov. 2026, 03:00 Europe/Berlin",
             ),
             (
+                Locale::De,
+                Install::FromConsole,
+                "Installieren Sie es über die Update-Seite, wann es Ihnen passt.",
+                "Über die Update-Seite",
+            ),
+            (
+                Locale::ZhCn,
+                Install::FromConsole,
+                "您可以随时在更新页面安装。",
+                "在更新页面安装",
+            ),
+            (
                 Locale::ZhCn,
                 Install::ByHand,
                 "此版本需要手动操作；升级指南列出了具体步骤。",
