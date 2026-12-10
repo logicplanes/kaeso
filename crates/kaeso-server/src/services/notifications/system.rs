@@ -346,7 +346,8 @@ pub async fn scope_of(
 ) -> ApiResult<(Option<String>, Option<Uuid>)> {
     Ok(match subject {
         Subject::Org(_) | Subject::Project(_) => (None, None),
-        Subject::Key(key) => match keys::get(&state.pg, project, key).await? {
+        // An identity provider token entry is named as a key is.
+        Subject::Key(key) => match keys::get_subject(&state.pg, project, key, true).await? {
             Some(k) => (Some(k.name), k.user_id),
             None => (Some(ApiKeyId::from_uuid(key).to_string()), None),
         },

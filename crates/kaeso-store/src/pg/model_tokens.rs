@@ -108,6 +108,8 @@ pub async fn update(
     Ok(())
 }
 
+/// The enabled entry of the project that trusts this issuer and one of these audiences, while the
+/// organization's OIDC connection still has that issuer.
 pub async fn candidate(
     db: impl PgExecutor<'_>,
     project: Uuid,
@@ -119,8 +121,7 @@ pub async fn candidate(
          JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          WHERE k.project_id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) \
          AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL \
-         AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer \
-         AND NOT c.client_id = ANY($3) LIMIT 2",
+         AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 2",
         project,
         issuer,
         audiences
@@ -133,6 +134,9 @@ pub async fn candidate(
     })
 }
 
+/// The caller behind a verified token: the account linked to `(issuer, subject)` through SSO, with
+/// its organization grant and, when it has one, its project grant. Rights decide the rest, as they
+/// do for the member's own keys, so an org role that reaches every project counts too.
 pub async fn member(
     db: impl PgExecutor<'_>,
     id: Uuid,
@@ -148,17 +152,17 @@ pub async fn member(
          om.preset AS \"org_preset?\", om.rights_added AS org_rights_added, om.rights_removed AS org_rights_removed, \
          om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", \
          pm.preset AS \"project_preset?\", pm.role_id AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", \
-         pm.rights_added AS project_rights_added, pm.rights_removed AS project_rights_removed, \
+         COALESCE(pm.rights_added, '{}') AS \"project_rights_added!\", COALESCE(pm.rights_removed, '{}') AS \"project_rights_removed!\", \
          o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks \
          FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          JOIN org_oidc c ON c.org_id = k.org_id \
          JOIN sso_identities i ON i.org_id = k.org_id AND i.issuer = c.issuer AND i.subject = $3 \
          JOIN users u ON u.id = i.user_id \
          JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = u.id \
-         JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = u.id \
+         LEFT JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = u.id \
          LEFT JOIN org_roles orr ON orr.id = om.role_id LEFT JOIN org_roles prr ON prr.id = pm.role_id \
          WHERE k.id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($4) AND c.protocol = 'oidc' \
-         AND c.issuer = k.oidc_issuer AND NOT c.client_id = ANY($4) AND u.state = 'active' \
+         AND c.issuer = k.oidc_issuer AND u.state = 'active' \
          AND o.state = 'active' AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL",
         id,
         issuer,

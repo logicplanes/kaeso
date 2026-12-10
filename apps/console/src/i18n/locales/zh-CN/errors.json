@@ -1204,6 +1204,6 @@
   "errors.modelTokenInvalid": "身份提供商令牌或项目无效。",
   "errors.modelTokenMember": "请通过 SSO 登录 Kaeso，并向项目管理员申请模型访问权限。",
   "errors.modelTokenUnavailable": "Kaeso 暂时无法检查身份提供商令牌。请稍后重试。",
-  "errors.modelTokenStateless": "使用身份提供商令牌时，请将 `store` 设为 false 并发送完整输入。",
-  "errors.modelTokenSsoAudience": "请使用与 SSO 客户端 ID 不同的 API 受众。"
+  "errors.modelTokenStateless": "使用身份提供商令牌的请求不会在提供商处保存响应；请省略 `store` 或将其设为 false，并在 `input` 中发送完整对话。",
+  "errors.modelTokenNeedsOidc": "请先连接组织的 OIDC 身份提供商；令牌条目使用它的颁发者。"
 }

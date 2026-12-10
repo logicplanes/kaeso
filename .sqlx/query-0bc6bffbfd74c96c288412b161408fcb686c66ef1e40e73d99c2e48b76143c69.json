@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.project_id, p.archived_at AS project_archived_at, u.id AS \"user_id?\", u.state AS \"user_state?\", k.service_account_id, NULL::timestamptz AS service_account_archived_at, k.inference, k.platform, k.tools, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, om.preset AS \"org_preset?\", om.rights_added AS org_rights_added, om.rights_removed AS org_rights_removed, om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", pm.preset AS \"project_preset?\", pm.role_id AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", pm.rights_added AS project_rights_added, pm.rights_removed AS project_rights_removed, o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id JOIN org_oidc c ON c.org_id = k.org_id JOIN sso_identities i ON i.org_id = k.org_id AND i.issuer = c.issuer AND i.subject = $3 JOIN users u ON u.id = i.user_id JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = u.id JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = u.id LEFT JOIN org_roles orr ON orr.id = om.role_id LEFT JOIN org_roles prr ON prr.id = pm.role_id WHERE k.id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($4) AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer AND NOT c.client_id = ANY($4) AND u.state = 'active' AND o.state = 'active' AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL",
+  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.project_id, p.archived_at AS project_archived_at, u.id AS \"user_id?\", u.state AS \"user_state?\", k.service_account_id, NULL::timestamptz AS service_account_archived_at, k.inference, k.platform, k.tools, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, om.preset AS \"org_preset?\", om.rights_added AS org_rights_added, om.rights_removed AS org_rights_removed, om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", pm.preset AS \"project_preset?\", pm.role_id AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", COALESCE(pm.rights_added, '{}') AS \"project_rights_added!\", COALESCE(pm.rights_removed, '{}') AS \"project_rights_removed!\", o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id JOIN org_oidc c ON c.org_id = k.org_id JOIN sso_identities i ON i.org_id = k.org_id AND i.issuer = c.issuer AND i.subject = $3 JOIN users u ON u.id = i.user_id JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = u.id LEFT JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = u.id LEFT JOIN org_roles orr ON orr.id = om.role_id LEFT JOIN org_roles prr ON prr.id = pm.role_id WHERE k.id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($4) AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer AND u.state = 'active' AND o.state = 'active' AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL",
   "describe": {
     "columns": [
       {
@@ -286,25 +286,15 @@
       },
       {
         "ordinal": 26,
-        "name": "project_rights_added",
+        "name": "project_rights_added!",
         "type_info": "TextArray",
-        "origin": {
-          "Table": {
-            "table": "project_memberships",
-            "name": "rights_added"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 27,
-        "name": "project_rights_removed",
+        "name": "project_rights_removed!",
         "type_info": "TextArray",
-        "origin": {
-          "Table": {
-            "table": "project_memberships",
-            "name": "rights_removed"
-          }
-        }
+        "origin": "Expression"
       },
       {
         "ordinal": 28,
@@ -372,15 +362,15 @@
       true,
       true,
       true,
-      false,
       true,
       true,
-      false,
-      false,
+      true,
+      null,
+      null,
       false,
       false,
       false
     ]
   },
-  "hash": "a2506e6539f91386524be58f78b28f92c345ae187ced079e099039bc880de42f"
+  "hash": "0bc6bffbfd74c96c288412b161408fcb686c66ef1e40e73d99c2e48b76143c69"
 }

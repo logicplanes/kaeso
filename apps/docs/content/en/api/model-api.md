@@ -243,7 +243,7 @@ When a request sends several, `x-api-key` wins, then `x-goog-api-key`, then `xi-
 
 Kaeso refuses keys with platform access only, and organization platform keys (`sk-kso-org-…`), with 403: they never call models. [API keys](../console/api-keys.md) explains how to create and limit keys.
 
-Projects can also accept signed access tokens from their organization's OIDC provider. Send the token in `Authorization: Bearer <token>` and the project ID in `x-kaeso-project`. The token works on model lists, Chat Completions, embeddings and Responses with `store: false`. Follow the [Open WebUI setup](../get-started/coding-tools.md#open-webui) to configure the audience and per-member access.
+A project can also take access tokens from its organization's OIDC provider, so each person's requests count as theirs. Send the token in `Authorization: Bearer <token>` and the project ID in `x-kaeso-project`. Tokens call model lists, Chat Completions, embeddings, images and the Responses API, which keeps nothing at the provider for them: leave `store` out or set it to false. [Count each person's chats as theirs](../get-started/coding-tools.md#count-each-persons-chats-as-theirs) sets this up for Open WebUI.
 
 ## Model names
 

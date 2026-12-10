@@ -100,5 +100,7 @@
   "keys.tokenSetup": "设置指南",
   "keys.tokensLoadFailed": "无法加载令牌条目",
   "keys.tokensNeedsOidc": "请先连接 OIDC 身份提供商",
-  "keys.tokensNeedsOidcHint": "令牌条目使用组织的 OpenID Connect 提供商。"
+  "keys.tokensNeedsOidcHint": "令牌条目使用组织的 OpenID Connect 提供商。",
+  "keys.tokenConnect": "连接 Open WebUI",
+  "keys.tokenConnectHint": "将连接的身份验证设为 OAuth，或使用此环境配置。将 {scope} 替换为提供商为此受众设置的范围。"
 }

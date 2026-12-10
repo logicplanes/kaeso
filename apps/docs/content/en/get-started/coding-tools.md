@@ -273,10 +273,12 @@ Set `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` and `OPENAI_API_KEY` ([Op
 
 For its document search through Kaeso, also set `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` and `RAG_OPENAI_API_KEY`; it doesn't take the chat connection's. Name an embeddings model of the project in `RAG_EMBEDDING_MODEL`.
 
-To attribute chats to each person, forward their OAuth access token from Open WebUI. Use the same OIDC issuer for both services and an API audience reserved for Kaeso.
+#### Count each person's chats as theirs
 
-1. In Kaeso, open the project’s **API keys**, then **Identity provider tokens**. Choose **Add token entry**, enter a name and the exact API audience, and copy the project header value. Set any shared model restrictions or limits, then turn on **Accept tokens**.
-2. In [Open WebUI's connection settings](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/), select **OAuth** authentication and add the `x-kaeso-project` header. You can also configure it in the environment. Replace `<project-id>` and `<kaeso-api-scope>` with your values.
+With one key, every chat in Open WebUI counts as the key owner's. Open WebUI can instead send each person's access token from their sign-in, and Kaeso then logs, limits and bills every request as that member's. Kaeso checks the token's signature, issuer, audience and lifetime itself, with no call to your provider per request. Both apps must sign people in through the organization's OIDC provider.
+
+1. In Kaeso, open the project's **API keys**, choose **Identity provider tokens**, then **Add token entry**. Enter a name such as `open-webui` and the audience your provider puts in access tokens for Kaeso. Limits and model restrictions on the entry hold for all of Open WebUI, on top of each member's own.
+2. In Open WebUI, set the connection's authentication to **OAuth** and add the `x-kaeso-project` header with the project ID the entry shows, in its [connection settings](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/) or in the environment:
 
 ```dotenv
 OPENAI_API_BASE_URL=https://kaeso.example.com/v1
@@ -285,17 +287,21 @@ OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-
 OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
 ```
 
-3. Sign in to Kaeso through SSO once before opening a chat. Kaeso matches the token’s issuer and subject to the linked account. Each person needs **Call models** in the project. Removed members lose access even if a token is still valid.
+3. Everyone signs in to Kaeso through SSO once, so Kaeso knows whose token it is, and needs **Call models** in the project. Kaeso refuses a person who leaves the project, the organization or your provider at once, even while their token is still valid.
 
-Open WebUI loads models with the person’s token. They see the models allowed by the project, member and entry. Title, tag and follow-up generation also count towards that person’s usage. Choose an inexpensive **Task Model** in Open WebUI if these tasks use a costly model.
+Open WebUI loads the model list with each person's token, so everyone sees the models the project, their membership and the entry allow. Titles, tags and follow-up suggestions use the same token and count towards that person; a cheaper **Task Model** in Open WebUI keeps them inexpensive.
 
-Request `offline_access` where your provider uses it to issue refresh tokens. Without a refresh token, users must sign in again after expiry. Open WebUI can refresh within five minutes of expiry, so a lifetime of 15 minutes avoids refreshing on every request. Open WebUI API-key calls need a stored OAuth session for that user and depend on the Open WebUI version.
+A token calls model lists, Chat Completions, embeddings, images and the Responses API. Kaeso keeps no responses at the provider for it: leave `store` out or set it to false, as Open WebUI does. The Platform API, the MCP portal and stored jobs such as batches take Kaeso API keys only.
 
-- Microsoft Entra ID issues access tokens for an exposed API scope. Request v2 access tokens on the API registration and use the exact tenant-specific issuer. Entra subjects can differ between app registrations. The access token must carry the same `sub` as Kaeso’s sign-in.
-- Okta, Auth0, Keycloak and Authentik need an API or resource with the entry’s audience. Configure them to issue the same subject for access and sign-in tokens.
-- Google’s opaque access tokens and organizations connected only through SAML do not support this setup.
+Ask for `offline_access` where your provider needs it for refresh tokens; without one, people sign in again when their token expires. Open WebUI renews a token within five minutes of its expiry, so a token lifetime of 15 minutes or more avoids a renewal on every request. When your provider can't be reached, Kaeso still accepts tokens signed with keys it fetched in the past hour.
 
-Use the token for model listing, Chat Completions, embeddings or stateless Responses with `store: false`. Use a Kaeso API key for the Platform API, MCP portal and stored model jobs.
+Access tokens must carry the audience of the entry and the same `sub` as the person's sign-in to Kaeso:
+
+- **Microsoft Entra ID** gives each person a different `sub` for each app registration. On the app registration Kaeso signs in with, choose **Expose an API**, add a scope such as `access_as_user` and set `requestedAccessTokenVersion` to 2 in the manifest (`accessTokenAcceptedVersion` in older manifests). Give Open WebUI's app registration that permission, put `api://<kaeso-client-id>/access_as_user` in `OAUTH_SCOPES`, and use Kaeso's application (client) ID as the entry's audience.
+- **Keycloak:** Add an **Audience** mapper with the entry's audience to a client scope of Open WebUI's client, and request that scope.
+- **Auth0:** Create an API whose identifier is the entry's audience, and set `OAUTH_AUDIENCE` in Open WebUI to it.
+- **Okta** puts the login name in the `sub` of an access token and the user ID in that of an ID token, so its tokens don't match a Kaeso account.
+- Google issues access tokens Kaeso can't check, and organizations that sign in through SAML have no OIDC issuer, so neither works with token entries.
 
 ## Next steps
 

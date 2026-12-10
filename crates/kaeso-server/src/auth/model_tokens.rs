@@ -23,6 +23,9 @@ use crate::state::AppState;
 const CLOCK_SKEW: i64 = 30;
 const REFRESH_INTERVAL: time::Duration = time::Duration::minutes(1);
 const MAX_KEY_AGE: time::Duration = time::Duration::minutes(10);
+// While the identity provider can't be reached, keys it served this recently still verify, so a
+// short outage of the IdP doesn't stop chats; a key it stopped serving is refused once it answers.
+const MAX_STALE_AGE: time::Duration = time::Duration::hours(1);
 
 #[derive(Debug)]
 pub enum Refused {
@@ -194,17 +197,33 @@ fn from_segment<T: serde::de::DeserializeOwned>(segment: &str) -> Result<T, Refu
 
 #[derive(Debug, Default)]
 struct CachedKeys {
+    // The key set and when it was fetched.
     keys: Option<(OffsetDateTime, Arc<CoreJsonWebKeySet>)>,
     next_refresh: Option<OffsetDateTime>,
     failed: bool,
 }
 
 impl CachedKeys {
-    fn current(&self, now: OffsetDateTime, kid: &str) -> Option<Arc<CoreJsonWebKeySet>> {
+    fn within(
+        &self,
+        age: time::Duration,
+        now: OffsetDateTime,
+        kid: &str,
+    ) -> Option<Arc<CoreJsonWebKeySet>> {
         self.keys
             .as_ref()
-            .filter(|(until, keys)| *until > now && keys.keys().iter().any(|key| has_id(key, kid)))
+            .filter(|(fetched, keys)| {
+                *fetched + age > now && keys.keys().iter().any(|key| has_id(key, kid))
+            })
             .map(|(_, keys)| keys.clone())
+    }
+
+    fn current(&self, now: OffsetDateTime, kid: &str) -> Option<Arc<CoreJsonWebKeySet>> {
+        self.within(MAX_KEY_AGE, now, kid)
+    }
+
+    fn stale(&self, now: OffsetDateTime, kid: &str) -> Option<Arc<CoreJsonWebKeySet>> {
+        self.within(MAX_STALE_AGE, now, kid)
     }
 }
 
@@ -254,10 +273,10 @@ impl Jwks {
                 return Ok(keys);
             }
             if cached.next_refresh.is_some_and(|after| after > now) {
-                return if cached.failed {
-                    Err(Refused::Unavailable)
-                } else {
-                    Err(Refused::Invalid)
+                return match cached.stale(now, kid) {
+                    Some(keys) if cached.failed => Ok(keys),
+                    _ if cached.failed => Err(Refused::Unavailable),
+                    _ => Err(Refused::Invalid),
                 };
             }
         }
@@ -272,13 +291,18 @@ impl Jwks {
         match fetch {
             Ok(metadata) => {
                 let keys = Arc::new(metadata.jwks().clone());
-                cached.keys = Some((state.clock.now() + MAX_KEY_AGE, keys.clone()));
+                cached.keys = Some((state.clock.now(), keys.clone()));
                 cached.failed = false;
                 Ok(keys)
             }
-            Err(_) => {
-                tracing::warn!("could not refresh the identity provider's signing keys");
-                Err(Refused::Unavailable)
+            Err(error) => {
+                let stale = cached.stale(state.clock.now(), kid);
+                tracing::warn!(
+                    %error,
+                    stale = stale.is_some(),
+                    "could not refresh the identity provider's signing keys"
+                );
+                stale.ok_or(Refused::Unavailable)
             }
         }
     }
@@ -289,16 +313,16 @@ fn has_id(key: &CoreJsonWebKey, kid: &str) -> bool {
 }
 
 fn verify(keys: &CoreJsonWebKeySet, token: &Token<'_>) -> Result<(), Refused> {
-    use CoreJwsSigningAlgorithm::RsaSsaPkcs1V15Sha256;
     let mut keys = keys.keys().iter().filter(|key| {
         has_id(key, &token.header.kid)
             && key.key_use().is_none_or(JsonWebKeyUse::allows_signature)
             && match key.signing_alg() {
                 JsonWebKeyAlgorithm::Algorithm(alg) => alg == &token.header.alg,
-                // Entra publishes RSA keys without an alg. Only its standard RS256 is implied.
+                // Entra publishes RSA keys without an alg, and `alg` is optional in a JWK. The
+                // token's asymmetric alg must then fit the key's type; the signature check holds
+                // an EC key to its curve.
                 JsonWebKeyAlgorithm::Unspecified => {
-                    *key.key_type() == CoreJsonWebKeyType::RSA
-                        && token.header.alg == RsaSsaPkcs1V15Sha256
+                    token.header.alg.key_type().as_ref() == Some(key.key_type())
                 }
                 JsonWebKeyAlgorithm::Unsupported => false,
             }

@@ -225,7 +225,15 @@ impl MockIdp {
     }
 
     pub fn signed_access_token(&self, claims: &serde_json::Value, kid: &str) -> String {
-        let header = serde_json::json!({ "typ": "at+jwt", "alg": "RS256", "kid": kid });
+        self.signed(
+            &serde_json::json!({ "typ": "at+jwt", "alg": "RS256", "kid": kid }),
+            claims,
+        )
+    }
+
+    /// A JWT with this header and these claims, signed with the IdP's RS256 key, whatever the
+    /// header says.
+    pub fn signed(&self, header: &serde_json::Value, claims: &serde_json::Value) -> String {
         let input = format!(
             "{}.{}",
             URL_SAFE_NO_PAD.encode(header.to_string()),

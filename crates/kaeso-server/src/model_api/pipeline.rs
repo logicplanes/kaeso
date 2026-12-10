@@ -1390,9 +1390,13 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let (caller, identity_token) = match caller {
         Some(c) => (c, false),
         None => {
+            // The formats Open WebUI calls with each person's token: chats, embeddings and images.
             let identified = if matches!(
                 ingress,
-                DialectId::OpenAiChat | DialectId::OpenAiEmbeddings | DialectId::OpenAiResponses
+                DialectId::OpenAiChat
+                    | DialectId::OpenAiEmbeddings
+                    | DialectId::OpenAiResponses
+                    | DialectId::OpenAiImages
             ) {
                 auth::identify_model(state, &headers, client_ip).await
             } else {
@@ -1639,18 +1643,21 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         let user = kaeso_core::id::UserId::from_uuid(user);
         match &mut req {
             Request::Generate(generate) | Request::CountTokens(generate) => {
-                if ingress == DialectId::OpenAiResponses
-                    && (kaeso_codecs::openai_responses::stored_state(generate).store != Some(false)
-                        || kaeso_codecs::openai_responses::stored_state(generate)
-                            .previous
-                            .is_some()
-                        || kaeso_codecs::openai_responses::has_item_reference(generate))
-                {
-                    return Err(at(Stage::Request)(error(
-                        ErrorKind::InvalidRequest,
-                        400,
-                        "With an identity provider token, set `store` to false and send the full input.",
-                    )));
+                // Responses kept at the provider belong to the project, not to one member, so a
+                // token keeps none: `store` left out means false, as Open WebUI leaves it out.
+                if ingress == DialectId::OpenAiResponses {
+                    let wanted = kaeso_codecs::openai_responses::stored_state(generate);
+                    if wanted.asked() {
+                        return Err(at(Stage::Request)(
+                            error(
+                                ErrorKind::InvalidRequest,
+                                400,
+                                "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
+                            )
+                            .with_param(wanted.field()),
+                        ));
+                    }
+                    kaeso_codecs::openai_responses::without_store(generate);
                 }
                 generate.user.get_or_insert_with(|| user.to_string());
             }

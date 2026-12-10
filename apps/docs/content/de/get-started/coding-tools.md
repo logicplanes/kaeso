@@ -273,10 +273,12 @@ Setzen Sie `OPENAI_API_BASE_URL=https://kaeso.example.com/v1` und `OPENAI_API_KE
 
 Für seine Dokumentsuche über Kaeso setzen Sie außerdem `RAG_EMBEDDING_ENGINE=openai`, `RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` und `RAG_OPENAI_API_KEY`; die Werte der Chat-Verbindung übernimmt es nicht. Nennen Sie ein Embedding-Modell des Projekts in `RAG_EMBEDDING_MODEL`.
 
-Damit Kaeso Chats einzelnen Personen zuordnet, leiten Sie deren OAuth-Zugriffstoken aus Open WebUI weiter. Verwenden Sie für beide Dienste denselben OIDC-Aussteller und eine eigene API-Zielgruppe für Kaeso.
+#### Chats jeder Person zuordnen
 
-1. Öffnen Sie im Projekt **API-Schlüssel** und dann **Identitätsanbieter-Token**. Wählen Sie **Tokeneintrag hinzufügen**, geben Sie einen Namen und die genaue API-Zielgruppe ein und kopieren Sie den Wert für den Projekt-Header. Legen Sie gemeinsame Modellbeschränkungen oder Limits fest und schalten Sie **Token annehmen** ein.
-2. Wählen Sie in den [Verbindungseinstellungen von Open WebUI](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/) **OAuth** und ergänzen Sie den Header `x-kaeso-project`. Alternativ setzen Sie die Umgebungsvariablen. Ersetzen Sie `<project-id>` und `<kaeso-api-scope>` durch Ihre Werte.
+Mit einem Schlüssel zählt jeder Chat in Open WebUI für dessen Inhaber. Open WebUI kann stattdessen das Zugriffstoken aus der Anmeldung jeder Person senden; Kaeso protokolliert, begrenzt und berechnet dann jede Anfrage als die dieses Mitglieds. Kaeso prüft Signatur, Aussteller, Zielgruppe und Gültigkeit des Tokens selbst, ohne Ihren Anbieter bei jeder Anfrage zu fragen. Beide Apps müssen Personen über den OIDC-Anbieter der Organisation anmelden.
+
+1. Öffnen Sie in Kaeso die **API-Schlüssel** des Projekts, wählen Sie **Identitätsanbieter-Token** und dann **Tokeneintrag hinzufügen**. Geben Sie einen Namen wie `open-webui` und die Zielgruppe ein, die Ihr Anbieter in Zugriffstoken für Kaeso schreibt. Limits und Modellbeschränkungen des Eintrags gelten für ganz Open WebUI, zusätzlich zu denen jedes Mitglieds.
+2. Stellen Sie in Open WebUI die Authentifizierung der Verbindung auf **OAuth** und ergänzen Sie den Header `x-kaeso-project` mit der Projekt-ID, die der Eintrag zeigt, in den [Verbindungseinstellungen](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/) oder in der Umgebung:
 
 ```dotenv
 OPENAI_API_BASE_URL=https://kaeso.example.com/v1
@@ -285,17 +287,21 @@ OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-
 OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
 ```
 
-3. Melden Sie sich vor dem ersten Chat einmal per SSO bei Kaeso an. Kaeso gleicht Aussteller und Subjekt des Tokens mit dem verknüpften Konto ab. Jede Person benötigt im Projekt das Recht **Modelle aufrufen**. Entfernte Mitglieder verlieren den Zugriff auch mit einem noch gültigen Token.
+3. Alle melden sich einmal per SSO bei Kaeso an, damit Kaeso weiß, wessen Token es ist, und brauchen im Projekt das Recht **Modelle aufrufen**. Wer das Projekt, die Organisation oder Ihren Anbieter verlässt, wird sofort abgewiesen, auch solange das Token noch gilt.
 
-Open WebUI ruft die Modelle mit dem Token der jeweiligen Person ab. Sichtbar sind die Modelle, die Projekt, Mitglied und Eintrag zulassen. Auch Titel, Tags und Folgefragen zählen zum Verbrauch dieser Person. Wählen Sie in Open WebUI ein günstiges **Task Model**, wenn diese Aufgaben ein teures Modell nutzen.
+Open WebUI lädt die Modellliste mit dem Token jeder Person, also sieht jede die Modelle, die Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
 
-Fordern Sie `offline_access` an, wenn Ihr Anbieter darüber Aktualisierungstoken ausgibt. Ohne ein solches Token müssen sich Personen nach Ablauf erneut anmelden. Open WebUI kann fünf Minuten vor Ablauf aktualisieren. Eine Laufzeit von 15 Minuten vermeidet daher eine Aktualisierung bei jeder Anfrage. API-Schlüssel-Aufrufe von Open WebUI benötigen eine gespeicherte OAuth-Sitzung der Person und hängen von der Open-WebUI-Version ab.
+Ein Token ruft Modelllisten, Chat Completions, Embeddings, Bilder und die Responses API auf. Kaeso speichert dafür keine Antworten beim Anbieter: Lassen Sie `store` weg oder setzen Sie es auf false, wie Open WebUI es tut. Die Platform API, das MCP-Portal und gespeicherte Aufträge wie Batches nehmen nur Kaeso-API-Schlüssel.
 
-- Microsoft Entra ID gibt Zugriffstoken für einen bereitgestellten API-Bereich aus. Fordern Sie für die API-Registrierung v2-Zugriffstoken an und verwenden Sie den genauen mandantenspezifischen Aussteller. Entra-Subjekte können sich zwischen App-Registrierungen unterscheiden. Das Token benötigt denselben Wert in `sub` wie die Kaeso-Anmeldung.
-- Okta, Auth0, Keycloak und Authentik benötigen eine API oder Ressource mit der Zielgruppe des Eintrags. Konfigurieren Sie für Zugriff und Anmeldung dasselbe Subjekt.
-- Googles undurchsichtige Zugriffstoken und ausschließlich über SAML angebundene Organisationen unterstützen diese Einrichtung nicht.
+Fordern Sie `offline_access` an, wo Ihr Anbieter es für Aktualisierungstoken braucht; ohne eines melden sich Personen nach Ablauf ihres Tokens erneut an. Open WebUI erneuert ein Token fünf Minuten vor Ablauf, also vermeidet eine Gültigkeit von 15 Minuten oder mehr eine Erneuerung bei jeder Anfrage. Ist Ihr Anbieter nicht erreichbar, nimmt Kaeso weiter Token an, die mit Schlüsseln aus der letzten Stunde signiert sind.
 
-Verwenden Sie das Token für Modelllisten, Chat Completions, Embeddings und zustandslose Responses mit `store: false`. Verwenden Sie für die Platform API, das MCP-Portal und gespeicherte Modellaufträge einen Kaeso-API-Schlüssel.
+Zugriffstoken müssen die Zielgruppe des Eintrags und dasselbe `sub` tragen wie die Anmeldung der Person bei Kaeso:
+
+- **Microsoft Entra ID** gibt einer Person für jede App-Registrierung ein anderes `sub`. Wählen Sie in der App-Registrierung, mit der Kaeso anmeldet, **API verfügbar machen**, fügen Sie einen Bereich wie `access_as_user` hinzu und setzen Sie im Manifest `requestedAccessTokenVersion` auf 2 (`accessTokenAcceptedVersion` in älteren Manifesten). Geben Sie der App-Registrierung von Open WebUI diese Berechtigung, tragen Sie `api://<kaeso-client-id>/access_as_user` in `OAUTH_SCOPES` ein und verwenden Sie die Anwendungs-ID (Client-ID) von Kaeso als Zielgruppe des Eintrags.
+- **Keycloak:** Fügen Sie einem Client-Bereich des Clients von Open WebUI einen **Audience**-Mapper mit der Zielgruppe des Eintrags hinzu und fordern Sie diesen Bereich an.
+- **Auth0:** Legen Sie eine API an, deren Kennung die Zielgruppe des Eintrags ist, und setzen Sie `OAUTH_AUDIENCE` in Open WebUI darauf.
+- **Okta** schreibt in das `sub` eines Zugriffstokens den Anmeldenamen und in das eines ID-Tokens die Benutzer-ID, daher passen seine Token zu keinem Kaeso-Konto.
+- Google gibt Zugriffstoken aus, die Kaeso nicht prüfen kann, und Organisationen mit SAML-Anmeldung haben keinen OIDC-Aussteller; beide funktionieren nicht mit Tokeneinträgen.
 
 ## Nächste Schritte
 

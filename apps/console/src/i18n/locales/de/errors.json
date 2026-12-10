@@ -1204,6 +1204,6 @@
   "errors.modelTokenInvalid": "Das Identitätsanbieter-Token oder das Projekt ist ungültig.",
   "errors.modelTokenMember": "Melden Sie sich per SSO bei Kaeso an und bitten Sie einen Projektadmin um Modellzugriff.",
   "errors.modelTokenUnavailable": "Kaeso kann Identitätsanbieter-Token gerade nicht prüfen. Versuchen Sie es gleich erneut.",
-  "errors.modelTokenStateless": "Setzen Sie mit einem Identitätsanbieter-Token `store` auf false und senden Sie die vollständige Eingabe.",
-  "errors.modelTokenSsoAudience": "Verwenden Sie eine API-Zielgruppe, die sich von der SSO-Client-ID unterscheidet."
+  "errors.modelTokenStateless": "Anfragen mit einem Identitätsanbieter-Token speichern keine Antworten beim Anbieter; lassen Sie `store` weg oder setzen Sie es auf false, und senden Sie die ganze Unterhaltung in `input`.",
+  "errors.modelTokenNeedsOidc": "Verbinden Sie zuerst den OIDC-Identitätsanbieter Ihrer Organisation; Tokeneinträge verwenden seinen Aussteller."
 }

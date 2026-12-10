@@ -273,10 +273,12 @@ qwen --auth-type openai -m claude-sonnet-5-5
 
 若要通过 Kaeso 进行文档搜索，还要设置 `RAG_EMBEDDING_ENGINE=openai`、`RAG_OPENAI_API_BASE_URL=https://kaeso.example.com/v1` 和 `RAG_OPENAI_API_KEY`；它不沿用聊天连接的设置。在 `RAG_EMBEDDING_MODEL` 中填写项目的一个嵌入模型。
 
-要按成员归属聊天用量，请让 Open WebUI 转发该成员的 OAuth 访问令牌。为两个服务使用同一个 OIDC 签发方，并为 Kaeso 配置专用的 API 受众。
+#### 按成员归属聊天
 
-1. 在 Kaeso 的项目中打开 **API 密钥**，再打开 **身份提供商令牌**。选择 **添加令牌条目**，填写名称和准确的 API 受众，并复制项目标头值。按需设置共享的模型限制或额度，然后开启 **接受令牌**。
-2. 在 [Open WebUI 的连接设置](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/)中选择 **OAuth** 并添加 `x-kaeso-project` 标头。也可以通过环境变量配置。将 `<project-id>` 和 `<kaeso-api-scope>` 替换为您的值。
+使用一个密钥时，Open WebUI 中的每次聊天都计入密钥所有者。Open WebUI 也可以改为发送每个人登录时获得的访问令牌，Kaeso 随后把每个请求作为该成员的请求来记录、限制和计费。Kaeso 自行检查令牌的签名、签发方、受众和有效期，不会为每个请求调用你的提供商。两个应用都必须通过组织的 OIDC 提供商登录。
+
+1. 在 Kaeso 中打开项目的 **API 密钥**，选择 **身份提供商令牌**，然后选择 **添加令牌条目**。输入名称（如 `open-webui`）以及提供商为 Kaeso 写入访问令牌的受众。条目上的限额和模型限制作用于整个 Open WebUI，并叠加在每个成员自己的限制之上。
+2. 在 Open WebUI 中，将连接的身份验证设为 **OAuth**，并添加 `x-kaeso-project` 请求头，值为条目显示的项目 ID。可以在[连接设置](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/)中设置，也可以在环境变量中设置：
 
 ```dotenv
 OPENAI_API_BASE_URL=https://kaeso.example.com/v1
@@ -285,17 +287,21 @@ OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-
 OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
 ```
 
-3. 首次聊天前，请先通过 SSO 登录 Kaeso。Kaeso 根据令牌的签发方和主体查找已关联的账户。每位成员都需要拥有项目的 **调用模型** 权限。成员被移除后，即使令牌仍有效，也无法访问。
+3. 每个人都要通过 SSO 登录 Kaeso 一次，让 Kaeso 知道令牌属于谁，并且需要在项目中拥有 **调用模型** 权限。离开项目、组织或提供商的人会立即被拒绝，即使其令牌仍然有效。
 
-Open WebUI 使用成员的令牌加载模型。他们只能看到项目、成员和条目共同允许的模型。生成标题、标签和后续问题也计入该成员的用量。如果这些任务使用成本较高的模型，可在 Open WebUI 中选择成本较低的 **Task Model**。
+Open WebUI 使用每个人的令牌加载模型列表，因此每个人只会看到项目、其成员身份和条目允许的模型。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
 
-如果提供商通过 `offline_access` 签发刷新令牌，请请求此范围。没有刷新令牌时，成员需要在令牌过期后重新登录。Open WebUI 可以在过期前五分钟刷新令牌。将有效期设为 15 分钟可避免每次请求都触发刷新。通过 Open WebUI API 密钥发出的调用需要该成员拥有已保存的 OAuth 会话，并取决于 Open WebUI 的版本。
+令牌可以调用模型列表、Chat Completions、嵌入、图像和 Responses API。Kaeso 不会为其在提供商处保存响应：请省略 `store` 或将其设为 false，Open WebUI 就是这样做的。Platform API、MCP 门户以及批处理等存储型任务只接受 Kaeso API 密钥。
 
-- Microsoft Entra ID 会为公开的 API 权限范围签发访问令牌。请在 API 注册中请求 v2 访问令牌，并采用准确的租户签发方。不同应用注册的 Entra 主体可能不同。访问令牌的 `sub` 必须与 Kaeso 登录时的一致。
-- Okta、Auth0、Keycloak 和 Authentik 需要配置与条目受众匹配的 API 或资源。请配置相同的访问令牌主体和登录令牌主体。
-- Google 的不透明访问令牌和仅通过 SAML 连接的组织不支持此配置。
+如果提供商需要 `offline_access` 才签发刷新令牌，请请求该范围；否则令牌过期后需要重新登录。Open WebUI 会在令牌过期前五分钟内续期，因此 15 分钟或更长的有效期可以避免每个请求都续期。提供商无法访问时，Kaeso 仍会接受由过去一小时内获取的密钥签名的令牌。
 
-令牌适用于模型列表、Chat Completions、嵌入和设置了 `store: false` 的无状态 Responses。Platform API、MCP 门户和持久化模型任务请使用 Kaeso API 密钥。
+访问令牌必须带有条目的受众，并且 `sub` 必须与该成员登录 Kaeso 时相同：
+
+- **Microsoft Entra ID** 会为每个应用注册给同一个人分配不同的 `sub`。在 Kaeso 用于登录的应用注册中选择 **公开 API**，添加 `access_as_user` 等范围，并在清单中将 `requestedAccessTokenVersion` 设为 2（旧版清单中为 `accessTokenAcceptedVersion`）。为 Open WebUI 的应用注册授予该权限，在 `OAUTH_SCOPES` 中加入 `api://<kaeso-client-id>/access_as_user`，并使用 Kaeso 的应用程序（客户端）ID 作为条目的受众。
+- **Keycloak：** 在 Open WebUI 客户端的某个客户端范围中添加受众为条目受众的 **Audience** 映射器，并请求该范围。
+- **Auth0：** 创建一个标识符为条目受众的 API，并在 Open WebUI 中将 `OAUTH_AUDIENCE` 设为该值。
+- **Okta** 在访问令牌的 `sub` 中写入登录名，而在 ID 令牌的 `sub` 中写入用户 ID，因此它的令牌无法匹配 Kaeso 账号。
+- Google 签发的访问令牌 Kaeso 无法检查，仅通过 SAML 登录的组织没有 OIDC 签发方，因此两者都不能使用令牌条目。
 
 ## 下一步
 

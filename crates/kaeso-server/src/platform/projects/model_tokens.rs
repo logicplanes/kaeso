@@ -20,13 +20,23 @@ use crate::state::AppState;
 #[derive(Serialize, ToSchema)]
 #[schema(description = "An identity provider token entry for model requests.")]
 pub struct ModelToken {
+    #[doc = "Id. Request logs and usage name it where they name a key."]
     pub id: ApiKeyId,
+    #[doc = "Name, shown in request logs and usage like a key's."]
+    #[schema(example = "open-webui")]
     pub name: String,
+    #[doc = "The issuer tokens must name in `iss`: the organization's OIDC connection when the entry was added."]
+    #[schema(example = "https://id.example.com/realms/acme")]
     pub issuer: String,
+    #[doc = "The value tokens must hold in `aud`."]
+    #[schema(example = "https://kaeso.example.com")]
     pub audience: String,
+    #[doc = "Whether tokens are accepted now."]
     pub enabled: bool,
+    #[doc = "When it was archived; archived entries accept no tokens and keep their request history."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub archived_at: Option<OffsetDateTime>,
+    #[doc = "When a token last called a model through it, to the minute."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub last_used_at: Option<OffsetDateTime>,
 }
@@ -48,7 +58,9 @@ impl From<store::Entry> for ModelToken {
 #[derive(Serialize, ToSchema)]
 #[schema(description = "Token entries and the issuer currently connected to the organization.")]
 pub struct ModelTokens {
+    #[doc = "The issuer of the organization's OIDC connection; none without one. Entries of another issuer accept no tokens."]
     pub issuer: Option<String>,
+    #[doc = "The project's entries, archived ones included."]
     pub items: Vec<ModelToken>,
 }
 
@@ -56,9 +68,13 @@ pub struct ModelTokens {
 #[serde(deny_unknown_fields)]
 #[schema(description = "A new identity provider token entry.")]
 pub struct ModelTokenCreate {
+    #[doc = "Name, at most 100 characters."]
+    #[schema(example = "open-webui")]
     pub name: String,
     #[doc = "The exact audience of access tokens issued for Kaeso."]
+    #[schema(example = "https://kaeso.example.com")]
     pub audience: String,
+    #[doc = "Whether to accept tokens at once."]
     pub enabled: bool,
 }
 
@@ -66,8 +82,11 @@ pub struct ModelTokenCreate {
 #[serde(deny_unknown_fields)]
 #[schema(description = "Changes to an identity provider token entry.")]
 pub struct ModelTokenUpdate {
+    #[doc = "A new name."]
     pub name: Option<String>,
+    #[doc = "A new audience."]
     pub audience: Option<String>,
+    #[doc = "Whether to accept tokens."]
     pub enabled: Option<bool>,
 }
 
@@ -91,25 +110,19 @@ fn audience(value: &str) -> ApiResult<String> {
     Ok(value.to_owned())
 }
 
-fn validate_connection(
-    connection: Option<&oidc::Pointer>,
-    issuer: &str,
-    audience: &str,
-) -> ApiResult<()> {
-    let connection = connection
+// The audience may be the SSO client's own ID: Microsoft Entra ID gives an access token the
+// subject Kaeso's sign-in knows only for an API exposed on that same app registration. Kaeso's
+// own ID tokens still never call models, because only access tokens are accepted.
+fn validate_connection(connection: Option<&oidc::Pointer>, issuer: &str) -> ApiResult<()> {
+    connection
         .filter(|c| c.protocol == oidc::OIDC && c.issuer == issuer)
+        .map(|_| ())
         .ok_or_else(|| {
             ApiError::Conflict(
-                "The SSO connection doesn't work with this identity provider.".into(),
+                "Connect your organization's OIDC identity provider first; token entries use its issuer."
+                    .into(),
             )
-        })?;
-    if audience == connection.client_id {
-        return Err(ApiError::invalid(
-            "audience",
-            "Use an API audience separate from the SSO client ID.",
-        ));
-    }
-    Ok(())
+        })
 }
 
 fn store_error(error: kaeso_store::StoreError) -> ApiError {
@@ -186,7 +199,7 @@ pub async fn create(
     let mut tx = state.pg.begin().await?;
     let connection = oidc::lock_pointer(&mut *tx, org.uuid()).await?;
     let issuer = connection.as_ref().map_or("", |c| c.issuer.as_str());
-    validate_connection(connection.as_ref(), issuer, &audience)?;
+    validate_connection(connection.as_ref(), issuer)?;
     if !projects::hold_active(&mut *tx, org.uuid(), project).await? {
         return Err(ApiError::Conflict(KEYS_ARCHIVED.into()));
     }
@@ -260,7 +273,7 @@ async fn change(
         last_used_at: before.last_used_at,
     };
     if entry.enabled || entry.audience != before.audience {
-        validate_connection(connection.as_ref(), &entry.issuer, &entry.audience)?;
+        validate_connection(connection.as_ref(), &entry.issuer)?;
     }
     store::update(&mut *tx, project, &entry, archive)
         .await

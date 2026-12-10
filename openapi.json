@@ -53094,29 +53094,39 @@
               "string",
               "null"
             ],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When it was archived; archived entries accept no tokens and keep their request history."
           },
           "audience": {
-            "type": "string"
+            "type": "string",
+            "description": "The value tokens must hold in `aud`.",
+            "example": "https://kaeso.example.com"
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether tokens are accepted now."
           },
           "id": {
-            "$ref": "#/components/schemas/ApiKeyId"
+            "$ref": "#/components/schemas/ApiKeyId",
+            "description": "Id. Request logs and usage name it where they name a key."
           },
           "issuer": {
-            "type": "string"
+            "type": "string",
+            "description": "The issuer tokens must name in `iss`: the organization's OIDC connection when the entry was added.",
+            "example": "https://id.example.com/realms/acme"
           },
           "last_used_at": {
             "type": [
               "string",
               "null"
             ],
-            "format": "date-time"
+            "format": "date-time",
+            "description": "When a token last called a model through it, to the minute."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Name, shown in request logs and usage like a key's.",
+            "example": "open-webui"
           }
         }
       },
@@ -53131,13 +53141,17 @@
         "properties": {
           "audience": {
             "type": "string",
-            "description": "The exact audience of access tokens issued for Kaeso."
+            "description": "The exact audience of access tokens issued for Kaeso.",
+            "example": "https://kaeso.example.com"
           },
           "enabled": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "Whether to accept tokens at once."
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Name, at most 100 characters.",
+            "example": "open-webui"
           }
         },
         "additionalProperties": false
@@ -53150,19 +53164,22 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A new audience."
           },
           "enabled": {
             "type": [
               "boolean",
               "null"
-            ]
+            ],
+            "description": "Whether to accept tokens."
           },
           "name": {
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "A new name."
           }
         },
         "additionalProperties": false
@@ -53178,13 +53195,15 @@
             "type": [
               "string",
               "null"
-            ]
+            ],
+            "description": "The issuer of the organization's OIDC connection; none without one. Entries of another issuer accept no tokens."
           },
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ModelToken"
-            }
+            },
+            "description": "The project's entries, archived ones included."
           }
         }
       },

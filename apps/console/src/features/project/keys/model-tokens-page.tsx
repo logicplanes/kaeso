@@ -5,6 +5,7 @@ import {
   AlertDialog,
   AppFrame,
   Button,
+  CodeBlock,
   Dialog,
   DialogScope,
   Empty,
@@ -13,6 +14,7 @@ import {
   KeyValue,
   Link,
   List,
+  Section,
   Sheet,
   Switch,
   Text,
@@ -42,6 +44,17 @@ type Project = { org: string; project: string };
 const path = "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens";
 const tokenPath = "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens/{token}";
 const help = () => docsPage("/get-started/coding-tools#open-webui");
+const PROJECT_HEADER = "x-kaeso-project";
+const ENV_FILE = ".env";
+
+// Open WebUI's environment for a connection that sends each person's token: https://docs.openwebui.com/reference/env-configuration
+export const openWebUiEnv = (origin: string, project: string) =>
+  [
+    `OPENAI_API_BASE_URL=${origin}/v1`,
+    "OPENAI_API_KEY=",
+    `OPENAI_API_CONFIGS=${JSON.stringify({ "0": { enable: true, auth_type: "system_oauth", headers: { [PROJECT_HEADER]: project } } })}`,
+    "OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>",
+  ].join("\n");
 const tokenState = (enabled: boolean, connected: boolean) =>
   !connected ? t("keys.tokenProviderDisconnected", "Provider disconnected") : enabled ? t("common.active", "Active") : t("keys.tokenInactive", "Disabled");
 
@@ -186,12 +199,25 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
         items={[
           { label: t("keys.tokenAudience", "Audience"), value: token.audience, copy: token.audience, wrap: true },
           { label: t("keys.tokenIssuer", "Issuer"), value: token.issuer, copy: token.issuer, wrap: true },
-          { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: "x-kaeso-project" }), value: project, copy: project, wrap: true },
+          { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: PROJECT_HEADER }), value: project, copy: project, wrap: true },
           { label: common.lastUsed(), value: <LastUsed at={token.last_used_at} /> },
           { label: common.status(), value: tokenState(token.enabled, connected) },
         ]}
       />
       {!connected && <Text tone="secondary">{t("keys.tokenRecreate", "Add an entry for the connected provider to restore access.")}</Text>}
+      {connected && token.enabled && (
+        <Section
+          title={t("keys.tokenConnect", "Connect Open WebUI")}
+          description={t(
+            "keys.tokenConnectHint",
+            "Set the connection's authentication to OAuth, or use this environment. Put your provider's scope for this audience in place of {scope}.",
+            { scope: "<kaeso-api-scope>" },
+          )}
+          spacing="none"
+        >
+          <CodeBlock copy title={ENV_FILE} lang="bash" code={openWebUiEnv(window.location.origin, project)} collapseAfter={0} wrap />
+        </Section>
+      )}
       <SheetLinks
         org={org}
         project={project}

@@ -75,7 +75,33 @@ pub async fn identify_model(
             .await
             .map(|key| (key, false));
     };
-    let refusal = |reason| match reason {
+    let refusal = |reason: model_tokens::Refused| {
+        let label = match &reason {
+            model_tokens::Refused::Invalid => "invalid",
+            model_tokens::Refused::Member => "member",
+            model_tokens::Refused::Address(_) => "address",
+            model_tokens::Refused::Unavailable => "unavailable",
+        };
+        metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "identity_provider_token", "reason" => label)
+            .increment(1);
+        refused_token(reason)
+    };
+    if headers.get_all("authorization").iter().count() != 1 {
+        return Err(refusal(model_tokens::Refused::Invalid));
+    }
+    let mut projects = headers.get_all("x-kaeso-project").iter();
+    let project = projects.next().and_then(|v| v.to_str().ok());
+    let Some(project) = project.filter(|_| projects.next().is_none()) else {
+        return Err(refusal(model_tokens::Refused::Invalid));
+    };
+    model_tokens::authenticate(state, project, token, client)
+        .await
+        .map(|key| (Arc::new(key), true))
+        .map_err(refusal)
+}
+
+fn refused_token(reason: model_tokens::Refused) -> Refused {
+    match reason {
         model_tokens::Refused::Address(blocked) => Refused {
             err: error(
                 ErrorKind::PermissionDenied,
@@ -102,19 +128,7 @@ pub async fn identify_model(
             "Kaeso cannot check identity provider tokens right now. Try again shortly.",
         )
         .into(),
-    };
-    if headers.get_all("authorization").iter().count() != 1 {
-        return Err(refusal(model_tokens::Refused::Invalid));
     }
-    let mut projects = headers.get_all("x-kaeso-project").iter();
-    let project = projects.next().and_then(|v| v.to_str().ok());
-    let Some(project) = project.filter(|_| projects.next().is_none()) else {
-        return Err(refusal(model_tokens::Refused::Invalid));
-    };
-    model_tokens::authenticate(state, project, token, client)
-        .await
-        .map(|key| (Arc::new(key), true))
-        .map_err(refusal)
 }
 
 pub fn missing_key() -> KppError {

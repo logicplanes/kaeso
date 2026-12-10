@@ -100,5 +100,7 @@
   "keys.tokenSetup": "Einrichtungsanleitung",
   "keys.tokensLoadFailed": "Die Tokeneinträge konnten nicht geladen werden",
   "keys.tokensNeedsOidc": "Verbinden Sie zuerst einen OIDC-Anbieter",
-  "keys.tokensNeedsOidcHint": "Tokeneinträge nutzen den OpenID-Connect-Anbieter Ihrer Organisation."
+  "keys.tokensNeedsOidcHint": "Tokeneinträge nutzen den OpenID-Connect-Anbieter Ihrer Organisation.",
+  "keys.tokenConnect": "Open WebUI verbinden",
+  "keys.tokenConnectHint": "Stellen Sie die Authentifizierung der Verbindung auf OAuth oder verwenden Sie diese Umgebung. Setzen Sie anstelle von {scope} den Bereich Ihres Anbieters für diese Zielgruppe ein."
 }

@@ -83,6 +83,8 @@
   "keys.tokenArchived": "Token entry archived",
   "keys.tokenAudience": "Audience",
   "keys.tokenAudienceHint": "The API audience set by your identity provider.",
+  "keys.tokenConnect": "Connect Open WebUI",
+  "keys.tokenConnectHint": "Set the connection's authentication to OAuth, or use this environment. Put your provider's scope for this audience in place of {scope}.",
   "keys.tokenEnabled": "Accept tokens",
   "keys.tokenEnabledHint": "Allow members to call models with this entry.",
   "keys.tokenInactive": "Disabled",
