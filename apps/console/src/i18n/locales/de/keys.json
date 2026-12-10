@@ -93,7 +93,6 @@
   "keys.tokenIssuer": "Aussteller",
   "keys.tokenNoLimits": "Für diesen Eintrag gelten die Limits von Mitglied und Projekt.",
   "keys.tokenProjectHeader": "Projekt-ID für {header}",
-  "keys.tokensNoAccess": "Sie können keine Tokeneinträge ansehen",
   "keys.tokenProviderDisconnected": "Anbieter getrennt",
   "keys.tokenRecreate": "Fügen Sie einen Eintrag für den verbundenen Anbieter hinzu, um den Zugriff wiederherzustellen.",
   "keys.tokenSaved": "Tokeneintrag gespeichert",

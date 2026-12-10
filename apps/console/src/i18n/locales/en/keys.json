@@ -99,7 +99,6 @@
   "keys.tokensLoadFailed": "The token entries couldn't load",
   "keys.tokensNeedsOidc": "Connect an OIDC identity provider first",
   "keys.tokensNeedsOidcHint": "Token entries use your organization's OpenID Connect provider.",
-  "keys.tokensNoAccess": "You can’t view token entries",
   "keys.undo": "Undo",
   "keys.used": "Used {when}",
   "keys.whose": "Whose keys"

@@ -93,7 +93,6 @@
   "keys.tokenIssuer": "签发方",
   "keys.tokenNoLimits": "此条目沿用成员和项目的限制。",
   "keys.tokenProjectHeader": "{header} 的项目 ID",
-  "keys.tokensNoAccess": "您无法查看令牌条目",
   "keys.tokenProviderDisconnected": "提供商已断开",
   "keys.tokenRecreate": "为已连接的提供商添加条目以恢复访问。",
   "keys.tokenSaved": "令牌条目已保存",

@@ -105,9 +105,7 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
         }
       />
       <AppFrame.Body padding="list">
-        {!canView ? (
-          <Empty title={t("keys.tokensNoAccess", "You can’t view token entries")} description={needs("keys.all.view")} />
-        ) : query.isError ? (
+        {query.isError ? (
           <LoadFailed query={query} size="md" title={t("keys.tokensLoadFailed", "The token entries couldn't load")} />
         ) : (
           <List
