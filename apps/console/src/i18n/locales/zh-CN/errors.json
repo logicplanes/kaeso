@@ -1178,6 +1178,7 @@
   "errors.eval.schemaMismatchAt": "该回复在 `{at}` 处与 Schema 不符。",
   "errors.eval.itemRemoved": "该条目已从数据集中移除。",
   "errors.eval.cancelledInFlight": "评估在此调用结束前已被取消。",
+  "errors.eval.keyRevoked": "启动此评估所用的密钥已无法再调用模型。",
   "errors.eval.notReply": "该回复不是 Kaeso 能读取的 Chat Completions 回复。",
   "errors.eval.judgeNoScore": "评判模型的回答不是分数。",
   "errors.eval.cantScore": "此评分器无法评分。",

@@ -43,6 +43,7 @@ const REPLY_BYTES_MAX: usize = 4 * 1024 * 1024;
 pub const ITEM_REMOVED: &str = "The item was removed from the dataset.";
 const NOT_JSON: &str = "The reply wasn't a Chat Completions reply Kaeso can read.";
 pub const CANCELLED_IN_FLIGHT: &str = "The eval was cancelled before this call ended.";
+pub const KEY_REVOKED: &str = "The key this eval was started with can no longer call models.";
 
 /// The calls a run makes and what they may cost, in US dollars.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -596,6 +597,23 @@ async fn work(state: AppState, plan: Arc<Plan>, first: EvalResult, _working: fli
     }
 }
 
+// A run started with a key calls models without the key signing in again, so each step reads
+// the key: one disabled, archived, expired or without inference access ends its runs.
+async fn key_may_call(
+    state: &AppState,
+    run: &Run,
+    key: Uuid,
+    now: OffsetDateTime,
+) -> Result<bool, kaeso_store::StoreError> {
+    let k = kaeso_store::pg::keys::get(&state.pg, run.project_id, key).await?;
+    Ok(k.is_some_and(|k| {
+        k.inference
+            && k.archived_at.is_none()
+            && k.disabled_at.is_none()
+            && k.expires_at.is_none_or(|e| e > now)
+    }))
+}
+
 /// One step of every open run: ends the cancelled ones, starts queued ones while their project
 /// has room, starts a worker for each call a running run has room for, and ends the runs with
 /// nothing left to do. The calls run on tasks of their own, so a slow provider never holds the
@@ -618,6 +636,15 @@ pub async fn step(state: &AppState) -> Result<Ran, JobError> {
     for mut r in runs {
         if r.cancel_requested_at.is_some() {
             if store::end(&state.pg, r.id, "cancelled", "", now).await? {
+                ended += 1;
+            }
+            state.evals.stop(r.id);
+            continue;
+        }
+        if let Some(key) = r.started_by_key
+            && !key_may_call(state, &r, key, now).await?
+        {
+            if store::end(&state.pg, r.id, "failed", KEY_REVOKED, now).await? {
                 ended += 1;
             }
             state.evals.stop(r.id);

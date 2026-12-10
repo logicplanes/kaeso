@@ -16,7 +16,7 @@ Sie benötigen das Recht **Evals ansehen**, um die Evals auf der Seite **Evals**
 4. Fügen Sie bis zu 16 Bewerter hinzu und wählen Sie, wie viele Aufrufe gleichzeitig laufen, von 1 bis 16.
 5. Prüfen Sie die Schätzung und wählen Sie **Eval starten**. Ein Eval mit 1.000 oder mehr Aufrufen fragt vor dem Start noch einmal nach.
 
-Ein Eval ruft die Modelle als Sie auf, wie der Playground: Ihr Modellzugriff, die Limits und Budgets des Projekts und Ihre eigenen sowie die Guardrails gelten. Ein mit einem API-Schlüssel gestartetes Eval braucht einen Schlüssel mit Inferenz-Zugriff und behält auch dessen Modellzugriff, Limits und Budgets. Jeder Aufruf wird mit der Quelle **Eval** protokolliert und dem Projekt berechnet. Ein Projekt führt 2 Evals gleichzeitig aus; die übrigen warten als **In der Warteschlange**. Während ein Eval läuft, können sich die Einträge seines Datensatzes nicht ändern.
+Ein Eval ruft die Modelle als Sie auf, wie der Playground: Ihr Modellzugriff, die Limits und Budgets des Projekts und Ihre eigenen sowie die Guardrails gelten. Ein mit einem API-Schlüssel gestartetes Eval braucht einen Schlüssel mit Inferenz-Zugriff und behält auch dessen Modellzugriff, Limits und Budgets; es endet, sobald der Schlüssel deaktiviert, archiviert wird oder abläuft. Jeder Aufruf wird mit der Quelle **Eval** protokolliert und dem Projekt berechnet. Ein Projekt führt 2 Evals gleichzeitig aus; die übrigen warten als **In der Warteschlange**. Während ein Eval läuft, können sich die Einträge seines Datensatzes nicht ändern.
 
 ## Bewerter
 

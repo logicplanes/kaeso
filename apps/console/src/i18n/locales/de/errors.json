@@ -1178,6 +1178,7 @@
   "errors.eval.schemaMismatchAt": "Die Antwort passt an `{at}` nicht zum Schema.",
   "errors.eval.itemRemoved": "Der Eintrag wurde aus dem Datensatz entfernt.",
   "errors.eval.cancelledInFlight": "Das Eval wurde abgebrochen, bevor dieser Aufruf endete.",
+  "errors.eval.keyRevoked": "Der Schlüssel, mit dem dieses Eval gestartet wurde, kann keine Modelle mehr aufrufen.",
   "errors.eval.notReply": "Die Antwort war keine Chat-Completions-Antwort, die Kaeso lesen kann.",
   "errors.eval.judgeNoScore": "Die Antwort des Bewerters war keine Bewertung.",
   "errors.eval.cantScore": "Dieser Bewerter kann nicht bewerten.",

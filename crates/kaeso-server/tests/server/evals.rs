@@ -1163,3 +1163,58 @@ async fn an_eval_started_with_a_key_stops_at_the_keys_hard_budget() {
     );
     assert_eq!(c["done"], 0, "{ended:?}");
 }
+
+#[tokio::test]
+async fn an_eval_started_with_a_key_ends_once_the_key_is_disabled() {
+    let env = env().await;
+    let set = dataset(&env, &[item("Hi", None), item("Hello", None)]).await;
+    let key = env
+        .app
+        .post(
+            &format!("{}/keys", base(&env)),
+            json!({ "name": "ci", "access": "both" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let created = env
+        .app
+        .with_key(
+            Method::POST,
+            &format!("{}/evals", base(&env)),
+            Some(json!({
+                "name": "via key",
+                "dataset_id": set,
+                "candidates": [{ "model": "claude-haiku-4-5" }],
+                "scorers": [{ "type": "valid_json" }]
+            })),
+            key.body["secret"].as_str().unwrap(),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let disabled = env
+        .app
+        .post(
+            &format!(
+                "{}/keys/{}/disable",
+                base(&env),
+                key.body["id"].as_str().unwrap()
+            ),
+            json!({}),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(disabled.body["state"], "disabled", "{:?}", disabled.body);
+
+    let sent = env.mock.received().len();
+    let ended = run(&env, created.body["id"].as_str().unwrap()).await;
+    assert_eq!(
+        (&ended["state"], &ended["state_reason"]),
+        (
+            &json!("failed"),
+            &json!("The key this eval was started with can no longer call models.")
+        ),
+        "{ended:?}"
+    );
+    assert_eq!(env.mock.received().len(), sent, "no call goes out");
+}
