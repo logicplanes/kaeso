@@ -1083,3 +1083,83 @@ async fn a_key_starts_evals_only_with_its_own_inference_and_model_access() {
         "the key's model list holds for its eval's calls: {done:?}"
     );
 }
+
+#[tokio::test]
+async fn an_eval_started_with_a_key_stops_at_the_keys_hard_budget() {
+    let env = env().await;
+    let set = dataset(&env, &[item("Hi", None), item("Hello", None)]).await;
+    let key = env
+        .app
+        .post(
+            &format!("{}/keys", base(&env)),
+            json!({
+                "name": "budgeted",
+                "access": "both",
+                "limits": [{ "kind": "token_budget", "period": "day", "amount": 1 }]
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let secret = key.body["secret"].as_str().unwrap().to_owned();
+    let first = common::v1::call(
+        &env,
+        "/v1/chat/completions",
+        Some(&secret),
+        false,
+        Some(common::v1::chat("claude-haiku-4-5", "Hi")),
+    )
+    .await;
+    eprintln!("first call on /v1 -> {}", first.status);
+    env.app.state.in_flight.settled().await;
+    kaeso_server::services::usage::flush(&env.app.state)
+        .await
+        .unwrap();
+    let second = common::v1::call(
+        &env,
+        "/v1/chat/completions",
+        Some(&secret),
+        false,
+        Some(common::v1::chat("claude-haiku-4-5", "Hi")),
+    )
+    .await;
+    eprintln!("second call on /v1 -> {}", second.status);
+    assert_eq!(
+        second.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "the budget is used up"
+    );
+
+    let sent = env.mock.received().len();
+    let created = env
+        .app
+        .with_key(
+            Method::POST,
+            &format!("{}/evals", base(&env)),
+            Some(json!({
+                "name": "past the budget",
+                "dataset_id": set,
+                "candidates": [{ "model": "claude-haiku-4-5" }],
+                "scorers": [{ "type": "valid_json" }]
+            })),
+            &secret,
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let id = created.body["id"].as_str().unwrap();
+    let ended = run(&env, id).await;
+    let c = &ended["candidates"][0];
+    eprintln!(
+        "eval state {} done {} failed {} provider calls {}",
+        ended["state"],
+        c["done"],
+        c["failed"],
+        env.mock.received().len() - sent
+    );
+    assert_eq!(
+        env.mock.received().len(),
+        sent,
+        "the key's budget is used up: no call goes out"
+    );
+    assert_eq!(c["done"], 0, "{ended:?}");
+}
