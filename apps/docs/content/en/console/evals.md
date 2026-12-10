@@ -16,7 +16,7 @@ You need the right **View evals** to see the evals on the **Evals** page and **R
 4. Add up to 16 scorers, and choose how many calls run at once, from 1 to 16.
 5. Check the estimate and choose **Start eval**. An eval of 1,000 calls or more asks once more before it starts.
 
-An eval calls the models as you, the way the Playground does: your model access, the project's and your limits and budgets, and the guardrails apply. Each call is logged with the source **Eval** and is charged to the project. A project runs 2 evals at a time; the others wait as **Queued**. While an eval runs, its dataset's items can't change.
+An eval calls the models as you, the way the Playground does: your model access, the project's and your limits and budgets, and the guardrails apply. An eval started with an API key needs a key with inference access and also keeps that key's model access, limits and budgets. Each call is logged with the source **Eval** and is charged to the project. A project runs 2 evals at a time; the others wait as **Queued**. While an eval runs, its dataset's items can't change.
 
 ## Scorers
 

@@ -309,14 +309,16 @@ pub enum PlaygroundRefusal {
     Unreadable,
 }
 
-// The Playground calls a tool through the same path as the portal, as the signed-in person, so
-// the project's tool switches, access, limits and logs apply alike; its answer is the JSON-RPC
-// message a client would get.
+// The Playground calls a tool through the same path as the portal, as the signed-in person or
+// the key that called, so the project's tool switches, access, limits and logs apply alike; its
+// answer is the JSON-RPC message a client would get. A key must be passed, or its own tool access
+// is skipped and the call runs with all of its owner's.
 pub async fn playground_call(
     state: &AppState,
     org: uuid::Uuid,
     project: uuid::Uuid,
     user: uuid::Uuid,
+    key: Option<uuid::Uuid>,
     tool: uuid::Uuid,
     arguments: &serde_json::Value,
 ) -> Result<serde_json::Value, PlaygroundRefusal> {
@@ -343,7 +345,7 @@ pub async fn playground_call(
     let caller = auth::Caller {
         org,
         project,
-        key: None,
+        key,
         grant: None,
         user: Some(user),
         service_account: None,

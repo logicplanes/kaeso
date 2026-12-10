@@ -176,6 +176,8 @@
   "errors.keyMaxDays": "Schlüssel in diesem Projekt gelten höchstens {days} Tage.",
   "errors.keyNeverNotAllowed": "Schlüssel in diesem Projekt müssen innerhalb von {days} Tagen ablaufen; „nie“ ist nicht erlaubt.",
   "errors.keyNoPlatformAccess": "Dieser Schlüssel hat keinen Zugriff auf die Platform API; einen mit Plattformzugriff verwenden.",
+  "errors.keyNoToolAccess": "Dieser Schlüssel hat keinen Tool-Zugriff; für Tool-Aufrufe einen mit Tool-Zugriff verwenden.",
+  "errors.keyNoInferenceAccess": "Dieser Schlüssel hat keinen Inferenz-Zugriff; für Evals einen mit Inferenz-Zugriff verwenden.",
   "errors.keysCantMintPlatformKeys": "Schlüssel können keine Schlüssel mit Plattformzugriff erstellen; eine Konsolensitzung verwenden.",
   "errors.keysCantWidenTheirOwn": "Ein Schlüssel kann `{field}` nicht über seine eigenen Grenzen hinaus erweitern; das erfordert eine Konsolensitzung.",
   "errors.keysBeyondTheirOwnLimits": "Ein Schlüssel kann Schlüssel nur innerhalb seiner eigenen Grenzen erstellen oder rotieren; das erfordert eine Konsolensitzung.",

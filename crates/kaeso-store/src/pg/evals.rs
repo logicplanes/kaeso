@@ -22,6 +22,7 @@ pub struct Run {
     pub estimate_complete: bool,
     pub started_by_kind: String,
     pub started_by: Uuid,
+    pub started_by_key: Option<Uuid>,
     pub created_at: OffsetDateTime,
     pub started_at: Option<OffsetDateTime>,
     pub finished_at: Option<OffsetDateTime>,
@@ -85,14 +86,15 @@ pub struct NewRun<'a> {
     pub estimate_complete: bool,
     pub started_by_kind: &'a str,
     pub started_by: Uuid,
+    pub started_by_key: Option<Uuid>,
     pub at: OffsetDateTime,
 }
 
 pub async fn insert(db: impl PgExecutor<'_>, r: &NewRun<'_>) -> Result<(), StoreError> {
     sqlx::query!(
         "INSERT INTO eval_runs (id, org_id, project_id, dataset_id, name, state, scorers, concurrency, \
-           item_count, estimate, estimate_complete, started_by_kind, started_by, created_at) \
-         VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, $10, $11, $12, $13)",
+           item_count, estimate, estimate_complete, started_by_kind, started_by, started_by_key, created_at) \
+         VALUES ($1, $2, $3, $4, $5, 'queued', $6, $7, $8, $9, $10, $11, $12, $13, $14)",
         r.id,
         r.org_id,
         r.project_id,
@@ -105,6 +107,7 @@ pub async fn insert(db: impl PgExecutor<'_>, r: &NewRun<'_>) -> Result<(), Store
         r.estimate_complete,
         r.started_by_kind,
         r.started_by,
+        r.started_by_key,
         r.at
     )
     .execute(db)
@@ -156,7 +159,7 @@ pub async fn list(
     Ok(sqlx::query_as!(
         Run,
         "SELECT id, org_id, project_id, dataset_id, name, state, state_reason, scorers, concurrency, item_count, \
-           estimate, estimate_complete, started_by_kind, started_by, created_at, started_at, finished_at, \
+           estimate, estimate_complete, started_by_kind, started_by, started_by_key, created_at, started_at, finished_at, \
            cancel_requested_at \
          FROM eval_runs WHERE project_id = $1 AND ($2::uuid IS NULL OR id < $2) ORDER BY id DESC LIMIT $3",
         project,
@@ -175,7 +178,7 @@ pub async fn get(
     Ok(sqlx::query_as!(
         Run,
         "SELECT id, org_id, project_id, dataset_id, name, state, state_reason, scorers, concurrency, item_count, \
-           estimate, estimate_complete, started_by_kind, started_by, created_at, started_at, finished_at, \
+           estimate, estimate_complete, started_by_kind, started_by, started_by_key, created_at, started_at, finished_at, \
            cancel_requested_at \
          FROM eval_runs WHERE project_id = $1 AND id = $2",
         project,
@@ -189,7 +192,7 @@ pub async fn by_id(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<Run>, Sto
     Ok(sqlx::query_as!(
         Run,
         "SELECT id, org_id, project_id, dataset_id, name, state, state_reason, scorers, concurrency, item_count, \
-           estimate, estimate_complete, started_by_kind, started_by, created_at, started_at, finished_at, \
+           estimate, estimate_complete, started_by_kind, started_by, started_by_key, created_at, started_at, finished_at, \
            cancel_requested_at \
          FROM eval_runs WHERE id = $1",
         id
@@ -242,7 +245,7 @@ pub async fn open(db: impl PgExecutor<'_>, limit: i64) -> Result<Vec<Run>, Store
     Ok(sqlx::query_as!(
         Run,
         "SELECT id, org_id, project_id, dataset_id, name, state, state_reason, scorers, concurrency, item_count, \
-           estimate, estimate_complete, started_by_kind, started_by, created_at, started_at, finished_at, \
+           estimate, estimate_complete, started_by_kind, started_by, started_by_key, created_at, started_at, finished_at, \
            cancel_requested_at \
          FROM eval_runs WHERE state IN ('queued', 'running') ORDER BY created_at, id LIMIT $1",
         limit

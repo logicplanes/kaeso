@@ -149,7 +149,7 @@ fn caller_of(run: &Run) -> ModelCaller {
     ModelCaller {
         org_id: run.org_id,
         project_id: run.project_id,
-        key_id: None,
+        key_id: run.started_by_key,
         user_id: user.then_some(run.started_by),
         service_account_id: (!user).then_some(run.started_by),
     }

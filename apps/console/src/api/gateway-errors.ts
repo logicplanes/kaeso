@@ -72,6 +72,8 @@ const messages = (): Rule[] => [
   rule("errors.missingRightProject", (v) => t("errors.missingRightProject", "You need the right `{right}` in this project; ask one of its admins for it.", v)),
   rule("errors.bearerKey", () => t("errors.bearerKey", "Send the key as `Authorization: Bearer <key>`.")),
   rule("errors.keyNoPlatformAccess", () => t("errors.keyNoPlatformAccess", "This key has no Platform API access; use a key with platform access.")),
+  rule("errors.keyNoToolAccess", () => t("errors.keyNoToolAccess", "This key has no tool access; use a key with tool access to call tools.")),
+  rule("errors.keyNoInferenceAccess", () => t("errors.keyNoInferenceAccess", "This key has no inference access; use a key with inference access to run evals.")),
   rule("errors.crossSiteOrigin", (v) => t("errors.crossSiteOrigin", "Open Kaeso at {expected}; it refuses requests from pages at other addresses.", v)),
   rule("errors.projectKeyOwnProject", () => t("errors.projectKeyOwnProject", "Project API keys work only in their own project; use an org platform key.")),
   rule("errors.orgRequiresSso", () => t("errors.orgRequiresSso", "This organization requires signing in with SSO.")),

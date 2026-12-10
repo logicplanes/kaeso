@@ -1007,3 +1007,79 @@ async fn an_eval_against_a_model_that_always_answers_429_fails_that_result_and_e
         .count();
     assert_eq!(sent, 20, "tried a bounded number of times");
 }
+
+#[tokio::test]
+async fn a_key_starts_evals_only_with_its_own_inference_and_model_access() {
+    let env = env().await;
+    let set = dataset(&env, &[item("Hi", None)]).await;
+    let eval = json!({
+        "name": "via key",
+        "dataset_id": set,
+        "candidates": [{ "model": "claude-haiku-4-5" }],
+        "scorers": [{ "type": "valid_json" }]
+    });
+
+    let platform = env
+        .app
+        .post(
+            &format!("{}/keys", base(&env)),
+            json!({ "name": "ci", "access": "platform" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let r = env
+        .app
+        .with_key(
+            Method::POST,
+            &format!("{}/evals", base(&env)),
+            Some(eval.clone()),
+            platform.body["secret"].as_str().unwrap(),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "This key has no inference access; use a key with inference access to run evals."
+    );
+
+    let models = env
+        .app
+        .get(&format!("{}/models", base(&env)), &env.owner.cookie)
+        .await;
+    let gpt = models.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == "gpt-4o")
+        .unwrap()["id"]
+        .clone();
+    let gpt_only = env
+        .app
+        .post(
+            &format!("{}/keys", base(&env)),
+            json!({ "name": "gpt only", "access": "both", "models": [gpt] }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let created = env
+        .app
+        .with_key(
+            Method::POST,
+            &format!("{}/evals", base(&env)),
+            Some(eval),
+            gpt_only.body["secret"].as_str().unwrap(),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let done = run(&env, created.body["id"].as_str().unwrap()).await;
+    assert_eq!(
+        (
+            &done["candidates"][0]["done"],
+            &done["candidates"][0]["failed"]
+        ),
+        (&json!(0), &json!(1)),
+        "the key's model list holds for its eval's calls: {done:?}"
+    );
+}
