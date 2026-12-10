@@ -119,7 +119,7 @@ Jeder Eintrag in `lines` lässt einen Namen auf ein Modell des Anbieters zeigen 
 | `last_updated` | Wann das Modell zuletzt aktualisiert wurde, in derselben Form |
 | `knowledge` | Der Stichtag der Trainingsdaten, `YYYY-MM` oder `YYYY-MM-DD` |
 | `open_weights` | Ob die Gewichte veröffentlicht sind |
-| `modalities` | `input` und `output`, jeweils eine Liste aus `text`, `image`, `audio`, `video` und `pdf`. `output` ist leer bei einem Modell, das nur entscheidet |
+| `modalities` | `input` und `output`, jeweils eine Liste aus `text`, `image`, `audio`, `video` und `pdf`. `output` ist leer bei einem Modell, das nur entscheidet; bei jedem anderen Modell heißt eine leere Liste, dass KPMR sie nicht kennt, und Kaeso liest sie als unbekannt |
 | `limits` | `context`, `input` und `output`, in Token |
 | `pricing` | Die Preise des Modells ([Preise](#preise)) |
 | `capabilities` | Was das Modell annimmt ([Fähigkeiten](#fähigkeiten)) |

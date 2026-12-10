@@ -119,7 +119,7 @@ Each entry of `lines` points a name at one model of the provider ([retirements a
 | `last_updated` | When the model was last updated, in the same form |
 | `knowledge` | The training data cutoff, `YYYY-MM` or `YYYY-MM-DD` |
 | `open_weights` | Whether the weights are published |
-| `modalities` | `input` and `output`, each a list of `text`, `image`, `audio`, `video` and `pdf`. `output` is empty for a model that only decides |
+| `modalities` | `input` and `output`, each a list of `text`, `image`, `audio`, `video` and `pdf`. `output` is empty for a model that only decides; on any other model an empty list means KPMR doesn't know it, and Kaeso reads it as unknown |
 | `limits` | `context`, `input` and `output`, in tokens |
 | `pricing` | The model's prices ([prices](#prices)) |
 | `capabilities` | What the model accepts ([capabilities](#capabilities)) |

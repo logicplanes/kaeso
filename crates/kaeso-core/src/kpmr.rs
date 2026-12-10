@@ -463,6 +463,21 @@ impl Model {
     pub fn is_router(&self) -> bool {
         self.gateway.as_ref().is_some_and(|g| g.router)
     }
+
+    // KPMR writes a list it doesn't know as `[]`; only a decision model really makes nothing.
+    pub fn inputs(&self) -> Option<&[String]> {
+        self.modalities
+            .as_ref()
+            .map(|m| m.input.as_slice())
+            .filter(|l| !l.is_empty())
+    }
+
+    pub fn outputs(&self) -> Option<&[String]> {
+        self.modalities
+            .as_ref()
+            .map(|m| m.output.as_slice())
+            .filter(|l| !l.is_empty() || self.is_decision_only())
+    }
 }
 
 /// A name such as `claude-opus-latest` that KPMR keeps pointed at the newest stable model of
