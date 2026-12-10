@@ -186,7 +186,7 @@ async fn env() -> Env {
         .collect();
     adds.push(custom(MAMMOTH, "baseten"));
     adds.push(custom(RUNE, "fireworks-ai"));
-    adds.push(json!({ "provider": "openrouter", "model_id": "openai/gpt-5" }));
+    adds.push(json!({ "provider": "openrouter", "model_id": "openai/gpt-6.2-sol" }));
     for add in adds {
         let r = env
             .app
@@ -340,8 +340,8 @@ async fn decisions_kaeso_cant_send_are_refused_before_anything_is_sent() {
         ),
         (
             App::SystemOne,
-            App::SystemOne.body("openai/gpt-5", "Hi"),
-            "The model `openai/gpt-5` is a generation model; it can't answer decision questions.",
+            App::SystemOne.body("openai/gpt-6.2-sol", "Hi"),
+            "The model `openai/gpt-6.2-sol` is a generation model; it can't answer decision questions.",
         ),
         (
             App::Gemini,

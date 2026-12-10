@@ -8,10 +8,10 @@ use serde_json::{Value, json};
 
 const SECRET: &str = "AIzaSyTestGoogleCredential000000000000";
 const FLASH: &str = "gemini-3.5-flash";
-const OLD_FLASH: &str = "gemini-2.5-flash";
+const OLD_FLASH: &str = "gemini-2.5-flash-lite";
 const EMBEDDING: &str = "gemini-embedding-2";
 const IMAGE_MODEL: &str = "gemini-3.1-flash-image";
-const TTS: &str = "gemini-3.1-flash-tts-preview";
+const TTS: &str = "gemini-3.8-flash-lite-tts";
 
 fn fixture(name: &str) -> String {
     format!("[mock:fixture={name}]")
@@ -155,7 +155,7 @@ async fn a_chat_app_gets_geminis_speech_as_message_audio_and_streamed_audio_delt
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     let sent = sent_to_google(
         &env,
-        "/v1beta/models/gemini-3.1-flash-tts-preview:generateContent",
+        "/v1beta/models/gemini-3.8-flash-lite-tts:generateContent",
     );
     assert_eq!(
         sent["generationConfig"]["responseModalities"],
@@ -190,7 +190,7 @@ async fn a_chat_app_gets_geminis_speech_as_message_audio_and_streamed_audio_delt
     let sent = env.mock.last().unwrap();
     assert_eq!(
         sent.path,
-        "/v1beta/models/gemini-3.1-flash-tts-preview:streamGenerateContent"
+        "/v1beta/models/gemini-3.8-flash-lite-tts:streamGenerateContent"
     );
     let text = r.text();
     assert_eq!(text.matches(r#""audio":{"data":"#).count(), 16, "{text}");
@@ -331,7 +331,7 @@ async fn an_effort_reaches_a_gemini_3_model_as_a_level_and_is_left_out_for_a_gem
     .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.header("kaeso-left-out"), Some("reasoning.effort"));
-    let sent = sent_to_google(&env, "/v1beta/models/gemini-2.5-flash:generateContent");
+    let sent = sent_to_google(&env, "/v1beta/models/gemini-2.5-flash-lite:generateContent");
     assert!(
         sent.pointer("/generationConfig/thinkingConfig/thinkingLevel")
             .is_none(),
@@ -346,7 +346,7 @@ async fn an_effort_reaches_a_gemini_3_model_as_a_level_and_is_left_out_for_a_gem
     thinking["max_tokens"] = json!(4096);
     let r = call(&env, "/v1/messages", Some(&env.key), true, Some(thinking)).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
-    let sent = sent_to_google(&env, "/v1beta/models/gemini-2.5-flash:generateContent");
+    let sent = sent_to_google(&env, "/v1beta/models/gemini-2.5-flash-lite:generateContent");
     assert_eq!(
         sent["generationConfig"]["thinkingConfig"]["thinkingBudget"],
         2048

@@ -178,7 +178,7 @@ def test_models(an, install):
 
 def test_readable_thinking_from_openai_for_an_anthropic_app(an, mock):
     with an.messages.stream(
-        model="gpt-5-mini",
+        model="gpt-5.4-mini",
         max_tokens=2000,
         thinking={"type": "enabled", "budget_tokens": 1024},
         messages=[{"role": "user", "content": "17 * 24? [mock:fixture=reasoning-summary-stream]"}],

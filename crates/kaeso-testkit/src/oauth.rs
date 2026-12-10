@@ -492,7 +492,7 @@ async fn revoke(
     StatusCode::OK.into_response()
 }
 
-const MODELS: &str = r#"{"models":[{"slug":"gpt-5","display_name":"GPT-5","visibility":"list"},{"slug":"gpt-5-mini","display_name":"GPT-5 mini","visibility":"hide"}]}"#;
+const MODELS: &str = r#"{"models":[{"slug":"gpt-6.2-sol","display_name":"GPT-6.2 Sol","visibility":"list"},{"slug":"gpt-6.1-terra","display_name":"GPT-6.1 Terra","visibility":"hide"}]}"#;
 
 const MODEL_NOT_FOUND: &str = r#"{"error":{"message":"The requested model does not exist.","type":"invalid_request_error","param":"model","code":"model_not_found"}}"#;
 

@@ -97,15 +97,15 @@ def test_images_and_pdfs(oa, mock):
 
 
 def test_reasoning(oa, mock):
-    r = oa.responses.create(model="gpt-5-mini", input="Think. [mock:fixture=reasoning-encrypted]", reasoning={"effort": "high"})
+    r = oa.responses.create(model="gpt-5.4-mini", input="Think. [mock:fixture=reasoning-encrypted]", reasoning={"effort": "high"})
     assert any(o.type == "reasoning" for o in r.output)
     assert mock.last()["body"]["reasoning"]["effort"] == "high"
     oa.chat.completions.create(model="claude-haiku-4-5", messages=user("Think."), reasoning_effort="low")
     thinking = mock.last()["body"]["thinking"]
     assert thinking["type"] == "enabled" and thinking["budget_tokens"] == 2048
-    r = oa.chat.completions.with_raw_response.create(model="gpt-5-mini", messages=user("Think."), reasoning_effort="xhigh")
+    r = oa.chat.completions.with_raw_response.create(model="gpt-5.4-mini", messages=user("Think."), reasoning_effort="max")
     assert r.headers.get("kaeso-adapted") == "reasoning_effort"
-    assert mock.last()["body"]["reasoning"]["effort"] == "high", "the nearest level gpt-5-mini lists"
+    assert mock.last()["body"]["reasoning"]["effort"] == "xhigh", "the nearest level gpt-5.4-mini lists"
 
 
 def test_reasoning_summaries_from_claude_through_a_tool_loop(oa, mock):
