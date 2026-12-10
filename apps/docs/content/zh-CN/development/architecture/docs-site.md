@@ -22,19 +22,19 @@ flowchart TD
 
 `apps/docs/scripts/content` 把页面转换为站点的模块：
 
-| 文件 | 职责 |
-| --- | --- |
-| `frontmatter.ts` | frontmatter 的四个字段，每种错误都有对应的提示 |
-| `slug.ts` | GitHub 的标题锚点，以及由文件名生成的地址 |
-| `compile.ts` | 单个页面：先用关闭了原始 HTML 的 marked 词法分析器，再转为 `src/markdown/ast.ts` 中的页面格式，同时检查链接、把带 `tab` 的连续代码块合成代码组、把页面链接列表做成链接卡片，并为搜索收集每个小节的文本 |
-| `site.ts` | 单种语言：地址、侧边栏、按阅读顺序排列的页面、按 GitHub 方式解析的相对链接、图片及其尺寸 |
-| `docs.ts` | 所有语言，并检查各语言包含相同的页面、顺序也相同 |
-| `diagram.ts`、`mermaid.ts`、`diagrams.ts` | 图示：基于 Kaeso 令牌的 Mermaid 配置、在无头 Chromium 中的绘制，以及 `pnpm --filter kaeso-docs diagrams` |
-| `agents.ts` | 页面的 Markdown 版本（链接指向其他页面的 Markdown），以及 `llms.txt` |
-| `plugin.ts` | Vite 插件：虚拟模块、开发时的重新加载、每个页面每种语言一个 HTML 文件、`404.html` 文件和站点地图 |
-| `prerender.ts` | 把 `src/entry-server.tsx` 渲染的每个页面写入其 HTML 文件，并把库的内联样式写入一个样式表 |
-| `github.ts` | 从 GitHub API 读取 logicplanes/kaeso 的星标数，每次构建读取一次，设置了 `GITHUB_TOKEN` 时使用它；侧边栏从 100 起在**在 GitHub 上加星标**旁显示该数字，无法访问 GitHub 的构建不显示数字 |
-| `check.ts` | `pnpm --filter kaeso-docs check:content`：不构建应用、执行相同的检查 |
+| 文件                                      | 职责                                                                                                                                                                                                   |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `frontmatter.ts`                          | frontmatter 的四个字段，每种错误都有对应的提示                                                                                                                                                         |
+| `slug.ts`                                 | GitHub 的标题锚点，以及由文件名生成的地址                                                                                                                                                              |
+| `compile.ts`                              | 单个页面：先用关闭了原始 HTML 的 marked 词法分析器，再转为 `src/markdown/ast.ts` 中的页面格式，同时检查链接、把带 `tab` 的连续代码块合成代码组、把页面链接列表做成链接卡片，并为搜索收集每个小节的文本 |
+| `site.ts`                                 | 单种语言：地址、侧边栏、按阅读顺序排列的页面、按 GitHub 方式解析的相对链接、图片及其尺寸                                                                                                               |
+| `docs.ts`                                 | 所有语言，并检查各语言包含相同的页面、顺序也相同                                                                                                                                                       |
+| `diagram.ts`、`mermaid.ts`、`diagrams.ts` | 图示：基于 Kaeso 令牌的 Mermaid 配置、在无头 Chromium 中的绘制，以及 `pnpm --filter kaeso-docs diagrams`                                                                                               |
+| `agents.ts`                               | 页面的 Markdown 版本（链接指向其他页面的 Markdown），以及 `llms.txt`                                                                                                                                   |
+| `plugin.ts`                               | Vite 插件：虚拟模块、开发时的重新加载、每个页面每种语言一个 HTML 文件、`404.html` 文件和站点地图                                                                                                       |
+| `prerender.ts`                            | 把 `src/entry-server.tsx` 渲染的每个页面写入其 HTML 文件，并把库的内联样式写入一个样式表                                                                                                               |
+| `github.ts`                               | 从 GitHub API 读取 logicplanes/kaeso 的星标数，每次构建读取一次，设置了 `GITHUB_TOKEN` 时使用它；侧边栏从 100 起在**在 GitHub 上加星标**旁显示该数字，无法访问 GitHub 的构建不显示数字                 |
+| `check.ts`                                | `pnpm --filter kaeso-docs check:content`：不构建应用、执行相同的检查                                                                                                                                   |
 
 开发时，问题会被打印出来，页面照常渲染。构建和 `check:content` 遇到问题则会失败，并指出文件。
 
@@ -62,7 +62,7 @@ flowchart TD
 - 三列或更多列、且行中含有段落文字的表格，在任何宽度下都显示为条目列表。段落文字指第一列之后的某一列平均超过约 40 个字符，或有单元格超过 90 个字符；一个汉字按两个字符计算。
 - 在条目中，第一个单元格是名称，只含代码时以等宽字体显示。大多较短的列作为要点显示在名称旁边，其余内容作为说明显示在下方。
 - 其他三列或更多列的表格在 640 像素及以上宽度仍显示为表格，在手机上显示为同样的条目。
-- 只由一个代码片段组成的 `####` 标题开始一个参数条目，显示方式相同。紧随其后、含有 ` · ` 的段落是它的要点行，条目一直延续到下一个标题。
+- 只由一个代码片段组成的 `####` 标题开始一个参数条目，显示方式相同。紧随其后、含有 `·` 的段落是它的要点行，条目一直延续到下一个标题。
 
 ## 加载
 
@@ -75,7 +75,7 @@ flowchart TD
 - `vite.config.ts` 把来自 `@logicplanes/kaeso-ui` 的导入改写为库中各组件的入口（`uiEntryImports`），与控制台相同。
 - 站点只获取自己的代码块，由路由器的加载器保存，所以不需要 TanStack Query。
 
-首次访问英文地址时，`head.js` 会按浏览器的语言偏好打开 `/de` 或 `/zh-CN` 下的页面，英文页面不会先绘制出来。在菜单或搜索中选择的语言会保存为 `kaeso-docs:locale`。读者在代码组中选择的标签页会保存为 `kaeso-docs:code-tab`，此后每个页面上带有同名标签页的代码组都会默认打开它。
+打开英文地址时，`head.js` 会按已记住的语言（否则按浏览器的语言偏好）打开 `/de` 或 `/zh-CN` 下的页面，英文页面不会先绘制出来。在菜单或搜索中选择的语言会保存为 `kaeso-docs:locale`。读者在代码组中选择的标签页会保存为 `kaeso-docs:code-tab`，此后每个页面上带有同名标签页的代码组都会默认打开它。
 
 ## 导航
 
@@ -85,10 +85,10 @@ flowchart TD
 
 构建会把每个页面渲染进它的 HTML，因此读者、搜索引擎和链接预览无需运行脚本就能拿到页面的文字、标题、链接和表格。`vite build` 会构建两次应用：一次为浏览器，一次为 Node 构建 `src/entry-server.tsx`。`prerender.ts` 用内存历史记录和 React 的 `prerender` 渲染每个页面（包括三个“未找到”页面），并写入该页面的 HTML 文件。
 
-- 浏览器用 `hydrateRoot` 接管这些标记，因此它的首次渲染必须与之一致。从 `localStorage` 或窗口读取的内容（例如代码组的标签页或侧边栏的分组）先使用默认值，之后再改变。`head.js` 会在首次绘制前设置主题。
+- 浏览器用 `hydrateRoot` 接管这些标记，因此它的首次渲染必须与之一致。从 `localStorage` 或窗口读取的内容（例如代码组的标签页或侧边栏的分组）先使用默认值，之后再改变；收起了侧边栏或选择了其他标签页的读者会看到它切换一次。`head.js` 会在首次绘制前设置主题。
 - 内容安全策略不允许 style 属性，而库会设置一些，例如侧边栏的宽度。构建会把每个 style 属性移到 `data-prerender-style` 属性中，由生成的样式表匹配；浏览器在水合之前再把它们变回内联样式。
 - “未找到”页面会响应每个未知地址，因此浏览器会重新绘制它。代码无法加载的页面（例如缓存的旧版本页面）会保持构建写出的样子。
-- 每个页面的头部都包含 JSON-LD：一个 `BreadcrumbList`，以及一个 `TechArticle`；语言首页则是 `WebSite`。
+- 每个页面的头部都包含 JSON-LD：语言首页是 `WebSite`，其他每个页面是 `TechArticle` 和 `BreadcrumbList`。
 
 ## 构建产物
 

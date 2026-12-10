@@ -22,19 +22,19 @@ flowchart TD
 
 `apps/docs/scripts/content` turns the pages into the site's modules:
 
-| File | Job |
-| --- | --- |
-| `frontmatter.ts` | The four frontmatter fields, with a message for each mistake |
-| `slug.ts` | GitHub's heading anchors and the addresses made from file names |
-| `compile.ts` | One page: marked's lexer with raw HTML off, then the page format of `src/markdown/ast.ts`, with links checked, code groups made from consecutive fences with a `tab`, link cards made from lists of page links, and each section's text for the search |
-| `site.ts` | One language: addresses, the sidebar, the pages in reading order, relative links resolved as GitHub resolves them, images and their sizes |
-| `docs.ts` | Every language, and the check that they hold the same pages in the same order |
-| `diagram.ts`, `mermaid.ts`, `diagrams.ts` | The diagrams: their Mermaid configuration from Kaeso's tokens, their drawing in headless Chromium, and `pnpm --filter kaeso-docs diagrams` |
-| `agents.ts` | A page as Markdown with links to the other pages' Markdown, and `llms.txt` |
-| `plugin.ts` | The Vite plugin: virtual modules, reloads in development, an HTML file per page and language, the `404.html` files and the sitemap |
-| `prerender.ts` | Writes every page, rendered by `src/entry-server.tsx`, into its HTML file, and the library's inline styles into a stylesheet |
-| `github.ts` | The star count of logicplanes/kaeso from GitHub's API, read once a build with `GITHUB_TOKEN` when it is set; the sidebar shows it beside **Star on GitHub** from 100 on, and a build that can't reach GitHub shows none |
-| `check.ts` | `pnpm --filter kaeso-docs check:content`: the same checks without building the app |
+| File                                      | Job                                                                                                                                                                                                                                                    |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `frontmatter.ts`                          | The four frontmatter fields, with a message for each mistake                                                                                                                                                                                           |
+| `slug.ts`                                 | GitHub's heading anchors and the addresses made from file names                                                                                                                                                                                        |
+| `compile.ts`                              | One page: marked's lexer with raw HTML off, then the page format of `src/markdown/ast.ts`, with links checked, code groups made from consecutive fences with a `tab`, link cards made from lists of page links, and each section's text for the search |
+| `site.ts`                                 | One language: addresses, the sidebar, the pages in reading order, relative links resolved as GitHub resolves them, images and their sizes                                                                                                              |
+| `docs.ts`                                 | Every language, and the check that they hold the same pages in the same order                                                                                                                                                                          |
+| `diagram.ts`, `mermaid.ts`, `diagrams.ts` | The diagrams: their Mermaid configuration from Kaeso's tokens, their drawing in headless Chromium, and `pnpm --filter kaeso-docs diagrams`                                                                                                             |
+| `agents.ts`                               | A page as Markdown with links to the other pages' Markdown, and `llms.txt`                                                                                                                                                                             |
+| `plugin.ts`                               | The Vite plugin: virtual modules, reloads in development, an HTML file per page and language, the `404.html` files and the sitemap                                                                                                                     |
+| `prerender.ts`                            | Writes every page, rendered by `src/entry-server.tsx`, into its HTML file, and the library's inline styles into a stylesheet                                                                                                                           |
+| `github.ts`                               | The star count of logicplanes/kaeso from GitHub's API, read once a build with `GITHUB_TOKEN` when it is set; the sidebar shows it beside **Star on GitHub** from 100 on, and a build that can't reach GitHub shows none                                |
+| `check.ts`                                | `pnpm --filter kaeso-docs check:content`: the same checks without building the app                                                                                                                                                                     |
 
 In development, a problem is printed and the page still renders. The build and `check:content` fail on it, naming the file.
 
@@ -62,7 +62,7 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 - A table of three or more columns whose rows carry prose becomes a list of entries at every width. Prose means a column after the first that averages over about 40 characters, or has a cell over 90; a Chinese character counts as two.
 - In an entry, the first cell is the name, in mono when it holds only code. Mostly short columns stand beside it as facts, and the rest is its description below.
 - Other tables of three or more columns stay tables from 640 pixels wide and become the same entries on phones.
-- A `####` heading that is one code span starts a parameter entry, drawn the same way. A paragraph right after it that holds ` · ` is its meta line, and the entry runs to the next heading.
+- A `####` heading that is one code span starts a parameter entry, drawn the same way. A paragraph right after it that holds `·` is its meta line, and the entry runs to the next heading.
 
 ## Loading
 
@@ -75,7 +75,7 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 - `vite.config.ts` rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entries (`uiEntryImports`), as the console's does.
 - The site fetches nothing but its own chunks, which the router's loaders keep, so it needs no TanStack Query.
 
-On the first visit to an English address, `head.js` follows the browser's languages and opens the `/de` or `/zh-CN` page before the English one paints. A language chosen in the menu or the search is remembered as `kaeso-docs:locale`. The tab a reader chooses in a code group is remembered as `kaeso-docs:code-tab`, and every group with a tab of that name opens on it, on every page.
+On an English address, `head.js` follows the remembered language, or else the browser's languages, and opens the `/de` or `/zh-CN` page before the English one paints. A language chosen in the menu or the search is remembered as `kaeso-docs:locale`. The tab a reader chooses in a code group is remembered as `kaeso-docs:code-tab`, and every group with a tab of that name opens on it, on every page.
 
 ## Navigation
 
@@ -85,10 +85,10 @@ The sidebar opens the group that holds the page you're on and keeps the others a
 
 The build renders every page into its HTML, so readers, search engines and link previews get the page's text, headings, links and tables without running a script. `vite build` builds the app twice: for the browser, and `src/entry-server.tsx` for Node. `prerender.ts` renders each page with a memory history and React's `prerender`, the three not-found pages included, and writes it into the page's HTML file.
 
-- The browser takes the markup over with `hydrateRoot`, so its first render must match it. Anything read from `localStorage` or the window, such as a code group's tab or the sidebar's groups, starts at its default and changes after that. `head.js` sets the theme before the first paint.
+- The browser takes the markup over with `hydrateRoot`, so its first render must match it. Anything read from `localStorage` or the window, such as a code group's tab or the sidebar's groups, starts at its default and changes after that, so a reader who collapsed the sidebar or chose another tab sees it change once. `head.js` sets the theme before the first paint.
 - The content security policy allows no style attribute, and the library sets a few, such as the sidebar's width. The build moves each into a `data-prerender-style` attribute that a generated stylesheet matches, and the browser makes them inline styles again before it hydrates.
 - A not-found page answers every unknown address, so the browser draws it anew. A page whose code can't load, such as a cached page from an older release, stays the page the build wrote.
-- Every page's head holds JSON-LD: a `BreadcrumbList`, and a `TechArticle`, or a `WebSite` for a language's home page.
+- Every page's head holds JSON-LD: a language's home page a `WebSite`, every other page a `TechArticle` and a `BreadcrumbList`.
 
 ## Output
 

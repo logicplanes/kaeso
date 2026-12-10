@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import type { Rollup } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LOCALES } from "../../src/i18n/locales.ts";
+import { inlineContent } from "../../../../scripts/csp.mjs";
 import { buildDocs, kaesoVersion } from "./docs.ts";
 import { htmlFiles, kaesoDocs } from "./plugin.ts";
 import { moveStyles, notFoundPath, prerenderSite, prerenderTargets, styleSheet, withBody, type RenderPage } from "./prerender.ts";
@@ -98,11 +99,13 @@ describe("rendering the pages into their HTML", () => {
     expect(textOf(bodyOf(chinese))).toMatch(/[一-鿿]{4}/);
   });
 
-  it("draws every code group on its first tab and leaves out what only a reader's browser knows", () => {
+  it("draws every code group on its first tab, with no inline script or style attribute", () => {
+    const keys = bodyOf(readFileSync(join(outDir, "guides/keys-and-limits.html"), "utf8"));
+    expect(keys).toMatch(/<button[^>]*role="tab"[^>]*aria-selected="true"[^>]*>curl</);
+    expect(keys).toMatch(/<button[^>]*role="tab"[^>]*aria-selected="false"[^>]*>Python</);
     for (const { loc } of sitemap()) {
-      const body = bodyOf(readFileSync(fileOf(loc), "utf8"));
-      expect(body, loc).not.toMatch(/ style="/);
-      expect(body, loc).not.toMatch(/<script\b/);
+      const found = inlineContent(bodyOf(readFileSync(fileOf(loc), "utf8")));
+      expect([found.styleAttributes, found.scripts, found.handlers], loc).toEqual([[], [], []]);
     }
   });
 

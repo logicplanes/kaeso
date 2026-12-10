@@ -1,5 +1,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import type { Plugin, Rollup } from "vite";
 import { DEFAULT_LOCALE, LOCALES, homePath, isLocale, localeOfPath, localePrefix, pathWithinLocale, type Locale } from "../../src/i18n/locales.ts";
@@ -107,7 +108,6 @@ export function pageHtml(template: string, head: PageHead): string {
     .replace("</head>", () => `    ${links.join("\n    ")}\n  </head>`);
 }
 
-// The trail is the page's own folders that have a page, from the language's home page down to the page itself.
 export function breadcrumbs(siteUrl: string, siteName: string, locale: Locale, path: string, titles: ReadonlyMap<string, string>): object {
   const home = homePath(locale);
   const segments = pathWithinLocale(path).split("/").filter(Boolean);
@@ -137,8 +137,8 @@ export function structuredData(
   titles: ReadonlyMap<string, string>,
 ): object[] {
   const website = { "@type": "WebSite", name: siteName, url: absoluteUrl(siteUrl, homePath(locale)), inLanguage: locale };
-  const trail = breadcrumbs(siteUrl, siteName, locale, page.path, titles);
-  if (pathWithinLocale(page.path) === "/") return [{ "@context": "https://schema.org", ...website, description: page.description }, trail];
+  // A home page's trail would be the page alone, which tells search engines nothing.
+  if (pathWithinLocale(page.path) === "/") return [{ "@context": "https://schema.org", ...website, description: page.description }];
   const article = {
     "@context": "https://schema.org",
     "@type": "TechArticle",
@@ -148,7 +148,7 @@ export function structuredData(
     url: absoluteUrl(siteUrl, page.path),
     isPartOf: website,
   };
-  return [article, trail];
+  return [article, breadcrumbs(siteUrl, siteName, locale, page.path, titles)];
 }
 
 export function alternatesFor(siteUrl: string, path: string): PageHead["alternates"] {
@@ -297,6 +297,8 @@ export function htmlFiles(path: string, isFolderIndex: boolean): string[] {
 
 export const SERVER_ENTRY = "src/entry-server.tsx";
 
+const folderKey = (dir: string) => createHash("sha256").update(dir).digest("hex").slice(0, 12);
+
 type PluginContext = { environment?: { name: string } };
 
 // The page code is built a second time for Node, which renders every page into its HTML; only the browser's build
@@ -305,7 +307,8 @@ const inBrowserBuild = (context: PluginContext) => (context.environment?.name ??
 
 export function kaesoDocs(options: DocsOptions): Plugin {
   const contentDir = resolve(options.root, options.contentDir);
-  const serverDir = join(options.root, "node_modules/.kaeso-docs-server");
+  // Apart for each set of pages, so the fixture site's e2e build and the real one never share a renderer.
+  const serverDir = join(options.root, "node_modules/.kaeso-docs-server", folderKey(contentDir));
   let docs: Docs | null = null;
   let isBuild = false;
   let stars: number | null = null;
@@ -327,6 +330,8 @@ export function kaesoDocs(options: DocsOptions): Plugin {
 
   return {
     name: "kaeso-docs",
+    // One instance for both builds: the server's must render the star count the browser's fetched.
+    sharedDuringBuild: true,
     config(_config, env) {
       isBuild = env.command === "build";
       return isBuild ? { builder: {}, environments: { ssr: {} } } : {};
@@ -340,7 +345,8 @@ export function kaesoDocs(options: DocsOptions): Plugin {
       if (!client || !ssr) throw new Error("kaeso-docs: the build has no browser or server environment");
       await builder.build(client);
       await builder.build(ssr);
-      const { renderPage } = (await import(pathToFileURL(join(serverDir, "server.js")).href)) as { renderPage: RenderPage };
+      const entry = `${pathToFileURL(join(serverDir, "server.js")).href}?build=${Date.now()}`;
+      const { renderPage } = (await import(entry)) as { renderPage: RenderPage };
       const outDir = resolve(client.config.root, client.config.build.outDir);
       const { pages, stylesheet } = await prerenderSite(outDir, prerenderTargets(current(), htmlFiles), renderPage);
       builder.config.logger.info(`prerender: ${pages} pages rendered into their HTML, their library styles in ${stylesheet}`);

@@ -53,6 +53,7 @@ const PAGE_MENU: Record<Locale, { markdown: string; chatgpt: string; claude: str
 };
 
 export function PageMenu({ path, opening }: { path: string; opening: boolean }) {
+  const t = PAGE_MENU[useSiteLocale()];
   const trigger = useRef<HTMLButtonElement>(null);
   const clickedWhileLoading = useRef(opening);
   useEffect(() => {
@@ -60,34 +61,24 @@ export function PageMenu({ path, opening }: { path: string; opening: boolean }) 
     trigger.current?.focus();
     trigger.current?.click();
   }, []);
+  const markdown = markdownPath(path);
+  const ask = encodeURIComponent(t.ask.replace("{url}", new URL(markdown, location.origin).href));
   return (
     <Menu>
       <Menu.Trigger>
         <MoreButton ref={trigger} />
       </Menu.Trigger>
       <Menu.Content align="start" className="min-w-200">
-        <PageMenuItems path={path} />
+        <Menu.LinkItem href={markdown} external>
+          {t.markdown}
+        </Menu.LinkItem>
+        <Menu.LinkItem href={`https://chatgpt.com/?q=${ask}`} external>
+          {t.chatgpt}
+        </Menu.LinkItem>
+        <Menu.LinkItem href={`https://claude.ai/new?q=${ask}`} external>
+          {t.claude}
+        </Menu.LinkItem>
       </Menu.Content>
     </Menu>
-  );
-}
-
-// Only an open menu draws its items, so the address they ask about is read in the browser, never while the build renders the page.
-function PageMenuItems({ path }: { path: string }) {
-  const t = PAGE_MENU[useSiteLocale()];
-  const markdown = markdownPath(path);
-  const ask = encodeURIComponent(t.ask.replace("{url}", new URL(markdown, location.origin).href));
-  return (
-    <>
-      <Menu.LinkItem href={markdown} external>
-        {t.markdown}
-      </Menu.LinkItem>
-      <Menu.LinkItem href={`https://chatgpt.com/?q=${ask}`} external>
-        {t.chatgpt}
-      </Menu.LinkItem>
-      <Menu.LinkItem href={`https://claude.ai/new?q=${ask}`} external>
-        {t.claude}
-      </Menu.LinkItem>
-    </>
   );
 }

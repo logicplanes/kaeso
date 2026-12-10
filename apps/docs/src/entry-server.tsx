@@ -1,12 +1,8 @@
 import { prerender } from "react-dom/static";
 import { createMemoryHistory } from "@tanstack/react-router";
 import { DocsApp } from "./app";
+import type { RenderedPage } from "./page/rendered";
 import { createDocsRouter } from "./router";
-
-export interface RenderedPage {
-  html: string;
-  found: boolean;
-}
 
 export async function renderPage(path: string): Promise<RenderedPage> {
   const router = createDocsRouter(createMemoryHistory({ initialEntries: [path] }));

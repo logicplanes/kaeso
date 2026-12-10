@@ -8,7 +8,7 @@ import "./styles.css";
 const address = (path: string) => path.replace(/\/+$/, "") || "/";
 
 // Not a top-level await: the bundler would then split the frame into many chunks to keep the lazy parts from waiting on it.
-async function start(root: HTMLElement) {
+async function start(root: HTMLElement, stopListening: () => void) {
   const router = createDocsRouter();
   await router.load();
   const app = <DocsApp router={router} />;
@@ -17,8 +17,12 @@ async function start(root: HTMLElement) {
     createRoot(root).render(app);
     return;
   }
-  // A page whose code can't load (an older copy of the site, cached) stays the readable page the build wrote.
-  if (router.state.matches.some((m) => m.status === "error")) return;
+  // A page whose code can't load (an older copy of the site, cached) stays the readable page the build wrote; a search
+  // that can't open mustn't take the keys either.
+  if (router.state.matches.some((m) => m.status === "error")) {
+    stopListening();
+    return;
+  }
   restoreStyles(root);
   // What the router's own hydration sets: the matches then render without the Suspense boundary the server didn't write.
   router.ssr = { manifest: undefined };
@@ -28,5 +32,4 @@ async function start(root: HTMLElement) {
 const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no #root");
 // The page is on screen before React takes it over: ⌘K, and what is typed after it, count from now.
-listenForSearchKey();
-void start(root);
+void start(root, listenForSearchKey());

@@ -21,7 +21,7 @@ export function openPreferredLocale(win: Window, locales: readonly string[], sto
   } catch {
     preferred = "";
   }
-  for (const tag of preferred ? [] : win.navigator.languages) {
+  for (const tag of preferred ? [] : (win.navigator.languages ?? [])) {
     const lower = tag.trim().toLowerCase();
     const found = locales.find((locale) => {
       const base = (locale.split("-")[0] ?? locale).toLowerCase();

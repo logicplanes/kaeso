@@ -163,26 +163,23 @@ describe("addresses and HTML", () => {
       ["/de/guides", "Anleitungen"],
       ["/de/guides/keys", "Schlüssel"],
     ]);
-    const [home, homeTrail] = structuredData(
+    const home = structuredData(
       "https://docs.kaeso.app",
       "Kaeso-Dokumentation",
       "de",
       { path: "/de", title: "Kaeso", description: "Alles über Kaeso." },
       titles,
     );
-    expect(home).toEqual({
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Kaeso-Dokumentation",
-      url: "https://docs.kaeso.app/de",
-      inLanguage: "de",
-      description: "Alles über Kaeso.",
-    });
-    expect(homeTrail).toEqual({
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [{ "@type": "ListItem", position: 1, name: "Kaeso-Dokumentation", item: "https://docs.kaeso.app/de" }],
-    });
+    expect(home).toEqual([
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "Kaeso-Dokumentation",
+        url: "https://docs.kaeso.app/de",
+        inLanguage: "de",
+        description: "Alles über Kaeso.",
+      },
+    ]);
     const [article] = structuredData(
       "https://docs.kaeso.app",
       "Kaeso documentation",
@@ -568,13 +565,17 @@ describe("the Vite plugin", () => {
   it("builds the browser's code, then the code that renders every page into its HTML", async () => {
     repo();
     const outDir = join(root, "dist");
-    const serverDir = join(root, "node_modules/.kaeso-docs-server");
     const p = hooks(plugin());
     expect(p.config({}, { command: "serve" })).toEqual({});
     expect(p.configEnvironment("ssr")).toBeUndefined();
     expect(p.config({}, { command: "build" })).toEqual({ builder: {}, environments: { ssr: {} } });
     expect(p.configEnvironment("client")).toBeUndefined();
-    expect(p.configEnvironment("ssr")?.build).toMatchObject({ outDir: serverDir, rolldownOptions: { input: { server: "src/entry-server.tsx" } } });
+    const serverDir = p.configEnvironment("ssr")?.build.outDir ?? "";
+    expect(serverDir).toMatch(/node_modules\/\.kaeso-docs-server\/[0-9a-f]{12}$/);
+    const fixtures = hooks(kaesoDocs({ root, contentDir: "e2e/fixtures/content", editBase: "", siteUrl: "", version: "" }));
+    fixtures.config({}, { command: "build" });
+    expect(fixtures.configEnvironment("ssr")?.build.outDir).not.toBe(serverDir);
+    expect(p.configEnvironment("ssr")?.build).toMatchObject({ rolldownOptions: { input: { server: "src/entry-server.tsx" } } });
     const built: string[] = [];
     const info = vi.fn();
     const environment = (name: string, build: () => void) => ({ name, config: { root, build: { outDir: "dist" } }, build });

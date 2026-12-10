@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 
 const noSubscription = () => () => undefined;
 
-// True while the build renders a page and while the browser hydrates it, false from the next render on.
+// A part whose code loads later renders its placeholder at build time and while hydrating, so both see the same markup.
 export const useHydrating = (): boolean =>
   useSyncExternalStore(
     noSubscription,

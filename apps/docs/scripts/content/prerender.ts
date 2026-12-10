@@ -3,12 +3,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { LOCALES, localePrefix, type Locale } from "../../src/i18n/locales.ts";
 import { STYLE_ATTRIBUTE } from "../../src/page/prerender-style.ts";
+import type { RenderedPage } from "../../src/page/rendered.ts";
 import type { Docs } from "./docs.ts";
-
-export interface RenderedPage {
-  html: string;
-  found: boolean;
-}
 
 export type RenderPage = (path: string) => Promise<RenderedPage>;
 
@@ -28,10 +24,8 @@ export const notFoundPath = (locale: Locale) => `${localePrefix(locale)}/404`;
 const ENTITIES: Readonly<Record<string, string>> = { amp: "&", lt: "<", gt: ">", quot: '"', "#x27": "'", "#39": "'" };
 const decode = (s: string) => s.replace(/&(amp|lt|gt|quot|#x27|#39);/g, (_, name: string) => ENTITIES[name] ?? "");
 
-// The policy allows no style attribute, and the library sets some (a sidebar's width, a visually hidden input). The
-// build moves each into an attribute a stylesheet matches, so the page looks the same before its script runs; the
-// script puts them back as inline styles before React takes the page over. Text and other attributes can't hold
-// ` style="`: React writes a quote in them as &quot;.
+// The policy refuses style attributes, which the library sets (a sidebar's width); a stylesheet keeps the page's look
+// until the script makes them inline styles again. Only a tag can hold ` style="`: React writes `"` in text as &quot;.
 export function moveStyles(body: string): { body: string; styles: Set<string> } {
   const styles = new Set<string>();
   const moved = body.replace(/ style="([^"]*)"/g, (_, value: string) => {
