@@ -20,7 +20,7 @@ claude mcp add --transport http kaeso https://kaeso.example.com/mcp
 
 下面每种客户端都会自行通过 OAuth 登录。它从服务器的第一个响应中找到 Kaeso 的登录方式，完成注册并打开您的浏览器，您无需复制任何密钥。
 
-控制台中的**账户** › **智能体**会在您实例的 MCP 地址旁显示 Claude、Grok Build（原 Cursor）和 GitHub Copilot 的标志。点击任一标志即可打开该客户端的步骤，并已填好您实例的地址：**添加到 Claude** 以及 Claude Code 的命令和插件、**添加到 Grok Build**，以及用于 GitHub Copilot 的**添加到 VS Code**。
+控制台中的**账户** › **智能体**会在您实例的 MCP 地址旁显示 Claude、Grok Build（原 Cursor）和 GitHub Copilot 各自的按钮。点击任一按钮即可打开该客户端的步骤，并已填好您实例的地址：**添加到 Claude** 以及 Claude Code 的命令和插件、**添加到 Grok Build**，以及用于 GitHub Copilot 的**添加到 VS Code**。
 
 ### Claude Code
 

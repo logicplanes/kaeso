@@ -1,15 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SOURCE_MARK_LOOKS, SOURCE_MARKS, SOURCE_NAMES, SourceBadge } from "./source-badge.js";
-import { CLIENT_MARKS } from "./client-button.js";
 import { PROVIDER_MARKS } from "./provider-marks.js";
 
 describe("SourceBadge", () => {
   it("is an image named after the kind's product, drawn with its mark", () => {
-    render(<SourceBadge kind="claude_code" />);
-    const tile = screen.getByRole("img", { name: "Claude Code" });
-    expect(tile.querySelector("path")).toHaveAttribute("d", SOURCE_MARKS.claude_code);
+    render(<SourceBadge kind="gemini_cli" />);
+    const tile = screen.getByRole("img", { name: "Gemini CLI" });
+    expect(tile.querySelector("path")).toHaveAttribute("d", SOURCE_MARKS.gemini_cli);
     expect(tile).toHaveClass("size-20");
+  });
+
+  it("shows the source icon and the product's name for a client whose mark Kaeso holds back", () => {
+    render(
+      <>
+        <SourceBadge kind="claude_code" />
+        <SourceBadge kind="codex" />
+        <SourceBadge kind="grok" />
+      </>,
+    );
+    for (const name of ["Claude Code", "Codex", "Grok Build TUI"]) {
+      const tile = screen.getByRole("img", { name });
+      expect(tile.querySelectorAll("svg")).toHaveLength(1);
+      expect(Object.values(SOURCE_MARKS)).not.toContain(tile.querySelector("path")?.getAttribute("d"));
+    }
   });
 
   it("draws each client's mark in its maker's colours", () => {
@@ -20,13 +34,10 @@ describe("SourceBadge", () => {
       unmount();
       return [...new Set(found)];
     };
-    expect(colours("claude_code")).toEqual(["text-mark-claude"]);
     expect(colours("gemini_cli")).toEqual(["text-mark-gemini-agent-platform-red", "text-mark-gemini-agent-platform-blue"]);
     expect(colours("antigravity")).toEqual(["text-mark-google-blue", "text-mark-google-green", "text-mark-google-yellow", "text-mark-google-red"]);
     expect(colours("opentelemetry")).toEqual(["text-mark-opentelemetry-orange", "text-mark-opentelemetry-blue"]);
     expect(colours("openrouter")).toEqual(["text-mark-openrouter"]);
-    expect(colours("codex")).toEqual(["text-fg"]);
-    expect(colours("grok")).toEqual(["text-fg"]);
   });
 
   it("colours the published marks without changing them, and splits OpenTelemetry's into its two colours shape for shape", () => {
@@ -42,10 +53,10 @@ describe("SourceBadge", () => {
   });
 
   it("shows its name beside the tile, which then hides from assistive technology", () => {
-    render(<SourceBadge kind="codex" name="Codex, build server" withName size="sm" />);
-    expect(screen.getByText("Codex, build server")).toBeInTheDocument();
+    render(<SourceBadge kind="openrouter" name="OpenRouter, build server" withName size="sm" />);
+    expect(screen.getByText("OpenRouter, build server")).toBeInTheDocument();
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(document.querySelector("[data-source=codex]")).toHaveClass("size-16");
+    expect(document.querySelector("[data-source=openrouter]")).toHaveClass("size-16");
   });
 
   it("hides a decorative tile from assistive technology", () => {
@@ -68,13 +79,12 @@ describe("SourceBadge", () => {
     expect(container.querySelectorAll("svg")).toHaveLength(3);
   });
 
-  it("draws a different mark for every kind that has one, OpenRouter's as its provider mark and the Grok Build TUI's as Grok Build's", () => {
+  it("draws a different mark for every kind that has one, OpenRouter's as its provider mark", () => {
     const marks = Object.values(SOURCE_MARKS);
     expect(marks.every((d) => d.length > 20)).toBe(true);
     expect(new Set(marks).size).toBe(marks.length);
     expect(SOURCE_MARKS.openrouter).toBe(PROVIDER_MARKS.openrouter?.d);
-    expect(SOURCE_MARKS.grok).toBe(CLIENT_MARKS.cursor);
-    expect(Object.keys(SOURCE_NAMES).filter((k) => !SOURCE_MARKS[k])).toEqual(["http", "litellm"]);
+    expect(Object.keys(SOURCE_NAMES).filter((k) => !SOURCE_MARKS[k])).toEqual(["claude_code", "codex", "http", "litellm", "grok"]);
   });
 });
 

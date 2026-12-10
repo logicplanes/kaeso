@@ -55,11 +55,12 @@ describe("identity parts", () => {
     expect(gpt.querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.openai!.d);
     expect(screen.getByRole("img", { name: "OpenAI" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.openai!.d);
     expect(screen.getByRole("img", { name: "OpenRouter" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.openrouter!.d);
-    expect(screen.getByRole("img", { name: "Anthropic model on OpenRouter" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.anthropic!.d);
     const llama = screen.getByRole("img", { name: "Meta model on Amazon Bedrock" });
     expect(llama).toHaveTextContent(/^$/);
     await act(() => lazyModulesSettled());
     expect(llama.querySelector("path")).toHaveAttribute("d", VENDOR_MARKS.meta!.d);
+    // Kaeso holds Anthropic's mark back (brand-assets.json): the row names the maker and shows the provider's mark.
+    expect(screen.getByRole("img", { name: "Anthropic model on OpenRouter" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.openrouter!.d);
   });
 
   it("shows the Kaeso icons for Amazon and Baidu models on their own platforms and elsewhere", () => {
@@ -111,7 +112,7 @@ describe("identity parts", () => {
     expect(screen.getByRole("img", { name: "Jan" }).querySelectorAll("svg path")).toHaveLength(PROVIDER_MARKS.jan!.parts!.length);
   });
 
-  it("draws the mark a caller or a ProviderMarksProvider names for a provider id without one", () => {
+  it("draws the mark a caller or a ProviderMarksProvider names for a provider id without one", async () => {
     render(
       <ProviderMarksProvider markOf={(id) => (id === "home-ollama" ? "ollama-cloud" : undefined)}>
         <ProviderBadge provider="home-ollama" name="Home Ollama" />
@@ -121,12 +122,13 @@ describe("identity parts", () => {
         <ProviderBadge provider="lab-2" name="Lab two" />
       </ProviderMarksProvider>,
     );
+    await act(() => lazyModulesSettled());
     for (const name of ["Home Ollama", "Lab", "Alibaba model on Ollama box", "Plain", "Lab two"]) {
       const tile = screen.getByRole("img", { name });
       expect(tile.querySelector("svg")).not.toBeNull();
       expect(tile).toHaveTextContent("");
     }
-    expect(screen.getByRole("img", { name: "Alibaba model on Ollama box" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.alibaba!.parts![0]!.d);
+    expect(screen.getByRole("img", { name: "Lab" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS.groq!.d);
   });
 
   it("falls back to the provider id without a name", () => {
@@ -241,47 +243,27 @@ describe("Slider", () => {
 
 const MARKED_PROVIDERS = {
   openai: "OpenAI",
-  anthropic: "Anthropic",
   deepseek: "DeepSeek",
-  xai: "SpaceX",
-  togetherai: "Together AI",
   groq: "Groq",
   openrouter: "OpenRouter",
-  mistral: "Mistral",
   vercel: "Vercel",
-  cohere: "Cohere",
   "ollama-cloud": "Ollama Cloud",
   moonshotai: "Moonshot",
-  alibaba: "QwenCloud",
   cerebras: "Cerebras",
-  zai: "Z.ai",
-  minimax: "MiniMax",
-  elevenlabs: "ElevenLabs",
   google: "Google AI Studio",
   "gemini-agent-platform": "Gemini Enterprise Agent Platform",
   "fireworks-ai": "Fireworks AI",
   nebius: "Nebius Token Factory",
-  sambanova: "SambaNova",
   scaleway: "Scaleway",
-  huggingface: "Hugging Face",
-  nvidia: "NVIDIA",
   baseten: "Baseten",
   siliconflow: "SiliconFlow",
-  standardcompute: "Standard Compute",
   "cloudflare-ai-gateway": "Cloudflare AI Gateway",
-  perplexity: "Perplexity",
-  typesafe: "TypeSafe",
   deepinfra: "DeepInfra",
   upstage: "Upstage",
-  ionos: "IONOS AI Model Hub",
-  "novita-ai": "Novita AI",
-  volcengine: "Volcengine Ark",
   ovhcloud: "OVHcloud AI Endpoints",
   "stepfun-ai": "StepFun",
-  "tencent-tokenhub": "Tencent TokenHub",
   venice: "Venice",
   azure: "Azure",
-  voyage: "Voyage AI",
   jina: "Jina AI",
   replicate: "Replicate",
   deepgram: "Deepgram",
@@ -294,15 +276,10 @@ const MARKED_PROVIDERS = {
   ollama: "Ollama",
   "lm-studio": "LM Studio",
   "llama-cpp": "llama.cpp",
-  tgi: "Text Generation Inference",
-  nim: "NVIDIA NIM",
-  "docker-model-runner": "Docker Model Runner",
   xinference: "Xinference",
   lmdeploy: "LMDeploy",
   localai: "LocalAI",
   jan: "Jan",
-  koboldcpp: "KoboldCpp",
-  tabbyapi: "TabbyAPI",
 };
 const PARAMS: Record<string, number> = { m: 2, l: 2, h: 1, v: 1, c: 6, s: 4, q: 4, t: 2, a: 7, z: 0 };
 
@@ -419,12 +396,12 @@ describe("provider marks", () => {
   it("gives every drawn gradient its own id, so two marks on one page never share one", () => {
     const { container } = render(
       <>
-        <ProviderBadge provider="alibaba" name="QwenCloud" />
-        <ProviderBadge provider="alibaba" name="QwenCloud" size="xl" withName />
+        <ProviderBadge provider="google" name="Google AI Studio" />
+        <ProviderBadge provider="google" name="Google AI Studio" size="xl" withName />
       </>,
     );
     const ids = [...container.querySelectorAll("linearGradient")].map((gradient) => gradient.id);
-    const perMark = PROVIDER_MARKS.alibaba!.parts!.filter((part) => part.gradient).length;
+    const perMark = PROVIDER_MARKS.google!.parts!.filter((part) => part.gradient).length;
     expect(ids).toHaveLength(perMark * 2);
     expect(new Set(ids).size).toBe(ids.length);
     for (const svg of container.querySelectorAll("svg")) {
@@ -461,7 +438,7 @@ describe("provider marks", () => {
     expect([...used].sort()).toEqual(Object.keys(providerMark).sort());
     expect(providerMark.openrouter).toEqual({ light: "#03080a", dark: "#fcfcfe" });
     expect(providerMark.groq).toEqual({ light: "#f43e01", dark: "#f43e01" });
-    expect(providerMark["alibaba-violet"]).toEqual({ light: "#4f21ff", dark: "#6e72ff" });
+    expect(providerMark.deepseek).toEqual({ light: "#4d6bfe", dark: "#4d6bfe" });
   });
 
   it.each(Object.entries(ALL_MARKS))("keeps %s's mark on the 24px grid with at most three decimals", (_, mark) => {

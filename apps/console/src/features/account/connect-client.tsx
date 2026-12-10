@@ -72,6 +72,7 @@ export function ConnectClients() {
           <ClientButton
             key={c}
             client={c}
+            name={clientName(c)}
             aria-label={t("account.connectClient", "Add to {client}", { client: clientName(c) })}
             onClick={() => {
               setShown(c);

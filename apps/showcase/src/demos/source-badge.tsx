@@ -3,7 +3,8 @@ import { StateSection } from "~/lib/states";
 
 export const meta = {
   title: "SourceBadge",
-  description: "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its mark, and its name beside it.",
+  description:
+    "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its mark, or the source icon where Kaeso may not show the mark, and its name beside it.",
   group: "Kaeso",
   entry: "kaeso",
   import: "SourceBadge",
@@ -30,10 +31,10 @@ export function Kinds() {
 export function Sizes() {
   return (
     <div className="flex items-center gap-12">
-      <SourceBadge kind="claude_code" size="sm" />
-      <SourceBadge kind="claude_code" />
-      <SourceBadge kind="claude_code" size="lg" />
-      <SourceBadge kind="claude_code" size="xl" />
+      <SourceBadge kind="gemini_cli" size="sm" />
+      <SourceBadge kind="gemini_cli" />
+      <SourceBadge kind="gemini_cli" size="lg" />
+      <SourceBadge kind="gemini_cli" size="xl" />
     </div>
   );
 }

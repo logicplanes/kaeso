@@ -66,6 +66,7 @@
       "import": "./dist/components/kaeso/*.js"
     },
     "./package.json": "./package.json",
+    "./brand-assets.json": "./brand-assets.json",
     "./*": {
       "types": "./dist/types/components/*/index.d.ts",
       "import": "./dist/components/*.js"
@@ -77,6 +78,7 @@
     "LICENSE",
     "LICENSE-Apache-2.0.txt",
     "NOTICE.md",
+    "brand-assets.json",
     "README.md",
     "AGENTS.md",
     "CLAUDE.md",

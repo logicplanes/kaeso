@@ -6,7 +6,8 @@ import { Tooltip } from "../tooltip/tooltip.js";
 import { Badge } from "../badge/badge.js";
 import { CopyButton } from "../copy-button/copy-button.js";
 import { PROVIDER_MARKS, type ProviderMark } from "./provider-marks.js";
-import { MODEL_MAKERS, modelMaker } from "./model-makers.js";
+import { modelMaker } from "./model-makers.js";
+import { VENDOR_MARK_KEYS } from "./vendor-mark-keys.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { useProviderMarkOf } from "../../utils/provider-marks.js";
 import { useUiText, type UiText } from "../../i18n/context.js";
@@ -66,13 +67,7 @@ export interface ProviderTile {
 }
 
 const vendorMarks = lazyModule(() => import("./vendor-marks.js"), { base: () => import.meta.url });
-let vendorMarkIds: ReadonlySet<string> | undefined;
-const isVendorMark = (key: string) =>
-  (vendorMarkIds ??= new Set(
-    Object.values(MODEL_MAKERS)
-      .map((maker) => maker.mark)
-      .filter((mark) => !PROVIDER_MARKS[mark]),
-  )).has(key);
+const isVendorMark = (key: string) => VENDOR_MARK_KEYS.has(key);
 
 /**
  * The mark a provider's tile shows and what it is called. Given the `model` a row is about, the tile shows the mark of
@@ -102,8 +97,10 @@ export function useProviderTile({
   const label = providerName(provider, name);
   const made = maker && markFor(maker.mark);
   const pending = wanted && !vendors;
-  if (maker && (made || pending))
-    return { mark: made, label: t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label }), pending };
+  const makerLabel = maker && t("providerBadge.makerOnProvider", "{maker} model on {provider}", { maker: maker.name, provider: label });
+  if (maker && (made || pending)) return { mark: made, label: makerLabel!, pending };
+  // A maker whose mark Kaeso may not show keeps its name; the tile shows the provider's mark.
+  if (maker && !failed) return { mark: markFor(own), label: makerLabel!, pending };
   return { mark: markFor(own), label, pending };
 }
 
