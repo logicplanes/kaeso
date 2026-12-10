@@ -1670,9 +1670,14 @@ async fn switching_back_to_automatic_inside_an_open_window_waits_for_the_next_on
     );
     app.clock.advance(time::Duration::minutes(1));
     let during = run_update_check(&app).await;
-    assert!(!during.summary.contains("updating to"), "{}", during.summary);
+    assert!(
+        !during.summary.contains("updating to"),
+        "{}",
+        during.summary
+    );
     assert!(updater.lock().unwrap().started.is_empty());
-    app.clock.set(window + time::Duration::days(1) + time::Duration::minutes(1));
+    app.clock
+        .set(window + time::Duration::days(1) + time::Duration::minutes(1));
     let next = run_update_check(&app).await;
     assert!(
         next.summary
