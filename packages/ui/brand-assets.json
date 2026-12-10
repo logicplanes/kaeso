@@ -7626,22 +7626,22 @@
         {
           "file": ".github/assets/demo-light.gif",
           "context": "documentation",
-          "sha256": "a2dbab878c49dfa17585f2f768a4f867ce438e4b18030f0dd3b01e2d3d5d8eec"
+          "sha256": "6fb4a9bfb891ff1bf7718650893013a093c7335b18ad65a5c7126532dd19c31e"
         },
         {
           "file": ".github/assets/demo-dark.gif",
           "context": "documentation",
-          "sha256": "febb8224204bac7a95bdc023fe006e95338b3433c92c17fad042fc9536bde6f6"
+          "sha256": "7f73ab674a927f77c58a5a34dfec9cb975c12135e4c6fa596852d075a7510fe3"
         }
       ],
       "source": {
-        "description": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-10, before provider logos were held back. Its provider list and request log show OpenAI's Blossom beside OpenAI's name, and Kaeso's provider icon for Anthropic.",
+        "description": "A screen recording of Kaeso's console made with `pnpm demo` on 2026-12-10, after provider logos were held back. Its provider list, provider picker and request log show Kaeso's provider icon beside each provider's name, as the console does.",
         "retrieved": "2026-12-10"
       },
       "modifications": [],
       "trademark": {
         "status": "not-applicable",
-        "basis": "The recording shows the interface as it was recorded; the one third-party mark in it, OpenAI's Blossom, beside OpenAI's name, is now held back in the interface."
+        "basis": "The recording shows the interface as it is; it shows no third-party mark, only providers' names beside Kaeso's own icons."
       },
       "copyright": {
         "status": "own-work",
@@ -7650,11 +7650,11 @@
       },
       "contract": {
         "status": "not-applicable",
-        "basis": "No third-party artwork beyond the one mark the interface showed when it was recorded."
+        "basis": "No third-party artwork."
       },
       "distribution": {
         "status": "included",
-        "basis": "Recorded before provider logos were held back, so it still shows OpenAI's Blossom; re-record it with `pnpm demo` so it shows the console as it is now.",
+        "basis": "Recorded after provider logos were held back; re-record it whenever the marks the console shows change.",
         "downstream": "Kaeso's own recording under its MIT licence.",
         "geography": "worldwide"
       },
@@ -7665,7 +7665,7 @@
       "verified": "2026-12-10",
       "nextReview": "2027-06-10",
       "maintainer": "Devin Oldenburg <devin@logicplanes.com>",
-      "questions": ["Re-record with `pnpm demo`: two of its scenes still show OpenAI's Blossom, which the interface now holds back."]
+      "questions": []
     },
     {
       "id": "antigravity-mark",
