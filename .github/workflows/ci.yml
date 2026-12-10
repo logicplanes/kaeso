@@ -37,6 +37,7 @@ jobs:
       pull-requests: read
     outputs:
       rust: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' || steps.filter.outputs.workflows == 'true' }}
+      advisories: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.advisories == 'true' || steps.filter.outputs.workflows == 'true' }}
       kpp: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.kpp == 'true' || steps.filter.outputs.workflows == 'true' }}
       fuzz: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.fuzz == 'true' || steps.filter.outputs.workflows == 'true' }}
       node: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.node == 'true' || steps.filter.outputs.workflows == 'true' }}
@@ -55,6 +56,11 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         with:
           filters: |
+            advisories:
+              - '**/Cargo.lock'
+              - pnpm-lock.yaml
+              - '**/requirements.txt'
+              - '**/osv-scanner.toml'
             rust:
               - Cargo.toml
               - Cargo.lock
@@ -599,6 +605,21 @@ jobs:
           manifest-path: crates/kaeso-codecs/Cargo.toml
           command: check
 
+  advisories:
+    name: Advisories
+    needs: changes
+    if: needs.changes.outputs.advisories == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
+        with:
+          tool: osv-scanner@2.7.1
+      - run: osv-scanner scan source --recursive .
+
   sdk-conformance:
     name: SDK conformance
     needs: changes
@@ -959,14 +980,13 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/node
       - run: pnpm knip
-      - name: pnpm format:check, pnpm lint, pnpm i18n and pnpm audit, at the same time
+      - name: pnpm format:check, pnpm lint and pnpm i18n, at the same time
         if: ${{ !cancelled() }}
         run: >-
           .github/scripts/together.sh
           "pnpm format:check=pnpm format:check"
           "pnpm lint=pnpm lint"
           "pnpm i18n=pnpm i18n"
-          "pnpm audit=pnpm audit --prod --audit-level high"
       - if: ${{ !cancelled() }}
         run: pnpm typecheck
 
@@ -1493,6 +1513,7 @@ jobs:
       - coverage-gateway
       - repository-tooling
       - rust-dependencies
+      - advisories
       - sdk-conformance
       - sdk-e2e
       - image-gateway
