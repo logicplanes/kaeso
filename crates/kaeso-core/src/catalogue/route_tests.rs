@@ -27,6 +27,7 @@ struct World {
     request: Uuid,
     caller: Option<Uuid>,
     scores: Scores,
+    labels: Labels,
 }
 
 impl World {
@@ -40,6 +41,7 @@ impl World {
             request: Uuid::from_u128(7),
             caller: None,
             scores: Scores::default(),
+            labels: Labels::new(),
         }
     }
 
@@ -53,6 +55,7 @@ impl World {
             uses: &self.uses,
             input_tokens: self.input_tokens,
             scores: &self.scores,
+            labels: &self.labels,
             key: self.key,
             member: None,
             service_account: None,
@@ -130,7 +133,7 @@ fn a_full_route_round_trips_through_json() {
     });
     let step = route(value.clone());
     assert_eq!(serde_json::to_value(&step).unwrap(), value);
-    assert_eq!(step.validate(&|_| true), Ok(()));
+    assert_eq!(step.validate(&|_| Known::Model), Ok(()));
     assert_eq!(step.models(), BTreeSet::from([id(1), id(2), id(3), id(4)]));
     assert!(step.uses(id(4)) && !step.uses(id(9)));
     assert_eq!(step.models_in_order(), [id(1), id(2), id(3), id(4)]);
@@ -139,7 +142,13 @@ fn a_full_route_round_trips_through_json() {
 
 #[test]
 fn validation_names_the_field_that_is_wrong() {
-    let known = |m: CatalogueModelId| m != id(9);
+    let known = |m: CatalogueModelId| {
+        if m == id(9) {
+            Known::Missing
+        } else {
+            Known::Model
+        }
+    };
     let cases = [
         (json!({ "type": "model", "model": m(9) }), "route.model"),
         (
@@ -242,7 +251,7 @@ fn a_route_is_capped_in_size_and_depth() {
             }
         });
     }
-    assert_eq!(chain.validate(&|_| true), Ok(()));
+    assert_eq!(chain.validate(&|_| Known::Model), Ok(()));
     let deeper = Step::Model(ModelStep {
         fallback: Some(Box::new(chain)),
         ..match Step::model(id(1)) {
@@ -250,7 +259,7 @@ fn a_route_is_capped_in_size_and_depth() {
             _ => unreachable!(),
         }
     });
-    let err = deeper.validate(&|_| true).unwrap_err();
+    let err = deeper.validate(&|_| Known::Model).unwrap_err();
     assert_eq!(err.message, "A route is at most 12 steps deep.");
     let wide = Step::Split(SplitStep {
         by: SplitBy::Request,
@@ -271,7 +280,7 @@ fn a_route_is_capped_in_size_and_depth() {
             })
             .collect(),
     });
-    let err = wide.validate(&|_| true).unwrap_err();
+    let err = wide.validate(&|_| Known::Model).unwrap_err();
     assert_eq!(err.message, "A route has at most 32 steps.");
 }
 
@@ -438,7 +447,7 @@ fn a_split_by_header_keeps_each_value_on_one_branch() {
             { "weight": 50, "step": { "type": "model", "model": m(2) } }
         ]
     }));
-    assert_eq!(step.validate(&|_| true), Ok(()));
+    assert_eq!(step.validate(&|_| Known::Model), Ok(()));
     assert_eq!(
         serde_json::to_value(&step).unwrap()["header"],
         json!("x-user-id")
@@ -481,7 +490,7 @@ fn only_a_split_by_header_names_a_header_and_never_a_secret_one() {
         }))
     };
     let refused = |step: Step| {
-        let e = step.validate(&|_| true).unwrap_err();
+        let e = step.validate(&|_| Known::Model).unwrap_err();
         (e.param, e.message)
     };
     assert_eq!(
@@ -713,16 +722,25 @@ fn a_best_step_reads_with_its_defaults_and_refuses_what_it_cannot_take() {
     assert_eq!(b.fall_back_on, default_fall_back_on());
     assert_eq!(b.fallback, None);
     assert_eq!(route(serde_json::to_value(&step).unwrap()), step);
-    assert!(step.validate(&|_| true).is_ok());
+    assert!(step.validate(&|_| Known::Model).is_ok());
     for by in ["latency", "throughput", "cost", "least_busy"] {
-        assert!(best(by, &[1, 2]).validate(&|_| true).is_ok());
+        assert!(best(by, &[1, 2]).validate(&|_| Known::Model).is_ok());
     }
     assert!(
         serde_json::from_value::<Step>(json!({ "type": "best", "by": "price", "branches": [] }))
             .is_err()
     );
 
-    let refused = |step: Step| step.validate(&|id_| id_ != id(9)).unwrap_err();
+    let refused = |step: Step| {
+        step.validate(&|id_| {
+            if id_ == id(9) {
+                Known::Missing
+            } else {
+                Known::Model
+            }
+        })
+        .unwrap_err()
+    };
     let e = refused(best("cost", &[1]));
     assert_eq!(
         (e.param.as_str(), e.message.as_str()),
@@ -734,7 +752,7 @@ fn a_best_step_reads_with_its_defaults_and_refuses_what_it_cannot_take() {
     );
     assert!(
         best("cost", &[1, 2, 3, 4, 5, 6, 7, 8])
-            .validate(&|_| true)
+            .validate(&|_| Known::Model)
             .is_ok()
     );
     assert_eq!(
@@ -775,14 +793,14 @@ fn a_best_step_counts_towards_a_routes_size_and_depth() {
             { "step": { "type": "model", "model": m(2) } },
         ]});
     }
-    let e = route(deep).validate(&|_| true).unwrap_err();
+    let e = route(deep).validate(&|_| Known::Model).unwrap_err();
     assert_eq!(e.message, "A route is at most 12 steps deep.");
 
     let eight = |n: u128| json!({ "step": best("cost", &[n, n + 1, n + 2, n + 3, n + 4, n + 5, n + 6, n + 7]) });
     let wide = json!({ "type": "best", "by": "cost", "branches": [
         eight(1), eight(10), eight(20), eight(30),
     ]});
-    let e = route(wide).validate(&|_| true).unwrap_err();
+    let e = route(wide).validate(&|_| Known::Model).unwrap_err();
     assert_eq!(e.message, "A route has at most 32 steps.");
 }
 
@@ -1019,7 +1037,7 @@ fn a_failure_leaves_a_nested_best_step_for_the_next_branch_around_it() {
         ]});
     }
     let deep = route(deep);
-    assert!(deep.validate(&|_| true).is_ok());
+    assert!(deep.validate(&|_| Known::Model).is_ok());
     let mut w = World::new();
     for n in 1..13u128 {
         w.scores.models.insert(
@@ -1125,4 +1143,442 @@ fn every_best_step_is_ranked_for_a_request_even_where_it_does_not_go() {
         })
         .collect();
     assert_eq!(reached, ["route.else.fallback"]);
+}
+
+fn classify(model: u128, labels: &[(&str, u128)], otherwise: u128) -> serde_json::Value {
+    json!({
+        "type": "classify",
+        "model": m(model),
+        "branches": labels
+            .iter()
+            .map(|(label, to)| json!({
+                "label": label,
+                "description": format!("Requests that are {label}."),
+                "step": { "type": "model", "model": m(*to) }
+            }))
+            .collect::<Vec<_>>(),
+        "else": { "type": "model", "model": m(otherwise) }
+    })
+}
+
+fn decides(model: CatalogueModelId) -> Known {
+    match model.uuid().as_u128() {
+        9 => Known::Missing,
+        n if n >= 100 => Known::Decides,
+        _ => Known::Model,
+    }
+}
+
+#[test]
+fn a_classify_step_reads_with_its_defaults_and_writes_them_back() {
+    let step = route(classify(100, &[("simple", 1), ("complex", 2)], 3));
+    let Step::Classify(c) = &step else {
+        panic!("not a classify step: {step:?}");
+    };
+    assert_eq!(c.question, DEFAULT_QUESTION);
+    assert_eq!(c.reads, Reads::LastMessage);
+    assert!(!c.system);
+    assert_eq!(c.max_input_tokens, 2_000);
+    assert_eq!(c.timeout_ms, 1_500);
+    let written = serde_json::to_value(&step).unwrap();
+    assert_eq!(written["question"], DEFAULT_QUESTION);
+    assert_eq!(written["reads"], "last_message");
+    assert_eq!(written["system"], false);
+    assert_eq!(written["max_input_tokens"], 2_000);
+    assert_eq!(written["timeout_ms"], 1_500);
+    assert!(written["branches"][0].get("min_probability").is_none());
+    assert_eq!(route(written), step);
+    assert_eq!(step.validate(&decides), Ok(()));
+}
+
+#[test]
+fn a_classify_step_refuses_what_a_decision_model_cant_take() {
+    let base = || classify(100, &[("simple", 1), ("complex", 2)], 3);
+    let with = |f: &dyn Fn(&mut serde_json::Value)| {
+        let mut v = base();
+        f(&mut v);
+        v
+    };
+    let cases: Vec<(serde_json::Value, &str, &str)> = vec![
+        (
+            classify(9, &[("a", 1), ("b", 2)], 3),
+            "route.model",
+            "This model is not in the project's catalogue.",
+        ),
+        (
+            classify(1, &[("a", 1), ("b", 2)], 3),
+            "route.model",
+            "This model answers no decision questions; choose a decision model.",
+        ),
+        (
+            with(&|v| v["question"] = json!("  ")),
+            "route.question",
+            "Ask a question of up to 500 characters.",
+        ),
+        (
+            with(&|v| v["question"] = json!("x".repeat(501))),
+            "route.question",
+            "Ask a question of up to 500 characters.",
+        ),
+        (
+            with(&|v| v["question"] = json!("Which?\u{0007}")),
+            "route.question",
+            "Ask a question of up to 500 characters.",
+        ),
+        (
+            classify(100, &[("only", 1)], 3),
+            "route.branches",
+            "A classify step has 2 to 8 labels.",
+        ),
+        (
+            classify(
+                100,
+                &[
+                    ("a", 1),
+                    ("b", 1),
+                    ("c", 1),
+                    ("d", 1),
+                    ("e", 1),
+                    ("f", 1),
+                    ("g", 1),
+                    ("h", 1),
+                    ("i", 1),
+                ],
+                3,
+            ),
+            "route.branches",
+            "A classify step has 2 to 8 labels.",
+        ),
+        (
+            classify(100, &[("Simple", 1), ("b", 2)], 3),
+            "route.branches.0.label",
+            "A label is up to 32 lowercase letters, digits, `-` and `_`, and not `else`.",
+        ),
+        (
+            classify(100, &[("a", 1), ("else", 2)], 3),
+            "route.branches.1.label",
+            "A label is up to 32 lowercase letters, digits, `-` and `_`, and not `else`.",
+        ),
+        (
+            classify(100, &[("a", 1), ("-a", 2)], 3),
+            "route.branches.1.label",
+            "A label is up to 32 lowercase letters, digits, `-` and `_`, and not `else`.",
+        ),
+        (
+            classify(100, &[("a", 1), (&"x".repeat(33), 2)], 3),
+            "route.branches.1.label",
+            "A label is up to 32 lowercase letters, digits, `-` and `_`, and not `else`.",
+        ),
+        (
+            classify(100, &[("a", 1), ("a", 2)], 3),
+            "route.branches.1.label",
+            "Give each label once.",
+        ),
+        (
+            with(&|v| v["branches"][1]["description"] = json!("")),
+            "route.branches.1.description",
+            "Describe the label in up to 300 characters.",
+        ),
+        (
+            with(&|v| v["branches"][0]["description"] = json!("y".repeat(301))),
+            "route.branches.0.description",
+            "Describe the label in up to 300 characters.",
+        ),
+        (
+            with(&|v| v["branches"][0]["min_probability"] = json!(0)),
+            "route.branches.0.min_probability",
+            "A least probability is 1 to 99 percent.",
+        ),
+        (
+            with(&|v| v["branches"][0]["min_probability"] = json!(100)),
+            "route.branches.0.min_probability",
+            "A least probability is 1 to 99 percent.",
+        ),
+        (
+            with(&|v| v["max_input_tokens"] = json!(99)),
+            "route.max_input_tokens",
+            "A classify step reads 100 to 32,000 tokens.",
+        ),
+        (
+            with(&|v| v["max_input_tokens"] = json!(32_001)),
+            "route.max_input_tokens",
+            "A classify step reads 100 to 32,000 tokens.",
+        ),
+        (
+            with(&|v| v["timeout_ms"] = json!(99)),
+            "route.timeout_ms",
+            "A classify timeout is 100 to 10,000 milliseconds.",
+        ),
+        (
+            with(&|v| v["timeout_ms"] = json!(10_001)),
+            "route.timeout_ms",
+            "A classify timeout is 100 to 10,000 milliseconds.",
+        ),
+        (
+            with(&|v| v["else"] = json!({ "type": "model", "model": m(9) })),
+            "route.else.model",
+            "This model is not in the project's catalogue.",
+        ),
+    ];
+    for (value, param, message) in cases {
+        let err = route(value.clone()).validate(&decides).unwrap_err();
+        assert_eq!(
+            (err.param.as_str(), err.message.as_str()),
+            (param, message),
+            "{value}"
+        );
+        assert!(err.message.ends_with('.') && err.message.len() <= 90);
+    }
+    let fine = with(&|v| {
+        v["question"] = json!("How hard is it?\nThink of the steps it takes.");
+        v["branches"][0]["min_probability"] = json!(80);
+        v["branches"][1]["label"] = json!("needs-code_2");
+        v["max_input_tokens"] = json!(32_000);
+        v["timeout_ms"] = json!(100);
+    });
+    assert_eq!(route(fine).validate(&decides), Ok(()));
+}
+
+#[test]
+fn a_classify_step_comes_before_every_model() {
+    let first = classify(100, &[("a", 1), ("b", 2)], 3);
+    let after_model = json!({ "type": "model", "model": m(4), "fallback": first.clone() });
+    let err = route(after_model).validate(&decides).unwrap_err();
+    assert_eq!(err.param, "route.fallback");
+    assert_eq!(
+        err.message,
+        "A classify step comes before every model, not in a fallback or `best` step."
+    );
+    let in_best = json!({
+        "type": "best", "by": "latency",
+        "branches": [{ "step": first.clone() }, { "step": { "type": "model", "model": m(4) } }]
+    });
+    assert_eq!(
+        route(in_best).validate(&decides).unwrap_err().param,
+        "route.branches.0.step"
+    );
+    let best_fallback = json!({
+        "type": "best", "by": "cost",
+        "branches": [{ "step": { "type": "model", "model": m(4) } }, { "step": { "type": "model", "model": m(5) } }],
+        "fallback": first.clone()
+    });
+    assert_eq!(
+        route(best_fallback).validate(&decides).unwrap_err().param,
+        "route.fallback"
+    );
+    let under_condition = json!({
+        "type": "condition", "match": "all",
+        "rules": [{ "field": "header", "name": "x-tier", "op": "present" }],
+        "then": first.clone(),
+        "else": { "type": "split", "by": "request", "branches": [
+            { "weight": 50, "step": first.clone() },
+            { "weight": 50, "step": { "type": "model", "model": m(4) } }
+        ] }
+    });
+    assert_eq!(route(under_condition).validate(&decides), Ok(()));
+    let mut nested = classify(100, &[("a", 1), ("b", 2)], 3);
+    nested["branches"][0]["step"] = classify(101, &[("c", 1), ("d", 2)], 3);
+    assert_eq!(route(nested.clone()).validate(&decides), Ok(()));
+    let mut three = nested.clone();
+    three["branches"][0]["step"]["else"] = classify(102, &[("e", 1), ("f", 2)], 3);
+    let err = route(three).validate(&decides).unwrap_err();
+    assert_eq!(err.param, "route.branches.0.step.else");
+    assert_eq!(
+        err.message,
+        "A request passes at most 2 classify steps; nest them less deeply."
+    );
+    let mut five = classify(100, &[("a", 1), ("b", 2)], 3);
+    five["branches"][0]["step"] = classify(101, &[("c", 1), ("d", 2)], 3);
+    five["branches"][1]["step"] = classify(102, &[("c", 1), ("d", 2)], 3);
+    five["else"] = classify(103, &[("c", 1), ("d", 2)], 3);
+    assert_eq!(route(five.clone()).validate(&decides), Ok(()));
+    let split = json!({ "type": "split", "by": "request", "branches": [
+        { "weight": 50, "step": five },
+        { "weight": 50, "step": classify(104, &[("x", 1), ("y", 2)], 3) }
+    ] });
+    let err = route(split).validate(&decides).unwrap_err();
+    assert_eq!(err.message, "A route has at most 4 classify steps.");
+}
+
+#[test]
+fn a_label_takes_its_branch_and_no_label_takes_else() {
+    let step = route(classify(100, &[("simple", 1), ("complex", 2)], 3));
+    let mut w = World::new();
+    assert_eq!(planned(&step, &w), vec![(id(3), "route.else".to_owned())]);
+    w.labels.insert("route".to_owned(), Some(1));
+    assert_eq!(
+        planned(&step, &w),
+        vec![(id(2), "route.branches.1.step".to_owned())]
+    );
+    w.labels.insert("route".to_owned(), None);
+    assert_eq!(planned(&step, &w), vec![(id(3), "route.else".to_owned())]);
+    w.labels.insert("route".to_owned(), Some(7));
+    assert_eq!(planned(&step, &w), vec![(id(3), "route.else".to_owned())]);
+
+    w.labels.insert("route".to_owned(), Some(0));
+    assert_eq!(
+        step.trace(&w.facts())[0],
+        Traced::Classify {
+            path: "route".to_owned(),
+            branch: Some(0)
+        }
+    );
+}
+
+#[test]
+fn a_labelled_request_keeps_its_branchs_fallbacks() {
+    let mut value = classify(100, &[("simple", 1), ("complex", 2)], 3);
+    value["branches"][0]["step"]["fallback"] = json!({ "type": "model", "model": m(4) });
+    let step = route(value);
+    let mut w = World::new();
+    w.labels.insert("route".to_owned(), Some(0));
+    let plan = step.plan(&w.facts());
+    assert_eq!(
+        plan.iter().map(|p| p.path.as_str()).collect::<Vec<_>>(),
+        ["route.branches.0.step", "route.branches.0.step.fallback"]
+    );
+    assert_eq!(plan[0].next(Failure::Unavailable), Some(1));
+}
+
+#[test]
+fn pending_steps_follow_the_request_and_stop_at_each_unknown_label() {
+    let mut nested = classify(100, &[("code", 1), ("chat", 2)], 3);
+    nested["branches"][0]["step"] = classify(101, &[("easy", 4), ("hard", 5)], 6);
+    let regulated = json!({
+        "type": "condition", "match": "all",
+        "rules": [{ "field": "header", "name": "x-data", "op": "equals", "value": "regulated" }],
+        "then": classify(102, &[("easy", 7), ("hard", 8)], 8),
+        "else": nested
+    });
+    let step = route(regulated);
+    assert_eq!(step.validate(&decides), Ok(()));
+    let mut w = World::new();
+    let first: Vec<(String, CatalogueModelId, usize)> = step
+        .pending(&w.facts())
+        .into_iter()
+        .map(|(path, p)| (path, p.step.model, p.depth))
+        .collect();
+    assert_eq!(first, vec![("route.else".to_owned(), id(100), 0)]);
+
+    w.labels.insert("route.else".to_owned(), Some(0));
+    let second: Vec<(String, CatalogueModelId, usize)> = step
+        .pending(&w.facts())
+        .into_iter()
+        .map(|(path, p)| (path, p.step.model, p.depth))
+        .collect();
+    assert_eq!(
+        second,
+        vec![("route.else.branches.0.step".to_owned(), id(101), 1)]
+    );
+    w.labels.insert("route.else".to_owned(), Some(1));
+    assert!(step.pending(&w.facts()).is_empty());
+    w.labels.insert("route.else".to_owned(), None);
+    assert!(step.pending(&w.facts()).is_empty());
+
+    let mut regulated_world = World::new();
+    regulated_world.headers.push("x-data", "regulated");
+    let only: Vec<CatalogueModelId> = step
+        .pending(&regulated_world.facts())
+        .into_iter()
+        .map(|(_, p)| p.step.model)
+        .collect();
+    assert_eq!(only, vec![id(102)]);
+}
+
+#[test]
+fn a_minimum_probability_sends_unsure_labels_to_else() {
+    let mut value = classify(100, &[("simple", 1), ("complex", 2)], 3);
+    value["branches"][0]["min_probability"] = json!(80);
+    let Step::Classify(c) = route(value) else {
+        unreachable!()
+    };
+    assert_eq!(c.verdict(0, Some(0.8)), Ok(0));
+    assert_eq!(c.verdict(0, Some(0.95)), Ok(0));
+    assert_eq!(c.verdict(0, Some(0.799)), Err(Unclassified::Unsure));
+    assert_eq!(c.verdict(0, None), Err(Unclassified::Unsure));
+    assert_eq!(c.verdict(1, Some(0.51)), Ok(1));
+    assert_eq!(c.verdict(1, None), Ok(1));
+    assert_eq!(c.verdict(2, Some(1.0)), Err(Unclassified::Failed));
+    assert_eq!(c.label(Some(0)), "simple");
+    assert_eq!(c.label(None), ELSE_LABEL);
+    assert_eq!(c.label(Some(5)), ELSE_LABEL);
+}
+
+#[test]
+fn the_decision_model_counts_as_a_model_of_the_route() {
+    let mut step = route(classify(100, &[("simple", 1), ("complex", 2)], 3));
+    assert_eq!(
+        step.models(),
+        BTreeSet::from([id(100), id(1), id(2), id(3)])
+    );
+    assert_eq!(step.models_in_order(), vec![id(100), id(1), id(2), id(3)]);
+    assert!(step.uses(id(100)));
+    assert_eq!(step.classifiers(), BTreeSet::from([id(100)]));
+    assert_eq!(step.paths_of(id(100)), vec!["route".to_owned()]);
+    assert_eq!(
+        step.paths_of(id(2)),
+        vec!["route.branches.1.step".to_owned()]
+    );
+    assert_eq!(step.primary(), Some(id(3)));
+    assert_eq!(step.replace(id(100), id(101)), 1);
+    assert_eq!(step.classifiers(), BTreeSet::from([id(101)]));
+    assert_eq!(step.replace(id(3), id(4)), 1);
+    assert_eq!(step.primary(), Some(id(4)));
+    assert_eq!(
+        step.classify_steps()
+            .into_iter()
+            .map(|(path, c)| (path, c.model))
+            .collect::<Vec<_>>(),
+        vec![("route".to_owned(), id(101))]
+    );
+}
+
+#[test]
+fn a_best_step_under_a_label_ranks_the_branch_the_label_took() {
+    let mut value = classify(100, &[("simple", 1), ("complex", 2)], 3);
+    value["branches"][1]["step"] = json!({
+        "type": "best", "by": "cost",
+        "branches": [{ "step": { "type": "model", "model": m(5) } }, { "step": { "type": "model", "model": m(6) } }]
+    });
+    let step = route(value);
+    let mut w = World::new();
+    w.labels.insert("route".to_owned(), Some(1));
+    w.scores.models.insert(
+        id(5),
+        Numbers {
+            cost: Some(900),
+            ..Numbers::default()
+        },
+    );
+    w.scores.models.insert(
+        id(6),
+        Numbers {
+            cost: Some(100),
+            ..Numbers::default()
+        },
+    );
+    let plan = step.plan(&w.facts());
+    assert_eq!(plan[0].step.model, id(6));
+    assert_eq!(plan[0].passed.len(), 1);
+    assert_eq!(step.compares_by(), vec![BestBy::Cost]);
+    assert_eq!(step.rankings(&w.facts()).len(), 1);
+}
+
+#[test]
+fn labels_are_short_lowercase_words() {
+    for good in ["simple", "a", "needs-code", "tier_2", "0", &"x".repeat(32)] {
+        assert!(valid_label(good), "{good}");
+    }
+    for bad in [
+        "",
+        "else",
+        "Simple",
+        "-a",
+        "_a",
+        "a b",
+        "ä",
+        &"x".repeat(33),
+    ] {
+        assert!(!valid_label(bad), "{bad}");
+    }
 }

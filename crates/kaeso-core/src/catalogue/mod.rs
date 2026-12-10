@@ -1,4 +1,5 @@
 pub mod capability;
+pub mod classify;
 pub mod resolve;
 pub mod route;
 
@@ -1244,6 +1245,16 @@ impl Effective {
     /// Whether the model answers decision questions, alone or as well as generating.
     pub fn decides(&self) -> bool {
         self.fields.decisions.is_some()
+    }
+
+    /// Whether a route's `classify` step can ask the model for a request's label: it answers
+    /// choice questions through a decisions API Kaeso calls.
+    pub fn labels_requests(&self) -> bool {
+        self.fields
+            .decisions
+            .as_ref()
+            .is_some_and(|d| d.answers("choice"))
+            && self.provider.decisions(&self.model_id).is_some()
     }
 
     /// Whether the model answers decision questions only and generates nothing.

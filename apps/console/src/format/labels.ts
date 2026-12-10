@@ -70,6 +70,17 @@ const ACCESS: Record<string, () => string> = {
 };
 export const accessLabel = (a: string) => ACCESS[a]?.() ?? titled(a);
 
+const API = "API";
+const SOURCES: Record<string, () => string> = {
+  api: () => API,
+  playground: () => t("logs.source.playground", "Playground"),
+  eval: () => t("logs.source.eval", "Eval"),
+  observed: () => t("logs.source.observed", "Observed"),
+  route: () => t("logs.source.route", "Route"),
+};
+/** Where a logged request came from: an app's key, the playground, an eval, a report of a source, or an alias's route. */
+export const sourceLabel = (s: string) => SOURCES[s]?.() ?? titled(s);
+
 const KEY_STATES: Record<string, () => string> = {
   active: () => t("common.active", "Active"),
   disabled: () => t("format.keyState.disabled", "Disabled"),

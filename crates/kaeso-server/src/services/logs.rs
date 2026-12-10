@@ -1312,6 +1312,13 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         client_parent_agent_id: client(o, |c| c.parent_agent.as_ref()),
         client_agent_type: client(o, |c| c.agent_type.as_ref()),
         client_request_class: client(o, |c| c.request_class.as_ref()),
+        route_labels: o.classified.iter().map(|c| c.label.clone()).collect(),
+        route_classified: if o.classified.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&o.classified).unwrap_or_default()
+        },
+        routed_for: o.routed_for.map_or(Uuid::nil(), |r| r.uuid()),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1531,7 +1538,12 @@ fn held<T>() -> u64 {
 }
 
 fn text_bytes(log: &LogRow) -> u64 {
-    let tags: u64 = log.tags.iter().map(|t| t.len() as u64).sum();
+    let tags: u64 = log
+        .tags
+        .iter()
+        .chain(&log.route_labels)
+        .map(|t| t.len() as u64)
+        .sum();
     let fields: u64 = [
         &log.requested_model,
         &log.resolved_model,
@@ -1544,6 +1556,7 @@ fn text_bytes(log: &LogRow) -> u64 {
         &log.guardrails,
         &log.fallbacks,
         &log.route_choices,
+        &log.route_classified,
         &log.client_session_id,
         &log.client_prompt_id,
         &log.client_agent_id,

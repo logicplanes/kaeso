@@ -159,6 +159,7 @@ Ein reines Entscheidungsmodell lehnt Chat, Token-Zählung und Embeddings ab: „
 - **Nutzung.** Die gecachten und Cache-Schreib-Tokens von OpenAI werden getrennt gezählt, und die Bild-, Video- und Dokument-Tokens von Gemini zählen als Bild-Tokens, seine Audio-Tokens als Audio-Tokens.
 - **Antwort-Cache.** Entscheidungen werden nie gestreamt, daher beantwortet der [Antwort-Cache](../console/response-cache.md) eine wiederholte Entscheidung wie eine wiederholte Chat-Anfrage.
 - **Logs.** Das [Anfrageprotokoll](../console/request-logs.md) zeigt den Endpunkt, `decisions` oder `systemone`, die Fragen und jede Antwort mit ihren Wahrscheinlichkeiten. Bilder fehlen in der geloggten Anfrage, außer das Projekt behält Medien.
+- **Routen.** Die Route eines Alias kann ein Entscheidungsmodell fragen, welches Label zu jeder Anfrage passt, und sie an das Modell für dieses Label weiterschicken ([Klassifizierung](../concepts/alias-routes.md#klassifizierung)). Diese Fragen sind eigene Entscheidungen, protokolliert mit der Quelle `route`.
 
 ## Nächste Schritte
 

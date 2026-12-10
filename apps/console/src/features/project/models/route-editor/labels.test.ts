@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
+import { apply, load } from "~/i18n";
 import type { RouteRule, RouteStep } from "~/api/generated/types";
-import { fromRoute, type DraftCondition, type DraftSplit, type Problem } from "./draft";
+import { fromRoute, type DraftClassify, type DraftCondition, type DraftSplit, type Problem } from "./draft";
 import {
   bestNumber,
   bestValue,
   byHint,
   byLabel,
+  classifySubtitle,
+  classifyTitle,
   conditionSubtitle,
   conditionTitle,
   failureHint,
@@ -15,12 +18,17 @@ import {
   headerHint,
   kindLabel,
   moveLabel,
+  orList,
   problemLabel,
+  readsHint,
+  readsLabel,
   ruleSummary,
   splitSubtitle,
   splitTitle,
   templateHint,
   templateLabel,
+  templateLabels,
+  unclassifiedLabel,
   weightLabel,
 } from "./labels";
 
@@ -123,7 +131,7 @@ describe("route labels", () => {
   });
 
   it("name kinds, failures, features and fields", () => {
-    expect(Object.values(kindLabel).map((f) => f())).toEqual(["Start", "Model", "Condition", "Split", "Best"]);
+    expect(Object.values(kindLabel).map((f) => f())).toEqual(["Start", "Model", "Condition", "Split", "Best", "Classify"]);
     expect(Object.values(failureLabel).every((f) => f().length > 0)).toBe(true);
     expect(Object.values(failureHint).every((f) => f().endsWith("."))).toBe(true);
     expect(Object.values(featureLabel).map((f) => f())).toEqual(["Images", "PDFs", "Tools", "Reasoning", "A JSON schema", "Streaming"]);
@@ -139,10 +147,65 @@ describe("route labels", () => {
       "An A/B test",
       "The cheapest model",
       "The fastest model",
+      "By difficulty",
+      "By task",
     ]);
     expect(Object.values(templateHint).every((f) => f().endsWith("."))).toBe(true);
     expect(Object.values(moveLabel).map((f) => f())).toEqual(["Try earlier", "Try later"]);
     expect(headerHint({ kind: "headerName" })).toBe("Enter a lowercase header name, such as x-user-id.");
     expect(headerHint({ kind: "secretHeader" })).toBe("Routes can't read headers that carry credentials.");
+  });
+});
+
+describe("classify labels", () => {
+  const classify = (labels: string[]): DraftClassify => {
+    const step = fromRoute({
+      type: "classify",
+      model: "cm_luna",
+      branches: labels.map((label) => ({ label, description: "Fits.", step: model })),
+      else: model,
+    });
+    if (step.type !== "classify") throw new Error("not a classify step");
+    return step;
+  };
+
+  it("name a step by its labels and count them with Else", () => {
+    expect(classifyTitle(classify(["simple", "complex"]))).toBe("simple or complex");
+    expect(classifyTitle(classify(["code", "writing", "math", "chat"]))).toBe("code or 3 others");
+    expect(classifyTitle(classify(["", " "]))).toBe("No labels yet");
+    expect(classifySubtitle(classify(["simple", "complex"]))).toBe("2 labels and Else");
+  });
+
+  it("set a space between Chinese and Latin label names, and none between Chinese ones", async () => {
+    apply(await load("zh-CN"));
+    expect(classifyTitle(classify(["simple", "complex"]))).toBe("simple 或 complex");
+    expect(classifyTitle(classify(["code", "writing", "math"]))).toBe("code、writing 或 math");
+    expect(orList(["中国", "日本"])).toBe("中国或日本");
+  });
+
+  it("say what each step reads, why a request took Else, and what each problem needs", () => {
+    expect(Object.values(readsLabel).map((f) => f())).toEqual(["The last message", "The first message", "Every message"]);
+    expect(Object.values(readsHint).every((f) => f().endsWith("."))).toBe(true);
+    expect(unclassifiedLabel.unsure()).toBe("The model wasn't sure enough");
+    expect(unclassifiedLabel.timeout()).toBe("No label in time");
+    expect(Object.values(unclassifiedLabel).every((f) => f().length > 0 && !f().endsWith("."))).toBe(true);
+    const kinds: Problem["kind"][] = [
+      "noDecisions",
+      "question",
+      "labels",
+      "labelName",
+      "labelTaken",
+      "labelDescription",
+      "minProbability",
+      "classifyTimeout",
+      "classifyTokens",
+      "classifyAfterModel",
+      "classifyMany",
+      "classifyNested",
+    ];
+    const said = kinds.map((kind) => problemLabel({ kind } as Problem));
+    expect(new Set(said).size).toBe(kinds.length);
+    expect(problemLabel({ kind: "classifyAfterModel" })).toBe("Move it before every model");
+    expect(Object.values(templateLabels).every((f) => f().endsWith(".") && f().length <= 300)).toBe(true);
   });
 });

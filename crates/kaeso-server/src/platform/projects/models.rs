@@ -69,6 +69,8 @@ pub struct CatalogueModelView {
         image, video, speech or transcription model's the dialect of the provider's API for it."]
     #[schema(example = "anthropic_messages")]
     pub egress_dialect: String,
+    #[doc = "Whether a route's `classify` step can use it."]
+    pub labels_requests: bool,
     #[doc = "Aliases pointing at it."]
     pub aliases: Vec<String>,
     #[doc = "Who added it."]
@@ -133,27 +135,30 @@ fn named_view(
     aliases: Vec<String>,
 ) -> ApiResult<CatalogueModelView> {
     let entry = row.entry()?;
-    let (effective, egress_dialect) = match service::effective(state, &entry, providers) {
-        Some(eff) => {
-            let dialect = eff
-                .decides_only()
-                .then(|| eff.provider.decisions(&eff.model_id))
-                .flatten()
-                .map_or(eff.dialect, |d| d.dialect);
-            let dialect = media_dialect(state, &entry, &eff).unwrap_or(dialect);
-            (eff.fields, dialect.as_str())
-        }
-        None if row.custom => (
-            entry.overrides.clone(),
-            entry.overrides.egress_dialect.map_or("", |d| d.as_str()),
-        ),
-        None => {
-            return Err(ApiError::internal(format!(
-                "unknown provider `{}`",
-                row.provider
-            )));
-        }
-    };
+    let (effective, egress_dialect, labels_requests) =
+        match service::effective(state, &entry, providers) {
+            Some(eff) => {
+                let dialect = eff
+                    .decides_only()
+                    .then(|| eff.provider.decisions(&eff.model_id))
+                    .flatten()
+                    .map_or(eff.dialect, |d| d.dialect);
+                let dialect = media_dialect(state, &entry, &eff).unwrap_or(dialect);
+                let labels = eff.labels_requests();
+                (eff.fields, dialect.as_str(), labels)
+            }
+            None if row.custom => (
+                entry.overrides.clone(),
+                entry.overrides.egress_dialect.map_or("", |d| d.as_str()),
+                false,
+            ),
+            None => {
+                return Err(ApiError::internal(format!(
+                    "unknown provider `{}`",
+                    row.provider
+                )));
+            }
+        };
     Ok(CatalogueModelView {
         id: CatalogueModelId::from_uuid(row.id),
         provider: row.provider.clone(),
@@ -168,6 +173,7 @@ fn named_view(
         overrides: entry.overrides,
         effective,
         egress_dialect: egress_dialect.to_owned(),
+        labels_requests,
         aliases,
         created_by: creator(&row.created_by_kind, row.created_by_id),
         created_at: row.created_at,

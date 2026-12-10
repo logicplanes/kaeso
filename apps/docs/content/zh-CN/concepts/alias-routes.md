@@ -4,7 +4,7 @@ description: 把每个指向别名的请求送到合适的模型，并在某个�
 order: 3
 ---
 
-别名带有一条路由：应用把别名作为 `model` 发送时，请求要经过的步骤。路由可以在某个模型失败时回退到另一个模型，根据请求的内容分支，并按权重在多个模型之间分流。它还可以选择当前最便宜、最快或最空闲的模型。
+别名带有一条路由：应用把别名作为 `model` 发送时，请求要经过的步骤。路由可以在某个模型失败时回退到另一个模型，根据请求的内容分支，并按权重在多个模型之间分流。它还可以选择当前最便宜、最快或最空闲的模型，或者询问决策模型这是哪类请求（例如简单或复杂），再把请求交给负责这一类的模型。
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
 
 ## 步骤
 
-路由是由四类步骤组成的树。只含一个模型的路由，就是别名一直以来的样子。
+路由是由五类步骤组成的树。只含一个模型的路由，就是别名一直以来的样子。
 
 | 步骤 | 作用 |
 | --- | --- |
@@ -28,6 +28,7 @@ flowchart TD
 | 条件 | 规则对请求成立时走 `then`，否则走 `else`。`all` 要求每条规则都成立，`any` 只需一条 |
 | 分流 | 把每个请求送进 2 到 8 个分支之一，各分支权重为 1% 到 99%，合计 100% |
 | 最优 | 按 `cost`、`latency`、`throughput` 或 `least_busy` 把每个请求送进 2 到 8 个分支中最优的一个，然后是次优的分支，最后是它的回退 |
+| 分类 | 询问决策模型 2 到 8 个类别中哪一个符合请求，并走该类别的分支，否则走 `else` |
 
 一条路由最多有 32 个步骤，最多嵌套 12 层。保存时，路由中的每个模型都必须在项目的目录中。
 
@@ -125,6 +126,80 @@ flowchart TD
 }
 ```
 
+## 分类
+
+分类步骤就请求向[决策模型](../api/decisions.md)提一个选择题：它的哪个类别最符合。请求走模型所选类别的分支。没有类别足够确定地符合时，或者模型无法及时作答时，请求都走 `else`，因此路由绝不会因为分类步骤而失败。
+
+```mermaid
+flowchart TD
+  accTitle: 按难度划分的路由
+  accDescr: 发往别名 smart 的请求先到分类步骤，由它询问决策模型请求是简单还是复杂。简单的请求交给小模型，复杂的交给强模型，模型无法足够确定归类的请求走 else，也交给强模型。
+  start([smart]) --> classify{分类：simple 或 complex}
+  classify -->|simple| small[openai/gpt-5-mini]
+  classify -->|complex| strong[anthropic/claude-sonnet-5-5]
+  classify -.->|否则| fallback[anthropic/claude-sonnet-5-5]
+```
+
+```json
+{
+  "type": "classify",
+  "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz9",
+  "branches": [
+    {
+      "label": "simple",
+      "description": "Short questions, small edits and lookups that a small model answers well.",
+      "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" }
+    },
+    {
+      "label": "complex",
+      "description": "Reasoning over several steps, code across files, analysis or long writing.",
+      "min_probability": 60,
+      "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" }
+    }
+  ],
+  "else": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" },
+  "timeout_ms": 1500
+}
+```
+
+| 字段 | 内容 |
+| --- | --- |
+| `model` | 决策模型：项目目录中能回答选择题的模型。控制台只提供这类模型 |
+| `question` | 向模型提出的问题，最多 500 个字符。默认为 `Which of these describes the request best?` |
+| `branches` | 2 到 8 个类别。`label` 最多 32 个小写字母、数字、`-` 和 `_`，且不能是 `else`。它的 `description` 最多 300 个字符，告诉模型哪些请求属于此类。`min_probability` 为 1% 到 99%，让类别更严格：模型把握低于它的请求走 `else` |
+| `else` | 所有未被任何类别接走的请求所走的步骤 |
+| `reads` | 读取用户的 `last_message`（默认）、`first_message` 或 `all_messages` |
+| `system` | 模型是否同时读取请求的系统提示词；默认 `false` |
+| `max_input_tokens` | 模型最多读取的文本，100 到 32,000 个 token，按每 token 4 字节估算；默认 2,000。更长的文本保留开头四分之一和结尾 |
+| `timeout_ms` | 请求等待类别的时间，100 到 10,000 毫秒；默认 1,500。更短的 `kaeso-timeout` 会缩短它 |
+
+模型只读取用户写的内容：用户消息的文本，不含工具结果，也不含客户端整体包在自有标签中的块，例如 `<system-reminder>…</system-reminder>`。根据应用与别名的交互方式选择读取内容。智能体每次请求都会发送完整对话，因此 `last_message` 为当前的提问归类，`first_message` 则让整个任务保持同一类别。
+
+分类步骤位于所有模型之前：放在回退或 `best` 步骤中时，它会在模型已经应答之后才为请求归类，因此这样的路由会被拒绝。一条路由最多有 4 个分类步骤，一个请求最多经过其中 2 个，因此最多等待两个类别。条件和分流先做决定，所以请求只会询问它在路由中实际经过的分类步骤。
+
+### 请求何时走 else
+
+| 原因 | 何时 |
+| --- | --- |
+| `unsure` | 模型所选类别的概率低于其 `min_probability` |
+| `refused` | 模型拒绝作答 |
+| `timeout` | `timeout_ms` 内没有得到类别 |
+| `failed` | 决策模型失败（例如返回 5xx），或其回答无法读取 |
+| `limited` | 计入该决策模型的[限额或预算](../console/limits-and-budgets.md)，或服务商的速率限制 |
+| `held` | 决策模型刚刚失败，正被暂时跳过，与模型步骤相同（[被跳过的步骤](#被跳过的步骤)） |
+| `skipped` | 密钥无权使用该决策模型 |
+| `no_text` | 请求中没有用户的文本，例如嵌入或重排请求；不会提问 |
+| `token_count` | token 计数沿用先前请求得到的类别，从不为此提问 |
+| `removed` | 决策模型已从目录中移除 |
+
+实时会话在打开时没有文本，因此在每个分类步骤都走 `else`。
+
+### 类别的费用和缓存
+
+- 每个类别都是以调用方身份（同一个密钥、成员或服务账号）发给决策模型的独立请求。它计入所有计算该模型的限额和预算（包括请求数限额），费用按模型价格计算。请求日志以来源 `route` 显示它，并链接到它所归类的请求。
+- 文本相同的请求，在模型、问题和类别都相同的步骤上，会沿用先前请求得到的类别；类别保存在 Valkey 中，对安装中的每个网关都有效。沿用的类别不产生费用，也不计入任何限额。它保留一小时，或按 `KAESO_ROUTES_CLASSIFY_CACHE_TTL` 设定的时长；`0s` 关闭此缓存（[配置](../self-hosting/configuration.md)）。
+- 护栏和[响应缓存](../console/response-cache.md)检查的是请求本身，而不是关于它的提问。
+
 ## 回退
 
 模型步骤失败时，如果该步骤的 `fall_back_on` 列出了失败原因，Kaeso 会转到其回退步骤。其他失败以及最后一个步骤的失败，会像没有路由时一样返回给应用。
@@ -153,20 +228,23 @@ flowchart TD
 - 请求尝试的每个步骤都计入其模型的限额，包括请求速率。失败的步骤会在下一步申请之前，归还它占用的预算额度。同一步骤的重试只计一次。
 - 用量和费用以应答步骤为准，按其模型的价格计算。失败的步骤在 Kaeso 中不产生费用。不过，如果服务商在步骤超时前已处理请求，仍可能收费。
 - [响应缓存](../console/response-cache.md)会针对每个步骤的模型查询，因此任一步骤的缓存回复都可以应答。
+- 分类步骤的类别是发给其决策模型的独立请求，有自己的用量和费用（[类别的费用和缓存](#类别的费用和缓存)）。
 
 ## 应用和日志看到的内容
 
 - `kaeso-model` 和 `kaeso-provider` 给出应答的步骤，或最后失败的步骤。
 - `kaeso-route` 按顺序列出请求到达的每个步骤：它在路由中的路径（与试运行的命名相同）、模型和状态，失败时还有耗时（毫秒）：`"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`。密钥无权使用的步骤带 `skipped`，不带模型；因刚刚失败而被跳过的步骤带 `skipped` 和它的模型（[响应头](../api/replies.md#响应头)）。因重试模型或尝试了项目在该服务商下多个密钥（见[选择项目使用的密钥](../console/provider-keys.md#选择项目使用的密钥)）而多次发送请求的步骤带有 `tries`，即发送请求的次数，例如 `status=200;tries=2`。
+- 请求到达的分类步骤会在 `kaeso-route` 中它所引向的步骤之前加入自己的一项：`"route";classify;model="openai/gpt-6-luna";label="complex";p=91;dur=212`。其中写明决策模型、类别、模型给出的概率（百分比）以及请求等待的毫秒数。沿用的类别带 `cached`。没有得到类别而走 `else` 的请求会写明原因，例如 `label="else";else="timeout"`。
 - 请求到达的最优步骤会在 `kaeso-route` 中它所引向的步骤之前加入自己的一项，例如 `"route";by=latency;branch=1;b0=812;b1=304`。其中写明比较依据、先尝试的分支（从 0 起）和每个分支的数值。延迟的单位是毫秒，吞吐量是每秒 token，费用是十亿分之一美元；`explored` 表示该分支是为测量而尝试的。密钥无权使用的分支没有数值；若密钥的所有者无权查看项目费用，`cost` 步骤的所有分支也都没有数值。
-- [请求日志](../console/request-logs.md)把别名记为请求的模型（应用发送规范化前的写法时，例如用 `Opus 5.5` 表示 `opus-5.5`，则记录应用发送的名称），并列出先尝试或跳过的步骤，以及每个步骤的状态、错误和耗时。它还显示每个最优步骤的选择和各分支的数值。步骤重试的尝试也会列出，标为已重试，且在其筛选中不算作回退。
+- [请求日志](../console/request-logs.md)把别名记为请求的模型（应用发送规范化前的写法时，例如用 `Opus 5.5` 表示 `opus-5.5`，则记录应用发送的名称），并列出先尝试或跳过的步骤，以及每个步骤的状态、错误和耗时。它还显示每个最优步骤的选择和各分支的数值，以及每个分类步骤的类别和它发出的决策请求。用 `route_label` 可按类别筛选日志。步骤重试的尝试也会列出，标为已重试，且在其筛选中不算作回退。
 - `/v1/models` 按主模型的信息列出别名：条件取 `then` 一侧，分流取权重最大的分支，最优步骤取第一个分支。密钥无权使用该模型时，别名显示它可用的第一个其他模型。
 - `kaeso_alias_fallbacks_total{provider, reason}` 统计发生回退或被跳过的步骤（[健康状态和指标](../self-hosting/monitoring.md)）。
 - `kaeso_upstream_retries_total{provider, outcome}` 统计步骤重新发送的请求，按某次尝试得到应答（`answered`）或每次尝试都失败（`gave_up`）区分。
+- `kaeso_route_classifications_total{outcome}` 统计分类步骤给出的类别，按 `label`、`cached` 或请求走 `else` 的原因区分；`kaeso_route_classify_duration_seconds` 是它们等待类别的时长。
 
 ## 测试路由
 
-试运行让一个请求经过路由，但不调用任何模型，也不记录日志：它显示每个条件及其中成立的规则、每个分流抽到的数字和所走的分支，以及请求会依次尝试的每个模型。对每个最优步骤，它显示数值和尝试各分支的顺序；它的 `rankings` 包含每个最优步骤的数值，请求未到达的也包括在内。路由无需先保存。在控制台中使用别名的**测试**标签页（[模型和别名](../console/aliases.md#测试路由)）；用脚本时，把路由和请求的特征发送到 Platform API：
+试运行让一个请求经过路由，但不调用任何模型，也不记录日志：它显示每个条件及其中成立的规则、每个分流抽到的数字和所走的分支，以及请求会依次尝试的每个模型。对每个最优步骤，它显示数值和尝试各分支的顺序；它的 `rankings` 包含每个最优步骤的数值，请求未到达的也包括在内。试运行不询问决策模型：在 `labels` 中按路径为每个分类步骤指定要走的类别，例如 `"labels": { "route": "complex" }`；未列出的步骤走 `else`。路由无需先保存。在控制台中使用别名的**测试**标签页（[模型和别名](../console/aliases.md#测试路由)）；用脚本时，把路由和请求的特征发送到 Platform API：
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \
@@ -189,7 +267,7 @@ curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/
 
 带上 `alias` 时，按调用方和按请求头的分流会像该别名的请求一样抽取。按请求抽取的分流用 `seed` 代替请求 ID，因此相同的 `seed` 抽到相同的分支。智能体也能以只读工具的形式获得同样的试运行（[MCP](../api/mcp.md)）。
 
-要通过路由（无论是否已保存）发送真实请求，请在 [Playground](../console/playground.md) 的请求中带上路由 `route`、它所编辑的别名 `alias` 和请求头 `headers`。请求以您的身份运行，计费并以来源 `playground` 记录，其 `kaeso-route` 响应头显示它尝试过的每个步骤。
+要通过路由（无论是否已保存）发送真实请求，请在 [Playground](../console/playground.md) 的请求中带上路由 `route`、它所编辑的别名 `alias` 和请求头 `headers`。请求以您的身份运行，计费并以来源 `playground` 记录，其 `kaeso-route` 响应头显示它尝试过的每个步骤，以及每个分类步骤给出的类别。
 
 ## 设置路由
 

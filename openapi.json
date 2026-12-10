@@ -15594,7 +15594,7 @@
           "models"
         ],
         "summary": "Shows the steps a request would take through a route, without sending it.",
-        "description": "Checks the route as saving it would, then sends the request's facts\nthrough it: the conditions it passes, the branch each split draws, what each\n`best` step chooses by its branches' current numbers and every model it would\ntry in order. Nothing is called or logged.\n\n**Right:** `models.view` on the project in the path.",
+        "description": "Checks the route as saving it would, then sends the request's facts\nthrough it: the conditions it passes, the branch each split draws, the branch\neach `classify` step takes for the label the request names, what each `best`\nstep chooses by its branches' current numbers and every model it would try in\norder. Nothing is called or logged.\n\n**Right:** `models.view` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectAliasesTrace",
         "parameters": [
           {
@@ -17273,7 +17273,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`), reported by a source\n(`observed`) or a route's `classify` step (`route`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -17504,6 +17504,16 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "route_label",
+            "in": "query",
+            "description": "Only requests a `classify` step gave this label, or `else`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "complex"
           }
         ],
         "requestBody": {
@@ -21229,7 +21239,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`), reported by a source\n(`observed`) or a route's `classify` step (`route`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -21460,6 +21470,16 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "route_label",
+            "in": "query",
+            "description": "Only requests a `classify` step gave this label, or `else`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "complex"
           }
         ],
         "responses": {
@@ -21651,7 +21671,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`), reported by a source\n(`observed`) or a route's `classify` step (`route`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -21882,6 +21902,16 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "route_label",
+            "in": "query",
+            "description": "Only requests a `classify` step gave this label, or `else`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "complex"
           }
         ],
         "responses": {
@@ -22080,7 +22110,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`), reported by a source\n(`observed`) or a route's `classify` step (`route`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -22311,6 +22341,16 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "route_label",
+            "in": "query",
+            "description": "Only requests a `classify` step gave this label, or `else`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "complex"
           }
         ],
         "responses": {
@@ -22488,7 +22528,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`), reported by a source\n(`observed`) or a route's `classify` step (`route`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -22719,6 +22759,16 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "route_label",
+            "in": "query",
+            "description": "Only requests a `classify` step gave this label, or `else`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "complex"
           }
         ],
         "responses": {
@@ -22946,7 +22996,7 @@
           {
             "name": "source",
             "in": "query",
-            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`) or reported by a source (`observed`).",
+            "description": "Only requests from the model API (`api`), the console's\nPlayground (`playground`), an eval run (`eval`), reported by a source\n(`observed`) or a route's `classify` step (`route`).",
             "required": false,
             "schema": {
               "type": "string"
@@ -23177,6 +23227,16 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "route_label",
+            "in": "query",
+            "description": "Only requests a `classify` step gave this label, or `else`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "complex"
           }
         ],
         "responses": {
@@ -36558,6 +36618,7 @@
           "overrides",
           "effective",
           "egress_dialect",
+          "labels_requests",
           "aliases",
           "created_by",
           "created_at",
@@ -36621,6 +36682,10 @@
           "id": {
             "$ref": "#/components/schemas/CatalogueModelId",
             "description": "Id."
+          },
+          "labels_requests": {
+            "type": "boolean",
+            "description": "Whether a route's `classify` step can use it."
           },
           "line_target": {
             "type": [
@@ -44105,6 +44170,7 @@
                 "overrides",
                 "effective",
                 "egress_dialect",
+                "labels_requests",
                 "aliases",
                 "created_by",
                 "created_at",
@@ -44168,6 +44234,10 @@
                 "id": {
                   "$ref": "#/components/schemas/CatalogueModelId",
                   "description": "Id."
+                },
+                "labels_requests": {
+                  "type": "boolean",
+                  "description": "Whether a route's `classify` step can use it."
                 },
                 "line_target": {
                   "type": [
@@ -46370,6 +46440,7 @@
                 "has_content",
                 "fallbacks",
                 "route_choices",
+                "route_labels",
                 "tags",
                 "guardrails"
               ],
@@ -46641,9 +46712,27 @@
                   },
                   "description": "What each `best` step of the alias's route chose for the request, in the\norder it passed them; empty for a route without one."
                 },
+                "route_labels": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RouteLabelView"
+                  },
+                  "description": "The labels the route's `classify` steps gave, in order."
+                },
+                "routed_for": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RequestId",
+                      "description": "For a request a `classify` step sent, the request it labelled."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "source": {
                   "type": "string",
-                  "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it) or `observed` (a source reported it; Kaeso didn't make it).",
+                  "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it), `observed` (a source reported it; Kaeso didn't make\nit) or `route` (a `classify` step labelling `routed_for`).",
                   "example": "api"
                 },
                 "source_id": {
@@ -50349,6 +50438,7 @@
           "has_content",
           "fallbacks",
           "route_choices",
+          "route_labels",
           "tags",
           "guardrails"
         ],
@@ -50620,9 +50710,27 @@
             },
             "description": "What each `best` step of the alias's route chose for the request, in the\norder it passed them; empty for a route without one."
           },
+          "route_labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteLabelView"
+            },
+            "description": "The labels the route's `classify` steps gave, in order."
+          },
+          "routed_for": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestId",
+                "description": "For a request a `classify` step sent, the request it labelled."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "source": {
             "type": "string",
-            "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it) or `observed` (a source reported it; Kaeso didn't make it).",
+            "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it), `observed` (a source reported it; Kaeso didn't make\nit) or `route` (a `classify` step labelling `routed_for`).",
             "example": "api"
           },
           "source_id": {
@@ -57654,6 +57762,103 @@
           }
         }
       },
+      "RouteClassifyBranch": {
+        "type": "object",
+        "description": "A label of a `classify` step and its branch.",
+        "required": [
+          "label",
+          "description",
+          "step"
+        ],
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "What makes a request fit the label, up to 300 characters."
+          },
+          "label": {
+            "type": "string",
+            "description": "Up to 32 lowercase letters, digits, `-` and `_`; not `else`.",
+            "example": "simple"
+          },
+          "min_probability": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Least probability in percent, 1 to 99; a less sure label takes `else`.",
+            "maximum": 99,
+            "minimum": 1
+          },
+          "step": {
+            "$ref": "#/components/schemas/RouteStep",
+            "description": "The step for the requests the label fits."
+          }
+        },
+        "additionalProperties": false
+      },
+      "RouteClassifyReads": {
+        "type": "string",
+        "description": "Which of the user's messages a `classify` step reads.",
+        "enum": [
+          "last_message",
+          "first_message",
+          "all_messages"
+        ]
+      },
+      "RouteClassifyStep": {
+        "type": "object",
+        "description": "Asks a decision model which label fits the request and takes that\nlabel's branch, or `else`; the request never fails because of it.",
+        "required": [
+          "model",
+          "branches",
+          "else"
+        ],
+        "properties": {
+          "branches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RouteClassifyBranch"
+            },
+            "description": "2 to 8 labels, each with its step."
+          },
+          "else": {
+            "$ref": "#/components/schemas/RouteStep",
+            "description": "The step for requests no label takes."
+          },
+          "max_input_tokens": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Most text the model reads, 100 to 32,000 tokens of 4 bytes; defaults to 2,000.",
+            "maximum": 32000,
+            "minimum": 100
+          },
+          "model": {
+            "$ref": "#/components/schemas/CatalogueModelId",
+            "description": "A catalogue model that answers choice questions."
+          },
+          "question": {
+            "type": "string",
+            "description": "Up to 500 characters; defaults to `Which of these describes the request best?`."
+          },
+          "reads": {
+            "$ref": "#/components/schemas/RouteClassifyReads",
+            "description": "Defaults to `last_message`."
+          },
+          "system": {
+            "type": "boolean",
+            "description": "Whether the model also reads the system prompt."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Wait for the label, 100 to 10,000 ms, then take `else`; defaults to 1,500.",
+            "maximum": 10000,
+            "minimum": 100
+          }
+        },
+        "additionalProperties": false
+      },
       "RouteCmpOp": {
         "type": "string",
         "description": "A comparison with a number.",
@@ -57833,6 +58038,77 @@
           }
         },
         "additionalProperties": false
+      },
+      "RouteLabelView": {
+        "type": "object",
+        "description": "The label a `classify` step of an alias's route gave a request.",
+        "required": [
+          "path",
+          "label",
+          "cached",
+          "duration_ms"
+        ],
+        "properties": {
+          "cached": {
+            "type": "boolean",
+            "description": "Reused from an earlier request with the same text."
+          },
+          "duration_ms": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Milliseconds the request waited for the label.",
+            "minimum": 0
+          },
+          "label": {
+            "type": "string",
+            "description": "The label, or `else`.",
+            "example": "complex"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The decision model; `null` once it left the catalogue.",
+            "example": "perplexity/pplx-decider-flash-v1.2"
+          },
+          "path": {
+            "type": "string",
+            "description": "Where the step is in the route, as in a trace.",
+            "example": "route"
+          },
+          "probability": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "The label's probability in percent.",
+            "example": 91.25
+          },
+          "request_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RequestId",
+                "description": "The decision request, if one was sent."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unclassified": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RouteUnclassified",
+                "description": "Why the request took `else`."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       },
       "RouteMatch": {
         "type": "string",
@@ -58266,9 +58542,32 @@
               }
             ],
             "description": "Takes the branch that is best right now by latency, throughput, cost or load."
+          },
+          {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/RouteClassifyStep",
+                "description": "Asks a decision model which label fits the request and takes that label's\nbranch."
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "classify"
+                    ]
+                  }
+                }
+              }
+            ],
+            "description": "Asks a decision model which label fits the request and takes that label's\nbranch."
           }
         ],
-        "description": "A step of an alias's route: call a model, branch on a condition,\nsplit requests by weight, or take the branch that is best by a measurement."
+        "description": "A step of an alias's route: call a model, branch on a condition,\nsplit requests by weight, take the branch that is best by a measurement, or take\nthe branch of the label a decision model gives the request."
       },
       "RouteTokensRule": {
         "type": "object",
@@ -58345,6 +58644,22 @@
           }
         },
         "additionalProperties": false
+      },
+      "RouteUnclassified": {
+        "type": "string",
+        "description": "Why a request took a `classify` step's `else`; `unsure` is below the\nbranch's least probability.",
+        "enum": [
+          "unsure",
+          "refused",
+          "timeout",
+          "failed",
+          "limited",
+          "held",
+          "skipped",
+          "no_text",
+          "token_count",
+          "removed"
+        ]
       },
       "RouteUseOp": {
         "type": "string",
@@ -62057,6 +62372,36 @@
           },
           {
             "type": "object",
+            "description": "A `classify` step the request passes.",
+            "required": [
+              "path",
+              "catalogue_model_id",
+              "label",
+              "type"
+            ],
+            "properties": {
+              "catalogue_model_id": {
+                "$ref": "#/components/schemas/CatalogueModelId",
+                "description": "The decision model the step asks for the request's label."
+              },
+              "label": {
+                "type": "string",
+                "description": "The label that chose the branch the request takes, or `else`."
+              },
+              "path": {
+                "type": "string",
+                "description": "Where the step is in the route."
+              },
+              "type": {
+                "type": "string",
+                "enum": [
+                  "classify"
+                ]
+              }
+            }
+          },
+          {
+            "type": "object",
             "description": "A condition the request passes.",
             "required": [
               "path",
@@ -62238,6 +62583,19 @@
                 "type": "null"
               }
             ]
+          },
+          "labels": {
+            "type": "object",
+            "description": "The label each `classify` step gives the request, by the step's path,\nsuch as `route` or `route.else`, or `else`. A step left out takes `else`;\nno decision model is asked.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "example": {
+              "route": "complex"
+            }
           },
           "max_output_tokens": {
             "type": [

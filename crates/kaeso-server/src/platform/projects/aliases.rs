@@ -132,13 +132,32 @@ pub(super) async fn check_route(
     project: uuid::Uuid,
     route: &Step,
 ) -> ApiResult<()> {
-    let known: std::collections::BTreeSet<uuid::Uuid> = catalogue::list(&state.pg, project)
+    let rows = catalogue::list(&state.pg, project).await?;
+    let providers = service::project_models(state, project)
         .await?
-        .iter()
-        .map(|e| e.id)
-        .collect();
+        .providers
+        .clone();
+    let mut known = HashMap::with_capacity(rows.len());
+    for row in &rows {
+        let entry = row.entry()?;
+        let decides =
+            service::effective(state, &entry, &providers).is_some_and(|e| e.labels_requests());
+        known.insert(
+            row.id,
+            if decides {
+                route::Known::Decides
+            } else {
+                route::Known::Model
+            },
+        );
+    }
     route
-        .validate(&|m| known.contains(&m.uuid()))
+        .validate(&|m| {
+            known
+                .get(&m.uuid())
+                .copied()
+                .unwrap_or(route::Known::Missing)
+        })
         .map_err(|e| ApiError::invalid(&e.param, e.message))
 }
 
@@ -437,6 +456,12 @@ pub struct TracedRequest {
         seed draws the same branches."]
     #[serde(default)]
     pub seed: u64,
+    #[doc = "The label each `classify` step gives the request, by the step's path,\n\
+        such as `route` or `route.else`, or `else`. A step left out takes `else`;\n\
+        no decision model is asked."]
+    #[serde(default)]
+    #[schema(example = json!({ "route": "complex" }))]
+    pub labels: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -495,6 +520,15 @@ pub enum TraceStep {
         catalogue_model_id: CatalogueModelId,
         #[doc = "Which try it is, from 1."]
         attempt: u32,
+    },
+    #[doc = "A `classify` step the request passes."]
+    Classify {
+        #[doc = "Where the step is in the route."]
+        path: String,
+        #[doc = "The decision model the step asks for the request's label."]
+        catalogue_model_id: CatalogueModelId,
+        #[doc = "The label that chose the branch the request takes, or `else`."]
+        label: String,
     },
     #[doc = "A condition the request passes."]
     Condition {
@@ -561,9 +595,10 @@ pub struct TraceBranch {
     path = "/orgs/{org}/projects/{project}/aliases/trace",
     summary = "Shows the steps a request would take through a route, without sending it.",
     description = "Checks the route as saving it would, then sends the request's facts\n\
-    through it: the conditions it passes, the branch each split draws, what each\n\
-    `best` step chooses by its branches' current numbers and every model it would\n\
-    try in order. Nothing is called or logged.",
+    through it: the conditions it passes, the branch each split draws, the branch\n\
+    each `classify` step takes for the label the request names, what each `best`\n\
+    step chooses by its branches' current numbers and every model it would try in\n\
+    order. Nothing is called or logged.",
     tag = "models",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
     request_body = RouteTraceRequest,
@@ -590,6 +625,9 @@ pub async fn trace(
         .map(|k| k.uuid())
         .or(r.member.map(|m| m.uuid()))
         .or(r.service_account.map(|s| s.uuid()));
+    let classify_steps: HashMap<String, &route::ClassifyStep> =
+        req.route.classify_steps().into_iter().collect();
+    let labels = given_labels(&classify_steps, &r.labels)?;
     let models = service::project_models(&state, project).await?;
     let org = ctx.org()?.id().uuid();
     let named = r.key.is_some() || r.member.is_some() || r.service_account.is_some();
@@ -635,6 +673,7 @@ pub async fn trace(
         uses: &r.features,
         input_tokens: r.input_tokens,
         scores: &scores,
+        labels: &labels,
         key: r.key,
         member: r.member,
         service_account: r.service_account,
@@ -644,39 +683,51 @@ pub async fn trace(
         .route
         .trace(&facts)
         .into_iter()
-        .map(|t| match t {
-            Traced::Model { path, step, .. } => {
-                attempt += 1;
-                TraceStep::Model {
+        .filter_map(|t| {
+            Some(match t {
+                Traced::Classify { path, branch } => {
+                    let step = classify_steps.get(&path)?;
+                    TraceStep::Classify {
+                        label: step.label(branch).to_owned(),
+                        catalogue_model_id: step.model,
+                        path,
+                    }
+                }
+                Traced::Model { path, step, .. } => {
+                    attempt += 1;
+                    TraceStep::Model {
+                        path,
+                        catalogue_model_id: step.model,
+                        attempt,
+                    }
+                }
+                Traced::Condition { path, rules, holds } => {
+                    TraceStep::Condition { path, holds, rules }
+                }
+                Traced::Split {
                     path,
-                    catalogue_model_id: step.model,
-                    attempt,
+                    branch,
+                    weight,
+                    draw,
+                } => TraceStep::Split {
+                    path,
+                    branch: u32::try_from(branch).unwrap_or(u32::MAX),
+                    weight,
+                    draw,
+                },
+                Traced::Best { path, by, ranking } => {
+                    let r = ranked(path, by, &ranking, scores.live);
+                    TraceStep::Best {
+                        branch: r.order.first().copied().unwrap_or(0),
+                        path: r.path,
+                        by: r.by,
+                        order: r.order,
+                        explored: r.explored,
+                        measured: r.measured,
+                        branches: r.branches,
+                    }
                 }
-            }
-            Traced::Condition { path, rules, holds } => TraceStep::Condition { path, holds, rules },
-            Traced::Split {
-                path,
-                branch,
-                weight,
-                draw,
-            } => TraceStep::Split {
-                path,
-                branch: u32::try_from(branch).unwrap_or(u32::MAX),
-                weight,
-                draw,
-            },
-            Traced::Best { path, by, ranking } => {
-                let r = ranked(path, by, &ranking, scores.live);
-                TraceStep::Best {
-                    branch: r.order.first().copied().unwrap_or(0),
-                    path: r.path,
-                    by: r.by,
-                    order: r.order,
-                    explored: r.explored,
-                    measured: r.measured,
-                    branches: r.branches,
-                }
-            }
+            })
         })
         .collect();
     let rankings = req
@@ -686,6 +737,38 @@ pub async fn trace(
         .map(|r| ranked(r.path, r.by, &r.ranking, scores.live))
         .collect();
     Ok(Json(RouteTrace { steps, rankings }))
+}
+
+fn given_labels(
+    steps: &HashMap<String, &route::ClassifyStep>,
+    given: &std::collections::BTreeMap<String, String>,
+) -> ApiResult<route::Labels> {
+    let mut labels = route::Labels::new();
+    for (path, label) in given {
+        let Some(step) = steps.get(path) else {
+            return Err(ApiError::invalid(
+                "request.labels",
+                "Name each `classify` step by its path, such as `route.else`.",
+            ));
+        };
+        let branch = if label == route::ELSE_LABEL {
+            None
+        } else {
+            Some(
+                step.branches
+                    .iter()
+                    .position(|b| &b.label == label)
+                    .ok_or_else(|| {
+                        ApiError::invalid(
+                            "request.labels",
+                            "Give each `classify` step one of its labels or `else`.",
+                        )
+                    })?,
+            )
+        };
+        labels.insert(path.clone(), branch);
+    }
+    Ok(labels)
 }
 
 fn ranked(path: String, by: BestBy, ranking: &route::Ranking, measured: bool) -> TraceRanking {

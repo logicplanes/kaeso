@@ -6,6 +6,7 @@ use axum::response::Response;
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use bytes::Bytes;
+use kaeso_core::catalogue::route;
 use kaeso_core::cost::cost_from_raw;
 use kaeso_core::id::{
     ApiKeyId, CatalogueModelId, EvalRunId, GuardrailId, OrgId, ProjectId, PromptId, RequestId,
@@ -667,7 +668,8 @@ pub struct LogFilter {
     #[doc = "Only streamed (`true`) or complete (`false`) requests."]
     pub stream: Option<bool>,
     #[doc = "Only requests from the model API (`api`), the console's\n\
-        Playground (`playground`), an eval run (`eval`) or reported by a source (`observed`)."]
+        Playground (`playground`), an eval run (`eval`), reported by a source\n\
+        (`observed`) or a route's `classify` step (`route`)."]
     pub source: Option<String>,
     #[doc = "Only requests this source reported."]
     pub source_id: Option<SourceId>,
@@ -739,6 +741,9 @@ pub struct LogFilter {
         `main`, `subagent`, `workflow`, `compaction` or `auxiliary`."]
     #[param(example = "compaction")]
     pub client_request_class: Option<String>,
+    #[doc = "Only requests a `classify` step gave this label, or `else`."]
+    #[param(example = "complex")]
+    pub route_label: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -831,7 +836,7 @@ impl LogFilter {
         {
             return Err(ApiError::invalid(
                 "source",
-                "`source` must be `api`, `playground`, `eval` or `observed`.",
+                "`source` must be `api`, `playground`, `eval`, `observed` or `route`.",
             ));
         }
         let (key, key_source) = match self.key.as_deref().map(str::trim) {
@@ -916,6 +921,7 @@ impl LogFilter {
                 .as_deref()
                 .map(class_filter)
                 .transpose()?,
+            route_label: self.route_label.as_deref().map(label_filter).transpose()?,
         })
     }
 
@@ -1053,7 +1059,19 @@ fn cost_filter(c: &str, money: &Money) -> ApiResult<String> {
         })
 }
 
-const SOURCES: [&str; 4] = ["api", "playground", "eval", "observed"];
+const SOURCES: [&str; 5] = ["api", "playground", "eval", "observed", "route"];
+
+fn label_filter(label: &str) -> ApiResult<String> {
+    let label = label.trim();
+    if label == route::ELSE_LABEL || route::valid_label(label) {
+        Ok(label.to_owned())
+    } else {
+        Err(ApiError::invalid(
+            "route_label",
+            "`route_label` must be a label, such as `complex`, or `else`.",
+        ))
+    }
+}
 
 fn dialect_filter(field: &str, d: &str) -> ApiResult<String> {
     DialectId::ALL
@@ -1158,7 +1176,8 @@ pub struct LogView {
     pub key_id: Option<ApiKeyId>,
     #[doc = "Where the request came from: `api` (the model API, with a key),\n\
         `playground` (the console's Playground, as the member), `eval` (an eval run, as\n\
-        the member who started it) or `observed` (a source reported it; Kaeso didn't make it)."]
+        the member who started it), `observed` (a source reported it; Kaeso didn't make\n\
+        it) or `route` (a `classify` step labelling `routed_for`)."]
     #[schema(example = "api")]
     pub source: String,
     #[doc = "The source that reported an observed request; `null` for the gateway's own."]
@@ -1279,6 +1298,10 @@ pub struct LogView {
     #[doc = "What each `best` step of the alias's route chose for the request, in the\n\
         order it passed them; empty for a route without one."]
     pub route_choices: Vec<RouteChoiceView>,
+    #[doc = "The labels the route's `classify` steps gave, in order."]
+    pub route_labels: Vec<RouteLabelView>,
+    #[doc = "For a request a `classify` step sent, the request it labelled."]
+    pub routed_for: Option<kaeso_core::id::RequestId>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1437,6 +1460,54 @@ pub struct RouteChoiceBranchView {
         averaged."]
     #[schema(example = 37)]
     pub samples: Option<u32>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "The label a `classify` step of an alias's route gave a request.")]
+pub struct RouteLabelView {
+    #[doc = "Where the step is in the route, as in a trace."]
+    #[schema(example = "route")]
+    pub path: String,
+    #[doc = "The decision model; `null` once it left the catalogue."]
+    #[schema(example = "perplexity/pplx-decider-flash-v1.2")]
+    pub model: Option<String>,
+    #[doc = "The label, or `else`."]
+    #[schema(example = "complex")]
+    pub label: String,
+    #[doc = "Why the request took `else`."]
+    pub unclassified: Option<kaeso_core::catalogue::route::Unclassified>,
+    #[doc = "The label's probability in percent."]
+    #[schema(example = 91.25)]
+    pub probability: Option<f64>,
+    #[doc = "Reused from an earlier request with the same text."]
+    pub cached: bool,
+    #[doc = "Milliseconds the request waited for the label."]
+    pub duration_ms: u64,
+    #[doc = "The decision request, if one was sent."]
+    pub request_id: Option<kaeso_core::id::RequestId>,
+}
+
+fn route_labels(stored: &str) -> Vec<RouteLabelView> {
+    if stored.is_empty() {
+        return Vec::new();
+    }
+    let read: Vec<crate::model_api::hooks::Classified> = serde_json::from_str(stored)
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "a request log entry's route labels cannot be read");
+            Vec::new()
+        });
+    read.into_iter()
+        .map(|c| RouteLabelView {
+            path: c.path,
+            model: c.model,
+            label: c.label,
+            unclassified: c.unclassified,
+            probability: c.basis_points.map(|bp| f64::from(bp) / 100.0),
+            cached: c.cached,
+            duration_ms: c.duration_ms,
+            request_id: c.request_id.map(kaeso_core::id::RequestId::from_uuid),
+        })
+        .collect()
 }
 
 fn route_choices(stored: &str) -> Vec<RouteChoiceView> {
@@ -1656,6 +1727,9 @@ fn view(r: &LogRow) -> LogView {
         line: none(&r.line),
         fallbacks: fallbacks(&r.fallbacks),
         route_choices: route_choices(&r.route_choices),
+        route_labels: route_labels(&r.route_classified),
+        routed_for: (!r.routed_for.is_nil())
+            .then(|| kaeso_core::id::RequestId::from_uuid(r.routed_for)),
         prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
             id: PromptId::from_uuid(r.prompt_id),
             name: r.prompt_name.clone(),
@@ -2110,7 +2184,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -2261,6 +2335,14 @@ fn csv_line(v: &LogView, money: &Money) -> String {
         ),
         number(v.prompt.as_ref().map(|p| u64::from(p.version))),
         Text(v.eval_run_id.map(|e| e.to_string()).unwrap_or_default()),
+        Text(
+            v.route_labels
+                .iter()
+                .map(|l| format!("{}={}", l.path, l.label))
+                .collect::<Vec<_>>()
+                .join("; "),
+        ),
+        Text(v.routed_for.map(|r| r.to_string()).unwrap_or_default()),
     ])
     .chain({
         let c = v.client_session.as_ref();

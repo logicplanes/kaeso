@@ -59,6 +59,8 @@ services:
 - `kaeso_upstream_errors_total{kind, provider}`：`overloaded`、`timeout` 或 `connect`：服务商故障。`authentication` 或 `billing`：某个服务商密钥需要处理。
 - `kaeso_tls_key_exchanges_total{group, post_quantum}`：网关建立的 TLS 连接，按协商出的密钥交换分类。重要连接（如连接服务商）出现 `post_quantum="false"`：说明对方尚未提供 ML-KEM。`kaeso-instance tls check` 可以找出是哪个地址（[密钥交换](domains-and-tls.md#密钥交换)）。
 - `kaeso_alias_fallbacks_total{provider, reason}`：[别名路由](../concepts/alias-routes.md)中失败并回退、或因刚刚失败而被跳过的步骤，按步骤的服务商统计。某个服务商的数值上升，说明您的路由正在兜住一次故障。
+- `kaeso_route_classifications_total{outcome}`：别名路由的[分类步骤](../concepts/alias-routes.md#分类)给出的类别，按 `label`、`cached` 或请求走 `else` 的原因（例如 `timeout` 或 `failed`）区分。`timeout` 上升说明决策模型的应答慢于步骤的等待时间。
+- `kaeso_route_classify_duration_seconds`：分类步骤等待决策模型给出类别的时长，不含沿用的类别。可与步骤的等待时间对比。
 - `kaeso_upstream_retries_total{provider, outcome}`：步骤在连接中断、返回 5xx 或过载后重新发送给模型的请求（[别名路由](../concepts/alias-routes.md#回退)），按某次尝试得到应答（`answered`）或每次尝试都失败（`gave_up`）区分。`gave_up` 很多说明重试只是推迟了失败。
 - `kaeso_retired_model_requests_total{outcome}`：指定了已过停用日期的模型的步骤（[模型生命周期](../concepts/model-lifecycle.md)），按被拒绝（`refused`）或由替代模型应答（`replaced`）区分。出现 `refused` 说明仍有应用或别名在使用已停用的模型。
 - `kaeso_stream_failures_total{kind, provider}`：在响应头发出后失败的流。`kaeso_requests_total` 把它们计为 200，请求日志则计为失败。`client_stalled`：应用不再读取其流。
@@ -128,6 +130,7 @@ flowchart LR
 | `gen_ai.tool.name`、`kaeso.mcp_server.id`、`kaeso.tool_call.status` | 工具调用 | 门户中的工具名称、其服务器，以及 `ok`、`refused` 或 `error` |
 | `kaeso.request_id`、`kaeso.organization.id`、`kaeso.project.id`、`kaeso.key.id`、`kaeso.user.id`、`kaeso.service_account.id` | 请求 | 发送者，使用 Platform API 的 ID |
 | `kaeso.alias`、`kaeso.route.path`、`kaeso.skipped`、`kaeso.retried` | 请求、步骤 | 别名、失败步骤在路由中的位置、因刚刚失败而被跳过的步骤，以及该步骤重试的尝试（[重试](../concepts/alias-routes.md#回退)） |
+| `kaeso.route.labels`、`kaeso.routed_for` | 请求 | 路由的[分类步骤](../concepts/alias-routes.md#分类)依次给出的类别（包括 `else`）；在分类步骤发出的决策请求上，是它所归类的请求的 ID |
 | `kaeso.cost_microusd`、`kaeso.ttfb_ms`、`kaeso.overhead_ms`、`kaeso.upstream_request_id`、`kaeso.response_cache`、`kaeso.cancelled`、`kaeso.usage_estimated`、`kaeso.tags`、`kaeso.endpoint`、`kaeso.source` | 请求 | 与[请求日志](../console/request-logs.md)中的含义相同；`kaeso.usage_estimated` 与 token 放在一起 |
 
 与日志一样，追踪中从不包含 API 密钥的机密、服务商密钥或 authorization 请求头。

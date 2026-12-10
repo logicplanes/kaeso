@@ -199,11 +199,12 @@ function authorized(dialect, headers) {
   return /^Bearer \S+/.test(headers.authorization ?? "");
 }
 
-// Each question gets an answer in the format it was asked in: yes 0.82, the first option, a score near the top level.
+// Each question gets an answer in the format it was asked in: yes 0.82, the first option (option N with
+// `[mock:choose=N]`), a score near the top level.
 const YES = 0.82;
 
-function spread(n) {
-  return Array.from({ length: n }, (_, i) => (i === 0 ? 0.7 : 0.3 / Math.max(1, n - 1)));
+function spread(n, pick = 0) {
+  return Array.from({ length: n }, (_, i) => (i === pick ? 0.7 : 0.3 / Math.max(1, n - 1)));
 }
 
 function scored(n) {
@@ -213,17 +214,19 @@ function scored(n) {
 
 const byIndex = (values) => Object.fromEntries(values.map((v, i) => [String(i), v]));
 
-function decisions(res, dialect, body, shape) {
+function decisions(res, dialect, body, shape, raw) {
   if (dialect === "decisions" && body.state !== undefined) dialect = "system_one";
   if (dialect === "decisions") {
+    const choose = numberMarker(raw, "choose") ?? 0;
     const answers = (body.questions ?? []).map((q) => {
       const named = { name: q.name ?? null };
       if (q.type === "choice") {
-        const p = spread(q.choices.length);
+        const pick = Math.min(Math.floor(choose), q.choices.length - 1);
+        const p = spread(q.choices.length, pick);
         return {
           type: "choice",
           ...named,
-          choice: q.choices[0].value,
+          choice: q.choices[pick].value,
           probabilities: q.choices.map((c, i) => ({ value: c.value, probability: p[i] })),
           confidence: 0.6,
         };
@@ -631,7 +634,7 @@ async function handle(req, res) {
   const shape = scripted === undefined ? shapeOf(raw) : scriptedShape(raw, body, scripted);
   if (path === "/v1/messages/count_tokens") return sendJson(res, 200, { input_tokens: shape.input });
   if (path === "/v1/responses/input_tokens") return sendJson(res, 200, { object: "response.input_tokens", input_tokens: shape.input });
-  if (dialect === "decisions" || dialect === "system_one" || dialect === "gemini_decisions") return decisions(res, dialect, body, shape);
+  if (dialect === "decisions" || dialect === "system_one" || dialect === "gemini_decisions") return decisions(res, dialect, body, shape, raw);
   if (dialect === "openai_embeddings") return embeddings(res, body);
   const call = toolCall(dialect, body, raw);
   if (dialect === "anthropic_messages") return messages(res, body, shape, call);

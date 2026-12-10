@@ -159,6 +159,7 @@ A decision-only model refuses chat, token counts and embeddings: "The model `gem
 - **Usage.** OpenAI's cached and cache-write tokens are counted apart, and Gemini's image, video and document tokens count as image tokens and its audio tokens as audio tokens.
 - **Response cache.** Decisions are never streamed, so the [response cache](../console/response-cache.md) answers a repeated decision like a repeated chat request.
 - **Logs.** The [request log](../console/request-logs.md) shows the endpoint, `decisions` or `systemone`, the questions and each answer with its probabilities. Images are left out of the logged request unless the project keeps media.
+- **Routes.** An alias's route can ask a decision model which label fits each request and send it on to the model for that label ([classify](../concepts/alias-routes.md#classify)). Those questions are decisions of their own, logged with the source `route`.
 
 ## Next steps
 

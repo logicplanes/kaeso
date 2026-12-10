@@ -109,6 +109,15 @@ pub struct LogRow {
     pub client_agent_type: String,
     /// What the request is to the client, such as `main`, `subagent` or `compaction`.
     pub client_request_class: String,
+    /// The labels the `classify` steps of the alias's route gave the request, `else` for one
+    /// that gave none, in the order they were asked.
+    pub route_labels: Vec<String>,
+    /// What each of those steps decided, as JSON; empty without one.
+    pub route_classified: String,
+    /// For a decision request a `classify` step sent: the request it labelled; the nil id for
+    /// every other request.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub routed_for: Uuid,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -270,6 +279,8 @@ pub struct Filter {
     pub client_agent: Option<String>,
     /// Only requests of this kind, such as `compaction`.
     pub client_request_class: Option<String>,
+    /// Only requests a `classify` step gave this label, or `else`.
+    pub route_label: Option<String>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -502,6 +513,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(a) = &f.guardrail_action {
         sql.push_str(" AND has(guardrail_actions, ?)");
         binds.push(Bind::Str(a.clone()));
+    }
+    if let Some(l) = &f.route_label {
+        sql.push_str(" AND has(route_labels, ?)");
+        binds.push(Bind::Str(l.clone()));
     }
     if let Some(m) = &f.error_message {
         sql.push_str(" AND positionCaseInsensitiveUTF8(error_message, ?) > 0");
