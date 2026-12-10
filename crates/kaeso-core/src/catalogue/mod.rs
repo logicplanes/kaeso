@@ -13,7 +13,12 @@ use crate::providers::{OrgProviders, ProviderRef};
 pub const MODALITIES: &[&str] = &["text", "image", "pdf", "audio", "video"];
 const OUTPUTS: &[&str] = &["text", "image", "pdf", "audio", "video", "embedding"];
 
-pub const EFFORTS: &[&str] = &["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+// `default` is a level of its own at some providers, such as Groq for its Qwen models.
+pub const EFFORTS: &[&str] = &[
+    "none", "minimal", "low", "medium", "high", "xhigh", "max", "default",
+];
+
+const DEFAULT_EFFORT: &str = "default";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -1220,6 +1225,9 @@ pub struct Effective {
     // KPMR's model family, such as `claude-opus`; it decides who can verify the model's signed
     // reasoning. None for a custom model or one KPMR doesn't list.
     pub family: Option<String>,
+    // KPMR's limit on a prompt, where the provider sets one below the context window, such as
+    // 272,000 of the 400,000 tokens of OpenAI's GPT-5 models.
+    pub input_limit: Option<u64>,
 }
 
 impl Effective {
@@ -1348,6 +1356,7 @@ pub fn effective(
         dialect,
         transcribes_only,
         family: kpmr.and_then(|m| m.family.clone()),
+        input_limit: kpmr.and_then(|m| m.limits.as_ref()?.input),
     })
 }
 

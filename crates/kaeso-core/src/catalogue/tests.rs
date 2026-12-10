@@ -1411,6 +1411,52 @@ fn nearest(
 }
 
 #[test]
+fn a_model_that_lists_the_default_effort_takes_it_and_reasons_at_it_for_any_other() {
+    use DialectId::OpenAiChat as C;
+    let qwen = eff(&entry("groq", "qwen/qwen3.6-27b"));
+    assert_eq!(
+        qwen.fields.efforts.as_deref(),
+        Some(["none".to_owned(), "default".to_owned()].as_slice())
+    );
+    kept("default", C, &qwen);
+    kept("none", C, &qwen);
+    let groq = &ProviderRef::BuiltIn(provider::provider("groq").unwrap());
+    let edited = Fields {
+        efforts: Some(vec!["none".into(), "default".into(), "low".into()]),
+        ..Fields::default()
+    };
+    assert_eq!(
+        edited.validate(groq),
+        Ok(()),
+        "an admin keeps `default` when editing the levels"
+    );
+    for asked in ["low", "high", "max"] {
+        assert_eq!(
+            nearest(asked, C, &qwen),
+            (
+                Some(ReasoningEffort::from_wire("default")),
+                vec!["reasoning_effort".to_owned()]
+            ),
+            "{asked}"
+        );
+    }
+}
+
+#[test]
+fn a_release_month_without_a_day_dates_the_model_from_the_first_of_the_month() {
+    let mut e = eff(&entry("openai", "gpt-4o"));
+    for (release, created) in [
+        ("2025-04", Some(1_743_465_600)),
+        ("2025-04-15", Some(1_744_675_200)),
+        ("2025-13", None),
+        ("April 2025", None),
+    ] {
+        e.fields.release_date = Some(release.to_owned());
+        assert_eq!(model_info("m", &e).created_at, created, "{release}");
+    }
+}
+
+#[test]
 fn an_effort_the_model_does_not_list_becomes_the_nearest_level_it_lists() {
     use DialectId::{AnthropicMessages as A, OpenAiChat as C, OpenAiResponses as R};
     let gpt5 = eff(&entry("openai", "gpt-5"));

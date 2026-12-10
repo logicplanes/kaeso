@@ -913,6 +913,7 @@ impl WorstCase {
         prices: &Fields,
         provider: &crate::providers::ProviderRef,
         run: crate::cost::ProviderRun,
+        input_limit: Option<u64>,
     ) -> WorstCase {
         let mut prices = std::borrow::Cow::Borrowed(prices);
         if run.long_context {
@@ -921,7 +922,8 @@ impl WorstCase {
                 .map(|c| c.max(crate::cost::LONG_CONTEXT_TOKENS));
             prices.to_mut().context_limit = window;
         }
-        let worst = WorstCase::continuing(request, body_bytes, earlier, &prices, provider);
+        let worst =
+            WorstCase::bounded(request, body_bytes, earlier, &prices, provider, input_limit);
         if run.searches == 0 && !run.long_context {
             return worst;
         }
@@ -933,7 +935,9 @@ impl WorstCase {
             _ if run.searches == 0 => {
                 u64::try_from(worst.tokens.saturating_sub(worst.output)).unwrap_or(0)
             }
-            Some(window) => window.saturating_mul(run.calls.max(1)),
+            Some(window) => input_limit
+                .map_or(window, |l| l.min(window))
+                .saturating_mul(run.calls.max(1)),
             None => {
                 return WorstCase {
                     bounded: false,
@@ -963,6 +967,19 @@ impl WorstCase {
         prices: &Fields,
         provider: &crate::providers::ProviderRef,
     ) -> WorstCase {
+        WorstCase::bounded(request, body_bytes, earlier, prices, provider, None)
+    }
+
+    // A prompt holds no more tokens than the context window, or than the model's input limit
+    // where the provider sets a smaller one.
+    fn bounded(
+        request: &kaeso_kpp::Request,
+        body_bytes: usize,
+        earlier: u64,
+        prices: &Fields,
+        provider: &crate::providers::ProviderRef,
+        input_limit: Option<u64>,
+    ) -> WorstCase {
         match request {
             kaeso_kpp::Request::Image(r) => return WorstCase::of_images(r, prices),
             kaeso_kpp::Request::Speech(r) => return WorstCase::of_speech(r, prices),
@@ -974,6 +991,7 @@ impl WorstCase {
         }
         let context = prices.context_limit;
         let within = |n: u64| context.map_or(n, |c| n.min(c));
+        let within_input = |n: u64| input_limit.map_or(within(n), |l| within(n).min(l));
         let bytes = u64::try_from(body_bytes).unwrap_or(u64::MAX);
         let input = match request {
             // Rerank providers bill the query once for every document, besides the documents
@@ -986,7 +1004,7 @@ impl WorstCase {
                     .saturating_mul(documents)
                     .saturating_add(crate::estimate::tokens_of_bytes(bytes))
             }
-            _ => within(crate::estimate::tokens_of_bytes(bytes).saturating_add(earlier)),
+            _ => within_input(crate::estimate::tokens_of_bytes(bytes).saturating_add(earlier)),
         };
         let prices = &crate::cost::prices_for_prompt(prices, input);
         let limit_holds =
@@ -1036,13 +1054,14 @@ impl WorstCase {
 
     // The prompt's tokens at the dearest input price, every image at its dearest unit price,
     // and output tokens up to the model's output limit; without one, token-priced output has
-    // no bound.
+    // no bound, and neither have linked images at a price per megapixel of input.
     fn of_images(r: &kaeso_kpp::ImageRequest, prices: &Fields) -> WorstCase {
         let count = u64::from(r.count.unwrap_or(1).max(1));
         let prompt = r.prompt.as_deref().map_or(0, str::len);
         let input = crate::estimate::tokens_of_bytes(u64::try_from(prompt).unwrap_or(u64::MAX));
         let units = crate::cost::MediaUnits {
             input_images: r.images.len() as u64,
+            input_pixels: crate::cost::input_pixels(&r.images),
             output_images: count,
             output_pixels: r
                 .size
@@ -1075,7 +1094,7 @@ impl WorstCase {
             output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
             nano_usd: crate::cost::nano_usd(cost),
-            bounded: output.is_some(),
+            bounded: output.is_some() && !units.unknown_input_pixels(prices),
             requests: 1,
         }
     }
@@ -1905,6 +1924,37 @@ mod tests {
     }
 
     #[test]
+    fn a_prompt_is_held_to_the_input_limit_where_it_is_below_the_context_window() {
+        let mut prices = priced("1", "5");
+        prices.context_limit = Some(400_000);
+        prices.output_limit = Some(128_000);
+        let request = generate(Some(1_000));
+        let bytes = 4_000_000;
+        let worst = |input_limit: Option<u64>| {
+            WorstCase::running(
+                &request,
+                bytes,
+                0,
+                &prices,
+                openai(),
+                crate::cost::ProviderRun::default(),
+                input_limit,
+            )
+        };
+        assert_eq!(worst(None).tokens, 401_000);
+        assert_eq!(worst(Some(272_000)).tokens, 273_000);
+        assert_eq!(
+            worst(Some(272_000)).nano_usd,
+            crate::cost::nano_usd(dec!(0.272) + dec!(0.005))
+        );
+        assert_eq!(
+            worst(Some(500_000)).tokens,
+            401_000,
+            "the context window still holds"
+        );
+    }
+
+    #[test]
     fn web_searches_reserve_a_context_window_for_every_later_model_call_and_their_price() {
         use crate::cost::ProviderRun;
         let mut prices = priced("1", "5");
@@ -1930,6 +1980,7 @@ mod tests {
                     calls,
                     long_context: false,
                 },
+                None,
             )
         };
         assert_eq!(run(0, 1, &prices), plain);
@@ -1959,6 +2010,7 @@ mod tests {
                 calls: 6,
                 long_context: false,
             },
+            None,
         );
         assert_eq!(
             tiny.nano_usd, worst.nano_usd,
@@ -2004,6 +2056,7 @@ mod tests {
                 calls: 6,
                 long_context: false,
             },
+            None,
         );
         assert_eq!(
             one_hour.nano_usd,
@@ -2027,6 +2080,7 @@ mod tests {
                 calls: u64::MAX,
                 long_context: false,
             },
+            None,
         );
         assert_eq!(unlimited.nano_usd, i64::MAX);
     }
@@ -2057,6 +2111,7 @@ mod tests {
                 calls: 1,
                 long_context: true,
             },
+            None,
         );
         assert_eq!(
             long.nano_usd,
@@ -2073,6 +2128,7 @@ mod tests {
                 calls: 1,
                 long_context: true,
             },
+            None,
         );
         assert_eq!(
             short.nano_usd,
@@ -2631,6 +2687,48 @@ mod tests {
             WorstCase::of(&Request::Speech(change), 400, &per_character, openai()).bounded,
             "only a price per length needs the length"
         );
+    }
+
+    #[test]
+    fn input_megapixels_are_reserved_from_the_images_and_unbounded_for_a_linked_one() {
+        use kaeso_kpp::{ImageInput, ImageOperation, ImageRequest, Request, Source};
+        let mut png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
+        png.extend(2000u32.to_be_bytes());
+        png.extend(1000u32.to_be_bytes());
+        png.extend([8, 2, 0, 0, 0, 0, 0, 0, 0]);
+        let per_megapixel = Fields {
+            unit_prices: Some(vec![crate::catalogue::UnitPrice {
+                per: "megapixel".into(),
+                of: "input".into(),
+                usd: dec!(0.06),
+                ..crate::catalogue::UnitPrice::default()
+            }]),
+            ..Fields::default()
+        };
+        let edit = |source: Source| {
+            Request::Image(
+                ImageRequest::new("m", ImageOperation::Edit)
+                    .with_prompt("hat")
+                    .with_image(ImageInput::new(source)),
+            )
+        };
+        let uploaded = WorstCase::of(
+            &edit(Source::bytes("image/png", png)),
+            5_000,
+            &per_megapixel,
+            openai(),
+        );
+        assert_eq!(
+            (uploaded.nano_usd, uploaded.bounded),
+            (crate::cost::nano_usd(dec!(0.12)), true)
+        );
+        let linked = WorstCase::of(
+            &edit(Source::Url("https://example.com/cat.png".into())),
+            5_000,
+            &per_megapixel,
+            openai(),
+        );
+        assert!(!linked.bounded);
     }
 
     #[test]

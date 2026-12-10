@@ -8,7 +8,7 @@ Ein hartes Budget oder eine Token-Rate funktioniert nur, wenn Kaeso weiß, was e
 
 ## Was eine laufende Anfrage belegt
 
-Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen des Modells. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Ein Stream hält es, solange er läuft.
+Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen des Modells. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Die Eingabe ist höchstens das Kontextfenster des Modells oder sein Eingabelimit, wo der Anbieter ein kleineres setzt, etwa 272.000 Token bei GPT-5. Ein Stream hält es, solange er läuft.
 
 Ein Video oder eine Bilderzeugung hält es von ihrem Start, bis sie abgerechnet oder fehlgeschlagen ist, im Budgetzeitraum ihres Starts. Auch ihre Kosten zählen in diesem Zeitraum. Halten noch entstehende Videos, was eine Anfrage braucht, lehnt Kaeso sie mit `Retry-After: 60` ab und sagt das.
 
@@ -22,7 +22,7 @@ Das Limit von SpaceX lässt das Reasoning aus, daher hält eine Anfrage an ein R
 
 Eine Anfrage, die mehr kosten könnte, als von einem harten Budget oder einer Token-Rate übrig ist, lehnt Kaeso ab, auch wenn nichts anderes läuft. Die Meldung bittet um weniger Ausgabe-Token oder, wenn das Audio die Kosten bestimmt, um kürzeres Audio: bei einer Transkription, einer Übersetzung, einem Voice Changer oder einer nach Länge abgerechneten Chat-Anfrage. Hat eine Token-Rate Platz für die Anfrage, sobald ältere Anfragen aus ihrer Minute fallen, nennt die Meldung stattdessen, wann ein neuer Versuch möglich ist. Um unter einem kleinen Budget mehr Anfragen gleichzeitig auszuführen, senden Sie ein niedrigeres Ausgabelimit.
 
-Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextfenster kann Kaeso nicht begrenzen. Ebenso wenig begrenzt es Audio, das es nie liest: einen Link oder eine Datei-ID an ein Modell, das nach Länge abrechnet, oder einen Teil einer Chat-Anfrage, den es nicht lesen kann. Eine solche Anfrage kommt durch, wenn nichts anderes läuft, und kann ein Limit daher allein überschreiten. Unter einem harten Budget ohne abgeschlossene Anfrage in seinem Zeitraum oder den 30 Tagen davor läuft sie allein; noch entstehende Videos und Bilderzeugungen halten sie aber nicht auf.
+Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextfenster kann Kaeso nicht begrenzen. Ebenso wenig begrenzt es Audio, das es nie liest: einen Link oder eine Datei-ID an ein Modell, das nach Länge abrechnet, oder einen Teil einer Chat-Anfrage, den es nicht lesen kann; ebenso wenig ein als Link gesendetes Bild an ein Modell, das je Megapixel der Eingabe abrechnet. Eine solche Anfrage kommt durch, wenn nichts anderes läuft, und kann ein Limit daher allein überschreiten. Unter einem harten Budget ohne abgeschlossene Anfrage in seinem Zeitraum oder den 30 Tagen davor läuft sie allein; noch entstehende Videos und Bilderzeugungen halten sie aber nicht auf.
 
 ## Funktionen, die ein Ausgabenbudget nicht bepreisen kann
 

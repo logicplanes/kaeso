@@ -205,6 +205,7 @@ pub(super) fn egress_of(
 pub(super) fn units_of_request(r: &ImageRequest) -> MediaUnits {
     MediaUnits {
         input_images: r.images.len() as u64,
+        input_pixels: kaeso_core::cost::input_pixels(&r.images),
         output_images: 0,
         output_pixels: pixels(r.size.as_ref()),
         size: r.size.as_ref().map(|s| s.as_wire().to_owned()),

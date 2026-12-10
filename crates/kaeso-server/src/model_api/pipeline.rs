@@ -2974,6 +2974,7 @@ async fn attempt(
                 &eff.fields,
                 &eff.provider,
                 provider_run.clone().unwrap_or_default(),
+                eff.input_limit,
             );
             let (worst, spend_bounded) = match &req {
                 Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
