@@ -130,8 +130,11 @@ export const CodeBlock = forwardRef<HTMLDivElement, CodeBlockProps>(function Cod
     const list = tabList.current;
     const el = list?.children[tab] as HTMLElement | undefined;
     if (!list || !el) return;
-    if (el.offsetLeft < list.scrollLeft) list.scrollLeft = el.offsetLeft;
-    else if (el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = el.offsetLeft + el.offsetWidth - list.clientWidth;
+    // Measured from the bar itself: offsetLeft counts from the block's own box, past the header's padding and its title.
+    const start = el.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft;
+    const end = start + el.offsetWidth;
+    if (start < list.scrollLeft) list.scrollLeft = start;
+    else if (end > list.scrollLeft + list.clientWidth) list.scrollLeft = end - list.clientWidth;
   }, [tab]);
   const tabTitle = tabs?.[tab]?.title;
   useScrollFadeX(scroller, "code", !!tabs);

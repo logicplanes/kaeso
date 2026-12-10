@@ -132,4 +132,25 @@ test.describe("on a narrow phone", () => {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
   });
+
+  test("choosing a tab cut off at either end of the bar scrolls it fully into view", async ({ page }) => {
+    await page.goto("/guides/first-request");
+    const list = page.getByRole("tablist").first();
+    const tabs = list.getByRole("tab");
+    expect(await list.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const inView = (tab: typeof tabs) =>
+      tab.evaluate((el) => {
+        const bar = (el.closest('[role="tablist"]') ?? el).getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return box.left >= bar.left - 0.5 && box.right <= bar.right + 0.5;
+      });
+    // Chosen without the browser's own scroll into view, as a reader's choice elsewhere on the page would do.
+    await list.evaluate((el) => (el.scrollLeft = 0));
+    await tabs.last().evaluate((el: HTMLElement) => el.click());
+    await expect.poll(() => inView(tabs.last())).toBe(true);
+    await list.evaluate((el) => (el.scrollLeft = 4));
+    await tabs.first().evaluate((el: HTMLElement) => el.click());
+    await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
+    await expect.poll(() => inView(tabs.first())).toBe(true);
+  });
 });
