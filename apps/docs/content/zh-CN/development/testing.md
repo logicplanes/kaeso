@@ -256,6 +256,8 @@ e2e/.venv/bin/pytest -q e2e/sdk
 | 提示中的 `[mock:slow=MS]` | 在流的第一个事件之后，每个事件前等待 MS 毫秒 |
 | 提示中的 `[mock:silence=MS]` | 在流的第一个事件之后等待一次 MS 毫秒 |
 | 提示中的 `[mock:fail=MODEL FIXTURE]` | 用该错误 fixture 回答发往该模型的请求；`stall` 永不回答，第三部分以毫秒为单位时会延迟这么久再回答 |
+| 提示中的 `[mock:choose=N]` | 用选项 N（从 0 开始）回答决策请求中的每个选择题，概率取第一个选项平时得到的概率 |
+| 提示中的 `[mock:refuse]` | 对决策请求中的每个问题都以拒绝作答 |
 | 提示中的 `[mock:flaky=NAME N FIXTURE]` | 让携带它的前 N 个请求以该错误 fixture 失败（`drop` 表示连接中断），之后的请求正常回答 |
 | 提示中的 `[mock:key-fail=PART FIXTURE]` | 让服务商密钥包含 PART 的请求失败，使密钥池中的一个密钥失败而另一个正常回答 |
 | 批处理文件中的 `[mock:batch-running]`、`[mock:batch-fail]` | 让批处理保持运行，或用 400 回答该行 |

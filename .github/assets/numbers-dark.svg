@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="96" viewBox="0 0 880 96" role="img" aria-labelledby="t">
+<title id="t">50 providers behind one API, 7,037 requests per second on two cores, 1.8 ms added at p99, MIT licensed with no paid edition</title>
+<g font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, Helvetica, Arial, sans-serif" style="font-variant-numeric: tabular-nums">
+<line x1="0" y1="0.5" x2="880" y2="0.5" stroke="#3d444d"/>
+<line x1="0" y1="95.5" x2="880" y2="95.5" stroke="#3d444d"/>
+<text x="110.0" y="50" font-size="30" font-weight="600" fill="#f0f6fc" text-anchor="middle" letter-spacing="-0.5">50</text>
+<text x="110.0" y="74" font-size="13" fill="#9198a1" text-anchor="middle">providers, one API</text>
+<line x1="220.0" y1="20" x2="220.0" y2="76" stroke="#3d444d"/>
+<text x="330.0" y="50" font-size="30" font-weight="600" fill="#f0f6fc" text-anchor="middle" letter-spacing="-0.5">7,037</text>
+<text x="330.0" y="74" font-size="13" fill="#9198a1" text-anchor="middle">requests/s on two cores</text>
+<line x1="440.0" y1="20" x2="440.0" y2="76" stroke="#3d444d"/>
+<text x="550.0" y="50" font-size="30" font-weight="600" fill="#f0f6fc" text-anchor="middle" letter-spacing="-0.5">1.8 ms</text>
+<text x="550.0" y="74" font-size="13" fill="#9198a1" text-anchor="middle">added at p99</text>
+<line x1="660.0" y1="20" x2="660.0" y2="76" stroke="#3d444d"/>
+<text x="770.0" y="50" font-size="30" font-weight="600" fill="#f0f6fc" text-anchor="middle" letter-spacing="-0.5">MIT</text>
+<text x="770.0" y="74" font-size="13" fill="#9198a1" text-anchor="middle">no paid edition</text>
+</g>
+</svg>

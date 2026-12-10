@@ -11,9 +11,9 @@ import { dialectLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { metricsOf } from "../../playground/metrics";
 import { replyView } from "../../playground/responses";
-import { freshId, fromRoute, headerProblem, traced, walk, type DraftStep, type Trace } from "./draft";
-import { passed, type Passed, type Sent } from "./send";
-import { bestNumber, bestTitle, conditionTitle, featureLabel, headerHint, splitTitle, weightLabel, type Names } from "./labels";
+import { ELSE_LABEL, classifiers, freshId, fromRoute, headerProblem, traced, walk, type DraftStep, type Trace } from "./draft";
+import { passed, type Labelled, type Passed, type Sent } from "./send";
+import { bestNumber, bestTitle, conditionTitle, featureLabel, headerHint, splitTitle, unclassifiedLabel, weightLabel, type Names } from "./labels";
 import { glyph } from "./tree";
 
 export type TestHeader = { id: string; name: string; value: string };
@@ -26,6 +26,8 @@ export type TestRequest = {
   tokens: number;
   key: string | null;
   seed: number;
+  /** The branch each classify step is told its request takes, by step id: a branch id or `else`; a step left out takes its first label. */
+  labels: Record<string, string>;
 };
 
 const FORMATS: readonly RouteFormat[] = [
@@ -63,7 +65,18 @@ export function firstRequest(root: DraftStep): TestRequest {
     tokens: 1000,
     key: null,
     seed: newSeed(),
+    labels: {},
   };
+}
+
+export function labelsFor(root: DraftStep, chosen: Record<string, string>): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const { step, path } of classifiers(root)) {
+    const pick = chosen[step.id];
+    const branch = step.branches.find((b) => b.id === pick) ?? (pick === ELSE_LABEL ? undefined : step.branches[0]);
+    out[path] = branch?.label.trim() || ELSE_LABEL;
+  }
+  return out;
 }
 
 const sentValue = (request: TestRequest, name: string) => {
@@ -92,7 +105,13 @@ export function asSent(request: TestRequest, prompt: string, member: string): Te
   return { ...request, format: "openai_responses", features: ["streaming"], tokens: Math.ceil(bytes / BYTES_PER_TOKEN), key: null, member };
 }
 
-function body(route: RouteStep, alias: string | undefined, request: TestRequest & { member?: string }, keys: KeyView[] | undefined): RouteTraceRequest {
+function body(
+  route: RouteStep,
+  alias: string | undefined,
+  request: TestRequest & { member?: string },
+  keys: KeyView[] | undefined,
+  labels: Record<string, string> = {},
+): RouteTraceRequest {
   const owner = keys?.find((k) => k.id === request.key)?.principal;
   const by = (kind: string) => (owner?.kind === kind && owner.id) || null;
   return {
@@ -107,6 +126,7 @@ function body(route: RouteStep, alias: string | undefined, request: TestRequest 
       member: request.member ?? by("user"),
       service_account: by("service_account"),
       seed: request.seed,
+      labels,
     },
   };
 }
@@ -130,7 +150,7 @@ export function useTrace({
   keys: KeyView[] | undefined;
   enabled: boolean;
 }) {
-  const sent = body(route, alias, request, keys);
+  const sent = body(route, alias, request, keys, labelsFor(root, request.labels));
   const query = useQuery({
     queryKey: ["orgs", org, "projects", project, "aliases", "trace", sent],
     queryFn: async () => data(await api.POST("/platform/v1/orgs/{org}/projects/{project}/aliases/trace", { params: { path: { org, project } }, body: sent })),
@@ -208,6 +228,10 @@ function outcome(at: TraceStep): string {
         return t("models.route.trace.inOrder", "No numbers to compare; takes the branches in order", values);
       return t("models.route.trace.best", "Branch {n} first, {number}", values);
     }
+    case "classify":
+      return at.label === ELSE_LABEL
+        ? t("models.route.trace.unlabelled", "No label fits; takes Else")
+        : t("models.route.trace.labelled", "Labelled {label}; takes its branch", { label: at.label });
     case "model":
       return at.attempt === 1
         ? t("models.route.trace.first", "Try 1; tried first")
@@ -218,8 +242,23 @@ function outcome(at: TraceStep): string {
   }
 }
 
-function taken(p: Extract<Passed, { kind: "decision" }>, headers: readonly { name: string; value: string }[]): string {
+export function labelled(at: Labelled | undefined): string {
+  if (!at) return t("models.route.sent.labelUnknown", "Took the branch shown");
+  const values = { label: at.label, percent: at.percent === null ? "" : formatNumber(at.percent), duration: at.ms === null ? "" : formatDuration(at.ms) };
+  if (at.label === ELSE_LABEL)
+    return t("models.route.sent.unlabelled", "Takes Else: {why}", {
+      why: at.why ? unclassifiedLabel[at.why]() : t("models.route.sent.noLabel", "no label fits"),
+    });
+  if (at.cached) return t("models.route.sent.labelCached", "Labelled {label} as before; nothing asked", values);
+  if (at.percent === null) return t("models.route.sent.labelledPlain", "Labelled {label}", values);
+  return at.ms === null
+    ? t("models.route.sent.labelledSure", "Labelled {label}, {percent}% sure", values)
+    : t("models.route.sent.labelledIn", "Labelled {label}, {percent}% sure, in {duration}", values);
+}
+
+function taken(p: Extract<Passed, { kind: "decision" }>, headers: readonly { name: string; value: string }[], labels: readonly Labelled[]): string {
   if (p.step.type === "condition") return p.taken.startsWith("then") ? t("models.route.sent.then", "Takes Then") : t("models.route.sent.else", "Takes Else");
+  if (p.step.type === "classify") return labelled(labels.find((l) => l.path === p.path));
   const index = Number(p.taken.split(".")[1]);
   if (p.step.type === "best") return t("models.route.sent.bestBranch", "Tries branch {n}", { n: formatNumber(index + 1) });
   const weight = p.step.branches.reduce((w, b, i) => (i === index ? b.weight : w), 0);
@@ -294,6 +333,49 @@ function HeaderRows({ request, onRequest }: { request: TestRequest; onRequest: (
   );
 }
 
+function LabelPickers({
+  root,
+  request,
+  onRequest,
+  stepName,
+}: {
+  root: DraftStep;
+  request: TestRequest;
+  onRequest: (change: (r: TestRequest) => TestRequest) => void;
+  stepName: (step: DraftStep) => string;
+}) {
+  const steps = classifiers(root);
+  if (steps.length === 0) return null;
+  return (
+    <Section title={t("models.route.test.labels", "Labels")}>
+      <Text variant="small" tone="secondary">
+        {t("models.route.test.labelsHint", "Choose the label each classify step gives; Preview asks no decision model.")}
+      </Text>
+      {steps.map(({ step }) => (
+        <Select
+          key={step.id}
+          aria-label={t("models.route.test.labelOf", "Label from {step}", { step: stepName(step) })}
+          fullWidth
+          value={
+            step.branches.some((b) => b.id === request.labels[step.id]) || request.labels[step.id] === ELSE_LABEL
+              ? request.labels[step.id]
+              : step.branches[0]?.id
+          }
+          onValueChange={(v: string) => onRequest((r) => ({ ...r, labels: { ...r.labels, [step.id]: v } }))}
+          options={[
+            ...step.branches.map((b, i) => ({
+              value: b.id,
+              label: b.label.trim() || t("models.route.classify.labelShort", "Label {n}", { n: formatNumber(i + 1) }),
+              description: stepName(b.step),
+            })),
+            { value: ELSE_LABEL, label: t("models.route.else", "Else"), description: stepName(step.else) },
+          ]}
+        />
+      ))}
+    </Section>
+  );
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-8">
@@ -335,7 +417,7 @@ function SentResult({
                 marker: glyph(p.step, models, providerName),
                 title: title(p.step),
                 ...(p.kind === "tried" && p.walked.status !== null ? { time: <StatusCode code={p.walked.status} /> } : {}),
-                description: p.kind === "decision" ? taken(p, headers) : tried(p),
+                description: p.kind === "decision" ? taken(p, headers, sent.labels) : tried(p),
               }))}
             />
           ) : (
@@ -500,6 +582,7 @@ export function TestPanel({
             ]}
           />
           <HeaderRows request={request} onRequest={onRequest} />
+          <LabelPickers root={root} request={request} onRequest={onRequest} stepName={stepName} />
           {blocked ? (
             <Banner tone="warning">{t("models.route.needsFixes", "Fix the steps marked on the route first.")}</Banner>
           ) : error ? (

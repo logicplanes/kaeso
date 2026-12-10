@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { fromRoute } from "./draft";
-import { parseRoute, passed, pathIds, toneOf } from "./send";
+import { parseLabels, parseRoute, passed, pathIds, toneOf } from "./send";
+import { labelled } from "./test-panel";
 import { modelRoute } from "~/test/fixtures/project";
 
 describe("parseRoute", () => {
@@ -80,5 +81,49 @@ describe("passed", () => {
 
   it("tones a status by its class", () => {
     expect([toneOf(200), toneOf(429), toneOf(529), toneOf(0)]).toEqual(["success", "warning", "danger", "danger"]);
+  });
+});
+
+describe("classify steps in the route header", () => {
+  const header =
+    '"route";classify;model="openai/gpt-6-luna";label="complex";p=91;dur=212, "route.branches.1.step";classify;model="openai/gpt-6-luna";label="else";else="timeout";dur=1500, "route.branches.1.step.else";model="anthropic/claude-sonnet-4-5";status=200';
+
+  it("reads each label apart from the models a request tried", () => {
+    expect(parseRoute(header)).toEqual([{ path: "route.branches.1.step.else", model: "anthropic/claude-sonnet-4-5", status: 200, ms: null }]);
+    expect(parseLabels(header)).toEqual([
+      { path: "route", model: "openai/gpt-6-luna", label: "complex", percent: 91, cached: false, why: null, ms: 212 },
+      { path: "route.branches.1.step", model: "openai/gpt-6-luna", label: "else", percent: null, cached: false, why: "timeout", ms: 1500 },
+    ]);
+    expect(parseLabels('"route";classify;model="openai/gpt-6-luna";label="simple";p=70;cached')[0]).toMatchObject({ cached: true, percent: 70 });
+    expect(parseLabels('"route";classify;label="else";else="something-new"')[0]).toMatchObject({ label: "else", why: null, model: null });
+    expect(parseLabels('"route";classify;else="timeout"')[0]).toMatchObject({ label: "else", why: "timeout" });
+    expect(parseLabels(null)).toEqual([]);
+  });
+
+  it("says which label took a request down its branch, and why one took Else", () => {
+    const [complex, timeout] = parseLabels(header);
+    expect(labelled(complex)).toBe("Labelled complex, 91% sure, in 212 ms");
+    expect(labelled(timeout)).toBe("Takes Else: No label in time");
+    expect(labelled({ path: "route", model: null, label: "simple", percent: 70, cached: true, why: null, ms: 0 })).toBe(
+      "Labelled simple as before; nothing asked",
+    );
+    expect(labelled({ path: "route", model: null, label: "simple", percent: null, cached: false, why: null, ms: 9 })).toBe("Labelled simple");
+    expect(labelled({ path: "route", model: null, label: "simple", percent: 64, cached: false, why: null, ms: null })).toBe("Labelled simple, 64% sure");
+    expect(labelled({ path: "route", model: null, label: "else", percent: null, cached: false, why: null, ms: null })).toBe("Takes Else: no label fits");
+    expect(labelled(undefined)).toBe("Took the branch shown");
+  });
+
+  it("lists a classify step a request passed with the branch it took", () => {
+    const root = fromRoute({
+      type: "classify",
+      model: "cm_luna",
+      branches: [
+        { label: "simple", description: "Easy.", step: modelRoute("cm_haiku") },
+        { label: "complex", description: "Hard.", step: modelRoute("cm_sonnet") },
+      ],
+      else: modelRoute("cm_sonnet"),
+    });
+    const steps = passed(root, parseRoute('"route";classify;model="openai/gpt-6-luna";label="else";else="unsure", "route.else";status=200'));
+    expect(steps.map((p) => (p.kind === "decision" ? `${p.step.type}:${p.taken}` : p.path))).toEqual(["classify:else", "route.else"]);
   });
 });

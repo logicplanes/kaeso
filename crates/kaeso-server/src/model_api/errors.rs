@@ -92,6 +92,8 @@ pub struct Walked {
     pub tried: Option<Tried>,
     /// Set for a `best` step, which names no model of its own.
     pub best: Option<super::hooks::Chose>,
+    /// Set for a `classify` step: the label its decision model gave the request.
+    pub classified: Option<super::hooks::Classified>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -196,6 +198,10 @@ fn route_header(route: &[Walked]) -> Option<HeaderValue> {
                 item.push_str(&chose(best));
                 return item;
             }
+            if let Some(c) = &w.classified {
+                item.push_str(&labelled(c));
+                return item;
+            }
             if let Some(model) = w.model.as_deref().and_then(sf_string) {
                 item.push_str(";model=");
                 item.push_str(&model);
@@ -237,6 +243,31 @@ fn chose(best: &super::hooks::Chose) -> String {
             _ => out.push_str(&format!(";b{i}={value}")),
         }
     }
+    out
+}
+
+// A `classify` step's parameters: its decision model, the label (`else` without one), the
+// label's probability in percent, `cached` for a label an earlier request was given, and why the
+// request took `else`. `dur` is the time the step waited, in milliseconds.
+fn labelled(c: &super::hooks::Classified) -> String {
+    let mut out = ";classify".to_owned();
+    if let Some(model) = c.model.as_deref().and_then(sf_string) {
+        out.push_str(";model=");
+        out.push_str(&model);
+    }
+    out.push_str(";label=");
+    out.push_str(&sf_string(&c.label).unwrap_or_else(|| "\"else\"".to_owned()));
+    if let Some(bp) = c.basis_points {
+        out.push_str(&format!(";p={}", (u32::from(bp) + 50) / 100));
+    }
+    if c.cached {
+        out.push_str(";cached");
+    }
+    if let Some(why) = c.unclassified {
+        out.push_str(";else=");
+        out.push_str(&format!("\"{}\"", why.as_str()));
+    }
+    out.push_str(&format!(";dur={}", c.duration_ms));
     out
 }
 
@@ -330,6 +361,7 @@ mod tests {
             model: model.map(str::to_owned),
             tried,
             best: None,
+            classified: None,
         }
     }
 
@@ -353,6 +385,7 @@ mod tests {
                 explored,
                 branches: values.iter().copied().map(branch).collect(),
             }),
+            classified: None,
         };
         let header = |w: Walked| route_header(&[w]).unwrap().to_str().unwrap().to_owned();
         assert_eq!(
@@ -380,6 +413,57 @@ mod tests {
         assert_eq!(
             header(best(BestBy::LeastBusy, 0, false, &[Some(0), Some(3)])),
             r#""route";by=least_busy;branch=0;b0=0;b1=3"#
+        );
+    }
+
+    #[test]
+    fn the_route_header_names_each_label_and_why_a_request_took_else() {
+        use crate::model_api::hooks::Classified;
+        use kaeso_core::catalogue::route::Unclassified;
+        let walked = |label: &str, bp, cached, why, dur| Walked {
+            path: "route".to_owned(),
+            model: Some("perplexity/pplx-decider-flash-v1.2".to_owned()),
+            tried: None,
+            best: None,
+            classified: Some(Classified {
+                path: "route".to_owned(),
+                model: Some("perplexity/pplx-decider-flash-v1.2".to_owned()),
+                label: label.to_owned(),
+                unclassified: why,
+                basis_points: bp,
+                cached,
+                duration_ms: dur,
+                request_id: None,
+            }),
+        };
+        let header = |w: Walked| route_header(&[w]).unwrap().to_str().unwrap().to_owned();
+        assert_eq!(
+            header(walked("complex", Some(9_051), false, None, 184)),
+            r#""route";classify;model="perplexity/pplx-decider-flash-v1.2";label="complex";p=91;dur=184"#
+        );
+        assert_eq!(
+            header(walked("simple", None, true, None, 1)),
+            r#""route";classify;model="perplexity/pplx-decider-flash-v1.2";label="simple";cached;dur=1"#
+        );
+        assert_eq!(
+            header(walked(
+                "else",
+                Some(4_400),
+                false,
+                Some(Unclassified::Unsure),
+                212
+            )),
+            r#""route";classify;model="perplexity/pplx-decider-flash-v1.2";label="else";p=44;else="unsure";dur=212"#
+        );
+        assert_eq!(
+            header(walked(
+                "else",
+                None,
+                false,
+                Some(Unclassified::Timeout),
+                1500
+            )),
+            r#""route";classify;model="perplexity/pplx-decider-flash-v1.2";label="else";else="timeout";dur=1500"#
         );
     }
 

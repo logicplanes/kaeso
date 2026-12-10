@@ -454,6 +454,7 @@ async fn video_request(
             video: Some(video),
             generation: None,
             eval_run: None,
+            classifying: None,
         },
     )
     .await

@@ -10,6 +10,7 @@ import { writeSitePolicy } from "../../scripts/csp.mjs";
 import { kaesoVersion } from "./scripts/content/docs.ts";
 import { githubStars } from "./scripts/content/github.ts";
 import { kaesoDocs } from "./scripts/content/plugin.ts";
+import { localeScript } from "./src/i18n/preference.ts";
 
 const root = fileURLToPath(new URL(".", import.meta.url));
 const contentDir = process.env.KAESO_DOCS_CONTENT ?? "content";
@@ -17,18 +18,21 @@ const editBase = "https://github.com/logicplanes/kaeso/edit/dev/apps/docs/";
 const siteUrl = "https://docs.kaeso.app";
 const port = Number(process.env.KAESO_DOCS_PORT ?? 4480);
 
-function themeInit(): Plugin {
-  const file = "theme-init.js";
+// The theme and the reader's language are settled before the first paint, from a file: the policy allows no inline script.
+function headScript(): Plugin {
+  const file = "head.js";
+  const source = `${themeScript}\n${localeScript}\n`;
   return {
-    name: "kaeso-theme-init",
+    name: "kaeso-head-script",
+    applyToEnvironment: (environment) => environment.name === "client",
     configureServer(server) {
       server.middlewares.use(`/${file}`, (_req, res) => {
         res.setHeader("content-type", "text/javascript");
-        res.end(themeScript);
+        res.end(source);
       });
     },
     generateBundle() {
-      this.emitFile({ type: "asset", fileName: file, source: themeScript });
+      this.emitFile({ type: "asset", fileName: file, source });
     },
     transformIndexHtml: () => [{ tag: "script", attrs: { src: `/${file}` }, injectTo: "head" }],
   };
@@ -38,6 +42,7 @@ function themeColor(): Plugin {
   const canvas = neutral["bg-panel"];
   return {
     name: "kaeso-theme-color",
+    applyToEnvironment: (environment) => environment.name === "client",
     transformIndexHtml: () =>
       (["light", "dark"] as const).map((scheme) => ({
         tag: "meta",
@@ -51,30 +56,31 @@ function fontPreload(): Plugin {
   return {
     name: "kaeso-font-preload",
     apply: "build",
+    applyToEnvironment: (environment) => environment.name === "client",
     transformIndexHtml: {
       order: "post",
-      handler: (_html, ctx) => {
-        const font = Object.keys(ctx.bundle ?? {}).find((f) => /(^|\/)inter-latin-opsz-normal-[\w-]+\.woff2$/.test(f));
-        if (!font) throw new Error("kaeso-font-preload: the interface font isn't in the bundle; preload the one the stylesheet uses");
-        return [{ tag: "link", attrs: { rel: "preload", href: `/${font}`, as: "font", type: "font/woff2", crossorigin: true }, injectTo: "head" }];
-      },
+      // The page arrives rendered, so a font that loads late reflows text already on screen: the code font too.
+      handler: (_html, ctx) =>
+        [/(^|\/)inter-latin-opsz-normal-[\w-]+\.woff2$/, /(^|\/)geist-mono-latin-wght-normal-[\w-]+\.woff2$/].map((pattern) => {
+          const font = Object.keys(ctx.bundle ?? {}).find((f) => pattern.test(f));
+          if (!font) throw new Error(`kaeso-font-preload: no font matches ${pattern} in the bundle; preload the one the stylesheet uses`);
+          return { tag: "link", attrs: { rel: "preload", href: `/${font}`, as: "font", type: "font/woff2", crossorigin: true }, injectTo: "head" as const };
+        }),
     },
   };
 }
 
+// After the pages are rendered into their HTML, so the policy covers what the HTML ends up holding.
 function contentSecurityPolicy(): Plugin {
-  let outDir = "";
   return {
     name: "kaeso-content-security-policy",
     apply: "build",
-    configResolved(config) {
-      outDir = resolve(config.root, config.build.outDir);
-    },
-    closeBundle: {
+    buildApp: {
       order: "post",
-      sequential: true,
-      handler() {
-        this.info(writeSitePolicy(outDir));
+      async handler(builder) {
+        const client = builder.environments.client;
+        if (!client) throw new Error("kaeso-content-security-policy: the build has no browser environment");
+        builder.config.logger.info(writeSitePolicy(resolve(client.config.root, client.config.build.outDir)));
       },
     },
   };
@@ -161,7 +167,7 @@ export default defineConfig({
   plugins: [
     kaesoDocs({ root, contentDir, editBase, siteUrl, version: kaesoVersion(root), stars: () => githubStars({ token: process.env.GITHUB_TOKEN }) }),
     uiEntryImports(),
-    themeInit(),
+    headScript(),
     themeColor(),
     fontPreload(),
     react(),

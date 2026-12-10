@@ -168,7 +168,8 @@ def test_platform_launch_links_use_the_published_templates():
     readme = (ROOT / "README.md").read_text()
     assert "https://render.com/deploy?repo=https://github.com/logicplanes/kaeso/tree/prod" in readme
     assert "https://cloud.digitalocean.com/apps/new?repo=https://github.com/logicplanes/kaeso/tree/prod&refcode=881255e24b11" in readme
-    assert "https://railway.com/new/template/cmVV60?utm_medium=integration&utm_source=button&utm_campaign=kaeso" in readme
+    assert "https://docs.kaeso.app/self-hosting/platforms/railway" in readme
+    assert "https://docs.kaeso.app/self-hosting/platforms/kubernetes" in readme
     assert "kaeso-cloudformation.s3.amazonaws.com%2Flatest%2Fquick-server.yaml" in readme
     assert "cloudshell_workspace=deploy/gcp/quick-server" in readme
     template = quote("https://raw.githubusercontent.com/logicplanes/kaeso/prod/deploy/azure/quick-server.json", safe="")

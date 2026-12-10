@@ -59,6 +59,8 @@ pub enum Source {
     Eval,
     /// A request a source reported; Kaeso never made it and can't refuse it.
     Observed,
+    /// A decision model's call that labels a request for its alias's `classify` step.
+    Route,
 }
 
 impl Source {
@@ -68,6 +70,7 @@ impl Source {
             Source::Playground => "playground",
             Source::Eval => "eval",
             Source::Observed => "observed",
+            Source::Route => "route",
         }
     }
 
@@ -290,6 +293,10 @@ pub struct Outcome {
     pub fallbacks: Vec<FellBack>,
     /// What each `best` step of the alias's route chose, in the order the request passed them.
     pub chose: Vec<Chose>,
+    /// The label each `classify` step of the alias's route gave the request, in the order asked.
+    pub classified: Vec<Classified>,
+    /// For a decision request a `classify` step sent: the request it labelled.
+    pub routed_for: Option<RequestId>,
     pub gemini: Option<kaeso_codecs::gemini::GeminiAction>,
     pub image: Option<kaeso_kpp::ImageOperation>,
     pub transcription: Option<kaeso_kpp::TranscriptionOperation>,
@@ -425,6 +432,30 @@ pub struct FellBack {
     /// The step tried the same model again after this try.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub retried: bool,
+}
+
+/// The label a `classify` step gave a request, or why it gave none and took `else`.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Classified {
+    pub path: String,
+    /// The decision model that was asked, as `provider/model`; none once it left the catalogue.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// The label, or `else`.
+    pub label: String,
+    /// Why the request took `else`, such as `timeout`; none when a label chose the branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unclassified: Option<kaeso_core::catalogue::route::Unclassified>,
+    /// The probability the model gave the label it chose, in basis points.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub basis_points: Option<u16>,
+    /// The label came from an earlier request with the same text.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub cached: bool,
+    pub duration_ms: u64,
+    /// The decision request that asked for the label, logged as a request of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<Uuid>,
 }
 
 /// What a `best` step chose for a request, and the numbers it chose by.

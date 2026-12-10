@@ -7,7 +7,19 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagramKey, mermaidVersion } from "./diagram.ts";
 import type { Render } from "./diagrams.ts";
 import { buildDocs } from "./docs.ts";
-import { absoluteUrl, alternatesFor, htmlFiles, kaesoDocs, literal, pageHtml, pageModuleId, sitemap, structuredData, type PageHead } from "./plugin.ts";
+import {
+  absoluteUrl,
+  alternatesFor,
+  breadcrumbs,
+  htmlFiles,
+  kaesoDocs,
+  literal,
+  pageHtml,
+  pageModuleId,
+  sitemap,
+  structuredData,
+  type PageHead,
+} from "./plugin.ts";
 
 let root = "";
 afterEach(() => root && rmSync(root, { recursive: true, force: true }));
@@ -46,12 +58,15 @@ const TEMPLATE = `<!doctype html>
 </html>
 `;
 
+type Context = { environment?: { name: string } };
 type Hooks = {
-  config: (c: object, env: { command: "build" | "serve" }) => void;
-  buildStart: (this: { addWatchFile: (f: string) => void; error: (m: string) => never; info?: (m: string) => void }) => Promise<void>;
+  config: (c: object, env: { command: "build" | "serve" }) => object;
+  configEnvironment: (name: string) => { build: { outDir: string; rolldownOptions: { input: Record<string, string> } } } | undefined;
+  buildStart: (this: Context & { addWatchFile: (f: string) => void; error: (m: string) => never; info?: (m: string) => void }) => Promise<void>;
+  buildApp: (builder: unknown) => Promise<void>;
   resolveId: (id: string) => string | null;
   load: (id: string) => string | null;
-  writeBundle: (output: { dir?: string }, bundle: Rollup.OutputBundle) => void;
+  writeBundle: (this: unknown, output: { dir?: string }, bundle: Rollup.OutputBundle) => void;
 };
 const hooks = (plugin: Plugin) => plugin as unknown as Hooks;
 
@@ -92,7 +107,7 @@ describe("addresses and HTML", () => {
       preloads: ["assets/page.js"],
       image: "https://docs.kaeso.app/og.png",
       indexed: true,
-      structured: null,
+      structured: [],
     };
     const html = pageHtml(TEMPLATE, head);
     expect(html).toContain('<html lang="de">');
@@ -124,7 +139,7 @@ describe("addresses and HTML", () => {
       preloads: [],
       image: "https://docs.kaeso.app/og.png",
       indexed: true,
-      structured: { "@type": "TechArticle", headline: "a </script> b" },
+      structured: [{ "@type": "TechArticle", headline: "a </script> b" }, { "@type": "BreadcrumbList" }],
     });
     expect(html).toContain('<meta property="og:url" content="https://docs.kaeso.app/de/keys" />');
     expect(html).toContain('<meta property="og:locale" content="de_DE" />');
@@ -139,18 +154,40 @@ describe("addresses and HTML", () => {
     expect(html).toContain('<meta name="twitter:description" content="Schlüssel anlegen." />');
     expect(html).toContain('<meta name="twitter:image" content="https://docs.kaeso.app/og.png" />');
     expect(html).toContain('<script type="application/ld+json">{"@type":"TechArticle","headline":"a \\u003C/script\\u003E b"}</script>');
+    expect(html).toContain('<script type="application/ld+json">{"@type":"BreadcrumbList"}</script>');
   });
 
   it("calls a language's home page a website and every other page a technical article of it", () => {
-    expect(structuredData("https://docs.kaeso.app", "Kaeso-Dokumentation", "de", { path: "/de", title: "Kaeso", description: "Alles über Kaeso." })).toEqual({
-      "@context": "https://schema.org",
-      "@type": "WebSite",
-      name: "Kaeso-Dokumentation",
-      url: "https://docs.kaeso.app/de",
-      inLanguage: "de",
-      description: "Alles über Kaeso.",
-    });
-    expect(structuredData("https://docs.kaeso.app", "Kaeso documentation", "en", { path: "/guides/keys", title: "Keys", description: "About keys." })).toEqual({
+    const titles = new Map([
+      ["/de", "Kaeso"],
+      ["/de/guides", "Anleitungen"],
+      ["/de/guides/keys", "Schlüssel"],
+    ]);
+    const home = structuredData(
+      "https://docs.kaeso.app",
+      "Kaeso-Dokumentation",
+      "de",
+      { path: "/de", title: "Kaeso", description: "Alles über Kaeso." },
+      titles,
+    );
+    expect(home).toEqual([
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        name: "Kaeso-Dokumentation",
+        url: "https://docs.kaeso.app/de",
+        inLanguage: "de",
+        description: "Alles über Kaeso.",
+      },
+    ]);
+    const [article] = structuredData(
+      "https://docs.kaeso.app",
+      "Kaeso documentation",
+      "en",
+      { path: "/guides/keys", title: "Keys", description: "About keys." },
+      new Map(),
+    );
+    expect(article).toEqual({
       "@context": "https://schema.org",
       "@type": "TechArticle",
       headline: "Keys",
@@ -158,6 +195,22 @@ describe("addresses and HTML", () => {
       inLanguage: "en",
       url: "https://docs.kaeso.app/guides/keys",
       isPartOf: { "@type": "WebSite", name: "Kaeso documentation", url: "https://docs.kaeso.app/", inLanguage: "en" },
+    });
+  });
+
+  it("leads a page's breadcrumbs from its language's home page through every folder that has a page", () => {
+    const titles = new Map([
+      ["/de/guides", "Anleitungen"],
+      ["/de/guides/keys/rotation", "Schlüssel wechseln"],
+    ]);
+    expect(breadcrumbs("https://docs.kaeso.app", "Kaeso-Dokumentation", "de", "/de/guides/keys/rotation", titles)).toEqual({
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Kaeso-Dokumentation", item: "https://docs.kaeso.app/de" },
+        { "@type": "ListItem", position: 2, name: "Anleitungen", item: "https://docs.kaeso.app/de/guides" },
+        { "@type": "ListItem", position: 3, name: "Schlüssel wechseln", item: "https://docs.kaeso.app/de/guides/keys/rotation" },
+      ],
     });
   });
 
@@ -173,7 +226,7 @@ describe("addresses and HTML", () => {
       preloads: [],
       image: "https://docs.kaeso.app/og.png",
       indexed: true,
-      structured: null,
+      structured: [],
     });
     expect(html).toContain("<title>Costs in $1 and $&amp; steps</title>");
     expect(html).toContain(`<meta name="description" content="Pay $2 or $$ per $' key." />`);
@@ -495,6 +548,7 @@ describe("the Vite plugin", () => {
     expect(notFound).toContain('<meta name="robots" content="noindex" />');
     expect(keys).not.toContain("noindex");
     expect(keys).toContain('"@type":"TechArticle","headline":"Keys"');
+    expect(keys).toContain('"name":"Guides","item":"https://docs.kaeso.app/de/guides"},{"@type":"ListItem","position":3,"name":"Keys"');
     expect(readFileSync(join(outDir, "de.html"), "utf8")).toContain('"@type":"WebSite","name":"Kaeso-Dokumentation","url":"https://docs.kaeso.app/de"');
     expect(readFileSync(join(outDir, "sitemap.xml"), "utf8")).toContain("<loc>https://docs.kaeso.app/de/guides/keys</loc>");
     expect(keys).toContain('<link rel="alternate" type="text/markdown" href="https://docs.kaeso.app/de/guides/keys.md" />');
@@ -506,6 +560,78 @@ describe("the Vite plugin", () => {
     expect(() => p.writeBundle({ dir: outDir }, withoutGerman)).toThrow("@logicplanes/kaeso-ui's de messages are not in the bundle");
     const { "assets/site-en.js": __, ...withoutSite } = bundle;
     expect(() => p.writeBundle({ dir: outDir }, withoutSite)).toThrow("the en site module is not in the bundle");
+  });
+
+  it("builds the browser's code, then the code that renders every page into its HTML", async () => {
+    repo();
+    const outDir = join(root, "dist");
+    const p = hooks(plugin());
+    expect(p.config({}, { command: "serve" })).toEqual({});
+    expect(p.configEnvironment("ssr")).toBeUndefined();
+    expect(p.config({}, { command: "build" })).toEqual({ builder: {}, environments: { ssr: {} } });
+    expect(p.configEnvironment("client")).toBeUndefined();
+    const serverDir = p.configEnvironment("ssr")?.build.outDir ?? "";
+    expect(serverDir).toMatch(/node_modules\/\.kaeso-docs-server\/[0-9a-f]{12}$/);
+    const fixtures = hooks(kaesoDocs({ root, contentDir: "e2e/fixtures/content", editBase: "", siteUrl: "", version: "" }));
+    fixtures.config({}, { command: "build" });
+    expect(fixtures.configEnvironment("ssr")?.build.outDir).not.toBe(serverDir);
+    expect(p.configEnvironment("ssr")?.build).toMatchObject({ rolldownOptions: { input: { server: "src/entry-server.tsx" } } });
+    const built: string[] = [];
+    const info = vi.fn();
+    const environment = (name: string, build: () => void) => ({ name, config: { root, build: { outDir: "dist" } }, build });
+    const environments = {
+      client: environment("client", () => {
+        mkdirSync(outDir, { recursive: true });
+        const pages = ["guides.html", "guides/index.html", "guides/keys.html", "404.html"];
+        for (const file of ["index.html", ...pages, ...["de", "zh-CN"].flatMap((l) => [`${l}.html`, `${l}/index.html`, ...pages.map((f) => `${l}/${f}`)])]) {
+          mkdirSync(dirname(join(outDir, file)), { recursive: true });
+          writeFileSync(join(outDir, file), TEMPLATE.replace("<body></body>", '<body><div id="root"></div></body>'));
+        }
+      }),
+      ssr: environment("ssr", () => {
+        mkdirSync(serverDir, { recursive: true });
+        writeFileSync(
+          join(serverDir, "server.js"),
+          "export const renderPage = async (path) => ({ found: !path.endsWith('/404'), html: `<main style=\"width:1px\"><h1>${path}</h1></main>` });\n",
+        );
+      }),
+    };
+    const builder = {
+      environments,
+      config: { logger: { info } },
+      build: async (env: { name: string; build: () => void }) => {
+        built.push(env.name);
+        env.build();
+      },
+    };
+    await p.buildApp(builder);
+    expect(built).toEqual(["client", "ssr"]);
+    const keys = readFileSync(join(outDir, "de/guides/keys.html"), "utf8");
+    expect(keys).toContain('<div id="root" data-path="/de/guides/keys"><main data-prerender-style="width:1px"><h1>/de/guides/keys</h1></main></div>');
+    expect(keys).toMatch(/<link rel="stylesheet" href="\/assets\/prerender-[\w-]{8}\.css" \/>/);
+    expect(readFileSync(join(outDir, "guides/index.html"), "utf8")).toContain("<h1>/guides</h1>");
+    expect(readFileSync(join(outDir, "zh-CN/404.html"), "utf8")).toContain('data-path="/zh-CN/404"');
+    expect(info).toHaveBeenCalledWith(expect.stringMatching(/^prerender: 12 pages rendered into their HTML, their library styles in assets\/prerender-/));
+    await expect(p.buildApp({ ...builder, environments: { client: environments.client } })).rejects.toThrow("the build has no browser or server environment");
+  });
+
+  it("leaves the server's build alone: it neither draws, nor asks GitHub, nor writes pages", async () => {
+    repo();
+    const stars = vi.fn(async () => ({ stars: 1, why: "" }));
+    const p = hooks(kaesoDocs({ root, contentDir: "content", editBase: "", siteUrl: "https://docs.kaeso.app", version: "1.4.0", stars }));
+    p.config({}, { command: "build" });
+    const server = {
+      environment: { name: "ssr" },
+      addWatchFile: vi.fn(),
+      error: (m: string): never => {
+        throw new Error(m);
+      },
+    };
+    await p.buildStart.call(server);
+    expect(stars).not.toHaveBeenCalled();
+    expect(server.addWatchFile).not.toHaveBeenCalled();
+    p.writeBundle.call({ environment: { name: "ssr" } }, { dir: join(root, "dist") }, {});
+    expect(existsSync(join(root, "dist"))).toBe(false);
   });
 
   it("reloads the pages in development when a file in content/ changes", () => {

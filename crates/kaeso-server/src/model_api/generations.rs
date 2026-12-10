@@ -231,6 +231,7 @@ pub(super) async fn create(
             video: None,
             generation: Some(GenerationCall::Create),
             eval_run: None,
+            classifying: None,
         },
     )
     .await

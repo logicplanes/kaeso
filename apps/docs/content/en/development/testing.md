@@ -256,6 +256,8 @@ The mock provider (`crates/kaeso-testkit/src/mock_provider.rs`) chooses its repl
 | `[mock:slow=MS]` in the prompt | Waits MS milliseconds before each event of a stream after the first |
 | `[mock:silence=MS]` in the prompt | Waits MS milliseconds after a stream's first event, once |
 | `[mock:fail=MODEL FIXTURE]` in the prompt | Answers the requests for that model with that error fixture; `stall` never answers, and a third part in milliseconds answers that late |
+| `[mock:choose=N]` in the prompt | Answers each choice question of a decision request with its option N, from 0, at the probability the first option gets otherwise |
+| `[mock:refuse]` in the prompt | Answers every question of a decision request with a refusal |
 | `[mock:flaky=NAME N FIXTURE]` in the prompt | Fails the first N requests that carry it with that error fixture, or `drop` for a broken connection, and answers the ones after |
 | `[mock:key-fail=PART FIXTURE]` in the prompt | Fails the requests whose provider key contains PART, so one key of a pool fails while another answers |
 | `[mock:batch-running]`, `[mock:batch-fail]` in a batch's file | Keeps the batch running, or answers that line with a 400 |

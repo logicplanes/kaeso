@@ -118,6 +118,15 @@ describe("layoutFlow", () => {
     expect(wire.insertAt).toEqual({ x: -140, y: 332 });
   });
 
+  it("lines up the labels of a fan of three, the straight middle wire's too", () => {
+    const l = invariants(start(split("ab", [model("a"), model("b"), model("c")])));
+    const middle = item(l, "b");
+    expect(middle.x).toBe(item(l, "ab").x);
+    const ys = ["a", "b", "c"].map((key) => l.wires.find((w) => w.to === key)!.labelAt?.y);
+    expect(new Set(ys).size).toBe(1);
+    expect(ys[0]).toBe(302);
+  });
+
   it("spreads a split's branches and keeps every route clear of every step", () => {
     invariants(
       start(

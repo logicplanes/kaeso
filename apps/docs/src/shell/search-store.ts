@@ -29,11 +29,19 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useSearchOpen(): boolean {
-  return useSyncExternalStore(subscribe, () => open);
+  return useSyncExternalStore(
+    subscribe,
+    () => open,
+    () => false,
+  );
 }
 
 export function useSearchQuery(): string {
-  return useSyncExternalStore(subscribe, () => query);
+  return useSyncExternalStore(
+    subscribe,
+    () => query,
+    () => "",
+  );
 }
 
 const typesIntoSearch = (target: EventTarget | null) => target instanceof Element && target.closest("[data-palette-input]") !== null;

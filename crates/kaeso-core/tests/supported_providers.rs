@@ -131,21 +131,27 @@ fn the_supported_providers_page_lists_every_provider_by_name_with_its_formats_ho
 }
 
 #[test]
-fn the_readme_names_every_built_in_provider_in_alphabetical_order() {
-    let path = format!("{}/../../README.md", env!("CARGO_MANIFEST_DIR"));
-    let readme = std::fs::read_to_string(path).unwrap();
-    let line = readme
-        .lines()
-        .find_map(|l| l.strip_prefix("Built in are "))
-        .expect("README.md names the built-in providers in a line starting with `Built in are `");
-    let list = line.split(" ([supported providers]").next().unwrap();
-    let (head, last) = list.rsplit_once(" and ").unwrap();
-    let named: Vec<&str> = head
-        .split(", ")
-        .chain([last])
-        .map(|n| n.split(" (").next().unwrap())
-        .collect();
-    let mut expected: Vec<&str> = PROVIDERS.iter().map(|p| p.name).collect();
-    expected.sort_by_key(|n| n.to_lowercase());
-    assert_eq!(named, expected);
+fn the_readme_and_its_numbers_strip_count_every_built_in_provider() {
+    let root = format!("{}/../..", env!("CARGO_MANIFEST_DIR"));
+    let count = PROVIDERS.len();
+    let readme = std::fs::read_to_string(format!("{root}/README.md")).unwrap();
+    for claim in [
+        format!("[{count} providers](https://docs.kaeso.app/concepts/supported-providers)"),
+        format!("alt=\"{count} providers behind one API"),
+    ] {
+        assert!(readme.contains(&claim), "README.md says `{claim}`");
+    }
+    for theme in ["light", "dark"] {
+        let svg =
+            std::fs::read_to_string(format!("{root}/.github/assets/numbers-{theme}.svg")).unwrap();
+        let figures: Vec<&str> = svg
+            .split("</text>")
+            .filter_map(|t| t.rsplit_once('>').map(|(_, text)| text))
+            .collect();
+        assert_eq!(
+            figures[..2],
+            [count.to_string().as_str(), "providers, one API"],
+            "numbers-{theme}.svg opens with the number of built-in providers"
+        );
+    }
 }

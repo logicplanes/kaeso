@@ -3,6 +3,7 @@ import { expect, test, signInToProject } from "./support";
 
 test.describe.configure({ mode: "serial" });
 
+const orgOf = (page: Page) => /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
 const row = (page: Page, text: string, grid = "Models") =>
   page
     .getByRole("grid", { name: grid, exact: true })
@@ -229,7 +230,10 @@ test("aliases: build a route with a fallback, warn about a shadowed model, renam
   await page.getByLabel("Name").fill("gpt-6-sol");
   await expect(page.getByText("Apps that send `gpt-6-sol` get this alias, not the model with the same name.")).toBeVisible();
   await page.getByRole("treeitem", { name: /^Model.*No model yet/ }).click();
-  await page.getByRole("complementary", { name: "Step settings" }).getByRole("button", { name: /^Model/ }).click();
+  await page
+    .getByRole("complementary", { name: "Step settings" })
+    .getByRole("button", { name: /^Model/ })
+    .click();
   await page.getByRole("option", { name: /^GPT-5\.6/ }).click();
   await page.getByRole("button", { name: "Create alias" }).click();
   await expect(page.getByText("Alias gpt-6-sol created")).toBeVisible();
@@ -245,7 +249,10 @@ test("aliases: build a route with a fallback, warn about a shadowed model, renam
   const audit = page.getByRole("grid", { name: "Audit log" });
   await expect(audit.getByText("Alias changed")).toBeVisible();
   await audit.getByText("Alias created").click();
-  await page.getByRole("dialog", { name: /Alias created/ }).getByRole("button", { name: "Restore this version" }).click();
+  await page
+    .getByRole("dialog", { name: /Alias created/ })
+    .getByRole("button", { name: "Restore this version" })
+    .click();
   await expect(page.getByText("Version restored; save to make it live")).toBeVisible();
   await expect(page.getByRole("tab", { name: "Editor" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByLabel("Name")).toHaveValue("fast");
@@ -253,6 +260,68 @@ test("aliases: build a route with a fallback, warn about a shadowed model, renam
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete alias" }).click();
   await expect(page.getByText("Alias quick deleted")).toBeVisible();
   await expect(row(page, "quick", "Aliases")).toHaveCount(0);
+});
+
+test("aliases: sort requests by difficulty with a decision model, see each label and find it in the request log", async ({ page }) => {
+  // A project of its own: the test's requests cost money, which the limits suite would otherwise see.
+  await signInToProject(page);
+  const org = orgOf(page);
+  const headers = { origin: new URL(page.url()).origin };
+  const created = await page.request.post(`/platform/v1/orgs/${org}/projects`, { headers, data: { name: "Triage" } });
+  expect(created.ok()).toBe(true);
+  const project = ((await created.json()) as { id: string }).id;
+  const api = `/platform/v1/orgs/${org}/projects/${project}`;
+  const models = await page.request.post(`${api}/models/batch`, {
+    headers,
+    data: { provider: "openai", model_ids: ["gpt-5.4-mini", "gpt-5.6", "gpt-6-luna"] },
+  });
+  expect(models.ok()).toBe(true);
+  const key = await page.request.post(`/platform/v1/orgs/${org}/credentials`, {
+    headers,
+    data: { provider: "openai", name: "Classify test", secret: "sk-proj-mock-2222222222222classify" },
+  });
+  expect(key.ok()).toBe(true);
+  const credential = ((await key.json()) as { id: string }).id;
+
+  await page.goto(`/orgs/${org}/projects/${project}/models`);
+  await page.getByRole("tab", { name: /Aliases/ }).click();
+  await page.getByRole("button", { name: "Create alias" }).first().click();
+  await page.getByLabel("Name").fill("smart");
+  await page.getByRole("combobox", { name: "Start from" }).click();
+  await page.getByRole("option", { name: /^By difficulty/ }).click();
+  const steps = page.getByRole("tree", { name: "Route of smart" });
+  const classify = steps.getByRole("treeitem", { name: /^Classify.*simple or complex/ });
+  await expect(classify).toContainText("Asks GPT-6 Luna");
+  await classify.click();
+  const panel = page.getByRole("complementary", { name: "Step settings" });
+  await expect(panel.getByRole("button", { name: /^Decision model/ })).toContainText("GPT-6 Luna");
+  await expect(panel.getByText("Label 1: ")).toBeVisible();
+  await page.getByRole("button", { name: "Create alias" }).click();
+  await expect(page.getByText("Alias smart created")).toBeVisible();
+
+  await page.getByRole("tab", { name: "Test" }).click();
+  await panel.getByRole("button", { name: "Send" }).click();
+  await expect(panel.getByText(/^Labelled simple, 70% sure, in \d/)).toBeVisible();
+  // The log writes requests in batches, so the reply can arrive before its entry does.
+  await expect.poll(async () => ((await (await page.request.get(`${api}/logs?route_label=simple`)).json()) as { data: unknown[] }).data.length).toBe(1);
+  await panel.getByRole("button", { name: "Open in request log" }).click();
+  const sheet = page.getByRole("dialog", { name: /^200/ });
+  await expect(sheet.getByText("Route label")).toBeVisible();
+  await expect(sheet.getByText("openai/gpt-6-luna, 70% sure", { exact: false })).toBeVisible();
+  await sheet.getByRole("link", { name: "Open the decision request" }).click();
+  await expect(page.getByRole("dialog", { name: /^200/ }).getByRole("link", { name: "A route labelling another request" })).toBeVisible();
+  await page.goBack();
+  await page.goBack();
+
+  await page.getByRole("tab", { name: "Test" }).click();
+  await panel.getByRole("radio", { name: "Preview" }).click();
+  await expect(panel.getByText("Labelled simple; takes its branch")).toBeVisible();
+  await panel.getByRole("combobox", { name: "Label from simple or complex" }).click();
+  await page.getByRole("option", { name: /^complex/ }).click();
+  await expect(panel.getByText("Labelled complex; takes its branch")).toBeVisible();
+
+  expect((await page.request.post(`${api}/archive`, { headers })).ok()).toBe(true);
+  expect((await page.request.delete(`/platform/v1/orgs/${org}/credentials/${credential}`, { headers })).ok()).toBe(true);
 });
 
 test("a model is removed from the catalogue after saying what happens", async ({ page }) => {

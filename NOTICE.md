@@ -171,9 +171,10 @@ The source marks in `packages/ui/src/components/kaeso/source-badge.tsx` are thei
 
 The README's deploy buttons in `.github/assets/badges` show their platforms' marks, which are their owners' trademarks, only to say where a button deploys Kaeso (nominative use), and imply no affiliation or endorsement. Each mark is white on a tile in the platform's colour, except AWS's:
 
-- Render, Railway, DigitalOcean and Google Cloud: the [Simple Icons](https://simpleicons.org) 16.37.0 vector (CC0 1.0) of the mark, unchanged.
+- Render, DigitalOcean and Google Cloud: the [Simple Icons](https://simpleicons.org) 16.37.0 vector (CC0 1.0) of the mark, unchanged.
 - Microsoft Azure: the Azure logo as Microsoft's own Deploy to Azure button draws it, white on Azure blue `#0078D4`, taken from `1-CONTRIBUTION-GUIDE/images/deploytoazure.svg` in the [Azure Quickstart Templates](https://github.com/Azure/azure-quickstart-templates) repository (MIT), the image [Deploy to Azure button](https://learn.microsoft.com/azure/azure-resource-manager/templates/deploy-to-azure-button) points READMEs to, and scaled to the 20px square of the other marks. Microsoft Azure is a trademark of the Microsoft group of companies.
 - AWS (Launch on AWS): the AWS logo, the "aws" letters and the smile, in AWS squid ink `#232F3E` on AWS orange `#FF9900` rather than white on the platform's colour; its source wasn't recorded when the button was made (#757).
+- Kubernetes (Install on Kubernetes): a seven-spoked wheel drawn for this button after the Kubernetes mark, a trademark of The Linux Foundation, white on Kubernetes blue `#326CE5`.
 
 ## Wire formats
 

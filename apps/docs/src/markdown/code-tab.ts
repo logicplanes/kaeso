@@ -41,6 +41,9 @@ export function forgetCodeTab(): void {
   chosen = undefined;
 }
 
+// The build renders every code group on its first tab; a reader's choice applies once the page runs.
+const firstTab = () => undefined;
+
 export function useCodeTab(): string | undefined {
-  return useSyncExternalStore(subscribe, snapshot);
+  return useSyncExternalStore(subscribe, snapshot, firstTab);
 }

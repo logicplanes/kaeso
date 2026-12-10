@@ -190,6 +190,7 @@ pub(super) async fn call(
             video: None,
             generation: None,
             eval_run: None,
+            classifying: None,
         },
     )
     .await
@@ -242,6 +243,7 @@ pub(super) async fn decide(
             video: None,
             generation: None,
             eval_run: None,
+            classifying: None,
         },
     )
     .await

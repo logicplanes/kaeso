@@ -7,7 +7,7 @@ import type { NavGroup, SearchEntry } from "~/markdown/ast";
 import { loadSearchIndex } from "~/site/data";
 import { DocsSidebar, SearchButton } from "./docs-sidebar";
 import { loadSearchComponent, type SearchComponent } from "./search-load";
-import { listenForSearchKey, setSearchOpen, useSearchOpen } from "./search-store";
+import { setSearchOpen, useSearchOpen } from "./search-store";
 import { toast } from "./toast";
 
 const SEARCH_PRELOAD_DELAY = 1500;
@@ -17,7 +17,6 @@ export function DocsShell({ locale, nav, stars }: { locale: Locale; nav: NavGrou
   const searchOpen = useSearchOpen();
   const [Search, setSearch] = useState<{ component: SearchComponent } | null>(null);
   const [index, setIndex] = useState<{ locale: Locale; entries: SearchEntry[] } | null>(null);
-  useEffect(listenForSearchKey, []);
   useEffect(() => {
     const id = setTimeout(() => void loadSearchComponent().catch(() => undefined), SEARCH_PRELOAD_DELAY);
     return () => clearTimeout(id);

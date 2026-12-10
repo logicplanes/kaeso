@@ -816,6 +816,26 @@ mod tests {
     }
 
     #[test]
+    fn the_label_cache_is_off_at_zero_and_bounded_otherwise() {
+        assert_eq!(
+            load(&Map::minimal())
+                .unwrap()
+                .routes
+                .classify_cache_ttl
+                .as_secs(),
+            3600
+        );
+        let c = load(&Map::minimal().set("KAESO_ROUTES_CLASSIFY_CACHE_TTL", "0s")).unwrap();
+        assert!(c.routes.classify_cache_ttl.is_zero());
+        for bad in ["30s", "25h"] {
+            let err = load(&Map::minimal().set("KAESO_ROUTES_CLASSIFY_CACHE_TTL", bad))
+                .unwrap_err()
+                .to_string();
+            assert!(err.starts_with("KAESO_ROUTES_CLASSIFY_CACHE_TTL"), "{err}");
+        }
+    }
+
+    #[test]
     fn reasoning_ttl_is_off_at_zero_and_bounded_otherwise() {
         let c = load(&Map::minimal().set("KAESO_CONTINUITY_REASONING_TTL", "0s")).unwrap();
         assert!(c.continuity.reasoning_ttl.is_zero());

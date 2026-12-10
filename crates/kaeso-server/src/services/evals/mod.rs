@@ -183,6 +183,7 @@ async fn call(
         video: None,
         generation: None,
         eval_run: Some(run.id),
+        classifying: None,
     };
     let started = Instant::now();
     let resp = pipeline::serve_with(state.clone(), incoming, move |f: &Failure| {

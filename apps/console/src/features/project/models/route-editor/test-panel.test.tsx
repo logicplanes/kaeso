@@ -150,11 +150,16 @@ const reply = (
     headers,
   );
 
-async function openSend({ rights, route = chain, path = "models/aliases/al_fast" }: { rights?: string[]; route?: RouteStep; path?: string } = {}) {
+async function openSend({
+  rights,
+  route = chain,
+  path = "models/aliases/al_fast",
+  catalogue = models(),
+}: { rights?: string[]; route?: RouteStep; path?: string; catalogue?: ReturnType<typeof models> } = {}) {
   signedIn(rights ? { projectRights: rights } : {});
   const one = alias({ route });
-  projectData({ aliases: [one], models: models(), keys: [] });
-  modelsApi({ models: models() });
+  projectData({ aliases: [one], models: catalogue, keys: [] });
+  modelsApi({ models: catalogue });
   on("GET", ONE_ALIAS, one);
   on("POST", TRACE, {
     steps: [
@@ -481,5 +486,84 @@ describe("A best step in the Test tab", () => {
     await user.click(within(panel).getByRole("button", { name: "Send" }));
     expect(await within(panel).findByText("Tries branch 2")).toBeInTheDocument();
     expect(within(panel).getByText("Failed after 40 ms; fell back")).toBeInTheDocument();
+  });
+});
+
+const decider = () =>
+  catalogueModel({
+    id: "cm_luna",
+    provider: "openai",
+    model_id: "gpt-6-luna",
+    labels_requests: true,
+    effective: { ...catalogueModel().effective, display_name: "GPT-6 Luna" },
+  });
+const labelled: RouteStep = {
+  type: "classify",
+  model: "cm_luna",
+  question: "Which of these describes the request best?",
+  branches: [
+    { label: "simple", description: "Short questions.", step: modelRoute("cm_haiku") },
+    { label: "complex", description: "Hard work.", step: modelRoute("cm_sonnet") },
+  ],
+  else: modelRoute("cm_sonnet"),
+  reads: "last_message",
+  system: false,
+  max_input_tokens: 2000,
+  timeout_ms: 1500,
+};
+
+describe("Testing a classify step", () => {
+  it("previews the branch of the label you choose, without asking the decision model", async () => {
+    const { user, panel } = await openSend({ route: labelled, catalogue: [...models(), decider()] });
+    on("POST", TRACE, ({ body }: { body: { request: { labels: Record<string, string> } } }) => {
+      const label = body.request.labels.route ?? "else";
+      const path = label === "simple" ? "route.branches.0.step" : label === "complex" ? "route.branches.1.step" : "route.else";
+      return {
+        steps: [
+          { type: "classify", path: "route", catalogue_model_id: "cm_luna", label },
+          { type: "model", path, catalogue_model_id: label === "simple" ? "cm_haiku" : "cm_sonnet", attempt: 1 },
+        ],
+        rankings: [],
+      };
+    });
+    await user.click(await within(panel).findByRole("radio", { name: "Preview" }));
+    expect(within(panel).getByText("Choose the label each classify step gives; Preview asks no decision model.")).toBeInTheDocument();
+    await waitFor(() => expect(lastTrace().request).toMatchObject({ labels: { route: "simple" } }));
+    expect(await within(panel).findByText("Labelled simple; takes its branch")).toBeInTheDocument();
+    await user.click(within(panel).getByRole("combobox", { name: "Label from simple or complex" }));
+    await user.click(await screen.findByRole("option", { name: /^Else/ }));
+    await waitFor(() => expect(lastTrace().request).toMatchObject({ labels: { route: "else" } }));
+    expect(await within(panel).findByText("No label fits; takes Else")).toBeInTheDocument();
+  });
+
+  it("names a label not yet named by its place among the labels", async () => {
+    const unnamed: RouteStep = {
+      ...labelled,
+      branches: [
+        { label: "simple", description: "Short questions.", step: modelRoute("cm_haiku") },
+        { label: "", description: "", step: modelRoute("cm_sonnet") },
+      ],
+    } as RouteStep;
+    const { user, panel } = await openSend({ route: unnamed, catalogue: [...models(), decider()] });
+    await user.click(await within(panel).findByRole("radio", { name: "Preview" }));
+    await user.click(within(panel).getByRole("combobox", { name: /^Label from/ }));
+    expect(await screen.findByRole("option", { name: /^Label 2/ })).toBeInTheDocument();
+  });
+
+  it("shows the label a real request got, how sure the model was and how long it took", async () => {
+    const { user, panel } = await openSend({ route: labelled, catalogue: [...models(), decider()] });
+    on(
+      "POST",
+      RESPONSES,
+      reply("Done.", {
+        [ROUTE]:
+          '"route";classify;model="openai/gpt-6-luna";label="complex";p=91;dur=212, "route.branches.1.step";model="anthropic/claude-sonnet-4-5";status=200',
+        "kaeso-request-id": "req_43",
+      }),
+    );
+    await user.click(within(panel).getByRole("button", { name: "Send" }));
+    expect(await within(panel).findByText("Labelled complex, 91% sure, in 212 ms")).toBeInTheDocument();
+    expect(within(panel).getByText("Answered")).toBeInTheDocument();
+    expect(node(/^Classify/)).toBeInTheDocument();
   });
 });

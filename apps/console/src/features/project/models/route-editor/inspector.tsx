@@ -7,6 +7,7 @@ import {
   CheckboxGroup,
   CodeBlock,
   Code,
+  Collapsible,
   Combobox,
   Input,
   KeyValue,
@@ -14,6 +15,7 @@ import {
   Segmented,
   Select,
   Text,
+  Textarea,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { FlowWorkspace } from "@logicplanes/kaeso-ui/flow-canvas";
@@ -28,19 +30,31 @@ import { t } from "~/i18n";
 import { tRich } from "~/i18n/rich";
 import {
   BEST_BY,
+  CLASSIFY_TIMEOUT,
+  CLASSIFY_TOKENS,
+  DEFAULT_QUESTION,
   FAILURES,
   MAX_BRANCHES,
+  MAX_DESCRIPTION,
+  MAX_LABEL,
+  MAX_LABELS,
+  MAX_QUESTION,
   MAX_RULES,
   MAX_TIMEOUT,
+  MIN_BRANCHES,
+  READS,
   TEMPLATES,
+  blankLabel,
   defaultRule,
   emptyModel,
   headerProblem,
+  labelProblem,
   shareEvenly,
   freshId,
   removals,
   type BestBy,
   type DraftBest,
+  type DraftClassify,
   type DraftCondition,
   type DraftModel,
   type DraftRule,
@@ -62,6 +76,8 @@ import {
   headerHint,
   kindLabel,
   problemLabel,
+  readsHint,
+  readsLabel,
   templateHint,
   templateLabel,
   weightLabel,
@@ -75,6 +91,8 @@ export type InspectorContext = {
   root: DraftStep;
   readOnly: boolean;
   options: ModelPickerOption[];
+  /** The models a classify step can ask: those that answer choice questions. */
+  deciders: ModelPickerOption[];
   providers: ModelPickerProvider[];
   problems: ReadonlyMap<string, Problem[]>;
   errors: FieldErrors;
@@ -137,7 +155,9 @@ function RemoveMenu({ ctx, step }: { ctx: InspectorContext; step: DraftStep }) {
       case "keepBranch":
         return "weight" in how.branch
           ? t("models.route.keepBranch", "Remove, keep the {weight} branch", { weight: weightLabel(how.branch.weight) })
-          : t("models.route.keepBranchNamed", "Remove, keep {name}", { name: ctx.stepName(how.branch.step) });
+          : "label" in how.branch
+            ? t("models.route.keepLabel", "Remove, keep the {label} branch", { label: how.branch.label.trim() || ctx.stepName(how.branch.step) })
+            : t("models.route.keepBranchNamed", "Remove, keep {name}", { name: ctx.stepName(how.branch.step) });
     }
   };
   const [only] = ways;
@@ -679,6 +699,182 @@ export function BestPanel({ ctx, step }: { ctx: InspectorContext; step: DraftBes
           )}
         </div>
       )}
+    </FlowWorkspace.Panel>
+  );
+}
+
+const digits = (text: string, most: number) => text.replace(/[^\d]/g, "").slice(0, most);
+
+export function ClassifyPanel({ ctx, step }: { ctx: InspectorContext; step: DraftClassify }) {
+  const set = (change: (s: DraftClassify) => DraftClassify, coalesce?: string) => update(ctx, step, change, coalesce);
+  const setLabel = (id: string, change: Partial<DraftClassify["branches"][number]>, coalesce?: string) =>
+    set((s) => ({ ...s, branches: s.branches.map((b) => (b.id === id ? { ...b, ...change } : b)) }), coalesce);
+  const chosen = step.model ? ctx.options.find((o) => o.value === step.model) : undefined;
+  const deciders = chosen && !ctx.deciders.some((o) => o.value === chosen.value) ? [...ctx.deciders, chosen] : ctx.deciders;
+  const names = step.branches.map((b) => b.label.trim());
+  const timeoutOff = step.timeout_ms < CLASSIFY_TIMEOUT.min || step.timeout_ms > CLASSIFY_TIMEOUT.max;
+  const tokensOff = step.max_input_tokens < CLASSIFY_TOKENS.min || step.max_input_tokens > CLASSIFY_TOKENS.max;
+  return (
+    <FlowWorkspace.Panel
+      title={kindLabel.classify()}
+      description={t("models.route.classifyHint", "Asks a decision model which label fits each request and takes that label's branch.")}
+      actions={<RemoveMenu ctx={ctx} step={step} />}
+    >
+      <StepProblems ctx={ctx} id={step.id} />
+      {ctx.deciders.length === 0 && (
+        <Banner tone="info">
+          {t("models.route.classify.noDeciders", "No model in this project answers choice questions; add a decision model on the Models tab.")}
+        </Banner>
+      )}
+      <ModelPicker
+        label={t("models.route.classify.model", "Decision model")}
+        appearance="default"
+        size="md"
+        fullWidth
+        placeholder={t("models.route.classify.chooseModel", "Choose a decision model")}
+        value={step.model}
+        onValueChange={(model: string) => set((s) => ({ ...s, model }))}
+        options={deciders}
+        providers={ctx.providers}
+        disabled={ctx.readOnly}
+        description={t("models.route.classify.modelHint", "Each request that passes costs one short decision request.")}
+        error={fieldError(ctx, step.id, "model")}
+      />
+      {step.branches.map((b, i) => {
+        const named = b.label.trim() ? labelProblem(b.label, names.slice(0, i)) : undefined;
+        const described = [...b.description.trim()].length > MAX_DESCRIPTION;
+        const off = b.min_probability !== null && (b.min_probability < 1 || b.min_probability > 99);
+        return (
+          <section key={b.id} aria-labelledby={`${b.id}-label`} className="flex flex-col gap-8">
+            <div className="flex items-center justify-between gap-8">
+              <Text id={`${b.id}-label`} variant="small" weight="medium">
+                {t("models.route.classify.labelN", "Label {n}: {name}", { n: formatNumber(i + 1), name: ctx.stepName(b.step) })}
+              </Text>
+              {!ctx.readOnly && step.branches.length > MIN_BRANCHES && (
+                <Button
+                  icon={icons.close}
+                  size="xs"
+                  variant="ghost"
+                  aria-label={t("models.route.classify.removeLabel", "Remove label {n}", { n: formatNumber(i + 1) })}
+                  onClick={() => ctx.onRemove(b.step.id, { kind: "branch" })}
+                />
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-8">
+              <Input
+                label={t("models.route.classify.labelName", "Name")}
+                placeholder={t("models.route.classify.labelExample", "simple")}
+                maxLength={MAX_LABEL}
+                value={b.label}
+                disabled={ctx.readOnly}
+                error={named ? problemLabel(named) : undefined}
+                onChange={(e) => setLabel(b.id, { label: e.target.value.toLowerCase().replace(/\s/g, "-") }, `label:${b.id}`)}
+              />
+              <Input
+                label={t("models.route.classify.minProbability", "Least probability")}
+                optional
+                inputMode="numeric"
+                suffix="%"
+                placeholder={t("models.route.classify.anyProbability", "Any")}
+                value={b.min_probability === null ? "" : String(b.min_probability)}
+                disabled={ctx.readOnly}
+                error={off ? t("models.route.classify.probabilityRange", "Enter 1 to 99.") : undefined}
+                onChange={(e) => {
+                  const text = digits(e.target.value, 2);
+                  setLabel(b.id, { min_probability: text === "" ? null : Number(text) }, `probability:${b.id}`);
+                }}
+              />
+            </div>
+            <Textarea
+              label={t("models.route.classify.description", "Requests that fit it")}
+              rows={2}
+              maxRows={6}
+              placeholder={t("models.route.classify.descriptionExample", "Short questions and small edits that a small model answers well.")}
+              value={b.description}
+              disabled={ctx.readOnly}
+              error={
+                described ? t("models.route.classify.descriptionLong", "Keep it to 300 characters.") : (fieldError(ctx, step.id, `branches.${i}`) ?? undefined)
+              }
+              onChange={(e) => setLabel(b.id, { description: e.target.value }, `description:${b.id}`)}
+            />
+          </section>
+        );
+      })}
+      {!ctx.readOnly && step.branches.length < MAX_LABELS && (
+        <Button variant="secondary" leadingIcon={icons.add} onClick={() => set((s) => ({ ...s, branches: [...s.branches, blankLabel()] }))}>
+          {t("models.route.classify.addLabel", "Add label")}
+        </Button>
+      )}
+      <Text variant="small" tone="secondary">
+        {t(
+          "models.route.classify.elseHint",
+          "A request takes Else when no label fits surely enough, or when the model can't answer in time; a least probability makes a label stricter.",
+        )}
+      </Text>
+      <Select
+        label={t("models.route.classify.reads", "Reads")}
+        description={readsHint[step.reads]()}
+        fullWidth
+        disabled={ctx.readOnly}
+        value={step.reads}
+        onValueChange={(v: string) => set((s) => ({ ...s, reads: v as DraftClassify["reads"] }))}
+        options={READS.map((r) => ({ value: r, label: readsLabel[r]() }))}
+      />
+      <Checkbox
+        label={t("models.route.classify.system", "Also read the system prompt")}
+        description={t("models.route.classify.systemHint", "For apps whose system prompt says what the user is doing.")}
+        checked={step.system}
+        disabled={ctx.readOnly}
+        onCheckedChange={(system: boolean) => set((s) => ({ ...s, system }))}
+      />
+      <Collapsible title={t("models.route.classify.more", "Question and limits")}>
+        <div className="flex flex-col gap-16">
+          <Textarea
+            label={t("models.route.classify.question", "Question")}
+            description={t("models.route.classify.questionHint", "What the decision model is asked; empty asks the question shown.")}
+            optional
+            rows={2}
+            placeholder={DEFAULT_QUESTION}
+            value={step.question}
+            disabled={ctx.readOnly}
+            error={
+              fieldError(ctx, step.id, "question") ??
+              ([...step.question.trim()].length > MAX_QUESTION ? t("models.route.classify.questionLong", "Keep it to 500 characters.") : undefined)
+            }
+            onChange={(e) => set((s) => ({ ...s, question: e.target.value }), `question:${step.id}`)}
+          />
+          <Input
+            label={t("models.route.classify.timeout", "Wait for the label")}
+            description={t("models.route.classify.timeoutHint", "After this, the request takes Else and goes on.")}
+            inputMode="numeric"
+            suffix={t("models.route.classify.ms", "ms")}
+            value={String(step.timeout_ms)}
+            disabled={ctx.readOnly}
+            error={fieldError(ctx, step.id, "timeout_ms") ?? (timeoutOff ? t("models.route.classify.timeoutRange", "Enter 100 to 10,000 ms.") : undefined)}
+            onChange={(e) => {
+              const text = digits(e.target.value, 5);
+              set((s) => ({ ...s, timeout_ms: text === "" ? 0 : Number(text) }), `wait:${step.id}`);
+            }}
+          />
+          <Input
+            label={t("models.route.classify.tokens", "Most text read, in tokens")}
+            description={t("models.route.classify.tokensHint", "A longer text keeps its start and its end.")}
+            inputMode="numeric"
+            value={String(step.max_input_tokens)}
+            disabled={ctx.readOnly}
+            error={
+              fieldError(ctx, step.id, "max_input_tokens") ?? (tokensOff ? t("models.route.classify.tokensRange", "Enter 100 to 32,000 tokens.") : undefined)
+            }
+            onChange={(e) => {
+              const text = digits(e.target.value, 5);
+              set((s) => ({ ...s, max_input_tokens: text === "" ? 0 : Number(text) }), `tokens:${step.id}`);
+            }}
+          />
+        </div>
+      </Collapsible>
+      <Text variant="small" tone="secondary">
+        {t("models.route.classify.cacheHint", "A request with the same text reuses its label for a while without asking again.")}
+      </Text>
     </FlowWorkspace.Panel>
   );
 }

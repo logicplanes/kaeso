@@ -18,6 +18,9 @@ overrides:
   # GHSA-g3hv-75wg-m249 is fixed only in 11.0.1 and GHSA-3924-r96c-gp9w only in 11.0.10; eslint and typescript-eslint still
   # ask for ^10 and use only Minimatch#match, which 11 keeps.
   minimatch@>=10 <11.0.10: 11.0.10
+  # GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff and GHSA-4x64-245j-54h4 are fixed only in 8.1.0; svgo 4.1.0, the newest, and its
+  # css-select 6 still ask for ^7. 8.0 only made the package ESM-only, which both import as ESM.
+  css-what@<8.1.0: 8.1.0
 patchedDependencies:
   # Lazy skips use() once its module arrived, which React 19 reports when it replays a suspended render
   # (https://github.com/TanStack/router/issues/8487); the patch calls use() on the fulfilled promise too.
