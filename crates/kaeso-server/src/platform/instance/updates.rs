@@ -509,7 +509,7 @@ fn window_audit(window: &Window) -> serde_json::Value {
 #[utoipa::path(
     patch,
     path = "/instance/updates/settings",
-    summary = "Changes which releases the gateway offers, and whether updates install by hand or in the update window.",
+    summary = "Changes which releases the gateway offers, and whether updates install in the update window or only when an admin starts them.",
     description = "Choosing `automatic`, or changing `channel` or `schedule` while updates are `automatic`, also needs `instance.updates.apply` and a recent sign-in.",
     tag = "instance",
     request_body = UpdateSettingsChange,

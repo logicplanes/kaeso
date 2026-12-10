@@ -308,7 +308,7 @@ order: 4
 | `instance.audit_log.view` | 查看实例审计日志 | 查看实例的审计日志。 |  |
 | `instance.audit_log.export` | 导出实例审计日志 | 导出实例的审计日志。 | 需要 `instance.audit_log.view` |
 
-自动更新开启时，更改发布渠道、更新窗口或时区会改变安装的内容和时间，因此还需要 `instance.updates.apply` 和最近一次登录。切换到手动更新只需要 `instance.updates.manage`。
+开启自动更新需要 `instance.updates.apply` 和近期登录。自动更新开启时，更改发布渠道或更新窗口会改变安装的内容和时间，因此同样需要它们；更改时区则除了 `instance.settings.manage` 之外也需要它们。切换到手动更新，以及在手动更新时更改设置，只需要 `instance.updates.manage`。
 
 ## 账户权限
 

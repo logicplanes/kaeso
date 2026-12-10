@@ -308,7 +308,7 @@ Jede Route unter `instance/*` prüft eines dieser Rechte. Die Konsolensitzung ei
 | `instance.audit_log.view` | Instanz-Audit-Log ansehen | Das Audit-Log der Instanz lesen. |  |
 | `instance.audit_log.export` | Instanz-Audit-Log exportieren | Das Audit-Log der Instanz exportieren. | erfordert `instance.audit_log.view` |
 
-Solange Updates automatisch installiert werden, verschiebt ein anderer Release-Kanal, ein anderes Update-Fenster oder eine andere Zeitzone, was wann installiert wird; dafür braucht es zusätzlich `instance.updates.apply` und eine aktuelle Anmeldung. Für den Wechsel zu Updates von Hand genügt `instance.updates.manage`.
+Automatische Updates einzuschalten verlangt `instance.updates.apply` und eine kürzliche Anmeldung. Solange sie eingeschaltet sind, verschiebt ein anderer Release-Kanal oder ein anderes Update-Fenster, was wann installiert wird, und verlangt dasselbe; eine andere Zeitzone verlangt es neben `instance.settings.manage`. Der Wechsel zu Updates von Hand und Änderungen, solange Updates von Hand installiert werden, verlangen nur `instance.updates.manage`.
 
 ## Kontorechte
 

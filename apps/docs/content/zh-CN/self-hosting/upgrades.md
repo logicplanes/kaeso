@@ -276,7 +276,7 @@ version={{version}}
 - **自动**仍是默认方式，在更新窗口内自行更新的实例不受影响。
 - **手动**重新回归：在实例管理员点击**立即更新**之前不会安装任何内容，该按钮会显示版本、其说明和确认步骤。**立即检查**会马上检查新版本。
 - **以前手动安装更新的实例**在 Kaeso 不再提供这一选择时已改为自动更新，并会保持自动。若希望这样的实例再次等待您处理，请在升级后选择**手动**。
-- **设置。** `KAESO_UPDATES_MODE` 和 `updates.mode` 再次接受 `automatic` 或 `manual`，不再发出警告，并决定新实例如何接收更新；默认值为 `automatic`。
+- **设置。** `KAESO_UPDATES_MODE` 和 `updates.mode` 再次接受 `automatic` 或 `manual`，不再发出警告，并决定新实例如何接收更新；默认值为 `automatic`。0.7.8 到 0.8.0 版本会跳过任何取值；现在其他任何取值都会让网关在启动时停止，通过更新器更新时结果为**未安装**，因此请在升级前检查该值。
 - **Platform API。** `PATCH /platform/v1/instance/updates/settings` 再次接受 `mode: manual`，`GET /platform/v1/instance/updates` 会报告当前方式。手动更新时 `next_auto_update_at` 为 `null`。
 - **权限。** 选择自动更新，以及在自动更新时修改发布渠道、更新窗口或时区，需要 `instance.updates.apply` 和近期登录。选择手动更新以及在手动更新时修改设置，只需要 `instance.updates.manage`。
 

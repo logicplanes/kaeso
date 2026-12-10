@@ -8,7 +8,7 @@ import { updateJobQuery } from "~/api/queries/instance";
 import { useApiMutation } from "~/auth/mutation";
 import { common } from "~/i18n/common";
 import { BACKUP_DOCS, STEPS, stepLabel, type Tone } from "./update-words";
-import { UpdateOutcome } from "./update-outcome";
+import { UpdateOutcome, type Retry } from "./update-outcome";
 import { t } from "~/i18n";
 
 export type Opened = { release: ReleaseView } | { job: string };
@@ -18,7 +18,7 @@ interface Shown {
   onOpenChange: (open: boolean) => void;
 }
 
-export function UpdateDialog({ opened, manual, open, onOpenChange }: Shown & { opened: Opened; manual: boolean }) {
+export function UpdateDialog({ opened, retry, open, onOpenChange }: Shown & { opened: Opened; retry: Retry }) {
   const [started, setStarted] = useState<string | null>("job" in opened ? opened.job : null);
   const queryClient = useQueryClient();
   const start = useApiMutation({
@@ -138,7 +138,7 @@ export function UpdateDialog({ opened, manual, open, onOpenChange }: Shown & { o
             })}
           </SettingsGroup>
         )}
-        {finished && j && (j.state !== "succeeded" || !!j.reason) && <UpdateOutcome job={j} manual={manual} />}
+        {finished && j && (j.state !== "succeeded" || !!j.reason) && <UpdateOutcome job={j} retry={retry} />}
       </div>
     </Dialog>
   );

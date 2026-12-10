@@ -3,8 +3,9 @@ import type { UpdateJobView } from "~/api/generated/types";
 import { t } from "~/i18n";
 import { jobResult, reasonText } from "./update-words";
 
-// How the last update ended, when someone should know; nothing here asks for a decision.
-export function UpdateOutcome({ job: j, manual, className }: { job: UpdateJobView; manual: boolean; className?: string }) {
+export type Retry = "window" | "update-now" | null;
+
+export function UpdateOutcome({ job: j, retry, className }: { job: UpdateJobView; retry: Retry; className?: string }) {
   const result = jobResult(j);
   return (
     <Banner
@@ -17,16 +18,12 @@ export function UpdateOutcome({ job: j, manual, className }: { job: UpdateJobVie
         {j.state === "succeeded" && (
           <span>{t("instance.updates.composeByHand", "Download the compose.yaml of Kaeso {version} over the install's.", { version: j.to })}</span>
         )}
-        {j.state === "failed" &&
-          (manual ? (
-            <span>{t("instance.updates.tryAgain", "Nothing changed; Update now tries again.")}</span>
-          ) : (
-            <span>{t("instance.updates.windowRetries", "The next update window tries again.")}</span>
-          ))}
+        {j.state === "failed" && retry === "update-now" && <span>{t("instance.updates.tryAgain", "Nothing changed; Update now tries again.")}</span>}
+        {j.state === "failed" && retry === "window" && <span>{t("instance.updates.windowRetries", "The next update window tries again.")}</span>}
         {j.state === "rolled_back" && (
           <span>
             {t("instance.updates.rolledBackHint", "Kaeso {version} runs again, unchanged.", { version: j.from })}
-            {!manual && <> {t("instance.updates.windowSkips", "The update window skips this release; a newer one installs as usual.")}</>}
+            {retry === "window" && <> {t("instance.updates.windowSkips", "The update window skips this release; a newer one installs as usual.")}</>}
           </span>
         )}
         {j.state === "rollback_failed" && (
