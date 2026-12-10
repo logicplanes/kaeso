@@ -8,7 +8,7 @@ Add your own inference server, such as Ollama, vLLM or llama.cpp, as a [custom p
 
 ## Server software
 
-Kaeso knows how the inference servers below differ from the format they speak. A custom provider that names its **Server** gets these differences on every request, and the console shows the software's mark wherever the provider appears (SGLang and MLX LM show the provider icon instead):
+Kaeso knows how the inference servers below differ from the format they speak. A custom provider that names its **Server** gets these differences on every request:
 
 - `developer` messages arrive as `system` messages, because a model's chat template often knows only `system`. Qwen's templates drop a `developer` message without a word.
 - An app's output limit goes as `max_tokens`, which every one of them reads; Ollama ignores `max_completion_tokens`.

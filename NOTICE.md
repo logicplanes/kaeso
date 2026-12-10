@@ -16,7 +16,7 @@ Kaeso's own code, documentation and artwork are under the [MIT License](LICENSE)
 - other companies' names, trademarks, logos and other artwork, which belong to their owners and which Kaeso can't license to anyone;
 - the dependencies, fonts, icons and data below, each under its own licence.
 
-Other owners' artwork lives in four files: `provider-marks.ts`, `vendor-marks.ts`, `client-marks.ts` and `source-marks.ts` in `packages/ui/src/components/kaeso/`, each with a header that says so. Anyone who copies or redistributes Kaeso receives those files with this notice and the registry; the bases below are Kaeso's own and don't extend to another use of a mark, such as advertising, a fork's own branding or a different product.
+Other owners' artwork lives in `source-marks.ts` in `packages/ui/src/components/kaeso/`, whose header says so, and in the icon set below. `provider-marks.ts`, `vendor-marks.ts` and `client-marks.ts` there hold the marks of providers, model makers and clients that their owners allow; today they hold only Kaeso's own drawings. Anyone who copies or redistributes Kaeso receives those files with this notice and the registry; the bases below are Kaeso's own and don't extend to another use of a mark, such as advertising, a fork's own branding or a different product.
 
 ## An independent project
 
@@ -24,7 +24,7 @@ Kaeso is an independent interoperability and AI gateway project. References to t
 
 ## How Kaeso refers to other companies
 
-Kaeso names providers, model makers, clients and platforms in words wherever it refers to them. It shows a company's mark only inside its own interfaces, as a small tile right beside that company's name, to identify the service a key, model, request or source belongs to; every mark sits on the same neutral tile at the same size, smaller than Kaeso's own wordmark, and never stands for Kaeso. The README's deploy buttons name the platforms in words. Promotional uses, such as a wall of logos on a website, are outside the basis below and need the owner's permission.
+Kaeso names providers, model makers, clients and platforms in words wherever it refers to them. Provider logos are held back while Kaeso clarifies their use with each provider; more information follows soon. Where a mark comes back, Kaeso shows a company's mark only inside its own interfaces, as a small tile right beside that company's name, to identify the service a key, model, request or source belongs to; every mark sits on the same neutral tile at the same size, smaller than Kaeso's own wordmark, and never stands for Kaeso. The README's deploy buttons name the platforms in words. Promotional uses, such as a wall of logos on a website, are outside the basis below and need the owner's permission.
 
 Kaeso judges each asset on four separate questions, and an asset ships only when every one of them clears:
 
@@ -37,98 +37,23 @@ None of this is a claim that every use is lawful everywhere; it is the basis Kae
 
 ## Marks Kaeso shows
 
-Each mark below is its owner's trademark, shown only to identify the owner's own service, model or client. Kaeso scales each drawing to a 24-unit grid and, for some, adjusts a colour so the mark stays visible on Kaeso's light and dark tiles; `brand-assets.json` lists the source, version, changes and hash of each drawing. Where an owner's permission allows no changes, the mark is shown unchanged. "Not protected" means Kaeso assessed the drawing as letters or basic shapes below the threshold for copyright protection.
+Provider logos are held back while Kaeso clarifies their use with each provider; more information follows soon. Until then Kaeso shows only the marks below: GitHub's on links to GitHub, OpenTelemetry's on sources that send OpenTelemetry, and the icons Kaeso drew itself for three providers. Each third-party mark is its owner's trademark, shown only to identify the owner's own service; `brand-assets.json` lists the source, version, changes and hash of each drawing.
 
-| Mark                                                    | Shown for        | Drawn from                 | Copyright basis                                                                      |
-| ------------------------------------------------------- | ---------------- | -------------------------- | ------------------------------------------------------------------------------------ |
-| AssemblyAI: AssemblyAI API                              | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| BAAI                                                    | model maker      | LobeHub Icons 1.104.0      | basic shapes, not protected                                                          |
-| Baseten                                                 | provider         | the owner's site           | letters or basic shapes, not protected                                               |
-| Black Forest Labs                                       | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Callstack                                               | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Canopy Labs                                             | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Cartesia: Cartesia API                                  | provider         | the owner's brand assets   | the owner's published permission                                                     |
-| Cerebras: Cerebras Inference                            | provider         | the owner's brand assets   | basic shapes, not protected                                                          |
-| Cloudflare: Cloudflare AI Gateway, Workers AI           | provider         | the owner's site           | basic shapes, not protected                                                          |
-| Daily                                                   | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Deepgram: Deepgram API                                  | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| DeepInfra                                               | provider         | LobeHub Icons 1.102.0      | basic shapes, not protected                                                          |
-| DeepSeek: DeepSeek API, DeepSeek models                 | provider         | the owner's brand assets   | CC0-1.0, DeepSeek's brand assets (deepseek-ai/awesome-deepseek-integration), CC0 1.0 |
-| Essential AI                                            | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Fireworks AI                                            | provider         | the owner's brand assets   | basic shapes, not protected                                                          |
-| Fish Audio                                              | model maker      | the owner's site           | the owner's published permission                                                     |
-| ggml: llama.cpp                                         | provider         | the owner's repository     | MIT, Copyright (c) 2023-2026 The ggml authors                                        |
-| GitHub                                                  | link icon        | Octicons 19.43.0           | MIT, Copyright (c) 2026 GitHub Inc.                                                  |
-| Google: Antigravity                                     | source           | LobeHub Icons 1.105.0      | letters or basic shapes, not protected                                               |
-| Google: Gemini CLI                                      | source           | LobeHub Icons 1.105.0      | letters or basic shapes, not protected                                               |
-| Google: Gemini Enterprise Agent Platform, Gemini models | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Google: Google AI Studio, Gemini API                    | provider         | the owner's brand assets   | basic shapes, not protected                                                          |
-| Groq: GroqCloud                                         | provider         | the owner's site icon      | letters or basic shapes, not protected                                               |
-| IBM: IBM Granite models                                 | model maker      | Carbon for IBM.com 2.64.0  | Apache-2.0, Copyright IBM Corp. 2020                                                 |
-| Ideogram                                                | model maker      | the owner's brand assets   | the owner's published permission                                                     |
-| Inception                                               | model maker      | the owner's site icon      | basic shapes, not protected                                                          |
-| inclusionAI                                             | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Inference.net                                           | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Interfaze                                               | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Jina AI: Jina AI API                                    | provider         | LobeHub Icons 1.102.0      | letters or basic shapes, not protected                                               |
-| Liquid AI                                               | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| LM Studio                                               | provider         | Simple Icons 16.37.0       | letters or basic shapes, not protected                                               |
-| LocalAI                                                 | provider         | the owner's repository     | MIT, Copyright (c) 2023-2025 Ettore Di Giacinto                                      |
-| Menlo Research: Jan                                     | provider         | Fluent Emoji               | MIT, Copyright (c) Microsoft Corporation                                             |
-| Meta                                                    | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Microsoft                                               | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Microsoft: Azure AI Foundry                             | provider         | Azure Quickstart Templates | MIT, Copyright (c) 2015 Microsoft Azure                                              |
-| Moonshot AI: Kimi API, Kimi models                      | provider         | Simple Icons 16.36.0       | letters or basic shapes, not protected                                               |
-| Morph                                                   | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Motif Technologies                                      | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Nace.AI                                                 | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Nebius: Nebius Token Factory                            | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Nex AGI                                                 | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Nomic AI                                                | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Ollama: Ollama, Ollama Cloud                            | provider         | Simple Icons 16.36.0       | MIT, Copyright (c) Ollama                                                            |
-| OpenAI: OpenAI API, ChatGPT                             | provider, client | the owner's site           | the owner's published permission                                                     |
-| OpenRouter                                              | provider, source | the owner's brand assets   | the owner's published permission                                                     |
-| OVHcloud: OVHcloud AI Endpoints                         | provider         | the owner's brand assets   | basic shapes, not protected                                                          |
-| Paper Instruments                                       | model maker      | the owner's site icon      | basic shapes, not protected                                                          |
-| Parallel Web Systems                                    | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Particle AI                                             | model maker      | the owner's site icon      | basic shapes, not protected                                                          |
-| Perceptron                                              | model maker      | the owner's site icon      | basic shapes, not protected                                                          |
-| PixVerse                                                | model maker      | the owner's brand assets   | basic shapes, not protected                                                          |
-| Poolside                                                | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| PrismML                                                 | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| QuiverAI                                                | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Recraft                                                 | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Reflection AI                                           | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Reka                                                    | model maker      | LobeHub Icons 1.104.0      | letters or basic shapes, not protected                                               |
-| Relace                                                  | model maker      | the owner's site icon      | letters or basic shapes, not protected                                               |
-| Replicate                                               | provider         | Simple Icons 16.38.0       | letters or basic shapes, not protected                                               |
-| Ricursive Intelligence                                  | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Runway                                                  | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Scaleway: Scaleway Generative APIs                      | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Shanghai AI Laboratory: LMDeploy                        | provider         | the owner's repository     | Apache-2.0, Copyright 2023-2024 Shanghai AI Laboratory                               |
-| SiliconFlow                                             | provider         | LobeHub Icons 1.102.0      | letters or basic shapes, not protected                                               |
-| Stability AI                                            | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| StepFun: StepFun platform, Step models                  | provider         | LobeHub Icons 1.102.0      | letters or basic shapes, not protected                                               |
-| The Linux Foundation: OpenTelemetry                     | source           | Simple Icons 16.38.1       | the owner's published permission                                                     |
-| Thinking Machines                                       | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Topaz Labs                                              | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Unbiased                                                | model maker      | the owner's site           | letters or basic shapes, not protected                                               |
-| Upstage: Upstage Console, Solar models                  | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Venice: Venice API                                      | provider         | the owner's brand assets   | the owner's published permission                                                     |
-| Vercel: Vercel AI Gateway                               | provider         | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| vLLM                                                    | provider         | Simple Icons 16.37.0       | letters or basic shapes, not protected                                               |
-| Writer                                                  | model maker      | the owner's brand assets   | letters or basic shapes, not protected                                               |
-| Xiaomi                                                  | model maker      | Simple Icons 16.37.0       | letters or basic shapes, not protected                                               |
-| Xinference                                              | provider         | the owner's repository     | Apache-2.0, Copyright 2022-2026 Xinference Holdings Pte. Ltd.                        |
-| Kaeso's icon for Amazon Bedrock, Amazon models          | provider         | Kaeso                      | Kaeso's own drawing                                                                  |
-| Kaeso's icon for Baidu AI Cloud Qianfan, ERNIE models   | provider         | Kaeso                      | Kaeso's own drawing                                                                  |
-| Kaeso's icon for fal                                    | provider         | Kaeso                      | Kaeso's own drawing                                                                  |
+| Mark                                                  | Shown for | Drawn from           | Copyright basis                     |
+| ----------------------------------------------------- | --------- | -------------------- | ----------------------------------- |
+| GitHub                                                | link icon | Octicons 19.43.0     | MIT, Copyright (c) 2026 GitHub Inc. |
+| The Linux Foundation: OpenTelemetry                   | source    | Simple Icons 16.38.1 | the owner's published permission    |
+| Kaeso's icon for Amazon Bedrock, Amazon models        | provider  | Kaeso                | Kaeso's own drawing                 |
+| Kaeso's icon for Baidu AI Cloud Qianfan, ERNIE models | provider  | Kaeso                | Kaeso's own drawing                 |
+| Kaeso's icon for fal                                  | provider  | Kaeso                | Kaeso's own drawing                 |
 
-OpenAI's logos belong to OpenAI. Vercel and the Vercel logo are trademarks of Vercel Inc. Kaeso is not affiliated with Poolside, Inc. Microsoft and Azure are trademarks of the Microsoft group of companies. Google, Gemini, Google AI Studio, Gemini CLI, Antigravity and Google Cloud are trademarks of Google LLC. GitHub and the Invertocat logo are trademarks of GitHub, Inc. Kubernetes and OpenTelemetry are registered trademarks of The Linux Foundation. Amazon Web Services, AWS and Amazon Bedrock are trademarks of Amazon.com, Inc. or its affiliates. IBM is a trademark of International Business Machines Corporation. Every other name and mark in Kaeso belongs to its owner.
+GitHub and the Invertocat logo are trademarks of GitHub, Inc. Kubernetes and OpenTelemetry are registered trademarks of The Linux Foundation. Amazon Web Services, AWS and Amazon Bedrock are trademarks of Amazon.com, Inc. or its affiliates. Microsoft and Azure are trademarks of the Microsoft group of companies. Google and Google Cloud are trademarks of Google LLC. Every other name and mark in Kaeso belongs to its owner.
 
 ## Marks Kaeso holds back
 
-Kaeso shows no mark for the owners below until the reason no longer applies, usually because the owner has agreed in writing. Their tiles show the provider icon, a model's row shows the host's mark and names the maker, a client button shows the client's name, and a source shows the source icon with its name. Each entry in `brand-assets.json` keeps the commit and the hashes of the drawing, so a mark comes back only as it was assessed. SGLang and MLX LM have never had a mark in Kaeso: SGLang's logo is licensed CC BY-NC-ND 4.0, which allows no changed copies, and Apple's guidelines don't allow its logo to say that something works with an Apple product.
+Until each provider allows it, Kaeso shows no mark of a provider, a model maker or an AI company's client or source: a provider's tile shows the provider icon, a model's row names its maker beside the provider's tile, a client button shows the client's name, and a source shows the source icon with its name. `brand-assets.json` lists every held-back mark with the commit and the hashes of its drawing. A mark comes back only once its owner's permission is recorded there: its drawing is restored from git history, checked against those hashes, and set to ship. SGLang and MLX LM have never had a mark in Kaeso: SGLang's logo is licensed CC BY-NC-ND 4.0, which allows no changed copies, and Apple's guidelines don't allow its logo to say that something works with an Apple product.
+
+Some marks were held back earlier for a reason of their own, which has to clear as well before they come back:
 
 | Owner               | Mark                                                                             | Why it is held back                                                                                                                                                                                                                                                                                     |
 | ------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -194,16 +119,16 @@ Kaeso shows no mark for the owners below until the reason no longer applies, usu
 
 ## The README's deploy buttons
 
-The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and an Octicon (`server`, `terminal` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. Earlier versions of the buttons showed platform logos; the Launch on AWS button showed the AWS logo, whose source wasn't recorded (#757), and the AWS Trademark Guidelines allow AWS marks in plain text only. The README's demo recording shows the console as it is, with only the marks above.
+The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and an Octicon (`server`, `terminal` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. Earlier versions of the buttons showed platform logos; the Launch on AWS button showed the AWS logo, whose source wasn't recorded (#757), and the AWS Trademark Guidelines allow AWS marks in plain text only. The README's demo recording was made before provider logos were held back, and two of its scenes still show OpenAI's logo beside OpenAI's name.
 
 ## Third-party drawings and their licences
 
-Some marks are drawn from projects that publish them under open licences. Those licences cover the drawings; the owners' trademark rights are unaffected, and Kaeso relies on the bases above for them.
+The drawings from other projects that Kaeso ships are under these terms. They cover the drawings; the owners' trademark rights are unaffected, and Kaeso relies on the bases above for them.
 
-- Under the MIT License (text below): Ollama's llama, Copyright (c) Ollama; llama.cpp's icon, Copyright (c) 2023-2026 The ggml authors; LocalAI's llama as LocalAI published it under MIT before 14 November 2026, Copyright (c) 2023-2025 Ettore Di Giacinto; the waving hand of Fluent Emoji, Copyright (c) Microsoft Corporation; the Azure logo of the Deploy to Azure button in the Azure Quickstart Templates, Copyright (c) 2015 Microsoft Azure; the `mark-github` Octicon and Kaeso's icon set, Octicons 19.43.0, Copyright (c) 2026 GitHub Inc.; and the drawings of LobeHub Icons, Copyright (c) 2023 LobeHub, which Kaeso uses for some marks as the table says.
-- Under the Apache License 2.0 ([`packages/ui/LICENSE-Apache-2.0.txt`](packages/ui/LICENSE-Apache-2.0.txt)): Xinference's icon, Copyright 2022-2026 Xinference Holdings Pte. Ltd.; LMDeploy's bolt, Copyright 2023-2024 Shanghai AI Laboratory; and IBM's 8-bar logo from `@carbon/ibmdotcom-web-components` 2.64.0, Copyright IBM Corp. 2020. Kaeso changed all three (scaled, split into parts and recoloured), as the headers of `provider-marks.ts` and `vendor-marks.ts` state. None of the three projects ships a NOTICE file, and §6 of the licence grants no trademark rights.
-- Under CC0 1.0: DeepSeek's brand assets (deepseek-ai/awesome-deepseek-integration), CC0 1.0, and the drawings of [Simple Icons](https://simpleicons.org), whose [disclaimer](https://github.com/simple-icons/simple-icons/blob/develop/DISCLAIMER.md) asks users to seek the owners' permission where needed. CC0 waives no trademark rights.
+- Under the MIT License (text below): the `mark-github` Octicon and Kaeso's icon set, Octicons 19.43.0, Copyright (c) 2026 GitHub Inc.
 - OpenTelemetry's logo is shown in its official orange and blue under The Linux Foundation's trademark usage guidelines, which the CNCF artwork repository names as the terms for its logos; Simple Icons records the drawing as CC BY 4.0. Kaeso divides its path between the two colours.
+
+Held-back marks that were drawn from projects under open licences, such as Simple Icons, LobeHub Icons and the repositories of Ollama, llama.cpp, Xinference and LMDeploy, come back with the notices their licences require; `brand-assets.json` keeps each licence and notice.
 
 ## Fonts and icons
 

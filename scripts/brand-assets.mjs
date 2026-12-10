@@ -46,6 +46,10 @@ const CLEARS = {
 };
 const OPEN_LICENSES = new Set(["MIT", "Apache-2.0", "CC0-1.0", "OFL-1.1"]);
 const EXPRESS = new Set(["expressly-authorized", "authorized-with-conditions"]);
+// Provider logos are held back while Kaeso clarifies their use with each provider: these kinds ship only with the owner's
+// permission on record. OpenTelemetry's source mark isn't an AI company's, so source marks keep the general rules.
+const NEED_PERMISSION = new Set(["provider-mark", "model-maker-mark", "client-mark"]);
+const ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]+/;
 const TRADE_MARK_LAW = /MarkenG|EUTMR|2017\/1001|2015\/2436|Lanham|1125|nominative|Trade Marks Act/i;
 const SHA256 = /^[0-9a-f]{64}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -123,6 +127,8 @@ export function validate(registry) {
     if (["granted", "denied", "revoked"].includes(permission?.state) && !filled(permission?.evidence))
       fail(id, `permission.evidence must reference the written ${permission.state === "granted" ? "permission" : "answer"}`);
     if (["drafted", "requested"].includes(permission?.state) && !filled(permission?.channel)) fail(id, "permission.channel is missing");
+    if (ADDRESS.test(permission?.channel ?? "") || ADDRESS.test(permission?.evidence ?? ""))
+      fail(id, "permission names the kind of channel and a private reference, never an address");
     if (asset.contexts?.includes("promotional") && !EXPRESS.has(trademark?.status) && trademark?.status !== "not-applicable")
       fail(id, "promotional use needs the owner's own permission, not only a statutory limitation");
 
@@ -141,6 +147,7 @@ export function validate(registry) {
       if (!CLEARS.trademark.has(trademark?.status)) fail(id, `ships while its trade mark status is ${trademark?.status}`);
       if (!CLEARS.copyright.has(copyright?.status)) fail(id, `ships while its copyright status is ${copyright?.status}`);
       if (["denied", "revoked"].includes(permission?.state)) fail(id, `ships although permission was ${permission.state}`);
+      if (NEED_PERMISSION.has(asset.kind) && permission?.state !== "granted") fail(id, `a ${asset.kind} ships only with its owner's permission on record`);
       if (["restricts", "restricts-unconfirmed"].includes(contract?.status) && permission?.state !== "granted")
         fail(id, "ships although terms that may bind the maintainer restrict it and no permission is on record");
     }

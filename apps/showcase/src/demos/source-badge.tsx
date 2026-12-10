@@ -31,10 +31,10 @@ export function Kinds() {
 export function Sizes() {
   return (
     <div className="flex items-center gap-12">
-      <SourceBadge kind="gemini_cli" size="sm" />
-      <SourceBadge kind="gemini_cli" />
-      <SourceBadge kind="gemini_cli" size="lg" />
-      <SourceBadge kind="gemini_cli" size="xl" />
+      <SourceBadge kind="opentelemetry" size="sm" />
+      <SourceBadge kind="opentelemetry" />
+      <SourceBadge kind="opentelemetry" size="lg" />
+      <SourceBadge kind="opentelemetry" size="xl" />
     </div>
   );
 }

@@ -10,12 +10,12 @@ const notice = readFileSync(join(root, "NOTICE.md"), "utf8");
 
 const shipped = () => ({
   id: "example-mark",
-  kind: "provider-mark",
+  kind: "source-mark",
   owner: "Example",
   product: "Example API",
   rightsHolder: "Example, Inc.",
   contexts: ["interface"],
-  uses: [{ module: "provider", key: "example", context: "interface", sha256: "a".repeat(64) }],
+  uses: [{ module: "source", key: "example", context: "interface", sha256: "a".repeat(64) }],
   source: { description: "The owner's site icon.", retrieved: "2026-12-10" },
   modifications: [],
   trademark: { status: "statutory-basis", basis: "Art. 14(1)(c) EUTMR, § 23 Abs. 1 Nr. 3 MarkenG." },
@@ -35,7 +35,7 @@ const held = () => ({
   uses: [],
   copyright: { status: "pending-review", originality: "pictorial", basis: "An illustration without a licence." },
   distribution: { status: "excluded", basis: "Held back.", downstream: "Not distributed.", geography: "worldwide" },
-  permission: { state: "drafted", channel: "owner@example.com" },
+  permission: { state: "drafted", channel: "email" },
   restore: { commit: "0123abc", file: "packages/ui/src/components/kaeso/provider-marks.ts", keys: ["example"] },
   fingerprints: [sha256("M1 2h3v4z")],
 });
@@ -80,6 +80,25 @@ test("an asset ships only when copyright, contract and permission each clear", (
   const denied = shipped();
   denied.permission = { state: "denied", evidence: "private:example-2026-12" };
   assert.match(problems(denied).join("\n"), /ships although permission was denied/);
+});
+
+test("a provider's, model maker's or client's mark ships only with its owner's permission on record", () => {
+  for (const kind of ["provider-mark", "model-maker-mark", "client-mark"]) {
+    const asset = { ...shipped(), kind };
+    asset.permission = { state: "drafted", channel: "email" };
+    assert.match(problems(asset).join("\n"), new RegExp(`a ${kind} ships only with its owner's permission on record`));
+    asset.permission = { state: "granted", evidence: "private:example-2026-12" };
+    assert.deepEqual(problems(asset), []);
+  }
+  assert.deepEqual(problems(shipped()), []);
+});
+
+test("a permission record names no address", () => {
+  const asset = held();
+  asset.permission = { state: "drafted", channel: "legal@example.com" };
+  assert.match(problems(asset).join("\n"), /never an address/);
+  asset.permission = { state: "granted", evidence: "a reply from owner@example.com" };
+  assert.match(problems(asset).join("\n"), /never an address/);
 });
 
 test("promotional use needs the owner's own permission", () => {

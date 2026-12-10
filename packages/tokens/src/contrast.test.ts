@@ -155,10 +155,9 @@ describe.each(MODES)("contrast in %s mode", (mode) => {
   });
 });
 
-// Some owners allow their marks only in their own colours: PixVerse's brand page forbids changing its gradient, DeepSeek's
-// guidelines ask for its assets unaltered (checked below), and The Linux Foundation's trademark policy wants OpenTelemetry's
-// logo in its official orange and blue. `-inner-` colours fill shapes drawn on another colour of the same mark, never on the tile.
-const exact = (token: string) => /^(pixverse|opentelemetry)-/.test(token) || token === "deepseek" || token.includes("-inner-");
+// The Linux Foundation's trademark policy wants OpenTelemetry's logo in its official orange and blue, so it keeps them
+// unchanged; Kaeso's own drawings take colours that stand out on both tiles.
+const exact = (token: string) => token.startsWith("opentelemetry-");
 const recoloured = Object.entries(providerMark).filter(([token]) => !exact(token));
 
 it.each(recoloured)("provider mark colour %s stands out from white in light mode and from its tile in dark mode", (_, colour) => {
@@ -175,12 +174,6 @@ it.each(recoloured)("provider mark colour %s is legible on its tile in both them
 it("keeps OpenTelemetry's official orange and blue in both themes", () => {
   expect(providerMark["opentelemetry-orange"]).toEqual({ light: "#f5a800", dark: "#f5a800" });
   expect(providerMark["opentelemetry-blue"]).toEqual({ light: "#425cc7", dark: "#425cc7" });
-});
-
-// DeepSeek's integration guidelines ask for its assets unaltered, so its whale keeps the published #4D6BFE in both themes.
-it("keeps DeepSeek's published blue in both themes, readable on the dark tile", () => {
-  expect(providerMark.deepseek).toEqual({ light: "#4d6bfe", dark: "#4d6bfe" });
-  expect(ratio(providerMark.deepseek.dark, neutral["fill-1"].dark)).toBeGreaterThanOrEqual(3);
 });
 
 describe.each(MODES)("the off switch in %s mode", (mode) => {
