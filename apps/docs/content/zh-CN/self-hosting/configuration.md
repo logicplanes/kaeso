@@ -636,6 +636,14 @@ Webhook 的地址由组织管理员选择，因此网关会像对待 MCP 服务�
 
 [格式转换](../concepts/format-translation.md#chat-completions)说明了网关如何保存这段推理。
 
+### 别名路由
+
+#### `KAESO_ROUTES_CLASSIFY_CACHE_TTL`
+
+`routes.classify_cache_ttl` · 文本 · 默认值 `1h`
+
+文本相同的请求沿用决策模型为别名路由的[分类步骤](../concepts/alias-routes.md#分类)给出的类别、不再重新提问的时长，例如编程智能体在一条消息之后发送的工具调用。Valkey 以文本的哈希保存类别，从不保存文本本身。`0s` 每次都提问；其他取值为 1m 到 24h。
+
 ### 响应缓存
 
 #### `KAESO_RESPONSE_CACHE_ENABLED`

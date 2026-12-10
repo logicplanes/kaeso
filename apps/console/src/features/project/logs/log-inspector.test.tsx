@@ -494,6 +494,76 @@ describe("LogInspector", () => {
     expect(route).toHaveTextContent("Tried first529Overloadedanthropic/claude-sonnet-4-5Failed after 1.2 s");
   });
 
+  it("names the label each classify step gave, and opens the decision request", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow(), logRow({ id: "req_0002", source: "route", routed_for: "req_0001" })],
+      entries: [
+        logEntry({
+          requested_model: "smart",
+          alias: "smart",
+          route_labels: [
+            {
+              path: "route",
+              model: "openai/gpt-6-luna",
+              label: "complex",
+              probability: 91.25,
+              cached: false,
+              duration_ms: 212,
+              request_id: "req_0002",
+            },
+            { path: "route.branches.1.step", model: "openai/gpt-6-luna", label: "else", unclassified: "timeout", cached: false, duration_ms: 1500 },
+            { path: "route.else", model: "openai/gpt-6-luna", label: "short", cached: true, duration_ms: 0 },
+          ],
+        }),
+      ],
+    });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("Route labelcomplexopenai/gpt-6-luna, 91.3% sure, in 212 ms");
+    expect(route).toHaveTextContent("Route labelElseNo label in time");
+    expect(route).toHaveTextContent("Route labelshortopenai/gpt-6-luna, as an earlier request with the same text");
+    await user.click(within(route).getByRole("link", { name: "Open the decision request" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ log: "req_0002" }));
+  });
+
+  it("filters by a route's label from the inspector", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow()],
+      entries: [logEntry({ alias: "smart", route_labels: [{ path: "route", model: null, label: "simple", cached: false, duration_ms: 90 }] })],
+    });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("A removed decision model, in 90 ms");
+    await user.click(within(route).getByRole("button", { name: "Show only requests with this label" }));
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ route_label: "simple" }));
+  });
+
+  it("links a decision request to the request it labelled", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ source: "route" })],
+      entries: [logEntry({ source: "route", routed_for: "req_0009", key_id: null })],
+    });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const link = await within(await sheet()).findByRole("link", { name: "A route labelling another request" });
+    await user.click(link);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ log: "req_0009" }));
+  });
+
+  it("names a decision request's source without a link when the request it labelled isn't known", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ source: "route" })], entries: [logEntry({ source: "route", routed_for: null, key_id: null })] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    expect(section(await sheet(), "Sent by")).toHaveTextContent("SourceRoute");
+    expect(screen.queryByRole("link", { name: "A route labelling another request" })).not.toBeInTheDocument();
+  });
+
   it("says which tries the step made again after a short-lived failure", async () => {
     signedIn();
     projectData();

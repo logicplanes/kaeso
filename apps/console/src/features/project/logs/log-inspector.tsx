@@ -33,7 +33,7 @@ import {
 import { LoadFailed } from "~/features/org/load-failed";
 import { formatBytes, formatDate, formatNumber, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { isApiError } from "~/api/errors";
-import type { LogClientSessionView, LogEntryView } from "~/api/generated/types";
+import type { LogClientSessionView, LogEntryView, RouteLabelView } from "~/api/generated/types";
 import { logEntryQuery, type LogFilters } from "~/api/queries/logs";
 import type { SearchPatch } from "~/search";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
@@ -71,7 +71,7 @@ import { toast } from "~/shell/toast";
 import { readDraft, writeDraft } from "../playground/draft";
 import { playgroundStart } from "./playground-start";
 import { foundLabel, guardrailActionLabel, guardrailFailureLabel, guardrailPhaseLabel } from "~/format/guardrails";
-import { bestNumber, byLabel } from "../models/route-editor/labels";
+import { bestNumber, byLabel, unclassifiedLabel } from "../models/route-editor/labels";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 
@@ -113,6 +113,7 @@ export type InspectorFilter = SearchPatch<
     | "model"
     | "provider"
     | "alias"
+    | "route_label"
     | "key"
     | "member"
     | "tag"
@@ -482,7 +483,20 @@ function useTargets(org: string, project: string, e: LogEntryView, keyName: (id:
     source: e.source_id && rights.has("sources.view") ? `${base}/sources?source=${e.source_id}` : undefined,
     prompt: e.prompt && rights.has("prompts.view") ? `${base}/prompts?prompt=${e.prompt.id}` : undefined,
     eval: e.eval_run_id && rights.has("evals.view") ? `${base}/evals?eval=${e.eval_run_id}` : undefined,
+    log: (id: string) => `${base}/logs?log=${id}`,
   };
+}
+
+const ELSE = "else";
+
+export function labelDetail(l: RouteLabelView): string {
+  const model = l.model ?? t("logs.inspector.removedDecider", "A removed decision model");
+  if (l.label === ELSE && l.unclassified) return unclassifiedLabel[l.unclassified]();
+  if (l.cached) return t("logs.inspector.labelCached", "{model}, as an earlier request with the same text", { model });
+  const duration = seconds(l.duration_ms);
+  return typeof l.probability === "number"
+    ? t("logs.inspector.labelSure", "{model}, {percent} sure, in {duration}", { model, percent: formatPercent(l.probability / 100), duration })
+    : t("logs.inspector.labelIn", "{model}, in {duration}", { model, duration });
 }
 
 function Opens({ href, children, mono }: { href: string | undefined; children: string; mono?: boolean }) {
@@ -723,6 +737,24 @@ function Overview({
                   },
                 ]
               : []),
+            ...e.route_labels.map((l) => ({
+              label: t("logs.inspector.routeLabel", "Route label"),
+              value: (
+                <span className="flex min-w-0 flex-col gap-4">
+                  <Filtered label={t("logs.inspector.onlyLabel", "Show only requests with this label")} onFilter={only({ route_label: l.label })}>
+                    {l.label === ELSE ? <Long>{t("logs.routeLabel.else", "Else")}</Long> : <Long mono>{l.label}</Long>}
+                  </Filtered>
+                  <Text variant="small" tone="secondary">
+                    {labelDetail(l)}
+                  </Text>
+                  {l.request_id && (
+                    <Link href={targets.log(l.request_id)} className="flex min-w-0">
+                      <Text variant="small">{t("logs.inspector.openDecision", "Open the decision request")}</Text>
+                    </Link>
+                  )}
+                </span>
+              ),
+            })),
             ...(e.prompt
               ? [
                   {
@@ -838,21 +870,30 @@ function Overview({
                 ? { label: t("logs.filter.reportedBy", "Reported by"), value: <ReportedBy source={undefined} /> }
                 : e.source === "playground"
                   ? { label: t("logs.filter.source", "Source"), value: t("logs.source.playground", "Playground") }
-                  : e.source === "eval"
+                  : e.source === "route"
                     ? {
                         label: t("logs.filter.source", "Source"),
-                        value: targets.eval ? <Opens href={targets.eval}>{t("logs.source.eval", "Eval")}</Opens> : t("logs.source.eval", "Eval"),
-                      }
-                    : {
-                        label: t("logs.column.key", "Key"),
-                        value: e.key_id ? (
-                          <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
-                            <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
-                          </Filtered>
+                        value: e.routed_for ? (
+                          <Opens href={targets.log(e.routed_for)}>{t("logs.inspector.labelledFor", "A route labelling another request")}</Opens>
                         ) : (
-                          "—"
+                          t("logs.source.route", "Route")
                         ),
-                      },
+                      }
+                    : e.source === "eval"
+                      ? {
+                          label: t("logs.filter.source", "Source"),
+                          value: targets.eval ? <Opens href={targets.eval}>{t("logs.source.eval", "Eval")}</Opens> : t("logs.source.eval", "Eval"),
+                        }
+                      : {
+                          label: t("logs.column.key", "Key"),
+                          value: e.key_id ? (
+                            <Filtered label={t("logs.inspector.onlyKey", "Show only requests with this key")} onFilter={only({ key: e.key_id })}>
+                              <Opens href={targets.key}>{keyName(e.key_id)}</Opens>
+                            </Filtered>
+                          ) : (
+                            "—"
+                          ),
+                        },
             { label: t("logs.inspector.clientIp", "Client IP"), value: <Long mono>{e.client_ip}</Long> },
             ...(e.client
               ? [

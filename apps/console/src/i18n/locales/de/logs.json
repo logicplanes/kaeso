@@ -444,5 +444,16 @@
   "logs.inspector.onlyUserPrompt": "Nur Anfragen dieses Nutzer-Prompts zeigen",
   "logs.inspector.onlyAgent": "Nur Anfragen dieses Agenten zeigen",
   "logs.inspector.startedBy": "Gestartet von",
-  "logs.inspector.onlyParentAgent": "Nur Anfragen des Agenten zeigen, der ihn gestartet hat"
+  "logs.inspector.onlyParentAgent": "Nur Anfragen des Agenten zeigen, der ihn gestartet hat",
+  "logs.filter.routeLabel": "Routen-Label",
+  "logs.inspector.removedDecider": "Ein entferntes Entscheidungsmodell",
+  "logs.inspector.labelCached": "{model}, wie bei einer früheren Anfrage mit demselben Text",
+  "logs.inspector.labelSure": "{model}, zu {percent} sicher, in {duration}",
+  "logs.inspector.labelIn": "{model}, in {duration}",
+  "logs.inspector.routeLabel": "Routen-Label",
+  "logs.inspector.onlyLabel": "Nur Anfragen mit diesem Label zeigen",
+  "logs.routeLabel.else": "Sonst",
+  "logs.inspector.openDecision": "Entscheidungsanfrage öffnen",
+  "logs.inspector.labelledFor": "Eine Route, die eine andere Anfrage einordnet",
+  "logs.source.route": "Route"
 }

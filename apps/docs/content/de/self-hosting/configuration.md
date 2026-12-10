@@ -636,6 +636,14 @@ Wie lange das Gateway das Reasoning eines Modells vor einem Tool-Aufruf aufbewah
 
 [Formatübersetzung](../concepts/format-translation.md#chat-completions) erklärt, wie das Gateway es aufbewahrt.
 
+### Alias-Routen
+
+#### `KAESO_ROUTES_CLASSIFY_CACHE_TTL`
+
+`routes.classify_cache_ttl` · Text · Standard `1h`
+
+Wie lange eine Anfrage mit demselben Text das Label übernimmt, das ein Entscheidungsmodell dem [Klassifizierungsschritt](../concepts/alias-routes.md#klassifizierung) einer Alias-Route gab, ohne erneut zu fragen, etwa für die Werkzeugaufrufe, die ein Coding-Agent nach einer Nachricht sendet. Valkey hält das Label unter einem Hash des Textes, nie den Text. `0s` fragt jedes Mal; sonst 1m bis 24h.
+
 ### Antwort-Cache
 
 #### `KAESO_RESPONSE_CACHE_ENABLED`

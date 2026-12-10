@@ -187,6 +187,14 @@ const MIGRATIONS: &[Migration] = &[
         name: "client_sessions",
         sql: include_str!("../../migrations/clickhouse/0028_client_sessions.sql"),
     },
+    // The labels an alias route's `classify` steps gave a request, what each decided as JSON,
+    // and for a decision request such a step sent, the request it labelled; empty, or the nil
+    // id, for other requests and those logged before.
+    Migration {
+        version: 29,
+        name: "route_labels",
+        sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing
@@ -379,7 +387,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 56);
+        assert_eq!(all.len(), 59);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

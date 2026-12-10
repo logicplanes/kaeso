@@ -269,6 +269,9 @@ max_bytes = "0"
 [continuity]
 reasoning_ttl = "1h"
 
+[routes]
+classify_cache_ttl = "1h"
+
 [response_cache]
 enabled = true
 max_entry_size = "1MiB"

@@ -24,6 +24,7 @@ export const ICON_GROUPS = {
     "route",
     "condition",
     "split",
+    "classify",
     "gateway",
     "source",
     "api",

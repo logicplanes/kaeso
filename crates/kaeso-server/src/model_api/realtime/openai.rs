@@ -270,6 +270,8 @@ impl Opening {
                     uses: &uses,
                     input_tokens: 0,
                     scores: &unmeasured,
+                    // A session has no text when it opens, so each `classify` step takes `else`.
+                    labels: &route::Labels::new(),
                     key: caller.key_id.map(ApiKeyId::from_uuid),
                     member: caller.user_id.map(UserId::from_uuid),
                     service_account: caller.service_account_id.map(ServiceAccountId::from_uuid),

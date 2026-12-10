@@ -186,6 +186,28 @@ async function buildOrg() {
       },
     });
 
+  const triageModel = (id) => projects[1].models.find((m) => m.model_id === id);
+  const [luna, triageHaiku, triageSonnet] = ["gpt-6-luna", "claude-haiku-5-5", "claude-sonnet-5-5"].map(triageModel);
+  if (luna && triageHaiku && triageSonnet)
+    await owner.post(`orgs/${org}/projects/${projects[1].id}/aliases`, {
+      name: "triage",
+      route: {
+        type: "classify",
+        model: luna.id,
+        question: "How much work is this support request?",
+        branches: [
+          { label: "simple", description: "Questions about an order, a parcel or an account that one answer settles.", step: step(triageHaiku) },
+          {
+            label: "complex",
+            description: "Complaints, refunds and problems that need several steps or a look at the history.",
+            min_probability: 60,
+            step: step(triageSonnet),
+          },
+        ],
+        else: step(triageSonnet),
+      },
+    });
+
   const people = [];
   for (const [i, person] of PEOPLE.entries()) {
     const role = person.role === "member" ? "viewer" : person.role;
@@ -426,7 +448,7 @@ const AGE = {
     "lin-claude-code": 44,
     "mateo-codex": 40,
   },
-  aliases: { fast: 88, sturdy: 86, support: 74, "per-user": 72 },
+  aliases: { fast: 88, sturdy: 86, support: 74, "per-user": 72, triage: 12 },
   role: 125,
   limits: 40,
   settings: 31,
@@ -534,6 +556,18 @@ async function media(keys) {
   return 5;
 }
 
+// A few support requests through the triage alias after the history, so the request log shows the
+// labels its decision model gave, the decision requests and a request that took else.
+async function labels(keys) {
+  const { openai } = clients(keys.find((k) => k.name === "triage-bot"));
+  const ask = (text) => openai.chat.completions.create({ model: "triage", messages: [{ role: "user", content: `${text} [mock:tps=4000]` }] });
+  await ask("Where is my parcel? It was due yesterday.");
+  await ask("Can I change the delivery address of an order that has shipped?");
+  await ask("My refund never arrived, the replacement was broken too, and the ticket was closed without an answer. [mock:choose=1]");
+  await ask("Is the blue jacket back in stock? [mock:fail=gpt-6-luna overloaded]");
+  return 4;
+}
+
 async function lastUsed() {
   const used = await rows("SELECT toString(key_id) AS key, toString(max(started_at)) AS at FROM request_log GROUP BY key_id");
   const last = await rows("SELECT toString(max(started_at)) AS at FROM request_log");
@@ -592,6 +626,7 @@ const history = await writeHistory({
 });
 await addLimits(await limitsFor(keyRows));
 const mediaSent = await media(keys);
+const labelled = await labels(keys);
 psql(stack, backdate(people, projects) + (await lastUsed()));
 console.log(`seed: ${OWNER.org} (${org}) with ${projects.length} projects, ${people.length + 1} members, ${keys.length + 1} keys`);
 console.log(`seed: ${history.written} requests over 70 days, ${history.contents} of them with content (${sent} conversations sent through the gateway for it)`);
@@ -599,4 +634,5 @@ console.log(
   `seed: Anthropic overload ${history.outageDay} days ago, autumn sale ${history.saleDay} days ago, reindex rate limits ${history.reindexIncident} days ago`,
 );
 console.log(`seed: ${mediaSent} media requests: images and transcripts`);
+console.log(`seed: ${labelled} support requests labelled by the triage alias's decision model`);
 console.log(`seed: sign in at ${stack.publicUrl}/sign-in as ${OWNER.email} with the password "${PASSWORD}"`);

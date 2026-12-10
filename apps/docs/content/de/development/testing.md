@@ -256,6 +256,8 @@ Der Mock-Anbieter (`crates/kaeso-testkit/src/mock_provider.rs`) wählt seine Ant
 | `[mock:slow=MS]` im Prompt | Wartet vor jedem Event eines Streams nach dem ersten MS Millisekunden |
 | `[mock:silence=MS]` im Prompt | Wartet nach dem ersten Event eines Streams einmal MS Millisekunden |
 | `[mock:fail=MODEL FIXTURE]` im Prompt | Beantwortet die Anfragen an dieses Modell mit diesem Fehler-Fixture; `stall` antwortet nie, und ein dritter Teil in Millisekunden antwortet so spät |
+| `[mock:choose=N]` im Prompt | Beantwortet jede Auswahlfrage einer Entscheidungsanfrage mit ihrer Option N, ab 0 gezählt, mit der Wahrscheinlichkeit, die sonst die erste Option bekommt |
+| `[mock:refuse]` im Prompt | Beantwortet jede Frage einer Entscheidungsanfrage mit einer Ablehnung |
 | `[mock:flaky=NAME N FIXTURE]` im Prompt | Lässt die ersten N Anfragen, die es tragen, mit diesem Fehler-Fixture scheitern, oder mit `drop` an einer abgebrochenen Verbindung, und beantwortet die folgenden |
 | `[mock:key-fail=PART FIXTURE]` im Prompt | Lässt die Anfragen scheitern, deren Anbieter-Schlüssel PART enthält, sodass ein Schlüssel eines Pools scheitert, während ein anderer antwortet |
 | `[mock:batch-running]`, `[mock:batch-fail]` in der Datei eines Batches | Hält den Batch am Laufen oder beantwortet diese Zeile mit einem 400 |

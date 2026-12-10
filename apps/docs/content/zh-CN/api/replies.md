@@ -68,7 +68,7 @@ Kaeso 因模型没有对应项而省略的内容，按请求中的名称列出�
 
 请求在别名路由中到达的每个步骤，按顺序以结构化字段列表（[RFC 9651](https://www.rfc-editor.org/rfc/rfc9651)）给出：步骤的路径、以 `provider/model` 表示的 `model`、`status`（提供商返回的状态，或 Kaeso 为自身失败给出的状态：无法连接提供商或提供商拒绝 Kaeso 的密钥时为 502，未及时应答时为 504），以及失败时的耗时 `dur`（毫秒）。响应本身在应用的格式中可能带有不同的状态，例如 Anthropic 的 529 发给 OpenAI 应用时为 503。密钥无权使用的步骤带 `skipped`，不带模型；因刚刚失败而被跳过的步骤带 `skipped` 和它的模型。
 
-最优步骤的一项带 `by`、先尝试的分支 `branch`，以及各分支的数值 `b0`、`b1`……（[最优](../concepts/alias-routes.md#最优)）。步骤多次发送请求时，`tries` 给出发送次数，其中包括重试和尝试过的项目在该服务商下的密钥。例如 `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`。
+最优步骤的一项带 `by`、先尝试的分支 `branch`，以及各分支的数值 `b0`、`b1`……（[最优](../concepts/alias-routes.md#最优)）。分类步骤的一项带 `classify`、其决策模型 `model`、给出的类别 `label` 或 `else`、类别的概率百分比 `p`、表示沿用先前请求类别的 `cached`、写明请求未得到类别而走 `else` 的原因的 `else`（例如 `timeout`），以及请求等待类别的时长 `dur`（[分类](../concepts/alias-routes.md#分类)）。步骤多次发送请求时，`tries` 给出发送次数，其中包括重试和尝试过的项目在该服务商下的密钥。例如 `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`。
 
 只出现在别名请求的响应中（[别名路由](../concepts/alias-routes.md#应用和日志看到的内容)）。
 

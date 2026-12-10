@@ -11,6 +11,7 @@ pub(crate) mod generations;
 pub mod hooks;
 pub mod in_flight;
 mod input_count;
+mod labels;
 mod links;
 pub mod listing;
 mod media;
@@ -113,6 +114,7 @@ async fn serve_call(
             video: None,
             generation: None,
             eval_run: None,
+            classifying: None,
         },
     )
     .await

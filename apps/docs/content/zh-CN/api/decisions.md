@@ -159,6 +159,7 @@ Kaeso 在发送之前拒绝模型或其服务商无法接受的内容，并以�
 - **用量。** OpenAI 的缓存 token 和缓存写入 token 单独计数；Gemini 的图片、视频和文档 token 计为图片 token，音频 token 计为音频 token。
 - **响应缓存。** 决策从不流式返回，因此[响应缓存](../console/response-cache.md)回答重复的决策，就像回答重复的聊天请求。
 - **日志。** [请求日志](../console/request-logs.md)显示端点（`decisions` 或 `systemone`）、问题以及每个回答及其概率。除非项目保留媒体，否则记录的请求中不含图片。
+- **路由。** 别名的路由可以询问决策模型每个请求符合哪个类别，再把请求交给负责该类别的模型（[分类](../concepts/alias-routes.md#分类)）。这些提问本身也是决策，以来源 `route` 记录。
 
 ## 后续步骤
 

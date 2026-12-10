@@ -4,7 +4,7 @@ description: Leiten Sie jede Anfrage an einen Alias zum passenden Modell, und we
 order: 3
 ---
 
-Ein Alias hält eine Route: die Schritte, die eine Anfrage nimmt, wenn eine App den Alias als `model` sendet. Eine Route kann auf ein anderes Modell ausweichen, wenn eines scheitert, nach dem verzweigen, was die Anfrage verlangt, und den Verkehr nach Gewicht auf Modelle aufteilen. Sie kann auch das Modell wählen, das gerade am günstigsten, am schnellsten oder am wenigsten ausgelastet ist.
+Ein Alias hält eine Route: die Schritte, die eine Anfrage nimmt, wenn eine App den Alias als `model` sendet. Eine Route kann auf ein anderes Modell ausweichen, wenn eines scheitert, nach dem verzweigen, was die Anfrage verlangt, und den Verkehr nach Gewicht auf Modelle aufteilen. Sie kann auch das Modell wählen, das gerade am günstigsten, am schnellsten oder am wenigsten ausgelastet ist, oder ein Entscheidungsmodell fragen, welche Art Anfrage es ist, etwa einfach oder komplex, und sie an das Modell für diese Art schicken.
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
 
 ## Schritte
 
-Eine Route ist ein Baum aus vier Arten von Schritten. Eine Route aus einem Modell ist der Alias, wie er immer war.
+Eine Route ist ein Baum aus fünf Arten von Schritten. Eine Route aus einem Modell ist der Alias, wie er immer war.
 
 | Schritt | Was er tut |
 | --- | --- |
@@ -28,6 +28,7 @@ Eine Route ist ein Baum aus vier Arten von Schritten. Eine Route aus einem Model
 | Bedingung | Nimmt `then`, wenn ihre Regeln für die Anfrage gelten, sonst `else`. `all` verlangt jede Regel, `any` eine davon |
 | Aufteilung | Schickt jede Anfrage in einen von 2 bis 8 Zweigen, nach Gewichten von 1 bis 99 Prozent, die zusammen 100 ergeben |
 | Bestes | Schickt jede Anfrage in den besten von 2 bis 8 Zweigen nach `cost`, `latency`, `throughput` oder `least_busy`, dann in den nächstbesten, dann in seinen Fallback |
+| Klassifizierung | Fragt ein Entscheidungsmodell, welches von 2 bis 8 Labels zur Anfrage passt, und nimmt den Zweig dieses Labels, sonst `else` |
 
 Eine Route hat höchstens 32 Schritte und ist höchstens 12 Schritte tief. Jedes Modell, das sie nennt, muss beim Speichern im Katalog des Projekts sein.
 
@@ -125,6 +126,80 @@ Dieser verteilt Anfragen auf zwei Modelle danach, woran jedes gerade arbeitet:
 }
 ```
 
+## Klassifizierung
+
+Ein Klassifizierungsschritt stellt einem [Entscheidungsmodell](../api/decisions.md) eine Auswahlfrage zur Anfrage: Welches seiner Labels passt am besten? Die Anfrage nimmt den Zweig des Labels, das das Modell wählte. Sie nimmt `else`, wenn kein Label sicher genug passt, und immer dann, wenn das Modell nicht rechtzeitig antworten kann, sodass eine Route nie an einem Klassifizierungsschritt scheitert.
+
+```mermaid
+flowchart TD
+  accTitle: Eine Route nach Schwierigkeit
+  accDescr: Anfragen an den Alias smart gehen an einen Klassifizierungsschritt, der ein Entscheidungsmodell fragt, ob sie einfach oder komplex sind. Einfache Anfragen gehen an ein kleines Modell, komplexe an ein starkes, und Anfragen, die das Modell nicht sicher genug einordnen kann, nehmen else, zum starken Modell.
+  start([smart]) --> classify{Klassifizierung: simple oder complex}
+  classify -->|simple| small[openai/gpt-5-mini]
+  classify -->|complex| strong[anthropic/claude-sonnet-5-5]
+  classify -.->|Sonst| fallback[anthropic/claude-sonnet-5-5]
+```
+
+```json
+{
+  "type": "classify",
+  "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz9",
+  "branches": [
+    {
+      "label": "simple",
+      "description": "Short questions, small edits and lookups that a small model answers well.",
+      "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz1" }
+    },
+    {
+      "label": "complex",
+      "description": "Reasoning over several steps, code across files, analysis or long writing.",
+      "min_probability": 60,
+      "step": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" }
+    }
+  ],
+  "else": { "type": "model", "model": "model_01k7a3f8m2xq4v9c5r6t8w0yz2" },
+  "timeout_ms": 1500
+}
+```
+
+| Feld | Was es enthält |
+| --- | --- |
+| `model` | Das Entscheidungsmodell: ein Modell aus dem Katalog des Projekts, das Auswahlfragen beantwortet. Die Konsole bietet nur solche an |
+| `question` | Was das Modell gefragt wird, bis zu 500 Zeichen. Standard ist `Which of these describes the request best?` |
+| `branches` | 2 bis 8 Labels. Ein `label` hat bis zu 32 Kleinbuchstaben, Ziffern, `-` und `_` und ist nicht `else`. Seine `description`, bis zu 300 Zeichen, sagt dem Modell, welche Anfragen dazu passen. `min_probability`, 1 bis 99 Prozent, macht es strenger: Eine Anfrage, bei der das Modell weniger sicher ist, nimmt `else` |
+| `else` | Der Schritt für jede Anfrage, die kein Label nahm |
+| `reads` | `last_message` (Standard), `first_message` oder `all_messages` des Nutzers |
+| `system` | Ob das Modell auch den Systemprompt der Anfrage liest; standardmäßig `false` |
+| `max_input_tokens` | Wie viel Text das Modell höchstens liest, 100 bis 32.000 Tokens zu 4 Bytes je Token; standardmäßig 2.000. Ein längerer Text behält sein erstes Viertel und sein Ende |
+| `timeout_ms` | Wie lange die Anfrage auf das Label wartet, 100 bis 10.000 Millisekunden; standardmäßig 1.500. Ein kürzeres `kaeso-timeout` verkürzt es |
+
+Das Modell liest nur, was der Nutzer schrieb: den Text der Nachrichten des Nutzers, ohne Werkzeugergebnisse und ohne Blöcke, die ein Client ganz in ein eigenes Tag hüllt, etwa `<system-reminder>…</system-reminder>`. Wählen Sie, was es liest, danach, wie Ihre App mit dem Alias spricht. Ein Agent sendet mit jeder Anfrage das ganze Gespräch, also ordnet `last_message` ein, was jetzt gefragt wird, und `first_message` behält ein Label für die ganze Aufgabe.
+
+Ein Klassifizierungsschritt steht vor jedem Modell: In einem Fallback oder einem `best`-Schritt würde er Anfragen einordnen, nachdem schon ein Modell antwortete, daher wird die Route abgelehnt. Eine Route hat höchstens 4 Klassifizierungsschritte, und eine Anfrage passiert höchstens 2 davon, wartet also auf höchstens zwei Labels. Bedingungen und Aufteilungen entscheiden zuerst, sodass eine Anfrage nur die Klassifizierungsschritte auf ihrem eigenen Weg durch die Route fragt.
+
+### Wann eine Anfrage else nimmt
+
+| Grund | Wann |
+| --- | --- |
+| `unsure` | Das Label, das das Modell wählte, hat eine geringere Wahrscheinlichkeit als sein `min_probability` |
+| `refused` | Das Modell verweigerte die Antwort |
+| `timeout` | Kein Label innerhalb von `timeout_ms` |
+| `failed` | Das Entscheidungsmodell scheiterte, etwa mit 5xx, oder seine Antwort ließ sich nicht lesen |
+| `limited` | Ein [Limit oder Budget](../console/limits-and-budgets.md), das das Entscheidungsmodell zählt, oder das Ratenlimit des Anbieters |
+| `held` | Das Entscheidungsmodell scheiterte gerade und wird eine Weile übersprungen, wie ein Modellschritt ([übersprungene Schritte](#übersprungene-schritte)) |
+| `skipped` | Der Schlüssel darf das Entscheidungsmodell nicht nutzen |
+| `no_text` | Die Anfrage hat keinen Text des Nutzers, etwa eine Embedding- oder Rerank-Anfrage; nichts wird gefragt |
+| `token_count` | Eine Token-Zählung übernimmt ein Label, das eine frühere Anfrage erhielt, und fragt nie nach einem |
+| `removed` | Das Entscheidungsmodell wurde aus dem Katalog entfernt |
+
+Eine Realtime-Sitzung hat beim Öffnen keinen Text, nimmt also an jedem Klassifizierungsschritt `else`.
+
+### Labels, Kosten und der Cache
+
+- Jedes Label ist eine eigene Anfrage an das Entscheidungsmodell, gesendet als der Aufrufer: derselbe Schlüssel, dasselbe Mitglied oder dasselbe Dienstkonto. Sie zählt gegen jedes Limit und Budget, das ihr Modell zählt, Anfragelimits eingeschlossen, und kostet, was die Preise des Modells sagen. Das Anfrageprotokoll zeigt sie mit der Quelle `route`, verknüpft mit der Anfrage, die sie einordnete.
+- Eine Anfrage mit demselben Text, an einem Schritt mit demselben Modell, derselben Frage und denselben Labels, übernimmt das Label, das eine frühere erhielt, aus Valkey und auf jedem Gateway der Installation. Ein übernommenes Label kostet nichts und zählt gegen kein Limit. Es bleibt eine Stunde, oder so lange, wie `KAESO_ROUTES_CLASSIFY_CACHE_TTL` sagt; `0s` schaltet den Cache ab ([Konfiguration](../self-hosting/configuration.md)).
+- Guardrails und der [Antwort-Cache](../console/response-cache.md) prüfen die Anfrage, nicht die Frage zu ihr.
+
 ## Fallbacks
 
 Scheitert ein Modellschritt, wechselt Kaeso zu seinem Fallback, wenn `fall_back_on` des Schritts den Grund nennt. Jeder andere Fehler, und der Fehler des letzten Schritts, geht an die App zurück wie ohne Route.
@@ -153,20 +228,23 @@ Ein Stream gilt als beantwortet, sobald er Ausgabe trägt. Einer, der vorher sch
 - Jeder Schritt, den eine Anfrage versucht, zählt gegen die Limits seines Modells, Anfrageraten eingeschlossen. Ein Schritt, der scheitert, gibt zurück, was er von einem Budget hielt, bevor der nächste Schritt fragt. Die Wiederholungen eines Schritts zählen einmal.
 - Nutzung und Kosten sind die des antwortenden Schritts, zu den Preisen seines Modells. Gescheiterte Schritte kosten in Kaeso nichts. Ein Anbieter kann eine Anfrage trotzdem abrechnen, an der er arbeitete, bevor ein Schritt sein Zeitlimit erreichte.
 - Der [Antwort-Cache](../console/response-cache.md) wird für das Modell jedes Schritts befragt, also antwortet eine gecachte Antwort jedes Schritts.
+- Das Label eines Klassifizierungsschritts ist eine eigene Anfrage an sein Entscheidungsmodell, mit eigener Nutzung und eigenen Kosten ([Labels, Kosten und der Cache](#labels-kosten-und-der-cache)).
 
 ## Was Apps und Protokolle sehen
 
 - `kaeso-model` und `kaeso-provider` nennen den Schritt, der antwortete, oder den, der zuletzt scheiterte.
 - `kaeso-route` nennt jeden Schritt, den die Anfrage erreichte, der Reihe nach mit seinem Pfad in der Route, wie ein Probelauf ihn nennt, mit Modell und Status und, wenn er scheiterte, seiner Dauer in Millisekunden: `"route";model="anthropic/claude-sonnet-5-5";status=529;dur=1204, "route.fallback";model="openai/gpt-5";status=200`. Ein Schritt, den der Schlüssel nicht nutzen darf, trägt `skipped` und kein Modell; ein Schritt, der übersprungen wurde, weil er gerade scheiterte, trägt `skipped` und sein Modell ([Antwort-Header](../api/replies.md#antwort-header)). Ein Schritt, der die Anfrage mehrmals sendete, weil er sein Modell erneut versuchte oder mehr als einen der Schlüssel des Projekts für seinen Anbieter versuchte ([Schlüssel eines Projekts wählen](../console/provider-keys.md#schlüssel-eines-projekts-wählen)), trägt `tries` mit der Zahl seiner Sendungen, etwa `status=200;tries=2`.
+- Ein Klassifizierungsschritt, den die Anfrage erreicht, fügt `kaeso-route` einen eigenen Eintrag hinzu, vor den Schritten, zu denen er führte: `"route";classify;model="openai/gpt-6-luna";label="complex";p=91;dur=212`. Er nennt das Entscheidungsmodell, das Label, die Wahrscheinlichkeit, die das Modell ihm gab, in Prozent, und die Millisekunden, die die Anfrage wartete. Ein übernommenes Label trägt `cached`. Eine Anfrage, die ohne Label `else` nahm, nennt den Grund, etwa `label="else";else="timeout"`.
 - Ein Bestes-Schritt, den die Anfrage erreicht, fügt `kaeso-route` einen eigenen Eintrag hinzu, vor den Schritten, zu denen er führte, etwa `"route";by=latency;branch=1;b0=812;b1=304`. Er nennt, wonach der Schritt verglich, den Zweig, den er zuerst versuchte, ab 0 gezählt, und den Wert jedes Zweigs. Latenz steht in Millisekunden, Durchsatz in Token pro Sekunde, Kosten in milliardstel US-Dollar; `explored` kennzeichnet einen Zweig, der zum Messen versucht wurde. Ein Zweig, den der Schlüssel nicht nutzen darf, hat keinen Wert, und ebenso kein Zweig eines `cost`-Schritts für einen Schlüssel, dessen Inhaber die Kosten des Projekts nicht sehen darf.
-- Das [Anfrageprotokoll](../console/request-logs.md) hält den Alias als angefragtes Modell fest, oder den Namen, den die App gesendet hat, wenn sie den Alias ausgeschrieben hat (`Opus 5.5` für `opus-5.5`), und listet die Schritte, die es zuerst versuchte oder übersprang, jeden mit Status, Fehler und Dauer. Es zeigt auch, was jeder Bestes-Schritt wählte, mit dem Wert jedes Zweigs. Ein Versuch, den ein Schritt wiederholte, steht ebenfalls dort, als erneut versucht markiert, und zählt in seinem Filter nicht als Ausweichen.
+- Das [Anfrageprotokoll](../console/request-logs.md) hält den Alias als angefragtes Modell fest, oder den Namen, den die App gesendet hat, wenn sie den Alias ausgeschrieben hat (`Opus 5.5` für `opus-5.5`), und listet die Schritte, die es zuerst versuchte oder übersprang, jeden mit Status, Fehler und Dauer. Es zeigt auch, was jeder Bestes-Schritt wählte, mit dem Wert jedes Zweigs, und das Label jedes Klassifizierungsschritts mit der Entscheidungsanfrage, die er sendete. Filtern Sie das Protokoll mit `route_label` nach einem Label. Ein Versuch, den ein Schritt wiederholte, steht ebenfalls dort, als erneut versucht markiert, und zählt in seinem Filter nicht als Ausweichen.
 - `/v1/models` listet den Alias mit den Angaben seines Hauptmodells: die `then`-Seite von Bedingungen, der schwerste Zweig von Aufteilungen und der erste Zweig von Bestes-Schritten. Darf der Schlüssel dieses Modell nicht nutzen, zeigt der Alias das erste andere Modell, das er nutzen darf.
 - `kaeso_alias_fallbacks_total{provider, reason}` zählt die Schritte, die auswichen oder übersprungen wurden ([Zustand und Metriken](../self-hosting/monitoring.md)).
 - `kaeso_upstream_retries_total{provider, outcome}` zählt die Anfragen, die ein Schritt erneut sendete, danach, ob ein Versuch beantwortet wurde (`answered`) oder jeder fehlschlug (`gave_up`).
+- `kaeso_route_classifications_total{outcome}` zählt die Labels, die Klassifizierungsschritte vergaben, nach `label`, `cached` oder dem Grund, aus dem eine Anfrage `else` nahm; `kaeso_route_classify_duration_seconds` ist, wie lange sie auf eines warteten.
 
 ## Eine Route testen
 
-Ein Probelauf schickt eine Anfrage durch eine Route, ohne ein Modell aufzurufen oder etwas zu protokollieren: Er zeigt jede Bedingung mit den Regeln, die zutrafen, die Zahl, die jede Aufteilung zieht, und den Zweig, den sie nimmt, und jedes Modell, das die Anfrage der Reihe nach versuchen würde. Für jeden Bestes-Schritt zeigt er die Werte und die Reihenfolge, in der er seine Zweige versucht; seine `rankings` enthalten die Werte jedes Bestes-Schritts, auch derer, die die Anfrage nicht erreicht. Die Route muss nicht gespeichert sein. In der Konsole nutzen Sie den Tab **Testen** des Alias ([Modelle und Aliasse](../console/aliases.md#eine-route-testen)); per Skript senden Sie die Route und die Merkmale der Anfrage an die Plattform-API:
+Ein Probelauf schickt eine Anfrage durch eine Route, ohne ein Modell aufzurufen oder etwas zu protokollieren: Er zeigt jede Bedingung mit den Regeln, die zutrafen, die Zahl, die jede Aufteilung zieht, und den Zweig, den sie nimmt, und jedes Modell, das die Anfrage der Reihe nach versuchen würde. Für jeden Bestes-Schritt zeigt er die Werte und die Reihenfolge, in der er seine Zweige versucht; seine `rankings` enthalten die Werte jedes Bestes-Schritts, auch derer, die die Anfrage nicht erreicht. Ein Probelauf fragt kein Entscheidungsmodell: Geben Sie jedem Klassifizierungsschritt in `labels` nach seinem Pfad das Label, dem er folgen soll, etwa `"labels": { "route": "complex" }`; ein ausgelassener Schritt nimmt `else`. Die Route muss nicht gespeichert sein. In der Konsole nutzen Sie den Tab **Testen** des Alias ([Modelle und Aliasse](../console/aliases.md#eine-route-testen)); per Skript senden Sie die Route und die Merkmale der Anfrage an die Plattform-API:
 
 ```bash
 curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/aliases/trace" \
@@ -189,7 +267,7 @@ curl -X POST "https://kaeso.example.com/platform/v1/orgs/$ORG/projects/$PROJECT/
 
 Mit `alias` ziehen Aufteilungen nach Aufrufer und nach Header so wie für die Anfragen dieses Alias. Aufteilungen, die je Anfrage ziehen, nehmen `seed` anstelle der ID der Anfrage, sodass derselbe `seed` dieselben Zweige zieht. Agenten bekommen denselben Probelauf als lesendes Tool ([MCP](../api/mcp.md)).
 
-Um eine echte Anfrage durch eine Route zu senden, gespeichert oder nicht, geben Sie der Anfrage des [Playgrounds](../console/playground.md) die Route als `route`, den Alias, den sie bearbeitet, als `alias` und die Header als `headers` mit. Die Anfrage läuft als Sie, wird abgerechnet und mit der Quelle `playground` protokolliert, und ihr Header `kaeso-route` zeigt jeden Schritt, den sie versuchte.
+Um eine echte Anfrage durch eine Route zu senden, gespeichert oder nicht, geben Sie der Anfrage des [Playgrounds](../console/playground.md) die Route als `route`, den Alias, den sie bearbeitet, als `alias` und die Header als `headers` mit. Die Anfrage läuft als Sie, wird abgerechnet und mit der Quelle `playground` protokolliert, und ihr Header `kaeso-route` zeigt jeden Schritt, den sie versuchte, und das Label, das jeder Klassifizierungsschritt vergab.
 
 ## Eine Route setzen
 

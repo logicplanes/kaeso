@@ -88,6 +88,7 @@ export { Stop } from "./octicons/stop.js";
 export { Sun } from "./octicons/sun.js";
 export { Switcher } from "./octicons/switcher.js";
 export { Sync } from "./octicons/sync.js";
+export { Tag } from "./octicons/tag.js";
 export { Terminal } from "./octicons/terminal.js";
 export { ThreeBars } from "./octicons/three-bars.js";
 export { Tools } from "./octicons/tools.js";

@@ -1,4 +1,4 @@
-import type { RouteBestStep, RouteFailure, RouteRule, RouteStep, TraceStep } from "~/api/generated/types";
+import type { RouteBestStep, RouteClassifyReads, RouteFailure, RouteRule, RouteStep, TraceStep } from "~/api/generated/types";
 import { stableJson } from "~/format/stable-json";
 
 export const MAX_STEPS = 32;
@@ -13,6 +13,18 @@ export const MAX_HEADER_VALUE = 200;
 export const FAILURES: readonly RouteFailure[] = ["unavailable", "limited", "unsupported", "rejected"];
 export const DEFAULT_FALL_BACK_ON: readonly RouteFailure[] = ["unavailable", "limited", "unsupported"];
 export const SECRET_HEADERS: readonly string[] = ["authorization", "proxy-authorization", "cookie", "x-api-key", "x-goog-api-key", "api-key"];
+export const MAX_LABELS = 8;
+export const MAX_LABEL = 32;
+export const MAX_DESCRIPTION = 300;
+export const MAX_QUESTION = 500;
+export const MAX_CLASSIFY_STEPS = 4;
+export const MAX_CLASSIFY_ON_PATH = 2;
+export const CLASSIFY_TIMEOUT = { min: 100, max: 10_000, default: 1500 } as const;
+export const CLASSIFY_TOKENS = { min: 100, max: 32_000, default: 2000 } as const;
+// The gateway's own question, asked when a step names none; it stays untranslated because the decision model reads it as written.
+export const DEFAULT_QUESTION = "Which of these describes the request best?";
+export const ELSE_LABEL = "else";
+export const READS: readonly RouteClassifyReads[] = ["last_message", "first_message", "all_messages"];
 
 export type DraftModel = {
   id: string;
@@ -31,7 +43,21 @@ export type BestBy = RouteBestStep["by"];
 export const BEST_BY: readonly BestBy[] = ["cost", "latency", "throughput", "least_busy"];
 export type DraftBestBranch = { id: string; step: DraftStep };
 export type DraftBest = { id: string; type: "best"; by: BestBy; branches: DraftBestBranch[]; fallback: DraftStep | null; fall_back_on: RouteFailure[] };
-export type DraftStep = DraftModel | DraftCondition | DraftSplit | DraftBest;
+export type DraftLabel = { id: string; label: string; description: string; min_probability: number | null; step: DraftStep };
+export type DraftClassify = {
+  id: string;
+  type: "classify";
+  model: string | null;
+  /** Empty asks {@link DEFAULT_QUESTION}. */
+  question: string;
+  branches: DraftLabel[];
+  else: DraftStep;
+  reads: RouteClassifyReads;
+  system: boolean;
+  max_input_tokens: number;
+  timeout_ms: number;
+};
+export type DraftStep = DraftModel | DraftCondition | DraftSplit | DraftBest | DraftClassify;
 export type DraftRule = RouteRule & { id: string };
 export type StepKind = DraftStep["type"];
 
@@ -90,6 +116,25 @@ export function fromRoute(step: RouteStep): DraftStep {
         fallback: step.fallback ? fromRoute(step.fallback) : null,
         fall_back_on: [...(step.fall_back_on ?? DEFAULT_FALL_BACK_ON)],
       };
+    case "classify":
+      return {
+        id: freshId(),
+        type: "classify",
+        model: step.model,
+        question: step.question === DEFAULT_QUESTION ? "" : (step.question ?? ""),
+        branches: step.branches.map((b) => ({
+          id: freshId("b"),
+          label: b.label,
+          description: b.description,
+          min_probability: b.min_probability ?? null,
+          step: fromRoute(b.step),
+        })),
+        else: fromRoute(step.else),
+        reads: step.reads ?? "last_message",
+        system: step.system ?? false,
+        max_input_tokens: step.max_input_tokens ?? CLASSIFY_TOKENS.default,
+        timeout_ms: step.timeout_ms ?? CLASSIFY_TIMEOUT.default,
+      };
   }
 }
 
@@ -136,6 +181,23 @@ export function toRoute(step: DraftStep): RouteStep {
         fallback: step.fallback ? toRoute(step.fallback) : null,
         fall_back_on: FAILURES.filter((f) => step.fall_back_on.includes(f)),
       };
+    case "classify":
+      return {
+        type: "classify",
+        model: step.model ?? "",
+        question: step.question.trim() || DEFAULT_QUESTION,
+        branches: step.branches.map((b) => ({
+          label: b.label.trim(),
+          description: b.description.trim(),
+          ...(b.min_probability !== null ? { min_probability: b.min_probability } : {}),
+          step: toRoute(b.step),
+        })),
+        else: toRoute(step.else),
+        reads: step.reads,
+        system: step.system,
+        max_input_tokens: step.max_input_tokens,
+        timeout_ms: step.timeout_ms,
+      };
   }
 }
 
@@ -150,8 +212,10 @@ export function* walk(step: DraftStep, path = "route", depth = 1): Generator<{ s
     yield* walk(step.then, `${path}.then`, depth + 1);
     yield* walk(step.else, `${path}.else`, depth + 1);
   }
-  if (step.type === "split" || step.type === "best") for (const [i, b] of step.branches.entries()) yield* walk(b.step, `${path}.branches.${i}.step`, depth + 1);
+  if (step.type === "split" || step.type === "best" || step.type === "classify")
+    for (const [i, b] of step.branches.entries()) yield* walk(b.step, `${path}.branches.${i}.step`, depth + 1);
   if (step.type === "best" && step.fallback) yield* walk(step.fallback, `${path}.fallback`, depth + 1);
+  if (step.type === "classify") yield* walk(step.else, `${path}.else`, depth + 1);
 }
 
 export function find(root: DraftStep, id: string): DraftStep | undefined {
@@ -171,6 +235,10 @@ export function modelsOf(root: DraftStep): string[] {
   return out;
 }
 
+export function classifiers(root: DraftStep): { step: DraftClassify; path: string }[] {
+  return [...walk(root)].flatMap(({ step, path }) => (step.type === "classify" ? [{ step, path }] : []));
+}
+
 export function map(root: DraftStep, id: string, change: (step: DraftStep) => DraftStep): DraftStep {
   if (root.id === id) return change(root);
   switch (root.type) {
@@ -186,11 +254,32 @@ export function map(root: DraftStep, id: string, change: (step: DraftStep) => Dr
         branches: root.branches.map((b) => ({ ...b, step: map(b.step, id, change) })),
         fallback: root.fallback ? map(root.fallback, id, change) : null,
       };
+    case "classify":
+      return { ...root, branches: root.branches.map((b) => ({ ...b, step: map(b.step, id, change) })), else: map(root.else, id, change) };
   }
+}
+
+export const blankLabel = (label = "", description = ""): DraftLabel => ({ id: freshId("b"), label, description, min_probability: null, step: emptyModel() });
+
+export function freshClassify(keep?: DraftStep): DraftClassify {
+  return {
+    id: freshId(),
+    type: "classify",
+    model: null,
+    question: "",
+    branches: [blankLabel(), blankLabel()],
+    else: keep ?? emptyModel(),
+    reads: "last_message",
+    system: false,
+    max_input_tokens: CLASSIFY_TOKENS.default,
+    timeout_ms: CLASSIFY_TIMEOUT.default,
+  };
 }
 
 export function fresh(kind: StepKind, keep?: DraftStep): DraftStep {
   if (kind === "model") return keep ? { ...emptyModel(), fallback: keep } : emptyModel();
+  // The route the requests took so far stays theirs whenever no label fits.
+  if (kind === "classify") return freshClassify(keep);
   if (kind === "condition") return { id: freshId(), type: "condition", match: "all", rules: [defaultRule()], then: keep ?? emptyModel(), else: emptyModel() };
   if (kind === "best")
     return {
@@ -246,8 +335,9 @@ function childAt(root: DraftStep, edge: Edge): DraftStep | null | undefined {
   const parent = find(root, edge.of);
   if (!parent) return undefined;
   if (edge.kind === "fallback") return parent.type === "model" || parent.type === "best" ? parent.fallback : undefined;
-  if (edge.kind === "then" || edge.kind === "else") return parent.type === "condition" ? parent[edge.kind] : undefined;
-  return parent.type === "split" || parent.type === "best" ? parent.branches[edge.index]?.step : undefined;
+  if (edge.kind === "then" || edge.kind === "else")
+    return parent.type === "condition" ? parent[edge.kind] : parent.type === "classify" && edge.kind === "else" ? parent.else : undefined;
+  return parent.type === "split" || parent.type === "best" || parent.type === "classify" ? parent.branches[edge.index]?.step : undefined;
 }
 
 function setChild(root: DraftStep, edge: Edge, next: DraftStep | null): DraftStep {
@@ -255,9 +345,12 @@ function setChild(root: DraftStep, edge: Edge, next: DraftStep | null): DraftSte
   return map(root, edge.of, (parent) => {
     if (edge.kind === "fallback" && (parent.type === "model" || parent.type === "best")) return { ...parent, fallback: next };
     if ((edge.kind === "then" || edge.kind === "else") && parent.type === "condition" && next) return { ...parent, [edge.kind]: next };
+    if (edge.kind === "else" && parent.type === "classify" && next) return { ...parent, else: next };
     if (edge.kind === "branch" && parent.type === "split" && next)
       return { ...parent, branches: parent.branches.map((b, i) => (i === edge.index ? { ...b, step: next } : b)) };
     if (edge.kind === "branch" && parent.type === "best" && next)
+      return { ...parent, branches: parent.branches.map((b, i) => (i === edge.index ? { ...b, step: next } : b)) };
+    if (edge.kind === "branch" && parent.type === "classify" && next)
       return { ...parent, branches: parent.branches.map((b, i) => (i === edge.index ? { ...b, step: next } : b)) };
     return parent;
   });
@@ -276,16 +369,17 @@ export function parentEdge(root: DraftStep, id: string): Edge | undefined {
       if (step.then.id === id) return { kind: "then", of: step.id };
       if (step.else.id === id) return { kind: "else", of: step.id };
     }
-    if (step.type === "split" || step.type === "best") {
+    if (step.type === "split" || step.type === "best" || step.type === "classify") {
       const index = step.branches.findIndex((b) => b.step.id === id);
       if (index >= 0) return { kind: "branch", of: step.id, index };
     }
+    if (step.type === "classify" && step.else.id === id) return { kind: "else", of: step.id };
   }
   return root.id === id ? { kind: "root" } : undefined;
 }
 
 export type Removal =
-  { kind: "step" } | { kind: "keep"; edge: "then" | "else" } | { kind: "keepBranch"; branch: DraftBranch | DraftBestBranch } | { kind: "branch" };
+  { kind: "step" } | { kind: "keep"; edge: "then" | "else" } | { kind: "keepBranch"; branch: DraftBranch | DraftBestBranch | DraftLabel } | { kind: "branch" };
 
 export function removals(root: DraftStep, id: string): Removal[] {
   const step = find(root, id);
@@ -294,10 +388,12 @@ export function removals(root: DraftStep, id: string): Removal[] {
   const out: Removal[] = [];
   if (step.type === "model" && (step.fallback || edge.kind === "fallback")) out.push({ kind: "step" });
   if (step.type === "condition") out.push({ kind: "keep", edge: "then" }, { kind: "keep", edge: "else" });
-  if (step.type === "split" || step.type === "best") for (const branch of step.branches) out.push({ kind: "keepBranch", branch });
+  if (step.type === "classify") out.push({ kind: "keep", edge: "else" });
+  if (step.type === "split" || step.type === "best" || step.type === "classify") for (const branch of step.branches) out.push({ kind: "keepBranch", branch });
   if (edge.kind === "branch") {
     const parent = find(root, edge.of);
-    if ((parent?.type === "split" || parent?.type === "best") && parent.branches.length > MIN_BRANCHES) out.push({ kind: "branch" });
+    if ((parent?.type === "split" || parent?.type === "best" || parent?.type === "classify") && parent.branches.length > MIN_BRANCHES)
+      out.push({ kind: "branch" });
   }
   return out;
 }
@@ -309,13 +405,15 @@ export function remove(root: DraftStep, id: string, how: Removal): DraftStep {
   if (how.kind === "branch" && edge.kind === "branch")
     return map(root, edge.of, (parent) => {
       if (parent.type === "best") return { ...parent, branches: parent.branches.filter((_, i) => i !== edge.index) };
+      if (parent.type === "classify") return { ...parent, branches: parent.branches.filter((_, i) => i !== edge.index) };
       const split = parent as DraftSplit;
       const gone = split.branches.filter((_, i) => i === edge.index).reduce((n, b) => n + b.weight, 0);
       const rest = split.branches.filter((_, i) => i !== edge.index).map((b, i) => (i === 0 ? { ...b, weight: b.weight + gone } : b));
       return { ...split, branches: rest };
     });
   if (how.kind === "keepBranch") return setChild(root, edge, how.branch.step);
-  if (how.kind === "keep") return step.type === "condition" ? setChild(root, edge, step[how.edge]) : root;
+  if (how.kind === "keep")
+    return step.type === "condition" ? setChild(root, edge, step[how.edge]) : step.type === "classify" ? setChild(root, edge, step.else) : root;
   return step.type === "model" ? setChild(root, edge, step.fallback) : root;
 }
 
@@ -347,7 +445,19 @@ export type Problem =
   | { kind: "timeout" }
   | { kind: "fallBackOn" }
   | { kind: "tooMany" }
-  | { kind: "tooDeep" };
+  | { kind: "tooDeep" }
+  | { kind: "noDecisions" }
+  | { kind: "question" }
+  | { kind: "labels" }
+  | { kind: "labelName" }
+  | { kind: "labelTaken" }
+  | { kind: "labelDescription" }
+  | { kind: "minProbability" }
+  | { kind: "classifyTimeout" }
+  | { kind: "classifyTokens" }
+  | { kind: "classifyAfterModel" }
+  | { kind: "classifyMany" }
+  | { kind: "classifyNested" };
 
 const HEADER_NAME = /^[a-z0-9!#$%&'*+\-.^_`|~]{1,100}$/;
 
@@ -381,8 +491,92 @@ export function ruleProblem(rule: RouteRule): Problem | undefined {
   }
 }
 
-export function stepProblems(step: DraftStep, known: (model: string) => boolean): Problem[] {
+const LABEL = /^[a-z0-9][a-z0-9_-]*$/;
+
+export function labelProblem(label: string, others: readonly string[]): Problem | undefined {
+  const trimmed = label.trim();
+  if (trimmed === ELSE_LABEL || others.includes(trimmed)) return { kind: "labelTaken" };
+  if (!LABEL.test(trimmed) || trimmed.length > MAX_LABEL) return { kind: "labelName" };
+  return undefined;
+}
+
+const inRange = (n: number, { min, max }: { min: number; max: number }) => Number.isInteger(n) && n >= min && n <= max;
+
+function classifyProblems(step: DraftClassify, known: (model: string) => boolean, labels: (model: string) => boolean): Problem[] {
   const out: Problem[] = [];
+  if (!step.model) out.push({ kind: "noModel" });
+  else if (!known(step.model)) out.push({ kind: "removedModel" });
+  else if (!labels(step.model)) out.push({ kind: "noDecisions" });
+  if ([...step.question.trim()].length > MAX_QUESTION) out.push({ kind: "question" });
+  if (step.branches.length < MIN_BRANCHES || step.branches.length > MAX_LABELS) out.push({ kind: "labels" });
+  const names = step.branches.map((b) => b.label.trim());
+  const named = names.map((n, i) => labelProblem(n, names.slice(0, i))).find((p) => p);
+  if (named) out.push(named);
+  if (step.branches.some((b) => !b.description.trim() || [...b.description.trim()].length > MAX_DESCRIPTION)) out.push({ kind: "labelDescription" });
+  if (step.branches.some((b) => b.min_probability !== null && !inRange(b.min_probability, { min: 1, max: 99 }))) out.push({ kind: "minProbability" });
+  if (!inRange(step.timeout_ms, CLASSIFY_TIMEOUT)) out.push({ kind: "classifyTimeout" });
+  if (!inRange(step.max_input_tokens, CLASSIFY_TOKENS)) out.push({ kind: "classifyTokens" });
+  return out;
+}
+
+function placementProblems(root: DraftStep): Map<string, Problem[]> {
+  const out = new Map<string, Problem[]>();
+  let count = 0;
+  const visit = (step: DraftStep, afterModel: boolean, classified: number) => {
+    if (step.type === "classify") {
+      count++;
+      const found = afterModel
+        ? { kind: "classifyAfterModel" as const }
+        : count > MAX_CLASSIFY_STEPS
+          ? { kind: "classifyMany" as const }
+          : classified >= MAX_CLASSIFY_ON_PATH
+            ? { kind: "classifyNested" as const }
+            : undefined;
+      if (found) out.set(step.id, [found]);
+      for (const b of step.branches) visit(b.step, afterModel, classified + 1);
+      visit(step.else, afterModel, classified + 1);
+      return;
+    }
+    if (step.type === "model" && step.fallback) visit(step.fallback, true, classified);
+    if (step.type === "condition") {
+      visit(step.then, afterModel, classified);
+      visit(step.else, afterModel, classified);
+    }
+    if (step.type === "split") for (const b of step.branches) visit(b.step, afterModel, classified);
+    if (step.type === "best") {
+      for (const b of step.branches) visit(b.step, true, classified);
+      if (step.fallback) visit(step.fallback, true, classified);
+    }
+  };
+  visit(root, false, 0);
+  return out;
+}
+
+export function classifyFits(root: DraftStep, edge: Edge): boolean {
+  if (edge.kind === "root") return true;
+  if (edge.kind === "fallback" || find(root, edge.of)?.type === "best") return false;
+  let fits = false;
+  const visit = (step: DraftStep, afterModel: boolean) => {
+    if (step.id === edge.of) fits = !afterModel;
+    if (step.type === "model" && step.fallback) visit(step.fallback, true);
+    if (step.type === "condition") {
+      visit(step.then, afterModel);
+      visit(step.else, afterModel);
+    }
+    if (step.type === "split" || step.type === "classify") for (const b of step.branches) visit(b.step, afterModel);
+    if (step.type === "classify") visit(step.else, afterModel);
+    if (step.type === "best") {
+      for (const b of step.branches) visit(b.step, true);
+      if (step.fallback) visit(step.fallback, true);
+    }
+  };
+  visit(root, false);
+  return fits;
+}
+
+export function stepProblems(step: DraftStep, known: (model: string) => boolean, labels: (model: string) => boolean): Problem[] {
+  const out: Problem[] = [];
+  if (step.type === "classify") return classifyProblems(step, known, labels);
   if (step.type === "model") {
     if (!step.model) out.push({ kind: "noModel" });
     else if (!known(step.model)) out.push({ kind: "removedModel" });
@@ -401,12 +595,13 @@ export function stepProblems(step: DraftStep, known: (model: string) => boolean)
   return out;
 }
 
-export function problems(root: DraftStep, known: (model: string) => boolean): Map<string, Problem[]> {
+export function problems(root: DraftStep, known: (model: string) => boolean, labels: (model: string) => boolean = () => true): Map<string, Problem[]> {
   const out = new Map<string, Problem[]>();
+  const placed = placementProblems(root);
   let count = 0;
   for (const { step, depth } of walk(root)) {
     count++;
-    const found = stepProblems(step, known);
+    const found = [...(placed.get(step.id) ?? []), ...stepProblems(step, known, labels)];
     if (count > MAX_STEPS) found.push({ kind: "tooMany" });
     if (depth > MAX_DEPTH) found.push({ kind: "tooDeep" });
     if (found.length) out.set(step.id, found);
@@ -445,11 +640,19 @@ export function swapBranches(root: DraftStep, id: string): DraftStep {
   return map(root, id, (s) => (s.type === "condition" ? { ...s, then: s.else, else: s.then } : s));
 }
 
-export type Template = "single" | "chain" | "header" | "long" | "ab" | "cheapest" | "fastest";
-export const TEMPLATES: readonly Template[] = ["single", "chain", "header", "long", "ab", "cheapest", "fastest"];
+export type Template = "single" | "chain" | "header" | "long" | "ab" | "cheapest" | "fastest" | "difficulty" | "task";
+export const TEMPLATES: readonly Template[] = ["single", "chain", "header", "long", "ab", "cheapest", "fastest", "difficulty", "task"];
 
-export function template(kind: Template, models: readonly string[]): DraftStep {
+export type TemplateLabels = Record<"simple" | "complex" | "code" | "writing", string>;
+
+export function template(kind: Template, models: readonly string[], deciders: readonly string[] = [], labels?: TemplateLabels): DraftStep {
   const pick = (i: number) => emptyModel(models[i] ?? null);
+  const label = (name: keyof TemplateLabels, step: DraftStep): DraftLabel => ({ ...blankLabel(name, labels?.[name] ?? ""), step });
+  const classify = (branches: DraftLabel[], otherwise: DraftStep): DraftClassify => ({
+    ...freshClassify(otherwise),
+    model: deciders[0] ?? null,
+    branches,
+  });
   const branch = (step: DraftStep): DraftBranch => ({ id: freshId("b"), weight: 50, step });
   const condition = (rule: RouteRule, then: DraftStep, otherwise: DraftStep): DraftCondition => ({
     id: freshId(),
@@ -483,6 +686,10 @@ export function template(kind: Template, models: readonly string[]): DraftStep {
         fallback: null,
         fall_back_on: [...DEFAULT_FALL_BACK_ON],
       };
+    case "difficulty":
+      return classify([label("simple", pick(0)), label("complex", pick(1))], pick(1));
+    case "task":
+      return classify([label("code", pick(0)), label("writing", pick(1))], pick(2));
   }
 }
 

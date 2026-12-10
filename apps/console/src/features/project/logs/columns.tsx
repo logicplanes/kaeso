@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Badge, Icon, CopyButton, Tag, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatDuration, formatNumber, formatPercent, formatTimeZone } from "@logicplanes/kaeso-ui/format";
 import type { ExternalSourceView, LogView, Party } from "~/api/generated/types";
-import { dialectLabel, errorKindLabel } from "~/format/labels";
+import { dialectLabel, errorKindLabel, sourceLabel } from "~/format/labels";
 import { shownCost } from "~/format/currency";
 import { locale, t, type Locale } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -277,16 +277,7 @@ export function logColumns({
     source: col.custom(
       { id: "source", header: columnLabel("source"), size: 184, priority: 5 },
       (r: LiveRow) => r.source_id ?? r.source,
-      (_v, r) =>
-        r.source_id ? (
-          <ReportedBy source={sourceOf(r.source_id)} />
-        ) : r.source === "playground" ? (
-          t("logs.source.playground", "Playground")
-        ) : r.source === "eval" ? (
-          t("logs.source.eval", "Eval")
-        ) : (
-          "API"
-        ),
+      (_v, r) => (r.source_id ? <ReportedBy source={sourceOf(r.source_id)} /> : sourceLabel(r.source)),
     ),
     principal: col.custom(
       { id: "principal", header: columnLabel("principal"), size: 152, priority: 4 },
@@ -375,9 +366,9 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
           {t("logs.source.observed", "Observed")}
         </Tag>
       )}
-      {(row.source === "playground" || row.source === "eval") && (
+      {(row.source === "playground" || row.source === "eval" || row.source === "route") && (
         <Tag size="sm" variant="outline" className={row.error_kind ? "hidden shrink-0 @cell-md:inline-flex" : "hidden shrink-0 @cell-sm:inline-flex"}>
-          {row.source === "eval" ? t("logs.source.eval", "Eval") : t("logs.source.playground", "Playground")}
+          {sourceLabel(row.source)}
         </Tag>
       )}
       {aliased && (

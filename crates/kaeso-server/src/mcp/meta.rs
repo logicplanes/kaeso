@@ -410,7 +410,7 @@ mod tests {
             assert!(names.contains(name), "{name}");
         }
         let bytes = serde_json::to_string(&listed).unwrap().len();
-        assert!(bytes < 90_000, "the default list is {bytes} bytes");
+        assert!(bytes < 92_000, "the default list is {bytes} bytes");
         for meta in listings() {
             let schema = &meta["inputSchema"];
             assert_eq!(

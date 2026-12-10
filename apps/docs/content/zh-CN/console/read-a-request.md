@@ -33,7 +33,7 @@ order: 7
 
 ### 别名和媒体
 
-发往别名的请求会显示**别名**。如果其路由发生了回退，**先尝试的模型**会列出在应答模型之前失败的步骤，以及每个步骤的状态和耗时，还有因刚刚失败而被跳过的步骤（[别名路由](../concepts/alias-routes.md)）。CSV 导出中对应 `alias` 和 `fallbacks` 两列。图片请求会显示**图片**：应用发送和服务商生成的数量，以及尺寸和质量；CSV 导出中对应 `media_unit`、`media_input`、`media_output` 和 `media_detail`。语音请求会显示**语音**，即要朗读的字符数；转写请求会显示**音频**，即所转写音频的时长；两者都带格式。CSV 的 `media_unit` 为 `character` 或 `millisecond`。视频会记录两次：启动记为 `videos` 或 `videos/remix`，结束记为 `videos/completed`，带有费用以及启动请求的标签、客户端、别名和模型系列，因此按这些筛选也能找到它。两者都会显示**视频**，即片段数及其时长，并带有分辨率；CSV 的 `media_unit` 为 `video`，`media_output` 为生成的毫秒数。ElevenLabs 的图片生成也以同样方式记录两次：开始记为 `flows/image`，结束记为带有费用的 `flows/image/completed`。短暂失败后重试过的尝试会标为**已重试**，直接指定模型的请求也是如此。
+发往别名的请求会显示**别名**。如果其路由发生了回退，**先尝试的模型**会列出在应答模型之前失败的步骤，以及每个步骤的状态和耗时，还有因刚刚失败而被跳过的步骤（[别名路由](../concepts/alias-routes.md)）。CSV 导出中对应 `alias` 和 `fallbacks` 两列。请求经过的每个[分类步骤](../concepts/alias-routes.md#分类)都会显示一项**路由类别**：类别、决策模型、它的把握和请求等待的时间，或者请求为什么走了**否则**。**打开决策请求**会打开该步骤发出的请求，它的来源是**路由**，并链接回它所归类的请求。CSV 导出中对应 `route_labels`（例如 `route=complex`）和 `routed_for` 两列。图片请求会显示**图片**：应用发送和服务商生成的数量，以及尺寸和质量；CSV 导出中对应 `media_unit`、`media_input`、`media_output` 和 `media_detail`。语音请求会显示**语音**，即要朗读的字符数；转写请求会显示**音频**，即所转写音频的时长；两者都带格式。CSV 的 `media_unit` 为 `character` 或 `millisecond`。视频会记录两次：启动记为 `videos` 或 `videos/remix`，结束记为 `videos/completed`，带有费用以及启动请求的标签、客户端、别名和模型系列，因此按这些筛选也能找到它。两者都会显示**视频**，即片段数及其时长，并带有分辨率；CSV 的 `media_unit` 为 `video`，`media_output` 为生成的毫秒数。ElevenLabs 的图片生成也以同样方式记录两次：开始记为 `flows/image`，结束记为带有费用的 `flows/image/completed`。短暂失败后重试过的尝试会标为**已重试**，直接指定模型的请求也是如此。
 
 ### 内容
 

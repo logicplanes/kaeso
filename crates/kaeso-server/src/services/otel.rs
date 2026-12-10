@@ -768,6 +768,20 @@ fn request_trace(o: &Outcome, trace_id: [u8; 16]) -> Trace {
     if let Some(alias) = &o.alias {
         a.push(string("kaeso.alias", alias.clone()));
     }
+    if !o.classified.is_empty() {
+        let labels: Vec<Value> = o
+            .classified
+            .iter()
+            .map(|c| json!({ "stringValue": c.label }))
+            .collect();
+        a.push(attribute(
+            "kaeso.route.labels",
+            json!({ "arrayValue": { "values": labels } }),
+        ));
+    }
+    if let Some(r) = o.routed_for {
+        a.push(string("kaeso.routed_for", r.to_string()));
+    }
     if let Some(v) = o.response_cache {
         a.push(string("kaeso.response_cache", v.as_str()));
     }
@@ -1286,6 +1300,8 @@ mod tests {
                 retried: false,
             }],
             chose: Vec::new(),
+            classified: Vec::new(),
+            routed_for: None,
             gemini: None,
             image: None,
             transcription: None,

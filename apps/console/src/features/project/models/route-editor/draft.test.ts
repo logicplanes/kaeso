@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { RouteStep } from "~/api/generated/types";
 import {
+  DEFAULT_QUESTION,
   add,
+  classifiers,
+  classifyFits,
   defaultRemoval,
   edgeId,
   evenWeights,
   find,
+  fresh,
   fromRoute,
   map,
   modelsOf,
@@ -25,6 +29,7 @@ import {
   toRoute,
   traced,
   walk,
+  type DraftClassify,
   type DraftModel,
   type DraftStep,
 } from "./draft";
@@ -395,5 +400,262 @@ describe("route drafts", () => {
       [at("route.then.fallback"), 2],
     ]);
     expect(trace.steps.map((s) => s.at.type)).toEqual(["condition", "model", "model"]);
+  });
+});
+
+const classifyRoute = (labels: [string, RouteStep][], otherwise: RouteStep, decider = "d1"): Extract<RouteStep, { type: "classify" }> => ({
+  type: "classify",
+  model: decider,
+  branches: labels.map(([label, step]) => ({ label, description: `Requests that are ${label}.`, step })),
+  else: otherwise,
+});
+const byDifficulty = classifyRoute(
+  [
+    ["simple", model("m1")],
+    ["complex", model("m2")],
+  ],
+  model("m2", model("m3")),
+);
+const decides = (m: string) => m.startsWith("d");
+const knownOrDecider = (m: string) => known(m) || decides(m);
+const kinds = (root: DraftStep, labels = decides) => [...problems(root, knownOrDecider, labels).values()].flat().map((p) => p.kind);
+const asClassify = (step: DraftStep): DraftClassify => {
+  if (step.type !== "classify") throw new Error("not a classify step");
+  return step;
+};
+
+describe("classify steps", () => {
+  it("read a classify step and write it back, asking the gateway's question when the draft names none", () => {
+    const draft = asClassify(fromRoute({ ...byDifficulty, question: DEFAULT_QUESTION }));
+    expect(draft.question).toBe("");
+    expect(toRoute(draft)).toEqual({
+      ...byDifficulty,
+      question: DEFAULT_QUESTION,
+      reads: "last_message",
+      system: false,
+      max_input_tokens: 2000,
+      timeout_ms: 1500,
+    });
+    const strict = fromRoute({
+      ...byDifficulty,
+      question: "How hard is this coding task?",
+      reads: "all_messages",
+      system: true,
+      max_input_tokens: 8000,
+      timeout_ms: 800,
+      branches: [{ label: "simple", description: "Easy.", min_probability: 80, step: model("m1") }, ...byDifficulty.branches.slice(1)],
+    });
+    expect(toRoute(strict)).toMatchObject({
+      question: "How hard is this coding task?",
+      reads: "all_messages",
+      system: true,
+      max_input_tokens: 8000,
+      timeout_ms: 800,
+      branches: [{ label: "simple", min_probability: 80 }, { label: "complex" }],
+    });
+    expect(toRoute(fromRoute(byDifficulty))).not.toHaveProperty("branches.0.min_probability");
+  });
+
+  it("walk each label's branch and then Else, and find every classify step", () => {
+    const root = fromRoute(byDifficulty);
+    expect([...walk(root)].map((w) => w.path)).toEqual(["route", "route.branches.0.step", "route.branches.1.step", "route.else", "route.else.fallback"]);
+    expect(ids(root)).toEqual(["classify", "m1", "m2", "m2", "m3"]);
+    expect(classifiers(root).map((c) => c.path)).toEqual(["route"]);
+    const changed = map(root, idAt(root, "route.else"), (s) => ({ ...(s as DraftModel), model: "m4" }));
+    expect(toRoute(changed)).toMatchObject({ else: { model: "m4" } });
+  });
+
+  it("insert a classify step before a route and keep that route for requests no label fits", () => {
+    const root = fromRoute(model("m1", model("m2")));
+    const { root: next, added } = add(root, { kind: "root" }, "classify", true);
+    const step = asClassify(find(next, added) ?? root);
+    expect(step.model).toBeNull();
+    expect(step.branches).toHaveLength(2);
+    expect(toRoute(step.else)).toEqual(model("m1", model("m2")));
+    expect(parentEdge(next, step.else.id)).toEqual({ kind: "else", of: added });
+    expect(parentEdge(next, step.branches[1]?.step.id ?? "")).toEqual({ kind: "branch", of: added, index: 1 });
+    expect(kinds(next)).toEqual(expect.arrayContaining(["noModel", "labelName", "labelDescription"]));
+  });
+
+  it("remove a classify step keeping Else or one label's branch, and a label once three are left", () => {
+    const three = fromRoute(
+      classifyRoute(
+        [
+          ["a", model("m1")],
+          ["b", model("m2")],
+          ["c", model("m3")],
+        ],
+        model("m4"),
+      ),
+    );
+    const ways = removals(three, idAt(three, "route.branches.0.step"));
+    expect(ways).toEqual([{ kind: "branch" }]);
+    const fewer = remove(three, idAt(three, "route.branches.0.step"), { kind: "branch" });
+    expect(toRoute(fewer)).toMatchObject({ branches: [{ label: "b" }, { label: "c" }] });
+    expect(removals(fewer, idAt(fewer, "route.branches.0.step"))).toEqual([]);
+
+    const nested = fromRoute({
+      type: "condition",
+      match: "all",
+      rules: [{ field: "format", op: "in", value: ["openai_chat"] }],
+      then: byDifficulty,
+      else: model("m4"),
+    });
+    const id = idAt(nested, "route.then");
+    const offered = removals(nested, id);
+    expect(offered[0]).toEqual({ kind: "keep", edge: "else" });
+    expect(offered.slice(1).map((w) => (w.kind === "keepBranch" && "label" in w.branch ? w.branch.label : w.kind))).toEqual(["simple", "complex"]);
+    expect(toRoute(remove(nested, id, { kind: "keep", edge: "else" }))).toMatchObject({ then: model("m2", model("m3")) });
+    const kept = offered[2];
+    if (!kept) throw new Error("no way to keep a branch");
+    expect(toRoute(remove(nested, id, kept))).toMatchObject({ then: model("m2") });
+  });
+
+  it("refuse a model that can't label requests, bad or repeated labels, and settings out of range", () => {
+    expect(kinds(fromRoute(byDifficulty))).toEqual([]);
+    expect(kinds(fromRoute({ ...byDifficulty, model: "m9" } as RouteStep))).toEqual(["noDecisions"]);
+    expect(kinds(fromRoute({ ...byDifficulty, model: "x1" } as RouteStep))).toEqual(["removedModel"]);
+    const labelled = (labels: string[]) =>
+      kinds(
+        fromRoute(
+          classifyRoute(
+            labels.map((l) => [l, model("m1")] as [string, RouteStep]),
+            model("m2"),
+          ),
+        ),
+      );
+    expect(labelled(["simple", "Simple"])).toEqual(["labelName"]);
+    expect(labelled(["simple", "simple"])).toEqual(["labelTaken"]);
+    expect(labelled(["simple", "else"])).toEqual(["labelTaken"]);
+    expect(labelled(["a".repeat(33), "b"])).toEqual(["labelName"]);
+    expect(labelled(["-a", "b"])).toEqual(["labelName"]);
+    expect(labelled(["only"])).toEqual(["labels"]);
+    const step = asClassify(fromRoute(byDifficulty));
+    const off: DraftClassify = {
+      ...step,
+      question: "?".repeat(501),
+      timeout_ms: 99,
+      max_input_tokens: 32_001,
+      branches: step.branches.map((b, i) => ({ ...b, description: i ? "x".repeat(301) : b.description, min_probability: i ? null : 100 })),
+    };
+    expect(kinds(off)).toEqual(["question", "labelDescription", "minProbability", "classifyTimeout", "classifyTokens"]);
+  });
+
+  it("place classify steps before every model, at most four and two on one way", () => {
+    expect(kinds(fromRoute(model("m1", byDifficulty)))).toEqual(["classifyAfterModel"]);
+    const best: RouteStep = {
+      type: "best",
+      by: "cost",
+      branches: [{ step: model("m1") }, { step: byDifficulty }],
+      fallback: null,
+      fall_back_on: ["unavailable"],
+    };
+    expect(kinds(fromRoute(best))).toEqual(["classifyAfterModel"]);
+    const twice = classifyRoute(
+      [
+        ["a", byDifficulty],
+        ["b", model("m1")],
+      ],
+      model("m2"),
+    );
+    expect(kinds(fromRoute(twice))).toEqual([]);
+    expect(
+      kinds(
+        fromRoute(
+          classifyRoute(
+            [
+              ["a", twice],
+              ["b", model("m1")],
+            ],
+            model("m2"),
+          ),
+        ),
+      ),
+    ).toEqual(["classifyNested"]);
+    const split: RouteStep = {
+      type: "split",
+      by: "request",
+      branches: [byDifficulty, byDifficulty, byDifficulty, byDifficulty, byDifficulty].map((step) => ({ weight: 20, step })),
+    };
+    expect(kinds(fromRoute(split))).toEqual(["classifyMany"]);
+  });
+
+  it("offer a classify step only in slots before every model", () => {
+    const root = fromRoute({
+      type: "condition",
+      match: "all",
+      rules: [{ field: "format", op: "in", value: ["openai_chat"] }],
+      then: model("m1", model("m2")),
+      else: byDifficulty,
+    });
+    const then = idAt(root, "route.then");
+    const cond = idAt(root, "route");
+    const labelled = idAt(root, "route.else");
+    expect(classifyFits(root, { kind: "root" })).toBe(true);
+    expect(classifyFits(root, { kind: "then", of: cond })).toBe(true);
+    expect(classifyFits(root, { kind: "branch", of: labelled, index: 0 })).toBe(true);
+    expect(classifyFits(root, { kind: "else", of: labelled })).toBe(true);
+    expect(classifyFits(root, { kind: "fallback", of: then })).toBe(false);
+    const best = fromRoute({
+      type: "best",
+      by: "cost",
+      branches: [{ step: model("m1") }, { step: model("m2") }],
+      fallback: null,
+      fall_back_on: ["unavailable"],
+    });
+    expect(classifyFits(best, { kind: "branch", of: best.id, index: 0 })).toBe(false);
+    const late = fromRoute(
+      model("m1", { type: "condition", match: "all", rules: [{ field: "format", op: "in", value: ["openai_chat"] }], then: model("m2"), else: model("m3") }),
+    );
+    expect(classifyFits(late, { kind: "then", of: idAt(late, "route.fallback") })).toBe(false);
+  });
+
+  it("start by difficulty or by task with a decision model and labels described in the reader's language", () => {
+    const labels = { simple: "Easy ones.", complex: "Hard ones.", code: "Code.", writing: "Prose." };
+    expect(toRoute(template("difficulty", ["a", "b", "c"], ["d1"], labels))).toMatchObject({
+      type: "classify",
+      model: "d1",
+      branches: [
+        { label: "simple", description: "Easy ones.", step: { model: "a" } },
+        { label: "complex", description: "Hard ones.", step: { model: "b" } },
+      ],
+      else: { model: "b" },
+    });
+    expect(toRoute(template("task", ["a", "b", "c"], ["d1"], labels))).toMatchObject({
+      branches: [
+        { label: "code", step: { model: "a" } },
+        { label: "writing", step: { model: "b" } },
+      ],
+      else: { model: "c" },
+    });
+    expect(kinds(template("task", [], []))).toEqual(expect.arrayContaining(["noModel", "labelDescription"]));
+  });
+
+  it("insert steps before a label's branch and before Else, and start Else empty without a route to keep", () => {
+    const root = fromRoute(byDifficulty);
+    const before = add(root, { kind: "else", of: root.id }, "model", true);
+    expect(toRoute(before.root)).toMatchObject({ else: { model: "", fallback: { model: "m2", fallback: { model: "m3" } } } });
+    const branch = add(root, { kind: "branch", of: root.id, index: 1 }, "condition", true);
+    expect(toRoute(branch.root)).toMatchObject({ branches: [{ label: "simple" }, { label: "complex", step: { type: "condition", then: { model: "m2" } } }] });
+    expect(toRoute(fresh("classify"))).toMatchObject({ else: { type: "model", model: "" }, branches: [{ label: "" }, { label: "" }] });
+    expect(problems(root, knownOrDecider).size).toBe(0);
+    const late = fromRoute({
+      type: "best",
+      by: "cost",
+      branches: [{ step: model("m1") }, { step: model("m2") }],
+      fallback: byDifficulty,
+      fall_back_on: ["unavailable"],
+    });
+    expect(classifyFits(late, { kind: "else", of: idAt(late, "route.fallback") })).toBe(false);
+  });
+
+  it("place a traced label on its classify step", () => {
+    const root = fromRoute(byDifficulty);
+    const trace = traced(root, [
+      { type: "classify", path: "route", catalogue_model_id: "d1", label: "complex" },
+      { type: "model", path: "route.branches.1.step", catalogue_model_id: "m2", attempt: 1 },
+    ]);
+    expect(trace.ids).toEqual([root.id, idAt(root, "route.branches.1.step")]);
+    expect(stepAt(root, "route.branches.1.description")).toEqual({ step: root, field: "branches.1.description" });
   });
 });
