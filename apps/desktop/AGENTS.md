@@ -112,6 +112,9 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 
 - `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, whose width and state the script reports as `frame`;
 - `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, which leaves its top band to the window buttons, and its own buttons, hidden where the window's buttons stand;
+- `[data-nav-sheet]`: the sidebar of a narrow window, opened over the page, which leaves the same band;
 - `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window, sized to the titlebar, and its menu button, hidden;
+- `.sheet-motion` with `[data-side]`: sheets, which open under the bar of a narrow window;
+- `.dialog-limits` and `.dialog-limits-top`: dialogs, whose centered ones stay below the title band in a short window;
 - `.min-h-dvh > .absolute.top-0.left-0:first-child`: the wordmark on the sign-in screens, hidden because the window's title already names the instance;
 - `[data-theme]` on `<html>`: the console's chosen theme, which the script reports as `theme`.
