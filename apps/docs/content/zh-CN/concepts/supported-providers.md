@@ -70,4 +70,8 @@ Kaeso 内置了以下服务商，按名称排列。如何使用服务商以及�
 
 ## 商标
 
-所有商标和标志均归其各自所有者所有。Kaeso 是一个独立项目，与这些服务商及其所提供模型的开发公司均无关联，也未获得其认可或赞助。控制台以文字列出每个服务商的名称。它只在名称旁显示服务商的标志，用于标明密钥、模型或请求所属的服务商；在关于单个模型的行中，则显示开发该模型的公司的标志，这一信息从模型 ID 中读取，因此 Amazon Bedrock 上的 GPT 模型显示 OpenAI 的标志。只有在商标法、著作权法和所有者的条款允许时，Kaeso 才会显示标志，其余标志会暂不显示，直到其所有者同意：服务商中有 Anthropic、SpaceX、Together AI、Mistral、Cohere、QwenCloud、Z.ai、MiniMax、ElevenLabs、SambaNova、Hugging Face、NVIDIA、Standard Compute、Perplexity、TypeSafe、IONOS、Novita AI、Volcengine、Tencent、Voyage AI 和 Docker，另有一些模型开发商。它们的底块显示服务商图标，模型所在的行则显示托管服务商的标志并写出开发商名称。Kaeso 为 Amazon Bedrock、fal 和 Baidu Qianfan 绘制了自己的图标。运行其他服务器软件或代理的自定义服务商显示服务商图标，而不是标志。[NOTICE.md](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#marks-kaeso-shows) 列出了每个标志的来源以及每个暂不显示的标志的原因，所有者也可在那里找到维护者的联系方式。
+所有商标和标志均归其各自所有者所有。Kaeso 是一个独立项目，与这些服务商及其所提供模型的开发公司均无关联，也未获得其认可或赞助。
+
+在 Kaeso 与各服务商确认标志的使用方式期间，服务商标志暂不显示；更多信息即将公布。在此之前，控制台以文字列出每个服务商的名称，旁边显示服务商图标。在关于单个模型的行中，底块会写出开发该模型的公司：Amazon Bedrock 上的 GPT 模型即 Amazon Bedrock 上的 OpenAI 模型。Kaeso 为 Amazon Bedrock、fal 和 Baidu Qianfan 绘制了自己的图标。
+
+[NOTICE.md](https://github.com/logicplanes/kaeso/blob/dev/NOTICE.md#marks-kaeso-shows) 列出了 Kaeso 显示的标志以及暂不显示的标志如何恢复，所有者也可在那里找到维护者的联系方式。

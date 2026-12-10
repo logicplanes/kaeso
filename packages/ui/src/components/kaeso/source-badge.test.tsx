@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { SOURCE_MARK_LOOKS, SOURCE_MARKS, SOURCE_NAMES, SourceBadge } from "./source-badge.js";
-import { PROVIDER_MARKS } from "./provider-marks.js";
 
 describe("SourceBadge", () => {
   it("is an image named after the kind's product, drawn with its mark", () => {
-    render(<SourceBadge kind="gemini_cli" />);
-    const tile = screen.getByRole("img", { name: "Gemini CLI" });
-    expect(tile.querySelector("path")).toHaveAttribute("d", SOURCE_MARKS.gemini_cli);
+    render(<SourceBadge kind="opentelemetry" />);
+    const tile = screen.getByRole("img", { name: "OpenTelemetry" });
+    expect([...tile.querySelectorAll("path")].map((path) => path.getAttribute("d"))).toEqual(SOURCE_MARK_LOOKS.opentelemetry!.parts!.map((part) => part.d));
     expect(tile).toHaveClass("size-20");
   });
 
@@ -16,10 +15,12 @@ describe("SourceBadge", () => {
       <>
         <SourceBadge kind="claude_code" />
         <SourceBadge kind="codex" />
+        <SourceBadge kind="gemini_cli" />
+        <SourceBadge kind="antigravity" />
         <SourceBadge kind="grok" />
       </>,
     );
-    for (const name of ["Claude Code", "Codex", "Grok Build TUI"]) {
+    for (const name of ["Claude Code", "Codex", "Gemini CLI", "Antigravity", "Grok Build TUI"]) {
       const tile = screen.getByRole("img", { name });
       expect(tile.querySelectorAll("svg")).toHaveLength(1);
       expect(Object.values(SOURCE_MARKS)).not.toContain(tile.querySelector("path")?.getAttribute("d"));
@@ -34,10 +35,7 @@ describe("SourceBadge", () => {
       unmount();
       return [...new Set(found)];
     };
-    expect(colours("gemini_cli")).toEqual(["text-mark-gemini-agent-platform-red", "text-mark-gemini-agent-platform-blue"]);
-    expect(colours("antigravity")).toEqual(["text-mark-google-blue", "text-mark-google-green", "text-mark-google-yellow", "text-mark-google-red"]);
     expect(colours("opentelemetry")).toEqual(["text-mark-opentelemetry-orange", "text-mark-opentelemetry-blue"]);
-    expect(colours("openrouter")).toEqual(["text-mark-openrouter"]);
   });
 
   it("colours the published marks without changing them, and splits OpenTelemetry's into its two colours shape for shape", () => {
@@ -65,26 +63,34 @@ describe("SourceBadge", () => {
     expect(document.querySelector("[data-source=gemini_cli]")).toHaveAttribute("aria-hidden", "true");
   });
 
-  it("shows an icon for kinds without a published mark, and the source icon for unknown ones", () => {
+  it("shows an icon for kinds without a mark, the gateway icon for the gateways, and the source icon for unknown ones", () => {
     const { container } = render(
       <>
         <SourceBadge kind="litellm" />
+        <SourceBadge kind="openrouter" />
         <SourceBadge kind="http" />
         <SourceBadge kind="carrier_pigeon" name="  " />
       </>,
     );
-    expect(screen.getByRole("img", { name: "LiteLLM" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "HTTP" })).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "carrier_pigeon" })).toBeInTheDocument();
-    expect(container.querySelectorAll("svg")).toHaveLength(3);
+    const drawing = (name: string) => screen.getByRole("img", { name }).querySelector("svg")!.innerHTML;
+    expect(drawing("OpenRouter")).toBe(drawing("LiteLLM"));
+    expect(drawing("HTTP")).not.toBe(drawing("LiteLLM"));
+    expect(drawing("carrier_pigeon")).not.toBe(drawing("LiteLLM"));
+    expect(container.querySelectorAll("svg")).toHaveLength(4);
   });
 
-  it("draws a different mark for every kind that has one, OpenRouter's as its provider mark", () => {
-    const marks = Object.values(SOURCE_MARKS);
-    expect(marks.every((d) => d.length > 20)).toBe(true);
-    expect(new Set(marks).size).toBe(marks.length);
-    expect(SOURCE_MARKS.openrouter).toBe(PROVIDER_MARKS.openrouter?.d);
-    expect(Object.keys(SOURCE_NAMES).filter((k) => !SOURCE_MARKS[k])).toEqual(["claude_code", "codex", "http", "litellm", "grok"]);
+  it("draws only OpenTelemetry's mark, and names every other kind with an icon", () => {
+    expect(Object.keys(SOURCE_MARKS)).toEqual(["opentelemetry"]);
+    expect(Object.keys(SOURCE_NAMES).filter((k) => !SOURCE_MARKS[k])).toEqual([
+      "claude_code",
+      "codex",
+      "gemini_cli",
+      "antigravity",
+      "http",
+      "litellm",
+      "openrouter",
+      "grok",
+    ]);
   });
 });
 

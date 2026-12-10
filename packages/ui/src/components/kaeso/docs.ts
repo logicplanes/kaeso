@@ -69,34 +69,34 @@ export const docs = {
   },
   ModelLabel: {
     description:
-      "A model: provider mark, display name, then its id in mono, capability icons with tooltips. Recognition over recall. Never wider than its container: the id gives way first, ending in an ellipsis, and goes when fewer than a few of its characters would show (a short id shows whole or not at all); the name ends in an ellipsis last. On a phone the capability icons give way (the model's sheet lists them), where they were clipped at the row's edge.",
+      "A model: provider tile, display name, then its id in mono, capability icons with tooltips. Recognition over recall. Never wider than its container: the id gives way first, ending in an ellipsis, and goes when fewer than a few of its characters would show (a short id shows whole or not at all); the name ends in an ellipsis last. On a phone the capability icons give way (the model's sheet lists them), where they were clipped at the row's edge.",
     props: {
       capabilities: "What the model can do, shown as small marks after its name.",
-      mark: "Shows the provider's mark first (default); turn it off in a list grouped under each provider's mark.",
+      mark: "Shows the provider's tile first (default); turn it off in a list grouped under each provider.",
       stacked: "With a name, puts the model id on its own line under it, so neither is cut short; for rows tall enough for two lines.",
       model: "The model id, in mono: after the name, quieter, or alone when there's no name.",
       name: "The display name, first.",
       provider: "The provider id, such as `openai` or `anthropic`.",
-      providerName: "The provider's name from the gateway's provider list, which names its mark for screen readers; the id without it.",
+      providerName: "The provider's name from the gateway's provider list, which names its tile for screen readers; the id without it.",
     },
   },
   ProviderBadge: {
     description:
-      "A provider's mark on a quiet tile, in the owner's colours for the theme, or the text colour for a mark its owner draws in black and white. In a row about one model, the mark of the model's maker, read from the model id (a GPT model on Amazon Bedrock shows OpenAI's), with the provider in its accessible name. A provider without a mark, such as another server or a proxy, shows the provider icon. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama.",
+      "A provider on a quiet tile: the provider icon, or a mark Kaeso may show in its colours for the theme, such as Kaeso's own icons for Amazon Bedrock, fal and Baidu Qianfan. In a row about one model, the tile names the model's maker, read from the model id (a GPT model on Amazon Bedrock is an OpenAI model on Amazon Bedrock), and shows the maker's mark where Kaeso may show it. A `ProviderMarksProvider` around an app names the mark of providers whose id isn't one, such as custom providers that run vLLM or Ollama.",
     props: {
       icon: "An icon for the tile when there is no mark, instead of the provider icon: for a choice that isn't one provider, such as any other server.",
       mark: "The mark to show instead of the provider id's own or the one `ProviderMarksProvider` names, such as `vllm`.",
       model:
-        "The model the tile stands for, in a row about one model: the tile shows the mark of the model's maker, and its accessible name says the maker and the provider.",
+        "The model the tile stands for, in a row about one model: its accessible name says the maker and the provider, and the tile shows the maker's mark where Kaeso may show it.",
       name: "The provider's name from the gateway's provider list: the badge's accessible name and the text `withName` writes; the id without it.",
       provider: "The provider id, such as `openai` or `anthropic`.",
       size: "The badge's size.",
-      withName: "Writes the provider's name next to its mark.",
+      withName: "Writes the provider's name next to its tile.",
     },
   },
   ProviderPicker: {
     description:
-      "Choosing a provider from any number of them: a search field over every provider, connected ones first with their key counts, then the rest from A to Z, each with its mark. Always open in a dialog step, or a pill that opens it in forms and toolbars.",
+      "Choosing a provider from any number of them: a search field over every provider, connected ones first with their key counts, then the rest from A to Z, each with its tile. Always open in a dialog step, or a pill that opens it in forms and toolbars.",
     props: {
       description: "One sentence of help under the label.",
       label: "The visible label.",
@@ -104,7 +104,7 @@ export const docs = {
       optional: "Adds “Optional” to the label, for forms where most fields are required.",
       required: "Marks it as required in a form.",
       allLabel: 'Select only: a first option for no provider in particular, such as "All providers"; choosing it reports `null`.',
-      appearance: "An always-open list for a dialog step, tiles with each provider's mark for a dialog's first step, or a pill that opens the list.",
+      appearance: "An always-open list for a dialog step, tiles with each provider's icon and name for a dialog's first step, or a pill that opens the list.",
       "aria-label":
         "What the picker is for, when there is no visible label: it names the list, and the pill, named by the provider it shows, reads it as its description.",
       autoFocus: "List only: focuses the search field when it appears.",
@@ -163,7 +163,7 @@ export const docs = {
   },
   ScopePicker: {
     description:
-      "Choosing what something counts: every request, or any mix of providers and models, each model under its provider with its name and id. A searchable list opens from a pill; the choice shows as removable chips with each provider's mark.",
+      "Choosing what something counts: every request, or any mix of providers and models, each model under its provider with its name and id. A searchable list opens from a pill; the choice shows as removable chips with each provider's tile.",
     props: {
       description: "One sentence of help under the label.",
       error: "A message under the control that says what is wrong with the choice.",

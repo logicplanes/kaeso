@@ -17,7 +17,7 @@ export const examples = [{ id: "clients", title: "Clients", fn: "Clients" }];
 
 export function Clients() {
   return (
-    <div className="flex gap-8">
+    <div className="flex flex-wrap justify-center gap-8">
       <ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" />
       <ClientButton client="claude" aria-label="Add to Claude" name="Claude" />
       <ClientButton client="cursor" aria-label="Add to Grok Build" name="Grok Build" />
@@ -43,7 +43,7 @@ export function States() {
         render={(r, p) => <ClientButton client={r.client} aria-label={r.action} name={r.name} {...p} />}
       />
       <StateSection title="Beside other header buttons">
-        <div className="flex items-center gap-8">
+        <div className="flex flex-wrap items-center gap-8">
           <Button size="sm" variant="secondary" icon={icons.help} aria-label="Help" />
           <ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" />
           <ClientButton client="claude" aria-label="Add to Claude" name="Claude" />

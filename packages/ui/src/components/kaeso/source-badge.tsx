@@ -21,6 +21,7 @@ export const KAESO_SOURCE_BADGE_DEFAULT_VARIANTS = { size: "md" } as const;
 
 const SOURCE_ICONS: Readonly<Record<string, IconData>> = {
   litellm: icons.gateway,
+  openrouter: icons.gateway,
   http: icons.api,
 };
 
@@ -52,7 +53,7 @@ export interface SourceBadgeProps {
   className?: string | undefined;
 }
 
-/** A source's client as a tile the size of a provider's, with its mark in its maker's colour, and its name beside it. */
+/** A source's client as a tile the size of a provider's, with its mark in its maker's colour or the source icon, and its name beside it. */
 export const SourceBadge = forwardRef<HTMLSpanElement, SourceBadgeProps>(function SourceBadge(
   { kind, name, size = "md", withName, decorative, className },
   ref,
