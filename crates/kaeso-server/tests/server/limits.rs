@@ -1641,9 +1641,11 @@ async fn make_free(env: &Env, model: &str) {
 }
 
 #[tokio::test]
-async fn a_spend_budget_refuses_a_model_without_a_price_unless_an_admin_set_one() {
+async fn a_spend_budget_refuses_a_model_without_a_price_and_takes_kpmrs_free_one() {
     let mut feed = common::kpmr::built_in();
     common::kpmr::model(&mut feed, "openai", "gpt-4o-mini")["pricing"] =
+        json!({ "unit": "usd_per_million_tokens", "input": null, "output": null });
+    common::kpmr::model(&mut feed, "openai", "gpt-4o")["pricing"] =
         json!({ "unit": "usd_per_million_tokens", "input": "0", "output": "0" });
     let url = common::kpmr::serve(common::kpmr::Served::new(feed.to_string())).await;
     let env = common::v1::env(None, Some(&[("KAESO_KPMR_URL", url.as_str())])).await;
@@ -1679,7 +1681,11 @@ async fn a_spend_budget_refuses_a_model_without_a_price_unless_an_admin_set_one(
         "This key has a spend budget that can't price `gpt-4o-mini`; ask an admin."
     );
     assert!(env.mock.received().is_empty());
-    assert_eq!(chat("gpt-4o").await.status, StatusCode::OK);
+    assert_eq!(
+        chat("gpt-4o").await.status,
+        StatusCode::OK,
+        "KPMR's price of zero is a free model"
+    );
     make_free(&env, "gpt-4o-mini").await;
     assert_eq!(
         chat("gpt-4o-mini").await.status,
