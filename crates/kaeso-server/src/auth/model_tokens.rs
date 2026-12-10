@@ -30,6 +30,7 @@ const MAX_STALE_AGE: time::Duration = time::Duration::hours(1);
 #[derive(Debug)]
 pub enum Refused {
     Invalid,
+    Expired,
     Member,
     Address(keys::Blocked),
     Unavailable,
@@ -160,7 +161,6 @@ impl<'a> Token<'a> {
                     .iter()
                     .any(|supported| typ.eq_ignore_ascii_case(supported))
             })
-            || !claims.within_lifetime(now)
             || !claims.is_access_token(header.typ.as_deref())
             || claims.sub.is_empty()
             || claims.aud.as_slice().is_empty()
@@ -176,6 +176,9 @@ impl<'a> Token<'a> {
             || claims.at_hash.is_some()
         {
             return Err(Refused::Invalid);
+        }
+        if !claims.within_lifetime(now) {
+            return Err(Refused::Expired);
         }
         Ok(Self {
             message: message.as_bytes(),
@@ -265,7 +268,17 @@ impl Jwks {
         if let Some(keys) = cache.cached.read().await.current(state.clock.now(), kid) {
             return Ok(keys);
         }
-        let _refresh = cache.refresh.lock().await;
+        let _refresh = match cache.refresh.try_lock() {
+            Ok(refresh) => refresh,
+            Err(_) => {
+                // Another request is asking the provider; keys from the past hour that know this
+                // kid answer now instead of waiting on a provider that may be slow.
+                if let Some(keys) = cache.cached.read().await.stale(state.clock.now(), kid) {
+                    return Ok(keys);
+                }
+                cache.refresh.lock().await
+            }
+        };
         let now = state.clock.now();
         {
             let cached = cache.cached.read().await;
@@ -357,7 +370,7 @@ pub async fn authenticate(
         .await?;
     verify(&jwks, &token)?;
     if !claims.within_lifetime(state.clock.now()) {
-        return Err(Refused::Invalid);
+        return Err(Refused::Expired);
     }
     let key = model_tokens::member(
         &state.pg,

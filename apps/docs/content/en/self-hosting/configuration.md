@@ -876,7 +876,7 @@ A provider id is lowercase letters and digits with single hyphens between them. 
 
 ## API key throttling
 
-The gateway counts failed lookups of API keys and agents' access tokens per client address in Valkey, on both APIs and the [MCP server](../api/mcp.md), so a client that guesses keys can't keep PostgreSQL busy. After `KAESO_KEY_FAILURES_PER_ADDRESS` failures within `KAESO_KEY_FAILURES_WINDOW`, the address is blocked until the window ends. Every key from it that isn't in memory, and every access token, then gets 429 with `Retry-After`, in the API's own format.
+The gateway counts failed lookups of API keys and agents' access tokens per client address in Valkey, on both APIs and the [MCP server](../api/mcp.md), so a client that guesses keys can't keep PostgreSQL busy. After `KAESO_KEY_FAILURES_PER_ADDRESS` failures within `KAESO_KEY_FAILURES_WINDOW`, the address is blocked until the window ends. Every key from it that isn't in memory, and every access token, then gets 429 with `Retry-After`, in the API's own format. An [identity provider token](../get-started/coding-tools.md#open-webui) counts only when no key of the provider signed it: Open WebUI sends every member's token from one address, so an expired token or a member without access never blocks the others.
 
 - Only well-formed keys that match no key count. A malformed value, a disabled or expired key, and an unknown key repeated within 30 seconds don't.
 - Valid keys never count. A key the instance used in the last 30 seconds still works from a blocked address; other valid keys wait for the window to end.

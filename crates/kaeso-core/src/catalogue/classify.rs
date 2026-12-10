@@ -197,7 +197,12 @@ fn basis_points(p: f64) -> u16 {
 /// The key a label is cached under: the project, the decision model, what it is asked and the
 /// text it reads. A changed question, label or description asks again; a changed branch or
 /// least probability reuses the answer.
-pub fn fingerprint(project: Uuid, step: &ClassifyStep, text: &str) -> String {
+pub fn fingerprint(
+    project: Uuid,
+    caller: [Option<Uuid>; 3],
+    step: &ClassifyStep,
+    text: &str,
+) -> String {
     let mut hash = Sha256::new();
     for part in [
         b"classify:v1".as_slice(),
@@ -205,6 +210,11 @@ pub fn fingerprint(project: Uuid, step: &ClassifyStep, text: &str) -> String {
         step.model.uuid().as_bytes(),
         step.question.as_bytes(),
     ] {
+        hash.update((part.len() as u64).to_be_bytes());
+        hash.update(part);
+    }
+    for id in caller {
+        let part = id.as_ref().map_or(&[][..], |id| id.as_bytes().as_slice());
         hash.update((part.len() as u64).to_be_bytes());
         hash.update(part);
     }

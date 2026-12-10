@@ -599,7 +599,13 @@ async fn a_token_calls_models_through_chats_embeddings_images_and_stateless_resp
             "{path}: {:?}",
             reply.body
         );
-        assert_eq!(reply.body["error"]["message"], elsewhere, "{path}");
+        // ElevenLabs-format endpoints answer in ElevenLabs' error shape.
+        let message = if path.starts_with("/v1/flows/") {
+            &reply.body["detail"]["message"]
+        } else {
+            &reply.body["error"]["message"]
+        };
+        assert_eq!(message, elsewhere, "{path}: {:?}", reply.body);
     }
 }
 
@@ -777,4 +783,58 @@ async fn entries_need_the_keys_right_a_console_session_and_a_unique_audience() {
         assert_eq!(event["action"], action, "{:?}", audit.body);
         assert_eq!(event["target_id"], entry, "{action}");
     }
+}
+
+#[tokio::test]
+async fn tokens_nobody_signed_count_against_the_address_and_members_or_expired_tokens_never_do() {
+    let env = v1::env(None, Some(&[("KAESO_KEY_FAILURES_PER_ADDRESS", "3")])).await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    crate::oidc::connect_org(
+        &env.app,
+        &env.owner.org_id,
+        &idp,
+        "acme.example",
+        None,
+        false,
+    )
+    .await;
+    let path = format!(
+        "/orgs/{}/projects/{}/identity-provider-tokens",
+        env.owner.org_id, env.project
+    );
+    add_entry(&env, &path).await;
+    member(&env, &idp, "ada", "developer").await;
+    linked(&env, &idp, "bo", "member", None).await;
+    let get = async |token: &str| call(&env, "/v1/models", Some(&env.project), token, None).await;
+    let now = env.app.clock.now().unix_timestamp();
+    let expired = idp.signed_access_token(
+        &json!({ "iss": idp.issuer(), "sub": "ada", "aud": [AUDIENCE], "exp": now - 60, "nbf": now - 960 }),
+        "test",
+    );
+    let bo = idp.signed_access_token(&claims(&env, &idp, "bo"), "test");
+    // Open WebUI sends every member's token from one address: a member without access or an
+    // expired token never blocks the others.
+    for _ in 0..4 {
+        for token in [&bo, &expired] {
+            assert_eq!(get(token).await.status, StatusCode::UNAUTHORIZED);
+        }
+    }
+    let ada = idp.signed_access_token(&claims(&env, &idp, "ada"), "test");
+    assert_eq!(get(&ada).await.status, StatusCode::OK);
+    let unsigned = forged(
+        &json!({ "alg": "RS256", "kid": "test", "typ": "JWT" }),
+        &claims(&env, &idp, "ada"),
+        b"not a signature",
+    );
+    for _ in 0..3 {
+        assert_eq!(get(&unsigned).await.status, StatusCode::UNAUTHORIZED);
+    }
+    let blocked = get(&unsigned).await;
+    assert_eq!(
+        blocked.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "{:?}",
+        blocked.body
+    );
+    assert_eq!(get(&ada).await.status, StatusCode::TOO_MANY_REQUESTS);
 }

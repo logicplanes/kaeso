@@ -288,7 +288,7 @@ OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
 BYPASS_MODEL_ACCESS_CONTROL=true
 ```
 
-3. Alle melden sich einmal per SSO bei Kaeso an, damit Kaeso weiß, wessen Token es ist, und brauchen im Projekt das Recht **Modelle aufrufen**. Wer das Projekt, die Organisation oder Ihren Anbieter verlässt, wird sofort abgewiesen, auch solange das Token noch gilt.
+3. Alle melden sich einmal per SSO bei Kaeso an, damit Kaeso weiß, wessen Token es ist, und brauchen im Projekt das Recht **Modelle aufrufen**. Wer das Projekt oder die Organisation verlässt, wird sofort abgewiesen, auch solange das Token noch gilt. Wen Ihr Anbieter sperrt, der behält sein aktuelles Token bis zum Ablauf, sofern SCIM ihn nicht aus Kaeso entfernt.
 
 Open WebUI zeigt die Modelle einer Verbindung nur seinen Admins, bis sie sie freigeben. Kaeso prüft jede Anfrage mit den Rechten der Person selbst, also überlässt `BYPASS_MODEL_ACCESS_CONTROL=true` das Kaeso: Alle sehen die Modelle, und Kaeso beantwortet nur, was Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
 

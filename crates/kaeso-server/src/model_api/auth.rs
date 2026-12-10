@@ -7,6 +7,7 @@ use kaeso_kpp::{ErrorKind, KppError};
 use kaeso_store::pg::keys::KeyAuth;
 
 use super::errors::error;
+use crate::auth::key_failures::{Gate, Throttled};
 use crate::auth::keys::{self, Blocked, KeyCaller, LookupError, Refusal};
 use crate::auth::model_tokens;
 use crate::state::AppState;
@@ -83,6 +84,7 @@ pub async fn identify_model(
     let refusal = |reason: model_tokens::Refused| {
         let label = match &reason {
             model_tokens::Refused::Invalid => "invalid",
+            model_tokens::Refused::Expired => "expired",
             model_tokens::Refused::Member => "member",
             model_tokens::Refused::Address(_) => "address",
             model_tokens::Refused::Unavailable => "unavailable",
@@ -99,10 +101,35 @@ pub async fn identify_model(
     let Some(project) = project.filter(|_| projects.next().is_none()) else {
         return Err(refusal(model_tokens::Refused::Invalid));
     };
-    model_tokens::authenticate(state, project, token, client)
-        .await
-        .map(|key| (Arc::new(key), true))
-        .map_err(refusal)
+    let gate = Gate::new(state, client);
+    if let Some(gate) = &gate
+        && let Err(throttled) = gate.check().await
+    {
+        return Err(too_many_failures(throttled));
+    }
+    match model_tokens::authenticate(state, project, token, client).await {
+        Ok(key) => Ok((Arc::new(key), true)),
+        Err(reason) => {
+            // Only tokens nobody signed for count against the address: Open WebUI sends every
+            // member's token from one address, so a member without access or an expired token
+            // must never block everyone else.
+            if matches!(reason, model_tokens::Refused::Invalid)
+                && let Some(gate) = &gate
+                && let Err(throttled) = gate.failed().await
+            {
+                return Err(too_many_failures(throttled));
+            }
+            Err(refusal(reason))
+        }
+    }
+}
+
+fn too_many_failures(throttled: Throttled) -> Refused {
+    metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "identity_provider_token", "reason" => "throttled")
+        .increment(1);
+    error(ErrorKind::RateLimited, 429, throttled.message())
+        .with_retry_after(throttled.duration())
+        .into()
 }
 
 fn refused_token(reason: model_tokens::Refused) -> Refused {
@@ -115,7 +142,7 @@ fn refused_token(reason: model_tokens::Refused) -> Refused {
             ),
             blocked: Some(blocked),
         },
-        model_tokens::Refused::Invalid => error(
+        model_tokens::Refused::Invalid | model_tokens::Refused::Expired => error(
             ErrorKind::Authentication,
             401,
             "The identity provider token or project is invalid.",

@@ -288,7 +288,7 @@ OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
 BYPASS_MODEL_ACCESS_CONTROL=true
 ```
 
-3. 每个人都要通过 SSO 登录 Kaeso 一次，让 Kaeso 知道令牌属于谁，并且需要在项目中拥有 **调用模型** 权限。离开项目、组织或提供商的人会立即被拒绝，即使其令牌仍然有效。
+3. 每个人都要通过 SSO 登录 Kaeso 一次，让 Kaeso 知道令牌属于谁，并且需要在项目中拥有 **调用模型** 权限。离开项目或组织的人会立即被拒绝，即使其令牌仍然有效。被提供商停用的人在当前令牌过期前仍可使用，除非 SCIM 将其从 Kaeso 中移除。
 
 Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享这些模型。Kaeso 会按每个人自己的权限检查每个请求，因此设置 `BYPASS_MODEL_ACCESS_CONTROL=true` 可以把这项检查交给 Kaeso：所有人都能看到模型，而 Kaeso 只响应项目、其成员身份和条目允许的请求。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
 
