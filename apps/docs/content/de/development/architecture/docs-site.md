@@ -94,4 +94,15 @@ Der Build rendert jede Seite in ihr HTML, sodass Leser, Suchmaschinen und Linkvo
 
 `pnpm --filter kaeso-docs build` schreibt `apps/docs/dist`: eine HTML-Datei für jede Seite in jeder Sprache, mit der gerenderten Seite und ihrem `<head>` für Suchmaschinen und Linkvorschauen. Jede Seite liegt außerdem als Markdown unter ihrer Adresse mit `.md`, und eine `llms.txt` pro Sprache listet diese Dateien für Coding-Agenten und KI-Suche auf. **Seite kopieren** unter der Beschreibung jeder Seite kopiert diese Datei; sein Menü öffnet sie oder bittet ChatGPT oder Claude, sie zu lesen. Daneben liegen eine `404.html` pro Sprache, `sitemap.xml`, `robots.txt` und die [Content Security Policy](../releasing.md#content-security-policy) der Website in `csp.txt` und `_headers`.
 
-Der Build endet mit zwei Prüfungen. `scripts/budget.ts` prüft den Rahmen und jede Seite gegen ihre Bundle-Budgets, und `scripts/check-site.mjs` prüft die Sitemap und den `<head>` jeder Seite. `pnpm --filter kaeso-docs licenses:check` prüft danach die Lizenz jedes Pakets im Build.
+Der Build endet mit zwei Prüfungen. `scripts/budget.ts` prüft den Rahmen und jede Seite gegen ihre Bundle-Budgets, und `scripts/check-site.mjs` prüft die Sitemap, mit einem `<lastmod>` für jede Seite, und den `<head>` jeder Seite. `pnpm --filter kaeso-docs licenses:check` prüft danach die Lizenz jedes Pakets im Build.
+
+### Änderungsdaten
+
+`apps/docs/lastmod.json` enthält für jede Seite einen Hash ihres Markdowns, den Tag, an dem sich dieser Hash zuletzt geändert hat, und die damals aktuelle Version (`since`). Der Produktions-Build läuft aus einem Release-Tag ohne Historie und kann git nicht fragen.
+
+- Die Website geht nur mit einem Release online, daher ist das Datum einer Seite das des ersten Releases nach `since`, das `CHANGELOG.md` nennt. Bis es dieses Release gibt, behält die Seite den Tag, an dem sie datiert wurde.
+- `<lastmod>` in der Sitemap und `dateModified` im `TechArticle` sind dieses Datum.
+- `check:content` und der Build schlagen fehl, wenn das Markdown einer Seite nicht mehr zu ihrem Hash passt oder die Datei einen Merge-Konflikt hat.
+- `pnpm --filter kaeso-docs lastmod` datiert diese Seiten auf heute und schreibt die Datei sauber. `--seed` datiert jede Seite nach dem letzten Commit, der sie geändert hat.
+- Im Markdown einer Seite steht `\{{version}}`, nicht die Version, daher ändert ein Release keinen Hash.
+- Die Fixture-Seiten haben ihre eigene Datei in `e2e/fixtures/`: `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` datiert sie.

@@ -94,4 +94,15 @@ The build renders every page into its HTML, so readers, search engines and link 
 
 `pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with the page rendered into it and its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. **Copy page**, under every page's description, copies that file; its menu opens it, or asks ChatGPT or Claude to read it. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
 
-The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
+The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap, with a `<lastmod>` for every page, and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
+
+### Dates
+
+`apps/docs/lastmod.json` holds, for every page, a hash of its Markdown, the day that hash last changed and the version current then (`since`). The production build runs from a release tag without history, so it can't ask git.
+
+- The site goes live only with a release, so a page's date is that of the first release after `since`, which `CHANGELOG.md` gives. Until that release exists, the page keeps the day it was dated.
+- The sitemap's `<lastmod>` and the `TechArticle`'s `dateModified` are that date.
+- `check:content` and the build fail when a page's Markdown no longer matches its hash, or when the file has a merge conflict.
+- `pnpm --filter kaeso-docs lastmod` dates those pages today and writes the file clean. `--seed` dates every page from the last commit that touched it.
+- A page's Markdown says `\{{version}}`, not the version, so a release changes no hash.
+- The fixture pages keep their own file in `e2e/fixtures/`: `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` dates them.

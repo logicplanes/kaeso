@@ -580,4 +580,5 @@ Prüfen Sie jede Seite, die der Pull Request hinzufügt oder ändert:
 - [ ] Schnellstarts und Anleitungen enden mit nächsten Schritten aus zwei bis vier Links, Übersichten mit einem Link pro Seite; jeder Link hat einen Satz.
 - [ ] Jede Aussage stimmt mit dem Code auf `dev` überein, und die Version steht als `\{{version}}` da.
 - [ ] Die deutsche und die chinesische Seite sagen dasselbe, natürlich formuliert, mit denselben Überschriften, Hinweisboxen und Codeblöcken.
-- [ ] `pnpm --filter kaeso-docs check:content` läuft durch, und Sie haben die Seite auf der Website gelesen, hell und dunkel, in Desktop-Breite und bei 375 px.
+- [ ] `pnpm --filter kaeso-docs lastmod` hat die geänderten Seiten datiert, damit die Sitemap es Suchmaschinen sagt, und `pnpm --filter kaeso-docs check:content` läuft durch.
+- [ ] Sie haben die Seite auf der Website gelesen, hell und dunkel, in Desktop-Breite und bei 375 px.

@@ -203,6 +203,21 @@ test("checks robots.txt, the sitemap's alternates and the manifest", () => {
   assert.ok(problems.includes("the web manifest's icon /gone.png is missing"));
 });
 
+test("requires a <lastmod> on every page when asked to, from the command line too", () => {
+  const good = site();
+  assert.deepEqual(checkSite(good, ORIGIN).problems, []);
+  const { problems } = checkSite(good, ORIGIN, { lastmod: true });
+  assert.ok(problems.includes(`sitemap.xml gives ${ORIGIN}/guides/keys no <lastmod>`));
+  assert.equal(problems.length, 9);
+  writeFileSync(join(good, "sitemap.xml"), sitemap(["/", "/guides", "/guides/keys"]).replaceAll("<url>", "<url><lastmod>2026-12-10</lastmod>"));
+  assert.deepEqual(checkSite(good, ORIGIN, { lastmod: true }).problems, []);
+  assert.match(execFileSync("node", [script, good, ORIGIN, "--lastmod"], { encoding: "utf8" }), /^site: 9 pages/);
+  assert.throws(
+    () => execFileSync("node", [script, good, ORIGIN, "--lastmods"], { encoding: "utf8", stdio: "pipe" }),
+    (e) => /usage:/.test(String(e.stderr)),
+  );
+});
+
 test("fails from the command line with every problem, and passes quietly", () => {
   const good = site();
   assert.match(execFileSync("node", [script, good, ORIGIN], { encoding: "utf8" }), /^site: 9 pages, all 9 in sitemap\.xml/);

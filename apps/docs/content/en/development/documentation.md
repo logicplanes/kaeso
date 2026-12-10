@@ -578,4 +578,5 @@ Check every page the pull request adds or changes:
 - [ ] Quick starts and guides end with next steps of two to four links, and overviews with one link per page; each link has one sentence.
 - [ ] Every statement matches the code on `dev`, and the version is written as `\{{version}}`.
 - [ ] The German and Chinese pages say the same, naturally, with the same headings, callouts and code.
-- [ ] `pnpm --filter kaeso-docs check:content` passes, and you have read the page on the site in light and dark, at desktop width and at 375 px.
+- [ ] `pnpm --filter kaeso-docs lastmod` has dated the pages you changed, so the sitemap tells search engines, and `pnpm --filter kaeso-docs check:content` passes.
+- [ ] You have read the page on the site in light and dark, at desktop width and at 375 px.

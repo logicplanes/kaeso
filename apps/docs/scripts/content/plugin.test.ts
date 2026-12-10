@@ -6,7 +6,8 @@ import type { Plugin, Rollup } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { diagramKey, mermaidVersion } from "./diagram.ts";
 import type { Render } from "./diagrams.ts";
-import { buildDocs } from "./docs.ts";
+import { writeLastmod } from "../../../../scripts/lastmod.mjs";
+import { buildDocs, pageHashes } from "./docs.ts";
 import {
   absoluteUrl,
   alternatesFor,
@@ -169,6 +170,7 @@ describe("addresses and HTML", () => {
       "de",
       { path: "/de", title: "Kaeso", description: "Alles über Kaeso." },
       titles,
+      "2026-11-21",
     );
     expect(home).toEqual([
       {
@@ -186,6 +188,7 @@ describe("addresses and HTML", () => {
       "en",
       { path: "/guides/keys", title: "Keys", description: "About keys." },
       new Map(),
+      "2026-12-10",
     );
     expect(article).toEqual({
       "@context": "https://schema.org",
@@ -194,8 +197,18 @@ describe("addresses and HTML", () => {
       description: "About keys.",
       inLanguage: "en",
       url: "https://docs.kaeso.app/guides/keys",
+      dateModified: "2026-12-10",
       isPartOf: { "@type": "WebSite", name: "Kaeso documentation", url: "https://docs.kaeso.app/", inLanguage: "en" },
     });
+    const [undated] = structuredData(
+      "https://docs.kaeso.app",
+      "Kaeso documentation",
+      "en",
+      { path: "/keys", title: "Keys", description: "" },
+      new Map(),
+      undefined,
+    );
+    expect(undated).not.toHaveProperty("dateModified");
   });
 
   it("leads a page's breadcrumbs from its language's home page through every folder that has a page", () => {
@@ -257,6 +270,25 @@ describe("addresses and HTML", () => {
     expect(xml.match(/<loc>/g)).toHaveLength(9);
     expect(xml).toContain("<loc>https://docs.kaeso.app/zh-CN/guides/keys</loc>");
     expect(xml).toContain('<xhtml:link rel="alternate" hreflang="x-default" href="https://docs.kaeso.app/guides" />');
+    expect(xml).not.toContain("<lastmod>");
+  });
+
+  it("gives every page in the sitemap the date its language's file last changed", () => {
+    repo();
+    const dates: Record<string, string> = { "/": "2026-10-17", "/de": "2026-11-21", "/zh-CN/guides/keys": "2026-12-10" };
+    const docs = buildDocs(join(root, "content"), root, "1.4.0");
+    writeLastmod(
+      join(root, "lastmod.json"),
+      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01", since: "1.4.0" }])),
+    );
+    const dated = buildDocs(join(root, "content"), root, "1.4.0");
+    expect(dated.problems).toEqual([]);
+    const urls = [...sitemap(dated, "https://docs.kaeso.app").matchAll(/<loc>([^<]*)<\/loc>\n {4}<lastmod>([^<]*)<\/lastmod>/g)].map((m) => [m[1], m[2]]);
+    expect(urls).toHaveLength(9);
+    expect(urls).toContainEqual(["https://docs.kaeso.app/", "2026-10-17"]);
+    expect(urls).toContainEqual(["https://docs.kaeso.app/de", "2026-11-21"]);
+    expect(urls).toContainEqual(["https://docs.kaeso.app/zh-CN/guides/keys", "2026-12-10"]);
+    expect(urls).toContainEqual(["https://docs.kaeso.app/guides/keys", "2026-12-01"]);
   });
 });
 
@@ -653,10 +685,12 @@ describe("the Vite plugin", () => {
     };
     const p = plugin() as unknown as { configureServer: (s: typeof server) => void };
     p.configureServer(server);
-    expect(server.watcher.add).toHaveBeenCalledWith(join(root, "content"));
+    expect(server.watcher.add).toHaveBeenCalledWith([join(root, "content"), join(root, "lastmod.json")]);
     expect(server.config.logger.warn).not.toHaveBeenCalled();
     listeners.change?.(join(root, "src/main.tsx"));
     expect(server.ws.send).not.toHaveBeenCalled();
+    listeners.change?.(join(root, "lastmod.json"));
+    expect(server.ws.send).toHaveBeenCalledTimes(1);
     writeFileSync(join(root, "content/en/guides/keys.md"), page("Keys", "[broken](nowhere.md)"));
     listeners.change?.(join(root, "content/en/guides/keys.md"));
     expect(server.moduleGraph.invalidateModule).toHaveBeenCalledWith(mod);

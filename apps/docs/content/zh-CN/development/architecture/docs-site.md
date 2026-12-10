@@ -94,4 +94,15 @@ flowchart TD
 
 `pnpm --filter kaeso-docs build` 写出 `apps/docs/dist`：每种语言的每个页面一个 HTML 文件，其中包含渲染好的页面，以及供搜索引擎和链接预览使用的头部。每个页面还会以 Markdown 写在其地址加 `.md` 处，每种语言一个 `llms.txt` 为编程智能体和 AI 搜索列出这些文件。每个页面说明下方的**复制页面**会复制该文件；它的菜单可以打开该文件，或请 ChatGPT 或 Claude 阅读它。旁边还有每种语言一个 `404.html`、`sitemap.xml`、`robots.txt`，以及写在 `csp.txt` 和 `_headers` 中的站点[内容安全策略](../releasing.md#内容安全策略)。
 
-构建以两项检查结束。`scripts/budget.ts` 根据打包预算检查框架和每个页面，`scripts/check-site.mjs` 检查站点地图和每个页面的头部。随后 `pnpm --filter kaeso-docs licenses:check` 检查构建中每个包的许可证。
+构建以两项检查结束。`scripts/budget.ts` 根据打包预算检查框架和每个页面，`scripts/check-site.mjs` 检查站点地图（每个页面都要有 `<lastmod>`）和每个页面的头部。随后 `pnpm --filter kaeso-docs licenses:check` 检查构建中每个包的许可证。
+
+### 日期
+
+`apps/docs/lastmod.json` 为每个页面记录其 Markdown 的哈希值、该哈希值最后一次变化的日期，以及当时的版本（`since`）。生产构建从没有历史记录的发布标签运行，无法询问 git。
+
+- 站点只会随发布上线，因此页面的日期是 `since` 之后第一个发布的日期，由 `CHANGELOG.md` 给出。在该发布存在之前，页面保留标注时的日期。
+- 站点地图中的 `<lastmod>` 和 `TechArticle` 的 `dateModified` 都是这个日期。
+- 页面的 Markdown 与其哈希值不再一致，或该文件存在合并冲突时，`check:content` 和构建都会失败。
+- `pnpm --filter kaeso-docs lastmod` 把这些页面的日期设为今天，并重新写出干净的文件。`--seed` 按最后一次修改每个页面的提交为所有页面标注日期。
+- 页面的 Markdown 中写的是 `\{{version}}` 而不是版本号，因此发布不会改变任何哈希值。
+- 夹具页面在 `e2e/fixtures/` 中有自己的文件：用 `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` 为它们标注日期。
