@@ -1,5 +1,7 @@
+#[cfg(target_os = "linux")]
+use tauri::LogicalSize;
 use tauri::webview::WebviewBuilder;
-use tauri::{LogicalPosition, LogicalSize, Webview, Window, Wry};
+use tauri::{LogicalPosition, Webview, Window, Wry};
 
 // Every web view of the window sits at its own bounds, on Linux in one GtkFixed under the menu bar, so the
 // one in front is the only one shown.
