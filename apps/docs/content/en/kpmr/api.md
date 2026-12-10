@@ -89,7 +89,7 @@ Only the catalogue is signed. The JSON documents allow any origin, so a web page
 | --- | --- |
 | `ETag` | Send it back in `If-None-Match` next time |
 | `KPMR-Revision` | The catalogue's `revision` |
-| `KPMR-Signature` | `keyid=<key id>, ed25519=<signature>`, the Ed25519 signature of the body ([verify the signature](#verify-the-signature)) |
+| `KPMR-Signature` | `keyid=<key id>, ed25519=<signature>`, the Ed25519 signature of the body; while KPMR changes its key, one such pair per key ([verify the signature](#verify-the-signature)) |
 | `Cache-Control` | `public, max-age=60`; a cache may serve a stale copy while it asks again |
 
 ### Status codes
@@ -114,7 +114,7 @@ Keep the catalogue's `ETag` and its `refresh_seconds`. Ask again once that many 
 
 ## Verify the signature
 
-KPMR signs the exact bytes of the body before compression, which is what you have once `gzip` or Brotli is undone. Check the signature before you trust a copy from a mirror or a cache, and pin the public key in your code rather than fetching it next to the catalogue. `/v1/keys.json` lists the keys with their ids.
+KPMR signs the exact bytes of the body before compression, which is what you have once `gzip` or Brotli is undone. Check the signature before you trust a copy from a mirror or a cache, and pin the public key in your code rather than fetching it next to the catalogue. `/v1/keys.json` lists the keys with their ids. While KPMR changes its key, `KPMR-Signature` holds one `keyid=…, ed25519=…` pair per key, so the examples take the signature that follows the id of the key they pin.
 
 ```python tab="Python"
 import base64
@@ -122,6 +122,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+KEY_ID = "kpmr-2026-10"
 PUBLIC_KEY = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8="
 
 request = urllib.request.Request(
@@ -132,15 +133,26 @@ with urllib.request.urlopen(request) as response:
     body = response.read()
     header = response.headers["KPMR-Signature"]
 
-fields = dict(part.strip().split("=", 1) for part in header.split(","))
+parts = [part.strip().split("=", 1) for part in header.split(",")]
+signature = next(
+    (
+        value
+        for (name, key_id), (algorithm, value) in zip(parts, parts[1:])
+        if name == "keyid" and key_id == KEY_ID and algorithm == "ed25519"
+    ),
+    None,
+)
+if signature is None:
+    raise ValueError(f"The catalogue isn't signed with {KEY_ID}.")
 key = Ed25519PublicKey.from_public_bytes(base64.b64decode(PUBLIC_KEY))
-key.verify(base64.b64decode(fields["ed25519"]), body)
-print("Signed with", fields["keyid"])
+key.verify(base64.b64decode(signature), body)
+print("Signed with", KEY_ID)
 ```
 
 ```ts tab="TypeScript"
 import { createPublicKey, verify } from "node:crypto";
 
+const KEY_ID = "kpmr-2026-10";
 const PUBLIC_KEY = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8=";
 
 const key = createPublicKey({
@@ -159,14 +171,17 @@ const response = await fetch(
 const body = Buffer.from(await response.arrayBuffer());
 const signature = response.headers.get("KPMR-Signature");
 if (!signature) throw new Error("The catalogue isn't signed.");
-const fields = Object.fromEntries(
-  signature.split(",").map((part) => part.trim().split(/=(.*)/s)),
-);
+const parts = signature.split(",").map((part) => part.trim().split(/=(.*)/s));
+const at = parts.findIndex(([name, value]) => name === "keyid" && value === KEY_ID);
+const [algorithm, ed25519] = parts[at + 1] ?? [];
+if (at < 0 || algorithm !== "ed25519" || !ed25519) {
+  throw new Error(`The catalogue isn't signed with ${KEY_ID}.`);
+}
 
-if (!verify(null, body, key, Buffer.from(fields.ed25519, "base64"))) {
+if (!verify(null, body, key, Buffer.from(ed25519, "base64"))) {
   throw new Error("The catalogue's signature doesn't match.");
 }
-console.log("Signed with", fields.keyid);
+console.log("Signed with", KEY_ID);
 ```
 
 The Python needs the `cryptography` package (`pip install cryptography`) and raises an error when the signature doesn't match. The TypeScript needs Node.js 18 or later.

@@ -243,6 +243,87 @@ fn a_key_listed_twice_under_one_id_takes_a_signature_of_either() {
 }
 
 #[test]
+fn a_line_with_one_keyid_pair_per_key_passes_with_any_key_this_install_trusts() {
+    let old = Signer::new("kpmr-2026-10", 1);
+    let new = Signer::new("kpmr-2027-04", 5);
+    let rotating = format!(
+        "keyid={}, ed25519={}, keyid={}, ed25519={}",
+        old.id,
+        old.ed_sig(MSG),
+        new.id,
+        new.ed_sig(MSG)
+    );
+    let parsed = parse_line(&rotating).unwrap();
+    assert_eq!(
+        parsed.iter().map(|s| s.key_id.as_str()).collect::<Vec<_>>(),
+        ["kpmr-2026-10", "kpmr-2027-04"]
+    );
+    for trusted in [
+        keys(&[old.ed_key()]),
+        keys(&[new.ed_key()]),
+        keys(&[old.ed_key(), new.ed_key()]),
+    ] {
+        assert!(check(MSG, &rotating, &trusted).is_ok());
+    }
+    assert_eq!(
+        check(MSG, &rotating, &keys(&[Signer::new("own", 3).ed_key()])),
+        Err(SignatureError::UnknownKey("kpmr-2026-10".into()))
+    );
+    let new_first = format!(
+        "keyid={}, ed25519={}, ml-dsa-87={}:{}, keyid={}, ed25519={}",
+        new.id,
+        new.ed_sig(MSG),
+        new.id,
+        new.pq_sig(MSG),
+        old.id,
+        old.ed_sig(MSG)
+    );
+    assert_eq!(
+        check(MSG, &new_first, &keys(&[old.ed_key()]))
+            .unwrap()
+            .key_id,
+        "kpmr-2026-10"
+    );
+    assert_eq!(
+        check(MSG, &new_first, &keys(&[new.ed_key(), new.pq_key()]))
+            .unwrap()
+            .algorithms,
+        [Algorithm::Ed25519, Algorithm::MlDsa87]
+    );
+    let swapped = format!(
+        "keyid={}, ed25519={}, keyid={}, ed25519={}",
+        old.id,
+        new.ed_sig(MSG),
+        new.id,
+        old.ed_sig(MSG)
+    );
+    assert_eq!(
+        check(MSG, &swapped, &keys(&[old.ed_key()])),
+        Err(SignatureError::Mismatch(
+            "kpmr-2026-10".into(),
+            Algorithm::Ed25519
+        )),
+        "a signature counts for the keyid before it, not any key"
+    );
+}
+
+#[test]
+fn a_single_keyid_pair_reads_as_before_in_either_order() {
+    let s = Signer::new("kpmr-2026-10", 1);
+    let trusted = keys(&[s.ed_key()]);
+    for line in [
+        format!("keyid={}, ed25519={}", s.id, s.ed_sig(MSG)),
+        format!("ed25519={}, keyid={}", s.ed_sig(MSG), s.id),
+    ] {
+        assert_eq!(
+            check(MSG, &line, &trusted).unwrap().key_id,
+            "kpmr-2026-10",
+            "{line}"
+        );
+    }
+}
+
+#[test]
 fn lines_that_are_not_signature_lines_are_malformed() {
     let s = Signer::new("k", 1);
     for line in [
