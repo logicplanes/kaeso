@@ -4139,7 +4139,7 @@ checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 [[package]]
 name = "openidconnect"
 version = "4.1.0"
-source = "git+https://github.com/logicplanes/openidconnect-rs?rev=5dab0423f096891f745bfcf1175b4a6a14f1c8a4#5dab0423f096891f745bfcf1175b4a6a14f1c8a4"
+source = "git+https://github.com/ramosbugs/openidconnect-rs?rev=b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4#b2ed575efc89cce89a7e6dfc8a51362d9fa98fd4"
 dependencies = [
  "base64 0.22.1",
  "chrono",
