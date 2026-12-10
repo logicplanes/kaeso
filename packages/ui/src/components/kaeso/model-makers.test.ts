@@ -22,6 +22,18 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   aisingapore: "publishes its logo only as a raster too detailed to redraw",
   convaiinnovations: "publishes its logo only as a raster with small text",
   scaledown: "publishes its logo only as a raster of gradient halos",
+  antdigital: "Kaeso has no mark for Ant Digital Technologies",
+  bosonai: "Kaeso has no mark for Boson AI",
+  bria: "Kaeso has no mark for Bria",
+  clarityai: "Kaeso has no mark for Clarity AI",
+  "inworld-ai": "Kaeso has no mark for Inworld AI",
+  krea: "Kaeso has no mark for Krea",
+  modaic: "Kaeso has no mark for Modaic",
+  prunaai: "Kaeso has no mark for Pruna AI",
+  resembleai: "Kaeso has no mark for Resemble AI",
+  sesame: "Kaeso has no mark for Sesame",
+  sourceful: "Kaeso has no mark for Sourceful",
+  speechify: "Kaeso has no mark for Speechify",
   subquadratic: "Kaeso has no mark for Subquadratic",
   "sentence-transformers": "an open-source library without a logo",
   hexgrad: "a developer's own account",
@@ -175,6 +187,7 @@ describe("model makers", () => {
     ["Meta-Llama-3.3-70B-Instruct", "Meta"],
     ["us.stability.sd3-5-large-v1:0", "Stability AI"],
     ["cartesia/sonic-3", "Cartesia"],
+    ["mongodb/rerank-2.5", "Voyage AI"],
   ])("reads %s as a model by %s", (id, maker) => {
     expect(modelMaker(id)?.name).toBe(maker);
   });

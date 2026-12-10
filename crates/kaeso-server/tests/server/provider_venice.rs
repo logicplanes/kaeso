@@ -9,8 +9,8 @@ use common::v1::{Capture, Env, call, chat, messages};
 use serde_json::{Value, json};
 
 const SECRET: &str = "venice-test-credential-0001";
-const GLM: &str = "zai-org-glm-5-1";
-const QWEN: &str = "qwen3-235b-a22b-thinking-2507";
+const GLM: &str = "z-ai-glm-5-3";
+const QWEN: &str = "qwen3-5-397b-a17b";
 const EMBED: &str = "text-embedding-qwen3-0-6b";
 
 fn fixture(folder: &str, name: &str) -> String {
