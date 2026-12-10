@@ -18,6 +18,7 @@ test("a page's text is what its main element says, its scripts, markup, escaping
   assert.equal(pageText(html('<p class="other">v1.4.0</p>'), "1.4.0"), pageText(html("<p>v1.5.2</p>"), "1.5.2"));
   assert.equal(pageText(html("<p>Uses 21.4.0 and 1.4.01</p>"), "1.4.0"), "ButtonStarts an action.Uses 21.4.0 and 1.4.01");
   assert.equal(pageText("<body>No main</body>"), "");
+  assert.equal(pageText("<main><p>Text</p><scr<script>x</script>ipt>alert(1)</script><st<style>a</style>yle>b</style></main>"), "Text");
 });
 
 test("a page is dated from history by its page and guide, or a component's demo and source", () => {

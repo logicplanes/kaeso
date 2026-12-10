@@ -12,13 +12,19 @@ const decode = (s) =>
     if (name[0] !== "#") return ENTITIES[name.toLowerCase()] ?? whole;
     return String.fromCodePoint(name[1] === "x" || name[1] === "X" ? parseInt(name.slice(2), 16) : Number(name.slice(1)));
   });
+// One pass can join the halves of a tag it removed into a new one (`<scr<script></script>ipt>`), so it repeats until
+// nothing changes.
+const untilStable = (text, pattern) => {
+  for (let before = ""; before !== text;) [before, text] = [text, text.replace(pattern, "")];
+  return text;
+};
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 // A release writes its version into some pages, which is a new release rather than new content, and how a highlighter or
 // React splits and escapes the text must not date a page: tags go without a trace and entities are read as characters.
 export function pageText(html, version) {
   const main = /<main\b[^>]*>([\s\S]*)<\/main>/.exec(html)?.[1] ?? "";
-  const text = decode(main.replace(/<(script|style|template)\b[\s\S]*?<\/\1>/g, "").replace(TAG, ""))
+  const text = decode(untilStable(untilStable(main, /<(script|style|template)\b[\s\S]*?<\/\1>/g), TAG))
     .replace(/\s+/g, " ")
     .trim();
   return version ? text.replace(new RegExp(`(?<![\\d.])${escapeRegExp(version)}(?![\\d.])`, "g"), "{{version}}") : text;
