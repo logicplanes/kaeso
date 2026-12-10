@@ -32,6 +32,7 @@ flowchart TD
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | Die Diagramme: ihre Mermaid-Konfiguration aus den Tokens von Kaeso, ihr Zeichnen in Headless-Chromium und `pnpm --filter kaeso-docs diagrams` |
 | `agents.ts` | Eine Seite als Markdown mit Links auf das Markdown der anderen Seiten, und `llms.txt` |
 | `plugin.ts` | Das Vite-Plugin: virtuelle Module, Neuladen in der Entwicklung, eine HTML-Datei pro Seite und Sprache, die `404.html`-Dateien und die Sitemap |
+| `prerender.ts` | Schreibt jede Seite, gerendert von `src/entry-server.tsx`, in ihre HTML-Datei und die Inline-Styles der Bibliothek in ein Stylesheet |
 | `github.ts` | Die Zahl der Sterne von logicplanes/kaeso aus der API von GitHub, einmal pro Build gelesen, mit `GITHUB_TOKEN`, wenn es gesetzt ist; die Seitenleiste zeigt sie ab 100 neben **Stern auf GitHub**, und ein Build, der GitHub nicht erreicht, zeigt keine |
 | `check.ts` | `pnpm --filter kaeso-docs check:content`: dieselben Prüfungen, ohne die App zu bauen |
 
@@ -44,7 +45,7 @@ Jeder kann eine Seite im Browser auf GitHub vorschlagen, daher behandelt der Bui
 - marked zerlegt nur in Tokens, mit abgeschalteten HTML-Tokenizern, sodass `<script>`, `<img onerror>` und jedes andere Tag wörtlicher Text bleiben.
 - Link-Referenzen sind abgeschaltet, und Links behalten nur http, https und mailto. Das Schema wird geprüft, nachdem Leerraum und Steuerzeichen entfernt sind, sodass `java\nscript:` auffällt.
 - Bilder kommen nur aus `content/`.
-- Der Browser erhält einfache Objekte, nie HTML, und nichts setzt `innerHTML`.
+- React zeichnet die Seiten aus einfachen Objekten, beim Build und im Browser, und nichts setzt `innerHTML`.
 
 `scripts/content/compile.test.ts` enthält die Fälle.
 
@@ -74,14 +75,23 @@ Die Zeichnungen sind in `apps/docs/diagrams/` committet, benannt nach einem Hash
 - `vite.config.ts` schreibt Importe aus `@logicplanes/kaeso-ui` auf die Einstiegspunkte der einzelnen Komponenten um (`uiEntryImports`), wie in der Konsole.
 - Die Website lädt nichts außer ihren eigenen Chunks, die die Loader des Routers behalten, und braucht daher kein TanStack Query.
 
-Der erste Besuch einer englischen Adresse folgt den Sprachen des Browsers und wechselt ohne Navigation nach `/de` oder `/zh-CN`. Eine im Menü oder in der Suche gewählte Sprache wird als `kaeso-docs:locale` gespeichert. Der Tab, den jemand in einer Code-Gruppe wählt, wird als `kaeso-docs:code-tab` gespeichert, und jede Gruppe mit einem Tab dieses Namens öffnet sich auf jeder Seite mit ihm.
+Beim ersten Besuch einer englischen Adresse folgt `head.js` den Sprachen des Browsers und öffnet die Seite unter `/de` oder `/zh-CN`, bevor die englische gezeichnet wird. Eine im Menü oder in der Suche gewählte Sprache wird als `kaeso-docs:locale` gespeichert. Der Tab, den jemand in einer Code-Gruppe wählt, wird als `kaeso-docs:code-tab` gespeichert, und jede Gruppe mit einem Tab dieses Namens öffnet sich auf jeder Seite mit ihm.
 
 ## Navigation
 
 Die Seitenleiste öffnet die Gruppe mit der aktuellen Seite und lässt die anderen so, wie die Leserin oder der Leser sie verlassen hat, anfangs geschlossen. Die Unterseiten einer Seite sind unter ihr eingeklappt, mit einem Pfeil daneben, außer Sie sind auf ihr oder einer von ihnen. **Auf dieser Seite** steht ab 1280 Pixel Breite neben dem Text und scrollt selbst, wenn es höher als das Fenster ist. Schmaler ist es unter der Beschreibung der Seite eingeklappt.
 
+## Gerenderte Seiten
+
+Der Build rendert jede Seite in ihr HTML, sodass Leser, Suchmaschinen und Linkvorschauen den Text, die Überschriften, Links und Tabellen der Seite ohne Skript erhalten. `vite build` baut die App zweimal: für den Browser und `src/entry-server.tsx` für Node. `prerender.ts` rendert jede Seite mit einer Memory-History und Reacts `prerender`, die drei Seiten für nicht gefundene Adressen eingeschlossen, und schreibt sie in die HTML-Datei der Seite.
+
+- Der Browser übernimmt das Markup mit `hydrateRoot`, daher muss sein erstes Rendern ihm gleichen. Alles, was aus `localStorage` oder dem Fenster gelesen wird, etwa der Tab einer Code-Gruppe oder die Gruppen der Seitenleiste, beginnt beim Standard und ändert sich danach. `head.js` setzt das Theme vor dem ersten Zeichnen.
+- Die Content Security Policy erlaubt kein Style-Attribut, und die Bibliothek setzt einige, etwa die Breite der Seitenleiste. Der Build verschiebt jedes in ein Attribut `data-prerender-style`, auf das ein erzeugtes Stylesheet passt, und der Browser macht sie vor dem Hydrieren wieder zu Inline-Styles.
+- Die Seite für nicht gefundene Adressen beantwortet jede unbekannte Adresse, daher zeichnet der Browser sie neu. Eine Seite, deren Code nicht lädt, etwa eine zwischengespeicherte Seite eines älteren Releases, bleibt die Seite, die der Build geschrieben hat.
+- Der `<head>` jeder Seite enthält JSON-LD: eine `BreadcrumbList` und einen `TechArticle`, für die Startseite einer Sprache eine `WebSite`.
+
 ## Ausgabe
 
-`pnpm --filter kaeso-docs build` schreibt `apps/docs/dist`: eine HTML-Datei für jede Seite in jeder Sprache, mit ihrem `<head>` für Suchmaschinen und Linkvorschauen. Jede Seite liegt außerdem als Markdown unter ihrer Adresse mit `.md`, und eine `llms.txt` pro Sprache listet diese Dateien für Coding-Agenten und KI-Suche auf. **Seite kopieren** unter der Beschreibung jeder Seite kopiert diese Datei; sein Menü öffnet sie oder bittet ChatGPT oder Claude, sie zu lesen. Daneben liegen eine `404.html` pro Sprache, `sitemap.xml`, `robots.txt` und die [Content Security Policy](../releasing.md#content-security-policy) der Website in `csp.txt` und `_headers`.
+`pnpm --filter kaeso-docs build` schreibt `apps/docs/dist`: eine HTML-Datei für jede Seite in jeder Sprache, mit der gerenderten Seite und ihrem `<head>` für Suchmaschinen und Linkvorschauen. Jede Seite liegt außerdem als Markdown unter ihrer Adresse mit `.md`, und eine `llms.txt` pro Sprache listet diese Dateien für Coding-Agenten und KI-Suche auf. **Seite kopieren** unter der Beschreibung jeder Seite kopiert diese Datei; sein Menü öffnet sie oder bittet ChatGPT oder Claude, sie zu lesen. Daneben liegen eine `404.html` pro Sprache, `sitemap.xml`, `robots.txt` und die [Content Security Policy](../releasing.md#content-security-policy) der Website in `csp.txt` und `_headers`.
 
 Der Build endet mit zwei Prüfungen. `scripts/budget.ts` prüft den Rahmen und jede Seite gegen ihre Bundle-Budgets, und `scripts/check-site.mjs` prüft die Sitemap und den `<head>` jeder Seite. `pnpm --filter kaeso-docs licenses:check` prüft danach die Lizenz jedes Pakets im Build.

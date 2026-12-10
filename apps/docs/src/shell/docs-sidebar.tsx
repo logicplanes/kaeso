@@ -5,6 +5,7 @@ import { useFormatters } from "@logicplanes/kaeso-ui/i18n";
 import { homePath, type Locale } from "~/i18n/locales";
 import { useSiteLocale, useText } from "~/i18n/text";
 import type { NavGroup, NavItem } from "~/markdown/ast";
+import { useHydrating } from "./hydrating";
 import { LanguageButton } from "./language-button";
 import { ThemeSwitch } from "./theme-switch";
 import { prefetchSearch } from "./search-load";
@@ -81,6 +82,8 @@ export function foldNav(items: NavItem[], path: string): { item: NavItem; folded
 export function DocsSidebar({ nav, stars }: { nav: NavGroup[]; stars: number | null }) {
   const t = useText();
   const [opening, setOpening] = useState(false);
+  const hydrating = useHydrating();
+  const languageButton = <LanguageButton onClick={() => setOpening(true)} />;
   const locale = useSiteLocale();
   const pathname = useLocation({ select: (l) => l.pathname.replace(/\/+$/, "") || "/" });
   useEffect(() => {
@@ -127,9 +130,14 @@ export function DocsSidebar({ nav, stars }: { nav: NavGroup[]; stars: number | n
       </Sidebar.Content>
       <Sidebar.Footer className="justify-between gap-8">
         <ThemeSwitch />
-        <Suspense fallback={<LanguageButton onClick={() => setOpening(true)} />}>
-          <LanguageMenu opening={opening} />
-        </Suspense>
+        {/* The menu's code loads after the page is taken over: until then its button notes a click, and the menu opens on loading. */}
+        {hydrating ? (
+          languageButton
+        ) : (
+          <Suspense fallback={languageButton}>
+            <LanguageMenu opening={opening} />
+          </Suspense>
+        )}
       </Sidebar.Footer>
     </Sidebar>
   );

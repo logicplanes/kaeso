@@ -6,7 +6,7 @@ import { LinkProvider, ThemeProvider } from "@logicplanes/kaeso-ui";
 import { LOCALE_STORAGE_KEY } from "~/i18n/locales";
 import { createDocsRouter } from "~/router";
 import { RouterLink } from "~/shell/router-link";
-import { setSearchOpen } from "~/shell/search-store";
+import { listenForSearchKey, setSearchOpen } from "~/shell/search-store";
 
 const searchIndex = vi.hoisted(() => ({ hold: null as Promise<void> | null }));
 const built = vi.hoisted(() => ({ stars: null as number | null }));
@@ -26,7 +26,10 @@ vi.mock("~/site/data", async (importOriginal) => {
   };
 });
 
+let stopListening: () => void = () => undefined;
+
 afterEach(() => {
+  stopListening();
   localStorage.clear();
   built.stars = null;
   searchIndex.hold = null;
@@ -54,6 +57,8 @@ async function themeChoice() {
 }
 
 function app(path: string) {
+  stopListening();
+  stopListening = listenForSearchKey();
   const history = createMemoryHistory({ initialEntries: [path] });
   const router = createDocsRouter(history);
   render(

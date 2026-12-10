@@ -32,6 +32,7 @@ flowchart TD
 | `diagram.ts`, `mermaid.ts`, `diagrams.ts` | The diagrams: their Mermaid configuration from Kaeso's tokens, their drawing in headless Chromium, and `pnpm --filter kaeso-docs diagrams` |
 | `agents.ts` | A page as Markdown with links to the other pages' Markdown, and `llms.txt` |
 | `plugin.ts` | The Vite plugin: virtual modules, reloads in development, an HTML file per page and language, the `404.html` files and the sitemap |
+| `prerender.ts` | Writes every page, rendered by `src/entry-server.tsx`, into its HTML file, and the library's inline styles into a stylesheet |
 | `github.ts` | The star count of logicplanes/kaeso from GitHub's API, read once a build with `GITHUB_TOKEN` when it is set; the sidebar shows it beside **Star on GitHub** from 100 on, and a build that can't reach GitHub shows none |
 | `check.ts` | `pnpm --filter kaeso-docs check:content`: the same checks without building the app |
 
@@ -44,7 +45,7 @@ Anyone can propose a page from a browser on GitHub, so the build treats pages as
 - marked only tokenizes, with its HTML tokenizers off, so `<script>`, `<img onerror>` and every other tag stay literal text.
 - Link references are off, and links keep only http, https and mailto. The scheme is checked after whitespace and control characters are removed, so `java\nscript:` is caught.
 - Images come only from `content/`.
-- The browser receives plain objects, never HTML, and nothing sets `innerHTML`.
+- React draws the pages from plain objects, at build time and in the browser, and nothing sets `innerHTML`.
 
 `scripts/content/compile.test.ts` holds the cases.
 
@@ -74,14 +75,23 @@ The drawings are committed in `apps/docs/diagrams/`, named by a hash of the diag
 - `vite.config.ts` rewrites imports from `@logicplanes/kaeso-ui` to the library's per-component entries (`uiEntryImports`), as the console's does.
 - The site fetches nothing but its own chunks, which the router's loaders keep, so it needs no TanStack Query.
 
-The first visit to an English address follows the browser's languages and moves to `/de` or `/zh-CN` without a navigation. A language chosen in the menu or the search is remembered as `kaeso-docs:locale`. The tab a reader chooses in a code group is remembered as `kaeso-docs:code-tab`, and every group with a tab of that name opens on it, on every page.
+On the first visit to an English address, `head.js` follows the browser's languages and opens the `/de` or `/zh-CN` page before the English one paints. A language chosen in the menu or the search is remembered as `kaeso-docs:locale`. The tab a reader chooses in a code group is remembered as `kaeso-docs:code-tab`, and every group with a tab of that name opens on it, on every page.
 
 ## Navigation
 
 The sidebar opens the group that holds the page you're on and keeps the others as the reader left them, closed at first. A page's sub-pages fold under it, with a chevron beside it, unless you're on it or one of them. **On this page** stands beside the text from 1280 pixels wide and scrolls by itself when it is taller than the window. Narrower, it folds under the page's description.
 
+## Rendered pages
+
+The build renders every page into its HTML, so readers, search engines and link previews get the page's text, headings, links and tables without running a script. `vite build` builds the app twice: for the browser, and `src/entry-server.tsx` for Node. `prerender.ts` renders each page with a memory history and React's `prerender`, the three not-found pages included, and writes it into the page's HTML file.
+
+- The browser takes the markup over with `hydrateRoot`, so its first render must match it. Anything read from `localStorage` or the window, such as a code group's tab or the sidebar's groups, starts at its default and changes after that. `head.js` sets the theme before the first paint.
+- The content security policy allows no style attribute, and the library sets a few, such as the sidebar's width. The build moves each into a `data-prerender-style` attribute that a generated stylesheet matches, and the browser makes them inline styles again before it hydrates.
+- A not-found page answers every unknown address, so the browser draws it anew. A page whose code can't load, such as a cached page from an older release, stays the page the build wrote.
+- Every page's head holds JSON-LD: a `BreadcrumbList`, and a `TechArticle`, or a `WebSite` for a language's home page.
+
 ## Output
 
-`pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. **Copy page**, under every page's description, copies that file; its menu opens it, or asks ChatGPT or Claude to read it. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
+`pnpm --filter kaeso-docs build` writes `apps/docs/dist`: an HTML file for every page in every language, with the page rendered into it and its head for search engines and link previews. Each page is also written as Markdown at its address with `.md`, and an `llms.txt` per language lists those files for coding agents and AI search. **Copy page**, under every page's description, copies that file; its menu opens it, or asks ChatGPT or Claude to read it. Next to them are a `404.html` per language, `sitemap.xml`, `robots.txt` and the site's [content security policy](../releasing.md#content-security-policy) in `csp.txt` and `_headers`.
 
 The build ends with two checks. `scripts/budget.ts` checks the frame and every page against their bundle budgets, and `scripts/check-site.mjs` checks the sitemap and every page's head. `pnpm --filter kaeso-docs licenses:check` then checks the license of every package in the build.
