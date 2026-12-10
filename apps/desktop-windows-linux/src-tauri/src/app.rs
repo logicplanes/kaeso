@@ -10,8 +10,8 @@ use tauri::ipc::CapabilityBuilder;
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::WindowBuilder;
 use tauri::{
-    AppHandle, Emitter, LogicalPosition, Manager, RunEvent, State, Url, Webview, WebviewUrl,
-    WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, Emitter, Manager, RunEvent, State, Url, Webview, WebviewUrl, WebviewWindowBuilder,
+    Window, WindowEvent,
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
@@ -479,11 +479,7 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
         .on_navigation(navigate)
         .on_new_window(open)
         .on_download(download);
-    let page = window.add_child(
-        builder,
-        LogicalPosition::new(0.0, 0.0),
-        layout::room(window)?,
-    )?;
+    let page = layout::add_child(window, builder)?;
     listen_for_shortcuts(app, &page);
     Ok(page)
 }
@@ -1051,7 +1047,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .zoom_hotkeys_enabled(false)
         .devtools(cfg!(debug_assertions))
         .auto_resize();
-    let ui = window.add_child(ui, LogicalPosition::new(0.0, 0.0), layout::room(&window)?)?;
+    let ui = layout::add_child(&window, ui)?;
     listen_for_shortcuts(app, &ui);
 
     {
