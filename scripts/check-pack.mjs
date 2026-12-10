@@ -24,6 +24,7 @@ const packages = [
       "package.json",
       "LICENSE",
       "NOTICE.md",
+      "brand-assets.json",
       "README.md",
       "AGENTS.md",
       "CLAUDE.md",

@@ -155,13 +155,11 @@ describe.each(MODES)("contrast in %s mode", (mode) => {
   });
 });
 
-// Mistral's brand page forbids recolouring its icon, so its colours stay exact: 3:1 on the raised background in dark mode only.
-// PixVerse's brand page forbids changing its gradient and Moondream's mark is an illustration, so theirs stay exact too, and
-// `-inner-` colours fill shapes drawn on another colour of the same mark, never on the tile. DeepSeek asks for its assets
-// unaltered, so its blue stays exact too (checked below).
-const exact = (token: string) => /^(pixverse|moondream)-/.test(token) || token === "deepseek" || token.includes("-inner-");
-const recoloured = Object.entries(providerMark).filter(([token]) => !token.startsWith("mistral-") && !exact(token));
-const mistral = Object.entries(providerMark).filter(([token]) => token.startsWith("mistral-"));
+// Some owners allow their marks only in their own colours: PixVerse's brand page forbids changing its gradient, DeepSeek's
+// guidelines ask for its assets unaltered (checked below), and The Linux Foundation's trademark policy wants OpenTelemetry's
+// logo in its official orange and blue. `-inner-` colours fill shapes drawn on another colour of the same mark, never on the tile.
+const exact = (token: string) => /^(pixverse|opentelemetry)-/.test(token) || token === "deepseek" || token.includes("-inner-");
+const recoloured = Object.entries(providerMark).filter(([token]) => !exact(token));
 
 it.each(recoloured)("provider mark colour %s stands out from white in light mode and from its tile in dark mode", (_, colour) => {
   expect(ratio(colour.light, neutral["bg-raised"].light)).toBeGreaterThanOrEqual(3);
@@ -174,14 +172,15 @@ it.each(recoloured)("provider mark colour %s is legible on its tile in both them
   expect(apca(colour.dark, neutral["fill-1"].dark)).toBeGreaterThanOrEqual(35);
 });
 
+it("keeps OpenTelemetry's official orange and blue in both themes", () => {
+  expect(providerMark["opentelemetry-orange"]).toEqual({ light: "#f5a800", dark: "#f5a800" });
+  expect(providerMark["opentelemetry-blue"]).toEqual({ light: "#425cc7", dark: "#425cc7" });
+});
+
 // DeepSeek's integration guidelines ask for its assets unaltered, so its whale keeps the published #4D6BFE in both themes.
 it("keeps DeepSeek's published blue in both themes, readable on the dark tile", () => {
   expect(providerMark.deepseek).toEqual({ light: "#4d6bfe", dark: "#4d6bfe" });
   expect(ratio(providerMark.deepseek.dark, neutral["fill-1"].dark)).toBeGreaterThanOrEqual(3);
-});
-
-it.each(mistral)("Mistral's colour %s stands out from the raised background in dark mode", (_, colour) => {
-  expect(ratio(colour.dark, neutral["bg-raised"].dark)).toBeGreaterThanOrEqual(3);
 });
 
 describe.each(MODES)("the off switch in %s mode", (mode) => {

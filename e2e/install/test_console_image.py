@@ -14,6 +14,12 @@ from test_install import free_port, poll
 ROOT = Path(__file__).resolve().parents[2]
 DOCKERFILE = ROOT / "deploy" / "console.Dockerfile"
 CONTEXT = [
+    "LICENSE",
+    "NOTICE.md",
+    "packages/ui/LICENSE-Apache-2.0.txt",
+    "packages/ui/brand-assets.json",
+    "packages/ui/src/styles/fonts/LICENSE-Inter.txt",
+    "packages/ui/src/styles/fonts/LICENSE-GeistMono.txt",
     "deploy/console.Dockerfile",
     "deploy/console.Dockerfile.dockerignore",
     "deploy/console/Caddyfile",
