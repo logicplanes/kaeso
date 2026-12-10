@@ -36,14 +36,15 @@ export const BUDGETS = [
   // apps' Desktop page and its name.
   // 0.05 kB (0.1 kB in Chinese) are buttons that say to screen readers they open a new tab, as links do.
   // 0.45 kB in German and 0.5 kB in Chinese are the gateway's messages about classify steps and route labels, as on sign-in.
-  // 0.05 kB (0.25 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in.
+  // 0.05 kB (0.3 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in,
+  // and the audit log's name for their entries.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 220.9,
-    languages: { de: 279.25, "zh-CN": 278.3 },
+    languages: { de: 279.3, "zh-CN": 278.35 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -56,9 +57,10 @@ export const BUDGETS = [
   // its list, which remember the band they marked, so the line under the top sits under the search, not on it. 0.1 kB
   // (0.15 kB in German and Chinese) are the Desktop page's route and name, as on the project overview. 0.05 kB in
   // Chinese are buttons that say to screen readers they open a new tab, as links do. 0.05 kB (0.45 kB in German, 0.5 kB in
-  // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.25 kB in German and
-  // Chinese) are the gateway's messages about identity provider tokens, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 280.8, "zh-CN": 279.85 } },
+  // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.3 kB in German and
+  // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
+  // entries.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 280.85, "zh-CN": 279.9 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
