@@ -98,4 +98,11 @@ The build ends with two checks. `scripts/budget.ts` checks the frame and every p
 
 ### Dates
 
-`apps/docs/lastmod.json` holds the day each page's Markdown last changed, with a hash of the file. The production build runs from a release tag without history, so it can't ask git. The sitemap's `<lastmod>` and the article's `dateModified` come from that file. `check:content` and the build fail when a page's file no longer matches its hash. `pnpm --filter kaeso-docs lastmod` dates those pages today, and `--seed` dates every page from the last commit that touched it. `\{{version}}` is in the file, not its value, so a release dates no page. The fixture pages keep their own file in `e2e/fixtures/`.
+`apps/docs/lastmod.json` holds, for every page, a hash of its Markdown, the day that hash last changed and the version current then (`since`). The production build runs from a release tag without history, so it can't ask git.
+
+- The site goes live only with a release, so a page's date is that of the first release after `since`, which `CHANGELOG.md` gives. Until that release exists, the page keeps the day it was dated.
+- The sitemap's `<lastmod>` and the `TechArticle`'s `dateModified` are that date.
+- `check:content` and the build fail when a page's Markdown no longer matches its hash, or when the file has a merge conflict.
+- `pnpm --filter kaeso-docs lastmod` dates those pages today and writes the file clean. `--seed` dates every page from the last commit that touched it.
+- A page's Markdown says `\{{version}}`, not the version, so a release changes no hash.
+- The fixture pages keep their own file in `e2e/fixtures/`: `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` dates them.

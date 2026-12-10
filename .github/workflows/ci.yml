@@ -138,6 +138,7 @@ jobs:
               - packages/**
               - scripts/csp.mjs
               - scripts/check-site.mjs
+              - scripts/lastmod.mjs
               - apps/docs/**
             showcase:
               - package.json
@@ -148,6 +149,7 @@ jobs:
               - packages/**
               - scripts/csp.mjs
               - scripts/check-site.mjs
+              - scripts/lastmod.mjs
               - apps/showcase/**
             desktop:
               - apps/desktop/**

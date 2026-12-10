@@ -12,7 +12,7 @@ function htmlOf(dir, pathname) {
   return file ? readFileSync(join(dir, file), "utf8") : null;
 }
 
-export function sitemapXml(origin, addresses, lastmod = {}) {
+export function sitemapXml(origin, addresses, dates = {}) {
   const english = (address) => inLanguage(address, "en");
   const sorted = [...new Set(addresses)].sort(
     (a, b) => english(a).localeCompare(english(b)) || LANGUAGES.indexOf(languageOf(a)) - LANGUAGES.indexOf(languageOf(b)),
@@ -22,7 +22,7 @@ export function sitemapXml(origin, addresses, lastmod = {}) {
       const href = `${origin}${inLanguage(address, hreflang === "x-default" ? "en" : hreflang)}`;
       return `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${escapeXml(href)}" />`;
     });
-    const date = lastmod[address]?.date;
+    const date = dates[address];
     return ["  <url>", `    <loc>${escapeXml(`${origin}${address}`)}</loc>`, ...(date ? [`    <lastmod>${date}</lastmod>`] : []), ...links, "  </url>"].join(
       "\n",
     );
@@ -54,9 +54,9 @@ export function sitemap() {
         });
         const root = fileURLToPath(new URL("..", import.meta.url));
         const mode = process.env.KAESO_LASTMOD ?? "check";
-        const { manifest, problems } = datePages({ root, addresses, htmlOf: (address) => htmlOf(out, address) ?? "", version: packageVersion(root), mode });
-        if (problems.length) throw new Error(`lastmod: ${problems.length - 1} pages to date\n  ${problems.join("\n  ")}`);
-        writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, addresses, manifest));
+        const { dates, problems } = datePages({ root, addresses, htmlOf: (address) => htmlOf(out, address) ?? "", version: packageVersion(root), mode });
+        if (problems.length) throw new Error(`lastmod: the pages' dates are out of date\n  ${problems.join("\n  ")}`);
+        writeFileSync(join(out, "sitemap.xml"), sitemapXml(origin, addresses, dates));
       },
     },
   };

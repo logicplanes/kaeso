@@ -6,7 +6,8 @@ import type { Rollup } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LOCALES } from "../../src/i18n/locales.ts";
 import { inlineContent } from "../../../../scripts/csp.mjs";
-import { buildDocs, kaesoVersion } from "./docs.ts";
+import { liveDate, readReleases, type Lastmod } from "../../../../scripts/lastmod.mjs";
+import { buildDocs, changelogOf, kaesoVersion } from "./docs.ts";
 import { htmlFiles, kaesoDocs } from "./plugin.ts";
 import { moveStyles, notFoundPath, prerenderSite, prerenderTargets, styleSheet, withBody, type RenderPage } from "./prerender.ts";
 
@@ -86,13 +87,15 @@ describe("rendering the pages into their HTML", () => {
     }
   });
 
-  it("dates every page in the sitemap and in its article by the fixture pages' lastmod.json", () => {
-    const manifest = JSON.parse(readFileSync(join(docsRoot, "e2e/fixtures/lastmod.json"), "utf8")) as Record<string, { date: string }>;
+  it("dates every page in the sitemap and in its article by the fixture pages' lastmod.json and the releases", () => {
+    const manifest = JSON.parse(readFileSync(join(docsRoot, "e2e/fixtures/lastmod.json"), "utf8")) as Lastmod;
+    const releases = readReleases(changelogOf(docsRoot));
+    const live = (page: string) => liveDate(manifest[page] ?? { hash: "", date: "", since: "0.0.0" }, releases);
     const xml = readFileSync(join(outDir, "sitemap.xml"), "utf8");
     expect(xml.match(/<lastmod>/g)).toHaveLength(sitemap().length);
-    expect(xml).toContain(`<loc>${SITE}/de/guides/keys-and-limits</loc>\n    <lastmod>${manifest["/de/guides/keys-and-limits"]?.date}</lastmod>`);
+    expect(xml).toContain(`<loc>${SITE}/de/guides/keys-and-limits</loc>\n    <lastmod>${live("/de/guides/keys-and-limits")}</lastmod>`);
     const keys = readFileSync(join(outDir, "zh-CN/guides/keys-and-limits.html"), "utf8");
-    expect(keys).toContain(`"dateModified":"${manifest["/zh-CN/guides/keys-and-limits"]?.date}"`);
+    expect(keys).toContain(`"dateModified":"${live("/zh-CN/guides/keys-and-limits")}"`);
   });
 
   it("writes the page's own words in its language, and links to other pages as plain links", () => {

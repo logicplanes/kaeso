@@ -9,6 +9,10 @@ import { folderIndexes } from "./scripts/folder-indexes.mjs";
 import { sitemap } from "./scripts/sitemap.mjs";
 import { contentSecurityPolicy } from "./scripts/content-security-policy.mjs";
 
+// Demos format dates in the build's own zone; in one zone everywhere, a page reads the same on every machine, which its
+// date in lastmod.json depends on.
+process.env.TZ = "UTC";
+
 const ui = fileURLToPath(new URL("../../packages/ui/src", import.meta.url));
 
 export default defineConfig({

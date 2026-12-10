@@ -96,6 +96,13 @@ Der Build rendert jede Seite in ihr HTML, sodass Leser, Suchmaschinen und Linkvo
 
 Der Build endet mit zwei Prüfungen. `scripts/budget.ts` prüft den Rahmen und jede Seite gegen ihre Bundle-Budgets, und `scripts/check-site.mjs` prüft die Sitemap, mit einem `<lastmod>` für jede Seite, und den `<head>` jeder Seite. `pnpm --filter kaeso-docs licenses:check` prüft danach die Lizenz jedes Pakets im Build.
 
-### Daten
+### Änderungsdaten
 
-`apps/docs/lastmod.json` enthält für jede Seite den Tag, an dem sich ihr Markdown zuletzt geändert hat, mit einem Hash der Datei. Der Produktions-Build läuft aus einem Release-Tag ohne Historie und kann git nicht fragen. `<lastmod>` in der Sitemap und `dateModified` im Artikel kommen aus dieser Datei. `check:content` und der Build schlagen fehl, wenn die Datei einer Seite nicht mehr zu ihrem Hash passt. `pnpm --filter kaeso-docs lastmod` datiert diese Seiten auf heute, und `--seed` datiert jede Seite nach dem letzten Commit, der sie geändert hat. In der Datei steht `\{{version}}`, nicht ihr Wert, daher datiert ein Release keine Seite. Die Fixture-Seiten haben ihre eigene Datei in `e2e/fixtures/`.
+`apps/docs/lastmod.json` enthält für jede Seite einen Hash ihres Markdowns, den Tag, an dem sich dieser Hash zuletzt geändert hat, und die damals aktuelle Version (`since`). Der Produktions-Build läuft aus einem Release-Tag ohne Historie und kann git nicht fragen.
+
+- Die Website geht nur mit einem Release online, daher ist das Datum einer Seite das des ersten Releases nach `since`, das `CHANGELOG.md` nennt. Bis es dieses Release gibt, behält die Seite den Tag, an dem sie datiert wurde.
+- `<lastmod>` in der Sitemap und `dateModified` im `TechArticle` sind dieses Datum.
+- `check:content` und der Build schlagen fehl, wenn das Markdown einer Seite nicht mehr zu ihrem Hash passt oder die Datei einen Merge-Konflikt hat.
+- `pnpm --filter kaeso-docs lastmod` datiert diese Seiten auf heute und schreibt die Datei sauber. `--seed` datiert jede Seite nach dem letzten Commit, der sie geändert hat.
+- Im Markdown einer Seite steht `\{{version}}`, nicht die Version, daher ändert ein Release keinen Hash.
+- Die Fixture-Seiten haben ihre eigene Datei in `e2e/fixtures/`: `KAESO_DOCS_CONTENT=e2e/fixtures/content pnpm --filter kaeso-docs lastmod` datiert sie.

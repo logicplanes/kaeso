@@ -2,6 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { liveDate, readReleases, type Lastmod } from "../../../scripts/lastmod.mjs";
 import { EDIT_BASE, FIXTURES } from "../playwright.config";
 import { expect, test } from "./support";
 
@@ -48,9 +49,10 @@ test("every page is built with its own title, description and alternates", async
   const locs = [...sitemap.matchAll(/<loc>https:\/\/docs\.kaeso\.app([^<]*)<\/loc>/g)].map((m) => m[1] || "/");
   expect(locs.filter((l) => !/^\/(de|zh-CN)(\/|$)/.test(l))).toEqual(english);
   expect(locs).toHaveLength(english.length * 3);
-  const dates = JSON.parse(readFileSync(new URL("fixtures/lastmod.json", import.meta.url), "utf8")) as Record<string, { date: string }>;
+  const manifest = JSON.parse(readFileSync(new URL("fixtures/lastmod.json", import.meta.url), "utf8")) as Lastmod;
+  const releases = readReleases(fileURLToPath(new URL("../../../CHANGELOG.md", import.meta.url)));
   const lastmods = [...sitemap.matchAll(/<loc>https:\/\/docs\.kaeso\.app([^<]*)<\/loc>\s*<lastmod>([^<]*)<\/lastmod>/g)].map((m) => [m[1] || "/", m[2]]);
-  expect(lastmods).toEqual(locs.map((l) => [l, dates[l]?.date]));
+  expect(lastmods).toEqual(locs.map((l) => [l, manifest[l] && liveDate(manifest[l], releases)]));
 });
 
 test("the build passes the site check: every page in the sitemap, with its alternates and link previews", () => {

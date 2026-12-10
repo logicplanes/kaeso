@@ -20,7 +20,7 @@ import { documentTitle } from "../../src/page/document-title.ts";
 import { llmsIndex, markdownFile, markdownUrl, pageMarkdown } from "./agents.ts";
 import { DIAGRAM_COMMAND } from "./diagram.ts";
 import { browserRender, missingDiagrams, syncDiagrams, type Render } from "./diagrams.ts";
-import { buildDocs, type Docs } from "./docs.ts";
+import { buildDocs, lastmodFileOf, type Docs } from "./docs.ts";
 import type { StarCount } from "./github.ts";
 import { prerenderSite, prerenderTargets, type RenderPage } from "./prerender.ts";
 import type { Site, SitePage } from "./site.ts";
@@ -175,7 +175,7 @@ export function sitemap(docs: Docs, siteUrl: string): string {
       const alternates = alternatesFor(siteUrl, meta.path);
       const own = alternates.find((a) => a.hreflang === locale)?.href ?? "";
       const links = alternates.map((a) => `    <xhtml:link rel="alternate" hreflang="${a.hreflang}" href="${escapeHtml(a.href)}" />`);
-      const date = docs.lastmod?.[localizedPath(pathWithinLocale(meta.path), locale)]?.date;
+      const date = docs.dates?.[localizedPath(pathWithinLocale(meta.path), locale)];
       return [`  <url>`, `    <loc>${escapeHtml(own)}</loc>`, ...(date ? [`    <lastmod>${date}</lastmod>`] : []), ...links, `  </url>`].join("\n");
     }),
   );
@@ -403,9 +403,10 @@ export function kaesoDocs(options: DocsOptions): Plugin {
         if (d.problems.length) server.config.logger.warn(summary(d));
       };
       report();
-      server.watcher.add(contentDir);
+      const manifest = lastmodFileOf(contentDir);
+      server.watcher.add([contentDir, manifest]);
       const changed = (file: string) => {
-        if (!resolve(file).startsWith(contentDir)) return;
+        if (!resolve(file).startsWith(contentDir) && resolve(file) !== manifest) return;
         docs = null;
         invalidate();
         report();
@@ -451,7 +452,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
           preloads: [...new Set([...shared, ...extra])],
           image: absoluteUrl(options.siteUrl, OG_IMAGE.path),
           indexed: path !== null,
-          structured: path === null ? [] : structuredData(options.siteUrl, siteName, locale, { path, title, description }, titles, d.lastmod?.[path]?.date),
+          structured: path === null ? [] : structuredData(options.siteUrl, siteName, locale, { path, title, description }, titles, d.dates?.[path]),
         });
         for (const meta of site.metas) {
           const page = site.pages.find((p) => p.path === meta.path);

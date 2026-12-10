@@ -279,7 +279,7 @@ describe("addresses and HTML", () => {
     const docs = buildDocs(join(root, "content"), root, "1.4.0");
     writeLastmod(
       join(root, "lastmod.json"),
-      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01" }])),
+      Object.fromEntries([...pageHashes(docs.sites)].map(([path, hash]) => [path, { hash, date: dates[path] ?? "2026-12-01", since: "1.4.0" }])),
     );
     const dated = buildDocs(join(root, "content"), root, "1.4.0");
     expect(dated.problems).toEqual([]);
@@ -685,10 +685,12 @@ describe("the Vite plugin", () => {
     };
     const p = plugin() as unknown as { configureServer: (s: typeof server) => void };
     p.configureServer(server);
-    expect(server.watcher.add).toHaveBeenCalledWith(join(root, "content"));
+    expect(server.watcher.add).toHaveBeenCalledWith([join(root, "content"), join(root, "lastmod.json")]);
     expect(server.config.logger.warn).not.toHaveBeenCalled();
     listeners.change?.(join(root, "src/main.tsx"));
     expect(server.ws.send).not.toHaveBeenCalled();
+    listeners.change?.(join(root, "lastmod.json"));
+    expect(server.ws.send).toHaveBeenCalledTimes(1);
     writeFileSync(join(root, "content/en/guides/keys.md"), page("Keys", "[broken](nowhere.md)"));
     listeners.change?.(join(root, "content/en/guides/keys.md"));
     expect(server.moduleGraph.invalidateModule).toHaveBeenCalledWith(mod);
