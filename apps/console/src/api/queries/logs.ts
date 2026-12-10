@@ -22,7 +22,7 @@ export interface LogFilters {
   failed?: boolean;
   error?: string;
   stream?: boolean;
-  source?: "api" | "playground" | "eval" | "observed";
+  source?: "api" | "playground" | "eval" | "observed" | "route";
   /** The source that reported the requests. */
   source_id?: string;
   ingress?: string;
@@ -38,6 +38,8 @@ export interface LogFilters {
   min_duration_ms?: number;
   /** One of the tags the app sent in `kaeso-tags`. */
   tag?: string;
+  /** A label a route's classify step gave the request, or `else`. */
+  route_label?: string;
   /** Text the error message contains, in any case. */
   error_message?: string;
   /** The client app, as the log names it from the user agent. */
@@ -137,6 +139,7 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     ...(f.response_cache ? { response_cache: f.response_cache } : {}),
     ...(f.min_duration_ms ? { min_duration_ms: f.min_duration_ms } : {}),
     ...(f.tag ? { tag: f.tag } : {}),
+    ...(f.route_label ? { route_label: f.route_label } : {}),
     ...(f.error_message ? { error_message: f.error_message } : {}),
     // The URL may hold any text; the gateway refuses a client it doesn't know.
     ...(f.client ? { client: f.client as ClientApp } : {}),

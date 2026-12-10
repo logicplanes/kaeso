@@ -68,7 +68,7 @@ function setUp({
   on("GET", ONE_ALIAS, one);
 }
 
-const KIND = "^(?:Model|Condition|Split|Best|Start)";
+const KIND = "^(?:Model|Condition|Split|Best|Classify|Start)";
 const stepName = (name: RegExp) => new RegExp(`${KIND}.*${name.source}`);
 const step = (name: RegExp) => screen.findByRole("treeitem", { name: stepName(name) });
 
@@ -764,6 +764,30 @@ describe("RouteEditorPage", () => {
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(await step(/By caller/)).toBeInTheDocument();
     expect(screen.getByRole("combobox", { name: "Start from" })).toHaveTextContent("Your own route");
+  });
+
+  it("starts a new alias by difficulty, asking the project's decision model", async () => {
+    signedIn();
+    const luna = catalogueModel({
+      id: "cm_luna",
+      provider: "openai",
+      model_id: "gpt-6-luna",
+      labels_requests: true,
+      effective: { ...catalogueModel().effective, display_name: "GPT-6 Luna", decisions: { only: true } },
+    });
+    projectData({ aliases: [], models: [...models(), luna] });
+    modelsApi({ models: [...models(), luna] });
+    const { user } = await renderApp(projectPath("models/aliases/new"));
+    await user.click(await screen.findByRole("combobox", { name: "Start from" }));
+    await user.click(await screen.findByRole("option", { name: /By difficulty/ }));
+    const classify = await step(/simple or complex/);
+    expect(classify).toHaveTextContent("Asks GPT-6 Luna");
+    expect(screen.queryByRole("treeitem", { name: /^Model.*GPT-6 Luna/ })).not.toBeInTheDocument();
+    await user.click(classify);
+    const panel = screen.getByRole("complementary", { name: "Step settings" });
+    expect(within(panel).getAllByRole("textbox", { name: "Requests that fit it" })[0]).toHaveValue(
+      "Short questions, small edits and lookups that a small model answers well.",
+    );
   });
 
   it("splits by a header and saves which header it reads", async () => {

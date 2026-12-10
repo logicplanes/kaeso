@@ -15,6 +15,7 @@ import {
   limitUnit,
   periodLabel,
   sessionMethodLabel,
+  sourceLabel,
   windowLabel,
   toolCallStatus,
   toolErrorLabel,
@@ -132,6 +133,7 @@ describe("labels", () => {
     expect(errorKindLabel("upstream_gone_away")).toBe("Upstream gone away");
     expect(accessLabel("read_only")).toBe("Read only");
     expect(keyStateLabel("suspended")).toBe("Suspended");
+    expect(["api", "route", "batch_job"].map(sourceLabel)).toEqual(["API", "Route", "Batch job"]);
     expect(limitKindLabel("image_budget")).toBe("Image budget");
     expect(limitUnit("image_budget")).toBe("");
     expect(periodLabel("fortnight")).toBe("Fortnight");

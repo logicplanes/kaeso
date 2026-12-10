@@ -4,6 +4,8 @@
 //! - Each yes/no question is answered `0.82`, each choice with its first option, each score near
 //!   its top level and each box question with one box.
 //! - `[mock:refuse]` in the request refuses every question, as OpenAI may.
+//! - `[mock:choose=<n>]` answers each choice with its option `n`, from 0, at the probability
+//!   the first gets otherwise.
 //! - Usage depends on the format: OpenAI reports 1,000 of 1,200 input tokens as cached,
 //!   Gemini counts 258 image tokens when the input has an image, and System One reports one
 //!   output token per question.
@@ -69,11 +71,12 @@ pub fn reply(dialect: DialectId, body: &Bytes, headers: &HeaderMap) -> Option<Ve
     };
     let text = String::from_utf8_lossy(body);
     let refuse = text.contains("[mock:refuse]");
+    let choose = chosen(&text);
     let mut reply = DecideResponse::new(
         req.model.clone(),
         req.questions
             .iter()
-            .map(|q| answer_to(&q.kind, refuse))
+            .map(|q| answer_to(&q.kind, refuse, choose))
             .collect(),
     );
     reply.usage = usage(dialect, &req);
@@ -84,18 +87,29 @@ pub fn reply(dialect: DialectId, body: &Bytes, headers: &HeaderMap) -> Option<Ve
     }
 }
 
-fn answer_to(kind: &QuestionKind, refuse: bool) -> Answer {
+fn chosen(text: &str) -> usize {
+    let Some(at) = text.find("[mock:choose=") else {
+        return 0;
+    };
+    text.get(at + "[mock:choose=".len()..)
+        .and_then(|rest| rest.split(']').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap_or(0)
+}
+
+fn answer_to(kind: &QuestionKind, refuse: bool, choose: usize) -> Answer {
     if refuse {
         return Answer::new(AnswerValue::Refusal(Refusal::new()));
     }
     match kind {
         QuestionKind::Choice(c) => {
             let n = c.options.len().max(1);
+            let pick = choose.min(n - 1);
             let rest = if n > 1 { 0.3 / (n - 1) as f64 } else { 0.0 };
             let probabilities = (0..n)
-                .map(|i| Some(if i == 0 { 0.7 } else { rest }))
+                .map(|i| Some(if i == pick { 0.7 } else { rest }))
                 .collect();
-            Answer::new(AnswerValue::Choice(ChoiceAnswer::new(0, probabilities)))
+            Answer::new(AnswerValue::Choice(ChoiceAnswer::new(pick, probabilities)))
         }
         QuestionKind::Score(s) => {
             let n = s.levels.len().max(1);

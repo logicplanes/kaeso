@@ -1,0 +1,3 @@
+ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route_labels Array(LowCardinality(String)) DEFAULT [];
+ALTER TABLE request_log ADD COLUMN IF NOT EXISTS route_classified String DEFAULT '';
+ALTER TABLE request_log ADD COLUMN IF NOT EXISTS routed_for UUID DEFAULT toUUID('00000000-0000-0000-0000-000000000000');

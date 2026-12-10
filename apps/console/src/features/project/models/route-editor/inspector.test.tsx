@@ -12,6 +12,15 @@ const models = () => [
   catalogueModel(),
   catalogueModel({ id: "cm_haiku", model_id: "claude-haiku-4-5", effective: { ...catalogueModel().effective, display_name: "Claude Haiku 4.5" } }),
 ];
+const decider = () =>
+  catalogueModel({
+    id: "cm_luna",
+    provider: "openai",
+    model_id: "gpt-6-luna",
+    egress_dialect: "openai_decisions",
+    labels_requests: true,
+    effective: { ...catalogueModel().effective, display_name: "GPT-6 Luna" },
+  });
 
 const routed = (route: RouteStep) =>
   alias({
@@ -39,16 +48,16 @@ const splitRoute: RouteStep = {
   ],
 };
 
-async function open(route: RouteStep) {
+async function open(route: RouteStep, catalogue = models()) {
   signedIn();
   projectData({
     aliases: [routed(route)],
-    models: models(),
+    models: catalogue,
     keys: [apiKey()],
     members: [me()],
     accounts: [serviceAccount()],
   });
-  modelsApi({ models: models() });
+  modelsApi({ models: catalogue });
   on("GET", ONE_ALIAS, routed(route));
   on("PATCH", ONE_ALIAS, ({ body }: { body: { route?: RouteStep } }) => routed(body.route ?? route));
   return renderApp(projectPath("models/aliases/al_fast"));
@@ -56,7 +65,7 @@ async function open(route: RouteStep) {
 
 const panel = () => screen.getByRole("complementary", { name: "Step settings" });
 const savedRoute = () => (requests("PATCH", ONE_ALIAS).at(-1)?.body as { route: RouteStep }).route;
-const KIND = "^(?:Model|Condition|Split|Best|Start)";
+const KIND = "^(?:Model|Condition|Split|Best|Classify|Start)";
 const TRACE = "orgs/:org/projects/:project/aliases/trace";
 
 const bestRoute: RouteStep = {
@@ -402,5 +411,142 @@ describe("route inspector", () => {
     await open(route);
     expect(await step(/Sent with key_gone/)).toHaveTextContent("All of 3 rules");
     expect(await step(/Removed model/)).toHaveTextContent("Model removed");
+  });
+});
+
+const classifyRoute: RouteStep = {
+  type: "classify",
+  model: "cm_luna",
+  question: "Which of these describes the request best?",
+  branches: [
+    { label: "simple", description: "Short questions a small model answers well.", step: modelRoute("cm_haiku") },
+    { label: "complex", description: "Long reasoning and code across files.", step: modelRoute("cm_sonnet") },
+  ],
+  else: modelRoute("cm_sonnet"),
+  reads: "last_message",
+  system: false,
+  max_input_tokens: 2000,
+  timeout_ms: 1500,
+};
+
+describe("classify steps in the inspector", () => {
+  it("edits a step's labels, what it reads and how long it waits, and saves them", async () => {
+    const { user } = await open(classifyRoute, [...models(), decider()]);
+    const node = await step(/simple or complex/);
+    expect(node).toHaveTextContent("Asks GPT-6 Luna");
+    expect(screen.getByRole("treeitem", { name: /^Model.*Claude Haiku 4\.5/ })).toBeInTheDocument();
+    await user.click(node);
+    const p = panel();
+    expect(within(p).getByRole("button", { name: /^Decision model/ })).toHaveTextContent("GPT-6 Luna");
+    expect(within(p).getByText("Label 1: Claude Haiku 4.5")).toBeInTheDocument();
+
+    const names = () => within(panel()).getAllByRole("textbox", { name: "Name" }) as HTMLInputElement[];
+    const [first] = names();
+    if (!first) throw new Error("no label field");
+    await user.clear(first);
+    await user.type(first, "Quick Q");
+    expect(first).toHaveValue("quick-q");
+    expect(await step(/quick-q or complex/)).toBeInTheDocument();
+    const least = within(p).getAllByRole("textbox", { name: /Least probability/ })[0];
+    if (!least) throw new Error("no probability field");
+    await user.type(least, "180");
+    expect(least).toHaveValue("18");
+
+    await user.click(within(p).getByRole("button", { name: "Add label" }));
+    expect(await step(/quick-q or complex/)).toHaveTextContent("Name each label");
+    expect(screen.getByRole("button", { name: "Save" })).toHaveAttribute("aria-disabled", "true");
+    await user.type(names()[2] ?? first, "complex");
+    expect(names()[2]).toHaveAccessibleDescription("Labels must differ");
+    expect(names()[1]).not.toHaveAccessibleDescription("Labels must differ");
+    await user.clear(names()[2] ?? first);
+    await user.type(names()[2] ?? first, "code");
+    const descriptions = within(panel()).getAllByRole("textbox", { name: "Requests that fit it" });
+    await user.type(descriptions[2] ?? first, "Writing or fixing code.");
+    await user.click(within(panel()).getByRole("button", { name: "Remove label 2" }));
+    await user.click(await step(/No model yet/));
+    await user.click(within(panel()).getByRole("button", { name: /^Model/ }));
+    await user.click(await screen.findByRole("option", { name: /Claude Sonnet 4\.5/ }));
+    await user.click(await step(/quick-q or code/));
+
+    await choose(user, within(panel()).getByRole("combobox", { name: /Reads/ }), "Every message");
+    expect(within(panel()).getByText("Everything the user wrote, its start and end kept when it's long.")).toBeInTheDocument();
+    await user.click(within(panel()).getByRole("checkbox", { name: /Also read the system prompt/ }));
+    await user.click(within(panel()).getByRole("button", { name: "Question and limits" }));
+    const wait = within(panel()).getByRole("textbox", { name: /Wait for the label/ });
+    await user.clear(wait);
+    await user.type(wait, "50");
+    expect(within(panel()).getByText("Enter 100 to 10,000 ms.")).toBeInTheDocument();
+    await user.type(wait, "0");
+    await user.type(within(panel()).getByRole("textbox", { name: /Question/ }), "How hard is this task?");
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(requests("PATCH", ONE_ALIAS)).toHaveLength(1));
+    expect(savedRoute()).toMatchObject({
+      type: "classify",
+      model: "cm_luna",
+      question: "How hard is this task?",
+      branches: [
+        { label: "quick-q", min_probability: 18, step: { model: "cm_haiku" } },
+        { label: "code", description: "Writing or fixing code.", step: { model: "cm_sonnet" } },
+      ],
+      reads: "all_messages",
+      system: true,
+      timeout_ms: 500,
+    });
+  });
+
+  it("offers only models that answer choice questions, and says when there is none", async () => {
+    const { user } = await open({ ...classifyRoute, model: "cm_haiku" } as RouteStep, [...models(), decider()]);
+    const node = await step(/simple or complex/);
+    expect(node).toHaveTextContent("Choose a decision model");
+    await user.click(node);
+    await user.click(within(panel()).getByRole("button", { name: /^Decision model/ }));
+    expect(await screen.findByRole("option", { name: /GPT-6 Luna/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Claude Sonnet 4\.5/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /GPT-6 Luna/ }));
+    await waitFor(() => expect(node).not.toHaveTextContent("Choose a decision model"));
+  });
+
+  it("inserts a classify step before a model from its menu, keeping the model for Else, and flags values out of range", async () => {
+    const { user } = await open(modelRoute("cm_sonnet"), [...models(), decider()]);
+    await user.click(await step(/Claude Sonnet 4\.5/));
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+    await user.click(await screen.findByRole("menuitem", { name: "Classify the request" }));
+    const node = await step(/No labels yet/);
+    expect(node).toHaveTextContent("No decision model yet");
+    const p = panel();
+    expect(within(p).getByRole("button", { name: /^Decision model/ })).not.toHaveTextContent("GPT-6 Luna");
+
+    const least = within(p).getAllByRole("textbox", { name: /Least probability/ })[0];
+    if (!least) throw new Error("no probability field");
+    await user.type(least, "0");
+    expect(within(p).getByText("Enter 1 to 99.")).toBeInTheDocument();
+    await user.clear(least);
+    expect(within(p).queryByText("Enter 1 to 99.")).not.toBeInTheDocument();
+
+    const [description] = within(p).getAllByRole("textbox", { name: "Requests that fit it" });
+    if (!description) throw new Error("no description field");
+    await user.click(description);
+    await user.paste("x".repeat(301));
+    expect(within(p).getByText("Keep it to 300 characters.")).toBeInTheDocument();
+
+    await user.click(within(p).getByRole("button", { name: "Question and limits" }));
+    await user.click(within(p).getByRole("textbox", { name: /Question/ }));
+    await user.paste("?".repeat(501));
+    expect(within(p).getByText("Keep it to 500 characters.")).toBeInTheDocument();
+    const tokens = within(p).getByRole("textbox", { name: /Most text read/ });
+    await user.clear(tokens);
+    expect(within(p).getByText("Enter 100 to 32,000 tokens.")).toBeInTheDocument();
+    await user.type(tokens, "8000");
+    expect(within(p).queryByText("Enter 100 to 32,000 tokens.")).not.toBeInTheDocument();
+    expect(tokens).toHaveValue("8000");
+  });
+
+  it("says when no model of the project can label requests", async () => {
+    const { user } = await open(classifyRoute);
+    const node = await step(/simple or complex/);
+    expect(node).toHaveTextContent("Removed model");
+    await user.click(node);
+    expect(within(panel()).getByText("No model in this project answers choice questions; add a decision model on the Models tab.")).toBeInTheDocument();
   });
 });

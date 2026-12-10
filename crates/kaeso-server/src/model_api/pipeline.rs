@@ -11,7 +11,7 @@ use kaeso_codecs::continuity::Unresolved;
 use kaeso_codecs::gemini::GeminiAction;
 use kaeso_codecs::{EgressCtx, EncodeCtx, HeaderList, dispatch};
 use kaeso_core::catalogue::Entry;
-use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved};
+use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue, ResolveError, Resolved, Via};
 use kaeso_core::catalogue::route::{self, Failure as RouteFailure};
 use kaeso_core::catalogue::{Availability, Effective, capability};
 use kaeso_core::estimate::{self, OutputCap, Tally};
@@ -83,6 +83,16 @@ pub struct Incoming {
     pub generation: Option<super::hooks::GenerationCall>,
     /// The eval run the request is part of.
     pub eval_run: Option<uuid::Uuid>,
+    pub classifying: Option<Classifying>,
+}
+
+/// A decision request a `classify` step sends: it goes to the step's model, never through a name
+/// that could reach an alias, and skips the guardrails, which already checked the request it
+/// labels, and the response cache, which the label cache stands in for.
+#[derive(Clone, Copy, Debug)]
+pub struct Classifying {
+    pub model: Uuid,
+    pub routed_for: RequestId,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -392,6 +402,8 @@ fn mark_cancelled(o: &mut Outcome) {
     // An eval's call has no app: only cancelling the eval stops it.
     let message = if o.source == Source::Eval {
         "The eval was cancelled before the reply was complete."
+    } else if o.source == Source::Route {
+        "The route stopped waiting for the label after its step's timeout."
     } else {
         "The app closed the connection before the reply was complete."
     };
@@ -451,6 +463,8 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         line: None,
         fallbacks: Vec::new(),
         chose: Vec::new(),
+        classified: Vec::new(),
+        routed_for: None,
         gemini: None,
         image: None,
         transcription: None,
@@ -549,6 +563,16 @@ pub async fn serve(state: AppState, inc: Incoming) -> Response {
     .await
 }
 
+/// `serve_with` behind a pointer: a `classify` step calls it from inside a request's own future,
+/// whose type would otherwise contain itself.
+pub(super) fn serve_boxed(
+    state: AppState,
+    inc: Incoming,
+    answer: impl Fn(&Failure) -> Response + Send + Sync + 'static,
+) -> futures::future::BoxFuture<'static, Response> {
+    Box::pin(serve_with(state, inc, answer))
+}
+
 pub async fn serve_with(
     state: AppState,
     inc: Incoming,
@@ -598,6 +622,7 @@ async fn serve_attached(
     outcome.generation = inc.generation;
     outcome.source = inc.source;
     outcome.eval_run_id = inc.eval_run;
+    outcome.routed_for = inc.classifying.map(|c| c.routed_for);
     outcome.caller.clone_from(&inc.caller);
     outcome.started_at = now;
     outcome.client_ip = inc.client_ip;
@@ -1358,6 +1383,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         video,
         generation,
         source,
+        classifying,
         ..
     } = inc;
     let caller = match caller {
@@ -1402,7 +1428,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let encoding = match source {
         Source::Api => decompress::encoding(&headers)
             .map_err(|r| Failure::new(unread_encoding(r), Stage::Request))?,
-        Source::Playground | Source::Eval | Source::Observed => Encoding::Identity,
+        Source::Playground | Source::Eval | Source::Observed | Source::Route => Encoding::Identity,
     };
     let decision_upload = kind == RequestKind::Decide
         && headers
@@ -1419,6 +1445,9 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         preload(state, caller.org_id, caller.project_id),
     );
     rec.outcome().upload = Some(upload);
+    if classifying.is_some() {
+        pre.responses = response_cache::Settings::default();
+    }
     let body = read.map_err(|e| Failure::new(unread_body(&e, limit), Stage::Request))?;
     let holder = caller
         .key_id
@@ -1680,9 +1709,19 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         .await
         .map_err(|e| Failure::new(e, Stage::Catalogue))?,
     };
-    let target = match &alias {
-        Some(a) => Resolved::Alias(a),
-        None => models
+    let target = match (&alias, classifying) {
+        (_, Some(c)) => models
+            .catalogue
+            .entry(c.model)
+            .map(|entry| Resolved::Model(entry, Via::Prefixed))
+            .ok_or_else(|| {
+                Failure::new(
+                    no_such_model(req.model()),
+                    Stage::UnknownModel(req.model().to_owned()),
+                )
+            })?,
+        (Some(a), None) => Resolved::Alias(a),
+        (None, None) => models
             .catalogue
             .resolve(req.model())
             .map_err(|e| match &e {
@@ -1736,16 +1775,21 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             })?
             .restored_bytes;
     }
-    let guards = in_box(|| {
-        guard_request(
-            state,
-            rec,
-            &caller,
-            (source, ingress, request_bytes),
-            &mut req,
-        )
-    })
-    .await?;
+    let guards = match classifying {
+        Some(_) => None,
+        None => {
+            in_box(|| {
+                guard_request(
+                    state,
+                    rec,
+                    &caller,
+                    (source, ingress, request_bytes),
+                    &mut req,
+                )
+            })
+            .await?
+        }
+    };
     // Speech is priced by its characters, which the guardrails may have changed.
     if let (Some(_), Request::Speech(r)) = (&guards, &req) {
         rec.outcome().media = Some(super::media::units_of_speech(r));
@@ -3922,7 +3966,7 @@ fn reaches_ready(
     false
 }
 
-async fn hold(
+pub(super) async fn hold(
     state: &AppState,
     at: &cooldowns::Step<'_>,
     failure: &Failure,
@@ -4063,7 +4107,8 @@ async fn route(
     let listed = header_list(sh.headers);
     let uses = route::features_of(&req);
     let unmeasured = route::Scores::default();
-    let facts = route::Facts {
+    let unlabelled = route::Labels::new();
+    let before = route::Facts {
         alias: alias.id,
         request: rec.outcome().request_id.uuid(),
         caller: caller
@@ -4077,9 +4122,23 @@ async fn route(
             u64::try_from(sh.request_bytes).unwrap_or(u64::MAX),
         ),
         scores: &unmeasured,
+        labels: &unlabelled,
         key: caller.key_id.map(ApiKeyId::from_uuid),
         member: caller.user_id.map(UserId::from_uuid),
         service_account: caller.service_account_id.map(ServiceAccountId::from_uuid),
+    };
+    let asking = super::labels::Asking {
+        state,
+        caller,
+        models: sh.models,
+        request_id: rec.outcome().request_id,
+        timeout: sh.timeout,
+    };
+    let pass = in_box(|| super::labels::label(&asking, alias, &req, before)).await;
+    rec.waited = rec.waited.saturating_add(pass.waited);
+    let facts = route::Facts {
+        labels: &pass.labels,
+        ..before
     };
     let catalogue = &sh.models.catalogue;
     let access = sh
@@ -4174,7 +4233,18 @@ async fn route(
         o.sees_cost || o.source.from_console()
     };
     let mut failed: Vec<FellBack> = Vec::new();
-    let mut walked: Vec<Walked> = Vec::new();
+    let mut walked: Vec<Walked> = pass
+        .classified
+        .iter()
+        .map(|c| Walked {
+            path: c.path.clone(),
+            model: c.model.clone(),
+            tried: None,
+            best: None,
+            classified: Some(c.clone()),
+        })
+        .collect();
+    rec.outcome().classified = pass.classified;
     let mut last: Option<Failure> = None;
     let mut refused = false;
     let mut i = 0;
@@ -4190,6 +4260,7 @@ async fn route(
                 } else {
                     chose.clone().without_costs()
                 }),
+                classified: None,
             });
             rec.outcome().chose.push(chose);
         }
@@ -4200,6 +4271,7 @@ async fn route(
                 model: None,
                 tried: None,
                 best: None,
+                classified: None,
             });
             i += 1;
             continue;
@@ -4211,6 +4283,7 @@ async fn route(
                 model: None,
                 tried: None,
                 best: None,
+                classified: None,
             });
             i += 1;
             continue;
@@ -4235,6 +4308,7 @@ async fn route(
                 model: Some(model.clone()),
                 tried: None,
                 best: None,
+                classified: None,
             });
             failed.push(FellBack {
                 catalogue_model_id: entry.id,
@@ -4273,6 +4347,7 @@ async fn route(
                         tries: sent,
                     }),
                     best: None,
+                    classified: None,
                 });
                 return Ok(done.with_route(&walked));
             }
@@ -4291,6 +4366,7 @@ async fn route(
                 tries: sent,
             }),
             best: None,
+            classified: None,
         });
         if let Some((reach, held)) = hold(state, &at, &failure, status).await {
             if failure.stage == Stage::PlanLimit && failure.err.retry_after.is_none() {

@@ -636,6 +636,14 @@ How long the gateway keeps a model's reasoning before a tool call for an OpenAI 
 
 [Format translation](../concepts/format-translation.md#chat-completions) explains how the gateway keeps it.
 
+### Alias routes
+
+#### `KAESO_ROUTES_CLASSIFY_CACHE_TTL`
+
+`routes.classify_cache_ttl` · text · default `1h`
+
+How long a request with the same text reuses the label a decision model gave an alias route's [classify step](../concepts/alias-routes.md#classify), without asking again, such as for the tool calls a coding agent sends after one message. Valkey holds the label under a hash of the text, never the text. `0s` asks every time; otherwise 1m to 24h.
+
 ### Response cache
 
 #### `KAESO_RESPONSE_CACHE_ENABLED`

@@ -597,6 +597,31 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ tag: "search" }));
   });
 
+  it("filters by a route's label, offering the labels shown and Else, and by requests routes sent", async () => {
+    signedIn();
+    projectData();
+    const label = (l: string) => ({ path: "route", model: "openai/gpt-6-luna", label: l, cached: false, duration_ms: 80 });
+    logsData({
+      rows: [
+        logRow({ route_labels: [label("simple")] }),
+        logRow({ id: "req_0002", route_labels: [label("complex")] }),
+        logRow({ id: "req_0003", source: "route", routed_for: "req_0001" }),
+      ],
+    });
+    const { user, router } = await renderApp(projectPath("logs?route_label=complex&source=route"));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ route_label: "complex", source: "route" }));
+    const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
+    expect(within(toolbar).getByRole("group", { name: "Filter: Route label" })).toHaveTextContent("complex");
+    expect(within(toolbar).getByRole("group", { name: "Filter: Source" })).toHaveTextContent("Route");
+    await user.click(within(toolbar).getByRole("button", { name: "Remove the Route label filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ source: "route" }));
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Route label" }));
+    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["complex", "simple", "Else"]);
+    await user.click(screen.getByRole("menuitemradio", { name: "Else" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ source: "route", route_label: "else" }));
+  });
+
   it("filters by what a guardrail did", async () => {
     signedIn();
     projectData();

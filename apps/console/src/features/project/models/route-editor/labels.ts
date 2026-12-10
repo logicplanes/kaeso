@@ -1,8 +1,8 @@
-import type { RouteFailure, RouteFeature, RouteRule } from "~/api/generated/types";
+import type { RouteClassifyReads, RouteFailure, RouteFeature, RouteRule, RouteUnclassified } from "~/api/generated/types";
 import { formatDuration, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { dialectLabel } from "~/format/labels";
 import { locale, t } from "~/i18n";
-import type { BestBy, DraftBest, DraftCondition, DraftSplit, Move, Problem, Template } from "./draft";
+import type { BestBy, DraftBest, DraftClassify, DraftCondition, DraftSplit, Move, Problem, Template } from "./draft";
 
 export const kindLabel = {
   start: () => t("models.route.kind.start", "Start"),
@@ -10,7 +10,42 @@ export const kindLabel = {
   condition: () => t("models.route.kind.condition", "Condition"),
   split: () => t("models.route.kind.split", "Split"),
   best: () => t("models.route.kind.best", "Best"),
+  classify: () => t("models.route.kind.classify", "Classify"),
 };
+
+export const readsLabel: Record<RouteClassifyReads, () => string> = {
+  last_message: () => t("models.route.classify.reads.last", "The last message"),
+  first_message: () => t("models.route.classify.reads.first", "The first message"),
+  all_messages: () => t("models.route.classify.reads.all", "Every message"),
+};
+
+export const readsHint: Record<RouteClassifyReads, () => string> = {
+  last_message: () => t("models.route.classify.readsHint.last", "What the user asks now; best for chats and agents."),
+  first_message: () => t("models.route.classify.readsHint.first", "The task the conversation started with; a request keeps its label."),
+  all_messages: () => t("models.route.classify.readsHint.all", "Everything the user wrote, its start and end kept when it's long."),
+};
+
+export const unclassifiedLabel: Record<RouteUnclassified, () => string> = {
+  unsure: () => t("models.route.classify.why.unsure", "The model wasn't sure enough"),
+  refused: () => t("models.route.classify.why.refused", "The model refused to answer"),
+  timeout: () => t("models.route.classify.why.timeout", "No label in time"),
+  failed: () => t("models.route.classify.why.failed", "The decision model failed"),
+  limited: () => t("models.route.classify.why.limited", "A limit held the decision model back"),
+  held: () => t("models.route.classify.why.held", "The decision model is resting after a failure"),
+  skipped: () => t("models.route.classify.why.skipped", "The caller can't use the decision model"),
+  no_text: () => t("models.route.classify.why.noText", "The request has no text of the user's"),
+  token_count: () => t("models.route.classify.why.tokenCount", "A token count asks no decision model"),
+  removed: () => t("models.route.classify.why.removed", "The decision model was removed"),
+};
+
+export function classifyTitle(step: DraftClassify): string {
+  const labels = step.branches.map((b) => b.label.trim()).filter(Boolean);
+  return labels.length ? orList(labels) : t("models.route.classify.noLabels", "No labels yet");
+}
+
+export function classifySubtitle(step: DraftClassify): string {
+  return t("models.route.classify.labels", "{count, plural, one {# label} other {# labels}} and Else", { count: step.branches.length });
+}
 
 export const byLabel: Record<BestBy, () => string> = {
   cost: () => t("models.route.best.cost", "Lowest cost"),
@@ -88,9 +123,27 @@ export const fieldLabel: Record<RouteRule["field"], () => string> = {
 
 export type Names = { key: (id: string) => string; member: (id: string) => string; serviceAccount: (id: string) => string };
 
-const list = (items: string[]) =>
+const LATIN = /[A-Za-z0-9]/;
+const HAN_WORD = /^[\u4e00-\u9fff]+$/;
+
+// Chinese text sets a space between a Chinese word and Latin text, which Intl.ListFormat leaves
+// out: "simple 或 complex", while "、" never takes one.
+function spacedOr(items: string[]): string {
+  const parts = new Intl.ListFormat(locale(), { type: "disjunction" }).formatToParts(items);
+  if (!locale().startsWith("zh")) return parts.map((p) => p.value).join("");
+  return parts
+    .map((p, i) => {
+      if (p.type !== "literal" || !HAN_WORD.test(p.value)) return p.value;
+      const before = LATIN.test(parts[i - 1]?.value.at(-1) ?? "") ? " " : "";
+      const after = LATIN.test(parts[i + 1]?.value.at(0) ?? "") ? " " : "";
+      return `${before}${p.value}${after}`;
+    })
+    .join("");
+}
+
+export const orList = (items: string[]) =>
   items.length <= 3
-    ? new Intl.ListFormat(locale(), { type: "disjunction" }).format(items)
+    ? spacedOr(items)
     : t("models.route.listMore", "{first} or {count} others", { first: items.slice(0, 1).join(""), count: formatNumber(items.length - 1) });
 
 function headerSummary(rule: Extract<RouteRule, { field: "header" }>): string {
@@ -115,7 +168,7 @@ export function ruleSummary(rule: RouteRule, names: Names): string {
     case "header":
       return headerSummary(rule);
     case "format": {
-      const formats = list(rule.value.map(dialectLabel));
+      const formats = orList(rule.value.map(dialectLabel));
       return rule.op === "in"
         ? t("models.route.rule.formatIn", "Sent as {formats}", { formats })
         : t("models.route.rule.formatNotIn", "Not sent as {formats}", { formats });
@@ -133,15 +186,15 @@ export function ruleSummary(rule: RouteRule, names: Names): string {
         : t("models.route.rule.below", "Under {count} input tokens", { count });
     }
     case "key": {
-      const who = list(rule.value.map(names.key));
+      const who = orList(rule.value.map(names.key));
       return rule.op === "in" ? t("models.route.rule.keyIn", "Sent with {who}", { who }) : t("models.route.rule.keyNotIn", "Not sent with {who}", { who });
     }
     case "member": {
-      const who = list(rule.value.map(names.member));
+      const who = orList(rule.value.map(names.member));
       return rule.op === "in" ? t("models.route.rule.memberIn", "Sent by {who}", { who }) : t("models.route.rule.memberNotIn", "Not sent by {who}", { who });
     }
     case "service_account": {
-      const who = list(rule.value.map(names.serviceAccount));
+      const who = orList(rule.value.map(names.serviceAccount));
       return rule.op === "in" ? t("models.route.rule.accountIn", "Sent by {who}", { who }) : t("models.route.rule.accountNotIn", "Not sent by {who}", { who });
     }
   }
@@ -209,6 +262,30 @@ export function problemLabel(p: Problem): string {
       return t("models.route.problem.tooMany", "Over 32 steps");
     case "tooDeep":
       return t("models.route.problem.tooDeep", "Over 12 steps deep");
+    case "noDecisions":
+      return t("models.route.problem.noDecisions", "Choose a decision model");
+    case "question":
+      return t("models.route.problem.question", "Question over 500 characters");
+    case "labels":
+      return t("models.route.problem.labels", "Give 2 to 8 labels");
+    case "labelName":
+      return t("models.route.problem.labelName", "Name each label");
+    case "labelTaken":
+      return t("models.route.problem.labelTaken", "Labels must differ");
+    case "labelDescription":
+      return t("models.route.problem.labelDescription", "Describe each label");
+    case "minProbability":
+      return t("models.route.problem.minProbability", "Probability out of range");
+    case "classifyTimeout":
+      return t("models.route.problem.classifyTimeout", "Wait out of range");
+    case "classifyTokens":
+      return t("models.route.problem.classifyTokens", "Text length out of range");
+    case "classifyAfterModel":
+      return t("models.route.problem.classifyAfterModel", "Move it before every model");
+    case "classifyMany":
+      return t("models.route.problem.classifyMany", "Over 4 classify steps");
+    case "classifyNested":
+      return t("models.route.problem.classifyNested", "Nested too deeply");
   }
 }
 
@@ -220,6 +297,8 @@ export const templateLabel: Record<Template, () => string> = {
   ab: () => t("models.route.template.ab", "An A/B test"),
   cheapest: () => t("models.route.template.cheapest", "The cheapest model"),
   fastest: () => t("models.route.template.fastest", "The fastest model"),
+  difficulty: () => t("models.route.template.difficulty", "By difficulty"),
+  task: () => t("models.route.template.task", "By task"),
 };
 
 export const templateHint: Record<Template, () => string> = {
@@ -230,6 +309,15 @@ export const templateHint: Record<Template, () => string> = {
   ab: () => t("models.route.templateHint.ab", "Callers split 50/50 between two models, each staying on one."),
   cheapest: () => t("models.route.templateHint.cheapest", "Each request goes to the model that costs least for it."),
   fastest: () => t("models.route.templateHint.fastest", "Each request goes to the model that answers fastest right now."),
+  difficulty: () => t("models.route.templateHint.difficulty", "A decision model sends simple requests to a small model, the rest to a strong one."),
+  task: () => t("models.route.templateHint.task", "A decision model sends code and writing to models of their own."),
+};
+
+export const templateLabels = {
+  simple: () => t("models.route.template.simpleLabel", "Short questions, small edits and lookups that a small model answers well."),
+  complex: () => t("models.route.template.complexLabel", "Reasoning over several steps, code across files, analysis or long writing."),
+  code: () => t("models.route.template.codeLabel", "Writing, reviewing or fixing code, and questions about software."),
+  writing: () => t("models.route.template.writingLabel", "Drafting, editing or translating text for people to read."),
 };
 
 export const moveLabel: Record<Move, () => string> = {

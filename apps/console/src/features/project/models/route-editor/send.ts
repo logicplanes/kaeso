@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiError } from "~/api/errors";
-import type { RouteStep } from "~/api/generated/types";
+import type { RouteStep, RouteUnclassified } from "~/api/generated/types";
 import { translateMessage } from "~/api/gateway-errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { t } from "~/i18n";
 import { applyEvent, endResponse, isLive, newResponse, type ResponseState } from "../../playground/responses";
-import { walk, type DraftBest, type DraftCondition, type DraftSplit, type DraftStep } from "./draft";
+import { walk, type DraftBest, type DraftClassify, type DraftCondition, type DraftSplit, type DraftStep } from "./draft";
 
 export type Walked = { path: string; model: string | null; status: number | null; ms: number | null };
+/** A classify step's answer: the label it gave, or `else` and why. */
+export type Labelled = {
+  path: string;
+  model: string | null;
+  label: string;
+  percent: number | null;
+  cached: boolean;
+  why: RouteUnclassified | null;
+  ms: number | null;
+};
 
 export const ROUTE_HEADER = "kaeso-route";
 
@@ -25,44 +35,86 @@ function sfString(text: string, at: number): { value: string; end: number } | nu
   return null;
 }
 
-export function parseRoute(header: string | null): Walked[] {
-  if (!header) return [];
-  const out: Walked[] = [];
+type Entry = { path: string; params: Map<string, string | true> };
+
+function entries(header: string): Entry[] {
+  const out: Entry[] = [];
   let i = 0;
   while (i < header.length) {
     while (header[i] === " " || header[i] === ",") i++;
     const path = sfString(header, i);
     if (!path) break;
     i = path.end;
-    const step: Walked = { path: path.value, model: null, status: null, ms: null };
-    let choice = false;
+    const params = new Map<string, string | true>();
     while (header[i] === ";") {
       const key = /^[a-z*][a-z0-9_.*-]*/.exec(header.slice(i + 1))?.[0] ?? "";
       i += 1 + key.length;
-      if (header[i] !== "=") continue;
+      if (header[i] !== "=") {
+        params.set(key, true);
+        continue;
+      }
       i++;
       const quoted = sfString(header, i);
       if (quoted) {
         i = quoted.end;
-        if (key === "model") step.model = quoted.value;
+        params.set(key, quoted.value);
         continue;
       }
-      const number = header.slice(i).replace(/[;,\s][\s\S]*$/, "");
-      i += number.length;
-      if (key === "by") choice = true;
-      if (key === "status") step.status = Number(number);
-      if (key === "dur") step.ms = Number(number);
+      const bare = header.slice(i).replace(/[;,\s][\s\S]*$/, "");
+      i += bare.length;
+      params.set(key, bare);
     }
-    if (!choice) out.push(step);
+    out.push({ path: path.value, params });
   }
   return out;
+}
+
+const text = (v: string | true | undefined) => (typeof v === "string" ? v : null);
+const number = (v: string | true | undefined) => (typeof v === "string" && v !== "" && Number.isFinite(Number(v)) ? Number(v) : null);
+
+export function parseRoute(header: string | null): Walked[] {
+  if (!header) return [];
+  return entries(header)
+    .filter((e) => !e.params.has("by") && !e.params.has("classify"))
+    .map((e) => ({ path: e.path, model: text(e.params.get("model")), status: number(e.params.get("status")), ms: number(e.params.get("dur")) }));
+}
+
+const UNCLASSIFIED: readonly RouteUnclassified[] = [
+  "unsure",
+  "refused",
+  "timeout",
+  "failed",
+  "limited",
+  "held",
+  "skipped",
+  "no_text",
+  "token_count",
+  "removed",
+];
+
+export function parseLabels(header: string | null): Labelled[] {
+  if (!header) return [];
+  return entries(header)
+    .filter((e) => e.params.has("classify"))
+    .map((e) => {
+      const why = text(e.params.get("else"));
+      return {
+        path: e.path,
+        model: text(e.params.get("model")),
+        label: text(e.params.get("label")) ?? "else",
+        percent: number(e.params.get("p")),
+        cached: e.params.get("cached") === true,
+        why: UNCLASSIFIED.find((u) => u === why) ?? null,
+        ms: number(e.params.get("dur")),
+      };
+    });
 }
 
 export type Tone = "success" | "warning" | "danger";
 export const toneOf = (status: number): Tone => (status >= 500 || status < 200 ? "danger" : status >= 400 ? "warning" : "success");
 
 export type Passed =
-  | { kind: "decision"; step: DraftCondition | DraftSplit | DraftBest; path: string; taken: string }
+  | { kind: "decision"; step: DraftCondition | DraftSplit | DraftBest | DraftClassify; path: string; taken: string }
   | { kind: "tried"; step: DraftStep; path: string; walked: Walked; last: boolean };
 
 export function passed(root: DraftStep, walked: readonly Walked[]): Passed[] {
@@ -94,6 +146,7 @@ export type Sent = {
   headers: { name: string; value: string }[];
   response: ResponseState;
   walked: Walked[] | null;
+  labels: Labelled[];
   status: number | null;
   requestId: string | null;
 };
@@ -130,6 +183,7 @@ export function useRouteSend(org: string, project: string) {
         headers: request.headers ?? [],
         response: newResponse(performance.now()),
         walked: null,
+        labels: [],
         status: null,
         requestId: null,
       };
@@ -141,10 +195,10 @@ export function useRouteSend(org: string, project: string) {
       };
       publish((s) => s, true);
       const answered = (answer: Response) =>
-        publish(
-          (s) => ({ ...s, walked: parseRoute(answer.headers.get(ROUTE_HEADER)), status: answer.status, requestId: answer.headers.get("kaeso-request-id") }),
-          true,
-        );
+        publish((s) => {
+          const header = answer.headers.get(ROUTE_HEADER);
+          return { ...s, walked: parseRoute(header), labels: parseLabels(header), status: answer.status, requestId: answer.headers.get("kaeso-request-id") };
+        }, true);
       let failure: unknown = null;
       try {
         for await (const event of streamPlayground(org, project, request, abort.signal, answered)) {
