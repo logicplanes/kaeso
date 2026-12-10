@@ -196,7 +196,7 @@ Eine Realtime-Sitzung hat beim Öffnen keinen Text, nimmt also an jedem Klassifi
 
 ### Labels, Kosten und der Cache
 
-- Jedes Label ist eine eigene Anfrage an das Entscheidungsmodell, gesendet als der Aufrufer: derselbe Schlüssel, dasselbe Mitglied oder dasselbe Dienstkonto. Sie zählt gegen jedes Limit und Budget, das ihr Modell zählt, Anfragelimits eingeschlossen, und kostet, was die Preise des Modells sagen. Das Anfrageprotokoll zeigt sie mit der Quelle `route`, verknüpft mit der Anfrage, die sie einordnete.
+- Jedes Label ist eine eigene Anfrage an das Entscheidungsmodell, gesendet als der Aufrufer: derselbe Schlüssel, dasselbe Mitglied oder dasselbe Dienstkonto. Sie zählt gegen jedes Limit und Budget, das ihr Modell zählt, Anfragelimits eingeschlossen, und kostet, was die Preise des Modells sagen. Das Anfrageprotokoll zeigt sie mit der Quelle `route`, verknüpft mit der Anfrage, die sie einordnete. Hat die App `kaeso-log-content: off` gesendet, behält auch die Anfrage für das Label keinen Inhalt.
 - Eine Anfrage mit demselben Text, an einem Schritt mit demselben Modell, derselben Frage und denselben Labels, übernimmt das Label, das eine frühere erhielt, aus Valkey und auf jedem Gateway der Installation. Ein übernommenes Label kostet nichts und zählt gegen kein Limit. Es bleibt eine Stunde, oder so lange, wie `KAESO_ROUTES_CLASSIFY_CACHE_TTL` sagt; `0s` schaltet den Cache ab ([Konfiguration](../self-hosting/configuration.md)).
 - Guardrails und der [Antwort-Cache](../console/response-cache.md) prüfen die Anfrage, nicht die Frage zu ihr.
 

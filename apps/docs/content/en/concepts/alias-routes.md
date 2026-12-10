@@ -196,7 +196,7 @@ A realtime session has no text when it opens, so it takes `else` at every classi
 
 ### Labels, costs and the cache
 
-- Each label is a request of its own to the decision model, sent as the caller: the same key, member or service account. It counts against every limit and budget that counts its model, request limits included, and costs what the model's prices say. The request log shows it with the source `route`, linked to the request it labelled.
+- Each label is a request of its own to the decision model, sent as the caller: the same key, member or service account. It counts against every limit and budget that counts its model, request limits included, and costs what the model's prices say. The request log shows it with the source `route`, linked to the request it labelled. When the app sent `kaeso-log-content: off`, the label's request keeps no content either.
 - A request with the same text, at a step with the same model, question and labels, reuses the label an earlier one got, from Valkey and on every gateway of the install. A reused label costs nothing and counts against no limit. It is kept for an hour, or as long as `KAESO_ROUTES_CLASSIFY_CACHE_TTL` says; `0s` turns the cache off ([configuration](../self-hosting/configuration.md)).
 - Guardrails and the [response cache](../console/response-cache.md) check the request, not the question about it.
 
