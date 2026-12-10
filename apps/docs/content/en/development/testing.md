@@ -378,6 +378,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Test gateway | `cargo coverage-gateway`, with the development stack, in four shards whose line coverage is merged and checked against the alias's threshold in one more job |
 | Repository tooling | `node scripts/version.mjs check` and `cargo test -p xtask -p kpp-conformance` |
 | Rust dependencies | `cargo deny check`, with the workspace's policy and KPP's |
+| Advisories | `osv-scanner scan source --recursive .`: every lockfile (`Cargo.lock`, `fuzz/Cargo.lock`, the app for Windows and Linux's `Cargo.lock`, `pnpm-lock.yaml` and each `requirements.txt`) against the [OSV](https://osv.dev) database, which has GitHub's, RustSec's and PyPA's advisories, at every severity. On a pull request it runs when a lockfile or an `osv-scanner.toml` changed |
 | Published crates | `cargo publish --dry-run` and `cargo doc` with warnings as errors for `kaeso-kpp` and `kaeso-codecs`, and `cargo semver-checks`: against the last published version for a minor release, and on a pull request against its base for a patch release, unless it is labelled `breaking` |
 | Fuzz runs | The **Fuzz** workflow for 30 seconds per target in four jobs, when KPP, `crates/kaeso-mcp` or `fuzz/` changed; not on a push to `dev`, which the nightly run covers |
 | SDK conformance | `pytest -q e2e/conformance` |
@@ -385,7 +386,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Images (gateway, mock provider, updater, console) | Build the four images; the console's job also checks that its image serves the console with a content security policy. A pull request builds the three Rust images with the `pr` profile of `Cargo.toml`, which compiles like `dev` and takes a fraction of the time; `dev`, `prod` and releases build them with `release`, and on `dev` **Images (pull request cache)** builds them with `pr` once more, for the cache pull requests read |
 | Install test | `pytest -q e2e/install` with those images |
 | Kubernetes test | `pytest -q e2e/kubernetes` with the gateway, mock provider and console images, on a kind cluster |
-| TypeScript checks | `pnpm knip`, then `pnpm format:check`, `pnpm lint`, `pnpm i18n` and `pnpm audit --prod --audit-level high` at the same time, then `pnpm typecheck` |
+| TypeScript checks | `pnpm knip`, then `pnpm format:check`, `pnpm lint`, and `pnpm i18n` at the same time, then `pnpm typecheck` |
 | TypeScript test | `pnpm test`: the UI library in one job, the tokens, the docs site, the showcase, the scripts and the MCP views in another, and the console in six shards whose coverage is merged and checked in one more job |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` and `pnpm release:check` |
 | End-to-end console, docs and showcase | Each package's `e2e`, the console's in five parts and the showcase's in shards, its accessibility checks in shards of their own and its WebKit test in one job of its own |
@@ -400,7 +401,7 @@ Four workflows run on a schedule:
 
 - **Fuzz** runs each night, as described in [fuzzing](#fuzzing).
 - **Stability** runs each night and on every push to `prod`: the whole [stability suite](#stability-suite), the scenarios that take minutes included.
-- **Audits** runs every Monday: `cargo deny check` for the workspace and KPP, and `pnpm audit --audit-level high` for every dependency, development ones included. That way a new advisory shows up even when nothing changes.
+- **Audits** runs every hour: `cargo deny check` for the workspace and KPP, and the OSV scan of **Advisories** for every lockfile. A new advisory against a dependency on `dev` fails a run within the hour it is published, about when GitHub's Dependabot alerts list it, even when nothing changes.
 - **Scorecard** runs every Tuesday and after every push to `dev`. The [OpenSSF Scorecard](https://scorecard.dev) checks the repository's security practices, such as pinned actions, token permissions and branch protection. It publishes the score and shows its findings under **Security › Code scanning**.
 
 **Claude Security** runs on every pull request from a branch of this repository that is not a draft, apart from Dependabot's, while the repository variable `CLAUDE_SECURITY` is `on`. The [Claude Security plugin](https://code.claude.com/docs/en/claude-security) scans the change for vulnerabilities and posts one review, with suggested fixes where it has them. A critical or high finding fails the job; a pull request from a fork passes without a scan, since its runs get no secrets or variables. Each scan is billed to the Claude API key in the secret `ANTHROPIC_API_KEY`.

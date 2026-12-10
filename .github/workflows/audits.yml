@@ -2,7 +2,9 @@ name: Audits
 
 on:
   schedule:
-    - cron: "41 5 * * 1"
+    # Every hour, so an advisory published against a lockfile on dev fails a run within the hour, about as soon as
+    # GitHub's Dependabot alerts list it.
+    - cron: "41 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -25,16 +27,15 @@ jobs:
           manifest-path: crates/kaeso-codecs/Cargo.toml
           command: check
 
-  node:
-    name: TypeScript advisories
+  lockfiles:
+    name: Every lockfile against OSV
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
         with:
-          node-version-file: .node-version
-      - run: pnpm audit --audit-level high
+          tool: osv-scanner@2.7.1
+      - run: osv-scanner scan source --recursive .

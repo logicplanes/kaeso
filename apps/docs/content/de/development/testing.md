@@ -378,6 +378,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | Test gateway | `cargo coverage-gateway`, mit dem Entwicklungs-Stack, in vier Shards, deren Zeilenabdeckung ein weiterer Job zusammenführt und gegen den Schwellenwert des Alias prüft |
 | Repository tooling | `node scripts/version.mjs check` und `cargo test -p xtask -p kpp-conformance` |
 | Rust dependencies | `cargo deny check`, mit der Richtlinie des Workspaces und der von KPP |
+| Advisories | `osv-scanner scan source --recursive .`: jede Lockfile (`Cargo.lock`, `fuzz/Cargo.lock`, die `Cargo.lock` der App für Windows und Linux, `pnpm-lock.yaml` und jede `requirements.txt`) gegen die Datenbank von [OSV](https://osv.dev), die die Sicherheitshinweise von GitHub, RustSec und PyPA enthält, in jedem Schweregrad. In einem Pull Request läuft der Job, wenn sich eine Lockfile oder eine `osv-scanner.toml` geändert hat |
 | Published crates | `cargo publish --dry-run` und `cargo doc` mit Warnungen als Fehler für `kaeso-kpp` und `kaeso-codecs`, und `cargo semver-checks`: gegen die zuletzt veröffentlichte Version für ein Minor-Release und bei einem Pull Request gegen seine Basis für ein Patch-Release, außer er trägt das Label `breaking` |
 | Fuzz runs | Der Workflow **Fuzz** mit 30 Sekunden je Target in vier Jobs, wenn sich KPP, `crates/kaeso-mcp` oder `fuzz/` geändert hat; nicht bei einem Push auf `dev`, den der nächtliche Lauf abdeckt |
 | SDK conformance | `pytest -q e2e/conformance` |
@@ -385,7 +386,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | Images (gateway, mock provider, updater, console) | Bauen die vier Images; der Job der Konsole prüft außerdem, dass ihr Image die Konsole mit einer Content Security Policy ausliefert. Ein Pull Request baut die drei Rust-Images mit dem Profil `pr` aus `Cargo.toml`, das wie `dev` kompiliert und einen Bruchteil der Zeit braucht; `dev`, `prod` und Releases bauen sie mit `release`, und auf `dev` baut **Images (pull request cache)** sie ein weiteres Mal mit `pr`, für den Cache, den Pull Requests lesen |
 | Install test | `pytest -q e2e/install` mit diesen Images |
 | Kubernetes test | `pytest -q e2e/kubernetes` mit den Images von Gateway, Mock-Anbieter und Konsole, auf einem kind-Cluster |
-| TypeScript checks | `pnpm knip`, dann gleichzeitig `pnpm format:check`, `pnpm lint`, `pnpm i18n` und `pnpm audit --prod --audit-level high`, dann `pnpm typecheck` |
+| TypeScript checks | `pnpm knip`, dann gleichzeitig `pnpm format:check`, `pnpm lint` und `pnpm i18n`, dann `pnpm typecheck` |
 | TypeScript test | `pnpm test`: die UI-Bibliothek in einem Job, die Tokens, die Docs-Site, der Showcase, die Skripte und die MCP-Ansichten in einem weiteren und die Konsole in sechs Shards, deren Coverage ein weiterer Job zusammenführt und prüft |
 | TypeScript build | `pnpm build`, `pnpm licenses:check` und `pnpm release:check` |
 | End-to-end console, docs und showcase | Das `e2e` jedes Pakets; die Konsole in fünf Teilen, der Showcase in Shards, seine Barrierefreiheitsprüfungen in eigenen Shards und sein WebKit-Test in einem eigenen Job |
@@ -400,7 +401,7 @@ Vier Workflows laufen nach Zeitplan:
 
 - **Fuzz** läuft jede Nacht, wie unter [Fuzzing](#fuzzing) beschrieben.
 - **Stability** läuft jede Nacht und bei jedem Push auf `prod`: die ganze [Stabilitätssuite](#stabilitätssuite), einschließlich der Szenarien, die Minuten dauern.
-- **Audits** läuft jeden Montag: `cargo deny check` für den Workspace und KPP und `pnpm audit --audit-level high` für alle Abhängigkeiten, auch die für die Entwicklung. So fällt eine neue Sicherheitsmeldung auf, auch wenn sich nichts ändert.
+- **Audits** läuft jede Stunde: `cargo deny check` für den Workspace und KPP und die OSV-Prüfung von **Advisories** für jede Lockfile. Ein neuer Sicherheitshinweis zu einer Abhängigkeit auf `dev` lässt einen Lauf innerhalb der Stunde fehlschlagen, in der er erscheint, etwa dann, wenn ihn auch GitHubs Dependabot-Warnungen zeigen, auch wenn sich nichts ändert.
 - **Scorecard** läuft jeden Dienstag und nach jedem Push auf `dev`. Die [OpenSSF Scorecard](https://scorecard.dev) prüft die Sicherheitspraktiken des Repositorys, etwa angepinnte Actions, Token-Rechte und Branch-Schutz. Sie veröffentlicht die Bewertung und zeigt ihre Befunde unter **Security › Code scanning**.
 
 **Claude Security** läuft bei jedem Pull Request aus einem Branch dieses Repositorys, der kein Entwurf ist, außer bei denen von Dependabot, solange die Repository-Variable `CLAUDE_SECURITY` auf `on` steht. Das [Claude-Security-Plugin](https://code.claude.com/docs/en/claude-security) durchsucht die Änderung nach Sicherheitslücken und veröffentlicht ein Review, mit Vorschlägen zur Behebung, wo es welche hat. Ein kritischer oder hoher Befund lässt den Job fehlschlagen; ein Pull Request aus einem Fork besteht ohne Scan, da seine Läufe weder Secrets noch Variablen bekommen. Jeder Scan wird über den Claude-API-Schlüssel im Secret `ANTHROPIC_API_KEY` abgerechnet.
