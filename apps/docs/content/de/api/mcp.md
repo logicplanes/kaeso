@@ -20,7 +20,7 @@ Führen Sie dann `/mcp` in Claude Code aus und wählen Sie `kaeso`, um sich anzu
 
 Jeder Client unten meldet sich selbst per OAuth an. Er findet die Anmeldung von Kaeso in der ersten Antwort des Servers, registriert sich und öffnet Ihren Browser, sodass Sie nie einen Schlüssel kopieren.
 
-**Konto** › **Agenten** in der Konsole zeigt die MCP-Adresse Ihrer Installation neben den Zeichen von Claude, Grok Build (früher Cursor) und GitHub Copilot. Jedes öffnet die Schritte für diesen Client, mit der Adresse Ihrer Installation: **Zu Claude hinzufügen** sowie Befehl und Plugin für Claude Code, **Zu Grok Build hinzufügen** und **Zu VS Code hinzufügen** für GitHub Copilot.
+**Konto** › **Agenten** in der Konsole zeigt die MCP-Adresse Ihrer Installation neben je einer Schaltfläche für Claude, Grok Build (früher Cursor) und GitHub Copilot. Jede öffnet die Schritte für diesen Client, mit der Adresse Ihrer Installation: **Zu Claude hinzufügen** sowie Befehl und Plugin für Claude Code, **Zu Grok Build hinzufügen** und **Zu VS Code hinzufügen** für GitHub Copilot.
 
 ### Claude Code
 

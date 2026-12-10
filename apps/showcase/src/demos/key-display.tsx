@@ -1,4 +1,4 @@
-import { KeyDisplay, MODEL_MAKERS, PROVIDER_MARKS, ProviderBadge, ModelLabel, StatusCode, RequestTimeline } from "@logicplanes/kaeso-ui";
+import { KeyDisplay, MODEL_MAKERS, PROVIDER_MARKS, ProviderBadge, ModelLabel, StatusCode, RequestTimeline, VENDOR_MARK_KEYS } from "@logicplanes/kaeso-ui";
 import { keys, models, providerNames } from "~/fixtures/kaeso";
 import { StateCell, StateMatrix, StateRow, StateSection } from "~/lib/states";
 
@@ -56,8 +56,6 @@ export function Status() {
 }
 const BADGE_SIZES = ["sm", "md", "lg", "xl"] as const;
 const OTHER_NAMES: Record<string, string> = {
-  cohere: "Cohere",
-  elevenlabs: "ElevenLabs",
   fal: "fal",
   vllm: "vLLM",
   sglang: "SGLang",
@@ -65,19 +63,14 @@ const OTHER_NAMES: Record<string, string> = {
   "lm-studio": "LM Studio",
   "llama-cpp": "llama.cpp",
   localai: "LocalAI",
-  tgi: "Text Generation Inference",
   lmdeploy: "LMDeploy",
-  nim: "NVIDIA NIM",
-  "docker-model-runner": "Docker Model Runner",
-  koboldcpp: "KoboldCpp",
-  tabbyapi: "TabbyAPI",
   xinference: "Xinference",
   "mlx-lm": "MLX LM",
   jan: "Jan",
 };
 const MARKED = Object.keys(PROVIDER_MARKS).map((id) => ({ id, name: providerNames[id] ?? OTHER_NAMES[id] ?? id }));
 const MAKERS = Object.values(MODEL_MAKERS)
-  .filter((maker) => !PROVIDER_MARKS[maker.mark])
+  .filter((maker) => VENDOR_MARK_KEYS.has(maker.mark))
   .map((maker) => ({ id: maker.mark, name: maker.name }));
 
 function MarkMatrix({ title, marks }: { title: string; marks: { id: string; name: string }[] }) {

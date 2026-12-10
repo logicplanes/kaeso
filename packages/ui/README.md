@@ -42,4 +42,4 @@ The package ships its rules in `AGENTS.md`. Load them in your project so every a
 
 ## License
 
-MIT. The Kaeso name and logo are not covered by the license. Inter and Geist Mono are bundled under the SIL Open Font License 1.1; see `NOTICE.md`.
+MIT. The license covers neither the Kaeso name and logo nor the other companies' marks the library draws, which belong to their owners; `brand-assets.json` records the rights to each. Inter and Geist Mono are bundled under the SIL Open Font License 1.1; see `NOTICE.md`.

@@ -3,10 +3,11 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   ClientButton: {
     description:
-      "An agent client's mark, such as Claude, Grok Build (formerly Cursor), GitHub Copilot or ChatGPT, in a raised circle beside the other header buttons, as a button that opens how to connect it.",
+      "An agent client, such as Claude, Grok Build (formerly Cursor), GitHub Copilot or ChatGPT, as a button beside the other header buttons that opens how to connect it: its mark in a raised circle, or its name in a pill where Kaeso may not show the mark.",
     props: {
-      "aria-label": "The client's name; also the tooltip.",
-      client: "Which client's mark it shows; `cursor` is Grok Build, formerly Cursor, which kept Cursor's cube.",
+      "aria-label": "What the button does for the client, such as Add to Claude; also the tooltip.",
+      client: "Which client it is; `cursor` is Grok Build, formerly Cursor.",
+      name: "The client's name, shown in the pill when Kaeso may not show the client's mark.",
       onClick: "Opens how to connect the client.",
     },
   },
@@ -198,7 +199,7 @@ export const docs = {
   },
   SourceBadge: {
     description:
-      "A source's client, such as Claude Code, Codex or LiteLLM, as a tile the size of a provider's with its mark in its maker's colour, and its name beside it.",
+      "A source's client, such as Claude Code, Codex or LiteLLM, as a tile the size of a provider's with its mark in its maker's colour, or the source icon where Kaeso may not show the mark, and its name beside it.",
     props: {
       kind: "The source's kind, such as `claude_code`; a kind without a mark shows the source icon.",
       name: "The name beside the tile, or the tile's accessible name; the kind's product name by default.",

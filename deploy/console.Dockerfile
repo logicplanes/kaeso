@@ -26,10 +26,10 @@ LABEL org.opencontainers.image.title="Kaeso console" \
       org.opencontainers.image.source="https://github.com/logicplanes/kaeso" \
       org.opencontainers.image.url="https://kaeso.app" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="MIT AND Apache-2.0 AND OFL-1.1"
 RUN apk add --no-cache ca-certificates mailcap \
   && addgroup -S console && adduser -S -G console -H -s /sbin/nologin console \
-  && mkdir -p /etc/caddy /srv /var/lib/console/data /var/lib/console/config \
+  && mkdir -p /etc/caddy /srv /var/lib/console/data /var/lib/console/config /usr/share/doc/kaeso-console \
   && chown -R console:console /var/lib/console
 ENV XDG_DATA_HOME=/var/lib/console/data XDG_CONFIG_HOME=/var/lib/console/config
 COPY --from=caddy --chmod=0555 /caddy /usr/bin/caddy
@@ -38,6 +38,7 @@ COPY --chmod=0444 deploy/console/edge.Caddyfile /etc/caddy/edge.Caddyfile
 COPY --chmod=0555 deploy/console/serve.sh /usr/local/bin/kaeso-console
 COPY --chmod=0555 deploy/console/edge.sh /usr/local/bin/kaeso-edge
 COPY --from=build --chmod=0555 /app/apps/console/dist /srv
+COPY --chmod=0444 LICENSE NOTICE.md packages/ui/LICENSE-Apache-2.0.txt packages/ui/brand-assets.json packages/ui/src/styles/fonts/LICENSE-Inter.txt packages/ui/src/styles/fonts/LICENSE-GeistMono.txt /usr/share/doc/kaeso-console/
 USER console
 RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \
   && KAESO_GATEWAY_UPSTREAM=kaeso-gateway:8080 KAESO_CONSOLE_UPSTREAM=kaeso-console:3000 \
