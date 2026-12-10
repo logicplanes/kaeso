@@ -507,6 +507,9 @@ async fn forged_or_misdirected_answers_are_refused() {
         (Fault::WrongAudience, "answer_unverified"),
         (Fault::Expired, "answer_unverified"),
         (Fault::WrongIssuer, "answer_unverified"),
+        (Fault::WrongKey, "answer_unverified"),
+        (Fault::HmacSigned, "answer_unverified"),
+        (Fault::ShortSignature, "answer_unverified"),
         (Fault::UnverifiedEmail, "email_unverified"),
     ] {
         idp.set_fault(fault.clone());
