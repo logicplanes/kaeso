@@ -52,6 +52,7 @@ use crate::services::credentials::{self, ResolveError as CredentialError};
 use crate::services::log_media::Keep;
 use crate::services::measurements;
 use crate::services::response_cache::{self, Verdict};
+use crate::services::unbound_thinking;
 use crate::state::AppState;
 
 const MAX_ERROR_BODY: usize = 1 << 20;
@@ -2248,6 +2249,7 @@ async fn tries(
     // Tries of the step's model, and requests sent to the provider over every key of the pool.
     let mut round: u8 = 1;
     let mut sent: u32 = 0;
+    let mut unbound_resent = false;
     loop {
         rec.outcome().fallbacks.clone_from(fell);
         let started = tokio::time::Instant::now();
@@ -2281,6 +2283,33 @@ async fn tries(
         let left = rec.step_wait.map_or(Duration::MAX, |w| {
             (began + w).saturating_duration_since(now)
         });
+        // Claude's 400 for thinking whose conversation changed stays in the log as a try, and
+        // the reply names the change in `kaeso-adapted`, as Anthropic asks of a gateway.
+        if !unbound_resent
+            && matches!(failure.stage, Stage::Provider)
+            && unbound_thinking::resends(sh.caller.project_id, app_req, &failure.err).await
+        {
+            unbound_resent = true;
+            rec.attempt_failed(Instant::now());
+            tracing::info!(
+                model = step.model,
+                "Claude refused thinking whose conversation changed; sending the request again with such blocks dropped"
+            );
+            fell.push(FellBack {
+                catalogue_model_id: entry.id,
+                path: step.path.to_owned(),
+                model: step.model.to_owned(),
+                status: failure.err.status.unwrap_or(400),
+                error_kind: failure.err.kind.as_str().to_owned(),
+                error_message: failure.err.message.clone(),
+                duration_ms: u64::try_from(now.duration_since(started).as_millis())
+                    .unwrap_or(u64::MAX),
+                skipped: false,
+                retried: true,
+            });
+            again = Some(left);
+            continue;
+        }
         let wait = if round <= step.retries {
             retry_wait(&failure)
         } else {
@@ -3047,6 +3076,14 @@ async fn attempt(
     if let Some(family) = &eff.family {
         ectx = ectx.with_family(family.clone());
     }
+    let unbound = (plan.thinking_binding == Some(true))
+        .then(|| unbound_thinking::of(caller.project_id, plan.dialect, &app_req))
+        .flatten();
+    if let Some(conversation) = unbound
+        && unbound_thinking::is_unbound(conversation).await
+    {
+        ectx = ectx.with_thinking_unbound();
+    }
     if let Some(videos) = eff.provider.videos(&eff.model_id) {
         ectx = ectx.with_videos_profile(videos.profile);
     }
@@ -3801,6 +3838,12 @@ async fn attempt(
                     let mut failure = fail(Stage::KeyRefused)(refused);
                     failure.provider_said = Some(said);
                     return Err(failure);
+                }
+                if let Some(conversation) = unbound
+                    && !ectx.thinking_unbound
+                    && matches!(stage, Stage::Provider)
+                {
+                    unbound_thinking::note_refusal(conversation, &err).await;
                 }
                 return Err(fail(stage)(err));
             }

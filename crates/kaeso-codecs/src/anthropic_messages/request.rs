@@ -1076,10 +1076,13 @@ fn rebuilt_thinking(
     if ctx.thinking_binding != Some(true) {
         return Ok(Rebuilt::None);
     }
-    // Only where the request proves its tools changed: Anthropic asks gateways not to hide the
-    // prefix check's 400 otherwise (preserved-thinking/change-tools-or-instructions).
+    // Only where the request proves its tools changed, or Claude refused its thinking already:
+    // Anthropic asks gateways not to hide the prefix check's 400 otherwise
+    // (preserved-thinking/change-tools-or-instructions).
     if own {
-        return if !reasoning.is_some_and(chose_binding) && calls_undeclared_tools(r) {
+        return if !reasoning.is_some_and(chose_binding)
+            && (ctx.thinking_unbound || calls_undeclared_tools(r))
+        {
             app_thinking_bound(plan, forced || off)
         } else {
             Ok(Rebuilt::None)
@@ -1115,6 +1118,39 @@ fn drop_unbound(thinking: &mut Ext<ThinkingConfigW>) -> Result<(), KppError> {
 
 fn chose_binding(c: &ReasoningConfig) -> bool {
     c.extras.is_from(D) && c.extras.fields.contains_key(BLOCK_BINDING)
+}
+
+/// The signature of the first signed or redacted thinking block an Anthropic Messages app's own
+/// request replays, when the app left `thinking.block_binding` to Claude. Claude signs each
+/// block once, so it names the conversation; after [`refuses_unbound_thinking`], the
+/// conversation's requests can go with [`EgressCtx::thinking_unbound`].
+pub fn unbound_thinking_id(r: &GenerateRequest) -> Option<&str> {
+    if !r.extras.is_from(D) || r.reasoning.as_ref().is_some_and(chose_binding) {
+        return None;
+    }
+    r.messages
+        .iter()
+        .flat_map(|m| &m.blocks)
+        .find_map(|b| match b {
+            Block::Reasoning(rb) => rb
+                .opaque_of(OpaqueKind::AnthropicThinkingSignature)
+                .or_else(|| rb.opaque_of(OpaqueKind::AnthropicRedactedThinking))
+                .map(|o| o.data.as_str())
+                .filter(|data| !data.is_empty()),
+            _ => None,
+        })
+}
+
+/// Whether Claude refused a request's signed thinking because something before it, such as an
+/// earlier message, `system` or `tools`, changed since Claude wrote it (preserved thinking's
+/// prefix check). Claude drops such blocks instead for a request sent with
+/// [`EgressCtx::thinking_unbound`].
+pub fn refuses_unbound_thinking(err: &KppError) -> bool {
+    err.status == Some(400)
+        && err
+            .message
+            .contains("Invalid `signature` in `thinking` block")
+        && err.message.contains("bound to a different conversation")
 }
 
 // Claude refuses thinking written under another `tools` list (preserved thinking's prefix check),
