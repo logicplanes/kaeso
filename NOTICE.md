@@ -119,7 +119,7 @@ Some marks were held back earlier for a reason of their own, which has to clear 
 
 ## The README's deploy buttons
 
-The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and an Octicon (`server`, `terminal` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. Earlier versions of the buttons showed platform logos; the Launch on AWS button showed the AWS logo, whose source wasn't recorded (#757), and the AWS Trademark Guidelines allow AWS marks in plain text only. The README's demo recording was made before provider logos were held back, and two of its scenes still show OpenAI's logo beside OpenAI's name.
+The deploy buttons in `.github/assets/badges` are Kaeso's own drawings: the platform's name in words and an Octicon (`server`, `terminal` or `stack`), in black on light and white on dark. They show no platform logo. Render, DigitalOcean, Amazon Web Services, Microsoft Azure, Google Cloud and Kubernetes are named only to say where a button deploys Kaeso. Earlier versions of the buttons showed platform logos; the Launch on AWS button showed the AWS logo, whose source wasn't recorded (#757), and the AWS Trademark Guidelines allow AWS marks in plain text only. The README's demo recording was made after provider logos were held back and shows no provider logo.
 
 ## Third-party drawings and their licences
 
