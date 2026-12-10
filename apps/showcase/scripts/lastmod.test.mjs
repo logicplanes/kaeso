@@ -14,7 +14,7 @@ const html = (main, aside = "<nav>Button Badge</nav>") =>
 test("a page's text is what its main element says, its scripts, markup and the shared sidebar left out", () => {
   assert.equal(pageText(html("<pre>&lt;Button&gt;</pre>")), "Button Starts an action. &lt;Button&gt;");
   assert.equal(pageText(html("", "<nav>Button Badge Card</nav>")), pageText(html("")));
-  assert.equal(pageText(html('<p class="other">v0.8.0</p>'), "0.8.0"), pageText(html("<p>v0.9.1</p>"), "0.9.1"));
+  assert.equal(pageText(html('<p class="other">v1.4.0</p>'), "1.4.0"), pageText(html("<p>v0.9.1</p>"), "0.9.1"));
   assert.equal(pageText("<body>No main</body>"), "");
 });
 
@@ -30,7 +30,7 @@ test("the build fails on a page whose text changed since its date, and writing d
   const root = mkdtempSync(join(tmpdir(), "kaeso-showcase-"));
   try {
     const pages = { "/": html("<p>Components</p>"), "/de/components/button": html("<p>Startet eine Aktion.</p>") };
-    const options = { root, addresses: Object.keys(pages), htmlOf: (address) => pages[address], version: "0.8.0" };
+    const options = { root, addresses: Object.keys(pages), htmlOf: (address) => pages[address], version: "1.4.0" };
     assert.deepEqual(datePages(options).problems, ["lastmod.json is missing; run `pnpm --filter kaeso-showcase lastmod`"]);
     datePages({ ...options, mode: "write", now: new Date("2026-11-21T09:00:00Z") });
     assert.deepEqual(datePages(options).problems, []);
