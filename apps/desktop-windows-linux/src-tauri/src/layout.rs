@@ -1,4 +1,5 @@
-use tauri::{LogicalSize, Webview, Window};
+use tauri::webview::WebviewBuilder;
+use tauri::{LogicalPosition, LogicalSize, Webview, Window, Wry};
 
 // Every web view of the window sits at its own bounds, on Linux in one GtkFixed under the menu bar, so the
 // one in front is the only one shown.
@@ -14,14 +15,17 @@ pub fn bring_front(shown: &Webview, others: &[Webview]) {
 // the GtkFixed under the menu bar, which Tauri measures like this; a web view created at the window's inner
 // size would stay a menu bar taller than the room and lose its bottom edge.
 #[cfg(target_os = "linux")]
-pub fn room(window: &Window) -> tauri::Result<LogicalSize<f64>> {
-    let (sender, measured) = std::sync::mpsc::channel();
-    let measuring = window.clone();
-    // GTK may only be touched on the main thread, and an instance's page is created from a task.
+pub fn add_child(window: &Window, builder: WebviewBuilder<Wry>) -> tauri::Result<Webview> {
+    let (sender, created) = std::sync::mpsc::channel();
+    let target = window.clone();
+    // GTK may only be touched on the main thread, and an instance's page is created from a task. Measuring and
+    // creating in one turn of it keeps a layout pass, such as a resize or a maximize, from coming in between.
     window.run_on_main_thread(move || {
-        let _ = sender.send(measure(&measuring));
+        let page = measure(&target)
+            .and_then(|room| target.add_child(builder, LogicalPosition::new(0.0, 0.0), room));
+        let _ = sender.send(page);
     })?;
-    measured
+    created
         .recv()
         .map_err(|_| tauri::Error::FailedToReceiveMessage)?
 }
@@ -34,7 +38,7 @@ fn measure(window: &Window) -> tauri::Result<LogicalSize<f64>> {
         .inner_size()?
         .to_logical::<f64>(window.scale_factor()?);
     let children = window.default_vbox()?.children();
-    let is_room = |child: &gtk::Widget| child.is::<gtk::Fixed>();
+    let is_room = |child: &gtk::Widget| child.type_().name() == ROOM;
     // GTK gives a container it hasn't laid out yet 1×1.
     if let Some(allocation) = children
         .iter()
@@ -59,9 +63,14 @@ fn measure(window: &Window) -> tauri::Result<LogicalSize<f64>> {
     ))
 }
 
+// The GtkFixed subclass tauri-runtime-wry puts the web views in, by its GType name.
+#[cfg(target_os = "linux")]
+const ROOM: &str = "TauriWebviewContainer";
+
 #[cfg(not(target_os = "linux"))]
-pub fn room(window: &Window) -> tauri::Result<LogicalSize<f64>> {
-    Ok(window
+pub fn add_child(window: &Window, builder: WebviewBuilder<Wry>) -> tauri::Result<Webview> {
+    let room = window
         .inner_size()?
-        .to_logical::<f64>(window.scale_factor()?))
+        .to_logical::<f64>(window.scale_factor()?);
+    window.add_child(builder, LogicalPosition::new(0.0, 0.0), room)
 }
