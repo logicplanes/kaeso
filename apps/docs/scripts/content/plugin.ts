@@ -1,7 +1,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { pathToFileURL } from "node:url";
 import type { Plugin, Rollup } from "vite";
-import { DEFAULT_LOCALE, LOCALES, homePath, isLocale, localeOfPath, pathWithinLocale, type Locale } from "../../src/i18n/locales.ts";
+import { DEFAULT_LOCALE, LOCALES, homePath, isLocale, localeOfPath, localePrefix, pathWithinLocale, type Locale } from "../../src/i18n/locales.ts";
 import { MESSAGES } from "../../src/i18n/messages/index.ts";
 import type { Block, Inline, PageContent, PageMeta } from "../../src/markdown/ast.ts";
 import { documentTitle } from "../../src/page/document-title.ts";
@@ -10,6 +12,7 @@ import { DIAGRAM_COMMAND } from "./diagram.ts";
 import { browserRender, missingDiagrams, syncDiagrams, type Render } from "./diagrams.ts";
 import { buildDocs, type Docs } from "./docs.ts";
 import type { StarCount } from "./github.ts";
+import { prerenderSite, prerenderTargets, type RenderPage } from "./prerender.ts";
 import type { Site, SitePage } from "./site.ts";
 
 export interface DocsOptions {
@@ -33,7 +36,7 @@ export interface PageHead {
   preloads: string[];
   image: string;
   indexed: boolean;
-  structured: object | null;
+  structured: object[];
 }
 
 export const OG_IMAGE = { path: "/og.png", width: 1200, height: 630, alt: "Kaeso" } as const;
@@ -92,7 +95,7 @@ export function pageHtml(template: string, head: PageHead): string {
     meta("name", "twitter:title", head.title),
     meta("name", "twitter:description", head.description),
     meta("name", "twitter:image", head.image),
-    ...(head.structured ? [`<script type="application/ld+json">${literal(head.structured)}</script>`] : []),
+    ...head.structured.map((data) => `<script type="application/ld+json">${literal(data)}</script>`),
     ...head.preloads.map((file) => `<link rel="modulepreload" crossorigin href="/${file}" />`),
   ];
   return template
@@ -105,10 +108,38 @@ export function pageHtml(template: string, head: PageHead): string {
     .replace("</head>", () => `    ${links.join("\n    ")}\n  </head>`);
 }
 
-export function structuredData(siteUrl: string, siteName: string, locale: Locale, page: Pick<PageMeta, "path" | "title" | "description">): object {
-  const website = { "@type": "WebSite", name: siteName, url: absoluteUrl(siteUrl, homePath(locale)), inLanguage: locale };
-  if (pathWithinLocale(page.path) === "/") return { "@context": "https://schema.org", ...website, description: page.description };
+export function breadcrumbs(siteUrl: string, siteName: string, locale: Locale, path: string, titles: ReadonlyMap<string, string>): object {
+  const home = homePath(locale);
+  const segments = pathWithinLocale(path).split("/").filter(Boolean);
+  const trail = segments
+    .map((_, i) => `${localePrefix(locale)}/${segments.slice(0, i + 1).join("/")}`)
+    .flatMap((at) => {
+      const title = titles.get(at);
+      return title === undefined ? [] : [{ path: at, title }];
+    });
   return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [{ path: home, title: siteName }, ...trail].map((item, i) => ({
+      "@type": "ListItem",
+      position: i + 1,
+      name: item.title,
+      item: absoluteUrl(siteUrl, item.path),
+    })),
+  };
+}
+
+export function structuredData(
+  siteUrl: string,
+  siteName: string,
+  locale: Locale,
+  page: Pick<PageMeta, "path" | "title" | "description">,
+  titles: ReadonlyMap<string, string>,
+): object[] {
+  const website = { "@type": "WebSite", name: siteName, url: absoluteUrl(siteUrl, homePath(locale)), inLanguage: locale };
+  // A home page's trail would be the page alone, which tells search engines nothing.
+  if (pathWithinLocale(page.path) === "/") return [{ "@context": "https://schema.org", ...website, description: page.description }];
+  const article = {
     "@context": "https://schema.org",
     "@type": "TechArticle",
     headline: page.title,
@@ -117,6 +148,7 @@ export function structuredData(siteUrl: string, siteName: string, locale: Locale
     url: absoluteUrl(siteUrl, page.path),
     isPartOf: website,
   };
+  return [article, breadcrumbs(siteUrl, siteName, locale, page.path, titles)];
 }
 
 export function alternatesFor(siteUrl: string, path: string): PageHead["alternates"] {
@@ -263,8 +295,20 @@ export function htmlFiles(path: string, isFolderIndex: boolean): string[] {
   return isFolderIndex ? [`${base}.html`, `${base}/index.html`] : [`${base}.html`];
 }
 
+export const SERVER_ENTRY = "src/entry-server.tsx";
+
+const folderKey = (dir: string) => createHash("sha256").update(dir).digest("hex").slice(0, 12);
+
+type PluginContext = { environment?: { name: string } };
+
+// The page code is built a second time for Node, which renders every page into its HTML; only the browser's build
+// draws diagrams, asks GitHub for the star count and writes the pages.
+const inBrowserBuild = (context: PluginContext) => (context.environment?.name ?? "client") === "client";
+
 export function kaesoDocs(options: DocsOptions): Plugin {
   const contentDir = resolve(options.root, options.contentDir);
+  // Apart for each set of pages, so the fixture site's e2e build and the real one never share a renderer.
+  const serverDir = join(options.root, "node_modules/.kaeso-docs-server", folderKey(contentDir));
   let docs: Docs | null = null;
   let isBuild = false;
   let stars: number | null = null;
@@ -286,10 +330,29 @@ export function kaesoDocs(options: DocsOptions): Plugin {
 
   return {
     name: "kaeso-docs",
+    // One instance for both builds: the server's must render the star count the browser's fetched.
+    sharedDuringBuild: true,
     config(_config, env) {
       isBuild = env.command === "build";
+      return isBuild ? { builder: {}, environments: { ssr: {} } } : {};
+    },
+    configEnvironment(name) {
+      if (name !== "ssr" || !isBuild) return;
+      return { build: { outDir: serverDir, emptyOutDir: true, copyPublicDir: false, sourcemap: false, rolldownOptions: { input: { server: SERVER_ENTRY } } } };
+    },
+    async buildApp(builder) {
+      const { client, ssr } = builder.environments;
+      if (!client || !ssr) throw new Error("kaeso-docs: the build has no browser or server environment");
+      await builder.build(client);
+      await builder.build(ssr);
+      const entry = `${pathToFileURL(join(serverDir, "server.js")).href}?build=${Date.now()}`;
+      const { renderPage } = (await import(entry)) as { renderPage: RenderPage };
+      const outDir = resolve(client.config.root, client.config.build.outDir);
+      const { pages, stylesheet } = await prerenderSite(outDir, prerenderTargets(current(), htmlFiles), renderPage);
+      builder.config.logger.info(`prerender: ${pages} pages rendered into their HTML, their library styles in ${stylesheet}`);
     },
     async buildStart() {
+      if (!inBrowserBuild(this)) return;
       docs = null;
       if (isBuild && options.stars) {
         const count = await options.stars();
@@ -354,6 +417,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
       return null;
     },
     writeBundle(output, bundle) {
+      if (!inBrowserBuild(this)) return;
       const d = current();
       const outDir = output.dir ?? join(options.root, "dist");
       const template = readFileSync(join(outDir, "index.html"), "utf8");
@@ -361,6 +425,8 @@ export function kaesoDocs(options: DocsOptions): Plugin {
       for (const locale of LOCALES) {
         const siteName = MESSAGES[locale]["site.name"];
         const shared = preload.locale(locale);
+        const site = d.sites[locale];
+        const titles = new Map(site.metas.map((m) => [m.path, m.title]));
         const head = (path: string | null, title: string, description: string, extra: string[]): PageHead => ({
           lang: locale,
           title: documentTitle(title, siteName),
@@ -372,9 +438,8 @@ export function kaesoDocs(options: DocsOptions): Plugin {
           preloads: [...new Set([...shared, ...extra])],
           image: absoluteUrl(options.siteUrl, OG_IMAGE.path),
           indexed: path !== null,
-          structured: path === null ? null : structuredData(options.siteUrl, siteName, locale, { path, title, description }),
+          structured: path === null ? [] : structuredData(options.siteUrl, siteName, locale, { path, title, description }, titles),
         });
-        const site = d.sites[locale];
         for (const meta of site.metas) {
           const page = site.pages.find((p) => p.path === meta.path);
           const html = pageHtml(template, head(meta.path, meta.title, meta.description, preload.page(meta.path)));

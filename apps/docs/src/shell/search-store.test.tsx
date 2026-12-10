@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { act, renderHook } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
 import { listenForSearchKey, openSearch, setSearchOpen, setSearchQuery, useSearchOpen, useSearchQuery } from "./search-store";
 
 const press = (key: string, init: KeyboardEventInit = {}, target: EventTarget = window) =>
@@ -85,5 +86,18 @@ describe("the search shortcut", () => {
     const { result } = state();
     act(() => press("k", { metaKey: true }));
     expect(result.current.open).toBe(false);
+  });
+});
+
+describe("the search while the build renders a page", () => {
+  it("is closed and empty, whatever a reader typed in this window", () => {
+    act(() => {
+      setSearchOpen(true);
+      setSearchQuery("keys");
+    });
+    function Probe() {
+      return `${String(useSearchOpen())}|${useSearchQuery()}`;
+    }
+    expect(renderToString(<Probe />)).toBe("false|");
   });
 });

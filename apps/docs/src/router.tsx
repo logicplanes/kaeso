@@ -42,6 +42,8 @@ function localeRoutes(root: AnyRoute, locale: Locale) {
   return layout.addChildren([page("/"), page("$")]);
 }
 
+export type DocsRouter = ReturnType<typeof createDocsRouter>;
+
 export function createDocsRouter(history?: RouterHistory) {
   const root = createRootRoute({ component: Outlet });
   return createRouter({
