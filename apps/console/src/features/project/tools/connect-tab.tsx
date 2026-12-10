@@ -93,7 +93,7 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
         description={t("project.tools.addToClientHint", "Each person signs in and allows the client in their browser.")}
       >
         <div className="flex flex-col gap-16">
-          <span className="flex gap-8">
+          <span className="flex flex-wrap gap-8">
             {CLIENTS.map((c) => (
               <ClientButton
                 key={c}

@@ -30,6 +30,7 @@ interface Asset {
   uses: Use[];
   contexts: string[];
   distribution: { status: "included" | "excluded" };
+  permission: { state: string };
   trademark: { status: string };
   copyright: { status: string; license?: string };
   fingerprints?: string[];
@@ -129,25 +130,40 @@ describe("brand assets", () => {
   });
 
   it("names a held-back maker beside the host's mark in a model's row", async () => {
-    render(<ProviderBadge provider="openrouter" name="OpenRouter" model="moonshotai/kimi-k3" />);
+    render(<ProviderBadge provider="amazon-bedrock" name="Amazon Bedrock" model="us.meta.llama4-maverick-17b-instruct-v1:0" />);
     render(<ProviderBadge provider="deepinfra" name="DeepInfra" model="NousResearch/Hermes-4-405B" />);
     await act(() => lazyModulesSettled());
-    expect(screen.getByRole("img", { name: "Moonshot model on OpenRouter" }).querySelector("path")).toHaveAttribute(
-      "d",
-      PROVIDER_MARKS.moonshotai!.parts![0]!.d,
-    );
+    expect(screen.getByRole("img", { name: "Meta model on Amazon Bedrock" }).querySelector("path")).toHaveAttribute("d", PROVIDER_MARKS["amazon-bedrock"]!.d);
     const hermes = screen.getByRole("img", { name: "Nous Research model on DeepInfra" });
-    expect([...hermes.querySelectorAll("path")].map((path) => path.getAttribute("d"))).toEqual(PROVIDER_MARKS.deepinfra!.parts!.map((part) => part.d));
+    expect(hermes).toHaveClass("text-fg-secondary");
+    expect(hermes.querySelectorAll("svg")).toHaveLength(1);
+  });
+
+  it("draws a provider's, model maker's or client's mark only with its owner's permission on record", () => {
+    for (const asset of registry.assets)
+      if (["provider-mark", "model-maker-mark", "client-mark"].includes(asset.kind) && asset.distribution.status === "included")
+        expect(asset.permission.state, asset.id).toBe("granted");
   });
 
   it("shows held-back clients and sources by name", () => {
     render(
       <>
+        <ClientButton client="chatgpt" aria-label="Add to ChatGPT" name="ChatGPT" />
         <ClientButton client="claude" aria-label="Add to Claude" name="Claude" />
         <SourceBadge kind="claude_code" withName />
+        <SourceBadge kind="gemini_cli" withName />
+        <SourceBadge kind="antigravity" withName />
       </>,
     );
-    expect(screen.getByRole("button", { name: "Add to Claude" })).toHaveTextContent("Claude");
-    expect(screen.getByText("Claude Code")).toBeInTheDocument();
+    for (const name of ["ChatGPT", "Claude"]) {
+      const button = screen.getByRole("button", { name: `Add to ${name}` });
+      expect(button).toHaveTextContent(new RegExp(`^${name}$`));
+      expect(button.querySelector("svg")).toBeNull();
+    }
+    for (const name of ["Claude Code", "Gemini CLI", "Antigravity"]) {
+      const source = screen.getByText(name).parentElement!;
+      expect(source.querySelectorAll("svg")).toHaveLength(1);
+      expect(Object.values(SOURCE_MARKS)).not.toContain(source.querySelector("path")?.getAttribute("d"));
+    }
   });
 });
