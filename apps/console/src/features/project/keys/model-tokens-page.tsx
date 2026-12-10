@@ -209,11 +209,9 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
       {connected && token.enabled && (
         <Section
           title={t("keys.tokenConnect", "Connect Open WebUI")}
-          description={t(
-            "keys.tokenConnectHint",
-            "Set the connection's authentication to OAuth, or use this environment. Put your provider's scope for this audience in place of {scope}.",
-            { scope: "<kaeso-api-scope>" },
-          )}
+          description={t("keys.tokenConnectHint", "Add this to Open WebUI's environment, with the audience's scope as {scope}.", {
+            scope: "<kaeso-api-scope>",
+          })}
           spacing="none"
         >
           <CodeBlock copy title={ENV_FILE} lang="dotenv" code={openWebUiEnv(window.location.origin, project)} collapseAfter={0} wrap />

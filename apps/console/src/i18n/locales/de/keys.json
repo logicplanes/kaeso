@@ -102,5 +102,5 @@
   "keys.tokensNeedsOidc": "Verbinden Sie zuerst einen OIDC-Anbieter",
   "keys.tokensNeedsOidcHint": "Tokeneinträge nutzen den OpenID-Connect-Anbieter Ihrer Organisation.",
   "keys.tokenConnect": "Open WebUI verbinden",
-  "keys.tokenConnectHint": "Stellen Sie die Authentifizierung der Verbindung auf OAuth oder verwenden Sie diese Umgebung. Setzen Sie anstelle von {scope} den Bereich Ihres Anbieters für diese Zielgruppe ein."
+  "keys.tokenConnectHint": "Fügen Sie dies in Open WebUIs Umgebung ein, mit dem Bereich der Zielgruppe als {scope}."
 }
