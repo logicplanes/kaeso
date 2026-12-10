@@ -539,7 +539,7 @@ export const client = new OpenAI({ baseURL: "https://kaeso.example.com/v1" });
 
 ## README 中的录屏
 
-README 开头是一段控制台的短录屏，分浅色和深色两个版本：`.github/assets/demo-light.gif` 和 `.github/assets/demo-dark.gif`，GitHub 会按读者的主题显示对应的一个。`apps/console/scripts/demo.mjs` 用 Playwright 在开发栈及其种子组织上录制这两个版本，画面里只有模拟服务商、它的占位密钥和种子数据里虚构的人员。录制前，它先通过 Platform API 创建一个 API 密钥。然后在控制台中执行三个步骤：
+README 顶部有一段控制台的短录屏，分浅色和深色两个版本：`.github/assets/demo-light.gif` 和 `.github/assets/demo-dark.gif`，GitHub 会按读者的主题显示对应的一个。`apps/console/scripts/demo.mjs` 用 Playwright 在开发栈及其种子组织上录制这两个版本，画面里只有模拟服务商、它的占位密钥和种子数据里虚构的人员。录制前，它先通过 Platform API 创建一个 API 密钥。然后在控制台中执行三个步骤：
 
 - 在**服务商**页面连接一个 Anthropic 密钥。
 - 从它叠加在页面上的终端面板用这个 API 密钥发送一个请求。
