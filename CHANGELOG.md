@@ -4,10 +4,14 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Changed
+
+- Provider logos are held back while Kaeso clarifies their use with each provider; more information follows soon. Until then the console, the UI library, the docs and the README name each provider, model maker and source in words. ([#1867](https://github.com/logicplanes/kaeso/pull/1867), [#1874](https://github.com/logicplanes/kaeso/pull/1874), [#1877](https://github.com/logicplanes/kaeso/pull/1877))
+
 ### Security
 
-- The OpenAI Chat Completions stream decoder holds a tool call that has no `id` yet for at most 1,024 events or 1 MiB, then passes it on with a generated id, so a provider's reply can no longer make the gateway hold several GiB of memory for one stream. Reported and fixed by @Ivole32. ([GHSA-7pp9-858x-v2fq](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7pp9-858x-v2fq))
-- A project API key with Platform access calls tools and starts evals with its own tool access, inference access, model list, limits and budgets, not with all of its owner's, and an eval started with a key ends once the key is disabled, archived or expires. Reported and fixed by @Ivole32. ([GHSA-c8r7-cj8p-29w9](https://github.com/logicplanes/kaeso/security/advisories/GHSA-c8r7-cj8p-29w9))
+- The OpenAI Chat Completions stream decoder holds a tool call that has no `id` yet for at most 1,024 events or 1 MiB, then passes it on with a generated id, so a provider's reply can no longer make the gateway hold several GiB of memory for one stream. Reported and fixed by Ivole32. ([GHSA-7pp9-858x-v2fq](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7pp9-858x-v2fq))
+- A project API key with Platform access calls tools and starts evals with its own tool access, inference access, model list, limits and budgets, not with all of its owner's, and an eval started with a key ends once the key is disabled, archived or expires. Reported and fixed by Ivole32. ([GHSA-c8r7-cj8p-29w9](https://github.com/logicplanes/kaeso/security/advisories/GHSA-c8r7-cj8p-29w9))
 
 ## [0.8.0] - 2026-12-08
 
