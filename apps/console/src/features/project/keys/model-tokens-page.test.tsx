@@ -75,6 +75,7 @@ describe("Identity provider tokens", () => {
       "OPENAI_API_KEY=",
       'OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-kaeso-project":"proj_01"}}}',
       "OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>",
+      "BYPASS_MODEL_ACCESS_CONTROL=true",
     ]);
   });
 });

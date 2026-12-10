@@ -54,6 +54,7 @@ export const openWebUiEnv = (origin: string, project: string) =>
     "OPENAI_API_KEY=",
     `OPENAI_API_CONFIGS=${JSON.stringify({ "0": { enable: true, auth_type: "system_oauth", headers: { [PROJECT_HEADER]: project } } })}`,
     "OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>",
+    "BYPASS_MODEL_ACCESS_CONTROL=true",
   ].join("\n");
 const tokenState = (enabled: boolean, connected: boolean) =>
   !connected ? t("keys.tokenProviderDisconnected", "Provider disconnected") : enabled ? t("common.active", "Active") : t("keys.tokenInactive", "Disabled");
@@ -215,7 +216,7 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
           )}
           spacing="none"
         >
-          <CodeBlock copy title={ENV_FILE} lang="bash" code={openWebUiEnv(window.location.origin, project)} collapseAfter={0} wrap />
+          <CodeBlock copy title={ENV_FILE} lang="dotenv" code={openWebUiEnv(window.location.origin, project)} collapseAfter={0} wrap />
         </Section>
       )}
       <SheetLinks

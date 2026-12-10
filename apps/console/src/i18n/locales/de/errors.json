@@ -1201,6 +1201,7 @@
   "errors.deviceCodeUnknown": "Zu diesem Code wartet keine Anmeldung; prüfen Sie ihn oder starten Sie die Anmeldung neu.",
   "errors.deviceCodesThrottled": "Zu viele Codes versucht; versuchen Sie es in {wait} erneut.",
   "errors.modelTokenAudienceTaken": "Für diese Zielgruppe gibt es im Projekt bereits einen Tokeneintrag.",
+  "errors.modelTokenElsewhere": "Identitätsanbieter-Token rufen nur Modelllisten, Chats, Embeddings, Bilder und die Responses API auf; senden Sie an diesen Endpunkt einen Kaeso-API-Schlüssel.",
   "errors.modelTokenInvalid": "Das Identitätsanbieter-Token oder das Projekt ist ungültig.",
   "errors.modelTokenMember": "Melden Sie sich per SSO bei Kaeso an und bitten Sie einen Projektadmin um Modellzugriff.",
   "errors.modelTokenUnavailable": "Kaeso kann Identitätsanbieter-Token gerade nicht prüfen. Versuchen Sie es gleich erneut.",

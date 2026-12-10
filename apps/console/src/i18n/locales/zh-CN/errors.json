@@ -1201,6 +1201,7 @@
   "errors.deviceCodeUnknown": "没有与此验证码对应的待处理登录；请检查验证码或重新开始登录。",
   "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。",
   "errors.modelTokenAudienceTaken": "项目中已经存在使用此受众的令牌条目。",
+  "errors.modelTokenElsewhere": "身份提供商令牌只能调用模型列表、聊天、嵌入、图像和 Responses API；请向此端点发送 Kaeso API 密钥。",
   "errors.modelTokenInvalid": "身份提供商令牌或项目无效。",
   "errors.modelTokenMember": "请通过 SSO 登录 Kaeso，并向项目管理员申请模型访问权限。",
   "errors.modelTokenUnavailable": "Kaeso 暂时无法检查身份提供商令牌。请稍后重试。",

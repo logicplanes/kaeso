@@ -127,6 +127,7 @@
   "format.audit.kind.logs": "Anfrage-Logs",
   "format.audit.kind.member": "Mitglieder",
   "format.audit.kind.modelAccess": "Modellzugriff",
+  "format.audit.kind.modelToken": "Identitätsanbieter-Token",
   "format.audit.kind.kpmr": "KPMR",
   "format.audit.kind.org": "Organisation",
   "format.audit.kind.platformKey": "Plattform-Schlüssel",

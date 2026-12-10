@@ -583,12 +583,14 @@ async fn a_token_calls_models_through_chats_embeddings_images_and_stateless_resp
         json!({ "model": "claude-sonnet-4-5", "max_tokens": 16, "messages": [{ "role": "user", "content": "Hi" }] }),
     )
     .await;
+    let elsewhere = "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.";
     assert_eq!(
         anthropic.status,
         StatusCode::UNAUTHORIZED,
         "{:?}",
         anthropic.body
     );
+    assert_eq!(anthropic.body["error"]["message"], elsewhere);
     for path in ["/v1/responses/resp_123", "/v1/flows/image", "/v1/batches"] {
         let reply = call(&env, path, Some(&env.project), &token, None).await;
         assert_eq!(
@@ -597,6 +599,7 @@ async fn a_token_calls_models_through_chats_embeddings_images_and_stateless_resp
             "{path}: {:?}",
             reply.body
         );
+        assert_eq!(reply.body["error"]["message"], elsewhere, "{path}");
     }
 }
 

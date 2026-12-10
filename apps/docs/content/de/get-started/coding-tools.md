@@ -285,11 +285,12 @@ OPENAI_API_BASE_URL=https://kaeso.example.com/v1
 OPENAI_API_KEY=
 OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-kaeso-project":"<project-id>"}}}
 OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
+BYPASS_MODEL_ACCESS_CONTROL=true
 ```
 
 3. Alle melden sich einmal per SSO bei Kaeso an, damit Kaeso weiß, wessen Token es ist, und brauchen im Projekt das Recht **Modelle aufrufen**. Wer das Projekt, die Organisation oder Ihren Anbieter verlässt, wird sofort abgewiesen, auch solange das Token noch gilt.
 
-Open WebUI lädt die Modellliste mit dem Token jeder Person, also sieht jede die Modelle, die Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
+Open WebUI zeigt die Modelle einer Verbindung nur seinen Admins, bis sie sie freigeben. Kaeso prüft jede Anfrage mit den Rechten der Person selbst, also überlässt `BYPASS_MODEL_ACCESS_CONTROL=true` das Kaeso: Alle sehen die Modelle, und Kaeso beantwortet nur, was Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
 
 Ein Token ruft Modelllisten, Chat Completions, Embeddings, Bilder und die Responses API auf. Kaeso speichert dafür keine Antworten beim Anbieter: Lassen Sie `store` weg oder setzen Sie es auf false, wie Open WebUI es tut. Die Platform API, das MCP-Portal und gespeicherte Aufträge wie Batches nehmen nur Kaeso-API-Schlüssel.
 

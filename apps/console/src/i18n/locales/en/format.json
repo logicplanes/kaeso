@@ -215,6 +215,7 @@
   "format.audit.kind.mcpServer": "MCP servers",
   "format.audit.kind.member": "Members",
   "format.audit.kind.modelAccess": "Model access",
+  "format.audit.kind.modelToken": "Identity provider tokens",
   "format.audit.kind.modelsDev": "Model data before KPMR",
   "format.audit.kind.org": "Organization",
   "format.audit.kind.platformKey": "Platform keys",

@@ -18,6 +18,7 @@ const KIND_LABELS: Record<string, () => string> = {
   member: () => t("format.audit.kind.member", "Members"),
   kpmr: () => t("format.audit.kind.kpmr", "KPMR"),
   model_access: () => t("format.audit.kind.modelAccess", "Model access"),
+  model_token: () => t("format.audit.kind.modelToken", "Identity provider tokens"),
   models_dev: () => t("format.audit.kind.modelsDev", "Model data before KPMR"),
   org: () => t("format.audit.kind.org", "Organization"),
   platform_key: () => t("format.audit.kind.platformKey", "Platform keys"),

@@ -285,11 +285,12 @@ OPENAI_API_BASE_URL=https://kaeso.example.com/v1
 OPENAI_API_KEY=
 OPENAI_API_CONFIGS={"0":{"enable":true,"auth_type":"system_oauth","headers":{"x-kaeso-project":"<project-id>"}}}
 OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>
+BYPASS_MODEL_ACCESS_CONTROL=true
 ```
 
 3. 每个人都要通过 SSO 登录 Kaeso 一次，让 Kaeso 知道令牌属于谁，并且需要在项目中拥有 **调用模型** 权限。离开项目、组织或提供商的人会立即被拒绝，即使其令牌仍然有效。
 
-Open WebUI 使用每个人的令牌加载模型列表，因此每个人只会看到项目、其成员身份和条目允许的模型。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
+Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享这些模型。Kaeso 会按每个人自己的权限检查每个请求，因此设置 `BYPASS_MODEL_ACCESS_CONTROL=true` 可以把这项检查交给 Kaeso：所有人都能看到模型，而 Kaeso 只响应项目、其成员身份和条目允许的请求。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
 
 令牌可以调用模型列表、Chat Completions、嵌入、图像和 Responses API。Kaeso 不会为其在提供商处保存响应：请省略 `store` 或将其设为 false，Open WebUI 就是这样做的。Platform API、MCP 门户以及批处理等存储型任务只接受 Kaeso API 密钥。
 

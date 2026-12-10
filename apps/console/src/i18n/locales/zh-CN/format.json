@@ -127,6 +127,7 @@
   "format.audit.kind.logs": "请求日志",
   "format.audit.kind.member": "成员",
   "format.audit.kind.modelAccess": "模型访问权限",
+  "format.audit.kind.modelToken": "身份提供商令牌",
   "format.audit.kind.kpmr": "KPMR",
   "format.audit.kind.org": "组织",
   "format.audit.kind.platformKey": "平台密钥",

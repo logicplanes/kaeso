@@ -707,6 +707,7 @@
   "errors.modelNotAllowed": "The model `{model}` is not among the models you may use in this project.",
   "errors.modelNotInCatalogue": "The model `{model}` is not in this project's catalogue.",
   "errors.modelTokenAudienceTaken": "This audience already has a token entry in the project.",
+  "errors.modelTokenElsewhere": "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.",
   "errors.modelTokenInvalid": "The identity provider token or project is invalid.",
   "errors.modelTokenMember": "Sign in to Kaeso through SSO and ask a project admin for model access.",
   "errors.modelTokenNeedsOidc": "Connect your organization's OIDC identity provider first; token entries use its issuer.",

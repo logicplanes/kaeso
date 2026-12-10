@@ -54,6 +54,12 @@ pub async fn identify(
     identify_secret(state, secret, client).await
 }
 
+const TOKEN_ELSEWHERE: &str = "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.";
+
+fn looks_like_token(value: &str) -> bool {
+    !value.starts_with("sk-kso-") && value.matches('.').count() == 2
+}
+
 pub async fn identify_model(
     state: &AppState,
     headers: &HeaderMap,
@@ -67,8 +73,7 @@ pub async fn identify_model(
             !["x-api-key", "x-goog-api-key", "xi-api-key"]
                 .iter()
                 .any(|name| headers.contains_key(*name))
-                && !value.starts_with("sk-kso-")
-                && value.matches('.').count() == 2
+                && looks_like_token(value)
         });
     let Some(token) = token else {
         return identify(state, headers, client)
@@ -194,7 +199,11 @@ async fn identify_secret(
         }
         Err(refusal) => {
             metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "api_key", "reason" => "refused").increment(1);
-            return Err(error(ErrorKind::Authentication, 401, refusal.message()).into());
+            let message = match refusal {
+                Refusal::Invalid if looks_like_token(secret) => TOKEN_ELSEWHERE.into(),
+                refusal => refusal.message(),
+            };
+            return Err(error(ErrorKind::Authentication, 401, message).into());
         }
     };
     if !key.inference {
