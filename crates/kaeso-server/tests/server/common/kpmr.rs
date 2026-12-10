@@ -68,6 +68,7 @@ pub struct Served {
     pub signed: bool,
     pub ml_dsa: bool,
     pub not_modified: usize,
+    pub retry_after: Option<&'static str>,
 }
 
 impl Served {
@@ -78,6 +79,7 @@ impl Served {
             signed: true,
             ml_dsa: false,
             not_modified: 0,
+            retry_after: None,
         }))
     }
 }
@@ -105,6 +107,11 @@ pub async fn serve(served: Arc<Mutex<Served>>) -> String {
                     s.body.clone(),
                 )
                     .into_response();
+                if let Some(after) = s.retry_after {
+                    reply
+                        .headers_mut()
+                        .insert(header::RETRY_AFTER, after.parse().unwrap());
+                }
                 if s.signed {
                     reply
                         .headers_mut()
