@@ -649,8 +649,8 @@ impl Fields {
         let reasoning = m.reasoning.clone().unwrap_or_default();
         Fields {
             display_name: m.name.clone(),
-            input_modalities: m.modalities.as_ref().map(|x| x.input.clone()),
-            output_modalities: m.modalities.as_ref().map(|x| x.output.clone()),
+            input_modalities: m.inputs().map(<[String]>::to_vec),
+            output_modalities: m.outputs().map(<[String]>::to_vec),
             context_limit: limits.context,
             output_limit: limits.output,
             reasoning: capabilities.reasoning,
@@ -1266,7 +1266,7 @@ impl Effective {
         self.fields
             .input_modalities
             .as_ref()
-            .is_some_and(|m| m.iter().any(|x| x == modality))
+            .is_none_or(|m| m.iter().any(|x| x == modality))
     }
 
     pub fn display_name(&self) -> &str {

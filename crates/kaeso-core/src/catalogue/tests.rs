@@ -4901,3 +4901,94 @@ fn a_model_a_best_step_measures_is_measured_under_every_name_that_calls_it() {
         "least_busy counts requests in flight, not measurements"
     );
 }
+
+fn unknown_modalities() -> kpmr::Catalogue {
+    let model = |id: &str, kind: &str| {
+        format!(
+            r#""{id}":{{"id":"{id}","kind":"{kind}","modalities":{{"input":[],"output":[]}},"capabilities":{{"tool_call":true}}}}"#
+        )
+    };
+    let models = [
+        model("claude-opus-5-5", "generation"),
+        model("flux-2-pro", "image"),
+        model("whisper-large-v4", "transcription"),
+        model("decide-1", "decision"),
+    ]
+    .join(",");
+    let json = catalogue(&format!(
+        r#"{{"openai":{{"id":"openai","models":{{{models}}}}}}}"#
+    ));
+    kpmr::parse(&json, &crate::provider::known_ids())
+        .unwrap()
+        .catalogue
+}
+
+#[test]
+fn empty_modality_lists_from_kpmr_are_unknown_except_a_decision_models_output() {
+    let snapshot = unknown_modalities();
+    let of = |model: &str| {
+        effective(&entry("openai", model), &snapshot, &OrgProviders::default()).unwrap()
+    };
+    let claude = of("claude-opus-5-5");
+    assert_eq!(claude.fields.input_modalities, None);
+    assert_eq!(claude.fields.output_modalities, None);
+    let image = Block::image(Source::base64("image/png", "AA==").unwrap());
+    let pdf = Block::Document(DocumentBlock::new(
+        Source::base64("application/pdf", "JVBERi0=").unwrap(),
+    ));
+    let audio = Block::audio(Source::base64("audio/wav", "UklGRg==").unwrap());
+    let video = Block::video(Source::Url("https://example.com/clip.mp4".into()));
+    for blocks in [
+        vec![Block::text("Hi")],
+        vec![Block::text("What is this?"), image],
+        vec![pdf],
+        vec![audio],
+        vec![video],
+    ] {
+        check(user(blocks), DialectId::OpenAiChat, &claude)
+            .unwrap_or_else(|m| panic!("unknown modalities forward the request: {m}"));
+    }
+    for modality in ["image", "pdf", "audio", "video"] {
+        assert!(claude.accepts(modality), "{modality}");
+    }
+
+    let mut draw = Request::Image(
+        kaeso_kpp::ImageRequest::new("m", kaeso_kpp::ImageOperation::Edit)
+            .with_prompt("A hat")
+            .with_image(kaeso_kpp::ImageInput::new(
+                Source::base64("image/png", "AA==").unwrap(),
+            )),
+    );
+    prepare(&mut draw, DialectId::OpenAiImages, &of("flux-2-pro"))
+        .unwrap_or_else(|u| panic!("an image model of unknown modalities draws: {}", u.message));
+
+    let mut transcribe = Request::Transcription(kaeso_kpp::TranscriptionRequest::new(
+        "m",
+        kaeso_kpp::TranscriptionOperation::Transcribe,
+        kaeso_kpp::AudioInput::new(Source::Url("https://example.com/memo.wav".into())),
+    ));
+    prepare(
+        &mut transcribe,
+        DialectId::OpenAiTranscriptions,
+        &of("whisper-large-v4"),
+    )
+    .unwrap_or_else(|u| {
+        panic!(
+            "a transcription model of unknown modalities transcribes: {}",
+            u.message
+        )
+    });
+
+    let decides = of("decide-1");
+    assert_eq!(decides.fields.input_modalities, None);
+    assert_eq!(decides.fields.output_modalities, Some(Vec::new()));
+    assert_eq!(
+        check(
+            user(vec![Block::text("Hi")]),
+            DialectId::OpenAiChat,
+            &decides
+        )
+        .unwrap_err(),
+        "The model `decide-1` is a decision model; send it to `/v1/decisions` or `/v1/systemone`."
+    );
+}

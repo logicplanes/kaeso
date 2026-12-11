@@ -119,7 +119,7 @@ order: 2
 | `last_updated` | 模型的最后更新日期，格式相同 |
 | `knowledge` | 训练数据截止时间，`YYYY-MM` 或 `YYYY-MM-DD` |
 | `open_weights` | 是否公开权重 |
-| `modalities` | `input` 和 `output`，各为由 `text`、`image`、`audio`、`video` 和 `pdf` 组成的列表。只做决策的模型 `output` 为空 |
+| `modalities` | `input` 和 `output`，各为由 `text`、`image`、`audio`、`video` 和 `pdf` 组成的列表。只做决策的模型 `output` 为空；其他模型的空列表表示 KPMR 不知道，Kaeso 将其视为未知 |
 | `limits` | `context`、`input` 和 `output`，单位为 Token |
 | `pricing` | 模型的价格（[价格](#价格)） |
 | `capabilities` | 模型接受什么（[能力](#能力)） |
