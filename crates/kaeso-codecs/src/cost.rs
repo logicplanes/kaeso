@@ -8,8 +8,9 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 /// What a gateway charged for a request, which an encoder writes into the reply's last usage
-/// object as `cost`, the member OpenRouter's usage accounting names. A provider's reply never
-/// says it, so no decoder fills it and it is not part of [`Usage`].
+/// object as `cost`, the member OpenRouter's usage accounting names. It is not part of
+/// [`Usage`]: a provider that says what it charged, as OpenRouter does, says it in the usage
+/// object [`Usage::raw`] keeps, which [`charged`] reads.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[non_exhaustive]
 pub struct Cost {
@@ -77,6 +78,129 @@ impl Amount {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+}
+
+/// What the usage object a provider sent says it charged for the request, in US dollars, in
+/// OpenRouter's usage accounting (<https://openrouter.ai/docs/guides/administration/usage-accounting.md>):
+/// `cost`, "the total amount charged to your account", plus, when `is_byok` says the request ran
+/// on the account's own provider key, `cost_details.upstream_inference_cost`, which that
+/// provider bills on its own
+/// (<https://openrouter.ai/docs/cookbook/evaluate-and-optimize/replay-production-prompts.md>).
+///
+/// It reads the usage of Chat Completions, Responses, Anthropic Messages and Embeddings replies,
+/// which carry these members under the same names. `None` when the usage has no `cost`, a
+/// `null` or negative one, or, with a bring-your-own key, no upstream cost. Whether a
+/// provider's `cost` is what it charged is the caller's to know: only some providers document
+/// it so.
+pub fn charged(usage: &Usage) -> Option<Amount> {
+    use kaeso_kpp::DialectId;
+    let raw = usage.raw.as_ref()?;
+    let read = [
+        DialectId::OpenAiChat,
+        DialectId::OpenAiResponses,
+        DialectId::AnthropicMessages,
+        DialectId::OpenAiEmbeddings,
+    ]
+    .into_iter()
+    .any(|d| raw.origin.is(d));
+    if !read {
+        return None;
+    }
+    let usage = raw.value.as_object()?;
+    let cost = decimal(usage.get("cost")?)?;
+    if usage.get("is_byok") != Some(&Value::Bool(true)) {
+        return Amount::parse(&cost);
+    }
+    let upstream = usage
+        .get("cost_details")
+        .and_then(|d| d.get("upstream_inference_cost"))
+        .and_then(decimal)?;
+    Amount::parse(&add(&cost, &upstream)?)
+}
+
+// A JSON number as the plain decimal it stands for, without an exponent. `serde_json` holds a
+// fraction as a double and writes the shortest decimal that reads back as it, which is the one
+// the provider wrote when that had at most 17 significant digits.
+fn decimal(value: &Value) -> Option<String> {
+    let text = value.as_number()?.to_string();
+    if text.starts_with('-') {
+        return None;
+    }
+    let Some((mantissa, exponent)) = text.split_once(['e', 'E']) else {
+        return trimmed(&text);
+    };
+    let exponent: i32 = exponent.parse().ok()?;
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let digits = format!("{whole}{fraction}");
+    let point = i32::try_from(whole.len()).ok()?.checked_add(exponent)?;
+    let out = if point <= 0 {
+        format!(
+            "0.{}{digits}",
+            "0".repeat(usize::try_from(point.checked_neg()?).ok()?)
+        )
+    } else {
+        let point = usize::try_from(point).ok()?;
+        if point >= digits.len() {
+            format!("{digits}{}", "0".repeat(point - digits.len()))
+        } else {
+            format!("{}.{}", digits.get(..point)?, digits.get(point..)?)
+        }
+    };
+    trimmed(&out)
+}
+
+fn trimmed(decimal: &str) -> Option<String> {
+    let decimal = match decimal.split_once('.') {
+        Some((whole, fraction)) => {
+            let fraction = fraction.trim_end_matches('0');
+            if fraction.is_empty() {
+                whole.to_owned()
+            } else {
+                format!("{whole}.{fraction}")
+            }
+        }
+        None => decimal.to_owned(),
+    };
+    let whole_end = decimal.find('.').unwrap_or(decimal.len());
+    let leading = decimal
+        .get(..whole_end)?
+        .bytes()
+        .take_while(|b| *b == b'0')
+        .count()
+        .min(whole_end.saturating_sub(1));
+    decimal.get(leading..).map(str::to_owned)
+}
+
+// The sum of two plain decimals, digit by digit.
+fn add(a: &str, b: &str) -> Option<String> {
+    let split = |s: &str| -> (String, String) {
+        let (w, f) = s.split_once('.').unwrap_or((s, ""));
+        (w.to_owned(), f.to_owned())
+    };
+    let ((aw, af), (bw, bf)) = (split(a), split(b));
+    let places = af.len().max(bf.len());
+    let width = aw.len().max(bw.len()).saturating_add(1);
+    let pad = |w: &str, f: &str| format!("{w:0>width$}{f:0<places$}");
+    let (x, y) = (pad(&aw, &af), pad(&bw, &bf));
+    let mut out = Vec::with_capacity(x.len());
+    let mut carry = 0;
+    for (p, q) in x.bytes().rev().zip(y.bytes().rev()) {
+        if !p.is_ascii_digit() || !q.is_ascii_digit() {
+            return None;
+        }
+        let d = (p - b'0') + (q - b'0') + carry;
+        out.push(b'0' + d % 10);
+        carry = d / 10;
+    }
+    out.reverse();
+    let digits = String::from_utf8(out).ok()?;
+    let point = digits.len().checked_sub(places)?;
+    let (whole, fraction) = (digits.get(..point)?, digits.get(point..)?);
+    trimmed(&if places == 0 {
+        whole.to_owned()
+    } else {
+        format!("{whole}.{fraction}")
+    })
 }
 
 /// Says what a reply cost once its final usage is known, for [`crate::EncodeCtx::with_pricer`].
@@ -279,6 +403,86 @@ pub(crate) fn with_member(data: &str, path: &[&str], value: &RawValue) -> Option
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_usage_says_what_its_provider_charged_in_openrouters_accounting() {
+        use kaeso_kpp::{DialectId, Origin, RawUsage};
+        let usage = |dialect: DialectId, raw: Value| {
+            let mut u = Usage::new(194, 2);
+            u.raw = Some(RawUsage::new(Origin::new(dialect), raw));
+            u
+        };
+        let charged = |u: &Usage| super::charged(u).map(|a| a.as_str().to_owned());
+        let chat = |raw: Value| charged(&usage(DialectId::OpenAiChat, raw));
+        assert_eq!(
+            chat(serde_json::json!({ "cost": 0.000484 })).as_deref(),
+            Some("0.000484")
+        );
+        assert_eq!(
+            chat(serde_json::json!({ "cost": 0.0000012 })).as_deref(),
+            Some("0.0000012"),
+            "a double written with an exponent reads as its plain decimal"
+        );
+        assert_eq!(chat(serde_json::json!({ "cost": 0 })).as_deref(), Some("0"));
+        assert_eq!(chat(serde_json::json!({ "cost": 2 })).as_deref(), Some("2"));
+        assert_eq!(
+            chat(serde_json::json!({
+                "cost": 0.0001, "is_byok": true,
+                "cost_details": { "upstream_inference_cost": 0.0019 }
+            }))
+            .as_deref(),
+            Some("0.002"),
+            "with a bring-your-own key, the fee and what the provider billed the key"
+        );
+        assert_eq!(
+            chat(
+                serde_json::json!({ "cost": 0.0001, "is_byok": true, "cost_details": { "upstream_inference_cost": null } })
+            ),
+            None,
+            "a bring-your-own key without the upstream cost leaves the charge unknown"
+        );
+        assert_eq!(chat(serde_json::json!({ "cost": null })), None);
+        assert_eq!(chat(serde_json::json!({ "cost": -1 })), None);
+        assert_eq!(chat(serde_json::json!({ "prompt_tokens": 194 })), None);
+        for dialect in [
+            DialectId::OpenAiResponses,
+            DialectId::AnthropicMessages,
+            DialectId::OpenAiEmbeddings,
+        ] {
+            assert_eq!(
+                charged(&usage(dialect, serde_json::json!({ "cost": 0.95 }))).as_deref(),
+                Some("0.95"),
+                "{dialect:?}"
+            );
+        }
+        assert_eq!(
+            charged(&usage(
+                DialectId::OpenAiImages,
+                serde_json::json!({ "cost": 0.04 })
+            )),
+            None,
+            "only text and embedding replies"
+        );
+        assert_eq!(charged(&Usage::new(1, 1)), None, "no usage object kept");
+    }
+
+    #[test]
+    fn decimals_add_and_read_without_a_float() {
+        assert_eq!(super::add("0.0001", "0.0019").as_deref(), Some("0.002"));
+        assert_eq!(super::add("9.99", "0.01").as_deref(), Some("10"));
+        assert_eq!(super::add("12", "0.345").as_deref(), Some("12.345"));
+        assert_eq!(super::add("0", "0").as_deref(), Some("0"));
+        for (json, plain) in [
+            ("1e-10", "0.0000000001"),
+            ("1.25e3", "1250"),
+            ("12.5e-1", "1.25"),
+            ("0.00042", "0.00042"),
+            ("3", "3"),
+        ] {
+            let v: Value = serde_json::from_str(json).unwrap();
+            assert_eq!(super::decimal(&v).as_deref(), Some(plain), "{json}");
+        }
+    }
+
     use super::*;
     use proptest::prelude::*;
 

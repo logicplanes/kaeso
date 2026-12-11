@@ -20,7 +20,7 @@ order: 2
 
 Gemini API 将后三个写作 `costPartial`、`costCurrency` 和 `costInCurrency`。模型完全没有价格时，没有 `cost`。服务商未报告用量时，Kaeso 会估算 Token 数。此时非流式回复写明估算的费用；流式回复不写费用，因为 Kaeso 在流结束后才估算。嵌入、图片、音频、重排序和决策只在 `kaeso-cost` 响应头中写明费用。[实时会话](realtime.md)两处都不写：其事件不含费用，费用见其请求日志条目。
 
-试验场以及所有者在项目中拥有 `costs.view` 的密钥会收到这些成员；其他密钥不会收到。OpenRouter 等服务商写入自身用量的费用不会到达应用。OpenAI 和 Anthropic 的 SDK 将这些成员保留为额外字段，例如 Python 中的 `usage.cost`。Google 的 Gen AI SDK 会丢弃其类型未定义的成员；此时原始响应体和 `kaeso-cost` 响应头会写明费用。
+试验场以及所有者在项目中拥有 `costs.view` 的密钥会收到这些成员；其他密钥不会收到。服务商写入自身用量的费用成员不会原样到达应用：Kaeso 会写入自己的费用，对 OpenRouter 而言即 OpenRouter 声明的收费（[服务商补充说明](../concepts/provider-notes.md)）。OpenAI 和 Anthropic 的 SDK 将这些成员保留为额外字段，例如 Python 中的 `usage.cost`。Google 的 Gen AI SDK 会丢弃其类型未定义的成员；此时原始响应体和 `kaeso-cost` 响应头会写明费用。
 
 所有项目默认开启这些成员。如果项目的应用拒绝服务商 API 未定义的成员，可在项目设置中用**回复中的费用**将其关闭（见[项目设置](../console/organizations-and-projects.md#更改项目设置)）。`kaeso-cost` 响应头和请求日志保持不变。
 

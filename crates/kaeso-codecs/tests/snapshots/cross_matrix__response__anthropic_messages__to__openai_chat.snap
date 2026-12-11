@@ -625,6 +625,33 @@ expression: outcomes
       "total_tokens": 91
     }
   },
+  "providers/openrouter/doc-usage-cost": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "I'm doing well, thank you for asking! How can I help you today?",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "msg_abc123",
+    "model": "anthropic/claude-sonnet-4",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 18,
+      "prompt_tokens": 12,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 30
+    }
+  },
   "providers/openrouter/hello": {
     "choices": [
       {

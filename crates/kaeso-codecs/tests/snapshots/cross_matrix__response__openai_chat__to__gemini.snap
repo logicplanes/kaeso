@@ -3783,6 +3783,75 @@ expression: outcomes
       "totalTokenCount": 146
     }
   },
+  "providers/openrouter/doc-usage-byok": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "The capital of France is Paris."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "z-ai/glm-5.2",
+    "responseId": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 194,
+      "totalTokenCount": 196
+    }
+  },
+  "providers/openrouter/doc-usage-cost": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "The capital of France is Paris."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "z-ai/glm-5.2",
+    "responseId": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 194,
+      "totalTokenCount": 196
+    }
+  },
+  "providers/openrouter/doc-usage-cost-null": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "The capital of France is Paris."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "z-ai/glm-5.2",
+    "responseId": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+    "usageMetadata": {
+      "candidatesTokenCount": 2,
+      "promptTokenCount": 194,
+      "totalTokenCount": 196
+    }
+  },
   "providers/openrouter/recorded-free-basic": {
     "candidates": [
       {

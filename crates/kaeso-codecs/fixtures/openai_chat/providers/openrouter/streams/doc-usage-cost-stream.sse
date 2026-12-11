@@ -1,0 +1,8 @@
+data: {"id":"gen-1700000000-AbCdEfGhIjKlMnOpQrSt","object":"chat.completion.chunk","created":1700000000,"model":"z-ai/glm-5.2","choices":[{"index":0,"delta":{"role":"assistant","content":"The capital of France"},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1700000000-AbCdEfGhIjKlMnOpQrSt","object":"chat.completion.chunk","created":1700000000,"model":"z-ai/glm-5.2","choices":[{"index":0,"delta":{"content":" is Paris."},"finish_reason":null,"native_finish_reason":null}]}
+
+data: {"id":"gen-1700000000-AbCdEfGhIjKlMnOpQrSt","object":"chat.completion.chunk","created":1700000000,"model":"z-ai/glm-5.2","choices":[{"index":0,"delta":{"content":""},"finish_reason":"stop","native_finish_reason":"stop"}],"usage":{"completion_tokens":2,"completion_tokens_details":{"reasoning_tokens":0},"cost":0.95,"cost_details":{"upstream_inference_cost":19},"prompt_tokens":194,"prompt_tokens_details":{"cached_tokens":0,"cache_write_tokens":100,"audio_tokens":0},"total_tokens":196}}
+
+data: [DONE]
+

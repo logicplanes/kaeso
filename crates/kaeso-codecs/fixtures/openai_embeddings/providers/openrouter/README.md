@@ -12,5 +12,6 @@ Source: https://openrouter.ai/docs/api_reference/embeddings, read 2026-10-19. Ev
 | `responses/recorded-free-embedding.json` | A 2048-dimension vector; `model` names the served model (`private/openrouter/…`), not the requested id; `usage.cost`, `usage.is_byok`, `usage.cost_details`; top-level `provider` and `id` | live |
 | `responses/recorded-free-embedding-base64.json` | Two base64 vectors with the same extra fields | live |
 | `errors/recorded-free-embedding-dimensions.json` | 400 whose `message` wraps the upstream provider's own error body as text | live |
+| `responses/doc-usage-cost.json` | The reference's 200 example with `usage.cost`, "Cost of the request in credits", at its schema example `0.0001` | doc: OpenAPI document, `POST /embeddings`, read 2026-12-11 |
 
 The extra reply fields stay in `openai_embeddings` Extras and round-trip unchanged.

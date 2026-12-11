@@ -8,6 +8,8 @@ No key was available. The fixtures are the examples of the [Create a message](ht
 |---|---|---|
 | `requests/hello.json`, `responses/hello.json` | the reference's request and 200 example: `container`, `stop_details` and most usage fields sent as `null` (`cache_creation_input_tokens`, `cache_read_input_tokens`, `inference_geo`, `output_tokens_details`, `server_tool_use`), `citations: []` on a text block | doc |
 | `requests/hello-stream.json`, `streams/hello-stream.sse` | the per-event examples of `MessagesStreamEvents` in order: `message_start` with the null usage fields, a `ping`, `message_delta` with `input_tokens: null` and `container: null` | doc (the request is the example with `stream: true`; the events' `model` is the reference's `claude-sonnet-4-5-20250929`) |
+| `responses/doc-usage-cost.json` | `responses/hello.json` with `usage.cost` and `usage.is_byok`, which the `MessagesResult` schema adds to Anthropic's usage | doc: OpenAPI document, `MessagesResult`, read 2026-12-11 |
+| `streams/doc-usage-cost-stream.sse` | `streams/hello-stream.sse` with `cost` and `is_byok` in the `message_delta` usage, the stream's terminal usage; the usage accounting page puts the cost in every response, though the `MessagesDeltaEvent` schema doesn't list it | doc: https://openrouter.ai/docs/guides/administration/usage-accounting.md, read 2026-12-11 |
 
 Documented differences from Anthropic:
 
