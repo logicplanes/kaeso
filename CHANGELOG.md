@@ -4,14 +4,54 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-11
+
+Kaeso 0.8.1 lets members who sign in through OIDC call models from Open WebUI with their own access token, and adds a `classify` step to alias routes. It fixes a Claude 400 for Anthropic-format apps that shorten earlier tool results, and closes two gateway security issues and several dependency advisories. Fresh installs start with a model catalog of 3,759 models. Nothing in this release is breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.8.0...v0.8.1](https://github.com/logicplanes/kaeso/compare/v0.8.0...v0.8.1)
+
+### Added
+
+- Members of an organization that signs in through OIDC can call models from Open WebUI with their own access token, so every request is logged, limited and billed as theirs. A token entry in a project's API keys names the audience the identity provider puts in access tokens. Kaeso checks the signature, issuer, audience, `exp`/`nbf` and that it is an access token, never an ID token, and the person needs Call models in the project. A token no key of the provider signed counts toward `KAESO_KEY_FAILURES_PER_ADDRESS`. ([#1851](https://github.com/logicplanes/kaeso/pull/1851))
+- Alias routes get a fifth kind of step, `classify`, which asks a decision model which of 2 to 8 labels fits a request best, and the request takes that label's branch. When no label fits surely enough or the model can't answer in time, it takes `else`, so a route never fails because of a classify step. A request with the same text, at a step with the same model, question and labels, reuses the earlier label from Valkey; `KAESO_ROUTES_CLASSIFY_CACHE_TTL` sets how long (default `1h`, `0s` off). ([#1865](https://github.com/logicplanes/kaeso/pull/1865))
+
 ### Changed
 
 - Provider logos are held back while Kaeso clarifies their use with each provider; more information follows soon. Until then the console, the UI library, the docs and the README name each provider, model maker and source in words. ([#1867](https://github.com/logicplanes/kaeso/pull/1867), [#1874](https://github.com/logicplanes/kaeso/pull/1874), [#1877](https://github.com/logicplanes/kaeso/pull/1877))
+- The README goes from 447 to about 120 lines: a strip of key numbers, the console recording, one-click deploys, a benchmark chart and short sections that link into the docs. The Railway deploy button is left out until its hosted template deploys the current release. ([#1857](https://github.com/logicplanes/kaeso/pull/1857))
+- The docs and UI library sitemaps list a `lastmod` date for every page, taken from a committed `lastmod.json` manifest of each page's content hash, so search engines learn when a page changed. The date is that of the first release after the one a page last changed in; until that release exists, a page keeps the day it was dated. ([#1863](https://github.com/logicplanes/kaeso/pull/1863))
+- A fresh or air-gapped install starts with KPMR model data as of 10 December 2026, 20:22 UTC: 3,759 models from the 50 providers Kaeso calls, up from 3,168, with no provider or model removed. Cohere's Embed 4 (`embed-v4.0`) is in the catalog now. Running gateways already have this data from their hourly sync. ([#1873](https://github.com/logicplanes/kaeso/pull/1873))
+
+#### Documentation
+
+- Docs pages now arrive with their text in the HTML, in all three languages, so search engines and link previews read every page without running its script. The site is still static files. Browser state such as the sidebar's collapsed state or a chosen code tab starts at the default and changes once after the script runs. ([#1861](https://github.com/logicplanes/kaeso/pull/1861))
+- Audits run every hour instead of weekly: `cargo deny check` as before, plus an OSV-Scanner scan of every lockfile in the repository in place of `pnpm audit`. A new Advisories job runs the same scan when a pull request changes a `Cargo.lock`, `pnpm-lock.yaml`, `requirements.txt` or `osv-scanner.toml`, and on every push to `dev`. ([#1864](https://github.com/logicplanes/kaeso/pull/1864))
+
+### Fixed
+
+- The release now sets the Windows and Linux app's `Cargo.lock` to the release's version and checks it, so the app builds with `--locked` again. The app's CI jobs had failed since 0.8.0 because the lockfile was left at 0.7.9. ([#1860](https://github.com/logicplanes/kaeso/pull/1860))
+- When Claude refuses an Anthropic Messages app's own request as "bound to a different conversation" and the app left `block_binding` unset, Kaeso sends it once more with `drop_block`, or without the thinking blocks where `drop_block` can't go. This fixes sessions of apps like Grok Build that shorten earlier tool results. The reply carries `kaeso-adapted: thinking`. An app that set `block_binding` itself still gets Claude's 400, as does a refusal Kaeso can't fix this way. ([#1868](https://github.com/logicplanes/kaeso/pull/1868))
+- How the last update ended, and the Updates page, name the update window only where releases install by themselves, and say that Update now tries again only where an admin can start an update. When the installer is run again on an install without the updater, it now says "Turning on the updater, so Kaeso can install new releases". ([#1871](https://github.com/logicplanes/kaeso/pull/1871))
+- A code block's chosen tab scrolls fully into view when it was cut off at the start of the tab bar. The bar now measures each tab from its own edge instead of from the code block's box. ([#1872](https://github.com/logicplanes/kaeso/pull/1872))
+
+#### Desktop
+
+- An instance's page in the app for Linux fills the window even when it opens while the window resizes or maximizes. Windows is unchanged. ([#1869](https://github.com/logicplanes/kaeso/pull/1869))
+- The app for Mac keeps a narrow window's sidebar sheet, sheets such as the request inspector, and tall dialogs clear of the window buttons. In a wide window, sheets still float at the right as before. ([#1870](https://github.com/logicplanes/kaeso/pull/1870))
 
 ### Security
 
 - The OpenAI Chat Completions stream decoder holds a tool call that has no `id` yet for at most 1,024 events or 1 MiB, then passes it on with a generated id, so a provider's reply can no longer make the gateway hold several GiB of memory for one stream. Reported and fixed by Ivole32. ([GHSA-7pp9-858x-v2fq](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7pp9-858x-v2fq))
 - A project API key with Platform access calls tools and starts evals with its own tool access, inference access, model list, limits and budgets, not with all of its owner's, and an eval started with a key ends once the key is disabled, archived or expires. Reported and fixed by Ivole32. ([GHSA-c8r7-cj8p-29w9](https://github.com/logicplanes/kaeso/security/advisories/GHSA-c8r7-cj8p-29w9))
+- `p521` 0.14.1 and `ecdsa` 0.17.1 close RUSTSEC-2026-0662, where `p521` 0.14.0 can leak private keys used with its digest and prehash signing APIs. Both reach Kaeso through the SAML stack, and only `Cargo.lock` changes. ([#1858](https://github.com/logicplanes/kaeso/pull/1858))
+- `css-what` is lifted to 8.1.0 by a pnpm override for the showcase's SVG optimizer, closing three advisories: deeply nested selectors overflowing the call stack in `parse()`, serializing deeply nested selector ASTs overflowing the call stack in `stringify()`, and raw CSS structural delimiters being accepted and re-emitted. ([#1862](https://github.com/logicplanes/kaeso/pull/1862))
+- Emails go through `lettre` 0.11.26, which closes five advisories, among them SMTP command injection through line breaks in command arguments, header injection through CR and LF in custom header names, and denial of service through quadratic conversion of line endings. Two of the five concern the file transport and wasm builds, which Kaeso doesn't use. ([#1866](https://github.com/logicplanes/kaeso/pull/1866))
+
+#### Gateway
+
+- Single sign-on takes `openidconnect` from upstream's merged commit of the rsa 0.10 change, the one that fixes the Marvin attack (RUSTSEC-2023-0071), instead of the Logicplanes fork, which is retired. Every resolved package, version and checksum stays the same. ([#1856](https://github.com/logicplanes/kaeso/pull/1856))
 
 ## [0.8.0] - 2026-12-08
 
@@ -2275,7 +2315,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.1
 [0.8.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.0
 [0.7.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.9
 [0.7.8]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.8
