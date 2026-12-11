@@ -39,4 +39,4 @@ Look up how a video job reaches OpenRouter here: which field goes where, where i
 | `error` (a string) | `error.message` |
 | `expires_at` | `expires_at` |
 | `urls`, `unsigned_urls` | the output link, and extras |
-| `usage`, `polling_url`, `generation_id` | extras |
+| `usage`, `polling_url`, `generation_id` | extras; `video_cost` reads `usage.cost` as US dollars |

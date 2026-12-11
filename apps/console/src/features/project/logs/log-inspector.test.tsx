@@ -305,6 +305,17 @@ describe("LogInspector", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ source_id: "src_claude" }));
   });
 
+  it("says the provider reported the cost of a video job the catalogue couldn't price", async () => {
+    signedIn();
+    projectData();
+    const video = { endpoint: "/v1/videos", cost: "0.5", cost_basis: "source" as const };
+    logsData({ rows: [logRow(video)], entries: [logEntry(video)] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const panel = await sheet();
+    expect(await within(panel).findByText("As the provider reported it; Kaeso has no price that matches")).toBeInTheDocument();
+    expect(within(panel).queryByText(/As the source reported it/)).not.toBeInTheDocument();
+  });
+
   it("shows a dash for the time of an observed request its source didn't time, and the effort it asked for", async () => {
     signedIn();
     projectData({ sources: [externalSource()] });

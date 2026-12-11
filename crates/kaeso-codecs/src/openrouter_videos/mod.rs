@@ -411,5 +411,11 @@ impl Codec for OpenRouterVideos {
         decode_job(body, ctx)
     }
 
+    // `usage.cost`, in US dollars, is what a completed job was billed
+    // (https://openrouter.ai/docs/api_reference/videos, "Holds and charges").
+    fn video_cost(job: &VideoJob) -> Option<crate::Amount> {
+        crate::video_jobs::usd(&crate::video_jobs::kept(job, D, "usage", "cost")?)
+    }
+
     openai_listing!(D);
 }

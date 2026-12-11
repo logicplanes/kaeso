@@ -693,6 +693,11 @@ pub fn decode_video_poll(
     dispatch!(dialect, decode_video_poll(status, headers, body, ctx))?
 }
 
+/// What the provider says a finished video job cost, in US dollars, when its answer says.
+pub fn video_cost(dialect: DialectId, job: &kaeso_kpp::VideoJob) -> Option<crate::Amount> {
+    dispatch!(dialect, video_cost(job)).ok().flatten()
+}
+
 /// The request that deletes the provider's video job, or `None` when it documents no delete.
 pub fn encode_video_delete(
     dialect: DialectId,

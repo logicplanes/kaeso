@@ -653,7 +653,9 @@ function Overview({
                 : e.cost_basis === "measured"
                   ? t("logs.inspector.costMeasured", "From the audio's length, which Kaeso read from the file")
                   : e.cost_basis === "source"
-                    ? t("logs.inspector.costFromSource", "As the source reported it; Kaeso has no price for the model")
+                    ? e.source === "observed"
+                      ? t("logs.inspector.costFromSource", "As the source reported it; Kaeso has no price for the model")
+                      : t("logs.inspector.costFromProvider", "As the provider reported it; Kaeso has no price that matches")
                     : u.estimated
                       ? t("logs.inspector.estimated", "Estimated")
                       : undefined

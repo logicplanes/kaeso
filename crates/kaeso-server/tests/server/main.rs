@@ -173,6 +173,7 @@ mod usage;
 mod usage_cost;
 mod usage_estimates;
 mod usage_report;
+mod video_costs;
 mod videos;
 mod webhooks;
 mod whats_new;

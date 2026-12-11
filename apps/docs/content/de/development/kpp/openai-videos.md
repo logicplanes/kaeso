@@ -72,6 +72,6 @@ Der Body eines Remix hält nur `prompt`; der Pfad nennt das Video. `openai_video
 | Bilder `FirstFrame`, `LastFrame` | `media.frame_images[]` `{input_image, frame}` |
 | Bilder `Reference` | `media.reference_images[]` |
 | Antwort `status` `in_progress`, `completed`, `failed` | `status`; Together dokumentiert kein `queued` |
-| Antwort `outputs.video_url` | ein Ausgabelink; `outputs.cost` bleibt in den Extras |
+| Antwort `outputs.video_url` | ein Ausgabelink; `outputs.cost` bleibt in den Extras, und `video_cost` liest es als US-Dollar |
 
 Together nimmt Bilder nur als Links (`input_image` ist „URL path to hosted image“), deshalb wird ein Upload abgelehnt (Parameter `input_reference`), ebenso ein Remix (Parameter `video_id`). Die übrigen Felder der App, als Extras behalten, erreichen Together unverändert, etwa `steps`; ein Feld von `input_reference` außer `image_url` wird abgelehnt.

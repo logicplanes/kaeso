@@ -765,8 +765,8 @@ pub enum CostBasis {
         response cache answered it, or it started a job that is billed when it ends."]
     #[serde(rename = "none")]
     NotBilled,
-    #[doc = "What the source that reported an observed request said it cost, because Kaeso\n\
-        has no price for its model."]
+    #[doc = "What the source that reported an observed request, or the provider of a video\n\
+        job, said it cost, because Kaeso has no price for what it made."]
     Source,
 }
 
@@ -1267,8 +1267,10 @@ pub struct LogView {
     #[doc = "What the cost rests on: `none` when nothing was billed, `measured` by Kaeso\n\
         when the provider bills by the length of audio it was sent but reported none\n\
         and Kaeso read the length from the file's header, `estimated` when Kaeso\n\
-        estimated the tokens, or `reported` by the provider. Entries logged before\n\
-        `none` and `estimated` existed say `reported`."]
+        estimated the tokens, `source` when Kaeso has no price for what the request\n\
+        made and bills what its source or, for a video job, its provider said it cost,\n\
+        or `reported` by the provider. Entries logged before `none` and `estimated`\n\
+        existed say `reported`."]
     pub cost_basis: CostBasis,
     #[doc = "User agent."]
     pub user_agent: String,

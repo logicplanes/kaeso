@@ -131,3 +131,24 @@ fn unknown_statuses_and_missing_ids_are_provider_errors() {
             .is_err()
     );
 }
+
+#[test]
+fn a_finished_job_says_what_it_cost_in_ticks_of_a_ten_billionth_dollar() {
+    let job = XaiVideos::decode_video_poll(
+        200,
+        &HeaderList::new(),
+        include_bytes!("../../fixtures/xai_videos/polls/done.json"),
+        &round_trips::ctx(),
+    )
+    .unwrap();
+    assert_eq!(XaiVideos::video_cost(&job).unwrap().as_str(), "0.48");
+    for (ticks, usd) in [
+        (0, "0"),
+        (1, "0.0000000001"),
+        (37_756_000, "0.0037756"),
+        (10_000_000_000, "1"),
+        (12_500_000_000, "1.25"),
+    ] {
+        assert_eq!(ticks_in_usd(ticks), usd);
+    }
+}

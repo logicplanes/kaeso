@@ -39,4 +39,4 @@ Schlagen Sie hier nach, wie ein Videojob OpenRouter erreicht: welches Feld wohin
 | `error` (ein String) | `error.message` |
 | `expires_at` | `expires_at` |
 | `urls`, `unsigned_urls` | der Ausgabelink, und Extras |
-| `usage`, `polling_url`, `generation_id` | Extras |
+| `usage`, `polling_url`, `generation_id` | Extras; `video_cost` liest `usage.cost` als US-Dollar |

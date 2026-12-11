@@ -156,6 +156,7 @@
   "logs.inspector.client": "Client",
   "logs.inspector.clientIp": "Client IP",
   "logs.inspector.copyCurl": "Copy as curl",
+  "logs.inspector.costFromProvider": "As the provider reported it; Kaeso has no price that matches",
   "logs.inspector.costFromSource": "As the source reported it; Kaeso has no price for the model",
   "logs.inspector.costMeasured": "From the audio's length, which Kaeso read from the file",
   "logs.inspector.costUnasked": "Kaeso couldn't ask the provider how the job ended",

@@ -840,3 +840,23 @@ pub(crate) mod round_trips {
         out
     }
 }
+
+/// A member of a field `job` keeps in its extras for `dialect`, such as `cost` in `usage`.
+pub(crate) fn kept(job: &VideoJob, dialect: DialectId, field: &str, member: &str) -> Option<Value> {
+    let value = job
+        .extras
+        .fields_for(dialect)?
+        .get(field)?
+        .to_value()
+        .ok()?;
+    if member.is_empty() {
+        Some(value)
+    } else {
+        value.get(member).cloned()
+    }
+}
+
+/// A JSON number of US dollars, written without an exponent, as an amount.
+pub(crate) fn usd(value: &Value) -> Option<crate::Amount> {
+    crate::Amount::parse(&value.as_number()?.to_string())
+}
