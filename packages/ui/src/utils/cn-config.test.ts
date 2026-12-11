@@ -60,7 +60,11 @@ const shadowColors = colors.filter((c) => !(c in shadow));
 
 const fullConfig = (): Config<string, string> =>
   mergeConfigs<DefaultClassGroupIds | "material" | "focus" | "motion", DefaultThemeGroupIds>(getDefaultConfig(), {
-    override: { classGroups: { "shadow-color": [{ shadow: [...shadowColors, validators.isArbitraryVariable, validators.isArbitraryValue] }] } },
+    override: {
+      classGroups: { "shadow-color": [{ shadow: [...shadowColors, validators.isArbitraryVariable, validators.isArbitraryValue] }] },
+      // Tailwind 4's font sizes keep an earlier `leading-*`, which tailwind-merge drops only for compatibility until its next major version.
+      conflictingClassGroups: { "font-size": [] },
+    },
     extend: {
       theme: {
         color: colors,

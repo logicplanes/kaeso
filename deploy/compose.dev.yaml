@@ -25,7 +25,7 @@ services:
       retries: 30
 
   clickhouse:
-    image: clickhouse/clickhouse-server:26.3.72.6-alpine@sha256:9bd5e1792b7162ac634a634966a3f9aea110af0a2ea0abd82b75575307360fc5
+    image: clickhouse/clickhouse-server:26.3.77.6-alpine@sha256:b2bb44184efbe5ccdbbf829df6d10d0a1c2a82b437da1ead8d54a94faa751c06
     environment:
       CLICKHOUSE_USER: kaeso
       CLICKHOUSE_PASSWORD: kaeso
@@ -59,7 +59,7 @@ services:
       retries: 30
 
   mail:
-    image: axllent/mailpit:v1.34.0@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     ports:
       - 127.0.0.1:${KAESO_MAIL_SMTP_PORT:-51025}:1025
       - 127.0.0.1:${KAESO_MAIL_PORT:-58025}:8025
