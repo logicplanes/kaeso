@@ -559,6 +559,29 @@ expression: outcomes
       "totalTokenCount": 91
     }
   },
+  "providers/openrouter/doc-usage-cost": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "I'm doing well, thank you for asking! How can I help you today?"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "anthropic/claude-sonnet-4",
+    "responseId": "msg_abc123",
+    "usageMetadata": {
+      "candidatesTokenCount": 18,
+      "promptTokenCount": 12,
+      "totalTokenCount": 30
+    }
+  },
   "providers/openrouter/hello": {
     "candidates": [
       {

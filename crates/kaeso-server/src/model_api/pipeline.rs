@@ -717,8 +717,9 @@ async fn serve_attached(
 /// replies carry it, and model API replies whose key's owner may see the project's costs.
 pub const COST_HEADER: &str = "kaeso-cost";
 
-// What a reply's usage object says the request cost: the provider's own figure never reaches an
-// app, and Kaeso's goes to whoever may see the project's costs, unless the project turned it off.
+// What a reply's usage object says the request cost: the provider's own cost members never reach
+// an app as written, and Kaeso's figure, which is what the provider charged where it says so,
+// goes to whoever may see the project's costs, unless the project turned it off.
 fn shown_cost<'a>(
     state: &AppState,
     settings: &response_cache::Settings,

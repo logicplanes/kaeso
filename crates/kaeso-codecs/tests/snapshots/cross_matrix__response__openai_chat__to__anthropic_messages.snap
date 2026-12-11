@@ -3780,6 +3780,75 @@ expression: outcomes
       "output_tokens": 23
     }
   },
+  "providers/openrouter/doc-usage-byok": {
+    "content": [
+      {
+        "text": "The capital of France is Paris.",
+        "type": "text"
+      }
+    ],
+    "id": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+    "model": "z-ai/glm-5.2",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 194,
+      "output_tokens": 2
+    }
+  },
+  "providers/openrouter/doc-usage-cost": {
+    "content": [
+      {
+        "text": "The capital of France is Paris.",
+        "type": "text"
+      }
+    ],
+    "id": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+    "model": "z-ai/glm-5.2",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 100,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 94,
+      "output_tokens": 2,
+      "output_tokens_details": {
+        "thinking_tokens": 0
+      }
+    }
+  },
+  "providers/openrouter/doc-usage-cost-null": {
+    "content": [
+      {
+        "text": "The capital of France is Paris.",
+        "type": "text"
+      }
+    ],
+    "id": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+    "model": "z-ai/glm-5.2",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 194,
+      "output_tokens": 2
+    }
+  },
   "providers/openrouter/recorded-free-basic": {
     "content": [
       {

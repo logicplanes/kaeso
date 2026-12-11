@@ -4081,6 +4081,19 @@ pub fn provider(id: &str) -> Option<&'static Provider> {
     lookup(id).ok()
 }
 
+// Providers that document the `cost` in a reply's usage as the amount charged for the request.
+// OpenRouter's model price is its cheapest endpoint's, while its routing spreads requests over
+// all of them, so only the reply says what a request cost
+// (https://openrouter.ai/docs/guides/administration/usage-accounting.md). Vercel's replies
+// document no cost; its spend comes from `GET /v1/generation` only.
+const CHARGE_IN_USAGE: &[&str] = &["openrouter"];
+
+/// Whether the provider's replies say what it charged for a request, which Kaeso bills instead
+/// of the catalogue's price.
+pub fn reports_charge(id: &str) -> bool {
+    CHARGE_IN_USAGE.contains(&id)
+}
+
 impl Provider {
     pub fn provider_id(&self) -> ProviderId {
         ProviderId(self.id.to_owned())

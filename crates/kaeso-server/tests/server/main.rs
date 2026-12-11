@@ -14,6 +14,7 @@ mod batches;
 mod best_routes;
 mod caches;
 mod catalogue;
+mod charged_costs;
 mod classify_routes;
 mod client_sessions;
 mod common;

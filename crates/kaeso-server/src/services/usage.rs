@@ -909,7 +909,25 @@ pub fn cost_known(outcome: &Outcome) -> bool {
     if outcome.prices.is_none() && outcome.observed_cost.is_some() {
         return true;
     }
+    if charged_by_provider(outcome, &usage).is_some() {
+        return true;
+    }
     cost::is_priced(&usage, outcome.prices.as_ref(), outcome.media.as_ref())
+}
+
+// What the provider said it charged, for a provider that documents its reply's cost as the
+// charge, such as OpenRouter, whose routing can serve a model on an endpoint dearer than the
+// price it lists. Counts Kaeso estimated come with no charge.
+fn charged_by_provider(outcome: &Outcome, usage: &Usage) -> Option<Decimal> {
+    if outcome.usage_estimated {
+        return None;
+    }
+    charged(outcome.provider, usage)
+}
+
+fn charged(provider: Option<&str>, usage: &Usage) -> Option<Decimal> {
+    provider.filter(|p| kaeso_core::provider::reports_charge(p))?;
+    kaeso_codecs::charged(usage)?.as_str().parse().ok()
 }
 
 /// What a request made or heard, for the usage totals: a video job's or an image generation's
@@ -960,6 +978,9 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
     if outcome.usage_estimated && usage.web_searches.is_none() && outcome.searches_held > 0 {
         usage.to_mut().web_searches = Some(outcome.searches_held);
     }
+    if let Some(c) = charged_by_provider(outcome, &usage) {
+        return (usage, c);
+    }
     let c = outcome
         .prices
         .as_ref()
@@ -974,6 +995,7 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
 #[derive(Clone, Debug)]
 pub struct ShownCost<'a> {
     cached: bool,
+    provider: Option<&'static str>,
     prices: Option<Cow<'a, kaeso_core::catalogue::Fields>>,
     observed: Option<Decimal>,
     media: Option<Cow<'a, cost::MediaUnits>>,
@@ -994,6 +1016,7 @@ impl<'a> ShownCost<'a> {
     ) -> Option<ShownCost<'a>> {
         (!billed_when_done(outcome)).then(|| ShownCost {
             cached,
+            provider: outcome.provider,
             prices: outcome.prices.as_ref().map(Cow::Borrowed),
             observed: outcome.observed_cost,
             media: outcome.media.as_ref().map(Cow::Borrowed),
@@ -1005,6 +1028,7 @@ impl<'a> ShownCost<'a> {
     pub fn into_owned(self) -> ShownCost<'static> {
         ShownCost {
             cached: self.cached,
+            provider: self.provider,
             prices: self.prices.map(|p| Cow::Owned(p.into_owned())),
             observed: self.observed,
             media: self.media.map(|m| Cow::Owned(m.into_owned())),
@@ -1016,6 +1040,9 @@ impl<'a> ShownCost<'a> {
     fn usd(&self, usage: &Usage) -> Option<(Decimal, bool)> {
         if self.cached {
             return Some((Decimal::ZERO, false));
+        }
+        if let Some(c) = charged(self.provider, usage) {
+            return Some((c, false));
         }
         let media = self.media.as_deref();
         let unmeasured = media.is_some_and(|m| m.input_length_unknown && m.input_ms == 0)
@@ -1692,6 +1719,42 @@ mod tests {
             .and_then(|s| s.cost(&usage))
             .unwrap();
         assert_eq!((hit.usd.as_str(), hit.partial), ("0", false));
+    }
+
+    #[test]
+    fn openrouters_charge_is_the_cost_but_not_on_counts_kaeso_estimated_or_a_cache_hit() {
+        let mut o = crate::model_api::pipeline::blank_outcome(kaeso_core::id::RequestId::new());
+        o.status = 200;
+        o.provider = Some("openrouter");
+        o.prices = Some(kaeso_core::catalogue::Fields {
+            input_price: Some(Decimal::from(2)),
+            output_price: Some(Decimal::from(4)),
+            ..Default::default()
+        });
+        let mut usage = Usage::new(1_000, 500);
+        usage.raw = Some(kaeso_kpp::RawUsage::new(
+            kaeso_kpp::Origin::new(kaeso_kpp::DialectId::OpenAiChat),
+            serde_json::json!({ "prompt_tokens": 1000, "completion_tokens": 500, "cost": 0.0123 }),
+        ));
+        o.usage = Some(usage.clone());
+        let shown = |o: &Outcome, cached: bool| {
+            ShownCost::of(o, cached, None)
+                .and_then(|s| s.cost(&usage))
+                .map(|c| c.usd.as_str().to_owned())
+        };
+        assert_eq!(costed(&o).1, "0.0123".parse::<Decimal>().unwrap());
+        assert!(cost_known(&o));
+        assert_eq!(shown(&o, false).as_deref(), Some("0.0123"));
+        assert_eq!(shown(&o, true).as_deref(), Some("0"), "a cache hit costs 0");
+        o.usage_estimated = true;
+        assert_eq!(
+            costed(&o).1,
+            "0.004".parse::<Decimal>().unwrap(),
+            "counts Kaeso estimated are priced from the catalogue"
+        );
+        o.usage_estimated = false;
+        o.provider = Some("deepseek");
+        assert_eq!(costed(&o).1, "0.004".parse::<Decimal>().unwrap());
     }
 
     #[test]

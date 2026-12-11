@@ -1,0 +1,27 @@
+{
+  "id": "gen-1700000000-AbCdEfGhIjKlMnOpQrSt",
+  "object": "chat.completion",
+  "created": 1700000000,
+  "model": "z-ai/glm-5.2",
+  "choices": [
+    {
+      "index": 0,
+      "logprobs": null,
+      "finish_reason": "stop",
+      "native_finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "The capital of France is Paris.",
+        "refusal": null,
+        "reasoning": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 194,
+    "completion_tokens": 2,
+    "total_tokens": 196,
+    "cost": null,
+    "is_byok": false
+  }
+}
