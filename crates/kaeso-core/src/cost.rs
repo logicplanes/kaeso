@@ -907,7 +907,7 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     // A model priced by its units alone bills none of the tokens its provider reports beside
     // them, as QwenCloud's ASR models report tokens and bill seconds of audio.
     let tokens = !measured_tokens
-        || tokens_priced(usage, prices)
+        || tokens_priced(&tokens_left_to_price(usage, prices, media), prices)
         || (units_billed && !prices_tokens(prices));
     let media = match media.filter(measured) {
         // A provider bills a media request by one kind of unit, such as the minutes of a sound
@@ -1006,9 +1006,33 @@ fn search_cost(usage: &Usage, prices: &Fields) -> Decimal {
     searches_cost(usage.web_searches.unwrap_or(0), prices)
 }
 
+// Providers report the video tokens they bill per million as output tokens, as Gemini Omni
+// does; a model with an output price too bills them once, at the price per million video tokens.
+fn tokens_left_to_price<'a>(
+    usage: &'a Usage,
+    prices: &Fields,
+    media: Option<&MediaUnits>,
+) -> Cow<'a, Usage> {
+    let by_unit = media
+        .filter(|m| m.video_tokens > 0)
+        .filter(|m| {
+            prices
+                .unit_prices
+                .as_deref()
+                .is_some_and(|list| unit_price(list, m, "million_video_tokens", "output").is_some())
+        })
+        .map_or(0, |m| m.video_tokens.min(usage.output_tokens));
+    if by_unit == 0 {
+        return Cow::Borrowed(usage);
+    }
+    let mut left = usage.clone();
+    left.output_tokens = left.output_tokens.saturating_sub(by_unit);
+    Cow::Owned(left)
+}
+
 /// The cost of a request: its tokens, and its media units when it has any.
 pub fn cost_with_media(usage: &Usage, prices: &Fields, media: Option<&MediaUnits>) -> Decimal {
-    let tokens = cost(usage, prices)
+    let tokens = cost(&tokens_left_to_price(usage, prices, media), prices)
         .checked_add(search_cost(usage, prices))
         .unwrap_or(Decimal::MAX);
     match media {
@@ -2472,6 +2496,64 @@ mod tests {
             ..units
         };
         assert!(!units_priced(&unmeasured, &seedance), "no tokens reported");
+    }
+
+    fn omni() -> Fields {
+        Fields {
+            input_price: Some(dec!(1.5)),
+            output_price: Some(dec!(9)),
+            ..priced(vec![UnitPrice {
+                input_video: Some(false),
+                ..unit("million_video_tokens", "output", dec!(12))
+            }])
+        }
+    }
+
+    #[test]
+    fn video_tokens_priced_per_million_are_not_billed_again_at_the_output_price() {
+        // gemini_interactions/polls/completed.json: 26 input, 28,832 video and 453 thinking tokens.
+        let mut usage = Usage::new(26, 29_285);
+        usage.reasoning_tokens = Some(453);
+        let mut units = MediaUnits {
+            output_videos: 1,
+            output_ms: 8000,
+            video_tokens: 29_285,
+            ..MediaUnits::default()
+        };
+        assert_eq!(
+            cost_with_media(&usage, &omni(), Some(&units)),
+            dec!(0.351459),
+            "29,285 video tokens at $12 per million, 26 input tokens at $1.50"
+        );
+        assert!(is_priced(&usage, Some(&omni()), Some(&units)));
+        units.input_video = true;
+        assert_eq!(
+            cost_with_media(&usage, &omni(), Some(&units)),
+            dec!(0.263604),
+            "without a matching price per million video tokens, the output price bills them"
+        );
+        assert!(is_priced(&usage, Some(&omni()), Some(&units)));
+        let unpriced_output = Fields {
+            output_price: None,
+            ..omni()
+        };
+        units.input_video = false;
+        assert!(
+            is_priced(&usage, Some(&unpriced_output), Some(&units)),
+            "the output is priced by the million video tokens"
+        );
+    }
+
+    #[test]
+    fn a_text_answer_of_a_model_priced_per_million_video_tokens_too_costs_its_output_price() {
+        let usage = Usage::new(1000, 2000);
+        for media in [None, Some(MediaUnits::default())] {
+            assert_eq!(
+                cost_with_media(&usage, &omni(), media.as_ref()),
+                dec!(0.0195),
+                "{media:?}"
+            );
+        }
     }
 
     #[test]

@@ -240,7 +240,7 @@ order: 2
 
 | 字段 | 含义 |
 | --- | --- |
-| `per` | 还可以是 `million_video_tokens`：服务商报告的视频 Token，Seedance 的计数也包含输入视频；以及 `query`：服务商计费的一次重排序查询，例如 Cohere 最多含 100 个文档的搜索单位，只能用于 `input` |
+| `per` | 还可以是 `million_video_tokens`：服务商报告的视频 Token，Seedance 的计数也包含输入视频；有输出价格的模型（例如 Gemini Omni）不会再按该价格为这些 Token 计费；以及 `query`：服务商计费的一次重排序查询，例如 Cohere 最多含 100 个文档的搜索单位，只能用于 `input` |
 | `of` | 还可以是 `session`：实时会话的时长，`per` 为 `second`、`minute` 或 `hour` |
 | `mode` | 适用的生成模式，按服务商的写法，例如 Kling 的 `pro` 或 HeyGen 的 `reference_to_video` |
 | `style` | 适用的图片风格，例如 Recraft 的 `vector_illustration` |

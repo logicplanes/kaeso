@@ -44,10 +44,10 @@ async fn env() -> Env {
             "google",
             OMNI,
             json!({
-                "input_price": "0",
-                "output_price": "0",
+                "input_price": "1.5",
+                "output_price": "9",
                 "unit_prices": [
-                    { "per": "million_video_tokens", "of": "output", "usd": "7", "input_video": false },
+                    { "per": "million_video_tokens", "of": "output", "usd": "12", "input_video": false },
                     { "per": "million_video_tokens", "of": "output", "usd": "4.3", "input_video": true },
                 ],
             }),
@@ -184,8 +184,8 @@ async fn a_video_priced_by_its_tokens_is_billed_by_the_tokens_its_provider_repor
     assert_eq!(o.usage.as_ref().unwrap().output_tokens, 29_285);
     assert_eq!(
         kaeso_server::services::usage::costed(o).1,
-        usd("0.204995"),
-        "29,285 video tokens at $7 per million"
+        usd("0.351459"),
+        "29,285 video tokens at $12 per million and not again at $9, 26 input tokens at $1.50"
     );
     assert!(kaeso_server::services::usage::cost_known(o));
 }

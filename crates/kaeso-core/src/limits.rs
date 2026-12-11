@@ -2838,6 +2838,19 @@ mod tests {
             (7_000_000_000, 1_000_000, true),
             "up to 500,000 video tokens a clip at the dearest price"
         );
+        let omni = Fields {
+            input_price: Some(dec!(1.5)),
+            output_price: Some(dec!(9)),
+            unit_prices: Some(vec![price("million_video_tokens", dec!(12), None, None)]),
+            output_limit: Some(500_000),
+            ..Fields::default()
+        };
+        let w = WorstCase::of(&Request::Video(r.clone()), 400, &omni, openai());
+        assert_eq!(
+            (w.nano_usd, w.output, w.bounded),
+            (12_000_000_000, 1_000_000, true),
+            "video tokens at their price per million only, not also at the output price"
+        );
         let unlimited = Fields {
             output_limit: None,
             ..seedance
