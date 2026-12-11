@@ -18,7 +18,7 @@ RUN pnpm --filter kaeso-console... build \
   && rm -rf apps/console/dist/.vite \
   && find apps/console/dist -name '*.map' -delete
 
-FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="Kaeso console" \
       org.opencontainers.image.description="The web console for the Kaeso gateway." \
