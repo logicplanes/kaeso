@@ -167,7 +167,15 @@ pub fn unpriced_model(
         RequestKind::Image => by_unit || output || prices.output_image_price.is_some(),
         RequestKind::Speech => by_unit || output || prices.output_audio_price.is_some(),
         RequestKind::Transcription => by_unit || input || prices.input_audio_price.is_some(),
-        RequestKind::Decide | RequestKind::Rerank => input,
+        RequestKind::Decide => input,
+        RequestKind::Rerank => {
+            input
+                || [&prices.unit_prices, &set_by_hand.unit_prices]
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .any(|u| u.per == "query")
+        }
         _ => true,
     };
     (!known).then(|| Unpriced::new("model", model.to_owned()))
@@ -353,6 +361,10 @@ pub struct MediaUnits {
     /// How long a realtime session has lasted, in milliseconds.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub session_ms: u64,
+    /// The rerank queries a request is billed for: the search units its provider reports, or
+    /// as many as the provider's rule counts for its documents.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub queries: u64,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -610,6 +622,7 @@ impl MediaUnits {
             || self.output_ms > 0
             || self.output_videos > 0
             || self.video_tokens > 0
+            || self.queries > 0
     }
 
     pub fn unknown_input_pixels(&self, prices: &Fields) -> bool {
@@ -649,6 +662,7 @@ impl MediaUnits {
             ("million_characters", "input") if self.characters > 0 => {
                 Some(Decimal::from(self.characters) / MILLION)
             }
+            ("query", "input") if self.queries > 0 => Some(Decimal::from(self.queries)),
             ("second", _) => duration(MS_PER_SECOND),
             ("minute", _) => duration(MS_PER_MINUTE),
             ("hour", _) => duration(MS_PER_HOUR),
@@ -673,9 +687,12 @@ impl MediaUnits {
     }
 
     /// The unit the request log names these units by, with what went in and what came out:
-    /// images, characters of speech, milliseconds of audio, or videos and their milliseconds.
+    /// images, characters of speech, milliseconds of audio, videos and their milliseconds, or
+    /// rerank queries.
     pub fn logged(&self) -> (&'static str, u64, u64) {
-        if self.output_videos > 0 {
+        if self.queries > 0 {
+            ("query", self.queries, 0)
+        } else if self.output_videos > 0 {
             ("video", self.output_videos, self.output_ms)
         } else if self.input_images > 0 || self.output_images > 0 || self.size.is_some() {
             ("image", self.input_images, self.output_images)
@@ -836,6 +853,29 @@ pub fn media_cost(units: &MediaUnits, prices: &Fields) -> Decimal {
         }
     }
     total.normalize()
+}
+
+// Providers that bill a rerank per search unit of up to 100 documents, one more for each 100
+// after: Cohere (https://cohere.com/pricing, "How is a search defined for Rerank pricing?"),
+// Amazon Bedrock (https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-pricing.html),
+// OpenRouter, which counts each provider's search units
+// (https://openrouter.ai/docs/api_reference/models), and Vercel's Cohere Rerank API
+// (https://vercel.com/docs/ai-gateway/sdks-and-apis/cohere-rerank).
+const DOCUMENTS_PER_QUERY: &[(&str, u64)] = &[
+    ("amazon-bedrock", 100),
+    ("cohere", 100),
+    ("openrouter", 100),
+    ("vercel", 100),
+];
+
+/// The rerank queries a provider bills for a request of `documents` documents, by its
+/// published rule: one for every 100 documents where it says so, else one a request.
+pub fn rerank_queries(provider: &str, documents: usize) -> u64 {
+    let documents = u64::try_from(documents).unwrap_or(u64::MAX);
+    DOCUMENTS_PER_QUERY
+        .iter()
+        .find(|(id, _)| *id == provider)
+        .map_or(1, |(_, per)| documents.div_ceil(*per).max(1))
 }
 
 /// Whether a request's cost is known: its model has a price for everything it measured. A
@@ -1098,6 +1138,108 @@ mod tests {
             None
         );
         assert!(unpriced_model(&none, &none, RequestKind::Rerank, "m").is_some());
+        let per_query = Fields {
+            unit_prices: Some(vec![query_price(dec!(0.002))]),
+            ..Fields::default()
+        };
+        assert_eq!(
+            unpriced_model(&per_query, &none, RequestKind::Rerank, "m"),
+            None,
+            "a reranker priced per query has a price"
+        );
+        assert_eq!(
+            unpriced_model(&none, &per_query, RequestKind::Rerank, "m"),
+            None
+        );
+        let per_search = Fields {
+            unit_prices: Some(vec![UnitPrice {
+                per: "search".into(),
+                ..query_price(dec!(0.002))
+            }]),
+            ..Fields::default()
+        };
+        assert!(
+            unpriced_model(&per_search, &none, RequestKind::Rerank, "m").is_some(),
+            "a web search is no rerank query"
+        );
+    }
+
+    fn query_price(usd: Decimal) -> UnitPrice {
+        UnitPrice {
+            per: "query".into(),
+            of: "input".into(),
+            usd,
+            ..UnitPrice::default()
+        }
+    }
+
+    #[test]
+    fn rerank_queries_follow_each_providers_published_rule() {
+        // Cohere: "one query with up to 100 documents"; Amazon Bedrock: "if a request contains
+        // 350 documents, it will be treated as 4 queries".
+        for provider in ["cohere", "amazon-bedrock", "openrouter", "vercel"] {
+            assert_eq!(rerank_queries(provider, 1), 1, "{provider}");
+            assert_eq!(rerank_queries(provider, 100), 1, "{provider}");
+            assert_eq!(rerank_queries(provider, 101), 2, "{provider}");
+            assert_eq!(rerank_queries(provider, 350), 4, "{provider}");
+        }
+        // Voyage AI and Jina AI bill tokens and publish no rule for queries.
+        for provider in ["voyage", "jina", "deepinfra"] {
+            assert_eq!(rerank_queries(provider, 350), 1, "{provider}");
+        }
+        assert_eq!(rerank_queries("cohere", 0), 1);
+        assert_eq!(rerank_queries("cohere", usize::MAX), u64::MAX.div_ceil(100));
+    }
+
+    #[test]
+    fn a_rerank_costs_its_queries_at_the_price_per_query_and_its_tokens_at_theirs() {
+        let per_query = Fields {
+            unit_prices: Some(vec![query_price(dec!(0.002))]),
+            ..Fields::default()
+        };
+        let searches = MediaUnits {
+            queries: 2,
+            ..MediaUnits::default()
+        };
+        let none = Usage::default();
+        assert_eq!(
+            cost_with_media(&none, &per_query, Some(&searches)),
+            dec!(0.004)
+        );
+        assert!(is_priced(&none, Some(&per_query), Some(&searches)));
+        assert_eq!(searches.logged(), ("query", 2, 0));
+        assert!(
+            !is_priced(&none, Some(&Fields::default()), Some(&searches)),
+            "queries without a price leave the cost unknown, not 0"
+        );
+        let tokens = Usage::new(1_000_000, 0);
+        let both = Fields {
+            input_price: Some(dec!(0.05)),
+            ..per_query.clone()
+        };
+        assert_eq!(
+            cost_with_media(&tokens, &both, Some(&searches)),
+            dec!(0.054),
+            "a model priced both ways bills both"
+        );
+        assert!(is_priced(&tokens, Some(&both), Some(&searches)));
+        let by_tokens = Fields {
+            input_price: Some(dec!(0.05)),
+            ..Fields::default()
+        };
+        assert_eq!(
+            cost_with_media(&tokens, &by_tokens, Some(&searches)),
+            dec!(0.05)
+        );
+        assert!(
+            is_priced(&tokens, Some(&by_tokens), Some(&searches)),
+            "a reranker priced by tokens bills its tokens alone"
+        );
+        let stored: MediaUnits = serde_json::from_str(r#"{"input_images": 0, "output_images": 0, "output_pixels": null, "size": null, "quality": null, "resolution": null}"#).unwrap();
+        assert_eq!(
+            stored.queries, 0,
+            "units stored before queries were counted"
+        );
     }
 
     #[test]

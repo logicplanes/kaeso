@@ -46,7 +46,7 @@ A rerank request decodes to `Request::Rerank(RerankRequest)`. As an app's format
 | `results[].relevant_spans` and other keys | extras of the result | |
 | `id` | `RerankResponse.id` typed | Left out when the reply has none. |
 | `meta.billed_units.input_tokens` | `usage.input_tokens` typed | Rerank 5 bills tokens. `meta` is kept in `usage.raw` and written back unchanged. |
-| `meta.billed_units.search_units` | `search_units` typed | Rerank 3.5 and 4 bill search units. |
+| `meta.billed_units.search_units` | `search_units` typed | Rerank 3.5 and 4 bill search units, which the gateway bills as queries. |
 | `meta` absent | form `no_meta` | No `meta` is invented for a reply without one. |
 | unknown keys | extras | |
 

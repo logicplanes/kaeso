@@ -2762,7 +2762,7 @@ fn claude_search(model: &str, max_uses: Option<u64>) -> Billed {
     }
 }
 
-async fn override_prices(env: &Env, model: &str, overrides: Value) {
+pub(crate) async fn override_prices(env: &Env, model: &str, overrides: Value) {
     let models = env
         .app
         .get(&format!("{}/models", base(env)), &env.owner.cookie)

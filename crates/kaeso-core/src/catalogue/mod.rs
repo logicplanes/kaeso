@@ -328,6 +328,7 @@ pub const UNITS: &[&str] = &[
     "video",
     "search",
     "million_video_tokens",
+    "query",
 ];
 
 /// What a unit can be of: what a request sends, what it makes, or how long a realtime session
@@ -335,6 +336,8 @@ pub const UNITS: &[&str] = &[
 pub const SIDES: &[&str] = &["input", "output", "session"];
 
 const TIME_UNITS: &[&str] = &["second", "minute", "hour"];
+
+const INPUT_UNITS: &[&str] = &["query"];
 
 const MAX_UNIT_PRICES: usize = 32;
 
@@ -351,7 +354,8 @@ const MAX_UNIT_PRICES: usize = 32;
 pub struct UnitPrice {
     #[doc = "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n\
         `million_characters`, `video`, `million_video_tokens` (the video tokens the provider\n\
-        reports) or `search`, a web search the provider ran."]
+        reports), `search`, a web search the provider ran, or `query`, a rerank query as\n\
+        its provider bills it (`input` only)."]
     #[cfg_attr(feature = "openapi", schema(example = "image"))]
     pub per: String,
     #[doc = "Whether the unit is of the input, the output or, for a second, minute or hour, a\n\
@@ -438,11 +442,12 @@ impl UnitPrice {
     }
 
     /// Whether Kaeso counts `per` of `of`: a known unit of the input or the output, or a
-    /// realtime session's length in seconds, minutes or hours.
+    /// realtime session's length in seconds, minutes or hours. A rerank query is input only.
     pub fn applies(per: &str, of: &str) -> bool {
         UNITS.contains(&per)
             && SIDES.contains(&of)
             && (of != "session" || TIME_UNITS.contains(&per))
+            && (of == "input" || !INPUT_UNITS.contains(&per))
     }
 
     /// The same price for any request: without the conditions that choose between a unit's

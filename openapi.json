@@ -52454,7 +52454,7 @@
           },
           "unit": {
             "type": "string",
-            "description": "The unit: `image`, `character` (text to speak), `millisecond` (audio) or `video`\n(videos made, with their milliseconds as the output).",
+            "description": "The unit: `image`, `character` (text to speak), `millisecond` (audio), `video`\n(videos made, with their milliseconds as the output) or `query` (the queries a rerank\nwas billed for).",
             "example": "image"
           }
         }
@@ -63212,7 +63212,7 @@
           },
           "per": {
             "type": "string",
-            "description": "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n`million_characters`, `video`, `million_video_tokens` (the video tokens the provider\nreports) or `search`, a web search the provider ran.",
+            "description": "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n`million_characters`, `video`, `million_video_tokens` (the video tokens the provider\nreports), `search`, a web search the provider ran, or `query`, a rerank query as\nits provider bills it (`input` only).",
             "example": "image"
           },
           "quality": {

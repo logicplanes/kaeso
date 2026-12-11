@@ -1414,6 +1414,45 @@ mod tests {
     }
 
     #[test]
+    fn a_strict_price_per_rerank_query_is_kept_and_one_of_the_output_drops_the_list() {
+        let prices = strict_prices(r#"[{"per": "query", "of": "input", "usd": "0.002"}]"#);
+        assert_eq!(
+            prices,
+            [UnitPrice {
+                per: "query".into(),
+                of: "input".into(),
+                usd: dec!(0.002),
+                ..UnitPrice::default()
+            }]
+        );
+        let parsed = parse(
+            &strict_feed(r#"[{"per": "query", "of": "input", "usd": "0.002"}]"#),
+            &known_ids(),
+        )
+        .unwrap();
+        let fields =
+            crate::catalogue::Fields::from_kpmr(parsed.catalogue.model("openai", "clip").unwrap());
+        assert!(
+            fields
+                .unit_prices
+                .iter()
+                .flatten()
+                .any(|u| u.per == "query" && u.usd == dec!(0.002)),
+            "{fields:?}"
+        );
+        for of in ["output", "session"] {
+            assert_eq!(
+                strict_prices(&format!(
+                    r#"[{{"per": "query", "of": "input", "usd": "0.002"}},
+                        {{"per": "query", "of": "{of}", "usd": "0.002"}}]"#
+                )),
+                [],
+                "{of}"
+            );
+        }
+    }
+
+    #[test]
     fn a_gateway_that_reads_only_per_unit_finds_no_strict_price() {
         #[derive(Deserialize)]
         struct EarlierPricing {

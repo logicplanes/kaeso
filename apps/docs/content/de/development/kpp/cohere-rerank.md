@@ -46,7 +46,7 @@ Eine Rerank-Anfrage wird zu `Request::Rerank(RerankRequest)` dekodiert. Als Form
 | `results[].relevant_spans` und andere Schlüssel | Extras des Ergebnisses | |
 | `id` | `RerankResponse.id` typisiert | Weggelassen, wenn die Antwort keine hat. |
 | `meta.billed_units.input_tokens` | `usage.input_tokens` typisiert | Rerank 5 rechnet Tokens ab. `meta` bleibt in `usage.raw` erhalten und wird unverändert zurückgeschrieben. |
-| `meta.billed_units.search_units` | `search_units` typisiert | Rerank 3.5 und 4 rechnen Sucheinheiten ab. |
+| `meta.billed_units.search_units` | `search_units` typisiert | Rerank 3.5 und 4 rechnen Sucheinheiten ab, die das Gateway als Abfragen abrechnet. |
 | `meta` fehlt | Form `no_meta` | Für eine Antwort ohne `meta` wird keines erfunden. |
 | unbekannte Schlüssel | Extras | |
 

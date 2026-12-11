@@ -91,7 +91,9 @@ export function unitPriceLabels(f: Fields, prices: Prices): string[] {
     const label =
       u.per === "search"
         ? t("models.unitPriceSearch", "{price} per web search", { price: prices.price(u.usd) })
-        : t("models.unitPrice", "{price} per {unit} of {side}", { price: prices.price(u.usd), unit, side });
+        : u.per === "query"
+          ? t("models.unitPriceQuery", "{price} per rerank query", { price: prices.price(u.usd) })
+          : t("models.unitPrice", "{price} per {unit} of {side}", { price: prices.price(u.usd), unit, side });
     const shown = conditions.length
       ? t("models.unitPriceConditions", "{price} ({conditions})", { price: label, conditions: conditions.join(t("models.listSeparator", ", ")) })
       : label;

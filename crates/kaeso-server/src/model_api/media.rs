@@ -8,7 +8,8 @@ use kaeso_core::provider::AuthStyle;
 use kaeso_core::providers::ProviderRef;
 use kaeso_kpp::{
     AudioInput, Block, DecideRequest, DecisionInput, ImageRequest, ImageResponse, ImageSize,
-    RequestKind, SpeechRequest, SpeechResponse, TranscriptionRequest, TranscriptionResponse,
+    RequestKind, RerankRequest, RerankResponse, SpeechRequest, SpeechResponse,
+    TranscriptionRequest, TranscriptionResponse,
 };
 use kaeso_kpp::{DialectId, KppError};
 use kaeso_upstream::{Call, Guard, Outgoing, ResponseBody, Timeouts};
@@ -158,6 +159,23 @@ pub(super) fn add_transcript(units: &mut MediaUnits, reply: &TranscriptionRespon
         units.measured = false;
         units.input_length_unknown = false;
         units.longest_input_ms = None;
+    }
+}
+
+/// The queries a rerank request is billed for by its provider's rule, until the reply reports
+/// the search units the provider billed.
+pub(super) fn units_of_rerank(provider: &ProviderRef, r: &RerankRequest) -> MediaUnits {
+    MediaUnits {
+        queries: kaeso_core::cost::rerank_queries(provider.id(), r.documents.len()),
+        ..MediaUnits::default()
+    }
+}
+
+/// The search units the provider says it billed, when it says, as Cohere's
+/// `meta.billed_units.search_units` does.
+pub(super) fn add_rerank(units: &mut MediaUnits, reply: &RerankResponse) {
+    if let Some(n) = reply.search_units {
+        units.queries = n;
     }
 }
 
@@ -449,6 +467,53 @@ mod tests {
             })
         );
         assert_eq!(egress_of(&openai, RequestKind::Rerank, "m"), None);
+    }
+
+    #[test]
+    fn a_rerank_is_billed_the_search_units_cohere_reports_else_its_rule() {
+        let cohere: ProviderRef = kaeso_core::provider::provider("cohere").unwrap().into();
+        let jina: ProviderRef = kaeso_core::provider::provider("jina").unwrap().into();
+        let request = |documents| {
+            RerankRequest::new(
+                "rerank-v3.5",
+                "q",
+                vec![kaeso_kpp::RerankDocument::new("d"); documents],
+            )
+        };
+        let per_query = kaeso_core::catalogue::Fields {
+            unit_prices: Some(vec![kaeso_core::catalogue::UnitPrice {
+                per: "query".into(),
+                of: "input".into(),
+                usd: rust_decimal::Decimal::new(2, 3),
+                ..kaeso_core::catalogue::UnitPrice::default()
+            }]),
+            ..kaeso_core::catalogue::Fields::default()
+        };
+        let cost = |units: &MediaUnits| {
+            kaeso_core::cost::cost_with_media(&kaeso_kpp::Usage::default(), &per_query, Some(units))
+                .to_string()
+        };
+
+        let mut units = units_of_rerank(&cohere, &request(3));
+        let mut reply = RerankResponse::new("rerank-v3.5", Vec::new());
+        reply.search_units = Some(2);
+        add_rerank(&mut units, &reply);
+        assert_eq!(units.queries, 2);
+        assert_eq!(cost(&units), "0.004");
+
+        let mut units = units_of_rerank(&cohere, &request(250));
+        add_rerank(&mut units, &RerankResponse::new("rerank-v3.5", Vec::new()));
+        assert_eq!(
+            (units.queries, cost(&units).as_str()),
+            (3, "0.006"),
+            "a reply without units bills a query for every 100 documents"
+        );
+        let units = units_of_rerank(&jina, &request(250));
+        assert_eq!(
+            (units.queries, cost(&units).as_str()),
+            (1, "0.002"),
+            "one a request"
+        );
     }
 
     #[test]

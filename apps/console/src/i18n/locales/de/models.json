@@ -434,6 +434,7 @@
   "models.unit.output": "Ausgabe",
   "models.unitPrice": "{price} pro {unit} der {side}",
   "models.unitPriceSearch": "{price} pro Websuche",
+  "models.unitPriceQuery": "{price} pro Rerank-Abfrage",
   "models.unitPriceEstimate": "{price}, geschätzt",
   "models.field.inputImagePrice": "Preis für Bildeingabe",
   "models.field.outputImagePrice": "Preis für Bildausgabe",

@@ -108,9 +108,9 @@ Kaeso 在发送之前拒绝以下请求，并以 Cohere 的格式返回 400：
 ## 分数、费用、缓存和日志
 
 - **分数**由服务商给出，原样传递。Cohere 的分数介于 0 和 1 之间；其他服务商没有记载范围，因此不要跨服务商比较分数。
-- **费用。** 重排序请求按服务商计费的 token 数和模型的输入价格计费。Cohere 的 Rerank 5 以 `billed_units.input_tokens` 报告这些 token；Voyage AI 按查询的 token 数乘以文档数、再加上每个文档的 token 数计费，并以 `usage.total_tokens` 报告，Jina AI 也以同样方式报告其计费的 token。更早的 Cohere 模型按搜索单位计费，Kaeso 会记录它们，但无法为其定价。没有输入价格的模型费用为**未知**，[预算](../console/limits-and-budgets.md)会拒绝它。预算按服务商的计费方式，为每个文档预留一次查询。
+- **费用。** 重排序请求按服务商计费的 token 数和模型的输入价格计费，并按服务商计费的查询数和模型的每次 `query` 价格计费；两种价格都有的模型两者都收。Cohere 的 Rerank 5 以 `billed_units.input_tokens` 报告其 token；Voyage AI 按查询的 token 数乘以文档数、再加上每个文档的 token 数计费，并以 `usage.total_tokens` 报告，Jina AI 也以同样方式报告其计费的 token。Cohere 的 Rerank 3.5 和 4 按搜索单位计费，并以 `billed_units.search_units` 报告，Kaeso 将其作为查询计费。回复未报告时，Kaeso 按服务商的方式计算查询数：在 Cohere、Amazon Bedrock、OpenRouter 和 Vercel AI Gateway，每 100 个文档算一次，其他服务商每个请求算一次。Cohere 和 Amazon Bedrock 还会把超过约 500 个 token 的文档拆成多个块，每块算作一个文档；Cohere 的搜索单位包含这些块，Kaeso 自己的计数则不包含。既没有输入价格也没有每次查询价格的模型费用为**未知**，[预算](../console/limits-and-budgets.md)会拒绝它。预算按服务商的计费方式，为每个文档预留一次查询，并预留 Kaeso 为这些文档计算的查询数。
 - **响应缓存。** [响应缓存](../console/response-cache.md)像回答重复的聊天请求一样回答重复的重排序请求。
-- **日志。** [请求日志](../console/request-logs.md)显示端点 `rerank`、请求和打分后的结果。
+- **日志。** [请求日志](../console/request-logs.md)显示端点 `rerank`、请求、打分后的结果以及**重排序**，即计费的查询数。
 
 ## 后续步骤
 
