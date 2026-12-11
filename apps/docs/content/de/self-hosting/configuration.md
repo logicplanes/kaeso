@@ -369,7 +369,7 @@ Woher der KPMR-Katalog kommt, von KPMR oder einem Spiegel: `https`, oder `http` 
 
 `kpmr.interval` · Text · Standard `auto`
 
-Wie oft KPMR nach Änderungen gefragt wird: `auto` folgt `refresh_seconds` des Katalogs innerhalb von 5 Minuten bis 24 Stunden, oder eine Dauer von mindestens 5 Minuten wie `6h`. Eine kürzere hält das Gateway beim Start an.
+Wie oft KPMR nach Änderungen gefragt wird: `auto` folgt `refresh_seconds` des Katalogs innerhalb von 1 Minute bis 24 Stunden, oder eine Dauer von mindestens 5 Minuten wie `6h`. Eine kürzere hält das Gateway beim Start an.
 
 #### `KAESO_KPMR_PUBLIC_KEYS`
 

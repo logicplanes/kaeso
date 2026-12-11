@@ -369,7 +369,7 @@ Where the KPMR catalogue is fetched from, KPMR or a mirror: `https`, or `http` o
 
 `kpmr.interval` · text · default `auto`
 
-How often KPMR is asked for changes: `auto` follows the catalogue's `refresh_seconds` within 5 minutes to 24 hours, or a duration of at least 5 minutes, such as `6h`. A shorter one stops the gateway at startup.
+How often KPMR is asked for changes: `auto` follows the catalogue's `refresh_seconds` within 1 minute to 24 hours, or a duration of at least 5 minutes, such as `6h`. A shorter one stops the gateway at startup.
 
 #### `KAESO_KPMR_PUBLIC_KEYS`
 

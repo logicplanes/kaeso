@@ -26,11 +26,11 @@ sequenceDiagram
 
 ## 网关多久请求一次
 
-一个任务每五分钟检查一次网关是否该再次询问 KPMR。何时询问由 `kpmr.interval` 决定（[配置](../self-hosting/configuration.md#kpmr)）：
+一个任务每分钟检查一次网关是否该再次询问 KPMR。何时询问由 `kpmr.interval` 决定（[配置](../self-hosting/configuration.md#kpmr)）：
 
 | `kpmr.interval` | 网关何时请求 |
 | --- | --- |
-| `auto`，默认值 | 按目录的 `refresh_seconds`，限定在 5 分钟到 24 小时之间。KPMR 目前要求一小时 |
+| `auto`，默认值 | 按目录的 `refresh_seconds`，限定在 1 分钟到 24 小时之间。KPMR 要求一分钟，并在服务商列出新模型后约五分钟内收录，因此新模型在 KPMR 收录约一分钟后到达网关 |
 | 至少 `5m` 的时长，例如 `6h` | 按该间隔，不管目录怎么说 |
 
 尝试失败后，即使间隔更长，网关也会在一小时内再次尝试。如果 KPMR 以 `503` 或 `429` 应答并带有以秒为单位的 `Retry-After`（例如在启动期间），网关会改为在这段时间后再次请求，介于 10 秒和一小时之间。目录没有变化时，只需一个简短的 `304` 应答。

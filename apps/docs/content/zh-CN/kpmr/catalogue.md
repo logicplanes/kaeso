@@ -11,7 +11,7 @@ order: 2
   "format": 1,
   "revision": "2026-11-21T02:59:02Z-efb348278140",
   "generated_at": "2026-11-21T02:59:02Z",
-  "refresh_seconds": 3600,
+  "refresh_seconds": 60,
   "provider_ids": ["302ai", "alibaba", "anthropic"],
   "providers": {
     "anthropic": {

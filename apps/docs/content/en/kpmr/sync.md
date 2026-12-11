@@ -26,11 +26,11 @@ sequenceDiagram
 
 ## How often the gateway asks
 
-A job checks every five minutes whether the gateway is due to ask KPMR again. `kpmr.interval` decides when it is ([configuration](../self-hosting/configuration.md#kpmr)):
+A job checks every minute whether the gateway is due to ask KPMR again. `kpmr.interval` decides when it is ([configuration](../self-hosting/configuration.md#kpmr)):
 
 | `kpmr.interval` | When the gateway asks |
 | --- | --- |
-| `auto`, the default | When the catalogue's `refresh_seconds` says, kept between 5 minutes and 24 hours. KPMR asks for an hour today |
+| `auto`, the default | When the catalogue's `refresh_seconds` says, kept between 1 minute and 24 hours. KPMR asks for a minute and lists a new model within about five minutes of its provider, so a new model reaches the gateway about a minute after KPMR has it |
 | A duration of at least `5m`, such as `6h` | At that interval, whatever the catalogue says |
 
 After a failed attempt, the gateway tries again within an hour, even with a longer interval. When KPMR answers `503` or `429` with `Retry-After` in seconds, such as while it starts, the gateway asks again after that long instead, between 10 seconds and an hour. An unchanged catalogue costs a short `304` answer.
