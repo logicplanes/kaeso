@@ -1,6 +1,7 @@
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
-use std::sync::{Arc, LazyLock, PoisonError, RwLock};
+use std::io::Read as _;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 use kaeso_core::catalogue::Fields;
@@ -22,6 +23,18 @@ pub const EMBEDDED_SOURCE: &str = "embedded";
 const MAX_DOCUMENT: usize = 64 << 20;
 
 const MAX_REDIRECTS: usize = 3;
+
+const ACCEPT_ENCODING: &str = "br, gzip";
+
+// KPMR answers 503 with `Retry-After` while it starts; a hint outside these bounds is either too
+// eager to follow or no sooner than the error backoff.
+const SOONEST_RETRY: Duration = Duration::from_secs(10);
+
+const LATEST_RETRY: Duration = Duration::from_secs(3600);
+
+const MAX_ERROR_DETAIL: usize = 200;
+
+const MAX_ERROR_BODY: usize = 16 << 10;
 
 // A build that adds a provider or a KPMR field gets a new format: data an older build stored
 // is then completed from the built-in snapshot and fetched again, however new it is.
@@ -90,6 +103,8 @@ fn same_microsecond(a: OffsetDateTime, b: OffsetDateTime) -> bool {
 #[derive(Debug)]
 pub struct Kpmr {
     current: RwLock<Arc<Loaded>>,
+    // When the attempt KPMR answered with `Retry-After` was made, and when to try again.
+    retry_at: Mutex<Option<(OffsetDateTime, OffsetDateTime)>>,
 }
 
 impl Kpmr {
@@ -105,7 +120,16 @@ impl Kpmr {
                 source: EMBEDDED_SOURCE.into(),
                 content_hash: EMBEDDED_HASH.clone(),
             })),
+            retry_at: Mutex::new(None),
         }
+    }
+
+    fn retry_at(&self) -> Option<(OffsetDateTime, OffsetDateTime)> {
+        *self.retry_at.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn set_retry_at(&self, at: Option<(OffsetDateTime, OffsetDateTime)>) {
+        *self.retry_at.lock().unwrap_or_else(PoisonError::into_inner) = at;
     }
 
     pub fn current(&self) -> Arc<Loaded> {
@@ -475,10 +499,30 @@ async fn audit(
     crate::platform::audit::system_event(tx, org, action, Some(target), before, after, at).await
 }
 
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{message}")]
+pub struct FetchError {
+    pub message: String,
+    pub status: Option<u16>,
+    pub retry_after: Option<Duration>,
+    refused_filter: bool,
+}
+
+impl FetchError {
+    fn new(message: impl Into<String>) -> FetchError {
+        FetchError {
+            message: message.into(),
+            status: None,
+            retry_after: None,
+            refused_filter: false,
+        }
+    }
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum SyncError {
     #[error("cannot fetch KPMR data: {0}")]
-    Fetch(String),
+    Fetch(FetchError),
     #[error("refused the KPMR catalogue: {0}")]
     Signature(#[from] kpmr::SignatureError),
     #[error("{0}")]
@@ -496,6 +540,10 @@ pub enum Synced {
 pub async fn sync(state: &AppState) -> Result<Synced, SyncError> {
     let now = state.clock.now();
     let result = fetch_and_apply(state, now).await;
+    state.kpmr.set_retry_at(match &result {
+        Err(SyncError::Fetch(f)) => f.retry_after.map(|wait| (now, now + wait)),
+        _ => None,
+    });
     let error = result.as_ref().err().map(ToString::to_string);
     crate::metrics::kpmr_attempt(now, error.is_some());
     if let Err(e) = catalogue::record_attempt(&state.pg, now, error.as_deref()).await {
@@ -538,10 +586,14 @@ async fn fetch_and_apply(state: &AppState, now: OffsetDateTime) -> Result<Synced
         bytes,
         etag,
         signature,
+        encoding,
     } = body;
     let keys = trusted_keys(state);
     let known_hash = known.map(|s| s.content_hash.clone());
+    let source = url.clone();
     let checked = off_runtime(move || -> Result<_, SyncError> {
+        let bytes =
+            decoded(&source, bytes, encoding.as_deref(), MAX_DOCUMENT).map_err(SyncError::Fetch)?;
         kpmr::verify(&bytes, signature.as_deref(), &keys)?;
         let hash = Sha256::digest(&bytes).to_vec();
         if known_hash.as_ref() == Some(&hash) {
@@ -589,6 +641,7 @@ struct Document {
     bytes: Vec<u8>,
     etag: Option<String>,
     signature: Option<String>,
+    encoding: Option<String>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -609,7 +662,18 @@ fn catalogue_url(url: &Url) -> Url {
     with
 }
 
-async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
+async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, FetchError> {
+    let client = client(url)?;
+    match fetch_from(&client, url, &catalogue_url(url), etag).await {
+        Err(e) if e.refused_filter => {
+            tracing::warn!(error = %e, "KPMR refused the provider filter; asking for every provider");
+            fetch_from(&client, url, url, etag).await
+        }
+        fetched => fetched,
+    }
+}
+
+fn client(url: &Url) -> Result<reqwest::Client, FetchError> {
     let origin = url.clone();
     let redirects = reqwest::redirect::Policy::custom(move |attempt| {
         match redirect_refusal(&origin, attempt.url(), attempt.previous().len()) {
@@ -617,16 +681,25 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
             None => attempt.follow(),
         }
     });
-    let client = reqwest::Client::builder()
+    reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
         .connect_timeout(Duration::from_secs(10))
         .redirect(redirects)
         .user_agent(crate::services::updates::USER_AGENT)
         .build()
-        .map_err(|e| e.to_string())?;
+        .map_err(|e| FetchError::new(e.to_string()))
+}
+
+async fn fetch_from(
+    client: &reqwest::Client,
+    url: &Url,
+    asked: &Url,
+    etag: Option<&str>,
+) -> Result<Fetched, FetchError> {
     let mut request = client
-        .get(catalogue_url(url))
-        .header(reqwest::header::ACCEPT, kpmr::MEDIA_TYPE);
+        .get(asked.clone())
+        .header(reqwest::header::ACCEPT, kpmr::MEDIA_TYPE)
+        .header(reqwest::header::ACCEPT_ENCODING, ACCEPT_ENCODING);
     if let Some(etag) = etag {
         request = request.header(reqwest::header::IF_NONE_MATCH, etag);
     }
@@ -637,20 +710,40 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
             message = format!("{message}: {c}");
             cause = c.source();
         }
-        message
+        FetchError::new(message)
     })?;
     let status = resp.status();
     if status == reqwest::StatusCode::NOT_MODIFIED && etag.is_some() {
         return Ok(Fetched::NotModified);
     }
     if status == reqwest::StatusCode::NOT_ACCEPTABLE {
-        return Err(format!(
+        return Err(FetchError::new(format!(
             "{url} does not serve catalogue format {}",
             kpmr::FORMAT
-        ));
+        )));
     }
     if !status.is_success() {
-        return Err(format!("{url} answered {status}"));
+        let retry_after = matches!(
+            status,
+            reqwest::StatusCode::SERVICE_UNAVAILABLE | reqwest::StatusCode::TOO_MANY_REQUESTS
+        )
+        .then(|| retry_after(resp.headers()))
+        .flatten();
+        let detail = error_detail(url, &mut resp).await;
+        // KPMR names `providers` in every refusal of the filter, such as one too long.
+        let refused_filter = status == reqwest::StatusCode::BAD_REQUEST
+            && asked.query().is_some()
+            && detail.as_deref().is_some_and(|d| d.contains("providers"));
+        let message = match detail {
+            Some(detail) => format!("{url} answered {status}: {detail}"),
+            None => format!("{url} answered {status}"),
+        };
+        return Err(FetchError {
+            message,
+            status: Some(status.as_u16()),
+            retry_after,
+            refused_filter,
+        });
     }
     let header = |name: &str| {
         resp.headers()
@@ -659,14 +752,22 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
             .map(str::to_owned)
     };
     let etag = header(reqwest::header::ETAG.as_str());
+    let encoding = header(reqwest::header::CONTENT_ENCODING.as_str());
     let signature = kpmr::signature_line(
         header(kpmr::SIGNATURE_HEADER).as_deref(),
         header(kpmr::SIGNATURES_HEADER).as_deref(),
     );
     let mut bytes = Vec::new();
-    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| FetchError::new(e.to_string()))?
+    {
         if bytes.len() + chunk.len() > MAX_DOCUMENT {
-            return Err(format!("{url} sent more than {} MiB", MAX_DOCUMENT >> 20));
+            return Err(FetchError::new(format!(
+                "{url} sent more than {} MiB",
+                MAX_DOCUMENT >> 20
+            )));
         }
         bytes.extend_from_slice(&chunk);
     }
@@ -674,7 +775,96 @@ async fn fetch(url: &Url, etag: Option<&str>) -> Result<Fetched, String> {
         bytes,
         etag,
         signature,
+        encoding,
     }))
+}
+
+// KPMR signs the catalogue as it is, so the signature is checked against the decoded bytes.
+fn decoded(
+    url: &Url,
+    bytes: Vec<u8>,
+    encoding: Option<&str>,
+    limit: usize,
+) -> Result<Vec<u8>, FetchError> {
+    let encoding = encoding.map(str::trim).unwrap_or_default();
+    let reader: Box<dyn std::io::Read + '_> =
+        if encoding.is_empty() || encoding.eq_ignore_ascii_case("identity") {
+            return Ok(bytes);
+        } else if encoding.eq_ignore_ascii_case("br") {
+            Box::new(brotli_decompressor::Decompressor::new(
+                bytes.as_slice(),
+                4096,
+            ))
+        } else if encoding.eq_ignore_ascii_case("gzip") || encoding.eq_ignore_ascii_case("x-gzip") {
+            Box::new(flate2::read::MultiGzDecoder::new(bytes.as_slice()))
+        } else {
+            return Err(FetchError::new(format!(
+                "{url} sent the catalogue as {encoding}, which this gateway does not decode"
+            )));
+        };
+    let mut out = Vec::new();
+    reader
+        .take(u64::try_from(limit).unwrap_or(u64::MAX).saturating_add(1))
+        .read_to_end(&mut out)
+        .map_err(|e| {
+            FetchError::new(format!("{url} sent a catalogue that does not decode: {e}"))
+        })?;
+    if out.len() > limit {
+        return Err(FetchError::new(format!(
+            "{url} sent more than {} MiB",
+            limit >> 20
+        )));
+    }
+    tracing::debug!(
+        received = bytes.len(),
+        decoded = out.len(),
+        encoding,
+        "decoded the KPMR catalogue"
+    );
+    Ok(out)
+}
+
+// Only the seconds form: KPMR sends it, and a date would need this clock to agree with KPMR's.
+fn retry_after(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
+    let seconds = headers
+        .get(reqwest::header::RETRY_AFTER)?
+        .to_str()
+        .ok()?
+        .trim()
+        .parse::<u64>()
+        .ok()?;
+    Some(Duration::from_secs(seconds).clamp(SOONEST_RETRY, LATEST_RETRY))
+}
+
+// KPMR explains a refusal in `error`; anything else is shown as sent, cut short. A body that
+// came compressed is unpacked first, and one too long to be KPMR's explanation is left out.
+async fn error_detail(url: &Url, resp: &mut reqwest::Response) -> Option<String> {
+    let encoding = resp
+        .headers()
+        .get(reqwest::header::CONTENT_ENCODING)
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_owned);
+    let mut body = Vec::new();
+    while let Ok(Some(chunk)) = resp.chunk().await {
+        body.extend_from_slice(&chunk);
+        if body.len() > MAX_ERROR_BODY {
+            break;
+        }
+    }
+    let body = decoded(url, body, encoding.as_deref(), MAX_ERROR_BODY).ok()?;
+    let text = serde_json::from_slice::<serde_json::Value>(&body)
+        .ok()
+        .and_then(|v| v.get("error")?.as_str().map(str::to_owned))
+        .unwrap_or_else(|| String::from_utf8_lossy(&body).into_owned());
+    let detail: String = text
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(MAX_ERROR_DETAIL)
+        .collect();
+    (!detail.is_empty()).then_some(detail)
 }
 
 const SHORTEST_INTERVAL: time::Duration = time::Duration::minutes(5);
@@ -706,6 +896,14 @@ pub async fn due(state: &AppState) -> Result<bool, StoreError> {
         return Ok(true);
     }
     if row.last_error.is_some() {
+        // Another instance's later attempt makes this one's hint stale.
+        if let Some((attempt, at)) = state.kpmr.retry_at()
+            && row
+                .last_attempt_at
+                .is_some_and(|last| same_microsecond(last, attempt))
+        {
+            return Ok(state.clock.now() >= at);
+        }
         interval = interval.min(time::Duration::HOUR);
     }
     Ok(match row.last_attempt_at {
@@ -788,6 +986,221 @@ mod tests {
         );
     }
 
+    #[test]
+    fn retry_after_is_read_in_seconds_within_ten_seconds_and_an_hour() {
+        let hint = |value: &str| {
+            let mut headers = reqwest::header::HeaderMap::new();
+            headers.insert(reqwest::header::RETRY_AFTER, value.parse().unwrap());
+            retry_after(&headers)
+        };
+        assert_eq!(hint("30"), Some(Duration::from_secs(30)));
+        assert_eq!(hint(" 0 "), Some(Duration::from_secs(10)));
+        assert_eq!(hint("86400"), Some(Duration::from_secs(3600)));
+        assert_eq!(hint("Wed, 21 Oct 2026 07:28:00 GMT"), None);
+        assert_eq!(hint("-5"), None);
+        assert_eq!(retry_after(&reqwest::header::HeaderMap::new()), None);
+    }
+
+    #[tokio::test]
+    async fn a_refused_provider_filter_is_asked_once_without_it_and_kpmrs_reason_is_kept() {
+        use axum::extract::RawQuery;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let filtered = |query: RawQuery| async move {
+            if query.0.is_some_and(|q| q.starts_with("providers=")) {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    r#"{"error":"providers names more than 64 providers; leave it out for every provider."}"#,
+                )
+                    .into_response();
+            }
+            ([(header::ETAG, "\"all\"")], "{}").into_response()
+        };
+        let refused = || async {
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [(header::RETRY_AFTER, "30")],
+                "  KPMR is\n starting.\u{7}  ",
+            )
+        };
+        let router = axum::Router::new()
+            .route("/v1/catalogue", get(filtered))
+            .route(
+                "/always",
+                get(|| async { (StatusCode::BAD_REQUEST, "x".repeat(5000)) }),
+            )
+            .route(
+                "/refusing",
+                get(|query: RawQuery| async move {
+                    let asked = query.0.is_some();
+                    (
+                        StatusCode::BAD_REQUEST,
+                        if asked {
+                            "providers is empty."
+                        } else {
+                            "every provider"
+                        },
+                    )
+                }),
+            )
+            .route("/starting", get(refused))
+            .route(
+                "/busy",
+                get(|| async { (StatusCode::BAD_GATEWAY, [(header::RETRY_AFTER, "30")]) }),
+            );
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        let at = |path: &str| url(&format!("http://127.0.0.1:{port}{path}"));
+
+        assert_eq!(
+            fetch(&at("/v1/catalogue"), None).await.unwrap(),
+            Fetched::Document(Document {
+                bytes: b"{}".to_vec(),
+                etag: Some("\"all\"".into()),
+                signature: None,
+                encoding: None,
+            })
+        );
+        let err = fetch(&at("/refusing"), None).await.unwrap_err();
+        assert_eq!(
+            err.message,
+            format!(
+                "{} answered 400 Bad Request: every provider",
+                at("/refusing")
+            ),
+            "a refusal of the filter is asked again without it"
+        );
+        let err = fetch(&at("/always"), None).await.unwrap_err();
+        assert_eq!(err.status, Some(400));
+        assert_eq!(
+            err.message,
+            format!(
+                "{} answered 400 Bad Request: {}",
+                at("/always"),
+                "x".repeat(MAX_ERROR_DETAIL)
+            )
+        );
+        assert_eq!(
+            fetch(&at("/starting"), None).await.unwrap_err(),
+            FetchError {
+                message: format!(
+                    "{} answered 503 Service Unavailable: KPMR is starting.",
+                    at("/starting")
+                ),
+                status: Some(503),
+                retry_after: Some(Duration::from_secs(30)),
+                refused_filter: false,
+            }
+        );
+        let err = fetch(&at("/busy"), None).await.unwrap_err();
+        assert_eq!(
+            (err.message.as_str(), err.retry_after),
+            (
+                format!("{} answered 502 Bad Gateway", at("/busy")).as_str(),
+                None
+            )
+        );
+    }
+
+    #[test]
+    fn a_catalogue_in_brotli_or_gzip_is_decoded_within_the_size_limit() {
+        use base64::Engine as _;
+        use std::io::Write as _;
+        let from = url("https://kpmr.kaeso.app/v1/catalogue");
+        let plain =
+            serde_json::to_vec(&json!({ "format": 1, "note": "kpmr ".repeat(100) })).unwrap();
+        let brotli = base64::engine::general_purpose::STANDARD
+            .decode("GwkC+B2n2ThokonXIjE6e5tlDa5Pg4i0yYGJHLAG3BI6Ob8XYAAJR3TNheOlsgYN")
+            .unwrap();
+        let mut gzip = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+        gzip.write_all(&plain).unwrap();
+        let gzip = gzip.finish().unwrap();
+        assert!(brotli.len() < plain.len() / 10 && gzip.len() < plain.len() / 5);
+        for (body, encoding) in [
+            (brotli.clone(), Some("br")),
+            (gzip.clone(), Some("gzip")),
+            (gzip.clone(), Some(" X-GZIP ")),
+            (plain.clone(), None),
+            (plain.clone(), Some("identity")),
+        ] {
+            assert_eq!(
+                decoded(&from, body, encoding, MAX_DOCUMENT).unwrap(),
+                plain,
+                "{encoding:?}"
+            );
+        }
+        assert_eq!(
+            decoded(&from, gzip.clone(), Some("zstd"), MAX_DOCUMENT)
+                .unwrap_err()
+                .message,
+            "https://kpmr.kaeso.app/v1/catalogue sent the catalogue as zstd, which this gateway does not decode"
+        );
+        assert!(
+            decoded(&from, brotli.clone(), Some("gzip"), MAX_DOCUMENT)
+                .unwrap_err()
+                .message
+                .contains("does not decode"),
+        );
+        assert_eq!(
+            decoded(&from, brotli, Some("br"), plain.len())
+                .unwrap()
+                .len(),
+            plain.len()
+        );
+        assert_eq!(
+            decoded(&from, gzip, Some("gzip"), plain.len() - 1)
+                .unwrap_err()
+                .message,
+            "https://kpmr.kaeso.app/v1/catalogue sent more than 0 MiB",
+            "a body that unpacks past the limit is refused, however small it came"
+        );
+    }
+
+    #[tokio::test]
+    async fn the_fetch_asks_for_brotli_or_gzip_and_keeps_the_body_as_sent() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let catalogue = |headers: HeaderMap| async move {
+            let asked = headers
+                .get(header::ACCEPT_ENCODING)
+                .and_then(|v| v.to_str().ok())
+                .map(str::to_owned);
+            (
+                [(header::CONTENT_ENCODING, "br")],
+                asked.unwrap_or_default(),
+            )
+        };
+        let starting = || async {
+            use std::io::Write as _;
+            let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+            gz.write_all(br#"{"error":"KPMR is starting."}"#).unwrap();
+            (
+                StatusCode::SERVICE_UNAVAILABLE,
+                [(header::CONTENT_ENCODING, "gzip")],
+                gz.finish().unwrap(),
+            )
+        };
+        let router = axum::Router::new()
+            .route("/v1/catalogue", get(catalogue))
+            .route("/starting", get(starting));
+        tokio::spawn(async move { axum::serve(listener, router).await });
+        let at = url(&format!("http://127.0.0.1:{port}/v1/catalogue"));
+        let starting = url(&format!("http://127.0.0.1:{port}/starting"));
+        assert_eq!(
+            fetch(&starting, None).await.unwrap_err().message,
+            format!("{starting} answered 503 Service Unavailable: KPMR is starting."),
+            "a compressed explanation is unpacked"
+        );
+        assert_eq!(
+            fetch(&at, None).await.unwrap(),
+            Fetched::Document(Document {
+                bytes: b"br, gzip".to_vec(),
+                etag: None,
+                signature: None,
+                encoding: Some("br".into()),
+            })
+        );
+    }
+
     #[tokio::test]
     async fn the_fetch_names_no_version_asks_for_format_1_and_follows_only_allowed_redirects() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -844,17 +1257,18 @@ mod tests {
                 bytes: b"{}".to_vec(),
                 etag: Some("\"r1\"".into()),
                 signature: Some("keyid=k, ed25519=AA==".into()),
+                encoding: None,
             })
         );
         assert_eq!(
             fetch(&at("/v1/catalogue"), Some("\"r1\"")).await.unwrap(),
             Fetched::NotModified
         );
-        let err = fetch(&at("/v9"), None).await.unwrap_err();
+        let err = fetch(&at("/v9"), None).await.unwrap_err().message;
         assert!(err.ends_with("does not serve catalogue format 1"), "{err}");
-        let err = fetch(&at("/elsewhere"), None).await.unwrap_err();
+        let err = fetch(&at("/elsewhere"), None).await.unwrap_err().message;
         assert!(err.contains("another host"), "{err}");
-        let err = fetch(&at("/loop"), None).await.unwrap_err();
+        let err = fetch(&at("/loop"), None).await.unwrap_err().message;
         assert!(err.contains("more than 3 times"), "{err}");
     }
 }

@@ -33,7 +33,7 @@ Ein Job prüft alle fünf Minuten, ob das Gateway KPMR wieder fragen muss. `kpmr
 | `auto`, der Standard | Wann `refresh_seconds` des Katalogs es sagt, gehalten zwischen 5 Minuten und 24 Stunden. KPMR verlangt derzeit eine Stunde |
 | Eine Dauer von mindestens `5m`, etwa `6h` | In diesem Abstand, gleich was der Katalog sagt |
 
-Nach einem fehlgeschlagenen Versuch fragt das Gateway innerhalb einer Stunde erneut, auch bei einem längeren Intervall. Ein unveränderter Katalog kostet nur eine kurze Antwort `304`.
+Nach einem fehlgeschlagenen Versuch fragt das Gateway innerhalb einer Stunde erneut, auch bei einem längeren Intervall. Antwortet KPMR mit `503` oder `429` und `Retry-After` in Sekunden, etwa während es startet, fragt das Gateway stattdessen nach dieser Zeit erneut, zwischen 10 Sekunden und einer Stunde. Ein unveränderter Katalog kostet nur eine kurze Antwort `304`.
 
 Ein Intervall unter 5 Minuten, etwa `1m` oder `0`, hält das Gateway beim Start an, bevor es die Datenbanken berührt. Frühere Releases nahmen jede Dauer an und riefen höchstens alle 5 Minuten ab; [Upgrade](../self-hosting/upgrades.md#upgrade-auf-070) beschreibt, wie ein Update mit einer solchen Einstellung endet. Der Fehler nennt die Einstellung und die Lösung:
 
@@ -61,7 +61,7 @@ Hat KPMR nichts Neues, gibt er `The model data is current: KPMR has nothing new.
 
 ## Was das Gateway übernimmt
 
-Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `application/vnd.kaeso.kpmr+json; version=1` und sendet `User-Agent: kaeso-gateway` ohne Version; Daten der Installation gehen nicht mit. Weiterleitungen müssen auf demselben Host bleiben und dürfen `https` nicht verlassen, höchstens drei. Ein Abruf, der länger als 60 Sekunden dauert, oder ein Dokument über 64 MiB scheitert.
+Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `application/vnd.kaeso.kpmr+json; version=1` und sendet `User-Agent: kaeso-gateway` ohne Version; Daten der Installation gehen nicht mit. Es nimmt den Katalog mit Brotli oder gzip komprimiert (`Accept-Encoding: br, gzip`), mit Brotli etwa ein Dreißigstel seiner Größe, und prüft die Signatur über den entpackten Inhalt. Weiterleitungen müssen auf demselben Host bleiben und dürfen `https` nicht verlassen, höchstens drei. Ein Abruf, der länger als 60 Sekunden dauert, oder ein Dokument, das entpackt über 64 MiB groß ist, scheitert. Lehnt KPMR die Liste der Anbieter mit `400` ab, fragt das Gateway einmal ohne sie und behält die Anbieter, die es aufruft.
 
 Übernimmt das Gateway einen neuen Katalog:
 
@@ -69,7 +69,7 @@ Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `a
 - **Preisänderungen und nicht mehr geführte Modelle** kommen in das [Audit-Log](../console/instance-administration.md#audit-log-lesen) der Instanz, eine Preisänderung außerdem in das [Audit-Log](../console/organizations-and-projects.md#audit-log-lesen) jeder Organisation, deren Projekt den neuen Preis zahlt. Ein Projekt behält ein Modell, das KPMR nicht mehr führt, mit seinen letzten bekannten Werten.
 - **Einen Modelleintrag, den es nicht lesen kann,** lässt es weg und protokolliert eine Warnung, die ihn nennt. Der Rest des Katalogs gilt trotzdem.
 
-Schlägt ein Versuch fehl, bleiben die verwendeten Daten in Gebrauch, und **Instanz** › **System** zeigt den Fehler unter **Modelldaten**. Um von einer Synchronisierung zu erfahren, die immer wieder scheitert, alarmieren Sie auf `kaeso_kpmr_last_attempt_failed` ([Monitoring](../self-hosting/monitoring.md#metriken)).
+Schlägt ein Versuch fehl, bleiben die verwendeten Daten in Gebrauch, und **Instanz** › **System** zeigt den Fehler unter **Modelldaten**, mit dem Status und der Begründung von KPMR. Um von einer Synchronisierung zu erfahren, die immer wieder scheitert, alarmieren Sie auf `kaeso_kpmr_last_attempt_failed` ([Monitoring](../self-hosting/monitoring.md#metriken)).
 
 ## Signaturen und vertrauenswürdige Schlüssel
 

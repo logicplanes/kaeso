@@ -63,6 +63,7 @@ tracing-subscriber.workspace = true
 base64.workspace = true
 http-body-util.workspace = true
 flate2.workspace = true
+brotli-decompressor.workspace = true
 ruzstd.workspace = true
 resvg.workspace = true
 prost.workspace = true

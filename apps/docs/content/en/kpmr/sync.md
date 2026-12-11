@@ -33,7 +33,7 @@ A job checks every five minutes whether the gateway is due to ask KPMR again. `k
 | `auto`, the default | When the catalogue's `refresh_seconds` says, kept between 5 minutes and 24 hours. KPMR asks for an hour today |
 | A duration of at least `5m`, such as `6h` | At that interval, whatever the catalogue says |
 
-After a failed attempt, the gateway tries again within an hour, even with a longer interval. An unchanged catalogue costs a short `304` answer.
+After a failed attempt, the gateway tries again within an hour, even with a longer interval. When KPMR answers `503` or `429` with `Retry-After` in seconds, such as while it starts, the gateway asks again after that long instead, between 10 seconds and an hour. An unchanged catalogue costs a short `304` answer.
 
 An interval below 5 minutes, such as `1m` or `0`, stops the gateway at startup, before it touches the databases. Earlier releases took any duration and fetched at most every 5 minutes; [upgrading](../self-hosting/upgrades.md#upgrading-to-070) says how an update with such a setting ends. The error names the setting and the fix:
 
@@ -61,7 +61,7 @@ When KPMR has nothing new, it prints `The model data is current: KPMR has nothin
 
 ## What the gateway applies
 
-The request names the providers this version of Kaeso calls, asks for `application/vnd.kaeso.kpmr+json; version=1` and sends `User-Agent: kaeso-gateway`, without the version; no data from the install goes with it. Redirects must stay on the same host and may not leave `https`, at most three. A fetch that takes longer than 60 seconds, or a document over 64 MiB, fails.
+The request names the providers this version of Kaeso calls, asks for `application/vnd.kaeso.kpmr+json; version=1` and sends `User-Agent: kaeso-gateway`, without the version; no data from the install goes with it. It takes the catalogue compressed with Brotli or gzip (`Accept-Encoding: br, gzip`), with Brotli about a thirtieth of its size, and checks the signature over the unpacked body. Redirects must stay on the same host and may not leave `https`, at most three. A fetch that takes longer than 60 seconds, or a document over 64 MiB once unpacked, fails. When KPMR refuses the list of providers with `400`, the gateway asks once more without it and keeps the providers it calls.
 
 When the gateway applies a new catalogue:
 
@@ -69,7 +69,7 @@ When the gateway applies a new catalogue:
 - **Price changes and models no longer listed** go into the instance [audit log](../console/instance-administration.md#read-the-audit-log), and a price change also into the [audit log](../console/organizations-and-projects.md#read-the-audit-log) of each organization whose project pays the new price. A project keeps a model that KPMR stops listing, with its last known values.
 - **A model entry it can't read** is left out, and the gateway logs a warning that names it. The rest of the catalogue still applies.
 
-If an attempt fails, the data in use stays, and **Instance** › **System** shows the error under **Model data**. To hear about a sync that keeps failing, alert on `kaeso_kpmr_last_attempt_failed` ([monitoring](../self-hosting/monitoring.md#metrics)).
+If an attempt fails, the data in use stays, and **Instance** › **System** shows the error under **Model data**, with the status and KPMR's reason. To hear about a sync that keeps failing, alert on `kaeso_kpmr_last_attempt_failed` ([monitoring](../self-hosting/monitoring.md#metrics)).
 
 ## Signatures and trusted keys
 
