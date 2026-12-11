@@ -240,7 +240,7 @@ Ein Eintrag hat jedes Feld von `per_unit` und diese:
 
 | Feld | Bedeutung |
 | --- | --- |
-| `per` | Auch `million_video_tokens`: die Video-Token, die der Anbieter meldet und die bei Seedance auch das Eingabevideo zählen |
+| `per` | Auch `million_video_tokens`: die Video-Token, die der Anbieter meldet und die bei Seedance auch das Eingabevideo zählen; und `query`: eine Rerank-Abfrage, wie der Anbieter sie abrechnet, etwa die Sucheinheit von Cohere mit bis zu 100 Dokumenten, nur der `input` |
 | `of` | Auch `session`: die Länge einer Echtzeitsitzung, mit `per` als `second`, `minute` oder `hour` |
 | `mode` | Der Generierungsmodus, für den er gilt, so geschrieben wie beim Anbieter, etwa `pro` bei Kling oder `reference_to_video` bei HeyGen |
 | `style` | Der Bildstil, für den er gilt, etwa `vector_illustration` bei Recraft |

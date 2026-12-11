@@ -1387,8 +1387,9 @@ fn guardrail_runs(stored: &str) -> Vec<GuardrailRunView> {
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "The media units of a request, such as the images it sent and made.")]
 pub struct MediaView {
-    #[doc = "The unit: `image`, `character` (text to speak), `millisecond` (audio) or `video`\n\
-        (videos made, with their milliseconds as the output)."]
+    #[doc = "The unit: `image`, `character` (text to speak), `millisecond` (audio), `video`\n\
+        (videos made, with their milliseconds as the output) or `query` (the queries a rerank\n\
+        was billed for)."]
     #[schema(example = "image")]
     pub unit: String,
     #[doc = "Units the app sent, such as the images of an edit, the characters to speak or\n\

@@ -3341,10 +3341,15 @@ fn media_prices_set_by_hand_are_checked() {
         unit_prices: Some(vec![
             unit("image", "output", dec!(0.04)),
             unit("megapixel", "output", dec!(0.08)),
+            unit("query", "input", dec!(0.002)),
         ]),
         ..Fields::default()
     };
     ok.validate(&openai).unwrap();
+    for of in ["output", "session"] {
+        assert!(!UnitPrice::applies("query", of), "{of}");
+    }
+    assert!(UnitPrice::applies("query", "input"));
     for (fields, param) in [
         (
             Fields {
@@ -3363,6 +3368,13 @@ fn media_prices_set_by_hand_are_checked() {
         (
             Fields {
                 unit_prices: Some(vec![unit("image", "both", dec!(1))]),
+                ..Fields::default()
+            },
+            "unit_prices",
+        ),
+        (
+            Fields {
+                unit_prices: Some(vec![unit("query", "output", dec!(0.002))]),
                 ..Fields::default()
             },
             "unit_prices",

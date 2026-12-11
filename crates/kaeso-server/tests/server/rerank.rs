@@ -14,7 +14,10 @@ const RERANK: &str = "rerank-v5.0-fast";
 const COMMAND: &str = "command-a-03-2025";
 
 async fn env() -> Env {
-    let env = common::v1::env(Some(Arc::new(Capture::default())), None).await;
+    with_cohere(common::v1::env(Some(Arc::new(Capture::default())), None).await).await
+}
+
+async fn with_cohere(env: Env) -> Env {
     let org = &env.owner.org_id;
     let r = env
         .app
@@ -262,6 +265,95 @@ async fn a_rerank_is_billed_by_the_tokens_cohere_reports_and_logged_under_its_ki
         kaeso_server::services::logs::endpoint(&o),
         "rerank",
         "the request log names the endpoint"
+    );
+}
+
+fn many_documents(n: usize) -> Value {
+    (0..n).map(|i| json!(format!("Document {i}."))).collect()
+}
+
+async fn price_per_query(env: &Env) {
+    crate::limits::override_prices(
+        env,
+        RERANK,
+        json!({ "unit_prices": [{ "per": "query", "of": "input", "usd": "0.002" }] }),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_rerank_priced_per_query_bills_a_query_for_every_100_documents_besides_its_tokens() {
+    let env = env().await;
+    price_per_query(&env).await;
+    let r = call(
+        &env,
+        "/v1/rerank",
+        Some(&env.key),
+        false,
+        Some(json!({ "model": RERANK, "query": "q", "documents": many_documents(101) })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    // Two queries at $0.002, as Cohere counts 101 documents, and 61 tokens at $0.02 a million.
+    assert_eq!(r.header("kaeso-cost"), Some("0.00400122"));
+    let id = r.header("kaeso-request-id").unwrap().to_owned();
+    env.app.state.in_flight.settled().await;
+    let o = env.capture.recorded(&id).await;
+    assert_eq!(o.media.as_ref().unwrap().logged(), ("query", 2, 0));
+    let (usage, cost) = kaeso_server::services::usage::costed(&o);
+    assert_eq!(
+        (usage.input_tokens, cost.to_string().as_str()),
+        (61, "0.00400122")
+    );
+    assert!(kaeso_server::services::usage::cost_known(&o));
+}
+
+#[tokio::test]
+async fn a_spend_budget_is_charged_the_queries_of_a_rerank() {
+    let env = with_cohere(common::v1::env(None, None).await).await;
+    price_per_query(&env).await;
+    let (secret, key) = crate::limits::key_of(&env, "rerank", json!({})).await;
+    let budget = crate::limits::limit(&env, json!({ "level": "key", "key": key, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    let r = call(
+        &env,
+        "/v1/rerank",
+        Some(&secret),
+        false,
+        Some(json!({ "model": RERANK, "query": "q", "documents": many_documents(250) })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    // Three queries at $0.002 and 61 tokens at $0.02 a million.
+    crate::limits::used(&env, budget["id"].as_str().unwrap(), "0.00600122").await;
+}
+
+#[tokio::test]
+async fn the_search_units_cohere_reports_are_the_queries_billed() {
+    let env = env().await;
+    price_per_query(&env).await;
+    let r = call(
+        &env,
+        "/v1/rerank",
+        Some(&env.key),
+        false,
+        Some(json!({
+            "model": RERANK,
+            "query": "q [mock:fixture=search-units]",
+            "documents": many_documents(150)
+        })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.json()["meta"]["billed_units"]["search_units"], 1);
+    assert_eq!(r.header("kaeso-cost"), Some("0.002"));
+    let id = r.header("kaeso-request-id").unwrap().to_owned();
+    env.app.state.in_flight.settled().await;
+    let o = env.capture.recorded(&id).await;
+    assert_eq!(o.media.as_ref().unwrap().logged(), ("query", 1, 0));
+    assert!(!o.usage_estimated);
+    assert_eq!(
+        kaeso_server::services::usage::costed(&o).1.to_string(),
+        "0.002"
     );
 }
 

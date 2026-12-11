@@ -1043,10 +1043,20 @@ impl WorstCase {
         .flatten()
         .max();
         let total = crate::cost::total_tokens(&usage);
+        let mut cost = crate::cost::cost(&usage, &priced);
+        if let kaeso_kpp::Request::Rerank(r) = request {
+            let queries = crate::cost::MediaUnits {
+                queries: crate::cost::rerank_queries(provider.id(), r.documents.len()),
+                ..crate::cost::MediaUnits::default()
+            };
+            cost = cost
+                .checked_add(crate::cost::media_cost(&queries, prices))
+                .unwrap_or(Decimal::MAX);
+        }
         WorstCase {
             output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(total).unwrap_or(i64::MAX),
-            nano_usd: crate::cost::nano_usd(crate::cost::cost(&usage, &priced)),
+            nano_usd: crate::cost::nano_usd(cost),
             bounded: output.is_some(),
             requests: 1,
         }
@@ -2968,6 +2978,45 @@ mod tests {
             WorstCase::of(&count, 400, &prices, openai()),
             WorstCase::FREE
         );
+    }
+
+    #[test]
+    fn a_rerank_holds_the_queries_its_provider_counts_besides_its_tokens() {
+        let cohere: crate::providers::ProviderRef =
+            crate::provider::provider("cohere").unwrap().into();
+        let per_query = Fields {
+            unit_prices: Some(vec![crate::catalogue::UnitPrice {
+                per: "query".into(),
+                of: "input".into(),
+                usd: dec!(0.002),
+                ..crate::catalogue::UnitPrice::default()
+            }]),
+            ..Fields::default()
+        };
+        let rerank = |documents: usize| {
+            kaeso_kpp::Request::Rerank(kaeso_kpp::RerankRequest::new(
+                "rerank-v3.5",
+                "q",
+                vec![kaeso_kpp::RerankDocument::new("d"); documents],
+            ))
+        };
+        let nano = |r: &kaeso_kpp::Request, p: &crate::providers::ProviderRef| {
+            WorstCase::of(r, 4000, &per_query, p).nano_usd
+        };
+        assert_eq!(nano(&rerank(100), &cohere), 2_000_000);
+        assert_eq!(
+            nano(&rerank(250), &cohere),
+            6_000_000,
+            "Cohere bills a search unit for every 100 documents"
+        );
+        assert_eq!(nano(&rerank(250), openai()), 2_000_000, "one a request");
+        let both = Fields {
+            input_price: Some(dec!(1)),
+            ..per_query.clone()
+        };
+        let w = WorstCase::of(&rerank(250), 4000, &both, &cohere);
+        assert_eq!(w.nano_usd, 6_000_000 + w.tokens * 1_000);
+        assert!(w.bounded);
     }
 
     #[test]

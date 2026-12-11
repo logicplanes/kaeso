@@ -240,7 +240,7 @@ An entry has every field of `per_unit` and these:
 
 | Field | Meaning |
 | --- | --- |
-| `per` | Also `million_video_tokens`: the video tokens the provider reports, which for Seedance count the input video too |
+| `per` | Also `million_video_tokens`: the video tokens the provider reports, which for Seedance count the input video too; and `query`: a rerank query as the provider bills it, such as Cohere's search unit of up to 100 documents, of the `input` only |
 | `of` | Also `session`: the length of a realtime session, with `per` a `second`, `minute` or `hour` |
 | `mode` | The generation mode it applies to, as the provider spells it, such as Kling's `pro` or HeyGen's `reference_to_video` |
 | `style` | The image style it applies to, such as Recraft's `vector_illustration` |
