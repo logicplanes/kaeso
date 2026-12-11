@@ -66,6 +66,10 @@ final class WindowStateTests: XCTestCase {
             first = page
             for index in 1...4 { harness.show(index) }
             XCTAssertFalse(page.isWaiting)
+            // The retry the failure scheduled reloads the page, and the harness refuses that load; when it's refused after the
+            // page closed, the page still doesn't wait again.
+            page.recordFailure(URLError(.cannotConnectToHost), provisional: true)
+            XCTAssertFalse(page.isWaiting)
         }
         harness.settle { first == nil }
         XCTAssertNil(first)

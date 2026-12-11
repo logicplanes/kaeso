@@ -9,6 +9,8 @@ final class PageRecovery {
     fileprivate var revealing: Task<Void, Never>?
     fileprivate var network: NetworkMonitor.Observation?
     fileprivate var crashes: [Date] = []
+    // A load the page started before it closed can still fail afterwards; a closed page doesn't start waiting again.
+    fileprivate var closed = false
 
     // The console announces itself when it mounts; a page that has shown it before waits that long for it, so the window
     // doesn't flash the bare page first. A sign-in page or an older install never announces anything and shows on load.
@@ -82,6 +84,7 @@ extension InstancePage {
 
     // A closed page stops waiting, so its retries and its watch on the network don't outlive it.
     func stopRecovering() {
+        recovery.closed = true
         recovery.revealing?.cancel()
         recovery.stop()
     }
@@ -101,6 +104,7 @@ extension InstancePage {
     private func scheduleRetry(for problem: PageProblem) {
         recovery.retrying?.cancel()
         recovery.retrying = nil
+        guard !recovery.closed else { return }
         if problem.retriesWhenNetworkChanges, recovery.network == nil {
             recovery.network = NetworkMonitor.shared.observe { [weak self] _ in self?.retryIfStillFailing() }
         }
