@@ -71,6 +71,76 @@ async fn retire(env: &Env, model: &str, deprecated: Date, shutdown: Date, replac
     .unwrap();
 }
 
+// Publishes the built-in catalogue with each `(model, shutdown, replacement)` of OpenAI's
+// retired or retiring on `shutdown`, the rest of the chain's models current, as a KPMR sync would.
+async fn publish(env: &Env, chain: &[(&str, Date, Option<&str>)]) {
+    let mut doc = common::kpmr::built_in();
+    for (model, shutdown, replacement) in chain {
+        let m = common::kpmr::model(&mut doc, "openai", model);
+        m["status"] = json!(if *shutdown <= today(env) {
+            "retired"
+        } else {
+            "deprecated"
+        });
+        m["lifecycle"] = json!({
+            "deprecated_on": day(*shutdown - Duration::days(90)),
+            "shutdown_on": day(*shutdown),
+            "replacement": replacement,
+        });
+    }
+    let parsed = kpmr::parse(
+        doc.to_string().as_bytes(),
+        &kaeso_core::provider::known_ids(),
+    )
+    .unwrap()
+    .catalogue;
+    kaeso_server::services::kpmr::apply(
+        &env.app.state,
+        parsed,
+        env.app.clock.now(),
+        "https://kpmr.example.com/v1/catalogue",
+        b"chain",
+        None,
+    )
+    .await
+    .unwrap();
+}
+
+async fn add_model(env: &Env, model: &str) {
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", base(env)),
+            json!({ "provider": "openai", "model_id": model }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+}
+
+async fn serve_replacement(env: &Env, on: bool) {
+    let s = settings(
+        env,
+        json!({ "move_on_shutdown": false, "serve_replacement": on }),
+    )
+    .await;
+    assert_eq!(s.status, StatusCode::OK, "{:?}", s.body);
+}
+
+async fn deprecation_of(env: &Env, model: &str) -> Value {
+    let r = env
+        .app
+        .get(&format!("{}/deprecations", base(env)), &env.owner.cookie)
+        .await;
+    r.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["model_id"] == model)
+        .unwrap_or_else(|| panic!("{model} is listed: {:?}", r.body))
+        .clone()
+}
+
 async fn ask(env: &Env, model: &str) -> Answer {
     call(
         env,
@@ -552,4 +622,130 @@ async fn the_settings_are_off_by_default_audited_and_need_the_right_to_manage_mo
     assert_eq!(entry["after"]["move_on_shutdown"], true);
     let r = settings(&env, json!({ "move_on_shutdown": true, "later": true })).await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST);
+}
+
+#[tokio::test]
+async fn a_retired_models_replacement_that_is_retired_too_leads_on_to_its_own() {
+    // As Azure's deepseek-v3 -> deepseek-v3-0324 (retired) -> deepseek-v4-flash.
+    let env = env().await;
+    let gone = today(&env) - Duration::days(1);
+    publish(
+        &env,
+        &[
+            ("gpt-4o", gone, Some("gpt-4.1")),
+            ("gpt-4.1", gone, Some("gpt-4o-mini")),
+        ],
+    )
+    .await;
+    let r = ask(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::GONE, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        format!(
+            "The model `openai/gpt-4o` was retired on {}; its provider recommends `gpt-4o-mini`.",
+            day(gone)
+        ),
+        "the model the chain ends at, not the retired one it names first"
+    );
+    serve_replacement(&env, true).await;
+    let r = ask(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-model"), Some("gpt-4o-mini"));
+
+    let m = deprecation_of(&env, "gpt-4o").await;
+    assert_eq!(m["lifecycle"]["replacement"], "gpt-4o-mini");
+    assert_eq!(m["replacement"]["model_id"], "gpt-4o-mini");
+    assert_eq!(
+        m["replacement"]["catalogue_model_id"],
+        model_id(&env, "gpt-4o-mini").await
+    );
+}
+
+#[tokio::test]
+async fn a_deprecated_replacement_serves_until_it_retires_and_then_its_own_does() {
+    // As Google's gemini-3.1-flash-lite-preview -> gemini-3.1-flash-lite (deprecated) ->
+    // gemini-3.5-flash-lite, and Mistral's devstral and medium models -> mistral-medium-3-5.
+    let env = env().await;
+    add_model(&env, "gpt-4.1").await;
+    serve_replacement(&env, true).await;
+    let gone = today(&env) - Duration::days(1);
+    let soon = today(&env) + Duration::days(30);
+    publish(
+        &env,
+        &[
+            ("gpt-4o", gone, Some("gpt-4.1")),
+            ("gpt-4.1", soon, Some("gpt-4o-mini")),
+        ],
+    )
+    .await;
+    let r = ask(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(r.header("kaeso-model"), Some("gpt-4.1"));
+    let link = ask(&env, "gpt-4.1")
+        .await
+        .header("link")
+        .unwrap()
+        .to_owned();
+    assert!(
+        link.contains(
+            "<https://kpmr.kaeso.app/models/openai/gpt-4o-mini>; rel=\"successor-version\""
+        ),
+        "{link}"
+    );
+
+    publish(
+        &env,
+        &[
+            ("gpt-4o", gone, Some("gpt-4.1")),
+            ("gpt-4.1", gone, Some("gpt-4o-mini")),
+        ],
+    )
+    .await;
+    let r = ask(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        r.header("kaeso-model"),
+        Some("gpt-4o-mini"),
+        "the day the middle model retires, the chain goes on to its replacement"
+    );
+}
+
+#[tokio::test]
+async fn a_chain_that_ends_at_a_retired_model_is_refused_and_names_no_replacement() {
+    // As Azure's mai-image-2 -> mai-image-2.5 and mai-image-2e -> mai-image-2.5-flash, both
+    // retired without a replacement.
+    let env = env().await;
+    add_model(&env, "gpt-4.1").await;
+    serve_replacement(&env, true).await;
+    let gone = today(&env) - Duration::days(1);
+    publish(
+        &env,
+        &[("gpt-4o", gone, Some("gpt-4.1")), ("gpt-4.1", gone, None)],
+    )
+    .await;
+    let r = ask(&env, "gpt-4o").await;
+    assert_eq!(r.status, StatusCode::GONE, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
+        format!(
+            "The model `openai/gpt-4o` was retired on {}; its provider names no replacement still served.",
+            day(gone)
+        )
+    );
+    let m = deprecation_of(&env, "gpt-4o").await;
+    assert_eq!(m["lifecycle"]["replacement"], Value::Null, "{m}");
+    assert_eq!(m["replacement"], Value::Null, "{m}");
+    let gpt = model_id(&env, "gpt-4o").await;
+    let moved = env
+        .app
+        .get(
+            &format!("{}/deprecations/{gpt}/move", base(&env)),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(moved.status, StatusCode::CONFLICT, "{:?}", moved.body);
+    assert_eq!(
+        moved.body["error"]["message"],
+        "KPMR names no served replacement for `openai/gpt-4o`, so it can't be moved."
+    );
 }

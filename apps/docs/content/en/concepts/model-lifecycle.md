@@ -40,6 +40,12 @@ The model `anthropic/claude-sonnet-4-5-20250929` was retired on 2026-11-30; its 
 
 In an alias, the step fails as unavailable, so the route [falls back](alias-routes.md#fallbacks) to its next step.
 
+KPMR keeps each provider's own recommendation, so a replacement can be retired itself and recommend another. Wherever Kaeso names, moves to or answers with the replacement (this error, the `Link` header, the **Retiring** tab, **Move to replacement**, the shutdown-day settings and the notices), it follows the recommendations, within the same provider, to the first model that isn't retired. When every model they lead to is retired, there is no replacement: nothing is moved or answered, and the error says so:
+
+```text
+The model `azure/mai-image-2` was retired on 2026-10-01; its provider names no replacement still served.
+```
+
 ## Moving to the replacement
 
 **Move to replacement** in a retiring model's sheet shows every route step that would change and the price difference, then changes them in one step: it adds the replacement to the catalogue when the project doesn't have it, with KPMR's prices, and points every alias step that called the model at it. The model itself stays in the catalogue, so apps that name it directly keep working until the shutdown. The move needs `models.manage` and is recorded in the audit log as `catalogue_model.move`.

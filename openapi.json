@@ -43505,7 +43505,7 @@
               "string",
               "null"
             ],
-            "description": "The provider's model id it recommends instead.",
+            "description": "The provider's model id it recommends instead: its stated replacement, or where\nthat is retired too, the first model along the provider's recommendations that isn't;\nabsent when it names none or every one it leads to is retired.",
             "example": "claude-sonnet-5-5"
           },
           "shutdown_on": {

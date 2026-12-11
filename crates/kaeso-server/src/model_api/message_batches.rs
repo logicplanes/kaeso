@@ -240,12 +240,16 @@ async fn resolve(
         return Err(unknown());
     }
     let loaded = state.kpmr.current();
-    if entry.is_retired(&loaded.snapshot, state.clock.now().date()) {
+    let today = state.clock.now().date();
+    if entry.is_retired(&loaded.snapshot, today) {
         let lifecycle = entry
             .lifecycle(&loaded.snapshot)
             .cloned()
             .unwrap_or_default();
-        return Err(of_the_model(pipeline::retired_model(entry, &lifecycle)));
+        let successor = pipeline::successor_of(&loaded.snapshot, entry, &lifecycle, today);
+        return Err(of_the_model(pipeline::retired_model(
+            entry, &lifecycle, &successor,
+        )));
     }
     let eff = crate::services::catalogue::effective(state, entry, &models.providers)
         .ok_or_else(unknown)?;

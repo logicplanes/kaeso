@@ -1451,7 +1451,15 @@ const messages = (): Rule[] => [
     t("errors.modelApi.retiredRecommends", "The model `{model}` is retired; its provider recommends `{replacement}`.", v),
   ),
   rule("errors.modelApi.retired", (v) => t("errors.modelApi.retired", "The model `{model}` is retired.", v)),
-  rule("errors.lifecycle.noReplacement", (v) => t("errors.lifecycle.noReplacement", "KPMR names no replacement for `{model}`, so it can't be moved.", v)),
+  rule("errors.modelApi.retiredNoneOn", (v) =>
+    t("errors.modelApi.retiredNoneOn", "The model `{model}` was retired on {date}; its provider names no replacement still served.", v),
+  ),
+  rule("errors.modelApi.retiredNone", (v) =>
+    t("errors.modelApi.retiredNone", "The model `{model}` is retired; its provider names no replacement still served.", v),
+  ),
+  rule("errors.lifecycle.noReplacement", (v) =>
+    t("errors.lifecycle.noReplacement", "KPMR names no served replacement for `{model}`, so it can't be moved.", v),
+  ),
   rule("errors.lifecycle.replacementNotListed", (v) =>
     t("errors.lifecycle.replacementNotListed", "The replacement `{model}` isn't in KPMR, so it can't be added.", v),
   ),
