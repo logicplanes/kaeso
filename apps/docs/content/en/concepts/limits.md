@@ -8,7 +8,7 @@ A hard budget or a token rate only works if Kaeso knows what a request may cost 
 
 ## What a running request holds
 
-While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the model's prices. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). A stream holds it for as long as it runs.
+While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the model's prices. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). The input is at most the model's context window, or its input limit where the provider sets a smaller one, such as 272,000 tokens for GPT-5. A stream holds it for as long as it runs.
 
 A video or an image generation holds it from its start until it is billed or has failed, in the budget period it started in. Its cost counts in that period too. When videos still being made hold what a request needs, Kaeso refuses it with `Retry-After: 60` and says so.
 
@@ -22,7 +22,7 @@ SpaceX's limit leaves reasoning out, so a request to a SpaceX reasoning model ho
 
 Kaeso refuses a request that could cost more than what's left of a hard budget or a token rate, even with nothing else running. The message asks for fewer output tokens, or for shorter audio when audio sets the cost: a transcription, a translation, a voice change or a chat request billed by length. Under a token rate that has room for the request once older requests leave the minute, the message says when to retry instead. To run more requests side by side under a small budget, send a lower output limit.
 
-Kaeso can't bound a request that sets no output limit, to a model with neither an output limit nor a context window. Nor can it bound audio it never reads: a link or a file id sent to a model priced by its length, or a chat request's part it can't read. Such a request passes when nothing else runs, so it can overrun a limit by itself. Under a hard budget with no finished request in its period or the 30 days before, it runs alone, though videos and image generations still being made don't stop it.
+Kaeso can't bound a request that sets no output limit, to a model with neither an output limit nor a context window. Nor can it bound audio it never reads: a link or a file id sent to a model priced by its length, or a chat request's part it can't read; nor an image sent as a link to a model priced per megapixel of input. Such a request passes when nothing else runs, so it can overrun a limit by itself. Under a hard budget with no finished request in its period or the 30 days before, it runs alone, though videos and image generations still being made don't stop it.
 
 ## Features a spend budget can't price
 

@@ -144,7 +144,7 @@ Each entry of `lines` points a name at one model of the provider ([retirements a
 
 | Field | Meaning |
 | --- | --- |
-| `efforts` | The effort levels the model accepts, such as `low` and `high`; `[]` for none, `null` when unknown |
+| `efforts` | The effort levels the model accepts, such as `low` and `high`, and `default` where the provider takes its own default as a level; `[]` for none, `null` when unknown |
 | `adaptive_thinking` | The model accepts adaptive thinking, where it decides how long to think |
 | `thinking_binding` | Thinking blocks must stay with the turn they belong to |
 

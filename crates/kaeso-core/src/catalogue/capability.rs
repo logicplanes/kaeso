@@ -710,7 +710,9 @@ fn rank(level: &str) -> usize {
 }
 
 // Claude Code and Codex send one effort to every model; a model that lists levels but not that
-// one gets the nearest level it lists, the lower one on a tie, never `none`.
+// one gets the nearest level it lists, the lower one on a tie, never `none`. A model that lists
+// only `none` and `default` reasons at its provider's default level, nearer to any effort than
+// thinking off.
 fn nearest_effort(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) -> Vec<String> {
     let effort_field = reasoning_param(g, ingress, "effort");
     let Some(r) = g.reasoning.as_mut() else {
@@ -729,27 +731,27 @@ fn nearest_effort(g: &mut GenerateRequest, ingress: DialectId, eff: &Effective) 
         return Vec::new();
     }
     let distance = |l: &String| rank(l).abs_diff(rank(&wire));
-    let Some(best) = levels
+    let best = levels
         .iter()
         .filter(|l| rank(l) != usize::MAX)
         .map(distance)
-        .min()
-    else {
-        return Vec::new();
-    };
+        .min();
     let mut nearest: Vec<&String> = levels
         .iter()
-        .filter(|l| rank(l) != usize::MAX && distance(l) == best)
+        .filter(|l| rank(l) != usize::MAX && Some(distance(l)) == best)
         .collect();
     nearest.sort_by_key(|l| rank(l));
+    let default = levels.iter().find(|l| l.as_str() == super::DEFAULT_EFFORT);
     let Some(level) = nearest
         .iter()
         .find(|l| l.as_str() != "none")
-        .or(nearest.first())
+        .copied()
+        .or(default)
+        .or(nearest.first().copied())
     else {
         return Vec::new();
     };
-    let level = (*level).clone();
+    let level = level.clone();
     r.effort = Some(ReasoningEffort::from_wire(&level));
     message_efforts(g, Some(&wire), Some(&level));
     vec![effort_field.to_owned()]
@@ -1371,8 +1373,11 @@ pub fn model_info(id: &str, eff: &Effective) -> ModelInfo {
     info
 }
 
+// KPMR gives a release date as `YYYY-MM` where the provider names only the month.
 fn release_seconds(date: &str) -> Option<u64> {
-    let format = time::macros::format_description!("[year]-[month]-[day]");
-    let d = time::Date::parse(date, &format).ok()?;
+    let day = time::macros::format_description!("[year]-[month]-[day]");
+    let d = time::Date::parse(date, &day)
+        .or_else(|_| time::Date::parse(&format!("{date}-01"), &day))
+        .ok()?;
     u64::try_from(d.midnight().assume_utc().unix_timestamp()).ok()
 }

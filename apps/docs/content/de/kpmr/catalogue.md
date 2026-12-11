@@ -144,7 +144,7 @@ Jeder Eintrag in `lines` lässt einen Namen auf ein Modell des Anbieters zeigen 
 
 | Feld | Bedeutung |
 | --- | --- |
-| `efforts` | Die Aufwandsstufen, die das Modell annimmt, etwa `low` und `high`; `[]` für keine, `null`, wenn unbekannt |
+| `efforts` | Die Aufwandsstufen, die das Modell annimmt, etwa `low` und `high`, und `default`, wo der Anbieter seine eigene Voreinstellung als Stufe annimmt; `[]` für keine, `null`, wenn unbekannt |
 | `adaptive_thinking` | Das Modell nimmt adaptives Denken an, bei dem es selbst entscheidet, wie lange es nachdenkt |
 | `thinking_binding` | Thinking-Blöcke müssen bei dem Zug bleiben, zu dem sie gehören |
 

@@ -302,6 +302,9 @@ pub struct MediaUnits {
     pub output_images: u64,
     /// The pixels of one output image, when its size is known.
     pub output_pixels: Option<u64>,
+    /// The pixels of every input image together, when each image's header states its size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_pixels: Option<u64>,
     pub size: Option<String>,
     pub quality: Option<String>,
     pub resolution: Option<String>,
@@ -557,8 +560,20 @@ fn heard_sources(
         })
 }
 
+// A linked or stored image has no header here, so its pixels, and those of the request, are unknown.
+pub fn input_pixels(images: &[kaeso_kpp::ImageInput]) -> Option<u64> {
+    images.iter().try_fold(0u64, |sum, image| {
+        let kaeso_kpp::Source::Base64(b) = &image.source else {
+            return None;
+        };
+        let info = kaeso_codecs::image_size::image_info(&b.data)?;
+        sum.checked_add(u64::from(info.width).checked_mul(u64::from(info.height))?)
+    })
+}
+
 // Measured as a transcription's upload is; one part of unknown length leaves the whole unknown,
 // so a cost is never that of the measurable parts alone.
+
 pub fn units_heard(g: &kaeso_kpp::GenerateRequest) -> MediaUnits {
     let mut units = MediaUnits::default();
     let mut billed = Some(0u64);
@@ -604,6 +619,16 @@ impl MediaUnits {
             || self.video_tokens > 0
     }
 
+    pub fn unknown_input_pixels(&self, prices: &Fields) -> bool {
+        self.input_images > 0
+            && self.input_pixels.is_none()
+            && prices
+                .unit_prices
+                .iter()
+                .flatten()
+                .any(|u| u.per == "megapixel" && u.of == "input")
+    }
+
     fn count(&self, per: &str, of: &str) -> Option<Decimal> {
         let ms = match of {
             "input" => self.input_ms,
@@ -617,6 +642,7 @@ impl MediaUnits {
                 self.output_images
                     .saturating_mul(if self.extended_prompt { 2 } else { 1 }),
             )),
+            ("megapixel", "input") => Some(Decimal::from(self.input_pixels?) / MILLION),
             ("megapixel", "output") => {
                 let pixels = self.output_pixels?.checked_mul(self.output_images)?;
                 Some(Decimal::from(pixels) / MILLION)
@@ -841,6 +867,7 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     let Some(prices) = prices else {
         return false;
     };
+    let pixels = media.is_none_or(|m| !m.unknown_input_pixels(prices));
     let units_billed = media
         .filter(measured)
         .is_some_and(|units| units_priced(units, prices));
@@ -857,7 +884,7 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     };
     // Searches without a price leave part of what the provider bills unknown.
     let searches = usage.web_searches.is_none_or(|n| n == 0) || search_price(prices).is_some();
-    tokens && media && searches
+    tokens && media && searches && pixels
 }
 
 fn prices_tokens(prices: &Fields) -> bool {
@@ -1642,6 +1669,52 @@ mod tests {
         };
         assert_eq!(media_cost(&units, &audio_only), Decimal::ZERO);
         assert_eq!(media_cost(&units, &Fields::default()), Decimal::ZERO);
+    }
+
+    #[test]
+    fn input_megapixels_are_billed_from_each_images_header() {
+        let png = |width: u32, height: u32| {
+            let mut b = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
+            b.extend(width.to_be_bytes());
+            b.extend(height.to_be_bytes());
+            b.extend([8, 2, 0, 0, 0, 0, 0, 0, 0]);
+            kaeso_kpp::ImageInput::new(kaeso_kpp::Source::bytes("image/png", b))
+        };
+        let linked = kaeso_kpp::ImageInput::new(kaeso_kpp::Source::Url(
+            "https://example.com/cat.png".into(),
+        ));
+        assert_eq!(
+            input_pixels(&[png(1000, 1000), png(2000, 500)]),
+            Some(2_000_000)
+        );
+        assert_eq!(input_pixels(&[png(1000, 1000), linked]), None);
+        assert_eq!(input_pixels(&[]), Some(0));
+        let prices = Fields {
+            unit_prices: Some(vec![
+                unit("megapixel", "input", dec!(0.06)),
+                unit("megapixel", "output", dec!(0.04)),
+            ]),
+            ..Fields::default()
+        };
+        let units = MediaUnits {
+            input_images: 2,
+            input_pixels: Some(2_000_000),
+            output_images: 1,
+            output_pixels: Some(1_000_000),
+            ..MediaUnits::default()
+        };
+        assert_eq!(media_cost(&units, &prices), dec!(0.16));
+        let unknown = MediaUnits {
+            input_pixels: None,
+            ..units.clone()
+        };
+        assert_eq!(media_cost(&unknown, &prices), dec!(0.04));
+        let usage = Usage::new(0, 0);
+        assert!(is_priced(&usage, Some(&prices), Some(&units)));
+        assert!(
+            !is_priced(&usage, Some(&prices), Some(&unknown)),
+            "a linked image's megapixels leave part of the cost unknown"
+        );
     }
 
     #[test]
