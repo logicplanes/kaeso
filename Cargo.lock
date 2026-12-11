@@ -3139,7 +3139,7 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "hmac 0.13.0",
- "metrics",
+ "metrics 0.25.1",
  "metrics-exporter-prometheus",
  "rand 0.10.4",
  "rcgen",
@@ -3209,7 +3209,7 @@ dependencies = [
  "insta",
  "lettre",
  "maud",
- "metrics",
+ "metrics 0.25.1",
  "reqwest",
  "resvg",
  "secrecy",
@@ -3265,7 +3265,7 @@ dependencies = [
  "kaeso-update",
  "kaeso-upstream",
  "memchr",
- "metrics",
+ "metrics 0.25.1",
  "metrics-exporter-prometheus",
  "moka",
  "openidconnect",
@@ -3315,7 +3315,7 @@ dependencies = [
  "kaeso-core",
  "kaeso-kpp",
  "kaeso-testkit",
- "metrics",
+ "metrics 0.25.1",
  "percent-encoding",
  "rcgen",
  "redis",
@@ -3730,6 +3730,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "metrics"
+version = "0.25.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb1b882a87a42420c952fbb7173ff4fa5d380b51eb26c95bf77435811201db7a"
+dependencies = [
+ "portable-atomic",
+ "rapidhash",
+]
+
+[[package]]
 name = "metrics-exporter-prometheus"
 version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3738,7 +3748,7 @@ dependencies = [
  "base64 0.22.1",
  "evmap",
  "indexmap 2.14.2",
- "metrics",
+ "metrics 0.24.6",
  "metrics-util",
  "quanta",
  "thiserror 2.0.21",
@@ -3753,7 +3763,7 @@ dependencies = [
  "crossbeam-epoch",
  "crossbeam-utils",
  "hashbrown 0.16.1",
- "metrics",
+ "metrics 0.24.6",
  "quanta",
  "rand 0.9.5",
  "rand_xoshiro",
