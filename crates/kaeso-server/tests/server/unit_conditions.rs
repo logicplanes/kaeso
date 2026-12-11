@@ -180,12 +180,17 @@ async fn a_video_priced_by_its_tokens_is_billed_by_the_tokens_its_provider_repor
     assert_eq!(done.len(), 1, "the job ended and was billed once");
     let o = &done[0];
     let media = o.media.clone().unwrap();
-    assert_eq!((media.video_tokens, media.input_video), (29_285, false));
-    assert_eq!(o.usage.as_ref().unwrap().output_tokens, 29_285);
+    assert_eq!((media.video_tokens, media.input_video), (28_832, false));
+    let usage = o.usage.as_ref().unwrap();
+    assert_eq!(
+        (usage.output_tokens, usage.reasoning_tokens),
+        (29_285, Some(453))
+    );
     assert_eq!(
         kaeso_server::services::usage::costed(o).1,
-        usd("0.351459"),
-        "29,285 video tokens at $12 per million and not again at $9, 26 input tokens at $1.50"
+        usd("0.3501"),
+        "(28,832 video tokens × $12 + 453 thinking tokens × $9 + 26 input tokens × $1.50) / 1M \
+         = (345,984 + 4,077 + 39) / 1M"
     );
     assert!(kaeso_server::services::usage::cost_known(o));
 }
