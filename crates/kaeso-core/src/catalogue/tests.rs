@@ -1241,6 +1241,70 @@ fn capabilities_are_checked_before_sending() {
 }
 
 #[test]
+fn a_capability_kpmr_does_not_know_goes_to_the_provider_and_only_a_known_no_is_refused() {
+    let tools =
+        || user(vec![Block::text("hi")]).with_tool(ToolDef::Function(FunctionTool::new("f", None)));
+    let schema = || {
+        let mut g = user(vec![Block::text("hi")]);
+        g.output = OutputSpec::JsonSchema(JsonSchemaSpec::new(RawJson::empty_object()));
+        g
+    };
+    let budget = || with_budget(2_048, ReasoningMode::Enabled);
+    let mut unknown = eff(&entry("openai", "gpt-4o"));
+    unknown.fields.tool_call = None;
+    unknown.fields.structured_output = None;
+    unknown.fields.reasoning = None;
+    let sent = |g: GenerateRequest, ingress: DialectId| match check(g, ingress, &unknown) {
+        Ok(Request::Generate(g)) => g,
+        Ok(_) => panic!("a generation stays one"),
+        Err(m) => panic!("an unknown capability is not a no: {m}"),
+    };
+    assert_eq!(sent(tools(), DialectId::OpenAiChat).tools.len(), 1);
+    assert!(matches!(
+        sent(schema(), DialectId::OpenAiChat).output,
+        OutputSpec::JsonSchema(_)
+    ));
+    assert_eq!(
+        sent(budget(), DialectId::AnthropicMessages)
+            .reasoning
+            .and_then(|r| r.budget_tokens),
+        Some(2_048)
+    );
+
+    let mut refuses = unknown;
+    refuses.fields.tool_call = Some(false);
+    refuses.fields.structured_output = Some(false);
+    refuses.fields.reasoning = Some(false);
+    let name = refuses.model_id.clone();
+    assert_eq!(
+        check(tools(), DialectId::OpenAiChat, &refuses).unwrap_err(),
+        format!("The model `{name}` does not support tool calling.")
+    );
+    assert_eq!(
+        check(schema(), DialectId::OpenAiChat, &refuses).unwrap_err(),
+        format!("The model `{name}` does not support structured output (a JSON schema).")
+    );
+    assert_eq!(
+        check(budget(), DialectId::AnthropicMessages, &refuses).unwrap_err(),
+        format!("The model `{name}` does not support reasoning.")
+    );
+}
+
+#[test]
+fn a_schema_for_a_model_kpmr_knows_nothing_about_goes_as_a_schema_to_a_provider_with_json_mode() {
+    let mut deepseek = eff(&entry("deepseek", "deepseek-flash"));
+    deepseek.fields.structured_output = None;
+    let mut g = user(vec![Block::text("A cat?")]);
+    g.output = OutputSpec::JsonSchema(JsonSchemaSpec::new(
+        RawJson::from_string(r#"{"type":"object"}"#.into()).unwrap(),
+    ));
+    let Request::Generate(sent) = check(g, DialectId::OpenAiChat, &deepseek).unwrap() else {
+        panic!()
+    };
+    assert!(matches!(sent.output, OutputSpec::JsonSchema(_)));
+}
+
+#[test]
 fn audio_and_video_need_a_model_that_takes_them() {
     let gpt4o = eff(&entry("openai", "gpt-4o"));
     let gemini = eff(&entry("google", "gemini-3.5-flash"));

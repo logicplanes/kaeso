@@ -955,7 +955,7 @@ fn schema_by_instruction(
     let OutputSpec::JsonSchema(spec) = &g.output else {
         return None;
     };
-    if eff.fields.structured_output == Some(true)
+    if eff.fields.structured_output != Some(false)
         || eff.dialect != DialectId::OpenAiChat
         || !eff.provider.chat().request.json_mode
     {
@@ -1149,7 +1149,7 @@ fn check_generation(
             format!("The model `{name}` does not accept video."),
         ));
     }
-    if caps.tools && eff.fields.tool_call != Some(true) {
+    if caps.tools && eff.fields.tool_call == Some(false) {
         return Err(refuse(
             "tools",
             Some("tools"),
@@ -1167,14 +1167,14 @@ fn check_generation(
             ),
         ));
     }
-    if caps.json_schema && eff.fields.structured_output != Some(true) {
+    if caps.json_schema && eff.fields.structured_output == Some(false) {
         return Err(refuse(
             "structured output",
             Some(format_field(g, ingress)),
             format!("The model `{name}` does not support structured output (a JSON schema)."),
         ));
     }
-    if caps.reasoning && eff.fields.reasoning != Some(true) {
+    if caps.reasoning && eff.fields.reasoning == Some(false) {
         return Err(refuse(
             "reasoning",
             Some(reasoning_param(g, ingress, "reasoning")),
