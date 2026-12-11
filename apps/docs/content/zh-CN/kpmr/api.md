@@ -89,7 +89,7 @@ curl 示例需要 `jq`。Python 示例只需要标准库，TypeScript 可在浏�
 | --- | --- |
 | `ETag` | 下次请求时放在 `If-None-Match` 中发回 |
 | `KPMR-Revision` | 目录的 `revision` |
-| `KPMR-Signature` | `keyid=<key id>, ed25519=<signature>`，响应体的 Ed25519 签名（[验证签名](#验证签名)） |
+| `KPMR-Signature` | `keyid=<key id>, ed25519=<signature>`，响应体的 Ed25519 签名；KPMR 更换密钥期间，每个密钥一对（[验证签名](#验证签名)） |
 | `Cache-Control` | `public, max-age=60`；缓存在重新请求期间可以提供过期的副本 |
 
 ### 状态码
@@ -114,7 +114,7 @@ curl 示例需要 `jq`。Python 示例只需要标准库，TypeScript 可在浏�
 
 ## 验证签名
 
-KPMR 为压缩前的响应体原始字节签名，也就是解除 `gzip` 或 Brotli 压缩后得到的内容。在信任来自镜像或缓存的副本之前，请先检查签名，并把公钥固定在代码中，而不是与目录一起获取。`/v1/keys.json` 列出各个密钥及其 ID。
+KPMR 为压缩前的响应体原始字节签名，也就是解除 `gzip` 或 Brotli 压缩后得到的内容。在信任来自镜像或缓存的副本之前，请先检查签名，并把公钥固定在代码中，而不是与目录一起获取。`/v1/keys.json` 列出各个密钥及其 ID。KPMR 更换密钥期间，`KPMR-Signature` 为每个密钥包含一对 `keyid=…, ed25519=…`，因此示例取紧跟其固定密钥 ID 之后的签名。
 
 ```python tab="Python"
 import base64
@@ -122,6 +122,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+KEY_ID = "kpmr-2026-10"
 PUBLIC_KEY = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8="
 
 request = urllib.request.Request(
@@ -132,15 +133,26 @@ with urllib.request.urlopen(request) as response:
     body = response.read()
     header = response.headers["KPMR-Signature"]
 
-fields = dict(part.strip().split("=", 1) for part in header.split(","))
+parts = [part.strip().split("=", 1) for part in header.split(",")]
+signature = next(
+    (
+        value
+        for (name, key_id), (algorithm, value) in zip(parts, parts[1:])
+        if name == "keyid" and key_id == KEY_ID and algorithm == "ed25519"
+    ),
+    None,
+)
+if signature is None:
+    raise ValueError(f"The catalogue isn't signed with {KEY_ID}.")
 key = Ed25519PublicKey.from_public_bytes(base64.b64decode(PUBLIC_KEY))
-key.verify(base64.b64decode(fields["ed25519"]), body)
-print("Signed with", fields["keyid"])
+key.verify(base64.b64decode(signature), body)
+print("Signed with", KEY_ID)
 ```
 
 ```ts tab="TypeScript"
 import { createPublicKey, verify } from "node:crypto";
 
+const KEY_ID = "kpmr-2026-10";
 const PUBLIC_KEY = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8=";
 
 const key = createPublicKey({
@@ -159,14 +171,17 @@ const response = await fetch(
 const body = Buffer.from(await response.arrayBuffer());
 const signature = response.headers.get("KPMR-Signature");
 if (!signature) throw new Error("The catalogue isn't signed.");
-const fields = Object.fromEntries(
-  signature.split(",").map((part) => part.trim().split(/=(.*)/s)),
-);
+const parts = signature.split(",").map((part) => part.trim().split(/=(.*)/s));
+const at = parts.findIndex(([name, value]) => name === "keyid" && value === KEY_ID);
+const [algorithm, ed25519] = parts[at + 1] ?? [];
+if (at < 0 || algorithm !== "ed25519" || !ed25519) {
+  throw new Error(`The catalogue isn't signed with ${KEY_ID}.`);
+}
 
-if (!verify(null, body, key, Buffer.from(fields.ed25519, "base64"))) {
+if (!verify(null, body, key, Buffer.from(ed25519, "base64"))) {
   throw new Error("The catalogue's signature doesn't match.");
 }
-console.log("Signed with", fields.keyid);
+console.log("Signed with", KEY_ID);
 ```
 
 Python 示例需要 `cryptography` 包（`pip install cryptography`），签名不匹配时会抛出错误。TypeScript 需要 Node.js 18 或更高版本。

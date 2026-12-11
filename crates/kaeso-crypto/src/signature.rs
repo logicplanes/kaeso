@@ -169,8 +169,10 @@ pub enum SignatureError {
 // A signature line holds comma-separated `<algorithm>=<key id>:<base64>`. KPMR's header starts
 // with `keyid=<id>, ed25519=<base64>`, the form gateways before ML-DSA-87 read, and those
 // gateways skip the parts they don't know; so does this parser, for algorithms after these.
+// While KPMR rotates its key the header repeats that pair, one per key, and each signature
+// belongs to the `keyid` before it.
 pub fn parse_line(line: &str) -> Result<Vec<Signature>, SignatureError> {
-    let mut legacy_id = None;
+    let mut key_ids = Vec::new();
     let mut legacy = Vec::new();
     let mut signatures = Vec::new();
     for part in line.split(',') {
@@ -179,7 +181,7 @@ pub fn parse_line(line: &str) -> Result<Vec<Signature>, SignatureError> {
         };
         let (name, value) = (name.trim(), value.trim());
         if name == "keyid" {
-            legacy_id = Some(value.to_owned());
+            key_ids.push(value.to_owned());
             continue;
         }
         let Some(algorithm) = Algorithm::from_name(name) else {
@@ -201,20 +203,26 @@ pub fn parse_line(line: &str) -> Result<Vec<Signature>, SignatureError> {
                 key_id,
                 bytes,
             }),
-            None => legacy.push((algorithm, bytes)),
+            None => legacy.push((key_ids.len(), algorithm, bytes)),
         }
     }
-    for (algorithm, bytes) in legacy {
-        let key_id = legacy_id.clone().ok_or(SignatureError::Malformed)?;
-        signatures.insert(
-            0,
-            Signature {
+    let legacy = legacy
+        .into_iter()
+        .map(|(ids_before, algorithm, bytes)| {
+            let key_id = ids_before
+                .checked_sub(1)
+                .and_then(|last| key_ids.get(last))
+                .or_else(|| key_ids.first())
+                .cloned()
+                .ok_or(SignatureError::Malformed)?;
+            Ok(Signature {
                 algorithm,
                 key_id,
                 bytes,
-            },
-        );
-    }
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    signatures.splice(0..0, legacy);
     if signatures.is_empty() {
         return Err(SignatureError::Malformed);
     }
