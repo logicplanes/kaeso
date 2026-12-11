@@ -52,7 +52,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -133,7 +133,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -178,11 +178,11 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
         with:
           tool: cargo-edit
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -259,10 +259,10 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
         with:
           tool: cargo-edit
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -305,7 +305,7 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -755,7 +755,7 @@ jobs:
           ref: v${{ needs.validate.outputs.version }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -831,7 +831,7 @@ jobs:
           ref: v${{ needs.validate.outputs.version }}
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -948,7 +948,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -1046,7 +1046,7 @@ jobs:
         with:
           ref: v${{ needs.validate.outputs.version }}
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
@@ -1320,7 +1320,7 @@ jobs:
           apps/desktop/scripts/package.sh
           echo "Built \`Kaeso-$VERSION.dmg\` (build $(apps/desktop/scripts/build-number.sh "$KAESO_VERSION")), signed with a Developer ID, notarized and stapled." >> "$GITHUB_STEP_SUMMARY"
       - if: steps.secrets.outputs.ready == 'true' && needs.validate.outputs.prerelease == 'false'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: .node-version
           package-manager-cache: false
