@@ -21,6 +21,25 @@ const rule = (key: ErrorKey, text: (values: Values) => string, convert?: Readonl
   convert ? { key, text, convert } : { key, text };
 
 const messages = (): Rule[] => [
+  rule("errors.modelTokenNeedsOidc", () =>
+    t("errors.modelTokenNeedsOidc", "Connect your organization's OIDC identity provider first; token entries use its issuer."),
+  ),
+  rule("errors.modelTokenAudienceTaken", () => t("errors.modelTokenAudienceTaken", "This audience already has a token entry in the project.")),
+  rule("errors.modelTokenElsewhere", () =>
+    t(
+      "errors.modelTokenElsewhere",
+      "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.",
+    ),
+  ),
+  rule("errors.modelTokenInvalid", () => t("errors.modelTokenInvalid", "The identity provider token or project is invalid.")),
+  rule("errors.modelTokenMember", () => t("errors.modelTokenMember", "Sign in to Kaeso through SSO and ask a project admin for model access.")),
+  rule("errors.modelTokenUnavailable", () => t("errors.modelTokenUnavailable", "Kaeso cannot check identity provider tokens right now. Try again shortly.")),
+  rule("errors.modelTokenStateless", () =>
+    t(
+      "errors.modelTokenStateless",
+      "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
+    ),
+  ),
   rule("errors.keyDisabledByPerson", () =>
     t("errors.keyDisabledByPerson", "A person disabled this key, so only a person can enable it; use a console session."),
   ),
@@ -53,6 +72,10 @@ const messages = (): Rule[] => [
   rule("errors.missingRightProject", (v) => t("errors.missingRightProject", "You need the right `{right}` in this project; ask one of its admins for it.", v)),
   rule("errors.bearerKey", () => t("errors.bearerKey", "Send the key as `Authorization: Bearer <key>`.")),
   rule("errors.keyNoPlatformAccess", () => t("errors.keyNoPlatformAccess", "This key has no Platform API access; use a key with platform access.")),
+  rule("errors.keyNoToolAccess", () => t("errors.keyNoToolAccess", "This key has no tool access; use a key with tool access to call tools.")),
+  rule("errors.keyNoInferenceAccess", () =>
+    t("errors.keyNoInferenceAccess", "This key has no inference access; use a key with inference access to run evals."),
+  ),
   rule("errors.crossSiteOrigin", (v) => t("errors.crossSiteOrigin", "Open Kaeso at {expected}; it refuses requests from pages at other addresses.", v)),
   rule("errors.projectKeyOwnProject", () => t("errors.projectKeyOwnProject", "Project API keys work only in their own project; use an org platform key.")),
   rule("errors.orgRequiresSso", () => t("errors.orgRequiresSso", "This organization requires signing in with SSO.")),
@@ -466,6 +489,7 @@ const messages = (): Rule[] => [
   rule("errors.eval.schemaMismatchAt", (v) => t("errors.eval.schemaMismatchAt", "The reply doesn't match the schema at `{at}`.", v)),
   rule("errors.eval.itemRemoved", () => t("errors.eval.itemRemoved", "The item was removed from the dataset.")),
   rule("errors.eval.cancelledInFlight", () => t("errors.eval.cancelledInFlight", "The eval was cancelled before this call ended.")),
+  rule("errors.eval.keyRevoked", () => t("errors.eval.keyRevoked", "The key this eval was started with can no longer call models.")),
   rule("errors.eval.notReply", () => t("errors.eval.notReply", "The reply wasn't a Chat Completions reply Kaeso can read.")),
   rule("errors.eval.judgeNoScore", () => t("errors.eval.judgeNoScore", "The judge's answer wasn't a score.")),
   rule("errors.eval.cantScore", () => t("errors.eval.cantScore", "This scorer can't score.")),

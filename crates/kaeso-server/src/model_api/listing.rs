@@ -78,7 +78,9 @@ async fn visible(
     headers: &HeaderMap,
     client: Option<IpAddr>,
 ) -> Result<Vec<ModelInfo>, KppError> {
-    let key = auth::authenticate(state, headers, client).await?;
+    let (key, _) = auth::identify_model(state, headers, client)
+        .await
+        .map_err(|r| r.err)?;
     let models =
         project_models(state, key.project_id, Some(key.id), key.service_account_id).await?;
     let access = models.access(Some(key.id), key.user_id, key.service_account_id);
@@ -219,7 +221,9 @@ async fn get_inner(
     client: Option<IpAddr>,
     id: &str,
 ) -> Result<ModelInfo, KppError> {
-    let key = auth::authenticate(state, headers, client).await?;
+    let (key, _) = auth::identify_model(state, headers, client)
+        .await
+        .map_err(|r| r.err)?;
     let models =
         project_models(state, key.project_id, Some(key.id), key.service_account_id).await?;
     let not_found = || {

@@ -416,7 +416,7 @@ pub fn project_rights(k: &KeyAuth) -> ProjectRights {
     }
 }
 
-async fn touch(
+pub(super) async fn touch(
     state: &AppState,
     id: uuid::Uuid,
     last: Option<OffsetDateTime>,

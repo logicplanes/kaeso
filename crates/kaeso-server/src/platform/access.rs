@@ -39,7 +39,8 @@ const WHILE_SCHEDULED: &[&str] = &["/orgs/{org}/restore"];
 // the provider's; the provider's signature on the assertion is the authority there.
 const WITHOUT_ORIGIN: &[&str] = &["/notifications/unsubscribe", "/auth/saml/{org}/acs"];
 pub const AGENT_NEEDS_SESSION: &str = "Agents can't do this; it needs a console session.";
-const SESSION_ONLY: &str = "Only a console session can do this; API keys and agents can't.";
+pub(crate) const SESSION_ONLY: &str =
+    "Only a console session can do this; API keys and agents can't.";
 const ORG_REFUSES_AGENTS: &str = "This organization doesn't allow agents; ask one of its admins.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

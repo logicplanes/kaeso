@@ -879,7 +879,7 @@ pub async fn from_logs(
                 clickhouse,
                 org,
                 project,
-                &filter.filter(&money)?,
+                &filter.filter(&state, project, &money).await?,
                 None,
                 i64::try_from(items::FROM_LOGS_MAX).unwrap_or(i64::MAX) + 1,
             )

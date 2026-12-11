@@ -87,7 +87,12 @@ async fn plan_with(env: &[(&str, &str)]) -> Plan {
     let created =
         common::sign_in_chatgpt(&app, &owner, &oauth, "Ada's plan", "ada@example.com").await;
     let base = format!("/orgs/{}/projects/{project}", owner.org_id);
-    for model in ["gpt-5", "gpt-5-mini", "gpt-4o", "text-embedding-3-small"] {
+    for model in [
+        "gpt-6.2-sol",
+        "gpt-6.1-terra",
+        "gpt-4o",
+        "text-embedding-3-small",
+    ] {
         app.post(
             &format!("{base}/models"),
             json!({ "provider": "openai", "model_id": model }),
@@ -214,12 +219,12 @@ async fn every_request_goes_to_the_responses_api_as_a_stream_without_refused_fie
     }
 
     let r = p
-        .call("/v1/messages", true, messages("openai/gpt-5", "Hi"))
+        .call("/v1/messages", true, messages("openai/gpt-6.2-sol", "Hi"))
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.json()["content"][0]["text"], HELLO);
 
-    let mut streamed = chat("openai/gpt-5", "Hi");
+    let mut streamed = chat("openai/gpt-6.2-sol", "Hi");
     streamed["stream"] = json!(true);
     let r = p.call("/v1/chat/completions", false, streamed).await;
     assert_eq!(r.status, StatusCode::OK);
@@ -238,7 +243,7 @@ async fn every_request_goes_to_the_responses_api_as_a_stream_without_refused_fie
         .as_array()
         .unwrap()
         .iter()
-        .find(|m| m["model_id"] == "gpt-5")
+        .find(|m| m["model_id"] == "gpt-6.2-sol")
         .unwrap()["id"]
         .clone();
     p.app
@@ -269,7 +274,7 @@ async fn a_tool_call_from_the_plan_stops_for_tool_use_in_every_format() {
         .call(
             "/v1/chat/completions",
             false,
-            chat("openai/gpt-5", "Weather in Paris?"),
+            chat("openai/gpt-6.2-sol", "Weather in Paris?"),
         )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -280,7 +285,7 @@ async fn a_tool_call_from_the_plan_stops_for_tool_use_in_every_format() {
         json!({ "name": "get_weather", "arguments": "{\"city\":\"Paris\"}" })
     );
 
-    let mut streamed = chat("openai/gpt-5", "Weather in Paris?");
+    let mut streamed = chat("openai/gpt-6.2-sol", "Weather in Paris?");
     streamed["stream"] = json!(true);
     let r = p.call("/v1/chat/completions", false, streamed).await;
     assert_eq!(r.status, StatusCode::OK);
@@ -295,7 +300,7 @@ async fn a_tool_call_from_the_plan_stops_for_tool_use_in_every_format() {
         .call(
             "/v1/messages",
             true,
-            messages("openai/gpt-5", "Weather in Paris?"),
+            messages("openai/gpt-6.2-sol", "Weather in Paris?"),
         )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -303,7 +308,7 @@ async fn a_tool_call_from_the_plan_stops_for_tool_use_in_every_format() {
     assert_eq!(r.json()["content"][0]["type"], "tool_use");
     assert_eq!(r.json()["content"][0]["input"], json!({ "city": "Paris" }));
 
-    let mut streamed = messages("openai/gpt-5", "Weather in Paris?");
+    let mut streamed = messages("openai/gpt-6.2-sol", "Weather in Paris?");
     streamed["stream"] = json!(true);
     let r = p.call("/v1/messages", true, streamed).await;
     assert_eq!(r.status, StatusCode::OK);
@@ -320,7 +325,7 @@ async fn a_tool_call_from_the_plan_stops_for_tool_use_in_every_format() {
 async fn a_reply_that_runs_past_the_apps_output_limit_ends_there_in_every_format() {
     let p = plan().await;
     p.oauth.reply_with(Reply::EndlessToolCall);
-    let mut streamed = messages("openai/gpt-5", "Weather in Paris?");
+    let mut streamed = messages("openai/gpt-6.2-sol", "Weather in Paris?");
     streamed["max_tokens"] = json!(40);
     streamed["stream"] = json!(true);
     let r = p.call("/v1/messages", true, streamed).await;
@@ -355,7 +360,7 @@ async fn a_reply_that_runs_past_the_apps_output_limit_ends_there_in_every_format
         .call(
             "/v1/responses",
             false,
-            json!({ "model": "openai/gpt-5", "input": "Weather in Paris?", "max_output_tokens": 40 }),
+            json!({ "model": "openai/gpt-6.2-sol", "input": "Weather in Paris?", "max_output_tokens": 40 }),
         )
         .await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
@@ -364,7 +369,7 @@ async fn a_reply_that_runs_past_the_apps_output_limit_ends_there_in_every_format
     assert_eq!(answer["status"], "incomplete", "{answer}");
     assert_eq!(answer["incomplete_details"]["reason"], "max_output_tokens");
 
-    let mut asked = chat("openai/gpt-5", "Weather in Paris?");
+    let mut asked = chat("openai/gpt-6.2-sol", "Weather in Paris?");
     asked["max_tokens"] = json!(40);
     asked["stream"] = json!(true);
     let r = p.call("/v1/chat/completions", false, asked).await;
@@ -400,7 +405,7 @@ async fn a_web_search_without_a_stream_answers_with_the_items_openai_would_send(
             "/v1/responses",
             false,
             json!({
-                "model": "openai/gpt-5",
+                "model": "openai/gpt-6.2-sol",
                 "tools": [{ "type": "web_search" }],
                 "input": "Latest stable Rust version? Use web search. One line.",
             }),
@@ -532,7 +537,7 @@ async fn embeddings_and_token_counts_need_an_api_key() {
         .call(
             "/v1/responses/input_tokens",
             false,
-            json!({ "model": "openai/gpt-5", "input": "hi" }),
+            json!({ "model": "openai/gpt-6.2-sol", "input": "hi" }),
         )
         .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
@@ -544,7 +549,7 @@ async fn embeddings_and_token_counts_need_an_api_key() {
         .call(
             "/v1/messages/count_tokens",
             true,
-            json!({ "model": "openai/gpt-5", "messages": [{ "role": "user", "content": "hi" }] }),
+            json!({ "model": "openai/gpt-6.2-sol", "messages": [{ "role": "user", "content": "hi" }] }),
         )
         .await;
     assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
@@ -565,7 +570,7 @@ async fn a_plan_request_holds_the_models_whole_output_limit_whatever_cap_it_aske
         .await
         .expect_status(StatusCode::CREATED);
     p.oauth.reply_with(Reply::Trickle);
-    let capped = json!({ "model": "openai/gpt-5", "input": "Hi", "max_output_tokens": 16 });
+    let capped = json!({ "model": "openai/gpt-6.2-sol", "input": "Hi", "max_output_tokens": 16 });
     let first = p.call("/v1/responses", false, capped.clone());
     let second = async {
         common::eventually("the first request reaches the plan", || async {
@@ -604,7 +609,7 @@ async fn a_reply_that_keeps_trickling_ends_at_the_request_timeout() {
         .call(
             "/v1/responses",
             false,
-            json!({ "model": "openai/gpt-5", "input": "Hi" }),
+            json!({ "model": "openai/gpt-6.2-sol", "input": "Hi" }),
         )
         .await;
     assert_eq!(r.status, StatusCode::GATEWAY_TIMEOUT, "{}", r.text());
@@ -621,7 +626,11 @@ async fn a_reached_usage_limit_answers_429_with_the_usage_page() {
     let p = plan().await;
     p.oauth.reply_with(Reply::UsageLimit);
     let r = p
-        .call("/v1/chat/completions", false, chat("openai/gpt-5", "Hi"))
+        .call(
+            "/v1/chat/completions",
+            false,
+            chat("openai/gpt-6.2-sol", "Hi"),
+        )
         .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
     assert_eq!(r.json()["error"]["message"], USAGE);
@@ -629,7 +638,7 @@ async fn a_reached_usage_limit_answers_429_with_the_usage_page() {
     assert_eq!(r.header("x-should-retry"), Some("false"));
     assert_eq!(r.header("retry-after"), None);
     let r = p
-        .call("/v1/messages", true, messages("openai/gpt-5", "Hi"))
+        .call("/v1/messages", true, messages("openai/gpt-6.2-sol", "Hi"))
         .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
     assert_eq!(r.json()["error"]["message"], USAGE);
@@ -641,14 +650,14 @@ async fn a_reached_usage_limit_answers_429_with_the_usage_page() {
         .call(
             "/v1/responses",
             false,
-            json!({ "model": "openai/gpt-5", "input": "Hi" }),
+            json!({ "model": "openai/gpt-6.2-sol", "input": "Hi" }),
         )
         .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
     assert_eq!(r.json()["error"]["message"], USAGE);
     // A stream that fails before any output answers with the status too, as the app asked for
     // nothing it could have read yet.
-    let mut streamed = chat("openai/gpt-5", "Hi");
+    let mut streamed = chat("openai/gpt-6.2-sol", "Hi");
     streamed["stream"] = json!(true);
     let r = p.call("/v1/chat/completions", false, streamed).await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
@@ -669,7 +678,11 @@ async fn other_errors_reach_the_app_as_openai_sent_them() {
     let p = plan().await;
     p.oauth.reply_with(Reply::ModelNotFound);
     let r = p
-        .call("/v1/chat/completions", false, chat("openai/gpt-5", "Hi"))
+        .call(
+            "/v1/chat/completions",
+            false,
+            chat("openai/gpt-6.2-sol", "Hi"),
+        )
         .await;
     assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
     assert_eq!(
@@ -679,7 +692,11 @@ async fn other_errors_reach_the_app_as_openai_sent_them() {
     p.oauth.reply_with(Reply::Text);
     p.oauth.end_sessions();
     let r = p
-        .call("/v1/chat/completions", false, chat("openai/gpt-5", "Hi"))
+        .call(
+            "/v1/chat/completions",
+            false,
+            chat("openai/gpt-6.2-sol", "Hi"),
+        )
         .await;
     assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
     assert_eq!(
@@ -693,7 +710,11 @@ async fn other_errors_reach_the_app_as_openai_sent_them() {
 async fn only_models_the_account_lists_are_served() {
     let p = plan().await;
     p.oauth.reply_with(Reply::ModelNotFound);
-    for (model, listed) in [("gpt-5-mini", false), ("gpt-4o", false), ("gpt-5", true)] {
+    for (model, listed) in [
+        ("gpt-6.1-terra", false),
+        ("gpt-4o", false),
+        ("gpt-6.2-sol", true),
+    ] {
         let r = p
             .call(
                 "/v1/chat/completions",
@@ -738,9 +759,9 @@ async fn only_models_the_account_lists_are_served() {
             .unwrap()["availability"]
             .clone()
     };
-    assert_eq!(availability("gpt-5"), "available");
+    assert_eq!(availability("gpt-6.2-sol"), "available");
     assert_eq!(
-        availability("gpt-5-mini"),
+        availability("gpt-6.1-terra"),
         "unavailable",
         "hidden models aren't offered"
     );
@@ -754,7 +775,11 @@ async fn a_signed_out_account_asks_for_a_new_sign_in_everywhere() {
     p.app.clock.advance(time::Duration::minutes(56));
     p.oauth.set_fault(Fault::SignedOut);
     let r = p
-        .call("/v1/chat/completions", false, chat("openai/gpt-5", "Hi"))
+        .call(
+            "/v1/chat/completions",
+            false,
+            chat("openai/gpt-6.2-sol", "Hi"),
+        )
         .await;
     assert_eq!(r.status, StatusCode::BAD_GATEWAY, "{}", r.text());
     assert_eq!(r.json()["error"]["message"], SIGNED_OUT);
@@ -778,8 +803,10 @@ async fn a_signed_out_account_asks_for_a_new_sign_in_everywhere() {
         .header(header::ORIGIN, ORIGIN)
         .header(header::CONTENT_TYPE, "application/json")
         .body(Body::from(
-            serde_json::to_vec(&json!({ "model": "openai/gpt-5", "input": "Hi", "stream": true }))
-                .unwrap(),
+            serde_json::to_vec(
+                &json!({ "model": "openai/gpt-6.2-sol", "input": "Hi", "stream": true }),
+            )
+            .unwrap(),
         ))
         .unwrap();
     let r = p.app.raw(req).await;
@@ -944,7 +971,7 @@ async fn images_speech_and_transcriptions_need_an_api_key() {
         .await
         .expect_status(StatusCode::OK);
     for (model, needs) in [
-        ("gpt-5", false),
+        ("gpt-6.2-sol", false),
         ("gpt-image-2", true),
         ("tts-1", true),
         ("whisper-1", true),
@@ -1081,7 +1108,7 @@ async fn a_reached_plan_limit_keeps_every_model_of_the_account_out_of_routes() {
             .unwrap()
             .to_owned()
     };
-    for (name, first) in [("plan", "gpt-5"), ("plan-mini", "gpt-5-mini")] {
+    for (name, first) in [("plan", "gpt-6.2-sol"), ("plan-mini", "gpt-6.1-terra")] {
         p.app
             .post(
                 &format!("{base}/aliases"),
@@ -1157,7 +1184,7 @@ async fn a_reached_plan_limit_keeps_every_model_of_the_account_out_of_routes() {
     let r = p
         .call("/v1/chat/completions", false, chat("plan", "Hi"))
         .await;
-    assert_eq!(r.header("kaeso-model"), Some("gpt-5"), "{}", r.text());
+    assert_eq!(r.header("kaeso-model"), Some("gpt-6.2-sol"), "{}", r.text());
     p.oauth.reply_with(Reply::UsageLimit);
     p.call("/v1/chat/completions", false, chat("plan", "Hi"))
         .await;

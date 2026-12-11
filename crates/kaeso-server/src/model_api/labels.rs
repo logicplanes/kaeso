@@ -144,7 +144,12 @@ async fn decide(
     let key = (!ttl.is_zero()).then(|| {
         state.valkey.key(&format!(
             "route-label:{CACHE_VERSION}:{}",
-            classify::fingerprint(caller.project_id, step, &text)
+            classify::fingerprint(
+                caller.project_id,
+                [caller.key_id, caller.user_id, caller.service_account_id],
+                step,
+                &text
+            )
         ))
     });
     if let Some(key) = &key

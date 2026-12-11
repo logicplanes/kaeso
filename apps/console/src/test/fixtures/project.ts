@@ -324,6 +324,7 @@ export function externalSource(overrides: Partial<ExternalSourceView> = {}): Ext
 
 export function projectData(d: ProjectData = {}): void {
   on("GET", "orgs/:org/projects/:project/keys", listed(d.keys ?? []));
+  on("GET", "orgs/:org/projects/:project/identity-provider-tokens", { issuer: null, items: [] });
   on("GET", "orgs/:org/projects/:project/members", listed(d.members ?? []));
   on("GET", "orgs/:org/projects/:project/service-accounts", ({ query }: { query: URLSearchParams }) =>
     listed((d.accounts ?? []).filter((a) => query.get("include_archived") === "true" || !a.archived_at)),

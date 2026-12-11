@@ -176,6 +176,8 @@
   "errors.keyMaxDays": "此项目中的密钥有效期最多 {days} 天。",
   "errors.keyNeverNotAllowed": "此项目中的密钥必须在 {days} 天内过期，不允许“永不过期”。",
   "errors.keyNoPlatformAccess": "此密钥无权访问 Platform API，请使用具有平台访问权限的密钥。",
+  "errors.keyNoToolAccess": "此密钥没有工具访问权限，请使用具有工具访问权限的密钥调用工具。",
+  "errors.keyNoInferenceAccess": "此密钥没有推理访问权限，请使用具有推理访问权限的密钥运行评估。",
   "errors.keysCantMintPlatformKeys": "密钥无法创建具有平台访问权限的密钥；请使用控制台会话。",
   "errors.keysCantWidenTheirOwn": "密钥不能将 `{field}` 放宽到超出其自身的范围；请使用控制台会话。",
   "errors.keysBeyondTheirOwnLimits": "密钥只能在其自身限制范围内创建或轮换密钥；请使用控制台会话。",
@@ -1176,6 +1178,7 @@
   "errors.eval.schemaMismatchAt": "该回复在 `{at}` 处与 Schema 不符。",
   "errors.eval.itemRemoved": "该条目已从数据集中移除。",
   "errors.eval.cancelledInFlight": "评估在此调用结束前已被取消。",
+  "errors.eval.keyRevoked": "启动此评估所用的密钥已无法再调用模型。",
   "errors.eval.notReply": "该回复不是 Kaeso 能读取的 Chat Completions 回复。",
   "errors.eval.judgeNoScore": "评判模型的回答不是分数。",
   "errors.eval.cantScore": "此评分器无法评分。",
@@ -1199,5 +1202,12 @@
   "errors.feedback.perUser": "您在过去一小时内发送了较多反馈，请 {wait}后重试。",
   "errors.feedback.perInstance": "此实例今天发送了较多反馈，请 {wait}后重试。",
   "errors.deviceCodeUnknown": "没有与此验证码对应的待处理登录；请检查验证码或重新开始登录。",
-  "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。"
+  "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。",
+  "errors.modelTokenAudienceTaken": "项目中已经存在使用此受众的令牌条目。",
+  "errors.modelTokenElsewhere": "身份提供商令牌只能调用模型列表、聊天、嵌入、图像和 Responses API；请向此端点发送 Kaeso API 密钥。",
+  "errors.modelTokenInvalid": "身份提供商令牌或项目无效。",
+  "errors.modelTokenMember": "请通过 SSO 登录 Kaeso，并向项目管理员申请模型访问权限。",
+  "errors.modelTokenUnavailable": "Kaeso 暂时无法检查身份提供商令牌。请稍后重试。",
+  "errors.modelTokenStateless": "使用身份提供商令牌的请求不会在提供商处保存响应；请省略 `store` 或将其设为 false，并在 `input` 中发送完整对话。",
+  "errors.modelTokenNeedsOidc": "请先连接组织的 OIDC 身份提供商；令牌条目使用它的颁发者。"
 }

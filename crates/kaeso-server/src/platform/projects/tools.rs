@@ -21,7 +21,7 @@ use time::OffsetDateTime;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::platform::access::Ctx;
+use crate::platform::access::{Caller, Ctx};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
@@ -800,6 +800,15 @@ pub async fn call_tool(
             "Only a person calls tools; use a session, an agent or a member's key.".into(),
         )
     })?;
+    let key = match &ctx.caller {
+        Caller::ProjectKey(k) if !k.tools => {
+            return Err(ApiError::PermissionDenied(
+                "This key has no tool access; use a key with tool access to call tools.".into(),
+            ));
+        }
+        Caller::ProjectKey(k) => Some(k.id),
+        _ => None,
+    };
     let id: ToolId = tool.parse().map_err(|_| ApiError::not_found("tool"))?;
     let p = &scope.project;
     let answer = crate::portal::playground_call(
@@ -807,6 +816,7 @@ pub async fn call_tool(
         p.org_id,
         p.id,
         user.uuid(),
+        key,
         id.uuid(),
         &req.arguments,
     )

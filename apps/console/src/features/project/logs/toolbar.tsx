@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, DateRangePicker, FilterChip, type FilterChipChoice, type FilterChipProps, Input, Menu, Select, Text, icons } from "@logicplanes/kaeso-ui";
 import type { LogRange } from "~/api/queries/logs";
 import { allKeysQuery } from "~/api/queries/keys";
+import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
 import { useProjectRights } from "~/auth/rights";
 import { dayKey } from "~/format/zone";
@@ -209,17 +210,24 @@ export function IdSearch({ label, placeholder, onOpen }: { label: string; placeh
 export function usePartyFilters(org: string, project: string) {
   const rights = useProjectRights(org, project);
   const keys = useQuery({ ...allKeysQuery(org, project, { include_archived: true }), enabled: rights.has("keys.all.view") });
+  const modelTokens = useQuery({ ...modelTokensQuery(org, project), enabled: rights.has("keys.all.view") });
   const members = useQuery({ ...projectMembersQuery(org, project), enabled: rights.has("project.members.view") });
   const accounts = useQuery({ ...serviceAccountsQuery(org, project, true), enabled: rights.has("service_accounts.view") });
   // The tables' columns name keys with this, so it changes only with the keys: a new function draws every row again.
   const keyName = useCallback(
     (id: string) => {
       const key = keys.data?.find((k) => k.id === id);
-      return key ? keyLabel(key) : id;
+      return key ? keyLabel(key) : (modelTokens.data?.items.find((token) => token.id === id)?.name ?? id);
     },
-    [keys.data],
+    [keys.data, modelTokens.data],
   );
-  const keyOptions: FilterChipChoice[] = useMemo(() => (keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })), [keys.data]);
+  const keyOptions: FilterChipChoice[] = useMemo(
+    () => [
+      ...(keys.data ?? []).map((k) => ({ value: k.id, label: keyLabel(k) })),
+      ...(modelTokens.data?.items ?? []).map((token) => ({ value: token.id, label: token.name })),
+    ],
+    [keys.data, modelTokens.data],
+  );
   const memberOptions = useMemo(
     () => [
       ...(members.data ?? []).map((m) => ({ value: `user:${m.user.id}`, label: m.user.name })),

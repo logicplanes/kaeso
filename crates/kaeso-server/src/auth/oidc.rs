@@ -203,13 +203,7 @@ impl Provider {
         client_secret: String,
     ) -> Result<Provider, OidcError> {
         let allow_private = state.config.auth.oidc_allow_private_networks;
-        let issuer = IssuerUrl::new(issuer.to_owned())
-            .map_err(|e| OidcError::Config(format!("issuer: {e}")))?;
-        let http = move |req: HttpRequest| fetch(allow_private, req);
-        let metadata = CoreProviderMetadata::discover_async(issuer.clone(), &http)
-            .await
-            .map_err(|e| provider_error(&e))?;
-        check_sign_in_page(&issuer, metadata.authorization_endpoint().url())?;
+        let metadata = discover(issuer, allow_private).await?;
         Ok(Provider {
             metadata,
             client_id: client_id.to_owned(),
@@ -319,6 +313,20 @@ impl Provider {
             signed_by: None,
         })
     }
+}
+
+pub async fn discover(
+    issuer: &str,
+    allow_private: bool,
+) -> Result<CoreProviderMetadata, OidcError> {
+    let issuer =
+        IssuerUrl::new(issuer.to_owned()).map_err(|e| OidcError::Config(format!("issuer: {e}")))?;
+    let http = move |req: HttpRequest| fetch(allow_private, req);
+    let metadata = CoreProviderMetadata::discover_async(issuer.clone(), &http)
+        .await
+        .map_err(|e| provider_error(&e))?;
+    check_sign_in_page(&issuer, metadata.authorization_endpoint().url())?;
+    Ok(metadata)
 }
 
 pub struct Started {

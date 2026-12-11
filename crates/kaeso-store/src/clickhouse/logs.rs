@@ -230,6 +230,7 @@ pub struct Filter {
     pub from: Option<OffsetDateTime>,
     pub to: Option<OffsetDateTime>,
     pub key: Option<Uuid>,
+    pub token_keys: Option<Vec<Uuid>>,
     pub principal: Option<Uuid>,
     pub model: Option<String>,
     pub provider: Option<String>,
@@ -390,6 +391,7 @@ pub async fn search(
 
 enum Bind {
     Uuid(Uuid),
+    Uuids(Vec<Uuid>),
     Millis(OffsetDateTime),
     Str(String),
     U16(u16),
@@ -402,6 +404,7 @@ impl Bind {
     fn bind(self, q: clickhouse::query::Query) -> clickhouse::query::Query {
         match self {
             Bind::Uuid(u) => q.bind(u),
+            Bind::Uuids(ids) => q.bind(ids),
             Bind::Millis(t) => {
                 q.bind(i64::try_from(t.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
             }
@@ -426,6 +429,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(k) = f.key {
         sql.push_str(" AND key_id = ?");
         binds.push(Bind::Uuid(k));
+    }
+    if let Some(ids) = &f.token_keys {
+        sql.push_str(" AND key_id IN ?");
+        binds.push(Bind::Uuids(ids.clone()));
     }
     if let Some(p) = f.principal {
         sql.push_str(" AND principal_id = ?");

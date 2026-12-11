@@ -39,7 +39,9 @@ fn day(d: Date) -> String {
 // `replacement`, as a KPMR sync would.
 async fn retire(env: &Env, model: &str, deprecated: Date, shutdown: Date, replacement: &str) {
     let mut doc = common::kpmr::built_in();
-    common::kpmr::model(&mut doc, "openai", replacement)["status"] = json!("active");
+    let current = common::kpmr::model(&mut doc, "openai", replacement);
+    current["status"] = json!("active");
+    current["lifecycle"] = Value::Null;
     let m = common::kpmr::model(&mut doc, "openai", model);
     m["status"] = json!(if shutdown <= today(env) {
         "retired"

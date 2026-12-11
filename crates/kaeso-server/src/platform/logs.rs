@@ -648,6 +648,8 @@ pub struct LogFilter {
     pub to: Option<String>,
     #[doc = "Only this key's requests, or `source:<id>` for a source's, as usage grouped by `key` names them."]
     pub key: Option<String>,
+    #[doc = "Only requests made with an identity provider token when true."]
+    pub identity_provider_tokens: Option<bool>,
     #[doc = "Only this user's requests."]
     pub user: Option<UserId>,
     #[doc = "Only this service account's requests."]
@@ -830,7 +832,12 @@ fn bad_key() -> ApiError {
 }
 
 impl LogFilter {
-    pub(crate) fn filter(&self, money: &Money) -> ApiResult<Filter> {
+    pub(crate) async fn filter(
+        &self,
+        state: &AppState,
+        project: Uuid,
+        money: &Money,
+    ) -> ApiResult<Filter> {
         if let Some(s) = &self.source
             && !SOURCES.contains(&s.as_str())
         {
@@ -867,6 +874,11 @@ impl LogFilter {
                 .map(|s| parse_time("to", s))
                 .transpose()?,
             key,
+            token_keys: if self.identity_provider_tokens == Some(true) {
+                Some(kaeso_store::pg::model_tokens::ids(&state.pg, project).await?)
+            } else {
+                None
+            },
             principal: self
                 .user
                 .map(|u| u.uuid())
@@ -1804,7 +1816,7 @@ pub async fn list(
         clickhouse,
         p.org_id,
         p.id,
-        &f.filter(&money)?,
+        &f.filter(&state, p.id, &money).await?,
         page.after,
         page.fetch(),
     )
@@ -1932,7 +1944,7 @@ pub async fn errors(
         log_store(&state)?,
         p.org_id,
         p.id,
-        &f.filter(&money)?,
+        &f.filter(&state, p.id, &money).await?,
         limit,
     )
     .await
@@ -2091,7 +2103,7 @@ pub async fn sessions(
         log_store(&state)?,
         p.org_id,
         p.id,
-        &f.filter(&money)?,
+        &f.filter(&state, p.id, &money).await?,
         by,
         order,
         limit,
@@ -2518,7 +2530,7 @@ pub async fn export(
         });
     }
     let money = Money::of(&state, &ctx.org()?.org.currency);
-    let filter = f.filter(&money)?;
+    let filter = f.filter(&state, scope.project.id, &money).await?;
     let clickhouse = log_store(&state)?.clone();
     ch::search(
         &clickhouse,

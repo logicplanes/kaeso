@@ -10,9 +10,9 @@ use serde_json::{Value, json};
 
 const SECRET: &str = "sk_novita-test-credential-0001";
 const FLASH: &str = "deepseek/deepseek-v4.1-flash";
-const R1: &str = "deepseek/deepseek-r1-0528";
-const MINIMAX: &str = "minimax/minimax-m3";
-const KIMI: &str = "moonshotai/kimi-k2.5";
+const PRO: &str = "deepseek/deepseek-v4-pro";
+const GLM: &str = "zai-org/glm-5.1";
+const KIMI: &str = "moonshotai/kimi-k2.6";
 const EMBED: &str = "baai/bge-m3";
 
 fn fixture(folder: &str, name: &str) -> String {
@@ -46,7 +46,7 @@ async fn env() -> Env {
         )
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
-    for model in [FLASH, R1, MINIMAX, KIMI, EMBED] {
+    for model in [FLASH, PRO, GLM, KIMI, EMBED] {
         add_model(&env, model).await;
     }
     env
@@ -66,7 +66,7 @@ fn sent_to_novita(env: &Env, path: &str) -> Value {
 async fn chat_apps_reach_novita_ai_with_its_field_names_and_get_its_reply() {
     let env = env().await;
     let mut body = chat(
-        R1,
+        PRO,
         &format!("Hello, world! {}", fixture("responses", "greeting-doc")),
     );
     body["messages"]
@@ -157,7 +157,7 @@ async fn anthropic_apps_get_novita_ai_reasoning_as_thinking_and_can_turn_thinkin
 async fn anthropic_apps_get_an_interleaved_tool_call_with_its_thinking() {
     let env = env().await;
     let mut body = messages(
-        MINIMAX,
+        GLM,
         &format!(
             "How's the weather in ShangHai? {}",
             fixture("responses", "interleaved-tool-call-doc")

@@ -296,6 +296,32 @@ describe("AnalyticsPage", () => {
     );
   });
 
+  it("names an identity provider token entry in usage by key", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    on("GET", "orgs/:org/projects/:project/identity-provider-tokens", {
+      issuer: "https://sso.example.com",
+      items: [
+        {
+          id: "key_owui",
+          name: "open-webui",
+          issuer: "https://sso.example.com",
+          audience: "https://api.example.com/kaeso",
+          enabled: true,
+          last_used_at: null,
+          archived_at: null,
+        },
+      ],
+    });
+    usage({ key: [usageRow({ key: "key_owui", requests: 4 }), usageRow({ key: "key_web", requests: 2 })] });
+    await renderApp(projectPath(`analytics/breakdown?${PERIOD}&by=key`));
+
+    const table = await breakdown();
+    await waitFor(() =>
+      expect(bodyRows(table).map((r) => r.textContent)).toEqual([expect.stringMatching(/^open-webui\d/), expect.stringMatching(/^checkout-web\d/)]),
+    );
+  });
+
   it("breaks a period of up to 62 days down by client, from the hourly timeline", async () => {
     signedIn();
     projectData();

@@ -717,8 +717,8 @@
           {
             "id": "api.request",
             "scope": "project",
-            "name": "Call models with keys",
-            "description": "Call the project's models with one's own API keys.",
+            "name": "Call models",
+            "description": "Call the project's models through the Model API.",
             "sensitive": false,
             "recent_sign_in": false,
             "cloud_only": false,

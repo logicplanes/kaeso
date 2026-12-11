@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, dataset_id, name, state, state_reason, scorers, concurrency, item_count, estimate, estimate_complete, started_by_kind, started_by, created_at, started_at, finished_at, cancel_requested_at FROM eval_runs WHERE project_id = $1 AND ($2::uuid IS NULL OR id < $2) ORDER BY id DESC LIMIT $3",
+  "query": "SELECT id, org_id, project_id, dataset_id, name, state, state_reason, scorers, concurrency, item_count, estimate, estimate_complete, started_by_kind, started_by, started_by_key, created_at, started_at, finished_at, cancel_requested_at FROM eval_runs WHERE id = $1",
   "describe": {
     "columns": [
       {
@@ -159,6 +159,17 @@
       },
       {
         "ordinal": 14,
+        "name": "started_by_key",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "eval_runs",
+            "name": "started_by_key"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -169,7 +180,7 @@
         }
       },
       {
-        "ordinal": 15,
+        "ordinal": 16,
         "name": "started_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -180,7 +191,7 @@
         }
       },
       {
-        "ordinal": 16,
+        "ordinal": 17,
         "name": "finished_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -191,7 +202,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "cancel_requested_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -204,9 +215,7 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Int8"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -224,11 +233,12 @@
       false,
       false,
       false,
+      true,
       false,
       true,
       true,
       true
     ]
   },
-  "hash": "9dae48d9d8105ad50c9eafea54e4fee429461f2fcde4cd3c2defedabfb38e320"
+  "hash": "09dc7d96f26e891138fd5129e76fbb16a2ff602665222b9b1c63c4c24944215d"
 }

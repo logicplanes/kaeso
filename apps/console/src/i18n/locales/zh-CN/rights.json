@@ -1,6 +1,6 @@
 {
-  "rights.apiRequest.description": "使用自己的 API 密钥调用项目的模型。",
-  "rights.apiRequest.name": "使用密钥调用模型",
+  "rights.apiRequest.description": "通过模型 API 调用项目的模型。",
+  "rights.apiRequest.name": "调用模型",
   "rights.auditLogExport.description": "导出组织的审计日志。",
   "rights.auditLogExport.name": "导出审计日志",
   "rights.auditLogView.description": "查看组织的审计日志。",

@@ -3001,11 +3001,19 @@ async fn a_stopped_web_search_stream_counts_every_search_its_cap_allowed() {
 
 #[tokio::test]
 async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one() {
-    let env = common::v1::env(None, None).await;
-    add_model(&env, "anthropic", "claude-sonnet-4-5").await;
+    // KPMR prices searches for every current Claude model, so this feed leaves one out.
+    let mut feed = common::kpmr::built_in();
+    common::kpmr::model(&mut feed, "anthropic", "claude-sonnet-4-6")["pricing"]["per_unit"] =
+        json!([]);
+    let url = common::kpmr::serve(common::kpmr::Served::new(feed.to_string())).await;
+    let env = common::v1::env(None, Some(&[("KAESO_KPMR_URL", url.as_str())])).await;
+    kaeso_server::services::kpmr::sync(&env.app.state)
+        .await
+        .unwrap();
+    add_model(&env, "anthropic", "claude-sonnet-4-6").await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
-    let search = claude_search("claude-sonnet-4-5", Some(2));
+    let search = claude_search("claude-sonnet-4-6", Some(2));
     let r = send_billed(&env, &secret, &search).await;
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
     assert_eq!(
@@ -3015,7 +3023,7 @@ async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one()
     assert!(env.mock.received().is_empty());
     override_prices(
         &env,
-        "claude-sonnet-4-5",
+        "claude-sonnet-4-6",
         json!({ "unit_prices": [{ "per": "search", "of": "input", "usd": "0.02" }] }),
     )
     .await;
@@ -3028,13 +3036,12 @@ async fn a_model_without_a_price_per_search_is_refused_until_an_admin_sets_one()
 #[tokio::test]
 async fn the_long_context_beta_passes_once_the_model_has_long_context_prices() {
     let env = common::v1::env(None, None).await;
-    add_model(&env, "anthropic", "claude-sonnet-4-5").await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
     let long = Billed {
         path: "/v1/messages",
         anthropic: true,
-        body: messages("claude-sonnet-4-5", "Hi"),
+        body: messages("claude-haiku-4-5", "Hi"),
         headers: &[("anthropic-beta", "context-1m-2025-08-07")],
         param: "anthropic-beta",
         feature: "anthropic-beta: context-1m-2025-08-07",
@@ -3048,8 +3055,8 @@ async fn the_long_context_beta_passes_once_the_model_has_long_context_prices() {
     );
     override_prices(
         &env,
-        "claude-sonnet-4-5",
-        json!({ "price_tiers": [{ "context_above": 200000, "input_price": "6", "output_price": "22.5" }] }),
+        "claude-haiku-4-5",
+        json!({ "price_tiers": [{ "context_above": 200000, "input_price": "2", "output_price": "7.5" }] }),
     )
     .await;
     let r = send_billed(&env, &secret, &long).await;
@@ -3060,7 +3067,7 @@ async fn the_long_context_beta_passes_once_the_model_has_long_context_prices() {
         usage["input_tokens"].as_u64().unwrap(),
         usage["output_tokens"].as_u64().unwrap(),
     );
-    let cost = (rust_decimal::Decimal::from(input * 3 + output * 15)
+    let cost = (rust_decimal::Decimal::from(input + output * 5)
         / rust_decimal::Decimal::from(1_000_000))
     .normalize();
     used(&env, lim["id"].as_str().unwrap(), &cost.to_string()).await;

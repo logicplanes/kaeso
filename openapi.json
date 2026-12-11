@@ -7,7 +7,7 @@
       "name": "MIT",
       "identifier": "MIT"
     },
-    "version": "0.8.0"
+    "version": "0.8.1"
   },
   "paths": {
     "/platform/v1/auth/app-handoff": {
@@ -17197,6 +17197,15 @@
             }
           },
           {
+            "name": "identity_provider_tokens",
+            "in": "query",
+            "description": "Only requests made with an identity provider token when true.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "user",
             "in": "query",
             "description": "Only this user's requests.",
@@ -18796,6 +18805,318 @@
           }
         ],
         "x-kaeso-access": "right:project.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Lists the project's identity provider token entries.",
+        "description": "**Right:** `keys.all.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectIdentityProviderTokens",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelTokens"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.view"
+      },
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Adds an inference-only token entry bound to the organization's OIDC issuer.",
+        "description": "**Right:** `keys.all.manage` on the project in the path; a console session only.",
+        "operationId": "postOrgsOrgProjectsProjectIdentityProviderTokens",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelTokenCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens/{token}": {
+      "delete": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Archives a token entry and keeps its request history.",
+        "description": "**Right:** `keys.all.manage` on the project in the path; a console session only.",
+        "operationId": "deleteOrgsOrgProjectsProjectIdentityProviderTokensToken",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ApiKeyId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.manage"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Renames, changes the audience of, or enables or disables a token entry.",
+        "description": "**Right:** `keys.all.manage` on the project in the path; a console session only.",
+        "operationId": "patchOrgsOrgProjectsProjectIdentityProviderTokensToken",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "token",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ApiKeyId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelTokenUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelToken"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.manage"
       }
     },
     "/platform/v1/orgs/{org}/projects/{project}/key-policy": {
@@ -21163,6 +21484,15 @@
             }
           },
           {
+            "name": "identity_provider_tokens",
+            "in": "query",
+            "description": "Only requests made with an identity provider token when true.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "user",
             "in": "query",
             "description": "Only this user's requests.",
@@ -21592,6 +21922,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "identity_provider_tokens",
+            "in": "query",
+            "description": "Only requests made with an identity provider token when true.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -22034,6 +22373,15 @@
             }
           },
           {
+            "name": "identity_provider_tokens",
+            "in": "query",
+            "description": "Only requests made with an identity provider token when true.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
             "name": "user",
             "in": "query",
             "description": "Only this user's requests.",
@@ -22449,6 +22797,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "identity_provider_tokens",
+            "in": "query",
+            "description": "Only requests made with an identity provider token when true.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -22917,6 +23274,15 @@
             "required": false,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "identity_provider_tokens",
+            "in": "query",
+            "description": "Only requests made with an identity provider token when true.",
+            "required": false,
+            "schema": {
+              "type": "boolean"
             }
           },
           {
@@ -38825,7 +39191,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version this gateway runs.",
-            "example": "0.8.0"
+            "example": "0.8.1"
           }
         },
         "additionalProperties": false
@@ -39892,7 +40258,7 @@
           "version": {
             "type": "string",
             "description": "`details.version` of a feedback: the Kaeso version this gateway runs.",
-            "example": "0.8.0"
+            "example": "0.8.1"
           }
         }
       },
@@ -52712,6 +53078,135 @@
           }
         }
       },
+      "ModelToken": {
+        "type": "object",
+        "description": "An identity provider token entry for model requests.",
+        "required": [
+          "id",
+          "name",
+          "issuer",
+          "audience",
+          "enabled"
+        ],
+        "properties": {
+          "archived_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it was archived; archived entries accept no tokens and keep their request history."
+          },
+          "audience": {
+            "type": "string",
+            "description": "The value tokens must hold in `aud`.",
+            "example": "https://kaeso.example.com"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether tokens are accepted now."
+          },
+          "id": {
+            "$ref": "#/components/schemas/ApiKeyId",
+            "description": "Id. Request logs and usage name it where they name a key."
+          },
+          "issuer": {
+            "type": "string",
+            "description": "The issuer tokens must name in `iss`: the organization's OIDC connection when the entry was added.",
+            "example": "https://id.example.com/realms/acme"
+          },
+          "last_used_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When a token last called a model through it, to the minute."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name, shown in request logs and usage like a key's.",
+            "example": "open-webui"
+          }
+        }
+      },
+      "ModelTokenCreate": {
+        "type": "object",
+        "description": "A new identity provider token entry.",
+        "required": [
+          "name",
+          "audience",
+          "enabled"
+        ],
+        "properties": {
+          "audience": {
+            "type": "string",
+            "description": "The exact audience of access tokens issued for Kaeso.",
+            "example": "https://kaeso.example.com"
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "Whether to accept tokens at once."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name, at most 100 characters.",
+            "example": "open-webui"
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModelTokenUpdate": {
+        "type": "object",
+        "description": "Changes to an identity provider token entry.",
+        "properties": {
+          "audience": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new audience."
+          },
+          "enabled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether to accept tokens."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A new name."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ModelTokens": {
+        "type": "object",
+        "description": "Token entries and the issuer currently connected to the organization.",
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "issuer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The issuer of the organization's OIDC connection; none without one. Entries of another issuer accept no tokens."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ModelToken"
+            },
+            "description": "The project's entries, archived ones included."
+          }
+        }
+      },
       "ModelUpdate": {
         "type": "object",
         "description": "Override changes.",
@@ -61654,7 +62149,7 @@
           "version": {
             "type": "string",
             "description": "The gateway version.",
-            "example": "0.8.0"
+            "example": "0.8.1"
           }
         }
       },
@@ -63158,7 +63653,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.8.0"
+            "example": "0.8.1"
           },
           "github_stars": {
             "type": [
@@ -63329,7 +63824,7 @@
           "version": {
             "type": "string",
             "description": "The Kaeso version the gateway runs.",
-            "example": "0.8.0"
+            "example": "0.8.1"
           }
         },
         "additionalProperties": false
@@ -64097,7 +64592,7 @@
           "current": {
             "type": "string",
             "description": "The version the gateway runs.",
-            "example": "0.8.0"
+            "example": "0.8.1"
           },
           "releases": {
             "type": "array",

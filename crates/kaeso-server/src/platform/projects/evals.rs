@@ -23,7 +23,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 use super::{ARCHIVED, ensure_active};
-use crate::platform::access::Ctx;
+use crate::platform::access::{Caller, Ctx};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
@@ -611,6 +611,16 @@ pub async fn create(
             ));
         }
     };
+    let key = match &ctx.caller {
+        Caller::ProjectKey(k) if !k.inference => {
+            return Err(ApiError::PermissionDenied(
+                "This key has no inference access; use a key with inference access to run evals."
+                    .into(),
+            ));
+        }
+        Caller::ProjectKey(k) => Some(k.id),
+        _ => None,
+    };
     let name = validate_name("name", &req.name)?;
     let concurrency = req.concurrency.unwrap_or(CONCURRENCY_DEFAULT);
     if !(1..=CONCURRENCY_MAX).contains(&concurrency) {
@@ -650,6 +660,7 @@ pub async fn create(
             estimate_complete: e.complete,
             started_by_kind: kind,
             started_by: by,
+            started_by_key: key,
             at: ctx.now,
         },
     )

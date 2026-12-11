@@ -28,6 +28,7 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { MemberTokenRequests } from "./member-token-requests";
 
 const memberQuery = (org: string, project: string, user: string) => ({
   queryKey: ["orgs", org, "projects", project, "members", "one", user],
@@ -132,6 +133,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
           )
         }
       />
+      <MemberTokenRequests org={org} project={project} user={userId} />
       <Section title={common.role()} description={t("project.members.roleHint", "What they can do in this project.")} spacing="none">
         <div className="flex flex-col gap-12">
           <GrantEditor cat={cat} scope="project" roles={rolesOfScope(roles, "project")} value={editing} onChange={setGrant} giver={giver} readOnly={readOnly} />

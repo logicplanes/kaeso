@@ -36,7 +36,7 @@ import { LastUsed } from "~/kaeso/last-used";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 
-export type KeysSearch = { key?: string; owner?: string; scope?: "archived" | "all"; sort?: KeySort; create?: boolean };
+export type KeysSearch = { key?: string; owner?: string; scope?: "archived" | "all"; sort?: KeySort; create?: boolean; tokenEntry?: string };
 
 const STATES = ["active", "disabled", "expired", "archived"] as const;
 
@@ -128,18 +128,25 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         path="keys"
         tabs={<ScopeTabs label={t("keys.keys", "Keys")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
-          bare ? undefined : (
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canCreate}
-              {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
-              onClick={() => setCreating(true)}
-            >
-              {t("keys.create", "Create key")}
-            </Button>
-          )
+          <>
+            {rights.has("keys.all.view") && (
+              <Button size="sm" onClick={() => setSearch({ tokenEntry: "all" })}>
+                {t("keys.identityProviderTokens", "Identity provider tokens")}
+              </Button>
+            )}
+            {!bare && (
+              <Button
+                size="sm"
+                variant="primary"
+                leadingIcon={icons.add}
+                disabled={!canCreate}
+                {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
+                onClick={() => setCreating(true)}
+              >
+                {t("keys.create", "Create key")}
+              </Button>
+            )}
+          </>
         }
       />
       <AppFrame.Body padding="list">

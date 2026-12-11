@@ -127,6 +127,7 @@
   "format.audit.kind.logs": "请求日志",
   "format.audit.kind.member": "成员",
   "format.audit.kind.modelAccess": "模型访问权限",
+  "format.audit.kind.modelToken": "身份提供商令牌",
   "format.audit.kind.kpmr": "KPMR",
   "format.audit.kind.org": "组织",
   "format.audit.kind.platformKey": "平台密钥",
@@ -358,5 +359,8 @@
   "format.targetKind.eval": "评估",
   "format.audit.action.instanceUsageReport": "已同意或拒绝使用报告",
   "format.audit.action.instanceFeedback": "已开启或关闭发送反馈",
-  "format.audit.action.instanceFeedbackSent": "已向 Kaeso 的开发者发送反馈"
+  "format.audit.action.instanceFeedbackSent": "已向 Kaeso 的开发者发送反馈",
+  "format.audit.action.modelTokenArchive": "令牌条目已归档",
+  "format.audit.action.modelTokenCreate": "已添加令牌条目",
+  "format.audit.action.modelTokenUpdate": "令牌条目已更改"
 }

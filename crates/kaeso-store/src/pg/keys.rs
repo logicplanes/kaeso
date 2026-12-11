@@ -73,7 +73,7 @@ pub async fn auth_by_hash(
          LEFT JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = k.user_id \
          LEFT JOIN org_roles orr ON orr.id = om.role_id \
          LEFT JOIN org_roles prr ON prr.id = COALESCE(pm.role_id, s.role_id) \
-         WHERE k.secret_hash = $1",
+         WHERE k.secret_hash = $1 AND k.oidc_audience IS NULL",
         hash
     )
     .fetch_optional(db)
@@ -192,13 +192,23 @@ pub async fn get(
     project_id: Uuid,
     id: Uuid,
 ) -> Result<Option<KeyRow>, StoreError> {
+    get_subject(db, project_id, id, false).await
+}
+
+pub async fn get_subject(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    id: Uuid,
+    include_identity_tokens: bool,
+) -> Result<Option<KeyRow>, StoreError> {
     Ok(sqlx::query_as!(
         KeyRow,
         "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, \
          platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
-         FROM api_keys WHERE project_id = $1 AND id = $2",
+         FROM api_keys WHERE project_id = $1 AND id = $2 AND ($3 OR oidc_audience IS NULL)",
         project_id,
-        id
+        id,
+        include_identity_tokens
     )
     .fetch_optional(db)
     .await?)
@@ -239,7 +249,7 @@ pub async fn list(
         KeyRow,
         "SELECT id, org_id, project_id, user_id, service_account_id, name, secret_prefix, secret_last4, inference, \
          platform, tools, expires_at, disabled_at, archived_at, last_used_at, created_by_kind, created_by_id, created_at, rotated_from, replaced_by, allowed_networks \
-         FROM api_keys WHERE project_id = $1 AND ($2::uuid IS NULL OR user_id = $2) \
+         FROM api_keys WHERE project_id = $1 AND oidc_audience IS NULL AND ($2::uuid IS NULL OR user_id = $2) \
          AND ($3::uuid IS NULL OR service_account_id = $3) AND ($4 OR archived_at IS NULL) \
          AND ($5::uuid IS NULL OR id > $5) ORDER BY id LIMIT $6",
         project_id,

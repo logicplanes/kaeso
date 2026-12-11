@@ -505,3 +505,99 @@ async fn tool_calls_are_counted_by_source_status_and_error_type() {
         "{text}"
     );
 }
+
+#[tokio::test]
+async fn a_key_calls_a_tool_with_its_own_tool_access_not_its_owners() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let e = env(&s, &mock).await;
+    let tools = e
+        .app
+        .get(&format!("{}/tools", e.at()), &e.owner.cookie)
+        .await;
+    let post = tools.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|t| t["name"] == "create_post")
+        .unwrap()["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let call = |secret: String| {
+        let app = &e.app;
+        let path = format!("{}/tools/{post}/call", e.at());
+        async move {
+            app.with_key(
+                Method::POST,
+                &path,
+                Some(json!({ "arguments": { "text": "Hello" } })),
+                &secret,
+            )
+            .await
+        }
+    };
+
+    let platform = e
+        .app
+        .post(
+            &format!("{}/keys", e.at()),
+            json!({ "name": "ci", "access": "platform" }),
+            Some(&e.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    assert_eq!(platform.body["tools"], false);
+    let r = call(platform.body["secret"].as_str().unwrap().to_owned()).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "This key has no tool access; use a key with tool access to call tools."
+    );
+
+    let narrow = e
+        .app
+        .post(
+            &format!("{}/keys", e.at()),
+            json!({ "name": "narrow", "access": "platform", "tools": true }),
+            Some(&e.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    e.app
+        .call(
+            Method::PUT,
+            &format!(
+                "{}/tool-access/{}",
+                e.at(),
+                narrow.body["id"].as_str().unwrap()
+            ),
+            Some(json!({ "tools": [] })),
+            Some(&e.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let r = call(narrow.body["secret"].as_str().unwrap().to_owned()).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["result"], Value::Null, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "You may not call `x__create_post`; ask a project admin for access to it."
+    );
+
+    let r = e
+        .app
+        .post(
+            &format!("{}/tools/{post}/call", e.at()),
+            json!({ "arguments": { "text": "Hello" } }),
+            Some(&e.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"],
+        Value::Null,
+        "the key's list doesn't narrow its owner: {:?}",
+        r.body
+    );
+}

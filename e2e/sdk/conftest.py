@@ -159,7 +159,7 @@ class Install:
             ("anthropic", "claude-haiku-4-5", None),
             ("anthropic", "claude-sonnet-4-6", None),
             ("openai", "gpt-4o", None),
-            ("openai", "gpt-5-mini", None),
+            ("openai", "gpt-5.4-mini", None),
             ("openai", "text-embedding-3-small", None),
             ("openai", "gpt-4o-mini", {"timeout_seconds": 2}),
             ("google", "gemini-3.5-flash", None),
