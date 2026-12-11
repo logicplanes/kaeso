@@ -571,8 +571,28 @@ pub enum Synced {
 }
 
 pub async fn sync(state: &AppState) -> Result<Synced, SyncError> {
+    attempt(state, None).await
+}
+
+/// Syncs when the interval has passed since the last attempt of any instance, from the one read of
+/// the sync state that decided it; `None` when it isn't due.
+pub async fn sync_if_due(state: &AppState) -> Result<Option<Synced>, SyncError> {
+    if !state.config.kpmr.sync {
+        return Ok(None);
+    }
+    let stored = catalogue::sync_state(&state.pg).await?;
+    if !due(state, stored.as_ref()) {
+        return Ok(None);
+    }
+    attempt(state, Some(stored)).await.map(Some)
+}
+
+async fn attempt(
+    state: &AppState,
+    stored: Option<Option<catalogue::SyncState>>,
+) -> Result<Synced, SyncError> {
     let now = state.clock.now();
-    let result = fetch_and_apply(state, now).await;
+    let result = fetch_and_apply(state, now, stored).await;
     state.kpmr.set_retry_at(match &result {
         Err(SyncError::Fetch(f)) => f.retry_after.map(|wait| (now, now + wait)),
         _ => None,
@@ -602,9 +622,16 @@ pub fn trusted_keys(state: &AppState) -> Vec<TrustedKey> {
         .collect()
 }
 
-async fn fetch_and_apply(state: &AppState, now: OffsetDateTime) -> Result<Synced, SyncError> {
+async fn fetch_and_apply(
+    state: &AppState,
+    now: OffsetDateTime,
+    stored: Option<Option<catalogue::SyncState>>,
+) -> Result<Synced, SyncError> {
     let url = state.config.kpmr.url.clone();
-    let stored = catalogue::sync_state(&state.pg).await?;
+    let stored = match stored {
+        Some(read) => read,
+        None => catalogue::sync_state(&state.pg).await?,
+    };
     let known = stored
         .as_ref()
         .filter(|s| in_this_format(s.format.as_deref()));
@@ -919,7 +946,9 @@ async fn error_detail(url: &Url, resp: &mut reqwest::Response) -> Option<String>
     (!detail.is_empty()).then_some(detail)
 }
 
-const SHORTEST_INTERVAL: time::Duration = time::Duration::minutes(5);
+// KPMR lists a new model within about five minutes of its provider and asks gateways to check
+// every minute (`refresh_seconds: 60`); an unchanged catalogue costs one request answered 304.
+const SHORTEST_INTERVAL: time::Duration = time::Duration::MINUTE;
 
 const LONGEST_INTERVAL: time::Duration = time::Duration::DAY;
 
@@ -933,19 +962,16 @@ pub fn interval(config: KpmrInterval, refresh_seconds: Option<u64>) -> time::Dur
     }
 }
 
-pub async fn due(state: &AppState) -> Result<bool, StoreError> {
-    if !state.config.kpmr.sync {
-        return Ok(false);
-    }
+fn due(state: &AppState, row: Option<&catalogue::SyncState>) -> bool {
     let mut interval = interval(
         state.config.kpmr.interval,
         state.kpmr.current().snapshot.refresh_seconds,
     );
-    let Some(row) = catalogue::sync_state(&state.pg).await? else {
-        return Ok(true);
+    let Some(row) = row else {
+        return true;
     };
     if !in_this_format(row.format.as_deref()) && row.last_error.is_none() {
-        return Ok(true);
+        return true;
     }
     if row.last_error.is_some() {
         // Another instance's later attempt makes this one's hint stale.
@@ -954,14 +980,14 @@ pub async fn due(state: &AppState) -> Result<bool, StoreError> {
                 .last_attempt_at
                 .is_some_and(|last| same_microsecond(last, attempt))
         {
-            return Ok(state.clock.now() >= at);
+            return state.clock.now() >= at;
         }
         interval = interval.min(time::Duration::HOUR);
     }
-    Ok(match row.last_attempt_at {
+    match row.last_attempt_at {
         None => true,
         Some(at) => state.clock.now() - at >= interval,
-    })
+    }
 }
 
 #[cfg(test)]
@@ -1065,10 +1091,11 @@ mod tests {
     }
 
     #[test]
-    fn auto_follows_kpmrs_hint_within_five_minutes_and_a_day() {
+    fn auto_follows_kpmrs_hint_within_a_minute_and_a_day() {
         let auto = KpmrInterval::Auto;
         assert_eq!(interval(auto, Some(3600)), time::Duration::HOUR);
-        assert_eq!(interval(auto, Some(60)), time::Duration::minutes(5));
+        assert_eq!(interval(auto, Some(60)), time::Duration::MINUTE);
+        assert_eq!(interval(auto, Some(10)), time::Duration::MINUTE);
         assert_eq!(interval(auto, Some(10 * 86_400)), time::Duration::DAY);
         assert_eq!(interval(auto, None), time::Duration::HOUR);
         assert_eq!(

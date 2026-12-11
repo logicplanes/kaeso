@@ -1191,6 +1191,113 @@ async fn by_default_the_sync_job_follows_the_interval_kpmr_suggests() {
     );
 }
 
+#[tokio::test]
+async fn with_kpmrs_one_minute_hint_each_change_applies_once_and_the_rest_cost_a_304() {
+    let s = TestServices::start().await;
+    let mut doc = common::kpmr::built_in();
+    doc["refresh_seconds"] = json!(60);
+    doc["revision"] = json!("r0");
+    let served = common::kpmr::Served::new(doc.to_string());
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(
+        &s,
+        &[
+            ("KAESO_KPMR_URL", url.as_str()),
+            ("KAESO_KPMR_SYNC", "true"),
+        ],
+    )
+    .await;
+    app.clock
+        .set(after_the_built_in_snapshot(time::Duration::HOUR));
+    assert_eq!(
+        run_sync_job(&app).await,
+        kaeso_server::jobs::Ran::worked("applied: 0 price changes, 0 delisted, 0 listed again")
+    );
+    let fetched = |served: &std::sync::Arc<std::sync::Mutex<common::kpmr::Served>>| {
+        let s = served.lock().unwrap();
+        (s.encodings_asked.len(), s.not_modified)
+    };
+    let stored = || async {
+        kaeso_store::pg::catalogue::sync_state(&app.state.pg)
+            .await
+            .unwrap()
+            .unwrap()
+    };
+    app.clock
+        .advance(time::Duration::MINUTE - time::Duration::SECOND);
+    assert_eq!(
+        run_sync_job(&app).await,
+        kaeso_server::jobs::Ran::idle("not due")
+    );
+    let held = app.state.kpmr.current().snapshot.clone();
+    let before = stored().await;
+    app.clock.advance(time::Duration::SECOND);
+    assert_eq!(
+        run_sync_job(&app).await,
+        kaeso_server::jobs::Ran::idle("unchanged"),
+        "due a minute after the last attempt, as KPMR asks"
+    );
+    assert_eq!(
+        fetched(&served),
+        (1, 1),
+        "one conditional request, answered 304"
+    );
+    let after = stored().await;
+    assert_eq!(
+        (
+            after.fetched_at,
+            after.content_hash.clone(),
+            after.etag.clone()
+        ),
+        (before.fetched_at, before.content_hash, before.etag),
+        "the stored catalogue isn't written again"
+    );
+    assert!(std::sync::Arc::ptr_eq(
+        &held,
+        &app.state.kpmr.current().snapshot
+    ));
+
+    for (n, price) in ["1.25", "1.5", "1.75"].into_iter().enumerate() {
+        common::kpmr::model(&mut doc, "anthropic", "claude-haiku-4-5")["pricing"]["input"] =
+            json!(price);
+        let new = format!("gpt-new-{n}");
+        common::kpmr::model(&mut doc, "openai", &new)["id"] = json!(new);
+        doc["revision"] = json!(format!("r{}", n + 1));
+        served.lock().unwrap().body = doc.to_string();
+        app.clock.advance(time::Duration::MINUTE);
+        assert_eq!(
+            run_sync_job(&app).await,
+            kaeso_server::jobs::Ran::worked("applied: 1 price changes, 0 delisted, 0 listed again"),
+            "change {n}"
+        );
+        assert!(
+            app.state
+                .kpmr
+                .current()
+                .snapshot
+                .model("openai", &new)
+                .is_some(),
+            "a new model is there a minute after KPMR has it"
+        );
+        app.clock.advance(time::Duration::MINUTE);
+        assert_eq!(
+            run_sync_job(&app).await,
+            kaeso_server::jobs::Ran::idle("unchanged")
+        );
+    }
+    assert_eq!(
+        fetched(&served),
+        (4, 4),
+        "one full fetch per change, a 304 for every minute without one"
+    );
+    let (audited,): (i64,) =
+        sqlx::query_as("SELECT count(*) FROM audit_events WHERE action = 'kpmr.price_change'")
+            .fetch_one(&app.state.pg)
+            .await
+            .unwrap();
+    assert_eq!(audited, 3, "each price change is audited once");
+}
+
 async fn store_as_an_older_build(
     app: &App,
     body: &str,

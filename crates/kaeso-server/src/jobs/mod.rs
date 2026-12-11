@@ -122,9 +122,10 @@ pub fn all() -> Vec<Job> {
             lock: 5,
             run: |s| Box::pin(async move { Ok(crate::services::logs::run_jobs(&s).await?) }),
         },
+        // As often as the shortest interval `kpmr.interval` allows; `due` decides whether to fetch.
         Job {
             name: "kpmr_sync",
-            every: Duration::from_secs(300),
+            every: Duration::from_secs(60),
             lock: 4,
             run: |s| Box::pin(kpmr::run(s)),
         },

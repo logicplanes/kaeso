@@ -369,7 +369,7 @@ SMTP 密码。
 
 `kpmr.interval` · 文本 · 默认值 `auto`
 
-多久向 KPMR 询问一次变更：`auto` 跟随目录的 `refresh_seconds`，限定在 5 分钟到 24 小时之间；也可设为至少 5 分钟的时长，例如 `6h`。更短的时长会让网关在启动时停止。
+多久向 KPMR 询问一次变更：`auto` 跟随目录的 `refresh_seconds`，限定在 1 分钟到 24 小时之间；也可设为至少 5 分钟的时长，例如 `6h`。更短的时长会让网关在启动时停止。
 
 #### `KAESO_KPMR_PUBLIC_KEYS`
 

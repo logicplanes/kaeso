@@ -130,7 +130,7 @@ A custom provider speaks the plain dialect, `ChatProfile::OPENAI` for Chat Compl
 | `decisions` | `kind`, `decisions` | What a decision model answers: `only` for KPMR's kind `decision`, then `question_types`, `max_questions`, `max_options`, `max_levels` and `max_images`. Decisions don't follow `egress_dialect`: each provider's `Provider.decisions` table names the format and profile it takes them in, as `images` and `videos` do for media, so `gpt-6-luna` is a chat model and a decision model under one id |
 | `lifecycle` | `lifecycle` | When the provider announced, deprecates and shuts down the model, and its replacement; the `model_lifecycle` job and the console's retiring models read it ([model lifecycle](../../concepts/model-lifecycle.md#what-kpmr-publishes)) |
 
-A catalogue entry's value is its override, else KPMR's. Unless `KAESO_KPMR_SYNC` is `false`, the `kpmr_sync` job checks every 5 minutes whether the gateway is due to ask KPMR again, by `KAESO_KPMR_INTERVAL` or the catalogue's `refresh_seconds`. It sends the stored ETag, takes `304` as unchanged, refuses a catalogue no trusted key signed, and stores the result with its ETag in PostgreSQL. A `503` or `429` with `Retry-After` makes the job's loop run it again after that long (`JobError::retry_in`), and a `400` to the provider filter is asked once more without it. Other instances reload it through Valkey. At startup, the newer of the stored and the built-in snapshot wins. Data stored by a release with fewer providers or fields gets the missing providers from the built-in snapshot and is fetched again right away, even when KPMR hasn't changed.
+A catalogue entry's value is its override, else KPMR's. Unless `KAESO_KPMR_SYNC` is `false`, the `kpmr_sync` job checks every minute whether the gateway is due to ask KPMR again, by `KAESO_KPMR_INTERVAL` or the catalogue's `refresh_seconds`. It sends the stored ETag, takes `304` as unchanged, refuses a catalogue no trusted key signed, and stores the result with its ETag in PostgreSQL. A `503` or `429` with `Retry-After` makes the job's loop run it again after that long (`JobError::retry_in`), and a `400` to the provider filter is asked once more without it. Other instances reload it through Valkey. At startup, the newer of the stored and the built-in snapshot wins. Data stored by a release with fewer providers or fields gets the missing providers from the built-in snapshot and is fetched again right away, even when KPMR hasn't changed.
 
 Refresh the snapshot before a release:
 
@@ -154,7 +154,7 @@ Every gateway runs the jobs in `crates/kaeso-server/src/jobs/mod.rs`, each first
 | `mcp_sync` | 1 minute | Syncs the tools of each MCP server whose `mcp_servers.sync_interval` has passed |
 | `update_check` | 1 minute | Checks for releases when one is due and starts an automatic update ([updates](updates.md)) |
 | `batches` | 5 minutes | Asks the providers about open batches and records their usage |
-| `kpmr_sync` | 5 minutes | Fetches the model data when it is due ([model data](#model-data)) |
+| `kpmr_sync` | 1 minute | Fetches the model data when it is due ([model data](#model-data)) |
 | `exchange_rates` | 5 minutes | Fetches the ECB's reference rates 6 hours after the last fetch that worked, or 15 minutes after one that failed ([currencies](../../concepts/currencies.md)) |
 | `model_lines` | 10 minutes | Moves each project's model lines to the provider's newest model, by their policy |
 | `org_deletion` | 10 minutes | Deletes the organizations whose deletion is due |

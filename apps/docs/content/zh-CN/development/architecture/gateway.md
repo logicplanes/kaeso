@@ -130,7 +130,7 @@ Platform API 请求通过会话 Cookie、具有平台访问权限的 API 密钥�
 | `decisions` | `kind`、`decisions` | 决策模型回答的内容：KPMR 类型 `decision` 对应 `only`，其后是 `question_types`、`max_questions`、`max_options`、`max_levels` 和 `max_images`。决策不遵循 `egress_dialect`：每个服务商的 `Provider.decisions` 表指明它接受决策的格式和配置，与媒体的 `images` 和 `videos` 相同，因此 `gpt-6-luna` 在同一个 ID 下既是聊天模型也是决策模型 |
 | `lifecycle` | `lifecycle` | 服务商宣布、弃用和停用该模型的日期及其替代模型；`model_lifecycle` 任务和控制台中即将停用的模型会读取它（[模型生命周期](../../concepts/model-lifecycle.md#kpmr-发布的内容)） |
 
-目录条目的值取自其覆盖值，否则取自 KPMR。除非 `KAESO_KPMR_SYNC` 为 `false`，`kpmr_sync` 任务每 5 分钟检查一次网关是否该再次询问 KPMR，依据是 `KAESO_KPMR_INTERVAL` 或目录的 `refresh_seconds`。它发送保存的 ETag，把 `304` 视为未变更，拒绝没有受信任密钥签名的目录，并把结果连同 ETag 存入 PostgreSQL。带 `Retry-After` 的 `503` 或 `429` 会让任务循环在这段时间后再次运行它（`JobError::retry_in`），对服务商筛选的 `400` 会不带筛选再请求一次。其他实例通过 Valkey 重新加载。启动时，存储的快照和内置快照中较新的一个生效。由服务商或字段较少的版本存储的数据，会从内置快照补齐缺少的服务商，并立即重新获取，即使 KPMR 没有变化。
+目录条目的值取自其覆盖值，否则取自 KPMR。除非 `KAESO_KPMR_SYNC` 为 `false`，`kpmr_sync` 任务每分钟检查一次网关是否该再次询问 KPMR，依据是 `KAESO_KPMR_INTERVAL` 或目录的 `refresh_seconds`。它发送保存的 ETag，把 `304` 视为未变更，拒绝没有受信任密钥签名的目录，并把结果连同 ETag 存入 PostgreSQL。带 `Retry-After` 的 `503` 或 `429` 会让任务循环在这段时间后再次运行它（`JobError::retry_in`），对服务商筛选的 `400` 会不带筛选再请求一次。其他实例通过 Valkey 重新加载。启动时，存储的快照和内置快照中较新的一个生效。由服务商或字段较少的版本存储的数据，会从内置快照补齐缺少的服务商，并立即重新获取，即使 KPMR 没有变化。
 
 发布前刷新快照：
 
@@ -154,7 +154,7 @@ cargo xtask kpmr
 | `mcp_sync` | 1 分钟 | 同步 `mcp_servers.sync_interval` 已过的每个 MCP 服务器的工具 |
 | `update_check` | 1 分钟 | 到期时检查新版本，并启动自动更新（[更新](updates.md)） |
 | `batches` | 5 分钟 | 向服务商询问未完成的批处理并记录其用量 |
-| `kpmr_sync` | 5 分钟 | 到期时获取模型数据（[模型数据](#模型数据)） |
+| `kpmr_sync` | 1 分钟 | 到期时获取模型数据（[模型数据](#模型数据)） |
 | `exchange_rates` | 5 分钟 | 在上次成功获取 6 小时后、或上次失败 15 分钟后获取欧洲央行的参考汇率（[货币](../../concepts/currencies.md)） |
 | `model_lines` | 10 分钟 | 按各自的策略把每个项目的模型系列移到服务商最新的模型 |
 | `org_deletion` | 10 分钟 | 删除到期应删除的组织 |

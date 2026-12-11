@@ -26,11 +26,11 @@ sequenceDiagram
 
 ## Wie oft das Gateway fragt
 
-Ein Job prüft alle fünf Minuten, ob das Gateway KPMR wieder fragen muss. `kpmr.interval` bestimmt, wann das der Fall ist ([Konfiguration](../self-hosting/configuration.md#kpmr)):
+Ein Job prüft jede Minute, ob das Gateway KPMR wieder fragen muss. `kpmr.interval` bestimmt, wann das der Fall ist ([Konfiguration](../self-hosting/configuration.md#kpmr)):
 
 | `kpmr.interval` | Wann das Gateway fragt |
 | --- | --- |
-| `auto`, der Standard | Wann `refresh_seconds` des Katalogs es sagt, gehalten zwischen 5 Minuten und 24 Stunden. KPMR verlangt derzeit eine Stunde |
+| `auto`, der Standard | Wann `refresh_seconds` des Katalogs es sagt, gehalten zwischen 1 Minute und 24 Stunden. KPMR verlangt eine Minute und nimmt ein neues Modell etwa fünf Minuten nach seinem Anbieter auf, daher erreicht ein neues Modell das Gateway etwa eine Minute, nachdem KPMR es hat |
 | Eine Dauer von mindestens `5m`, etwa `6h` | In diesem Abstand, gleich was der Katalog sagt |
 
 Nach einem fehlgeschlagenen Versuch fragt das Gateway innerhalb einer Stunde erneut, auch bei einem längeren Intervall. Antwortet KPMR mit `503` oder `429` und `Retry-After` in Sekunden, etwa während es startet, fragt das Gateway stattdessen nach dieser Zeit erneut, zwischen 10 Sekunden und einer Stunde. Ein unveränderter Katalog kostet nur eine kurze Antwort `304`.
