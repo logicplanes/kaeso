@@ -43,7 +43,9 @@ pub struct LifecycleView {
     #[doc = "When the provider stops serving the model."]
     #[schema(value_type = Option<String>, format = Date, example = "2027-02-04")]
     pub shutdown_on: Option<String>,
-    #[doc = "The provider's model id it recommends instead."]
+    #[doc = "The provider's model id it recommends instead: its stated replacement, or where\n\
+        that is retired too, the first model along the provider's recommendations that isn't;\n\
+        absent when it names none or every one it leads to is retired."]
     #[schema(example = "claude-sonnet-5-5")]
     pub replacement: Option<String>,
     #[doc = "The page where the provider announced it."]

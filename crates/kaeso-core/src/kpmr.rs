@@ -659,9 +659,79 @@ pub fn embedded_provider_ids() -> &'static [String] {
     &EMBEDDED_PROVIDER_IDS
 }
 
+/// Where a retired or retiring model's replacement leads, within its provider.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Successor {
+    /// The provider names no replacement.
+    None,
+    /// The first model along the provider's recommendations that isn't retired: its own
+    /// replacement, or where that is retired too, the one that recommends in turn.
+    Served(String),
+    /// Every model the recommendations lead to is retired, or they go round in a circle.
+    Retired,
+}
+
+impl Successor {
+    pub fn served(&self) -> Option<&str> {
+        match self {
+            Successor::Served(m) => Some(m),
+            _ => None,
+        }
+    }
+}
+
+// More replacements than any provider's chain has; past them, Kaeso stops looking.
+const REPLACEMENT_HOPS: usize = 8;
+
 impl Catalogue {
     pub fn model(&self, provider: &str, model: &str) -> Option<&Model> {
         self.providers.get(provider)?.models.get(model)
+    }
+
+    /// Where `model`'s replacement `named`, as its lifecycle says, leads on `today`. KPMR keeps
+    /// each provider's own recommendation, so a replacement can be retired itself and name
+    /// another; a model KPMR doesn't list counts as served, as nothing says it is retired.
+    pub fn successor(
+        &self,
+        provider: &str,
+        model: &str,
+        named: Option<&str>,
+        today: Date,
+    ) -> Successor {
+        let Some(named) = named else {
+            return Successor::None;
+        };
+        let mut passed = vec![model.to_owned()];
+        let mut next = named.to_owned();
+        for _ in 0..REPLACEMENT_HOPS {
+            if passed.contains(&next) {
+                return Successor::Retired;
+            }
+            let Some(m) = self.model(provider, &next).filter(|m| m.is_retired(today)) else {
+                return Successor::Served(next);
+            };
+            let Some(after) = m.lifecycle.as_ref().and_then(|l| l.replacement.clone()) else {
+                return Successor::Retired;
+            };
+            passed.push(std::mem::replace(&mut next, after));
+        }
+        Successor::Retired
+    }
+
+    /// `lifecycle` with its replacement where the provider's recommendations lead on `today`:
+    /// none when every model they name is retired.
+    pub fn followed(
+        &self,
+        provider: &str,
+        model: &str,
+        lifecycle: &Lifecycle,
+        today: Date,
+    ) -> Lifecycle {
+        let successor = self.successor(provider, model, lifecycle.replacement.as_deref(), today);
+        Lifecycle {
+            replacement: successor.served().map(str::to_owned),
+            ..lifecycle.clone()
+        }
     }
 
     pub fn model_count(&self) -> usize {
@@ -892,6 +962,152 @@ mod tests {
                 "{odd}"
             );
         }
+    }
+
+    #[test]
+    fn a_replacement_chain_is_followed_past_retired_models_to_the_first_one_served() {
+        let retired = |r: Option<&str>| {
+            serde_json::json!({ "id": "m", "status": "retired",
+                "lifecycle": { "shutdown_on": "2026-06-30", "replacement": r } })
+        };
+        let deprecated = |r: &str| {
+            serde_json::json!({ "id": "m", "status": "deprecated",
+                "lifecycle": { "shutdown_on": "2027-06-30", "replacement": r } })
+        };
+        let active = serde_json::json!({ "id": "m", "status": "active" });
+        let mut mistral = serde_json::Map::new();
+        for old in [
+            "devstral-2512",
+            "devstral-latest",
+            "devstral-medium-latest",
+            "labs-devstral-small-2512",
+            "magistral-medium-latest",
+            "mistral-medium-2505",
+            "mistral-medium-2508",
+        ] {
+            mistral.insert(old.into(), retired(Some("mistral-medium-3-5")));
+        }
+        mistral.insert("mistral-medium-3-5".into(), deprecated("mistral-large-4"));
+        mistral.insert("mistral-large-4".into(), active.clone());
+        let doc = serde_json::json!({
+            "providers": {
+                "azure": { "id": "azure", "models": {
+                    "deepseek-v3": retired(Some("deepseek-v3-0324")),
+                    "deepseek-v3-0324": retired(Some("deepseek-v4-flash")),
+                    "deepseek-v4-flash": active,
+                    "mai-image-2": retired(Some("mai-image-2.5")),
+                    "mai-image-2.5": retired(None),
+                    "mai-image-2e": retired(Some("mai-image-2.5-flash")),
+                    "mai-image-2.5-flash": retired(None),
+                    "loop-a": retired(Some("loop-b")),
+                    "loop-b": retired(Some("loop-a")),
+                } },
+                "google": { "id": "google", "models": {
+                    "gemini-3.1-flash-lite-preview": retired(Some("gemini-3.1-flash-lite")),
+                    "gemini-3.1-flash-lite": deprecated("gemini-3.5-flash-lite"),
+                    "gemini-3.5-flash-lite": { "id": "m", "status": "active" },
+                } },
+                "mistral": { "id": "mistral", "models": mistral },
+            }
+        });
+        let c: Catalogue = serde_json::from_value(doc).unwrap();
+        let today = day::parse("2026-12-11").unwrap();
+        let after_middle_retires = day::parse("2027-07-01").unwrap();
+        let next = |p: &str, m: &str, at: Date| {
+            let named = c
+                .model(p, m)
+                .unwrap()
+                .lifecycle
+                .as_ref()
+                .unwrap()
+                .replacement
+                .clone();
+            c.successor(p, m, named.as_deref(), at)
+        };
+        let served = |s: &str| Successor::Served(s.to_owned());
+        assert_eq!(
+            next("azure", "deepseek-v3", today),
+            served("deepseek-v4-flash")
+        );
+        assert_eq!(
+            next("google", "gemini-3.1-flash-lite-preview", today),
+            served("gemini-3.1-flash-lite"),
+            "a deprecated replacement still serves"
+        );
+        assert_eq!(
+            next(
+                "google",
+                "gemini-3.1-flash-lite-preview",
+                after_middle_retires
+            ),
+            served("gemini-3.5-flash-lite"),
+            "once the middle model retires, its own replacement"
+        );
+        for old in [
+            "devstral-2512",
+            "devstral-latest",
+            "devstral-medium-latest",
+            "labs-devstral-small-2512",
+            "magistral-medium-latest",
+            "mistral-medium-2505",
+            "mistral-medium-2508",
+        ] {
+            assert_eq!(
+                next("mistral", old, today),
+                served("mistral-medium-3-5"),
+                "{old}"
+            );
+            assert_eq!(
+                next("mistral", old, after_middle_retires),
+                served("mistral-large-4"),
+                "{old}"
+            );
+        }
+        assert_eq!(next("azure", "mai-image-2", today), Successor::Retired);
+        assert_eq!(next("azure", "mai-image-2e", today), Successor::Retired);
+        assert_eq!(
+            next("azure", "loop-a", today),
+            Successor::Retired,
+            "a circle ends"
+        );
+        assert_eq!(c.successor("azure", "x", None, today), Successor::None);
+        assert_eq!(
+            c.successor("azure", "x", Some("not-listed"), today),
+            served("not-listed"),
+            "nothing says a model KPMR doesn't list is retired"
+        );
+        let long: Catalogue =
+            serde_json::from_value(serde_json::json!({ "providers": { "p": { "id": "p",
+            "models": (0..20).map(|i| (format!("m{i}"), retired(Some(&format!("m{}", i + 1)))))
+                .collect::<serde_json::Map<_, _>>() } } }))
+            .unwrap();
+        assert_eq!(
+            long.successor("p", "m0", Some("m1"), today),
+            Successor::Retired,
+            "a chain longer than any provider's stops"
+        );
+        let followed = c.followed(
+            "azure",
+            "deepseek-v3",
+            c.model("azure", "deepseek-v3")
+                .unwrap()
+                .lifecycle
+                .as_ref()
+                .unwrap(),
+            today,
+        );
+        assert_eq!(followed.replacement.as_deref(), Some("deepseek-v4-flash"));
+        let none = c.followed(
+            "azure",
+            "mai-image-2",
+            c.model("azure", "mai-image-2")
+                .unwrap()
+                .lifecycle
+                .as_ref()
+                .unwrap(),
+            today,
+        );
+        assert_eq!(none.replacement, None);
     }
 
     #[test]

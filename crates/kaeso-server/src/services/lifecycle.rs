@@ -132,7 +132,14 @@ pub async fn affected(state: &AppState, project: Uuid) -> Result<Vec<Affected>, 
         if !is_affected(model) {
             continue;
         }
-        let lifecycle = model.lifecycle.clone().unwrap_or_default();
+        // The replacement a project sees, moves to and is answered with is where the provider's
+        // recommendations lead, past those retired too.
+        let lifecycle = snapshot.followed(
+            &entry.provider,
+            &entry.model_id,
+            &model.lifecycle.clone().unwrap_or_default(),
+            day,
+        );
         out.push(Affected {
             row: row.clone(),
             deprecated: model.is_deprecated(),
@@ -164,7 +171,7 @@ pub struct MovePlan {
 pub fn plan(found: Affected) -> ApiResult<MovePlan> {
     let Some(to) = found.replacement.clone() else {
         return Err(ApiError::Conflict(format!(
-            "KPMR names no replacement for `{}/{}`, so it can't be moved.",
+            "KPMR names no served replacement for `{}/{}`, so it can't be moved.",
             found.row.provider, found.row.model_id
         )));
     };
@@ -411,12 +418,13 @@ pub async fn run(state: &AppState) -> ApiResult<Run> {
             let Some(lifecycle) = model.lifecycle.as_ref() else {
                 continue;
             };
+            let lifecycle = snapshot.followed(provider_id, model_id, lifecycle, day);
             let rows = catalogue::of_model(&state.pg, provider_id, model_id).await?;
             for row in &rows {
                 Box::pin(one(
                     state,
                     row,
-                    lifecycle,
+                    &lifecycle,
                     day,
                     now,
                     &mut settings,

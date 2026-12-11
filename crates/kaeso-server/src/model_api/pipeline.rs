@@ -2409,7 +2409,8 @@ enum Retirement<'a> {
 
 // A step whose model is past its shutdown day fails with a clear error, so a route falls back,
 // unless the project answers with the replacement and the caller may use it: the step then
-// calls the replacement, and the request log keeps the retired model as a skipped try.
+// calls the replacement, and the request log keeps the retired model as a skipped try. The
+// replacement is where the provider's recommendations lead, past those that are retired too.
 fn instead_of_retired<'a>(state: &AppState, sh: &Shared<'a>, entry: &Entry) -> Retirement<'a> {
     let loaded = state.kpmr.current();
     let today = state.clock.now().date();
@@ -2420,12 +2421,13 @@ fn instead_of_retired<'a>(state: &AppState, sh: &Shared<'a>, entry: &Entry) -> R
         .lifecycle(&loaded.snapshot)
         .cloned()
         .unwrap_or_default();
-    let err = retired_model(entry, &lifecycle);
+    let successor = successor_of(&loaded.snapshot, entry, &lifecycle, today);
+    let err = retired_model(entry, &lifecycle, &successor);
     if !sh.models.serve_replacement {
         return Retirement::Refused(err);
     }
     let caller = sh.caller;
-    let replacement = lifecycle.replacement.as_deref().and_then(|to| {
+    let replacement = successor.served().and_then(|to| {
         sh.models.catalogue.entries().iter().find(|e| {
             e.provider == entry.provider
                 && e.model_id == to
@@ -2442,16 +2444,43 @@ fn instead_of_retired<'a>(state: &AppState, sh: &Shared<'a>, entry: &Entry) -> R
     }
 }
 
-pub(super) fn retired_model(entry: &Entry, lifecycle: &kaeso_core::kpmr::Lifecycle) -> KppError {
+pub(super) fn successor_of(
+    snapshot: &kaeso_core::kpmr::Catalogue,
+    entry: &Entry,
+    lifecycle: &kaeso_core::kpmr::Lifecycle,
+    today: time::Date,
+) -> kaeso_core::kpmr::Successor {
+    snapshot.successor(
+        &entry.provider,
+        &entry.model_id,
+        lifecycle.replacement.as_deref(),
+        today,
+    )
+}
+
+pub(super) fn retired_model(
+    entry: &Entry,
+    lifecycle: &kaeso_core::kpmr::Lifecycle,
+    successor: &kaeso_core::kpmr::Successor,
+) -> KppError {
+    use kaeso_core::kpmr::Successor;
     let name = format!("{}/{}", entry.provider, entry.model_id);
     let day = lifecycle.shutdown_on.map(kaeso_core::kpmr::day::format);
-    let message = match (day, lifecycle.replacement.as_deref()) {
-        (Some(d), Some(r)) => {
+    let message = match (day, successor) {
+        (Some(d), Successor::Served(r)) => {
             format!("The model `{name}` was retired on {d}; its provider recommends `{r}`.")
         }
-        (Some(d), None) => format!("The model `{name}` was retired on {d}."),
-        (None, Some(r)) => format!("The model `{name}` is retired; its provider recommends `{r}`."),
-        (None, None) => format!("The model `{name}` is retired."),
+        (Some(d), Successor::Retired) => format!(
+            "The model `{name}` was retired on {d}; its provider names no replacement still served."
+        ),
+        (Some(d), Successor::None) => format!("The model `{name}` was retired on {d}."),
+        (None, Successor::Served(r)) => {
+            format!("The model `{name}` is retired; its provider recommends `{r}`.")
+        }
+        (None, Successor::Retired) => format!(
+            "The model `{name}` is retired; its provider names no replacement still served."
+        ),
+        (None, Successor::None) => format!("The model `{name}` is retired."),
     };
     error(ErrorKind::NotFound, 410, message).with_param("model")
 }
@@ -2462,6 +2491,10 @@ fn lifecycle_headers(state: &AppState, entry: &Entry) -> Option<super::errors::L
     let loaded = state.kpmr.current();
     let model = entry.kpmr_model(&loaded.snapshot)?;
     let lifecycle = model.lifecycle.clone().unwrap_or_default();
+    let today = state.clock.now().date();
+    let lifecycle = loaded
+        .snapshot
+        .followed(&entry.provider, &entry.model_id, &lifecycle, today);
     let headers = super::errors::LifecycleHeaders {
         deprecated_on: lifecycle.deprecated_on.or(lifecycle.announced_on),
         shutdown_on: lifecycle.shutdown_on,

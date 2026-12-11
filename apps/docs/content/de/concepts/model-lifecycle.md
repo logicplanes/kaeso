@@ -40,6 +40,12 @@ The model `anthropic/claude-sonnet-4-5-20250929` was retired on 2026-11-30; its 
 
 In einem Alias scheitert der Schritt als nicht verfügbar, sodass die Route auf ihren nächsten Schritt [zurückfällt](alias-routes.md#fallbacks).
 
+KPMR übernimmt die Empfehlung jedes Anbieters, daher kann ein Nachfolger selbst abgeschaltet sein und einen weiteren empfehlen. Überall, wo Kaeso den Nachfolger nennt, dorthin umstellt oder mit ihm antwortet (dieser Fehler, der Header `Link`, der Tab „Läuft aus“, **Auf Nachfolger umstellen**, die Einstellungen für den Abschalttag und die Hinweise), folgt es den Empfehlungen beim selben Anbieter bis zum ersten Modell, das nicht abgeschaltet ist. Ist jedes Modell, zu dem sie führen, abgeschaltet, gibt es keinen Nachfolger: Nichts wird umgestellt oder beantwortet, und der Fehler sagt das:
+
+```text
+The model `azure/mai-image-2` was retired on 2026-10-01; its provider names no replacement still served.
+```
+
 ## Auf den Nachfolger umstellen
 
 **Auf Nachfolger umstellen** im Panel eines auslaufenden Modells zeigt jeden Routenschritt, der sich ändern würde, und den Preisunterschied, und ändert sie dann in einem Schritt: Es fügt den Nachfolger mit den Preisen von KPMR zum Katalog hinzu, wenn das Projekt ihn nicht hat, und richtet jeden Aliasschritt, der das Modell aufrief, auf ihn aus. Das Modell selbst bleibt im Katalog, sodass Apps, die es direkt nennen, bis zur Abschaltung weiter funktionieren. Die Umstellung braucht `models.manage` und wird im Audit-Log als `catalogue_model.move` festgehalten.
