@@ -61,7 +61,7 @@ When KPMR has nothing new, it prints `The model data is current: KPMR has nothin
 
 ## What the gateway applies
 
-The request names the providers this version of Kaeso calls, asks for `application/vnd.kaeso.kpmr+json; version=1` and sends `User-Agent: kaeso-gateway`, without the version; no data from the install goes with it. Redirects must stay on the same host and may not leave `https`, at most three. A fetch that takes longer than 60 seconds, or a document over 64 MiB, fails. When KPMR refuses the list of providers with `400`, the gateway asks once more without it and keeps the providers it calls.
+The request names the providers this version of Kaeso calls, asks for `application/vnd.kaeso.kpmr+json; version=1` and sends `User-Agent: kaeso-gateway`, without the version; no data from the install goes with it. It takes the catalogue compressed with Brotli or gzip (`Accept-Encoding: br, gzip`), with Brotli about a thirtieth of its size, and checks the signature over the unpacked body. Redirects must stay on the same host and may not leave `https`, at most three. A fetch that takes longer than 60 seconds, or a document over 64 MiB once unpacked, fails. When KPMR refuses the list of providers with `400`, the gateway asks once more without it and keeps the providers it calls.
 
 When the gateway applies a new catalogue:
 

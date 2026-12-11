@@ -61,7 +61,7 @@ Hat KPMR nichts Neues, gibt er `The model data is current: KPMR has nothing new.
 
 ## Was das Gateway übernimmt
 
-Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `application/vnd.kaeso.kpmr+json; version=1` und sendet `User-Agent: kaeso-gateway` ohne Version; Daten der Installation gehen nicht mit. Weiterleitungen müssen auf demselben Host bleiben und dürfen `https` nicht verlassen, höchstens drei. Ein Abruf, der länger als 60 Sekunden dauert, oder ein Dokument über 64 MiB scheitert. Lehnt KPMR die Liste der Anbieter mit `400` ab, fragt das Gateway einmal ohne sie und behält die Anbieter, die es aufruft.
+Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `application/vnd.kaeso.kpmr+json; version=1` und sendet `User-Agent: kaeso-gateway` ohne Version; Daten der Installation gehen nicht mit. Es nimmt den Katalog mit Brotli oder gzip komprimiert (`Accept-Encoding: br, gzip`), mit Brotli etwa ein Dreißigstel seiner Größe, und prüft die Signatur über den entpackten Inhalt. Weiterleitungen müssen auf demselben Host bleiben und dürfen `https` nicht verlassen, höchstens drei. Ein Abruf, der länger als 60 Sekunden dauert, oder ein Dokument, das entpackt über 64 MiB groß ist, scheitert. Lehnt KPMR die Liste der Anbieter mit `400` ab, fragt das Gateway einmal ohne sie und behält die Anbieter, die es aufruft.
 
 Übernimmt das Gateway einen neuen Katalog:
 
