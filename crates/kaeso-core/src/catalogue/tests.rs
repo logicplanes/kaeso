@@ -51,7 +51,7 @@ fn feed(pricing: &str) -> Vec<u8> {
 }
 
 #[test]
-fn a_price_a_feed_zeroes_leaves_the_model_unpriced_for_a_spend_budget() {
+fn a_price_of_zero_from_kpmr_is_free_and_a_spend_budget_admits_it() {
     let ids = crate::provider::known_ids();
     let parsed = kpmr::parse(
         &feed(r#"{"unit":"usd_per_million_tokens","input":"0","output":"0"}"#),
@@ -61,8 +61,21 @@ fn a_price_a_feed_zeroes_leaves_the_model_unpriced_for_a_spend_budget() {
     let e = entry("openai", "gpt-4o");
     let zeroed = effective(&e, &parsed.catalogue, &OrgProviders::default()).unwrap();
     assert_eq!(zeroed.fields.input_price, Some(dec!(0)));
-    let refused = crate::cost::unpriced_model(
+    let admitted = crate::cost::unpriced_model(
         &zeroed.fields,
+        &e.overrides,
+        kaeso_kpp::RequestKind::Generate,
+        "gpt-4o",
+    );
+    assert_eq!(admitted, None);
+    let unknown = kpmr::parse(
+        &feed(r#"{"unit":"usd_per_million_tokens","input":null,"output":"0"}"#),
+        &ids,
+    )
+    .unwrap();
+    let unknown = effective(&e, &unknown.catalogue, &OrgProviders::default()).unwrap();
+    let refused = crate::cost::unpriced_model(
+        &unknown.fields,
         &e.overrides,
         kaeso_kpp::RequestKind::Generate,
         "gpt-4o",

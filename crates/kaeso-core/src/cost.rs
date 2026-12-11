@@ -155,9 +155,8 @@ pub fn unpriced_model(
     kind: RequestKind,
     model: &str,
 ) -> Option<Unpriced> {
-    let priced = |price: Option<Decimal>, by_hand: Option<Decimal>| {
-        by_hand.is_some() || price.is_some_and(|p| p > Decimal::ZERO)
-    };
+    let priced =
+        |price: Option<Decimal>, by_hand: Option<Decimal>| by_hand.is_some() || price.is_some();
     let input = priced(prices.input_price, set_by_hand.input_price);
     let output = priced(prices.output_price, set_by_hand.output_price);
     let by_unit = set_by_hand.unit_prices.is_some()
@@ -165,15 +164,9 @@ pub fn unpriced_model(
     let known = match kind {
         RequestKind::Generate => input && output,
         RequestKind::Embed => input,
-        RequestKind::Image => {
-            by_unit || output || prices.output_image_price.is_some_and(|p| p > Decimal::ZERO)
-        }
-        RequestKind::Speech => {
-            by_unit || output || prices.output_audio_price.is_some_and(|p| p > Decimal::ZERO)
-        }
-        RequestKind::Transcription => {
-            by_unit || input || prices.input_audio_price.is_some_and(|p| p > Decimal::ZERO)
-        }
+        RequestKind::Image => by_unit || output || prices.output_image_price.is_some(),
+        RequestKind::Speech => by_unit || output || prices.output_audio_price.is_some(),
+        RequestKind::Transcription => by_unit || input || prices.input_audio_price.is_some(),
         RequestKind::Decide | RequestKind::Rerank => input,
         _ => true,
     };
@@ -1031,7 +1024,7 @@ mod tests {
     use rust_decimal_macros::dec;
 
     #[test]
-    fn a_model_is_unpriced_without_a_positive_price_unless_one_was_set_by_hand() {
+    fn a_model_is_unpriced_without_a_price_and_a_price_of_zero_is_free() {
         let prices = |input_price: Option<Decimal>, output_price: Option<Decimal>| Fields {
             input_price,
             output_price,
@@ -1041,21 +1034,51 @@ mod tests {
         let generate = RequestKind::Generate;
         let priced = prices(Some(dec!(1)), Some(dec!(2)));
         assert_eq!(unpriced_model(&priced, &none, generate, "m"), None);
-        for unpriced in [
-            prices(None, Some(dec!(2))),
-            prices(Some(dec!(1)), None),
-            prices(Some(dec!(0)), Some(dec!(2))),
-            prices(Some(dec!(1)), Some(dec!(0))),
-        ] {
+        for unpriced in [prices(None, Some(dec!(2))), prices(Some(dec!(1)), None)] {
             let u = unpriced_model(&unpriced, &none, generate, "gpt-x").unwrap();
             assert_eq!((u.param, u.feature.as_str()), ("model", "gpt-x"));
         }
         let free = prices(Some(dec!(0)), Some(dec!(0)));
+        for free in [
+            free.clone(),
+            prices(Some(dec!(0)), Some(dec!(2))),
+            prices(Some(dec!(1)), Some(dec!(0))),
+        ] {
+            assert_eq!(unpriced_model(&free, &none, generate, "m"), None);
+        }
         assert_eq!(
-            unpriced_model(&free, &free, generate, "m"),
+            unpriced_model(&none, &free, generate, "m"),
             None,
             "an admin made it free"
         );
+        let media = |f: Fields, kind: RequestKind| unpriced_model(&f, &none, kind, "m");
+        let zero = Some(dec!(0));
+        for (f, kind) in [
+            (
+                Fields {
+                    output_image_price: zero,
+                    ..Fields::default()
+                },
+                RequestKind::Image,
+            ),
+            (
+                Fields {
+                    output_audio_price: zero,
+                    ..Fields::default()
+                },
+                RequestKind::Speech,
+            ),
+            (
+                Fields {
+                    input_audio_price: zero,
+                    ..Fields::default()
+                },
+                RequestKind::Transcription,
+            ),
+        ] {
+            assert_eq!(media(f, kind), None, "{kind:?}");
+            assert!(media(Fields::default(), kind).is_some(), "{kind:?}");
+        }
         let embed = prices(Some(dec!(1)), None);
         assert_eq!(unpriced_model(&embed, &none, RequestKind::Embed, "m"), None);
         assert!(unpriced_model(&none, &none, RequestKind::Embed, "m").is_some());
