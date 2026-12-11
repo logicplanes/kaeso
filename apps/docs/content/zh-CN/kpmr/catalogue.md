@@ -119,7 +119,7 @@ order: 2
 | `last_updated` | 模型的最后更新日期，格式相同 |
 | `knowledge` | 训练数据截止时间，`YYYY-MM` 或 `YYYY-MM-DD` |
 | `open_weights` | 是否公开权重 |
-| `modalities` | `input` 和 `output`，各为由 `text`、`image`、`audio`、`video` 和 `pdf` 组成的列表。只做决策的模型 `output` 为空 |
+| `modalities` | `input` 和 `output`，各为由 `text`、`image`、`audio`、`video` 和 `pdf` 组成的列表。只做决策的模型 `output` 为空；其他模型的空列表表示 KPMR 不知道，Kaeso 将其视为未知 |
 | `limits` | `context`、`input` 和 `output`，单位为 Token |
 | `pricing` | 模型的价格（[价格](#价格)） |
 | `capabilities` | 模型接受什么（[能力](#能力)） |
@@ -144,7 +144,7 @@ order: 2
 
 | 字段 | 含义 |
 | --- | --- |
-| `efforts` | 模型接受的推理强度级别，例如 `low` 和 `high`；没有时为 `[]`，未知时为 `null` |
+| `efforts` | 模型接受的推理强度级别，例如 `low` 和 `high`，服务商把自己的默认值作为一个级别时还有 `default`；没有时为 `[]`，未知时为 `null` |
 | `adaptive_thinking` | 模型接受自适应思考，由它自己决定思考多久 |
 | `thinking_binding` | 思考块必须与其所属的轮次放在一起 |
 
@@ -240,7 +240,7 @@ order: 2
 
 | 字段 | 含义 |
 | --- | --- |
-| `per` | 还可以是 `million_video_tokens`：服务商报告的视频 Token，Seedance 的计数也包含输入视频 |
+| `per` | 还可以是 `million_video_tokens`：服务商报告的视频 Token，Seedance 的计数也包含输入视频；以及 `query`：服务商计费的一次重排序查询，例如 Cohere 最多含 100 个文档的搜索单位，只能用于 `input` |
 | `of` | 还可以是 `session`：实时会话的时长，`per` 为 `second`、`minute` 或 `hour` |
 | `mode` | 适用的生成模式，按服务商的写法，例如 Kling 的 `pro` 或 HeyGen 的 `reference_to_video` |
 | `style` | 适用的图片风格，例如 Recraft 的 `vector_illustration` |

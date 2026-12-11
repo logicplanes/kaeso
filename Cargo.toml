@@ -43,6 +43,7 @@ mimalloc = { version = "0.1.52", default-features = false, features = ["no_thp"]
 bytes = "1.12"
 memchr = "2.8"
 flate2 = "1.1.10"
+brotli-decompressor = "6.4.2"
 ruzstd = "0.9.1"
 
 sqlx = { version = "0.9", default-features = false, features = ["postgres", "runtime-tokio", "tls-rustls-aws-lc-rs", "uuid", "time", "rust_decimal", "json", "migrate", "macros", "ipnet"] }

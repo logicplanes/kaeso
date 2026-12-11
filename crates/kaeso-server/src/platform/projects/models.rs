@@ -366,9 +366,10 @@ fn is_current(m: &kaeso_core::kpmr::Model) -> bool {
         return false;
     }
     m.egress_dialect() == Some(kaeso_kpp::DialectId::OpenAiEmbeddings)
-        || m.modalities
-            .as_ref()
-            .is_some_and(|x| x.output.iter().any(|o| o == "text"))
+        || m.outputs()
+            .map_or(m.kind.as_deref() == Some("generation"), |o| {
+                o.iter().any(|x| x == "text")
+            })
 }
 
 #[utoipa::path(
@@ -1187,5 +1188,15 @@ mod tests {
             !is_current(&decision),
             "output text or not, kind decision is not current"
         );
+    }
+
+    #[test]
+    fn a_generation_model_of_unknown_modalities_is_current_and_a_media_model_is_not() {
+        let snapshot = kaeso_core::kpmr::embedded().unwrap();
+        let mut unknown = snapshot.model("openai", "gpt-5.5").unwrap().clone();
+        unknown.modalities = Some(kaeso_core::kpmr::Modalities::default());
+        assert!(is_current(&unknown));
+        unknown.kind = Some("image".into());
+        assert!(!is_current(&unknown));
     }
 }

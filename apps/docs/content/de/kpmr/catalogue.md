@@ -119,7 +119,7 @@ Jeder Eintrag in `lines` lässt einen Namen auf ein Modell des Anbieters zeigen 
 | `last_updated` | Wann das Modell zuletzt aktualisiert wurde, in derselben Form |
 | `knowledge` | Der Stichtag der Trainingsdaten, `YYYY-MM` oder `YYYY-MM-DD` |
 | `open_weights` | Ob die Gewichte veröffentlicht sind |
-| `modalities` | `input` und `output`, jeweils eine Liste aus `text`, `image`, `audio`, `video` und `pdf`. `output` ist leer bei einem Modell, das nur entscheidet |
+| `modalities` | `input` und `output`, jeweils eine Liste aus `text`, `image`, `audio`, `video` und `pdf`. `output` ist leer bei einem Modell, das nur entscheidet; bei jedem anderen Modell heißt eine leere Liste, dass KPMR sie nicht kennt, und Kaeso liest sie als unbekannt |
 | `limits` | `context`, `input` und `output`, in Token |
 | `pricing` | Die Preise des Modells ([Preise](#preise)) |
 | `capabilities` | Was das Modell annimmt ([Fähigkeiten](#fähigkeiten)) |
@@ -144,7 +144,7 @@ Jeder Eintrag in `lines` lässt einen Namen auf ein Modell des Anbieters zeigen 
 
 | Feld | Bedeutung |
 | --- | --- |
-| `efforts` | Die Aufwandsstufen, die das Modell annimmt, etwa `low` und `high`; `[]` für keine, `null`, wenn unbekannt |
+| `efforts` | Die Aufwandsstufen, die das Modell annimmt, etwa `low` und `high`, und `default`, wo der Anbieter seine eigene Voreinstellung als Stufe annimmt; `[]` für keine, `null`, wenn unbekannt |
 | `adaptive_thinking` | Das Modell nimmt adaptives Denken an, bei dem es selbst entscheidet, wie lange es nachdenkt |
 | `thinking_binding` | Thinking-Blöcke müssen bei dem Zug bleiben, zu dem sie gehören |
 
@@ -240,7 +240,7 @@ Ein Eintrag hat jedes Feld von `per_unit` und diese:
 
 | Feld | Bedeutung |
 | --- | --- |
-| `per` | Auch `million_video_tokens`: die Video-Token, die der Anbieter meldet und die bei Seedance auch das Eingabevideo zählen |
+| `per` | Auch `million_video_tokens`: die Video-Token, die der Anbieter meldet und die bei Seedance auch das Eingabevideo zählen; und `query`: eine Rerank-Abfrage, wie der Anbieter sie abrechnet, etwa die Sucheinheit von Cohere mit bis zu 100 Dokumenten, nur der `input` |
 | `of` | Auch `session`: die Länge einer Echtzeitsitzung, mit `per` als `second`, `minute` oder `hour` |
 | `mode` | Der Generierungsmodus, für den er gilt, so geschrieben wie beim Anbieter, etwa `pro` bei Kling oder `reference_to_video` bei HeyGen |
 | `style` | Der Bildstil, für den er gilt, etwa `vector_illustration` bei Recraft |

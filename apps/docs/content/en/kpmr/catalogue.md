@@ -119,7 +119,7 @@ Each entry of `lines` points a name at one model of the provider ([retirements a
 | `last_updated` | When the model was last updated, in the same form |
 | `knowledge` | The training data cutoff, `YYYY-MM` or `YYYY-MM-DD` |
 | `open_weights` | Whether the weights are published |
-| `modalities` | `input` and `output`, each a list of `text`, `image`, `audio`, `video` and `pdf`. `output` is empty for a model that only decides |
+| `modalities` | `input` and `output`, each a list of `text`, `image`, `audio`, `video` and `pdf`. `output` is empty for a model that only decides; on any other model an empty list means KPMR doesn't know it, and Kaeso reads it as unknown |
 | `limits` | `context`, `input` and `output`, in tokens |
 | `pricing` | The model's prices ([prices](#prices)) |
 | `capabilities` | What the model accepts ([capabilities](#capabilities)) |
@@ -144,7 +144,7 @@ Each entry of `lines` points a name at one model of the provider ([retirements a
 
 | Field | Meaning |
 | --- | --- |
-| `efforts` | The effort levels the model accepts, such as `low` and `high`; `[]` for none, `null` when unknown |
+| `efforts` | The effort levels the model accepts, such as `low` and `high`, and `default` where the provider takes its own default as a level; `[]` for none, `null` when unknown |
 | `adaptive_thinking` | The model accepts adaptive thinking, where it decides how long to think |
 | `thinking_binding` | Thinking blocks must stay with the turn they belong to |
 
@@ -240,7 +240,7 @@ An entry has every field of `per_unit` and these:
 
 | Field | Meaning |
 | --- | --- |
-| `per` | Also `million_video_tokens`: the video tokens the provider reports, which for Seedance count the input video too |
+| `per` | Also `million_video_tokens`: the video tokens the provider reports, which for Seedance count the input video too; and `query`: a rerank query as the provider bills it, such as Cohere's search unit of up to 100 documents, of the `input` only |
 | `of` | Also `session`: the length of a realtime session, with `per` a `second`, `minute` or `hour` |
 | `mode` | The generation mode it applies to, as the provider spells it, such as Kling's `pro` or HeyGen's `reference_to_video` |
 | `style` | The image style it applies to, such as Recraft's `vector_illustration` |

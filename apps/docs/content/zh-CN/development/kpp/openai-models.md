@@ -29,7 +29,7 @@ OpenAI 不分页，因此网关调用 `ModelList::page` 时不设默认上限，
 | `supported_parameters`（仅写出） | `features`：`Tools` 对应 `tools` 和 `tool_choice`，`Reasoning` 对应 `reasoning`，`ReasoningEffort` 对应 `reasoning_effort`，`StructuredOutput` 对应 `response_format` 和 `structured_outputs`，`Temperature` 对应 `temperature` | 省略；`features` 为空时为 `[]` |
 | 未知键 | extras 字段 | |
 
-网关从自己的目录列出模型：把 `owned_by` 设为服务商 ID，并在目录中有发布日期时把 `created_at` 设为该日期。仅写出的字段也由目录填写（[列出模型](../../api/model-api.md#列出模型)）。它们是 OpenRouter 列表的字段（fixture `providers/openrouter/models/list-recorded.json`），读取 OpenAI 格式列表的应用从中获取模型的名称、限制、模态和价格。编解码器不读取它们：发送这些字段的列表（例如 OpenRouter 的）将其保留为 extras，并按原样写回；网关的服务商检测从那里读取 `context_length`。
+网关从自己的目录列出模型：把 `owned_by` 设为服务商 ID，并在目录中有发布日期时把 `created_at` 设为该日期；只写到月份的日期（`YYYY-MM`）取该月第一天。仅写出的字段也由目录填写（[列出模型](../../api/model-api.md#列出模型)）。它们是 OpenRouter 列表的字段（fixture `providers/openrouter/models/list-recorded.json`），读取 OpenAI 格式列表的应用从中获取模型的名称、限制、模态和价格。编解码器不读取它们：发送这些字段的列表（例如 OpenRouter 的）将其保留为 extras，并按原样写回；网关的服务商检测从那里读取 `context_length`。
 
 收到时缺失的字段，或在默认值为具体值的地方收到 `null` 的字段，会记录在形式标记 `none` 中并按同样方式写出；`shutdown_date` 在规范中是可选的。`object` 在规范中是必填的，但 OpenRouter 的模型列表（[`GET /api/v1/models`](https://openrouter.ai/docs/guides/overview/models)）在列表和每个模型中都省略了它，因此按同样方式读取（fixture `providers/openrouter/models/list-recorded.json`）。不是 `full-date` 的 `shutdown_date` 为 `ProviderError`。三个 OpenAI 方言中任一方言的 extras 都会被三个编码器采用。
 

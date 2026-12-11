@@ -68,6 +68,9 @@ pub struct Served {
     pub signed: bool,
     pub ml_dsa: bool,
     pub not_modified: usize,
+    pub retry_after: Option<&'static str>,
+    pub gzip: bool,
+    pub encodings_asked: Vec<String>,
 }
 
 impl Served {
@@ -78,6 +81,9 @@ impl Served {
             signed: true,
             ml_dsa: false,
             not_modified: 0,
+            retry_after: None,
+            gzip: false,
+            encodings_asked: Vec::new(),
         }))
     }
 }
@@ -99,12 +105,36 @@ pub async fn serve(served: Arc<Mutex<Served>>) -> String {
                     s.not_modified += 1;
                     return (StatusCode::NOT_MODIFIED, [(header::ETAG, etag)]).into_response();
                 }
+                if let Some(asked) = headers
+                    .get(header::ACCEPT_ENCODING)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    s.encodings_asked.push(asked.to_owned());
+                }
+                let body = if s.gzip {
+                    let mut gz =
+                        flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
+                    std::io::Write::write_all(&mut gz, s.body.as_bytes()).unwrap();
+                    gz.finish().unwrap()
+                } else {
+                    s.body.clone().into_bytes()
+                };
                 let mut reply = (
                     StatusCode::from_u16(s.status).unwrap(),
                     [(header::ETAG, etag)],
-                    s.body.clone(),
+                    body,
                 )
                     .into_response();
+                if s.gzip {
+                    reply
+                        .headers_mut()
+                        .insert(header::CONTENT_ENCODING, "gzip".parse().unwrap());
+                }
+                if let Some(after) = s.retry_after {
+                    reply
+                        .headers_mut()
+                        .insert(header::RETRY_AFTER, after.parse().unwrap());
+                }
                 if s.signed {
                     reply
                         .headers_mut()

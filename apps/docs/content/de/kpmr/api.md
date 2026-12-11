@@ -89,7 +89,7 @@ Nur der Katalog ist signiert. Die JSON-Dokumente erlauben jeden Origin, sodass e
 | --- | --- |
 | `ETag` | Senden Sie es beim nächsten Mal in `If-None-Match` zurück |
 | `KPMR-Revision` | Die `revision` des Katalogs |
-| `KPMR-Signature` | `keyid=<key id>, ed25519=<signature>`, die Ed25519-Signatur des Bodys ([Signatur prüfen](#signatur-prüfen)) |
+| `KPMR-Signature` | `keyid=<key id>, ed25519=<signature>`, die Ed25519-Signatur des Bodys; während KPMR seinen Schlüssel wechselt, ein solches Paar je Schlüssel ([Signatur prüfen](#signatur-prüfen)) |
 | `Cache-Control` | `public, max-age=60`; ein Cache darf eine veraltete Kopie ausliefern, während er neu fragt |
 
 ### Statuscodes
@@ -114,7 +114,7 @@ Behalten Sie das `ETag` des Katalogs und sein `refresh_seconds`. Fragen Sie erne
 
 ## Signatur prüfen
 
-KPMR signiert die genauen Bytes des Bodys vor der Kompression, also das, was Sie haben, wenn `gzip` oder Brotli aufgehoben ist. Prüfen Sie die Signatur, bevor Sie einer Kopie aus einem Spiegel oder Cache vertrauen, und hinterlegen Sie den öffentlichen Schlüssel fest in Ihrem Code, statt ihn neben dem Katalog abzurufen. `/v1/keys.json` listet die Schlüssel mit ihren IDs.
+KPMR signiert die genauen Bytes des Bodys vor der Kompression, also das, was Sie haben, wenn `gzip` oder Brotli aufgehoben ist. Prüfen Sie die Signatur, bevor Sie einer Kopie aus einem Spiegel oder Cache vertrauen, und hinterlegen Sie den öffentlichen Schlüssel fest in Ihrem Code, statt ihn neben dem Katalog abzurufen. `/v1/keys.json` listet die Schlüssel mit ihren IDs. Während KPMR seinen Schlüssel wechselt, enthält `KPMR-Signature` ein Paar `keyid=…, ed25519=…` je Schlüssel; die Beispiele nehmen deshalb die Signatur, die auf die ID ihres fest hinterlegten Schlüssels folgt.
 
 ```python tab="Python"
 import base64
@@ -122,6 +122,7 @@ import urllib.request
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+KEY_ID = "kpmr-2026-10"
 PUBLIC_KEY = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8="
 
 request = urllib.request.Request(
@@ -132,15 +133,26 @@ with urllib.request.urlopen(request) as response:
     body = response.read()
     header = response.headers["KPMR-Signature"]
 
-fields = dict(part.strip().split("=", 1) for part in header.split(","))
+parts = [part.strip().split("=", 1) for part in header.split(",")]
+signature = next(
+    (
+        value
+        for (name, key_id), (algorithm, value) in zip(parts, parts[1:])
+        if name == "keyid" and key_id == KEY_ID and algorithm == "ed25519"
+    ),
+    None,
+)
+if signature is None:
+    raise ValueError(f"The catalogue isn't signed with {KEY_ID}.")
 key = Ed25519PublicKey.from_public_bytes(base64.b64decode(PUBLIC_KEY))
-key.verify(base64.b64decode(fields["ed25519"]), body)
-print("Signed with", fields["keyid"])
+key.verify(base64.b64decode(signature), body)
+print("Signed with", KEY_ID)
 ```
 
 ```ts tab="TypeScript"
 import { createPublicKey, verify } from "node:crypto";
 
+const KEY_ID = "kpmr-2026-10";
 const PUBLIC_KEY = "EQI7HVO5opUSzyPkqSLOOkOPFoYH+QywDUYDHaQUnd8=";
 
 const key = createPublicKey({
@@ -159,14 +171,17 @@ const response = await fetch(
 const body = Buffer.from(await response.arrayBuffer());
 const signature = response.headers.get("KPMR-Signature");
 if (!signature) throw new Error("The catalogue isn't signed.");
-const fields = Object.fromEntries(
-  signature.split(",").map((part) => part.trim().split(/=(.*)/s)),
-);
+const parts = signature.split(",").map((part) => part.trim().split(/=(.*)/s));
+const at = parts.findIndex(([name, value]) => name === "keyid" && value === KEY_ID);
+const [algorithm, ed25519] = parts[at + 1] ?? [];
+if (at < 0 || algorithm !== "ed25519" || !ed25519) {
+  throw new Error(`The catalogue isn't signed with ${KEY_ID}.`);
+}
 
-if (!verify(null, body, key, Buffer.from(fields.ed25519, "base64"))) {
+if (!verify(null, body, key, Buffer.from(ed25519, "base64"))) {
   throw new Error("The catalogue's signature doesn't match.");
 }
-console.log("Signed with", fields.keyid);
+console.log("Signed with", KEY_ID);
 ```
 
 Das Python-Beispiel braucht das Paket `cryptography` (`pip install cryptography`) und löst einen Fehler aus, wenn die Signatur nicht passt. Das TypeScript braucht Node.js 18 oder neuer.

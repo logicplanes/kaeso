@@ -686,6 +686,58 @@ async fn once_kpmrs_ml_dsa_key_is_trusted_a_catalogue_needs_both_signatures() {
 }
 
 #[tokio::test]
+async fn a_model_kpmr_sends_in_a_form_this_build_cannot_read_stays_listed() {
+    let s = TestServices::start().await;
+    let mut data = common::kpmr::built_in();
+    let served = common::kpmr::Served::new(data.to_string());
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(&s, &[("KAESO_KPMR_URL", url.as_str())]).await;
+    let owner = app.setup().await;
+    let p = project(&app, &owner).await;
+    let b = base(&owner, &p);
+    let gpt = add(
+        &app,
+        &owner,
+        &p,
+        json!({ "provider": "openai", "model_id": "gpt-4o" }),
+    )
+    .await;
+
+    common::kpmr::model(&mut data, "openai", "gpt-4o")["pricing"]["input"] = json!(7.5);
+    common::kpmr::model(&mut data, "openai", "gpt-4o")["limits"]["context"] = json!("128k");
+    served.lock().unwrap().body = data.to_string();
+    assert!(sync(&app).await.is_ok());
+
+    let g = app
+        .get(
+            &format!("{b}/models/{}", gpt["id"].as_str().unwrap()),
+            &owner.cookie,
+        )
+        .await;
+    assert_eq!(g.body["listed"], true, "{:?}", g.body);
+    assert_eq!(
+        g.body["effective"]["input_price"], "2.5",
+        "the values the gateway held, not the ones it can't read"
+    );
+    let delisted = app
+        .get(
+            "/instance/audit-log?action=kpmr.model_delisted",
+            &owner.cookie,
+        )
+        .await;
+    assert_eq!(delisted.body["data"], json!([]), "{:?}", delisted.body);
+    assert!(
+        app.state
+            .kpmr
+            .current()
+            .snapshot
+            .model("openai", "gpt-4o")
+            .is_some(),
+        "the model keeps the entry the gateway held"
+    );
+}
+
+#[tokio::test]
 async fn syncs_audit_price_changes_and_keep_delisted_models() {
     let s = TestServices::start().await;
     let mut data = common::kpmr::built_in();
@@ -998,6 +1050,109 @@ async fn the_sync_job_runs_once_per_interval_and_an_hour_after_a_failure() {
         run_sync_job(&app).await,
         kaeso_server::jobs::Ran::idle("unchanged")
     );
+}
+
+#[tokio::test]
+async fn a_sync_kpmr_asks_to_retry_runs_again_when_kpmr_said_and_logs_its_reason() {
+    let s = TestServices::start().await;
+    let served = common::kpmr::Served::new(kaeso_core::kpmr::EMBEDDED.to_owned());
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(
+        &s,
+        &[
+            ("KAESO_KPMR_URL", url.as_str()),
+            ("KAESO_KPMR_SYNC", "true"),
+        ],
+    )
+    .await;
+    app.clock
+        .set(after_the_built_in_snapshot(time::Duration::hours(6)));
+    let job = kaeso_server::jobs::all()
+        .into_iter()
+        .find(|j| j.name == "kpmr_sync")
+        .unwrap();
+    {
+        let mut s = served.lock().unwrap();
+        s.status = 503;
+        s.retry_after = Some("30");
+        s.body = r#"{"error":"KPMR is starting; try again after Retry-After."}"#.into();
+    }
+    let failed = kaeso_server::jobs::run_once(&app.state, job)
+        .await
+        .unwrap_err();
+    assert_eq!(failed.retry_in(), Some(Duration::from_secs(30)));
+    assert!(
+        failed.to_string().ends_with(
+            "answered 503 Service Unavailable: KPMR is starting; try again after Retry-After."
+        ),
+        "{failed}"
+    );
+    assert_eq!(
+        kaeso_server::jobs::tick(&app.state, job).await,
+        None,
+        "not due before KPMR said"
+    );
+    app.clock.advance(time::Duration::seconds(30));
+    assert_eq!(
+        kaeso_server::jobs::tick(&app.state, job).await,
+        Some(Duration::from_secs(30)),
+        "the job runs again when KPMR asked, before its own interval"
+    );
+
+    {
+        let mut s = served.lock().unwrap();
+        s.status = 200;
+        s.retry_after = None;
+        s.body = kaeso_core::kpmr::EMBEDDED.to_owned();
+    }
+    app.clock
+        .advance(time::Duration::seconds(30) - time::Duration::SECOND);
+    assert_eq!(
+        run_sync_job(&app).await,
+        kaeso_server::jobs::Ran::idle("not due")
+    );
+    app.clock.advance(time::Duration::SECOND);
+    assert_eq!(
+        run_sync_job(&app).await,
+        kaeso_server::jobs::Ran::idle("unchanged")
+    );
+
+    app.clock.advance(time::Duration::hours(2));
+    served.lock().unwrap().status = 500;
+    let failed = kaeso_server::jobs::run_once(&app.state, job)
+        .await
+        .unwrap_err();
+    assert_eq!(failed.retry_in(), None, "only a 503 or 429 says when");
+    app.clock.advance(time::Duration::minutes(5));
+    assert_eq!(
+        run_sync_job(&app).await,
+        kaeso_server::jobs::Ran::idle("not due"),
+        "without Retry-After a failure waits its backoff"
+    );
+}
+
+#[tokio::test]
+async fn a_compressed_catalogue_is_checked_and_applied_as_kpmr_signed_it() {
+    let s = TestServices::start().await;
+    let mut doc = common::kpmr::built_in();
+    common::kpmr::model(&mut doc, "openai", "gpt-zipped")["id"] = json!("gpt-zipped");
+    let served = common::kpmr::Served::new(doc.to_string());
+    served.lock().unwrap().gzip = true;
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(&s, &[("KAESO_KPMR_URL", url.as_str())]).await;
+    assert!(matches!(
+        sync(&app).await,
+        Ok(kaeso_server::services::kpmr::Synced::Applied(_))
+    ));
+    assert!(
+        app.state
+            .kpmr
+            .current()
+            .snapshot
+            .model("openai", "gpt-zipped")
+            .is_some()
+    );
+    assert_eq!(served.lock().unwrap().encodings_asked, ["br, gzip"]);
 }
 
 #[tokio::test]

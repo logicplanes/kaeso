@@ -2714,14 +2714,18 @@ async fn attempt(
     let mut plan = capability::prepare(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
     rec.outcome().egress = Some(plan.dialect);
-    // A transcription model at chat completions bills the length of the audio it hears; each
-    // step of a route sets this for its own model.
+    // A transcription model at chat completions bills the length of the audio it hears, and a
+    // reranker the queries its provider counts; each step of a route sets this for its own model.
     let heard = match &req {
         Request::Generate(g) => {
             let heard =
                 eff.transcribes_only && kaeso_core::cost::priced_by_input_length(&eff.fields);
             rec.outcome().media = heard.then(|| kaeso_core::cost::units_heard(g));
             heard
+        }
+        Request::Rerank(r) => {
+            rec.outcome().media = Some(super::media::units_of_rerank(&eff.provider, r));
+            false
         }
         _ => false,
     };
@@ -2974,6 +2978,7 @@ async fn attempt(
                 &eff.fields,
                 &eff.provider,
                 provider_run.clone().unwrap_or_default(),
+                eff.input_limit,
             );
             let (worst, spend_bounded) = match &req {
                 Request::Generate(g) if heard => worst.hearing(g, &eff.fields),
@@ -4829,7 +4834,12 @@ async fn record_usage(rec: &mut Recording, reply: &Reply, counter: InputCounter)
         Reply::Generate(r) => (&r.usage, &r.model),
         Reply::Embed(e) => (&e.usage, &e.model),
         Reply::Decide(d) => (&d.usage, &d.model),
-        Reply::Rerank(r) => (&r.usage, &r.model),
+        Reply::Rerank(r) => {
+            if let Some(media) = rec.outcome().media.as_mut() {
+                super::media::add_rerank(media, r);
+            }
+            (&r.usage, &r.model)
+        }
         // Speech and transcripts are billed by characters, duration or the tokens reported.
         Reply::Speech(r) => {
             let o = rec.outcome();

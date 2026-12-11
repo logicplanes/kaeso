@@ -463,6 +463,21 @@ impl Model {
     pub fn is_router(&self) -> bool {
         self.gateway.as_ref().is_some_and(|g| g.router)
     }
+
+    // KPMR writes a list it doesn't know as `[]`; only a decision model really makes nothing.
+    pub fn inputs(&self) -> Option<&[String]> {
+        self.modalities
+            .as_ref()
+            .map(|m| m.input.as_slice())
+            .filter(|l| !l.is_empty())
+    }
+
+    pub fn outputs(&self) -> Option<&[String]> {
+        self.modalities
+            .as_ref()
+            .map(|m| m.output.as_slice())
+            .filter(|l| !l.is_empty() || self.is_decision_only())
+    }
 }
 
 /// A name such as `claude-opus-latest` that KPMR keeps pointed at the newest stable model of
@@ -1396,6 +1411,45 @@ mod tests {
         );
         let clip = parsed.catalogue.model("openai", "clip").unwrap();
         assert_eq!(clip.pricing.as_ref().unwrap().per_unit[0].usd, dec!(0.5));
+    }
+
+    #[test]
+    fn a_strict_price_per_rerank_query_is_kept_and_one_of_the_output_drops_the_list() {
+        let prices = strict_prices(r#"[{"per": "query", "of": "input", "usd": "0.002"}]"#);
+        assert_eq!(
+            prices,
+            [UnitPrice {
+                per: "query".into(),
+                of: "input".into(),
+                usd: dec!(0.002),
+                ..UnitPrice::default()
+            }]
+        );
+        let parsed = parse(
+            &strict_feed(r#"[{"per": "query", "of": "input", "usd": "0.002"}]"#),
+            &known_ids(),
+        )
+        .unwrap();
+        let fields =
+            crate::catalogue::Fields::from_kpmr(parsed.catalogue.model("openai", "clip").unwrap());
+        assert!(
+            fields
+                .unit_prices
+                .iter()
+                .flatten()
+                .any(|u| u.per == "query" && u.usd == dec!(0.002)),
+            "{fields:?}"
+        );
+        for of in ["output", "session"] {
+            assert_eq!(
+                strict_prices(&format!(
+                    r#"[{{"per": "query", "of": "input", "usd": "0.002"}},
+                        {{"per": "query", "of": "{of}", "usd": "0.002"}}]"#
+                )),
+                [],
+                "{of}"
+            );
+        }
     }
 
     #[test]

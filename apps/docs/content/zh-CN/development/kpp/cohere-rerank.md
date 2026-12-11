@@ -46,7 +46,7 @@ order: 8
 | `results[].relevant_spans` 和其他键 | 该结果的 extras | |
 | `id` | `RerankResponse.id` 类型化 | 回复中没有时省略。 |
 | `meta.billed_units.input_tokens` | `usage.input_tokens` 类型化 | Rerank 5 按 token 计费。`meta` 保留在 `usage.raw` 中，并原样写回。 |
-| `meta.billed_units.search_units` | `search_units` 类型化 | Rerank 3.5 和 4 按搜索单位计费。 |
+| `meta.billed_units.search_units` | `search_units` 类型化 | Rerank 3.5 和 4 按搜索单位计费，网关将其作为查询计费。 |
 | 缺少 `meta` | 形式标记 `no_meta` | 不会为没有 `meta` 的回复虚构一个。 |
 | 未知键 | extras | |
 

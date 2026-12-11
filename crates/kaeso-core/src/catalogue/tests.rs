@@ -51,7 +51,7 @@ fn feed(pricing: &str) -> Vec<u8> {
 }
 
 #[test]
-fn a_price_a_feed_zeroes_leaves_the_model_unpriced_for_a_spend_budget() {
+fn a_price_of_zero_from_kpmr_is_free_and_a_spend_budget_admits_it() {
     let ids = crate::provider::known_ids();
     let parsed = kpmr::parse(
         &feed(r#"{"unit":"usd_per_million_tokens","input":"0","output":"0"}"#),
@@ -61,8 +61,21 @@ fn a_price_a_feed_zeroes_leaves_the_model_unpriced_for_a_spend_budget() {
     let e = entry("openai", "gpt-4o");
     let zeroed = effective(&e, &parsed.catalogue, &OrgProviders::default()).unwrap();
     assert_eq!(zeroed.fields.input_price, Some(dec!(0)));
-    let refused = crate::cost::unpriced_model(
+    let admitted = crate::cost::unpriced_model(
         &zeroed.fields,
+        &e.overrides,
+        kaeso_kpp::RequestKind::Generate,
+        "gpt-4o",
+    );
+    assert_eq!(admitted, None);
+    let unknown = kpmr::parse(
+        &feed(r#"{"unit":"usd_per_million_tokens","input":null,"output":"0"}"#),
+        &ids,
+    )
+    .unwrap();
+    let unknown = effective(&e, &unknown.catalogue, &OrgProviders::default()).unwrap();
+    let refused = crate::cost::unpriced_model(
+        &unknown.fields,
         &e.overrides,
         kaeso_kpp::RequestKind::Generate,
         "gpt-4o",
@@ -1241,6 +1254,70 @@ fn capabilities_are_checked_before_sending() {
 }
 
 #[test]
+fn a_capability_kpmr_does_not_know_goes_to_the_provider_and_only_a_known_no_is_refused() {
+    let tools =
+        || user(vec![Block::text("hi")]).with_tool(ToolDef::Function(FunctionTool::new("f", None)));
+    let schema = || {
+        let mut g = user(vec![Block::text("hi")]);
+        g.output = OutputSpec::JsonSchema(JsonSchemaSpec::new(RawJson::empty_object()));
+        g
+    };
+    let budget = || with_budget(2_048, ReasoningMode::Enabled);
+    let mut unknown = eff(&entry("openai", "gpt-4o"));
+    unknown.fields.tool_call = None;
+    unknown.fields.structured_output = None;
+    unknown.fields.reasoning = None;
+    let sent = |g: GenerateRequest, ingress: DialectId| match check(g, ingress, &unknown) {
+        Ok(Request::Generate(g)) => g,
+        Ok(_) => panic!("a generation stays one"),
+        Err(m) => panic!("an unknown capability is not a no: {m}"),
+    };
+    assert_eq!(sent(tools(), DialectId::OpenAiChat).tools.len(), 1);
+    assert!(matches!(
+        sent(schema(), DialectId::OpenAiChat).output,
+        OutputSpec::JsonSchema(_)
+    ));
+    assert_eq!(
+        sent(budget(), DialectId::AnthropicMessages)
+            .reasoning
+            .and_then(|r| r.budget_tokens),
+        Some(2_048)
+    );
+
+    let mut refuses = unknown;
+    refuses.fields.tool_call = Some(false);
+    refuses.fields.structured_output = Some(false);
+    refuses.fields.reasoning = Some(false);
+    let name = refuses.model_id.clone();
+    assert_eq!(
+        check(tools(), DialectId::OpenAiChat, &refuses).unwrap_err(),
+        format!("The model `{name}` does not support tool calling.")
+    );
+    assert_eq!(
+        check(schema(), DialectId::OpenAiChat, &refuses).unwrap_err(),
+        format!("The model `{name}` does not support structured output (a JSON schema).")
+    );
+    assert_eq!(
+        check(budget(), DialectId::AnthropicMessages, &refuses).unwrap_err(),
+        format!("The model `{name}` does not support reasoning.")
+    );
+}
+
+#[test]
+fn a_schema_for_a_model_kpmr_knows_nothing_about_goes_as_a_schema_to_a_provider_with_json_mode() {
+    let mut deepseek = eff(&entry("deepseek", "deepseek-flash"));
+    deepseek.fields.structured_output = None;
+    let mut g = user(vec![Block::text("A cat?")]);
+    g.output = OutputSpec::JsonSchema(JsonSchemaSpec::new(
+        RawJson::from_string(r#"{"type":"object"}"#.into()).unwrap(),
+    ));
+    let Request::Generate(sent) = check(g, DialectId::OpenAiChat, &deepseek).unwrap() else {
+        panic!()
+    };
+    assert!(matches!(sent.output, OutputSpec::JsonSchema(_)));
+}
+
+#[test]
 fn audio_and_video_need_a_model_that_takes_them() {
     let gpt4o = eff(&entry("openai", "gpt-4o"));
     let gemini = eff(&entry("google", "gemini-3.5-flash"));
@@ -1344,6 +1421,52 @@ fn nearest(
 ) -> (Option<ReasoningEffort>, Vec<String>) {
     let (level, _, adapted) = adapted(with_effort(effort), ingress, e);
     (level, adapted)
+}
+
+#[test]
+fn a_model_that_lists_the_default_effort_takes_it_and_reasons_at_it_for_any_other() {
+    use DialectId::OpenAiChat as C;
+    let qwen = eff(&entry("groq", "qwen/qwen3.6-27b"));
+    assert_eq!(
+        qwen.fields.efforts.as_deref(),
+        Some(["none".to_owned(), "default".to_owned()].as_slice())
+    );
+    kept("default", C, &qwen);
+    kept("none", C, &qwen);
+    let groq = &ProviderRef::BuiltIn(provider::provider("groq").unwrap());
+    let edited = Fields {
+        efforts: Some(vec!["none".into(), "default".into(), "low".into()]),
+        ..Fields::default()
+    };
+    assert_eq!(
+        edited.validate(groq),
+        Ok(()),
+        "an admin keeps `default` when editing the levels"
+    );
+    for asked in ["low", "high", "max"] {
+        assert_eq!(
+            nearest(asked, C, &qwen),
+            (
+                Some(ReasoningEffort::from_wire("default")),
+                vec!["reasoning_effort".to_owned()]
+            ),
+            "{asked}"
+        );
+    }
+}
+
+#[test]
+fn a_release_month_without_a_day_dates_the_model_from_the_first_of_the_month() {
+    let mut e = eff(&entry("openai", "gpt-4o"));
+    for (release, created) in [
+        ("2025-04", Some(1_743_465_600)),
+        ("2025-04-15", Some(1_744_675_200)),
+        ("2025-13", None),
+        ("April 2025", None),
+    ] {
+        e.fields.release_date = Some(release.to_owned());
+        assert_eq!(model_info("m", &e).created_at, created, "{release}");
+    }
 }
 
 #[test]
@@ -3218,10 +3341,15 @@ fn media_prices_set_by_hand_are_checked() {
         unit_prices: Some(vec![
             unit("image", "output", dec!(0.04)),
             unit("megapixel", "output", dec!(0.08)),
+            unit("query", "input", dec!(0.002)),
         ]),
         ..Fields::default()
     };
     ok.validate(&openai).unwrap();
+    for of in ["output", "session"] {
+        assert!(!UnitPrice::applies("query", of), "{of}");
+    }
+    assert!(UnitPrice::applies("query", "input"));
     for (fields, param) in [
         (
             Fields {
@@ -3240,6 +3368,13 @@ fn media_prices_set_by_hand_are_checked() {
         (
             Fields {
                 unit_prices: Some(vec![unit("image", "both", dec!(1))]),
+                ..Fields::default()
+            },
+            "unit_prices",
+        ),
+        (
+            Fields {
+                unit_prices: Some(vec![unit("query", "output", dec!(0.002))]),
                 ..Fields::default()
             },
             "unit_prices",
@@ -4899,5 +5034,96 @@ fn a_model_a_best_step_measures_is_measured_under_every_name_that_calls_it() {
     assert!(
         !catalogue.measured(&busy),
         "least_busy counts requests in flight, not measurements"
+    );
+}
+
+fn unknown_modalities() -> kpmr::Catalogue {
+    let model = |id: &str, kind: &str| {
+        format!(
+            r#""{id}":{{"id":"{id}","kind":"{kind}","modalities":{{"input":[],"output":[]}},"capabilities":{{"tool_call":true}}}}"#
+        )
+    };
+    let models = [
+        model("claude-opus-5-5", "generation"),
+        model("flux-2-pro", "image"),
+        model("whisper-large-v4", "transcription"),
+        model("decide-1", "decision"),
+    ]
+    .join(",");
+    let json = catalogue(&format!(
+        r#"{{"openai":{{"id":"openai","models":{{{models}}}}}}}"#
+    ));
+    kpmr::parse(&json, &crate::provider::known_ids())
+        .unwrap()
+        .catalogue
+}
+
+#[test]
+fn empty_modality_lists_from_kpmr_are_unknown_except_a_decision_models_output() {
+    let snapshot = unknown_modalities();
+    let of = |model: &str| {
+        effective(&entry("openai", model), &snapshot, &OrgProviders::default()).unwrap()
+    };
+    let claude = of("claude-opus-5-5");
+    assert_eq!(claude.fields.input_modalities, None);
+    assert_eq!(claude.fields.output_modalities, None);
+    let image = Block::image(Source::base64("image/png", "AA==").unwrap());
+    let pdf = Block::Document(DocumentBlock::new(
+        Source::base64("application/pdf", "JVBERi0=").unwrap(),
+    ));
+    let audio = Block::audio(Source::base64("audio/wav", "UklGRg==").unwrap());
+    let video = Block::video(Source::Url("https://example.com/clip.mp4".into()));
+    for blocks in [
+        vec![Block::text("Hi")],
+        vec![Block::text("What is this?"), image],
+        vec![pdf],
+        vec![audio],
+        vec![video],
+    ] {
+        check(user(blocks), DialectId::OpenAiChat, &claude)
+            .unwrap_or_else(|m| panic!("unknown modalities forward the request: {m}"));
+    }
+    for modality in ["image", "pdf", "audio", "video"] {
+        assert!(claude.accepts(modality), "{modality}");
+    }
+
+    let mut draw = Request::Image(
+        kaeso_kpp::ImageRequest::new("m", kaeso_kpp::ImageOperation::Edit)
+            .with_prompt("A hat")
+            .with_image(kaeso_kpp::ImageInput::new(
+                Source::base64("image/png", "AA==").unwrap(),
+            )),
+    );
+    prepare(&mut draw, DialectId::OpenAiImages, &of("flux-2-pro"))
+        .unwrap_or_else(|u| panic!("an image model of unknown modalities draws: {}", u.message));
+
+    let mut transcribe = Request::Transcription(kaeso_kpp::TranscriptionRequest::new(
+        "m",
+        kaeso_kpp::TranscriptionOperation::Transcribe,
+        kaeso_kpp::AudioInput::new(Source::Url("https://example.com/memo.wav".into())),
+    ));
+    prepare(
+        &mut transcribe,
+        DialectId::OpenAiTranscriptions,
+        &of("whisper-large-v4"),
+    )
+    .unwrap_or_else(|u| {
+        panic!(
+            "a transcription model of unknown modalities transcribes: {}",
+            u.message
+        )
+    });
+
+    let decides = of("decide-1");
+    assert_eq!(decides.fields.input_modalities, None);
+    assert_eq!(decides.fields.output_modalities, Some(Vec::new()));
+    assert_eq!(
+        check(
+            user(vec![Block::text("Hi")]),
+            DialectId::OpenAiChat,
+            &decides
+        )
+        .unwrap_err(),
+        "The model `decide-1` is a decision model; send it to `/v1/decisions` or `/v1/systemone`."
     );
 }

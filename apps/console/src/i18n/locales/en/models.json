@@ -697,6 +697,7 @@
   "models.unitPrice": "{price} per {unit} of {side}",
   "models.unitPriceConditions": "{price} ({conditions})",
   "models.unitPriceEstimate": "{price}, estimated",
+  "models.unitPriceQuery": "{price} per rerank query",
   "models.unitPriceSearch": "{price} per web search",
   "models.upstreamModelHint": "The ID the provider gets instead of the model's, such as an Azure deployment name. Empty sends the model's ID.",
   "models.valuesInUse": "Values in use",

@@ -32,6 +32,15 @@ pub enum JobError {
     Incomplete(String),
 }
 
+impl JobError {
+    pub fn retry_in(&self) -> Option<Duration> {
+        match self {
+            JobError::Kpmr(SyncError::Fetch(f)) => f.retry_after,
+            _ => None,
+        }
+    }
+}
+
 fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     payload
         .downcast_ref::<&str>()
@@ -260,8 +269,9 @@ pub async fn run_once(state: &AppState, job: Job) -> Result<Option<Ran>, JobErro
     }
 }
 
-/// Runs the job once, as its loop does: counts the run and logs it.
-pub async fn tick(state: &AppState, job: Job) {
+/// Runs the job once, as its loop does: counts the run and logs it. Returns how long to wait
+/// before the next run when the job asked for one sooner than its interval.
+pub async fn tick(state: &AppState, job: Job) -> Option<Duration> {
     match run_once(state, job).await {
         Ok(Some(ran)) => {
             metrics::counter!(crate::metrics::JOB_RUNS, "job" => job.name, "outcome" => "ok")
@@ -281,8 +291,10 @@ pub async fn tick(state: &AppState, job: Job) {
             metrics::counter!(crate::metrics::JOB_RUNS, "job" => job.name, "outcome" => "failed")
                 .increment(1);
             tracing::error!(job = job.name, error = %e, "job failed");
+            return e.retry_in().filter(|wait| *wait < job.every);
         }
     }
+    None
 }
 
 /// Returns the replica beat's task, which ends once this gateway has left the replica count.
@@ -300,10 +312,10 @@ pub fn spawn_all(state: &AppState, shutdown: &CancellationToken) -> tokio::task:
                 () = tokio::time::sleep(jitter) => {}
             }
             loop {
-                tick(&state, job).await;
+                let wait = tick(&state, job).await.unwrap_or(job.every);
                 tokio::select! {
                     () = shutdown.cancelled() => return,
-                    () = tokio::time::sleep(job.every) => {}
+                    () = tokio::time::sleep(wait) => {}
                 }
             }
         });

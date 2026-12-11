@@ -155,9 +155,8 @@ pub fn unpriced_model(
     kind: RequestKind,
     model: &str,
 ) -> Option<Unpriced> {
-    let priced = |price: Option<Decimal>, by_hand: Option<Decimal>| {
-        by_hand.is_some() || price.is_some_and(|p| p > Decimal::ZERO)
-    };
+    let priced =
+        |price: Option<Decimal>, by_hand: Option<Decimal>| by_hand.is_some() || price.is_some();
     let input = priced(prices.input_price, set_by_hand.input_price);
     let output = priced(prices.output_price, set_by_hand.output_price);
     let by_unit = set_by_hand.unit_prices.is_some()
@@ -165,16 +164,18 @@ pub fn unpriced_model(
     let known = match kind {
         RequestKind::Generate => input && output,
         RequestKind::Embed => input,
-        RequestKind::Image => {
-            by_unit || output || prices.output_image_price.is_some_and(|p| p > Decimal::ZERO)
+        RequestKind::Image => by_unit || output || prices.output_image_price.is_some(),
+        RequestKind::Speech => by_unit || output || prices.output_audio_price.is_some(),
+        RequestKind::Transcription => by_unit || input || prices.input_audio_price.is_some(),
+        RequestKind::Decide => input,
+        RequestKind::Rerank => {
+            input
+                || [&prices.unit_prices, &set_by_hand.unit_prices]
+                    .into_iter()
+                    .flatten()
+                    .flatten()
+                    .any(|u| u.per == "query")
         }
-        RequestKind::Speech => {
-            by_unit || output || prices.output_audio_price.is_some_and(|p| p > Decimal::ZERO)
-        }
-        RequestKind::Transcription => {
-            by_unit || input || prices.input_audio_price.is_some_and(|p| p > Decimal::ZERO)
-        }
-        RequestKind::Decide | RequestKind::Rerank => input,
         _ => true,
     };
     (!known).then(|| Unpriced::new("model", model.to_owned()))
@@ -302,6 +303,9 @@ pub struct MediaUnits {
     pub output_images: u64,
     /// The pixels of one output image, when its size is known.
     pub output_pixels: Option<u64>,
+    /// The pixels of every input image together, when each image's header states its size.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub input_pixels: Option<u64>,
     pub size: Option<String>,
     pub quality: Option<String>,
     pub resolution: Option<String>,
@@ -357,6 +361,10 @@ pub struct MediaUnits {
     /// How long a realtime session has lasted, in milliseconds.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub session_ms: u64,
+    /// The rerank queries a request is billed for: the search units its provider reports, or
+    /// as many as the provider's rule counts for its documents.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub queries: u64,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -557,8 +565,20 @@ fn heard_sources(
         })
 }
 
+// A linked or stored image has no header here, so its pixels, and those of the request, are unknown.
+pub fn input_pixels(images: &[kaeso_kpp::ImageInput]) -> Option<u64> {
+    images.iter().try_fold(0u64, |sum, image| {
+        let kaeso_kpp::Source::Base64(b) = &image.source else {
+            return None;
+        };
+        let info = kaeso_codecs::image_size::image_info(&b.data)?;
+        sum.checked_add(u64::from(info.width).checked_mul(u64::from(info.height))?)
+    })
+}
+
 // Measured as a transcription's upload is; one part of unknown length leaves the whole unknown,
 // so a cost is never that of the measurable parts alone.
+
 pub fn units_heard(g: &kaeso_kpp::GenerateRequest) -> MediaUnits {
     let mut units = MediaUnits::default();
     let mut billed = Some(0u64);
@@ -602,6 +622,17 @@ impl MediaUnits {
             || self.output_ms > 0
             || self.output_videos > 0
             || self.video_tokens > 0
+            || self.queries > 0
+    }
+
+    pub fn unknown_input_pixels(&self, prices: &Fields) -> bool {
+        self.input_images > 0
+            && self.input_pixels.is_none()
+            && prices
+                .unit_prices
+                .iter()
+                .flatten()
+                .any(|u| u.per == "megapixel" && u.of == "input")
     }
 
     fn count(&self, per: &str, of: &str) -> Option<Decimal> {
@@ -617,6 +648,7 @@ impl MediaUnits {
                 self.output_images
                     .saturating_mul(if self.extended_prompt { 2 } else { 1 }),
             )),
+            ("megapixel", "input") => Some(Decimal::from(self.input_pixels?) / MILLION),
             ("megapixel", "output") => {
                 let pixels = self.output_pixels?.checked_mul(self.output_images)?;
                 Some(Decimal::from(pixels) / MILLION)
@@ -630,6 +662,7 @@ impl MediaUnits {
             ("million_characters", "input") if self.characters > 0 => {
                 Some(Decimal::from(self.characters) / MILLION)
             }
+            ("query", "input") if self.queries > 0 => Some(Decimal::from(self.queries)),
             ("second", _) => duration(MS_PER_SECOND),
             ("minute", _) => duration(MS_PER_MINUTE),
             ("hour", _) => duration(MS_PER_HOUR),
@@ -654,9 +687,12 @@ impl MediaUnits {
     }
 
     /// The unit the request log names these units by, with what went in and what came out:
-    /// images, characters of speech, milliseconds of audio, or videos and their milliseconds.
+    /// images, characters of speech, milliseconds of audio, videos and their milliseconds, or
+    /// rerank queries.
     pub fn logged(&self) -> (&'static str, u64, u64) {
-        if self.output_videos > 0 {
+        if self.queries > 0 {
+            ("query", self.queries, 0)
+        } else if self.output_videos > 0 {
             ("video", self.output_videos, self.output_ms)
         } else if self.input_images > 0 || self.output_images > 0 || self.size.is_some() {
             ("image", self.input_images, self.output_images)
@@ -819,6 +855,29 @@ pub fn media_cost(units: &MediaUnits, prices: &Fields) -> Decimal {
     total.normalize()
 }
 
+// Providers that bill a rerank per search unit of up to 100 documents, one more for each 100
+// after: Cohere (https://cohere.com/pricing, "How is a search defined for Rerank pricing?"),
+// Amazon Bedrock (https://docs.aws.amazon.com/bedrock/latest/userguide/rerank-pricing.html),
+// OpenRouter, which counts each provider's search units
+// (https://openrouter.ai/docs/api_reference/models), and Vercel's Cohere Rerank API
+// (https://vercel.com/docs/ai-gateway/sdks-and-apis/cohere-rerank).
+const DOCUMENTS_PER_QUERY: &[(&str, u64)] = &[
+    ("amazon-bedrock", 100),
+    ("cohere", 100),
+    ("openrouter", 100),
+    ("vercel", 100),
+];
+
+/// The rerank queries a provider bills for a request of `documents` documents, by its
+/// published rule: one for every 100 documents where it says so, else one a request.
+pub fn rerank_queries(provider: &str, documents: usize) -> u64 {
+    let documents = u64::try_from(documents).unwrap_or(u64::MAX);
+    DOCUMENTS_PER_QUERY
+        .iter()
+        .find(|(id, _)| *id == provider)
+        .map_or(1, |(_, per)| documents.div_ceil(*per).max(1))
+}
+
 /// Whether a request's cost is known: its model has a price for everything it measured. A
 /// request that measured nothing costs a known 0, and so does one whose prices are set to 0,
 /// as a free model's are. One that measured tokens or units its model has no price for, such
@@ -841,6 +900,7 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     let Some(prices) = prices else {
         return false;
     };
+    let pixels = media.is_none_or(|m| !m.unknown_input_pixels(prices));
     let units_billed = media
         .filter(measured)
         .is_some_and(|units| units_priced(units, prices));
@@ -857,7 +917,7 @@ pub fn is_priced(usage: &Usage, prices: Option<&Fields>, media: Option<&MediaUni
     };
     // Searches without a price leave part of what the provider bills unknown.
     let searches = usage.web_searches.is_none_or(|n| n == 0) || search_price(prices).is_some();
-    tokens && media && searches
+    tokens && media && searches && pixels
 }
 
 fn prices_tokens(prices: &Fields) -> bool {
@@ -1004,7 +1064,7 @@ mod tests {
     use rust_decimal_macros::dec;
 
     #[test]
-    fn a_model_is_unpriced_without_a_positive_price_unless_one_was_set_by_hand() {
+    fn a_model_is_unpriced_without_a_price_and_a_price_of_zero_is_free() {
         let prices = |input_price: Option<Decimal>, output_price: Option<Decimal>| Fields {
             input_price,
             output_price,
@@ -1014,21 +1074,51 @@ mod tests {
         let generate = RequestKind::Generate;
         let priced = prices(Some(dec!(1)), Some(dec!(2)));
         assert_eq!(unpriced_model(&priced, &none, generate, "m"), None);
-        for unpriced in [
-            prices(None, Some(dec!(2))),
-            prices(Some(dec!(1)), None),
-            prices(Some(dec!(0)), Some(dec!(2))),
-            prices(Some(dec!(1)), Some(dec!(0))),
-        ] {
+        for unpriced in [prices(None, Some(dec!(2))), prices(Some(dec!(1)), None)] {
             let u = unpriced_model(&unpriced, &none, generate, "gpt-x").unwrap();
             assert_eq!((u.param, u.feature.as_str()), ("model", "gpt-x"));
         }
         let free = prices(Some(dec!(0)), Some(dec!(0)));
+        for free in [
+            free.clone(),
+            prices(Some(dec!(0)), Some(dec!(2))),
+            prices(Some(dec!(1)), Some(dec!(0))),
+        ] {
+            assert_eq!(unpriced_model(&free, &none, generate, "m"), None);
+        }
         assert_eq!(
-            unpriced_model(&free, &free, generate, "m"),
+            unpriced_model(&none, &free, generate, "m"),
             None,
             "an admin made it free"
         );
+        let media = |f: Fields, kind: RequestKind| unpriced_model(&f, &none, kind, "m");
+        let zero = Some(dec!(0));
+        for (f, kind) in [
+            (
+                Fields {
+                    output_image_price: zero,
+                    ..Fields::default()
+                },
+                RequestKind::Image,
+            ),
+            (
+                Fields {
+                    output_audio_price: zero,
+                    ..Fields::default()
+                },
+                RequestKind::Speech,
+            ),
+            (
+                Fields {
+                    input_audio_price: zero,
+                    ..Fields::default()
+                },
+                RequestKind::Transcription,
+            ),
+        ] {
+            assert_eq!(media(f, kind), None, "{kind:?}");
+            assert!(media(Fields::default(), kind).is_some(), "{kind:?}");
+        }
         let embed = prices(Some(dec!(1)), None);
         assert_eq!(unpriced_model(&embed, &none, RequestKind::Embed, "m"), None);
         assert!(unpriced_model(&none, &none, RequestKind::Embed, "m").is_some());
@@ -1048,6 +1138,108 @@ mod tests {
             None
         );
         assert!(unpriced_model(&none, &none, RequestKind::Rerank, "m").is_some());
+        let per_query = Fields {
+            unit_prices: Some(vec![query_price(dec!(0.002))]),
+            ..Fields::default()
+        };
+        assert_eq!(
+            unpriced_model(&per_query, &none, RequestKind::Rerank, "m"),
+            None,
+            "a reranker priced per query has a price"
+        );
+        assert_eq!(
+            unpriced_model(&none, &per_query, RequestKind::Rerank, "m"),
+            None
+        );
+        let per_search = Fields {
+            unit_prices: Some(vec![UnitPrice {
+                per: "search".into(),
+                ..query_price(dec!(0.002))
+            }]),
+            ..Fields::default()
+        };
+        assert!(
+            unpriced_model(&per_search, &none, RequestKind::Rerank, "m").is_some(),
+            "a web search is no rerank query"
+        );
+    }
+
+    fn query_price(usd: Decimal) -> UnitPrice {
+        UnitPrice {
+            per: "query".into(),
+            of: "input".into(),
+            usd,
+            ..UnitPrice::default()
+        }
+    }
+
+    #[test]
+    fn rerank_queries_follow_each_providers_published_rule() {
+        // Cohere: "one query with up to 100 documents"; Amazon Bedrock: "if a request contains
+        // 350 documents, it will be treated as 4 queries".
+        for provider in ["cohere", "amazon-bedrock", "openrouter", "vercel"] {
+            assert_eq!(rerank_queries(provider, 1), 1, "{provider}");
+            assert_eq!(rerank_queries(provider, 100), 1, "{provider}");
+            assert_eq!(rerank_queries(provider, 101), 2, "{provider}");
+            assert_eq!(rerank_queries(provider, 350), 4, "{provider}");
+        }
+        // Voyage AI and Jina AI bill tokens and publish no rule for queries.
+        for provider in ["voyage", "jina", "deepinfra"] {
+            assert_eq!(rerank_queries(provider, 350), 1, "{provider}");
+        }
+        assert_eq!(rerank_queries("cohere", 0), 1);
+        assert_eq!(rerank_queries("cohere", usize::MAX), u64::MAX.div_ceil(100));
+    }
+
+    #[test]
+    fn a_rerank_costs_its_queries_at_the_price_per_query_and_its_tokens_at_theirs() {
+        let per_query = Fields {
+            unit_prices: Some(vec![query_price(dec!(0.002))]),
+            ..Fields::default()
+        };
+        let searches = MediaUnits {
+            queries: 2,
+            ..MediaUnits::default()
+        };
+        let none = Usage::default();
+        assert_eq!(
+            cost_with_media(&none, &per_query, Some(&searches)),
+            dec!(0.004)
+        );
+        assert!(is_priced(&none, Some(&per_query), Some(&searches)));
+        assert_eq!(searches.logged(), ("query", 2, 0));
+        assert!(
+            !is_priced(&none, Some(&Fields::default()), Some(&searches)),
+            "queries without a price leave the cost unknown, not 0"
+        );
+        let tokens = Usage::new(1_000_000, 0);
+        let both = Fields {
+            input_price: Some(dec!(0.05)),
+            ..per_query.clone()
+        };
+        assert_eq!(
+            cost_with_media(&tokens, &both, Some(&searches)),
+            dec!(0.054),
+            "a model priced both ways bills both"
+        );
+        assert!(is_priced(&tokens, Some(&both), Some(&searches)));
+        let by_tokens = Fields {
+            input_price: Some(dec!(0.05)),
+            ..Fields::default()
+        };
+        assert_eq!(
+            cost_with_media(&tokens, &by_tokens, Some(&searches)),
+            dec!(0.05)
+        );
+        assert!(
+            is_priced(&tokens, Some(&by_tokens), Some(&searches)),
+            "a reranker priced by tokens bills its tokens alone"
+        );
+        let stored: MediaUnits = serde_json::from_str(r#"{"input_images": 0, "output_images": 0, "output_pixels": null, "size": null, "quality": null, "resolution": null}"#).unwrap();
+        assert_eq!(
+            stored.queries, 0,
+            "units stored before queries were counted"
+        );
     }
 
     #[test]
@@ -1642,6 +1834,52 @@ mod tests {
         };
         assert_eq!(media_cost(&units, &audio_only), Decimal::ZERO);
         assert_eq!(media_cost(&units, &Fields::default()), Decimal::ZERO);
+    }
+
+    #[test]
+    fn input_megapixels_are_billed_from_each_images_header() {
+        let png = |width: u32, height: u32| {
+            let mut b = b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR".to_vec();
+            b.extend(width.to_be_bytes());
+            b.extend(height.to_be_bytes());
+            b.extend([8, 2, 0, 0, 0, 0, 0, 0, 0]);
+            kaeso_kpp::ImageInput::new(kaeso_kpp::Source::bytes("image/png", b))
+        };
+        let linked = kaeso_kpp::ImageInput::new(kaeso_kpp::Source::Url(
+            "https://example.com/cat.png".into(),
+        ));
+        assert_eq!(
+            input_pixels(&[png(1000, 1000), png(2000, 500)]),
+            Some(2_000_000)
+        );
+        assert_eq!(input_pixels(&[png(1000, 1000), linked]), None);
+        assert_eq!(input_pixels(&[]), Some(0));
+        let prices = Fields {
+            unit_prices: Some(vec![
+                unit("megapixel", "input", dec!(0.06)),
+                unit("megapixel", "output", dec!(0.04)),
+            ]),
+            ..Fields::default()
+        };
+        let units = MediaUnits {
+            input_images: 2,
+            input_pixels: Some(2_000_000),
+            output_images: 1,
+            output_pixels: Some(1_000_000),
+            ..MediaUnits::default()
+        };
+        assert_eq!(media_cost(&units, &prices), dec!(0.16));
+        let unknown = MediaUnits {
+            input_pixels: None,
+            ..units.clone()
+        };
+        assert_eq!(media_cost(&unknown, &prices), dec!(0.04));
+        let usage = Usage::new(0, 0);
+        assert!(is_priced(&usage, Some(&prices), Some(&units)));
+        assert!(
+            !is_priced(&usage, Some(&prices), Some(&unknown)),
+            "a linked image's megapixels leave part of the cost unknown"
+        );
     }
 
     #[test]

@@ -13,7 +13,12 @@ use crate::providers::{OrgProviders, ProviderRef};
 pub const MODALITIES: &[&str] = &["text", "image", "pdf", "audio", "video"];
 const OUTPUTS: &[&str] = &["text", "image", "pdf", "audio", "video", "embedding"];
 
-pub const EFFORTS: &[&str] = &["none", "minimal", "low", "medium", "high", "xhigh", "max"];
+// `default` is a level of its own at some providers, such as Groq for its Qwen models.
+pub const EFFORTS: &[&str] = &[
+    "none", "minimal", "low", "medium", "high", "xhigh", "max", "default",
+];
+
+const DEFAULT_EFFORT: &str = "default";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "openapi", derive(utoipa::ToSchema))]
@@ -323,6 +328,7 @@ pub const UNITS: &[&str] = &[
     "video",
     "search",
     "million_video_tokens",
+    "query",
 ];
 
 /// What a unit can be of: what a request sends, what it makes, or how long a realtime session
@@ -330,6 +336,8 @@ pub const UNITS: &[&str] = &[
 pub const SIDES: &[&str] = &["input", "output", "session"];
 
 const TIME_UNITS: &[&str] = &["second", "minute", "hour"];
+
+const INPUT_UNITS: &[&str] = &["query"];
 
 const MAX_UNIT_PRICES: usize = 32;
 
@@ -346,7 +354,8 @@ const MAX_UNIT_PRICES: usize = 32;
 pub struct UnitPrice {
     #[doc = "The unit: `image`, `megapixel`, `second`, `minute`, `hour`,\n\
         `million_characters`, `video`, `million_video_tokens` (the video tokens the provider\n\
-        reports) or `search`, a web search the provider ran."]
+        reports), `search`, a web search the provider ran, or `query`, a rerank query as\n\
+        its provider bills it (`input` only)."]
     #[cfg_attr(feature = "openapi", schema(example = "image"))]
     pub per: String,
     #[doc = "Whether the unit is of the input, the output or, for a second, minute or hour, a\n\
@@ -433,11 +442,12 @@ impl UnitPrice {
     }
 
     /// Whether Kaeso counts `per` of `of`: a known unit of the input or the output, or a
-    /// realtime session's length in seconds, minutes or hours.
+    /// realtime session's length in seconds, minutes or hours. A rerank query is input only.
     pub fn applies(per: &str, of: &str) -> bool {
         UNITS.contains(&per)
             && SIDES.contains(&of)
             && (of != "session" || TIME_UNITS.contains(&per))
+            && (of == "input" || !INPUT_UNITS.contains(&per))
     }
 
     /// The same price for any request: without the conditions that choose between a unit's
@@ -649,8 +659,8 @@ impl Fields {
         let reasoning = m.reasoning.clone().unwrap_or_default();
         Fields {
             display_name: m.name.clone(),
-            input_modalities: m.modalities.as_ref().map(|x| x.input.clone()),
-            output_modalities: m.modalities.as_ref().map(|x| x.output.clone()),
+            input_modalities: m.inputs().map(<[String]>::to_vec),
+            output_modalities: m.outputs().map(<[String]>::to_vec),
             context_limit: limits.context,
             output_limit: limits.output,
             reasoning: capabilities.reasoning,
@@ -1220,6 +1230,9 @@ pub struct Effective {
     // KPMR's model family, such as `claude-opus`; it decides who can verify the model's signed
     // reasoning. None for a custom model or one KPMR doesn't list.
     pub family: Option<String>,
+    // KPMR's limit on a prompt, where the provider sets one below the context window, such as
+    // 272,000 of the 400,000 tokens of OpenAI's GPT-5 models.
+    pub input_limit: Option<u64>,
 }
 
 impl Effective {
@@ -1266,7 +1279,7 @@ impl Effective {
         self.fields
             .input_modalities
             .as_ref()
-            .is_some_and(|m| m.iter().any(|x| x == modality))
+            .is_none_or(|m| m.iter().any(|x| x == modality))
     }
 
     pub fn display_name(&self) -> &str {
@@ -1348,6 +1361,7 @@ pub fn effective(
         dialect,
         transcribes_only,
         family: kpmr.and_then(|m| m.family.clone()),
+        input_limit: kpmr.and_then(|m| m.limits.as_ref()?.input),
     })
 }
 

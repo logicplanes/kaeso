@@ -93,6 +93,7 @@ describe("unitPriceLabels", () => {
         { per: "second", of: "output", usd: "0.025", audio: false },
         { per: "frame", of: "output", usd: "1" },
         { per: "search", of: "input", usd: "0.01" },
+        { per: "query", of: "input", usd: "0.002" },
       ],
     };
     expect(unitPriceLabels(f, dollars)).toEqual([
@@ -103,6 +104,7 @@ describe("unitPriceLabels", () => {
       "$0.025 per second of output (without sound)",
       "$1.00 per frame of output",
       "$0.01 per web search",
+      "$0.002 per rerank query",
     ]);
     expect(dialectPill("openai_speech")).toBe("speech");
     expect(dialectPill("openai_transcriptions")).toBe("transcriptions");
