@@ -118,3 +118,21 @@ fn openrouter_refuses_what_it_lacks_before_sending() {
             .is_none()
     );
 }
+
+#[test]
+fn a_finished_job_says_what_it_cost_in_us_dollars() {
+    let poll = |body: &[u8]| {
+        OpenRouterVideos::decode_video_poll(200, &HeaderList::new(), body, &round_trips::ctx())
+            .unwrap()
+    };
+    let done = poll(include_bytes!(
+        "../../fixtures/openrouter_videos/polls/completed.json"
+    ));
+    assert_eq!(OpenRouterVideos::video_cost(&done).unwrap().as_str(), "0.5");
+    let running = poll(include_bytes!(
+        "../../fixtures/openrouter_videos/polls/in-progress.json"
+    ));
+    assert_eq!(OpenRouterVideos::video_cost(&running), None);
+    let unknown = poll(br#"{"id":"gen-vid-1-a","status":"completed","usage":{"cost":null}}"#);
+    assert_eq!(OpenRouterVideos::video_cost(&unknown), None);
+}

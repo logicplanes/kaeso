@@ -8,7 +8,7 @@
   "size": "1280x720",
   "seconds": "5",
   "outputs": {
-    "cost": 1,
+    "cost": 0.1,
     "video_url": "https://api.together.ai/shrt/example-video.mp4"
   }
 }

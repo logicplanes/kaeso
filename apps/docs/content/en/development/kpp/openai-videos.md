@@ -72,6 +72,6 @@ A remix's body holds only `prompt`; the path names the video. `openai_videos::de
 | `FirstFrame`, `LastFrame` images | `media.frame_images[]` `{input_image, frame}` |
 | `Reference` images | `media.reference_images[]` |
 | reply `status` `in_progress`, `completed`, `failed` | `status`; Together documents no `queued` |
-| reply `outputs.video_url` | an output link; `outputs.cost` stays in extras |
+| reply `outputs.video_url` | an output link; `outputs.cost` stays in extras, and `video_cost` reads it as US dollars |
 
 Together takes images only as links (`input_image` is "URL path to hosted image"), so an upload is refused (param `input_reference`), as is a remix (param `video_id`). The app's other fields, kept as extras, reach Together as they are, such as `steps`; a field of `input_reference` other than `image_url` is refused.

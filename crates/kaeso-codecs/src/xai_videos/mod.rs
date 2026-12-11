@@ -385,6 +385,18 @@ pub(crate) fn encode_poll(job: &VideoJob) -> Value {
     Value::Object(out)
 }
 
+const TICKS_PER_USD: u64 = 10_000_000_000;
+
+fn ticks_in_usd(ticks: u64) -> String {
+    let part = format!("{:010}", ticks % TICKS_PER_USD);
+    let fraction = part.trim_end_matches('0');
+    if fraction.is_empty() {
+        (ticks / TICKS_PER_USD).to_string()
+    } else {
+        format!("{}.{fraction}", ticks / TICKS_PER_USD)
+    }
+}
+
 impl Codec for XaiVideos {
     const DIALECT: DialectId = D;
 
@@ -469,6 +481,13 @@ impl Codec for XaiVideos {
             return Err(Self::decode_error(status, headers, body));
         }
         decode_poll(body, ctx)
+    }
+
+    // `usage.cost_in_usd_ticks` is the amount billed, 10^10 ticks to the dollar
+    // (https://docs.x.ai/developers/rest-api-reference/inference/videos).
+    fn video_cost(job: &VideoJob) -> Option<crate::Amount> {
+        let ticks = crate::video_jobs::kept(job, D, "usage", "cost_in_usd_ticks")?.as_u64()?;
+        crate::Amount::parse(&ticks_in_usd(ticks))
     }
 
     openai_listing!(D);

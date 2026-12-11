@@ -43,4 +43,4 @@ SpaceX takes no last frame, seed, negative prompt or count: each is refused befo
 | `progress`, `model` | `progress`, `model` |
 | `video.url`, `video.duration` | an output link, `seconds` |
 | `error` `{code, message}` | `error` |
-| `usage`, `video.file_output` | extras |
+| `usage`, `video.file_output` | extras; `video_cost` reads `usage.cost_in_usd_ticks` at 10^10 ticks to the US dollar |

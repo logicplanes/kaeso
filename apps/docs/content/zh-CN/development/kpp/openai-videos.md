@@ -72,6 +72,6 @@ remix 的请求体只有 `prompt`；路径指明视频。`openai_videos::decode_
 | `FirstFrame`、`LastFrame` 图片 | `media.frame_images[]` `{input_image, frame}` |
 | `Reference` 图片 | `media.reference_images[]` |
 | 回复 `status` `in_progress`、`completed`、`failed` | `status`；Together 没有记录 `queued` |
-| 回复 `outputs.video_url` | 输出链接；`outputs.cost` 留在 extras 中 |
+| 回复 `outputs.video_url` | 输出链接；`outputs.cost` 留在 extras 中，`video_cost` 将其读作美元 |
 
 Together 只接收链接形式的图片（`input_image` 是“URL path to hosted image”），因此上传会被拒绝（参数 `input_reference`），remix 也会被拒绝（参数 `video_id`）。应用的其他字段作为 extras 保留，按原样到达 Together，例如 `steps`；`input_reference` 中除 `image_url` 之外的字段会被拒绝。

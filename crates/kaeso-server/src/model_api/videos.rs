@@ -1207,11 +1207,13 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
             .as_ref()
             .and_then(|p| serde_json::from_value::<Fields>(p.clone()).ok());
         let usage = job.usage.clone().unwrap_or_default();
+        let (prices, reported) = billed_by(&row, &job, prices, &usage, &units);
         let cost = (job.status == VideoStatus::Completed)
             .then(|| {
                 prices
                     .as_ref()
                     .map(|p| kaeso_core::cost::cost_with_media(&usage, p, Some(&units)))
+                    .or(reported)
             })
             .flatten();
         let won = store::account(
@@ -1227,7 +1229,7 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
         .map_err(failed_store)?;
         if won {
             if job.status == VideoStatus::Completed {
-                record_completion(state, &row, &job, units.clone(), prices).await;
+                record_completion(state, &row, &job, units.clone(), prices, reported).await;
             }
             super::media::release_hold(state, row.request_id).await;
             row.units = serde_json::to_value(&units).ok();
@@ -1247,6 +1249,30 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
         row.expires_at = progress.expires_at;
     }
     Ok(row)
+}
+
+/// The prices a finished job is billed at, or, when none of the catalogue's prices prices it,
+/// the cost its provider reports, such as OpenRouter's `usage.cost`: a matching price always wins.
+fn billed_by(
+    row: &VideoRow,
+    job: &VideoJob,
+    prices: Option<Fields>,
+    usage: &kaeso_kpp::Usage,
+    units: &MediaUnits,
+) -> (Option<Fields>, Option<rust_decimal::Decimal>) {
+    if kaeso_core::cost::is_priced(usage, prices.as_ref(), Some(units)) {
+        return (prices, None);
+    }
+    let reported = row
+        .dialect
+        .parse()
+        .ok()
+        .and_then(|d| dispatch::video_cost(d, job))
+        .and_then(|usd| usd.as_str().parse().ok());
+    match reported {
+        Some(usd) => (None, Some(usd)),
+        None => (prices, None),
+    }
 }
 
 /// What a finished job made, as its provider reports it, or as it was asked for where the
@@ -1302,6 +1328,7 @@ async fn record_completion(
     job: &VideoJob,
     units: MediaUnits,
     prices: Option<Fields>,
+    reported: Option<rust_decimal::Decimal>,
 ) {
     let mut o = ended(state, row);
     o.response_model = Some(if job.model.is_empty() {
@@ -1310,6 +1337,7 @@ async fn record_completion(
         job.model.clone()
     });
     o.prices = prices;
+    o.observed_cost = reported;
     o.status = 200;
     o.usage = job.usage.clone();
     o.media = Some(units);

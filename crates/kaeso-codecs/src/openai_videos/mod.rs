@@ -239,6 +239,13 @@ impl Codec for OpenAiVideos {
         reply::decode_job(body, ctx)
     }
 
+    // Together AI's `outputs.cost` is "the cost of generated video charged to the owners
+    // account" in US dollars: its guide shows 0.28 for MiniMax 01 Director, listed at $0.28 a
+    // video (https://docs.together.ai/docs/inference/videos/overview).
+    fn video_cost(job: &VideoJob) -> Option<crate::Amount> {
+        crate::video_jobs::usd(&crate::video_jobs::kept(job, DIALECT, "outputs.cost", "")?)
+    }
+
     fn encode_video_delete(
         job: &str,
         _model: &str,

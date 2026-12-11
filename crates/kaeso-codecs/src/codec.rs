@@ -105,6 +105,12 @@ pub trait Codec: sealed::Sealed {
         Err(no_video_jobs(Self::DIALECT))
     }
 
+    /// What the provider says a finished video job cost, in US dollars, read from its answer
+    /// to [`decode_video_poll`](Self::decode_video_poll); `None` when it says nothing.
+    fn video_cost(_job: &VideoJob) -> Option<crate::Amount> {
+        None
+    }
+
     /// The request that deletes the provider's video job `job`, or `None` when the provider
     /// documents no way to delete one.
     fn encode_video_delete(

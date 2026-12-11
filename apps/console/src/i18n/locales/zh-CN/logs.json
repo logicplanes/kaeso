@@ -294,6 +294,7 @@
   "logs.decision.questions": "问题",
   "logs.decision.replyHint": "每个回答及其概率，按提问顺序排列。",
   "logs.inspector.copyCurl": "复制为 curl",
+  "logs.inspector.costFromProvider": "按服务商上报的金额；Kaeso 没有匹配的价格",
   "logs.inspector.costFromSource": "按来源上报的金额；Kaeso 没有该模型的价格",
   "logs.inspector.notBilled": "未计费",
   "logs.filter.alias": "别名",

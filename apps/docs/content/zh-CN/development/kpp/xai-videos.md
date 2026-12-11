@@ -43,4 +43,4 @@ SpaceX 不接收最后一帧、种子、负面提示词或数量：每一项都�
 | `progress`、`model` | `progress`、`model` |
 | `video.url`、`video.duration` | 输出链接、`seconds` |
 | `error` `{code, message}` | `error` |
-| `usage`、`video.file_output` | extras |
+| `usage`、`video.file_output` | extras；`video_cost` 按每美元 10^10 tick 读取 `usage.cost_in_usd_ticks` |

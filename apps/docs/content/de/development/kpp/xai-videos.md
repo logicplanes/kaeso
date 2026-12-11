@@ -43,4 +43,4 @@ SpaceX nimmt kein letztes Bild, keinen Seed, keinen Negativ-Prompt und keine Anz
 | `progress`, `model` | `progress`, `model` |
 | `video.url`, `video.duration` | ein Ausgabelink, `seconds` |
 | `error` `{code, message}` | `error` |
-| `usage`, `video.file_output` | Extras |
+| `usage`, `video.file_output` | Extras; `video_cost` liest `usage.cost_in_usd_ticks` mit 10^10 Ticks je US-Dollar |

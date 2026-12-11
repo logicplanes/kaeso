@@ -548,3 +548,33 @@ fn a_remix_reads_from_json_and_uploads_and_files_stay_out() {
     ));
     assert!(encode(VideosProfile::OPENAI, &two).is_err());
 }
+
+#[test]
+fn together_says_what_a_finished_job_cost_in_us_dollars() {
+    let poll = |body: &[u8], profile| {
+        OpenAiVideos::decode_video_poll(200, &HeaderList::new(), body, &ctx(profile)).unwrap()
+    };
+    let done = poll(
+        include_bytes!(
+            "../../fixtures/openai_videos/providers/togetherai/responses/completed.json"
+        ),
+        VideosProfile::TOGETHER,
+    );
+    assert_eq!(OpenAiVideos::video_cost(&done).unwrap().as_str(), "0.1");
+    let running = poll(
+        include_bytes!(
+            "../../fixtures/openai_videos/providers/togetherai/responses/in-progress.json"
+        ),
+        VideosProfile::TOGETHER,
+    );
+    assert_eq!(OpenAiVideos::video_cost(&running), None);
+    let openai = poll(
+        include_bytes!("../../fixtures/openai_videos/responses/completed.json"),
+        VideosProfile::OPENAI,
+    );
+    assert_eq!(
+        OpenAiVideos::video_cost(&openai),
+        None,
+        "OpenAI reports no cost"
+    );
+}

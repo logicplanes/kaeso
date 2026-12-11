@@ -294,6 +294,7 @@
   "logs.decision.questions": "Fragen",
   "logs.decision.replyHint": "Jede Antwort mit ihren Wahrscheinlichkeiten, in der Reihenfolge der Fragen.",
   "logs.inspector.copyCurl": "Als curl kopieren",
+  "logs.inspector.costFromProvider": "Wie der Anbieter sie gemeldet hat; Kaeso hat keinen passenden Preis",
   "logs.inspector.costFromSource": "Wie die Quelle sie gemeldet hat; Kaeso kennt keinen Preis für das Modell",
   "logs.inspector.notBilled": "Nicht abgerechnet",
   "logs.filter.alias": "Alias",

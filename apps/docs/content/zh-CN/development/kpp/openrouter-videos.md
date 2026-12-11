@@ -39,4 +39,4 @@ order: 8
 | `error`（字符串） | `error.message` |
 | `expires_at` | `expires_at` |
 | `urls`、`unsigned_urls` | 输出链接，以及 extras |
-| `usage`、`polling_url`、`generation_id` | extras |
+| `usage`、`polling_url`、`generation_id` | extras；`video_cost` 将 `usage.cost` 读作美元 |
