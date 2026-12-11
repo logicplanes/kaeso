@@ -295,13 +295,42 @@ pub async fn apply(
     hash: &[u8],
     etag: Option<&str>,
 ) -> Result<Applied, StoreError> {
+    apply_keeping(
+        state,
+        new.into(),
+        Vec::new(),
+        fetched_at,
+        source,
+        hash,
+        etag,
+    )
+    .await
+}
+
+async fn apply_keeping(
+    state: &AppState,
+    new: Arc<Catalogue>,
+    skipped: Vec<String>,
+    fetched_at: OffsetDateTime,
+    source: &str,
+    hash: &[u8],
+    etag: Option<&str>,
+) -> Result<Applied, StoreError> {
     let st = state.clone();
-    let new = new.into();
     let source = source.to_owned();
     let hash = hash.to_vec();
     let etag = etag.map(str::to_owned);
     let outcome = pg::with_advisory_lock(&state.pg, locks::KPMR, || async move {
-        apply_locked(&st, new, fetched_at, &source, &hash, etag.as_deref()).await
+        apply_locked(
+            &st,
+            new,
+            &skipped,
+            fetched_at,
+            &source,
+            &hash,
+            etag.as_deref(),
+        )
+        .await
     })
     .await?;
     let (applied, loaded, projects) = outcome;
@@ -351,13 +380,17 @@ async fn stored_catalogue(state: &AppState) -> Result<(Arc<Catalogue>, bool), St
 
 async fn apply_locked(
     state: &AppState,
-    new: Arc<Catalogue>,
+    mut new: Arc<Catalogue>,
+    skipped: &[String],
     fetched_at: OffsetDateTime,
     source: &str,
     hash: &[u8],
     etag: Option<&str>,
 ) -> Result<ApplyOutcome, StoreError> {
     let (old, old_complete) = stored_catalogue(state).await?;
+    if !skipped.is_empty() {
+        keep_skipped(Arc::make_mut(&mut new), &old, skipped);
+    }
     let now = state.clock.now();
     let mut applied = Applied::default();
     let mut projects = Vec::new();
@@ -609,11 +642,15 @@ async fn fetch_and_apply(state: &AppState, now: OffsetDateTime) -> Result<Synced
         return Ok(Synced::Unchanged);
     };
     if !parsed.skipped.is_empty() {
-        tracing::warn!(skipped = ?parsed.skipped, "KPMR models skipped because they do not parse");
+        tracing::warn!(
+            skipped = ?parsed.skipped,
+            "KPMR models skipped because they do not parse; their last known entries stay"
+        );
     }
-    let applied = apply(
+    let applied = apply_keeping(
         state,
-        parsed.catalogue,
+        Arc::new(parsed.catalogue),
+        parsed.skipped,
         now,
         url.as_str(),
         &hash,
@@ -621,6 +658,21 @@ async fn fetch_and_apply(state: &AppState, now: OffsetDateTime) -> Result<Synced
     )
     .await?;
     Ok(Synced::Applied(applied))
+}
+
+// A model KPMR still lists but this build can't read is no delisted model: it keeps the entry the
+// gateway holds, so no project marks it delisted and no webhook says it is gone.
+fn keep_skipped(new: &mut Catalogue, old: &Catalogue, skipped: &[String]) {
+    for id in skipped {
+        let Some((provider, model)) = id.split_once('/') else {
+            continue;
+        };
+        if let (Some(known), Some(listed)) =
+            (old.model(provider, model), new.providers.get_mut(provider))
+        {
+            listed.models.insert(model.to_owned(), known.clone());
+        }
+    }
 }
 
 fn redirect_refusal(from: &Url, to: &Url, hops: usize) -> Option<String> {
@@ -922,6 +974,45 @@ mod tests {
 
     fn url(s: &str) -> Url {
         Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn a_model_that_does_not_parse_keeps_the_entry_the_gateway_holds() {
+        let ids = kaeso_core::provider::known_ids();
+        let doc = |price: &str, context: &str| {
+            format!(
+                r#"{{"format":1,"provider_ids":[],"providers":{{"openai":{{"id":"openai","models":{{
+                "gpt-a":{{"id":"gpt-a","pricing":{{"unit":"usd_per_million_tokens","input":{price}}}}},
+                "gpt-b":{{"id":"gpt-b"}}}}}},
+                "groq":{{"id":"groq","models":{{
+                "qwen/qwen3.6-27b":{{"id":"qwen/qwen3.6-27b","limits":{{"context":{context}}}}}}}}}}}}}"#
+            )
+        };
+        let old = kpmr::parse(doc(r#""1""#, "1").as_bytes(), &ids)
+            .unwrap()
+            .catalogue;
+        let parsed = kpmr::parse(doc("1.5", r#""1""#).as_bytes(), &ids).unwrap();
+        assert_eq!(parsed.skipped, ["openai/gpt-a", "groq/qwen/qwen3.6-27b"]);
+        let mut new = parsed.catalogue;
+        keep_skipped(
+            &mut new,
+            &old,
+            &[
+                "groq/qwen/qwen3.6-27b".into(),
+                "openai/gpt-a".into(),
+                "openai/gpt-new".into(),
+                "zeta/m".into(),
+                "no-slash".into(),
+            ],
+        );
+        assert_eq!(new.model("openai", "gpt-a"), old.model("openai", "gpt-a"));
+        assert_eq!(
+            new.model("groq", "qwen/qwen3.6-27b"),
+            old.model("groq", "qwen/qwen3.6-27b")
+        );
+        assert!(new.model("openai", "gpt-b").is_some());
+        assert!(new.model("openai", "gpt-new").is_none());
+        assert_eq!(new.model_count(), 3);
     }
 
     #[test]

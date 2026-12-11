@@ -686,6 +686,58 @@ async fn once_kpmrs_ml_dsa_key_is_trusted_a_catalogue_needs_both_signatures() {
 }
 
 #[tokio::test]
+async fn a_model_kpmr_sends_in_a_form_this_build_cannot_read_stays_listed() {
+    let s = TestServices::start().await;
+    let mut data = common::kpmr::built_in();
+    let served = common::kpmr::Served::new(data.to_string());
+    let url = common::kpmr::serve(served.clone()).await;
+    let app = App::start_with(&s, &[("KAESO_KPMR_URL", url.as_str())]).await;
+    let owner = app.setup().await;
+    let p = project(&app, &owner).await;
+    let b = base(&owner, &p);
+    let gpt = add(
+        &app,
+        &owner,
+        &p,
+        json!({ "provider": "openai", "model_id": "gpt-4o" }),
+    )
+    .await;
+
+    common::kpmr::model(&mut data, "openai", "gpt-4o")["pricing"]["input"] = json!(7.5);
+    common::kpmr::model(&mut data, "openai", "gpt-4o")["limits"]["context"] = json!("128k");
+    served.lock().unwrap().body = data.to_string();
+    assert!(sync(&app).await.is_ok());
+
+    let g = app
+        .get(
+            &format!("{b}/models/{}", gpt["id"].as_str().unwrap()),
+            &owner.cookie,
+        )
+        .await;
+    assert_eq!(g.body["listed"], true, "{:?}", g.body);
+    assert_eq!(
+        g.body["effective"]["input_price"], "2.5",
+        "the values the gateway held, not the ones it can't read"
+    );
+    let delisted = app
+        .get(
+            "/instance/audit-log?action=kpmr.model_delisted",
+            &owner.cookie,
+        )
+        .await;
+    assert_eq!(delisted.body["data"], json!([]), "{:?}", delisted.body);
+    assert!(
+        app.state
+            .kpmr
+            .current()
+            .snapshot
+            .model("openai", "gpt-4o")
+            .is_some(),
+        "the model keeps the entry the gateway held"
+    );
+}
+
+#[tokio::test]
 async fn syncs_audit_price_changes_and_keep_delisted_models() {
     let s = TestServices::start().await;
     let mut data = common::kpmr::built_in();

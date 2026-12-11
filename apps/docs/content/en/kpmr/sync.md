@@ -67,7 +67,7 @@ When the gateway applies a new catalogue:
 
 - **Prices and values change** for every project's models, except the fields a project [overrides](../console/models-and-aliases.md#change-a-models-values).
 - **Price changes and models no longer listed** go into the instance [audit log](../console/instance-administration.md#read-the-audit-log), and a price change also into the [audit log](../console/organizations-and-projects.md#read-the-audit-log) of each organization whose project pays the new price. A project keeps a model that KPMR stops listing, with its last known values.
-- **A model entry it can't read** is left out, and the gateway logs a warning that names it. The rest of the catalogue still applies.
+- **A model entry it can't read** keeps the values the gateway had for it, and the gateway logs a warning that names it. Projects keep the model listed, and no webhook says it is gone. A model it can't read and never held stays out. The rest of the catalogue still applies.
 
 If an attempt fails, the data in use stays, and **Instance** › **System** shows the error under **Model data**, with the status and KPMR's reason. To hear about a sync that keeps failing, alert on `kaeso_kpmr_last_attempt_failed` ([monitoring](../self-hosting/monitoring.md#metrics)).
 
