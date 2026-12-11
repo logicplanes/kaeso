@@ -293,10 +293,10 @@ fn places(binary: &Path) -> Places {
     }
 }
 
-fn unwritable(binary: &Path, e: &std::io::Error) -> Failure {
-    let folder = release::shown(binary.parent().unwrap_or(binary));
-    if e.kind() != std::io::ErrorKind::PermissionDenied {
-        return Failure::file(binary, e);
+fn unwritable(step: Step) -> Failure {
+    let folder = release::shown(step.path.parent().unwrap_or(&step.path));
+    if step.error.kind() != std::io::ErrorKind::PermissionDenied {
+        return Failure::file(&step.path, &step.error);
     }
     Failure::failed(tr!(
         "You may not write to {folder}, where this kaeso is installed.",
@@ -318,15 +318,101 @@ fn unwritable(binary: &Path, e: &std::io::Error) -> Failure {
     })
 }
 
-fn write(path: &Path, binary: &[u8]) -> std::io::Result<()> {
-    let _ = std::fs::remove_file(path);
-    let mut options = std::fs::OpenOptions::new();
-    options.create_new(true).write(true);
-    #[cfg(unix)]
-    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o755);
-    let mut file = options.open(path)?;
-    file.write_all(binary)?;
-    file.sync_all()
+/// A file step that failed, with the file it failed on.
+#[derive(Debug)]
+struct Step {
+    path: PathBuf,
+    error: std::io::Error,
+}
+
+/// The file steps an upgrade takes, so the tests can make them fail.
+trait Disk {
+    fn remove(&mut self, path: &Path) -> std::io::Result<()>;
+    fn rename(&mut self, from: &Path, to: &Path) -> std::io::Result<()>;
+    fn create(&mut self, path: &Path, content: &[u8]) -> std::io::Result<()>;
+    fn sleep(&mut self, wait: Duration);
+    /// Whether another program holds the file for a moment, so the step is worth trying again.
+    fn held(&self, error: &std::io::Error) -> bool;
+}
+
+struct SystemDisk;
+
+impl Disk for SystemDisk {
+    fn remove(&mut self, path: &Path) -> std::io::Result<()> {
+        std::fs::remove_file(path)
+    }
+
+    fn rename(&mut self, from: &Path, to: &Path) -> std::io::Result<()> {
+        std::fs::rename(from, to)
+    }
+
+    fn create(&mut self, path: &Path, content: &[u8]) -> std::io::Result<()> {
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o755);
+        let mut file = options.open(path)?;
+        file.write_all(content)?;
+        file.sync_all()
+    }
+
+    // The upgrade runs nothing else meanwhile, so a short blocking wait holds up nobody.
+    fn sleep(&mut self, wait: Duration) {
+        std::thread::sleep(wait);
+    }
+
+    // On Windows a virus scanner reading the new program, or a kaeso that has just exited, holds
+    // its file for a moment: ERROR_SHARING_VIOLATION (32) or ERROR_ACCESS_DENIED (5), also what a
+    // file that is being deleted answers.
+    fn held(&self, error: &std::io::Error) -> bool {
+        cfg!(windows) && matches!(error.raw_os_error(), Some(5 | 32))
+    }
+}
+
+// How long a held file is waited for, step by step: about two seconds in all.
+const HELD_WAITS: [Duration; 7] = [
+    Duration::from_millis(50),
+    Duration::from_millis(100),
+    Duration::from_millis(200),
+    Duration::from_millis(400),
+    Duration::from_millis(400),
+    Duration::from_millis(400),
+    Duration::from_millis(400),
+];
+
+fn again<D: Disk>(
+    disk: &mut D,
+    path: &Path,
+    mut step: impl FnMut(&mut D) -> std::io::Result<()>,
+) -> Result<(), Step> {
+    let mut waits = HELD_WAITS.iter();
+    loop {
+        match step(disk) {
+            Ok(()) => return Ok(()),
+            Err(error) => match waits.next() {
+                Some(wait) if disk.held(&error) => disk.sleep(*wait),
+                _ => {
+                    return Err(Step {
+                        path: path.to_owned(),
+                        error,
+                    });
+                }
+            },
+        }
+    }
+}
+
+// A file that is already gone is removed.
+fn remove(disk: &mut impl Disk, path: &Path) -> Result<(), Step> {
+    again(disk, path, |d| match d.remove(path) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        done => done,
+    })
+}
+
+fn write(disk: &mut impl Disk, path: &Path, binary: &[u8]) -> Result<(), Step> {
+    remove(disk, path)?;
+    again(disk, path, |d| d.create(path, binary))
 }
 
 // The new binary proves that it starts on this machine and is the release it claims to be
@@ -347,18 +433,18 @@ async fn starts(fresh: &Path, version: &Version) -> bool {
 // A rename within one folder is one step everywhere. Windows refuses to overwrite a program
 // that runs but lets it be renamed, so the running one steps aside first and is deleted by
 // the next upgrade.
-fn swap(binary: &Path, places: &Places) -> std::io::Result<()> {
-    if cfg!(windows) {
-        let _ = std::fs::remove_file(&places.old);
-        std::fs::rename(binary, &places.old)?;
-        if let Err(e) = std::fs::rename(&places.fresh, binary) {
-            let _ = std::fs::rename(&places.old, binary);
-            return Err(e);
-        }
-        Ok(())
-    } else {
-        std::fs::rename(&places.fresh, binary)
+fn swap(disk: &mut impl Disk, binary: &Path, places: &Places, aside: bool) -> Result<(), Step> {
+    if !aside {
+        return again(disk, binary, |d| d.rename(&places.fresh, binary));
     }
+    remove(disk, &places.old)?;
+    again(disk, binary, |d| d.rename(binary, &places.old))?;
+    if let Err(step) = again(disk, &places.fresh, |d| d.rename(&places.fresh, binary)) {
+        // The kaeso that works goes back where it was, so the failure changes nothing.
+        let _ = again(disk, &places.old, |d| d.rename(&places.old, binary));
+        return Err(step);
+    }
+    Ok(())
 }
 
 fn checked(current: &Version, found: &Version, install: &Install) -> Reply {
@@ -467,8 +553,10 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     }
     let _lock = files::lock(&paths::config_dir()?, LOCK)?;
     let places = places(&install.binary);
+    let mut disk = SystemDisk;
+    // Only a tidy-up: the swap removes the old binary again, and says so when it can't.
     let _ = std::fs::remove_file(&places.old);
-    write(&places.fresh, &[]).map_err(|e| unwritable(&install.binary, &e))?;
+    write(&mut disk, &places.fresh, &[]).map_err(unwritable)?;
     let removed = |failure: Failure| {
         let _ = std::fs::remove_file(&places.fresh);
         failure
@@ -492,7 +580,7 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         .then(|| binary_in(&archive))
         .flatten()
         .ok_or_else(|| removed(damaged(&found.name)))?;
-    write(&places.fresh, &binary).map_err(|e| removed(unwritable(&install.binary, &e)))?;
+    write(&mut disk, &places.fresh, &binary).map_err(|step| removed(unwritable(step)))?;
     if !starts(&places.fresh, &found.version).await {
         return Err(removed(
             Failure::failed(tr!(
@@ -507,7 +595,8 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             )),
         ));
     }
-    swap(&install.binary, &places).map_err(|e| removed(unwritable(&install.binary, &e)))?;
+    swap(&mut disk, &install.binary, &places, cfg!(windows))
+        .map_err(|step| removed(unwritable(step)))?;
     let done = ctx.out.done(&if found.version == current {
         tr!(
             "kaeso {to} is installed again.",
@@ -529,10 +618,183 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Archive, listed, places, safe};
+    use super::{Archive, Disk, HELD_WAITS, Places, SystemDisk, listed, places, safe, swap, write};
     use reqwest::Url;
     use semver::Version;
-    use std::path::Path;
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    use std::time::Duration;
+
+    const SHARING_VIOLATION: i32 = 32;
+    const ACCESS_DENIED: i32 = 5;
+
+    // Files in memory; `held` makes the next steps on a file fail with an os error, as a scanner
+    // or an exiting program holding it would on Windows.
+    #[derive(Default)]
+    struct FakeDisk {
+        files: BTreeMap<PathBuf, Vec<u8>>,
+        held: BTreeMap<PathBuf, (u32, i32)>,
+        slept: Vec<Duration>,
+    }
+
+    impl FakeDisk {
+        fn put(&mut self, path: &Path, content: &str) {
+            self.files
+                .insert(path.to_owned(), content.as_bytes().to_vec());
+        }
+
+        fn hold(&mut self, path: &Path, times: u32, code: i32) {
+            self.held.insert(path.to_owned(), (times, code));
+        }
+
+        fn check(&mut self, path: &Path) -> std::io::Result<()> {
+            match self.held.get_mut(path) {
+                Some((times, code)) if *times > 0 => {
+                    *times -= 1;
+                    Err(std::io::Error::from_raw_os_error(*code))
+                }
+                _ => Ok(()),
+            }
+        }
+
+        fn text(&self, path: &Path) -> Option<&str> {
+            self.files
+                .get(path)
+                .and_then(|b| std::str::from_utf8(b).ok())
+        }
+    }
+
+    impl Disk for FakeDisk {
+        fn remove(&mut self, path: &Path) -> std::io::Result<()> {
+            self.check(path)?;
+            self.files
+                .remove(path)
+                .map(|_| ())
+                .ok_or_else(|| std::io::ErrorKind::NotFound.into())
+        }
+
+        fn rename(&mut self, from: &Path, to: &Path) -> std::io::Result<()> {
+            self.check(from)?;
+            self.check(to)?;
+            let content = self
+                .files
+                .remove(from)
+                .ok_or(std::io::ErrorKind::NotFound)?;
+            self.files.insert(to.to_owned(), content);
+            Ok(())
+        }
+
+        fn create(&mut self, path: &Path, content: &[u8]) -> std::io::Result<()> {
+            self.check(path)?;
+            if self.files.contains_key(path) {
+                return Err(std::io::ErrorKind::AlreadyExists.into());
+            }
+            self.files.insert(path.to_owned(), content.to_vec());
+            Ok(())
+        }
+
+        fn sleep(&mut self, wait: Duration) {
+            self.slept.push(wait);
+        }
+
+        fn held(&self, error: &std::io::Error) -> bool {
+            matches!(
+                error.raw_os_error(),
+                Some(SHARING_VIOLATION | ACCESS_DENIED)
+            )
+        }
+    }
+
+    fn installed() -> (FakeDisk, PathBuf, Places) {
+        let binary = PathBuf::from("bin/kaeso.exe");
+        let places = places(&binary);
+        let mut disk = FakeDisk::default();
+        disk.put(&binary, "running");
+        disk.put(&places.old, "the kaeso before");
+        disk.put(&places.fresh, "new");
+        (disk, binary, places)
+    }
+
+    #[test]
+    fn a_file_held_for_a_moment_is_tried_again_until_it_is_free() {
+        let (mut disk, binary, places) = installed();
+        disk.hold(&places.old, 3, SHARING_VIOLATION);
+        disk.hold(&places.fresh, 2, ACCESS_DENIED);
+        swap(&mut disk, &binary, &places, true).unwrap();
+        assert_eq!(disk.text(&binary), Some("new"));
+        assert_eq!(disk.text(&places.old), Some("running"));
+        assert_eq!(disk.text(&places.fresh), None);
+        assert_eq!(
+            disk.slept,
+            [
+                HELD_WAITS[0],
+                HELD_WAITS[1],
+                HELD_WAITS[2],
+                HELD_WAITS[0],
+                HELD_WAITS[1]
+            ],
+            "each held step waits from the shortest wait again"
+        );
+    }
+
+    #[test]
+    fn a_file_held_longer_than_the_waits_is_named_and_nothing_changes() {
+        let (mut disk, binary, places) = installed();
+        disk.hold(&places.old, u32::MAX, SHARING_VIOLATION);
+        let failed = swap(&mut disk, &binary, &places, true).unwrap_err();
+        assert_eq!(failed.path, places.old, "the old binary it couldn't remove");
+        assert_eq!(failed.error.raw_os_error(), Some(SHARING_VIOLATION));
+        assert_eq!(disk.text(&binary), Some("running"));
+        assert_eq!(disk.text(&places.fresh), Some("new"));
+        assert_eq!(disk.slept.len(), HELD_WAITS.len());
+        let waited: Duration = disk.slept.iter().sum();
+        assert!(waited < Duration::from_secs(3), "{waited:?}");
+    }
+
+    #[test]
+    fn a_new_binary_that_cant_take_the_place_puts_the_working_one_back() {
+        let (mut disk, binary, places) = installed();
+        disk.hold(&places.fresh, u32::MAX, ACCESS_DENIED);
+        let failed = swap(&mut disk, &binary, &places, true).unwrap_err();
+        assert_eq!(failed.path, places.fresh);
+        assert_eq!(disk.text(&binary), Some("running"));
+        assert_eq!(disk.text(&places.old), None);
+    }
+
+    #[test]
+    fn a_failure_that_no_wait_helps_is_not_tried_again() {
+        let (mut disk, binary, places) = installed();
+        disk.files.remove(&binary);
+        let failed = swap(&mut disk, &binary, &places, true).unwrap_err();
+        assert_eq!(failed.path, binary);
+        assert_eq!(failed.error.kind(), std::io::ErrorKind::NotFound);
+        assert!(disk.slept.is_empty());
+    }
+
+    #[test]
+    fn a_new_binary_is_written_once_a_file_being_deleted_is_gone() {
+        let (mut disk, _, places) = installed();
+        disk.hold(&places.fresh, 2, ACCESS_DENIED);
+        write(&mut disk, &places.fresh, b"downloaded").unwrap();
+        assert_eq!(disk.text(&places.fresh), Some("downloaded"));
+        assert_eq!(disk.slept.len(), 2);
+    }
+
+    #[test]
+    fn without_stepping_aside_the_new_binary_replaces_the_old_in_one_rename() {
+        let (mut disk, binary, places) = installed();
+        swap(&mut disk, &binary, &places, false).unwrap();
+        assert_eq!(disk.text(&binary), Some("new"));
+        assert_eq!(disk.text(&places.old), Some("the kaeso before"));
+    }
+
+    #[test]
+    fn only_windows_waits_for_a_held_file() {
+        let held = |code| SystemDisk.held(&std::io::Error::from_raw_os_error(code));
+        assert_eq!(held(SHARING_VIOLATION), cfg!(windows));
+        assert_eq!(held(ACCESS_DENIED), cfg!(windows));
+        assert!(!held(2), "a missing file is no held one");
+    }
 
     const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";

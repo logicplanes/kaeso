@@ -115,7 +115,7 @@ cargo install --locked --path kaeso/crates/kaeso-cli
 kaeso upgrade
 ```
 
-它会输出变更，例如 `kaeso 1.4.0 已更新为 1.5.0。`，或 `已安装 kaeso {{version}}。`。该命令会下载发布版本中适用于您系统的压缩包，对照 `kaeso-checksums.txt` 校验其 SHA-256，并在替换旧命令之前先启动一次新命令。升级失败或中断时，旧命令保持不变。
+它会输出变更，例如 `kaeso 1.4.0 已更新为 1.5.0。`，或 `已安装 kaeso {{version}}。`。该命令会下载发布版本中适用于您系统的压缩包，对照 `kaeso-checksums.txt` 校验其 SHA-256，并在替换旧命令之前先启动一次新命令。升级失败或中断时，旧命令保持不变。在 Windows 上，如果某个文件被其他程序短暂占用（例如病毒扫描程序正在检查新命令），会在约两秒内重试；如果一直被占用，错误信息会指出该文件。
 
 - `kaeso upgrade --check` 仅检查是否有新版本。
 - `kaeso upgrade --to {{version}}` 安装指定的版本，也可以是较早的版本。

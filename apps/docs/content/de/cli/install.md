@@ -115,7 +115,7 @@ cargo install --locked --path kaeso/crates/kaeso-cli
 kaeso upgrade
 ```
 
-Es gibt die Änderung aus, etwa `kaeso 1.4.0 ist jetzt 1.5.0.`, oder `kaeso {{version}} ist bereits installiert.` Der Befehl lädt das Archiv des Release für Ihr System herunter, prüft dessen SHA-256 gegen `kaeso-checksums.txt` und startet den neuen Befehl einmal, bevor er den alten ersetzt. Ein fehlgeschlagenes oder unterbrochenes Upgrade lässt den alten Befehl an seinem Platz.
+Es gibt die Änderung aus, etwa `kaeso 1.4.0 ist jetzt 1.5.0.`, oder `kaeso {{version}} ist bereits installiert.` Der Befehl lädt das Archiv des Release für Ihr System herunter, prüft dessen SHA-256 gegen `kaeso-checksums.txt` und startet den neuen Befehl einmal, bevor er den alten ersetzt. Ein fehlgeschlagenes oder unterbrochenes Upgrade lässt den alten Befehl an seinem Platz. Unter Windows wird eine Datei, die ein anderes Programm kurz festhält, etwa ein Virenscanner, der den neuen Befehl prüft, etwa zwei Sekunden lang erneut versucht; bleibt sie festgehalten, nennt der Fehler diese Datei.
 
 - `kaeso upgrade --check` meldet nur, ob es ein neueres Release gibt.
 - `kaeso upgrade --to {{version}}` installiert dieses Release, auch ein älteres.
