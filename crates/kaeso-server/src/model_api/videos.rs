@@ -1286,8 +1286,12 @@ fn units_of_job(row: &VideoRow, job: &VideoJob) -> MediaUnits {
         voice_control: flag("voice_control"),
         input_video: flag("input_video"),
         // Providers that bill video by the token, such as Seedance, count the input video's
-        // tokens into the output they report (`usage.completion_tokens`).
-        video_tokens: job.usage.as_ref().map_or(0, |u| u.output_tokens),
+        // tokens into the output they report (`usage.completion_tokens`); Gemini Omni counts its
+        // thinking there too, which Google bills at the text output price.
+        video_tokens: job.usage.as_ref().map_or(0, |u| {
+            u.output_tokens
+                .saturating_sub(u.reasoning_tokens.unwrap_or(0))
+        }),
         ..MediaUnits::default()
     }
 }
@@ -1757,6 +1761,14 @@ mod tests {
         );
         r.remix_of = Some("earlier".into());
         assert!(units_of_request(&r).input_video, "a remix sends a video");
+        let mut usage = kaeso_kpp::Usage::new(26, 29_285);
+        usage.reasoning_tokens = Some(453);
+        job.usage = Some(usage);
+        assert_eq!(
+            units_of_job(&row, &job).video_tokens,
+            28_832,
+            "thinking the provider counts into its output is not video"
+        );
     }
 
     #[test]

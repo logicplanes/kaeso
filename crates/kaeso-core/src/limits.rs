@@ -1243,8 +1243,9 @@ impl WorstCase {
 
     // Every video at the dearest price per video or second of the model, whatever its
     // resolution, sound, mode or length, and token-priced video up to the model's output limit,
-    // at its output price or its dearest price per million video tokens. A job without a length
-    // priced by the second, or by the token without a limit, has no bound.
+    // at the dearer of its output price, which bills thinking, and its dearest price per million
+    // video tokens. A job without a length priced by the second, or by the token without a limit,
+    // has no bound.
     fn of_videos(r: &kaeso_kpp::VideoRequest, prices: &Fields) -> WorstCase {
         let count = u64::from(r.count.unwrap_or(1).max(1));
         let dearest = prices
@@ -1281,7 +1282,16 @@ impl WorstCase {
             unit_prices: dearest,
             ..prices.clone()
         };
-        let cost = crate::cost::cost_with_media(&usage, &priced, Some(&units));
+        let as_video = crate::cost::cost_with_media(&usage, &priced, Some(&units));
+        let as_thinking = crate::cost::cost_with_media(
+            &usage,
+            &priced,
+            Some(&crate::cost::MediaUnits {
+                video_tokens: 0,
+                ..units
+            }),
+        );
+        let cost = as_video.max(as_thinking);
         WorstCase {
             output: i64::try_from(output.unwrap_or(0)).unwrap_or(i64::MAX),
             tokens: i64::try_from(crate::cost::total_tokens(&usage)).unwrap_or(i64::MAX),
@@ -2850,6 +2860,15 @@ mod tests {
             (w.nano_usd, w.output, w.bounded),
             (12_000_000_000, 1_000_000, true),
             "video tokens at their price per million only, not also at the output price"
+        );
+        let dear_thinking = Fields {
+            output_price: Some(dec!(15)),
+            ..omni
+        };
+        let w = WorstCase::of(&Request::Video(r.clone()), 400, &dear_thinking, openai());
+        assert_eq!(
+            w.nano_usd, 15_000_000_000,
+            "1,000,000 tokens of thinking at $15 per million cost more than as video at $12"
         );
         let unlimited = Fields {
             output_limit: None,
