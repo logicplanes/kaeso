@@ -2517,13 +2517,14 @@ mod tests {
         let mut units = MediaUnits {
             output_videos: 1,
             output_ms: 8000,
-            video_tokens: 29_285,
+            video_tokens: 28_832,
             ..MediaUnits::default()
         };
         assert_eq!(
             cost_with_media(&usage, &omni(), Some(&units)),
-            dec!(0.351459),
-            "29,285 video tokens at $12 per million, 26 input tokens at $1.50"
+            dec!(0.3501),
+            "(28,832 video tokens × $12 + 453 thinking tokens × $9 + 26 input tokens × $1.50) \
+             / 1M = (345,984 + 4,077 + 39) / 1M"
         );
         assert!(is_priced(&usage, Some(&omni()), Some(&units)));
         units.input_video = true;
@@ -2539,8 +2540,13 @@ mod tests {
         };
         units.input_video = false;
         assert!(
-            is_priced(&usage, Some(&unpriced_output), Some(&units)),
-            "the output is priced by the million video tokens"
+            !is_priced(&usage, Some(&unpriced_output), Some(&units)),
+            "thinking needs the output price"
+        );
+        let video_only = Usage::new(26, 28_832);
+        assert!(
+            is_priced(&video_only, Some(&unpriced_output), Some(&units)),
+            "video tokens are priced by the million video tokens"
         );
     }
 
