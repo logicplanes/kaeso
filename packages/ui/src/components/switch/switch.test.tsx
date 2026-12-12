@@ -37,6 +37,22 @@ describe("Switch", () => {
     rerender(<Switch aria-label="Require single sign-on" />);
     expect(document.activeElement).toBe(s);
   });
+
+  it("moves its thumb by its own travel per size, not Tailwind's translate that Safari replays on hover", () => {
+    render(
+      <>
+        <Switch size="sm" aria-label="Small" defaultChecked />
+        <Switch size="md" aria-label="Medium" defaultChecked />
+        <Switch size="lg" aria-label="Large" defaultChecked />
+      </>,
+    );
+    const thumbs = ["Small", "Medium", "Large"].map((name) => screen.getByRole("switch", { name }).firstElementChild as HTMLElement);
+    expect(thumbs.map((t) => t.style.getPropertyValue("--k-thumb-travel"))).toEqual(["12px", "16px", "20px"]);
+    for (const t of thumbs) {
+      expect(t).toHaveClass("choice-thumb");
+      expect(t.className).not.toMatch(/translate-x/);
+    }
+  });
 });
 
 describe("Segmented", () => {

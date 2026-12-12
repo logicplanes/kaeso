@@ -1,4 +1,4 @@
-import { forwardRef, useId, type ReactNode } from "react";
+import { forwardRef, useId, type CSSProperties, type ReactNode } from "react";
 import { Switch as BaseSwitch } from "@base-ui/react/switch";
 import { cn } from "../../utils/cn.js";
 import { Tooltip } from "../tooltip/tooltip.js";
@@ -15,11 +15,14 @@ export const KAESO_SWITCH_VARIANTS = {
 } as const;
 export const KAESO_SWITCH_DEFAULT_VARIANTS = { size: "md" } as const;
 
-const THUMB = {
-  sm: "size-10 data-checked:translate-x-12 rtl:data-checked:-translate-x-12",
-  md: "size-14 data-checked:translate-x-16 rtl:data-checked:-translate-x-16",
-  lg: "size-18 data-checked:translate-x-20 rtl:data-checked:-translate-x-20",
-} as const;
+const THUMB = { sm: "size-10", md: "size-14", lg: "size-18" } as const;
+
+// How far an on thumb moves: the track's inner width less the thumb. choice-thumb reads it, never Tailwind's translate-x.
+const TRAVEL = {
+  sm: { "--k-thumb-travel": "12px" },
+  md: { "--k-thumb-travel": "16px" },
+  lg: { "--k-thumb-travel": "20px" },
+} as Record<keyof typeof THUMB, CSSProperties>;
 
 const BUSY = {
   sm: "size-10 inset-y-3 end-3 group-data-checked/sw:end-auto group-data-checked/sw:start-3",
@@ -96,7 +99,7 @@ const SwitchControl = forwardRef<HTMLButtonElement, SwitchProps>(function Switch
         !label && className,
       )}
     >
-      <BaseSwitch.Thumb className={cn("block rounded-pill choice-thumb", THUMB[size])} />
+      <BaseSwitch.Thumb className={cn("block rounded-pill choice-thumb", THUMB[size])} style={TRAVEL[size]} />
       {spinning && <Spinner aria-hidden className={cn("absolute text-fg-secondary group-data-checked/sw:text-on-ink", BUSY[size])} />}
     </BaseSwitch.Root>
   );

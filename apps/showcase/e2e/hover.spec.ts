@@ -34,6 +34,27 @@ test("an on switch darkens under the pointer and keeps its fill without the off 
   expect((await look(on)).ring).toBe("none");
 });
 
+test("an on switch's thumb stays at the end of its track under the pointer, in every size and right to left", async ({ page }) => {
+  await open(page, "/components/switch/examples");
+  const gaps = (el: Locator) =>
+    el.evaluate((node) => {
+      const track = node.getBoundingClientRect();
+      const thumb = (node.firstElementChild as HTMLElement).getBoundingClientRect();
+      return { start: Math.round(thumb.left - track.left), end: Math.round(track.right - thumb.right) };
+    });
+  for (const name of ["Small", "Medium", "Large"]) {
+    const on = page.getByRole("switch", { name, checked: true });
+    await pointAt(page, on);
+    await settled(on.locator(":scope > *"));
+    expect(await on.locator(":scope > *").evaluate((thumb) => thumb.getAnimations().length)).toBe(0);
+    expect((await gaps(on)).end).toBe(3);
+  }
+  await page.evaluate(() => (document.documentElement.dir = "rtl"));
+  for (const name of ["Small", "Medium", "Large"]) {
+    expect((await gaps(page.getByRole("switch", { name, checked: true }))).start).toBe(3);
+  }
+});
+
 test("an invalid field keeps its red ring under the pointer", async ({ page }) => {
   await open(page, "/components/input/examples");
   const field = page.locator(".material-field:has([aria-invalid=true])").first();

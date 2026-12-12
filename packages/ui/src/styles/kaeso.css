@@ -1610,6 +1610,14 @@
     background-color: var(--thumb-on);
     box-shadow: none;
   }
+  /* Through Tailwind's registered --tw-translate-x, Safari slid an on thumb back to the start and forward again whenever
+     the track's hover style changed. An unregistered property keeps it still. */
+  &:where([data-checked]) {
+    translate: var(--k-thumb-travel) 0;
+  }
+  &:where([data-checked]:dir(rtl)) {
+    translate: calc(var(--k-thumb-travel) * -1) 0;
+  }
 }
 
 /* A lone checkbox in a field: its message hangs under the label's text, not under the box (18px box, 10px gap). */
