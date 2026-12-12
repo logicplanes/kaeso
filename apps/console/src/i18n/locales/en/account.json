@@ -40,7 +40,7 @@
   "account.agent": "Agent",
   "account.agentActivity": "Activity",
   "account.agentActivityFailed": "The activity couldn't load",
-  "account.agentActivityHint": "MCP tool calls from the last 90 days. CLI commands use the Platform API and do not appear here.",
+  "account.agentActivityHint": "This list shows MCP tool calls from the last 90 days and excludes CLI commands.",
   "account.agentAddedUsed": "Added {created} · used {used}",
   "account.agentAsks": "The agent asks for {right}",
   "account.agentAsksHint": "It's added below; save the rights to give it.",

@@ -260,7 +260,7 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
     <Section
       spacing="settings"
       title={t("account.agentActivity", "Activity")}
-      description={t("account.agentActivityHint", "MCP tool calls from the last 90 days. CLI commands use the Platform API and do not appear here.")}
+      description={t("account.agentActivityHint", "This list shows MCP tool calls from the last 90 days and excludes CLI commands.")}
     >
       {activity.isError ? (
         <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />

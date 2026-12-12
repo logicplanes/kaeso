@@ -215,7 +215,7 @@
   "account.agent": "智能体",
   "account.agentActivity": "活动",
   "account.agentActivityFailed": "无法加载活动",
-  "account.agentActivityHint": "过去 90 天内的 MCP 工具调用。CLI 命令使用平台 API，不会显示在这里。",
+  "account.agentActivityHint": "这里显示过去 90 天内的 MCP 工具调用，不包括 CLI 命令。",
   "account.agentAddedUsed": "添加于 {created} · 使用于 {used}",
   "account.agentAsks": "智能体请求 {right}",
   "account.agentAsksHint": "已在下方添加；保存权限即可授予。",

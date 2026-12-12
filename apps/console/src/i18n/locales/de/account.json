@@ -215,7 +215,7 @@
   "account.agent": "Agent",
   "account.agentActivity": "Aktivität",
   "account.agentActivityFailed": "Die Aktivität konnte nicht geladen werden",
-  "account.agentActivityHint": "MCP-Tool-Aufrufe der letzten 90 Tage. CLI-Befehle nutzen die Plattform-API und erscheinen hier nicht.",
+  "account.agentActivityHint": "Hier sehen Sie die MCP-Tool-Aufrufe der letzten 90 Tage ohne CLI-Befehle.",
   "account.agentAddedUsed": "Hinzugefügt {created} · genutzt {used}",
   "account.agentAsks": "Der Agent bittet um {right}",
   "account.agentAsksHint": "Es ist unten hinzugefügt; speichern Sie die Rechte, um es zu vergeben.",
