@@ -7,6 +7,8 @@ const PAGE: &str = "concepts/supported-providers.md";
 
 struct Language {
     dir: &'static str,
+    /// Where KPMR shows this language; each provider's name links to its page there.
+    kpmr: &'static str,
     separator: &'static str,
     token_counts: &'static str,
     key_separator: &'static str,
@@ -16,6 +18,7 @@ struct Language {
 const LANGUAGES: [Language; 3] = [
     Language {
         dir: "en",
+        kpmr: "https://kpmr.kaeso.app",
         separator: ", ",
         token_counts: "token counts",
         key_separator: ", ",
@@ -23,6 +26,7 @@ const LANGUAGES: [Language; 3] = [
     },
     Language {
         dir: "de",
+        kpmr: "https://kpmr.kaeso.app/de",
         separator: ", ",
         token_counts: "Token-Zählung",
         key_separator: ", ",
@@ -30,6 +34,7 @@ const LANGUAGES: [Language; 3] = [
     },
     Language {
         dir: "zh-CN",
+        kpmr: "https://kpmr.kaeso.app/zh-CN",
         separator: "、",
         token_counts: "Token 计数",
         key_separator: "，",
@@ -81,7 +86,10 @@ fn expected_row(p: &Provider, language: &Language) -> Row {
         |prefix| format!("`{prefix}`"),
     );
     (
-        format!("{} `{}`", p.name, p.id),
+        format!(
+            "[{}]({}/providers/{}) `{}`",
+            p.name, language.kpmr, p.id, p.id
+        ),
         formats.join(language.separator),
         // A provider whose keys each carry their resource's endpoint calls that, not its base URL.
         p.key_endpoint.and_then(|e| e.hosts.first()).map_or_else(
@@ -124,7 +132,7 @@ fn the_supported_providers_page_lists_every_provider_by_name_with_its_formats_ho
             table_rows(&text),
             expected,
             "{path} has one row per provider in crates/kaeso-core/src/provider.rs, sorted by name: \
-             the name and the id, the formats with the default first, the host of the default base URL, \
+             the name linked to its KPMR page and the id, the formats with the default first, the host of the default base URL, \
              then the key page linked by its host and the key's prefix"
         );
     }
