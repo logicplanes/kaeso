@@ -38,6 +38,7 @@
   "kaeso.audit.timeWithZone": "{time} {zone}",
   "kaeso.audit.title": "审计日志",
   "kaeso.audit.userAgent": "用户代理",
+  "kaeso.audit.viaAgentOnly": "{name} · 通过 {agent}",
   "kaeso.createKey.closeWithoutCopying": "不复制直接关闭",
   "kaeso.createKey.copied": "是否已复制密钥？",
   "kaeso.createKey.copiedHint": "密钥无法再次显示；如未保存，需要创建新密钥。",

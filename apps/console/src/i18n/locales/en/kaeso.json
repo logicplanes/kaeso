@@ -120,6 +120,7 @@
   "kaeso.audit.title": "Audit log",
   "kaeso.audit.userAgent": "User agent",
   "kaeso.audit.viaAgent": "{name} · via {agent} ({model})",
+  "kaeso.audit.viaAgentOnly": "{name} · via {agent}",
   "kaeso.auditLinks.hint": "What they changed, and what was changed about them.",
   "kaeso.auditLinks.theirs": "Their changes",
   "kaeso.auditLinks.title": "Audit log",

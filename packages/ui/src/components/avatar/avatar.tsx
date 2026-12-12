@@ -5,6 +5,7 @@ import { useUiText } from "../../i18n/context.js";
 import { Tooltip } from "../tooltip/tooltip.js";
 import { AGENT_TILE, AgentBadge, AgentGlyph } from "./agent.js";
 import { modelName } from "./model-name.js";
+import { agentModel } from "./models.js";
 import { swatchInk } from "./swatches.js";
 
 export const KAESO_AVATAR_VARIANTS = {
@@ -71,7 +72,10 @@ const Root = forwardRef<HTMLSpanElement, AvatarProps>(function Avatar(props, ref
     );
   }
   if (agent) {
-    const label = t("agentAttribution.label", "{name} via {agent} ({model})", { name, agent: agent.name, model: modelName(agent.model, t) });
+    const label =
+      agentModel(agent.model) === "unknown"
+        ? t("agentAttribution.withoutModel", "{name} via {agent}", { name, agent: agent.name })
+        : t("agentAttribution.label", "{name} via {agent} ({model})", { name, agent: agent.name, model: modelName(agent.model, t) });
     return (
       <Tooltip content={label}>
         <AgentBadge ref={ref} size={size} label={label} className={className}>

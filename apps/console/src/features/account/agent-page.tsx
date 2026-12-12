@@ -11,13 +11,12 @@ import { agentActivityQuery, agentCatalogueQuery, agentQuery, grantableQuery } f
 import { useApiMutation } from "~/auth/mutation";
 import { useSession } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
-import { modelLabel } from "~/format/model";
+import { agentDates, agentLabel } from "~/format/agent";
 import { t } from "~/i18n";
 import { AgentGrantEditor, PresetPicker } from "~/kaeso/agent-grant-editor";
 import { fromGrant, gainedSensitive, rightLabels, summaryLines, toGrant, withRequested, type AgentDraft } from "~/kaeso/agent-grant";
 import { SettingsLoading, SettingsPage } from "~/shell/settings-page";
 import { toast } from "~/shell/toast";
-import { agentDates } from "./agents-page";
 
 export interface AgentSearch {
   add?: string;
@@ -59,6 +58,8 @@ export function AgentPage({ agent, search }: { agent: string; search: AgentSearc
 
 function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: AgentCatalogue; grantable: Grantable; search: AgentSearch }) {
   const navigate = useNavigate();
+  const label = agentLabel(agent);
+  const dates = agentDates(agent);
   const saved = fromGrant(agent.grant, grantable);
   const askedFor = rightLabels(cat, [search.add ?? ""]);
   const [requested] = useState(() => (search.add ? withRequested(cat, grantable, saved, search.add, search.org, search.project) : null));
@@ -116,7 +117,7 @@ function Loaded({ agent, cat, grantable, search }: { agent: AgentView; cat: Agen
     <SettingsPage
       title={agent.name}
       context={t("account.agents", "Agents")}
-      description={t("account.agentModelAndDates", "{model} · {dates}", { model: modelLabel(agent.model), dates: agentDates(agent) })}
+      description={label ? t("account.agentLabelAndDates", "{label} · {dates}", { label, dates }) : dates}
       actions={
         <Button size="sm" variant="danger-secondary" onClick={() => setRevoking(true)}>
           {t("account.revokeAgent", "Revoke")}
@@ -259,7 +260,7 @@ function Activity({ agent, grantable }: { agent: string; grantable: Grantable })
     <Section
       spacing="settings"
       title={t("account.agentActivity", "Activity")}
-      description={t("account.agentActivityHint", "Every tool call of the last 90 days.")}
+      description={t("account.agentActivityHint", "This list shows MCP tool calls from the last 90 days and excludes CLI commands.")}
     >
       {activity.isError ? (
         <LoadFailed query={activity} title={t("account.agentActivityFailed", "The activity couldn't load")} />

@@ -46,6 +46,8 @@ The command checks that Kaeso answers at the address, adds the instance to your 
 
 The sign-in is an agent of your account, named Kaeso CLI. It can never do more than you can, and you revoke it under **Account** › **Agents** in the console ([agents](../api/mcp.md)).
 
+You can copy the sign-in command for this instance from **Account** › **Agents**. The CLI calls the Platform API directly. Its entry shows no model, and its commands do not appear in the list of MCP tool calls.
+
 ### Sign in without a browser
 
 On a server, in a container or over SSH, sign in with a code instead:

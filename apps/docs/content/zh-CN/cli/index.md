@@ -46,6 +46,8 @@ irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps
 
 这次登录是您账户下名为 Kaeso CLI 的智能体。它能做的永远不会超过您本人，您可以在控制台的**账户** › **智能体**中撤销它（[智能体](../api/mcp.md)）。
 
+您可以在**账户** › **智能体**中复制此实例的登录命令。CLI 直接调用平台 API。它的条目不显示模型，命令也不会出现在 MCP 工具调用列表中。
+
 ### 不用浏览器登录
 
 在服务器上、容器中或通过 SSH 时，请改用验证码登录：

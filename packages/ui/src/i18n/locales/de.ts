@@ -1,5 +1,6 @@
 const de: Readonly<Record<string, string>> = {
   "agentAttribution.label": "{name} über {agent} ({model})",
+  "agentAttribution.withoutModel": "{name} über {agent}",
   "agentAvatar.unknownModel": "Unbekannt",
   "alertDialog.cancel": "Abbrechen",
   "alertDialog.typeToConfirm": "Zur Bestätigung {text} eingeben",

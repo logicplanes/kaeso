@@ -1,5 +1,6 @@
 const zhCN: Readonly<Record<string, string>> = {
   "agentAttribution.label": "{name} 通过 {agent}（{model}）",
+  "agentAttribution.withoutModel": "{name} 通过 {agent}",
   "agentAvatar.unknownModel": "未知",
   "alertDialog.cancel": "取消",
   "alertDialog.typeToConfirm": "输入 {text} 以确认",

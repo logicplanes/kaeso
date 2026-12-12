@@ -91,13 +91,18 @@ describe("the agents tab", () => {
     expect(within(dialog).getByRole("link", { name: "Read the documentation (opens in a new tab)" })).toHaveAttribute("href", "https://docs.kaeso.app/api/mcp");
   });
 
-  it("names an agent's model as unknown until its first call, not the agent itself", async () => {
+  it("keeps CLI sign-ins manageable without a model badge or a stray separator", async () => {
     signedIn();
-    agentApi(agentView({ model: "unknown" }));
+    agentApi(agentView({ name: "Kaeso CLI", client: "Kaeso CLI", model: "unknown" }));
     const { user } = await renderApp("/settings/account/agents");
-    expect(await screen.findByText("Unknown model")).toBeInTheDocument();
-    await user.click(screen.getByText("Release helper"));
-    expect(await screen.findByText(/^Unknown model · Added .* · used .+$/)).toBeInTheDocument();
+    const entry = await screen.findByRole("link", { name: /Kaeso CLI/ });
+    expect(entry).not.toHaveTextContent("Unknown model");
+    expect(screen.getByText(`kaeso login ${window.location.origin}`)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Copy the CLI sign-in command" })).toBeInTheDocument();
+    await user.click(entry);
+    expect(await screen.findByRole("heading", { name: "Kaeso CLI" })).toBeInTheDocument();
+    expect(screen.getByText(/^Added .* · used .+$/)).toBeInTheDocument();
+    expect(screen.queryByText(/Unknown model/)).not.toBeInTheDocument();
     const save = screen.getByRole("button", { name: "Save" });
     await hoverReason(user, save, "No change to save");
     await user.clear(screen.getByLabelText("Name"));
@@ -110,6 +115,16 @@ describe("the agents tab", () => {
     on("GET", "me/agents", { data: [], has_more: false, next_cursor: null });
     await renderApp("/settings/account/agents");
     expect(await screen.findByText("No agents yet")).toBeInTheDocument();
+  });
+
+  it("keeps the registered client visible after a CLI sign-in is renamed", async () => {
+    signedIn();
+    agentApi(agentView({ name: "Build machine", client: "Kaeso CLI", model: "unknown" }));
+    const { user } = await renderApp("/settings/account/agents");
+    const entry = await screen.findByRole("link", { name: /Build machine/ });
+    expect(entry).toHaveTextContent("Kaeso CLI");
+    await user.click(entry);
+    expect(await screen.findByText(/^Kaeso CLI · Added /)).toBeInTheDocument();
   });
 
   it("renames an agent and shows its tool calls", async () => {
