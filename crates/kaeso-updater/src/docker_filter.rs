@@ -168,7 +168,6 @@ pub struct Install {
     pub own_volume: Option<String>,
 }
 
-// Whether a container joins its networks now, by a create, or joined them already.
 #[derive(Clone, Copy)]
 enum Joining<'a> {
     New(Option<&'a str>),
@@ -330,7 +329,6 @@ impl Filter {
         Ok(())
     }
 
-    // What the install's containers have on a network: their endpoints there.
     async fn held_on(&self, project: &str, network: &str) -> Result<Vec<Value>, Stop> {
         let filters = json!({ "label": [format!("com.docker.compose.project={project}")] });
         let path = format!(

@@ -26,6 +26,9 @@ services:
   updater:
     image: ${KAESO_TEST_UPDATER_IMAGE}
 
+  docker-filter:
+    image: ${KAESO_TEST_UPDATER_IMAGE}
+
   mock:
     image: ${KAESO_TEST_MOCK_IMAGE}
     networks: [providers]

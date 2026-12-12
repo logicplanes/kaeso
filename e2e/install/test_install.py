@@ -300,9 +300,10 @@ def test_postgres_gives_a_quarter_of_its_memory_limit_to_shared_buffers(install)
 
 
 def test_the_updater_reaches_docker_only_through_its_proxy(install, owner):
-    assert {name: install.health.get(name) for name in ("updater", "docker-proxy")} == {
+    assert {name: install.health.get(name) for name in ("updater", "docker-proxy", "docker-filter")} == {
         "updater": "healthy",
         "docker-proxy": "healthy",
+        "docker-filter": "healthy",
     }
     status = owner.get("/platform/v1/instance/updates")
     assert status.status_code == 200, status.text
