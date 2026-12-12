@@ -4,6 +4,12 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+- **Breaking:** With the updater on, install 0.9.0 once with the installer in the install's folder, because the updater never recreates the new `docker-filter`; a service of your own in `compose.override.yaml` that needs more than the filter allows also needs the installer from now on. ([#1907](https://github.com/logicplanes/kaeso/pull/1907))
+
+### Security
+
+- The updater reaches Docker only through `docker-filter`, a new service without a network that checks what every call asks for, so code running in the updater or its compose runner can no longer start a privileged container, mount the host's files, pull an image not pinned by digest or act on another stack's containers. ([#1907](https://github.com/logicplanes/kaeso/pull/1907), [GHSA-gpv9-35vr-7x7h](https://github.com/logicplanes/kaeso/security/advisories/GHSA-gpv9-35vr-7x7h))
+
 ## [0.8.1] - 2026-12-11
 
 Kaeso 0.8.1 lets members who sign in through OIDC call models from Open WebUI with their own access token, and adds a `classify` step to alias routes. It fixes a Claude 400 for Anthropic-format apps that shorten earlier tool results, and closes two gateway security issues and several dependency advisories. Fresh installs start with a model catalog of 3,759 models. Nothing in this release is breaking.
