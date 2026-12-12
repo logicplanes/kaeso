@@ -81,6 +81,7 @@ const messages = (): Rule[] => [
   rule("errors.orgRequiresSso", () => t("errors.orgRequiresSso", "This organization requires signing in with SSO.")),
   rule("errors.otherSignIn", () => t("errors.otherSignIn", "You signed in with SSO; sign in with your password or a sign-in link to do this.")),
   rule("errors.sessionOnly", () => t("errors.sessionOnly", "Only a console session can do this; API keys and agents can't.")),
+  rule("errors.agentToolRole", () => t("errors.agentToolRole", "Use the console for roles with `tools.use` because CLI and MCP agents can't grant it.")),
   rule("errors.agentNeedsSession", () => t("errors.agentNeedsSession", "Agents can't do this; it needs a console session.")),
   rule("errors.orgRefusesAgents", () => t("errors.orgRefusesAgents", "This organization doesn't allow agents; ask one of its admins.")),
   rule("errors.instanceRefusesAgents", () => t("errors.instanceRefusesAgents", "This Kaeso install doesn't allow agents; ask an instance admin.")),

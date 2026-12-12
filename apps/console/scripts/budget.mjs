@@ -19,7 +19,8 @@ export const BUDGETS = [
   // 0.4 kB in German and 0.45 kB in Chinese are the gateway's 17 messages about classify steps, route labels and their filter.
   // 0.05 kB (0.25 kB in German and Chinese) are the gateway's messages about identity provider tokens and their entries.
   // 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an eval's key.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.4, languages: { de: 203.2, "zh-CN": 202.2 } },
+  // 0.1 kB in German and Chinese covers the gateway message about agents granting tools.use, which loads with the entry.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.4, languages: { de: 203.3, "zh-CN": 202.3 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with

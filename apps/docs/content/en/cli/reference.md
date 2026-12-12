@@ -171,6 +171,8 @@ Verbs: `list`, `show`, `create`, `update`, `delete`
 
 Built-in and custom roles. `create` takes `--scope`, `org` or `project`, and the `--rights` of the role.
 
+The CLI signs in as an agent. Agents cannot grant `tools.use`, even when you own the organization. [Manage roles with this right in the console](../console/members-and-roles.md#create-a-custom-role).
+
 #### `kaeso key`
 
 Verbs: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
