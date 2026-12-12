@@ -46,6 +46,8 @@ describe("organization invitations", () => {
     expect(newest).toHaveTextContent("new@example.com");
     expect(newest).toHaveTextContent("Invited by Grace Hopper · expires in 5 hours");
     expect(newest).toHaveTextContent("Checkout assistant · Developer");
+    expect(within(newest).getByText("Checkout assistant · Developer")).toHaveAttribute("data-badge-shrink");
+    expect(within(newest).getByText("+1 project")).not.toHaveAttribute("data-badge-shrink");
     expect(newest).toHaveTextContent("+1 project");
     expect(newest).toHaveTextContent("Sent 14 Oct 2026");
     expect(middle).toHaveTextContent("Invited by a former member · expired");

@@ -705,7 +705,13 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
               lines ? cn("grid min-w-0 items-start gap-y-2", item.actions || trailing ? "grid-cols-row-actions gap-x-8" : "grid-cols-1") : "contents",
             )}
           >
-            <span className={cn(lines && stacked ? "contents" : cn("flex min-w-0 flex-1", stacked ? "flex-col items-start gap-2" : "items-baseline gap-8"))}>
+            <span
+              className={cn(
+                lines && stacked
+                  ? "contents"
+                  : cn("flex min-w-0 flex-1", !lines && "row-gives:min-w-1/3", stacked ? "flex-col items-start gap-2" : "items-baseline gap-8"),
+              )}
+            >
               {typeof item.title === "string" ? (
                 <Text truncate weight="medium" tone={off ? "inherit" : "default"} className={cn("min-w-0 shrink", stacked && "max-w-full")}>
                   {item.title}
@@ -754,10 +760,10 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
           )}
         </span>
         {!lines && (item.meta || item.actions) && (
-          <span className="relative flex shrink-0 items-center gap-6">
+          <span className="relative flex shrink-0 items-center gap-6 row-gives:min-w-0 row-gives:shrink">
             <span
               className={cn(
-                "flex items-center gap-6",
+                "flex items-center gap-6 row-gives:min-w-0",
                 item.actions && "transition-control group-hover/row:opacity-0 group-focus-within/row:opacity-0",
                 off && "opacity-50",
               )}

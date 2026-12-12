@@ -143,7 +143,7 @@ function MembersPanel({
       <>
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
         {withSso && !m.managed && <Badge>{t("org.members.guest", "Guest")}</Badge>}
-        <Badge>{grantLabel(m.grant)}</Badge>
+        <Badge shrink>{grantLabel(m.grant)}</Badge>
       </>
     ),
     date: t("org.members.joined", "Joined {date}", { date: formatDate(m.joined_at) }),

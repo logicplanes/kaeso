@@ -67,7 +67,7 @@ export function MembersPage({ org, project, search }: { org: string; project: st
     meta: (
       <span className="flex items-center gap-8">
         {m.user.state !== "active" && <Badge tone={m.user.state === "deleted" ? "neutral" : "warning"}>{userStateLabel(m.user.state)}</Badge>}
-        <Badge>{grantLabel(m.grant)}</Badge>
+        <Badge shrink>{grantLabel(m.grant)}</Badge>
       </span>
     ),
     date: formatDate(m.joined_at),

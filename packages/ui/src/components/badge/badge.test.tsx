@@ -21,6 +21,20 @@ describe("Badge", () => {
     spy.mockRestore();
     vi.unstubAllGlobals();
   });
+  it("keeps its words whole in a short row, unless it is marked to give way first", () => {
+    render(
+      <>
+        <Badge>Member</Badge>
+        <Badge shrink>Checkout assistant · Developer with production keys</Badge>
+      </>,
+    );
+    expect(screen.getByText("Member")).toHaveClass("shrink-0");
+    expect(screen.getByText("Member")).not.toHaveAttribute("data-badge-shrink");
+    const long = screen.getByText("Checkout assistant · Developer with production keys");
+    expect(long).toHaveClass("shrink", "truncate");
+    expect(long).not.toHaveClass("shrink-0");
+    expect(long).toHaveAttribute("data-badge-shrink");
+  });
   it("keeps an outline in forced colours, where its fill disappears", () => {
     render(<Badge>Owner</Badge>);
     expect(screen.getByText("Owner").closest("span.rounded-code")).toHaveClass("forced-colors:outline");

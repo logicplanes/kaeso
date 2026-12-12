@@ -688,6 +688,7 @@
   "The space above the section: the default, or none.": "Der Abstand über dem Abschnitt: der Standard oder keiner.",
   "The spinner's and the label's color: `secondary` by default.": "Die Farbe von Spinner und Beschriftung: standardmäßig `secondary`.",
   "The status it marks; keep it next to words that say the same.": "Der Status, den es kennzeichnet; immer neben Wörtern, die dasselbe sagen.",
+  "Lets the badge give way first when its row runs short of room, for a label that can be long, such as a project's name: in a `List` row's `meta` the title then keeps a third of the row, and the badge's text ends in an ellipsis.": "Lässt das Badge zuerst nachgeben, wenn seiner Zeile der Platz ausgeht, für eine Beschriftung, die lang sein kann, etwa den Namen eines Projekts: In der `meta` einer `List`-Zeile behält der Titel dann ein Drittel der Zeile, und der Text des Badges endet mit Auslassungspunkten.",
   "The steps the value moves in.": "Die Schritte, in denen sich der Wert bewegt.",
   "The switch's label.": "Die Beschriftung des Schalters.",
   "The switch's size.": "Die Größe des Schalters.",

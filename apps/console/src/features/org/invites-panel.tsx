@@ -106,7 +106,7 @@ export function InvitesPanel({ org }: { org: string }) {
           {!pending && <Badge tone={STATE_TONE[i.status] ?? "neutral"}>{inviteStateLabel(i.status)}</Badge>}
           {i.role && <Badge>{i.role.name}</Badge>}
           {shown.map((r) => (
-            <Badge key={r.project_id}>{`${projectName(r.project_id)} · ${r.role.name}`}</Badge>
+            <Badge key={r.project_id} shrink>{`${projectName(r.project_id)} · ${r.role.name}`}</Badge>
           ))}
           {more > 0 && <Badge>{t("org.invites.moreProjects", "{count, plural, one {+# project} other {+# projects}}", { count: more })}</Badge>}
         </>

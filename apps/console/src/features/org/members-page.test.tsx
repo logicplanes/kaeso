@@ -41,6 +41,7 @@ describe("organization members", () => {
     expect(ada).toHaveTextContent("Owner");
     expect(within(ada).getByText("Owner")).toHaveClass("bg-fill-2");
     expect(grace).toHaveTextContent("Admin · customized");
+    expect(within(grace).getByText("Admin · customized")).toHaveAttribute("data-badge-shrink");
     expect(linus).toHaveTextContent("Suspended");
     expect(linus).toHaveTextContent("Member");
     expect(linus).toHaveTextContent("Joined 15 Oct 2026");

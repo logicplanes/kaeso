@@ -288,6 +288,30 @@ export function States() {
           </InsetContent>
         </div>
       </StateSection>
+      <StateSection title="In a card: a long badge gives way to the title">
+        <Column>
+          <List
+            aria-label="Invitations, a long project"
+            selectable
+            selectionBar={false}
+            wrapSubtitle
+            items={[
+              {
+                id: "inv_long",
+                title: "priya.raman@northwind.example",
+                subtitle: "Invited by Ada Okafor · expires in 21 days",
+                meta: (
+                  <>
+                    <Badge>Member</Badge>
+                    <Badge shrink>Checkout assistant · Developer with production keys</Badge>
+                  </>
+                ),
+                date: "Sent 12 Dec 2026",
+              },
+            ]}
+          />
+        </Column>
+      </StateSection>
       <StateSection title="At phone width: lines, stacked rows, long titles">
         <div className="flex flex-col gap-24">
           <div className="w-360">

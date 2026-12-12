@@ -132,6 +132,36 @@ test("an id that copies itself shows in full beside a settings row when the row 
   expect(scroll).toBeLessThanOrEqual(client);
 });
 
+test("a list row in a card keeps a third of its width for the title, and a long badge marked to shrink gives way", async ({ page }) => {
+  await open(page, "/components/list/states");
+  const row = page.getByRole("grid", { name: "Invitations, a long project" }).locator("[data-row]").first();
+  const sizes = await row.evaluate((el) => {
+    const cut = (e: Element) => (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1;
+    const byText = (text: string) => [...el.querySelectorAll<HTMLElement>("span")].find((s) => s.textContent === text && !s.querySelector("span"))!;
+    const box = el.getBoundingClientRect();
+    const title = byText("priya.raman@northwind.example");
+    const subtitle = byText("Invited by Ada Okafor · expires in 21 days");
+    const lineHeight = parseFloat(getComputedStyle(subtitle).lineHeight);
+    return {
+      titleCut: cut(title),
+      titleWidth: title.parentElement!.getBoundingClientRect().width / box.width,
+      subtitleLines: Math.round(subtitle.getBoundingClientRect().height / lineHeight),
+      memberCut: cut(byText("Member")),
+      projectCut: cut(byText("Checkout assistant · Developer with production keys")),
+      outside: [...el.querySelectorAll("*")].filter((e) => {
+        const r = e.getBoundingClientRect();
+        return r.width > 1 && (r.left < box.left - 1 || r.right > box.right + 1);
+      }).length,
+    };
+  });
+  expect(sizes.titleCut).toBe(false);
+  expect(sizes.titleWidth).toBeGreaterThanOrEqual(0.3);
+  expect(sizes.subtitleLines).toBeLessThanOrEqual(2);
+  expect(sizes.memberCut).toBe(false);
+  expect(sizes.projectCut).toBe(true);
+  expect(sizes.outside).toBe(0);
+});
+
 test("a page header keeps a page's name whole beside more tabs than fit, and cuts only a title that would squeeze the tabs", async ({ page }) => {
   await open(page, "/components/page-header/states");
   const header = (title: string) =>
