@@ -67,6 +67,8 @@ print(client.responses.create(model="claude-haiku-5-5", input="Hello").output_te
 
 Apps keep their OpenAI, Anthropic, Gemini or ElevenLabs SDK, and Kaeso [translates](https://docs.kaeso.app/concepts/format-translation) for each of the [50 providers](https://docs.kaeso.app/concepts/supported-providers) and your own vLLM, Ollama, LM Studio or llama.cpp.
 
+Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Provider & Model Registry, which anyone can read without a key or an account.
+
 ## Control
 
 <table>
