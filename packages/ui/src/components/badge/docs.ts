@@ -7,6 +7,8 @@ export const docs = {
     props: {
       children: "The badge's text, one or two words.",
       tone: "The status it marks; keep it next to words that say the same.",
+      shrink:
+        "Lets the badge give way first when its row runs short of room, for a label that can be long, such as a project's name: in a `List` row's `meta` the title then keeps a third of the row, and the badge's text ends in an ellipsis.",
     },
   },
 } satisfies ComponentDocs;

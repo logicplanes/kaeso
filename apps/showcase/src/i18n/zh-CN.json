@@ -688,6 +688,7 @@
   "The space above the section: the default, or none.": "区块上方的间距：默认或无。",
   "The spinner's and the label's color: `secondary` by default.": "加载指示和标签的颜色：默认为 `secondary`。",
   "The status it marks; keep it next to words that say the same.": "它标记的状态；旁边应有表达相同含义的文字。",
+  "Lets the badge give way first when its row runs short of room, for a label that can be long, such as a project's name: in a `List` row's `meta` the title then keeps a third of the row, and the badge's text ends in an ellipsis.": "当所在行空间不足时，让此徽章先收缩，用于可能很长的标签，例如项目名称：在 `List` 行的 `meta` 中，标题至少保留行宽的三分之一，徽章文字以省略号结尾。",
   "The steps the value moves in.": "值变化的步长。",
   "The switch's label.": "开关的标签。",
   "The switch's size.": "开关的尺寸。",

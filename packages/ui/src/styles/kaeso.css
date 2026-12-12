@@ -36,6 +36,7 @@
 @custom-variant reduced (@media (prefers-reduced-motion: reduce));
 @custom-variant dialog-narrow (@container (width < 24rem));
 @custom-variant subtitle-sliver (@container subtitle (width < 4rem));
+@custom-variant row-gives (:where([data-row]:has([data-badge-shrink])) &);
 @custom-variant ghost-start {
   @variant @max-settings-row {
     [data-row-control] > &.material-ghost:first-child,
