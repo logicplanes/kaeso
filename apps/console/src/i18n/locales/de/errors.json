@@ -718,6 +718,7 @@
   "errors.agentProjectTwice": "Jedes Projekt darf nur einmal aufgeführt werden.",
   "errors.agentRequestEnded": "Diese Anmeldeanfrage ist abgelaufen oder wurde verwendet; verbinden Sie den Agenten neu.",
   "errors.agentSignInEnded": "Die Anmeldung dieses Agenten ist abgelaufen oder wurde widerrufen; verbinden Sie den Agenten neu.",
+  "errors.agentToolRole": "Verwalten Sie Rollen mit `tools.use` in der Konsole, da CLI- und MCP-Agenten dieses Recht nicht vergeben können.",
   "errors.agentUnknownRight": "`{name}` ist kein Recht, das ein Agent erhalten kann.",
   "errors.fieldFormat": "`{name}` muss ein Format sein, zum Beispiel `openai_responses`.",
   "errors.instanceAgentMax": "`max` muss `none`, `read`, `configure` oder `admin` sein.",

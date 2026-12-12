@@ -875,6 +875,79 @@ async fn the_org_policy_caps_rights_and_only_sessions_change_policies() {
 }
 
 #[tokio::test]
+async fn agent_role_changes_explain_why_tools_use_needs_the_console() {
+    let (_s, app, owner) = setup().await;
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(
+            &owner.org_id,
+            &["org.view", "roles.manage"],
+            &["project.view", "tools.view"],
+        ),
+    )
+    .await;
+    let rights = json!(["project.view", "tools.view", "tools.use"]);
+    let role = json!({ "scope": "project", "name": "Tool caller", "rights": rights });
+    let path = format!("/orgs/{}/roles", owner.org_id);
+    let created = app
+        .post(
+            &path,
+            json!({ "scope": "project", "name": "Tool reader", "rights": ["project.view", "tools.view"] }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let id = created.body["id"].as_str().unwrap();
+    let hint =
+        "Use the console for roles with `tools.use` because CLI and MCP agents can't grant it.";
+    for (name, args) in [
+        (
+            "post_org_roles",
+            json!({ "org": owner.org_id, "body": role }),
+        ),
+        (
+            "patch_org_role",
+            json!({ "org": owner.org_id, "role": id, "body": { "rights": rights } }),
+        ),
+    ] {
+        let result = tool(&app, &a.access, name, args).await;
+        let error = &result["structuredContent"]["error"];
+        assert_eq!(error["type"], "permission_denied", "{result:?}");
+        assert_eq!(error["message"], hint);
+    }
+    let other = tool(
+        &app,
+        &a.access,
+        "patch_org_role",
+        json!({ "org": owner.org_id, "role": id, "body": { "rights": ["project.view", "tools.view", "tools.manage"] } }),
+    )
+    .await;
+    assert_eq!(
+        other["structuredContent"]["error"]["message"],
+        "You can't grant `tools.manage`: you don't hold it yourself."
+    );
+    let saved = app
+        .call(
+            Method::PATCH,
+            &format!("{path}/{id}"),
+            Some(json!({ "rights": rights })),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(saved.body["rights"], rights);
+    let rename = tool(
+        &app,
+        &a.access,
+        "patch_org_role",
+        json!({ "org": owner.org_id, "role": id, "body": { "name": "New name" } }),
+    )
+    .await;
+    assert_eq!(rename["structuredContent"]["error"]["message"], hint);
+}
+
+#[tokio::test]
 async fn consent_refuses_what_agents_may_never_have() {
     let (_s, app, owner) = setup().await;
     let client = register(&app, "Cursor").await;
