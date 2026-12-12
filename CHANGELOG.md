@@ -4,7 +4,43 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
+Kaeso 0.9.0 puts a new `docker-filter` service between the updater and Docker; with the updater on, install this release once with the installer. KPMR handling is more careful: models with unknown modalities or capabilities reach the provider, and a failed sync retries when KPMR says so. Billing follows rerank queries, video tokens and provider-reported costs from OpenRouter and some video providers.
+
 - **Breaking:** With the updater on, install 0.9.0 once with the installer in the install's folder, because the updater never recreates the new `docker-filter`; a service of your own in `compose.override.yaml` that needs more than the filter allows also needs the installer from now on. ([#1907](https://github.com/logicplanes/kaeso/pull/1907))
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.8.1...v0.9.0](https://github.com/logicplanes/kaeso/compare/v0.8.1...v0.9.0)
+
+### Changed
+
+- The KPMR sync downloads the catalogue compressed (`Accept-Encoding: br, gzip`), about 160 KB with Brotli instead of about 4.7 MB, and the 64 MiB limit holds for the unpacked body. A `503` or `429` with `Retry-After` in seconds makes the job run again after that long, between 10 seconds and an hour. A failed fetch names KPMR's reason, and when KPMR refuses the provider filter with `400` naming `providers`, the gateway asks once more without it. ([#1881](https://github.com/logicplanes/kaeso/pull/1881))
+- A KPMR catalogue may be signed with several keys: `kpmr-signature` can repeat its `keyid`/`ed25519` pair, and the catalogue passes when a key this install trusts signed it. A signature of a trusted key that doesn't match still refuses the catalogue, so KPMR can change its key without stopping syncs. ([#1884](https://github.com/logicplanes/kaeso/pull/1884))
+- A gateway on `auto` asks KPMR a minute after its last attempt when KPMR says `refresh_seconds: 60`, so a new model arrives about a minute after KPMR lists it. The `kpmr_sync` job runs every minute instead of every 5. An explicit `KAESO_KPMR_INTERVAL` keeps its 5-minute minimum. ([#1902](https://github.com/logicplanes/kaeso/pull/1902))
+- This week's dependency updates land together: `metrics` 0.25 with its Prometheus exporter 0.19, `tailwind-merge` 3.7.3, Mermaid 12.4.1 (every docs diagram is drawn again) and Rust 1.100.1 images. ClickHouse is pinned to the same image in the CapRover, Coolify and Dokploy templates and the Helm chart values. The npm, Python, Cargo, Docker and Actions groups are updated too. ([#1898](https://github.com/logicplanes/kaeso/pull/1898))
+- On the supported providers page, each provider's name links to its page in KPMR, in the reader's language. ([#1905](https://github.com/logicplanes/kaeso/pull/1905))
+- The README links to KPMR, the registry every gateway reads for models, prices and limits. ([#1906](https://github.com/logicplanes/kaeso/pull/1906))
+
+### Fixed
+
+- A model whose input or output types KPMR doesn't know, written as an empty list, takes requests instead of being refused with "does not produce text". An empty list reads as unknown, except an empty `output` on a model of kind `decision`, which makes nothing. An input the catalogue doesn't know goes through to the provider. ([#1878](https://github.com/logicplanes/kaeso/pull/1878))
+- Tool calls, JSON schemas and reasoning are refused only where the model's flag is `false`; with `null` (unknown) the request goes to the provider. A schema becomes a JSON-mode instruction only for a model whose entry says `false`; with `null` it goes as sent. ([#1879](https://github.com/logicplanes/kaeso/pull/1879))
+- A spend budget admits a model KPMR prices at zero, as it does one an admin made free; only a missing price leaves a model unpriced. KPMR lists Azure's `model-router` with an output price of `"0"`, so under a spend budget that model is admitted with its output counted at 0 until KPMR expresses the routed price. ([#1880](https://github.com/logicplanes/kaeso/pull/1880))
+- A model KPMR lists in a form the gateway can't read keeps the entry the gateway holds, instead of being delisted in every project with an audit event and `model.delisted` webhooks. Only a model absent from the catalogue is delisted. ([#1883](https://github.com/logicplanes/kaeso/pull/1883))
+- Four KPMR values are no longer dropped or misread. A `YYYY-MM` release date dates the model from the first of that month in the listing's `created`. A budget's worst case holds a prompt to the model's input limit where it is below the context window. Groq's `default` effort is kept, so efforts no longer turn reasoning off. A price per megapixel of input is billed from the uploaded images' headers; a linked image's pixels are unknown, so a spend budget can't bound that request. ([#1885](https://github.com/logicplanes/kaeso/pull/1885))
+- Rerank requests are billed per query, so budgets, limits and cost reports include them. `query` is a known unit of the `input`, Cohere's reported search units are used, and where a reply reports none Kaeso counts queries by the provider's published rule. Token prices still apply, and a query price alone counts as priced. The console shows a price per rerank query and the request log shows the queries billed. ([#1886](https://github.com/logicplanes/kaeso/pull/1886))
+- A finished video job bills its video tokens once: where a price per million video tokens applies, they are taken out of the output before token prices apply. For Gemini Omni, video tokens are the output minus the reported reasoning tokens, and the thinking is billed at the output price. A budget reserves a token-priced video's output limit at the dearer of the video-token price and the output price. ([#1896](https://github.com/logicplanes/kaeso/pull/1896), [#1897](https://github.com/logicplanes/kaeso/pull/1897))
+- A finished video the catalogue can't price is billed at the cost its provider reports: OpenRouter's `usage.cost`, Together AI's `outputs.cost` and SpaceX's `usage.cost_in_usd_ticks`. A catalogue price that matches still wins. The log inspector says "As the provider reported it; Kaeso has no price that matches" for such a request. ([#1899](https://github.com/logicplanes/kaeso/pull/1899))
+- OpenRouter requests are billed at the charge OpenRouter reports in `usage.cost`, not at the catalogue price, which is its cheapest endpoint's. With a bring-your-own key, `cost_details.upstream_inference_cost` is added. This reaches the request log, budgets, usage totals, the `kaeso-cost` header and the reply's `cost`. A reply without a cost and counts Kaeso estimated keep the catalogue price, and a response cache hit still costs 0. ([#1900](https://github.com/logicplanes/kaeso/pull/1900))
+- With Answer retired models with the replacement on, a retired model is answered by the end of its provider's replacement chain, the first model that isn't retired, instead of being refused when its first replacement is retired too. Where that model isn't in the project's catalogue or the caller may not use it, the request gets the 410, which names it or says the provider names no replacement still served. Deprecation `Link` headers, the console's lifecycle view, Move to replacement and the lifecycle job's notices name the chain's end too. ([#1901](https://github.com/logicplanes/kaeso/pull/1901))
+- On Windows, `kaeso upgrade` waits for a file another program holds for a moment, such as a virus scanner, retrying for about 2 seconds, and the error names the file it couldn't use. A failed swap still leaves the old command in place. Nothing changes on macOS and Linux. ([#1904](https://github.com/logicplanes/kaeso/pull/1904))
+- A badge with a long label, such as a project's name or a custom role, gives way in its list row and ends in an ellipsis with its full text in the tooltip, so invitations and members keep their address readable. `Badge` gets a `shrink` option for this; rows without such a badge lay out as before. ([#1910](https://github.com/logicplanes/kaeso/pull/1910))
+
+#### Desktop
+
+- A page the app for Mac closed no longer starts retrying when a load it began earlier fails. Before, a page evicted while its retry was still loading could go on retrying in the background. ([#1903](https://github.com/logicplanes/kaeso/pull/1903))
 
 ### Security
 
@@ -2321,7 +2357,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.9.0
 [0.8.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.1
 [0.8.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.0
 [0.7.9]: https://github.com/logicplanes/kaeso/releases/tag/v0.7.9
