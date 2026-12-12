@@ -62,7 +62,7 @@ describe("an Avatar with an agent", () => {
     onTestFinished(() => loaded.mockRestore());
     const { container } = render(<Avatar name="Ada Okafor" src="https://example.com/ada.png" size={40} agent={{ name: "Nightly fixer", model: "falcon" }} />);
     expect(container.querySelector("img")).toHaveAttribute("src", "https://example.com/ada.png");
-    expect(screen.getByRole("img", { name: "Ada Okafor via Nightly fixer (Unknown)" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Ada Okafor via Nightly fixer" })).toBeInTheDocument();
   });
 
   it("speaks the page's language", () => {
@@ -73,7 +73,7 @@ describe("an Avatar with an agent", () => {
       </>,
       { wrapper: inLocale("de", de) },
     );
-    expect(screen.getByRole("img", { name: "Ada Okafor über Docs bot (Unbekannt)" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Ada Okafor über Docs bot" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Lin Park über Key rotation (DeepSeek)" })).toBeInTheDocument();
   });
 });

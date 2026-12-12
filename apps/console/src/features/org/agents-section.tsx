@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { AlertDialog, Button, Select, SettingsGroup, SettingsRow, Section, Switch } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
-import { modelLabel } from "~/format/model";
+import { modelLabel } from "~/format/agent";
 import { api, data } from "~/api/client";
 import type { OrgAgentView } from "~/api/generated/types";
 import { agentCatalogueQuery, orgAgentPolicyQuery, orgAgentsQuery } from "~/api/queries/agents";
@@ -11,6 +11,13 @@ import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { toast } from "~/shell/toast";
+
+function agentDetail(agent: OrgAgentView): string {
+  const model = modelLabel(agent.model);
+  if (!model && !agent.last_used_at) return t("org.agents.unused", "Never used");
+  const used = agent.last_used_at ? formatRelative(agent.last_used_at) : t("org.agents.neverUsed", "never");
+  return model ? t("org.agents.agentDetail", "{model} · used {used}", { model, used }) : t("org.agents.used", "Last used {used}", { used });
+}
 
 export function OrgAgents({ org }: { org: string }) {
   const needs = useNeedsRight(org);
@@ -94,10 +101,7 @@ export function OrgAgents({ org }: { org: string }) {
               <SettingsRow
                 key={a.id}
                 title={t("org.agents.agentOf", "{agent} of {person}", { agent: a.name, person: a.user.name })}
-                description={t("org.agents.agentDetail", "{model} · used {used}", {
-                  model: modelLabel(a.model),
-                  used: a.last_used_at ? formatRelative(a.last_used_at) : t("org.agents.neverUsed", "never"),
-                })}
+                description={agentDetail(a)}
                 control={
                   <Button size="sm" variant="secondary" disabled={!canManage} {...locked} onClick={() => setClosing([a])}>
                     {t("org.agents.close", "Close access")}

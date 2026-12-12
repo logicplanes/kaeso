@@ -23,7 +23,7 @@ import {
   icons,
 } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatDate } from "@logicplanes/kaeso-ui/format";
-import { modelLabel } from "~/format/model";
+import { modelLabel } from "~/format/agent";
 import { isApiError } from "~/api/errors";
 import type { ActorView, AuditEventView } from "~/api/generated/types";
 import { auditEventQuery, auditLogQuery, auditParams, type AuditFilters, type AuditScope, type AuditSearch } from "~/api/queries/audit";
@@ -335,23 +335,21 @@ function agentName(agent: NonNullable<ActorView["agent"]>): { name: string; mode
   return { name: agent.name ?? t("kaeso.audit.deletedAgent", "Deleted agent"), model: agent.model ?? "unknown" };
 }
 
+function viaAgent(name: string, agent: ReturnType<typeof agentName>): string {
+  const model = modelLabel(agent.model);
+  return model
+    ? t("kaeso.audit.viaAgent", "{name} · via {agent} ({model})", { name, agent: agent.name, model })
+    : t("kaeso.audit.viaAgentOnly", "{name} · via {agent}", { name, agent: agent.name });
+}
+
 function actorText(actor: ActorView, partyLabel: (p: PartyRef) => PartyLabel): string {
   if (!actor.agent) return partyText(partyLabel(actor));
-  const agent = agentName(actor.agent);
-  return t("kaeso.audit.viaAgent", "{name} · via {agent} ({model})", {
-    name: partyText(partyLabel({ kind: "user", id: actor.id })),
-    agent: agent.name,
-    model: modelLabel(agent.model),
-  });
+  return viaAgent(partyText(partyLabel({ kind: "user", id: actor.id })), agentName(actor.agent));
 }
 
 function AgentActor({ agent, label, phone }: { agent: NonNullable<ActorView["agent"]>; label: PartyLabel; phone: boolean }) {
   const shown = agentName(agent);
-  const text = t("kaeso.audit.viaAgent", "{name} · via {agent} ({model})", {
-    name: partyText(label),
-    agent: shown.name,
-    model: modelLabel(shown.model),
-  });
+  const text = viaAgent(partyText(label), shown);
   return (
     <Tooltip content={text}>
       <span className="flex min-w-0 items-center gap-8">

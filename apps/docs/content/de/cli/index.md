@@ -46,6 +46,8 @@ Der Befehl prüft, ob Kaeso unter der Adresse antwortet, fügt die Instanz Ihrer
 
 Die Anmeldung ist ein Agent Ihres Kontos mit dem Namen Kaeso CLI. Er kann nie mehr als Sie, und Sie widerrufen ihn in der Konsole unter **Konto** › **Agenten** ([Agenten](../api/mcp.md)).
 
+Unter **Konto** › **Agenten** können Sie den Anmeldebefehl für diese Instanz kopieren. Die CLI ruft die Plattform-API direkt auf. Ihr Eintrag zeigt kein Modell und ihre Befehle erscheinen nicht in der Liste der MCP-Tool-Aufrufe.
+
 ### Ohne Browser anmelden
 
 Auf einem Server, in einem Container oder über SSH melden Sie sich stattdessen mit einem Code an:

@@ -12,6 +12,8 @@
   "org.agents.neverUsed": "never",
   "org.agents.saved": "Agent policy saved",
   "org.agents.title": "Agents",
+  "org.agents.unused": "Never used",
+  "org.agents.used": "Last used {used}",
   "org.agents.withAccess": "Agents with access",
   "org.agents.withAccessHint": "Each agent a member opened this organization to.",
   "org.auditLog.description": "Every change in the organization: who made it, when and what.",

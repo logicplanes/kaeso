@@ -286,10 +286,20 @@ describe("AuditLog", () => {
     expect(await screen.findByText("Grace Hopper · via Release helper (GPT)")).toBeInTheDocument();
   });
 
+  it("attributes CLI changes to the user and agent without model text", async () => {
+    const event = auditEvent({ id: "evt_cli", actor: { kind: "agent", id: OTHER_USER, agent: { id: "agt_cli", name: "Kaeso CLI", model: "unknown" } } });
+    orgLog([event]);
+    on("GET", "orgs/:org/audit-log/:event", event);
+    const { user } = await renderApp(PATH);
+    const avatar = await within(await table()).findByRole("img", { name: "Grace Hopper via Kaeso CLI" });
+    await user.click(avatar);
+    expect(await screen.findByText("Grace Hopper · via Kaeso CLI")).toBeInTheDocument();
+  });
+
   it("names an agent that is gone and turns the agents filter off again", async () => {
     orgLog([auditEvent({ id: "evt_gone", actor: { kind: "agent", id: OTHER_USER, agent: { id: "agt_gone", name: null, model: null } } })]);
     const { user, router } = await renderApp(`${PATH}?by_agents=true`);
-    expect(await within(await table()).findByRole("img", { name: /Grace Hopper via Deleted agent \(Unknown\)/ })).toBeInTheDocument();
+    expect(await within(await table()).findByRole("img", { name: "Grace Hopper via Deleted agent" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Agents" }));
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("by_agents"));
   });

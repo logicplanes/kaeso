@@ -44,6 +44,24 @@ describe("agents in an organization", () => {
     await waitFor(() => expect(requests("DELETE", "orgs/:org/agents/:agent")).toHaveLength(1));
   });
 
+  it("shows when a CLI sign-in was used without inventing a model", async () => {
+    signedIn();
+    agentPolicy();
+    on("GET", "orgs/:org/agents", {
+      data: [
+        orgAgent({ name: "Kaeso CLI", model: "unknown" }),
+        orgAgent({ id: "agt_build", name: "Build machine", model: "unknown", last_used_at: "2026-10-15T11:00:00Z" }),
+      ],
+      has_more: false,
+      next_cursor: null,
+    });
+    await renderApp(PATH);
+    expect(await screen.findByText("Kaeso CLI of Ada Okafor")).toBeInTheDocument();
+    expect(screen.getByText("Never used")).toBeInTheDocument();
+    expect(screen.getByText(/^Last used /)).toBeInTheDocument();
+    expect(screen.queryByText(/Unknown model/)).not.toBeInTheDocument();
+  });
+
   it("shows the policy to members who can't change it", async () => {
     signedIn({ session: whoAmI({ memberships: [membership({ rights: ["org.view", "members.view"] })] }) });
     agentPolicy();
