@@ -74,6 +74,12 @@ pub enum Refused {
     Volume(String),
     #[error("the network `{0}` is not one a new container may join")]
     Network(String),
+    #[error(
+        "on the network `{0}`, a new container takes only names and settings the install's containers have there"
+    )]
+    Shared(String),
+    #[error("the container `{0}` is not one of the install's")]
+    Foreign(String),
     #[error("the Docker filter cannot tell which install it belongs to")]
     Unknown,
 }
@@ -567,7 +573,7 @@ pub fn named_volumes(spec: &Value) -> Vec<String> {
 
 const PROJECT_LABEL: &str = "com.docker.compose.project";
 
-fn of_project(object: &Value, project: &str) -> bool {
+pub fn of_project(object: &Value, project: &str) -> bool {
     get(object, "Labels")
         .and_then(|l| l.get(PROJECT_LABEL))
         .and_then(Value::as_str)
@@ -621,12 +627,111 @@ pub fn networks(spec: &Value) -> Result<Vec<String>, Refused> {
     Ok(joined)
 }
 
-// A network of another stack on the host may carry calls that trust whoever is on it.
-pub fn network_of(name: &str, project: &str, inspected: Option<&Value>) -> Result<(), Refused> {
-    match inspected {
-        Some(network) if !of_project(network, project) => Err(Refused::Network(name.to_owned())),
-        _ => Ok(()),
+// Whose a container is: the install's when Compose made it for the project, or when it is a
+// compose runner on a network of the install, which the caller checks.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Owner {
+    Install,
+    RunnerOn(String),
+    Other,
+}
+
+pub fn owner(container: &Value, project: &str) -> Owner {
+    let labels = get(container, "Config").and_then(|c| get(c, "Labels"));
+    let label = |name: &str| labels.and_then(|l| l.get(name)).and_then(Value::as_str);
+    if label(PROJECT_LABEL) == Some(project) {
+        return Owner::Install;
     }
+    let network = text_of(get(container, "HostConfig").and_then(|h| get(h, "NetworkMode")));
+    match label(crate::runner::JOB_LABEL) {
+        Some(job) if !job.is_empty() && !network.is_empty() => Owner::RunnerOn(network.to_owned()),
+        _ => Owner::Other,
+    }
+}
+
+// The name Compose gives a container it replaces carries the replaced one's short id first.
+fn compose_name(name: &str) -> &str {
+    let name = name.trim_start_matches('/');
+    match name.split_once('_') {
+        Some((id, rest)) if id.len() == 12 && id.bytes().all(|b| b.is_ascii_hexdigit()) => rest,
+        _ => name,
+    }
+}
+
+// Docker resolves a container's name on every network it joins, so on a network other stacks
+// may share, a name outside the install's would answer for theirs.
+pub fn install_name(name: &str, project: &str) -> bool {
+    compose_name(name)
+        .strip_prefix(project)
+        .and_then(|rest| rest.strip_prefix('-'))
+        .is_some_and(|rest| !rest.is_empty())
+}
+
+fn same(a: &Value, b: &Value) -> bool {
+    match (a.as_object(), b.as_object()) {
+        (Some(x), Some(y)) => {
+            x.keys()
+                .chain(y.keys())
+                .all(|k| match (unset(get(a, k)), unset(get(b, k))) {
+                    (None, None) => true,
+                    (Some(p), Some(q)) => same(p, q),
+                    _ => false,
+                })
+        }
+        _ => a == b,
+    }
+}
+
+// A network the install joins but doesn't own, such as one it shares with a reverse proxy, is
+// the admin's choice: a new container joins it only beside the install's containers there, and
+// takes no name, alias, address or other setting they don't have there, so it can't answer
+// for another stack's names.
+pub fn shared(
+    network: &str,
+    endpoint: Option<&Value>,
+    name: Option<&str>,
+    project: &str,
+    held: &[Value],
+) -> Result<(), Refused> {
+    if held.is_empty() {
+        return Err(Refused::Network(network.to_owned()));
+    }
+    let refused = || Err(Refused::Shared(network.to_owned()));
+    let Some(own) = name.filter(|n| install_name(n, project)).map(compose_name) else {
+        return refused();
+    };
+    let names: Vec<&str> = held
+        .iter()
+        .flat_map(|h| [get(h, "Aliases"), get(h, "DNSNames")])
+        .filter_map(|list| list.and_then(Value::as_array))
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    let Some(endpoint) = endpoint.and_then(Value::as_object) else {
+        return Ok(());
+    };
+    for (field, value) in endpoint {
+        let Some(value) = unset(Some(value)) else {
+            continue;
+        };
+        let fits = if field.eq_ignore_ascii_case("Aliases") {
+            value.as_array().is_some_and(|aliases| {
+                aliases.iter().all(|alias| {
+                    alias.as_str().is_some_and(|alias| {
+                        alias.eq_ignore_ascii_case(own)
+                            || names.iter().any(|n| n.eq_ignore_ascii_case(alias))
+                    })
+                })
+            })
+        } else {
+            held.iter()
+                .any(|h| unset(get(h, field)).is_some_and(|v| same(v, value)))
+        };
+        if !fits {
+            return refused();
+        }
+    }
+    Ok(())
 }
 
 pub fn pull(query: &str) -> Result<(), Refused> {
@@ -1187,6 +1292,48 @@ mod tests {
         let mut gateway = runner_spec();
         gateway["Image"] = json!(format!("ghcr.io/logicplanes/kaeso-gateway@{D}"));
         assert!(matches!(runner(&gateway), Err(Refused::Image(_))));
+    }
+
+    #[test]
+    fn a_name_of_the_install_s_is_one_compose_gives_its_containers() {
+        for name in [
+            "kaeso-gateway-1",
+            "/kaeso-gateway-1",
+            "0123456789ab_kaeso-console-1",
+            "kaeso-gateway-1-previous",
+        ] {
+            assert!(install_name(name, "kaeso"), "{name}");
+        }
+        for name in [
+            "kaeso",
+            "kaeso-",
+            "kaesox-gateway-1",
+            "nextcloud",
+            "0123456789ab_nextcloud",
+            "0123456789xy_kaeso-console-1x",
+            "gateway",
+        ] {
+            assert!(!install_name(name, "kaeso"), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_container_is_the_install_s_by_its_project_or_as_a_runner() {
+        let labelled = |labels: Value, network: &str| json!({ "Config": { "Labels": labels }, "HostConfig": { "NetworkMode": network } });
+        let project = json!({ "com.docker.compose.project": "kaeso" });
+        let runner = json!({ crate::runner::JOB_LABEL: "upd_1" });
+        assert_eq!(
+            owner(&labelled(project, "kaeso_edge"), "kaeso"),
+            Owner::Install
+        );
+        assert_eq!(
+            owner(&labelled(runner.clone(), "kaeso_docker"), "kaeso"),
+            Owner::RunnerOn("kaeso_docker".into())
+        );
+        assert_eq!(owner(&labelled(runner, ""), "kaeso"), Owner::Other);
+        let other = json!({ "com.docker.compose.project": "kaeso-demo" });
+        assert_eq!(owner(&labelled(other, "kaeso_edge"), "kaeso"), Owner::Other);
+        assert_eq!(owner(&json!({}), "kaeso"), Owner::Other);
     }
 
     #[test]

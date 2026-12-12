@@ -46,7 +46,8 @@ impl From<Refused> for Stop {
 
 enum Call {
     Read,
-    Plain,
+    Container(String),
+    Rename(String),
     Start(String),
     Create,
     Network,
@@ -88,13 +89,16 @@ fn route(method: &Method, path: &str) -> Option<Call> {
     let call = match (method.as_str(), parts.as_slice()) {
         ("GET" | "HEAD", ["_ping"]) => Call::Read,
         ("GET", ["version" | "networks" | "volumes"] | ["containers", "json"]) => Call::Read,
-        ("GET", ["containers", id, "json" | "logs"]) if is_id(id) => Call::Read,
+        ("GET", ["containers", id, "json" | "logs"]) if is_id(id) => {
+            Call::Container((*id).to_owned())
+        }
         ("GET", ["networks" | "volumes", name]) if is_id(name) => Call::Read,
         ("GET", ["images", name @ .., "json"]) if !name.is_empty() => Call::Read,
         ("POST", ["containers", "create"]) => Call::Create,
         ("POST", ["containers", id, "start"]) if is_id(id) => Call::Start((*id).to_owned()),
-        ("POST", ["containers", id, "stop" | "rename"]) if is_id(id) => Call::Plain,
-        ("DELETE", ["containers", id]) if is_id(id) => Call::Plain,
+        ("POST", ["containers", id, "stop"]) if is_id(id) => Call::Container((*id).to_owned()),
+        ("POST", ["containers", id, "rename"]) if is_id(id) => Call::Rename((*id).to_owned()),
+        ("DELETE", ["containers", id]) if is_id(id) => Call::Container((*id).to_owned()),
         ("POST", ["images", "create"]) => Call::Pull,
         ("POST", ["images", name @ .., "tag"]) if !name.is_empty() => Call::Tag(name.join("/")),
         ("POST", ["networks", "create"]) => Call::Network,
@@ -164,6 +168,13 @@ pub struct Install {
     pub own_volume: Option<String>,
 }
 
+// Whether a container joins its networks now, by a create, or joined them already.
+#[derive(Clone, Copy)]
+enum Joining<'a> {
+    New(Option<&'a str>),
+    Already,
+}
+
 pub struct Filter {
     docker: PathBuf,
     dir: String,
@@ -177,13 +188,13 @@ pub struct Filter {
 // check and the call could move to another one.
 fn to_container(parts: &mut Parts, named: &str, id: &str) -> Result<(), Stop> {
     let path = parts.uri.path();
-    let from = format!("/containers/{named}/");
+    let from = format!("/containers/{named}");
     let at = path.find(&from).ok_or(Stop::Docker)?;
-    let mut rewritten = format!(
-        "{}/containers/{id}/{}",
-        &path[..at],
-        &path[at + from.len()..]
-    );
+    let rest = &path[at + from.len()..];
+    if !(rest.is_empty() || rest.starts_with('/')) {
+        return Err(Stop::Docker);
+    }
+    let mut rewritten = format!("{}/containers/{id}{rest}", &path[..at]);
     if let Some(query) = parts.uri.query() {
         rewritten = format!("{rewritten}?{query}");
     }
@@ -280,7 +291,7 @@ impl Filter {
     }
 
     // The volumes and networks a container uses, as Docker knows them now.
-    async fn reaches(&self, spec: &Value) -> Result<(), Stop> {
+    async fn reaches(&self, spec: &Value, joining: Joining<'_>) -> Result<(), Stop> {
         let install = self.install().await?;
         let own = install.own_volume.as_deref();
         let named = |kind: &str, name: &str| {
@@ -295,8 +306,116 @@ impl Filter {
             guard::named_volume(&name, own, &install.project, inspected.as_ref())?;
         }
         for name in guard::networks(spec)? {
-            let inspected = self.read(&named("networks", &name)).await?;
-            guard::network_of(&name, &install.project, inspected.as_ref())?;
+            let Some(network) = self.read(&named("networks", &name)).await? else {
+                continue;
+            };
+            if guard::of_project(&network, &install.project) {
+                continue;
+            }
+            let Joining::New(container) = joining else {
+                continue;
+            };
+            let id = network
+                .get("Id")
+                .and_then(Value::as_str)
+                .filter(|i| is_id(i))
+                .ok_or(Stop::Docker)?;
+            let held = self.held_on(&install.project, id).await?;
+            let endpoint = spec
+                .get("NetworkingConfig")
+                .and_then(|n| n.get("EndpointsConfig"))
+                .and_then(|e| e.get(&name));
+            guard::shared(&name, endpoint, container, &install.project, &held)?;
+        }
+        Ok(())
+    }
+
+    // What the install's containers have on a network: their endpoints there.
+    async fn held_on(&self, project: &str, network: &str) -> Result<Vec<Value>, Stop> {
+        let filters = json!({ "label": [format!("com.docker.compose.project={project}")] });
+        let path = format!(
+            "/containers/json?all=1&filters={}",
+            url::form_urlencoded::byte_serialize(filters.to_string().as_bytes())
+                .collect::<String>()
+        );
+        let listed = self.read(&path).await?.unwrap_or(Value::Null);
+        let mut held = Vec::new();
+        for id in listed
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|c| c.get("Id").and_then(Value::as_str))
+            .filter(|i| is_id(i))
+        {
+            let Some(container) = self.read(&format!("/containers/{id}/json")).await? else {
+                continue;
+            };
+            if guard::owner(&container, project) != guard::Owner::Install {
+                continue;
+            }
+            held.extend(
+                container
+                    .get("NetworkSettings")
+                    .and_then(|n| n.get("Networks"))
+                    .and_then(Value::as_object)
+                    .into_iter()
+                    .flat_map(|networks| networks.values())
+                    .filter(|e| e.get("NetworkID").and_then(Value::as_str) == Some(network))
+                    .cloned(),
+            );
+        }
+        Ok(held)
+    }
+
+    // A call acts on one of the install's containers only, never on another stack's: their
+    // settings hold that stack's secrets, and stopping or removing them takes it down.
+    async fn own_container(&self, id: &str) -> Result<(Value, String), Stop> {
+        let container = self.inspect(id).await?;
+        let install = self.install().await?;
+        let own = match guard::owner(&container, &install.project) {
+            guard::Owner::Install => true,
+            guard::Owner::RunnerOn(network) => self
+                .read(&format!(
+                    "/networks/{}",
+                    url::form_urlencoded::byte_serialize(network.as_bytes()).collect::<String>()
+                ))
+                .await?
+                .is_some_and(|n| guard::of_project(&n, &install.project)),
+            guard::Owner::Other => false,
+        };
+        if !own {
+            return Err(Refused::Foreign(id.to_owned()).into());
+        }
+        let real = container
+            .get("Id")
+            .and_then(Value::as_str)
+            .filter(|i| is_id(i))
+            .ok_or(Stop::Docker)?
+            .to_owned();
+        Ok((container, real))
+    }
+
+    // A container that joins a network it shares with other stacks keeps a name of the install's.
+    async fn renamed(&self, container: &Value, to: &str) -> Result<(), Stop> {
+        let install = self.install().await?;
+        let networks: Vec<String> = container
+            .get("NetworkSettings")
+            .and_then(|n| n.get("Networks"))
+            .and_then(Value::as_object)
+            .map(|n| n.keys().cloned().collect())
+            .unwrap_or_default();
+        for name in networks {
+            let path = format!(
+                "/networks/{}",
+                url::form_urlencoded::byte_serialize(name.as_bytes()).collect::<String>()
+            );
+            let shared = self
+                .read(&path)
+                .await?
+                .is_some_and(|n| !guard::of_project(&n, &install.project));
+            if shared && !guard::install_name(to, &install.project) {
+                return Err(Refused::Shared(name).into());
+            }
         }
         Ok(())
     }
@@ -346,24 +465,21 @@ impl Filter {
 
     // The container a start or a copy acts on, once it is one the filter could have created.
     async fn checked_container(&self, id: &str) -> Result<(Value, String), Stop> {
-        let container = self.inspect(id).await?;
+        let (container, real) = self.own_container(id).await?;
         guard::created(&container, &self.dir)?;
         let endpoints = container
             .get("NetworkSettings")
             .and_then(|n| n.get("Networks"))
             .cloned()
             .unwrap_or(Value::Null);
-        self.reaches(&json!({
-            "HostConfig": container.get("HostConfig"),
-            "NetworkingConfig": { "EndpointsConfig": endpoints },
-        }))
+        self.reaches(
+            &json!({
+                "HostConfig": container.get("HostConfig"),
+                "NetworkingConfig": { "EndpointsConfig": endpoints },
+            }),
+            Joining::Already,
+        )
         .await?;
-        let real = container
-            .get("Id")
-            .and_then(Value::as_str)
-            .filter(|i| is_id(i))
-            .ok_or(Stop::Docker)?
-            .to_owned();
         Ok((container, real))
     }
 
@@ -399,8 +515,22 @@ impl Filter {
         let route = route(&parts.method, parts.uri.path()).ok_or(Refused::Call(call.clone()))?;
         let query = parts.uri.query().unwrap_or_default().to_owned();
         match route {
-            Call::Read | Call::Plain => {
+            Call::Read => {
                 no_body(body, &call).await?;
+                self.forward(parts, boxed(Empty::new()), false).await
+            }
+            Call::Container(id) => {
+                no_body(body, &call).await?;
+                let (_, real) = self.own_container(&id).await?;
+                to_container(&mut parts, &id, &real)?;
+                self.forward(parts, boxed(Empty::new()), false).await
+            }
+            Call::Rename(id) => {
+                no_body(body, &call).await?;
+                let (container, real) = self.own_container(&id).await?;
+                self.renamed(&container, &first(&query, "name").unwrap_or_default())
+                    .await?;
+                to_container(&mut parts, &id, &real)?;
                 self.forward(parts, boxed(Empty::new()), false).await
             }
             Call::Start(id) => {
@@ -417,8 +547,9 @@ impl Filter {
             }
             Call::Create => {
                 let mut spec = json_body(body).await?;
-                guard::create(&mut spec, first(&query, "name").as_deref(), &self.dir)?;
-                self.reaches(&spec).await?;
+                let name = first(&query, "name");
+                guard::create(&mut spec, name.as_deref(), &self.dir)?;
+                self.reaches(&spec, Joining::New(name.as_deref())).await?;
                 self.forward(parts, json(&spec), true).await
             }
             Call::Tag(source) => {

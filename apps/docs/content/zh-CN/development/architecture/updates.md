@@ -164,10 +164,12 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 - 以 `updater-runner` 名称或别名加入的容器必须通过 compose 运行器自身的检查。
 - 拉取必须按摘要指定镜像；打标签只能为按摘要拉取的 Kaeso 镜像在其自身名称下加上版本号。
 - `networks/create` 只接受不带选项的 bridge 驱动，且只接受 `edge` 网络的网段 `EDGE_SUBNET`：Docker 不会将指定的网段与主机的路由比对，覆盖服务器自身网段的网络会接管其流量。`volumes/create` 只接受不带选项的 local 驱动。
+- 容器只能加入本实例的网络，或者加入本实例已加入但不归它所有的网络（例如为反向代理手动创建的网络），且只能与本实例的容器并存于该网络中。在这样的网络上，容器必须使用本实例的名称 `<project>-…`，并且只能使用本实例容器在该网络上已有的别名、地址和其他设置，因为 Docker 会在容器加入的每个网络上解析它的名称和别名。重命名时，这样的网络上的容器仍须保持本实例的名称。
+- 查看、读取日志、启动、停止、重命名和删除只作用于本实例的容器及其 compose 运行器，绝不作用于其他栈的容器：它们的环境变量中有该栈的密钥。
 - `PUT archive` 只复制进未运行的容器，启动容器会等到复制完成。
 - 其他调用一律拒绝；Docker 可能以不同方式读取的请求体也会被拒绝：大小写不同、重复出现或包含 ASCII 以外字符的字段名。
 
-被拒绝的调用会收到 Docker 错误格式的 `403`，过滤器会记录日志。查看容器仍会显示其环境变量，因此更新器可以读取任何容器的密码。因此更新器仍需主动开启。修改 `compose.yaml` 的版本可以在过滤器的限制内随意配置实例，所以应用文件时信任的是该版本的签名。
+被拒绝的调用会收到 Docker 错误格式的 `403`，过滤器会记录日志。查看本实例的容器仍会显示其环境变量，因此更新器可以读取本实例的密码。因此更新器仍需主动开启。修改 `compose.yaml` 的版本可以在过滤器的限制内随意配置实例，所以应用文件时信任的是该版本的签名。
 
 `docker-proxy` 和 `docker-filter` 都无法通过代理重建，因此当这两个服务之一、`docker_filter` 卷或 `docker` 网络发生变化时，`scripts/release-manifest.mjs` 会把该版本标记为需要手动操作。仅更新器镜像的新标签不算变化，因此 `docker-filter` 保持安装程序最后启动的版本。
 
@@ -217,5 +219,5 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-updater/src/compose_cli.rs` | 每个任务对接模拟程序时的 Docker Compose 命令，以及被拒绝的未固定摘要的镜像 |
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
 | `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
-| `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
+| `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络、在与代理共享的网络上替换控制台并拒绝本实例在该网络上没有的名称和网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
 | `apps/console` | 各种状态下的更新页面，以及三种语言的更新中页面 |

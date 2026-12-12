@@ -27,6 +27,12 @@ const FOREIGN: &str = "ccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
 const BEHIND: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 // A container Docker no longer has.
 const GONE: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+// The install's console, which also joins a network made by hand that it shares with a proxy.
+const HOLDER: &str = "1111111111111111111111111111111111111111111111111111111111111111";
+// A compose runner of this install, and one of another install on the same host.
+const RUNNER: &str = "2222222222222222222222222222222222222222222222222222222222222222";
+const STRAY: &str = "3333333333333333333333333333333333333333333333333333333333333333";
+const PROXY_ADDRESS: &str = "198.51.100.7";
 const EDGE_SUBNET: &str = "192.0.2.0/24";
 
 type Body = BoxBody<Bytes, Infallible>;
@@ -72,6 +78,12 @@ impl Docker {
             *missing.status_mut() = StatusCode::NOT_FOUND;
             Ok(missing)
         };
+        let query = parts.uri.query().unwrap_or_default();
+        if path == "/containers/json" && query.contains("com.docker.compose.project%3Dkaeso") {
+            // Docker's label filter is trusted to narrow the list, not to be right about it.
+            let listed = json!([{ "Id": HOLDER }, { "Id": STOPPED }, { "Id": FOREIGN }]);
+            return Ok(Response::new(full(listed.to_string())));
+        }
         let inspected = path
             .strip_prefix("/containers/")
             .and_then(|p| p.strip_suffix("/json"));
@@ -102,15 +114,17 @@ impl Docker {
             )));
         }
         if let Some(name) = path.strip_prefix("/networks/") {
-            let project = match name {
-                "kaeso_edge" | "kaeso_data" | "kaeso_docker" | "kaeso_updates" => "kaeso",
-                "traefik_internal" => "traefik",
+            let labels = match name {
+                "kaeso_edge" | "kaeso_data" | "kaeso_docker" | "kaeso_updates" => {
+                    json!({ "com.docker.compose.project": "kaeso" })
+                }
+                "traefik_internal" => json!({ "com.docker.compose.project": "traefik" }),
+                "other_docker" => json!({ "com.docker.compose.project": "other" }),
+                "kaeso-proxy" | "lan" => Value::Null,
                 _ => return missing(),
             };
-            let labels = json!({ "com.docker.compose.project": project });
-            return Ok(Response::new(full(
-                json!({ "Name": name, "Driver": "bridge", "Labels": labels }).to_string(),
-            )));
+            let network = json!({ "Name": name, "Id": format!("{name}-id"), "Driver": "bridge", "Labels": labels });
+            return Ok(Response::new(full(network.to_string())));
         }
         self.seen.lock().unwrap().push(Seen {
             method: parts.method.clone(),
@@ -151,13 +165,38 @@ fn inspect(id: &str) -> Value {
         c.remove("HostConfig");
         c.remove("NetworkingConfig");
     }
+    config["Labels"]["com.docker.compose.project"] = json!("kaeso");
+    let mut networks =
+        json!({ "kaeso_edge": { "NetworkID": "kaeso_edge-id", "Aliases": ["gateway"] } });
     match id {
         FOREIGN => {
             config["Image"] = json!(format!("docker.io/library/traefik@{}", digest('f')));
+            config["Labels"] = json!({ "com.docker.compose.project": "traefik" });
             host["Binds"] = json!(["/:/host"]);
+            networks["kaeso-proxy"] =
+                json!({ "NetworkID": "kaeso-proxy-id", "Aliases": ["nextcloud"] });
         }
         BEHIND => {
             host["Mounts"] = json!([volume("kaeso_docker_filter", "/run/docker-filter")]);
+        }
+        HOLDER => {
+            networks["kaeso-proxy"] = json!({
+                "NetworkID": "kaeso-proxy-id", "EndpointID": "e1",
+                "Aliases": ["kaeso-console-1", "console", "kaeso-console"],
+                "DNSNames": ["kaeso-console-1", "console", "kaeso-console", "111111111111"],
+                "IPAMConfig": { "IPv4Address": PROXY_ADDRESS }, "IPAddress": PROXY_ADDRESS,
+                "MacAddress": "02:42:c6:33:64:07", "DriverOpts": null, "Links": null
+            });
+        }
+        RUNNER | STRAY => {
+            config["Labels"] =
+                json!({ "app.kaeso.updater.runner": "upd_1", "app.kaeso.updater.task": "up" });
+            host["NetworkMode"] = json!(if id == RUNNER {
+                "kaeso_docker"
+            } else {
+                "other_docker"
+            });
+            networks = json!({});
         }
         _ => {}
     }
@@ -166,7 +205,7 @@ fn inspect(id: &str) -> Value {
         "State": { "Running": id == RUNNING, "Restarting": false, "Paused": false },
         "Config": config,
         "HostConfig": host,
-        "NetworkSettings": { "Networks": { "kaeso_edge": { "Aliases": ["gateway"] } } },
+        "NetworkSettings": { "Networks": networks },
     })
 }
 
@@ -426,7 +465,7 @@ async fn the_other_calls_of_an_update_reach_docker() {
         (
             Method::POST,
             format!(
-                "/v1.44/images/ghcr.io/logicplanes/kaeso-gateway@{}/tag?repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0",
+                "/v1.44/images/ghcr.io/logicplanes/kaeso-gateway@{}/tag?repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=3.4.6",
                 digest('d')
             ),
             None,
@@ -940,6 +979,218 @@ async fn a_new_container_joins_only_the_install_s_own_networks() {
     assert!(world.seen().is_empty());
 }
 
+// What Docker Compose 5.6 sends for a console that also joins a network made by hand.
+fn console_on_proxy(aliases: &[&str], set: Value) -> Value {
+    let mut spec = compose_service(&console(), json!({ "NetworkMode": "kaeso_edge" }));
+    let mut endpoint = json!({
+        "IPAMConfig": {}, "Links": null, "Aliases": aliases, "DriverOpts": null, "GwPriority": 0,
+        "NetworkID": "", "EndpointID": "", "Gateway": "", "IPAddress": "", "MacAddress": "",
+        "IPPrefixLen": 0, "IPv6Gateway": "", "GlobalIPv6Address": "", "GlobalIPv6PrefixLen": 0,
+        "DNSNames": null
+    });
+    for (field, value) in set.as_object().unwrap() {
+        endpoint[field] = value.clone();
+    }
+    spec["NetworkingConfig"]["EndpointsConfig"]["kaeso-proxy"] = endpoint;
+    spec
+}
+
+#[tokio::test]
+async fn a_new_container_joins_a_network_made_by_hand_only_beside_the_install_and_by_its_names() {
+    let world = world("shared").await;
+    let replacement = "0123456789ab_kaeso-console-1";
+    let names = ["kaeso-console-1", "console", "kaeso-console"];
+    for (what, name, spec) in [
+        (
+            "Compose's replacement",
+            replacement,
+            console_on_proxy(&names, json!({})),
+        ),
+        (
+            "a new replica",
+            "kaeso-console-2",
+            console_on_proxy(&["kaeso-console-2", "console", "kaeso-console"], json!({})),
+        ),
+        (
+            "the updater's clone, at the address the console has there",
+            "kaeso-console-1",
+            console_on_proxy(
+                &names,
+                json!({ "IPAMConfig": { "IPv4Address": PROXY_ADDRESS } }),
+            ),
+        ),
+    ] {
+        let (status, body) = world
+            .call(
+                Method::POST,
+                &format!("/v1.54/containers/create?name={name}"),
+                Some(spec),
+            )
+            .await;
+        assert_eq!(status, StatusCode::CREATED, "{what}: {body}");
+    }
+    assert_eq!(world.seen().len(), 3);
+
+    for (what, name, spec) in [
+        (
+            "another stack's name",
+            Some("nextcloud"),
+            console_on_proxy(&[], json!({})),
+        ),
+        (
+            "a name Docker chooses",
+            None,
+            console_on_proxy(&[], json!({})),
+        ),
+        (
+            "another stack's alias, which only its container there has",
+            Some(replacement),
+            console_on_proxy(&["kaeso-console-1", "nextcloud"], json!({})),
+        ),
+        (
+            "another address",
+            Some(replacement),
+            console_on_proxy(
+                &names,
+                json!({ "IPAMConfig": { "IPv4Address": "198.51.100.8" } }),
+            ),
+        ),
+        (
+            "a MAC address",
+            Some(replacement),
+            console_on_proxy(&names, json!({ "MacAddress": "02:42:c6:33:64:09" })),
+        ),
+        (
+            "driver options",
+            Some(replacement),
+            console_on_proxy(
+                &names,
+                json!({ "DriverOpts": { "com.example.option": "1" } }),
+            ),
+        ),
+        (
+            "links",
+            Some(replacement),
+            console_on_proxy(&names, json!({ "Links": ["nextcloud:db"] })),
+        ),
+    ] {
+        let path = name.map_or("/v1.54/containers/create".to_owned(), |n| {
+            format!("/v1.54/containers/create?name={n}")
+        });
+        let (status, body) = world.call(Method::POST, &path, Some(spec)).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{what}: {body}");
+        assert!(
+            body["message"].as_str().unwrap().contains("`kaeso-proxy`"),
+            "{what}: {body}"
+        );
+    }
+
+    let mut lan = compose_service(&console(), json!({ "NetworkMode": "lan" }));
+    lan["NetworkingConfig"]["EndpointsConfig"] = json!({ "lan": {} });
+    let (status, body) = world
+        .call(
+            Method::POST,
+            "/v1.54/containers/create?name=kaeso-console-1",
+            Some(lan),
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert!(
+        body["message"].as_str().unwrap().contains("network `lan`"),
+        "a network no container of the install joins: {body}"
+    );
+    assert!(world.seen().is_empty());
+}
+
+#[tokio::test]
+async fn calls_act_only_on_the_install_s_containers_and_its_runners() {
+    let world = world("own").await;
+    for id in [FOREIGN, STRAY] {
+        for (method, path) in [
+            (Method::GET, format!("/v1.44/containers/{id}/json")),
+            (
+                Method::GET,
+                format!("/v1.44/containers/{id}/logs?stdout=true"),
+            ),
+            (Method::POST, format!("/v1.44/containers/{id}/stop?t=10")),
+            (
+                Method::POST,
+                format!("/v1.44/containers/{id}/rename?name=kaeso-gateway-9"),
+            ),
+            (Method::DELETE, format!("/v1.44/containers/{id}?force=true")),
+            (Method::POST, format!("/v1.44/containers/{id}/start")),
+        ] {
+            let (status, body) = world.call(method.clone(), &path, None).await;
+            assert_eq!(status, StatusCode::FORBIDDEN, "{method} {path}: {body}");
+            assert!(
+                body["message"]
+                    .as_str()
+                    .unwrap()
+                    .contains("not one of the install's"),
+                "{method} {path}: {body}"
+            );
+        }
+    }
+    assert!(world.seen().is_empty());
+
+    for (method, path) in [
+        (Method::GET, format!("/v1.44/containers/{RUNNER}/json")),
+        (
+            Method::DELETE,
+            format!("/v1.44/containers/{RUNNER}?force=true"),
+        ),
+        (
+            Method::GET,
+            "/v1.44/containers/kaeso-gateway-1/json".to_owned(),
+        ),
+    ] {
+        let (status, body) = world.call(method.clone(), &path, None).await;
+        assert!(status.is_success(), "{method} {path}: {body}");
+    }
+    let seen: Vec<String> = world.seen().into_iter().map(|s| s.path).collect();
+    assert_eq!(
+        seen,
+        [
+            format!("/v1.44/containers/{RUNNER}/json"),
+            format!("/v1.44/containers/{RUNNER}?force=true"),
+            format!("/v1.44/containers/{STOPPED}/json"),
+        ],
+        "each call goes to the container that was checked, not to a name"
+    );
+}
+
+#[tokio::test]
+async fn a_container_on_a_network_made_by_hand_keeps_a_name_of_the_install_s() {
+    let world = world("rename").await;
+    let (status, body) = world
+        .call(
+            Method::POST,
+            &format!("/v1.44/containers/{HOLDER}/rename?name=nextcloud"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
+    assert!(
+        body["message"].as_str().unwrap().contains("`kaeso-proxy`"),
+        "{body}"
+    );
+    assert!(world.seen().is_empty());
+    for (id, name) in [
+        (HOLDER, "kaeso-console-1-previous"),
+        (STOPPED, "a-name-only-the-install-s-networks-know"),
+    ] {
+        let (status, body) = world
+            .call(
+                Method::POST,
+                &format!("/v1.44/containers/{id}/rename?name={name}"),
+                None,
+            )
+            .await;
+        assert!(status.is_success(), "{id} {name}: {body}");
+    }
+    assert_eq!(world.seen().len(), 2);
+}
+
 #[tokio::test]
 async fn a_new_network_takes_no_range_but_the_edge_network_s_and_no_driver_options() {
     let world = world("network-ranges").await;
@@ -1016,7 +1267,7 @@ async fn an_image_is_tagged_only_as_the_kaeso_image_it_was_pulled_as() {
         (
             "an image under another Kaeso name",
             gateway.clone(),
-            "repo=ghcr.io%2Flogicplanes%2Fkaeso-console&tag=0.9.0".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-console&tag=3.4.6".to_owned(),
         ),
         (
             "an image under a third party's name",
@@ -1026,17 +1277,17 @@ async fn an_image_is_tagged_only_as_the_kaeso_image_it_was_pulled_as() {
         (
             "a third party's image under a Kaeso name",
             format!("docker.io/library/alpine@{}", digest('a')),
-            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=3.4.6".to_owned(),
         ),
         (
             "an image named by tag",
             "ghcr.io/logicplanes/kaeso-gateway:1.2.3".to_owned(),
-            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=3.4.6".to_owned(),
         ),
         (
             "an image named by id",
             digest('d'),
-            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=3.4.6".to_owned(),
         ),
         (
             "a tag that is no tag",
@@ -1051,12 +1302,12 @@ async fn an_image_is_tagged_only_as_the_kaeso_image_it_was_pulled_as() {
         (
             "two repositories",
             gateway.clone(),
-            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&repo=postgres&tag=0.9.0".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&repo=postgres&tag=3.4.6".to_owned(),
         ),
         (
             "a setting the updater never sends",
             gateway.clone(),
-            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0&force=1".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=3.4.6&force=1".to_owned(),
         ),
     ] {
         let (status, body) = world

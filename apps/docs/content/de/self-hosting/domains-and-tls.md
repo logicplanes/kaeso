@@ -109,6 +109,8 @@ networks:
 
 Verbinden Sie den Container Ihres Proxys mit einer festen Adresse wie `172.30.84.2` mit `kaeso-proxy`, setzen Sie `KAESO_TRUSTED_PROXIES=172.30.84.2` in `.env` und leiten Sie an `kaeso-gateway:8080` und `kaeso-console:3000` weiter. Die Aliase sind nötig, weil Compose jeden Dienstnamen in jedem Netzwerk, dem der Dienst beitritt, zu einem DNS-Namen macht. In einem Netzwerk, das andere Stacks mitnutzen, könnte `gateway` sonst den Container eines anderen Stacks erreichen.
 
+Der Updater hält Gateway und Konsole mit ihren Namen und Aliasen in `kaeso-proxy`, tritt aber keinem Netzwerk bei, in dem noch kein Dienst von Kaeso ist ([was der Updater darf](upgrades.md#was-der-updater-darf)). Führen Sie `docker compose up -d --wait` einmal selbst aus, nachdem Sie ein Netzwerk hinzugefügt haben.
+
 ## Suchmaschinen
 
 Eine Installation bittet Suchmaschinen und KI-Crawler, draußen zu bleiben, bis Sie sie einlassen: Sie indexieren keine ihrer Seiten, und keine wird zum Training von Modellen oder für die Antworten eines Assistenten angeboten. Kaeso verwahrt die Schlüssel Ihrer Anbieter und die Daten Ihrer Organisationen, daher geht seine Adresse standardmäßig niemanden sonst etwas an.
