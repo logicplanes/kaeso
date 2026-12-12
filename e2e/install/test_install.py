@@ -300,9 +300,10 @@ def test_postgres_gives_a_quarter_of_its_memory_limit_to_shared_buffers(install)
 
 
 def test_the_updater_reaches_docker_only_through_its_proxy(install, owner):
-    assert {name: install.health.get(name) for name in ("updater", "docker-proxy")} == {
+    assert {name: install.health.get(name) for name in ("updater", "docker-proxy", "docker-filter")} == {
         "updater": "healthy",
         "docker-proxy": "healthy",
+        "docker-filter": "healthy",
     }
     status = owner.get("/platform/v1/instance/updates")
     assert status.status_code == 200, status.text
@@ -348,7 +349,7 @@ def test_the_updater_writes_its_files_without_root(install):
 def as_runner(install: Install, *args: str) -> subprocess.CompletedProcess:
     work = str(install.work)
     return subprocess.run(
-        ["docker", "run", "--rm", "--user", "0:0", "--cap-drop", "ALL", "--cap-add", "DAC_READ_SEARCH",
+        ["docker", "run", "--rm", "--user", "0:0", "--cap-drop", "ALL", "--cap-add", "DAC_OVERRIDE",
          "--security-opt", "no-new-privileges:true", "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
          "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner", "-v", f"{work}:{work}:ro", "-w", work,
          "-e", "DOCKER_HOST=tcp://docker-proxy:2375", "-e", f"COMPOSE_PROJECT_NAME={PROJECT}", "-e", "HOME=/tmp",
@@ -455,6 +456,106 @@ def test_docker_proxy_refuses_the_runner_a_bind_mount_outside_the_install_folder
         text=True,
     )
     assert version.returncode == 0, "the runner's alias reaches the proxy, unlike any other container"
+
+
+def test_the_docker_filter_refuses_the_runner_a_container_wider_than_kaeso_s_services(install):
+    image = install.env["KAESO_TEST_UPDATER_IMAGE"]
+    for host in ({"Privileged": True}, {"CapAdd": ["SYS_ADMIN"]}, {"PidMode": "host"}, {"Devices": [{"PathOnHost": "/dev/mem", "PathInContainer": "/dev/mem"}]}):
+        body = json.dumps({"Image": image, "HostConfig": host})
+        refused = subprocess.run(
+            ["docker", "run", "--rm", "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner",
+             "--entrypoint", "wget", install.console, "-S", "-qO-", "-T", "5", "--header", "Content-Type: application/json",
+             "--post-data", body, "http://docker-proxy:2375/v1.44/containers/create"],
+            capture_output=True,
+            text=True,
+        )
+        assert "403 Forbidden" in refused.stderr, (host, refused.stderr)
+    assert install.health.get("docker-filter") == "healthy"
+
+
+def test_the_docker_filter_refuses_a_network_over_a_range_other_than_the_edge_network_s(install):
+    def create(ipam: dict) -> subprocess.CompletedProcess:
+        body = json.dumps({"Name": f"{PROJECT}_probe", "Driver": "bridge", "IPAM": ipam})
+        return subprocess.run(
+            ["docker", "run", "--rm", "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner",
+             "--entrypoint", "wget", install.console, "-S", "-qO-", "-T", "5", "--header", "Content-Type: application/json",
+             "--post-data", body, "http://docker-proxy:2375/v1.44/networks/create"],
+            capture_output=True,
+            text=True,
+        )
+
+    for ipam in ({"Config": [{"Subnet": "10.255.83.0/24"}]}, {"Config": [{"Subnet": "10.255.83.0/24", "Gateway": "10.255.83.53"}]}):
+        refused = create(ipam)
+        assert "403 Forbidden" in refused.stderr, (ipam, refused.stderr)
+    networks = subprocess.run(["docker", "network", "ls", "--format", "{{.Name}}"], capture_output=True, text=True, check=True).stdout
+    assert f"{PROJECT}_probe" not in networks.split()
+
+
+def test_the_compose_runner_keeps_kaeso_on_a_network_it_shares_with_a_proxy_under_its_own_names(install):
+    shared, lan = f"{PROJECT}-proxy", f"{PROJECT}-lan"
+    joined = install.work / "compose.shared.yaml"
+    env = install.work / ".env"
+    original_env = env.read_text()
+    compose = install.work / "compose.yaml"
+    original = compose.read_text()
+    marker = "      KAESO_SEARCH_ENGINES: ${KAESO_SEARCH_ENGINES:-false}\n    networks: [edge]\n\n  updater-init:"
+    assert marker in original
+
+    def create(name: str, network: str, aliases: list[str]) -> subprocess.CompletedProcess:
+        body = json.dumps({
+            "Image": install.env["KAESO_TEST_UPDATER_IMAGE"],
+            "HostConfig": {"NetworkMode": network},
+            "NetworkingConfig": {"EndpointsConfig": {network: {"Aliases": aliases}}},
+        })
+        return subprocess.run(
+            ["docker", "run", "--rm", "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner",
+             "--entrypoint", "wget", install.console, "-S", "-qO-", "-T", "5", "--header", "Content-Type: application/json",
+             "--post-data", body, f"http://docker-proxy:2375/v1.44/containers/create?name={name}"],
+            capture_output=True,
+            text=True,
+        )
+
+    for network in (shared, lan):
+        subprocess.run(["docker", "network", "create", network], check=True, capture_output=True)
+    try:
+        joined.write_text(
+            f"services:\n  console:\n    networks:\n      {shared}:\n        aliases: [kaeso-console]\n"
+            f"networks:\n  {shared}:\n    external: true\n"
+        )
+        env.write_text(original_env.replace("COMPOSE_FILE=compose.yaml:compose.test.yaml", "COMPOSE_FILE=compose.yaml:compose.test.yaml:compose.shared.yaml"))
+        install.run("-f", "compose.shared.yaml", "up", "-d", "--wait", "--wait-timeout", "300")
+        before = container_ids(install, "console")
+
+        compose.write_text(original.replace(marker, marker.replace("    networks:", "      KAESO_RUNNER_TEST: shared\n    networks:", 1)))
+        applied = as_runner(install, "up", "300")
+        assert applied.returncode == 0, applied.stderr
+        after = container_ids(install, "console")
+        assert after and after != before, "the console was replaced through the filter"
+        aliases = subprocess.run(
+            ["docker", "inspect", "--format", f'{{{{json (index .NetworkSettings.Networks "{shared}").Aliases}}}}', *after],
+            capture_output=True, text=True, check=True,
+        ).stdout
+        assert "kaeso-console" in aliases, aliases
+
+        made = create(f"{PROJECT}-probe-1", shared, [f"{PROJECT}-probe-1", "kaeso-console"])
+        assert "201 Created" in made.stderr, made.stderr
+        subprocess.run(["docker", "rm", "-f", f"{PROJECT}-probe-1"], check=True, capture_output=True)
+        for name, network, alias in (
+            ("nextcloud", shared, "kaeso-console"),
+            (f"{PROJECT}-probe-2", shared, "nextcloud"),
+            (f"{PROJECT}-probe-3", lan, "kaeso-console"),
+        ):
+            refused = create(name, network, [alias])
+            assert "403 Forbidden" in refused.stderr, (name, network, alias, refused.stderr)
+        names = subprocess.run(["docker", "ps", "--all", "--format", "{{.Names}}"], capture_output=True, text=True, check=True).stdout.split()
+        assert "nextcloud" not in names and f"{PROJECT}-probe-2" not in names and f"{PROJECT}-probe-3" not in names
+    finally:
+        compose.write_text(original)
+        env.write_text(original_env)
+        joined.unlink(missing_ok=True)
+        install.run("up", "-d", "--wait", "--wait-timeout", "300")
+        for network in (shared, lan):
+            subprocess.run(["docker", "network", "rm", network], capture_output=True)
 
 
 def test_the_init_services_run_again_over_directories_only_their_services_can_read(install):

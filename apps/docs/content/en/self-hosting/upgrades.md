@@ -87,7 +87,7 @@ secrets:
 The updater installs a release, in the update window or with **Update now**, when all of these hold. Otherwise, the release waits for you: the console shows its notes and the installer's command that updates to it.
 
 - It isn't a new major version. A migration that needs a manual step always makes a major version, so a major version waits for you to read its notes.
-- No release on the way asks for steps by hand. A release does when it changes `docker-proxy` or its network, or when the maintainers mark it so.
+- No release on the way asks for steps by hand. A release does when it changes `docker-proxy`, `docker-filter` or their network, or when the maintainers mark it so.
 - It carries `release.json`, the signed manifest the updater reads.
 - The updater is new enough for it. When it isn't, the installer's command updates it once.
 
@@ -181,17 +181,18 @@ Then remove any `…-previous` container with `docker rm`. The updater starts no
 
 ### What the updater may do
 
-The updater is equivalent to root on the server. It can create containers, and `docker-proxy`, which runs as root to reach Docker's socket, checks only the method and path of each call and where bind mounts come from. Whoever controls the updater or the proxy controls the server. The updater is built to keep that power narrow:
+The updater can create containers, so it needs Docker, which is close to root on the server. Two services stand between it and Docker's socket. `docker-proxy` checks the method and path of each call and where bind mounts come from. `docker-filter`, which alone mounts the socket, checks what each call asks for. Whoever controls `docker-filter` controls the server. The updater is built to keep its own power narrow:
 
 - It answers only the gateway, on an internal network, and only with the shared token. The gateway passes it a version number and nothing else.
 - It reaches Docker only through `docker-proxy`, which lets through only the calls an update and Docker Compose need. It allows bind mounts only from `KAESO_DIR`, the install's folder, so change `KAESO_DIR` when you move the folder.
+- Behind the proxy, `docker-filter` refuses a container that is privileged, adds a capability beyond Docker's default set, maps a device or shares a namespace with the host. It also refuses a writable mount of anything in the install's folder but `compose.yaml`, a pull not pinned by digest, and a copy into a running container. It starts a container or copies files into one only when it could have created that container itself. A new container joins only the install's own networks, or a network you made by hand beside the install's containers there and under their names, and mounts only its own named volumes, never one with driver options or the one that holds the filter's socket. It inspects, starts, stops and removes only the install's containers, never another stack's. On a host whose Docker uses a runtime other than runc or crun by default, update with the installer. These limits hold even when the updater or its runner doesn't.
 - For a release with images alone, it replaces only the gateway and console containers of its own Compose project, with images it verified. It refuses to create a container whose privileges, capabilities, devices, namespaces, network, mounts, ports, name resolution, groups or limits differ from the one it replaces.
-- For a release that changes `compose.yaml`, it runs Docker Compose in a short-lived container from the release's verified updater image. That container runs as root with one capability, reading every file, which `.env` and `compose.override.yaml` need. It has a read-only file system and the install's folder mounted read-only, and reaches nothing but `docker-proxy`. Docker Compose then does what `docker compose up -d --wait` would: it creates, recreates and removes the install's services, creates their networks and volumes, and copies configuration files into containers.
+- For a release that changes `compose.yaml`, it runs Docker Compose in a short-lived container from the release's verified updater image. That container runs as root with one capability, passing file permission checks, which reading `.env` and `compose.override.yaml` needs. It has a read-only file system and the install's folder mounted read-only, and reaches nothing but `docker-proxy`. Docker Compose then does what `docker compose up -d --wait` would: it creates, recreates and removes the install's services, creates their networks and volumes, and copies configuration files into containers.
 - It writes only a `compose.yaml` whose hash the release's signed `release.json` names, and only over a file that is the running release's own or differs from it in the image versions alone.
 - With [several gateways](scaling.md), every one stops before any new one starts, so no old gateway runs against a database the new one is migrating.
-- It replaces itself only after an update succeeded, and never recreates `docker-proxy`: a release that changes it asks for steps by hand.
+- It replaces itself only after an update succeeded, and never recreates `docker-proxy` or `docker-filter`: a release that changes them asks for steps by hand. Until then, `docker-filter` keeps the version the installer started.
 
-The proxy can't check what a new container asks for, such as privileges or host devices. It also lets the updater read any container's settings, including the database passwords in their environment. The updater checks every container it creates itself, but a release that changes `compose.yaml` can set any part of the install's configuration but bind mounts outside `KAESO_DIR`. That is what you trust when you trust a release signed by Kaeso's Release workflow. Without the `updater` profile, nothing in Kaeso has Docker access.
+The updater can read the settings of the install's containers, including the database passwords in their environment, but no other stack's. A release that changes `compose.yaml` can set any part of the install's configuration within the limits of `docker-filter`. That is what you trust when you trust a release signed by Kaeso's Release workflow. A service of your own in `compose.override.yaml` stays within the same limits when the updater applies it; update an install whose services need more with the installer. Without the `updater` profile, nothing in Kaeso has Docker access.
 
 ## Update by hand
 
@@ -264,6 +265,19 @@ To go back to an older release:
 1. Restore the PostgreSQL backup taken before the upgrade ([backups](backups.md#restore-postgresql)).
 2. If the newer release migrated ClickHouse, restore ClickHouse too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
+
+## Upgrading to 0.9.0
+
+With the updater on, install this release by hand once. It adds `docker-filter`, which the updater never recreates ([what the updater may do](#what-the-updater-may-do)), so the updater waits and the console shows the installer's command. Run it in the install's folder:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
+```
+
+- **What changes.** `docker-filter` mounts Docker's socket in place of `docker-proxy`, which now reaches Docker only through it. It refuses what no Kaeso service needs: privileged containers, capabilities beyond Docker's default set, host devices and namespaces, writable mounts of the install's folder other than `compose.yaml`, pulls not pinned by digest, new networks over a range other than `EDGE_SUBNET`, and every call on another stack's containers.
+- **Capabilities.** `caddy-init`, `updater-init` and the compose runner get `DAC_OVERRIDE` in place of `DAC_READ_SEARCH`, which can open the host's files by handle.
+- **Your own services.** A service in `compose.override.yaml` that needs more than these limits can't be applied by the updater any more. Update such an install with the installer. The updater keeps Kaeso on a network you made by hand, such as one it shares with your proxy, but joins none that no service of Kaeso is on yet: run `docker compose up -d --wait` once after you add one.
+- **Without the updater,** nothing changes: update as always ([update by hand](#update-by-hand)).
 
 ## Upgrading to 0.8.0
 

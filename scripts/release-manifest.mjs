@@ -30,12 +30,19 @@ export function pin(text, version, digests) {
   return out;
 }
 
-// The updater recreates services through docker-proxy, so it can't recreate the proxy or the network it listens on.
+// The updater recreates services through docker-proxy, so it can't recreate the proxy, the network it listens on,
+// or docker-filter behind it. docker-filter runs the updater image, whose tag every release moves.
 export function proxyChanged(previous, current) {
   if (previous === null) return false;
   const proxy = (text) => {
     const compose = parse(text, { merge: true }) ?? {};
-    return { service: compose.services?.["docker-proxy"] ?? null, network: compose.networks?.docker ?? null };
+    const { image: _image, ...filter } = compose.services?.["docker-filter"] ?? {};
+    return {
+      service: compose.services?.["docker-proxy"] ?? null,
+      filter: compose.services?.["docker-filter"] ? filter : null,
+      volume: compose.volumes?.docker_filter ?? null,
+      network: compose.networks?.docker ?? null,
+    };
   };
   return !isDeepStrictEqual(proxy(previous), proxy(current));
 }

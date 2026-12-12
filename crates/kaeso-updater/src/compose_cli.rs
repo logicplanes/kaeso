@@ -14,7 +14,8 @@ pub const REFUSED: u8 = 3;
 
 // The updater and its proxy can't be recreated through the proxy by a runner they started, so
 // an update applies every other service and the updater replaces itself last.
-const KEPT: [&str; 3] = ["updater", "updater-init", "docker-proxy"];
+const KEPT: [&str; 4] = ["updater", "updater-init", "docker-proxy", "docker-filter"];
+const PROXIES: [&str; 2] = ["docker-proxy", "docker-filter"];
 const SWITCHED: [&str; 2] = ["gateway", "console"];
 const KAESO_IMAGES: &str = "ghcr.io/logicplanes/kaeso-";
 
@@ -83,7 +84,7 @@ pub fn applied(services: &[Service]) -> Result<Vec<String>, String> {
 pub fn replaced(services: &[Service]) -> Vec<String> {
     services
         .iter()
-        .filter(|s| !SWITCHED.contains(&s.name.as_str()) && s.name != "docker-proxy")
+        .filter(|s| !SWITCHED.contains(&s.name.as_str()) && !PROXIES.contains(&s.name.as_str()))
         .filter(|s| {
             s.image
                 .as_deref()
@@ -292,6 +293,22 @@ mod tests {
             "caddy-init",
             Some("ghcr.io/logicplanes/kaeso-console:40.2.1"),
         ));
+        assert_eq!(replaced(&list), ["caddy", "updater", "updater-init"]);
+    }
+
+    #[test]
+    fn an_update_never_recreates_the_docker_filter_that_holds_the_socket() {
+        let mut list = install();
+        list.push(s(
+            "docker-filter",
+            Some(&format!(
+                "ghcr.io/logicplanes/kaeso-updater:40.2.1@sha256:{D}"
+            )),
+        ));
+        assert_eq!(
+            applied(&list).unwrap(),
+            ["caddy", "console", "gateway", "postgres"]
+        );
         assert_eq!(replaced(&list), ["caddy", "updater", "updater-init"]);
     }
 

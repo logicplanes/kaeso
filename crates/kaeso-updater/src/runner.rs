@@ -62,7 +62,7 @@ pub fn spec(place: &Place, task: Task, job: &str) -> Value {
         "HostConfig": {
             "Binds": [format!("{0}:{0}:ro", place.dir)],
             "CapDrop": ["ALL"],
-            "CapAdd": ["DAC_READ_SEARCH"],
+            "CapAdd": ["DAC_OVERRIDE"],
             "SecurityOpt": ["no-new-privileges:true"],
             "ReadonlyRootfs": true,
             "Tmpfs": { "/tmp": "rw,noexec,nosuid,size=16m" },

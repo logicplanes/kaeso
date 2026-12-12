@@ -72,10 +72,10 @@ def test_one_command_installs_kaeso_and_prints_the_setup_link(installed):
     assert settings["KAESO_DIR"] == str(work.resolve())
     assert re.fullmatch(r"[0-9a-f]{96}", settings["KAESO_UPDATER_TOKEN"])
     health = subprocess.run(
-        ["docker", "compose", "-p", PROJECT, "ps", "--format", "{{.Service}} {{.Health}}", "updater", "docker-proxy"],
+        ["docker", "compose", "-p", PROJECT, "ps", "--format", "{{.Service}} {{.Health}}", "updater", "docker-proxy", "docker-filter"],
         cwd=work, capture_output=True, text=True, check=True,
     ).stdout.split("\n")
-    assert sorted(line for line in health if line) == ["docker-proxy healthy", "updater healthy"], "the updater can install releases at once"
+    assert sorted(line for line in health if line) == ["docker-filter healthy", "docker-proxy healthy", "updater healthy"], "the updater can install releases at once"
 
     assert stat.S_IMODE((work / ".env").stat().st_mode) == 0o600
     keys = (work / "master-keys").stat()

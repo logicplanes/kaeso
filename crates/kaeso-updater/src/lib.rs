@@ -5,6 +5,7 @@ pub mod compose;
 pub mod compose_cli;
 pub mod config;
 pub mod docker;
+pub mod docker_filter;
 pub mod engine;
 pub mod files;
 pub mod gateway_settings;

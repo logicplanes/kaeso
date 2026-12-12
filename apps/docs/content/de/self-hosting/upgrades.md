@@ -87,7 +87,7 @@ secrets:
 Der Updater installiert ein Release, im Update-Fenster oder mit **Jetzt aktualisieren**, wenn alles hier zutrifft. Sonst wartet das Release auf Sie: Die Konsole zeigt seine Release-Notizen und den Befehl des Installationsskripts, der darauf aktualisiert.
 
 - Es ist keine neue Hauptversion. Eine Migration, die einen Schritt von Hand braucht, führt immer zu einer neuen Hauptversion, daher wartet eine Hauptversion, bis Sie ihre Release-Notizen gelesen haben.
-- Kein Release auf dem Weg verlangt Schritte von Hand. Das tut ein Release, wenn es `docker-proxy` oder dessen Netzwerk ändert oder wenn die Maintainer es so kennzeichnen.
+- Kein Release auf dem Weg verlangt Schritte von Hand. Das tut ein Release, wenn es `docker-proxy`, `docker-filter` oder deren Netzwerk ändert oder wenn die Maintainer es so kennzeichnen.
 - Es bringt `release.json` mit, das signierte Manifest, das der Updater liest.
 - Der Updater ist neu genug dafür. Ist er es nicht, aktualisiert ihn der Befehl des Installationsskripts einmal.
 
@@ -181,17 +181,18 @@ Entfernen Sie danach jeden `…-previous`-Container mit `docker rm`. Solange ein
 
 ### Was der Updater darf
 
-Der Updater kommt root auf dem Server gleich. Er kann Container anlegen, und `docker-proxy`, der als root läuft, um den Docker-Socket zu erreichen, prüft bei jedem Aufruf nur Methode und Pfad und woher Bind-Mounts kommen. Wer den Updater oder den Proxy kontrolliert, kontrolliert den Server. Der Updater ist so gebaut, dass diese Befugnis möglichst begrenzt bleibt:
+Der Updater kann Container anlegen und braucht dafür Docker, was root auf dem Server nahekommt. Zwei Dienste stehen zwischen ihm und dem Docker-Socket. `docker-proxy` prüft bei jedem Aufruf Methode und Pfad und woher Bind-Mounts kommen. `docker-filter`, der als einziger den Socket einbindet, prüft, was jeder Aufruf verlangt. Wer `docker-filter` kontrolliert, kontrolliert den Server. Der Updater ist so gebaut, dass seine eigene Befugnis möglichst begrenzt bleibt:
 
 - Er antwortet nur dem Gateway, in einem internen Netzwerk und nur mit dem gemeinsamen Token. Das Gateway übergibt ihm eine Versionsnummer und sonst nichts.
 - Er erreicht Docker nur über `docker-proxy`, der nur die Aufrufe durchlässt, die ein Update und Docker Compose brauchen. Bind-Mounts erlaubt er nur aus `KAESO_DIR`, dem Ordner der Installation; ändern Sie `KAESO_DIR` also, wenn Sie den Ordner verschieben.
+- Hinter dem Proxy lehnt `docker-filter` einen Container ab, der privilegiert ist, eine Capability über Dockers Standardsatz hinaus hinzufügt, ein Gerät einbindet oder einen Namespace mit dem Host teilt. Ebenso lehnt er einen beschreibbaren Mount aus dem Ordner der Installation außer der `compose.yaml` ab, einen Pull, der nicht per Digest festgelegt ist, und eine Kopie in einen laufenden Container. Er startet einen Container oder kopiert Dateien hinein nur, wenn er diesen Container selbst hätte anlegen können. Ein neuer Container tritt nur den Netzwerken der Installation bei, oder einem von Ihnen von Hand angelegten Netzwerk neben den Containern der Installation dort und unter ihren Namen, und bindet nur ihre eigenen benannten Volumes ein, nie eines mit Treiberoptionen oder das mit dem Socket des Filters. Er inspiziert, startet, stoppt und entfernt nur die Container der Installation, nie die eines anderen Stacks. Auf einem Host, dessen Docker standardmäßig eine andere Runtime als runc oder crun nutzt, aktualisieren Sie mit dem Installer. Diese Grenzen gelten auch dann, wenn der Updater oder sein Runner sie nicht einhält.
 - Bei einem Release, das nur Images ändert, ersetzt er nur die Gateway- und Konsolen-Container seines eigenen Compose-Projekts, mit Images, die er geprüft hat. Er legt keinen Container an, dessen Rechte, Capabilities, Geräte, Namespaces, Netzwerk, Mounts, Ports, Namensauflösung, Gruppen oder Limits von denen des ersetzten abweichen.
-- Bei einem Release, das die `compose.yaml` ändert, führt er Docker Compose in einem kurzlebigen Container aus dem geprüften Updater-Image des Release aus. Dieser Container läuft als root mit einer einzigen Capability, dem Lesen jeder Datei, die `.env` und `compose.override.yaml` brauchen. Er hat ein schreibgeschütztes Dateisystem, den Ordner der Installation schreibgeschützt eingebunden und erreicht nichts außer `docker-proxy`. Docker Compose tut dann, was `docker compose up -d --wait` täte: Es legt die Dienste der Installation an, legt sie neu an und entfernt sie, legt ihre Netzwerke und Volumes an und kopiert Konfigurationsdateien in Container.
+- Bei einem Release, das die `compose.yaml` ändert, führt er Docker Compose in einem kurzlebigen Container aus dem geprüften Updater-Image des Release aus. Dieser Container läuft als root mit einer einzigen Capability, dem Übergehen von Dateirechten, die das Lesen von `.env` und `compose.override.yaml` braucht. Er hat ein schreibgeschütztes Dateisystem, den Ordner der Installation schreibgeschützt eingebunden und erreicht nichts außer `docker-proxy`. Docker Compose tut dann, was `docker compose up -d --wait` täte: Es legt die Dienste der Installation an, legt sie neu an und entfernt sie, legt ihre Netzwerke und Volumes an und kopiert Konfigurationsdateien in Container.
 - Er schreibt nur eine `compose.yaml`, deren Hash die signierte `release.json` des Release nennt, und nur über eine Datei, die die des laufenden Release ist oder nur in den Image-Versionen von ihr abweicht.
 - Bei [mehreren Gateways](scaling.md) stoppen alle, bevor ein neues startet, damit kein altes Gateway gegen eine Datenbank läuft, die das neue gerade migriert.
-- Er ersetzt sich selbst nur nach einem gelungenen Update und legt `docker-proxy` nie neu an: Ein Release, das ihn ändert, verlangt Schritte von Hand.
+- Er ersetzt sich selbst nur nach einem gelungenen Update und legt `docker-proxy` und `docker-filter` nie neu an: Ein Release, das sie ändert, verlangt Schritte von Hand. Bis dahin behält `docker-filter` die Version, die der Installer gestartet hat.
 
-Der Proxy kann nicht prüfen, was ein neuer Container verlangt, etwa Rechte oder Geräte des Hosts. Außerdem lässt er den Updater die Einstellungen jedes Containers lesen, auch die Datenbankpasswörter in ihrer Umgebung. Der Updater prüft jeden Container, den er selbst anlegt, aber ein Release, das die `compose.yaml` ändert, kann jeden Teil der Konfiguration der Installation festlegen, außer Bind-Mounts außerhalb von `KAESO_DIR`. Dem vertrauen Sie, wenn Sie einem vom Release-Workflow von Kaeso signierten Release vertrauen. Ohne das Profil `updater` hat nichts in Kaeso Zugriff auf Docker.
+Der Updater kann die Einstellungen der Container der Installation lesen, auch die Datenbankpasswörter in ihrer Umgebung, aber nicht die eines anderen Stacks. Ein Release, das die `compose.yaml` ändert, kann jeden Teil der Konfiguration der Installation innerhalb der Grenzen von `docker-filter` festlegen. Dem vertrauen Sie, wenn Sie einem vom Release-Workflow von Kaeso signierten Release vertrauen. Ein eigener Dienst in `compose.override.yaml` bleibt in denselben Grenzen, wenn der Updater ihn anwendet; aktualisieren Sie eine Installation, deren Dienste mehr brauchen, mit dem Installer. Ohne das Profil `updater` hat nichts in Kaeso Zugriff auf Docker.
 
 ## Von Hand aktualisieren
 
@@ -264,6 +265,19 @@ So gehen Sie zu einem älteren Release zurück:
 1. Stellen Sie das PostgreSQL-Backup von vor dem Upgrade wieder her ([Backups](backups.md#postgresql-wiederherstellen)).
 2. Hat das neuere Release ClickHouse migriert, stellen Sie auch ClickHouse wieder her.
 3. Laden Sie die `compose.yaml` des älteren Releases und starten Sie sie mit `docker compose up -d --wait`.
+
+## Upgrade auf 0.9.0
+
+Mit eingeschaltetem Updater installieren Sie dieses Release einmal von Hand. Es fügt `docker-filter` hinzu, den der Updater nie neu anlegt ([was der Updater darf](#was-der-updater-darf)). Der Updater wartet daher, und die Konsole zeigt den Befehl des Installers. Führen Sie ihn im Ordner der Installation aus:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
+```
+
+- **Was sich ändert.** `docker-filter` bindet den Socket von Docker an Stelle von `docker-proxy` ein, der Docker jetzt nur noch über ihn erreicht. Er lehnt ab, was kein Dienst von Kaeso braucht: privilegierte Container, Capabilities über die Standardmenge von Docker hinaus, Geräte und Namespaces des Hosts, beschreibbare Mounts aus dem Ordner der Installation außer `compose.yaml`, Pulls ohne festen Digest, neue Netzwerke über einem anderen Adressbereich als `EDGE_SUBNET` und jeden Aufruf auf Container eines anderen Stacks.
+- **Capabilities.** `caddy-init`, `updater-init` und der Compose-Runner bekommen `DAC_OVERRIDE` an Stelle von `DAC_READ_SEARCH`, mit dem sich Dateien des Hosts über ein Handle öffnen lassen.
+- **Eigene Dienste.** Einen Dienst in `compose.override.yaml`, der mehr braucht, als diese Grenzen erlauben, kann der Updater nicht mehr einspielen. Aktualisieren Sie eine solche Installation mit dem Installer. Der Updater hält Kaeso in einem von Ihnen von Hand angelegten Netzwerk, etwa einem, das es mit Ihrem Proxy teilt, tritt aber keinem bei, in dem noch kein Dienst von Kaeso ist: Führen Sie `docker compose up -d --wait` einmal selbst aus, nachdem Sie eines hinzugefügt haben.
+- **Ohne Updater** ändert sich nichts: Aktualisieren Sie wie immer ([von Hand aktualisieren](#von-hand-aktualisieren)).
 
 ## Upgrade auf 0.8.0
 
