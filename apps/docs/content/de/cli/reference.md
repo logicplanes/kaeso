@@ -171,6 +171,8 @@ Verben: `list`, `show`, `create`, `update`, `delete`
 
 Eingebaute und eigene Rollen. `create` nimmt `--scope`, `org` oder `project`, und die `--rights` der Rolle.
 
+Die CLI meldet sich als Agent an. Agenten können `tools.use` auch dann nicht vergeben, wenn Ihnen die Organisation gehört. [Verwalten Sie Rollen mit diesem Recht in der Konsole](../console/members-and-roles.md#eigene-rolle-erstellen).
+
 #### `kaeso key`
 
 Verben: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`

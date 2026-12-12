@@ -718,6 +718,7 @@
   "errors.agentProjectTwice": "每个项目只能列出一次。",
   "errors.agentRequestEnded": "此登录请求已结束或已被使用；请重新连接该智能体。",
   "errors.agentSignInEnded": "此智能体的登录已结束或已被撤销；请重新连接该智能体。",
+  "errors.agentToolRole": "CLI 和 MCP 智能体无法授予 `tools.use`，请在控制台管理含此权限的角色。",
   "errors.agentUnknownRight": "`{name}` 不是可授予智能体的权限。",
   "errors.fieldFormat": "`{name}` 必须是一种格式，例如 `openai_responses`。",
   "errors.instanceAgentMax": "`max` 必须是 `none`、`read`、`configure` 或 `admin`。",

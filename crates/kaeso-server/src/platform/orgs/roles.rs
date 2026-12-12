@@ -3,8 +3,8 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{OrgId, RoleId};
 use kaeso_core::rights::{
-    Deviation, OrgHolding, OrgPreset, OrgRights, ProjectPreset, ProjectRights,
-    check_org_role_holders, check_project_change, check_project_role_holders,
+    Deviation, GrantCheckError, OrgHolding, OrgPreset, OrgRights, ProjectPreset, ProjectRight,
+    ProjectRights, check_org_role_holders, check_project_change, check_project_role_holders,
 };
 use kaeso_store::pg::roles::{self, HolderDeviation, Role, RoleWrite};
 use serde::{Deserialize, Serialize};
@@ -304,22 +304,32 @@ fn holding_of(scope: &str, rights: &[String], project_rights: &[String]) -> ApiR
     }
 }
 
-fn check_change(
-    caller: &OrgScope,
-    scope: &str,
-    before: &OrgHolding,
-    after: &OrgHolding,
-) -> ApiResult<()> {
-    if scope == "org" {
-        caller.holding().check_change(before, after)?;
+fn agent_tool_role() -> ApiError {
+    ApiError::PermissionDenied(
+        "Use the console for roles with `tools.use` because CLI and MCP agents can't grant it."
+            .into(),
+    )
+}
+
+fn check_change(ctx: &Ctx, scope: &str, before: &OrgHolding, after: &OrgHolding) -> ApiResult<()> {
+    let caller = ctx.org()?;
+    let result = if scope == "org" {
+        caller.holding().check_change(before, after)
     } else {
         check_project_change(
             caller.every_project,
             before.every_project,
             after.every_project,
-        )?;
-    }
-    Ok(())
+        )
+    };
+    result.map_err(|error| match error {
+        GrantCheckError::Exceeds(e)
+            if ctx.agent().is_some() && e.missing == [ProjectRight::ToolsUse.as_str()] =>
+        {
+            agent_tool_role()
+        }
+        other => other.into(),
+    })
 }
 
 fn check_holders(
@@ -354,9 +364,11 @@ fn check_holders(
     Ok(())
 }
 
-fn check_holds(caller: &OrgScope, role: &OrgHolding) -> ApiResult<()> {
-    if caller.holding().covers(role) {
+fn check_holds(ctx: &Ctx, role: &OrgHolding) -> ApiResult<()> {
+    if ctx.org()?.holding().covers(role) {
         Ok(())
+    } else if ctx.agent().is_some() && role.every_project.contains(ProjectRight::ToolsUse) {
+        Err(agent_tool_role())
     } else {
         Err(ApiError::PermissionDenied(
             "You can't change a role with rights you don't hold.".into(),
@@ -444,7 +456,7 @@ pub async fn create(
     let name = validate_name(role_scope, &req.name)?;
     let description = validate_description(&req.description)?;
     let holding = holding_of(role_scope, &req.rights, &req.project_rights)?;
-    check_change(scope, role_scope, &OrgHolding::default(), &holding)?;
+    check_change(&ctx, role_scope, &OrgHolding::default(), &holding)?;
     let (rights, project_rights) = names_of(&holding, role_scope);
     let id = RoleId::new();
     let mut tx = state.pg.begin().await?;
@@ -525,7 +537,7 @@ pub async fn update(
         "project"
     };
     let before_holding = holding_of(role_scope, &before.rights, &before.project_rights)?;
-    check_holds(scope, &before_holding)?;
+    check_holds(&ctx, &before_holding)?;
     let name = match &req.name {
         Some(n) => validate_name(role_scope, n)?,
         None => before.name.clone(),
@@ -541,7 +553,7 @@ pub async fn update(
             .as_ref()
             .unwrap_or(&before.project_rights),
     )?;
-    check_change(scope, role_scope, &before_holding, &after_holding)?;
+    check_change(&ctx, role_scope, &before_holding, &after_holding)?;
     let (rights, project_rights) = names_of(&after_holding, role_scope);
     let holders = roles::holder_deviations(&mut *tx, scope.org.id, before.id).await?;
     check_holders(role_scope, &before_holding, &after_holding, &holders)?;
@@ -604,7 +616,7 @@ pub async fn delete(
         "project"
     };
     check_holds(
-        scope,
+        &ctx,
         &holding_of(role_scope, &before.rights, &before.project_rights)?,
     )?;
     let mut tx = state.pg.begin().await?;

@@ -171,6 +171,8 @@ JSON 文本、`@文件`，或用 `-` 表示标准输入
 
 内置角色和自定义角色。`create` 接受 `--scope`（`org` 或 `project`）和角色的 `--rights`。
 
+CLI 以智能体身份登录。即使您是组织所有者，智能体也无法授予 `tools.use`。[请在控制台管理含此权限的角色](../console/members-and-roles.md#创建自定义角色)。
+
 #### `kaeso key`
 
 动词：`list`、`show`、`create`、`rename`、`rotate`、`networks`、`enable`、`disable`、`archive`
