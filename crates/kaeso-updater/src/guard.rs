@@ -62,6 +62,8 @@ pub enum Refused {
     Ambiguous,
     #[error("the new container's {0} is wider than any Kaeso service needs")]
     Wider(String),
+    #[error("the new {0} is wider than any Kaeso network or volume needs")]
+    Store(String),
     #[error("the bind mount of `{0}` is outside the install's folder, or writable")]
     Bind(String),
     #[error("{0} is not a call an update makes")]
@@ -383,19 +385,35 @@ fn binds(host: &Value, dir: &str) -> Result<(), Refused> {
     {
         match text_of(get(mount, "Type")) {
             "bind" => {
-                let writable = get(mount, "ReadOnly").and_then(Value::as_bool) != Some(true);
+                // A read-only bind that isn't recursive leaves the mounts below it writable.
+                let shallow = get(mount, "BindOptions")
+                    .and_then(|o| get(o, "ReadOnlyNonRecursive"))
+                    .and_then(Value::as_bool)
+                    == Some(true);
+                let writable =
+                    get(mount, "ReadOnly").and_then(Value::as_bool) != Some(true) || shallow;
                 bind(text_of(get(mount, "Source")), writable, dir)?;
             }
             "volume" => {
-                let driver = get(mount, "VolumeOptions").and_then(|o| get(o, "DriverConfig"));
+                let options = get(mount, "VolumeOptions");
+                let driver = options.and_then(|o| get(o, "DriverConfig"));
                 let name = text_of(driver.and_then(|d| get(d, "Name")));
                 if !matches!(name, "" | "local")
                     || unset(driver.and_then(|d| get(d, "Options"))).is_some()
                 {
                     return Err(Refused::Wider("HostConfig.Mounts volume driver".into()));
                 }
+                if unset(options.and_then(|o| get(o, "Subpath"))).is_some() {
+                    return Err(Refused::Wider("HostConfig.Mounts volume Subpath".into()));
+                }
             }
-            "tmpfs" | "image" => {}
+            "image" => {
+                let options = get(mount, "ImageOptions");
+                if unset(options.and_then(|o| get(o, "Subpath"))).is_some() {
+                    return Err(Refused::Wider("HostConfig.Mounts image Subpath".into()));
+                }
+            }
+            "tmpfs" => {}
             other => return Err(Refused::Wider(format!("HostConfig.Mounts type `{other}`"))),
         }
     }
@@ -633,32 +651,136 @@ pub fn pull(query: &str) -> Result<(), Refused> {
     }
 }
 
-pub fn network(spec: &Value) -> Result<(), Refused> {
-    let wider = |field: &str| Err(Refused::Wider(format!("network's {field}")));
+const NETWORK_FIELDS: &[&str] = &[
+    "Name",
+    "CheckDuplicate",
+    "Driver",
+    "Scope",
+    "EnableIPv4",
+    "EnableIPv6",
+    "IPAM",
+    "Internal",
+    "Attachable",
+    "Ingress",
+    "ConfigOnly",
+    "ConfigFrom",
+    "Options",
+    "Labels",
+];
+
+fn unknown_set(spec: &Value, known: &[&str]) -> Option<String> {
+    spec.as_object()?
+        .iter()
+        .find(|(key, value)| {
+            !known.iter().any(|k| k.eq_ignore_ascii_case(key)) && unset(Some(value)).is_some()
+        })
+        .map(|(key, _)| key.clone())
+}
+
+// Docker checks a chosen subnet against no route of the host, so a network over the host's own
+// range would take its traffic; the edge network's subnet is the only one an install chooses.
+fn ipam(spec: Option<&Value>, subnets: &[String]) -> Result<(), Refused> {
+    let wider = |field: &str| Err(Refused::Store(format!("network's IPAM {field}")));
+    let Some(ipam) = unset(spec) else {
+        return Ok(());
+    };
+    if let Some(field) = unknown_set(ipam, &["Driver", "Config", "Options"]) {
+        return wider(&field);
+    }
+    if !matches!(text_of(get(ipam, "Driver")), "" | "default") {
+        return wider("Driver");
+    }
+    if unset(get(ipam, "Options")).is_some() {
+        return wider("Options");
+    }
+    for config in get(ipam, "Config")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        if let Some(field) = unknown_set(config, &["Subnet"]) {
+            return wider(&field);
+        }
+        let subnet = text_of(get(config, "Subnet"));
+        if !subnets.iter().any(|s| s == subnet) {
+            return wider(&format!("Subnet `{subnet}`"));
+        }
+    }
+    Ok(())
+}
+
+pub fn network(spec: &Value, subnets: &[String]) -> Result<(), Refused> {
+    let wider = |field: &str| Err(Refused::Store(format!("network's {field}")));
+    if let Some(field) = unknown_set(spec, NETWORK_FIELDS) {
+        return wider(&field);
+    }
     if !matches!(text_of(get(spec, "Driver")), "" | "bridge") {
         return wider("Driver");
     }
     if !matches!(text_of(get(spec, "Scope")), "" | "local") {
         return wider("Scope");
     }
-    match ["ConfigFrom", "ConfigOnly", "Ingress"]
+    if let Some(field) = ["ConfigFrom", "ConfigOnly", "Ingress", "Options"]
         .iter()
         .find(|f| unset(get(spec, f)).is_some())
     {
-        Some(field) => wider(field),
-        None => Ok(()),
+        return wider(field);
+    }
+    ipam(get(spec, "IPAM"), subnets)
+}
+
+fn is_tag(tag: &str) -> bool {
+    tag.len() <= 128
+        && tag
+            .bytes()
+            .next()
+            .is_some_and(|b| b.is_ascii_alphanumeric() || b == b'_')
+        && tag
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-'))
+}
+
+// The updater names a Kaeso image it pulled by digest after its version; any other image under a
+// Kaeso name would be what a later `docker compose up` of a tag starts.
+pub fn tag(source: &str, query: &str) -> Result<(), Refused> {
+    let (name, digest) = source
+        .split_once('@')
+        .ok_or_else(|| Refused::Image(source.to_owned()))?;
+    image(&Image {
+        name: name.to_owned(),
+        digest: digest.to_owned(),
+    })?;
+    let mut repo = None;
+    let mut to = None;
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        let slot = match key.as_ref() {
+            "repo" => &mut repo,
+            "tag" => &mut to,
+            other => return Err(Refused::Call(format!("a tag with `{other}`"))),
+        };
+        if slot.replace(value.into_owned()).is_some() {
+            return Err(Refused::Ambiguous);
+        }
+    }
+    match (repo.as_deref(), to.as_deref()) {
+        (Some(repo), Some(to)) if repo == name && is_tag(to) => Ok(()),
+        _ => Err(Refused::Image(format!(
+            "{}:{}",
+            repo.unwrap_or_default(),
+            to.unwrap_or_default()
+        ))),
     }
 }
 
 pub fn volume(spec: &Value) -> Result<(), Refused> {
     if !matches!(text_of(get(spec, "Driver")), "" | "local") {
-        return Err(Refused::Wider("volume's Driver".into()));
+        return Err(Refused::Store("volume's Driver".into()));
     }
     match ["DriverOpts", "ClusterVolumeSpec"]
         .iter()
         .find(|f| unset(get(spec, f)).is_some())
     {
-        Some(field) => Err(Refused::Wider(format!("volume's {field}"))),
+        Some(field) => Err(Refused::Store(format!("volume's {field}"))),
         None => Ok(()),
     }
 }

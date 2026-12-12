@@ -159,8 +159,16 @@ def test_the_docker_proxy_reaches_docker_only_through_the_filter_that_checks_req
     assert checked["command"] == ["docker-filter"]
     assert checked["network_mode"] == "none"
     assert checked["environment"]["KAESO_DIR"] == ""
+    assert checked["environment"]["EDGE_SUBNET"] == "172.30.83.0/24"
     assert {v["target"]: v["source"] for v in checked["volumes"]}["/run/docker-filter"] == "docker_filter"
     assert checked["healthcheck"]["test"] == ["CMD", "/usr/local/bin/kaeso-updater", "docker-filter", "healthcheck"]
+
+
+def test_the_docker_filter_allows_new_networks_only_the_range_the_edge_network_has():
+    for subnet in ("172.30.83.0/24", "10.83.0.0/24"):
+        found = config({"EDGE_SUBNET": subnet})
+        assert found["networks"]["edge"]["ipam"]["config"] == [{"subnet": subnet}]
+        assert found["services"]["docker-filter"]["environment"]["EDGE_SUBNET"] == subnet
 
 
 def test_no_service_gains_privileges_or_keeps_capabilities_it_does_not_need(services):

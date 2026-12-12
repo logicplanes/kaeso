@@ -187,7 +187,7 @@ The updater can create containers, so it needs Docker, which is close to root on
 - It reaches Docker only through `docker-proxy`, which lets through only the calls an update and Docker Compose need. It allows bind mounts only from `KAESO_DIR`, the install's folder, so change `KAESO_DIR` when you move the folder.
 - Behind the proxy, `docker-filter` refuses a container that is privileged, adds a capability beyond Docker's default set, maps a device or shares a namespace with the host. It also refuses a writable mount of anything in the install's folder but `compose.yaml`, a pull not pinned by digest, and a copy into a running container. It starts a container or copies files into one only when it could have created that container itself. A new container joins only the install's own networks and mounts only its own named volumes, never one with driver options or the one that holds the filter's socket. On a host whose Docker uses a runtime other than runc or crun by default, update with the installer. These limits hold even when the updater or its runner doesn't.
 - For a release with images alone, it replaces only the gateway and console containers of its own Compose project, with images it verified. It refuses to create a container whose privileges, capabilities, devices, namespaces, network, mounts, ports, name resolution, groups or limits differ from the one it replaces.
-- For a release that changes `compose.yaml`, it runs Docker Compose in a short-lived container from the release's verified updater image. That container runs as root with one capability, reading every file, which `.env` and `compose.override.yaml` need. It has a read-only file system and the install's folder mounted read-only, and reaches nothing but `docker-proxy`. Docker Compose then does what `docker compose up -d --wait` would: it creates, recreates and removes the install's services, creates their networks and volumes, and copies configuration files into containers.
+- For a release that changes `compose.yaml`, it runs Docker Compose in a short-lived container from the release's verified updater image. That container runs as root with one capability, passing file permission checks, which reading `.env` and `compose.override.yaml` needs. It has a read-only file system and the install's folder mounted read-only, and reaches nothing but `docker-proxy`. Docker Compose then does what `docker compose up -d --wait` would: it creates, recreates and removes the install's services, creates their networks and volumes, and copies configuration files into containers.
 - It writes only a `compose.yaml` whose hash the release's signed `release.json` names, and only over a file that is the running release's own or differs from it in the image versions alone.
 - With [several gateways](scaling.md), every one stops before any new one starts, so no old gateway runs against a database the new one is migrating.
 - It replaces itself only after an update succeeded, and never recreates `docker-proxy` or `docker-filter`: a release that changes them asks for steps by hand. Until then, `docker-filter` keeps the version the installer started.
@@ -265,6 +265,19 @@ To go back to an older release:
 1. Restore the PostgreSQL backup taken before the upgrade ([backups](backups.md#restore-postgresql)).
 2. If the newer release migrated ClickHouse, restore ClickHouse too.
 3. Download the older release's `compose.yaml` and start it with `docker compose up -d --wait`.
+
+## Upgrading to 0.9.0
+
+With the updater on, install this release by hand once. It adds `docker-filter`, which the updater never recreates ([what the updater may do](#what-the-updater-may-do)), so the updater waits and the console shows the installer's command. Run it in the install's folder:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
+```
+
+- **What changes.** `docker-filter` mounts Docker's socket in place of `docker-proxy`, which now reaches Docker only through it. It refuses what no Kaeso service needs: privileged containers, capabilities beyond Docker's default set, host devices and namespaces, writable mounts of the install's folder other than `compose.yaml`, pulls not pinned by digest, and new networks over a range other than `EDGE_SUBNET`.
+- **Capabilities.** `caddy-init`, `updater-init` and the compose runner get `DAC_OVERRIDE` in place of `DAC_READ_SEARCH`, which can open the host's files by handle.
+- **Your own services.** A service in `compose.override.yaml` that needs more than these limits can't be applied by the updater any more. Update such an install with the installer.
+- **Without the updater,** nothing changes: update as always ([update by hand](#update-by-hand)).
 
 ## Upgrading to 0.8.0
 

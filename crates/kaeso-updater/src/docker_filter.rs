@@ -34,6 +34,7 @@ pub enum FilterError {
 
 enum Stop {
     Refused(Refused),
+    Missing(String),
     Docker,
 }
 
@@ -51,6 +52,7 @@ enum Call {
     Network,
     Volume,
     Pull,
+    Tag(String),
     Archive(String),
 }
 
@@ -94,7 +96,7 @@ fn route(method: &Method, path: &str) -> Option<Call> {
         ("POST", ["containers", id, "stop" | "rename"]) if is_id(id) => Call::Plain,
         ("DELETE", ["containers", id]) if is_id(id) => Call::Plain,
         ("POST", ["images", "create"]) => Call::Pull,
-        ("POST", ["images", .., "tag"]) if parts.len() > 2 => Call::Plain,
+        ("POST", ["images", name @ .., "tag"]) if !name.is_empty() => Call::Tag(name.join("/")),
         ("POST", ["networks", "create"]) => Call::Network,
         ("POST", ["volumes", "create"]) => Call::Volume,
         ("PUT", ["containers", id, "archive"]) if is_id(id) => Call::Archive((*id).to_owned()),
@@ -165,6 +167,7 @@ pub struct Install {
 pub struct Filter {
     docker: PathBuf,
     dir: String,
+    subnets: Vec<String>,
     listen_on: PathBuf,
     install: tokio::sync::Mutex<Option<Install>>,
     starting: tokio::sync::Mutex<()>,
@@ -198,6 +201,7 @@ impl Filter {
         Ok(Filter {
             docker: docker.into(),
             dir,
+            subnets: Vec::new(),
             listen_on: PathBuf::from(LISTEN),
             install: tokio::sync::Mutex::new(None),
             starting: tokio::sync::Mutex::new(()),
@@ -208,6 +212,20 @@ impl Filter {
     pub fn with_install(self, install: Install) -> Filter {
         Filter {
             install: tokio::sync::Mutex::new(Some(install)),
+            ..self
+        }
+    }
+
+    // The subnets a new network may choose: the edge network's, from `EDGE_SUBNET`.
+    #[must_use]
+    pub fn with_subnets(self, subnets: &[&str]) -> Filter {
+        Filter {
+            subnets: subnets
+                .iter()
+                .map(|s| s.trim())
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned)
+                .collect(),
             ..self
         }
     }
@@ -258,7 +276,7 @@ impl Filter {
     async fn inspect(&self, id: &str) -> Result<Value, Stop> {
         self.read(&format!("/containers/{id}/json"))
             .await?
-            .ok_or(Stop::Refused(Refused::Running))
+            .ok_or_else(|| Stop::Missing(id.to_owned()))
     }
 
     // The volumes and networks a container uses, as Docker knows them now.
@@ -403,9 +421,14 @@ impl Filter {
                 self.reaches(&spec).await?;
                 self.forward(parts, json(&spec), true).await
             }
+            Call::Tag(source) => {
+                no_body(body, &call).await?;
+                guard::tag(&source, &query)?;
+                self.forward(parts, boxed(Empty::new()), false).await
+            }
             Call::Network => {
                 let spec = json_body(body).await?;
-                guard::network(&spec)?;
+                guard::network(&spec, &self.subnets)?;
                 self.forward(parts, json(&spec), true).await
             }
             Call::Volume => {
@@ -438,6 +461,9 @@ impl Filter {
                     StatusCode::FORBIDDEN,
                     &format!("the Docker filter refuses this call: {why}"),
                 )
+            }
+            Err(Stop::Missing(id)) => {
+                answer(StatusCode::NOT_FOUND, &format!("No such container: {id}"))
             }
             Err(Stop::Docker) => answer(
                 StatusCode::BAD_GATEWAY,
@@ -516,14 +542,24 @@ pub async fn run(
     listen_on: &Path,
     docker: &Path,
     dir: Option<&str>,
+    subnets: &[&str],
     shutdown: impl Future<Output = ()>,
 ) -> Result<(), FilterError> {
-    let filter = Arc::new(Filter::new(docker, dir)?.listening_on(listen_on));
+    let filter = Arc::new(
+        Filter::new(docker, dir)?
+            .with_subnets(subnets)
+            .listening_on(listen_on),
+    );
     if let Err(Stop::Refused(why)) = filter.install().await {
         tracing::warn!(why = %why, "the Docker filter refuses containers until it can read its own");
     }
     let listener = listen(listen_on)?;
-    tracing::info!(listen = %listen_on.display(), dir = %filter.dir, "the Docker filter listens");
+    tracing::info!(
+        listen = %listen_on.display(),
+        dir = %filter.dir,
+        subnets = ?filter.subnets,
+        "the Docker filter listens"
+    );
     filter.serve(listener, shutdown).await;
     Ok(())
 }
@@ -552,8 +588,9 @@ mod tests {
                 &post,
                 "/v1.44/images/ghcr.io/logicplanes/kaeso-gateway@sha256:aa/tag"
             ),
-            Some(Call::Plain)
+            Some(Call::Tag(source)) if source == "ghcr.io/logicplanes/kaeso-gateway@sha256:aa"
         ));
+        assert!(route(&post, "/v1.44/images/tag").is_none());
         for refused in [
             "/v1.44/containers/abc/exec",
             "/v1.44/containers/abc/attach",

@@ -187,7 +187,7 @@ flowchart TD
 - 它只能通过 `docker-proxy` 访问 Docker，代理只放行更新和 Docker Compose 所需的调用。代理只允许来自 `KAESO_DIR`（即实例文件夹）的绑定挂载，因此移动该文件夹时请修改 `KAESO_DIR`。
 - 在代理之后，`docker-filter` 会拒绝特权容器、添加 Docker 默认集合之外 capability 的容器、映射设备的容器以及与宿主机共享命名空间的容器。它还会拒绝以可写方式挂载实例文件夹中除 `compose.yaml` 外的任何内容、未按摘要固定的拉取，以及复制进运行中容器的操作。只有当它本可以自己创建某个容器时，它才会启动该容器或向其中复制文件。新容器只能加入本实例自己的网络，只能挂载本实例自己的命名卷，绝不能挂载带驱动选项的卷或存放过滤器套接字的卷。如果宿主机的 Docker 默认使用 runc 或 crun 以外的运行时，请用安装程序更新。即使更新器或其运行器不遵守，这些限制依然有效。
 - 对于只修改镜像的版本，它只替换自己 Compose 项目中的网关和控制台容器，使用的是它验证过的镜像。如果新容器的特权、capabilities、设备、命名空间、网络、挂载、端口、名称解析、用户组或资源限制与被替换的容器不同，它会拒绝创建。
-- 对于修改了 `compose.yaml` 的版本，它在一个短暂存在的容器中运行 Docker Compose，该容器来自该版本已验证的更新器镜像。这个容器以 root 运行，只有一项 capability，即读取任何文件，这是读取 `.env` 和 `compose.override.yaml` 所需的。它的文件系统只读，实例文件夹以只读方式挂载，除了 `docker-proxy` 什么也访问不到。随后 Docker Compose 会做 `docker compose up -d --wait` 会做的事：创建、重建和删除实例的服务，创建它们的网络和卷，并把配置文件复制进容器。
+- 对于修改了 `compose.yaml` 的版本，它在一个短暂存在的容器中运行 Docker Compose，该容器来自该版本已验证的更新器镜像。这个容器以 root 运行，只有一项 capability，即绕过文件权限检查，这是读取 `.env` 和 `compose.override.yaml` 所需的。它的文件系统只读，实例文件夹以只读方式挂载，除了 `docker-proxy` 什么也访问不到。随后 Docker Compose 会做 `docker compose up -d --wait` 会做的事：创建、重建和删除实例的服务，创建它们的网络和卷，并把配置文件复制进容器。
 - 它只写入哈希值由该版本已签名的 `release.json` 指明的 `compose.yaml`，而且只覆盖当前运行版本自带的文件，或只在镜像版本上与其不同的文件。
 - 在[多个网关](scaling.md)的情况下，所有网关都会先停止，然后才启动新的，这样不会有旧网关在新网关迁移数据库时继续运行。
 - 它只在更新成功后替换自己，而且从不重建 `docker-proxy` 或 `docker-filter`：修改它们的版本需要手动步骤。在此之前，`docker-filter` 保持安装程序启动的版本。
@@ -265,6 +265,19 @@ version={{version}}
 1. 恢复升级前的 PostgreSQL 备份（[备份](backups.md#恢复-postgresql)）。
 2. 如果较新的版本迁移过 ClickHouse，也恢复 ClickHouse。
 3. 下载较旧版本的 `compose.yaml`，并用 `docker compose up -d --wait` 启动。
+
+## 升级到 0.9.0
+
+启用了更新器时，这个版本需要手动安装一次。它新增了 `docker-filter`，而更新器从不重建这个服务（[更新器的权限](#更新器的权限)），因此更新器会等待，控制台会显示安装器的命令。请在实例文件夹中运行：
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
+```
+
+- **变化。** 由 `docker-filter` 代替 `docker-proxy` 挂载 Docker 的套接字，`docker-proxy` 现在只能通过它访问 Docker。它会拒绝任何 Kaeso 服务都不需要的内容：特权容器、超出 Docker 默认集合的 capability、主机的设备和命名空间、除 `compose.yaml` 之外实例文件夹的可写挂载、未按摘要固定的拉取，以及使用 `EDGE_SUBNET` 以外网段的新网络。
+- **Capability。** `caddy-init`、`updater-init` 和 compose 运行器改用 `DAC_OVERRIDE`，不再使用 `DAC_READ_SEARCH`，后者可以通过句柄打开主机上的文件。
+- **您自己的服务。** `compose.override.yaml` 中需要超出这些限制的服务，更新器将无法再应用。请用安装器更新这样的实例。
+- **未启用更新器时**，一切照旧：按往常方式更新（[手动更新](#手动更新)）。
 
 ## 升级到 0.8.0
 

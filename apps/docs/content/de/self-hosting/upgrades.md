@@ -187,7 +187,7 @@ Der Updater kann Container anlegen und braucht dafür Docker, was root auf dem S
 - Er erreicht Docker nur über `docker-proxy`, der nur die Aufrufe durchlässt, die ein Update und Docker Compose brauchen. Bind-Mounts erlaubt er nur aus `KAESO_DIR`, dem Ordner der Installation; ändern Sie `KAESO_DIR` also, wenn Sie den Ordner verschieben.
 - Hinter dem Proxy lehnt `docker-filter` einen Container ab, der privilegiert ist, eine Capability über Dockers Standardsatz hinaus hinzufügt, ein Gerät einbindet oder einen Namespace mit dem Host teilt. Ebenso lehnt er einen beschreibbaren Mount aus dem Ordner der Installation außer der `compose.yaml` ab, einen Pull, der nicht per Digest festgelegt ist, und eine Kopie in einen laufenden Container. Er startet einen Container oder kopiert Dateien hinein nur, wenn er diesen Container selbst hätte anlegen können. Ein neuer Container tritt nur den Netzwerken der Installation bei und bindet nur ihre eigenen benannten Volumes ein, nie eines mit Treiberoptionen oder das mit dem Socket des Filters. Auf einem Host, dessen Docker standardmäßig eine andere Runtime als runc oder crun nutzt, aktualisieren Sie mit dem Installer. Diese Grenzen gelten auch dann, wenn der Updater oder sein Runner sie nicht einhält.
 - Bei einem Release, das nur Images ändert, ersetzt er nur die Gateway- und Konsolen-Container seines eigenen Compose-Projekts, mit Images, die er geprüft hat. Er legt keinen Container an, dessen Rechte, Capabilities, Geräte, Namespaces, Netzwerk, Mounts, Ports, Namensauflösung, Gruppen oder Limits von denen des ersetzten abweichen.
-- Bei einem Release, das die `compose.yaml` ändert, führt er Docker Compose in einem kurzlebigen Container aus dem geprüften Updater-Image des Release aus. Dieser Container läuft als root mit einer einzigen Capability, dem Lesen jeder Datei, die `.env` und `compose.override.yaml` brauchen. Er hat ein schreibgeschütztes Dateisystem, den Ordner der Installation schreibgeschützt eingebunden und erreicht nichts außer `docker-proxy`. Docker Compose tut dann, was `docker compose up -d --wait` täte: Es legt die Dienste der Installation an, legt sie neu an und entfernt sie, legt ihre Netzwerke und Volumes an und kopiert Konfigurationsdateien in Container.
+- Bei einem Release, das die `compose.yaml` ändert, führt er Docker Compose in einem kurzlebigen Container aus dem geprüften Updater-Image des Release aus. Dieser Container läuft als root mit einer einzigen Capability, dem Übergehen von Dateirechten, die das Lesen von `.env` und `compose.override.yaml` braucht. Er hat ein schreibgeschütztes Dateisystem, den Ordner der Installation schreibgeschützt eingebunden und erreicht nichts außer `docker-proxy`. Docker Compose tut dann, was `docker compose up -d --wait` täte: Es legt die Dienste der Installation an, legt sie neu an und entfernt sie, legt ihre Netzwerke und Volumes an und kopiert Konfigurationsdateien in Container.
 - Er schreibt nur eine `compose.yaml`, deren Hash die signierte `release.json` des Release nennt, und nur über eine Datei, die die des laufenden Release ist oder nur in den Image-Versionen von ihr abweicht.
 - Bei [mehreren Gateways](scaling.md) stoppen alle, bevor ein neues startet, damit kein altes Gateway gegen eine Datenbank läuft, die das neue gerade migriert.
 - Er ersetzt sich selbst nur nach einem gelungenen Update und legt `docker-proxy` und `docker-filter` nie neu an: Ein Release, das sie ändert, verlangt Schritte von Hand. Bis dahin behält `docker-filter` die Version, die der Installer gestartet hat.
@@ -265,6 +265,19 @@ So gehen Sie zu einem älteren Release zurück:
 1. Stellen Sie das PostgreSQL-Backup von vor dem Upgrade wieder her ([Backups](backups.md#postgresql-wiederherstellen)).
 2. Hat das neuere Release ClickHouse migriert, stellen Sie auch ClickHouse wieder her.
 3. Laden Sie die `compose.yaml` des älteren Releases und starten Sie sie mit `docker compose up -d --wait`.
+
+## Upgrade auf 0.9.0
+
+Mit eingeschaltetem Updater installieren Sie dieses Release einmal von Hand. Es fügt `docker-filter` hinzu, den der Updater nie neu anlegt ([was der Updater darf](#was-der-updater-darf)). Der Updater wartet daher, und die Konsole zeigt den Befehl des Installers. Führen Sie ihn im Ordner der Installation aus:
+
+```bash
+curl -fsSL https://kaeso.app/install.sh | sh -s -- --update --version 0.9.0
+```
+
+- **Was sich ändert.** `docker-filter` bindet den Socket von Docker an Stelle von `docker-proxy` ein, der Docker jetzt nur noch über ihn erreicht. Er lehnt ab, was kein Dienst von Kaeso braucht: privilegierte Container, Capabilities über die Standardmenge von Docker hinaus, Geräte und Namespaces des Hosts, beschreibbare Mounts aus dem Ordner der Installation außer `compose.yaml`, Pulls ohne festen Digest und neue Netzwerke über einem anderen Adressbereich als `EDGE_SUBNET`.
+- **Capabilities.** `caddy-init`, `updater-init` und der Compose-Runner bekommen `DAC_OVERRIDE` an Stelle von `DAC_READ_SEARCH`, mit dem sich Dateien des Hosts über ein Handle öffnen lassen.
+- **Eigene Dienste.** Einen Dienst in `compose.override.yaml`, der mehr braucht, als diese Grenzen erlauben, kann der Updater nicht mehr einspielen. Aktualisieren Sie eine solche Installation mit dem Installer.
+- **Ohne Updater** ändert sich nichts: Aktualisieren Sie wie immer ([von Hand aktualisieren](#von-hand-aktualisieren)).
 
 ## Upgrade auf 0.8.0
 

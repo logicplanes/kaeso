@@ -160,9 +160,10 @@ The proxy reaches Docker only through `docker-filter`, which runs the updater im
 
 - A new container must name its image by digest, and an image of `ghcr.io/logicplanes` must be one of Kaeso's three. It must not be privileged, add a capability beyond Docker's default set, map devices, or share the PID, IPC, UTS or network namespace of the host or another container.
 - It must not loosen `SecurityOpt`, `MaskedPaths` or `ReadonlyPaths`, take volumes from another container, or choose a runtime, volume driver or cgroup parent. A field that Docker reads outside `HostConfig`, or that the filter doesn't know, must be empty.
-- Bind mounts must come from `KAESO_DIR`, and only its `compose.yaml` may be writable. A volume mount takes no driver options.
+- Bind mounts must come from `KAESO_DIR`, only its `compose.yaml` may be writable, and a read-only one must be read-only all the way down. A volume mount takes no driver options and no subpath.
 - A container that joins as `updater-runner`, by name or alias, must pass the compose runner's own checks.
-- A pull must name its image by digest. `networks/create` takes the bridge driver only, and `volumes/create` the local driver without options.
+- A pull must name its image by digest, and a tag gives a Kaeso image pulled by digest a version under its own name.
+- `networks/create` takes the bridge driver without options, and no range but the `edge` network's, `EDGE_SUBNET`: Docker checks a chosen range against no route of the host, so a network over the server's own range would take its traffic. `volumes/create` takes the local driver without options.
 - `PUT archive` copies only into a container that isn't running, and a start waits until the copy is done.
 - Every other call is refused, and so is a body Docker could read differently: a field name in another case, twice, or outside ASCII.
 
@@ -216,5 +217,5 @@ Caddy reads the maintenance flag from the `maintenance` volume. While it exists,
 | `crates/kaeso-updater/src/compose_cli.rs` | Every task's Docker Compose command against a fake binary, and unpinned images refused |
 | `crates/kaeso-updater/tests/engine.rs`, `server.rs` | The updater against a fake Docker API with fake compose runners: a full update, an applied `compose.yaml`, every refusal, rollbacks, runners that never end, restarts at every step, the self-replacement, the state file and the API |
 | `scripts/release-manifest.test.mjs` | The manifest, the pinned `compose.yaml`, a changed `docker-proxy` or `docker-filter`, `manual_since`, the latest migrations and the commit |
-| `e2e/install` | The install with the updater profile, the proxy and its allow-list, a compose runner applying a changed `compose.yaml` through it and refusing gateway settings the release refuses, a bind mount outside the install refused, a container wider than Kaeso's services refused by `docker-filter`, and Caddy's answers in every format while Kaeso is away |
+| `e2e/install` | The install with the updater profile, the proxy and its allow-list, a compose runner applying a changed `compose.yaml` through it and refusing gateway settings the release refuses, a bind mount outside the install refused, a container wider than Kaeso's services and a network over another range refused by `docker-filter`, and Caddy's answers in every format while Kaeso is away |
 | `apps/console` | The Updates page in every state, and the updating page in three languages |

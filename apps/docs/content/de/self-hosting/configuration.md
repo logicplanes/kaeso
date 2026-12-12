@@ -35,7 +35,7 @@ services:
 | `DOCKER_SOCKET` | nein | Der Pfad des Docker-Sockets für den Updater, wenn er nicht `/var/run/docker.sock` ist. |
 | `KAESO_SEARCH_ENGINES` | nein | `true`, damit Suchmaschinen und KI-Crawler die Anmeldeseite indexieren dürfen; `false`, der Standard, hält die ganze Installation von ihnen fern. Compose gibt sie an das Gateway und die Konsole weiter ([Suchmaschinen](#suchmaschinen)). |
 | `KAESO_TRUSTED_PROXIES` | nein | Die Netze von Proxys, deren `X-Forwarded-For` das Gateway vertraut, standardmäßig `127.0.0.0/8,::1/128` und `EDGE_SUBNET`. Setzen Sie es auf die Adresse Ihres eigenen Proxys ([eigener Reverse Proxy](domains-and-tls.md#eigenen-reverse-proxy-verwenden)). |
-| `EDGE_SUBNET` | nein | Das Subnetz des Netzwerks `edge`, standardmäßig `172.30.83.0/24`, dessen `X-Forwarded-For` das Gateway glaubt. Ändern Sie es, wenn der Server diesen Bereich schon nutzt. |
+| `EDGE_SUBNET` | nein | Das Subnetz des Netzwerks `edge`, standardmäßig `172.30.83.0/24`, dessen `X-Forwarded-For` das Gateway glaubt, und der einzige Bereich, den der Docker-Filter des Updaters einem neuen Netzwerk erlaubt. Ändern Sie es, wenn der Server diesen Bereich schon nutzt. |
 | `GATEWAY_REPLICAS` | nein | Wie viele Gateways laufen, standardmäßig `1`; Caddy verteilt die Anfragen auf sie ([mehrere Gateways](scaling.md)). |
 | `CADDY_MEMORY`, `GATEWAY_MEMORY`, … und `CADDY_PIDS`, `GATEWAY_PIDS`, …, `VALKEY_MAXMEMORY` | nein | Die Speicher- und Prozessgrenzen der Dienste und der Speicher, in dem Valkey seine Daten hält ([Container-Grenzen](#container-grenzen)). |
 

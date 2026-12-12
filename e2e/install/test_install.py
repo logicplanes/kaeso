@@ -472,6 +472,24 @@ def test_the_docker_filter_refuses_the_runner_a_container_wider_than_kaeso_s_ser
     assert install.health.get("docker-filter") == "healthy"
 
 
+def test_the_docker_filter_refuses_a_network_over_a_range_other_than_the_edge_network_s(install):
+    def create(ipam: dict) -> subprocess.CompletedProcess:
+        body = json.dumps({"Name": f"{PROJECT}_probe", "Driver": "bridge", "IPAM": ipam})
+        return subprocess.run(
+            ["docker", "run", "--rm", "--network", f"{PROJECT}_docker", "--network-alias", "updater-runner",
+             "--entrypoint", "wget", install.console, "-S", "-qO-", "-T", "5", "--header", "Content-Type: application/json",
+             "--post-data", body, "http://docker-proxy:2375/v1.44/networks/create"],
+            capture_output=True,
+            text=True,
+        )
+
+    for ipam in ({"Config": [{"Subnet": "10.255.83.0/24"}]}, {"Config": [{"Subnet": "10.255.83.0/24", "Gateway": "10.255.83.53"}]}):
+        refused = create(ipam)
+        assert "403 Forbidden" in refused.stderr, (ipam, refused.stderr)
+    networks = subprocess.run(["docker", "network", "ls", "--format", "{{.Name}}"], capture_output=True, text=True, check=True).stdout
+    assert f"{PROJECT}_probe" not in networks.split()
+
+
 def test_the_init_services_run_again_over_directories_only_their_services_can_read(install):
     for volume in ("caddy_data", "maintenance", "updater"):
         subprocess.run(

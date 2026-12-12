@@ -160,9 +160,10 @@ Docker Compose 不能在更新器自己的容器中运行：重建更新器会�
 
 - 新容器必须按摘要指定镜像，`ghcr.io/logicplanes` 下的镜像必须是 Kaeso 的三个镜像之一。它不能是特权容器，不能添加 Docker 默认集合之外的 capability，不能映射设备，也不能共享宿主机或其他容器的 PID、IPC、UTS 或网络命名空间。
 - 它不能放宽 `SecurityOpt`、`MaskedPaths` 或 `ReadonlyPaths`，不能沿用其他容器的卷，也不能选择运行时、卷驱动或 cgroup 父级。Docker 在 `HostConfig` 之外读取的字段以及过滤器不认识的字段都必须为空。
-- 绑定挂载必须来自 `KAESO_DIR`，且只有其中的 `compose.yaml` 可以写。卷挂载不能带驱动选项。
+- 绑定挂载必须来自 `KAESO_DIR`，只有其中的 `compose.yaml` 可以写，只读的绑定挂载必须连同其下各层都只读。卷挂载不能带驱动选项，也不能指定子路径。
 - 以 `updater-runner` 名称或别名加入的容器必须通过 compose 运行器自身的检查。
-- 拉取必须按摘要指定镜像。`networks/create` 只接受 bridge 驱动，`volumes/create` 只接受不带选项的 local 驱动。
+- 拉取必须按摘要指定镜像；打标签只能为按摘要拉取的 Kaeso 镜像在其自身名称下加上版本号。
+- `networks/create` 只接受不带选项的 bridge 驱动，且只接受 `edge` 网络的网段 `EDGE_SUBNET`：Docker 不会将指定的网段与主机的路由比对，覆盖服务器自身网段的网络会接管其流量。`volumes/create` 只接受不带选项的 local 驱动。
 - `PUT archive` 只复制进未运行的容器，启动容器会等到复制完成。
 - 其他调用一律拒绝；Docker 可能以不同方式读取的请求体也会被拒绝：大小写不同、重复出现或包含 ASCII 以外字符的字段名。
 
@@ -216,5 +217,5 @@ Caddy 从 `maintenance` 卷读取维护标志。标志存在时，每个请求�
 | `crates/kaeso-updater/src/compose_cli.rs` | 每个任务对接模拟程序时的 Docker Compose 命令，以及被拒绝的未固定摘要的镜像 |
 | `crates/kaeso-updater/tests/engine.rs`、`server.rs` | 更新器对接模拟的 Docker API 和模拟的 compose 运行器：完整更新、应用新的 `compose.yaml`、每种拒绝、回滚、永不结束的运行器、每一步的重启、自我替换、状态文件和 API |
 | `scripts/release-manifest.test.mjs` | 清单、固定版本的 `compose.yaml`、修改过的 `docker-proxy` 或 `docker-filter`、`manual_since`、最新的迁移和提交 |
-| `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
+| `e2e/install` | 启用了 updater profile 的实例、代理及其允许列表、通过代理应用修改过的 `compose.yaml` 并拒绝该版本所拒绝的网关设置的 compose 运行器、被拒绝的实例目录之外的绑定挂载、被 `docker-filter` 拒绝的超出 Kaeso 服务所需的容器和使用其他网段的网络，以及 Kaeso 不可用时 Caddy 以各种格式给出的应答 |
 | `apps/console` | 各种状态下的更新页面，以及三种语言的更新中页面 |

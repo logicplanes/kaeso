@@ -25,6 +25,9 @@ const RUNNING: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 const FOREIGN: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
 // A stopped container that mounts the volume holding the filter's own socket.
 const BEHIND: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+// A container Docker no longer has.
+const GONE: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+const EDGE_SUBNET: &str = "192.0.2.0/24";
 
 type Body = BoxBody<Bytes, Infallible>;
 type Chunk = Result<Frame<Bytes>, Infallible>;
@@ -64,17 +67,20 @@ impl Docker {
         if path == "/_ping" {
             return Ok(Response::new(full("OK")));
         }
-        let inspected = path
-            .strip_prefix("/containers/")
-            .and_then(|p| p.strip_suffix("/json"));
-        if let Some(id) = inspected {
-            return Ok(Response::new(full(inspect(id).to_string())));
-        }
         let missing = || {
             let mut missing = Response::new(full(r#"{"message":"no such object"}"#));
             *missing.status_mut() = StatusCode::NOT_FOUND;
             Ok(missing)
         };
+        let inspected = path
+            .strip_prefix("/containers/")
+            .and_then(|p| p.strip_suffix("/json"));
+        if let Some(id) = inspected {
+            if id == GONE {
+                return missing();
+            }
+            return Ok(Response::new(full(inspect(id).to_string())));
+        }
         if let Some(name) = path.strip_prefix("/volumes/") {
             let (project, options) = match name {
                 "kaeso_postgres"
@@ -201,6 +207,7 @@ async fn world(name: &str) -> World {
     let checked = Arc::new(
         Filter::new(&socket, Some(DIR))
             .unwrap()
+            .with_subnets(&[EDGE_SUBNET])
             .with_install(Install {
                 project: "kaeso".into(),
                 own_volume: Some("kaeso_docker_filter".into()),
@@ -419,7 +426,7 @@ async fn the_other_calls_of_an_update_reach_docker() {
         (
             Method::POST,
             format!(
-                "/v1.44/images/ghcr.io/logicplanes/kaeso-gateway@{}/tag?repo=x&tag=y",
+                "/v1.44/images/ghcr.io/logicplanes/kaeso-gateway@{}/tag?repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0",
                 digest('d')
             ),
             None,
@@ -440,14 +447,27 @@ async fn the_other_calls_of_an_update_reach_docker() {
             format!("/v1.44/containers/{HEX}?force=true"),
             None,
         ),
+        // The bodies Docker Compose 5.6 sends for Kaeso's edge and data networks.
         (
             Method::POST,
             "/v1.54/networks/create".into(),
-            Some(
-                json!({ "Name": "kaeso_edge", "Driver": "bridge", "Internal": false,
-                         "IPAM": { "Driver": "default", "Config": [{ "Subnet": "192.0.2.0/24" }] },
-                         "Labels": { "com.docker.compose.network": "edge" } }),
-            ),
+            Some(json!({
+                "Name": "kaeso_edge", "Driver": "", "Scope": "",
+                "IPAM": { "Driver": "", "Options": null, "Config": [{ "Subnet": EDGE_SUBNET }] },
+                "Internal": false, "Attachable": false, "Ingress": false, "ConfigOnly": false,
+                "ConfigFrom": null, "Options": null,
+                "Labels": { "com.docker.compose.network": "edge", "com.docker.compose.project": "kaeso" }
+            })),
+        ),
+        (
+            Method::POST,
+            "/v1.54/networks/create".into(),
+            Some(json!({
+                "Name": "kaeso_data", "Driver": "", "Scope": "", "IPAM": null,
+                "Internal": true, "Attachable": false, "Ingress": false, "ConfigOnly": false,
+                "ConfigFrom": null, "Options": null,
+                "Labels": { "com.docker.compose.network": "data", "com.docker.compose.project": "kaeso" }
+            })),
         ),
         (
             Method::POST,
@@ -464,7 +484,7 @@ async fn the_other_calls_of_an_update_reach_docker() {
         .iter()
         .map(|s| format!("{} {}", s.method, s.path))
         .collect();
-    assert_eq!(seen.len(), 12, "{seen:?}");
+    assert_eq!(seen.len(), 13, "{seen:?}");
 }
 
 #[tokio::test]
@@ -539,6 +559,21 @@ async fn each_container_setting_beyond_kaeso_s_services_is_refused_before_docker
         (
             "/HostConfig/Mounts",
             json!([{ "Type": "npipe", "Source": "x", "Target": "/x" }]),
+        ),
+        (
+            "/HostConfig/Mounts",
+            json!([{ "Type": "bind", "Source": "/srv/kaeso", "Target": "/kaeso", "ReadOnly": true,
+                     "BindOptions": { "ReadOnlyNonRecursive": true } }]),
+        ),
+        (
+            "/HostConfig/Mounts",
+            json!([{ "Type": "volume", "Source": "kaeso_postgres", "Target": "/data",
+                     "VolumeOptions": { "Subpath": "../.." } }]),
+        ),
+        (
+            "/HostConfig/Mounts",
+            json!([{ "Type": "image", "Source": digest('a'), "Target": "/image",
+                     "ImageOptions": { "Subpath": "etc" } }]),
         ),
         ("/Image", json!("alpine:latest")),
         ("/Image", json!("alpine")),
@@ -902,6 +937,162 @@ async fn a_new_container_joins_only_the_install_s_own_networks() {
             "{what}: {body}"
         );
     }
+    assert!(world.seen().is_empty());
+}
+
+#[tokio::test]
+async fn a_new_network_takes_no_range_but_the_edge_network_s_and_no_driver_options() {
+    let world = world("network-ranges").await;
+    let edge = |ipam: Value| json!({ "Name": "kaeso_extra", "Driver": "bridge", "IPAM": ipam });
+    for (what, spec) in [
+        (
+            "the host's own range",
+            edge(json!({ "Config": [{ "Subnet": "10.0.0.0/24" }] })),
+        ),
+        (
+            "a narrower range inside the host's",
+            edge(json!({ "Config": [{ "Subnet": "10.0.0.52/30" }] })),
+        ),
+        (
+            "the edge range beside another",
+            edge(json!({ "Config": [{ "Subnet": EDGE_SUBNET }, { "Subnet": "0.0.0.0/1" }] })),
+        ),
+        (
+            "an IPv6 range",
+            edge(json!({ "Config": [{ "Subnet": "fd00::/64" }] })),
+        ),
+        (
+            "a gateway of its own",
+            edge(json!({ "Config": [{ "Subnet": EDGE_SUBNET, "Gateway": "192.0.2.53" }] })),
+        ),
+        (
+            "an address range of its own",
+            edge(json!({ "Config": [{ "Subnet": EDGE_SUBNET, "IPRange": "192.0.2.0/28" }] })),
+        ),
+        (
+            "reserved addresses",
+            edge(
+                json!({ "Config": [{ "Subnet": EDGE_SUBNET, "AuxiliaryAddresses": { "dns": "192.0.2.53" } }] }),
+            ),
+        ),
+        (
+            "another address manager",
+            edge(json!({ "Driver": "example", "Config": [] })),
+        ),
+        (
+            "address manager options",
+            edge(json!({ "Options": { "example": "1" } })),
+        ),
+        (
+            "the host's bridge",
+            json!({ "Name": "kaeso_extra", "Options": { "com.docker.network.bridge.name": "docker0" } }),
+        ),
+        (
+            "routed without address translation",
+            json!({ "Name": "kaeso_extra", "Options": { "com.docker.network.bridge.gateway_mode_ipv4": "routed" } }),
+        ),
+        (
+            "a field Docker may add later",
+            json!({ "Name": "kaeso_extra", "Example": { "Host": true } }),
+        ),
+    ] {
+        let (status, body) = world
+            .call(Method::POST, "/v1.44/networks/create", Some(spec))
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{what}: {body}");
+        assert!(
+            body["message"].as_str().unwrap().contains("network's"),
+            "{what}: {body}"
+        );
+    }
+    assert!(world.seen().is_empty());
+}
+
+#[tokio::test]
+async fn an_image_is_tagged_only_as_the_kaeso_image_it_was_pulled_as() {
+    let world = world("tags").await;
+    let gateway = format!("ghcr.io/logicplanes/kaeso-gateway@{}", digest('d'));
+    for (what, source, query) in [
+        (
+            "an image under another Kaeso name",
+            gateway.clone(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-console&tag=0.9.0".to_owned(),
+        ),
+        (
+            "an image under a third party's name",
+            gateway.clone(),
+            "repo=postgres&tag=18.7-alpine".to_owned(),
+        ),
+        (
+            "a third party's image under a Kaeso name",
+            format!("docker.io/library/alpine@{}", digest('a')),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0".to_owned(),
+        ),
+        (
+            "an image named by tag",
+            "ghcr.io/logicplanes/kaeso-gateway:1.2.3".to_owned(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0".to_owned(),
+        ),
+        (
+            "an image named by id",
+            digest('d'),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0".to_owned(),
+        ),
+        (
+            "a tag that is no tag",
+            gateway.clone(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=a%2Fb".to_owned(),
+        ),
+        (
+            "no tag",
+            gateway.clone(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway".to_owned(),
+        ),
+        (
+            "two repositories",
+            gateway.clone(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&repo=postgres&tag=0.9.0".to_owned(),
+        ),
+        (
+            "a setting the updater never sends",
+            gateway.clone(),
+            "repo=ghcr.io%2Flogicplanes%2Fkaeso-gateway&tag=0.9.0&force=1".to_owned(),
+        ),
+    ] {
+        let (status, body) = world
+            .call(
+                Method::POST,
+                &format!("/v1.44/images/{source}/tag?{query}"),
+                None,
+            )
+            .await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{what}: {body}");
+    }
+    assert!(world.seen().is_empty());
+}
+
+#[tokio::test]
+async fn a_container_docker_no_longer_has_is_not_found_rather_than_refused() {
+    let world = world("gone").await;
+    let (status, body) = world
+        .call(
+            Method::POST,
+            &format!("/v1.44/containers/{GONE}/start"),
+            None,
+        )
+        .await;
+    assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
+    assert_eq!(body["message"], format!("No such container: {GONE}"));
+    let copy = request(
+        Method::PUT,
+        &format!("/v1.44/containers/{GONE}/archive?path=%2F"),
+        full("tar"),
+        false,
+    );
+    assert_eq!(
+        send(&world.filter, copy).await.status(),
+        StatusCode::NOT_FOUND
+    );
     assert!(world.seen().is_empty());
 }
 

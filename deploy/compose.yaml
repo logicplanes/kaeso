@@ -229,7 +229,7 @@ services:
   # Holds the Docker socket and checks the bodies docker-proxy passes on: what a new container,
   # pull, network, volume or copy may ask for.
   docker-filter:
-    image: ghcr.io/logicplanes/kaeso-updater:0.7.0
+    image: ghcr.io/logicplanes/kaeso-updater:0.8.1
     profiles: [updater]
     restart: unless-stopped
     security_opt: [no-new-privileges:true]
@@ -243,6 +243,7 @@ services:
     command: ["docker-filter"]
     environment:
       KAESO_DIR: ${KAESO_DIR:-}
+      EDGE_SUBNET: ${EDGE_SUBNET:-172.30.83.0/24}
     volumes:
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
       - docker_filter:/run/docker-filter

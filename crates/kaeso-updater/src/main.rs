@@ -34,8 +34,9 @@ async fn docker_filter(args: &[String]) -> ExitCode {
         [] => {
             log();
             let dir = std::env::var("KAESO_DIR").ok();
+            let edge = std::env::var("EDGE_SUBNET").unwrap_or_default();
             let docker = Path::new(docker_filter::DOCKER);
-            match docker_filter::run(listen, docker, dir.as_deref(), shutdown()).await {
+            match docker_filter::run(listen, docker, dir.as_deref(), &[&edge], shutdown()).await {
                 Ok(()) => ExitCode::SUCCESS,
                 Err(e) => {
                     tracing::error!(error = %e, "the Docker filter cannot start");
