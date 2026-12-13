@@ -311,28 +311,68 @@ fn listen_for_shortcuts(app: &AppHandle, webview: &Webview) {
     let locale = state(&app).locale;
     crate::accelerators::listen(webview, locale, move |pressed| {
         let handle = app.clone();
-        let _ = app.run_on_main_thread(move || match pressed {
-            menu::Pressed::Menu(key) => open_menu(&handle, Some(key)),
-            menu::Pressed::MenuBar => open_menu(&handle, None),
-            menu::Pressed::Command(command) if showing(&handle).offers(command) => {
-                run(&handle, command);
-            }
-            menu::Pressed::Command(_) => {}
-            menu::Pressed::Instance(place) => {
-                let known = lock(&state(&handle).store)
-                    .all()
-                    .get(place)
-                    .map(|known| known.id);
-                if let Some(id) = known {
-                    open(&handle, id);
-                }
-            }
-        });
+        let _ = app.run_on_main_thread(move || act(&handle, pressed));
     });
 }
 
 #[cfg(not(windows))]
 const fn listen_for_shortcuts(_: &AppHandle, _: &Webview) {}
+
+fn act(app: &AppHandle, pressed: menu::Pressed) {
+    match pressed {
+        #[cfg(windows)]
+        menu::Pressed::Menu(key) => open_menu(app, Some(key)),
+        #[cfg(windows)]
+        menu::Pressed::MenuBar => open_menu(app, None),
+        #[cfg(not(windows))]
+        menu::Pressed::Menu(_) | menu::Pressed::MenuBar => {}
+        menu::Pressed::Command(command) if showing(app).offers(command) => run(app, command),
+        menu::Pressed::Command(_) => {}
+        menu::Pressed::Instance(place) => {
+            let known = lock(&state(app).store)
+                .all()
+                .get(place)
+                .map(|known| known.id);
+            if let Some(id) = known {
+                open(app, id);
+            }
+        }
+    }
+}
+
+// The window hears a key before the menu's accelerators and the web view do.
+#[cfg(target_os = "linux")]
+fn listen_for_unlisted_keys(app: &AppHandle, window: &Window) {
+    use gtk::gdk::ModifierType;
+    use gtk::glib::Propagation;
+    use gtk::prelude::WidgetExt;
+
+    let Ok(frame) = window.gtk_window() else {
+        return;
+    };
+    let app = app.clone();
+    frame.connect_key_press_event(move |_, event| {
+        let held = event.state();
+        let pressed = event.keyval().name().and_then(|name| {
+            menu::unlisted(
+                held.contains(ModifierType::CONTROL_MASK),
+                held.contains(ModifierType::SHIFT_MASK),
+                held.contains(ModifierType::MOD1_MASK),
+                &name,
+            )
+        });
+        match pressed {
+            Some(pressed) => {
+                act(&app, pressed);
+                Propagation::Stop
+            }
+            None => Propagation::Proceed,
+        }
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+const fn listen_for_unlisted_keys(_: &AppHandle, _: &Window) {}
 
 fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Result<Webview> {
     let kaeso = state(app);
@@ -1086,6 +1126,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         .auto_resize();
     let ui = layout::add_child(&window, ui)?;
     listen_for_shortcuts(app, &ui);
+    listen_for_unlisted_keys(app, &window);
 
     {
         let app = app.clone();

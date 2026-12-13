@@ -163,6 +163,26 @@ final class WindowShortcutTests: XCTestCase {
         XCTAssertEqual(page.mode, .console)
     }
 
+    func testSettingsBringBackAClosedWindow() {
+        harness.show()
+        harness.controller.isInFront = { $0.isVisible }
+        harness.window.performClose(nil)
+        XCTAssertFalse(harness.window.isVisible)
+        harness.press(",")
+        harness.settle { self.harness.string("location.pathname") == "/settings/account/appearance" }
+        XCTAssertEqual(harness.string("location.pathname"), "/settings/account/appearance")
+        XCTAssertTrue(harness.window.isVisible)
+    }
+
+    func testSettingsStayOffWhileTheSelectorIsOpen() {
+        harness.show()
+        harness.controller.isInFront = { $0.isVisible }
+        harness.window.performClose(nil)
+        harness.store.showSelector()
+        harness.press(",")
+        XCTAssertFalse(harness.window.isVisible)
+    }
+
     func testHelpOpensTheDocumentation() {
         harness.show()
         harness.press("?", [.command, .shift])
