@@ -11,7 +11,7 @@ Give each app and script its own API key, and limit what it may call and spend. 
 1. On a project's **API keys** page, choose **Create key**.
 2. **What is it for?** Give the key a name, such as `checkout-web`. Request logs and alerts show it. Under **For**, choose yourself or a service account of the project.
 3. **When does it expire?** Choose 1, 7, 30 or 90 days, **On a date**, or **Never**. A key with a date stops at the start of that day, UTC.
-4. **What can it call?** Check **Inference** for apps that call models, **Platform** for scripts that manage the project through the Platform API, or both; **Tools** adds the project's tools through its MCP portal. A key needs Inference or Platform.
+4. **What can it call?** Check **Inference** for apps that call models, **Platform** for scripts that manage the project through the Platform API, or both. **Tools** adds the project's tools through its MCP portal. A key needs Inference or Platform.
 5. **Models and limits**, optional: choose the models the key may call and set [limits](limits-and-budgets.md) of its own. A model marked [Unavailable](models-and-aliases.md) is greyed out, because the provider doesn't serve it to the project's key. Without them, the key may call what its owner may, within its owner's and the project's limits.
 
 **Key created** then shows the key and a sample request that uses it. A key is `sk-kso-` followed by 48 letters and digits, and afterwards the console shows only its first and last characters.
@@ -54,7 +54,9 @@ The member gets an email in both cases, without the secret. Setting up a key for
 
 ## Find and change a key
 
-**Active** lists the keys that work, **Archived** the archived ones, and **All** every key, disabled and expired ones too. **Whose keys**, above the list, shows one member's or service account's keys. The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**; press `/` to search. Your own keys under **Account** › **API keys** have the same search and sort.
+**Active** lists the keys that work, **Archived** the archived ones, and **All** every key, disabled and expired ones too. **Whose keys**, above the list, shows one member's or service account's keys.
+
+The search field finds keys by name or by the part of the key the list shows, and **Sort** orders them by **Name**, **Last used** or **Expires soonest**. Press `/` to search. Your own keys under **Account** › **API keys** have the same search and sort.
 
 Choose a key to open its sheet. It shows whom the key belongs to, its access, who created it and when, its expiry, its last use and its id. With the right **Manage limits**, you can change its **Models** and **Limits** there at any time. **See requests** opens the [request logs](request-logs.md) filtered to the key, and **History** the project's [audit log](organizations-and-projects.md#read-the-audit-log) filtered to it, each for someone who may read it.
 
@@ -90,7 +92,7 @@ Besides **Rotate**, the menu of a key's sheet has three actions:
 | Enable  | A disabled key works again. A key that a person disabled is enabled only by a person, and only its owner's own disable can be undone under **API keys** in the account |
 | Archive | The key stops working for good. Its history stays                                                                                                                      |
 
-**Rename** in the same menu changes the key's name, such as when it moves to another app; its secret keeps working, and the audit log records the old and the new name. Changing your own keys needs the right **Manage own keys**, and changing anyone's keys **Manage all keys**.
+**Rename** in the same menu changes the key's name, such as when it moves to another app. Its secret keeps working, and the audit log records the old and the new name. Changing your own keys needs the right **Manage own keys**, and changing anyone's keys **Manage all keys**.
 
 A key also stops working when it expires, when its project is archived, and when its member leaves the project or the organization. Kaeso emails 7 days and 1 day before a key expires. The email goes to the key's owner, or for a service account's key to the project's admins. Anyone can turn these emails off under **Your key expires** in their account's **Notifications**.
 
@@ -115,7 +117,9 @@ Changing the organization's, a project's or a platform key's list needs a sign-i
 
 Kaeso checks every request a key authenticates: the model API with its files, batches and realtime WebSockets, the Platform API and the MCP portal. A refused request gets a 403 that names the caller's address. The request log records refused model requests, and `kaeso_ip_allowlist_refusals_total` counts every refusal by list ([health and metrics](../self-hosting/monitoring.md)). A changed list applies to the next request on every gateway.
 
-Agents and MCP portal sign-ins hold tokens that work wherever their client runs, as a key does, so they follow the organization's and the project's lists too: an agent's call in an organization or one of its projects, and every call of a portal sign-in, passes only from inside them. A client that reaches Kaeso from its maker's servers, such as Claude on the web, then works only if the lists hold those servers' addresses. Console sessions aren't checked, so a list never locks anyone out of the console, where it can be changed. Source keys and SCIM tokens aren't checked either. Before you save a list that leaves out your own address, the console asks, because the API keys, agents and portal sign-ins you use from there stop working.
+Agents and MCP portal sign-ins hold tokens that work wherever their client runs, as a key does. So they follow the organization's and the project's lists too. An agent's call in an organization or one of its projects, and every call of a portal sign-in, passes only from inside them. A client that reaches Kaeso from its maker's servers, such as Claude on the web, then works only if the lists hold those servers' addresses.
+
+Console sessions aren't checked, so a list never locks anyone out of the console, where it can be changed. Source keys and SCIM tokens aren't checked either. Before you save a list that leaves out your own address, the console asks, because the API keys, agents and portal sign-ins you use from there stop working.
 
 > [!IMPORTANT]
 > The list is only as good as `KAESO_TRUSTED_PROXIES`. Kaeso reads the caller's address from `X-Forwarded-For` only when a trusted proxy sends it, and never from `Forwarded` or other headers. Trust too much and a caller can claim any address; trust too little and every caller looks like your proxy ([reverse proxies](../self-hosting/domains-and-tls.md)).
