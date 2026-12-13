@@ -439,6 +439,13 @@ export function kaesoDocs(options: DocsOptions): Plugin {
       const outDir = output.dir ?? join(options.root, "dist");
       const template = readFileSync(join(outDir, "index.html"), "utf8");
       const preload = preloads(bundle);
+      const files = new Map(
+        Object.values(bundle).flatMap((f) => (f.type === "asset" ? f.originalFileNames.map((name) => [resolve(options.root, name), f.fileName] as const) : [])),
+      );
+      const published = (file: string) => {
+        const name = files.get(resolve(options.root, file));
+        return name ? absoluteUrl(options.siteUrl, `/${name}`) : undefined;
+      };
       for (const locale of LOCALES) {
         const siteName = MESSAGES[locale]["site.name"];
         const shared = preload.locale(locale);
@@ -461,7 +468,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
           const page = site.pages.find((p) => p.path === meta.path);
           const html = pageHtml(template, head(meta.path, meta.title, meta.description, preload.page(meta.path)));
           for (const file of htmlFiles(meta.path, page?.local.endsWith("index.md") ?? false)) writeOut(outDir, file, html);
-          if (page) writeOut(outDir, markdownFile(meta.path), pageMarkdown(site, page, options.siteUrl));
+          if (page) writeOut(outDir, markdownFile(meta.path), pageMarkdown(site, page, options.siteUrl, published));
         }
         const folder = locale === DEFAULT_LOCALE ? "" : `${locale}/`;
         writeOut(outDir, `${folder}llms.txt`, llmsIndex(site, siteName, options.siteUrl));
