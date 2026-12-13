@@ -43,8 +43,12 @@ describe("an example", () => {
     expect(withAddressIn("wss://kaeso.example.com/v1/realtime", local)).toBe("ws://localhost:8080/v1/realtime");
   });
 
-  it("keeps the reader's port to whole URLs: a bare domain takes the name alone, and an example's own port stays", () => {
+  it("gives a command the reader's port, a domain setting the name alone, and leaves an example's own port", () => {
+    expect(withAddressIn("kaeso login kaeso.example.com --device", local)).toBe("kaeso login localhost:8080 --device");
+    expect(withAddressIn("kaeso whoami --instance kaeso.example.com", local)).toBe("kaeso whoami --instance localhost:8080");
     expect(withAddressIn("KAESO_DOMAIN=kaeso.example.com", local)).toBe("KAESO_DOMAIN=localhost");
+    expect(withAddressIn("sh -s -- --domain kaeso.example.com", local)).toBe("sh -s -- --domain localhost");
+    expect(withAddressIn("--parameter-overrides Domain=kaeso.example.com KeyName=my-key", local)).toBe("--parameter-overrides Domain=localhost KeyName=my-key");
     expect(withAddressIn("openssl s_client -connect kaeso.example.com:443", local)).toBe("openssl s_client -connect localhost:443");
     expect(withAddressIn("https://kaeso.example.com:8443/health", local)).toBe("http://localhost:8443/health");
     expect(withAddressIn("wss://kaeso.example.com:8443/v1/realtime", acme)).toBe("wss://ai.acme.example:8443/v1/realtime");

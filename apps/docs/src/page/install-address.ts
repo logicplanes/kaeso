@@ -27,11 +27,16 @@ export function parseAddress(input: string): InstallAddress | null {
 
 const EXAMPLE = /(?<![\w.-])(https:\/\/|wss:\/\/)?kaeso\.example\.com(?![\w-]|\.\w)(:\d)?/g;
 
-// An address without a scheme is a domain setting, a DNS name or a host with its own port, and one followed by a port
-// keeps that port: the reader's port belongs only to a whole URL.
+// The reader's port belongs to a URL and to a host a command connects to. An example that names a port keeps its own,
+// and a domain setting (`--domain`, `KAESO_DOMAIN=`, `domain=`) is a name alone: the proxy listens on the port it's given.
+const DOMAIN_SETTING = /domain[=\s]$/i;
+
 export function withAddressIn(text: string, address: InstallAddress): string {
-  return text.replace(EXAMPLE, (_, scheme: string | undefined, port: string | undefined) => {
-    if (!scheme) return address.hostname + (port ?? "");
+  return text.replace(EXAMPLE, (_, scheme: string | undefined, port: string | undefined, at: number) => {
+    if (!scheme) {
+      if (port) return address.hostname + port;
+      return DOMAIN_SETTING.test(text.slice(0, at)) ? address.hostname : address.host;
+    }
     const origin = port ? `${new URL(address.origin).protocol}//${address.hostname}${port}` : address.origin;
     return scheme === "wss://" ? origin.replace(/^http/, "ws") : origin;
   });
