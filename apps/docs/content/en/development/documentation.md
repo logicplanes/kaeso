@@ -78,6 +78,7 @@ A folder's `index.md` is an overview: one or two sentences on what the section c
 ---
 title: Quick start
 description: Install Kaeso with Docker Compose, connect a provider and send your first request.
+steps: true
 ---
 
 Install Kaeso on a server, connect a provider and send your first request through it.
@@ -104,6 +105,7 @@ The command returns once the gateway, the console and the databases are healthy.
 
 - One path, start to finish, with no choices on the way. Options and alternatives go on the guide pages the steps link to.
 - Each step is a `##` heading that starts with a verb. Under it, a sentence says what the step does, followed by one command or code group. A last sentence says what the reader sees when it worked.
+- `steps: true` in the frontmatter numbers the steps on the site: every `##` section except a first one that lists what to have ready and the closing next steps. Write the headings without numbers. A guide that is one path of steps takes it too.
 - Where readers bring different tools to the same step, the step holds one [code group](#code-groups) with a tab per tool, not a section per tool.
 - At most ten steps. The last step proves it worked, such as a first request and its reply.
 

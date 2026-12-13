@@ -2,6 +2,7 @@
 title: Quick start
 description: Install Kaeso, connect a provider, and send your first request from code or your coding tool.
 order: 1
+steps: true
 ---
 
 Install Kaeso on a server, connect a model provider such as OpenAI or Anthropic, and send your first request through it from curl, an SDK or your coding tool.
