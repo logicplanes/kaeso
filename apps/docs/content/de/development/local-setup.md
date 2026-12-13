@@ -2,6 +2,7 @@
 title: Lokale Einrichtung
 description: Kommen Sie vom frischen Klon zur Konsole mit Beispieldaten und bestandenen Tests.
 order: 1
+steps: true
 ---
 
 Klonen Sie Kaeso, starten Sie den Entwicklungs-Stack, füllen Sie ihn mit Beispieldaten und führen Sie die Tests aus. Jeder Befehl läuft im Wurzelverzeichnis des Repositorys.
