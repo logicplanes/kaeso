@@ -7,6 +7,7 @@ export const EXAMPLE_HOST = "kaeso.example.com";
 export interface InstallAddress {
   origin: string;
   host: string;
+  hostname: string;
 }
 
 // What a reader types: a host (`ai.example.org`), which is served over HTTPS, or an origin (`http://localhost:8080`).
@@ -21,16 +22,18 @@ export function parseAddress(input: string): InstallAddress | null {
   }
   if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password || !url.hostname) return null;
   if (url.host === EXAMPLE_HOST) return null;
-  return { origin: url.origin, host: url.host };
+  return { origin: url.origin, host: url.host, hostname: url.hostname };
 }
 
-const EXAMPLE = /(?<![\w.-])(https:\/\/|wss:\/\/)?kaeso\.example\.com(?![\w-]|\.\w)/g;
+const EXAMPLE = /(?<![\w.-])(https:\/\/|wss:\/\/)?kaeso\.example\.com(?![\w-]|\.\w)(:\d)?/g;
 
+// An address without a scheme is a domain setting, a DNS name or a host with its own port, and one followed by a port
+// keeps that port: the reader's port belongs only to a whole URL.
 export function withAddressIn(text: string, address: InstallAddress): string {
-  return text.replace(EXAMPLE, (_, scheme: string | undefined) => {
-    if (scheme === "https://") return address.origin;
-    if (scheme === "wss://") return address.origin.replace(/^http/, "ws");
-    return address.host;
+  return text.replace(EXAMPLE, (_, scheme: string | undefined, port: string | undefined) => {
+    if (!scheme) return address.hostname + (port ?? "");
+    const origin = port ? `${new URL(address.origin).protocol}//${address.hostname}${port}` : address.origin;
+    return scheme === "wss://" ? origin.replace(/^http/, "ws") : origin;
   });
 }
 
@@ -68,7 +71,7 @@ export function withAddress(blocks: Block[], address: InstallAddress): Block[] {
 export function usesAddress(blocks: Block[]): boolean {
   let found = false;
   changeCode(blocks, (text) => {
-    found ||= withAddressIn(text, { origin: "", host: "" }) !== text;
+    found ||= withAddressIn(text, { origin: "", host: "", hostname: "" }) !== text;
     return text;
   });
   return found;

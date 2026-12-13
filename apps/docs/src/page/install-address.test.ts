@@ -12,8 +12,8 @@ import {
   withAddressIn,
 } from "./install-address";
 
-const acme = { origin: "https://ai.acme.example", host: "ai.acme.example" };
-const local = { origin: "http://localhost:8080", host: "localhost:8080" };
+const acme = { origin: "https://ai.acme.example", host: "ai.acme.example", hostname: "ai.acme.example" };
+const local = { origin: "http://localhost:8080", host: "localhost:8080", hostname: "localhost" };
 
 afterEach(() => {
   localStorage.clear();
@@ -41,7 +41,13 @@ describe("an example", () => {
     expect(withAddressIn("curl https://kaeso.example.com/v1/responses", local)).toBe("curl http://localhost:8080/v1/responses");
     expect(withAddressIn("wss://kaeso.example.com/v1/realtime", acme)).toBe("wss://ai.acme.example/v1/realtime");
     expect(withAddressIn("wss://kaeso.example.com/v1/realtime", local)).toBe("ws://localhost:8080/v1/realtime");
-    expect(withAddressIn("KAESO_DOMAIN=kaeso.example.com", local)).toBe("KAESO_DOMAIN=localhost:8080");
+  });
+
+  it("keeps the reader's port to whole URLs: a bare domain takes the name alone, and an example's own port stays", () => {
+    expect(withAddressIn("KAESO_DOMAIN=kaeso.example.com", local)).toBe("KAESO_DOMAIN=localhost");
+    expect(withAddressIn("openssl s_client -connect kaeso.example.com:443", local)).toBe("openssl s_client -connect localhost:443");
+    expect(withAddressIn("https://kaeso.example.com:8443/health", local)).toBe("http://localhost:8443/health");
+    expect(withAddressIn("wss://kaeso.example.com:8443/v1/realtime", acme)).toBe("wss://ai.acme.example:8443/v1/realtime");
   });
 
   it("keeps other hosts, an email address and a longer name as they are", () => {
