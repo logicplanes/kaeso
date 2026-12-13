@@ -78,7 +78,7 @@ codex
 Codex 每一轮都会发送只有 OpenAI 认识的部分。Kaeso 会为其他模型转换它们：把 Codex 的工具分组和 MCP 工具变为普通工具，把它的网页搜索变为模型自己的网页搜索。线程可以切换模型，GPT 模型的工具历史会一并保留。
 
 > [!NOTE]
-> Kaeso 不会在轮次之间保存响应。如果请求要求服务商保存或延续某个响应（`store: true`、`previous_response_id`），Kaeso 会拒绝它，并在错误中说明原因，除非项目允许[在服务商处存储回复](../console/organizations-and-projects.md#存储的回复)。
+> Kaeso 不会在轮次之间保存响应。如果请求要求服务商保存或延续某个响应（`store: true`、`previous_response_id`），Kaeso 会拒绝它，并在错误中说明原因。项目也可以改为允许[在服务商处存储回复](../console/organizations-and-projects.md#存储的回复)。
 
 ### 让其他模型使用编辑工具
 
@@ -290,7 +290,7 @@ BYPASS_MODEL_ACCESS_CONTROL=true
 
 3. 每个人都要通过 SSO 登录 Kaeso 一次，让 Kaeso 知道令牌属于谁，并且需要在项目中拥有 **调用模型** 权限。离开项目或组织的人会立即被拒绝，即使其令牌仍然有效。被提供商停用的人在当前令牌过期前仍可使用，除非 SCIM 将其从 Kaeso 中移除。
 
-Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享这些模型。Kaeso 会按每个人自己的权限检查每个请求，因此设置 `BYPASS_MODEL_ACCESS_CONTROL=true` 可以把这项检查交给 Kaeso：所有人都能看到模型，而 Kaeso 只响应项目、其成员身份和条目允许的请求。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
+Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享这些模型。Kaeso 会按每个人自己的权限检查每个请求，因此设置 `BYPASS_MODEL_ACCESS_CONTROL=true` 可以把这项检查交给 Kaeso。这样所有人都能看到模型，而 Kaeso 只响应项目、其成员身份和条目允许的请求。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
 
 令牌可以调用模型列表、Chat Completions、嵌入、图像和 Responses API。Kaeso 不会为其在提供商处保存响应：请省略 `store` 或将其设为 false，Open WebUI 就是这样做的。Platform API、MCP 门户以及批处理等存储型任务只接受 Kaeso API 密钥。
 
