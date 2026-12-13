@@ -196,7 +196,7 @@ Der Browser übergibt die Anmeldung über einen `kaeso://`-Link an die App. Unte
 
 ### „kaeso.example.com ist nicht erreichbar“
 
-Die Installation antwortet nicht, oder dieser Computer ist offline. Die App versucht es weiter und zeigt die Konsole, sobald die Installation antwortet. Wählen Sie **Erneut versuchen**, um sofort neu zu laden, **Im Browser öffnen**, um zu sehen, was ein Browser meldet, oder **Instanz wechseln**, um eine andere Instanz zu öffnen.
+Die Installation antwortet nicht, oder dieser Computer ist offline. Auch wenn Sie eine Seite neu laden, während die Installation nicht antwortet, sehen Sie diesen Bildschirm. Die App versucht es weiter und zeigt die Konsole, sobald die Installation antwortet. Wählen Sie **Erneut versuchen**, um sofort neu zu laden, **Im Browser öffnen**, um zu sehen, was ein Browser meldet, oder **Instanz wechseln**, um eine andere Instanz zu öffnen.
 
 ### „Diese Kopie der App aktualisiert sich nicht selbst.“
 

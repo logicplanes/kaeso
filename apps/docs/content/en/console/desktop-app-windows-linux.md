@@ -196,7 +196,7 @@ The browser hands the sign-in to the app through a `kaeso://` link. On Linux, an
 
 ### "Can't reach kaeso.example.com"
 
-The install doesn't answer, or this computer is offline. The app keeps trying and shows the console once the install answers. Choose **Try again** to reload at once, **Open in browser** to see what a browser reports, or **Switch instance** to open another instance.
+The install doesn't answer, or this computer is offline. Reloading a page while the install doesn't answer shows this screen too. The app keeps trying and shows the console once the install answers. Choose **Try again** to reload at once, **Open in browser** to see what a browser reports, or **Switch instance** to open another instance.
 
 ### "This copy of the app doesn't update itself."
 

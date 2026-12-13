@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard};
@@ -81,6 +81,8 @@ pub struct Kaeso {
     current: Mutex<Option<Uuid>>,
     handoff: Mutex<HashMap<Uuid, bool>>,
     themes: Mutex<HashMap<Uuid, Option<Theme>>>,
+    // The instances whose page was reloaded while the install didn't answer, so it holds the web view's own error.
+    failed: Mutex<HashSet<Uuid>>,
     attempt: Mutex<Option<Attempt>>,
     saving: Mutex<HashMap<String, PathBuf>>,
     popups: AtomicU32,
@@ -247,8 +249,14 @@ fn show_page(app: &AppHandle, known: &Instance) {
     let Some(window) = app.get_window(MAIN) else {
         return;
     };
+    let failed = lock(&kaeso.failed).remove(&known.id);
     let webview = match app.get_webview(&label(known.id)) {
-        Some(webview) => webview,
+        Some(webview) => {
+            if failed {
+                let _ = webview.reload();
+            }
+            webview
+        }
         None => match create_page(app, &window, known) {
             Ok(webview) => webview,
             Err(_) => {
@@ -501,8 +509,7 @@ fn open(app: &AppHandle, id: Uuid) {
                 lock(&kaeso.handoff).insert(id, methods.app_handoff);
                 show_page(&app, &known);
             }
-            // A server answered, so its page is shown: an install behind a proxy that asks for a sign-in first answers like this.
-            Err(Problem::NotKaeso) => show_page(&app, &known),
+            Err(problem) if problem.has_page() => show_page(&app, &known),
             Err(problem) => show_ui(
                 &app,
                 Front::Problem {
@@ -677,6 +684,29 @@ fn about(app: &AppHandle) {
         .show(|_| {});
 }
 
+// The web view shows an error of its own for a page it can't load, with no way on. The app's problem screen
+// takes its place, and showing the page again loads it anew.
+fn check_reload(app: &AppHandle, known: Instance) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let Err(problem) = probe::check(&known.url).await else {
+            return;
+        };
+        let kaeso = state(&app);
+        if problem.has_page() || *lock(&kaeso.front) != (Front::Page { instance: known.id }) {
+            return;
+        }
+        lock(&kaeso.failed).insert(known.id);
+        show_ui(
+            &app,
+            Front::Problem {
+                instance: known.id,
+                problem,
+            },
+        );
+    });
+}
+
 fn run(app: &AppHandle, command: Command) {
     let kaeso = state(app);
     match command {
@@ -687,8 +717,9 @@ fn run(app: &AppHandle, command: Command) {
         }
         Command::Reload => {
             let front = *lock(&kaeso.front);
-            if let Some((_, webview)) = page(app) {
+            if let Some((known, webview)) = page(app) {
                 let _ = webview.reload();
+                check_reload(app, known);
             } else if let Some(id) = front.instance() {
                 open(app, id);
             }
@@ -859,7 +890,11 @@ async fn close_selector(app: AppHandle) {
     if let Some(known) = current.and_then(|id| instance(&app, id))
         && app.get_webview(&label(known.id)).is_some()
     {
-        show_page(&app, &known);
+        if lock(&state(&app).failed).contains(&known.id) {
+            open(&app, known.id);
+        } else {
+            show_page(&app, &known);
+        }
     }
 }
 
@@ -930,6 +965,7 @@ fn forget(app: &AppHandle, id: Uuid) {
     lock(&kaeso.settings).forget(id);
     lock(&kaeso.handoff).remove(&id);
     lock(&kaeso.themes).remove(&id);
+    lock(&kaeso.failed).remove(&id);
     let mut current = lock(&kaeso.current);
     if *current == Some(id) {
         *current = None;
@@ -1031,6 +1067,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         current: Mutex::new(None),
         handoff: Mutex::new(HashMap::new()),
         themes: Mutex::new(HashMap::new()),
+        failed: Mutex::new(HashSet::new()),
         attempt: Mutex::new(None),
         saving: Mutex::new(HashMap::new()),
         popups: AtomicU32::new(0),
