@@ -77,6 +77,7 @@ test("a project's picture is uploaded, shown beside its name, and removed", asyn
   await expect(picture(sidebar)).toHaveCount(1);
 
   await row.click();
+  await expect(sidebar.getByRole("link", { name: "All projects", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("not a picture") });
   await expect(toastText(page, "Choose a PNG, JPEG or WebP image.")).toBeVisible();
