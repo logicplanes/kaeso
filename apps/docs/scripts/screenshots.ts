@@ -100,10 +100,10 @@ const SHOTS: Shot[] = [
     },
   ),
   shot("console/images/analytics", (s) => project(s, "/analytics")),
-  shot("console/images/request-logs", (s) => project(s, "/logs")),
+  shot("console/images/request-logs", (s) => project(s, "/logs?range=30d")),
   shot(
     "console/images/request",
-    (s) => `/orgs/${s.org}/projects/${s.logged.project}/logs?log=${s.logged.request}`,
+    (s) => `/orgs/${s.org}/projects/${s.logged.project}/logs?range=30d&log=${s.logged.request}`,
     async (page) => {
       await page.getByRole("dialog").waitFor();
     },
@@ -150,7 +150,7 @@ async function webp(browser: Browser, png: Buffer): Promise<Buffer> {
   }
 }
 
-async function capture(browser: Browser, locale: Locale, theme: Theme, only: RegExp): Promise<void> {
+async function capture(browser: Browser, locale: Locale, theme: Theme, only: string): Promise<void> {
   const context = await browser.newContext({
     viewport: VIEWPORT,
     deviceScaleFactor: SCALE,
@@ -182,7 +182,7 @@ async function capture(browser: Browser, locale: Locale, theme: Theme, only: Reg
     }
   });
   for (const { file, take } of SHOTS) {
-    if (!only.test(file)) continue;
+    if (!file.includes(only)) continue;
     const page = await context.newPage();
     await take(page, s);
     const to = join(CONTENT, locale, `${file}${theme === "dark" ? ".dark" : ""}.webp`);
@@ -194,7 +194,7 @@ async function capture(browser: Browser, locale: Locale, theme: Theme, only: Reg
   await context.close();
 }
 
-const only = new RegExp(process.argv[2] ?? "");
+const only = process.argv[2] ?? "";
 const browser = await chromium.launch();
 try {
   for (const locale of LOCALES) for (const theme of THEMES) await capture(browser, locale, theme, only);
