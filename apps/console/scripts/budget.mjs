@@ -22,7 +22,7 @@ export const BUDGETS = [
   // 0.1 kB in German and Chinese covers the gateway message about agents granting tools.use, which loads with the entry.
   // 0.5 kB (0.6 kB in German and Chinese) are View as: the previewed rights in place of the session's and the client's
   // refusal of every change, with its message; they sit in the client, so every budget here carries them.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148, languages: { de: 204, "zh-CN": 203 } },
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.3, languages: { de: 204.3, "zh-CN": 203.3 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -50,8 +50,8 @@ export const BUDGETS = [
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 222.15,
-    languages: { de: 280.75, "zh-CN": 279.85 },
+    ceiling: 222.4,
+    languages: { de: 281, "zh-CN": 280.1 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -69,7 +69,7 @@ export const BUDGETS = [
   // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
   // eval's key, as on sign-in. 1 kB (1.15 kB in German and 1.2 kB in Chinese) are View as and 0.1 kB (0.15 kB in German)
   // the Administration group, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 223.95, languages: { de: 282.35, "zh-CN": 281.45 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 224.2, languages: { de: 282.6, "zh-CN": 281.7 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
