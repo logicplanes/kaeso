@@ -100,12 +100,10 @@ describe("webhooks", () => {
   it("offers no actions and no adding without the right to manage webhooks", async () => {
     withRights(["org.view", "webhooks.view"], { role: "auditor" });
     on("GET", "orgs/:org/webhooks", paged([webhook()]));
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     expect(await cellOf("On-call")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for On-call" })).not.toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "Add webhook" });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add, /You need Manage webhooks/);
+    expect(screen.queryByRole("button", { name: "Add webhook" })).not.toBeInTheDocument();
   });
 
   it("adds a webhook for one project and shows its secret once", async () => {

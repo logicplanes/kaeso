@@ -3,7 +3,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { LoadFailed } from "~/features/org/load-failed";
 import { Badge, Button, Code, DialogScope, Empty, Link, List, Menu, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
-import { useNeedsRight } from "~/auth/needs-right";
 import { docsPage } from "~/format/docs";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import type { AliasView } from "~/api/generated/types";
@@ -24,7 +23,6 @@ const clashText = (others: string[]) =>
   });
 
 export function AliasesTab({ org, project, canManage }: { org: string; project: string; canManage: boolean }) {
-  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const aliases = useQuery(aliasesQuery(org, project));
   const catalogue = useQuery(catalogueQuery(org, project));
@@ -52,15 +50,11 @@ export function AliasesTab({ org, project, canManage }: { org: string; project: 
               })}
               actions={
                 <>
-                  <Button
-                    variant="primary"
-                    leadingIcon={icons.add}
-                    disabled={!canManage}
-                    {...(canManage ? {} : { disabledReason: needs("models.manage") })}
-                    onClick={create}
-                  >
-                    {t("models.createAlias", "Create alias")}
-                  </Button>
+                  {canManage && (
+                    <Button variant="primary" leadingIcon={icons.add} onClick={create}>
+                      {t("models.createAlias", "Create alias")}
+                    </Button>
+                  )}
                   <Link variant="action" href={docsPage("/concepts/alias-routes")} external>
                     {t("models.alias.readAbout", "Read about aliases")}
                   </Link>

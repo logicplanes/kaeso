@@ -19,14 +19,12 @@ import { OrgMemberSheet } from "./member-sheet";
 import { usePageCreateAction } from "~/shell/create-action";
 import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
-import { useNeedsRight } from "~/auth/needs-right";
 import { patchSearch, type SearchPatch } from "~/search";
 
 type OrgMembersTab = "members" | "invites" | "roles";
 export type OrgMembersSearch = { tab?: "invites" | "roles"; member?: string; role?: string; invite?: boolean; create?: boolean };
 
 export function OrgMembersPage({ org, search }: { org: string; search: OrgMembersSearch }) {
-  const needs = useNeedsRight(org);
   const navigate = useNavigate();
   const rights = useOrgRights(org);
   const [inviting, setInviting] = useState(!!search.invite);
@@ -35,11 +33,10 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
   const roles = tab === "roles";
   const right = roles ? "roles.manage" : "members.invite";
   const can = rights.has(right);
-  const reason = can ? undefined : needs(right);
   const run = () => (roles ? setDraft(emptyDraft) : setInviting(true));
   const createRole = t("org.roles.create", "Create role");
   const inviteMember = t("org.members.invite", "Invite members");
-  usePageCreateAction({ label: roles ? createRole : inviteMember, run, disabledReason: reason });
+  usePageCreateAction(can ? { label: roles ? createRole : inviteMember, run } : null);
 
   const setSearch = (patch: SearchPatch<OrgMembersSearch>) => {
     void navigate({ to: "/settings/orgs/$org/members", params: { org }, search: patchSearch(search, patch, ["invite", "create"]), replace: true });
@@ -53,9 +50,11 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       right="members.view"
       description={t("org.members.description", "Who is in the organization, who is invited, and what each role can do.")}
       actions={
-        <Button size="sm" variant="primary" leadingIcon={icons.add} disabled={!can} {...(reason ? { disabledReason: reason } : {})} onClick={run}>
-          {roles ? createRole : inviteMember}
-        </Button>
+        can ? (
+          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={run}>
+            {roles ? createRole : inviteMember}
+          </Button>
+        ) : null
       }
     >
       <Tabs

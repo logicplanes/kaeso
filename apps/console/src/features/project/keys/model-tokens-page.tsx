@@ -25,7 +25,6 @@ import { fieldError } from "~/api/field-error";
 import type { ModelToken } from "~/api/generated/types";
 import { modelTokensQuery } from "~/api/queries/model-tokens";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -63,7 +62,6 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
   const navigate = useNavigate();
   const projectRights = useProjectRights(org, project);
   const orgRights = useOrgRights(org);
-  const needs = useNeedsRight(org, project);
   const canView = projectRights.has("keys.all.view");
   const query = useQuery({ ...modelTokensQuery(org, project), enabled: canView });
   const [creating, setCreating] = useState(false);
@@ -77,17 +75,18 @@ export function ModelTokensPage({ org, project, tokenId }: Project & { tokenId?:
   const canManage = projectRights.has("keys.all.manage");
   const issuer = query.data?.issuer ?? null;
   const unavailable = t("keys.tokensNeedsOidc", "Connect an OIDC identity provider first");
-  const reason = !canManage ? needs("keys.all.manage") : !issuer ? unavailable : undefined;
+  const reason = issuer ? undefined : unavailable;
   const items = (query.data?.items ?? []).filter((item) => !item.archived_at);
   const selected = items.find((item) => item.id === tokenId);
   const add = t("keys.addToken", "Add token entry");
-  usePageCreateAction({ label: add, run: () => setCreating(true), disabledReason: reason });
+  usePageCreateAction(canManage ? { label: add, run: () => setCreating(true), disabledReason: reason } : null);
 
-  const addButton = (size: "sm" | "md") => (
-    <Button size={size} variant="primary" leadingIcon={icons.add} disabled={!!reason} disabledReason={reason} onClick={() => setCreating(true)}>
-      {add}
-    </Button>
-  );
+  const addButton = (size: "sm" | "md") =>
+    canManage && (
+      <Button size={size} variant="primary" leadingIcon={icons.add} disabled={!!reason} disabledReason={reason} onClick={() => setCreating(true)}>
+        {add}
+      </Button>
+    );
   return (
     <>
       <ProjectHeader

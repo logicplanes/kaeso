@@ -729,13 +729,12 @@ describe("custom providers", () => {
     expect(requests("GET", LIST)).toEqual([]);
   });
 
-  it("asks for the manage right before adding a provider", async () => {
+  it("offers no adding without the manage right", async () => {
     withRights(ADMIN_ORG_RIGHTS.filter((r) => r !== "providers.custom.manage"));
     withCustom([]);
-    const { user } = await renderApp(PATH);
-    const add = await screen.findByRole("button", { name: "Add custom provider" });
-    await hoverReason(user, add, "You need Manage custom providers; ask an owner or admin for it.");
-    expect(screen.queryByRole("dialog", { name: "Add custom provider" })).not.toBeInTheDocument();
+    await renderApp(PATH);
+    await screen.findByRole("tab", { name: /Custom/, selected: true });
+    expect(screen.queryByRole("button", { name: "Add custom provider" })).not.toBeInTheDocument();
   });
 
   it("offers the add action from the header, the create shortcut and the tab", async () => {

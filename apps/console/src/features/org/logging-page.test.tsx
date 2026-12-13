@@ -215,8 +215,8 @@ describe("log settings", () => {
     expect(screen.getByRole("spinbutton", { name: "Metadata retention" })).toBeDisabled();
     expect(screen.getByRole("spinbutton", { name: "Content retention" })).toBeDisabled();
     await hoverReason(user, screen.getByRole("button", { name: "Save metadata retention" }), "You need Manage log settings; ask an owner or admin for it.");
-    expect(screen.getByRole("tab", { name: "Storage" })).toHaveAttribute("aria-disabled", "true");
-    expect(screen.getByRole("tab", { name: "Deletions" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("tab", { name: "Storage" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Deletions" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/logs/storage")).toHaveLength(0);
   });
 
@@ -341,11 +341,12 @@ describe("log deletions", () => {
     expect(await screen.findByText("The deletions couldn't load")).toBeInTheDocument();
   });
 
-  it("explains that deleting logs needs a right", async () => {
+  it("offers no deleting without the right", async () => {
     withRights(["org.view", "logs.storage.view"], { role: "admin" });
     on("GET", "orgs/:org/logs/deletions", { data: [] });
-    const { user } = await renderApp(`${PATH}?tab=deletions`);
-    await hoverReason(user, await screen.findByRole("button", { name: "Delete logs" }), "You need Delete logs; ask an owner or admin for it.");
+    await renderApp(`${PATH}?tab=deletions`);
+    await screen.findByRole("tab", { name: "Deletions", selected: true });
+    expect(screen.queryByRole("button", { name: "Delete logs" })).not.toBeInTheDocument();
   });
 
   it("deletes a period's logs in one project once the word is typed", async () => {

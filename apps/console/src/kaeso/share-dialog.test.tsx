@@ -162,14 +162,13 @@ describe("sharing a page as a read-only link", () => {
     expect(requests("POST", LINKS)).toHaveLength(0);
   });
 
-  it("can't share without the right or while the organization allows no links", async () => {
+  it("offers no sharing without the right", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "usage.share"));
     projectData();
     usageApi();
-    const { user } = await renderApp(projectPath(`analytics?${PERIOD}`));
-    const share = await screen.findByRole("button", { name: "Share" });
-    await waitFor(() => expect(share).toHaveAttribute("aria-disabled", "true"));
-    await hoverReason(user, share, /Share usage/);
+    await renderApp(projectPath(`analytics?${PERIOD}`));
+    await screen.findByRole("heading", { name: "Analytics" });
+    expect(screen.queryByRole("button", { name: "Share" })).not.toBeInTheDocument();
   });
 
   it("says why a link can't be shared while links are off", async () => {

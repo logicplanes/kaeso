@@ -1,4 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
+import { projectsAs } from "~/auth/view-as";
 import { api, data } from "../client";
 import type { OrgRetirements, ProjectView } from "../generated/types";
 import { allPages, unarchived } from "../paging";
@@ -25,7 +26,7 @@ export const orgProjectsQuery = (org: string, includeArchived = false) =>
             params: { path: { org }, query: { limit: 100, include_archived: true, ...(after ? { after } : {}) } },
           }),
         ),
-      ),
+      ).then((projects) => projectsAs(org, projects)),
     ...(includeArchived ? {} : { select: unarchived<ProjectView> }),
   });
 

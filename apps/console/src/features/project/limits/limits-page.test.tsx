@@ -723,7 +723,7 @@ describe("LimitsPage", () => {
     await waitFor(() => expect(requests("DELETE", ONE_LIMIT).map((r) => r.params.limit)).toEqual(["lim_month", "lim_rate"]));
   });
 
-  it("shows limits read-only and explains why they can't be changed without the right", async () => {
+  it("shows limits read-only without the right to manage them", async () => {
     signedIn({ projectRights: without("limits.manage", "keys.all.view") });
     stubProject();
     const { user } = await renderApp(projectPath("limits"));
@@ -731,9 +731,7 @@ describe("LimitsPage", () => {
     expect(await screen.findByText("Grace Hopper")).toBeInTheDocument();
     expect(screen.getByText("key_web")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "Add limit" });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add, /You need Manage limits/);
+    expect(screen.queryByRole("button", { name: "Add limit" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("gridcell", { name: /^Spend budget/ }));
     expect(screen.queryByRole("dialog", { name: "Edit limit" })).not.toBeInTheDocument();
   });
@@ -744,7 +742,7 @@ describe("LimitsPage", () => {
     await renderApp(projectPath("limits"));
 
     expect(await screen.findByText("No limits yet")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: "Add limit" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Add limit" })).not.toBeInTheDocument();
   });
 
   it("copies a key's budget to another key, asking only for the key and leaving out keys that have one like it", async () => {

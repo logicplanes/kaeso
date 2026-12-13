@@ -21,7 +21,6 @@ import { usePartyName } from "../keys/party";
 import { ServiceAccountSheet } from "./service-account-sheet";
 import { useProjectRights } from "~/auth/rights";
 import { useProjectGiver } from "~/auth/givers";
-import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { compareNames } from "~/format/collate";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -31,7 +30,6 @@ import { patchSearch, type SearchPatch } from "~/search";
 export type ServiceAccountsSearch = { account?: string; scope?: "archived" | "all"; create?: boolean };
 
 export function ServiceAccountsPage({ org, project, search }: { org: string; project: string; search: ServiceAccountsSearch }) {
-  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const scope = search.scope ?? "active";
@@ -40,8 +38,7 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
   const partyName = usePartyName(org, project);
   const [creating, setCreating] = useState(!!search.create);
   const canCreate = rights.has("service_accounts.create");
-  const reason = canCreate ? undefined : needs("service_accounts.create");
-  usePageCreateAction({ label: t("project.serviceAccounts.create", "Create service account"), run: () => setCreating(true), disabledReason: reason });
+  usePageCreateAction(canCreate ? { label: t("project.serviceAccounts.create", "Create service account"), run: () => setCreating(true) } : null);
 
   const setSearch = (patch: SearchPatch<ServiceAccountsSearch>) => {
     void navigate({
@@ -95,18 +92,11 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
           />
         }
         actions={
-          bare ? undefined : (
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canCreate}
-              {...(reason ? { disabledReason: reason } : {})}
-              onClick={() => setCreating(true)}
-            >
+          bare ? undefined : canCreate ? (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
               {t("project.serviceAccounts.create", "Create service account")}
             </Button>
-          )
+          ) : null
         }
       />
       <AppFrame.Body padding="list">
@@ -134,15 +124,11 @@ export function ServiceAccountsPage({ org, project, search }: { org: string; pro
                   description={t("project.serviceAccounts.noneHint", "Give a deployment or a pipeline keys that outlast the people who made them.")}
                   actions={
                     <>
-                      <Button
-                        variant="primary"
-                        leadingIcon={icons.add}
-                        disabled={!canCreate}
-                        {...(reason ? { disabledReason: reason } : {})}
-                        onClick={() => setCreating(true)}
-                      >
-                        {t("project.serviceAccounts.create", "Create service account")}
-                      </Button>
+                      {canCreate && (
+                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                          {t("project.serviceAccounts.create", "Create service account")}
+                        </Button>
+                      )}
                       <Link variant="action" href={docsPage("/console/members-and-roles")} external>
                         {t("project.serviceAccounts.readAbout", "Read about service accounts")}
                       </Link>

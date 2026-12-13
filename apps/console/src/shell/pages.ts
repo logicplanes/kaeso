@@ -19,6 +19,13 @@ export const ORG_AREA_PAGES: OrgAreaPage[] = [
   { id: "mcp-servers", label: () => t("shell.page.mcpServers", "MCP servers"), icon: icons.instance, path: "mcp-servers", right: "mcp_servers.view" },
 ];
 
+export const ORG_ADMINISTRATION_PAGES: OrgAreaPage[] = [
+  { id: "members", label: () => t("common.members", "Members"), icon: icons.members, path: "members", right: "members.view" },
+  { id: "limits", label: () => t("shell.settings.limits", "Limits"), icon: icons.limit, path: "limits", right: "org.limits.view" },
+  { id: "audit-log", label: () => t("shell.page.auditLog", "Audit log"), icon: icons.audit, path: "audit-log", right: "audit_log.view" },
+  { id: "general", label: () => t("common.settings", "Settings"), icon: icons.settings, path: "general", right: "org.view" },
+];
+
 export const orgPath = (org: string) => `/orgs/${org}`;
 
 export interface ProjectPage {

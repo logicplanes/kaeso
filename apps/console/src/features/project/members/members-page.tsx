@@ -31,15 +31,13 @@ import { patchSearch, type SearchPatch } from "~/search";
 export type MembersSearch = { member?: string; role?: string; add?: boolean };
 
 export function MembersPage({ org, project, search }: { org: string; project: string; search: MembersSearch }) {
-  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const session = useSession();
   const rights = useProjectRights(org, project);
   const members = useQuery(projectMembersQuery(org, project));
   const [adding, setAdding] = useState(!!search.add);
   const canAdd = rights.has("project.members.add");
-  const reason = canAdd ? undefined : needs("project.members.add");
-  usePageCreateAction({ label: t("project.members.add", "Add member"), run: () => setAdding(true), disabledReason: reason });
+  usePageCreateAction(canAdd ? { label: t("project.members.add", "Add member"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<MembersSearch>) => {
     void navigate({ to: "/orgs/$org/projects/$project/members", params: { org, project }, search: patchSearch(search, patch, ["add"]), replace: true });
@@ -81,16 +79,11 @@ export function MembersPage({ org, project, search }: { org: string; project: st
         page={common.members()}
         path="members"
         actions={
-          <Button
-            size="sm"
-            variant="primary"
-            leadingIcon={icons.add}
-            disabled={!canAdd}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setAdding(true)}
-          >
-            {t("project.members.add", "Add member")}
-          </Button>
+          canAdd ? (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+              {t("project.members.add", "Add member")}
+            </Button>
+          ) : null
         }
       />
       <AppFrame.Body padding="list">

@@ -360,13 +360,13 @@ describe("a custom role's sheet", () => {
     expect(within(sheet).getByRole("textbox", { name: "Name" })).toHaveValue("Support lead");
   });
 
-  it("explains that managing roles needs a right", async () => {
+  it("offers no changing without the right to manage roles", async () => {
     asAdmin(["org.view", "members.view"]);
     on("GET", "orgs/:org/members", paged(holders));
     withRoles([...roles, opsRole]);
-    const { sheet, user } = await openSheet("org:role_ops", "Operations");
-    await hoverReason(user, within(sheet).getByRole("button", { name: "Duplicate" }), "You need Manage roles; ask an owner or admin for it.");
-    expect(within(sheet).getByRole("button", { name: "Delete role" })).toHaveAttribute("aria-disabled", "true");
+    const { sheet } = await openSheet("org:role_ops", "Operations");
+    expect(within(sheet).queryByRole("button", { name: "Duplicate" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Delete role" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
   });
 });

@@ -142,7 +142,7 @@ describe("Identity provider tokens", () => {
     await renderApp(projectPath("keys?tokenEntry=all"));
 
     expect(await screen.findByText("zeta-chat")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Add token entry" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Add token entry" })).not.toBeInTheDocument();
   });
 
   it("says when the token entries couldn't load", async () => {

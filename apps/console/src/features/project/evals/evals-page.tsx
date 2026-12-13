@@ -5,7 +5,6 @@ import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
 import { evalsQuery } from "~/api/queries/evals";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { docsPage } from "~/format/docs";
@@ -21,14 +20,12 @@ export type EvalsSearch = { eval?: string; add?: boolean; dataset?: string };
 
 export function EvalsPage({ org, project, search, tabs }: { org: string; project: string; search: EvalsSearch; tabs?: ReactNode }) {
   const navigate = useNavigate();
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const evals = useQuery(evalsQuery(org, project));
   const datasets = useQuery(datasetsQuery(org, project));
   const canRun = rights.has("evals.run");
   const [adding, setAdding] = useState(!!search.add && canRun);
-  const reason = canRun ? undefined : needs("evals.run");
-  usePageCreateAction({ label: t("project.evals.add", "New eval"), run: () => setAdding(true), disabledReason: reason });
+  usePageCreateAction(canRun ? { label: t("project.evals.add", "New eval"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<EvalsSearch>) => {
     void navigate({
@@ -58,18 +55,12 @@ export function EvalsPage({ org, project, search, tabs }: { org: string; project
       date: formatRelative(e.created_at),
     };
   });
-  const addButton = (size?: "sm") => (
-    <Button
-      {...(size ? { size } : {})}
-      variant="primary"
-      leadingIcon={icons.add}
-      disabled={!canRun}
-      {...(reason ? { disabledReason: reason } : {})}
-      onClick={() => setAdding(true)}
-    >
-      {t("project.evals.add", "New eval")}
-    </Button>
-  );
+  const addButton = (size?: "sm") =>
+    canRun ? (
+      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+        {t("project.evals.add", "New eval")}
+      </Button>
+    ) : null;
   const bare = evals.isSuccess && items.length === 0;
   return (
     <>

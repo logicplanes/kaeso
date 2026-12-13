@@ -4,6 +4,7 @@ import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { Membership, MyMembership, WhoAmI } from "~/api/generated/types";
 import { membershipsQuery, sessionQuery } from "./session-queries";
+import { projectRightsAs } from "./view-as";
 
 export { membershipsQuery, sessionQuery };
 
@@ -48,6 +49,8 @@ export function projectRightsQuery(session: WhoAmI, org: string, project: string
   return queryOptions({
     queryKey: [...PROJECT_RIGHTS_KEY, session.user.id, org, project],
     queryFn: async (): Promise<ProjectAccess> => {
+      const previewed = projectRightsAs(org, project);
+      if (previewed) return previewed;
       try {
         const mine = data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/my-rights", { params: { path: { org, project } } }));
         return { rights: new Set(mine.rights.map((r) => r.right)), member: mine.role !== null };

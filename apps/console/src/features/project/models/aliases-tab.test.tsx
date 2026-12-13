@@ -168,9 +168,7 @@ describe("AliasesTab", () => {
     setUp({ rights: without("models.manage"), list: [] });
     await renderApp(projectPath("models?tab=aliases"));
     expect(await screen.findByText("No aliases yet")).toBeInTheDocument();
-    const create = screen.getAllByRole("button", { name: "Create alias" });
-    expect(create).toHaveLength(1);
-    expect(create[0]).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Create alias" })).not.toBeInTheDocument();
   });
 
   it("says the aliases couldn't load instead of offering the first one", async () => {
@@ -281,12 +279,10 @@ describe("AliasesTab", () => {
 
   it("shows aliases read-only without Manage models", async () => {
     setUp({ rights: without("models.manage") });
-    const { user } = await renderApp(projectPath("models?tab=aliases"));
+    await renderApp(projectPath("models?tab=aliases"));
 
     await screen.findByRole("gridcell", { name: /^fast/ });
     expect(screen.queryByRole("button", { name: "Actions for fast" })).not.toBeInTheDocument();
-    const create = screen.getByRole("button", { name: "Create alias" });
-    expect(create).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, create, /You need Manage models/);
+    expect(screen.queryByRole("button", { name: "Create alias" })).not.toBeInTheDocument();
   });
 });

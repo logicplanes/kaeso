@@ -48,9 +48,8 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
   const [adding, setAdding] = useState(!!search.add);
   const list = useMemo(() => servers.data ?? [], [servers.data]);
   const all = useMemo(() => projects.data ?? [], [projects.data]);
-  const addReason = canManage ? undefined : needs("mcp_servers.manage");
   const addLabel = t("orgHome.mcp.add", "Add server");
-  usePageCreateAction(canView ? { label: addLabel, run: () => setAdding(true), disabledReason: addReason } : null);
+  usePageCreateAction(canView && canManage ? { label: addLabel, run: () => setAdding(true) } : null);
 
   const open = (server: string | undefined) =>
     void navigate({ to: "/orgs/$org/mcp-servers", params: { org }, search: server ? { server } : {}, replace: true });
@@ -160,18 +159,12 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
         page={t("orgHome.mcp.title", "MCP servers")}
         actions={
           canView &&
-          !(servers.isSuccess && list.length === 0) && (
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canManage}
-              {...(addReason ? { disabledReason: addReason } : {})}
-              onClick={() => setAdding(true)}
-            >
+          !(servers.isSuccess && list.length === 0) &&
+          (canManage ? (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
               {addLabel}
             </Button>
-          )
+          ) : null)
         }
       />
       <AppFrame.Body padding="list">
@@ -195,15 +188,11 @@ export function OrgMcpServersPage({ org, search = {} }: { org: string; search?: 
                 description={t("orgHome.mcp.emptyHint", "Add a server so your projects' portals can offer its tools.")}
                 actions={
                   <>
-                    <Button
-                      variant="primary"
-                      leadingIcon={icons.add}
-                      disabled={!canManage}
-                      {...(addReason ? { disabledReason: addReason } : {})}
-                      onClick={() => setAdding(true)}
-                    >
-                      {t("orgHome.mcp.addFirst", "Add a server")}
-                    </Button>
+                    {canManage && (
+                      <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                        {t("orgHome.mcp.addFirst", "Add a server")}
+                      </Button>
+                    )}
                     <Link variant="action" href={docsPage("/console/mcp-servers")} external>
                       {t("orgHome.mcp.readAbout", "Read about MCP servers")}
                     </Link>

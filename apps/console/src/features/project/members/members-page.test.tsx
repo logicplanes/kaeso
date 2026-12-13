@@ -170,15 +170,13 @@ describe("MembersPage", () => {
     expect(screen.getByRole("dialog", { name: "Add member" })).toBeInTheDocument();
   });
 
-  it("disables adding without the right and says who can give it", async () => {
+  it("offers no adding without the right", async () => {
     signedIn({ projectRights: without("project.members.add") });
     projectData({ members: [me()] });
-    const { user } = await renderApp(projectPath("members"));
+    await renderApp(projectPath("members"));
 
     await screen.findByRole("grid", { name: "Members" });
-    const add = screen.getByRole("button", { name: "Add member" });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add, "You need Add members; ask Lin Wei for it.");
+    expect(screen.queryByRole("button", { name: "Add member" })).not.toBeInTheDocument();
   });
 
   it("opens a member's sheet from the list and closes it again", async () => {
@@ -348,15 +346,15 @@ describe("MemberSheet", () => {
     await hoverReason(user, remove, "Grace Hopper holds rights here you don't hold, so you can't change them");
   });
 
-  it("says which right removing needs and hides limits without View limits", async () => {
+  it("offers no removing without the right and hides limits without View limits", async () => {
     signedIn({ projectRights: without("project.members.remove", "limits.view", "limits.manage") });
     projectData({ members: [projectMember()] });
     oneMember();
-    const { user } = await renderApp(projectPath("members?member=usr_grace"));
+    await renderApp(projectPath("members?member=usr_grace"));
 
     const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
-    const remove = await within(sheet).findByRole("button", { name: "Remove from project" });
-    await hoverReason(user, remove, "You need Remove members; ask Lin Wei for it.");
+    await within(sheet).findByText("Joined");
+    expect(within(sheet).queryByRole("button", { name: "Remove from project" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("heading", { name: "Models" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("heading", { name: "Limits" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/limits")).toHaveLength(0);

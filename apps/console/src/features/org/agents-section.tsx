@@ -103,9 +103,11 @@ export function OrgAgents({ org }: { org: string }) {
                 title={t("org.agents.agentOf", "{agent} of {person}", { agent: a.name, person: a.user.name })}
                 description={agentDetail(a)}
                 control={
-                  <Button size="sm" variant="secondary" disabled={!canManage} {...locked} onClick={() => setClosing([a])}>
-                    {t("org.agents.close", "Close access")}
-                  </Button>
+                  canManage ? (
+                    <Button size="sm" variant="secondary" {...locked} onClick={() => setClosing([a])}>
+                      {t("org.agents.close", "Close access")}
+                    </Button>
+                  ) : null
                 }
               />
             ))}

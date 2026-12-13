@@ -218,15 +218,13 @@ describe("KeysPage", () => {
     expect(screen.getByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
   });
 
-  it("explains why a key can't be created without the right", async () => {
+  it("offers no creating without the right", async () => {
     signedIn({ projectRights: without("keys.own.create", "keys.all.create") });
     projectData();
     await renderApp(projectPath("keys"));
 
     expect(await screen.findByText("No keys yet")).toBeInTheDocument();
-    const create = screen.getAllByRole("button", { name: "Create key" });
-    expect(create).toHaveLength(1);
-    expect(create[0]).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
   });
 
   it("holds the owner picker's place while the members load, so the sort and the search never move", async () => {
