@@ -52,7 +52,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private(set) var currentPage: InstancePage?
     private var currentSnapshot: PageSnapshot?
     private var loadObservations: [NSKeyValueObservation] = []
-    private var layout = ChromeLayout.make(style: .translucent, zoom: 1, width: 0, showsConsole: false)
+    private var layout = ChromeLayout.make(zoom: 1, width: 0, showsConsole: false)
     private var fullScreen = false
     private var changingFullScreen = false
     private var closesAfterFullScreen = false
@@ -217,7 +217,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private static func makeGlass() -> NSView? {
         guard #available(macOS 26.0, *) else { return nil }
         let glass = NSGlassEffectView()
-        glass.cornerRadius = Titlebar.glassRadius
+        glass.cornerRadius = Titlebar.cardRadius
         glass.isHidden = true
         return glass
     }
@@ -285,14 +285,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let input = chromeInput
         guard input.console else { return root.bounds }
         let wide = ChromeLayout.isWide(width: root.bounds.width, zoom: input.zoom)
-        return PageCard.frame(in: root.bounds, style: style, layout: layout, sidebar: wide ? sidebarWidth : 0, wide: wide)
+        return PageCard.frame(in: root.bounds, layout: layout, sidebar: wide ? sidebarWidth : 0, wide: wide)
     }
 
     private var band: CGFloat { currentPage?.mode == .foreign ? Titlebar.height : layout.band }
 
     private func placeAll() {
         let input = chromeInput
-        let next = ChromeLayout.make(style: style, zoom: input.zoom, width: root.bounds.width, showsConsole: input.console)
+        let next = ChromeLayout.make(zoom: input.zoom, width: root.bounds.width, showsConsole: input.console)
         if next != layout { layout = next }
         let center = currentPage?.mode == .foreign ? Titlebar.height / 2 : layout.center
         if controlsCenter.constant != center {
@@ -354,7 +354,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             return
         }
         if let snapshot = currentSnapshot, snapshot.console, let color = CSSColor.parse(snapshot.panel) {
-            let card = style == .glass && ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
+            let card = ChromeLayout.isWide(width: root.bounds.width, zoom: layout.zoom)
             placeholder.cardFrame = cardFrame
             placeholder.cardColor = color
             placeholder.cardRadius = card ? layout.radius : 0
@@ -399,7 +399,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
         let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
-        return ChromeLayout.make(style: style, zoom: page.webView.pageZoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
+        return ChromeLayout.make(zoom: page.webView.pageZoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
     }
 
     private func placePages() {
@@ -535,7 +535,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
         let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
-        let geometry = ChromeLayout.make(style: style, zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
+        let geometry = ChromeLayout.make(zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))

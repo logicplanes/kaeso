@@ -356,14 +356,16 @@ describe("AppFrame's panel", () => {
     );
     const main = screen.getByRole("main");
     expect(main.firstElementChild).toHaveAttribute("data-k-banner", "full");
-    expect(main).toHaveClass("frame-main-top");
+    expect(main).toHaveClass("frame-panel");
   });
 
-  it("is square and flush beside the sidebar, the sidebar on the same ground behind a hairline", () => {
+  it("is a panel set inside the frame, beside the sidebar on the frame's ground", () => {
     render(<Console />);
     const main = screen.getByRole("main");
-    expect(main).toHaveClass("bg-panel", "frame-main-top");
-    expect(main.className).not.toMatch(/rounded|shadow-panel|lg:m[rxy]?-/);
-    expect(screen.getByRole("navigation", { name: "Console" })).toHaveClass("bg-panel", "divider-r");
+    expect(main).toHaveClass("bg-panel", "frame-panel", "lg:my-8", "lg:mr-8", "lg:rounded-panel", "lg:shadow-panel");
+    expect(main.closest("[data-app-frame]")).toHaveClass("bg-panel", "lg:bg-chrome");
+    const sidebar = screen.getByRole("navigation", { name: "Console" });
+    expect(sidebar).toHaveClass("bg-panel", "lg:bg-chrome");
+    expect(sidebar).not.toHaveClass("divider-r");
   });
 });

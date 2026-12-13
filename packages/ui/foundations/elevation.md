@@ -10,7 +10,7 @@ Kaeso Vanguard is flat. Structure is hairlines; depth comes from tone first, and
 | `shadow-frame`   | A hairline outside the edge, for content that reaches it: previews, embedded screens. |
 | `shadow-control` | Secondary buttons, inputs, selects: a hairline ring, no drop shadow.                  |
 | `shadow-segment` | The raised item inside a segmented track.                                             |
-| `shadow-panel`   | A panel set apart on a band; the app frame itself is one ground split by a hairline.  |
+| `shadow-panel`   | A panel set apart on a band, and the app frame's content beside its sidebar.          |
 | `shadow-raised`  | Menus, popovers, tooltips.                                                            |
 | `shadow-dialog`  | Dialogs, sheets, the command palette.                                                 |
 | `shadow-toast`   | The toast capsule.                                                                    |
