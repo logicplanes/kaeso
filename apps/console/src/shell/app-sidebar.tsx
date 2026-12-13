@@ -11,6 +11,15 @@ import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
 import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
+import { readRecent, type RecentIcons } from "./recent";
+
+const RECENT_ICON: RecentIcons = {
+  key: icons.key,
+  model: icons.model,
+  member: icons.member,
+  "service-account": icons.serviceAccount,
+  request: icons.requestLog,
+};
 
 export function AppSidebar() {
   const params = useParams({ strict: false });
@@ -56,6 +65,7 @@ function OrgArea({ org }: { org: string }) {
         })}
       </Sidebar.Group>
       <Projects org={org} />
+      <Recent org={org} />
     </>
   );
 }
@@ -108,6 +118,21 @@ function Projects({ org }: { org: string }) {
       {list.map((p) => (
         <Sidebar.Item key={p.id} leading={<ProjectPicture org={org} project={p} />} href={projectPath(org, p.id)}>
           {p.name}
+        </Sidebar.Item>
+      ))}
+    </Sidebar.Group>
+  );
+}
+
+function Recent({ org }: { org: string }) {
+  const base = `${orgPath(org)}/`;
+  const recent = readRecent().filter((r) => r.href.startsWith(base));
+  if (!recent.length) return null;
+  return (
+    <Sidebar.Group label={t("shell.palette.recent", "Recent")} id="recent">
+      {recent.map((r) => (
+        <Sidebar.Item key={`${r.kind}:${r.id}`} icon={RECENT_ICON[r.kind]} href={r.href}>
+          {r.label}
         </Sidebar.Item>
       ))}
     </Sidebar.Group>

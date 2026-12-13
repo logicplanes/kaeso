@@ -398,6 +398,21 @@ describe("the account switcher", () => {
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
   });
 
+  it("lists what the person opened last in this organization under Recent, and nothing from another", async () => {
+    signedIn();
+    window.localStorage.setItem(
+      "kaeso:recent",
+      JSON.stringify([
+        { kind: "key", id: "key_web", label: "checkout-web", href: `/orgs/${ORG}/projects/${PROJECT}/keys?key=key_web` },
+        { kind: "model", id: "gpt", label: "GPT-6 Sol", href: "/orgs/org_globex/projects/proj_x/models?model=gpt" },
+      ]),
+    );
+    await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(within(nav).getByRole("link", { name: "checkout-web" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/keys?key=key_web`);
+    expect(within(nav).queryByRole("link", { name: "GPT-6 Sol" })).not.toBeInTheDocument();
+  });
+
   it("forgets the person's recent items and drafts on sign-out and keeps the theme", async () => {
     signedIn();
     on("POST", "auth/logout", () => {

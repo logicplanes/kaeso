@@ -47,8 +47,8 @@ export const BUDGETS = [
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 220.9,
-    languages: { de: 279.45, "zh-CN": 278.5 },
+    ceiling: 221.7,
+    languages: { de: 280.25, "zh-CN": 279.3 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -65,7 +65,7 @@ export const BUDGETS = [
   // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
   // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
   // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 281, "zh-CN": 280.05 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 223.5, languages: { de: 281.8, "zh-CN": 280.85 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
