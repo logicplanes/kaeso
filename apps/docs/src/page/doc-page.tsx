@@ -1,10 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { AppFrame, Link, Separator, TableOfContents, Text } from "@logicplanes/kaeso-ui";
 import { useText } from "~/i18n/text";
 import type { PageLink, PageMeta } from "~/markdown/ast";
 import { Markdown } from "~/markdown/render";
 import { LegalLinks } from "~/shell/legal-links";
 import { usePageTitle } from "~/shell/title";
+import { useInstallAddress, usesAddress, withAddress } from "./install-address";
 import type { LoadedPage } from "./load";
 import { PageActions } from "./page-actions";
 
@@ -17,6 +18,9 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
     const id = decodeURIComponent(location.hash.slice(1));
     if (id) document.getElementById(id)?.scrollIntoView();
   }, [meta.path]);
+  const address = useInstallAddress();
+  const examples = useMemo(() => usesAddress(content.blocks), [content.blocks]);
+  const blocks = useMemo(() => (address && examples ? withAddress(content.blocks, address) : content.blocks), [content.blocks, address, examples]);
   return (
     <AppFrame.Body className="relative">
       <AppFrame.MenuButton className="absolute top-10 left-12 z-10" />
@@ -29,11 +33,11 @@ export function DocPage({ meta, content, toc, editBase, prev, next }: LoadedPage
             <Text as="p" variant="body-lg" weight="regular" tone="secondary" className="max-w-560 text-pretty">
               {meta.description}
             </Text>
-            <PageActions path={meta.path} />
+            <PageActions path={meta.path} examples={examples} />
           </header>
           {toc.length > FOLDED_CONTENTS && <TableOfContents collapsible items={toc} className="mt-24 xl:hidden" />}
           <Separator className={toc.length > FOLDED_CONTENTS ? "mt-12 xl:mt-32" : "mt-32"} />
-          {content.blocks.length > 0 && <Markdown blocks={content.blocks} className="mt-32" />}
+          {blocks.length > 0 && <Markdown blocks={blocks} className="mt-32" />}
           <PageFooter meta={meta} editBase={editBase} prev={prev} next={next} />
         </article>
         <div className="hidden w-200 shrink-0 xl:block">{toc.length > 1 && <TableOfContents items={toc} className="sticky top-64" />}</div>
