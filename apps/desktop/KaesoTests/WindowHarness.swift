@@ -64,6 +64,7 @@ final class WindowHarness {
         controller.runPrint = { [unowned self] operation, _ in self.printed.append(operation) }
         // Hosted tests can't make a window key or main without taking the keyboard from whoever is using the Mac.
         controller.isInFront = { _ in true }
+        controller.bringForward = { $0.orderFront(nil) }
         controller.onSwitchInstance = { [unowned self] in self.commands.switches += 1 }
         // WebKit lays out and animates only a page whose window is on screen; this one is, but nobody sees it or clicks it.
         window.alphaValue = 0
