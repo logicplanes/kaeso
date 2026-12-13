@@ -45,7 +45,8 @@
   background-color: transparent !important;
   box-shadow: none !important;
   --k-fill-1: var(--shell-fill-1);
-  --k-fill-2: var(--shell-fill-2);
+  --k-fill-2: var(--shell-fill-1);
+  --k-fill-3: var(--shell-fill-2);
   --k-line: var(--shell-edge);
   --k-line-strong: var(--shell-edge-strong);
 }
