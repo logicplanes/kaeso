@@ -4,7 +4,6 @@ import { formatNumber, formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { FeedbackView, LogEntryView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { toast } from "~/shell/toast";
 import { t } from "~/i18n";
@@ -24,7 +23,6 @@ const logViews = (org: string, project: string) => [["orgs", org, "projects", pr
 
 export function FeedbackSection({ org, project, e, keyName }: { org: string; project: string; e: LogEntryView; keyName: (id: string) => string }) {
   const rights = useProjectRights(org, project);
-  const needs = useNeedsRight(org, project);
   const partyName = usePartyName(org, project);
   const author = (f: FeedbackView): string =>
     f.author_kind === "key"
@@ -34,7 +32,6 @@ export function FeedbackSection({ org, project, e, keyName }: { org: string; pro
         : t("logs.feedback.byMember", "Set by {name}", { name: partyName({ kind: "user", id: f.author_id }) });
   const [open, setOpen] = useState(false);
   const canManage = rights.has("logs.feedback.manage");
-  const reason = canManage ? undefined : needs("logs.feedback.manage");
   const remove = useApiMutation({
     mutationFn: async (name: string) =>
       data(
@@ -50,9 +47,11 @@ export function FeedbackSection({ org, project, e, keyName }: { org: string; pro
       title={t("logs.feedback.title", "Feedback")}
       spacing="none"
       actions={
-        <Button size="sm" leadingIcon={icons.add} disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={() => setOpen(true)}>
-          {t("logs.feedback.add", "Score request")}
-        </Button>
+        canManage ? (
+          <Button size="sm" leadingIcon={icons.add} onClick={() => setOpen(true)}>
+            {t("logs.feedback.add", "Score request")}
+          </Button>
+        ) : null
       }
     >
       {e.feedback.length === 0 ? (

@@ -181,19 +181,21 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
         />
       )}
       {rights.has("project.audit_log.view") && <AuditLinks log={`/orgs/${org}/projects/${project}/audit-log`} user={m.user.id} />}
-      <Section title={self ? t("project.members.leaveThis", "Leave this project") : t("project.members.remove", "Remove from project")} spacing="none">
-        <div className="flex">
-          <Button
-            variant="danger-secondary"
-            size="sm"
-            disabled={!!removeReason}
-            {...(removeReason ? { disabledReason: removeReason } : {})}
-            onClick={() => setRemoving(true)}
-          >
-            {self ? t("project.members.leave", "Leave project") : t("project.members.remove", "Remove from project")}
-          </Button>
-        </div>
-      </Section>
+      {(self || rights.has("project.members.remove")) && (
+        <Section title={self ? t("project.members.leaveThis", "Leave this project") : t("project.members.remove", "Remove from project")} spacing="none">
+          <div className="flex">
+            <Button
+              variant="danger-secondary"
+              size="sm"
+              disabled={!!removeReason}
+              {...(removeReason ? { disabledReason: removeReason } : {})}
+              onClick={() => setRemoving(true)}
+            >
+              {self ? t("project.members.leave", "Leave project") : t("project.members.remove", "Remove from project")}
+            </Button>
+          </div>
+        </Section>
+      )}
       <DialogScope open={removing}>
         <RemoveMemberDialog org={org} project={project} member={m} self={self} onRemoved={onClose} open={removing} onOpenChange={setRemoving} />
       </DialogScope>

@@ -123,7 +123,7 @@ describe("request feedback", () => {
 
     const feedbackSection = section(await sheet());
     expect(feedbackSection).toHaveTextContent("helpful");
-    expect(within(feedbackSection).getByRole("button", { name: "Score request" })).toHaveAccessibleDescription("You need Score requests; ask Lin Wei for it.");
+    expect(within(feedbackSection).queryByRole("button", { name: "Score request" })).not.toBeInTheDocument();
     expect(within(feedbackSection).queryByRole("button", { name: "Remove the score helpful" })).not.toBeInTheDocument();
   });
 

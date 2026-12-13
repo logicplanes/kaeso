@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import { ORG, membership, roles, signedIn, whoAmI, withRights } from "~/test/fixtures";
-import { OTHER_USER, THIRD_USER, hoverReason, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
+import { OTHER_USER, THIRD_USER, member, notifications, paged, roleGrant } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 /** The search field's own clear circle, which shares its name with the empty state's Clear search. */
@@ -259,15 +259,13 @@ describe("organization members", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ tab: "roles" }));
   });
 
-  it("explains why people can't invite or create roles without the rights", async () => {
+  it("offers no inviting and no creating roles without the rights", async () => {
     withRights(["org.view", "members.view"], { role: "member" });
     on("GET", "orgs/:org/members", paged(people));
     const { user } = await renderApp(PATH);
-    const invite = await screen.findByRole("button", { name: "Invite members" });
-    expect(invite).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, invite, "You need Invite members; ask an owner or admin for it.");
+    await screen.findByRole("tab", { name: "Roles" });
+    expect(screen.queryByRole("button", { name: "Invite members" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Roles" }));
-    const create = await screen.findByRole("button", { name: "Create role" });
-    await hoverReason(user, create, "You need Manage roles; ask an owner or admin for it.");
+    expect(screen.queryByRole("button", { name: "Create role" })).not.toBeInTheDocument();
   });
 });

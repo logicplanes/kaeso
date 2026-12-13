@@ -341,13 +341,14 @@ describe("EvalsPage", () => {
     expect(await notifications().findByText("Eval Fresh started")).toBeInTheDocument();
   });
 
-  it("asks for the right to run an eval", async () => {
+  it("offers no new eval without the right to run one", async () => {
     signedIn({ projectRights: without("evals.run") });
     projectData();
     evalsApi();
-    const { user } = await renderApp(projectPath("evals?eval=eval_one&add=true"));
+    await renderApp(projectPath("evals?eval=eval_one&add=true"));
+    await screen.findByRole("dialog", { name: "GPT against Haiku" });
     expect(screen.queryByRole("dialog", { name: /New eval/ })).not.toBeInTheDocument();
-    await hoverReason(user, await screen.findByRole("button", { name: "New eval" }), /Run evals/);
+    expect(screen.queryByRole("button", { name: "New eval" })).not.toBeInTheDocument();
   });
 
   it("shows an eval's summary, its items side by side, and exports it", async () => {
@@ -435,15 +436,15 @@ describe("EvalsPage", () => {
     await waitFor(() => expect(router.state.location.search).not.toHaveProperty("eval"));
   });
 
-  it("asks for the right to cancel, and says why an eval or its results couldn't load", async () => {
+  it("offers no cancelling without the right, and says why an eval or its results couldn't load", async () => {
     signedIn({ projectRights: without("evals.run") });
     projectData();
     evalsApi([run({ state: "running", finished_at: null })]);
     on("GET", `${EVAL}/results`, apiError(500, "internal", "Something went wrong."));
-    const { user, router } = await renderApp(projectPath("evals?eval=eval_one"));
+    const { router } = await renderApp(projectPath("evals?eval=eval_one"));
     const sheet = await screen.findByRole("dialog", { name: "GPT against Haiku" });
     expect(await within(sheet).findByText("The results couldn't load")).toBeInTheDocument();
-    await hoverReason(user, within(sheet).getByRole("button", { name: "Cancel eval" }), /Run evals/);
+    expect(within(sheet).queryByRole("button", { name: "Cancel eval" })).not.toBeInTheDocument();
     on("GET", EVAL, apiError(500, "internal", "Something went wrong."));
     await router.navigate({ href: projectPath("evals?eval=eval_other") });
     expect(await screen.findByText("Couldn't load this eval.")).toBeInTheDocument();

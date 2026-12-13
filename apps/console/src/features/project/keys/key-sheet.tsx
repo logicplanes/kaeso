@@ -37,7 +37,6 @@ import { expiryDetail } from "./expiry";
 import { asKeyState, usePartyName } from "./party";
 import { useRememberRecent } from "~/shell/recent";
 import { useProjectRights } from "~/auth/rights";
-import { useNeedsRight } from "~/auth/needs-right";
 import { SheetLinks } from "~/kaeso/sheet-links";
 import { lazyReady } from "~/shell/lazy-ready";
 import { t } from "~/i18n";
@@ -74,7 +73,6 @@ function SheetTitle({ org, project, keyId }: { org: string; project: string; key
 }
 
 function KeyBody({ org, project, keyId, onClose }: { org: string; project: string; keyId: string; onClose: () => void }) {
-  const needs = useNeedsRight(org, project);
   const session = useSession();
   const rights = useProjectRights(org, project);
   const queryClient = useQueryClient();
@@ -145,7 +143,6 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
     );
   }
   const k = key.data;
-  const reason = canManage ? undefined : needs(own ? "keys.own.manage" : "keys.all.manage");
   const forAccount = k.principal.kind === "service_account";
   const rotatable = (own || forAccount) && !k.replaced_by;
   const manageRight = forAccount ? "keys.all.manage" : rights.has("keys.all.manage") ? null : "keys.own.manage";
@@ -154,23 +151,16 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
     manageRight,
     k.access === "inference" ? null : "keys.platform_access.grant",
   ].find((r): r is string => !!r && !rights.has(r));
-  const rotateBlocked = k.state === "disabled" ? t("keys.rotateDisabled", "Enable the key before you rotate it.") : rotateNeeds ? needs(rotateNeeds) : null;
+  const rotateBlocked = k.state === "disabled" ? t("keys.rotateDisabled", "Enable the key before you rotate it.") : null;
 
   return (
     <div className="flex flex-col gap-24">
       <div className="flex items-center justify-between gap-12">
         <KeyDisplay redacted={k.redacted} state={asKeyState(k.state)} copy />
-        {k.state !== "archived" && (
+        {k.state !== "archived" && canManage && (
           <Menu>
             <Menu.Trigger>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={icons.more}
-                aria-label={t("keys.actions", "Key actions")}
-                disabled={!canManage}
-                {...(reason ? { disabledReason: reason } : {})}
-              />
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("keys.actions", "Key actions")} />
             </Menu.Trigger>
             <Menu.Content align="end">
               {k.state === "disabled" ? (
@@ -187,7 +177,7 @@ function KeyBody({ org, project, keyId, onClose }: { org: string; project: strin
               <Menu.Item icon={icons.edit} onClick={() => setRenaming(true)}>
                 {t("common.rename", "Rename")}
               </Menu.Item>
-              {rotatable && (
+              {rotatable && !rotateNeeds && (
                 <Menu.Item
                   icon={icons.key}
                   disabled={!!rotateBlocked}

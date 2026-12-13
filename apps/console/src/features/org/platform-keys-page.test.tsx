@@ -110,12 +110,10 @@ describe("platform keys", () => {
   it("offers no actions and no creating without the rights", async () => {
     withRights(["org.view", "platform_keys.view"], { role: "auditor" });
     on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     expect(await cellOf("Terraform")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for Terraform" })).not.toBeInTheDocument();
-    const create = screen.getByRole("button", { name: "Create platform key" });
-    expect(create).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, create, "You need Create platform keys; ask an owner or admin for it.");
+    expect(screen.queryByRole("button", { name: "Create platform key" })).not.toBeInTheDocument();
   });
 
   it("offers no actions on an archived key", async () => {
@@ -282,14 +280,13 @@ describe("platform keys", () => {
     expect(screen.queryByRole("menuitem", { name: "Rotate" })).not.toBeInTheDocument();
   });
 
-  it("names the right a rotation needs", async () => {
+  it("offers no rotation without the right to create keys", async () => {
     withRights(["org.view", "platform_keys.view", "platform_keys.revoke"], { role: "admin" });
     on("GET", "orgs/:org/platform-keys", paged([platformKey()]));
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Actions for Terraform" }));
-    const rotate = await screen.findByRole("menuitem", { name: /Rotate/ });
-    expect(rotate).toHaveAttribute("aria-disabled", "true");
-    expect(rotate).toHaveTextContent("You need Create platform keys");
+    await screen.findByRole("menu");
+    expect(screen.queryByRole("menuitem", { name: /Rotate/ })).not.toBeInTheDocument();
   });
 });
 

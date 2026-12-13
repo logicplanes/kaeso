@@ -8,7 +8,7 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
@@ -65,8 +65,24 @@ function OrgArea({ org }: { org: string }) {
         })}
       </Sidebar.Group>
       <Projects org={org} />
+      <OrgAdministration org={org} />
       <Recent org={org} />
     </>
+  );
+}
+
+function OrgAdministration({ org }: { org: string }) {
+  const rights = useOrgRights(org);
+  const pages = ORG_ADMINISTRATION_PAGES.filter((p) => rights.has(p.right));
+  if (!pages.length) return null;
+  return (
+    <Sidebar.Group label={t("shell.group.administration", "Administration")} collapsible={false}>
+      {pages.map((p) => (
+        <Sidebar.Item key={p.id} icon={p.icon} href={`/settings/orgs/${org}/${p.path}`}>
+          {p.label()}
+        </Sidebar.Item>
+      ))}
+    </Sidebar.Group>
   );
 }
 

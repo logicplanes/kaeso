@@ -202,24 +202,20 @@ describe("DatasetsPage", () => {
     expect(within(sheet).getByRole("button", { name: "Export" })).toHaveAttribute("aria-disabled", "true");
   });
 
-  it("asks for the right to add or change a dataset", async () => {
+  it("offers no adding or changing a dataset without the right", async () => {
     signedIn({ projectRights: without("datasets.manage") });
     projectData();
     datasetsApi();
     const { user } = await renderApp(projectPath("evals?tab=datasets&dataset=dset_support&add=true"));
     const sheet = await screen.findByRole("dialog", { name: "Support mail" });
     expect(screen.queryByRole("dialog", { name: /New dataset/ })).not.toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "New dataset" });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add, /Manage datasets/);
-    expect(await within(sheet).findByRole("button", { name: "Add item" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(sheet).getByRole("button", { name: "Upload" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(sheet).getByRole("button", { name: "Edit" })).toHaveAttribute("aria-disabled", "true");
-    expect(within(sheet).getByRole("button", { name: "Archive dataset" })).toHaveAttribute("aria-disabled", "true");
-    await user.click(await within(sheet).findByText("Where is my parcel?"));
+    expect(screen.queryByRole("button", { name: "New dataset" })).not.toBeInTheDocument();
+    await within(sheet).findByText("Where is my parcel?");
+    for (const name of ["Add item", "Upload", "Edit", "Archive dataset"]) expect(within(sheet).queryByRole("button", { name })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByText("Where is my parcel?"));
     const open = await screen.findByRole("dialog", { name: "Item" });
     expect(within(open).getByRole("textbox", { name: "Expected reply" })).toHaveAttribute("readonly");
-    expect(within(open).getByRole("button", { name: "Remove item" })).toHaveAttribute("aria-disabled", "true");
+    expect(within(open).queryByRole("button", { name: "Remove item" })).not.toBeInTheDocument();
   });
 
   it("shows a dataset's items, adds one, changes one and removes one", async () => {

@@ -30,7 +30,6 @@ import type { SourceCreated, SourceKindView } from "~/api/generated/types";
 import { serviceAccountsQuery } from "~/api/queries/members";
 import { sourcesQuery } from "~/api/queries/sources";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { compareNames } from "~/format/collate";
@@ -52,14 +51,12 @@ const today = () => new Date().toISOString().slice(0, 10);
 
 export function SourcesPage({ org, project, search }: { org: string; project: string; search: SourcesSearch }) {
   const navigate = useNavigate();
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const scope = search.scope ?? "active";
   const sources = useQuery(sourcesQuery(org, project));
   const canAdd = rights.has("sources.manage");
   const [adding, setAdding] = useState(!!search.add && canAdd);
-  const reason = canAdd ? undefined : needs("sources.manage");
-  usePageCreateAction({ label: t("project.sources.add", "Add source"), run: () => setAdding(true), disabledReason: reason });
+  usePageCreateAction(canAdd ? { label: t("project.sources.add", "Add source"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<SourcesSearch>) => {
     void navigate({
@@ -118,18 +115,11 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
         path="sources"
         tabs={<ScopeTabs label={t("project.sources.title", "Sources")} value={scope} onChange={(v) => setSearch({ scope: v === "active" ? undefined : v })} />}
         actions={
-          bare ? undefined : (
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canAdd}
-              {...(reason ? { disabledReason: reason } : {})}
-              onClick={() => setAdding(true)}
-            >
+          bare ? undefined : canAdd ? (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
               {t("project.sources.add", "Add source")}
             </Button>
-          )
+          ) : null
         }
       />
       <AppFrame.Body padding="list">
@@ -154,15 +144,11 @@ export function SourcesPage({ org, project, search }: { org: string; project: st
                   description={t("project.sources.noneHint", "Count the requests Claude Code, Codex or a gateway make without going through Kaeso.")}
                   actions={
                     <>
-                      <Button
-                        variant="primary"
-                        leadingIcon={icons.add}
-                        disabled={!canAdd}
-                        {...(reason ? { disabledReason: reason } : {})}
-                        onClick={() => setAdding(true)}
-                      >
-                        {t("project.sources.add", "Add source")}
-                      </Button>
+                      {canAdd && (
+                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                          {t("project.sources.add", "Add source")}
+                        </Button>
+                      )}
                       <Link variant="action" href={docsPage("/sources")} external>
                         {t("project.sources.readAbout", "Read about sources")}
                       </Link>

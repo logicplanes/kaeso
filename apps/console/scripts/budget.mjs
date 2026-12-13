@@ -20,7 +20,9 @@ export const BUDGETS = [
   // 0.05 kB (0.25 kB in German and Chinese) are the gateway's messages about identity provider tokens and their entries.
   // 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an eval's key.
   // 0.1 kB in German and Chinese covers the gateway message about agents granting tools.use, which loads with the entry.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 147.4, languages: { de: 203.3, "zh-CN": 202.3 } },
+  // 0.5 kB (0.6 kB in German and Chinese) are View as: the previewed rights in place of the session's and the client's
+  // refusal of every change, with its message; they sit in the client, so every budget here carries them.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.3, languages: { de: 204.3, "zh-CN": 203.3 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -41,14 +43,16 @@ export const BUDGETS = [
   // 0.05 kB (0.3 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in,
   // and the audit log's name for their entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool
   // and inference access and an eval's key, as on sign-in. 0.05 kB in Chinese are the frame's page as a panel set inside
-  // it and the sidebar on the frame's ground.
+  // it and the sidebar on the frame's ground. 1 kB (1.15 kB in German and Chinese) are View as, as on
+  // sign-in, with the shell's host for its banner and the project list of the previewed member. 0.1 kB (0.15 kB in
+  // Chinese) are the organization sidebar's Administration group: Members, Limits, Audit log and Settings.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 221.7,
-    languages: { de: 280.25, "zh-CN": 279.3 },
+    ceiling: 223.2,
+    languages: { de: 281.85, "zh-CN": 280.95 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -64,8 +68,9 @@ export const BUDGETS = [
   // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.3 kB in German and
   // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
   // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
-  // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 223.5, languages: { de: 281.8, "zh-CN": 280.85 } },
+  // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview. 1 kB (1.15 kB in German and 1.2 kB in Chinese)
+  // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 225, languages: { de: 283.45, "zh-CN": 282.55 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

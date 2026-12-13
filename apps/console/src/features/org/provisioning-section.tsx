@@ -5,7 +5,6 @@ import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import type { ScimStatus } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -18,7 +17,6 @@ export const scimQuery = (org: string) => ({
 
 /** Security › Provisioning: the SCIM base URL and token an identity provider uses to add and remove members. */
 export function Provisioning({ org, connected }: { org: string; connected: boolean }) {
-  const needs = useNeedsRight(org);
   const canManage = useOrgRights(org).has("security.sso.manage");
   const status = useQuery(scimQuery(org));
   const [token, setToken] = useState<string | null>(null);
@@ -37,7 +35,7 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
     },
   });
   const s = status.data;
-  const reason = !canManage ? needs("security.sso.manage") : !connected ? t("org.sso.connectFirst", "Connect an identity provider first") : undefined;
+  const reason = !connected ? t("org.sso.connectFirst", "Connect an identity provider first") : undefined;
   return (
     <Section
       spacing="settings"
@@ -59,26 +57,23 @@ export function Provisioning({ org, connected }: { org: string; connected: boole
           }
           control={
             <div className="flex gap-8">
-              {s?.enabled && (
+              {s?.enabled &&
+                (canManage ? (
+                  <Button size="sm" variant="secondary" onClick={() => setDeleting(true)}>
+                    {common.delete()}
+                  </Button>
+                ) : null)}
+              {canManage && (
                 <Button
                   size="sm"
-                  variant="secondary"
-                  disabled={!canManage}
-                  {...(canManage ? {} : { disabledReason: needs("security.sso.manage") })}
-                  onClick={() => setDeleting(true)}
+                  disabled={!s || !!reason}
+                  {...(reason ? { disabledReason: reason } : {})}
+                  loading={rotate.isPending}
+                  onClick={() => rotate.mutate()}
                 >
-                  {common.delete()}
+                  {s?.enabled ? t("org.scim.replaceToken", "Replace token") : t("org.scim.createToken", "Create token")}
                 </Button>
               )}
-              <Button
-                size="sm"
-                disabled={!s || !!reason}
-                {...(reason ? { disabledReason: reason } : {})}
-                loading={rotate.isPending}
-                onClick={() => rotate.mutate()}
-              >
-                {s?.enabled ? t("org.scim.replaceToken", "Replace token") : t("org.scim.createToken", "Create token")}
-              </Button>
             </div>
           }
         />

@@ -639,15 +639,14 @@ describe("ModelSheet", () => {
     expect(queryClient.getQueryState(PLAYGROUND_MODELS)?.isInvalidated).toBe(true);
   });
 
-  it("locks the overrides and removal without Manage models", async () => {
+  it("offers no overrides and no removal without Manage models", async () => {
     setUp([sonnet()], without("models.manage"));
-    const { user } = await renderApp(projectPath("models?model=cm_sonnet"));
+    await renderApp(projectPath("models?model=cm_sonnet"));
 
     const s = await sheet("Sonnet");
-    const edit = await within(s).findByRole("button", { name: "Edit overrides" });
-    expect(edit).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, edit, /You need Manage models/);
-    expect(within(s).getByRole("button", { name: "Model actions" })).toHaveAttribute("aria-disabled", "true");
+    await within(s).findByRole("heading", { name: "Values in use" });
+    expect(within(s).queryByRole("button", { name: "Edit overrides" })).not.toBeInTheDocument();
+    expect(within(s).queryByRole("button", { name: "Model actions" })).not.toBeInTheDocument();
     expect(within(s).queryByRole("button", { name: "Reset to KPMR" })).not.toBeInTheDocument();
   });
 
