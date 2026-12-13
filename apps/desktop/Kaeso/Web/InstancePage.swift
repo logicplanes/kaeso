@@ -430,12 +430,7 @@ extension InstancePage: WKUIDelegate {
 
 extension WKSecurityOrigin {
     func matches(_ url: URL) -> Bool {
-        var parts = URLComponents()
-        parts.scheme = self.protocol
-        parts.host = host
-        if port != 0 { parts.port = port }
-        guard let origin = parts.url else { return false }
-        return InstanceAddress.sameOrigin(origin, url)
+        InstanceAddress.sameOrigin(scheme: self.protocol, host: host, port: port, as: url)
     }
 }
 
