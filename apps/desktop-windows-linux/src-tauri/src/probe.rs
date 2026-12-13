@@ -24,6 +24,11 @@ impl Problem {
             Self::HostNotFound | Self::Unreachable | Self::TimedOut | Self::Gateway { .. }
         )
     }
+
+    // A server answered, so its page is shown: an install behind a proxy that asks for a sign-in first answers like this.
+    pub fn has_page(self) -> bool {
+        self == Self::NotKaeso
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -149,6 +154,20 @@ mod tests {
         assert!(Problem::Gateway { status: 503 }.retries());
         assert!(!Problem::NotKaeso.retries());
         assert!(!Problem::Certificate.retries());
+    }
+
+    #[test]
+    fn only_a_server_that_answers_has_a_page_to_show() {
+        assert!(Problem::NotKaeso.has_page());
+        for problem in [
+            Problem::HostNotFound,
+            Problem::Unreachable,
+            Problem::TimedOut,
+            Problem::Gateway { status: 502 },
+            Problem::Certificate,
+        ] {
+            assert!(!problem.has_page());
+        }
     }
 
     #[test]
