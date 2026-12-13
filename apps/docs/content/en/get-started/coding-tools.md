@@ -296,6 +296,14 @@ A token calls model lists, Chat Completions, embeddings, images and the Response
 
 Ask for `offline_access` where your provider needs it for refresh tokens; without one, people sign in again when their token expires. Open WebUI renews a token within five minutes of its expiry, so a token lifetime of 15 minutes or more avoids a renewal on every request. When your provider can't be reached, Kaeso still accepts tokens signed with keys it fetched in the past hour.
 
+An entry accepts every valid token with its audience from a member who may call models. Narrow that to the app you mean:
+
+- **Client IDs:** In the entry, list the client IDs of the apps that may send tokens, such as Open WebUI's. Kaeso compares them with the token's `azp`, `appid`, `client_id` or `cid` claim and refuses a token issued to any other app, or one that names no app.
+- **Allowed networks:** In the entry's sheet, list the networks tokens may come from, such as the address of Open WebUI's server. A token a browser or another machine sends is then refused. The list sits inside the project's and the organization's [allowed networks](../console/api-keys.md#allowed-networks).
+- **An audience of Kaeso's own:** Some audiences are in the tokens of every app, such as Keycloak's `account`, Okta's `api://default` or the issuer's own URL. Kaeso takes one of these only together with client IDs.
+
+Kaeso answers a token it can't verify with one message for every cause. A valid token learns whether the member lacks access, the app isn't listed or the address isn't allowed, so the person knows whom to ask.
+
 Access tokens must carry the audience of the entry and the same `sub` as the person's sign-in to Kaeso:
 
 - **Microsoft Entra ID** gives each person a different `sub` for each app registration. On the app registration Kaeso signs in with, choose **Expose an API**, add a scope such as `access_as_user` and set `requestedAccessTokenVersion` to 2 in the manifest (`accessTokenAcceptedVersion` in older manifests). Give Open WebUI's app registration that permission, put `api://<kaeso-client-id>/access_as_user` in `OAUTH_SCOPES`, and use Kaeso's application (client) ID as the entry's audience.

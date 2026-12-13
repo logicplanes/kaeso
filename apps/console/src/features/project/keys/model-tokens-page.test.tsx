@@ -15,6 +15,8 @@ const entry = (overrides: Partial<ModelToken> = {}): ModelToken => ({
   name: "zeta-chat",
   issuer,
   audience,
+  clients: [],
+  allowed_networks: [],
   enabled: true,
   last_used_at: null,
   archived_at: null,
@@ -38,12 +40,12 @@ describe("Identity provider tokens", () => {
     let rows: ModelToken[] = [];
     on("GET", tokens, () => ({ issuer, items: rows }));
     on("POST", tokens, () => {
-      const created = { id: "key_openwebui", name: "open-webui", issuer, audience, enabled: false };
+      const created = entry({ id: "key_openwebui", name: "open-webui", clients: ["open-webui", "notebooks"], enabled: false });
       rows = [created];
       return created;
     });
-    on("PATCH", `${tokens}/:token`, () => {
-      const changed = { id: "key_openwebui", name: "open-webui", issuer, audience, enabled: true };
+    on("PATCH", `${tokens}/:token`, ({ body }: { body: Partial<ModelToken> }) => {
+      const changed = { ...entry({ id: "key_openwebui", name: "open-webui" }), ...rows[0], ...body };
       rows = [changed];
       return changed;
     });
@@ -57,17 +59,28 @@ describe("Identity provider tokens", () => {
     expect(dialog.getByRole("switch", { name: "Accept tokens" })).not.toBeChecked();
     await user.type(dialog.getByRole("textbox", { name: "Name" }), "open-webui");
     await user.type(dialog.getByRole("textbox", { name: "Audience" }), audience);
+    await user.type(dialog.getByRole("textbox", { name: "Client IDs" }), "open-webui\nnotebooks, open-webui");
     await user.click(dialog.getByRole("button", { name: "Add token entry" }));
-    expect(requests("POST", tokens).map((request) => request.body)).toEqual([{ name: "open-webui", audience, enabled: false }]);
+    expect(requests("POST", tokens).map((request) => request.body)).toEqual([
+      { name: "open-webui", audience, clients: ["open-webui", "notebooks"], enabled: false },
+    ]);
     await waitFor(() => expect(router.state.location.search).toEqual({ tokenEntry: "key_openwebui" }));
 
     const sheet = within(await screen.findByRole("dialog", { name: "open-webui" }));
     expect(sheet.getByText(audience)).toBeInTheDocument();
+    expect(sheet.getByText("open-webui, notebooks")).toBeInTheDocument();
+    expect(sheet.getByText("No list of its own; the project's and the organization's networks apply.")).toBeInTheDocument();
+    await user.click(sheet.getByRole("button", { name: "Edit allowed networks" }));
+    await user.type(sheet.getByRole("textbox", { name: "Networks" }), "203.0.113.7");
+    await user.click(sheet.getByRole("button", { name: "Save" }));
+    expect(await sheet.findByText("203.0.113.7")).toBeInTheDocument();
+    expect(requests("PATCH", `${tokens}/:token`).map((request) => request.body)).toEqual([{ allowed_networks: ["203.0.113.7"] }]);
     await user.click(sheet.getByRole("button", { name: "Edit token entry" }));
     const edit = within(await screen.findByRole("dialog", { name: "Edit token entry" }));
     await user.click(edit.getByRole("switch", { name: "Accept tokens" }));
+    await user.clear(edit.getByRole("textbox", { name: "Client IDs" }));
     await user.click(edit.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(requests("PATCH", `${tokens}/:token`).map((request) => request.body)).toEqual([{ enabled: true }]));
+    await waitFor(() => expect(requests("PATCH", `${tokens}/:token`).at(-1)?.body).toEqual({ clients: [], enabled: true }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Edit token entry" })).not.toBeInTheDocument());
     expect(await sheet.findByText("Connect Open WebUI")).toBeInTheDocument();
     await user.click(sheet.getByRole("button", { name: "Archive" }));
@@ -103,7 +116,7 @@ describe("Identity provider tokens", () => {
     expect(requests("POST", tokens)).toHaveLength(0);
     await user.type(dialog.getByRole("textbox", { name: "Audience" }), `${audience}{Enter}`);
     await waitFor(() => expect(router.state.location.search).toEqual({ tokenEntry: "key_alpha" }));
-    expect(requests("POST", tokens).map((request) => request.body)).toEqual([{ name: "alpha-chat", audience, enabled: false }]);
+    expect(requests("POST", tokens).map((request) => request.body)).toEqual([{ name: "alpha-chat", audience, clients: [], enabled: false }]);
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "alpha-chat" })).not.toBeInTheDocument());
     const names = screen.getAllByText(/^(alpha|zeta)-chat$/).map((name) => name.textContent);

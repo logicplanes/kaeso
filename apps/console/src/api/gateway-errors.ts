@@ -33,6 +33,16 @@ const messages = (): Rule[] => [
   ),
   rule("errors.modelTokenInvalid", () => t("errors.modelTokenInvalid", "The identity provider token or project is invalid.")),
   rule("errors.modelTokenMember", () => t("errors.modelTokenMember", "Sign in to Kaeso through SSO and ask a project admin for model access.")),
+  rule("errors.modelTokenClient", () =>
+    t("errors.modelTokenClient", "This app may not use identity provider tokens here; ask a project admin to add its client ID."),
+  ),
+  rule("errors.modelTokenClientsTooMany", () => t("errors.modelTokenClientsTooMany", "`clients` takes at most 20 client IDs.")),
+  rule("errors.modelTokenClientsInvalid", () =>
+    t("errors.modelTokenClientsInvalid", "Every entry of `clients` must be a client ID of 1 to 255 visible characters."),
+  ),
+  rule("errors.modelTokenAudienceShared", () =>
+    t("errors.modelTokenAudienceShared", "Tokens for every app hold this audience; use one of Kaeso's own or list the client apps."),
+  ),
   rule("errors.modelTokenUnavailable", () => t("errors.modelTokenUnavailable", "Kaeso cannot check identity provider tokens right now. Try again shortly.")),
   rule("errors.modelTokenStateless", () =>
     t(

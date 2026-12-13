@@ -19112,7 +19112,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Renames, changes the audience of, or enables or disables a token entry.",
+        "summary": "Renames, changes the audience, the client apps or the networks of, or enables or disables\na token entry.",
         "description": "**Right:** `keys.all.manage` on the project in the path; a console session only.",
         "operationId": "patchOrgsOrgProjectsProjectIdentityProviderTokensToken",
         "parameters": [
@@ -53887,9 +53887,21 @@
           "name",
           "issuer",
           "audience",
+          "clients",
+          "allowed_networks",
           "enabled"
         ],
         "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks tokens are accepted from, in CIDR notation, within the organization's and\nthe project's; empty when the entry has no list of its own.",
+            "example": [
+              "203.0.113.7/32"
+            ]
+          },
           "archived_at": {
             "type": [
               "string",
@@ -53902,6 +53914,16 @@
             "type": "string",
             "description": "The value tokens must hold in `aud`.",
             "example": "https://kaeso.example.com"
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The client IDs of the apps whose tokens are accepted, compared with the token's `azp`,\n`appid`, `client_id` or `cid`; empty accepts every app's token for the audience.",
+            "example": [
+              "open-webui"
+            ]
           },
           "enabled": {
             "type": "boolean",
@@ -53940,10 +53962,32 @@
           "enabled"
         ],
         "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks to accept tokens from, such as the address of the app's server: at most 50\nIPv4 or IPv6 networks in CIDR notation, inside the organization's and the project's lists;\nabsent or empty for no list of its own.",
+            "example": [
+              "203.0.113.7/32"
+            ],
+            "maxItems": 50
+          },
           "audience": {
             "type": "string",
             "description": "The exact audience of access tokens issued for Kaeso.",
             "example": "https://kaeso.example.com"
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The client IDs of the apps whose tokens to accept, as the identity provider writes them\nin `azp`, `appid`, `client_id` or `cid`: at most 20; absent or empty for every app's.",
+            "example": [
+              "open-webui"
+            ],
+            "maxItems": 20
           },
           "enabled": {
             "type": "boolean",
@@ -53961,12 +54005,34 @@
         "type": "object",
         "description": "Changes to an identity provider token entry.",
         "properties": {
+          "allowed_networks": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "A new list of networks, at most 50, inside the organization's and the project's lists;\nan empty list removes the entry's own.",
+            "maxItems": 50
+          },
           "audience": {
             "type": [
               "string",
               "null"
             ],
             "description": "A new audience."
+          },
+          "clients": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "A new list of client IDs, at most 20; an empty list accepts every app's token again.",
+            "maxItems": 20
           },
           "enabled": {
             "type": [

@@ -86,6 +86,7 @@ pub async fn identify_model(
             model_tokens::Refused::Invalid => "invalid",
             model_tokens::Refused::Expired => "expired",
             model_tokens::Refused::Member => "member",
+            model_tokens::Refused::Client => "client",
             model_tokens::Refused::Address(_) => "address",
             model_tokens::Refused::Unavailable => "unavailable",
         };
@@ -152,6 +153,12 @@ fn refused_token(reason: model_tokens::Refused) -> Refused {
             ErrorKind::Authentication,
             401,
             "Sign in to Kaeso through SSO and ask a project admin for model access.",
+        )
+        .into(),
+        model_tokens::Refused::Client => error(
+            ErrorKind::Authentication,
+            401,
+            "This app may not use identity provider tokens here; ask a project admin to add its client ID.",
         )
         .into(),
         model_tokens::Refused::Unavailable => error(

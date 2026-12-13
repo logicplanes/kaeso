@@ -1,3 +1,4 @@
+use ipnet::IpNet;
 use sqlx::PgExecutor;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -11,6 +12,8 @@ pub struct Entry {
     pub name: String,
     pub issuer: String,
     pub audience: String,
+    pub clients: Vec<String>,
+    pub allowed_networks: Vec<IpNet>,
     pub enabled: bool,
     pub archived_at: Option<OffsetDateTime>,
     pub last_used_at: Option<OffsetDateTime>,
@@ -19,7 +22,7 @@ pub struct Entry {
 pub async fn list(db: impl PgExecutor<'_>, project: Uuid) -> Result<Vec<Entry>, StoreError> {
     Ok(sqlx::query_as!(
         Entry,
-        "SELECT id, name, oidc_issuer AS \"issuer!\", oidc_audience AS \"audience!\", \
+        "SELECT id, name, oidc_issuer AS \"issuer!\", oidc_audience AS \"audience!\", oidc_clients AS clients, allowed_networks, \
          disabled_at IS NULL AS \"enabled!\", archived_at, last_used_at FROM api_keys \
          WHERE project_id = $1 AND oidc_audience IS NOT NULL \
          ORDER BY name, id",
@@ -45,7 +48,7 @@ pub async fn lock(
 ) -> Result<Option<Entry>, StoreError> {
     Ok(sqlx::query_as!(
         Entry,
-        "SELECT id, name, oidc_issuer AS \"issuer!\", oidc_audience AS \"audience!\", \
+        "SELECT id, name, oidc_issuer AS \"issuer!\", oidc_audience AS \"audience!\", oidc_clients AS clients, allowed_networks, \
          disabled_at IS NULL AS \"enabled!\", archived_at, last_used_at FROM api_keys \
          WHERE project_id = $1 AND id = $2 AND oidc_audience IS NOT NULL AND archived_at IS NULL \
          FOR NO KEY UPDATE",
@@ -67,9 +70,9 @@ pub async fn insert(db: impl PgExecutor<'_>, new: NewEntry<'_>) -> Result<(), St
     let e = new.entry;
     sqlx::query!(
         "INSERT INTO api_keys (id, org_id, project_id, name, secret_hash, secret_prefix, secret_last4, \
-         inference, platform, created_by_kind, created_by_id, oidc_issuer, oidc_audience, disabled_at, disabled_reason) \
+         inference, platform, created_by_kind, created_by_id, oidc_issuer, oidc_audience, disabled_at, disabled_reason, oidc_clients, allowed_networks) \
          VALUES ($1, $2, $3, $4, uuid_send($1), '', '', true, false, 'user', $5, $6, $7, \
-         CASE WHEN NOT $8 THEN now() END, CASE WHEN NOT $8 THEN 'manual' END)",
+         CASE WHEN NOT $8 THEN now() END, CASE WHEN NOT $8 THEN 'manual' END, $9, $10)",
         e.id,
         new.org,
         new.project,
@@ -77,7 +80,9 @@ pub async fn insert(db: impl PgExecutor<'_>, new: NewEntry<'_>) -> Result<(), St
         new.actor,
         e.issuer,
         e.audience,
-        e.enabled
+        e.enabled,
+        &e.clients,
+        &e.allowed_networks
     )
     .execute(db)
     .await?;
@@ -94,18 +99,26 @@ pub async fn update(
         "UPDATE api_keys SET name = $3, oidc_audience = $4, \
          disabled_at = CASE WHEN NOT $5 THEN COALESCE(disabled_at, now()) END, \
          disabled_reason = CASE WHEN NOT $5 THEN 'manual' END, \
-         archived_at = CASE WHEN $6 THEN now() END, updated_at = now() \
+         archived_at = CASE WHEN $6 THEN now() END, oidc_clients = $7, allowed_networks = $8, updated_at = now() \
          WHERE project_id = $1 AND id = $2 AND oidc_audience IS NOT NULL AND archived_at IS NULL",
         project,
         e.id,
         e.name,
         e.audience,
         e.enabled,
-        archive
+        archive,
+        &e.clients,
+        &e.allowed_networks
     )
     .execute(db)
     .await?;
     Ok(())
+}
+
+pub struct Candidate {
+    pub id: Uuid,
+    /// The client apps the entry accepts tokens of; empty for any app.
+    pub clients: Vec<String>,
 }
 
 /// The enabled entry of the project that trusts this issuer and one of these audiences, while the
@@ -115,9 +128,10 @@ pub async fn candidate(
     project: Uuid,
     issuer: &str,
     audiences: &[String],
-) -> Result<Option<Uuid>, StoreError> {
-    let rows = sqlx::query_scalar!(
-        "SELECT k.id FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id \
+) -> Result<Option<Candidate>, StoreError> {
+    let mut rows = sqlx::query_as!(
+        Candidate,
+        "SELECT k.id, k.oidc_clients AS clients FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id \
          JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          WHERE k.project_id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) \
          AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL \
@@ -128,10 +142,8 @@ pub async fn candidate(
     )
     .fetch_all(db)
     .await?;
-    Ok(match rows.as_slice() {
-        [id] => Some(*id),
-        _ => None,
-    })
+    let found = rows.pop();
+    Ok(found.filter(|_| rows.is_empty()))
 }
 
 /// The caller behind a verified token: the account linked to `(issuer, subject)` through SSO, with

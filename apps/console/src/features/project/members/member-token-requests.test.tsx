@@ -14,6 +14,8 @@ const entry: ModelToken = {
   name: "open-webui",
   issuer: "https://sso.example.com",
   audience: "https://api.example.com/kaeso",
+  clients: [],
+  allowed_networks: [],
   enabled: true,
   last_used_at: null,
   archived_at: null,

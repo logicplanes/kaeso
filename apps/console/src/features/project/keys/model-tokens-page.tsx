@@ -18,6 +18,7 @@ import {
   Sheet,
   Switch,
   Text,
+  Textarea,
   icons,
 } from "@logicplanes/kaeso-ui";
 import { api, data } from "~/api/client";
@@ -31,6 +32,7 @@ import { LoadFailed } from "~/features/org/load-failed";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { AllowedNetworksSection } from "~/kaeso/allowed-networks-section";
 import { LastUsed } from "~/kaeso/last-used";
 import { LimitsSection } from "~/kaeso/limits-section";
 import { ModelAccessSection } from "~/kaeso/model-access-section";
@@ -55,6 +57,15 @@ export const openWebUiEnv = (origin: string, project: string) =>
     "OAUTH_SCOPES=openid email profile offline_access <kaeso-api-scope>",
     "BYPASS_MODEL_ACCESS_CONTROL=true",
   ].join("\n");
+const MAX_CLIENTS = 20;
+const clientLines = (text: string): string[] => [
+  ...new Set(
+    text
+      .split(/[\n,]/)
+      .map((line) => line.trim())
+      .filter(Boolean),
+  ),
+];
 const tokenState = (enabled: boolean, connected: boolean) =>
   !connected ? t("keys.tokenProviderDisconnected", "Provider disconnected") : enabled ? t("common.active", "Active") : t("keys.tokenInactive", "Disabled");
 
@@ -197,6 +208,11 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
         items={[
           { label: t("keys.tokenAudience", "Audience"), value: token.audience, copy: token.audience, wrap: true },
           { label: t("keys.tokenIssuer", "Issuer"), value: token.issuer, copy: token.issuer, wrap: true },
+          {
+            label: t("keys.tokenClients", "Client apps"),
+            value: token.clients.length > 0 ? token.clients.join(", ") : t("keys.tokenClientsAny", "Any app with this audience"),
+            wrap: true,
+          },
           { label: t("keys.tokenProjectHeader", "Project ID for {header}", { header: PROJECT_HEADER }), value: project, copy: project, wrap: true },
           { label: common.lastUsed(), value: <LastUsed at={token.last_used_at} /> },
           { label: common.status(), value: tokenState(token.enabled, connected) },
@@ -250,6 +266,15 @@ function TokenDetail({ org, project, token, connected, onClose }: Project & { to
           />
         </>
       )}
+      <AllowedNetworksSection
+        networks={token.allowed_networks}
+        description={t("keys.tokenNetworks", "Where tokens are accepted from, such as the address of your app's server.")}
+        empty={t("keys.networksEmpty", "No list of its own; the project's and the organization's networks apply.")}
+        hint={t("keys.networksHint", "One network per line, inside the project's and the organization's lists; empty leaves just those.")}
+        canEdit={manage && !token.archived_at}
+        invalidates={[modelTokensQuery(org, project).queryKey]}
+        save={async (allowed_networks) => data(await api.PATCH(tokenPath, { params: { path: { org, project, token: token.id } }, body: { allowed_networks } }))}
+      />
       <DialogScope open={editing}>
         {editing && <TokenDialog org={org} project={project} token={token} connected={connected} onClose={() => setEditing(false)} />}
       </DialogScope>
@@ -279,19 +304,26 @@ function TokenDialog({
 }: Project & { token?: ModelToken; connected: boolean; onClose: () => void; onSaved?: (token: ModelToken) => void }) {
   const [name, setName] = useState(token?.name ?? "");
   const [audience, setAudience] = useState(token?.audience ?? "");
+  const [clients, setClients] = useState((token?.clients ?? []).join("\n"));
   const [enabled, setEnabled] = useState(connected && (token?.enabled ?? false));
   const [original] = useState(token);
   const client = useQueryClient();
+  const clientIds = clientLines(clients);
+  const tooManyClients =
+    clientIds.length > MAX_CLIENTS ? t("keys.tokenClientsTooMany", "A list takes at most {max} client IDs.", { max: MAX_CLIENTS }) : undefined;
   const changed = {
     ...(name.trim() !== original?.name ? { name: name.trim() } : {}),
     ...(audience.trim() !== original?.audience ? { audience: audience.trim() } : {}),
+    ...(clientIds.join("\n") !== (original?.clients ?? []).join("\n") ? { clients: clientIds } : {}),
     ...(enabled !== original?.enabled ? { enabled } : {}),
   };
   const save = useApiMutation({
     mutationFn: async () =>
       original
         ? data(await api.PATCH(tokenPath, { params: { path: { org, project, token: original.id } }, body: changed }))
-        : data(await api.POST(path, { params: { path: { org, project } }, body: { name: name.trim(), audience: audience.trim(), enabled } })),
+        : data(
+            await api.POST(path, { params: { path: { org, project } }, body: { name: name.trim(), audience: audience.trim(), clients: clientIds, enabled } }),
+          ),
     invalidates: [modelTokensQuery(org, project).queryKey],
     onSuccess: (saved) => {
       client.setQueryData(
@@ -303,7 +335,7 @@ function TokenDialog({
       toast.success(t("keys.tokenSaved", "Token entry saved"));
     },
   });
-  const ready = !!name.trim() && !!audience.trim() && Object.keys(changed).length > 0;
+  const ready = !!name.trim() && !!audience.trim() && !tooManyClients && Object.keys(changed).length > 0;
   return (
     <Dialog
       open
@@ -340,6 +372,15 @@ function TokenDialog({
         >
           <Input value={audience} onChange={(event) => setAudience(event.target.value)} maxLength={512} disabled={!connected} required />
         </Field>
+        <Textarea
+          label={t("keys.tokenClientIds", "Client IDs")}
+          description={t("keys.tokenClientIdsHint", "One per line: only tokens issued to these apps are accepted. Empty accepts any app's.")}
+          mono
+          rows={2}
+          value={clients}
+          error={tooManyClients ?? fieldError(save.error, "clients")}
+          onChange={(event) => setClients(event.target.value)}
+        />
         <Switch
           label={t("keys.tokenEnabled", "Accept tokens")}
           description={t("keys.tokenEnabledHint", "Allow members to call models with this entry.")}
