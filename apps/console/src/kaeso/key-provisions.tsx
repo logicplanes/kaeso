@@ -91,7 +91,7 @@ function ClaimDialog({ provision: p, open, onClose }: { provision: KeyProvisionV
     <>
       <Dialog
         open={open}
-        onOpenChange={(o) => !o && (created ? reveal.done() : onClose())}
+        onOpenChange={(o) => !o && !claim.isPending && (created ? reveal.done() : onClose())}
         size={reveal.result?.size ?? "md"}
         title={reveal.result?.title ?? t("kaeso.keyProvisions.claimTitle", "Claim {name}", { name: p.name })}
         description={
@@ -103,7 +103,9 @@ function ClaimDialog({ provision: p, open, onClose }: { provision: KeyProvisionV
         footer={
           reveal.result?.footer ?? (
             <>
-              <Button onClick={onClose}>{t("common.cancel", "Cancel")}</Button>
+              <Button disabled={claim.isPending} onClick={onClose}>
+                {t("common.cancel", "Cancel")}
+              </Button>
               <Button variant="primary" loading={claim.isPending} onClick={() => claim.mutate()}>
                 {t("kaeso.keyProvisions.claim", "Claim key")}
               </Button>

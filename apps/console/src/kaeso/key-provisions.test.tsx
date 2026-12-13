@@ -44,6 +44,24 @@ describe("provisioned keys", () => {
     expect(requests("POST", CLAIM).map((r) => r.params.provision)).toEqual(["kprov_mine"]);
   });
 
+  it("keeps the dialog open while the key is being made, so its secret is never lost", async () => {
+    signedIn();
+    on("GET", "me/keys", paged([]));
+    on("GET", "me/key-provisions", paged([mine]));
+    let respond: (value: unknown) => void = () => undefined;
+    on("POST", CLAIM, () => new Promise((resolve) => (respond = resolve)));
+    const { user } = await renderApp("/settings/account/keys");
+
+    await user.click(await screen.findByRole("button", { name: "Claim key" }));
+    const dialog = await screen.findByRole("dialog", { name: "Claim ada-laptop" });
+    await user.click(within(dialog).getByRole("button", { name: "Claim key" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Cancel" })).toBeDisabled());
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeInTheDocument();
+    respond(createdKey({ name: "ada-laptop" }));
+    expect(await screen.findByRole("dialog", { name: "Key claimed" })).toBeInTheDocument();
+  });
+
   it("shows nothing on the account page when no key waits", async () => {
     signedIn();
     on("GET", "me/keys", paged([]));
