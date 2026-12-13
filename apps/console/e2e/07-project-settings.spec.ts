@@ -40,6 +40,7 @@ test("a project is archived after typing its name", async ({ page }) => {
   await create.getByLabel("Name").fill("Short-lived");
   await create.getByRole("button", { name: "Create project" }).click();
   await expect(page.getByRole("navigation", { name: "Console" }).getByText("Short-lived", { exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "All projects", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await page.getByRole("button", { name: "Archive project" }).click();
   const confirm = page.getByRole("alertdialog", { name: "Archive Short-lived?" });
