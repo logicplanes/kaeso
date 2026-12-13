@@ -99,7 +99,7 @@ kaeso project list --org Northwind
 kaeso project list --json
 ```
 
-失败的命令会在标准错误上以 JSON 输出错误，并以说明问题所在的退出码结束，例如需要登录时为 `4`（[退出码](reference.md#退出码)）。
+失败的命令会在标准错误上以 JSON 输出错误。它的退出码说明问题所在，例如需要登录时为 `4`（[退出码](reference.md#退出码)）。
 
 在 CI 中，通过 `KAESO_TOKEN` 提供访问令牌，通过 `KAESO_INSTANCE` 指定实例。这样命令既不使用凭据存储，也不使用浏览器。
 

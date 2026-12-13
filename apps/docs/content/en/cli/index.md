@@ -99,7 +99,7 @@ Add `--json` to any command. The result is then one JSON document on standard ou
 kaeso project list --json
 ```
 
-A failed command prints its error as JSON on standard error and exits with a code that says what went wrong, such as `4` when a sign-in is needed ([exit codes](reference.md#exit-codes)).
+A failed command prints its error as JSON on standard error. Its exit code says what went wrong, such as `4` when a sign-in is needed ([exit codes](reference.md#exit-codes)).
 
 In CI, give the command an access token in `KAESO_TOKEN` and the instance in `KAESO_INSTANCE`, and it uses neither the credential store nor a browser.
 

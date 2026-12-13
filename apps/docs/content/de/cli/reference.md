@@ -36,7 +36,9 @@ Gibt die Hilfe des Befehls aus. `kaeso --version` gibt nur die Version aus; [`ka
 
 Optionen: `--name`, `--no-use`
 
-Prüft, ob Kaeso unter der Adresse antwortet, und fügt sie Ihrer Liste hinzu. Eine Adresse ohne Schema nutzt HTTPS; Adressen auf diesem Rechner oder im lokalen Netz nutzen HTTP. `--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
+Prüft, ob Kaeso unter der Adresse antwortet, und fügt sie Ihrer Liste hinzu. Eine Adresse ohne Schema nutzt HTTPS; Adressen auf diesem Rechner oder im lokalen Netz nutzen HTTP.
+
+`--name` setzt den Namen, ohne Angabe einen aus der Adresse. Zwei Instanzen können nicht gleich heißen. Die neue Instanz wird zur aktuellen, außer Sie übergeben `--no-use`. Eine bereits gelistete Adresse hinzuzufügen ändert nichts.
 
 #### `kaeso instance list`
 
@@ -72,7 +74,9 @@ Zeigt die Instanz, gegen die Befehle laufen.
 
 Alias: `sign-in` · Optionen: `--device`, `--no-browser`
 
-Meldet Sie über Ihren Browser an. Die Instanz ist eine aus Ihrer Liste oder die Adresse einer neuen, die der Befehl hinzufügt; ohne Angabe die aktuelle. Eine Instanz, die Sie nennen, wird zur aktuellen. `--no-browser` gibt die Anmeldeadresse aus, statt sie zu öffnen. `--device` zeigt einen Code, den Sie auf einem beliebigen Gerät auf der Seite `/device` der Instanz eingeben.
+Meldet Sie über Ihren Browser an. Die Instanz ist eine aus Ihrer Liste oder die Adresse einer neuen, die der Befehl hinzufügt; ohne Angabe die aktuelle. Eine Instanz, die Sie nennen, wird zur aktuellen.
+
+`--no-browser` gibt die Anmeldeadresse aus, statt sie zu öffnen. `--device` zeigt einen Code, den Sie auf einem beliebigen Gerät auf der Seite `/device` der Instanz eingeben.
 
 #### `kaeso logout`
 
@@ -353,7 +357,14 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 ### Nur in der Konsole
 
-Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Agenten für einige Dinge ab. Erledigen Sie diese in der Konsole: das Anlegen einer eigenen Organisation, das Anlegen oder Rotieren eines Plattform-Schlüssels, Ihre eigenen Sitzungen und Agenten, Single Sign-on und erlaubte Netze einer Organisation, das SCIM-Token sowie das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
+Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Agenten für einige Dinge ab. Erledigen Sie diese in der Konsole:
+
+- Das Anlegen einer eigenen Organisation.
+- Das Anlegen oder Rotieren eines Plattform-Schlüssels.
+- Ihre eigenen Sitzungen und Agenten.
+- Single Sign-on und erlaubte Netze einer Organisation.
+- Das SCIM-Token.
+- Das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
 
 ## Lokale Installationen
 
