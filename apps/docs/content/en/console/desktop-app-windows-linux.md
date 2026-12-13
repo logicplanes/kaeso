@@ -126,7 +126,7 @@ The app takes updates only from Kaeso's stable releases on GitHub, and only with
 
 ## Keyboard shortcuts
 
-The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way around the console](index.md#find-your-way-around-the-console)). On Windows, Alt and a menu's underlined letter open that menu. On Windows, plus and minus zoom wherever your keyboard layout has them: on a French keyboard, Ctrl and the key that types a minus zoom out, and Ctrl+Shift+6 opens the sixth instance. A key that types a letter with AltGr on your layout, such as O on a Polish keyboard, types that letter and runs no shortcut.
+The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way around the console](index.md#find-your-way-around-the-console)). On Windows, Alt and a menu's underlined letter open that menu. On Linux, Ctrl and the plus key zoom in too, and the number pad zooms and opens instances. On Windows, plus and minus zoom wherever your keyboard layout has them: on a French keyboard, Ctrl and the key that types a minus zoom out, and Ctrl+Shift+6 opens the sixth instance. A key that types a letter with AltGr on your layout, such as O on a Polish keyboard, types that letter and runs no shortcut.
 
 ### Instances
 
@@ -143,7 +143,7 @@ The console's own shortcuts, such as Ctrl+K, work in the app too ([find your way
 | Shortcut | Does |
 | --- | --- |
 | Alt+← and Alt+→ | Go back and forward |
-| Ctrl+R | Reload the page |
+| Ctrl+R or F5 | Reload the page |
 | Ctrl+=, Ctrl+- and Ctrl+0 | Zoom in, zoom out and actual size |
 | Ctrl+P | Print the page |
 

@@ -135,6 +135,14 @@ impl Command {
         }
     }
 
+    // A second key for a command, which the menu doesn't show: F5 reloads in every browser on both systems.
+    pub const fn also(self) -> Option<&'static str> {
+        match self {
+            Self::Reload => Some("F5"),
+            _ => None,
+        }
+    }
+
     // What acts on the page in front has nothing to act on while the selector or a problem is shown.
     pub const fn needs_page(self) -> bool {
         matches!(
@@ -277,15 +285,42 @@ pub fn pressed(keys: Keys, platform: Platform, locale: Locale) -> Option<Pressed
         }
     }
     let shortcut = keys.shortcut()?;
-    if let Some(command) = Command::ALL
-        .into_iter()
-        .find(|command| command.shortcut(platform) == Some(shortcut.as_str()))
-    {
+    if let Some(command) = Command::ALL.into_iter().find(|command| {
+        let known = Some(shortcut.as_str());
+        command.shortcut(platform) == known || command.also() == known
+    }) {
         return Some(Pressed::Command(command));
     }
     (0..9)
         .find(|index| shortcut == instance_shortcut(*index))
         .map(Pressed::Instance)
+}
+
+// GTK gives a menu item one accelerator and matches it to the key exactly, so Ctrl+= is not the plus a German
+// keyboard has on a key of its own, nor the number pad's. These are the other keys for the menu's commands, by
+// the names GDK gives them; Shift doesn't count for the plus, because an American keyboard needs it.
+#[cfg(any(target_os = "linux", test))]
+pub fn unlisted(ctrl: bool, shift: bool, alt: bool, name: &str) -> Option<Pressed> {
+    if alt {
+        return None;
+    }
+    if !ctrl {
+        return Command::ALL
+            .into_iter()
+            .find(|command| !shift && command.also() == Some(name))
+            .map(Pressed::Command);
+    }
+    match (name, shift) {
+        ("plus" | "KP_Add", _) => Some(Pressed::Command(Command::ZoomIn)),
+        ("KP_Subtract", false) => Some(Pressed::Command(Command::ZoomOut)),
+        ("KP_0", false) => Some(Pressed::Command(Command::ActualSize)),
+        (name, false) => name
+            .strip_prefix("KP_")
+            .and_then(|digit| digit.parse::<usize>().ok())
+            .filter(|digit| (1..=9).contains(digit))
+            .map(|digit| Pressed::Instance(digit - 1)),
+        _ => None,
+    }
 }
 
 fn instance_shortcut(index: usize) -> String {
@@ -484,6 +519,59 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn f5_reloads_on_both_systems_though_the_menu_shows_ctrl_r() {
+        assert_eq!(
+            pressed(keys("F5"), Platform::Windows, Locale::En),
+            Some(Pressed::Command(Command::Reload))
+        );
+        assert_eq!(
+            unlisted(false, false, false, "F5"),
+            Some(Pressed::Command(Command::Reload))
+        );
+        assert_eq!(
+            pressed(keys("Shift+F5"), Platform::Windows, Locale::En),
+            None
+        );
+        assert_eq!(pressed(keys("Alt+F5"), Platform::Windows, Locale::En), None);
+        assert_eq!(unlisted(false, true, false, "F5"), None);
+        assert_eq!(unlisted(false, false, true, "F5"), None);
+        assert_eq!(unlisted(true, false, false, "F5"), None);
+    }
+
+    #[test]
+    fn on_linux_the_plus_key_and_the_number_pad_zoom_and_open_instances() {
+        let ctrl = |name| unlisted(true, false, false, name);
+        assert_eq!(ctrl("plus"), ZOOM_IN);
+        assert_eq!(unlisted(true, true, false, "plus"), ZOOM_IN);
+        assert_eq!(ctrl("KP_Add"), ZOOM_IN);
+        assert_eq!(ctrl("KP_Subtract"), ZOOM_OUT);
+        assert_eq!(ctrl("KP_0"), ACTUAL_SIZE);
+        assert_eq!(ctrl("KP_1"), Some(Pressed::Instance(0)));
+        assert_eq!(ctrl("KP_9"), Some(Pressed::Instance(8)));
+    }
+
+    #[test]
+    fn on_linux_the_keys_the_menu_already_takes_and_all_others_are_left_alone() {
+        for name in [
+            "equal",
+            "minus",
+            "0",
+            "1",
+            "r",
+            "KP_Enter",
+            "KP_Multiply",
+            "KP_10",
+        ] {
+            assert_eq!(unlisted(true, false, false, name), None, "{name}");
+        }
+        for name in ["plus", "KP_Add", "KP_Subtract", "KP_0", "KP_1"] {
+            assert_eq!(unlisted(false, false, false, name), None, "{name}");
+            assert_eq!(unlisted(true, false, true, name), None, "{name}");
+        }
+        assert_eq!(unlisted(true, true, false, "KP_Subtract"), None);
     }
 
     #[test]
