@@ -3,7 +3,7 @@ import type { UserEvent } from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { ALL_PROJECT_RIGHTS, USER, org, project, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
-import { access, apiKey, catalogueModel, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
+import { access, apiKey, catalogueModel, keyProvision, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { createdKey, model } from "~/test/fixtures/shell";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -12,6 +12,8 @@ import { cachedText } from "~/test/cache";
 const sonnet = catalogueModel({ effective: { ...catalogueModel().effective, display_name: "Sonnet 4.5" } });
 
 const KEYS = "orgs/:org/projects/:project/keys";
+const MEMBER_KEYS = "orgs/:org/projects/:project/members/:user/keys";
+const MEMBER_PROVISIONS = "orgs/:org/projects/:project/members/:user/key-provisions";
 const SECRET = createdKey().secret;
 
 async function openDialog(path = "keys?create=true") {
@@ -291,6 +293,123 @@ describe("CreateKeyDialog", () => {
     ]);
   });
 
+  it("sets a key up for a member to claim, without access or tools to choose and without a secret", async () => {
+    signedIn();
+    projectData({ members: [projectMember(), projectMember({ user: { id: "usr_alan", name: "Alan Kay", state: "suspended" } })], models: [sonnet, model()] });
+    on("GET", "orgs/:org/projects/:project/members/:user/models", ({ params }: { params: Record<string, string> }) =>
+      access({ effective: params.user === "usr_grace" ? ["cm_sonnet"] : ["cm_sonnet", "cm_gpt"] }),
+    );
+    on("POST", MEMBER_PROVISIONS, keyProvision());
+    const { user, dialog } = await openDialog();
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "grace-laptop");
+    const owner = within(dialog).getByRole("combobox", { name: "For" });
+    await waitFor(() => expect(owner).not.toBeDisabled());
+    await user.click(owner);
+    expect(screen.queryByRole("option", { name: "Member Alan Kay" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Member Ada Okafor" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
+    expect(within(dialog).getByText("A member's key acts as that member and calls models only.")).toBeInTheDocument();
+    await next(user, dialog, "When does it expire?");
+    await next(user, dialog, "Who sees the secret?");
+    expect(within(dialog).getByRole("radio", { name: /Only the member/ })).toBeChecked();
+    expect(within(dialog).queryByRole("checkbox", { name: /Platform|Tools/ })).not.toBeInTheDocument();
+    await next(user, dialog, "Models and limits");
+    await user.click(within(dialog).getByRole("button", { name: "Models" }));
+    expect(await screen.findByRole("option", { name: /Sonnet 4.5/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /GPT-5 mini/ })).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+
+    expect(await (await notifications()).findByText("Grace Hopper can claim grace-laptop now")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create key/ })).not.toBeInTheDocument());
+    expect(requests("POST", MEMBER_PROVISIONS).map((r) => [r.params.user, r.body])).toEqual([
+      ["usr_grace", { name: "grace-laptop", access: "inference", expires_in_days: 90 }],
+    ]);
+    expect(requests("POST", MEMBER_KEYS)).toEqual([]);
+  });
+
+  it("creates a member's key at once and shows its secret to the person who creates it", async () => {
+    signedIn();
+    projectData({ members: [projectMember()] });
+    on("POST", MEMBER_KEYS, createdKey({ name: "grace-laptop" }));
+    const { user, dialog } = await openDialog();
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "grace-laptop");
+    const owner = within(dialog).getByRole("combobox", { name: "For" });
+    await waitFor(() => expect(owner).not.toBeDisabled());
+    await user.click(owner);
+    await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
+    await next(user, dialog, "When does it expire?");
+    await next(user, dialog, "Who sees the secret?");
+    await user.click(within(dialog).getByRole("radio", { name: /You, now/ }));
+    await user.click(within(dialog).getByRole("radio", { name: /Only the member/ }));
+    expect(within(dialog).getByRole("radio", { name: /You, now/ })).not.toBeChecked();
+    await user.click(within(dialog).getByRole("radio", { name: /You, now/ }));
+    await next(user, dialog, "Models and limits");
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+
+    const reveal = await screen.findByRole("dialog", { name: "Key created" });
+    expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
+    expect(requests("POST", MEMBER_KEYS).map((r) => [r.params.user, r.body])).toEqual([
+      ["usr_grace", { name: "grace-laptop", access: "inference", expires_in_days: 90 }],
+    ]);
+    expect(requests("POST", MEMBER_PROVISIONS)).toEqual([]);
+  });
+
+  it("forgets why a member's key was refused once the key is for someone else", async () => {
+    signedIn();
+    projectData({ members: [projectMember()] });
+    on("POST", MEMBER_PROVISIONS, apiError(422, "invalid_request", "A key with this name exists.", { param: "name" }));
+    const { user, dialog } = await openDialog();
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "grace-laptop");
+    const owner = within(dialog).getByRole("combobox", { name: "For" });
+    await waitFor(() => expect(owner).not.toBeDisabled());
+    await user.click(owner);
+    await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
+    await next(user, dialog, "When does it expire?");
+    await next(user, dialog, "Who sees the secret?");
+    await next(user, dialog, "Models and limits");
+    await user.click(within(dialog).getByRole("button", { name: "Create key" }));
+
+    expect(await within(dialog).findByRole("heading", { name: "What is it for?" })).toBeVisible();
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
+    await waitFor(() => expect(name).toHaveAccessibleDescription("A key with this name exists."));
+    await user.click(within(dialog).getByRole("combobox", { name: "For" }));
+    await user.click(screen.getByRole("option", { name: /^Me / }));
+    expect(name).not.toHaveAccessibleDescription("A key with this name exists.");
+  });
+
+  it("offers no members to someone who can't create keys for them", async () => {
+    signedIn({ projectRights: without("keys.all.create") });
+    projectData({ members: [projectMember()], accounts: [serviceAccount()] });
+    const { user, dialog } = await openDialog();
+    const owner = within(dialog).getByRole("combobox", { name: "For" });
+    await waitFor(() => expect(owner).not.toBeDisabled());
+    await user.click(owner);
+    expect(screen.getByRole("option", { name: "Service account ci-deploy" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /^Member / })).not.toBeInTheDocument();
+  });
+
+  it("asks who the key is for when the person can create keys only for members", async () => {
+    signedIn({ projectRights: without("keys.own.create", "service_accounts.keys.create") });
+    projectData({ members: [projectMember()] });
+    on("POST", MEMBER_PROVISIONS, keyProvision());
+    const { user, dialog } = await openDialog();
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "grace-laptop");
+    const owner = within(dialog).getByRole("combobox", { name: "For" });
+    await waitFor(() => expect(owner).not.toBeDisabled());
+    expect(owner).toHaveTextContent("Choose who the key is for");
+    expect(within(dialog).getByRole("button", { name: "Continue" })).toHaveAttribute("aria-disabled", "true");
+    await user.click(owner);
+    expect(screen.queryByRole("option", { name: /^Me / })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
+    await next(user, dialog, "When does it expire?");
+    await next(user, dialog, "Who sees the secret?");
+  });
+
   it("offers every model to an organization owner who isn't a member of the project, without asking for member models they don't have", async () => {
     signedIn();
     projectData({ models: [sonnet, model()] });
@@ -442,7 +561,7 @@ describe("CreateKeyDialog", () => {
   });
 
   it("explains why platform access can't be given", async () => {
-    signedIn({ projectRights: without("keys.platform_access.grant", "service_accounts.keys.create") });
+    signedIn({ projectRights: without("keys.platform_access.grant", "service_accounts.keys.create", "keys.all.create") });
     projectData({ accounts: [serviceAccount()] });
     const { user, dialog } = await openDialog();
 

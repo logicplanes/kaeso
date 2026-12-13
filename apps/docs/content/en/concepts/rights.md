@@ -227,6 +227,7 @@ Every change of roles and rights follows these rules:
 | `keys.own.manage` | Manage own keys | Disable, enable or archive one's own API keys. |  |
 | `keys.all.view` | View all keys | See every key in the project (metadata). |  |
 | `keys.all.manage` | Manage all keys | Disable, enable or archive anyone's keys in the project. | needs `keys.all.view` |
+| `keys.all.create` | Create keys for members | Provision user-owned API keys for other eligible members of this project. | sensitive; needs `project.members.view`, `keys.all.view` |
 | `service_accounts.keys.create` | Create service account keys | Create and rotate keys for the project's service accounts. | needs `service_accounts.view` |
 | `keys.platform_access.grant` | Give keys platform access | Give a new key access to the Platform API. | sensitive; recent sign-in |
 | `security.key_policy.project.manage` | Set key lifetime | Set the project's maximum key lifetime. |  |

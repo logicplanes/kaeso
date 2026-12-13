@@ -29,6 +29,8 @@ import { SheetLinks } from "~/kaeso/sheet-links";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { MemberTokenRequests } from "./member-token-requests";
+import { CreateKeyDialog } from "~/kaeso/create-key-flow";
+import { ProvisionedKeys } from "~/kaeso/key-provisions";
 
 const memberQuery = (org: string, project: string, user: string) => ({
   queryKey: ["orgs", org, "projects", project, "members", "one", user],
@@ -68,6 +70,7 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
   );
   const [grant, setGrant] = useState<Grant | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [creatingKey, setCreatingKey] = useState(false);
 
   const save = useApiMutation({
     mutationFn: async (g: Grant) =>
@@ -122,17 +125,25 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
         requests={{ member: `user:${m.user.id}` }}
         more={
           rights.has("keys.all.view") && (
-            <Button
-              size="sm"
-              variant="ghost"
-              leadingIcon={icons.key}
-              href={`/orgs/${org}/projects/${project}/keys?owner=${encodeURIComponent(`user:${m.user.id}`)}`}
-            >
-              {t("project.members.theirKeys", "Their keys")}
-            </Button>
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                leadingIcon={icons.key}
+                href={`/orgs/${org}/projects/${project}/keys?owner=${encodeURIComponent(`user:${m.user.id}`)}`}
+              >
+                {t("project.members.theirKeys", "Their keys")}
+              </Button>
+              {rights.has("keys.all.create") && !self && m.user.state === "active" && (
+                <Button size="sm" variant="ghost" leadingIcon={icons.add} onClick={() => setCreatingKey(true)}>
+                  {t("project.members.createKey", "Create key")}
+                </Button>
+              )}
+            </>
           )
         }
       />
+      {!self && <ProvisionedKeys org={org} project={project} user={m.user.id} />}
       <MemberTokenRequests org={org} project={project} user={userId} />
       <Section title={common.role()} description={t("project.members.roleHint", "What they can do in this project.")} spacing="none">
         <div className="flex flex-col gap-12">
@@ -194,6 +205,13 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
           </Button>
         </div>
       </Section>
+      <CreateKeyDialog
+        org={org}
+        project={project}
+        open={creatingKey}
+        onClose={() => setCreatingKey(false)}
+        fixedMember={{ id: m.user.id, name: m.user.name }}
+      />
       <DialogScope open={removing}>
         <RemoveMemberDialog org={org} project={project} member={m} self={self} onRemoved={onClose} open={removing} onOpenChange={setRemoving} />
       </DialogScope>

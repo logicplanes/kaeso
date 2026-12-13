@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ALL_PROJECT_RIGHTS, ORG, PROJECT, USER, asAdmin, signedIn, without } from "~/test/fixtures";
 import { hoverReason, member as orgMember, notifications, paged } from "~/test/fixtures/org";
-import { grant, me, memberRights, projectData, projectMember, projectPath } from "~/test/fixtures/project";
+import { grant, keyProvision, me, memberRights, projectData, projectMember, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -371,6 +371,47 @@ describe("MemberSheet", () => {
     const base = `/orgs/${ORG}/projects/${PROJECT}`;
     expect(await within(sheet).findByRole("link", { name: "See requests" })).toHaveAttribute("href", `${base}/logs?member=user%3Ausr_grace`);
     expect(within(sheet).getByRole("link", { name: "Their keys" })).toHaveAttribute("href", `${base}/keys?owner=user%3Ausr_grace`);
+  });
+
+  it("creates a key for the member from their sheet, and lists and revokes the ones set up for them", async () => {
+    signedIn();
+    projectData({ members: [projectMember()] });
+    oneMember(projectMember());
+    on(
+      "GET",
+      "orgs/:org/projects/:project/key-provisions",
+      paged([keyProvision(), keyProvision({ id: "kprov_alan", name: "alan-laptop", user: { id: "usr_alan", name: "Alan Kay" } })]),
+    );
+    on("POST", "orgs/:org/projects/:project/key-provisions/:provision/revoke", keyProvision({ state: "revoked" }));
+    const { user } = await renderApp(projectPath("members?member=usr_grace"));
+    const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
+
+    const waiting = await within(sheet).findByRole("grid", { name: "Provisioned keys" });
+    expect(within(waiting).getByRole("gridcell", { name: /grace-laptop/ })).toHaveTextContent("For Grace Hopper, provisioned by Ada Okafor");
+    expect(within(waiting).queryByRole("gridcell", { name: /alan-laptop/ })).not.toBeInTheDocument();
+    await user.click(within(waiting).getByRole("button", { name: "Revoke" }));
+    expect(await (await notifications()).findByText("grace-laptop can no longer be claimed")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/projects/:project/key-provisions/:provision/revoke").map((r) => r.params.provision)).toEqual(["kprov_grace"]);
+
+    await user.click(within(sheet).getByRole("button", { name: "Create key" }));
+    const dialog = await screen.findByRole("dialog", { name: /Create key/ });
+    expect(within(dialog).getByText("A key for Grace Hopper")).toBeInTheDocument();
+    expect(within(dialog).queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: /Create key/ })).not.toBeInTheDocument());
+    expect(within(sheet).getByRole("button", { name: "Create key" })).toBeInTheDocument();
+  });
+
+  it("offers no key for a member to someone without the right, for a suspended member or for oneself", async () => {
+    signedIn({ projectRights: without("keys.all.create") });
+    projectData({ members: [projectMember()] });
+    oneMember(projectMember());
+    on("GET", "orgs/:org/projects/:project/key-provisions", paged([keyProvision()]));
+    await renderApp(projectPath("members?member=usr_grace"));
+    const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
+    const waiting = await within(sheet).findByRole("grid", { name: "Provisioned keys" });
+    expect(within(waiting).queryByRole("button", { name: "Revoke" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
   });
 
   it("offers no links to someone who may read neither log nor every key", async () => {

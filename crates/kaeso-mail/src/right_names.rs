@@ -164,6 +164,12 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "查看用户",
     ),
     (
+        "keys.all.create",
+        "Create keys for members",
+        "Schlüssel für Mitglieder erstellen",
+        "为成员创建密钥",
+    ),
+    (
         "keys.all.manage",
         "Manage all keys",
         "Alle Schlüssel verwalten",

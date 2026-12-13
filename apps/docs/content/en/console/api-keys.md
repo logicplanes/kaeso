@@ -27,9 +27,30 @@ Creating a key needs these rights:
 | -------------------------- | -------------------------------------------------------------------------------------------------- |
 | Your own keys              | **Create own keys**                                                                                |
 | A service account's keys   | **Create service account keys**                                                                    |
+| Another member's keys      | **Create keys for members**; see [create a key for a member](#create-a-key-for-a-member)            |
 | A key with platform access | Also **Give keys platform access**, a console session and a recent sign-in; a key can't create one |
 
 Give each app and each environment its own key. Its usage, logs and limits are then its own, and turning it off affects nothing else.
+
+## Create a key for a member
+
+A project admin can set up a key for another member, for example when onboarding them. The key is the member's own: it acts with their rights, counts against their limits and shows them as its owner. **Created** on the key names the person who set it up.
+
+1. On the project's **API keys** page, choose **Create key** and, under **For**, the member. In a member's sheet under **Members**, **Create key** starts with that member.
+2. Choose when the key expires.
+3. **Who sees the secret?** Keep **Only the member**, or choose **You, now**.
+4. **Models and limits**, optional: the list holds the models both you and the member may call. Without a choice, the key keeps to those models as they are today.
+
+With **Only the member**, no key exists yet. The member finds it under **Keys waiting for you**, on the project's **API keys** page and under **Account** › **API keys**, and chooses **Claim key** within 7 days. Kaeso then creates the key and shows its secret once, to them alone. Claiming fails when the member has left or been deactivated, or when you no longer hold the right.
+
+With **You, now**, the console shows you the secret once, and you pass it on. This needs a console session and a recent sign-in.
+
+> [!WARNING]
+> A secret you see acts as the member. Send it over a channel only they read, or keep **Only the member**.
+
+A member's key calls models only: it never has platform access or tools. **Provisioned keys** on the **API keys** page and in the member's sheet lists what was set up and whether it waits, was claimed, was revoked or expired. **Revoke** ends a waiting one.
+
+The member gets an email in both cases, without the secret. Setting up a key for a member needs **Create keys for members**, which the project's admins hold. The member needs no **Create own keys**, only the right to call models. No one, with any right, can read the secret of a key that exists.
 
 ## Find and change a key
 

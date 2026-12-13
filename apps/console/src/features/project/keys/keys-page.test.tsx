@@ -219,7 +219,7 @@ describe("KeysPage", () => {
   });
 
   it("explains why a key can't be created without the right", async () => {
-    signedIn({ projectRights: without("keys.own.create") });
+    signedIn({ projectRights: without("keys.own.create", "keys.all.create") });
     projectData();
     await renderApp(projectPath("keys"));
 

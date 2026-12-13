@@ -6289,6 +6289,84 @@
         "x-kaeso-access": "session"
       }
     },
+    "/platform/v1/me/key-provisions": {
+      "get": {
+        "tags": [
+          "me"
+        ],
+        "summary": "The keys that wait for the signed-in user to claim them, in every project of\nthe orgs this session may open.",
+        "description": "Claim one with `orgs/{org}/projects/{project}/key-provisions/{provision}/claim`.\n\n**Access:** a signed-in console session, or an agent granted `account.keys.view`.",
+        "operationId": "getMeKeyProvisions",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_KeyProvisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:account.keys.view"
+      }
+    },
     "/platform/v1/me/keys": {
       "get": {
         "tags": [
@@ -19207,6 +19285,281 @@
         "x-kaeso-access": "right:security.key_policy.project.manage"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/key-provisions": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The keys provisioned for members; by default those that wait to be claimed.",
+        "description": "**Right:** `keys.all.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectKeyProvisions",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many items to return, 1 to 100. Default 20.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "user",
+            "in": "query",
+            "description": "Only keys waiting for this user.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          },
+          {
+            "name": "include_closed",
+            "in": "query",
+            "description": "Include claimed, revoked and expired ones (default false).",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_KeyProvisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/key-provisions/{provision}/claim": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Claims a key provisioned for the caller: makes the key and shows its secret.",
+        "description": "Only the member it was provisioned for can claim it, once, in a console session. The request is checked again as when it was provisioned, and whoever provisioned it must still hold `keys.all.create`; a claim that is refused leaves no key behind.\n\n**Right:** `api.request` on the project in the path; a console session only.",
+        "operationId": "postOrgsOrgProjectsProjectKeyProvisionsProvisionClaim",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "provision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/KeyProvisionId"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedKey_KeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:api.request"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/key-provisions/{provision}/revoke": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Revokes a key that waits to be claimed; it can no longer be claimed.",
+        "description": "**Right:** `keys.all.create` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectKeyProvisionsProvisionRevoke",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "provision",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/KeyProvisionId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyProvisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.create"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/keys": {
       "get": {
         "tags": [
@@ -25204,6 +25557,192 @@
           }
         ],
         "x-kaeso-access": "right:project.members.rights.update"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/members/{user}/key-provisions": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Provisions a key for another member to claim; answers without a secret.",
+        "description": "Checks the request as `members/{user}/keys` does and stores it for 7 days. No key exists until the member claims it with `key-provisions/{provision}/claim`: the request is checked again then, the key is made and its secret is shown to the member alone. A person or an agent can provision; an agent never gets a member's secret.\n\n**Right:** `keys.all.create` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectMembersUserKeyProvisions",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyProvisionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.create"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/members/{user}/keys": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Creates a key for another member and answers with its secret.",
+        "description": "The key is the member's: it acts with their rights, and its requests, usage and limits count as theirs; `created_by` names the caller. It calls models only (`access` `inference`, no `tools`), and only models that both the caller and the member may use; without `models` it gets exactly those. The member needs `api.request` in the project, not `keys.own.create`. The secret is shown once, to the caller, who must have signed in within the last 15 minutes; to let only the member see it, use `key-provisions` instead.\n\n**Right:** `keys.all.create` on the project in the path; a console session only.",
+        "operationId": "postOrgsOrgProjectsProjectMembersUserKeys",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedKey_KeyView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:keys.all.create"
       }
     },
     "/platform/v1/orgs/{org}/projects/{project}/members/{user}/models": {
@@ -43278,6 +43817,128 @@
         },
         "additionalProperties": false
       },
+      "KeyProvisionId": {
+        "type": "string",
+        "examples": [
+          "kprov_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^kprov_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "KeyProvisionView": {
+        "type": "object",
+        "description": "A key provisioned for a member that has no secret yet: the member claims it,\nand only then is the key made and its secret shown, to them alone.",
+        "required": [
+          "id",
+          "org_id",
+          "project_id",
+          "project_name",
+          "name",
+          "user",
+          "provisioned_by",
+          "state",
+          "limits",
+          "allowed_networks",
+          "created_at",
+          "expires_at"
+        ],
+        "properties": {
+          "allowed_networks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The networks the key may be used from, in CIDR notation; empty for no list of its own."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Provisioned."
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Until when it can be claimed."
+          },
+          "id": {
+            "$ref": "#/components/schemas/KeyProvisionId",
+            "description": "Id."
+          },
+          "key_expires_in_days": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many days after the claim the key expires; `null` with `key_expires_on` or for never.",
+            "minimum": 0
+          },
+          "key_expires_on": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date",
+            "description": "The date the key expires on; `null` with `key_expires_in_days` or for never.",
+            "example": "2026-12-31"
+          },
+          "key_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ApiKeyId",
+                "description": "The key it became, once claimed."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limits": {
+            "type": "integer",
+            "description": "How many limits of its own the key gets.",
+            "minimum": 0
+          },
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "The catalogue models the key may call; `null` for every model that both the member\nand whoever provisioned it may use when it is claimed."
+          },
+          "name": {
+            "type": "string",
+            "description": "The key's name.",
+            "example": "support-bot"
+          },
+          "org_id": {
+            "$ref": "#/components/schemas/OrgId",
+            "description": "The organization."
+          },
+          "project_id": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "project_name": {
+            "type": "string",
+            "description": "The project's name."
+          },
+          "provisioned_by": {
+            "$ref": "#/components/schemas/ProvisionPerson",
+            "description": "Who provisioned it."
+          },
+          "state": {
+            "type": "string",
+            "description": "`pending`, `claimed`, `revoked` or `expired`.",
+            "example": "pending"
+          },
+          "user": {
+            "$ref": "#/components/schemas/ProvisionPerson",
+            "description": "The member the key is for, whose rights it will act with."
+          }
+        }
+      },
       "KeyRename": {
         "type": "object",
         "description": "A key's new name.",
@@ -46319,6 +46980,146 @@
                   "type": "string",
                   "description": "`pending`, `accepted`, `revoked` or `expired`.",
                   "example": "pending"
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_KeyProvisionView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A key provisioned for a member that has no secret yet: the member claims it,\nand only then is the key made and its secret shown, to them alone.",
+              "required": [
+                "id",
+                "org_id",
+                "project_id",
+                "project_name",
+                "name",
+                "user",
+                "provisioned_by",
+                "state",
+                "limits",
+                "allowed_networks",
+                "created_at",
+                "expires_at"
+              ],
+              "properties": {
+                "allowed_networks": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The networks the key may be used from, in CIDR notation; empty for no list of its own."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Provisioned."
+                },
+                "expires_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Until when it can be claimed."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/KeyProvisionId",
+                  "description": "Id."
+                },
+                "key_expires_in_days": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "How many days after the claim the key expires; `null` with `key_expires_on` or for never.",
+                  "minimum": 0
+                },
+                "key_expires_on": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date",
+                  "description": "The date the key expires on; `null` with `key_expires_in_days` or for never.",
+                  "example": "2026-12-31"
+                },
+                "key_id": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/ApiKeyId",
+                      "description": "The key it became, once claimed."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "limits": {
+                  "type": "integer",
+                  "description": "How many limits of its own the key gets.",
+                  "minimum": 0
+                },
+                "models": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogueModelId"
+                  },
+                  "description": "The catalogue models the key may call; `null` for every model that both the member\nand whoever provisioned it may use when it is claimed."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The key's name.",
+                  "example": "support-bot"
+                },
+                "org_id": {
+                  "$ref": "#/components/schemas/OrgId",
+                  "description": "The organization."
+                },
+                "project_id": {
+                  "$ref": "#/components/schemas/ProjectId",
+                  "description": "The project."
+                },
+                "project_name": {
+                  "type": "string",
+                  "description": "The project's name."
+                },
+                "provisioned_by": {
+                  "$ref": "#/components/schemas/ProvisionPerson",
+                  "description": "Who provisioned it."
+                },
+                "state": {
+                  "type": "string",
+                  "description": "`pending`, `claimed`, `revoked` or `expired`.",
+                  "example": "pending"
+                },
+                "user": {
+                  "$ref": "#/components/schemas/ProvisionPerson",
+                  "description": "The member the key is for, whose rights it will act with."
                 }
               }
             },
@@ -57246,6 +58047,24 @@
           "takes_key": {
             "type": "boolean",
             "description": "Whether requests to it carry a provider key; `false` for a custom\nprovider that takes none."
+          }
+        }
+      },
+      "ProvisionPerson": {
+        "type": "object",
+        "description": "A person named on a key that waits to be claimed.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/UserId",
+            "description": "The user."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their name; `\"Deleted user\"` for a deleted user."
           }
         }
       },

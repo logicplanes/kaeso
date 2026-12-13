@@ -227,6 +227,7 @@ order: 4
 | `keys.own.manage` | 管理自己的密钥 | 停用、启用或归档自己的 API 密钥。 |  |
 | `keys.all.view` | 查看所有密钥 | 查看项目中的所有密钥（元数据）。 |  |
 | `keys.all.manage` | 管理所有密钥 | 停用、启用或归档项目中任何人的密钥。 | 需要 `keys.all.view` |
+| `keys.all.create` | 为成员创建密钥 | 为此项目中其他符合条件的成员预置归其本人所有的 API 密钥。 | 敏感；需要 `project.members.view`、`keys.all.view` |
 | `service_accounts.keys.create` | 创建服务账号密钥 | 为项目的服务账号创建和轮换密钥。 | 需要 `service_accounts.view` |
 | `keys.platform_access.grant` | 授予密钥平台访问权限 | 授予新密钥访问 Platform API 的权限。 | 敏感；需近期登录 |
 | `security.key_policy.project.manage` | 设置密钥有效期 | 设置项目的密钥最长有效期。 |  |

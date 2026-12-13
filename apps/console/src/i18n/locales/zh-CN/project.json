@@ -743,5 +743,6 @@
   "project.evals.state.failed": "失败",
   "project.members.noTokenRequests": "过去 24 小时内没有令牌请求。",
   "project.members.tokenRequests": "最近的身份提供商请求",
-  "project.members.tokenRequestsFailed": "无法加载令牌请求"
+  "project.members.tokenRequestsFailed": "无法加载令牌请求",
+  "project.members.createKey": "创建密钥"
 }

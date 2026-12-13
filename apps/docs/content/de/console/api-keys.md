@@ -27,9 +27,30 @@ Einen Schlüssel zu erstellen erfordert diese Rechte:
 | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | Eigene Schlüssel                   | **Eigene Schlüssel erstellen**                                                                                                   |
 | Schlüssel eines Dienstkontos       | **Dienstkonto-Schlüssel erstellen**                                                                                              |
+| Schlüssel eines anderen Mitglieds  | **Schlüssel für Mitglieder erstellen**; siehe [Schlüssel für ein Mitglied erstellen](#schlüssel-für-ein-mitglied-erstellen)      |
 | Ein Schlüssel mit Plattformzugriff | Zusätzlich **Plattformzugriff vergeben**, eine Konsolensitzung und eine kürzliche Anmeldung; ein Schlüssel kann keinen erstellen |
 
 Geben Sie jeder App und jeder Umgebung einen eigenen Schlüssel. Dann sind ihre Nutzung, Protokolle und Limits ihre eigenen, und das Abschalten eines Schlüssels betrifft nichts anderes.
+
+## Schlüssel für ein Mitglied erstellen
+
+Ein Projekt-Admin kann einen Schlüssel für ein anderes Mitglied einrichten, etwa beim Onboarding. Der Schlüssel gehört dem Mitglied: Er handelt mit dessen Rechten, zählt gegen dessen Limits und zeigt es als Inhaber. **Erstellt** nennt am Schlüssel die Person, die ihn eingerichtet hat.
+
+1. Wählen Sie auf der Seite **API-Schlüssel** des Projekts **Schlüssel erstellen** und unter **Für** das Mitglied. Im Sheet eines Mitglieds unter **Mitglieder** beginnt **Schlüssel erstellen** mit diesem Mitglied.
+2. Wählen Sie, wann der Schlüssel abläuft.
+3. **Wer sieht das Geheimnis?** Behalten Sie **Nur das Mitglied** oder wählen Sie **Sie, jetzt**.
+4. **Modelle und Limits**, optional: Die Liste enthält die Modelle, die Sie und das Mitglied beide aufrufen dürfen. Ohne Auswahl bleibt der Schlüssel bei diesen Modellen, wie sie heute sind.
+
+Mit **Nur das Mitglied** gibt es noch keinen Schlüssel. Das Mitglied findet ihn unter **Schlüssel, die auf Sie warten**, auf der Seite **API-Schlüssel** des Projekts und unter **Konto** › **API-Schlüssel**, und wählt binnen 7 Tagen **Schlüssel abholen**. Kaeso erstellt dann den Schlüssel und zeigt sein Geheimnis einmal, nur dem Mitglied. Das Abholen schlägt fehl, wenn das Mitglied das Projekt verlassen hat oder deaktiviert wurde, oder wenn Sie das Recht nicht mehr haben.
+
+Mit **Sie, jetzt** zeigt die Konsole Ihnen das Geheimnis einmal, und Sie geben es weiter. Das erfordert eine Konsolensitzung und eine kürzliche Anmeldung.
+
+> [!WARNING]
+> Ein Geheimnis, das Sie sehen, handelt als das Mitglied. Senden Sie es über einen Kanal, den nur das Mitglied liest, oder behalten Sie **Nur das Mitglied**.
+
+Der Schlüssel eines Mitglieds ruft nur Modelle auf: Er hat nie Plattformzugriff oder Tools. **Bereitgestellte Schlüssel** auf der Seite **API-Schlüssel** und im Sheet des Mitglieds listet, was eingerichtet wurde und ob es wartet, abgeholt, widerrufen oder abgelaufen ist. **Widerrufen** beendet einen wartenden.
+
+Das Mitglied erhält in beiden Fällen eine E-Mail ohne das Geheimnis. Einen Schlüssel für ein Mitglied einzurichten erfordert **Schlüssel für Mitglieder erstellen**, das die Admins des Projekts haben. Das Mitglied braucht kein **Eigene Schlüssel erstellen**, nur das Recht, Modelle aufzurufen. Niemand kann, mit welchem Recht auch immer, das Geheimnis eines bestehenden Schlüssels lesen.
 
 ## Schlüssel finden und ändern
 

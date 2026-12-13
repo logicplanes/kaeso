@@ -265,5 +265,7 @@
   "rights.evalsView.name": "Evals ansehen",
   "rights.evalsView.description": "Die Evals des Projekts mit Antworten, Bewertungen und Kosten sehen und exportieren.",
   "rights.evalsRun.name": "Evals ausführen",
-  "rights.evalsRun.description": "Evals starten und abbrechen; sie rufen Modelle als Sie auf und zählen gegen Ihre Limits."
+  "rights.evalsRun.description": "Evals starten und abbrechen; sie rufen Modelle als Sie auf und zählen gegen Ihre Limits.",
+  "rights.keysAllCreate.name": "Schlüssel für Mitglieder erstellen",
+  "rights.keysAllCreate.description": "Benutzereigene API-Schlüssel für andere berechtigte Mitglieder dieses Projekts bereitstellen."
 }
