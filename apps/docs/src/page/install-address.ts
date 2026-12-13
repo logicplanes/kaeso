@@ -27,15 +27,15 @@ export function parseAddress(input: string): InstallAddress | null {
 
 const EXAMPLE = /(?<![\w.-])(https:\/\/|wss:\/\/)?kaeso\.example\.com(?![\w-]|\.\w)(:\d)?/g;
 
-// The reader's port belongs to a URL and to a host a command connects to. An example that names a port keeps its own,
-// and a domain setting (`--domain`, `KAESO_DOMAIN=`, `domain=`) is a name alone: the proxy listens on the port it's given.
-const DOMAIN_SETTING = /domain[=\s]$/i;
+// The reader's port belongs to a URL and to the address a `kaeso` command connects to. Everywhere else a bare host is a
+// name (a domain setting, a certificate, an SSH host), and an example that names a port keeps its own.
+const KAESO_COMMAND = /(^|\n)\s*kaeso [^\n]*$/;
 
 export function withAddressIn(text: string, address: InstallAddress): string {
   return text.replace(EXAMPLE, (_, scheme: string | undefined, port: string | undefined, at: number) => {
     if (!scheme) {
       if (port) return address.hostname + port;
-      return DOMAIN_SETTING.test(text.slice(0, at)) ? address.hostname : address.host;
+      return KAESO_COMMAND.test(text.slice(0, at)) ? address.host : address.hostname;
     }
     const origin = port ? `${new URL(address.origin).protocol}//${address.hostname}${port}` : address.origin;
     return scheme === "wss://" ? origin.replace(/^http/, "ws") : origin;

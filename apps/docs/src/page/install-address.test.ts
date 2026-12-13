@@ -43,7 +43,11 @@ describe("an example", () => {
     expect(withAddressIn("wss://kaeso.example.com/v1/realtime", local)).toBe("ws://localhost:8080/v1/realtime");
   });
 
-  it("gives a command the reader's port, a domain setting the name alone, and leaves an example's own port", () => {
+  it("gives a kaeso command the reader's port, every other bare host the name alone, and leaves an example's own port", () => {
+    expect(withAddressIn("fly certs add kaeso.example.com --app edge", local)).toBe("fly certs add localhost --app edge");
+    expect(withAddressIn("ssh kaeso@kaeso.example.com sudo cat /opt/kaeso/master-keys", local)).toBe("ssh kaeso@localhost sudo cat /opt/kaeso/master-keys");
+    expect(withAddressIn("kaeso.example.com", local)).toBe("localhost");
+    expect(withAddressIn("kaeso --version\nkaeso login kaeso.example.com", local)).toBe("kaeso --version\nkaeso login localhost:8080");
     expect(withAddressIn("kaeso login kaeso.example.com --device", local)).toBe("kaeso login localhost:8080 --device");
     expect(withAddressIn("kaeso whoami --instance kaeso.example.com", local)).toBe("kaeso whoami --instance localhost:8080");
     expect(withAddressIn("KAESO_DOMAIN=kaeso.example.com", local)).toBe("KAESO_DOMAIN=localhost");
