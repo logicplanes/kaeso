@@ -590,13 +590,22 @@ pub fn refused(e: &clap::Error) -> Failure {
     let suggestion = first(ContextKind::SuggestedSubcommand)
         .or_else(|| first(ContextKind::SuggestedArg))
         .or_else(|| first(ContextKind::SuggestedValue));
-    let hint = match suggestion {
-        Some(close) => tr!(
+    let choices = match e.get(ContextKind::ValidValue) {
+        Some(ContextValue::Strings(many)) if !many.is_empty() => Some(many.join(", ")),
+        _ => None,
+    };
+    let hint = match (suggestion, choices) {
+        (Some(close), _) => tr!(
             "Did you mean `{close}`? {help}",
             "Meinten Sie `{close}`? {help}",
             "您是想输入 `{close}` 吗？{help}"
         ),
-        None => help,
+        (None, Some(choices)) => tr!(
+            "It takes one of: {choices}.",
+            "Möglich sind: {choices}.",
+            "可选值：{choices}。"
+        ),
+        (None, None) => help,
     };
     Failure::usage(message).hint(hint)
 }
