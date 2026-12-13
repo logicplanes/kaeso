@@ -78,6 +78,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Account, routes!(account::delete_account)))
         .routes(s.route(Access::Me(AccountKeysView), routes!(keys::list)))
         .routes(s.route(Access::Me(AccountKeysView), routes!(keys::get)))
+        .routes(s.route(Access::Me(AccountKeysView), routes!(keys::provisions)))
         .routes(s.route(Access::Session, routes!(mcp_connections::list)))
         .routes(s.route(Access::Session, routes!(kaeso_feedback::get, kaeso_feedback::send)))
         .routes(s.route(Access::Session, routes!(mcp_connections::connect, mcp_connections::disconnect)))

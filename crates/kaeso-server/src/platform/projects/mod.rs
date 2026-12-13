@@ -4,6 +4,7 @@ pub mod audit;
 pub mod bounds;
 pub mod datasets;
 pub mod evals;
+pub mod key_provisions;
 pub mod keys;
 pub mod lifecycle;
 pub mod limits;
@@ -101,6 +102,11 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::EvalsView), routes!(evals::export)))
         .routes(s.route(Access::Project(R::KeysOwnCreate), routes!(keys::create)))
         .routes(s.route(Access::Project(R::ServiceAccountsKeysCreate), routes!(keys::create_for_service_account)))
+        .routes(s.route(Access::ProjectSession(R::KeysAllCreate), routes!(key_provisions::create_for_member)))
+        .routes(s.route(Access::Project(R::KeysAllCreate), routes!(key_provisions::provision)))
+        .routes(s.route(Access::Project(R::KeysAllView), routes!(key_provisions::list)))
+        .routes(s.route(Access::Project(R::KeysAllCreate), routes!(key_provisions::revoke)))
+        .routes(s.route(Access::ProjectSession(R::ApiRequest), routes!(key_provisions::claim)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::list)))
         .routes(s.route(Access::Project(R::KeysAllView), routes!(keys::get)))
         .routes(s.route(Access::Project(R::KeysAllManage), routes!(keys::rename)))

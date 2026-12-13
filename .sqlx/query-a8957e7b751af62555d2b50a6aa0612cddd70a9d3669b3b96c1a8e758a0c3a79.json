@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE key_provisions SET claimed_at = $3, key_id = $2 WHERE id = $1 AND claimed_at IS NULL AND revoked_at IS NULL AND expires_at > $3",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a8957e7b751af62555d2b50a6aa0612cddd70a9d3669b3b96c1a8e758a0c3a79"
+}

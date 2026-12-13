@@ -74,6 +74,7 @@ expression: rights_reference()
 | `keys.own.manage` | Keys | Manage own keys | Disable, enable or archive one's own API keys. |  |  |  |
 | `keys.all.view` | Keys | View all keys | See every key in the project (metadata). |  |  |  |
 | `keys.all.manage` | Keys | Manage all keys | Disable, enable or archive anyone's keys in the project. | `keys.all.view` |  |  |
+| `keys.all.create` ⚠ | Keys | Create keys for members | Provision user-owned API keys for other eligible members of this project. | `project.view`, `project.members.view`, `keys.all.view` |  |  |
 | `service_accounts.keys.create` | Keys | Create service account keys | Create and rotate keys for the project's service accounts. | `service_accounts.view` |  |  |
 | `keys.platform_access.grant` ⚠ | Keys | Give keys platform access | Give a new key access to the Platform API. |  | ✓ |  |
 | `security.key_policy.project.manage` | Keys | Set key lifetime | Set the project's maximum key lifetime. |  |  |  |
@@ -194,6 +195,7 @@ expression: rights_reference()
 | `keys.own.manage` | ✓ | ✓ |  |  |  |  |
 | `keys.all.view` | ✓ | ✓ |  |  | ✓ |  |
 | `keys.all.manage` | ✓ | ✓ |  |  |  |  |
+| `keys.all.create` | ✓ | ✓ |  |  |  |  |
 | `service_accounts.keys.create` | ✓ | ✓ |  |  |  |  |
 | `keys.platform_access.grant` | ✓ | ✓ |  |  |  |  |
 | `security.key_policy.project.manage` | ✓ | ✓ |  |  |  |  |
@@ -244,6 +246,7 @@ expression: rights_reference()
 | `keys.own.manage` | ✓ | ✓ |  |
 | `keys.all.view` | ✓ | ✓ | ✓ |
 | `keys.all.manage` | ✓ |  |  |
+| `keys.all.create` | ✓ |  |  |
 | `service_accounts.keys.create` | ✓ |  |  |
 | `keys.platform_access.grant` | ✓ |  |  |
 | `security.key_policy.project.manage` | ✓ |  |  |
@@ -380,6 +383,7 @@ expression: rights_reference()
 | `keys.own.manage` |  | ✓ | ✓ | ✓ |
 | `keys.all.view` |  | ✓ | ✓ | ✓ |
 | `keys.all.manage` |  |  | ✓ | ✓ |
+| `keys.all.create` |  |  | ✓ | ✓ |
 | `service_accounts.keys.create` |  |  | ✓ | ✓ |
 | `keys.platform_access.grant` |  |  | ✓ | ✓ |
 | `security.key_policy.project.manage` |  |  | ✓ | ✓ |

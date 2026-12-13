@@ -361,5 +361,11 @@
   "format.audit.action.instanceFeedbackSent": "Feedback an Kaesos Entwickler gesendet",
   "format.audit.action.modelTokenArchive": "Tokeneintrag archiviert",
   "format.audit.action.modelTokenCreate": "Tokeneintrag hinzugefügt",
-  "format.audit.action.modelTokenUpdate": "Tokeneintrag geändert"
+  "format.audit.action.modelTokenUpdate": "Tokeneintrag geändert",
+  "format.audit.kind.keyProvision": "Bereitgestellte Schlüssel",
+  "format.audit.action.keyCreateForMember": "Schlüssel für ein Mitglied erstellt",
+  "format.audit.action.keyProvisionCreate": "Schlüssel für ein Mitglied bereitgestellt",
+  "format.audit.action.keyProvisionClaim": "Bereitgestellter Schlüssel übernommen",
+  "format.audit.action.keyProvisionRevoke": "Bereitgestellter Schlüssel widerrufen",
+  "format.targetKind.keyProvision": "Bereitgestellter Schlüssel"
 }

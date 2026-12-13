@@ -32,6 +32,7 @@ import { useProjectRights } from "~/auth/rights";
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { LastUsed } from "~/kaeso/last-used";
+import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 
@@ -53,7 +54,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   // The owner filter takes its place from the first frame, so the sort and the search beside it never move when the lists arrive.
   const ownersLoading = (seesMembers && members.isPending) || (seesAccounts && accounts.isPending);
   const partyLabel = usePartyLabel(org, project);
-  const canCreate = rights.has("keys.own.create");
+  const canCreate = rights.has("keys.own.create") || rights.has("keys.all.create");
 
   usePageCreateAction(canCreate ? { label: t("keys.create", "Create key"), run: () => setCreating(true) } : null);
 
@@ -173,6 +174,12 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
               options={keySortOptions()}
             />
           </FilterRow>
+        )}
+        {scope === "active" && !narrowed && (
+          <>
+            <WaitingKeys project={project} />
+            <ProvisionedKeys org={org} project={project} />
+          </>
         )}
         {keys.isError ? (
           <LoadFailed query={keys} title={t("keys.listFailed", "The keys couldn't load")} size="md" />

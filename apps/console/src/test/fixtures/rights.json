@@ -776,6 +776,17 @@
             "needs": ["project.view"]
           },
           {
+            "id": "keys.all.create",
+            "scope": "project",
+            "name": "Create keys for members",
+            "description": "Provision user-owned API keys for other eligible members of this project.",
+            "sensitive": true,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "project.members.view", "keys.all.view"]
+          },
+          {
             "id": "keys.all.manage",
             "scope": "project",
             "name": "Manage all keys",

@@ -72,6 +72,47 @@ pub async fn list(
     )))
 }
 
+#[utoipa::path(
+    get,
+    path = "/me/key-provisions",
+    summary = "The keys that wait for the signed-in user to claim them, in every project of\n\
+    the orgs this session may open.",
+    description = "Claim one with `orgs/{org}/projects/{project}/key-provisions/{provision}/claim`.",
+    tag = "me",
+    params(PageParams),
+    responses((status = 200, body = List<crate::platform::projects::key_provisions::KeyProvisionView>))
+)]
+pub async fn provisions(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Query(page): Query<PageParams>,
+) -> ApiResult<Json<List<crate::platform::projects::key_provisions::KeyProvisionView>>> {
+    let page = page.page()?;
+    let session = ctx.sign_in()?;
+    let open = super::open_orgs(&state, session).await?;
+    let projects = match ctx.agent() {
+        Some(agent) => Some(
+            crate::services::agents::reachable(&state, agent)
+                .await?
+                .into_values()
+                .flatten()
+                .collect::<Vec<_>>(),
+        ),
+        None => None,
+    };
+    let rows = kaeso_store::pg::key_provisions::list_of_user(
+        &state.pg,
+        session.user_id,
+        &open,
+        projects.as_deref(),
+        ctx.now,
+        page.after,
+        page.fetch(),
+    )
+    .await?;
+    crate::platform::projects::key_provisions::views(&page, rows, ctx.now)
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Use {
     Read,

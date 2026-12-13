@@ -302,6 +302,14 @@ pub(crate) async fn member_allowed_for(
     })
 }
 
+pub(crate) fn check_member_key_list(
+    list: &BTreeSet<Uuid>,
+    allowed: &BTreeSet<Uuid>,
+) -> ApiResult<()> {
+    check_subset(list, Some(allowed))
+        .map_err(|id| not_in(id, "models both you and the key's member may use"))
+}
+
 pub(crate) fn check_key_list(list: &BTreeSet<Uuid>, allowed: &BTreeSet<Uuid>) -> ApiResult<()> {
     check_subset(list, Some(allowed)).map_err(|id| not_in(id, "models the key's member may use"))
 }

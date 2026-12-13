@@ -145,6 +145,7 @@ const ROUTES: &[(&str, &[&str])] = &[
         &[
             "project_keys",
             "project_key",
+            "project_member_key_provisions",
             "project_service_accounts",
             "project_service_account",
             "project_sources",
@@ -299,6 +300,9 @@ mod tests {
             ("patch_org_limit", "limits"),
             ("post_project_aliases_trace", "aliases"),
             ("put_project_key_allowed_networks", "keys"),
+            ("post_project_member_key_provisions", "keys"),
+            ("post_project_key_provision_revoke", "keys"),
+            ("get_me_key_provisions", "keys"),
             ("post_org_platform_key_archive", "keys"),
             ("get_project_my_rights", "members"),
             ("get_org_right_grantors", "members"),
