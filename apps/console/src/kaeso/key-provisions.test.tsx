@@ -42,6 +42,8 @@ describe("provisioned keys", () => {
     expect(within(reveal).getByText("Copy the key now: it's shown once, and Kaeso keeps only a hash of it.")).toBeInTheDocument();
     expect(within(reveal).getAllByText(createdKey().secret).length).toBeGreaterThan(0);
     expect(requests("POST", CLAIM).map((r) => r.params.provision)).toEqual(["kprov_mine"]);
+    await user.keyboard("{Escape}");
+    expect(await screen.findByRole("button", { name: "Close without copying" })).toBeInTheDocument();
   });
 
   it("keeps the dialog open while the key is being made, so its secret is never lost", async () => {
@@ -98,6 +100,24 @@ describe("provisioned keys", () => {
     expect(within(all).getByRole("gridcell", { name: /expired-one/ })).toHaveTextContent("Expired");
     expect(within(all).getAllByRole("button", { name: "Revoke" })).toHaveLength(1);
     expect(requests("GET", "orgs/:org/projects/:project/key-provisions").map((r) => r.query.get("include_closed"))).toEqual(["true"]);
+  });
+
+  it("marks only the key being revoked as busy", async () => {
+    signedIn();
+    projectData();
+    on("GET", "me/key-provisions", paged([]));
+    on("GET", "orgs/:org/projects/:project/key-provisions", paged([keyProvision(), keyProvision({ id: "kprov_b", name: "grace-phone" })]));
+    let respond: (value: unknown) => void = () => undefined;
+    on("POST", "orgs/:org/projects/:project/key-provisions/:provision/revoke", () => new Promise((resolve) => (respond = resolve)));
+    const { user } = await renderApp(projectPath("keys"));
+
+    const all = await screen.findByRole("grid", { name: "Provisioned keys" });
+    const [first, second] = within(all).getAllByRole("button", { name: "Revoke" }) as [HTMLElement, HTMLElement];
+    await user.click(first);
+    await waitFor(() => expect(first).toHaveAttribute("aria-busy", "true"));
+    expect(second).not.toHaveAttribute("aria-busy");
+    respond(keyProvision({ state: "revoked" }));
+    await waitFor(() => expect(requests("POST", "orgs/:org/projects/:project/key-provisions/:provision/revoke")).toHaveLength(1));
   });
 
   it("reads every page of the waiting and the provisioned keys", async () => {

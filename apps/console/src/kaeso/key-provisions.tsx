@@ -153,7 +153,7 @@ export function ProvisionedKeys({ org, project, user }: { org: string; project: 
             </Text>
           ),
           actions: p.state === "pending" && rights.has("keys.all.create") && (
-            <Button size="sm" loading={revoke.isPending && revoke.variables?.id === p.id} onClick={() => revoke.mutate(p)}>
+            <Button size="sm" loading={revoke.isPending && revoke.variables.id === p.id} onClick={() => revoke.mutate(p)}>
               {t("kaeso.keyProvisions.revoke", "Revoke")}
             </Button>
           ),
