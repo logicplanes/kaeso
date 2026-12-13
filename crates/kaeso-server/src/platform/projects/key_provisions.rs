@@ -182,7 +182,7 @@ pub(crate) async fn store(
     and limits count as theirs; `created_by` names the caller. It calls models only (`access` \
     `inference`, no `tools`), and only models that both the caller and the member may use; \
     without `models` it gets exactly those. The member needs `api.request` in the project, not \
-    `keys.own.create`. The secret is shown once, to the caller, who must have signed in within \
+    `keys.own.create`; the caller needs `api.request` too, since the secret calls models. The secret is shown once, to the caller, who must have signed in within \
     the last 15 minutes; to let only the member see it, use `key-provisions` instead.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("user" = UserId, Path)),

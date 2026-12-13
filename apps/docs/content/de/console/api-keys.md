@@ -43,7 +43,7 @@ Ein Projekt-Admin kann einen Schlüssel für ein anderes Mitglied einrichten, et
 
 Mit **Nur das Mitglied** gibt es noch keinen Schlüssel. Das Mitglied findet ihn unter **Schlüssel, die auf Sie warten**, auf der Seite **API-Schlüssel** des Projekts und unter **Konto** › **API-Schlüssel**, und wählt binnen 7 Tagen **Schlüssel abholen**. Kaeso erstellt dann den Schlüssel und zeigt sein Geheimnis einmal, nur dem Mitglied. Das Abholen schlägt fehl, wenn das Mitglied das Projekt verlassen hat oder deaktiviert wurde, oder wenn Sie das Recht nicht mehr haben.
 
-Mit **Sie, jetzt** zeigt die Konsole Ihnen das Geheimnis einmal, und Sie geben es weiter. Das erfordert eine Konsolensitzung und eine kürzliche Anmeldung.
+Mit **Sie, jetzt** zeigt die Konsole Ihnen das Geheimnis einmal, und Sie geben es weiter. Das erfordert eine Konsolensitzung, eine kürzliche Anmeldung und Ihr eigenes `api.request`, denn das Geheimnis ruft Modelle auf; ohne es bietet die Konsole nur **Nur das Mitglied** an.
 
 > [!WARNING]
 > Ein Geheimnis, das Sie sehen, handelt als das Mitglied. Senden Sie es über einen Kanal, den nur das Mitglied liest, oder behalten Sie **Nur das Mitglied**.

@@ -542,6 +542,27 @@ async fn a_revoked_or_lapsed_provision_or_one_whose_issuer_lost_the_right_gives_
         revoked
     );
 
+    e.app
+        .call(
+            Method::PATCH,
+            &format!("{}/members/{admin_id}", e.base),
+            Some(json!({ "role": "admin", "rights_removed": ["api.request"] })),
+            Some(&e.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let r = e.direct(&e.dev_id, json!({ "name": "ci" }), &admin).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    assert!(
+        r.body["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("api.request"),
+        "{:?}",
+        r.body
+    );
+    assert!(e.keys_of(&e.dev_id).await.is_empty());
+
     let orphaned = new(admin.clone()).await;
     e.app
         .call(
@@ -593,6 +614,16 @@ async fn a_revoked_or_lapsed_provision_or_one_whose_issuer_lost_the_right_gives_
         json!([])
     );
     let cookie = sign_in(&e.app, "owner@example.com").await;
+    let r = e
+        .app
+        .call(
+            Method::POST,
+            &format!("{}/key-provisions/{lapsed}/revoke", e.base),
+            None,
+            Some(&cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
     let keys = format!("{}/keys?user={}", e.base, e.dev_id);
     assert_eq!(
         e.app.get(&keys, &cookie).await.body["data"],

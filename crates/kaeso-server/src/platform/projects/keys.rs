@@ -575,6 +575,18 @@ async fn hold_for_member_key(
             )
         });
     }
+    // The secret of a key that calls models goes to the issuer, who could then call them.
+    if matches!(d.step, Step::Direct)
+        && !issuer
+            .as_ref()
+            .is_some_and(|(rights, _)| rights.contains(ProjectRight::ApiRequest))
+    {
+        return Err(refused(
+            &ctx.caller,
+            Right::Project(ProjectRight::ApiRequest),
+            "project",
+        ));
+    }
     let (rights, active) = held_rights(&mut *tx, project, recipient)
         .await?
         .filter(|(rights, _)| !rights.is_empty())

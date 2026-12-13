@@ -160,7 +160,7 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
     },
     invalidates: [["orgs", org, "projects", project, "keys"], ["me", "keys"], projectKeyProvisionsKey(org, project)],
     onSuccess: (k) => {
-      if ("secret" in k) return setCreated({ key: k, models: keptModels });
+      if ("secret" in k) return setCreated({ key: k, models: forMember && !keptModels.length ? [...allowed] : keptModels });
       toast.success(t("kaeso.createKey.provisioned", "{name} can claim {key} now", { name: k.user.name, key: k.name }));
       onClose();
     },
@@ -263,11 +263,13 @@ function CreateKeyFlow({ org, project, open, onClose, fixedServiceAccount, fixed
                       label={t("kaeso.createKey.deliveryClaim", "Only the member")}
                       description={t("kaeso.createKey.deliveryClaimHint", "They claim the key within 7 days and see its secret once; you never do.")}
                     />
-                    <Radio
-                      value="direct"
-                      label={t("kaeso.createKey.deliveryDirect", "You, now")}
-                      description={t("kaeso.createKey.deliveryDirectHint", "You see a secret that acts as this member, once; needs a recent sign-in.")}
-                    />
+                    {rights.has("api.request") && (
+                      <Radio
+                        value="direct"
+                        label={t("kaeso.createKey.deliveryDirect", "You, now")}
+                        description={t("kaeso.createKey.deliveryDirectHint", "You see a secret that acts as this member, once; needs a recent sign-in.")}
+                      />
+                    )}
                   </RadioGroup>
                 ),
               }

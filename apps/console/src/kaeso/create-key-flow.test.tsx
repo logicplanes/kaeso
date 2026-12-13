@@ -331,7 +331,10 @@ describe("CreateKeyDialog", () => {
 
   it("creates a member's key at once and shows its secret to the person who creates it", async () => {
     signedIn();
-    projectData({ members: [projectMember()] });
+    projectData({ members: [projectMember()], models: [model(), sonnet] });
+    on("GET", "orgs/:org/projects/:project/members/:user/models", ({ params }: { params: Record<string, string> }) =>
+      access({ effective: params.user === "usr_grace" ? ["cm_sonnet"] : ["cm_sonnet", "cm_gpt"] }),
+    );
     on("POST", MEMBER_KEYS, createdKey({ name: "grace-laptop" }));
     const { user, dialog } = await openDialog();
 
@@ -355,6 +358,25 @@ describe("CreateKeyDialog", () => {
       ["usr_grace", { name: "grace-laptop", access: "inference", expires_in_days: 90 }],
     ]);
     expect(requests("POST", MEMBER_PROVISIONS)).toEqual([]);
+    await user.click(within(reveal).getByRole("tab", { name: "curl" }));
+    expect(reveal).toHaveTextContent(sonnet.model_id);
+    expect(reveal).not.toHaveTextContent("gpt-5-mini");
+  });
+
+  it("leaves the secret to the member when the person can't call models themselves", async () => {
+    signedIn({ projectRights: without("api.request") });
+    projectData({ members: [projectMember()] });
+    const { user, dialog } = await openDialog();
+
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "grace-laptop");
+    const owner = within(dialog).getByRole("combobox", { name: "For" });
+    await waitFor(() => expect(owner).not.toBeDisabled());
+    await user.click(owner);
+    await user.click(screen.getByRole("option", { name: "Member Grace Hopper" }));
+    await next(user, dialog, "When does it expire?");
+    await next(user, dialog, "Who sees the secret?");
+    expect(within(dialog).getByRole("radio", { name: /Only the member/ })).toBeChecked();
+    expect(within(dialog).queryByRole("radio", { name: /You, now/ })).not.toBeInTheDocument();
   });
 
   it("forgets why a member's key was refused once the key is for someone else", async () => {

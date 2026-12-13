@@ -43,7 +43,7 @@ A project admin can set up a key for another member, for example when onboarding
 
 With **Only the member**, no key exists yet. The member finds it under **Keys waiting for you**, on the project's **API keys** page and under **Account** › **API keys**, and chooses **Claim key** within 7 days. Kaeso then creates the key and shows its secret once, to them alone. Claiming fails when the member has left or been deactivated, or when you no longer hold the right.
 
-With **You, now**, the console shows you the secret once, and you pass it on. This needs a console session and a recent sign-in.
+With **You, now**, the console shows you the secret once, and you pass it on. This needs a console session, a recent sign-in and `api.request` of your own, since the secret calls models; without it the console offers **Only the member** alone.
 
 > [!WARNING]
 > A secret you see acts as the member. Send it over a channel only they read, or keep **Only the member**.
