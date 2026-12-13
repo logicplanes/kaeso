@@ -164,4 +164,21 @@ final class InstanceAddressTests: XCTestCase {
         XCTAssertFalse(InstanceAddress.sameOrigin(url("http://localhost:3000"), url("http://localhost:3001")))
         XCTAssertFalse(InstanceAddress.sameOrigin(url("about:blank"), url("about:blank")))
     }
+
+    func testAPageThatNeverLoadedIsNoInstance() {
+        XCTAssertFalse(InstanceAddress.sameOrigin(scheme: "", host: "", port: 0, as: url("http://localhost:9")))
+        XCTAssertFalse(InstanceAddress.sameOrigin(scheme: "", host: "localhost", port: 9, as: url("http://localhost:9")))
+    }
+
+    func testAPagesOriginIsComparedWithTheInstance() {
+        XCTAssertTrue(InstanceAddress.sameOrigin(scheme: "https", host: "kaeso.example.com", port: 0, as: url("https://kaeso.example.com")))
+        XCTAssertTrue(InstanceAddress.sameOrigin(scheme: "HTTPS", host: "Kaeso.Example.com", port: 443, as: url("https://kaeso.example.com")))
+        XCTAssertTrue(InstanceAddress.sameOrigin(scheme: "http", host: "localhost", port: 3000, as: url("http://localhost:3000")))
+        XCTAssertTrue(InstanceAddress.sameOrigin(scheme: "http", host: "[::1]", port: 3000, as: url("http://[::1]:3000")))
+        XCTAssertTrue(InstanceAddress.sameOrigin(scheme: "http", host: "::1", port: 3000, as: url("http://[::1]:3000")))
+        XCTAssertFalse(InstanceAddress.sameOrigin(scheme: "http", host: "kaeso.example.com", port: 0, as: url("https://kaeso.example.com")))
+        XCTAssertFalse(InstanceAddress.sameOrigin(scheme: "https", host: "kaeso.example.com", port: 8443, as: url("https://kaeso.example.com")))
+        XCTAssertFalse(InstanceAddress.sameOrigin(scheme: "https", host: "sso.example.com", port: 0, as: url("https://kaeso.example.com")))
+        XCTAssertFalse(InstanceAddress.sameOrigin(scheme: "http", host: "localhost", port: 3001, as: url("http://localhost:3000")))
+    }
 }

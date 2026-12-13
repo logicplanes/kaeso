@@ -75,6 +75,16 @@ enum InstanceAddress {
         return schemeA == schemeB && hostA == hostB && (a.port ?? defaultPort(schemeA)) == (b.port ?? defaultPort(schemeB))
     }
 
+    // The origin of a page that never loaded, such as an install that doesn't answer, has no scheme, and URLComponents
+    // traps on one, so the parts are compared as they are.
+    static func sameOrigin(scheme: String, host: String, port: Int, as url: URL) -> Bool {
+        let brackets = CharacterSet(charactersIn: "[]")
+        let scheme = scheme.lowercased()
+        guard !scheme.isEmpty, scheme == url.scheme?.lowercased(), let other = url.host()?.lowercased() else { return false }
+        return host.lowercased().trimmingCharacters(in: brackets) == other.trimmingCharacters(in: brackets)
+            && (port == 0 ? defaultPort(scheme) : port) == (url.port ?? defaultPort(scheme))
+    }
+
     static func isLocal(_ host: String) -> Bool {
         let name = host.trimmingCharacters(in: CharacterSet(charactersIn: "[]")).lowercased()
         if name == "localhost" || name.hasSuffix(".localhost") || name.hasSuffix(".local") || name.hasSuffix(".internal") { return true }
