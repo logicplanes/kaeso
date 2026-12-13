@@ -49,11 +49,8 @@
   --k-line: var(--shell-edge);
   --k-line-strong: var(--shell-edge-strong);
 }
-:root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
-  padding-top: 0 !important;
-}
 :root[data-shell][data-shell-sidebar="translucent"] [data-app-frame="screen"] > [data-sidebar-follows] {
-  box-shadow: -1px 0 0 var(--shell-edge);
+  box-shadow: 0 0 0 1px var(--shell-edge);
 }
 
 /* Glass: the sidebar is a pane floating 8px inside the window and the page a card beside it, both over the window's material. */

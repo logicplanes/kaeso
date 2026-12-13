@@ -56,10 +56,10 @@ export const KAESO_SIDEBAR_VARIANTS = {
   },
   item: {
     default: {
-      classes: "text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2",
+      classes: "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
       description: "A navigation item: a quiet rounded row that darkens and fills under the pointer",
     },
-    active: { classes: "bg-fill-2 text-fg", description: "The current page, a filled row" },
+    active: { classes: "bg-fill-3 text-fg", description: "The current page, a filled row" },
   },
   caption: {
     secondary: { classes: "text-fg-secondary", description: "A quiet second line under the switcher's label (default)" },
@@ -300,8 +300,8 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       data-rail={rail || undefined}
       data-sidebar-root=""
       className={cn(
-        "relative flex h-full shrink-0 flex-col bg-panel text-fg",
-        !floating && "divider-r",
+        "relative flex h-full shrink-0 flex-col text-fg",
+        floating ? "bg-panel" : "bg-panel lg:bg-chrome",
         rail ? KAESO_SIDEBAR_VARIANTS.mode.rail.classes : KAESO_SIDEBAR_VARIANTS.mode.expanded.classes,
         className,
       )}
@@ -581,7 +581,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
             {...(named ? { "aria-describedby": purpose.id } : { "aria-label": hint })}
             {...(force ? { "data-force": force } : {})}
             className={cn(
-              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-1 active:bg-fill-2 open:bg-fill-1 focus-ring-inset coarse:h-44",
+              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset coarse:h-44",
               hasCaption && !rail && "h-44",
               rail && "justify-center px-0",
               className,
@@ -634,7 +634,7 @@ const Place = forwardRef<HTMLElement, SidebarPlaceProps>(function SidebarPlace(
   const naming = named ? (purpose.id ? { "aria-describedby": purpose.id } : {}) : hint ? { "aria-label": hint } : {};
   const classes = cn(
     "group/place flex h-36 w-full min-w-0 items-center gap-8 rounded-sidebar px-16 text-left text-body font-medium text-fg",
-    (children || href) && "cursor-pointer transition-control hover:bg-fill-1 active:bg-fill-2 open:bg-fill-2 focus-ring-inset coarse:h-44",
+    (children || href) && "cursor-pointer transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-3 focus-ring-inset coarse:h-44",
     rail && "justify-center px-0",
     className,
   );
@@ -883,7 +883,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
       <Collapsible.Trigger
         className={cn(
           DISCLOSURE_TRIGGER,
-          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-secondary hover:bg-fill-1 hover:text-fg active:bg-fill-2 coarse:h-44",
+          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-44",
         )}
       >
         <span className="min-w-0 flex-1 truncate">{label}</span>
@@ -1050,7 +1050,7 @@ const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function Sideba
         aria-label={label}
         onClick={activate}
         className={cn(
-          "relative inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring",
+          "relative inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
           className,
         )}
       >
@@ -1081,7 +1081,7 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
           if (sheet && !sheet.peek) sheet.close();
         }}
         className={cn(
-          "flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg-secondary transition-control hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring-inset coarse:h-44",
+          "flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
           className,
         )}
       >
@@ -1118,7 +1118,7 @@ const Filter = forwardRef<HTMLInputElement, SidebarFilterProps>(function Sidebar
       <div
         onMouseDown={focusInputOnPress}
         className={cn(
-          "flex h-36 w-full min-w-0 cursor-text items-center gap-8 rounded-sidebar pr-6 pl-16 text-body text-fg-secondary transition-control hover:bg-fill-1 has-focus-visible:bg-fill-1 has-focus-visible:text-fg has-focus-visible:shadow-control-selected coarse:h-44",
+          "flex h-36 w-full min-w-0 cursor-text items-center gap-8 rounded-sidebar pr-6 pl-16 text-body text-fg-secondary transition-control hover:bg-fill-2 has-focus-visible:bg-fill-2 has-focus-visible:text-fg has-focus-visible:shadow-control-selected coarse:h-44",
           className,
         )}
       >
@@ -1149,7 +1149,7 @@ const Filter = forwardRef<HTMLInputElement, SidebarFilterProps>(function Sidebar
               onClear();
               input.current?.focus();
             }}
-            className="relative inline-flex size-24 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary transition-control tap-target hover:bg-fill-2 hover:text-fg focus-ring"
+            className="relative inline-flex size-24 shrink-0 cursor-pointer items-center justify-center rounded-pill text-fg-tertiary transition-control tap-target hover:bg-fill-3 hover:text-fg focus-ring"
           >
             <Icon icon={icons.close} size="xs" />
           </button>
@@ -1186,7 +1186,7 @@ const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | unde
         {...(sheet ? {} : { "aria-expanded": !collapsed })}
         onClick={onClick}
         className={cn(
-          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-1 hover:text-fg active:bg-fill-2 focus-ring",
+          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
           className,
         )}
       >
@@ -1210,7 +1210,7 @@ const RailToggle = forwardRef<HTMLButtonElement, { className?: string | undefine
         aria-pressed={rail}
         onClick={() => setRail(!rail)}
         className={cn(
-          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-1 hover:text-fg active:bg-fill-2 aria-pressed:bg-fill-2 aria-pressed:text-fg aria-pressed:hover:bg-fill-3 focus-ring",
+          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 aria-pressed:bg-fill-3 aria-pressed:text-fg aria-pressed:hover:bg-fill-3 focus-ring",
           className,
         )}
       >

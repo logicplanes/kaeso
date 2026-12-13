@@ -1196,12 +1196,11 @@
     border-block-start: 1px solid CanvasText;
   }
 }
-/* The page header lines up with the sidebar's head 8px down; a full-width banner is the frame's top edge instead. */
-@utility frame-main-top {
+/* The page is a panel 8px inside the frame, beside the sidebar on the frame's ground; with no sidebar docked it keeps the same 8px on that side. */
+@utility frame-panel {
   @media (width >= 64rem) {
-    padding-top: 8px;
-    &:has(> [data-k-banner="full"]:first-child) {
-      padding-top: 0;
+    [data-app-frame]:not(:has(.sidebar-motion:not([data-collapsed]))) > & {
+      margin-left: 8px;
     }
   }
 }

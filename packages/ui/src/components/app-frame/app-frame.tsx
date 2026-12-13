@@ -71,7 +71,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         ref={ref}
         data-app-frame={fill}
         className={cn(
-          "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row",
+          "relative isolate flex w-full flex-col overflow-hidden bg-panel text-fg lg:flex-row lg:bg-chrome",
           KAESO_APP_FRAME_VARIANTS.fill[fill].classes,
           className,
         )}
@@ -90,7 +90,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         <Main
           id={mainId}
           data-sidebar-follows=""
-          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-main-top"
+          className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel lg:my-8 lg:mr-8 lg:rounded-panel lg:shadow-panel"
         >
           {children}
         </Main>
