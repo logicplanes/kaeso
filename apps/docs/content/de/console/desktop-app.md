@@ -7,6 +7,8 @@ order: 26
 
 Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen, in einem nativen Fenster, mit eigener Seitenleiste, eigenen Menüs und Tastenkürzeln. Fügen Sie Ihre Installationen einmal hinzu und wechseln Sie dann mit ⇧⌘O zwischen ihnen.
 
+![Die Kaeso-App für den Mac zeigt die Übersicht einer Organisation, mit den Fensterknöpfen im Kopf der Seitenleiste der Konsole](images/mac-app-console.webp "Die App für den Mac: die Konsole in einem eigenen Fenster, mit den Fensterknöpfen im Kopf der Seitenleiste.")
+
 ## Bevor Sie beginnen
 
 - Ein Mac mit macOS 14 Sonoma oder neuer. Die Seitenleiste in Liquid Glass braucht macOS 26 Tahoe oder neuer.
@@ -47,6 +49,8 @@ Eine Instanz ist eine Kaeso-Installation in der App.
 2. Geben Sie die Adresse der Installation ein, etwa `kaeso.example.com`, und drücken Sie den Zeilenschalter.
 3. Die App prüft, ob dort Kaeso antwortet, fügt die Instanz hinzu und öffnet ihre Anmeldeseite.
 
+![Die Instanzauswahl mit der eingegebenen Adresse kaeso.example.com und einer Zeile darunter, die anbietet, die Adresse hinzuzufügen](images/mac-app-add-instance.webp "Instanz hinzufügen: Adresse eingeben und den Zeilenschalter drücken.")
+
 Eine Adresse ohne `https://` oder `http://` verwendet HTTPS. Adressen auf diesem Mac oder im lokalen Netz, etwa `localhost`, `kaeso.local` oder `192.168.1.20`, verwenden HTTP, solange Sie nicht `https://` eingeben. Die App benennt die Instanz nach ihrer Adresse, etwa **Example** für `kaeso.example.com`.
 
 Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von Kaeso hinzu, und **Kaeso installieren** öffnet die [Installationsanleitung](../self-hosting/installation.md).
@@ -54,6 +58,8 @@ Am Fuß der Auswahl fügt **Demo ausprobieren** die schreibgeschützte Demo von 
 ## Zwischen Instanzen wechseln
 
 Drücken Sie ⇧⌘O oder wählen Sie **Wechseln** im Kontomenü am Fuß der Seitenleiste der Konsole. Tippen Sie, um nach Name oder Adresse zu filtern, wählen Sie eine Instanz mit den Pfeiltasten und drücken Sie den Zeilenschalter. Esc bringt Sie zurück zur Instanz, von der Sie kamen; die Liste markiert sie mit **Aktuell**.
+
+![Die Instanzauswahl über der Konsole mit der Instanz Example, ihrer Adresse und der Markierung Aktuell](images/mac-app-instance-selector.webp "Die Auswahl listet Ihre Instanzen; die, von der Sie kommen, ist mit Aktuell markiert.")
 
 Sie können eine Instanz auch im Menü **Instanz** öffnen, im Menü des Kaeso-Symbols im Dock oder mit ⌘1 bis ⌘9 für die ersten neun.
 
@@ -66,6 +72,8 @@ Wenn Sie das Fenster schließen, läuft die App weiter; ein Klick auf ihr Symbol
 ## Anmelden
 
 Die App meldet Sie in Ihrem Standardbrowser an, wo Single Sign-on, Passkeys und Ihr Passwortmanager wie gewohnt funktionieren.
+
+![Die Anmeldeseite einer Instanz in der App mit dem Knopf Im Browser fortfahren und einem Link zur Anmeldung mit Passwort](images/mac-app-sign-in.webp "Die Anmeldeseite in der App: Im Browser fortfahren übergibt die Anmeldung an Ihren Standardbrowser.")
 
 1. Wählen Sie auf der Anmeldeseite der Instanz in der App **Im Browser fortfahren**.
 2. Melden Sie sich im Browser an, wenn Sie dort noch nicht angemeldet sind.
@@ -117,6 +125,8 @@ In der App hat **Konto** › **Darstellung** zwei weitere Zeilen, die Browser ni
 
 - **Seitenleiste**: **Durchscheinend** lässt den Schreibtisch durch die Seitenleiste scheinen, wie im Finder. **Liquid Glass**, ab macOS 26, lässt die Seitenleiste als Glasfläche schweben, mit der Seite als Karte daneben. **Deckend** verwendet die eigenen Farben der Konsole.
 - **Transparenz**: wie viel vom Schreibtisch durch die Seitenleiste scheint, von 0 bis 100 %, anfangs 50 %. **Deckend** zeigt nichts davon.
+
+![Die Seite Darstellung in der App mit den Zeilen für Design, Sprache, Seitenleiste und Transparenz](images/mac-app-appearance.webp "Darstellung in der App: Seitenleiste und Transparenz sind die zwei Zeilen, die Browser nicht zeigen.")
 
 Mit ⌘, öffnen Sie die Seite. Die App speichert beides auf diesem Mac für jede Instanz. Das Fenster folgt dem **Design** der Konsole, und **System** folgt macOS.
 

@@ -42,6 +42,8 @@ irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps
 3. Choose what the command may do, and choose **Authorize**.
 4. The terminal prints `Signed in to Example (kaeso.example.com) as …`.
 
+![A terminal running kaeso login kaeso.example.com: the command prints the address it opens in the browser, waits, then prints Signed in to Example as Ada Okafor](images/cli-sign-in.webp "A sign-in from start to finish. The long address is the one the command opens in your browser.")
+
 The command checks that Kaeso answers at the address, adds the instance to your list and makes it the current one. It keeps the sign-in in your operating system's credential store ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
 
 The sign-in is an agent of your account, named Kaeso CLI. It can never do more than you can, and you revoke it under **Account** › **Agents** in the console ([agents](../api/mcp.md)).
@@ -74,6 +76,8 @@ kaeso whoami --instance kaeso.example.com
 
 `kaeso instance list` marks the current instance with `*`. `--instance` and `KAESO_INSTANCE` take an instance's name, address or id, and work with every command.
 
+![A terminal running kaeso instance list, which marks the instance Example with a star, then kaeso whoami, which prints the account, the instance and the organization](images/cli-instance-list.webp "The star marks the current instance; kaeso whoami says who you are there.")
+
 ## Run commands
 
 Commands for an instance's resources read the same everywhere: a resource, then what to do with it.
@@ -84,6 +88,8 @@ kaeso project list --org Northwind
 ```
 
 `--org` takes an organization's name or id. You leave it out when you belong to one organization.
+
+![A terminal running kaeso project list, which prints five projects in columns: name, day created and id](images/cli-project-list.webp "kaeso project list: one row per project, with the id other commands take.")
 
 ## Use it from scripts and agents
 
