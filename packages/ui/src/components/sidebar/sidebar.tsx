@@ -813,7 +813,7 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
       ref={refs}
       className={cn(
         "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-12 overflow-y-auto overscroll-contain pt-8 pb-16 scrollbar-quiet",
-        rail ? "px-12" : "px-12",
+        rail ? "px-8" : "px-12",
         className,
       )}
       {...props}
