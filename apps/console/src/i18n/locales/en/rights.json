@@ -95,6 +95,8 @@
   "rights.instanceUsersManage.name": "Manage users",
   "rights.instanceUsersView.description": "See every account of the instance and its organizations.",
   "rights.instanceUsersView.name": "View users",
+  "rights.keysAllCreate.description": "Provision user-owned API keys for other eligible members of this project.",
+  "rights.keysAllCreate.name": "Create keys for members",
   "rights.keysAllManage.description": "Disable, enable or archive anyone's keys in the project.",
   "rights.keysAllManage.name": "Manage all keys",
   "rights.keysAllView.description": "See every key in the project (metadata).",

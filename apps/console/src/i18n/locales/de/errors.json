@@ -1212,5 +1212,12 @@
   "errors.modelTokenMember": "Melden Sie sich per SSO bei Kaeso an und bitten Sie einen Projektadmin um Modellzugriff.",
   "errors.modelTokenUnavailable": "Kaeso kann Identitätsanbieter-Token gerade nicht prüfen. Versuchen Sie es gleich erneut.",
   "errors.modelTokenStateless": "Anfragen mit einem Identitätsanbieter-Token speichern keine Antworten beim Anbieter; lassen Sie `store` weg oder setzen Sie es auf false, und senden Sie die ganze Unterhaltung in `input`.",
-  "errors.modelTokenNeedsOidc": "Verbinden Sie zuerst den OIDC-Identitätsanbieter Ihrer Organisation; Tokeneinträge verwenden seinen Aussteller."
+  "errors.modelTokenNeedsOidc": "Verbinden Sie zuerst den OIDC-Identitätsanbieter Ihrer Organisation; Tokeneinträge verwenden seinen Aussteller.",
+  "errors.notInSharedModels": "`{model}` gehört nicht zu den Modellen, die sowohl Sie als auch das Mitglied des Schlüssels nutzen dürfen.",
+  "errors.memberKeysCallModels": "Ein Schlüssel für ein anderes Mitglied ruft nur Modelle auf; `access` und `tools` weglassen.",
+  "errors.memberKeyForOneself": "Eigene Schlüssel über `keys` erstellen; dies erstellt Schlüssel für andere Mitglieder.",
+  "errors.memberDeactivated": "Das Konto dieses Mitglieds ist deaktiviert; es kann keinen Schlüssel erhalten.",
+  "errors.memberCallsNoModels": "Diesem Mitglied fehlt `api.request` in diesem Projekt, ein Schlüssel von ihm könnte also nichts aufrufen.",
+  "errors.issuerLostRight": "Wer diesen Schlüssel bereitgestellt hat, darf keine Schlüssel für Mitglieder mehr erstellen; um einen neuen bitten.",
+  "errors.provisionGone": "Dieser Schlüssel wartet nicht mehr: Er wurde übernommen, widerrufen oder ist abgelaufen."
 }

@@ -122,7 +122,11 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::ProjectMemberRightsUpdate
         | A::MemberRightsUpdate
         | A::UserInstanceAdmin => &[Kind::AccessChanged],
-        A::KeyDisable | A::KeyRotate | A::KeyArchive => &[Kind::KeyChanged],
+        A::KeyDisable
+        | A::KeyRotate
+        | A::KeyArchive
+        | A::KeyCreateForMember
+        | A::KeyProvisionCreate => &[Kind::KeyChanged],
         A::LogsProjectContentLogging => &[Kind::ContentLogging],
         // Sent where they happen, before this dispatcher existed: the account's security
         // emails, ownership and deletion of an organization, and budget alerts.
@@ -181,6 +185,8 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::InviteResend
         | A::InviteRevoke
         | A::KeyCreate
+        | A::KeyProvisionClaim
+        | A::KeyProvisionRevoke
         | A::KeyEnable
         | A::KeyRename
         | A::KpmrPriceChange

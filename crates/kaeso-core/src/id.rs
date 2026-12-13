@@ -155,6 +155,7 @@ public_id!(MembershipId, "mem_");
 public_id!(InviteId, "inv_");
 public_id!(ServiceAccountId, "svc_");
 public_id!(ApiKeyId, "key_");
+public_id!(KeyProvisionId, "kprov_");
 public_id!(OrgPlatformKeyId, "opk_");
 public_id!(CredentialId, "cred_");
 public_id!(CatalogueModelId, "model_");

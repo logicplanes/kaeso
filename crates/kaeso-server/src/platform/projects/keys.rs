@@ -7,7 +7,7 @@ use kaeso_core::rights::{ProjectRight, ProjectRights, Right, effective_project_r
 use kaeso_store::pg::keys::{self, KeyFilter, NewKey};
 use kaeso_store::pg::service_accounts;
 use secrecy::ExposeSecret;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use utoipa::{IntoParams, ToSchema};
 
 use super::{KEYS_ARCHIVED, ensure_active};
@@ -25,7 +25,7 @@ use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query};
 use crate::state::AppState;
 
-#[derive(Debug, Deserialize, ToSchema)]
+#[derive(Debug, Deserialize, Serialize, ToSchema)]
 #[schema(description = "A new key.")]
 pub struct KeyCreate {
     #[doc = "A name to recognise it by."]
@@ -49,7 +49,7 @@ pub struct KeyCreate {
         empty for no list of its own."]
     #[serde(default)]
     pub allowed_networks: Vec<String>,
-    #[serde(flatten)]
+    #[serde(flatten, skip_serializing)]
     #[schema(ignore)]
     pub other: crate::platform::json::NoOtherFields,
 }
@@ -124,6 +124,35 @@ struct Rotation<'a> {
     stops_at: time::OffsetDateTime,
 }
 
+pub(crate) const MEMBER_KEYS_CALL_MODELS: &str =
+    "A key for another member calls models only; leave `access` and `tools` out.";
+pub(crate) const MEMBER_KEY_FOR_ONESELF: &str =
+    "Create your own keys through `keys`; this creates keys for other members.";
+pub(crate) const MEMBER_DEACTIVATED: &str =
+    "This member's account is deactivated; it can't get a key.";
+pub(crate) const MEMBER_CALLS_NO_MODELS: &str =
+    "This member lacks `api.request` in this project, so a key of theirs could call nothing.";
+pub(crate) const ISSUER_LOST_RIGHT: &str =
+    "Whoever provisioned this key may no longer create keys for members; ask for a new one.";
+
+// The key acts as `recipient`; `issuer` is the person who holds `keys.all.create` and is recorded
+// as its creator. A claim runs with the recipient's session, so the issuer is not the caller then.
+pub(crate) struct Delegated<'a> {
+    pub issuer: UserId,
+    pub step: Step<'a>,
+}
+
+pub(crate) enum Step<'a> {
+    Direct,
+    Provision,
+    Claim(&'a kaeso_store::pg::key_provisions::KeyProvision),
+}
+
+pub(crate) enum Made {
+    Key(CreatedKey<KeyView>),
+    Provision(kaeso_store::pg::key_provisions::KeyProvision),
+}
+
 async fn create_key(
     state: &AppState,
     ctx: &Ctx,
@@ -132,10 +161,54 @@ async fn create_key(
     service_account: Option<uuid::Uuid>,
     rotation: Option<Rotation<'_>>,
 ) -> ApiResult<(StatusCode, Json<CreatedKey<KeyView>>)> {
+    match make_key(state, ctx, req, user, service_account, rotation, None).await? {
+        Made::Key(key) => Ok((StatusCode::CREATED, Json(key))),
+        Made::Provision(_) => Err(ApiError::internal("a provision where a key was asked for")),
+    }
+}
+
+pub(crate) async fn make_member_key(
+    state: &AppState,
+    ctx: &Ctx,
+    req: KeyCreate,
+    recipient: UserId,
+    delegated: Delegated<'_>,
+) -> ApiResult<Made> {
+    make_key(
+        state,
+        ctx,
+        req,
+        Some(recipient),
+        None,
+        None,
+        Some(delegated),
+    )
+    .await
+}
+
+async fn make_key(
+    state: &AppState,
+    ctx: &Ctx,
+    mut req: KeyCreate,
+    user: Option<UserId>,
+    service_account: Option<uuid::Uuid>,
+    rotation: Option<Rotation<'_>>,
+    delegated: Option<Delegated<'_>>,
+) -> ApiResult<Made> {
     ensure_active(ctx, KEYS_ARCHIVED)?;
     let name = validate_name(&req.name)?;
     let (inference, platform) = req.access.flags();
+    if delegated.is_some() && (platform || req.tools) {
+        return Err(ApiError::bad_request(MEMBER_KEYS_CALL_MODELS));
+    }
+    if let Some(d) = &delegated
+        && user == Some(d.issuer)
+    {
+        return Err(ApiError::bad_request(MEMBER_KEY_FOR_ONESELF));
+    }
+    // A provisioned key's secret goes to its member, never to the agent, which so gains nothing.
     if inference
+        && delegated.is_none()
         && ctx.agent().is_some()
         && !ctx.project()?.rights.contains(ProjectRight::ApiRequest)
     {
@@ -178,25 +251,69 @@ async fn create_key(
         }
         _ => {}
     }
-    if let Some(list) = &models {
-        let allowed = super::access::member_allowed_for(
-            state,
-            ctx.project()?.project.id,
-            user.map(|u| u.uuid()),
-            service_account,
-        )
-        .await?;
-        super::access::check_key_list(list, &allowed)?;
-    }
+    let models = match &delegated {
+        None => {
+            if let Some(list) = &models {
+                let allowed = super::access::member_allowed_for(
+                    state,
+                    ctx.project()?.project.id,
+                    user.map(|u| u.uuid()),
+                    service_account,
+                )
+                .await?;
+                super::access::check_key_list(list, &allowed)?;
+            }
+            models
+        }
+        // The key may call only what both people may: the issuer can't hand out a model they
+        // lack, and a list is always stored so that the member's later access can't widen it.
+        Some(d) => {
+            let project = ctx.project()?.project.id;
+            let theirs =
+                super::access::member_allowed_for(state, project, user.map(|u| u.uuid()), None)
+                    .await?;
+            let issuers =
+                super::access::member_allowed_for(state, project, Some(d.issuer.uuid()), None)
+                    .await?;
+            let both: std::collections::BTreeSet<uuid::Uuid> =
+                theirs.intersection(&issuers).copied().collect();
+            match models {
+                Some(list) => {
+                    super::access::check_member_key_list(&list, &both)?;
+                    Some(list)
+                }
+                None => Some(both),
+            }
+        }
+    };
     let secret = new_secret(KeyKind::Project);
     let id = ApiKeyId::new();
     let member = user
         .map(|u| kaeso_core::limits::Subject::User(u.uuid()))
         .or(service_account.map(kaeso_core::limits::Subject::ServiceAccount));
     let project = ctx.project()?;
-    let (created_kind, created_id) = creator_of(ctx);
+    let (created_kind, created_id) = match &delegated {
+        Some(d) => ("user", Some(d.issuer.uuid())),
+        None => creator_of(ctx),
+    };
     let mut tx = state.pg.begin().await?;
-    hold_for_key(&mut tx, ctx, &project.project, user, service_account).await?;
+    if let Some(Delegated {
+        step: Step::Claim(p),
+        ..
+    }) = &delegated
+    {
+        let held = kaeso_store::pg::key_provisions::hold(&mut *tx, p.project_id, p.id).await?;
+        check_claimable(held.as_ref(), ctx.now)?;
+    }
+    hold_for_key(
+        &mut tx,
+        ctx,
+        &project.project,
+        user,
+        service_account,
+        delegated.as_ref(),
+    )
+    .await?;
     let key_limits = match &req.limits {
         Some(specs) => {
             super::limits::key_limits(
@@ -212,6 +329,15 @@ async fn create_key(
         }
         None => Vec::new(),
     };
+    if let (Some(d), Some(recipient)) = (&delegated, user)
+        && matches!(d.step, Step::Provision)
+    {
+        req.name = name;
+        let provision =
+            super::key_provisions::store(&mut tx, ctx, &req, recipient, d.issuer).await?;
+        tx.commit().await?;
+        return Ok(Made::Provision(provision));
+    }
     keys::insert(
         &mut *tx,
         &NewKey {
@@ -274,15 +400,46 @@ async fn create_key(
         return Err(ApiError::PermissionDenied(BEYOND_THE_CALLING_KEY.into()));
     }
     let view = KeyView::from_row(&row, ctx.now);
-    match &rotation {
-        None => {
+    match (&rotation, &delegated) {
+        (_, Some(d)) => {
+            let (action, provision) = match d.step {
+                Step::Claim(p) => {
+                    if !kaeso_store::pg::key_provisions::claim(&mut *tx, p.id, id.uuid(), ctx.now)
+                        .await?
+                    {
+                        return Err(ApiError::Conflict(PROVISION_GONE.into()));
+                    }
+                    (
+                        Action::KeyProvisionClaim,
+                        Some(kaeso_core::id::KeyProvisionId::from_uuid(p.id)),
+                    )
+                }
+                _ => (Action::KeyCreateForMember, None),
+            };
+            ctx.audit(Some(ctx.org()?.id()), action)
+                .target("key", id)
+                .after(super::key_provisions::MemberKeyAudit {
+                    key: &view,
+                    recipient: UserId::from_uuid(row.user_id.unwrap_or_default()),
+                    provisioned_by: d.issuer,
+                    provision,
+                    delivery: if provision.is_some() {
+                        "claim"
+                    } else {
+                        "direct"
+                    },
+                })
+                .write(&mut tx)
+                .await?;
+        }
+        (None, None) => {
             ctx.audit(Some(ctx.org()?.id()), Action::KeyCreate)
                 .target("key", id)
                 .after(&view)
                 .write(&mut tx)
                 .await?;
         }
-        Some(r) => {
+        (Some(r), None) => {
             let retired = keys::get(&mut *tx, r.old.project_id, r.old.id)
                 .await?
                 .ok_or_else(|| ApiError::not_found("key"))?;
@@ -309,13 +466,26 @@ async fn create_key(
     if row.tools {
         crate::portal::snapshot::forget(state, project.project.id).await;
     }
-    Ok((
-        StatusCode::CREATED,
-        Json(CreatedKey {
-            key: view,
-            secret: secret.secret.expose_secret().to_owned(),
-        }),
-    ))
+    Ok(Made::Key(CreatedKey {
+        key: view,
+        secret: secret.secret.expose_secret().to_owned(),
+    }))
+}
+
+pub(crate) const PROVISION_GONE: &str =
+    "This key is no longer waiting: it was claimed, revoked or has expired.";
+
+fn check_claimable(
+    p: Option<&kaeso_store::pg::key_provisions::KeyProvision>,
+    now: time::OffsetDateTime,
+) -> ApiResult<()> {
+    match p {
+        None => Err(ApiError::not_found("key provision")),
+        Some(p) if p.claimed_at.is_some() || p.revoked_at.is_some() || p.expires_at <= now => {
+            Err(ApiError::Conflict(PROVISION_GONE.into()))
+        }
+        Some(_) => Ok(()),
+    }
 }
 
 // The request's view of these rows can be stale: an archive or removal that commits first refuses
@@ -326,9 +496,13 @@ async fn hold_for_key(
     project: &kaeso_store::pg::projects::Project,
     user: Option<UserId>,
     service_account: Option<uuid::Uuid>,
+    delegated: Option<&Delegated<'_>>,
 ) -> ApiResult<()> {
     if !kaeso_store::pg::projects::hold_active(&mut *tx, project.org_id, project.id).await? {
         return Err(ApiError::Conflict(KEYS_ARCHIVED.into()));
+    }
+    if let (Some(user), Some(d)) = (user, delegated) {
+        return hold_for_member_key(tx, ctx, project, user, d).await;
     }
     if let Some(user) = user {
         let org = kaeso_store::pg::members::hold_org(&mut *tx, project.org_id, user.uuid())
@@ -354,6 +528,74 @@ async fn hold_for_key(
         && !service_accounts::hold_active(&mut *tx, project.id, account).await?
     {
         return Err(ApiError::not_found("active service account"));
+    }
+    Ok(())
+}
+
+async fn held_rights(
+    tx: &mut sqlx::PgConnection,
+    project: &kaeso_store::pg::projects::Project,
+    user: UserId,
+) -> ApiResult<Option<(ProjectRights, bool)>> {
+    let Some(org) =
+        kaeso_store::pg::members::hold_org(&mut *tx, project.org_id, user.uuid()).await?
+    else {
+        return Ok(None);
+    };
+    let own = kaeso_store::pg::members::hold_project(&mut *tx, project.id, user.uuid())
+        .await?
+        .map(|m| project_from_store(&m.grant()))
+        .transpose()?;
+    let rights = effective_project_rights(Some(&org_from_store(&org.grant())?), own.as_ref());
+    Ok(Some((rights, org.user_state == "active")))
+}
+
+// Both people are read under the same locks a removal or a rights change takes: the member must
+// still be able to use the key, and the issuer must still hold the right when the key is made,
+// which for a claim is later than when it was provisioned.
+async fn hold_for_member_key(
+    tx: &mut sqlx::PgConnection,
+    ctx: &Ctx,
+    project: &kaeso_store::pg::projects::Project,
+    recipient: UserId,
+    d: &Delegated<'_>,
+) -> ApiResult<()> {
+    let claim = matches!(d.step, Step::Claim(_));
+    let issuer = held_rights(&mut *tx, project, d.issuer)
+        .await?
+        .filter(|(rights, active)| *active && rights.contains(ProjectRight::KeysAllCreate));
+    if issuer.is_none() {
+        return Err(if claim {
+            ApiError::Conflict(ISSUER_LOST_RIGHT.into())
+        } else {
+            refused(
+                &ctx.caller,
+                Right::Project(ProjectRight::KeysAllCreate),
+                "project",
+            )
+        });
+    }
+    // The secret of a key that calls models goes to the issuer, who could then call them.
+    if matches!(d.step, Step::Direct)
+        && !issuer
+            .as_ref()
+            .is_some_and(|(rights, _)| rights.contains(ProjectRight::ApiRequest))
+    {
+        return Err(refused(
+            &ctx.caller,
+            Right::Project(ProjectRight::ApiRequest),
+            "project",
+        ));
+    }
+    let (rights, active) = held_rights(&mut *tx, project, recipient)
+        .await?
+        .filter(|(rights, _)| !rights.is_empty())
+        .ok_or_else(|| ApiError::not_found(if claim { "project" } else { "member" }))?;
+    if !active {
+        return Err(ApiError::Conflict(MEMBER_DEACTIVATED.into()));
+    }
+    if !rights.contains(ProjectRight::ApiRequest) {
+        return Err(ApiError::Conflict(MEMBER_CALLS_NO_MODELS.into()));
     }
     Ok(())
 }

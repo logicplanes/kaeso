@@ -74,6 +74,7 @@ describe("audit actions", () => {
     expect(targetKindLabel("custom_provider")).toBe("Custom provider");
     expect(targetKindLabel("shared_link")).toBe("Shared link");
     expect(targetKindLabel("webhook")).toBe("Webhook");
+    expect(targetKindLabel("key_provision")).toBe("Provisioned key");
     expect(targetKindLabel("prompt")).toBe("Prompt");
     expect(targetKindLabel("dataset")).toBe("Dataset");
     expect(targetKindLabel("eval")).toBe("Eval");

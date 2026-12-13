@@ -12,7 +12,7 @@ expression: reference()
 | `budget_alerts` | Project | Budget alerts | now | now, daily, off |  | `limits.manage`, `keys.own.create` | A budget you're responsible for crosses a threshold. |
 | `limit_reached` | Project | Limit reached | daily | now, daily, off |  | `limits.manage`, `keys.own.create` | A limit blocks requests of a project or of your keys. |
 | `key_expiry` | Project | Your key expires | now | now, daily, off |  | `keys.own.create`, `keys.all.manage` | A key you own expires soon. |
-| `key_changed` | Project | Your key changed | now | now, daily, off |  | `keys.own.create` | Someone else disabled, rotated or archived a key you own. |
+| `key_changed` | Project | Your key changed | now | now, daily, off |  | `keys.own.create`, `api.request` | Someone else created, provisioned, disabled, rotated or archived a key you own. |
 | `model_deprecated` | Project | Model deprecated | daily | now, daily, off |  | `models.view` | A model a project uses gets a shutdown date from its provider. |
 | `model_shutdown_soon` | Project | Model shuts down soon | now | now, daily, off |  | `models.view` | A model a project still calls shuts down within 30, 7 or 1 days, or moved to its replacement. |
 | `model_lines` | Project | Model line moves | now | now, daily, off |  | `models.manage` | A model line of a project moved to a new model, or a move waits for you. |

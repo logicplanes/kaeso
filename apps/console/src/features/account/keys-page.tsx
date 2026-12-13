@@ -16,6 +16,7 @@ import { projectPath } from "~/shell/pages";
 import { SettingsPage } from "~/shell/settings-page";
 import { t } from "~/i18n";
 import { LastUsed } from "~/kaeso/last-used";
+import { WaitingKeys } from "~/kaeso/key-provisions";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 
 const keyQueries = (key: KeyView, org: string | undefined) => [["me", "keys"], ...(org ? [["orgs", org, "projects", key.project_id, "keys"]] : [])];
@@ -116,6 +117,7 @@ export function AccountKeysPage({ search }: { search: AccountKeysSearch }) {
       context={t("account.title", "Account")}
       description={t("account.apiKeysHint", "Your own keys in every project; each opens in its project.")}
     >
+      <WaitingKeys />
       <FilterRow tabs={<ScopeTabs label={t("account.yourKeys", "Your keys")} value={scope} onChange={setScope} />}>
         <Select
           aria-label={t("keys.sort", "Sort")}

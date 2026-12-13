@@ -56,6 +56,8 @@ pub enum KeyChange {
     Disabled,
     Rotated,
     Archived,
+    Created,
+    Waiting,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1136,6 +1138,26 @@ impl Fact<'_> {
                     KeyChange::Disabled => "disabled",
                     KeyChange::Rotated => "rotated",
                     KeyChange::Archived => "archived",
+                    KeyChange::Created => {
+                        return w(
+                            format!("The key {key} was created for you"),
+                            format!(
+                                "{} created the key {key} for you and has its secret; the key acts as you.",
+                                who(by)
+                            ),
+                            "Open keys",
+                        );
+                    }
+                    KeyChange::Waiting => {
+                        return w(
+                            format!("The key {key} is waiting for you"),
+                            format!(
+                                "{} provisioned the key {key} for you; claim it within 7 days to see its secret.",
+                                who(by)
+                            ),
+                            "Open keys",
+                        );
+                    }
                 };
                 w(
                     format!("Your key {key} was {verb}"),
@@ -1586,6 +1608,26 @@ impl Fact<'_> {
                     KeyChange::Disabled => "deaktiviert",
                     KeyChange::Rotated => "rotiert",
                     KeyChange::Archived => "archiviert",
+                    KeyChange::Created => {
+                        return w(
+                            format!("Der Schlüssel {key} wurde für Sie erstellt"),
+                            format!(
+                                "{} hat den Schlüssel {key} für Sie erstellt und kennt sein Secret; der Schlüssel handelt in Ihrem Namen.",
+                                who(by)
+                            ),
+                            "Schlüssel öffnen",
+                        );
+                    }
+                    KeyChange::Waiting => {
+                        return w(
+                            format!("Der Schlüssel {key} wartet auf Sie"),
+                            format!(
+                                "{} hat den Schlüssel {key} für Sie bereitgestellt; übernehmen Sie ihn innerhalb von 7 Tagen, um sein Secret zu sehen.",
+                                who(by)
+                            ),
+                            "Schlüssel öffnen",
+                        );
+                    }
                 };
                 w(
                     format!("Ihr Schlüssel {key} wurde {verb}"),
@@ -2048,6 +2090,30 @@ impl Fact<'_> {
                     KeyChange::Disabled => ("已停用", "停用了"),
                     KeyChange::Rotated => ("已轮换", "轮换了"),
                     KeyChange::Archived => ("已归档", "归档了"),
+                    KeyChange::Created => {
+                        return w(
+                            zh(&["已为您创建密钥 ", key]),
+                            zh(&[
+                                &who(by),
+                                "为您创建了密钥 ",
+                                key,
+                                "，并持有其密钥值；该密钥以您的身份调用。",
+                            ]),
+                            "打开密钥",
+                        );
+                    }
+                    KeyChange::Waiting => {
+                        return w(
+                            zh(&["密钥 ", key, " 正等待您领取"]),
+                            zh(&[
+                                &who(by),
+                                "为您预置了密钥 ",
+                                key,
+                                "；请在 7 天内领取以查看其密钥值。",
+                            ]),
+                            "打开密钥",
+                        );
+                    }
                 };
                 w(
                     zh(&["您的密钥", key, done]),
