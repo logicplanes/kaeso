@@ -19,6 +19,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     // Commands act on the page only while its window is in front: with the selector or a sign-in popup on top they would
     // reach a page the person isn't looking at.
     var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow || $0.attachedSheet != nil }
+    var bringForward: (NSWindow) -> Void = { $0.makeKeyAndOrderFront(nil) }
     private let memory: PageMemory
     private let defaults: UserDefaults
     private let makeInstancePage: PageMaker
@@ -776,7 +777,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     // The app keeps no settings window: the console's Appearance page holds the sidebar's look, its Desktop page the updates.
     @objc func openSettings(_ sender: Any?) {
-        currentPage?.show(path: "settings/account/appearance")
+        guard let currentPage, let window else { return }
+        if !window.isVisible { bringForward(window) }
+        currentPage.show(path: "settings/account/appearance")
     }
 
     @objc func openInBrowser(_ sender: Any?) {
@@ -842,7 +845,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         MenuState(page: isFrontmost ? currentPage : nil, wide: isWide, findText: hasFindText)
     }
 
+    // Settings are the one command that brings a closed window back; with the selector open there is no page to come back to.
+    private var settingsReopenWindow: Bool {
+        currentPage != nil && window?.isVisible == false && store.location != .selector
+    }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(openSettings(_:)), settingsReopenWindow { return true }
         let state = menuState
         if item.action == #selector(toggleSidebar(_:)) { item.title = state.sidebarTitle }
         return state.enables(item.action)
