@@ -101,6 +101,28 @@ for (const [path, copy, copied, more, chatgpt, ask] of [
     await expect(page.getByRole("menuitem", { name: chatgpt })).toHaveAttribute("href", `https://chatgpt.com/?q=${prompt}`);
   });
 }
+for (const [path, open, label, use, reset] of [
+  ["/guides/first-request", "Your address", "Address", "Use this address", "Use the example"],
+  ["/de/guides/first-request", "Ihre Adresse", "Adresse", "Diese Adresse verwenden", "Beispiel verwenden"],
+  ["/zh-CN/guides/first-request", "您的地址", "地址", "使用此地址", "使用示例地址"],
+] as const) {
+  test(`a reader's address replaces the example's in every example and on the next page, until they take the example back, at ${path}`, async ({ page }) => {
+    await page.goto(path);
+    const example = page.locator("article pre").filter({ hasText: "/v1/responses" }).first();
+    await expect(example).toContainText("curl https://kaeso.example.com/v1/responses");
+    await page.getByRole("button", { name: open, exact: true }).click();
+    await page.getByRole("textbox", { name: label, exact: true }).fill("ai.acme.example");
+    await page.getByRole("button", { name: use, exact: true }).click();
+    await expect(example).toContainText("curl https://ai.acme.example/v1/responses");
+    await expect(page.locator("article")).not.toContainText("https://kaeso.example.com");
+    await page.reload();
+    await expect(example).toContainText("curl https://ai.acme.example/v1/responses");
+    await page.getByRole("button", { name: open, exact: true }).click();
+    await expect(page.getByRole("textbox", { name: label, exact: true })).toHaveValue("ai.acme.example");
+    await page.getByRole("button", { name: reset, exact: true }).click();
+    await expect(example).toContainText("curl https://kaeso.example.com/v1/responses");
+  });
+}
 for (const [path, steps, more, file] of [
   ["/guides/first-request", ["1. Set up your tool", "2. Send the request"], "Show all 14 lines", "~/.claude/settings.json"],
   ["/de/guides/first-request", ["1. Ihr Werkzeug einrichten", "2. Die Anfrage senden"], "Alle 14 Zeilen anzeigen", "~/.claude/settings.json"],

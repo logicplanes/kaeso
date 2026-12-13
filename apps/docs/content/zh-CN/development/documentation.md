@@ -265,7 +265,7 @@ The key is wrong, expired or disabled.
 读者先复制代码，后读文字，所以代码必须原样可用。
 
 - **以可运行的示例开头。** 每个 API 页面，以及每个讲应用调用 Kaeso 的指南，都要在第一屏展示一个能运行的最小请求：紧跟在引言之后、第一个 `##` 标题之前。
-- **粘贴即可运行。** 读者只需修改占位符：地址 `kaeso.example.com`、环境变量 `KAESO_API_KEY` 中的密钥，以及模型 `claude-haiku-4-5` 或 `gpt-5-mini`。无法避免写出字面密钥时，写作 `sk-kso-…`。同一页面使用同一个提示：“Write a haiku about gateways.”
+- **粘贴即可运行。** 读者只需修改占位符：地址 `kaeso.example.com`、环境变量 `KAESO_API_KEY` 中的密钥，以及模型 `claude-haiku-4-5` 或 `gpt-5-mini`。在网站上，**复制页面**旁的**您的地址**接收读者自己的地址，并在每个示例中用它替换 `kaeso.example.com`，因此占位符必须始终照此写出。无法避免写出字面密钥时，写作 `sk-kso-…`。同一页面使用同一个提示：“Write a haiku about gateways.”
 - **其他名称也使用保留域名。** 读者的地址写作 `owner@example.com`。不属于 Kaeso 的一切，例如身份提供商或 SMTP 服务器，使用 `example.com` 或 `.example` 下的其他名称，例如 `login.example.com` 或 `smtp.example.com`。绝不出现真实的主机、密钥或人员。
 - **保持最小。** 只包含示例需要的字段。指南中的代码块少于 25 行；更长的代码链接到 GitHub 上的文件。
 - **密钥来自环境变量。** 代码读取 `KAESO_API_KEY`：Python 中是 `os.environ["KAESO_API_KEY"]`，TypeScript 中是 `process.env.KAESO_API_KEY`，curl 中是 `$KAESO_API_KEY`。绝不把密钥写进 SDK 代码。
