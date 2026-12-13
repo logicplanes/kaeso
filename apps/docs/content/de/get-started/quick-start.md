@@ -2,6 +2,7 @@
 title: Schnellstart
 description: Installieren Sie Kaeso, verbinden Sie einen Anbieter, und senden Sie Ihre erste Anfrage aus Code oder Ihrem Coding-Tool.
 order: 1
+steps: true
 ---
 
 Installieren Sie Kaeso auf einem Server, verbinden Sie einen Modellanbieter wie OpenAI oder Anthropic, und senden Sie Ihre erste Anfrage darüber, mit curl, einem SDK oder Ihrem Coding-Tool.

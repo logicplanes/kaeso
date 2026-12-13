@@ -78,6 +78,7 @@ Die `index.md` eines Ordners ist eine Übersicht: ein oder zwei Sätze dazu, was
 ---
 title: Quick start
 description: Install Kaeso with Docker Compose, connect a provider and send your first request.
+steps: true
 ---
 
 Install Kaeso on a server, connect a provider and send your first request through it.
@@ -104,6 +105,7 @@ The command returns once the gateway, the console and the databases are healthy.
 
 - Ein Weg von Anfang bis Ende, ohne Abzweigungen. Optionen und Alternativen stehen auf den Anleitungen, auf die die Schritte verlinken.
 - Jeder Schritt ist eine `##`-Überschrift, die die Aufgabe im Infinitiv nennt. Darunter sagt ein Satz, was der Schritt tut, gefolgt von einem Befehl oder einer Codegruppe. Ein letzter Satz sagt, was die Leser sehen, wenn es geklappt hat.
+- `steps: true` im Frontmatter nummeriert die Schritte auf der Website: jeden `##`-Abschnitt außer einem ersten, der die Voraussetzungen auflistet, und den nächsten Schritten am Ende. Schreiben Sie die Überschriften ohne Nummern. Auch eine Anleitung, die ein einziger Weg aus Schritten ist, erhält es.
 - Bringen Leser zum selben Schritt verschiedene Werkzeuge mit, enthält der Schritt eine [Codegruppe](#codegruppen) mit einem Tab pro Werkzeug statt eines Abschnitts pro Werkzeug.
 - Höchstens zehn Schritte. Der letzte Schritt beweist, dass es funktioniert, etwa eine erste Anfrage und ihre Antwort.
 
