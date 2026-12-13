@@ -15,7 +15,15 @@ export function splitWords(tokens: readonly WordPart[]): (string | WordPart[])[]
       else out.push([{ content: part, className: token.className }]);
     }
   }
-  return out;
+  return joinContinuation(out);
+}
+
+// A line's closing backslash stays with the word before it, so a wrapped line never leaves the backslash on a line of its own.
+function joinContinuation(words: (string | WordPart[])[]): (string | WordPart[])[] {
+  const [before, space, last] = words.slice(-3);
+  if (!Array.isArray(before) || typeof space !== "string" || !Array.isArray(last)) return words;
+  if (last.length !== 1 || last[0]?.content !== "\\") return words;
+  return [...words.slice(0, -3), [...before, { content: space, className: "" }, ...last]];
 }
 
 // Where a word too long for its line may break: after a run of separators, and between camel-case parts.
