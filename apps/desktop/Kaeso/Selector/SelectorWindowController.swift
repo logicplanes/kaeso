@@ -107,7 +107,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         guard let window, height > 0 else { return }
         contentHeight = height
         let target = Self.frame(height: height, keepingTopOf: window.frame)
-        guard target != window.frame else { return }
+        guard target != window.frame else { return settleContent() }
         guard window.isVisible, window.screen != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             window.setFrame(target, display: window.isVisible)
             settleContent()
@@ -137,8 +137,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
     private func settleContent() {
         guard let window, let content = window.contentView else { return }
         let bounds = NSRect(origin: .zero, size: window.frame.size)
-        guard content.frame != bounds else { return }
-        content.frame = bounds
+        if content.frame != bounds { content.frame = bounds }
         content.layoutSubtreeIfNeeded()
     }
 

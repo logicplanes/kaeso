@@ -63,7 +63,7 @@ final class SelectorWindowTests: XCTestCase {
 
     private func assertFits(_ controller: SelectorWindowController, _ model: SelectorModel, _ store: InstanceStore, _ expected: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
         let window = controller.window!
-        settle(controller) { window.frame.height == expected }
+        settle(controller) { window.frame.height == expected && controller.contentHeight == expected }
         XCTAssertEqual(window.frame.height, expected, "window", file: file, line: line)
         XCTAssertEqual(contentHeight(model, store), expected, "SwiftUI content", file: file, line: line)
         XCTAssertEqual(controller.contentHeight, expected, "reported content", file: file, line: line)
