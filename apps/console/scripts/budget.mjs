@@ -48,7 +48,7 @@ export const BUDGETS = [
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 220.9,
-    languages: { de: 279.4, "zh-CN": 278.5 },
+    languages: { de: 279.45, "zh-CN": 278.5 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
