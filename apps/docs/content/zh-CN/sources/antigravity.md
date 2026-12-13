@@ -50,7 +50,9 @@ exec > /dev/null 2>&1
 
 ## 钩子如何工作
 
-每次模型调用后，Antigravity 都会运行该脚本并等待其回答。脚本会立即回答，并在后台发送，因此不会有模型调用等待 Kaeso。它读取 Antigravity 指明的转录旁边的会话文件 `transcript_full.jsonl`，发送自上次发送以来新增的模型调用，每次最多 1,000 个步骤。每次调用都会附带它调用的工具名称，以及运行这些工具的步骤。它按会话在 `$TMPDIR/kaeso-antigravity` 下记住最后发送的调用。
+每次模型调用后，Antigravity 都会运行该脚本并等待其回答。脚本会立即回答，并在后台发送，因此不会有模型调用等待 Kaeso。
+
+它读取 Antigravity 指明的转录旁边的会话文件 `transcript_full.jsonl`，发送自上次发送以来新增的模型调用，每次最多 1,000 个步骤。每次调用都会附带它调用的工具名称，以及运行这些工具的步骤。它按会话在 `$TMPDIR/kaeso-antigravity` 下记住最后发送的调用。
 
 工作区 `.agents/hooks.json` 中的钩子只上报该工作区的会话；`~/.gemini/config` 中的钩子上报所有会话。
 
@@ -60,7 +62,9 @@ exec > /dev/null 2>&1
 
 ## Kaeso 读取的内容
 
-转录中的每个 `PLANNER_RESPONSE` 步骤都会成为一个请求，包含模型、输入 Token、缓存 Token、输出 Token 和时间。Antigravity 命名模型时会在末尾加上设置：推理强度级别（例如 `gemini-3.8-flash-low`）或 `thinking`（例如 `claude-opus-4-6-thinking`）。目录或 KPMR 认识该模型及其这项设置时，Kaeso 按该模型记录并计价请求，把级别保留为其推理强度，并根据模型确定服务商（[Token 与费用](../concepts/sources.md#token-与费用)）。因此各个级别显示为同一个模型，Claude 也归属 Anthropic。两者都不认识的模型保留完整名称且没有费用，但其 Token 仍会统计。
+转录中的每个 `PLANNER_RESPONSE` 步骤都会成为一个请求，包含模型、输入 Token、缓存 Token、输出 Token 和时间。Antigravity 命名模型时会在末尾加上设置：推理强度级别（例如 `gemini-3.8-flash-low`）或 `thinking`（例如 `claude-opus-4-6-thinking`）。
+
+目录或 KPMR 认识该模型及其这项设置时，Kaeso 按该模型记录并计价请求。它把级别保留为其推理强度，并根据模型确定服务商（[Token 与费用](../concepts/sources.md#token-与费用)）。因此各个级别显示为同一个模型，Claude 也归属 Anthropic。两者都不认识的模型保留完整名称且没有费用，但其 Token 仍会统计。
 
 Antigravity 的转录不含耗时，因此其请求没有耗时，也不计入延迟数据。
 
