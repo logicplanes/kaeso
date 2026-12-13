@@ -371,7 +371,7 @@ describe("Sidebar", () => {
     const menu = await screen.findByRole("menu");
     expect(menu).toHaveClass("min-w-menu-anchor");
     expect(menu).not.toHaveClass("min-w-220");
-    expect(button).toHaveClass("open:bg-fill-1");
+    expect(button).toHaveClass("open:bg-fill-2");
   });
   it("shows a caption under the switcher's label in the caption's tone, and reads it with the label", () => {
     render(
@@ -466,7 +466,7 @@ describe("Sidebar", () => {
     const place = screen.getByRole("button", { name: "Checkout assistant", description: "Switch project" });
     expect(place).toHaveClass("h-36", "px-16", "gap-8", "font-medium", "text-fg");
     expect(screen.getByTestId("picture").parentElement).toHaveClass("size-18");
-    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("px-16", "gap-8");
+    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("px-16", "gap-10");
     fireEvent.click(place);
     await waitFor(() => expect(screen.getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByTestId("menu-picture").parentElement).toHaveClass("size-16");
@@ -578,8 +578,8 @@ describe("Sidebar part refs", () => {
     );
     expect(screen.getByRole("button", { name: "Northwind Labs" }).querySelector("svg")).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
-    expect(search).toHaveClass("w-full", "h-36", "hover:bg-fill-1");
-    expect(search).not.toHaveClass("bg-fill-1");
+    expect(search).toHaveClass("w-full", "h-32", "bg-fill-1", "shadow-ring", "hover:bg-fill-2");
+    expect(search).not.toHaveClass("bg-fill-2");
     expect(search).toHaveTextContent(/Search.*K$/);
     fireEvent.click(search);
     expect(onClick).toHaveBeenCalledOnce();
@@ -601,7 +601,7 @@ describe("Sidebar head and links", () => {
     const head = screen.getByRole("button", { name: "Search ranking Northwind Labs" });
     const item = screen.getByRole("link", { name: "Overview" });
     expect(head).toHaveClass("pl-16", "gap-8", "h-44");
-    expect(item).toHaveClass("px-16", "gap-8");
+    expect(item).toHaveClass("px-16", "gap-10");
     expect(screen.getByTestId("head").parentElement).toHaveClass("size-18");
   });
 
@@ -643,12 +643,12 @@ describe("Sidebar head and links", () => {
     );
     const link = screen.getByRole("link", { name: "All projects" });
     const item = screen.getByRole("link", { name: "Overview" });
-    for (const shared of ["h-36", "px-16", "gap-8", "text-body", "font-medium", "text-fg-secondary", "hover:bg-fill-1"]) {
+    for (const shared of ["h-32", "px-16", "gap-10", "text-small", "font-medium", "text-fg-secondary", "hover:bg-fill-2"]) {
       expect(link).toHaveClass(shared);
       expect(item).toHaveClass(shared);
     }
-    expect(link.querySelector("svg")).toHaveClass("size-18");
-    expect(item.querySelector("svg")).toHaveClass("size-18");
+    expect(link.querySelector("svg")).toHaveClass("size-16");
+    expect(item.querySelector("svg")).toHaveClass("size-16");
     unmount();
     render(
       <Sidebar.Provider shortcut={false} defaultRail>

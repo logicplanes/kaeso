@@ -1,78 +1,20 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Menu, icons } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
-import type { LegalLinksView, ProjectView } from "~/api/generated/types";
+import type { LegalLinksView } from "~/api/generated/types";
 import { useMemberships, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { deletionCaption } from "./org-switcher";
-import { orgPath, projectPath } from "./pages";
 import { forgetUserData } from "~/auth/user-data";
-import { ProjectPicture } from "~/kaeso/project-picture";
 import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
 import { desktopShell, switchInstance } from "./desktop";
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
-
-const PERIOD = ["period", "from", "to", "by", "metric"] as const;
-
-export function ProjectMenu({
-  org,
-  project,
-  known,
-  listed = [],
-}: {
-  org: string;
-  project: string;
-  known: ProjectView | undefined;
-  listed: ProjectView[] | undefined;
-}) {
-  const navigate = useNavigate();
-  const orgName = useSession().memberships.find((m) => m.org_id === org)?.org_name;
-  const pathname = useLocation({ select: (l) => l.pathname });
-  const tail = pathname.slice(projectPath(org, project).length);
-  const section = tail.split("/")[1] ?? "";
-  const analytics = section === "analytics";
-  const search = useLocation({ select: (l) => l.search as Record<string, unknown> });
-  const kept = !analytics
-    ? ""
-    : new URLSearchParams(
-        PERIOD.flatMap((k) => {
-          const v = search[k];
-          return typeof v === "string" ? [[k, v]] : [];
-        }),
-      ).toString();
-  const list = known && !listed.some((p) => p.id === project) ? [known, ...listed] : listed;
-  return (
-    <>
-      <Menu.Group label={t("common.projects", "Projects")}>
-        <Menu.RadioGroup
-          value={project}
-          onValueChange={(next) =>
-            void navigate({ href: `${projectPath(org, next)}${analytics ? tail : section ? `/${section}` : ""}${kept ? `?${kept}` : ""}` })
-          }
-        >
-          {list.map((p) => (
-            <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<ProjectPicture org={org} project={p} />}>
-              {p.name}
-            </Menu.RadioItem>
-          ))}
-        </Menu.RadioGroup>
-      </Menu.Group>
-      <Menu.Separator />
-      <Menu.LinkItem icon={icons.project} href={`${orgPath(org)}/projects`}>
-        {t("shell.allProjects", "All projects")}
-      </Menu.LinkItem>
-      <Menu.LinkItem icon={icons.organization} href={orgPath(org)}>
-        {orgName ?? t("common.organization", "Organization")}
-      </Menu.LinkItem>
-    </>
-  );
-}
 
 export function OrgMenu({ org, onCreate }: { org: string; onCreate: () => void }) {
   const session = useSession();

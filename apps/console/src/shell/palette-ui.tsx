@@ -228,6 +228,16 @@ function useOrgFindGroup(org: string, query: string, enabled: boolean, close: ()
   };
 }
 
+const PERIOD = ["period", "from", "to", "by", "metric"];
+
+function samePage(org: string, from: string, to: string, at: { pathname: string; search: string }): string {
+  const tail = at.pathname.slice(projectPath(org, from).length);
+  const section = tail.split("/")[1] ?? "";
+  if (section !== "analytics") return `${projectPath(org, to)}${section ? `/${section}` : ""}`;
+  const kept = new URLSearchParams([...new URLSearchParams(at.search)].filter(([k]) => PERIOD.includes(k))).toString();
+  return `${projectPath(org, to)}${tail}${kept ? `?${kept}` : ""}`;
+}
+
 function usePaletteGroups(close: () => void, open: boolean, query: string): { groups: CommandGroup[]; orgContext: boolean } {
   const navigate = useNavigate();
   const params = useParams({ strict: false });
@@ -251,6 +261,10 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
     const go = (to: string) => () => {
       close();
       void navigate({ to });
+    };
+    const switchTo = (next: string) => () => {
+      close();
+      void navigate({ href: params.project ? samePage(org, params.project, next, window.location) : projectPath(org, next) });
     };
     const goto: CommandItem[] = [
       ...projectPages
@@ -395,7 +409,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
       });
     }
     const projectList = projects.data ?? [];
-    if (projectList.length > 1) {
+    if (projectList.length > 1 || (params.project && projectList.some((p) => p.id !== params.project))) {
       switchItems.push({
         id: "switch:project",
         label: t("shell.switchProject", "Switch project"),
@@ -403,7 +417,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
         children: [
           {
             label: t("common.projects", "Projects"),
-            items: projectList.map((p) => ({ id: `project:${p.id}`, label: p.name, icon: icons.project, onSelect: go(projectPath(org, p.id)) })),
+            items: projectList.map((p) => ({ id: `project:${p.id}`, label: p.name, icon: icons.project, onSelect: switchTo(p.id) })),
           },
         ],
       });
@@ -442,6 +456,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
     return groups;
   }, [
     close,
+    params.project,
     create,
     orgFind,
     projectFind,

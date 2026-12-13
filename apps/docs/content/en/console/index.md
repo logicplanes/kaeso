@@ -10,9 +10,11 @@ The guides follow the order a new team needs them: providers, models and keys fi
 
 ## Find your way around the console
 
-The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**; in a project it switches project and leads back to the organization. Under an organization's projects, **Administration** leads to its members, limits, audit log and settings. **Search** under the menu opens the command palette.
+The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**, also in a project, where **All projects** under **Search** leads back and the project's name heads its pages. Under an organization's projects, **Administration** leads to its members, limits, audit log and settings. **Search** under it opens the command palette.
 
-A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings. The menu at its foot opens your **Account** and, for instance admins, **Instance**. What the sidebar lists depends on your [rights](members-and-roles.md).
+On the organization's pages, **Recent** under the projects lists the keys, models, members, service accounts and requests you opened last in it. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings.
+
+The menu at its foot opens your **Account** and, for instance admins, **Instance**. What the sidebar lists depends on your [rights](members-and-roles.md).
 
 Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
 

@@ -23,8 +23,8 @@ describe("a switcher whose menu is still downloading", () => {
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     const { user } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const switcher = await within(screen.getByRole("navigation", { name: "Console" })).findByRole("button", {
-      name: /^Checkout assistant/,
-      description: "Switch project",
+      name: "Northwind Labs",
+      description: "Switch or open settings",
     });
     act(() => switcher.focus());
     await user.keyboard("{Tab}");
@@ -35,7 +35,6 @@ describe("a switcher whose menu is still downloading", () => {
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     act(() => menus.release());
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true");
-    expect(within(menu).getByRole("menuitem", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(within(menu).getByRole("menuitem", { name: "Organization settings" })).toBeInTheDocument();
   });
 });

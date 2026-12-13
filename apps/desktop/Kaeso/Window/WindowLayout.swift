@@ -1,7 +1,7 @@
 import AppKit
 
-// Where the window's own controls sit for the page it shows. The console's header is 52 CSS pixels tall and, with Liquid
-// Glass on a wide window, sits on a card 8 pixels into the window; page zoom scales both, so the controls follow it.
+// Where the window's own controls sit for the page it shows. The console's header is 52 CSS pixels tall and, on a wide
+// window, sits on a card 8 pixels into the window (shell.css); page zoom scales both, so the controls follow it.
 struct ChromeLayout: Equatable, Sendable {
     var zoom: CGFloat
     var inset: CGFloat
@@ -9,15 +9,14 @@ struct ChromeLayout: Equatable, Sendable {
     var band: CGFloat
     var radius: CGFloat
 
-    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no glass card.
+    // The console's lg breakpoint, 64rem: below it the console shows its phone bar and no card.
     static let wideWidth: CGFloat = 1024
 
-    static func make(style: SidebarStyle, zoom: CGFloat, width: CGFloat, showsConsole: Bool) -> ChromeLayout {
+    static func make(zoom: CGFloat, width: CGFloat, showsConsole: Bool) -> ChromeLayout {
         let zoom = zoom > 0 ? zoom : 1
-        let glassCard = style == .glass && showsConsole && isWide(width: width, zoom: zoom)
-        let inset = glassCard ? Titlebar.glassInset * zoom : 0
+        let inset = showsConsole && isWide(width: width, zoom: zoom) ? Titlebar.cardInset * zoom : 0
         let half = Titlebar.height / 2 * zoom
-        return ChromeLayout(zoom: zoom, inset: inset, center: inset + half, band: inset + half * 2, radius: Titlebar.glassRadius * zoom)
+        return ChromeLayout(zoom: zoom, inset: inset, center: inset + half, band: inset + half * 2, radius: Titlebar.cardRadius * zoom)
     }
 
     static func isWide(width: CGFloat, zoom: CGFloat) -> Bool {
@@ -30,13 +29,10 @@ struct ChromeLayout: Equatable, Sendable {
 }
 
 enum PageCard {
-    static func frame(in bounds: NSRect, style: SidebarStyle, layout: ChromeLayout, sidebar: CGFloat, wide: Bool) -> NSRect {
+    static func frame(in bounds: NSRect, layout: ChromeLayout, sidebar: CGFloat, wide: Bool) -> NSRect {
         guard wide else { return bounds }
-        if style == .glass {
-            let x = sidebar > 0 ? sidebar : layout.inset
-            return NSRect(x: x, y: layout.inset, width: max(0, bounds.width - x - layout.inset), height: max(0, bounds.height - layout.inset * 2))
-        }
-        return NSRect(x: sidebar, y: 0, width: max(0, bounds.width - sidebar), height: bounds.height)
+        let x = sidebar > 0 ? sidebar : layout.inset
+        return NSRect(x: x, y: layout.inset, width: max(0, bounds.width - x - layout.inset), height: max(0, bounds.height - layout.inset * 2))
     }
 }
 

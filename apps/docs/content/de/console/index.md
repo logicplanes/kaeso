@@ -10,9 +10,11 @@ Die Anleitungen folgen der Reihenfolge, in der ein neues Team sie braucht: zuers
 
 ## In der Konsole zurechtfinden
 
-Die Seitenleiste zeigt die Seiten der Organisation, oder die eines Projekts, wenn Sie darin arbeiten. Das Menü oben wechselt die Organisation und öffnet die **Organisationseinstellungen**; in einem Projekt wechselt es das Projekt und führt zurück zur Organisation. Unter den Projekten einer Organisation führt **Verwaltung** zu ihren Mitgliedern, Limits, dem Audit-Log und den Einstellungen. **Suchen** unter dem Menü öffnet die Befehlspalette.
+Die Seitenleiste zeigt die Seiten der Organisation, oder die eines Projekts, wenn Sie darin arbeiten. Das Menü oben wechselt die Organisation und öffnet die **Organisationseinstellungen**, auch in einem Projekt; dort führt **Alle Projekte** unter **Suchen** zurück, und der Name des Projekts steht über seinen Seiten. Unter den Projekten einer Organisation führt **Verwaltung** zu ihren Mitgliedern, Limits, dem Audit-Log und den Einstellungen. **Suchen** darunter öffnet die Befehlspalette.
 
-Die Seiten eines Projekts stehen in drei Gruppen: zuerst die für die tägliche Arbeit, dann **Gateway** für das, was das Projekt bereitstellt, und **Verwaltung** für seine Mitglieder, das Audit-Log und die Einstellungen. Das Menü an ihrem Fuß öffnet Ihr **Konto** und, für Instanz-Admins, die **Instanz**. Was die Seitenleiste zeigt, hängt von Ihren [Rechten](members-and-roles.md) ab.
+Auf den Seiten der Organisation führt **Zuletzt geöffnet** unter den Projekten die Schlüssel, Modelle, Mitglieder, Dienstkonten und Anfragen auf, die Sie darin zuletzt geöffnet haben. Die Seiten eines Projekts stehen in drei Gruppen: zuerst die für die tägliche Arbeit, dann **Gateway** für das, was das Projekt bereitstellt, und **Verwaltung** für seine Mitglieder, das Audit-Log und die Einstellungen.
+
+Das Menü an ihrem Fuß öffnet Ihr **Konto** und, für Instanz-Admins, die **Instanz**. Was die Seitenleiste zeigt, hängt von Ihren [Rechten](members-and-roles.md) ab.
 
 Drücken Sie ⌘K oder Strg+K, um Seiten, Schlüssel, Modelle und Mitglieder zu suchen, etwas zu erstellen oder Organisation oder Projekt zu wechseln. Fügen Sie die ID einer Anfrage ein, `req_…` aus ihrem Header `kaeso-request-id`, um sie im Anfrageprotokoll des aktuellen Projekts zu öffnen.
 
