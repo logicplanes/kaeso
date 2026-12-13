@@ -50,7 +50,9 @@ Start a conversation in Antigravity. The source shows **Connected** after the fi
 
 ## How the hook works
 
-After each model invocation, Antigravity runs the script and waits for its answer. The script answers at once and sends in the background, so no model call waits for Kaeso. It reads the conversation's `transcript_full.jsonl`, next to the transcript Antigravity names, and sends the model calls added since it last sent, at most 1,000 steps at a time. With each call go the names of the tools it called and the steps that ran them. It remembers the last one per conversation under `$TMPDIR/kaeso-antigravity`.
+After each model invocation, Antigravity runs the script and waits for its answer. The script answers at once and sends in the background, so no model call waits for Kaeso.
+
+It reads the conversation's `transcript_full.jsonl`, next to the transcript Antigravity names, and sends the model calls added since it last sent, at most 1,000 steps at a time. With each call go the names of the tools it called and the steps that ran them. It remembers the last one per conversation under `$TMPDIR/kaeso-antigravity`.
 
 A hook in a workspace's `.agents/hooks.json` reports only that workspace's conversations; the one in `~/.gemini/config` reports all of them.
 
@@ -60,7 +62,9 @@ The script leaves your last prompt and each step's text out. To keep them, turn 
 
 ## What Kaeso reads
 
-Each `PLANNER_RESPONSE` step of the transcript becomes a request with its model, input, cached and output tokens, and its time. Antigravity ends a model's name with its setting: an effort level, as in `gemini-3.8-flash-low`, or `thinking`, as in `claude-opus-4-6-thinking`. When the catalogue or KPMR knows the model at that setting, Kaeso logs and prices the request as that model, keeps the level as its reasoning effort and finds the provider from the model ([tokens and cost](../concepts/sources.md#tokens-and-cost)). So every level shows as one model, and Claude as Anthropic's. A model neither knows keeps its whole name and has no cost, but still counts its tokens.
+Each `PLANNER_RESPONSE` step of the transcript becomes a request with its model, input, cached and output tokens, and its time. Antigravity ends a model's name with its setting: an effort level, as in `gemini-3.8-flash-low`, or `thinking`, as in `claude-opus-4-6-thinking`.
+
+When the catalogue or KPMR knows the model at that setting, Kaeso logs and prices the request as that model. It keeps the level as its reasoning effort and finds the provider from the model ([tokens and cost](../concepts/sources.md#tokens-and-cost)). So every level shows as one model, and Claude as Anthropic's. A model neither knows keeps its whole name and has no cost, but still counts its tokens.
 
 Antigravity's transcript has no timing, so its requests have no duration and stay out of latency figures.
 

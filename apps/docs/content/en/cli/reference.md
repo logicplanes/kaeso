@@ -36,7 +36,9 @@ Prints the command's help. `kaeso --version` prints the version alone; [`kaeso v
 
 Options: `--name`, `--no-use`
 
-Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP. `--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
+Checks that Kaeso answers at the address and adds it to your list. An address without a scheme uses HTTPS; addresses on this machine or the local network use HTTP.
+
+`--name` sets the name, by default one from the address. Two instances can't share a name. The new instance becomes the current one unless you pass `--no-use`. Adding an address that is already listed changes nothing.
 
 #### `kaeso instance list`
 
@@ -72,7 +74,9 @@ Shows the instance commands run against.
 
 Alias: `sign-in` · options: `--device`, `--no-browser`
 
-Signs in through your browser. The instance is one from your list or the address of a new one, which the command adds; by default the current one. An instance you name becomes the current one. `--no-browser` prints the sign-in address instead of opening it. `--device` shows a code to enter at the instance's `/device` page on any device.
+Signs in through your browser. The instance is one from your list or the address of a new one, which the command adds; by default the current one. An instance you name becomes the current one.
+
+`--no-browser` prints the sign-in address instead of opening it. `--device` shows a code to enter at the instance's `/device` page on any device.
 
 #### `kaeso logout`
 
@@ -353,7 +357,14 @@ kaeso api get orgs/org_01hw/webhooks/kinds
 
 ### Only in the console
 
-A sign-in of the command is an agent of your account, and an instance refuses agents for a few things. Do these in the console: creating an organization of your own, creating or rotating a platform key, your own sessions and agents, an organization's single sign-on and allowed networks, the SCIM token, and making instance admins or deleting users of the instance.
+A sign-in of the command is an agent of your account, and an instance refuses agents for a few things. Do these in the console:
+
+- Creating an organization of your own.
+- Creating or rotating a platform key.
+- Your own sessions and agents.
+- An organization's single sign-on and allowed networks.
+- The SCIM token.
+- Making instance admins or deleting users of the instance.
 
 ## Local installs
 

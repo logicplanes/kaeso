@@ -17,7 +17,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer sk-kso-src-…"
 export OTEL_LOG_TOOL_DETAILS=1
 ```
 
-Starten Sie `grok` und senden Sie einen Prompt. Nach wenigen Sekunden, oder bis zu 30 Sekunden, wenn die TUI xAI beim Start nicht erreicht, zeigt die Quelle **Verbunden**, und die Anfrage erscheint in den Anfrageprotokollen des Projekts.
+Starten Sie `grok` und senden Sie einen Prompt. Nach wenigen Sekunden zeigt die Quelle **Verbunden**, und die Anfrage erscheint in den Anfrageprotokollen des Projekts. Es kann bis zu 30 Sekunden dauern, wenn die TUI xAI beim Start nicht erreicht.
 
 ## Wohin die Einstellungen gehören
 
@@ -45,7 +45,11 @@ Die erste sendet Ihre Prompts und die Antworten der TUI, die zweite Eingabe und 
 | `grok_code.user_prompt`, `grok_code.assistant_response` | Der Prompt des Turns, mit seiner ersten Anfrage, und seine Antwort, mit seiner letzten |
 | `grok_code.tool_result` eines MCP-Tools | Ein Tool-Aufruf mit Server, Tool, Dauer und Ergebnis |
 
-Die TUI zählt den ganzen Prompt als Eingabe, gecachte Tokens eingeschlossen, und gibt die Ausgabezählung der API weiter, die sie aufgerufen hat. Über die Responses-API, den Standard für Grok-Modelle, enthält diese Zählung das Reasoning; eine Ausgabezählung, die kleiner ist als das Reasoning, enthält es nicht, also addiert Kaeso beide. Kaeso führt Eingabe, Cache und Reasoning als eigene Zählungen. Ihre Anfragen zählen zu xAI, mit dem Preis aus dem Katalog des Projekts oder aus KPMR. Ein Modell, das xAI nicht anbietet, etwa ein Claude-Modell, zählt zu dem Anbieter, der es im Katalog des Projekts bepreist, oder in KPMR zu seinem Hersteller oder einzigen Anbieter. Eine Anfrage ohne Preis zählt weiter zu xAI, mit den Kosten, die die TUI gemeldet hat. Sind Sie mit einem Konto angemeldet, das eine E-Mail-Adresse hat, nennt jedes Ereignis sie, sodass bei einer Quelle, die Mitglieder per E-Mail zuordnet, die Anfrage für dieses Mitglied zählt.
+Die TUI zählt den ganzen Prompt als Eingabe, gecachte Tokens eingeschlossen, und gibt die Ausgabezählung der API weiter, die sie aufgerufen hat. Über die Responses-API, den Standard für Grok-Modelle, enthält diese Zählung das Reasoning; eine Ausgabezählung, die kleiner ist als das Reasoning, enthält es nicht, also addiert Kaeso beide. Kaeso führt Eingabe, Cache und Reasoning als eigene Zählungen.
+
+Die Anfragen der TUI zählen zu xAI, mit dem Preis aus dem Katalog des Projekts oder aus KPMR. Ein Modell, das xAI nicht anbietet, etwa ein Claude-Modell, zählt zu dem Anbieter, der es im Katalog des Projekts bepreist. Ohne Preis dort zählt es zu seinem Hersteller oder einzigen Anbieter in KPMR. Eine Anfrage ohne Preis zählt weiter zu xAI, mit den Kosten, die die TUI gemeldet hat.
+
+Sind Sie mit einem Konto angemeldet, das eine E-Mail-Adresse hat, nennt jedes Ereignis sie, sodass bei einer Quelle, die Mitglieder per E-Mail zuordnet, die Anfrage für dieses Mitglied zählt.
 
 ## Nächste Schritte
 

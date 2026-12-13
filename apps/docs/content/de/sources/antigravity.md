@@ -50,7 +50,9 @@ Beginnen Sie eine Unterhaltung in Antigravity. Nach dem ersten Modellaufruf zeig
 
 ## Wie der Hook arbeitet
 
-Nach jedem Modelldurchlauf führt Antigravity das Skript aus und wartet auf seine Antwort. Das Skript antwortet sofort und sendet im Hintergrund, sodass kein Modellaufruf auf Kaeso wartet. Es liest die `transcript_full.jsonl` der Unterhaltung, neben dem Transkript, das Antigravity nennt, und sendet die Modellaufrufe seit der letzten Sendung, höchstens 1.000 Schritte auf einmal. Mit jedem Aufruf sendet es die Namen der Tools, die er aufgerufen hat, und die Schritte, die sie ausgeführt haben. Den zuletzt gesendeten merkt es sich je Unterhaltung unter `$TMPDIR/kaeso-antigravity`.
+Nach jedem Modelldurchlauf führt Antigravity das Skript aus und wartet auf seine Antwort. Das Skript antwortet sofort und sendet im Hintergrund, sodass kein Modellaufruf auf Kaeso wartet.
+
+Es liest die `transcript_full.jsonl` der Unterhaltung, neben dem Transkript, das Antigravity nennt, und sendet die Modellaufrufe seit der letzten Sendung, höchstens 1.000 Schritte auf einmal. Mit jedem Aufruf sendet es die Namen der Tools, die er aufgerufen hat, und die Schritte, die sie ausgeführt haben. Den zuletzt gesendeten merkt es sich je Unterhaltung unter `$TMPDIR/kaeso-antigravity`.
 
 Ein Hook in der `.agents/hooks.json` eines Arbeitsbereichs meldet nur die Unterhaltungen dieses Arbeitsbereichs; der in `~/.gemini/config` meldet alle.
 
@@ -60,7 +62,9 @@ Das Skript lässt Ihren letzten Prompt und den Text jedes Schritts heraus. Um si
 
 ## Was Kaeso liest
 
-Jeder Schritt `PLANNER_RESPONSE` des Transkripts wird eine Anfrage mit Modell, Eingabe-, gecachten und Ausgabe-Tokens und Zeitpunkt. Antigravity beendet den Namen eines Modells mit seiner Einstellung: einer Effort-Stufe wie in `gemini-3.8-flash-low` oder `thinking` wie in `claude-opus-4-6-thinking`. Kennen der Katalog oder KPMR das Modell mit dieser Einstellung, protokolliert und bepreist Kaeso die Anfrage als dieses Modell, behält die Stufe als Reasoning-Aufwand und ermittelt den Anbieter aus dem Modell ([Tokens und Kosten](../concepts/sources.md#tokens-und-kosten)). So erscheint jede Stufe als ein Modell und Claude als Modell von Anthropic. Ein Modell, das keiner von beiden kennt, behält seinen ganzen Namen und hat keine Kosten, zählt aber trotzdem seine Tokens.
+Jeder Schritt `PLANNER_RESPONSE` des Transkripts wird eine Anfrage mit Modell, Eingabe-, gecachten und Ausgabe-Tokens und Zeitpunkt. Antigravity beendet den Namen eines Modells mit seiner Einstellung: einer Effort-Stufe wie in `gemini-3.8-flash-low` oder `thinking` wie in `claude-opus-4-6-thinking`.
+
+Kennen der Katalog oder KPMR das Modell mit dieser Einstellung, protokolliert und bepreist Kaeso die Anfrage als dieses Modell. Es behält die Stufe als Reasoning-Aufwand und ermittelt den Anbieter aus dem Modell ([Tokens und Kosten](../concepts/sources.md#tokens-und-kosten)). So erscheint jede Stufe als ein Modell und Claude als Modell von Anthropic. Ein Modell, das keiner von beiden kennt, behält seinen ganzen Namen und hat keine Kosten, zählt aber trotzdem seine Tokens.
 
 Das Transkript von Antigravity enthält keine Zeiten, deshalb haben seine Anfragen keine Dauer und bleiben aus Latenzwerten heraus.
 
