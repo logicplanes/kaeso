@@ -2,6 +2,7 @@
 title: 快速开始
 description: 安装 Kaeso，连接服务商，并从代码或编程工具发送第一个请求。
 order: 1
+steps: true
 ---
 
 在服务器上安装 Kaeso，连接 OpenAI、Anthropic 等模型服务商，并用 curl、SDK 或编程工具通过它发送第一个请求。

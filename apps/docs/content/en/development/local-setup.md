@@ -2,6 +2,7 @@
 title: Local setup
 description: Go from a fresh clone to the console with sample data and passing tests.
 order: 1
+steps: true
 ---
 
 Clone Kaeso, start the development stack, fill it with sample data and run the tests. Every command runs from the repository root.
