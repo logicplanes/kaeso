@@ -36,11 +36,9 @@ describe("the sidebar in a project", () => {
     expect(within(nav).getByRole("link", { name: "Limits" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
     expect(within(nav).getByRole("link", { name: "All projects" })).not.toHaveAttribute("aria-current");
-    // A row of the pages' own list, so it takes their height and spacing instead of a link's of its own.
-    expect(within(nav).getByRole("link", { name: "All projects" }).closest("ul")).toBe(within(nav).getByRole("link", { name: "Overview" }).closest("ul"));
     expect(within(nav).queryByRole("link", { name: "API keys" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
-    expect(await within(nav).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" })).toBeInTheDocument();
+    expect(within(nav).getByRole("group", { name: "Checkout assistant" })).toContainElement(within(nav).getByRole("link", { name: "Overview" }));
   });
 
   it("groups the project's pages: what it does first, then what the gateway serves, then its administration", async () => {
@@ -89,55 +87,6 @@ describe("the sidebar in a project", () => {
     ).toEqual(["All projects", "Limits"]);
   });
 
-  it("switches to another project on the same page", async () => {
-    signedIn();
-    on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    await user.click(await within(sidebar()).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true");
-    expect(within(menu).getByRole("menuitem", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
-    await user.click(within(menu).getByRole("menuitemradio", { name: /Support triage/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
-  });
-
-  it("keeps the analytics view and its period when switching projects", async () => {
-    signedIn({ projectRights: ["usage.view", "project.view"] });
-    on("GET", "orgs/:org/projects/:project/usage/span", { first: null, last: null });
-    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/projects/:project/models", { data: [] });
-    on("GET", "orgs/:org/projects/:project/logs", page([]));
-    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/analytics/models?from=2026-10-01&to=2026-10-07&metric=cost&q=x`);
-    await user.click(await within(sidebar()).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /Support triage/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/analytics/models`));
-    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-07", metric: "cost" });
-  });
-
-  it("switches from an overview to the other project's overview, with nothing in its address", async () => {
-    signedIn({ projectRights: ["usage.view", "project.view"] });
-    on("GET", "orgs/:org/projects/:project/usage/span", { first: null, last: null });
-    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
-    on("GET", "orgs/:org/projects/:project/models", { data: [] });
-    on("GET", "orgs/:org/projects/:project/logs", page([]));
-    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}?from=2026-10-01`);
-    await user.click(await within(sidebar()).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" }));
-    await user.click(await screen.findByRole("menuitemradio", { name: /Support triage/ }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
-    expect(router.state.location.searchStr).toBe("");
-  });
-
-  it("still names and offers the project it is in when the organization's projects can't load", async () => {
-    signedIn();
-    on("GET", "orgs/:org/projects", apiError(403, "permission_denied", "You can't list this organization's projects."));
-    on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { user } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    await user.click(await within(sidebar()).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(1);
-    expect(within(menu).getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true");
-  });
-
   it("names an organization the person isn't in plainly, then leaves it", async () => {
     signedIn();
     let release = () => {};
@@ -151,8 +100,7 @@ describe("the sidebar in a project", () => {
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     const { router } = await renderApp(`/orgs/org_other/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(await within(nav).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" })).toBeInTheDocument();
-    expect(within(nav).getByRole("link", { name: "All projects" })).toHaveAttribute("href", "/orgs/org_other/projects");
+    expect(await within(nav).findByRole("link", { name: "All projects" })).toHaveAttribute("href", "/orgs/org_other/projects");
     release();
     expect(await notifications().findByText("That organization doesn't exist or you can't access it")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
@@ -164,7 +112,6 @@ describe("the sidebar in a project", () => {
     await renderApp(`/orgs/${ORG}/projects/proj_gone`);
     expect(await screen.findByText("This doesn't exist or was removed")).toBeInTheDocument();
     expect(await within(sidebar()).findByRole("link", { name: "Overview" })).toHaveAttribute("href", `/orgs/${ORG}`);
-    expect(within(sidebar()).queryByRole("button", { description: "Switch project" })).not.toBeInTheDocument();
     expect(within(sidebar()).queryByRole("link", { name: "Playground" })).not.toBeInTheDocument();
   });
 
@@ -185,12 +132,11 @@ describe("the sidebar in a project", () => {
     expect(await within(sidebar()).findByRole("link", { name: "Playground" })).toBeInTheDocument();
   });
 
-  it("keeps the project's pages behind an unnamed switcher when a project the list leaves out fails for a passing reason", async () => {
+  it("keeps the project's pages when a project the list leaves out fails for a passing reason", async () => {
     signedIn({ projects: [project({ id: OTHER_PROJECT, name: "Support triage" })] });
     on("GET", "orgs/:org/projects/:project", apiError(500, "internal", "The gateway hit an error."));
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}`);
     expect(await screen.findByText("This page couldn't load")).toBeInTheDocument();
-    expect(await within(sidebar()).findByRole("button", { name: "Switch project" })).toBeInTheDocument();
     expect(within(sidebar()).getByRole("link", { name: "Playground" })).toBeInTheDocument();
   });
 
@@ -198,12 +144,8 @@ describe("the sidebar in a project", () => {
     signedIn({ projects: [project({ id: OTHER_PROJECT, name: "Support triage" })] });
     on("GET", "orgs/:org/projects/:project", project());
     on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { user } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    await user.click(await within(sidebar()).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getAllByRole("menuitemradio")).toHaveLength(2);
-    expect(within(menu).getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveTextContent(/^.Checkout assistant$/);
-    expect(within(menu).getByRole("menuitemradio", { name: /Support triage/ })).toBeInTheDocument();
+    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    expect(await within(sidebar()).findByRole("group", { name: "Checkout assistant" })).toBeInTheDocument();
   });
 });
 
@@ -515,9 +457,8 @@ describe("pictures in the sidebar", () => {
       session: whoAmI({ memberships: [membership({ org_avatar_url: "/avatars/org.webp" })], user: { ...whoAmI().user, avatar_url: "/avatars/ada.webp" } }),
       projects: [project({ avatar_url: "/avatars/checkout.webp" }), project({ id: OTHER_PROJECT, name: "Support triage" })],
     });
-    on("GET", "orgs/:org/projects/:project/limits", page([]));
-    const { container } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
-    await within(sidebar()).findByRole("button", { name: /^Checkout assistant/, description: "Switch project" });
+    const { container } = await renderApp(`/orgs/${ORG}`);
+    await within(sidebar()).findByRole("link", { name: "Checkout assistant" });
     await waitFor(() => expect(container.querySelector('img[src="/avatars/checkout.webp"]')).not.toBeNull());
     expect(container.querySelector('img[src="/avatars/ada.webp"]')).not.toBeNull();
   });

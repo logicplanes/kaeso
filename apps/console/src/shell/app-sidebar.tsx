@@ -8,7 +8,6 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { ProjectSwitcher } from "./project-switcher";
 import { ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
@@ -23,7 +22,7 @@ export function AppSidebar() {
   const gone = isApiError(opened.error) && (opened.error.type === "not_found" || opened.error.type === "permission_denied");
   return (
     <Sidebar aria-label={t("shell.sidebar", "Console")}>
-      <Sidebar.Brand lead={org && project && !gone ? <ProjectSwitcher org={org} project={project} /> : org ? <OrgSwitcher org={org} /> : undefined}>
+      <Sidebar.Brand lead={org ? <OrgSwitcher org={org} /> : undefined}>
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
       <Sidebar.Search label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
@@ -77,6 +76,7 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
       );
     });
   const [first, ...rest] = groups;
+  const name = useQuery(projectQuery(org, project)).data?.name;
   const lead = first && !first.group.label ? first : undefined;
   return (
     <>
@@ -84,8 +84,12 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
         <Sidebar.Item icon={icons.chevronLeft} href={`${orgPath(org)}/projects`}>
           {t("shell.allProjects", "All projects")}
         </Sidebar.Item>
-        {lead && list(lead.own)}
       </Sidebar.Group>
+      {lead && (
+        <Sidebar.Group label={name} collapsible={false}>
+          {list(lead.own)}
+        </Sidebar.Group>
+      )}
       {(lead ? rest : groups).map(({ group, own }) => (
         <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
           {list(own)}
