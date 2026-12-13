@@ -174,7 +174,8 @@ pub async fn revoke(
     now: OffsetDateTime,
 ) -> Result<bool, StoreError> {
     let done = sqlx::query!(
-        "UPDATE key_provisions SET revoked_at = $2 WHERE id = $1 AND claimed_at IS NULL AND revoked_at IS NULL",
+        "UPDATE key_provisions SET revoked_at = $2 \
+         WHERE id = $1 AND claimed_at IS NULL AND revoked_at IS NULL AND expires_at > $2",
         id,
         now
     )
