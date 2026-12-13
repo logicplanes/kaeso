@@ -409,7 +409,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
       });
     }
     const projectList = projects.data ?? [];
-    if (projectList.length > 1) {
+    if (projectList.length > 1 || (params.project && projectList.some((p) => p.id !== params.project))) {
       switchItems.push({
         id: "switch:project",
         label: t("shell.switchProject", "Switch project"),

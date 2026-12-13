@@ -346,6 +346,17 @@ describe("the command palette", () => {
     expect(router.state.location.searchStr).toBe("");
   });
 
+  it("switches from an archived project to the one listed project, on the same page", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects", paged([project({ id: OTHER_PROJECT, name: "Support triage" })]));
+    const { user, router } = await renderApp(LIMITS);
+    await openPalette(user);
+    await user.click(await option(user, "switch:project"));
+    await user.click(await screen.findByRole("option", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
+  });
+
   it("runs the page's own create action", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
