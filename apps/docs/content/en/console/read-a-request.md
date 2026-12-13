@@ -17,6 +17,8 @@ Choose a request to open it:
 | Reply | What the app got back |
 | Raw | The log entry as the Platform API returns it |
 
+![A request open beside the request log, with its duration, tokens and cost above its timing and route](images/request.webp "An open request: the outcome first, then where the time went and the route it took.")
+
 **Open in Playground**, at the top of a request sent in the Anthropic Messages, Chat Completions, Responses or Gemini format, tries it again in the [Playground](playground.md): on the model that answered, with the request's system prompt, temperature, top P, maximum tokens and reasoning settings, and its last user message's text in the prompt box. A prompt you haven't sent yet there is replaced only after you confirm, and a system prompt longer than 8,000 characters is left out with a note. It needs the rights to read request content and to use the Playground.
 
 ### Timing

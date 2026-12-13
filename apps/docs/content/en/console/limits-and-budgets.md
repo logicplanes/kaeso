@@ -15,6 +15,8 @@ Cap how many requests and tokens, and how much money, the organization, a projec
 
 The page lists every limit with what has been used. **All**, **Project**, **Members** and **Keys** show one level at a time, and **All providers** narrows the list to the limits that count one provider. A member's, service account's or key's limits are also in their sheet.
 
+![The Limits page of a project, listing each limit with who it applies to and a bar of what has been used](images/limits.webp "Limits: every limit of the project with what is used so far.")
+
 Seeing limits needs the right **View limits**, and changing them **Manage limits**.
 
 ## Organization limits

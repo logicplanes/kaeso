@@ -8,6 +8,8 @@ Jede Person in einer Organisation hat eine Organisationsrolle und in jedem Proje
 
 Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die Ihnen das Recht fehlt, erscheint nicht in der Seitenleiste. Eine Aktion, die Sie nicht ausführen dürfen, ist deaktiviert, und ihr Tooltip nennt das nötige Recht und wer es Ihnen geben kann.
 
+![Die Seite Mitglieder einer Organisation mit sechs Mitgliedern, ihrer E-Mail-Adresse, ihrer Rolle und ihrem Beitrittsdatum](images/members.webp "Mitglieder: alle in der Organisation mit ihrer Organisationsrolle.")
+
 ## Personen einladen
 
 Öffnen Sie **Organisationseinstellungen** › **Mitglieder** und wählen Sie **Mitglieder einladen**. Beantworten Sie dann drei Schritte:
@@ -39,11 +41,14 @@ Für jede Ihrer Änderungen gelten zwei Regeln. Sie können nur Rechte vergeben,
 Wählen Sie unter **Mitglieder** ein Mitglied, um sein Sheet zu öffnen:
 
 - **Rolle** zeigt seine Rolle. **Anpassen** gibt oder nimmt einzelne Rechte. Ein Recht, das ein anderes seiner Rechte voraussetzt, kommt und geht mit diesem.
+- **Ansehen als** zeigt Ihnen die Konsole mit den Rechten des Mitglieds, damit Sie prüfen können, was es sieht. Bis Sie **Ansicht beenden** wählen, lässt sich nichts ändern.
 - **Zugriff** listet jedes Recht des Mitglieds und die Rolle oder das Recht, aus dem es stammt.
 - Unter seinen Projekten steht seine Rolle in jedem Projekt.
 - Unter **Nutzung** erstellt **Teilen** einen schreibgeschützten Link zu seiner Nutzung der letzten 30 Tage ([Nutzung ablesen und teilen](share-usage.md)).
 - **Inhaberschaft übertragen**, für Inhaber, macht das Mitglied zum Inhaber und Sie zum Admin.
 - **Aus der Organisation entfernen** nimmt es aus jedem Projekt und archiviert seine Schlüssel in der Organisation. In Ihrem eigenen Sheet heißt das **Organisation verlassen**.
+
+![Die Übersicht der Organisation in der Ansicht als Mitglied Lin Park, mit einer Leiste oben, die das Mitglied nennt und die Schaltfläche Ansicht beenden enthält](images/view-as.webp "Ansicht als Mitglied: Die Leiste oben bleibt, bis Sie Ansicht beenden wählen.")
 
 Mit Gruppenregeln kann auch eine Anmeldung über Ihren Identitätsanbieter Rolle und Projektmitgliedschaften setzen. Eine Änderung von Hand bleibt: **Abgleichen** nimmt nur weg, was eine Regel gab ([Rollen und Projekte aus den Gruppen Ihres Anbieters](single-sign-on.md#rollen-und-projekte-aus-den-gruppen-ihres-anbieters)).
 

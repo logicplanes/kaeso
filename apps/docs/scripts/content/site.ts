@@ -7,6 +7,7 @@ import { DIAGRAM_COMMAND, DIAGRAM_THEMES, diagramFile, diagramKey, mermaidVersio
 import { parseFrontmatter, type Frontmatter } from "./frontmatter.ts";
 import { humanize, pathSegment } from "./slug.ts";
 
+const DARK_SUFFIX = ".dark";
 const IMAGE_TYPES = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif", ".svg"]);
 
 export interface SiteOptions {
@@ -205,6 +206,15 @@ export function buildSite(contentDir: string, repoRoot: string, options: SiteOpt
       if (!IMAGE_TYPES.has(ext)) return { kind: "file", ref };
       try {
         const size = imageSize(readFileSync(abs));
+        const darkFile = abs.slice(0, -ext.length) + DARK_SUFFIX + extname(abs);
+        if (as === "image" && existsSync(darkFile)) {
+          const dark = rel(darkFile);
+          const darkSize = imageSize(readFileSync(darkFile));
+          if (darkSize.width !== size.width || darkSize.height !== size.height)
+            return { kind: "problem", message: `shows ${shown}, whose dark image ${dark} has another size: capture both at the same size` };
+          assets.add(dark);
+          return { kind: "file", ref, dark, ...(size.width && size.height ? { width: size.width, height: size.height } : {}) };
+        }
         return { kind: "file", ref, ...(size.width && size.height ? { width: size.width, height: size.height } : {}) };
       } catch {
         return { kind: "problem", message: `shows ${shown}, which can't be read as an image` };

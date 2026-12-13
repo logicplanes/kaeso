@@ -4,7 +4,7 @@ import { Banner, Checkbox, Code, CodeBlock, Figure, Link, ScrollArea, Separator,
 import type { Locale } from "~/i18n/locales";
 import { useSiteLocale, useText, type Translate } from "~/i18n/text";
 import type { MessageKey } from "~/i18n/messages";
-import type { Block, CalloutKind, CodeTab, Inline, LinkCard, ListItem } from "./ast";
+import type { Block, CalloutKind, CodeTab, Inline, LinkCard, ListItem, Picture } from "./ast";
 import { chooseCodeTab, useCodeTab } from "./code-tab";
 import { plainText } from "./plain";
 
@@ -185,6 +185,24 @@ function LinkCards({ items, ctx }: { items: LinkCard[]; ctx: Ctx }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// A screenshot is drawn at two device pixels a point, so it shows at half its file's size.
+const SCREENSHOT_SCALE = 2;
+
+function ImageFigure({ image, ctx }: { image: Picture; ctx: Ctx }) {
+  const raster = !image.src.endsWith(".svg");
+  const size =
+    image.width && image.height
+      ? raster
+        ? { width: Math.round(image.width / SCREENSHOT_SCALE), height: Math.round(image.height / SCREENSHOT_SCALE) }
+        : { width: image.width, height: image.height }
+      : {};
+  return (
+    <Figure label={ctx.t("page.image").replace("{title}", image.alt)} caption={image.title} fit="shrink">
+      <ThemeImage light={image.src} dark={image.dark ?? image.src} alt={image.alt} {...size} />
+    </Figure>
   );
 }
 
@@ -514,6 +532,8 @@ function block(b: Block, i: number, ctx: Ctx): ReactNode {
         </Fragment>
       );
     }
+    case "figure":
+      return <ImageFigure key={i} image={b.image} ctx={ctx} />;
     case "diagram":
       return <Diagram key={i} b={b} ctx={ctx} />;
     case "rule":

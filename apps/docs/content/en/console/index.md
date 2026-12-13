@@ -14,6 +14,8 @@ The sidebar shows the organization's pages, or a project's when you work in one.
 
 Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log. When no field has focus, single keys work too, such as `c` to create on the current page or `g` `k` to go to API keys. Every page of a project has its own `g` key, such as `g` `y` for the playground. Press `?` to list every shortcut that works where you are, with the keys of the request logs, tool calls and route editor.
 
+![The command palette open over a project's overview, listing the project's pages with their shortcuts](images/command-palette.webp "The command palette lists pages first; type to search keys, models and members.")
+
 A list, such as API keys or members, is a single Tab stop. Move between its rows with the arrow keys or `j` and `k`, and open one with Enter.
 
 ## See the version and what's new

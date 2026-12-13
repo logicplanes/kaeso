@@ -14,6 +14,8 @@ Die Seitenleiste zeigt die Seiten der Organisation, oder die eines Projekts, wen
 
 Drücken Sie ⌘K oder Strg+K, um Seiten, Schlüssel, Modelle und Mitglieder zu suchen, etwas zu erstellen oder Organisation oder Projekt zu wechseln. Fügen Sie die ID einer Anfrage ein, `req_…` aus ihrem Header `kaeso-request-id`, um sie im Anfrageprotokoll des aktuellen Projekts zu öffnen. Hat kein Feld den Fokus, wirken auch einzelne Tasten, etwa `c` zum Erstellen auf der aktuellen Seite oder `g` `k` für die API-Schlüssel. Jede Seite eines Projekts hat ihre eigene `g`-Taste, etwa `g` `y` für den Playground. Drücken Sie `?`, um alle Tastenkürzel zu sehen, die dort wirken, wo Sie gerade sind, mit den Tasten der Anfrageprotokolle, Tool-Aufrufe und des Routen-Editors.
 
+![Die Befehlspalette über der Übersicht eines Projekts, mit den Seiten des Projekts und ihren Tastenkürzeln](images/command-palette.webp "Die Befehlspalette listet zuerst die Seiten; tippen Sie, um Schlüssel, Modelle und Mitglieder zu suchen.")
+
 Eine Liste, etwa der API-Schlüssel oder Mitglieder, ist ein einziger Tab-Stopp. Wechseln Sie die Zeile mit den Pfeiltasten oder `j` und `k`, und öffnen Sie sie mit Enter.
 
 ## Version und Neuigkeiten ansehen

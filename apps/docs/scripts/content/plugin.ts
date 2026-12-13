@@ -15,7 +15,7 @@ import {
   type Locale,
 } from "../../src/i18n/locales.ts";
 import { MESSAGES } from "../../src/i18n/messages/index.ts";
-import type { Block, Inline, PageContent, PageMeta } from "../../src/markdown/ast.ts";
+import type { Block, Inline, PageContent, PageMeta, Picture } from "../../src/markdown/ast.ts";
 import { documentTitle } from "../../src/page/document-title.ts";
 import { llmsIndex, markdownFile, markdownUrl, pageMarkdown } from "./agents.ts";
 import { DIAGRAM_COMMAND } from "./diagram.ts";
@@ -197,9 +197,10 @@ function withAssets(page: SitePage, root: string): string {
     refs.set(r, token);
     return token;
   };
+  const image = (x: Picture): Picture => ({ ...x, src: ref(x.src), ...(x.dark ? { dark: ref(x.dark) } : {}) });
   const inline = (xs: Inline[]): Inline[] =>
     xs.map((x) => {
-      if (x.t === "img") return { ...x, src: ref(x.src) };
+      if (x.t === "img") return image(x);
       if (x.t === "link") return { ...x, c: inline(x.c), ...(x.kind === "file" ? { href: ref(x.href) } : {}) };
       if ("c" in x) return { ...x, c: inline(x.c) };
       return x;
@@ -219,6 +220,8 @@ function withAssets(page: SitePage, root: string): string {
           return { ...b, head: b.head.map(inline), rows: b.rows.map((r) => r.map(inline)) };
         case "links":
           return { ...b, items: b.items.map((card) => ({ ...card, title: inline(card.title), description: inline(card.description) })) };
+        case "figure":
+          return { ...b, image: image(b.image) };
         case "diagram":
           return { ...b, light: ref(b.light), dark: ref(b.dark) };
         default:

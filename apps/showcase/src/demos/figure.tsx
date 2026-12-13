@@ -40,6 +40,11 @@ export function States() {
           />
         </Figure>
       </StateSection>
+      <StateSection title="A screenshot that shrinks to its column">
+        <Figure label="Image: a screenshot" caption="The API keys page" fit="shrink" className="w-280">
+          <ThemeImage light="/demos/screenshot.svg" dark="/demos/screenshot.svg" alt="The API keys page" width={480} height={300} />
+        </Figure>
+      </StateSection>
     </>
   );
 }

@@ -13,6 +13,8 @@ Find any request a project served, see what it cost and why it failed, and expor
 
 Open a project's **Request logs** page. It lists requests newest first, from the last hour, 24 hours, 7 days or 30 days, or a range you choose.
 
+![The Request logs page of a project, a table of requests with their time, model, status, tokens, cost and duration](images/request-logs.webp "Request logs: one row per request, newest first.")
+
 - **Add filter** narrows the list by key, member, model, the model or alias name the app sent (also one that no longer exists), provider, alias, app and provider format, endpoint, status, outcome (**Failed** or **Succeeded**), error kind, streaming, source (the API, the Playground, an [eval](evals.md)'s calls as **Eval**, **Observed**, the requests that [sources](../sources/index.md) reported, or **Route**, the decision requests a route's classify step sent), **Reported by** (one source), **Route label** (the label a [classify step](../concepts/alias-routes.md#classify) gave, or **Else**), the [response cache](response-cache.md)'s answer, a duration of at least **Slower than**, and a cost of at least an amount.
   - **Fell back** keeps the requests whose alias route fell back to a later step.
   - Choosing an hour under **Slowest hours** in the overview opens that day's requests at least as slow as the hour's 95th percentile.

@@ -10,7 +10,17 @@ export type Inline =
   | { t: "code"; v: string }
   | { t: "br" }
   | { t: "link"; kind: "page" | "anchor" | "external" | "file"; href: string; title?: string; c: Inline[] }
-  | { t: "img"; src: string; alt: string; title?: string; width?: number; height?: number };
+  | Picture;
+
+export interface Picture {
+  t: "img";
+  src: string;
+  dark?: string;
+  alt: string;
+  title?: string;
+  width?: number;
+  height?: number;
+}
 
 export interface CodeTab {
   label: string;
@@ -39,6 +49,7 @@ export type Block =
   | { t: "code"; lang: CodeLang; code: string; title?: string; wrap?: true; collapsed?: true }
   | { t: "codegroup"; tabs: CodeTab[]; collapsed?: true }
   | { t: "links"; items: LinkCard[] }
+  | { t: "figure"; image: Picture }
   | { t: "diagram"; light: string; dark: string; width: number; height: number; focus?: number; title: string; description?: string }
   | { t: "quote"; c: Block[] }
   | { t: "callout"; kind: CalloutKind; c: Block[] }
