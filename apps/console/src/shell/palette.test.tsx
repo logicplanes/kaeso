@@ -453,12 +453,15 @@ describe("the command palette", () => {
 
   it("opens the documentation in a new tab", async () => {
     signedIn();
-    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const followed: HTMLAnchorElement[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      followed.push(this);
+    });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     await openPalette(user);
     await user.click(await option(user, "help:docs"));
-    expect(opened).toHaveBeenCalledWith("https://docs.kaeso.app/", "_blank", "noopener");
-    opened.mockRestore();
+    expect(followed.map((a) => [a.href, a.target, a.rel])).toEqual([["https://docs.kaeso.app/", "_blank", "noopener noreferrer"]]);
+    click.mockRestore();
   });
 
   it("opens the feedback dialog where the instance takes feedback", async () => {

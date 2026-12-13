@@ -9,7 +9,7 @@ import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { orgMembersQuery, platformKeysQuery } from "~/api/queries/orgs";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { useMemberships, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
-import { docsPage } from "~/format/docs";
+import { openDocs } from "~/format/docs";
 import { t } from "~/i18n";
 import { useCreateAction } from "./create-action";
 import { openFeedback } from "./feedback-host";
@@ -458,7 +458,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
           label: t("account.about.docs", "Documentation"),
           icon: icons.externalLink,
           keywords: [t("shell.palette.help", "Help")],
-          onSelect: () => (close(), void window.open(docsPage("/"), "_blank", "noopener")),
+          onSelect: () => (close(), openDocs("/")),
         },
         ...(session.feedback
           ? [{ id: "help:feedback", label: t("shell.feedback", "Send feedback"), icon: icons.mail, onSelect: () => (close(), openFeedback()) }]
