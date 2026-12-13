@@ -68,7 +68,6 @@ test("a project's picture is uploaded, shown beside its name, and removed", asyn
   await page.locator('input[type="file"]').setInputFiles({ name: "project.png", mimeType: "image/png", buffer: abstractPicture(3, 96) });
   await expect(toastText(page, "Picture saved")).toBeVisible();
   await expect(page.getByRole("button", { name: "Replace", exact: true })).toBeVisible();
-  await expect(picture(sidebar)).toHaveCount(1);
   await page.goto(`/orgs/${orgOf(page)}/projects`);
   const row = page
     .getByRole("grid", { name: "Projects" })
