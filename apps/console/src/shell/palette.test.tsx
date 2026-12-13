@@ -451,6 +451,31 @@ describe("the command palette", () => {
     expect(within(sheet).getByText("Organization audit log")).toBeInTheDocument();
   });
 
+  it("opens the documentation in a new tab", async () => {
+    signedIn();
+    const opened = vi.spyOn(window, "open").mockReturnValue(null);
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await openPalette(user);
+    await user.click(await option(user, "help:docs"));
+    expect(opened).toHaveBeenCalledWith("https://docs.kaeso.app/", "_blank", "noopener");
+    opened.mockRestore();
+  });
+
+  it("opens the feedback dialog where the instance takes feedback", async () => {
+    signedIn({ session: whoAmI({ feedback: true }) });
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await openPalette(user);
+    await user.click(await option(user, "help:feedback"));
+    expect(await screen.findByRole("dialog", { name: "Send feedback" })).toBeInTheDocument();
+  });
+
+  it("offers no feedback where the instance takes none", async () => {
+    signedIn();
+    const { user } = await renderApp(`/orgs/${ORG}/projects`);
+    await openPalette(user);
+    expect(await optionIds(user)).not.toContain("help:feedback");
+  });
+
   it("offers only the account and the theme to someone outside every organization", async () => {
     signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
     const { user } = await renderApp("/");
