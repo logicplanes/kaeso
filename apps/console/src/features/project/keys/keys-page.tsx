@@ -29,7 +29,6 @@ import { ProjectHeader } from "~/shell/project-header";
 import { KeySheet } from "./key-sheet";
 import { asKeyState, serviceAccountName, usePartyLabel } from "./party";
 import { useProjectRights } from "~/auth/rights";
-import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { LastUsed } from "~/kaeso/last-used";
@@ -41,7 +40,6 @@ export type KeysSearch = { key?: string; owner?: string; scope?: "archived" | "a
 const STATES = ["active", "disabled", "expired", "archived"] as const;
 
 export function KeysPage({ org, project, search }: { org: string; project: string; search: KeysSearch }) {
-  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const [creating, setCreating] = useState(!!search.create);
@@ -57,11 +55,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const partyLabel = usePartyLabel(org, project);
   const canCreate = rights.has("keys.own.create");
 
-  usePageCreateAction({
-    label: t("keys.create", "Create key"),
-    run: () => setCreating(true),
-    disabledReason: canCreate ? undefined : needs("keys.own.create"),
-  });
+  usePageCreateAction(canCreate ? { label: t("keys.create", "Create key"), run: () => setCreating(true) } : null);
 
   const setSearch = (patch: SearchPatch<KeysSearch>) => {
     void navigate({ to: "/orgs/$org/projects/$project/keys", params: { org, project }, search: patchSearch(search, patch, ["create"]), replace: true });
@@ -134,18 +128,12 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                 {t("keys.identityProviderTokens", "Identity provider tokens")}
               </Button>
             )}
-            {!bare && (
-              <Button
-                size="sm"
-                variant="primary"
-                leadingIcon={icons.add}
-                disabled={!canCreate}
-                {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
-                onClick={() => setCreating(true)}
-              >
-                {t("keys.create", "Create key")}
-              </Button>
-            )}
+            {!bare &&
+              (canCreate ? (
+                <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                  {t("keys.create", "Create key")}
+                </Button>
+              ) : null)}
           </>
         }
       />
@@ -225,15 +213,11 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                   description={t("keys.noneHint", "Apps send a key with every request; each key gets its own limits and logs.")}
                   actions={
                     <>
-                      <Button
-                        variant="primary"
-                        leadingIcon={icons.add}
-                        disabled={!canCreate}
-                        {...(canCreate ? {} : { disabledReason: needs("keys.own.create") })}
-                        onClick={() => setCreating(true)}
-                      >
-                        {t("keys.create", "Create key")}
-                      </Button>
+                      {canCreate && (
+                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                          {t("keys.create", "Create key")}
+                        </Button>
+                      )}
                       <Link variant="action" href={docsPage("/console/api-keys")} external>
                         {t("keys.readAbout", "Read about keys")}
                       </Link>

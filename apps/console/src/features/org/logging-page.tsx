@@ -103,12 +103,8 @@ function LoggingTabs({ org, shown, canStorage }: { org: string; shown: LoggingTa
     >
       <Tabs.List aria-label={t("org.logging.title", "Logging")}>
         <Tabs.Tab value="settings">{common.settings()}</Tabs.Tab>
-        <Tabs.Tab value="storage" disabled={!canStorage}>
-          {t("org.logging.storage", "Storage")}
-        </Tabs.Tab>
-        <Tabs.Tab value="deletions" disabled={!canStorage}>
-          {t("org.logging.deletions", "Deletions")}
-        </Tabs.Tab>
+        {canStorage && <Tabs.Tab value="storage">{t("org.logging.storage", "Storage")}</Tabs.Tab>}
+        {canStorage && <Tabs.Tab value="deletions">{t("org.logging.deletions", "Deletions")}</Tabs.Tab>}
       </Tabs.List>
       <Tabs.Panel value="settings">
         <LogSettings org={org} />
@@ -459,7 +455,6 @@ const jobKind = (k: string): string =>
         : k;
 
 function Deletions({ org }: { org: string }) {
-  const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const jobs = useQuery(logDeletionsQuery(org));
   const projects = useQuery(orgProjectsQuery(org, true));
@@ -474,15 +469,11 @@ function Deletions({ org }: { org: string }) {
         title={t("org.logging.delete", "Delete logs")}
         description={t("org.logging.deleteHint", "Deletes a period's entries for good, in one project or all.")}
         actions={
-          <Button
-            size="sm"
-            variant="danger-secondary"
-            disabled={!canDelete}
-            {...(canDelete ? {} : { disabledReason: needs("logs.delete") })}
-            onClick={() => setDeleting(true)}
-          >
-            {t("org.logging.delete", "Delete logs")}
-          </Button>
+          canDelete ? (
+            <Button size="sm" variant="danger-secondary" onClick={() => setDeleting(true)}>
+              {t("org.logging.delete", "Delete logs")}
+            </Button>
+          ) : null
         }
       >
         {jobs.isError ? (

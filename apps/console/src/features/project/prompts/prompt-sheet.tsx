@@ -7,7 +7,6 @@ import { isApiError } from "~/api/errors";
 import type { PromptRole, PromptVersionView, PromptView } from "~/api/generated/types";
 import { promptQuery, promptUsageQuery, promptVersionsQuery, promptsKey } from "~/api/queries/prompts";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { shownCost } from "~/format/currency";
@@ -30,7 +29,6 @@ export function PromptSheet({ org, project, promptId, onClose }: { org: string; 
 type Open = "version" | "label" | "archive" | undefined;
 
 function PromptBody({ org, project, promptId, onClose }: { org: string; project: string; promptId: string; onClose: () => void }) {
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const prompt = useQuery(promptQuery(org, project, promptId));
   const versions = useQuery(promptVersionsQuery(org, project, promptId));
@@ -63,7 +61,7 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
   const p = prompt.data;
   const archived = !!p.archived_at;
   const canManage = rights.has("prompts.manage") && !archived;
-  const reason = archived ? t("project.prompts.archivedReadOnly", "Archived prompts can't change") : canManage ? undefined : needs("prompts.manage");
+  const reason = archived ? t("project.prompts.archivedReadOnly", "Archived prompts can't change") : undefined;
   const production = p.labels.find((l) => l.label === "production")?.version;
   const shown = picked ?? production ?? p.latest_version;
   const version = versions.data?.find((v) => v.version === shown);
@@ -102,16 +100,18 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
         title={t("project.prompts.versions", "Versions")}
         spacing="none"
         actions={
-          <Button
-            size="sm"
-            variant="primary"
-            leadingIcon={icons.add}
-            disabled={!!reason}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setOpen("version")}
-          >
-            {t("project.prompts.newVersionButton", "New version")}
-          </Button>
+          rights.has("prompts.manage") && (
+            <Button
+              size="sm"
+              variant="primary"
+              leadingIcon={icons.add}
+              disabled={!!reason}
+              {...(reason ? { disabledReason: reason } : {})}
+              onClick={() => setOpen("version")}
+            >
+              {t("project.prompts.newVersionButton", "New version")}
+            </Button>
+          )
         }
       >
         {p.latest_version === 0 ? (
@@ -139,7 +139,6 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
                 prompt={p}
                 version={version}
                 canManage={canManage}
-                reason={reason}
                 onLabel={() => setOpen("label")}
                 removeLabel={(label) => removeLabel.mutate(label)}
               />
@@ -163,15 +162,11 @@ function PromptBody({ org, project, promptId, onClose }: { org: string; project:
       </Section>
       {!archived && (
         <div>
-          <Button
-            variant="danger"
-            leadingIcon={icons.delete}
-            disabled={!canManage}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setOpen("archive")}
-          >
-            {t("project.prompts.archive", "Archive prompt")}
-          </Button>
+          {canManage && (
+            <Button variant="danger" leadingIcon={icons.delete} onClick={() => setOpen("archive")}>
+              {t("project.prompts.archive", "Archive prompt")}
+            </Button>
+          )}
         </div>
       )}
       <DialogScope open={open === "version"}>
@@ -203,7 +198,6 @@ function VersionDetails({
   prompt,
   version,
   canManage,
-  reason,
   onLabel,
   removeLabel,
 }: {
@@ -212,7 +206,6 @@ function VersionDetails({
   prompt: PromptView;
   version: PromptVersionView;
   canManage: boolean;
-  reason: string | undefined;
   onLabel: () => void;
   removeLabel: (label: string) => void;
 }) {
@@ -271,9 +264,11 @@ function VersionDetails({
         ]}
       />
       <div>
-        <Button size="sm" disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={onLabel}>
-          {t("project.prompts.labelButton", "Label {version}", { version: versionName(version.version) })}
-        </Button>
+        {canManage && (
+          <Button size="sm" onClick={onLabel}>
+            {t("project.prompts.labelButton", "Label {version}", { version: versionName(version.version) })}
+          </Button>
+        )}
       </div>
       {prompt.latest_version > version.version && (
         <Text variant="small" tone="secondary">

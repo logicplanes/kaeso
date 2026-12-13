@@ -117,13 +117,10 @@ describe("organization projects", () => {
   it("says when there are no projects to see", async () => {
     withRights(["org.view"]);
     on("GET", PROJECTS, page([]));
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     expect(await screen.findByText("No projects you can see")).toBeInTheDocument();
     expect(screen.getByText("Projects you belong to are listed here.")).toBeInTheDocument();
-    const create = screen.getByRole("button", { name: "Create project" });
-    await hoverReason(user, create, "You need Create projects; ask an owner or admin for it.");
-    await user.click(create);
-    expect(screen.queryByRole("dialog", { name: "Create project" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create project" })).not.toBeInTheDocument();
   });
 
   it("says when the projects couldn't load", async () => {

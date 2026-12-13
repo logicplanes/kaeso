@@ -28,7 +28,6 @@ import type { WebhookDeliveryView, WebhookFormat, WebhookView } from "~/api/gene
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { joinList } from "~/format/labels";
 import { t } from "~/i18n";
@@ -73,7 +72,6 @@ function deliveryStatus(d: WebhookDeliveryView): string {
 }
 
 export function WebhooksPage({ org }: { org: string }) {
-  const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const hooks = useQuery({ ...webhooksQuery(org), enabled: rights.has("webhooks.view") });
   const canManage = rights.has("webhooks.manage");
@@ -81,11 +79,7 @@ export function WebhooksPage({ org }: { org: string }) {
   const [open, setOpen] = useState<string | undefined>();
   const [deleting, setDeleting] = useState<WebhookView | null>(null);
   const [rotating, setRotating] = useState<WebhookView | null>(null);
-  usePageCreateAction({
-    label: t("org.webhooks.add", "Add webhook"),
-    run: () => setCreating(true),
-    disabledReason: canManage ? undefined : needs("webhooks.manage"),
-  });
+  usePageCreateAction(canManage ? { label: t("org.webhooks.add", "Add webhook"), run: () => setCreating(true) } : null);
   const toggle = useApiMutation({
     mutationFn: async (w: WebhookView) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/webhooks/{webhook}", { params: { path: { org, webhook: w.id } }, body: { enabled: !w.enabled } })),
@@ -152,16 +146,11 @@ export function WebhooksPage({ org }: { org: string }) {
       right="webhooks.view"
       description={t("org.webhooks.description", "Send the organization's notices, signed, to chat and on-call tools.")}
       actions={
-        <Button
-          size="sm"
-          variant="primary"
-          leadingIcon={icons.add}
-          disabled={!canManage}
-          {...(canManage ? {} : { disabledReason: needs("webhooks.manage") })}
-          onClick={() => setCreating(true)}
-        >
-          {t("org.webhooks.add", "Add webhook")}
-        </Button>
+        canManage ? (
+          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+            {t("org.webhooks.add", "Add webhook")}
+          </Button>
+        ) : null
       }
     >
       <List

@@ -28,11 +28,13 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { everyProjectRights, useOrgRights, useSession } from "~/auth/session";
+import { useViewAs, viewAsRole } from "~/auth/view-as";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { rightNames, rightsGroups, useCatalogue, type Catalogue } from "~/kaeso/catalogue";
 import { roleSize, useRoles, type Giver } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
+import { useStartViewAs } from "~/shell/view-as-host";
 import { applyRightChanges } from "./role-dialog";
 
 interface Draft {
@@ -127,6 +129,8 @@ function RoleBody({
   const cat = useCatalogue(org);
   const members = useQuery({ ...orgMembersQuery(org), enabled: role.scope === "org" && rights.has("members.view") });
   const [draft, setDraft] = useState<Draft | null>(null);
+  const startViewAs = useStartViewAs();
+  const previewing = !!useViewAs();
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const custom = role.kind === "custom";
@@ -256,7 +260,7 @@ function RoleBody({
           />
         </Section>
       )}
-      {custom && (
+      {custom && rights.has("roles.manage") && (
         <div>
           <Button
             variant="danger-secondary"
@@ -272,13 +276,10 @@ function RoleBody({
       {footer &&
         createPortal(
           <>
-            <Button
-              disabled={!rights.has("roles.manage")}
-              {...(rights.has("roles.manage") ? {} : { disabledReason: needs("roles.manage") })}
-              onClick={() => onDuplicate(role)}
-            >
-              {t("org.role.duplicate", "Duplicate")}
-            </Button>
+            {role.scope === "org" && !previewing && (
+              <Button onClick={() => void startViewAs(viewAsRole(org, role))}>{t("org.role.viewAs", "View as role")}</Button>
+            )}
+            {rights.has("roles.manage") && <Button onClick={() => onDuplicate(role)}>{t("org.role.duplicate", "Duplicate")}</Button>}
             {custom && !reason && (
               <>
                 <Button disabled={!changed} onClick={() => setDraft(null)}>

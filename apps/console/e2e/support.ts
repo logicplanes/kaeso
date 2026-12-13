@@ -101,8 +101,10 @@ export async function openFirstProject(page: Page): Promise<void> {
   await nav.waitFor();
   const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string }[] };
   const org = new URL(page.url()).pathname.split("/")[2] ?? memberships.data[0]?.org_id ?? "";
-  await nav.locator(`a[href="/orgs/${org}/projects/${await firstProjectOf(page, org)}"]`).click();
+  const project = await firstProjectOf(page, org);
+  await nav.locator(`a[href="/orgs/${org}/projects/${project}"]`).click();
   await expect(page).toHaveURL(/\/orgs\/[^/]+\/projects\/[^/]+$/);
+  await nav.locator(`a[href="/orgs/${org}/projects/${project}/members"]`).waitFor();
 }
 
 export async function signInToProject(page: Page): Promise<void> {

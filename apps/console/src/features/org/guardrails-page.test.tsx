@@ -365,13 +365,9 @@ describe("guardrails", () => {
   it("lets people without Manage guardrails only look", async () => {
     asAdmin(ADMIN_ORG_RIGHTS.filter((r) => r !== "guardrails.manage"));
     on("GET", LIST, paged([guardrail()]));
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     await rowOf("PII check");
-    const add = screen.getAllByRole("button", { name: "Add guardrail" })[0] as HTMLElement;
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await user.click(screen.getByRole("button", { name: "Actions for PII check" }));
-    for (const item of ["Edit", "Test", "New secret", "Delete"]) {
-      expect(await screen.findByRole("menuitem", { name: new RegExp(item) })).toHaveAttribute("aria-disabled", "true");
-    }
+    expect(screen.queryByRole("button", { name: "Add guardrail" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Actions for PII check" })).not.toBeInTheDocument();
   });
 });

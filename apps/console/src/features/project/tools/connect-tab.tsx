@@ -21,7 +21,6 @@ import type { PortalGrantView } from "~/api/generated/types";
 import { projectToolViews } from "~/api/queries/invalidation";
 import { portalGrantsQuery } from "~/api/queries/tools";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { usePartyName } from "~/features/project/keys/party";
 import { t } from "~/i18n";
@@ -137,7 +136,6 @@ export function ConnectTab({ org, project }: { org: string; project: string }) {
 
 function ConnectedClients({ org, project }: { org: string; project: string }) {
   const rights = useProjectRights(org, project);
-  const needs = useNeedsRight(org, project);
   const partyName = usePartyName(org, project);
   const canManage = rights.has("tools.manage");
   const grants = useQuery(portalGrantsQuery(org, project));
@@ -170,11 +168,9 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
             </Text>
           ),
           date: <LastUsed at={g.last_used_at} />,
-          actions: (
+          actions: canManage ? (
             <Button
               size="xs"
-              disabled={!canManage}
-              {...(canManage ? {} : { disabledReason: needs("tools.manage") })}
               onClick={() => {
                 setLeaving(g);
                 setOpen(true);
@@ -182,7 +178,7 @@ function ConnectedClients({ org, project }: { org: string; project: string }) {
             >
               {t("project.tools.disconnect", "Disconnect")}
             </Button>
-          ),
+          ) : null,
         }))}
       />
       {leaving && (

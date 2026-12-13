@@ -58,7 +58,6 @@ import {
 } from "./toolbar";
 import { useGatewayErrors } from "./messages";
 import { useProjectRights } from "~/auth/rights";
-import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
@@ -311,7 +310,6 @@ function ModelChoices({
 export function LogsPage({ org, project, search }: { org: string; project: string; search: LogsSearch }) {
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
-  const needs = useNeedsRight(org, project);
   const { log, live, kind: _kind, call: _call, call_status: _status, call_tool: _tool, call_server: _server, call_error: _error, ...filters } = search;
   const money = useOrgMoney(org);
   const logs = useInfiniteQuery(logsInfiniteQuery(org, project, filters));
@@ -527,15 +525,17 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         path="logs"
         actions={
           <>
-            <Button
-              size="sm"
-              leadingIcon={icons.download}
-              disabled={!canExport || nothingToExport}
-              disabledReason={!canExport ? needs("logs.export") : nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
-              onClick={() => showExportProgress() || setExporting(true)}
-            >
-              {common.export()}
-            </Button>
+            {canExport && (
+              <Button
+                size="sm"
+                leadingIcon={icons.download}
+                disabled={nothingToExport}
+                disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
+                onClick={() => showExportProgress() || setExporting(true)}
+              >
+                {common.export()}
+              </Button>
+            )}
             {rights.has("datasets.logs.add") && (
               <Button
                 size="sm"

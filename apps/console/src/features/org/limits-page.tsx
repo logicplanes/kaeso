@@ -6,7 +6,6 @@ import type { OrgLimitView, ProjectView } from "~/api/generated/types";
 import { orgLimitModelsQuery, orgLimitsQuery } from "~/api/queries/org-limits";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { alertMarks } from "~/format/alert-marks";
 import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
@@ -97,7 +96,6 @@ export function orgLimitCells(
 }
 
 export function OrgLimitsPage({ org }: { org: string }) {
-  const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const canView = rights.has("org.limits.view");
   const canManage = rights.has("org.limits.manage");
@@ -115,8 +113,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
   };
   const [deleting, setDeleting] = useState<OrgLimitView | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const manageReason = canManage ? undefined : needs("org.limits.manage");
-  usePageCreateAction(canView ? { label: t("org.limits.add", "Add limit"), run: () => open(), disabledReason: manageReason } : null);
+  usePageCreateAction(canView && canManage ? { label: t("org.limits.add", "Add limit"), run: () => open() } : null);
   const providerName = (id: string) => providers.name(id);
   const list = limits.data ?? [];
   const projectList = projects.data ?? [];
@@ -125,30 +122,39 @@ export function OrgLimitsPage({ org }: { org: string }) {
     id: l.id,
     textValue: limitDescription(l),
     ...orgLimitCells(l, { org, models, providerName, where: projectsWords(l.projects, projectList) }),
-    actions: (
-      <Menu>
-        <Menu.Trigger>
-          <Button variant="ghost" icon={icons.more} aria-label={t("org.limits.actions", "Actions for the {limit}", { limit: limitDescription(l) })} size="xs" />
-        </Menu.Trigger>
-        <Menu.Content align="end">
-          <Menu.Item icon={icons.edit} disabled={!canManage} {...(manageReason ? { description: manageReason } : {})} onClick={() => open(l)}>
-            {common.edit()}
-          </Menu.Item>
-          <Menu.Item
-            icon={icons.delete}
-            variant="danger"
-            disabled={!canManage}
-            {...(manageReason ? { description: manageReason } : {})}
-            onClick={() => {
-              setDeleting(l);
-              setDeleteOpen(true);
-            }}
-          >
-            {common.delete()}
-          </Menu.Item>
-        </Menu.Content>
-      </Menu>
-    ),
+    ...(canManage && {
+      actions: (
+        <Menu>
+          <Menu.Trigger>
+            <Button
+              variant="ghost"
+              icon={icons.more}
+              aria-label={t("org.limits.actions", "Actions for the {limit}", { limit: limitDescription(l) })}
+              size="xs"
+            />
+          </Menu.Trigger>
+          <Menu.Content align="end">
+            {canManage && (
+              <Menu.Item icon={icons.edit} onClick={() => open(l)}>
+                {common.edit()}
+              </Menu.Item>
+            )}
+            {canManage && (
+              <Menu.Item
+                icon={icons.delete}
+                variant="danger"
+                onClick={() => {
+                  setDeleting(l);
+                  setDeleteOpen(true);
+                }}
+              >
+                {common.delete()}
+              </Menu.Item>
+            )}
+          </Menu.Content>
+        </Menu>
+      ),
+    }),
   }));
 
   return (
@@ -159,16 +165,11 @@ export function OrgLimitsPage({ org }: { org: string }) {
       right="org.limits.view"
       description={t("org.limits.description", "Limits and budgets across all projects, or the ones you choose.")}
       actions={
-        <Button
-          size="sm"
-          variant="primary"
-          leadingIcon={icons.add}
-          disabled={!canManage}
-          {...(manageReason ? { disabledReason: manageReason } : {})}
-          onClick={() => open()}
-        >
-          {t("org.limits.add", "Add limit")}
-        </Button>
+        canManage ? (
+          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => open()}>
+            {t("org.limits.add", "Add limit")}
+          </Button>
+        ) : null
       }
     >
       <List

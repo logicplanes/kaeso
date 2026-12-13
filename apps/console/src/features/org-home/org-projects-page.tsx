@@ -5,7 +5,6 @@ import { AppFrame, Badge, Button, Empty, FilterRow, List, Input, Select, icons }
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { orgUsageQuery } from "~/api/queries/usage";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { LoadFailed } from "~/features/org/load-failed";
 import { usePageCreateAction } from "~/shell/create-action";
@@ -29,9 +28,7 @@ export interface OrgProjectsSearch {
 export function OrgProjectsPage({ org, search }: { org: string; search: OrgProjectsSearch }) {
   const navigate = useNavigate();
   const rights = useOrgRights(org);
-  const needs = useNeedsRight(org);
   const canCreate = rights.has("projects.create");
-  const createReason = canCreate ? undefined : needs("projects.create");
   const [scope, setScope] = useState<Scope>("active");
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(!!search.create && canCreate);
@@ -42,7 +39,7 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
   const usage = useQuery({ ...orgUsageQuery(org, last30.from, last30.to, "project"), enabled: seesUsage });
   // Requests or cost in the same 30 days the subtitles show; without the right to see them, by name.
   const sort = seesUsage && (search.sort !== "cost" || seesCost) ? search.sort : undefined;
-  usePageCreateAction({ label: t("orgHome.createProject", "Create project"), run: () => setCreating(true), disabledReason: createReason });
+  usePageCreateAction(canCreate ? { label: t("orgHome.createProject", "Create project"), run: () => setCreating(true) } : null);
 
   const closeCreate = () => {
     setCreating(false);
@@ -83,18 +80,11 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
         page={t("common.projects", "Projects")}
         tabs={<ScopeTabs label={t("common.projects", "Projects")} value={scope} onChange={setScope} />}
         actions={
-          bare ? undefined : (
-            <Button
-              size="sm"
-              variant="primary"
-              leadingIcon={icons.add}
-              disabled={!canCreate}
-              {...(createReason ? { disabledReason: createReason } : {})}
-              onClick={() => setCreating(true)}
-            >
+          bare ? undefined : canCreate ? (
+            <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
               {t("orgHome.createProject", "Create project")}
             </Button>
-          )
+          ) : null
         }
       />
       {!bare && (
@@ -155,15 +145,11 @@ export function OrgProjectsPage({ org, search }: { org: string; search: OrgProje
                       : t("orgHome.noProjectsHint", "Projects you belong to are listed here.")
                   }
                   actions={
-                    <Button
-                      variant="primary"
-                      leadingIcon={icons.add}
-                      disabled={!canCreate}
-                      {...(createReason ? { disabledReason: createReason } : {})}
-                      onClick={() => setCreating(true)}
-                    >
-                      {t("orgHome.createProject", "Create project")}
-                    </Button>
+                    canCreate ? (
+                      <Button variant="primary" leadingIcon={icons.add} onClick={() => setCreating(true)}>
+                        {t("orgHome.createProject", "Create project")}
+                      </Button>
+                    ) : null
                   }
                 />
               )

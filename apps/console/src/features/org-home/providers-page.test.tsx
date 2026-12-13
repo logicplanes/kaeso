@@ -107,15 +107,12 @@ describe("organization providers", () => {
     expect(within(dialog).queryByRole("group")).not.toBeInTheDocument();
   });
 
-  it("says why people who can't add keys can't, in an empty organization", async () => {
+  it("offers no adding to people who can't add keys, in an empty organization", async () => {
     withRights(["org.view", "provider_credentials.view"]);
     keys([]);
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     expect(await screen.findByText("No provider keys yet")).toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "Add provider key" });
-    await hoverReason(user, add, "You need Add provider keys; ask an owner or admin for it.");
-    await user.click(add);
-    expect(screen.queryByRole("dialog", { name: /Add provider key/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add provider key" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /^Read about provider keys/ })).toBeInTheDocument();
   });
 
@@ -144,13 +141,10 @@ describe("organization providers", () => {
   it("shows the keys without actions to people who can only view them", async () => {
     withRights(["org.view", "provider_credentials.view"]);
     keys([production]);
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     await row("OpenAI production");
     expect(screen.queryByRole("button", { name: "Actions for OpenAI · OpenAI production" })).not.toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "Add provider key" });
-    await hoverReason(user, add, "You need Add provider keys; ask an owner or admin for it.");
-    await user.click(add);
-    expect(screen.queryByRole("dialog", { name: /Add provider key/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add provider key" })).not.toBeInTheDocument();
   });
 
   it("offers only deletion to people who can delete but not change keys", async () => {

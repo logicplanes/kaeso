@@ -2,7 +2,6 @@ import { Suspense, lazy, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DialogScope } from "@logicplanes/kaeso-ui";
 import { securityQuery } from "~/api/queries/orgs";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useMembership, useOrgRights } from "~/auth/session";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { t } from "~/i18n";
@@ -37,16 +36,12 @@ export function expiryLabel(d: number | typeof NEVER): string {
 export function ShareButton({ org, target, compact = false }: { org: string; target: ShareTarget; compact?: boolean | undefined }) {
   const [open, setOpen] = useState(false);
   const rights = useOrgRights(org);
-  const needs = useNeedsRight(org);
   const policy = useQuery({ ...securityQuery(org), enabled: rights.has("usage.share") }).data?.shared_links;
   const projects = useQuery({ ...orgProjectsQuery(org), enabled: target.scope === undefined }).data;
   const orgName = useMembership(org)?.org_name;
   const scope = target.scope ?? (target.project ? projects?.find((p) => p.id === target.project)?.name : orgName) ?? "";
-  const reason = !rights.has("usage.share")
-    ? needs("usage.share")
-    : policy?.allow === "off"
-      ? t("kaeso.share.off", "This organization doesn't allow shared links; ask one of its admins")
-      : undefined;
+  const reason = policy?.allow === "off" ? t("kaeso.share.off", "This organization doesn't allow shared links; ask one of its admins") : undefined;
+  if (!rights.has("usage.share")) return null;
   return (
     <>
       <ShareTrigger compact={compact} disabled={!!reason || !policy} disabledReason={reason} onClick={() => setOpen(true)} />

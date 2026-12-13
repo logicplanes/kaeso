@@ -30,7 +30,6 @@ import { datasetsQuery } from "~/api/queries/datasets";
 import { evalPath, evalQuery, evalResultsQuery, evalsKey } from "~/api/queries/evals";
 import { toastApiError } from "~/api/toast-error";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { shownCost } from "~/format/currency";
@@ -61,7 +60,6 @@ export function EvalSheet({ org, project, evalId, onClose }: { org: string; proj
 }
 
 function EvalBody({ org, project, evalId, onClose }: { org: string; project: string; evalId: string; onClose: () => void }) {
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const run = useQuery(evalQuery(org, project, evalId));
   const datasets = useQuery(datasetsQuery(org, project));
@@ -122,19 +120,13 @@ function EvalBody({ org, project, evalId, onClose }: { org: string; project: str
       />
       <Meter tone="neutral" value={total ? ended / total : 0} label={t("project.evals.progress", "Calls")} valueLabel={progressLabel(e)} />
       <div className="flex flex-wrap gap-8">
-        {isOpen(e) && !e.cancel_requested_at && (
-          <Button
-            size="sm"
-            variant="danger"
-            leadingIcon={icons.stop}
-            disabled={!canRun}
-            {...(!canRun ? { disabledReason: needs("evals.run") } : {})}
-            loading={cancel.isPending}
-            onClick={() => setCancelling(true)}
-          >
-            {t("project.evals.cancel", "Cancel eval")}
-          </Button>
-        )}
+        {isOpen(e) &&
+          !e.cancel_requested_at &&
+          (canRun ? (
+            <Button size="sm" variant="danger" leadingIcon={icons.stop} loading={cancel.isPending} onClick={() => setCancelling(true)}>
+              {t("project.evals.cancel", "Cancel eval")}
+            </Button>
+          ) : null)}
         <Export org={org} project={project} run={e} />
       </div>
       <Summary run={e} />
