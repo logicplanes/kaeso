@@ -38,6 +38,7 @@ export const de: Messages = {
   "page.copy": "Seite kopieren",
   "page.copied": "Kopiert",
   "page.copyFailed": "Die Seite konnte nicht kopiert werden; versuchen Sie es erneut",
+  "page.address": "Ihre Adresse",
   "page.more": "Weitere Wege, diese Seite zu lesen",
   "callout.note": "Hinweis",
   "callout.tip": "Tipp",
