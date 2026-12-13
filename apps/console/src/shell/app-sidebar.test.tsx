@@ -220,6 +220,25 @@ describe("the sidebar in an organization", () => {
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
   });
 
+  it("links the organization's members, limits, audit log and settings the person may see", async () => {
+    const rights = membership().rights.filter((r) => r !== "audit_log.view");
+    signedIn({ session: whoAmI({ memberships: [membership({ rights })] }) });
+    await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(within(nav).getByText("Administration")).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Members" })).toHaveAttribute("href", `/settings/orgs/${ORG}/members`);
+    expect(within(nav).getByRole("link", { name: "Limits" })).toHaveAttribute("href", `/settings/orgs/${ORG}/limits`);
+    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
+    expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
+  });
+
+  it("leaves out the administration heading for a person who may open none of its pages", async () => {
+    signedIn({ session: whoAmI({ memberships: [membership({ rights: [] })] }) });
+    await renderApp(`/orgs/${ORG}`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(within(nav).queryByText("Administration")).not.toBeInTheDocument();
+  });
+
   it("lists projects past the first page", async () => {
     signedIn();
     on("GET", "orgs/:org/projects", ({ query }: { query: URLSearchParams }) =>

@@ -43,14 +43,15 @@ export const BUDGETS = [
   // 0.05 kB (0.3 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in,
   // and the audit log's name for their entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool
   // and inference access and an eval's key, as on sign-in. 1 kB (1.15 kB in German and Chinese) are View as, as on
-  // sign-in, with the shell's host for its banner and the project list of the previewed member.
+  // sign-in, with the shell's host for its banner and the project list of the previewed member. 0.1 kB (0.15 kB in
+  // Chinese) are the organization sidebar's Administration group: Members, Limits, Audit log and Settings.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 221.9,
-    languages: { de: 280.55, "zh-CN": 279.6 },
+    ceiling: 222,
+    languages: { de: 280.65, "zh-CN": 279.75 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -66,8 +67,9 @@ export const BUDGETS = [
   // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.3 kB in German and
   // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
   // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
-  // eval's key, as on sign-in. 1 kB (1.15 kB in German and 1.2 kB in Chinese) are View as, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 223.7, languages: { de: 282.1, "zh-CN": 281.2 } },
+  // eval's key, as on sign-in. 1 kB (1.15 kB in German and 1.2 kB in Chinese) are View as and 0.1 kB (0.15 kB in German)
+  // the Administration group, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 223.8, languages: { de: 282.25, "zh-CN": 281.3 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
