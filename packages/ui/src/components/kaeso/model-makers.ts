@@ -30,7 +30,12 @@ const MAKERS = {
   },
   cohere: { name: "Cohere", mark: "cohere", namespaces: ["cohere", "cohereforai", "coherelabs"], names: /^(command|c4ai|aya|tiny-aya)/ },
   moonshotai: { name: "Moonshot", mark: "moonshotai", namespaces: ["moonshot", "moonshotai", "kimi"], names: /^(kimi|moonshot)/ },
-  alibaba: { name: "Alibaba", mark: "alibaba", namespaces: ["qwen", "alibaba", "alibaba-nlp", "thenlper", "wan-ai"], names: /^(qwen|qwq|qvq|wan-?\d)/ },
+  alibaba: {
+    name: "Alibaba",
+    mark: "alibaba",
+    namespaces: ["qwen", "alibaba", "alibaba-nlp", "thenlper", "wan-ai", "tongyi-mai", "funaudiollm"],
+    names: /^(qwen|qwq|qvq|wan-?\d)/,
+  },
   zai: { name: "Z.ai", mark: "zai", namespaces: ["zai", "z-ai", "zai-org", "thudm", "zhipuai", "zhipu"], names: /^(glm|chatglm|cogview|cogvideo)/ },
   minimax: { name: "MiniMax", mark: "minimax", namespaces: ["minimax", "minimaxai"], names: /^(minimax|abab)/ },
   google: { name: "Google", mark: "google", namespaces: ["google", "deepmind"], names: /^(gemini|gemma|veo|imagen|lyria)/ },
