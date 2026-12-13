@@ -293,7 +293,7 @@
   "account.notify.keyExpiry": "Ihr Schlüssel läuft ab",
   "account.notify.keyExpiryHint": "Bevor ein Schlüssel von Ihnen abläuft.",
   "account.notify.keyChanged": "Ihr Schlüssel wurde geändert",
-  "account.notify.keyChangedHint": "Wenn ein anderer ihn deaktiviert, rotiert oder archiviert.",
+  "account.notify.keyChangedHint": "Wenn ein anderer ihn erstellt, deaktiviert, rotiert oder archiviert.",
   "account.notify.contentLogging": "Inhaltsprotokollierung geändert",
   "account.notify.contentLoggingHint": "Wenn ein Projekt beginnt oder aufhört, Prompts zu speichern.",
   "account.notify.mcpServers": "MCP-Server brauchen Aufmerksamkeit",

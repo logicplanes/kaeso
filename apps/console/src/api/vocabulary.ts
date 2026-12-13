@@ -227,6 +227,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.keysAllManage.name", "Manage all keys"),
     t("rights.keysAllManage.description", "Disable, enable or archive anyone's keys in the project."),
   ],
+  "keys.all.create": () => [
+    t("rights.keysAllCreate.name", "Create keys for members"),
+    t("rights.keysAllCreate.description", "Provision user-owned API keys for other eligible members of this project."),
+  ],
   "service_accounts.keys.create": () => [
     t("rights.serviceAccountsKeysCreate.name", "Create service account keys"),
     t("rights.serviceAccountsKeysCreate.description", "Create and rotate keys for the project's service accounts."),

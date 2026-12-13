@@ -216,7 +216,7 @@
   "account.notify.inviteAccepted": "Your invitation was accepted",
   "account.notify.inviteAcceptedHint": "When someone you invited joins.",
   "account.notify.keyChanged": "Your key changed",
-  "account.notify.keyChangedHint": "When someone else disables, rotates or archives it.",
+  "account.notify.keyChangedHint": "When someone else creates, disables, rotates or archives it.",
   "account.notify.keyExpiry": "Your key expires",
   "account.notify.keyExpiryHint": "Before a key you own expires.",
   "account.notify.limitReached": "Limit reached",

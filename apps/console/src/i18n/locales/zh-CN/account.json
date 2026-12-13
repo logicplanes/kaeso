@@ -293,7 +293,7 @@
   "account.notify.keyExpiry": "您的密钥即将过期",
   "account.notify.keyExpiryHint": "您的密钥过期之前。",
   "account.notify.keyChanged": "您的密钥已变更",
-  "account.notify.keyChangedHint": "当其他人停用、轮换或归档它时。",
+  "account.notify.keyChangedHint": "当其他人创建、停用、轮换或归档它时。",
   "account.notify.contentLogging": "内容记录已变更",
   "account.notify.contentLoggingHint": "当项目开始或停止保存提示词时。",
   "account.notify.mcpServers": "MCP 服务器需要处理",

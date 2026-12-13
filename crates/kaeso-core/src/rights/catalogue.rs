@@ -245,6 +245,7 @@ rights!(
         KeysOwnManage = "keys.own.manage", Keys, "Manage own keys", false, false, false, [], "Disable, enable or archive one's own API keys.";
         KeysAllView = "keys.all.view", Keys, "View all keys", false, false, false, [], "See every key in the project (metadata).";
         KeysAllManage = "keys.all.manage", Keys, "Manage all keys", false, false, false, [KeysAllView], "Disable, enable or archive anyone's keys in the project.";
+        KeysAllCreate = "keys.all.create", Keys, "Create keys for members", true, false, false, [ProjectView, ProjectMembersView, KeysAllView], "Provision user-owned API keys for other eligible members of this project.";
         ServiceAccountsKeysCreate = "service_accounts.keys.create", Keys, "Create service account keys", false, false, false, [ServiceAccountsView], "Create and rotate keys for the project's service accounts.";
         KeysPlatformAccessGrant = "keys.platform_access.grant", Keys, "Give keys platform access", true, true, false, [], "Give a new key access to the Platform API.";
         SecurityKeyPolicyProjectManage = "security.key_policy.project.manage", Keys, "Set key lifetime", false, false, false, [], "Set the project's maximum key lifetime.";

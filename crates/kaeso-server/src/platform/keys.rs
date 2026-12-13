@@ -40,7 +40,7 @@ impl KeyAccess {
 
 time::serde::format_description!(iso_date, Date, "[year]-[month]-[day]");
 
-#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, ToSchema)]
 #[schema(
     description = "When a new key expires: `expires_in_days` (1, 7, 30 or 90), or\n\
     `expires_on` (a date, UTC), or neither for never."
