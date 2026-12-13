@@ -5,6 +5,7 @@ import { useHydrating } from "~/shell/hydrating";
 import { toast } from "~/shell/toast";
 
 const PageMenu = lazy(() => import("~/shell/menus").then((m) => ({ default: m.PageMenu })));
+const AddressPopover = lazy(() => import("~/shell/menus").then((m) => ({ default: m.AddressPopover })));
 const COPIED_FOR = 1200;
 
 // Every page is also built as Markdown at its address with .md, the home page as index.md.
@@ -39,12 +40,23 @@ export const MoreButton = forwardRef<HTMLButtonElement, Omit<HTMLAttributes<HTML
   return <Button {...props} ref={ref} variant="ghost" size="sm" icon={icons.chevronDown} aria-label={t("page.more")} aria-haspopup="menu" />;
 });
 
-export function PageActions({ path }: { path: string }) {
+export const AddressButton = forwardRef<HTMLButtonElement, Omit<HTMLAttributes<HTMLButtonElement>, "children">>(function AddressButton(props, ref) {
+  const t = useText();
+  return (
+    <Button {...props} ref={ref} variant="ghost" size="sm" aria-haspopup="dialog">
+      {t("page.address")}
+    </Button>
+  );
+});
+
+export function PageActions({ path, examples = false }: { path: string; examples?: boolean }) {
   const t = useText();
   const [copied, setCopied] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [addressOpening, setAddressOpening] = useState(false);
   const hydrating = useHydrating();
   const moreButton = <MoreButton onClick={() => setOpening(true)} />;
+  const addressButton = <AddressButton onClick={() => setAddressOpening(true)} />;
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const prefetch = () => void pageMarkdown(path).catch(() => undefined);
@@ -77,6 +89,14 @@ export function PageActions({ path }: { path: string }) {
           <PageMenu path={path} opening={opening} />
         </Suspense>
       )}
+      {examples &&
+        (hydrating ? (
+          addressButton
+        ) : (
+          <Suspense fallback={addressButton}>
+            <AddressPopover opening={addressOpening} />
+          </Suspense>
+        ))}
     </div>
   );
 }

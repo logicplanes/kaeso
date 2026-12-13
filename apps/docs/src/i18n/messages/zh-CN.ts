@@ -38,6 +38,7 @@ export const zhCN: Messages = {
   "page.copy": "复制页面",
   "page.copied": "已复制",
   "page.copyFailed": "无法复制此页面，请重试",
+  "page.address": "您的地址",
   "page.more": "阅读此页面的更多方式",
   "callout.note": "说明",
   "callout.tip": "提示",
