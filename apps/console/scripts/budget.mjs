@@ -40,14 +40,15 @@ export const BUDGETS = [
   // 0.45 kB in German and 0.5 kB in Chinese are the gateway's messages about classify steps and route labels, as on sign-in.
   // 0.05 kB (0.3 kB in German and Chinese) are the gateway's messages about identity provider tokens, as on sign-in,
   // and the audit log's name for their entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool
-  // and inference access and an eval's key, as on sign-in.
+  // and inference access and an eval's key, as on sign-in. 0.05 kB in Chinese are the frame's page as a panel set inside
+  // it and the sidebar on the frame's ground.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 220.9,
-    languages: { de: 279.4, "zh-CN": 278.45 },
+    languages: { de: 279.4, "zh-CN": 278.5 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -63,8 +64,8 @@ export const BUDGETS = [
   // Chinese) are the gateway's messages about classify steps and route labels, as on sign-in. 0.05 kB (0.3 kB in German and
   // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
   // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
-  // eval's key, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 280.95, "zh-CN": 280 } },
+  // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 222.7, languages: { de: 281, "zh-CN": 280.05 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
