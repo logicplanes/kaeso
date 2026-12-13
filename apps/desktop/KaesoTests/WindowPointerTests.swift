@@ -66,6 +66,25 @@ final class WindowPointerTests: XCTestCase {
         }
     }
 
+    func testTheTitlebarButtonsSitOnTheHeaderOfThePagesCardInEveryMaterial() {
+        for style in SidebarStyle.allCases {
+            let harness = WindowHarness(style: style)
+            others.append(harness)
+            harness.show()
+            let size = harness.window.contentView!.bounds.size
+            guard ChromeLayout.isWide(width: size.width, zoom: 1) else { continue }
+            let rect = "(() => { const r = document.querySelector('[data-sidebar-follows]').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].join(' '); })()"
+            XCTAssertEqual(harness.string(rect), "248 8 8 8", "\(style)")
+            let header = Double(harness.string("(() => { const r = document.querySelector('header').getBoundingClientRect(); return String((r.top + r.bottom) / 2); })()"))
+            let button = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
+            XCTAssertEqual(size.height - harness.center(of: button).y, CGFloat(header ?? 0), accuracy: 1, "\(style)")
+
+            harness.evaluate("document.querySelector('.sidebar-motion').setAttribute('data-collapsed', '')")
+            XCTAssertEqual(harness.string(rect), "8 8 8 8", "\(style), collapsed")
+            harness.window.orderOut(nil)
+        }
+    }
+
     func testTheTitlebarButtonsTakeTheirOwnClicks() {
         harness = WindowHarness(style: .solid)
         harness.show()

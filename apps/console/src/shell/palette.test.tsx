@@ -315,7 +315,70 @@ describe("the command palette", () => {
     await openPalette(user);
     await user.click(await option(user, "switch:project"));
     await user.click(await screen.findByRole("option", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
+  });
+
+  it("keeps the analytics view and its period when switching projects", async () => {
+    signedIn({ projectRights: ["usage.view", "project.view"] });
+    on("GET", "orgs/:org/projects/:project/usage/span", { first: null, last: null });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    on("GET", "orgs/:org/projects/:project/models", { data: [] });
+    on("GET", "orgs/:org/projects/:project/logs", paged([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/analytics/models?from=2026-10-01&to=2026-10-07&metric=cost&q=x`);
+    await openPalette(user);
+    await user.click(await option(user, "switch:project"));
+    await user.click(await screen.findByRole("option", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/analytics/models`));
+    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-07", metric: "cost" });
+  });
+
+  it("switches from an overview to the other project's overview, with nothing in its address", async () => {
+    signedIn({ projectRights: ["usage.view", "project.view"] });
+    on("GET", "orgs/:org/projects/:project/usage/span", { first: null, last: null });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    on("GET", "orgs/:org/projects/:project/models", { data: [] });
+    on("GET", "orgs/:org/projects/:project/logs", paged([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}?from=2026-10-01`);
+    await openPalette(user);
+    await user.click(await option(user, "switch:project"));
+    await user.click(await screen.findByRole("option", { name: /Support triage/ }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+    expect(router.state.location.searchStr).toBe("");
+  });
+
+  it("keeps the analytics view when switching projects without a period in the address", async () => {
+    signedIn({ projectRights: ["usage.view", "project.view"] });
+    on("GET", "orgs/:org/projects/:project/usage/span", { first: null, last: null });
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    on("GET", "orgs/:org/projects/:project/models", { data: [] });
+    on("GET", "orgs/:org/projects/:project/logs", paged([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/analytics/models`);
+    await openPalette(user);
+    await user.click(await option(user, "switch:project"));
+    await user.click(await screen.findByRole("option", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/analytics/models`));
+    expect(router.state.location.searchStr).toBe("");
+  });
+
+  it("opens a project from the organization's pages", async () => {
+    signedIn();
+    projectData();
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
+    await openPalette(user);
+    await user.click(await option(user, "switch:project"));
+    await user.click(await screen.findByRole("option", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+  });
+
+  it("switches from an archived project to the one listed project, on the same page", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/projects", paged([project({ id: OTHER_PROJECT, name: "Support triage" })]));
+    const { user, router } = await renderApp(LIMITS);
+    await openPalette(user);
+    await user.click(await option(user, "switch:project"));
+    await user.click(await screen.findByRole("option", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}/limits`));
   });
 
   it("runs the page's own create action", async () => {

@@ -6,8 +6,8 @@ enum Titlebar {
     static let lightsLeading: CGFloat = 20
     static let fullScreenLeading: CGFloat = 14
     static let buttonSize: CGFloat = 28
-    static let glassInset: CGFloat = 8
-    static let glassRadius: CGFloat = 14
+    static let cardInset: CGFloat = 8
+    static let cardRadius: CGFloat = 14
 }
 
 @MainActor

@@ -66,11 +66,14 @@ test("switching projects client-side shows the new project's data, at its top, w
   const body = page.locator("main > div.overflow-y-auto");
   await body.evaluate((el) => void ((el as unknown as Scroller).scrollTop = (el as unknown as Scroller).scrollHeight));
   await expect.poll(() => body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: /^Switch wide/, description: "Switch project" }).click();
-  await page.getByRole("menuitemradio", { name: "Switch narrow" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.keyboard.type("Switch project");
+  await page.getByRole("option", { name: /Switch project/ }).click();
+  await page.keyboard.type("Switch narrow");
+  await page.getByRole("option", { name: "Switch narrow" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/breakdown\\?by=model$`));
-  await expect(page.getByRole("menu")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: /^Switch narrow/, description: "Switch project" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "Console" }).getByRole("group", { name: "Switch narrow" })).toBeVisible();
   await expect(breakdownRows(page)).toHaveCount(1);
   await expect(breakdownRows(page).first()).toContainText("gpt-6-sol");
   expect(await page.locator("main > div.overflow-y-auto").evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
@@ -84,15 +87,18 @@ test("switching projects client-side shows the new project's data, at its top, w
   await expect(breakdownRows(page)).toHaveCount(1);
   expect(await body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
 
-  await page.getByRole("button", { name: /^Switch narrow/, description: "Switch project" }).click();
-  await page.getByRole("menuitemradio", { name: "Switch wide" }).click();
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.keyboard.type("Switch project");
+  await page.getByRole("option", { name: /Switch project/ }).click();
+  await page.keyboard.type("Switch wide");
+  await page.getByRole("option", { name: "Switch wide" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${wide}/analytics/breakdown\\?by=model$`));
   await expect(breakdownRows(page)).toHaveCount(2);
 
   await page.goto(`/orgs/${org}/projects`);
   await page.getByRole("main").getByRole("row").filter({ hasText: "Switch narrow" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/projects/${narrow}`));
-  await expect(page.getByRole("button", { name: /^Switch narrow/, description: "Switch project" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Console" }).getByRole("group", { name: "Switch narrow" })).toBeVisible();
 });
 
 async function menuFrames(page: Page, shownFor: number, atLeast: number): Promise<string[]> {
@@ -136,32 +142,25 @@ async function openFrames(page: Page, trigger: ReturnType<Page["getByRole"]>): P
   return frames;
 }
 
-test("the sidebar's switchers open whole the first time: the menu's box in its first frame is its box after", async ({ page }) => {
+test("the organization's switcher opens whole the first time: the menu's box in its first frame is its box after", async ({ page }) => {
   await signInAsOwner(page);
   const org = orgOf(page);
-  const projects = ((await (await page.request.get(`/platform/v1/orgs/${org}/projects?limit=100`)).json()) as { data: { id: string; name: string }[] }).data;
-  const project = projects[0]?.id ?? "";
-  const projectSwitcher = page.getByRole("button", { description: "Switch project" });
   const orgSwitcher = page.getByRole("button", { description: "Switch or open settings" });
 
-  for (const trigger of [projectSwitcher, orgSwitcher]) {
-    await page.goto(trigger === projectSwitcher ? `/orgs/${org}/projects/${project}` : `/orgs/${org}`);
-    const frames = await openFrames(page, trigger);
-    expect(frames.length).toBeGreaterThan(3);
-    expect(new Set(frames), frames.join("\n")).toEqual(new Set([frames[0]]));
-    if (trigger === projectSwitcher) expect(frames[0]).toContain(`${projects.length + 2} items`);
-    await page.keyboard.press("Escape");
-  }
+  await page.goto(`/orgs/${org}`);
+  const first = await openFrames(page, orgSwitcher);
+  expect(first.length).toBeGreaterThan(3);
+  expect(new Set(first), first.join("\n")).toEqual(new Set([first[0]]));
+  await page.keyboard.press("Escape");
 
   await page.route(/\/sidebar-menus(\.tsx|-[\w-]{8}\.js)(\?.*)?$/, async (route) => {
     await new Promise((r) => setTimeout(r, 1500));
     await route.continue();
   });
-  await page.goto(`/orgs/${org}/projects/${project}`);
-  const frames = await openFrames(page, projectSwitcher);
+  await page.goto(`/orgs/${org}`);
+  const frames = await openFrames(page, orgSwitcher);
   expect(frames.length).toBeGreaterThan(3);
   expect(new Set(frames), frames.join("\n")).toEqual(new Set([frames[0]]));
-  expect(frames[0]).toContain(`${projects.length + 2} items`);
 });
 
 test("while a project page's code and rights are still loading, its pending page holds the place", async ({ page }) => {
