@@ -17,7 +17,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer sk-kso-src-…"
 export OTEL_LOG_TOOL_DETAILS=1
 ```
 
-Run `grok` and send it a prompt. The source shows **Connected** within a few seconds, or up to 30 seconds when the TUI can't reach xAI as it starts, and the request appears in the project's request logs.
+Run `grok` and send it a prompt. The source shows **Connected** within a few seconds, and the request appears in the project's request logs. It can take up to 30 seconds when the TUI can't reach xAI as it starts.
 
 ## Where the settings go
 
@@ -45,7 +45,11 @@ The first sends your prompts and the TUI's replies, the second each tool call's 
 | `grok_code.user_prompt`, `grok_code.assistant_response` | The turn's prompt, with its first request, and its reply, with its last |
 | `grok_code.tool_result` of an MCP tool | A tool call with its server, tool, duration and outcome |
 
-The TUI counts the whole prompt as input, cached tokens included, and passes on the output count of the API it called. Over the Responses API, the default for Grok models, that count includes the reasoning; an output count smaller than the reasoning leaves it out, so Kaeso adds the two. Kaeso keeps input, cache and reasoning as counts of their own. Its requests count as xAI's, priced from the project's catalogue or KPMR. A model xAI doesn't sell, such as a Claude model, counts at the provider that prices it in the project's catalogue, or in KPMR at its maker or its only seller. A request still without a price counts as xAI's, at the cost the TUI reported. When you're signed in with an account that has an email address, each event names it, so a source that matches members by email counts the request for that member.
+The TUI counts the whole prompt as input, cached tokens included, and passes on the output count of the API it called. Over the Responses API, the default for Grok models, that count includes the reasoning; an output count smaller than the reasoning leaves it out, so Kaeso adds the two. Kaeso keeps input, cache and reasoning as counts of their own.
+
+The TUI's requests count as xAI's, priced from the project's catalogue or KPMR. A model xAI doesn't sell, such as a Claude model, counts at the provider that prices it in the project's catalogue. Without a price there, it counts at its maker or its only seller in KPMR. A request still without a price counts as xAI's, at the cost the TUI reported.
+
+When you're signed in with an account that has an email address, each event names it, so a source that matches members by email counts the request for that member.
 
 ## Next steps
 

@@ -78,7 +78,7 @@ codex
 Codex sendet bei jedem Zug Teile, die nur OpenAI kennt. Kaeso übersetzt sie für andere Modelle: Es macht aus den Tool-Gruppen und MCP-Tools von Codex einfache Tools und aus seiner Websuche die eigene Websuche des Modells. Ein Thread kann das Modell wechseln, und der Verlauf der Tools eines GPT-Modells bleibt erhalten.
 
 > [!NOTE]
-> Kaeso speichert keine Antworten zwischen Zügen. Eine Anfrage, die den Anbieter bittet, eine Antwort zu speichern oder fortzusetzen (`store: true`, `previous_response_id`), lehnt Kaeso mit einem Fehler ab, der das sagt, außer das Projekt erlaubt [beim Anbieter gespeicherte Antworten](../console/organizations-and-projects.md#gespeicherte-antworten).
+> Kaeso speichert keine Antworten zwischen Zügen. Eine Anfrage, die den Anbieter bittet, eine Antwort zu speichern oder fortzusetzen (`store: true`, `previous_response_id`), lehnt Kaeso mit einem Fehler ab, der das sagt. Ein Projekt kann stattdessen [beim Anbieter gespeicherte Antworten](../console/organizations-and-projects.md#gespeicherte-antworten) erlauben.
 
 ### Anderen Modellen das Bearbeitungstool geben
 
@@ -290,7 +290,7 @@ BYPASS_MODEL_ACCESS_CONTROL=true
 
 3. Alle melden sich einmal per SSO bei Kaeso an, damit Kaeso weiß, wessen Token es ist, und brauchen im Projekt das Recht **Modelle aufrufen**. Wer das Projekt oder die Organisation verlässt, wird sofort abgewiesen, auch solange das Token noch gilt. Wen Ihr Anbieter sperrt, der behält sein aktuelles Token bis zum Ablauf, sofern SCIM ihn nicht aus Kaeso entfernt.
 
-Open WebUI zeigt die Modelle einer Verbindung nur seinen Admins, bis sie sie freigeben. Kaeso prüft jede Anfrage mit den Rechten der Person selbst, also überlässt `BYPASS_MODEL_ACCESS_CONTROL=true` das Kaeso: Alle sehen die Modelle, und Kaeso beantwortet nur, was Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
+Open WebUI zeigt die Modelle einer Verbindung nur seinen Admins, bis sie sie freigeben. Kaeso prüft jede Anfrage mit den Rechten der Person selbst, also überlässt `BYPASS_MODEL_ACCESS_CONTROL=true` das Kaeso. Alle sehen dann die Modelle, und Kaeso beantwortet nur, was Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
 
 Ein Token ruft Modelllisten, Chat Completions, Embeddings, Bilder und die Responses API auf. Kaeso speichert dafür keine Antworten beim Anbieter: Lassen Sie `store` weg oder setzen Sie es auf false, wie Open WebUI es tut. Die Platform API, das MCP-Portal und gespeicherte Aufträge wie Batches nehmen nur Kaeso-API-Schlüssel.
 

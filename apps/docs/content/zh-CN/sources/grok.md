@@ -17,7 +17,7 @@ export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Bearer sk-kso-src-…"
 export OTEL_LOG_TOOL_DETAILS=1
 ```
 
-运行 `grok` 并发送一个提示词。几秒钟内（如果 TUI 启动时无法连接 xAI，则最多 30 秒），来源会显示**已连接**，请求也会出现在项目的请求日志中。
+运行 `grok` 并发送一个提示词。几秒钟内，来源会显示**已连接**，请求也会出现在项目的请求日志中。如果 TUI 启动时无法连接 xAI，最多需要 30 秒。
 
 ## 设置放在哪里
 
@@ -45,7 +45,11 @@ export OTEL_LOG_TOOL_CONTENT=1
 | `grok_code.user_prompt`、`grok_code.assistant_response` | 该轮的提示词随它的第一个请求保存，回复随它的最后一个请求保存 |
 | MCP 工具的 `grok_code.tool_result` | 带有服务器、工具、耗时和结果的工具调用 |
 
-TUI 把整个提示词计为输入（包括缓存的 Token），并原样传递它所调用的 API 的输出计数。通过 Responses API（Grok 模型的默认方式）时，该计数包含推理；输出计数小于推理时则不包含，Kaeso 会把两者相加。Kaeso 把输入、缓存和推理分别计数。它的请求计入 xAI，按项目目录或 KPMR 定价。xAI 不提供的模型（例如 Claude 模型）计入在项目目录中为其定价的服务商，或计入 KPMR 中的开发商或唯一服务商。仍没有价格的请求计入 xAI，使用 TUI 报告的费用。当您使用带有邮箱地址的账号登录时，每个事件都会带上该地址，因此按邮箱匹配成员的来源会把请求计入该成员。
+TUI 把整个提示词计为输入（包括缓存的 Token），并原样传递它所调用的 API 的输出计数。通过 Responses API（Grok 模型的默认方式）时，该计数包含推理；输出计数小于推理时则不包含，Kaeso 会把两者相加。Kaeso 把输入、缓存和推理分别计数。
+
+TUI 的请求计入 xAI，按项目目录或 KPMR 定价。xAI 不提供的模型（例如 Claude 模型）计入在项目目录中为其定价的服务商。目录中没有价格时，计入 KPMR 中的开发商或唯一服务商。仍没有价格的请求计入 xAI，使用 TUI 报告的费用。
+
+当您使用带有邮箱地址的账号登录时，每个事件都会带上该地址，因此按邮箱匹配成员的来源会把请求计入该成员。
 
 ## 下一步
 
