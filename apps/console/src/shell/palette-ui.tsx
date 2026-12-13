@@ -9,8 +9,10 @@ import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { orgMembersQuery, platformKeysQuery } from "~/api/queries/orgs";
 import { orgCredentialsQuery } from "~/api/queries/credentials";
 import { useMemberships, useOrgRights, useRequestLogs, useSession } from "~/auth/session";
+import { openDocs } from "~/format/docs";
 import { t } from "~/i18n";
 import { useCreateAction } from "./create-action";
+import { openFeedback } from "./feedback-host";
 import { readLast } from "./last";
 import { ORG_AREA_PAGES, orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
@@ -451,6 +453,16 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
           shortcut: ["?"],
           onSelect: () => (close(), openShortcutSheet()),
         },
+        {
+          id: "help:docs",
+          label: t("account.about.docs", "Documentation"),
+          icon: icons.externalLink,
+          keywords: [t("shell.palette.help", "Help")],
+          onSelect: () => (close(), openDocs("/")),
+        },
+        ...(session.feedback
+          ? [{ id: "help:feedback", label: t("shell.feedback", "Send feedback"), icon: icons.mail, onSelect: () => (close(), openFeedback()) }]
+          : []),
       ],
     });
     return groups;
@@ -470,6 +482,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
     projectPages,
     projectRights,
     projects.data,
+    session.feedback,
     session.user.is_instance_admin,
     setTheme,
   ]);
