@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, DialogScope, Empty, Link, List, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { promptsQuery } from "~/api/queries/prompts";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { docsPage } from "~/format/docs";
@@ -21,14 +20,12 @@ export type PromptsSearch = { prompt?: string; scope?: "archived" | "all"; add?:
 
 export function PromptsPage({ org, project, search }: { org: string; project: string; search: PromptsSearch }) {
   const navigate = useNavigate();
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const scope = search.scope ?? "active";
   const prompts = useQuery(promptsQuery(org, project));
   const canAdd = rights.has("prompts.manage");
   const [adding, setAdding] = useState(!!search.add && canAdd);
-  const reason = canAdd ? undefined : needs("prompts.manage");
-  usePageCreateAction({ label: t("project.prompts.add", "New prompt"), run: () => setAdding(true), disabledReason: reason });
+  usePageCreateAction(canAdd ? { label: t("project.prompts.add", "New prompt"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<PromptsSearch>) => {
     void navigate({
@@ -65,18 +62,12 @@ export function PromptsPage({ org, project, search }: { org: string; project: st
   }));
 
   const bare = prompts.isSuccess && list.length === 0 && scope !== "archived";
-  const addButton = (size?: "sm") => (
-    <Button
-      {...(size ? { size } : {})}
-      variant="primary"
-      leadingIcon={icons.add}
-      disabled={!canAdd}
-      {...(reason ? { disabledReason: reason } : {})}
-      onClick={() => setAdding(true)}
-    >
-      {t("project.prompts.add", "New prompt")}
-    </Button>
-  );
+  const addButton = (size?: "sm") =>
+    canAdd ? (
+      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+        {t("project.prompts.add", "New prompt")}
+      </Button>
+    ) : null;
   return (
     <>
       <ProjectHeader

@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 import { AppFrame, Badge, Button, DialogScope, Empty, FilterRow, Link, List, icons } from "@logicplanes/kaeso-ui";
 import { formatRelative } from "@logicplanes/kaeso-ui/format";
 import { datasetsQuery } from "~/api/queries/datasets";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { docsPage } from "~/format/docs";
@@ -23,14 +22,12 @@ export const itemCount = (n: number) => t("project.datasets.items", "{count, plu
 // The Datasets tab of the Evals page; drawn alone, with its own title, for someone who may see datasets but not evals.
 export function DatasetsPage({ org, project, search, tabs }: { org: string; project: string; search: DatasetsSearch; tabs?: ReactNode }) {
   const navigate = useNavigate();
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const scope = search.scope ?? "active";
   const datasets = useQuery(datasetsQuery(org, project));
   const canAdd = rights.has("datasets.manage");
   const [adding, setAdding] = useState(!!search.add && canAdd);
-  const reason = canAdd ? undefined : needs("datasets.manage");
-  usePageCreateAction({ label: t("project.datasets.add", "New dataset"), run: () => setAdding(true), disabledReason: reason });
+  usePageCreateAction(canAdd ? { label: t("project.datasets.add", "New dataset"), run: () => setAdding(true) } : null);
 
   const setSearch = (patch: SearchPatch<DatasetsSearch>) => {
     void navigate({
@@ -58,18 +55,12 @@ export function DatasetsPage({ org, project, search, tabs }: { org: string; proj
   }));
 
   const bare = datasets.isSuccess && list.length === 0 && scope !== "archived";
-  const addButton = (size?: "sm") => (
-    <Button
-      {...(size ? { size } : {})}
-      variant="primary"
-      leadingIcon={icons.add}
-      disabled={!canAdd}
-      {...(reason ? { disabledReason: reason } : {})}
-      onClick={() => setAdding(true)}
-    >
-      {t("project.datasets.add", "New dataset")}
-    </Button>
-  );
+  const addButton = (size?: "sm") =>
+    canAdd ? (
+      <Button {...(size ? { size } : {})} variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+        {t("project.datasets.add", "New dataset")}
+      </Button>
+    ) : null;
   return (
     <>
       <ProjectHeader

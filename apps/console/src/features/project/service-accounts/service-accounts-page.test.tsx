@@ -202,16 +202,13 @@ describe("ServiceAccountsPage", () => {
     expect(within(dialog).queryByText("A name can't be longer than 100 characters.")).not.toBeInTheDocument();
   });
 
-  it("disables creating without the right and says who can give it", async () => {
+  it("offers no creating without the right", async () => {
     signedIn({ projectRights: without("service_accounts.create", "keys.all.view") });
     projectData();
-    const { user } = await renderApp(projectPath("service-accounts"));
+    await renderApp(projectPath("service-accounts"));
 
     expect(await screen.findByText("No service accounts yet")).toBeInTheDocument();
-    const create = screen.getAllByRole("button", { name: "Create service account" });
-    expect(create).toHaveLength(1);
-    expect(create[0]).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, create[0] as HTMLElement, "You need Create service accounts; ask Lin Wei for it.");
+    expect(screen.queryByRole("button", { name: "Create service account" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/keys")).toHaveLength(0);
   });
 });
@@ -412,15 +409,14 @@ describe("ServiceAccountSheet", () => {
     expect(within(sheet).queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
   });
 
-  it("says which right creating a key for the service account needs", async () => {
+  it("offers no key for the service account without the right to create one", async () => {
     signedIn({ projectRights: without("service_accounts.keys.create") });
     account(serviceAccount(), []);
-    const { user } = await renderApp(projectPath("service-accounts?account=sa_deploy"));
+    await renderApp(projectPath("service-accounts?account=sa_deploy"));
 
     const sheet = await screen.findByRole("dialog", { name: "ci-deploy" });
-    const create = await within(sheet).findByRole("button", { name: "Create key" });
-    expect(create).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, create, /^You need Create service account keys; ask .+ for it\.$/);
+    await within(sheet).findByRole("heading", { name: "Keys" });
+    expect(within(sheet).queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
   });
 
   it("says when the service account doesn't exist", async () => {

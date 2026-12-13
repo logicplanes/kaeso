@@ -43,7 +43,6 @@ import type {
 import { customProviderServersQuery, customProvidersQuery } from "~/api/queries/custom-providers";
 import { modelCatalogues } from "~/api/queries/invalidation";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { docsPage } from "~/format/docs";
 import { dialectLabel } from "~/format/labels";
@@ -192,7 +191,6 @@ export function deleteConsequence(p: CustomProviderView): string {
 
 export function CustomProvidersTab({ org, adding, onAddingChange }: { org: string; adding: boolean; onAddingChange: (adding: boolean) => void }) {
   const rights = useOrgRights(org);
-  const needs = useNeedsRight(org);
   const canManage = rights.has("providers.custom.manage");
   const list = useQuery(customProvidersQuery(org));
   const servers = useServers(org);
@@ -201,7 +199,6 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [hidden, setHidden] = useState<string[]>([]);
   const rows = useMemo(() => list.data ?? [], [list.data]);
-  const addReason = canManage ? undefined : needs("providers.custom.manage");
 
   const columns = useMemo(() => {
     const menu = (p: CustomProviderView) =>
@@ -332,15 +329,11 @@ export function CustomProvidersTab({ org, adding, onAddingChange }: { org: strin
             description={t("orgHome.custom.emptyHint", "Add a self-hosted server or an internal proxy that speaks an API format Kaeso knows.")}
             actions={
               <>
-                <Button
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canManage}
-                  {...(addReason ? { disabledReason: addReason } : {})}
-                  onClick={() => onAddingChange(true)}
-                >
-                  {t("orgHome.custom.add", "Add custom provider")}
-                </Button>
+                {canManage && (
+                  <Button variant="primary" leadingIcon={icons.add} onClick={() => onAddingChange(true)}>
+                    {t("orgHome.custom.add", "Add custom provider")}
+                  </Button>
+                )}
                 <Link variant="action" href={docsPage("/console/custom-providers")} external>
                   {t("orgHome.custom.about", "Read about custom providers")}
                 </Link>

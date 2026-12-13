@@ -66,7 +66,6 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
   const rights = useOrgRights(org);
   const needs = useNeedsRight(org);
   const canManage = rights.has("mcp_servers.manage");
-  const reason = canManage ? undefined : needs("mcp_servers.manage");
   const server = useQuery(mcpServerQuery(org, serverId));
   const tools = useQuery(mcpServerToolsQuery(org, serverId));
   const projects = useQuery(orgProjectsQuery(org));
@@ -134,39 +133,35 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
   const info = serverInfoText(s.server_info);
   const names = s.projects.map((id) => all.find((p) => p.id === id)?.name ?? id);
   const shared = s.auth_method !== "none" && s.credential_mode === "shared";
-  const manage = (label: string, onClick: () => void, extra: { loading?: boolean } = {}) => (
-    <Button size="sm" disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={onClick} {...extra}>
-      {label}
-    </Button>
-  );
+  const manage = (label: string, onClick: () => void, extra: { loading?: boolean } = {}) =>
+    canManage ? (
+      <Button size="sm" onClick={onClick} {...extra}>
+        {label}
+      </Button>
+    ) : null;
 
   return (
     <div className="flex flex-col gap-24">
       <div className="flex items-center justify-between gap-12">
         <Status tone={status.tone}>{status.label}</Status>
-        <Menu>
-          <Menu.Trigger>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={icons.more}
-              aria-label={t("orgHome.mcp.actions", "Server actions")}
-              disabled={!canManage}
-              {...(reason ? { disabledReason: reason } : {})}
-            />
-          </Menu.Trigger>
-          <Menu.Content align="end">
-            <Menu.Item icon={icons.refresh} onClick={() => refresh.mutate()}>
-              {t("orgHome.mcp.refresh", "Check for new tools")}
-            </Menu.Item>
-            <Menu.Item icon={icons.edit} onClick={() => setEditing(true)}>
-              {t("orgHome.mcp.edit", "Edit")}
-            </Menu.Item>
-            <Menu.Item icon={icons.delete} variant="danger" onClick={() => setDeleting(true)}>
-              {t("common.delete", "Delete")}
-            </Menu.Item>
-          </Menu.Content>
-        </Menu>
+        {canManage && (
+          <Menu>
+            <Menu.Trigger>
+              <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("orgHome.mcp.actions", "Server actions")} />
+            </Menu.Trigger>
+            <Menu.Content align="end">
+              <Menu.Item icon={icons.refresh} onClick={() => refresh.mutate()}>
+                {t("orgHome.mcp.refresh", "Check for new tools")}
+              </Menu.Item>
+              <Menu.Item icon={icons.edit} onClick={() => setEditing(true)}>
+                {t("orgHome.mcp.edit", "Edit")}
+              </Menu.Item>
+              <Menu.Item icon={icons.delete} variant="danger" onClick={() => setDeleting(true)}>
+                {t("common.delete", "Delete")}
+              </Menu.Item>
+            </Menu.Content>
+          </Menu>
+        )}
       </div>
       {held.length > 0 && (
         <Banner
@@ -273,7 +268,7 @@ function ServerBody({ org, serverId, onClose }: { org: string; serverId: string;
             checked={s.auto_approve_tool_changes}
             loading={setAutoApprove.isPending}
             disabled={!canManage}
-            {...(reason ? { disabledReason: reason } : {})}
+            {...(canManage ? {} : { disabledReason: needs("mcp_servers.manage") })}
             onCheckedChange={(on) => (on && heldCount > 0 ? setConfirmingAuto(true) : setAutoApprove.mutate({ on, server: s }))}
           />
           <List
@@ -442,8 +437,6 @@ function ReviewActions({
   canManage: boolean;
   onDone: () => void;
 }) {
-  const needs = useNeedsRight(org);
-  const reason = canManage ? undefined : needs("mcp_servers.manage");
   const path = { params: { path: { org, server: server.id, tool: tool.id } } };
   const approve = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/mcp-servers/{server}/tools/{tool}/approve", { ...path, body: { hash: tool.hash } })),
@@ -461,13 +454,13 @@ function ReviewActions({
       onDone();
     },
   });
-  const blocked = reason ? { disabled: true, disabledReason: reason } : {};
+  if (!canManage) return null;
   return (
     <>
-      <Button loading={reject.isPending} onClick={() => reject.mutate()} {...blocked}>
+      <Button loading={reject.isPending} onClick={() => reject.mutate()}>
         {t("orgHome.mcp.keepOff", "Keep off")}
       </Button>
-      <Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate()} {...blocked}>
+      <Button variant="primary" loading={approve.isPending} onClick={() => approve.mutate()}>
         {t("orgHome.mcp.approve", "Approve change")}
       </Button>
     </>

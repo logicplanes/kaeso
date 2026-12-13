@@ -106,7 +106,6 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
   const partyName = usePartyName(org, project);
   const phone = usePhone();
   const rights = useProjectRights(org, project);
-  const needs = useNeedsRight(org, project);
   const [exporting, setExporting] = useState(false);
   const { keyName, keyOptions, memberOptions } = usePartyFilters(org, project);
   const sources = useSourceNames(org, project);
@@ -223,15 +222,17 @@ export function ToolCallsPage({ org, project, search }: { org: string; project: 
         page={t("logs.title", "Request logs")}
         path="logs"
         actions={
-          <Button
-            size="sm"
-            leadingIcon={icons.download}
-            disabled={!canExport || nothingToExport}
-            disabledReason={!canExport ? needs("logs.export") : nothingToExport ? t("logs.tools.noMatch", "No tool calls match these filters") : undefined}
-            onClick={() => showExportProgress() || setExporting(true)}
-          >
-            {common.export()}
-          </Button>
+          canExport && (
+            <Button
+              size="sm"
+              leadingIcon={icons.download}
+              disabled={nothingToExport}
+              disabledReason={nothingToExport ? t("logs.tools.noMatch", "No tool calls match these filters") : undefined}
+              onClick={() => showExportProgress() || setExporting(true)}
+            >
+              {common.export()}
+            </Button>
+          )
         }
       />
       {canExport && (

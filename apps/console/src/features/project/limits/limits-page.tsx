@@ -54,7 +54,6 @@ import { serviceAccountName, usePartyName } from "../keys/party";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
 import { orgLimitCells } from "~/features/org/limits-page";
-import { useNeedsRight } from "~/auth/needs-right";
 import { locale, t, type Locale } from "~/i18n";
 import { LoadFailed } from "~/features/org/load-failed";
 import { common } from "~/i18n/common";
@@ -111,7 +110,6 @@ const levels = (): { value: Level; label: string; title: string; none: string; e
 ];
 
 export function LimitsPage({ org, project, search }: { org: string; project: string; search: LimitsSearch }) {
-  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const limits = useQuery(limitsQuery(org, project));
@@ -132,8 +130,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const [removeOpen, setRemoveOpen] = useState(false);
   const [copying, setCopying] = useState<LimitView>();
   const canManage = rights.has("limits.manage");
-  const reason = canManage ? undefined : needs("limits.manage");
-  usePageCreateAction({ label: t("limits.add", "Add limit"), run: () => setAdding(true), disabledReason: reason });
+  usePageCreateAction(canManage ? { label: t("limits.add", "Add limit"), run: () => setAdding(true) } : null);
 
   const go = (next: { level?: Level | undefined; sort?: "used" | undefined; provider?: string | undefined }) =>
     void navigate({
@@ -264,18 +261,12 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         actions={
           <span className="flex items-center gap-8">
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
-            {!bare && (
-              <Button
-                size="sm"
-                variant="primary"
-                leadingIcon={icons.add}
-                disabled={!canManage}
-                {...(reason ? { disabledReason: reason } : {})}
-                onClick={() => setAdding(true)}
-              >
-                {t("limits.add", "Add limit")}
-              </Button>
-            )}
+            {!bare &&
+              (canManage ? (
+                <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                  {t("limits.add", "Add limit")}
+                </Button>
+              ) : null)}
           </span>
         }
       />
@@ -331,15 +322,11 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
                   description={t("limits.emptyAll", "Spend budgets and rate limits; a request must pass every one that applies.")}
                   actions={
                     <>
-                      <Button
-                        variant="primary"
-                        leadingIcon={icons.add}
-                        disabled={!canManage}
-                        {...(reason ? { disabledReason: reason } : {})}
-                        onClick={() => setAdding(true)}
-                      >
-                        {t("limits.add", "Add limit")}
-                      </Button>
+                      {canManage && (
+                        <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                          {t("limits.add", "Add limit")}
+                        </Button>
+                      )}
                       <Link variant="action" href={docsPage("/console/limits-and-budgets")} external>
                         {t("limits.readAbout", "Read about limits")}
                       </Link>

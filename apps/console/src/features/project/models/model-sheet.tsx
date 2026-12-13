@@ -161,23 +161,18 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
               {t("models.tryInPlayground", "Try in Playground")}
             </Button>
           )}
-          <Menu>
-            <Menu.Trigger>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={icons.more}
-                aria-label={t("models.actions", "Model actions")}
-                disabled={!canManage}
-                {...(reason ? { disabledReason: reason } : {})}
-              />
-            </Menu.Trigger>
-            <Menu.Content align="end">
-              <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>
-                {t("models.removeFromCatalogue", "Remove from catalogue")}
-              </Menu.Item>
-            </Menu.Content>
-          </Menu>
+          {canManage && (
+            <Menu>
+              <Menu.Trigger>
+                <Button variant="ghost" size="sm" icon={icons.more} aria-label={t("models.actions", "Model actions")} />
+              </Menu.Trigger>
+              <Menu.Content align="end">
+                <Menu.Item icon={icons.delete} variant="danger" onClick={() => setRemoving(true)}>
+                  {t("models.removeFromCatalogue", "Remove from catalogue")}
+                </Menu.Item>
+              </Menu.Content>
+            </Menu>
+          )}
         </span>
       </div>
       <Flags m={m} provider={provider} />
@@ -200,20 +195,20 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
         title={t("models.valuesInUse", "Values in use")}
         spacing="none"
         actions={
-          <Button
-            size="sm"
-            variant="ghost"
-            leadingIcon={icons.edit}
-            disabled={!canManage}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => {
-              const first = startDraft(base, prices.money.code, rates.data);
-              setStart(first);
-              setEditing(first);
-            }}
-          >
-            {t("models.editOverrides", "Edit overrides")}
-          </Button>
+          canManage ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              leadingIcon={icons.edit}
+              onClick={() => {
+                const first = startDraft(base, prices.money.code, rates.data);
+                setStart(first);
+                setEditing(first);
+              }}
+            >
+              {t("models.editOverrides", "Edit overrides")}
+            </Button>
+          ) : null
         }
       >
         <KeyValue

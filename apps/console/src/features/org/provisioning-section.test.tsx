@@ -105,13 +105,13 @@ describe("provisioning", () => {
     await hoverReason(user, await screen.findByRole("button", { name: "Create token" }), "Connect an identity provider first");
   });
 
-  it("needs the right to manage single sign-on", async () => {
+  it("offers no token actions without the right to manage single sign-on", async () => {
     withRights(["org.view"], { role: "admin" });
     on("GET", "orgs/:org/security", security({ sso: sso() }));
     on("GET", "orgs/:org/scim", on_);
-    const second = await renderApp(PATH);
+    await renderApp(PATH);
     await screen.findByText("Ends in WxYz");
-    await hoverReason(second.user, screen.getByRole("button", { name: "Replace token" }), /Manage SSO/);
-    expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Replace token" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
   });
 });

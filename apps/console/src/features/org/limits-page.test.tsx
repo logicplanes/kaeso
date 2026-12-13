@@ -395,6 +395,7 @@ describe("the organization's limits", () => {
     stub([orgLimit()]);
     await renderApp(PATH);
     await cell(/^Spend budget/);
-    expect(screen.getAllByRole("button", { name: "Add limit" })[0]).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "Add limit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Actions for/ })).not.toBeInTheDocument();
   });
 });

@@ -186,8 +186,9 @@ describe("organization security", () => {
     withRights(["org.view"], { role: "admin" });
     serveSecurity(security({ max_key_lifetime_days: 30 }));
     const { user } = await renderApp(PATH);
-    const connect = await screen.findByRole("button", { name: "Connect an identity provider" });
-    await hoverReason(user, connect, "You need Manage SSO; ask an owner or admin for it.");
+    const requireSso = await screen.findByRole("switch", { name: "Require single sign-on" });
+    expect(screen.queryByRole("button", { name: "Connect an identity provider" })).not.toBeInTheDocument();
+    await hoverReason(user, requireSso, "You need Require SSO; ask an owner or admin for it.");
     await hoverReason(user, screen.getByRole("switch", { name: "Require single sign-on" }), "You need Require SSO; ask an owner or admin for it.");
     await hoverReason(
       user,
@@ -199,15 +200,13 @@ describe("organization security", () => {
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
   });
 
-  it("says who can change the provider to people who can't manage it", async () => {
+  it("shows the provider without its actions to people who can't manage it", async () => {
     withRights(["org.view"], { role: "admin" });
     serveSecurity(security({ sso: sso() }));
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     expect(await screen.findByText("https://login.northwind.test")).toBeInTheDocument();
-    await hoverReason(user, screen.getByRole("button", { name: "Edit" }), "You need Manage SSO; ask an owner or admin for it.");
-    await hoverReason(user, screen.getByRole("button", { name: "Disconnect" }), "You need Manage SSO; ask an owner or admin for it.");
-    await user.click(screen.getByRole("button", { name: "Disconnect" }));
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
   });
 });
 

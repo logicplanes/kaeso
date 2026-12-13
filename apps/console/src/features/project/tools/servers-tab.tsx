@@ -65,17 +65,16 @@ export function ServersTab({
 }) {
   const rights = useProjectRights(org, project);
   const orgRights = useOrgRights(org);
-  const needs = useNeedsRight(org, project);
   const orgNeeds = useNeedsRight(org);
   const canManage = rights.has("tools.manage");
   const canPick = orgRights.has("mcp_servers.view");
-  const reason = !canManage ? needs("tools.manage") : !canPick ? orgNeeds("mcp_servers.view") : undefined;
+  const reason = canPick ? undefined : orgNeeds("mcp_servers.view");
   const servers = useQuery(projectServersQuery(org, project));
   const [stopping, setStopping] = useState<ProjectMcpServerView | null>(null);
   const [stopOpen, setStopOpen] = useState(false);
   const sort = search.sort ?? "name";
   const list = servers.data ?? [];
-  const use = (
+  const use = canManage && (
     <UseServer
       org={org}
       project={project}

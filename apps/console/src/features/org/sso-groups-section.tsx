@@ -6,7 +6,6 @@ import { api, data } from "~/api/client";
 import type { GroupRule, GroupRuleProject, SsoGroups as SsoGroupsView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
@@ -28,9 +27,7 @@ export function SsoGroups({ org }: { org: string }) {
 }
 
 function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView }) {
-  const needs = useNeedsRight(org);
   const canManage = useOrgRights(org).has("security.sso.manage");
-  const reason = canManage ? undefined : needs("security.sso.manage");
   const [claim, setClaim] = useState(initial.claim);
   const [scopes, setScopes] = useState(initial.scopes.join(" "));
   const [mode, setMode] = useState(initial.mode);
@@ -128,9 +125,11 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                   ...orgRoles.map((r) => ({ value: r.id, label: r.name })),
                 ]}
               />
-              <Button size="sm" variant="secondary" disabled={!canManage} onClick={() => setRules(rules.filter((_, j) => j !== i))}>
-                {t("org.ssoGroups.removeRule", "Remove rule")}
-              </Button>
+              {canManage && (
+                <Button size="sm" variant="secondary" onClick={() => setRules(rules.filter((_, j) => j !== i))}>
+                  {t("org.ssoGroups.removeRule", "Remove rule")}
+                </Button>
+              )}
             </div>
             {rule.projects.map((p, k) => (
               <div key={k} className="flex flex-wrap gap-8">
@@ -148,14 +147,11 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
                   onValueChange={(v) => editProject(i, rule, k, { role: v })}
                   options={projectRoles.map((r) => ({ value: r.id, label: r.name }))}
                 />
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  disabled={!canManage}
-                  onClick={() => edit(i, { ...rule, projects: rule.projects.filter((_, m) => m !== k) })}
-                >
-                  {t("org.ssoGroups.removeProject", "Remove project")}
-                </Button>
+                {canManage && (
+                  <Button size="sm" variant="secondary" onClick={() => edit(i, { ...rule, projects: rule.projects.filter((_, m) => m !== k) })}>
+                    {t("org.ssoGroups.removeProject", "Remove project")}
+                  </Button>
+                )}
               </div>
             ))}
             <div>
@@ -171,17 +167,16 @@ function GroupsEditor({ org, initial }: { org: string; initial: SsoGroupsView })
           </div>
         ))}
         <div className="flex gap-8">
-          <Button
-            variant="secondary"
-            disabled={!canManage}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setRules([...rules, { group: "", role: null, projects: [] }])}
-          >
-            {t("org.ssoGroups.addRule", "Add rule")}
-          </Button>
-          <Button disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} loading={save.isPending} onClick={() => save.mutate()}>
-            {t("org.ssoGroups.save", "Save group rules")}
-          </Button>
+          {canManage && (
+            <Button variant="secondary" onClick={() => setRules([...rules, { group: "", role: null, projects: [] }])}>
+              {t("org.ssoGroups.addRule", "Add rule")}
+            </Button>
+          )}
+          {canManage && (
+            <Button loading={save.isPending} onClick={() => save.mutate()}>
+              {t("org.ssoGroups.save", "Save group rules")}
+            </Button>
+          )}
         </div>
       </div>
     </Section>

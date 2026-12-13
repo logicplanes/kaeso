@@ -1,7 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { signedIn, without } from "~/test/fixtures";
-import { hoverReason, notifications } from "~/test/fixtures/org";
+import { notifications } from "~/test/fixtures/org";
 import { externalSource, projectData, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -98,13 +98,12 @@ describe("SourcesPage", () => {
     expect(await screen.findByText("The sources couldn't load")).toBeInTheDocument();
   });
 
-  it("asks for the right to add a source", async () => {
+  it("offers no adding without the right", async () => {
     signedIn({ projectRights: without("sources.manage") });
     projectData({ sources: [claude] });
-    const { user } = await renderApp(projectPath("sources"));
-    const add = await screen.findByRole("button", { name: "Add source" });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add, /Manage sources/);
+    await renderApp(projectPath("sources"));
+    await screen.findByRole("grid");
+    expect(screen.queryByRole("button", { name: "Add source" })).not.toBeInTheDocument();
   });
 
   it("doesn't open the add dialog from the address without the right", async () => {

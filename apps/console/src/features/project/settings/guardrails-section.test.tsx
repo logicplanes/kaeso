@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ADMIN_ORG_RIGHTS, PROJECT, asAdmin, project, signedIn } from "~/test/fixtures";
-import { hoverReason, notifications, paged } from "~/test/fixtures/org";
+import { notifications, paged } from "~/test/fixtures/org";
 import { logSettings, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -91,11 +91,9 @@ describe("project guardrails", () => {
       [used()],
       ADMIN_ORG_RIGHTS.filter((r) => r !== "guardrails.manage"),
     );
-    const { user } = await renderApp(projectPath("settings"));
+    await renderApp(projectPath("settings"));
     await screen.findByRole("grid", { name: "Guardrails" });
-    const choose = screen.getByRole("button", { name: "Choose guardrails" });
-    expect(choose).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, choose, /Manage guardrails/);
+    expect(screen.queryByRole("button", { name: "Choose guardrails" })).not.toBeInTheDocument();
   });
 
   it("chooses the guardrails and their order", async () => {

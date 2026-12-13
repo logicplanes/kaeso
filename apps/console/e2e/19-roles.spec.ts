@@ -112,10 +112,8 @@ test("a new member joins as Member, a Viewer in the project they were invited to
   await expect(nav.getByRole("link", { name: "Request logs" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Playground" })).toHaveCount(0);
   await nav.getByRole("link", { name: "API keys" }).click();
-  const create = noor.getByRole("button", { name: "Create key" }).first();
-  await expect(create).toBeDisabled();
-  await create.hover();
-  await expect(noor.getByText(/^You need Create own keys; ask .+ for it\.$/)).toBeVisible();
+  await expect(noor).toHaveTitle(/^API keys · /);
+  await expect(noor.getByRole("button", { name: "Create key" })).toHaveCount(0);
   await context.close();
 });
 

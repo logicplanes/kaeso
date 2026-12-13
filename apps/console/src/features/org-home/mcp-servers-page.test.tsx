@@ -144,12 +144,12 @@ describe("organization MCP servers", () => {
     expect(await screen.findByText("You can't see the MCP servers here")).toBeInTheDocument();
   });
 
-  it("names the right that adding a server needs", async () => {
+  it("offers no adding without the right to manage servers", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.manage"));
     serve([mcpServer()]);
-    const { user } = await renderApp(PATH);
+    await renderApp(PATH);
     await row("X");
-    await hoverReason(user, screen.getByRole("button", { name: "Add server" }), /Manage MCP servers/);
+    expect(screen.queryByRole("button", { name: "Add server" })).not.toBeInTheDocument();
   });
 
   it("offers a retry when the servers couldn't load", async () => {
@@ -608,22 +608,21 @@ describe("an MCP server's sheet", () => {
     expect(within(s).getAllByText("Nothing answered.")).not.toHaveLength(0);
   });
 
-  it("names the right that changing a server needs, and says when its tools couldn't load", async () => {
+  it("offers no changing without the right, and says when a server's tools couldn't load", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.manage"));
     serve([mcpServer()]);
     on("GET", SERVER_TOOLS, apiError(403, "permission_denied", "You can't see these tools."));
     on("GET", SERVER_CHANGES, apiError(403, "permission_denied", "You can't see these changes."));
-    const { user } = await renderApp(`${PATH}?server=mcp_x`);
+    await renderApp(`${PATH}?server=mcp_x`);
     const s = await sheet("X");
-    await hoverReason(user, await within(s).findByRole("button", { name: "Server actions" }), /Manage MCP servers/);
-    await hoverReason(user, within(s).getByRole("button", { name: "Sign in again" }), /Manage MCP servers/);
-    expect(within(s).getByRole("switch", { name: /Auto-approve tool changes/ })).toHaveAttribute("aria-disabled", "true");
-    expect(within(s).getByText(/Manage MCP servers/)).toBeInTheDocument();
     expect(await within(s).findByText("No tools listed yet")).toBeInTheDocument();
+    expect(within(s).queryByRole("button", { name: "Server actions" })).not.toBeInTheDocument();
+    expect(within(s).queryByRole("button", { name: "Sign in again" })).not.toBeInTheDocument();
+    expect(within(s).getByRole("switch", { name: /Auto-approve tool changes/ })).toHaveAttribute("aria-disabled", "true");
     expect(within(s).queryByText("1 tool waits for review")).not.toBeInTheDocument();
   });
 
-  it("names the right that reviewing a change needs", async () => {
+  it("offers no approving without the right to manage servers", async () => {
     withRights(ALL_ORG_RIGHTS.filter((r) => r !== "mcp_servers.manage"));
     serve([mcpServer()]);
     on("GET", `${SERVER_TOOLS}/:tool/change`, { tool: changed, approved: null, current: { name: "create_post" } });
@@ -631,7 +630,8 @@ describe("an MCP server's sheet", () => {
     const s = await sheet("X");
     await user.click(await within(s).findByRole("button", { name: "Review" }));
     const review = await sheet("Review x__create_post");
-    await hoverReason(user, within(review).getByRole("button", { name: "Approve change" }), /Manage MCP servers/);
+    expect(within(review).queryByRole("button", { name: "Approve change" })).not.toBeInTheDocument();
+    expect(within(review).queryByRole("button", { name: "Keep off" })).not.toBeInTheDocument();
   });
 
   it("says when a server is gone or couldn't load", async () => {

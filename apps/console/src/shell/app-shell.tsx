@@ -11,6 +11,7 @@ import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
 import "./early-keys";
 import { readLast } from "./last";
+import { ViewAsHost } from "./view-as-host";
 import { WhatsNewHost } from "./whats-new-host";
 import { orgPath, placePath } from "./pages";
 import { loadSettingsSidebar, loadedSettingsSidebar } from "./settings-sidebar-load";
@@ -45,6 +46,7 @@ export function AppShell() {
       <CreateActionProvider>
         <Sidebar.Provider storageKey="kaeso:sidebar">
           <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} {...brand}>
+            <ViewAsHost />
             <Outlet />
           </AppFrame>
           <Suspense fallback={null}>

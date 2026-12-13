@@ -253,11 +253,11 @@ describe("a member's sheet", () => {
     expect(within(sheet).getByRole("button", { name: "Remove from organization" })).toBeInTheDocument();
   });
 
-  it("names the right a member needs to remove someone", async () => {
+  it("offers no removing to a member without the right", async () => {
     asAdmin(["org.view", "members.view"]);
     membersData([ada, grace]);
-    const { sheet, user } = await openSheet(OTHER_USER, "Grace Hopper");
-    await hoverReason(user, within(sheet).getByRole("button", { name: "Remove from organization" }), "You need Remove members; ask an owner or admin for it.");
+    const { sheet } = await openSheet(OTHER_USER, "Grace Hopper");
+    expect(within(sheet).queryByRole("button", { name: "Remove from organization" })).not.toBeInTheDocument();
   });
 
   it("says when the member doesn't exist", async () => {

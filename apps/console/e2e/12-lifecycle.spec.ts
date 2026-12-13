@@ -35,7 +35,8 @@ test("a scheduled organization stays readable without refused requests, sorts fi
   await expectNoToasts(page);
   await openFirstProject(page);
   await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "API keys" }).click();
-  await expect(page.getByRole("button", { name: "Create key" }).first()).toBeDisabled();
+  await expect(page.getByRole("heading", { name: "API keys" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Create key" })).toHaveCount(0);
   await expectNoToasts(page);
   const org = new URL(page.url()).pathname.split("/")[2] ?? "";
   for (const path of ["members", "security", "logging", "audit-log"]) {
