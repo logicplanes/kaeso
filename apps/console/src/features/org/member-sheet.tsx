@@ -222,7 +222,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
           spacing="none"
         >
           <div className="flex">
-            <Button size="sm" onClick={() => void startViewAs(viewAsMember(org, m.user.name, access.data))}>
+            <Button size="sm" onClick={() => void startViewAs(viewAsMember(org, m.user, access.data))}>
               {t("org.member.viewAs", "View as {name}", { name: m.user.name })}
             </Button>
           </div>

@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from "react";
-import type { MemberRights, RoleRef, RoleView, WhoAmI } from "~/api/generated/types";
+import type { MemberRights, MemberUser, RoleRef, RoleView, WhoAmI } from "~/api/generated/types";
 
 export interface ViewAs {
   org: string;
   kind: "member" | "role";
   id: string;
   name: string;
+  person?: Pick<MemberUser, "name" | "email" | "avatar_url">;
   role: RoleRef;
   rights: readonly string[];
   everyProject: readonly string[];
@@ -29,12 +30,13 @@ function subscribe(listener: () => void): () => void {
 
 export const useViewAs = (): ViewAs | null => useSyncExternalStore(subscribe, viewingAs, viewingAs);
 
-export function viewAsMember(org: string, name: string, held: MemberRights): ViewAs {
+export function viewAsMember(org: string, person: MemberUser, held: MemberRights): ViewAs {
   return {
     org,
     kind: "member",
     id: held.user_id,
-    name,
+    name: person.name,
+    person: { name: person.name, email: person.email ?? null, avatar_url: person.avatar_url ?? null },
     role: held.org.role,
     rights: held.org.rights.map((r) => r.right),
     everyProject: held.every_project.map((r) => r.right),
@@ -59,7 +61,7 @@ export function sessionAs(session: WhoAmI, view: ViewAs | null = current): WhoAm
   if (!view) return session;
   return {
     ...session,
-    user: view.kind === "member" ? { ...session.user, id: view.id } : session.user,
+    user: view.person ? { ...session.user, ...view.person, id: view.id } : session.user,
     can_administer_instance: false,
     can_create_orgs: false,
     memberships: session.memberships

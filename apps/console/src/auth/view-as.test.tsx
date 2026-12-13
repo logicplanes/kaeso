@@ -43,9 +43,9 @@ const auditor: RoleView = {
 
 describe("the rights a preview stands for", () => {
   it("gives a member their own organization and project rights", () => {
-    const view = viewAsMember(ORG, "Grace Hopper", graceRights);
+    const view = viewAsMember(ORG, grace.user, graceRights);
     const session = sessionAs(whoAmI(), view);
-    expect(session.user.id).toBe(OTHER_USER);
+    expect(session.user).toMatchObject({ id: OTHER_USER, name: "Grace Hopper", email: "grace@example.com" });
     expect(session.can_administer_instance).toBe(false);
     expect(session.can_create_orgs).toBe(false);
     expect(session.memberships).toHaveLength(1);
