@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Banner, Button } from "@logicplanes/kaeso-ui";
+import { PROJECT_RIGHTS_KEY } from "~/auth/session";
 import { setViewAs, useViewAs } from "~/auth/view-as";
 import { t } from "~/i18n";
 
@@ -11,6 +12,7 @@ export default function ViewAsBanner() {
   if (!view) return null;
   const stop = async () => {
     setViewAs(null);
+    queryClient.removeQueries({ queryKey: PROJECT_RIGHTS_KEY });
     await queryClient.invalidateQueries();
     await navigate({ to: "/settings/orgs/$org/members", params: { org: view.org }, search: view.kind === "role" ? { tab: "roles" } : {} });
   };
