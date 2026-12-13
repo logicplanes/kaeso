@@ -767,6 +767,17 @@ async fn help_usage_errors_and_completions_read_the_same_for_people_and_agents()
     assert_eq!(typo_json.code, 2);
     assert_eq!(typo_json.error()["code"], "usage");
     assert_eq!(typo_json.error()["exit_code"], 2);
+    let close = run(&dir, &["completions", "tcsh"]).await;
+    assert_eq!(close.code, 2);
+    assert!(close.err.contains("Did you mean `zsh`?"), "{}", close.err);
+    let far = run(&dir, &["completions", "nushell-on-windows"]).await;
+    assert_eq!(far.code, 2);
+    assert!(
+        far.err
+            .contains("It takes one of: bash, elvish, fish, powershell, zsh."),
+        "{}",
+        far.err
+    );
 
     let german = Ran::of(
         kaeso(&dir, &["instance", "list"])
