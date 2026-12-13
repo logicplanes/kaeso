@@ -2,6 +2,29 @@ import { describe, expect, it } from "vitest";
 import { softBreaks, splitWords } from "./words.js";
 
 describe("splitWords", () => {
+  it("keeps a line's closing backslash with the word before it", () => {
+    expect(splitWords([{ content: '  -H "content-type: application/json" \\', className: "" }])).toEqual([
+      "  ",
+      [{ content: "-H", className: "" }],
+      " ",
+      [{ content: '"content-type:', className: "" }],
+      " ",
+      [
+        { content: 'application/json"', className: "" },
+        { content: " ", className: "" },
+        { content: "\\", className: "" },
+      ],
+    ]);
+    expect(splitWords([{ content: "\\", className: "" }])).toEqual([[{ content: "\\", className: "" }]]);
+    expect(splitWords([{ content: "a \\ b", className: "" }])).toEqual([
+      [{ content: "a", className: "" }],
+      " ",
+      [{ content: "\\", className: "" }],
+      " ",
+      [{ content: "b", className: "" }],
+    ]);
+  });
+
   it("joins a word's highlighted parts and keeps the spaces between words as they are", () => {
     expect(
       splitWords([
