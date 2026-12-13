@@ -12,6 +12,7 @@ import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, proj
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
+import { useViewAs } from "~/auth/view-as";
 
 const RECENT_ICON: RecentIcons = {
   key: icons.key,
@@ -143,7 +144,7 @@ function Projects({ org }: { org: string }) {
 function Recent({ org }: { org: string }) {
   const base = `${orgPath(org)}/`;
   const recent = readRecent().filter((r) => r.href.startsWith(base));
-  if (!recent.length) return null;
+  if (useViewAs() || !recent.length) return null;
   return (
     <Sidebar.Group label={t("shell.palette.recent", "Recent")} id="recent">
       {recent.map((r) => (

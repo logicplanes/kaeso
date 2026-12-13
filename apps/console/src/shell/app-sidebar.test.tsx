@@ -16,6 +16,7 @@ import {
 import { notifications } from "~/test/fixtures/org";
 import { apiError, noContent, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { setViewAs } from "~/auth/view-as";
 import { atFixtureTime } from "~/test/clock";
 import { expectDisabledBecause } from "~/test/disabled";
 
@@ -430,6 +431,28 @@ describe("the account switcher", () => {
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(within(nav).getByRole("link", { name: "checkout-web" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/keys?key=key_web`);
     expect(within(nav).queryByRole("link", { name: "GPT-6 Sol" })).not.toBeInTheDocument();
+  });
+
+  it("leaves Recent out while viewing as someone else, whose rights its links may not pass", async () => {
+    signedIn();
+    window.localStorage.setItem(
+      "kaeso:recent",
+      JSON.stringify([{ kind: "key", id: "key_web", label: "checkout-web", href: `/orgs/${ORG}/projects/${PROJECT}/keys?key=key_web` }]),
+    );
+    setViewAs({
+      org: ORG,
+      kind: "role",
+      id: "role_auditor",
+      name: "Auditor",
+      role: { id: "role_auditor", kind: "custom", name: "Auditor" },
+      rights: ["org.view", "projects.view.all"],
+      everyProject: ["project.view"],
+      projects: new Map(),
+    });
+    await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(within(nav).queryByRole("link", { name: "checkout-web" })).not.toBeInTheDocument();
+    setViewAs(null);
   });
 
   it("forgets the person's recent items and drafts on sign-out and keeps the theme", async () => {
