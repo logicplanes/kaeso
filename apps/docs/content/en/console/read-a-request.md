@@ -17,27 +17,59 @@ Choose a request to open it:
 | Reply | What the app got back |
 | Raw | The log entry as the Platform API returns it |
 
-**Open in Playground**, at the top of a request sent in the Anthropic Messages, Chat Completions, Responses or Gemini format, tries it again in the [Playground](playground.md): on the model that answered, with the request's system prompt, temperature, top P, maximum tokens and reasoning settings, and its last user message's text in the prompt box. A prompt you haven't sent yet there is replaced only after you confirm, and a system prompt longer than 8,000 characters is left out with a note. It needs the rights to read request content and to use the Playground.
+**Open in Playground**, at the top of a request sent in the Anthropic Messages, Chat Completions, Responses or Gemini format, tries it again in the [Playground](playground.md). It uses the model that answered and the request's system prompt, temperature, top P, maximum tokens and reasoning settings. The text of its last user message goes into the prompt box.
+
+A prompt you haven't sent yet there is replaced only after you confirm, and a system prompt longer than 8,000 characters is left out with a note. It needs the rights to read request content and to use the Playground.
 
 ### Timing
 
-The timing keeps Kaeso's own work apart from the app's and the provider's. **Request upload** is the time the app took to send the request body, from when Kaeso began reading it until all of it had arrived; it grows with the size of the body and the app's connection, not with Kaeso's work. **Kaeso overhead** is Kaeso's own time before it called the provider, without the upload: checking the key, decoding, translating and checking limits. When an alias's route fell back, it leaves out the time the failed steps waited for their providers, which **Tried first** shows. For a stream, **Stream processing** is the time Kaeso spent translating the provider's events for the app, without the waits for either side. A time under a millisecond shows in microseconds, such as 180 µs. The CSV export has all three in microseconds, as `request_upload_us`, `overhead_us` and `stream_processing_us`.
+The timing keeps Kaeso's own work apart from the app's and the provider's. **Request upload** is the time the app took to send the request body, from when Kaeso began reading it until all of it had arrived. It grows with the size of the body and the app's connection, not with Kaeso's work.
+
+**Kaeso overhead** is Kaeso's own time before it called the provider, without the upload: checking the key, decoding, translating and checking limits. When an alias's route fell back, it leaves out the time the failed steps waited for their providers, which **Tried first** shows.
+
+For a stream, **Stream processing** is the time Kaeso spent translating the provider's events for the app, without the waits for either side. A time under a millisecond shows in microseconds, such as 180 µs. The CSV export has all three in microseconds, as `request_upload_us`, `overhead_us` and `stream_processing_us`.
 
 ### Errors and costs
 
 A failed request shows its error kind, such as **Rate limited**, **Context too long**, **Timeout**, **Client disconnected** or **Client stalled**. Where the provider sent a message, it shows that too. A stream that broke off is logged as a failure, with how far it got.
 
-A media request shows what it sent and made, such as the images, the characters spoken or the length of the audio or video ([media in requests and replies](log-retention.md#media-in-requests-and-replies)). When the model has no price for what a request made, such as a video model without a price per clip, its cost shows as **Unknown**, not $0; the export's `cost_known` column says the same. A model whose prices are set to 0, such as a free model, costs a known $0. When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header; the cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)). A request Kaeso refused before sending it, or that its provider refused or failed, costs $0 and adds nothing to usage, while its log still shows what it asked for. An app that disconnects pays for what its provider was already sent, and a realtime session for what it spoke or heard before it ended. The export's `cost_basis` says what a cost rests on: `none` when nothing was billed (a refused or failed request, a response cache hit, or the start of a job that is billed when it ends), `measured`, `estimated` when Kaeso estimated the tokens, such as after the app went away, `source` when Kaeso has no price that matches and bills what an observed request's source or a video job's provider said it cost ([videos](../api/videos.md)), or `reported`, the provider's own usage. The inspector shows **Not billed** for `none`. Entries logged before Kaeso wrote `none` and `estimated` say `reported`.
+A media request shows what it sent and made, such as the images, the characters spoken or the length of the audio or video ([media in requests and replies](log-retention.md#media-in-requests-and-replies)). When the model has no price for what a request made, such as a video model without a price per clip, its cost shows as **Unknown**, not $0. The export's `cost_known` column says the same. A model whose prices are set to 0, such as a free model, costs a known $0.
+
+When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header. The cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)).
+
+A request Kaeso refused before sending it, or that its provider refused or failed, costs $0 and adds nothing to usage, while its log still shows what it asked for. An app that disconnects pays for what its provider was already sent, and a realtime session for what it spoke or heard before it ended.
+
+The export's `cost_basis` says what a cost rests on:
+
+- `none`: nothing was billed. That is a refused or failed request, a response cache hit, or the start of a job that is billed when it ends.
+- `measured`: Kaeso read the length from the file's header.
+- `estimated`: Kaeso estimated the tokens, such as after the app went away.
+- `source`: Kaeso has no price that matches. It bills what an observed request's source or a video job's provider said it cost ([videos](../api/videos.md)).
+- `reported`: the provider's own usage.
+
+The inspector shows **Not billed** for `none`. Entries logged before Kaeso wrote `none` and `estimated` say `reported`.
 
 The entry's **Cost** is also what the reply told the app: the `cost` in its last usage and, when it wasn't streamed, the `kaeso-cost` header ([cost in replies](../api/replies.md#cost-in-replies)). A cost that leaves out a part without a price is marked there with `cost_partial`.
 
 ### Aliases and media
 
-A request to an alias shows the **Alias**. When its route fell back, **Tried first** lists the steps that failed before the model that answered, each with its status and time, and the ones skipped because they had failed moments ago ([alias routes](../concepts/alias-routes.md)). The CSV export has them as `alias` and `fallbacks`. Each [classify step](../concepts/alias-routes.md#classify) the request passed shows a **Route label**: the label, the decision model, how sure it was and how long the request waited, or why the request took **Else**. **Open the decision request** opens the request the step sent, whose source is **Route** and which links back to the request it labelled. The CSV export has them as `route_labels`, such as `route=complex`, and `routed_for`. An image request shows **Images**: how many the app sent and the provider made, with the size and quality; the CSV export has them as `media_unit`, `media_input`, `media_output` and `media_detail`. A speech request shows **Speech**, the characters to speak, and a transcription **Audio**, the length of the transcribed audio, each with its format; the CSV's `media_unit` is `character` or `millisecond`. A rerank request shows **Rerank**, the queries it was billed for; the CSV's `media_unit` is `query`, and `media_input` holds the queries. A video is logged twice: its start as `videos` or `videos/remix`, and its end as `videos/completed`, which carries the cost and the starting request's tags, client, alias and model line, so filters by them find it. Both show **Video**, the clips and their length, with the resolution; the CSV's `media_unit` is `video`, and `media_output` holds the milliseconds made. An ElevenLabs image generation is logged twice in the same way: its start as `flows/image` and its end as `flows/image/completed`, which carries the cost. A try that failed for a moment and was made again says **tried again**, also for a request that names a model.
+A request to an alias shows the **Alias**. When its route fell back, **Tried first** lists the steps that failed before the model that answered, each with its status and time. It also lists the ones skipped because they had failed moments ago ([alias routes](../concepts/alias-routes.md)). The CSV export has them as `alias` and `fallbacks`.
+
+Each [classify step](../concepts/alias-routes.md#classify) the request passed shows a **Route label**: the label, the decision model, how sure it was and how long the request waited, or why the request took **Else**. **Open the decision request** opens the request the step sent, whose source is **Route** and which links back to the request it labelled. The CSV export has them as `route_labels`, such as `route=complex`, and `routed_for`.
+
+An image request shows **Images**: how many the app sent and the provider made, with the size and quality. The CSV export has them as `media_unit`, `media_input`, `media_output` and `media_detail`. A speech request shows **Speech**, the characters to speak, and a transcription **Audio**, the length of the transcribed audio, each with its format. The CSV's `media_unit` is `character` or `millisecond`.
+
+A rerank request shows **Rerank**, the queries it was billed for; the CSV's `media_unit` is `query`, and `media_input` holds the queries.
+
+A video is logged twice: its start as `videos` or `videos/remix`, and its end as `videos/completed`. The end carries the cost and the starting request's tags, client, alias and model line, so filters by them find it. Both show **Video**, the clips and their length, with the resolution; the CSV's `media_unit` is `video`, and `media_output` holds the milliseconds made. An ElevenLabs image generation is logged twice in the same way: its start as `flows/image` and its end as `flows/image/completed`, which carries the cost.
+
+A try that failed for a moment and was made again says **tried again**, also for a request that names a model.
 
 ### Content
 
-The **Request** and **Reply** tabs need the right **View prompts and outputs**. They tell you when that right is missing, when content wasn't logged, or when it has passed its retention. Kaeso never keeps embedding vectors. For a decision, **Request** lists each question in the order the app asked it, with its instructions and what yes and no, each option or each level means; **Reply** shows each answer under its question with a probability bar for every option or level and the confidence, and marks a refused question. A reply logged in a format this console can't read yet, for example by a newer gateway, is shown as it was stored.
+The **Request** and **Reply** tabs need the right **View prompts and outputs**. They tell you when that right is missing, when content wasn't logged, or when it has passed its retention. Kaeso never keeps embedding vectors.
+
+For a decision, **Request** lists each question in the order the app asked it, with its instructions and what yes and no, each option or each level means. **Reply** shows each answer under its question, with a probability bar for every option or level and the confidence. It marks a refused question. A reply logged in a format this console can't read yet, for example by a newer gateway, is shown as it was stored.
 
 ## Check prompt caching
 
