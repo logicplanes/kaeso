@@ -46,7 +46,7 @@ const kinds: Readonly<Record<string, Words>> = {
   }),
   key_changed: () => ({
     name: t("account.notify.keyChanged", "Your key changed"),
-    description: t("account.notify.keyChangedHint", "When someone else disables, rotates or archives it."),
+    description: t("account.notify.keyChangedHint", "When someone else creates, disables, rotates or archives it."),
   }),
   model_deprecated: () => ({
     name: t("account.notify.modelDeprecated", "Model deprecated"),

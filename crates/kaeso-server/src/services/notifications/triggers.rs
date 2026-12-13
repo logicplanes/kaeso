@@ -1,4 +1,4 @@
-use kaeso_core::id::{ApiKeyId, CatalogueModelId, InviteId, OrgId, ProjectId, UserId};
+use kaeso_core::id::{CatalogueModelId, InviteId, OrgId, ProjectId, UserId};
 use kaeso_core::notifications::Kind;
 use kaeso_core::rights::{InstanceRight, OrgRight, ProjectRight};
 use kaeso_mail::Actor;
@@ -662,19 +662,29 @@ async fn model_changes(state: &AppState, e: &Event) -> ApiResult<usize> {
 }
 
 async fn key_changed(state: &AppState, e: &Event) -> ApiResult<usize> {
-    let (Some(org), Some(project), Some(key)) = (e.org, e.project, uuid_of(e.target.as_deref()))
+    let (Some(org), Some(project), Some(target)) = (e.org, e.project, uuid_of(e.target.as_deref()))
     else {
         return Ok(0);
     };
-    let Some(row) = keys::get(&state.pg, project, key).await? else {
-        return Ok(0);
-    };
-    let Some(owner) = row.user_id else {
-        return Ok(0);
+    let (owner, name) = if e.action == A::KeyProvisionCreate {
+        match kaeso_store::pg::key_provisions::get(&state.pg, project, target).await? {
+            Some(p) => (p.user_id, p.name),
+            None => return Ok(0),
+        }
+    } else {
+        match keys::get(&state.pg, project, target).await? {
+            Some(k) => match k.user_id {
+                Some(owner) => (owner, k.name),
+                None => return Ok(0),
+            },
+            None => return Ok(0),
+        }
     };
     let change = match e.action {
         A::KeyDisable => KeyChange::Disabled,
         A::KeyRotate => KeyChange::Rotated,
+        A::KeyCreateForMember => KeyChange::Created,
+        A::KeyProvisionCreate => KeyChange::Waiting,
         _ => KeyChange::Archived,
     };
     let place = project_name(state, org, project).await?;
@@ -684,12 +694,16 @@ async fn key_changed(state: &AppState, e: &Event) -> ApiResult<usize> {
         org: Some(org),
         project: Some(project),
         place: Some(&place),
-        subject: format!("{}:{}", e.action.as_str(), ApiKeyId::from_uuid(key)),
+        subject: format!(
+            "{}:{}",
+            e.action.as_str(),
+            e.target.as_deref().unwrap_or_default()
+        ),
         open: format!("{}/keys", project_path(org, project)),
         actor: e.actor,
     };
     let fact = Fact::KeyChanged {
-        key: &row.name,
+        key: &name,
         change,
         by: by(&who),
     };

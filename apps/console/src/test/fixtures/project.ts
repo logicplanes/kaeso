@@ -3,6 +3,7 @@ import type {
   AliasView,
   CatalogueModelView,
   GrantView,
+  KeyProvisionView,
   KeyView,
   LimitView,
   LogView,
@@ -49,6 +50,24 @@ export function projectMember(overrides: Partial<Omit<ProjectMemberView, "user">
 export function me(overrides: Partial<Omit<ProjectMemberView, "user">> & { user?: Partial<MemberUser> } = {}): ProjectMemberView {
   const { user, ...rest } = overrides;
   return projectMember({ grant: grant("admin"), user: { id: USER, name: "Ada Okafor", email: "owner@example.com", ...user }, ...rest });
+}
+
+export function keyProvision(overrides: Partial<KeyProvisionView> = {}): KeyProvisionView {
+  return {
+    id: "kprov_grace",
+    org_id: ORG,
+    project_id: PROJECT,
+    project_name: "Checkout assistant",
+    name: "grace-laptop",
+    user: { id: "usr_grace", name: "Grace Hopper" },
+    provisioned_by: { id: USER, name: "Ada Okafor" },
+    state: "pending",
+    created_at: NOW,
+    expires_at: "2026-10-22T12:00:00Z",
+    allowed_networks: [],
+    limits: 0,
+    ...overrides,
+  };
 }
 
 export function serviceAccount(overrides: Partial<ServiceAccountView> = {}): ServiceAccountView {

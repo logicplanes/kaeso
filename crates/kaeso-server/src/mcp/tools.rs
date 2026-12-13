@@ -952,6 +952,7 @@ mod tests {
                 "post_project_archive",
                 "post_project_key_archive",
                 "post_project_key_disable",
+                "post_project_key_provision_revoke",
                 "post_project_key_rotate",
                 "post_project_response_cache_clear",
                 "post_project_service_account_archive",

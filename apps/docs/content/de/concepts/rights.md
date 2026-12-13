@@ -227,6 +227,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | `keys.own.manage` | Eigene Schlüssel verwalten | Eigene API-Schlüssel deaktivieren, aktivieren oder archivieren. |  |
 | `keys.all.view` | Alle Schlüssel ansehen | Jeden Schlüssel im Projekt sehen (Metadaten). |  |
 | `keys.all.manage` | Alle Schlüssel verwalten | Schlüssel aller Personen im Projekt deaktivieren, aktivieren oder archivieren. | erfordert `keys.all.view` |
+| `keys.all.create` | Schlüssel für Mitglieder erstellen | Benutzereigene API-Schlüssel für andere berechtigte Mitglieder dieses Projekts bereitstellen. | sensibel; erfordert `project.members.view`, `keys.all.view` |
 | `service_accounts.keys.create` | Dienstkonto-Schlüssel erstellen | Schlüssel für die Dienstkonten des Projekts erstellen und rotieren. | erfordert `service_accounts.view` |
 | `keys.platform_access.grant` | Plattformzugriff vergeben | Einem neuen Schlüssel Zugriff auf die Platform API geben. | sensibel; kürzliche Anmeldung |
 | `security.key_policy.project.manage` | Schlüssellaufzeit festlegen | Die maximale Schlüssellaufzeit des Projekts festlegen. |  |

@@ -324,7 +324,7 @@ describe("AuditLog", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ actor: OTHER_USER }));
 
     await user.type(screen.getByRole("combobox", { name: "Action" }), "Key created");
-    await user.click(await screen.findByRole("option", { name: /^Key created/ }));
+    await user.click(await screen.findByRole("option", { name: /^Key created(?! for)/ }));
     await waitFor(() => expect(router.state.location.search).toMatchObject({ actor: OTHER_USER, action: "key.create" }));
 
     const target = screen.getByRole("searchbox", { name: "Target id" });

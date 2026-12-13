@@ -347,7 +347,7 @@ function usePaletteGroups(close: () => void, open: boolean, query: string): { gr
       ...(create && !create.disabledReason
         ? [{ id: "create:page", label: create.label, icon: icons.add, shortcut: ["c"], onSelect: () => (close(), create.run()) }]
         : []),
-      ...(base && projectRights.has("keys.own.create") && create?.label !== label.key
+      ...(base && (projectRights.has("keys.own.create") || projectRights.has("keys.all.create")) && create?.label !== label.key
         ? [{ id: "create:key", label: label.key, icon: icons.key, onSelect: go(`${base}/keys?create=true`) }]
         : []),
       ...(base && projectRights.has("models.manage") && create?.label !== label.models

@@ -265,5 +265,7 @@
   "rights.evalsView.name": "查看评估",
   "rights.evalsView.description": "查看项目的评估及其回复、分数和费用，并导出它们。",
   "rights.evalsRun.name": "运行评估",
-  "rights.evalsRun.description": "启动和取消评估；评估会以您的身份调用模型并计入您的限额。"
+  "rights.evalsRun.description": "启动和取消评估；评估会以您的身份调用模型并计入您的限额。",
+  "rights.keysAllCreate.name": "为成员创建密钥",
+  "rights.keysAllCreate.description": "为此项目中其他符合条件的成员预置归其本人所有的 API 密钥。"
 }

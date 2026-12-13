@@ -192,7 +192,7 @@ kinds! {
     BudgetAlerts = "budget_alerts", Project, "Budget alerts", Now, false, false, [Right::Project(ProjectRight::LimitsManage), Right::Project(ProjectRight::KeysOwnCreate)], "A budget you're responsible for crosses a threshold.";
     LimitReached = "limit_reached", Project, "Limit reached", Daily, false, false, [Right::Project(ProjectRight::LimitsManage), Right::Project(ProjectRight::KeysOwnCreate)], "A limit blocks requests of a project or of your keys.";
     KeyExpiry = "key_expiry", Project, "Your key expires", Now, false, false, [Right::Project(ProjectRight::KeysOwnCreate), Right::Project(ProjectRight::KeysAllManage)], "A key you own expires soon.";
-    KeyChanged = "key_changed", Project, "Your key changed", Now, false, false, [Right::Project(ProjectRight::KeysOwnCreate)], "Someone else disabled, rotated or archived a key you own.";
+    KeyChanged = "key_changed", Project, "Your key changed", Now, false, false, [Right::Project(ProjectRight::KeysOwnCreate), Right::Project(ProjectRight::ApiRequest)], "Someone else created, provisioned, disabled, rotated or archived a key you own.";
     ModelDeprecated = "model_deprecated", Project, "Model deprecated", Daily, false, false, [Right::Project(ProjectRight::ModelsView)], "A model a project uses gets a shutdown date from its provider.";
     ModelShutdownSoon = "model_shutdown_soon", Project, "Model shuts down soon", Now, false, false, [Right::Project(ProjectRight::ModelsView)], "A model a project still calls shuts down within 30, 7 or 1 days, or moved to its replacement.";
     ModelLines = "model_lines", Project, "Model line moves", Now, false, false, [Right::Project(ProjectRight::ModelsManage)], "A model line of a project moved to a new model, or a move waits for you.";
