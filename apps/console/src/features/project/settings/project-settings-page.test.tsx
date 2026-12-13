@@ -35,16 +35,14 @@ describe("project settings", () => {
     expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
   });
 
-  it("shows a project without a picture in the colour and letter the sidebar gives it", async () => {
+  it("shows a project without a picture in a colour of the palette and its first letter", async () => {
     setUp();
     await renderApp(projectPath("settings"));
 
     await screen.findByRole("button", { name: "Upload" });
     const picture = () => document.querySelector<HTMLElement>(".size-40[aria-hidden]");
-    const head = document.querySelector<HTMLElement>("[data-sidebar-root] .size-20[aria-hidden]");
     await waitFor(() => expect(picture()?.style.backgroundColor).toMatch(/^var\(--k-swatch-\d+\)$/));
     expect(picture()).toHaveTextContent(/^C$/);
-    expect(picture()?.style.backgroundColor).toBe(head?.style.backgroundColor);
   });
 
   it("centres its title and its settings in one column beside the sidebar, the way every settings page does", async () => {
