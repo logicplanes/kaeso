@@ -59,6 +59,7 @@ export function sessionAs(session: WhoAmI, view: ViewAs | null = current): WhoAm
   if (!view) return session;
   return {
     ...session,
+    user: view.kind === "member" ? { ...session.user, id: view.id } : session.user,
     can_administer_instance: false,
     can_create_orgs: false,
     memberships: session.memberships
@@ -67,13 +68,24 @@ export function sessionAs(session: WhoAmI, view: ViewAs | null = current): WhoAm
   };
 }
 
+// The gateway's `org_reach` and its project list's `see_all` (crates/kaeso-core/src/rights/mod.rs): organization rights that reach into projects.
+function orgReach(view: ViewAs): string[] {
+  const archives = view.rights.includes("projects.archive.any");
+  return [...(archives || view.rights.includes("projects.view.all") ? ["project.view"] : []), ...(archives ? ["project.archive"] : [])];
+}
+
+const seesEveryProject = (view: ViewAs): boolean => view.rights.includes("projects.view.all") || view.everyProject.includes("project.view");
+
 export function projectRightsAs(org: string, project: string, view: ViewAs | null = current): { rights: ReadonlySet<string>; member: boolean } | null {
   if (!view || view.org !== org) return null;
   const own = view.projects.get(project);
-  return { rights: new Set([...view.everyProject, ...(own ?? [])]), member: own !== undefined };
+  return {
+    rights: new Set([...view.everyProject, ...orgReach(view), ...(own ?? [])]),
+    member: own !== undefined,
+  };
 }
 
 export function projectsAs<T extends { id: string }>(org: string, projects: T[], view: ViewAs | null = current): T[] {
-  if (!view || view.org !== org || view.kind !== "member" || view.everyProject.includes("project.view")) return projects;
+  if (!view || view.org !== org || seesEveryProject(view)) return projects;
   return projects.filter((p) => view.projects.has(p.id));
 }

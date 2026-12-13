@@ -7,7 +7,8 @@ import { ORG, PROJECT, roles, signedIn, whoAmI } from "~/test/fixtures";
 import { OTHER_USER, member, memberRights, membersData, roleGrant } from "~/test/fixtures/org";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
-import { projectRightsAs, projectsAs, sessionAs, setViewAs, viewAsMember, viewAsRole } from "./view-as";
+import { forgetUserData } from "./user-data";
+import { projectRightsAs, projectsAs, sessionAs, setViewAs, viewAsMember, viewAsRole, viewingAs } from "./view-as";
 
 afterEach(() => setViewAs(null));
 
@@ -44,6 +45,7 @@ describe("the rights a preview stands for", () => {
   it("gives a member their own organization and project rights", () => {
     const view = viewAsMember(ORG, "Grace Hopper", graceRights);
     const session = sessionAs(whoAmI(), view);
+    expect(session.user.id).toBe(OTHER_USER);
     expect(session.can_administer_instance).toBe(false);
     expect(session.can_create_orgs).toBe(false);
     expect(session.memberships).toHaveLength(1);
@@ -58,6 +60,27 @@ describe("the rights a preview stands for", () => {
     expect(sessionAs(whoAmI(), view).memberships[0]).toMatchObject({ rights: ["org.view", "audit.view"], project_rights: ["project.view"] });
     expect(projectRightsAs(ORG, PROJECT, view)).toEqual({ rights: new Set(["project.view"]), member: false });
     expect(projectsAs(ORG, [{ id: PROJECT }, { id: "proj_other" }], view)).toHaveLength(2);
+  });
+
+  it("shows a role without project access no projects", () => {
+    const view = viewAsRole(ORG, { ...auditor, rights: ["org.view"], project_rights: [] });
+    expect(sessionAs(whoAmI(), view).user.id).toBe(whoAmI().user.id);
+    expect(projectsAs(ORG, [{ id: PROJECT }, { id: "proj_other" }], view)).toEqual([]);
+    expect(projectRightsAs(ORG, PROJECT, view)).toEqual({ rights: new Set(), member: false });
+  });
+
+  it("reaches every project through the organization rights that do", () => {
+    const sees = viewAsRole(ORG, { ...auditor, rights: ["org.view", "projects.view.all"], project_rights: [] });
+    expect(projectsAs(ORG, [{ id: PROJECT }, { id: "proj_other" }], sees)).toHaveLength(2);
+    expect(projectRightsAs(ORG, PROJECT, sees)?.rights).toEqual(new Set(["project.view"]));
+    const archives = viewAsRole(ORG, { ...auditor, rights: ["projects.archive.any"], project_rights: [] });
+    expect(projectRightsAs(ORG, PROJECT, archives)?.rights).toEqual(new Set(["project.view", "project.archive"]));
+  });
+
+  it("ends with the session", () => {
+    setViewAs(viewAsRole(ORG, auditor));
+    forgetUserData();
+    expect(viewingAs()).toBeNull();
   });
 
   it("leaves everything alone outside a preview", () => {
