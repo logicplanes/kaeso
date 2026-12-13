@@ -3,20 +3,23 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TextProvider } from "~/i18n/text";
 import { toast } from "~/shell/toast";
+import { forgetInstallAddress, useInstallAddress } from "./install-address";
 import { PageActions, markdownPath } from "./page-actions";
 
 vi.mock("~/shell/toast", () => ({ toast: { error: vi.fn() } }));
 
-const draw = (path: string) =>
+const draw = (path: string, examples = false) =>
   render(
     <TextProvider locale="en">
-      <PageActions path={path} />
+      <PageActions path={path} examples={examples} />
     </TextProvider>,
   );
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(toast.error).mockClear();
+  localStorage.clear();
+  forgetInstallAddress();
 });
 
 describe("a page's Markdown", () => {
@@ -24,6 +27,53 @@ describe("a page's Markdown", () => {
     expect(markdownPath("/")).toBe("/index.md");
     expect(markdownPath("/de")).toBe("/de.md");
     expect(markdownPath("/guides/keys")).toBe("/guides/keys.md");
+  });
+});
+
+describe("Your address", () => {
+  function Shown() {
+    return <output>{useInstallAddress()?.origin ?? "the example"}</output>;
+  }
+  const drawWithExamples = () =>
+    render(
+      <TextProvider locale="en">
+        <PageActions path="/guides/keys" examples />
+        <Shown />
+      </TextProvider>,
+    );
+
+  it("is offered only on a page whose examples name the address", () => {
+    draw("/guides/keys");
+    expect(screen.queryByRole("button", { name: "Your address" })).not.toBeInTheDocument();
+  });
+
+  it("takes the address a reader types, refuses what isn't one, and gives the example back", async () => {
+    const user = userEvent.setup();
+    drawWithExamples();
+    await user.click(await screen.findByRole("button", { name: "Your address" }));
+    const field = await screen.findByRole("textbox", { name: "Address" }, { timeout: 5000 });
+    expect(screen.getByText("Examples on every page use it in place of kaeso.example.com. It stays in this browser.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Use this address" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Use the example" })).toBeDisabled();
+    await user.type(field, "not an address");
+    expect(screen.getByRole("button", { name: "Use this address" })).toBeDisabled();
+    await user.clear(field);
+    await user.type(field, "ai.acme.example{Enter}");
+    expect(screen.getByRole("status")).toHaveTextContent("https://ai.acme.example");
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Address" })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Your address" }));
+    expect(await screen.findByRole("textbox", { name: "Address" })).toHaveValue("ai.acme.example");
+    await user.click(screen.getByRole("button", { name: "Use the example" }));
+    expect(screen.getByRole("status")).toHaveTextContent("the example");
+  });
+
+  it("shows a plain HTTP address in full", async () => {
+    localStorage.setItem("kaeso-docs:address", "http://localhost:8080");
+    const user = userEvent.setup();
+    drawWithExamples();
+    await user.click(await screen.findByRole("button", { name: "Your address" }));
+    expect(await screen.findByRole("textbox", { name: "Address" }, { timeout: 5000 })).toHaveValue("http://localhost:8080");
   });
 });
 

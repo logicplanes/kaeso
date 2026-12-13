@@ -1,8 +1,9 @@
-import { useEffect, useRef } from "react";
-import { Menu } from "@logicplanes/kaeso-ui";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Button, Input, Menu, Popover } from "@logicplanes/kaeso-ui";
 import { LANGUAGE_NAMES, LOCALES, isLocale, type Locale } from "~/i18n/locales";
 import { useSiteLocale } from "~/i18n/text";
-import { MoreButton, markdownPath } from "~/page/page-actions";
+import { EXAMPLE_HOST, parseAddress, setInstallAddress, useInstallAddress } from "~/page/install-address";
+import { AddressButton, MoreButton, markdownPath } from "~/page/page-actions";
 import { LanguageButton } from "./language-button";
 import { useSwitchLocale } from "./use-switch-locale";
 
@@ -80,5 +81,84 @@ export function PageMenu({ path, opening }: { path: string; opening: boolean }) 
         </Menu.LinkItem>
       </Menu.Content>
     </Menu>
+  );
+}
+
+const ADDRESS: Record<Locale, { title: string; label: string; help: string; use: string; reset: string }> = {
+  en: {
+    title: "Your Kaeso address",
+    label: "Address",
+    help: "Examples on every page use it in place of {example}. It stays in this browser.",
+    use: "Use this address",
+    reset: "Use the example",
+  },
+  de: {
+    title: "Ihre Kaeso-Adresse",
+    label: "Adresse",
+    help: "Die Beispiele auf jeder Seite verwenden sie anstelle von {example}. Sie bleibt in diesem Browser.",
+    use: "Diese Adresse verwenden",
+    reset: "Beispiel verwenden",
+  },
+  "zh-CN": {
+    title: "您的 Kaeso 地址",
+    label: "地址",
+    help: "每个页面的示例都会用它替换 {example}。它只保存在此浏览器中。",
+    use: "使用此地址",
+    reset: "使用示例地址",
+  },
+};
+
+const shown = (address: { origin: string; host: string } | null) =>
+  !address ? "" : address.origin === `https://${address.host}` ? address.host : address.origin;
+
+export function AddressPopover({ opening }: { opening: boolean }) {
+  const t = ADDRESS[useSiteLocale()];
+  const address = useInstallAddress();
+  const [open, setOpen] = useState(opening);
+  const [text, setText] = useState(shown(address));
+  const parsed = parseAddress(text);
+  const change = (next: boolean) => {
+    if (next) setText(shown(address));
+    setOpen(next);
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!parsed) return;
+    setInstallAddress(parsed);
+    setOpen(false);
+  };
+  const reset = () => {
+    setInstallAddress(null);
+    setOpen(false);
+  };
+  return (
+    <Popover open={open} onOpenChange={change} trapFocus>
+      <Popover.Trigger>
+        <AddressButton />
+      </Popover.Trigger>
+      <Popover.Content title={t.title} align="start">
+        <form onSubmit={submit} className="flex w-320 max-w-full flex-col gap-12">
+          <Input
+            label={t.label}
+            description={t.help.replace("{example}", EXAMPLE_HOST)}
+            placeholder={EXAMPLE_HOST}
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            inputMode="url"
+          />
+          <div className="flex flex-wrap justify-end gap-8">
+            <Button type="button" variant="ghost" size="sm" disabled={!address} onClick={reset}>
+              {t.reset}
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={!parsed}>
+              {t.use}
+            </Button>
+          </div>
+        </form>
+      </Popover.Content>
+    </Popover>
   );
 }
