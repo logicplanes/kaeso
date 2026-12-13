@@ -16,7 +16,9 @@ Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die 
 2. **Was dürfen sie in der Organisation?** Wählen Sie ihre Organisationsrolle.
 3. **Welche Projekte?** Fügen Sie die Projekte hinzu, denen sie beitreten, jeweils mit einer Rolle. Anderen Projekten treten sie nicht bei; weitere können Sie später hinzufügen.
 
-**Einladung senden** schickt jeder Person einen Link, der 21 Tage gilt. **Einladungen** listet die offenen Einladungen, die Sie mit **Erneut senden** oder **Widerrufen** bearbeiten. Angenommene, widerrufene und abgelaufene Einladungen stehen unter **Alle**. Dort schickt **Erneut senden** eine abgelaufene Einladung mit einem neuen Link. **Erneut einladen** öffnet für eine widerrufene **Mitglieder einladen** mit ihrer Adresse und ihren Rollen, ohne seither archivierte Projekte.
+**Einladung senden** schickt jeder Person einen Link, der 21 Tage gilt. **Einladungen** listet die offenen Einladungen, die Sie mit **Erneut senden** oder **Widerrufen** bearbeiten.
+
+Angenommene, widerrufene und abgelaufene Einladungen stehen unter **Alle**. Dort schickt **Erneut senden** eine abgelaufene Einladung mit einem neuen Link. **Erneut einladen** öffnet für eine widerrufene **Mitglieder einladen** mit ihrer Adresse und ihren Rollen, ohne seither archivierte Projekte.
 
 Um mehrere offene Einladungen auf einmal zu widerrufen, wählen Sie sie aus und wählen **Widerrufen** in der Auswahlleiste; es fragt einmal und nennt alle, die nicht widerrufen werden konnten.
 

@@ -33,7 +33,9 @@ For a stream, **Stream processing** is the time Kaeso spent translating the prov
 
 A failed request shows its error kind, such as **Rate limited**, **Context too long**, **Timeout**, **Client disconnected** or **Client stalled**. Where the provider sent a message, it shows that too. A stream that broke off is logged as a failure, with how far it got.
 
-A media request shows what it sent and made, such as the images, the characters spoken or the length of the audio or video ([media in requests and replies](log-retention.md#media-in-requests-and-replies)). When the model has no price for what a request made, such as a video model without a price per clip, its cost shows as **Unknown**, not $0. The export's `cost_known` column says the same. A model whose prices are set to 0, such as a free model, costs a known $0. When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header. The cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)).
+A media request shows what it sent and made, such as the images, the characters spoken or the length of the audio or video ([media in requests and replies](log-retention.md#media-in-requests-and-replies)). When the model has no price for what a request made, such as a video model without a price per clip, its cost shows as **Unknown**, not $0. The export's `cost_known` column says the same. A model whose prices are set to 0, such as a free model, costs a known $0.
+
+When a provider bills audio by its length but reports none, Kaeso reads the length from the file's header. The cost then says so, and the export's `cost_basis` is `measured` ([audio](../api/audio.md#costs-and-logs)).
 
 A request Kaeso refused before sending it, or that its provider refused or failed, costs $0 and adds nothing to usage, while its log still shows what it asked for. An app that disconnects pays for what its provider was already sent, and a realtime session for what it spoke or heard before it ended.
 
@@ -55,7 +57,9 @@ A request to an alias shows the **Alias**. When its route fell back, **Tried fir
 
 Each [classify step](../concepts/alias-routes.md#classify) the request passed shows a **Route label**: the label, the decision model, how sure it was and how long the request waited, or why the request took **Else**. **Open the decision request** opens the request the step sent, whose source is **Route** and which links back to the request it labelled. The CSV export has them as `route_labels`, such as `route=complex`, and `routed_for`.
 
-An image request shows **Images**: how many the app sent and the provider made, with the size and quality. The CSV export has them as `media_unit`, `media_input`, `media_output` and `media_detail`. A speech request shows **Speech**, the characters to speak, and a transcription **Audio**, the length of the transcribed audio, each with its format. The CSV's `media_unit` is `character` or `millisecond`. A rerank request shows **Rerank**, the queries it was billed for; the CSV's `media_unit` is `query`, and `media_input` holds the queries.
+An image request shows **Images**: how many the app sent and the provider made, with the size and quality. The CSV export has them as `media_unit`, `media_input`, `media_output` and `media_detail`. A speech request shows **Speech**, the characters to speak, and a transcription **Audio**, the length of the transcribed audio, each with its format. The CSV's `media_unit` is `character` or `millisecond`.
+
+A rerank request shows **Rerank**, the queries it was billed for; the CSV's `media_unit` is `query`, and `media_input` holds the queries.
 
 A video is logged twice: its start as `videos` or `videos/remix`, and its end as `videos/completed`. The end carries the cost and the starting request's tags, client, alias and model line, so filters by them find it. Both show **Video**, the clips and their length, with the resolution; the CSV's `media_unit` is `video`, and `media_output` holds the milliseconds made. An ElevenLabs image generation is logged twice in the same way: its start as `flows/image` and its end as `flows/image/completed`, which carries the cost.
 
