@@ -102,6 +102,8 @@ A project's **Settings** page holds these settings:
 | Model retirement | Whether aliases move to a retired model's replacement on its shutdown day, and whether requests to it get the replacement ([model lifecycle](../concepts/model-lifecycle.md)) |
 | Archive project | Archives the project with its keys and service accounts, for good. Its keys stop working at once |
 
+![A project's Settings page with its picture, name and id, the key lifetime and the allowed networks](images/project-settings.webp "A project's Settings: the settings follow in the order of the table.")
+
 Kaeso archives projects and never deletes them, so their usage and logs stay. Any project can be archived.
 
 ## Stored responses

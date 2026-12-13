@@ -8,6 +8,8 @@ Everyone in an organization has an organization role, and a project role in each
 
 What you see in the console depends on your rights. A page you have no right to is left out of the sidebar. An action you can't take is disabled, and its tooltip names the right it needs and who can give it to you.
 
+![The Members page of an organization, listing six members with their email address, role and the day they joined](images/members.webp "Members: everyone in the organization with their organization role.")
+
 ## Invite people
 
 Open **Organization settings** › **Members** and choose **Invite members**. Then answer three steps:
@@ -43,11 +45,14 @@ Two rules apply to every change you make. You can give only rights you hold your
 Choose a member on **Members** to open their sheet:
 
 - **Role** shows their role. **Customize** adds or removes single rights. A right that another of their rights needs is added and removed with it.
+- **View as** shows you the console with their rights, so you can check what they see. Nothing can be changed until you choose **Stop viewing**.
 - **Access** lists every right they hold, and the role or right it comes from.
 - Their projects list their role in each.
 - Under **Usage**, **Share** makes a read-only link to their last 30 days of usage ([share usage](share-usage.md)).
 - **Transfer ownership**, for owners, makes the member an owner and you an admin.
 - **Remove from organization** takes them out of every project and archives their keys in the organization. On your own sheet, this is **Leave organization**.
+
+![The organization's overview viewed as the member Lin Park, with a bar at the top that names the member and has a Stop viewing button](images/view-as.webp "Viewing as a member: the bar at the top stays until you choose Stop viewing.")
 
 With group rules, a sign-in through your identity provider may set the role and project memberships too. A change by hand stays: **Keep in sync** takes away only what a rule gave ([roles and projects from your provider's groups](single-sign-on.md#roles-and-projects-from-your-providers-groups)).
 

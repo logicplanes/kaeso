@@ -72,6 +72,14 @@ describe("Markdown for agents", () => {
     );
   });
 
+  it("points a file the site publishes at its published address", () => {
+    const s = site(FILES);
+    const quick = s.pages.find((p) => p.path === "/start/quick");
+    if (!quick) throw new Error("no quick start");
+    const published = (file: string) => (file === "content/start/sample.toml" ? "https://docs.kaeso.app/assets/sample-1a2b.toml" : undefined);
+    expect(pageMarkdown(s, quick, "https://docs.kaeso.app", published)).toContain("[a file](https://docs.kaeso.app/assets/sample-1a2b.toml)");
+  });
+
   it("keeps a page's own first heading and its anchors", () => {
     const s = site(FILES, "/de");
     const start = s.pages.find((p) => p.path === "/de/start");

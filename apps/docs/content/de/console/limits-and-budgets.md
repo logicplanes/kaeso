@@ -15,6 +15,8 @@ Begrenzen Sie, wie viele Anfragen und Token und wie viel Geld die Organisation, 
 
 Die Seite listet jedes Limit mit seinem Verbrauch. **Alle**, **Projekt**, **Mitglieder** und **Schlüssel** zeigen je eine Ebene, und **Alle Anbieter** beschränkt die Liste auf die Limits, die einen Anbieter zählen. Die Limits eines Mitglieds, Dienstkontos oder Schlüssels stehen auch in dessen Sheet.
 
+![Die Seite Limits eines Projekts mit jedem Limit, für wen es gilt, und einem Balken des Verbrauchs](images/limits.webp "Limits: jedes Limit des Projekts mit dem bisherigen Verbrauch.")
+
 Limits zu sehen erfordert das Recht **Limits ansehen**, sie zu ändern **Limits verwalten**.
 
 ## Limits der Organisation

@@ -7,6 +7,8 @@ order: 26
 
 The Kaeso app for Mac shows the console of every install you use in a native window, with its own sidebar, menus and keyboard shortcuts. Add your installs once, then switch between them with ⇧⌘O.
 
+![The Kaeso app for Mac showing an organization's overview, with the window buttons in the head of the console's sidebar](images/mac-app-console.webp "The app for Mac: the console in a window of its own, with the window buttons in the sidebar's head.")
+
 ## Before you begin
 
 - A Mac with macOS 14 Sonoma or later. The Liquid Glass sidebar needs macOS 26 Tahoe or later.
@@ -47,6 +49,8 @@ An instance is one Kaeso install in the app.
 2. Type the install's address, such as `kaeso.example.com`, and press Return.
 3. The app checks that Kaeso answers there, adds the instance and opens its sign-in page.
 
+![The instance selector with kaeso.example.com typed in and one row below it that offers to add the address](images/mac-app-add-instance.webp "Add an instance: type the address and press Return.")
+
 An address without `https://` or `http://` uses HTTPS. Addresses on this Mac or the local network, such as `localhost`, `kaeso.local` or `192.168.1.20`, use HTTP unless you type `https://`. The app names the instance after its address, such as **Example** for `kaeso.example.com`.
 
 At the foot of the selector, **Try the demo** adds Kaeso's read-only demo, and **Install Kaeso** opens the [installation guide](../self-hosting/installation.md).
@@ -54,6 +58,8 @@ At the foot of the selector, **Try the demo** adds Kaeso's read-only demo, and *
 ## Switch between instances
 
 Press ⇧⌘O, or choose **Switch** in the account menu at the foot of the console's sidebar. Type to filter by name or address, choose an instance with the arrow keys, and press Return. Esc takes you back to the instance you came from, which the list marks **Current**.
+
+![The instance selector open over the console, listing the instance Example with its address, marked Current](images/mac-app-instance-selector.webp "The selector lists your instances; the one you came from is marked Current.")
 
 You can also open an instance from the **Instance** menu, from the Kaeso icon's menu in the Dock, or with ⌘1 to ⌘9 for the first nine.
 
@@ -66,6 +72,8 @@ Closing the window keeps the app running; click its Dock icon to bring it back.
 ## Sign in
 
 The app signs you in through your default browser, where single sign-on, passkeys and your password manager work as usual.
+
+![The sign-in page of an instance in the app, with the button Continue in browser and a link to sign in with a password instead](images/mac-app-sign-in.webp "The sign-in page in the app: Continue in browser hands the sign-in to your default browser.")
 
 1. On the instance's sign-in page in the app, choose **Continue in browser**.
 2. Sign in in the browser, if you aren't signed in there already.
@@ -117,6 +125,8 @@ In the app, **Account** › **Appearance** has two more rows, which browsers don
 
 - **Sidebar**: **Translucent** lets the desktop show through the sidebar, as in Finder. **Liquid Glass**, on macOS 26 or later, floats the sidebar as a pane of glass, with the page as a card beside it. **Solid** uses the console's own colors.
 - **Transparency**: how much of the desktop shows through the sidebar, from 0 to 100%, and 50% at first. **Solid** shows none.
+
+![The Appearance page in the app with the rows Theme, Language, Sidebar and Transparency](images/mac-app-appearance.webp "Appearance in the app: Sidebar and Transparency are the two rows browsers don't show.")
 
 Press ⌘, to open the page. The app keeps both on this Mac for every instance. The window follows the console's **Theme**, and **System** follows macOS.
 

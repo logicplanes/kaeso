@@ -14,11 +14,13 @@ export function markdownUrl(siteUrl: string, path: string): string {
   return `${base(siteUrl)}/${markdownFile(path)}`;
 }
 
+export type Published = (file: string) => string | undefined;
+
 const FENCE = /^\s*(```|~~~)/;
 const LINK = /\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|#|\/)/i;
 
-function withSiteLinks(site: Site, page: SitePage, siteUrl: string): string {
+function withSiteLinks(site: Site, page: SitePage, siteUrl: string, published: Published): string {
   const byLocal = new Map(site.pages.map((p) => [p.local, p]));
   const folder = posix.dirname(page.local);
   const rewrite = (line: string) =>
@@ -26,7 +28,10 @@ function withSiteLinks(site: Site, page: SitePage, siteUrl: string): string {
       if (EXTERNAL.test(href)) return whole;
       const [file = "", ...hash] = href.split("#");
       const target = byLocal.get(posix.normalize(posix.join(folder, file)));
-      if (!target) return whole;
+      if (!target) {
+        const url = published(posix.normalize(posix.join(posix.dirname(page.rel), file)));
+        return url ? `](${url}${title})` : whole;
+      }
       return `](${markdownUrl(siteUrl, target.path)}${hash.length ? `#${hash.join("#")}` : ""}${title})`;
     });
   let fenced = false;
@@ -42,8 +47,8 @@ function withSiteLinks(site: Site, page: SitePage, siteUrl: string): string {
     .join("\n");
 }
 
-export function pageMarkdown(site: Site, page: SitePage, siteUrl: string): string {
-  const body = withSiteLinks(site, page, siteUrl).trim();
+export function pageMarkdown(site: Site, page: SitePage, siteUrl: string, published: Published = () => undefined): string {
+  const body = withSiteLinks(site, page, siteUrl, published).trim();
   const heading = page.lexed.h1 === undefined ? [`# ${page.meta.title}`, ""] : [];
   return [...heading, body, ""].join("\n");
 }

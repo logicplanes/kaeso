@@ -21,6 +21,7 @@
     "preview": "vite preview",
     "check:content": "node scripts/content/check.ts",
     "lastmod": "node scripts/content/lastmod.ts",
+    "screenshots": "node scripts/screenshots.ts",
     "diagrams": "node scripts/content/diagrams.ts",
     "lint": "eslint . && pnpm check:content",
     "typecheck": "tsc -b",

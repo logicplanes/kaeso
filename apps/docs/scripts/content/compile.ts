@@ -19,7 +19,8 @@ export interface Lexed {
   offset?: number;
 }
 
-export type Target = { kind: "page"; href: string } | { kind: "file"; ref: string; width?: number; height?: number } | { kind: "problem"; message: string };
+export type Target =
+  { kind: "page"; href: string } | { kind: "file"; ref: string; dark?: string; width?: number; height?: number } | { kind: "problem"; message: string };
 
 export type DiagramTarget =
   { kind: "diagram"; light: string; dark: string; width: number; height: number; focus?: number; labels: string[] } | { kind: "problem"; message: string };
@@ -284,6 +285,7 @@ function inline(tokens: Token[] | undefined, ctx: Ctx, cell = false): Inline[] {
         out.push({
           t: "img",
           src: target.ref,
+          ...(target.dark ? { dark: target.dark } : {}),
           alt: image.text,
           ...(image.title ? { title: image.title } : {}),
           ...(target.width && target.height ? { width: target.width, height: target.height } : {}),
@@ -337,9 +339,12 @@ function blocks(tokens: Token[], ctx: Ctx, state: { headings: Heading[]; next: n
         out.push({ t: "heading", level: h.depth as 2 | 3 | 4 | 5 | 6, id: heading.id, c: inline(h.tokens, ctx) });
         break;
       }
-      case "paragraph":
-        out.push({ t: "paragraph", c: inline((t as Tokens.Paragraph).tokens, ctx) });
+      case "paragraph": {
+        const c = inline((t as Tokens.Paragraph).tokens, ctx);
+        const only = c.length === 1 ? c[0] : undefined;
+        out.push(only?.t === "img" ? { t: "figure", image: only } : { t: "paragraph", c });
         break;
+      }
       case "text": {
         const x = t as Tokens.Text;
         out.push({ t: "paragraph", c: x.tokens ? inline(x.tokens, ctx) : [{ t: "text", v: x.text }], ...(state.tight ? { tight: true } : {}) });
@@ -463,6 +468,7 @@ function prose(bs: Block[], labels: Map<Block, string[]>, into: string[], code: 
     else if (b.t === "quote" || b.t === "callout") prose(b.c, labels, into, code);
     else if (b.t === "table") into.push(...b.rows.map((row) => row.map(inlineText).join(" · ")));
     else if (b.t === "links") into.push(...b.items.map((card) => `${inlineText(card.title)}: ${inlineText(card.description)}`));
+    else if (b.t === "figure") into.push(b.image.alt, ...(b.image.title ? [b.image.title] : []));
     else if (b.t === "diagram") into.push(b.title, b.description ?? "", ...(labels.get(b) ?? []));
     else if (b.t === "code" && b.code.length < 2000) code.push(b.code);
     else if (b.t === "codegroup") code.push(...b.tabs.filter((tab) => tab.code.length < 2000).map((tab) => tab.code));

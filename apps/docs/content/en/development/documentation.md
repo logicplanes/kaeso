@@ -471,6 +471,22 @@ Put the image next to the page or in an `images/` folder beside it, and give it 
 
 PNG, JPEG, GIF, WebP, AVIF and SVG work. Images from other sites are not shown, and an image without alt text fails the build. Choose images that read on light and dark backgrounds; an SVG can switch its own colours with `@media (prefers-color-scheme: dark)`.
 
+An image on a line of its own is shown as a figure. Its title, the text in quotes after the file, becomes the caption:
+
+```markdown
+![The API keys page with one key](images/api-keys.webp "API keys: every key of the project.")
+```
+
+For a screenshot, add a second file whose name ends in `.dark`, such as `api-keys.dark.webp` beside `api-keys.webp`. The site shows it in the dark theme. Both files must have the same size. A figure that isn't an SVG is shown at half its size, so capture screenshots at two pixels a point.
+
+The console's screenshots show the sample data of the development stack, never an install with real data. With the console running ([local setup](local-setup.md)), this command captures all of them again, in each language, light and dark:
+
+```sh
+pnpm --filter kaeso-docs screenshots
+```
+
+Capture them again when a page they show changes. A screenshot shows the interface in the page's language.
+
 Linking any other file in `content/` publishes that file. Add a screenshot only where the reader can't find their way by the labels alone. An image never shows a diagram: draw it as a [Mermaid block](#diagrams).
 
 ## Diagrams

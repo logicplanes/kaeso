@@ -149,6 +149,20 @@ describe("buildSite", () => {
     expect(JSON.stringify(site.pages[0]?.compiled?.blocks)).toContain('"src":"content/flow.png","alt":"The flow","width":24,"height":12');
   });
 
+  it("shows the image named .dark beside an image in the dark theme, and refuses one of another size", () => {
+    const wide = Buffer.concat([PNG.subarray(0, 16), Buffer.from([0, 0, 0, 48, 0, 0, 0, 12, 8, 6, 0, 0, 0])]);
+    const site = repo({ "index.md": page("Home", "![The keys](./keys.png)"), "keys.png": PNG, "keys.dark.png": PNG });
+    expect(site.problems).toEqual([]);
+    expect(JSON.stringify(site.pages[0]?.compiled?.blocks)).toContain(
+      '"src":"content/keys.png","dark":"content/keys.dark.png","alt":"The keys","width":24,"height":12',
+    );
+    expect([...site.assets]).toContain("content/keys.dark.png");
+    const uneven = repo({ "index.md": page("Home", "![The keys](./keys.png)"), "keys.png": PNG, "keys.dark.png": wide });
+    expect(uneven.problems).toEqual([
+      "content/index.md: shows ./keys.png, whose dark image content/keys.dark.png has another size: capture both at the same size",
+    ]);
+  });
+
   it("shows a drawn diagram at its size, searchable by its labels, and names the line of one that isn't drawn yet", () => {
     const code = "flowchart LR\n  accTitle: Route\n  app[App] --> kaeso[Kaeso]";
     const other = "flowchart LR\n  accTitle: Other\n  a --> b";

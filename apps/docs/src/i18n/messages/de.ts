@@ -34,6 +34,7 @@ export const de: Messages = {
   "page.tableIn": "{table}, unter {section}",
   "page.table": "Tabelle: {columns}",
   "page.diagram": "Diagramm: {title}",
+  "page.image": "Bild: {title}",
   "page.task": "Aufgabe",
   "page.copy": "Seite kopieren",
   "page.copied": "Kopiert",

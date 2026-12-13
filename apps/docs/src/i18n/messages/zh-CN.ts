@@ -34,6 +34,7 @@ export const zhCN: Messages = {
   "page.tableIn": "{table}，位于{section}下",
   "page.table": "表格：{columns}",
   "page.diagram": "图示：{title}",
+  "page.image": "图片：{title}",
   "page.task": "任务",
   "page.copy": "复制页面",
   "page.copied": "已复制",
