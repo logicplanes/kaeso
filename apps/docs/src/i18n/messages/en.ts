@@ -36,6 +36,7 @@ export const en = {
   "page.copy": "Copy page",
   "page.copied": "Copied",
   "page.copyFailed": "The page couldn't be copied; try again",
+  "page.address": "Your address",
   "page.more": "More ways to read this page",
   "callout.note": "Note",
   "callout.tip": "Tip",
