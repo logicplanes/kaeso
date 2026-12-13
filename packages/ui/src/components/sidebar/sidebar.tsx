@@ -870,7 +870,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
     return (
       <div ref={ref} {...(named ? { role: "group", "aria-labelledby": labelId } : {})} className={cn("flex flex-col", className)}>
         {named && (
-          <div id={labelId} className="flex h-28 items-center px-16 text-caption font-medium text-fg-tertiary">
+          <div id={labelId} className="flex h-32 items-center px-16 text-caption font-medium text-fg-tertiary">
             {label}
           </div>
         )}
@@ -883,7 +883,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
       <Collapsible.Trigger
         className={cn(
           DISCLOSURE_TRIGGER,
-          "h-28 rounded-sidebar px-16 text-caption font-medium text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-44",
+          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-44",
         )}
       >
         <span className="min-w-0 flex-1 truncate">{label}</span>
