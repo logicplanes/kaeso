@@ -78,6 +78,7 @@ pnpm --filter kaeso-docs dev
 ---
 title: Quick start
 description: Install Kaeso with Docker Compose, connect a provider and send your first request.
+steps: true
 ---
 
 Install Kaeso on a server, connect a provider and send your first request through it.
@@ -104,6 +105,7 @@ The command returns once the gateway, the console and the databases are healthy.
 
 - 一条路走到底，中途没有分支。选项和替代方案放在步骤所链接的指南中。
 - 每一步是一个以动词开头的 `##` 标题。标题下先用一句话说明这一步做什么，接着是一条命令或一个代码组。最后一句话说明成功后读者会看到什么。
+- frontmatter 中的 `steps: true` 会让网站为步骤编号：除列出准备事项的第一节和结尾的下一步之外，每个 `##` 小节都有编号。标题本身不写编号。只有一条步骤路径的指南也使用它。
 - 如果读者在同一步骤中使用不同的工具，这一步只放一个[代码组](#代码组)，每个工具一个标签页，而不是每个工具一个小节。
 - 最多十步。最后一步证明一切正常，例如第一个请求及其回复。
 
