@@ -76,6 +76,14 @@ final class SelectorWindowTests: XCTestCase {
         XCTAssertFalse(controller.isShown)
     }
 
+    func testTheContentFillsThePanelAfterAResizeWasCutShort() {
+        let (controller, model, store) = makeSelector(instances: 2)
+        assertFits(controller, model, store, expectedHeight(rows: 2))
+        controller.window!.contentView!.frame.size.height += 109
+        store.add(url: url("https://kaeso-new.example.com"), name: "New")
+        assertFits(controller, model, store, expectedHeight(rows: 3))
+    }
+
     func testTheWindowFitsOneRow() {
         let (controller, model, store) = makeSelector(instances: 0)
         _ = show(controller)

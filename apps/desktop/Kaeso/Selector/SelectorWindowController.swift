@@ -110,6 +110,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         guard target != window.frame else { return }
         guard window.isVisible, window.screen != nil, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             window.setFrame(target, display: window.isVisible)
+            settleContent()
             window.invalidateShadow()
             return
         }
@@ -127,7 +128,18 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         let target = Self.frame(height: contentHeight, keepingTopOf: window.frame)
         if window.frame != target { window.setFrame(target, display: true) }
+        settleContent()
         window.invalidateShadow()
+    }
+
+    // A frame animation cut short by hiding the window leaves the content at the size it had reached, taller or shorter than the window,
+    // so the field sat above the panel's top edge the next time it opened.
+    private func settleContent() {
+        guard let window, let content = window.contentView else { return }
+        let bounds = NSRect(origin: .zero, size: window.frame.size)
+        guard content.frame != bounds else { return }
+        content.frame = bounds
+        content.layoutSubtreeIfNeeded()
     }
 
     static func frame(height: CGFloat, keepingTopOf frame: NSRect) -> NSRect {
@@ -151,6 +163,7 @@ final class SelectorWindowController: NSWindowController, NSWindowDelegate {
     func present(over frame: NSRect?) {
         guard let window else { return }
         if !window.isVisible {
+            settleContent()
             hostingView.layoutSubtreeIfNeeded()
             let screen = frame.flatMap(Self.screen(showing:)) ?? NSScreen.main ?? NSScreen.screens.first
             let area = frame ?? screen?.visibleFrame ?? .zero
