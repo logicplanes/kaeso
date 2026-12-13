@@ -229,18 +229,11 @@ function AccountBody({ org, project, accountId, onClose }: { org: string; projec
           title={t("project.serviceAccounts.keys", "Keys")}
           spacing="none"
           actions={
-            archived ? undefined : (
-              <Button
-                size="sm"
-                variant="ghost"
-                leadingIcon={icons.add}
-                disabled={!canKeys}
-                {...(canKeys ? {} : { disabledReason: needs("service_accounts.keys.create") })}
-                onClick={() => setCreatingKey(true)}
-              >
+            archived ? undefined : canKeys ? (
+              <Button size="sm" variant="ghost" leadingIcon={icons.add} onClick={() => setCreatingKey(true)}>
                 {t("project.serviceAccounts.createKey", "Create key")}
               </Button>
-            )
+            ) : null
           }
         >
           {activeKeys.length === 0 ? (

@@ -1034,19 +1034,15 @@ describe("LogsPage", () => {
     vi.restoreAllMocks();
   });
 
-  it("says which right export needs and names keys only with the right to see them", async () => {
+  it("offers no export without the right and names keys only with the right to see them", async () => {
     signedIn({ projectRights: without("logs.export", "keys.all.view", "project.members.view", "service_accounts.view") });
     projectData({ keys: [apiKey()] });
     logsData({ rows: [logRow({ principal_id: "usr_grace" })] });
-    const { user } = await renderApp(projectPath("logs"));
+    await renderApp(projectPath("logs"));
 
     const row = await screen.findByRole("row", { name: /key_web/ });
     expect(row).toHaveTextContent("usr_grace");
-    const exportButton = screen.getByRole("button", { name: "Export" });
-    expect(exportButton).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, exportButton, /^You need Export logs; ask .+ for it\.$/);
-    await user.click(exportButton);
-    expect(screen.queryByRole("dialog", { name: "Export requests" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/keys")).toHaveLength(0);
   });
 

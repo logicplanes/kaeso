@@ -12,6 +12,7 @@ import { useApiMutation } from "~/auth/mutation";
 import { useOrgGiver } from "~/auth/givers";
 import { useNeedsRight } from "~/auth/needs-right";
 import { everyProjectRights, useMembership, useOrgRights, useSession } from "~/auth/session";
+import { useViewAs, viewAsMember } from "~/auth/view-as";
 import { userStateLabel } from "~/format/labels";
 import { t } from "~/i18n";
 import { Share, lastDays } from "~/kaeso/share";
@@ -25,6 +26,7 @@ import { ProjectPicture } from "~/kaeso/project-picture";
 import { holdsAll, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { projectPath } from "~/shell/pages";
 import { toast } from "~/shell/toast";
+import { useStartViewAs } from "~/shell/view-as-host";
 
 const memberQuery = (org: string, user: string) => ({
   queryKey: ["orgs", org, "members", "one", user],
@@ -66,6 +68,8 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
     refocus.current = false;
     roleBox.current?.querySelector<HTMLElement>("button:not([disabled])")?.focus();
   });
+  const startViewAs = useStartViewAs();
+  const previewing = !!useViewAs();
   const [removing, setRemoving] = useState(false);
   const [transferring, setTransferring] = useState(false);
 
@@ -211,6 +215,19 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
           </div>
         </Section>
       )}
+      {!self && !previewing && access.data && m.user.state === "active" && (
+        <Section
+          title={t("org.member.viewAsTitle", "View as")}
+          description={t("org.member.viewAsHint", "See the console with their rights; nothing can be changed.")}
+          spacing="none"
+        >
+          <div className="flex">
+            <Button size="sm" onClick={() => void startViewAs(viewAsMember(org, m.user.name, access.data))}>
+              {t("org.member.viewAs", "View as {name}", { name: m.user.name })}
+            </Button>
+          </div>
+        </Section>
+      )}
       {rights.has("audit_log.view") && <AuditLinks log={`/settings/orgs/${org}/audit-log`} user={m.user.id} />}
       {canTransfer && (
         <Section
@@ -225,19 +242,21 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
           </div>
         </Section>
       )}
-      <Section title={self ? t("org.member.leaveTitle", "Leave the organization") : t("org.member.remove", "Remove from organization")} spacing="none">
-        <div className="flex">
-          <Button
-            variant="danger-secondary"
-            size="sm"
-            disabled={!!removeReason}
-            {...(removeReason ? { disabledReason: removeReason } : {})}
-            onClick={() => setRemoving(true)}
-          >
-            {self ? t("org.member.leave", "Leave organization") : t("org.member.remove", "Remove from organization")}
-          </Button>
-        </div>
-      </Section>
+      {(self || rights.has("members.remove")) && (
+        <Section title={self ? t("org.member.leaveTitle", "Leave the organization") : t("org.member.remove", "Remove from organization")} spacing="none">
+          <div className="flex">
+            <Button
+              variant="danger-secondary"
+              size="sm"
+              disabled={!!removeReason}
+              {...(removeReason ? { disabledReason: removeReason } : {})}
+              onClick={() => setRemoving(true)}
+            >
+              {self ? t("org.member.leave", "Leave organization") : t("org.member.remove", "Remove from organization")}
+            </Button>
+          </div>
+        </Section>
+      )}
       <DialogScope open={transferring}>
         <TransferDialog org={org} member={m} open={transferring} onOpenChange={setTransferring} />
       </DialogScope>

@@ -5,7 +5,6 @@ import { api, data } from "~/api/client";
 import type { GuardrailView, GuardrailWithSecret } from "~/api/generated/types";
 import { guardrailsKey, guardrailsQuery } from "~/api/queries/guardrails";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -31,7 +30,6 @@ export function phaseWords(g: Pick<GuardrailView, "phases" | "streams">): string
 }
 
 export function GuardrailsPage({ org }: { org: string }) {
-  const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const canView = rights.has("guardrails.view");
   const canManage = rights.has("guardrails.manage");
@@ -42,8 +40,7 @@ export function GuardrailsPage({ org }: { org: string }) {
   const [deleting, setDeleting] = useState<GuardrailView | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [secret, setSecret] = useState<GuardrailWithSecret | null>(null);
-  const manageReason = canManage ? undefined : needs("guardrails.manage");
-  usePageCreateAction(canView ? { label: t("org.guardrails.add", "Add guardrail"), run: () => setAdding(true), disabledReason: manageReason } : null);
+  usePageCreateAction(canView && canManage ? { label: t("org.guardrails.add", "Add guardrail"), run: () => setAdding(true) } : null);
 
   const rotate = useApiMutation({
     mutationFn: async (g: GuardrailView) =>
@@ -71,38 +68,45 @@ export function GuardrailsPage({ org }: { org: string }) {
         {t("org.guardrails.projectCount", "{count, plural, =0 {No projects} one {# project} other {# projects}}", { count: g.projects.length })}
       </Text>
     ),
-    actions: (
-      <Menu>
-        <Menu.Trigger>
-          <Button variant="ghost" icon={icons.more} aria-label={t("org.guardrails.actions", "Actions for {name}", { name: g.name })} size="xs" />
-        </Menu.Trigger>
-        <Menu.Content align="end">
-          <Menu.Item icon={icons.edit} disabled={!canManage} {...(manageReason ? { description: manageReason } : {})} onClick={() => setEditing(g)}>
-            {common.edit()}
-          </Menu.Item>
-          <Menu.Item icon={icons.send} disabled={!canManage} {...(manageReason ? { description: manageReason } : {})} onClick={() => setTesting(g)}>
-            {t("org.guardrails.test", "Test")}
-          </Menu.Item>
-          {g.kind === "http" && (
-            <Menu.Item icon={icons.key} disabled={!canManage} {...(manageReason ? { description: manageReason } : {})} onClick={() => rotate.mutate(g)}>
-              {t("org.guardrails.newSecret", "New secret")}
-            </Menu.Item>
-          )}
-          <Menu.Item
-            icon={icons.delete}
-            variant="danger"
-            disabled={!canManage}
-            {...(manageReason ? { description: manageReason } : {})}
-            onClick={() => {
-              setDeleting(g);
-              setDeleteOpen(true);
-            }}
-          >
-            {common.delete()}
-          </Menu.Item>
-        </Menu.Content>
-      </Menu>
-    ),
+    ...(canManage && {
+      actions: (
+        <Menu>
+          <Menu.Trigger>
+            <Button variant="ghost" icon={icons.more} aria-label={t("org.guardrails.actions", "Actions for {name}", { name: g.name })} size="xs" />
+          </Menu.Trigger>
+          <Menu.Content align="end">
+            {canManage && (
+              <Menu.Item icon={icons.edit} onClick={() => setEditing(g)}>
+                {common.edit()}
+              </Menu.Item>
+            )}
+            {canManage && (
+              <Menu.Item icon={icons.send} onClick={() => setTesting(g)}>
+                {t("org.guardrails.test", "Test")}
+              </Menu.Item>
+            )}
+            {g.kind === "http" &&
+              (canManage ? (
+                <Menu.Item icon={icons.key} onClick={() => rotate.mutate(g)}>
+                  {t("org.guardrails.newSecret", "New secret")}
+                </Menu.Item>
+              ) : null)}
+            {canManage && (
+              <Menu.Item
+                icon={icons.delete}
+                variant="danger"
+                onClick={() => {
+                  setDeleting(g);
+                  setDeleteOpen(true);
+                }}
+              >
+                {common.delete()}
+              </Menu.Item>
+            )}
+          </Menu.Content>
+        </Menu>
+      ),
+    }),
   }));
 
   return (
@@ -113,16 +117,11 @@ export function GuardrailsPage({ org }: { org: string }) {
       right="guardrails.view"
       description={t("org.guardrails.description", "Services that check requests before a model gets them, and replies.")}
       actions={
-        <Button
-          size="sm"
-          variant="primary"
-          leadingIcon={icons.add}
-          disabled={!canManage}
-          {...(manageReason ? { disabledReason: manageReason } : {})}
-          onClick={() => setAdding(true)}
-        >
-          {t("org.guardrails.add", "Add guardrail")}
-        </Button>
+        canManage ? (
+          <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+            {t("org.guardrails.add", "Add guardrail")}
+          </Button>
+        ) : null
       }
     >
       <List

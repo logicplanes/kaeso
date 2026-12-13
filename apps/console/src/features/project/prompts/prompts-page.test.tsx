@@ -206,19 +206,17 @@ describe("PromptsPage", () => {
     });
   });
 
-  it("asks for the right to add or change a prompt", async () => {
+  it("offers no adding or changing a prompt without the right", async () => {
     signedIn({ projectRights: without("prompts.manage") });
     projectData();
     promptsApi();
-    const { user } = await renderApp(projectPath("prompts?prompt=prompt_support&add=true"));
+    await renderApp(projectPath("prompts?prompt=prompt_support&add=true"));
     const sheet = await screen.findByRole("dialog", { name: "support-reply" });
     expect(screen.queryByRole("dialog", { name: /New prompt/ })).not.toBeInTheDocument();
-    const add = screen.getByRole("button", { name: "New prompt" });
-    expect(add).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add, /Manage prompts/);
-    const next = await within(sheet).findByRole("button", { name: "New version" });
-    expect(next).toHaveAttribute("aria-disabled", "true");
-    expect(within(sheet).getByRole("button", { name: "Archive prompt" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.queryByRole("button", { name: "New prompt" })).not.toBeInTheDocument();
+    await within(sheet).findByRole("heading", { name: "Versions" });
+    expect(within(sheet).queryByRole("button", { name: "New version" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Archive prompt" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("button", { name: /Remove the label/ })).not.toBeInTheDocument();
   });
 

@@ -6,7 +6,7 @@ import { apiKey, externalSource, projectData, projectMember, projectPath } from 
 import { listPage, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
-import { hoverReason, notifications } from "~/test/fixtures/org";
+import { notifications } from "~/test/fixtures/org";
 import { startedColumn } from "./columns";
 
 // Counts how often the page builds its columns; a new set makes the table draw every row again.
@@ -499,17 +499,13 @@ describe("Exporting tool calls", () => {
     Reflect.deleteProperty(window, "showSaveFilePicker");
   });
 
-  it("says which right export needs, and that there is nothing to export", async () => {
+  it("offers no export without the right", async () => {
     signedIn({ projectRights: without("logs.export") });
     projectData();
     calls([toolCall()]);
-    const { user } = await renderApp(projectPath("logs?kind=tools"));
+    await renderApp(projectPath("logs?kind=tools"));
     await screen.findByRole("row", { name: /x__create_post/ });
-    const button = screen.getByRole("button", { name: "Export" });
-    expect(button).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, button, /^You need Export logs; ask .+ for it\.$/);
-    await user.click(button);
-    expect(screen.queryByRole("dialog", { name: "Export tool calls" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Export" })).not.toBeInTheDocument();
   });
 
   it("has nothing to export when no call matches", async () => {

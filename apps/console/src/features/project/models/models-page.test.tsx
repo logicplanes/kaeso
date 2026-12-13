@@ -443,14 +443,12 @@ describe("ModelsPage", () => {
     expect(notifications().getByText("2 models could not be checked.")).toBeInTheDocument();
   });
 
-  it("explains why models can't be checked without Manage models", async () => {
+  it("offers no availability check without Manage models", async () => {
     setUp(without("models.manage"));
-    const { user } = await renderApp(projectPath("models"));
+    await renderApp(projectPath("models"));
 
     await screen.findByText("gpt-5");
-    const check = screen.getByRole("button", { name: "Check availability" });
-    expect(check).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, check, /You need Manage models/);
+    expect(screen.queryByRole("button", { name: "Check availability" })).not.toBeInTheDocument();
   });
 
   it("explains why an empty catalogue has nothing to check", async () => {
@@ -466,16 +464,13 @@ describe("ModelsPage", () => {
     void user;
   });
 
-  it("explains why models can't be added without Manage models", async () => {
+  it("offers no adding without Manage models", async () => {
     signedIn({ projectRights: without("models.manage") });
     projectData();
     modelsApi();
-    const { user } = await renderApp(projectPath("models"));
+    await renderApp(projectPath("models"));
 
     expect(await screen.findByText("No models yet")).toBeInTheDocument();
-    const add = screen.getAllByRole("button", { name: "Add models" });
-    expect(add).toHaveLength(1);
-    expect(add[0]).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, add[0] as HTMLElement, /You need Manage models/);
+    expect(screen.queryByRole("button", { name: "Add models" })).not.toBeInTheDocument();
   });
 });

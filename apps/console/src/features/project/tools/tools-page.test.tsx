@@ -384,11 +384,12 @@ describe("Project › Tools › Servers", () => {
     await hoverReason(user, await screen.findByRole("button", { name: "Use a server" }), /View MCP servers/);
   });
 
-  it("names the project right first", async () => {
+  it("offers no using a server without the right to manage tools", async () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") });
     tools();
-    const { user } = await renderApp(projectPath("tools?tab=servers"));
-    await hoverReason(user, await screen.findByRole("button", { name: "Use a server" }), /Manage tools/);
+    await renderApp(projectPath("tools?tab=servers"));
+    await screen.findByRole("grid", { name: "Servers" });
+    expect(screen.queryByRole("button", { name: "Use a server" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Actions for X" })).not.toBeInTheDocument();
   });
 });
@@ -449,11 +450,12 @@ describe("Project › Tools › Connect", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
   });
 
-  it("disables disconnecting without the right to manage tools", async () => {
+  it("offers no disconnecting without the right to manage tools", async () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "tools.manage") });
     tools({ grants: [portalGrant()] });
-    const { user } = await renderApp(projectPath("tools?tab=connect"));
-    await hoverReason(user, await screen.findByRole("button", { name: "Disconnect" }), /Manage tools/);
+    await renderApp(projectPath("tools?tab=connect"));
+    await screen.findAllByText(/^Connected /);
+    expect(screen.queryByRole("button", { name: "Disconnect" })).not.toBeInTheDocument();
   });
 
   it("explains a portal without clients", async () => {

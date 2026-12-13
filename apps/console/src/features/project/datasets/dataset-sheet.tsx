@@ -7,7 +7,6 @@ import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
 import type { DatasetItemView, DatasetView } from "~/api/generated/types";
 import { datasetItemsQuery, datasetPath, datasetQuery } from "~/api/queries/datasets";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useProjectRights } from "~/auth/rights";
 import { LoadFailed } from "~/features/org/load-failed";
 import { t } from "~/i18n";
@@ -29,7 +28,6 @@ export function DatasetSheet({ org, project, datasetId, onClose }: { org: string
 type Open = "edit" | "add" | "upload" | "archive" | { item: DatasetItemView } | undefined;
 
 function DatasetBody({ org, project, datasetId, onClose }: { org: string; project: string; datasetId: string; onClose: () => void }) {
-  const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
   const dataset = useQuery(datasetQuery(org, project, datasetId));
   const [open, setOpen] = useState<Open>(undefined);
@@ -50,7 +48,7 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
   const d = dataset.data;
   const archived = !!d.archived_at;
   const canManage = rights.has("datasets.manage") && !archived;
-  const reason = archived ? t("project.datasets.archivedReadOnly", "Archived datasets can't change") : canManage ? undefined : needs("datasets.manage");
+  const reason = archived && rights.has("datasets.manage") ? t("project.datasets.archivedReadOnly", "Archived datasets can't change") : undefined;
   const item = typeof open === "object" ? open.item : undefined;
 
   return (
@@ -74,9 +72,11 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
         ]}
       />
       <div className="flex flex-wrap gap-8">
-        <Button size="sm" leadingIcon={icons.edit} disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={() => setOpen("edit")}>
-          {common.edit()}
-        </Button>
+        {canManage && (
+          <Button size="sm" leadingIcon={icons.edit} onClick={() => setOpen("edit")}>
+            {common.edit()}
+          </Button>
+        )}
         <Export org={org} project={project} dataset={d} />
         {rights.has("evals.run") && !archived && d.item_count > 0 && (
           <Link variant="action" href={`/orgs/${org}/projects/${project}/evals?add=true&dataset=${d.id}`}>
@@ -88,6 +88,7 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
         org={org}
         project={project}
         dataset={d}
+        hidden={!rights.has("datasets.manage")}
         reason={reason}
         onOpen={(i) => setOpen({ item: i })}
         onAdd={() => setOpen("add")}
@@ -95,15 +96,11 @@ function DatasetBody({ org, project, datasetId, onClose }: { org: string; projec
       />
       {!archived && (
         <div>
-          <Button
-            variant="danger"
-            leadingIcon={icons.delete}
-            disabled={!canManage}
-            {...(reason ? { disabledReason: reason } : {})}
-            onClick={() => setOpen("archive")}
-          >
-            {t("project.datasets.archive", "Archive dataset")}
-          </Button>
+          {canManage && (
+            <Button variant="danger" leadingIcon={icons.delete} onClick={() => setOpen("archive")}>
+              {t("project.datasets.archive", "Archive dataset")}
+            </Button>
+          )}
         </div>
       )}
       <DialogScope open={open === "edit"}>
@@ -141,6 +138,7 @@ function Items({
   org,
   project,
   dataset,
+  hidden,
   reason,
   onOpen,
   onAdd,
@@ -149,6 +147,7 @@ function Items({
   org: string;
   project: string;
   dataset: DatasetView;
+  hidden: boolean;
   reason: string | undefined;
   onOpen: (item: DatasetItemView) => void;
   onAdd: () => void;
@@ -162,14 +161,16 @@ function Items({
       title={t("project.datasets.itemsTitle", "Items")}
       spacing="none"
       actions={
-        <div className="flex gap-8">
-          <Button size="sm" leadingIcon={icons.upload} {...blocked} onClick={onUpload}>
-            {t("project.datasets.uploadButton", "Upload")}
-          </Button>
-          <Button size="sm" variant="primary" leadingIcon={icons.add} {...blocked} onClick={onAdd}>
-            {t("project.datasets.addItem", "Add item")}
-          </Button>
-        </div>
+        !hidden && (
+          <div className="flex gap-8">
+            <Button size="sm" leadingIcon={icons.upload} {...blocked} onClick={onUpload}>
+              {t("project.datasets.uploadButton", "Upload")}
+            </Button>
+            <Button size="sm" variant="primary" leadingIcon={icons.add} {...blocked} onClick={onAdd}>
+              {t("project.datasets.addItem", "Add item")}
+            </Button>
+          </div>
+        )
       }
     >
       {items.isPending ? (

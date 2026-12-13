@@ -285,30 +285,28 @@ describe("KeySheet", () => {
     expect(requests("POST", "me/keys/:key/archive")).toHaveLength(1);
   });
 
-  it("explains who can manage someone else's key", async () => {
+  it("offers no actions on someone else's key without the right", async () => {
     signedIn({ projectRights: without("keys.all.manage", "limits.view") });
     projectData({ keys: [apiKey()], members: [projectMember()] });
     keyApi(apiKey({ principal: { kind: "user", id: "usr_grace" } }));
-    const { user } = await renderApp(projectPath("keys?key=key_web"));
+    await renderApp(projectPath("keys?key=key_web"));
 
     const dialog = await sheet();
     expect(await within(dialog).findByText("Grace Hopper")).toBeInTheDocument();
-    const actions = await within(dialog).findByRole("button", { name: "Key actions" });
-    expect(actions).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, actions, "You need Manage all keys; ask Lin Wei for it.");
+    expect(within(dialog).queryByRole("button", { name: "Key actions" })).not.toBeInTheDocument();
     expect(within(dialog).queryByText("Limits")).not.toBeInTheDocument();
     expect(requests("GET", "orgs/:org/projects/:project/keys/:key/models")).toHaveLength(0);
   });
 
-  it("names the right to manage your own key when you hold neither", async () => {
+  it("offers no actions on your own key when you can't manage it", async () => {
     signedIn({ projectRights: without("keys.all.manage", "keys.own.manage", "limits.view") });
     projectData({ keys: [apiKey()] });
     keyApi(apiKey());
-    const { user } = await renderApp(projectPath("keys?key=key_web"));
+    await renderApp(projectPath("keys?key=key_web"));
 
-    const actions = await within(await sheet()).findByRole("button", { name: "Key actions" });
-    expect(actions).toHaveAttribute("aria-disabled", "true");
-    await hoverReason(user, actions, /^You need Manage own keys; ask .+ for it\.$/);
+    const dialog = await sheet();
+    expect(dialog).toHaveTextContent("sk-kso-AbC123…wxyz");
+    expect(within(dialog).queryByRole("button", { name: "Key actions" })).not.toBeInTheDocument();
   });
 
   it("offers no actions on an archived key", async () => {
@@ -484,7 +482,7 @@ describe("KeySheet", () => {
     expect(await within(dialog).findByRole("link", { name: "sk-kso-OlD789…efgh" })).toBeInTheDocument();
   });
 
-  it("names the right a rotation needs", async () => {
+  it("offers no rotation without the right to create keys", async () => {
     signedIn({ projectRights: without("keys.own.create") });
     projectData({ keys: [apiKey()] });
     keyApi(apiKey());
@@ -492,9 +490,8 @@ describe("KeySheet", () => {
 
     await sheet();
     await user.click(await screen.findByRole("button", { name: "Key actions" }));
-    const rotate = await screen.findByRole("menuitem", { name: /Rotate/ });
-    expect(rotate).toHaveAttribute("aria-disabled", "true");
-    expect(rotate).toHaveTextContent(/You need Create own keys; ask .+ for it\./);
+    await screen.findByRole("menuitem", { name: "Rename" });
+    expect(screen.queryByRole("menuitem", { name: /Rotate/ })).not.toBeInTheDocument();
   });
 
   it("asks to enable a disabled key before rotating it", async () => {

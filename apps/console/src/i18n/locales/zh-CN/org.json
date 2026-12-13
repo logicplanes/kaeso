@@ -863,5 +863,9 @@
   "org.sso.samlAttributesStep": "哪些值标识用户？",
   "org.sso.samlAttributesStepHint": "名称 ID 用于关联账户；除非您指定属性，否则地址取自名称 ID。",
   "org.guardrails.endpoint": "端点",
-  "org.guardrails.failureStatus": "{failure}（{status}）"
+  "org.guardrails.failureStatus": "{failure}（{status}）",
+  "org.member.viewAsTitle": "以其身份查看",
+  "org.member.viewAsHint": "以对方的权限查看控制台；无法更改任何内容。",
+  "org.member.viewAs": "以 {name} 的身份查看",
+  "org.role.viewAs": "以该角色查看"
 }

@@ -6,7 +6,6 @@ import { api, data } from "~/api/client";
 import type { GuardrailView, ProjectGuardrailView } from "~/api/generated/types";
 import { guardrailsKey, guardrailsQuery, projectGuardrailsKey, projectGuardrailsQuery } from "~/api/queries/guardrails";
 import { useApiMutation } from "~/auth/mutation";
-import { useNeedsRight } from "~/auth/needs-right";
 import { useOrgRights } from "~/auth/session";
 import { phaseWords } from "~/features/org/guardrails-page";
 import { t } from "~/i18n";
@@ -15,7 +14,6 @@ import { toast } from "~/shell/toast";
 
 export function GuardrailsSection({ org, project }: { org: string; project: string }) {
   const rights = useOrgRights(org);
-  const needs = useNeedsRight(org);
   const canManage = rights.has("guardrails.manage");
   const used = useQuery(projectGuardrailsQuery(org, project));
   const [choosing, setChoosing] = useState(false);
@@ -27,9 +25,11 @@ export function GuardrailsSection({ org, project }: { org: string; project: stri
       title={t("project.guardrails.title", "Guardrails")}
       description={t("project.guardrails.hint", "The organization's checks on this project's requests, in order.")}
       actions={
-        <Button size="sm" disabled={!canManage} {...(canManage ? {} : { disabledReason: needs("guardrails.manage") })} onClick={() => setChoosing(true)}>
-          {t("project.guardrails.choose", "Choose guardrails")}
-        </Button>
+        canManage ? (
+          <Button size="sm" onClick={() => setChoosing(true)}>
+            {t("project.guardrails.choose", "Choose guardrails")}
+          </Button>
+        ) : null
       }
     >
       {used.isError ? (

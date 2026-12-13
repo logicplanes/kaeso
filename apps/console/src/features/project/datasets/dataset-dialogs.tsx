@@ -357,15 +357,11 @@ export function ItemDialog({
         onSubmit={() => !blocked && save.mutate()}
         footer={
           <>
-            <Button
-              variant="danger"
-              leadingIcon={icons.delete}
-              disabled={!canManage}
-              {...(reason ? { disabledReason: reason } : {})}
-              onClick={() => setRemoving(true)}
-            >
-              {t("project.datasets.removeItem", "Remove item")}
-            </Button>
+            {canManage && (
+              <Button variant="danger" leadingIcon={icons.delete} onClick={() => setRemoving(true)}>
+                {t("project.datasets.removeItem", "Remove item")}
+              </Button>
+            )}
             <Dialog.Close>
               <Button>{common.cancel()}</Button>
             </Dialog.Close>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { screen } from "@testing-library/react";
 import type { SsoGroups } from "~/api/generated/types";
 import { ORG, PROJECT, signedIn, withRights } from "~/test/fixtures";
-import { hoverReason, notifications, security, sso } from "~/test/fixtures/org";
+import { notifications, security, sso } from "~/test/fixtures/org";
 import { on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 
@@ -79,14 +79,14 @@ describe("single sign-on groups", () => {
     expect(screen.queryByDisplayValue("kaeso-admins")).not.toBeInTheDocument();
   });
 
-  it("needs the right to manage single sign-on, and isn't shown without it connected", async () => {
+  it("offers no changing without the right to manage single sign-on", async () => {
     withRights(["org.view"], { role: "admin" });
     on("GET", "orgs/:org/projects", page([]));
     on("GET", "orgs/:org/security", security({ sso: sso() }));
     on("GET", GROUPS, groups({ rules: [{ group: "x", role: null }] }));
-    const { user } = await renderApp(PATH);
-    await hoverReason(user, await screen.findByRole("button", { name: "Save group rules" }), /Manage SSO/);
-    expect(screen.getByRole("button", { name: "Add project" })).toBeDisabled();
+    await renderApp(PATH);
+    expect(await screen.findByDisplayValue("x")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Save group rules" })).not.toBeInTheDocument();
   });
 
   it("isn't shown without a connection", async () => {

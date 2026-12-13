@@ -101,7 +101,6 @@ export function OrgSecurityPage({ org }: { org: string }) {
 }
 
 function SingleSignOn({ org, security }: { org: string; security: SecurityView }) {
-  const needs = useNeedsRight(org);
   const rights = useOrgRights(org);
   const canManage = rights.has("security.sso.manage");
   const [editing, setEditing] = useState(false);
@@ -127,15 +126,11 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
             title={t("org.sso.provider", "Identity provider")}
             description={t("org.sso.notConnected", "Not connected.")}
             control={
-              <Button
-                size="sm"
-                variant="primary"
-                disabled={!canManage}
-                {...(canManage ? {} : { disabledReason: needs("security.sso.manage") })}
-                onClick={() => setEditing(true)}
-              >
-                {t("org.sso.connect", "Connect an identity provider")}
-              </Button>
+              canManage ? (
+                <Button size="sm" variant="primary" onClick={() => setEditing(true)}>
+                  {t("org.sso.connect", "Connect an identity provider")}
+                </Button>
+              ) : null
             }
           />
         ) : (
@@ -150,23 +145,16 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
               description={sso.issuer}
               control={
                 <div className="flex gap-8">
-                  <Button
-                    size="sm"
-                    disabled={!canManage}
-                    {...(canManage ? {} : { disabledReason: needs("security.sso.manage") })}
-                    onClick={() => setEditing(true)}
-                  >
-                    {common.edit()}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger-secondary"
-                    disabled={!canManage}
-                    {...(canManage ? {} : { disabledReason: needs("security.sso.manage") })}
-                    onClick={() => setDisconnecting(true)}
-                  >
-                    {t("org.sso.disconnect", "Disconnect")}
-                  </Button>
+                  {canManage && (
+                    <Button size="sm" onClick={() => setEditing(true)}>
+                      {common.edit()}
+                    </Button>
+                  )}
+                  {canManage && (
+                    <Button size="sm" variant="danger-secondary" onClick={() => setDisconnecting(true)}>
+                      {t("org.sso.disconnect", "Disconnect")}
+                    </Button>
+                  )}
                 </div>
               }
             />
@@ -197,15 +185,11 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                   d.verified ? undefined : (
                     <div className="flex min-w-0 items-center gap-8">
                       <CopyButton display="inline" value={d.record_value} label={t("org.sso.copyRecord", "Copy TXT value")} />
-                      <Button
-                        size="sm"
-                        disabled={!canManage}
-                        {...(canManage ? {} : { disabledReason: needs("security.sso.manage") })}
-                        loading={verify.isPending}
-                        onClick={() => verify.mutate()}
-                      >
-                        {t("org.sso.verify", "Verify")}
-                      </Button>
+                      {canManage && (
+                        <Button size="sm" loading={verify.isPending} onClick={() => verify.mutate()}>
+                          {t("org.sso.verify", "Verify")}
+                        </Button>
+                      )}
                     </div>
                   )
                 }

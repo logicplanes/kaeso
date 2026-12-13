@@ -45,7 +45,6 @@ import { ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
 import { checkFailureLabel } from "./availability";
 import { useProjectRights } from "~/auth/rights";
-import { useNeedsRight } from "~/auth/needs-right";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { patchSearch, type SearchPatch } from "~/search";
@@ -89,7 +88,6 @@ function sorted(list: CatalogueModelView[], sort: ModelsSort): CatalogueModelVie
 }
 
 export function ModelsPage({ org, project, search }: { org: string; project: string; search: ModelsSearch }) {
-  const needs = useNeedsRight(org, project);
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const canManage = rights.has("models.manage");
@@ -101,7 +99,6 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   const retiringById = useMemo(() => new Map((retiring.data?.data ?? []).map((m) => [m.id, m])), [retiring.data]);
   const prices = useOrgPrices(org);
   const sort = search.sort ?? "model";
-  const reason = canManage ? undefined : needs("models.manage");
 
   const create =
     tab === "aliases"
@@ -110,7 +107,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           run: () => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias: "new" } }),
         }
       : { label: t("models.addModels", "Add models"), run: () => setAdding(true) };
-  usePageCreateAction({ ...create, disabledReason: reason });
+  usePageCreateAction(canManage ? { ...create } : null);
 
   const setSearch = (patch: SearchPatch<ModelsSearch>) => {
     void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: patchSearch(search, patch, ["add"]), replace: true });
@@ -196,11 +193,11 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
 
   const filtering = !!(search.provider || search.cap || search.status || search.overridden);
   const bare = catalogue.isSuccess && all.length === 0 && !filtering;
-  const addButton = (
-    <Button size="sm" variant="primary" leadingIcon={icons.add} disabled={!canManage} {...(reason ? { disabledReason: reason } : {})} onClick={create.run}>
+  const addButton = canManage ? (
+    <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={create.run}>
       {create.label}
     </Button>
-  );
+  ) : null;
 
   const filters = (stacked: boolean) => (
     <>
@@ -281,20 +278,18 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                 filters(false)
               )}
               <Toolbar.Spacer />
-              <Button
-                size="sm"
-                leadingIcon={icons.refresh}
-                loading={check.isPending}
-                disabled={!canManage || all.length === 0}
-                {...(reason
-                  ? { disabledReason: reason }
-                  : all.length === 0
-                    ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") }
-                    : {})}
-                onClick={() => check.mutate()}
-              >
-                {t("models.checkAvailability", "Check availability")}
-              </Button>
+              {canManage && (
+                <Button
+                  size="sm"
+                  leadingIcon={icons.refresh}
+                  loading={check.isPending}
+                  disabled={all.length === 0}
+                  {...(all.length === 0 ? { disabledReason: t("models.checkNothing", "Add a model first; there is nothing to check yet.") } : {})}
+                  onClick={() => check.mutate()}
+                >
+                  {t("models.checkAvailability", "Check availability")}
+                </Button>
+              )}
               <Select
                 aria-label={t("models.sort", "Sort")}
                 size="sm"
@@ -347,15 +342,11 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
                       description={t("models.emptyHint", "Apps may call only the models listed here, each with its provider and price.")}
                       actions={
                         <>
-                          <Button
-                            variant="primary"
-                            leadingIcon={icons.add}
-                            disabled={!canManage}
-                            {...(reason ? { disabledReason: reason } : {})}
-                            onClick={create.run}
-                          >
-                            {create.label}
-                          </Button>
+                          {canManage && (
+                            <Button variant="primary" leadingIcon={icons.add} onClick={create.run}>
+                              {create.label}
+                            </Button>
+                          )}
                           <Link variant="action" href={docsPage("/console/models-and-aliases")} external>
                             {t("models.readAbout", "Read about models")}
                           </Link>

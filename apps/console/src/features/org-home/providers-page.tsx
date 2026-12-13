@@ -145,15 +145,15 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
     const shown = parts.length ? keys.filter((k) => parts.every((part) => (words.get(k.id) ?? []).some((w) => w.includes(part)))) : keys;
     return credentials.data ? rowsOf(shown, providers) : [];
   }, [credentials.data, keys, words, searched, providers]);
-  const addReason = canAdd ? undefined : needs("provider_credentials.create");
   const addLabel = t("orgHome.addProviderKey", "Add provider key");
-  const customReason = canManageCustom ? undefined : needs("providers.custom.manage");
   const customLabel = t("orgHome.custom.add", "Add custom provider");
   usePageCreateAction(
     tab === "custom"
-      ? { label: customLabel, run: () => setAddingCustom(true), disabledReason: customReason }
-      : canView
-        ? { label: addLabel, run: () => setAdding(true), disabledReason: addReason }
+      ? canManageCustom
+        ? { label: customLabel, run: () => setAddingCustom(true) }
+        : null
+      : canView && canAdd
+        ? { label: addLabel, run: () => setAdding(true) }
         : null,
   );
   const tabs = canSeeCustom ? (
@@ -410,31 +410,19 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
         tabs={tabs}
         actions={
           tab === "custom"
-            ? !!custom.data?.length && (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canManageCustom}
-                  {...(customReason ? { disabledReason: customReason } : {})}
-                  onClick={() => setAddingCustom(true)}
-                >
+            ? !!custom.data?.length &&
+              (canManageCustom ? (
+                <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAddingCustom(true)}>
                   {customLabel}
                 </Button>
-              )
+              ) : null)
             : canView &&
-              !(credentials.isSuccess && keys.length === 0) && (
-                <Button
-                  size="sm"
-                  variant="primary"
-                  leadingIcon={icons.add}
-                  disabled={!canAdd}
-                  {...(addReason ? { disabledReason: addReason } : {})}
-                  onClick={() => setAdding(true)}
-                >
+              !(credentials.isSuccess && keys.length === 0) &&
+              (canAdd ? (
+                <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
                   {addLabel}
                 </Button>
-              )
+              ) : null)
         }
       />
       {tab === "custom" ? (
@@ -489,15 +477,11 @@ export function OrgProvidersPage({ org, search = {} }: { org: string; search?: P
                       description={t("orgHome.noProviderKeysHint", "A provider key lets this organization's projects call that provider's models.")}
                       actions={
                         <>
-                          <Button
-                            variant="primary"
-                            leadingIcon={icons.add}
-                            disabled={!canAdd}
-                            {...(addReason ? { disabledReason: addReason } : {})}
-                            onClick={() => setAdding(true)}
-                          >
-                            {addLabel}
-                          </Button>
+                          {canAdd && (
+                            <Button variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
+                              {addLabel}
+                            </Button>
+                          )}
                           <Link variant="action" href={docsPage("/console/provider-keys")} external>
                             {t("orgHome.aboutProviderKeys", "Read about provider keys")}
                           </Link>

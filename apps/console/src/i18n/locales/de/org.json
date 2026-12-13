@@ -863,5 +863,9 @@
   "org.sso.samlAttributesStep": "Welche Werte benennen die Person?",
   "org.sso.samlAttributesStepHint": "Die Name-ID verknüpft das Konto; die Adresse kommt aus ihr, außer Sie nennen ein Attribut.",
   "org.guardrails.endpoint": "Endpunkt",
-  "org.guardrails.failureStatus": "{failure} ({status})"
+  "org.guardrails.failureStatus": "{failure} ({status})",
+  "org.member.viewAsTitle": "Ansehen als",
+  "org.member.viewAsHint": "Die Konsole mit deren Rechten ansehen; nichts lässt sich ändern.",
+  "org.member.viewAs": "Als {name} ansehen",
+  "org.role.viewAs": "Als Rolle ansehen"
 }
