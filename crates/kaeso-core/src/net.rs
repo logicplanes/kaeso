@@ -38,6 +38,9 @@ fn embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
     let low = Ipv4Addr::from(u32::from(s[6]) << 16 | u32::from(s[7]));
     match s {
         [0, 0, 0, 0, 0, 0xffff, _, _] => Some(low),
+        // IPv4-translated (RFC 2765 section 2.1): a stateless translator delivers it to the
+        // IPv4 address in the last 32 bits.
+        [0, 0, 0, 0, 0xffff, 0, _, _] => Some(low),
         [0, 0, 0, 0, 0, 0, _, _] if !ip.is_loopback() && !ip.is_unspecified() => Some(low),
         [0x64, 0xff9b, 0, 0, 0, 0, _, _] => Some(low),
         [0x64, 0xff9b, 1, ..] => Some(low),
@@ -93,6 +96,7 @@ mod tests {
             "::ffff:168.63.129.16",
             "100.100.100.200",
             "::ffff:100.100.100.200",
+            "::ffff:0:a9fe:a9fe",
         ] {
             assert!(is_link_local_or_metadata(ip.parse().unwrap()), "{ip}");
         }
@@ -139,6 +143,9 @@ mod tests {
             "fec0::1",
             "100::1",
             "3fff::1",
+            "::ffff:0:7f00:1",
+            "::ffff:0:a00:1",
+            "::ffff:0:c0a8:101",
         ] {
             assert!(!is_public(ip.parse().unwrap()), "{ip}");
         }
@@ -150,6 +157,7 @@ mod tests {
             "::ffff:8.8.8.8",
             "64:ff9b::808:808",
             "2002:808:808::1",
+            "::ffff:0:808:808",
         ] {
             assert!(is_public(ip.parse().unwrap()), "{ip}");
         }
