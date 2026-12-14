@@ -1272,7 +1272,7 @@
       }
     },
     "Open" : {
-      "comment" : "Hint next to the Return key and context menu item.",
+      "comment" : "Hint next to the Return key and context menu item, and the button that opens another app's address after a page asked for it.",
       "localizations" : {
         "de" : {
           "stringUnit" : {

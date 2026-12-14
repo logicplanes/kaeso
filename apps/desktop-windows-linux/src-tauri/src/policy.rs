@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use url::Url;
 
 use kaeso_instances::address::same_origin;
@@ -23,6 +25,20 @@ const OPENED_WITHOUT_ASKING: [&str; 2] = ["mailto", "kaeso"];
 
 pub fn opens_without_asking(url: &Url) -> bool {
     OPENED_WITHOUT_ASKING.contains(&url.scheme())
+}
+
+// A page that asks again and again would stack one dialog behind another; while a window shows one, further asks are dropped.
+#[derive(Debug, Default)]
+pub struct Asking(HashSet<String>);
+
+impl Asking {
+    pub fn begin(&mut self, window: &str) -> bool {
+        self.0.insert(window.to_owned())
+    }
+
+    pub fn end(&mut self, window: &str) {
+        self.0.remove(window);
+    }
 }
 
 pub const PAGE_SCHEMES: [&str; 4] = ["about", "blob", "data", "javascript"];
@@ -73,6 +89,18 @@ pub fn is_sign_in_page(page: Option<&Url>, instance: &Url) -> bool {
                         .is_some_and(|rest| rest.starts_with('/'))
             })
     })
+}
+
+/// A popup shows another site's sign-in, so it keeps every web address and page scheme; other apps' addresses follow the
+/// same rule as the console's page.
+pub fn popup_navigation(to: &Url) -> Navigation {
+    if PAGE_SCHEMES.contains(&to.scheme()) || is_web(to) {
+        Navigation::Allow
+    } else if opens_without_asking(to) {
+        Navigation::OpenExternally
+    } else {
+        Navigation::AskBeforeOpening
+    }
 }
 
 /// A link to another site that the person clicks in the console opens in their browser; the bridge reports the click, since
@@ -177,6 +205,7 @@ mod tests {
             "tel:+15550100",
             "vscode:mcp/install?%7B%7D",
             "cursor://anysphere.cursor-deeplink/mcp/install",
+            "otpauth://totp/Kaeso:owner@example.com?secret=JBSWY3DPEHPK3PXP",
         ] {
             for from in [
                 Some(url("https://kaeso.example.com/")),
@@ -197,6 +226,48 @@ mod tests {
                 "{to}"
             );
         }
+    }
+
+    #[test]
+    fn a_popup_keeps_web_pages_and_asks_before_another_apps_address() {
+        for to in [
+            "https://accounts.example.com/o/oauth2/auth",
+            "http://sso.example.com/callback",
+            "about:blank",
+            "javascript:void(0)",
+        ] {
+            assert_eq!(popup_navigation(&url(to)), Navigation::Allow, "{to}");
+        }
+        for to in ["mailto:owner@example.com", "kaeso://sign-in?code=c&state=s"] {
+            assert_eq!(
+                popup_navigation(&url(to)),
+                Navigation::OpenExternally,
+                "{to}"
+            );
+        }
+        for to in [
+            "file:///etc/passwd",
+            "smb://192.0.2.10/share",
+            "otpauth://totp/Kaeso:owner@example.com?secret=JBSWY3DPEHPK3PXP",
+        ] {
+            assert_eq!(
+                popup_navigation(&url(to)),
+                Navigation::AskBeforeOpening,
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_shows_one_ask_at_a_time_and_drops_the_rest() {
+        let mut asking = Asking::default();
+        assert!(asking.begin("main"));
+        assert!(!asking.begin("main"));
+        assert!(!asking.begin("main"));
+        assert!(asking.begin("opened-1"));
+        asking.end("main");
+        assert!(asking.begin("main"));
+        assert!(!asking.begin("opened-1"));
     }
 
     #[test]

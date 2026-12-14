@@ -22,9 +22,11 @@ extension InstancePage {
         return true
     }
 
+    // A page kept in the background has no window; its ask would be an app-wide dialog for a page nobody sees.
     func askBeforeOpening(_ url: URL) {
-        Task { @MainActor [weak self] in
-            if await Dialogs.confirmOpening(url, in: self?.window) { NSWorkspace.shared.open(url) }
+        guard let window else { return }
+        Task { @MainActor in
+            if await Dialogs.confirmOpening(url, in: window) { NSWorkspace.shared.open(url) }
         }
     }
 

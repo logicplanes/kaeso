@@ -44,6 +44,14 @@ enum NavigationPolicy {
         return signInPaths.contains { path == $0 || path.hasPrefix($0 + "/") }
     }
 
+    // A popup shows another site's sign-in, so it keeps every web address and page scheme; other apps' addresses follow the
+    // same rule as the console's page.
+    static func popupNavigation(to url: URL?) -> NavigationDecision {
+        guard let url, let scheme = url.scheme?.lowercased() else { return .allow }
+        if pageSchemes.contains(scheme) || scheme == "http" || scheme == "https" { return .allow }
+        return opensWithoutAsking(scheme) ? .openExternally : .askBeforeOpening
+    }
+
     // A page the console opens itself, empty at first for a provider's or an MCP server's sign-in, stays in the app so it can
     // report back; a link to another site the person clicks opens in their browser.
     static func newWindow(for url: URL?, instance: URL, clickedLink: Bool) -> NewWindowDecision {
