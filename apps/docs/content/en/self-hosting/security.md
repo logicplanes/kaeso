@@ -52,6 +52,10 @@ Allow a network only where every organization admin may reach the servers in it 
 
 Each organization chooses whether its request logs keep the bodies of requests and replies, and for how long. By default it keeps them for 30 days and the rest of each entry for 90 ([retention](../console/log-retention.md#retention)). The install sets the defaults for new organizations and the longest retention one may choose. Prompts, replies and client addresses in the logs are often personal data ([personal data in logs](../console/log-retention.md#personal-data-in-logs)).
 
+## Tell people they are talking to AI
+
+Kaeso passes requests to models that providers offer and is not itself an AI model. Article 50 of the EU AI Act (Regulation (EU) 2024/1689) asks that people learn when they deal with an AI system, and that generated content is marked. These duties fall on whoever provides or deploys the AI system people use, such as an app you build on Kaeso. Kaeso adds no such notice or marking to the replies it passes on, so your apps have to.
+
 ## Stay current and watch
 
 - **Updates.** Security fixes ship only in the latest release ([security policy](https://github.com/logicplanes/kaeso/security/policy)). The updater installs new releases in your update window, or when you press **Update now** ([the updater](upgrades.md#the-updater)).
