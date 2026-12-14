@@ -101,6 +101,7 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 ## Use the console in the app
 
 - **Other sites.** A link to another site opens in your default browser. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+- **Other apps.** An email link opens your mail app. A link to another app's address, such as **Add to VS Code**, a file or a network share, asks first with **Open this address in another app?** and the address; nothing opens until you choose **Open**.
 - **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage (1).csv`.
 - **Zoom** with Ctrl+=, Ctrl+- and Ctrl+0. Each instance remembers its zoom.
 - **Print** the page with Ctrl+P.

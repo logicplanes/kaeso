@@ -22,6 +22,12 @@ extension InstancePage {
         return true
     }
 
+    func askBeforeOpening(_ url: URL) {
+        Task { @MainActor [weak self] in
+            if await Dialogs.confirmOpening(url, in: self?.window) { NSWorkspace.shared.open(url) }
+        }
+    }
+
     // The console's router follows history.pushState, so a page it already shows moves there without loading the console again.
     func show(path: String) {
         let destination = instance.url.appending(path: path)

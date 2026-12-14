@@ -114,6 +114,7 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 The window buttons sit in the head of the sidebar, beside buttons for the sidebar and for going back and forward. Hold the back or forward button to pick a page from a list, or swipe with two fingers.
 
 - **Other sites.** A link to another site opens in your default browser, and so does **Open Link in Browser** when you Control-click any link. A page of another site in the window, such as an identity provider's, shows its address in a bar at the top. Windows the console opens itself, such as a provider's sign-in, open as small windows of the app.
+- **Other apps.** An email link opens your mail app. A link to another app's address, such as **Add to VS Code**, a file or a network share, asks first with **Open this address in another app?** and the address; nothing opens until you choose **Open**.
 - **Downloads** go to your Downloads folder. A file whose name is taken gets a number, such as `usage 2.csv`.
 - **Zoom** with ⌘+, ⌘- and ⌘0. Each instance remembers its zoom.
 - **Find** text in the page with ⌘F, and **print** the page with ⌘P.

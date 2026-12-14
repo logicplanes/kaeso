@@ -6,6 +6,7 @@ use kaeso_instances::address::same_origin;
 pub enum Navigation {
     Allow,
     OpenExternally,
+    AskBeforeOpening,
     SignInInBrowser,
 }
 
@@ -13,6 +14,15 @@ pub enum Navigation {
 pub enum NewWindow {
     OpenInApp,
     OpenExternally,
+    AskBeforeOpening,
+}
+
+// A page can navigate without a click, so another app's address would otherwise open by itself: a file, a share or any
+// installed app. Mail and the app's own sign-in callback open as before; every other app waits for the person's yes.
+const OPENED_WITHOUT_ASKING: [&str; 2] = ["mailto", "kaeso"];
+
+pub fn opens_without_asking(url: &Url) -> bool {
+    OPENED_WITHOUT_ASKING.contains(&url.scheme())
 }
 
 pub const PAGE_SCHEMES: [&str; 4] = ["about", "blob", "data", "javascript"];
@@ -36,7 +46,11 @@ pub fn navigation(to: &Url, from: Option<&Url>, instance: &Url, app_handoff: boo
         return Navigation::Allow;
     }
     if !is_web(to) {
-        return Navigation::OpenExternally;
+        return if opens_without_asking(to) {
+            Navigation::OpenExternally
+        } else {
+            Navigation::AskBeforeOpening
+        };
     }
     if same_origin(to, instance) {
         return Navigation::Allow;
@@ -74,8 +88,10 @@ pub fn opens_in_browser(link: &Url, page: Option<&Url>, instance: &Url) -> bool 
 pub fn new_window(url: &Url, instance: &Url) -> NewWindow {
     if PAGE_SCHEMES.contains(&url.scheme()) || same_origin(url, instance) {
         NewWindow::OpenInApp
-    } else {
+    } else if is_web(url) || opens_without_asking(url) {
         NewWindow::OpenExternally
+    } else {
+        NewWindow::AskBeforeOpening
     }
 }
 
@@ -126,11 +142,11 @@ mod tests {
     }
 
     #[test]
-    fn mail_and_other_apps_links_leave_the_app() {
+    fn mail_and_the_apps_own_sign_in_leave_the_app() {
         for to in [
             "mailto:owner@example.com",
-            "tel:+15550100",
-            "cursor://anysphere.cursor-deeplink/mcp/install",
+            "MAILTO:owner@example.com",
+            "kaeso://sign-in?code=c&state=s",
         ] {
             assert_eq!(
                 navigation(
@@ -140,6 +156,44 @@ mod tests {
                     false
                 ),
                 Navigation::OpenExternally,
+                "{to}"
+            );
+            assert_eq!(
+                new_window(&url(to), &instance()),
+                NewWindow::OpenExternally,
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn another_apps_address_opens_only_after_the_person_agrees() {
+        for to in [
+            "file:///etc/passwd",
+            "file://192.0.2.10/share/run.exe",
+            "smb://192.0.2.10/share",
+            "search-ms:query=x",
+            "ms-msdt:/id",
+            "tel:+15550100",
+            "vscode:mcp/install?%7B%7D",
+            "cursor://anysphere.cursor-deeplink/mcp/install",
+        ] {
+            for from in [
+                Some(url("https://kaeso.example.com/")),
+                Some(url("https://sso.example.com/")),
+                None,
+            ] {
+                for handoff in [false, true] {
+                    assert_eq!(
+                        navigation(&url(to), from.as_ref(), &instance(), handoff),
+                        Navigation::AskBeforeOpening,
+                        "{to} from {from:?}"
+                    );
+                }
+            }
+            assert_eq!(
+                new_window(&url(to), &instance()),
+                NewWindow::AskBeforeOpening,
                 "{to}"
             );
         }

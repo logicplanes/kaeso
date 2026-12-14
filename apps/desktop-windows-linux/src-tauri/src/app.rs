@@ -15,7 +15,9 @@ use tauri::{
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogBuilder, MessageDialogKind};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind,
+};
 use tauri_plugin_opener::OpenerExt;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -122,6 +124,22 @@ fn data_folder(app: &AppHandle, instance: Uuid) -> PathBuf {
 
 pub fn open_url(app: &AppHandle, url: &Url) {
     let _ = app.opener().open_url(url.as_str(), None::<&str>);
+}
+
+fn ask_before_opening(app: &AppHandle, url: &Url) {
+    let locale = state(app).locale;
+    let (opener, url) = (app.clone(), url.clone());
+    message(app, url.to_string())
+        .title(locale.text("link.other_app.title"))
+        .buttons(MessageDialogButtons::OkCancelCustom(
+            locale.text("link.other_app.open"),
+            locale.text("link.other_app.cancel"),
+        ))
+        .show(move |open| {
+            if open {
+                open_url(&opener, &url);
+            }
+        });
 }
 
 #[derive(Serialize)]
@@ -396,6 +414,10 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                     open_url(&app, to);
                     false
                 }
+                Navigation::AskBeforeOpening => {
+                    ask_before_opening(&app, to);
+                    false
+                }
                 Navigation::SignInInBrowser => {
                     sign_in(&app, id, false);
                     false
@@ -409,6 +431,10 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
         move |url: Url, features| match policy::new_window(&url, &origin) {
             NewWindow::OpenExternally => {
                 open_url(&app, &url);
+                NewWindowResponse::Deny
+            }
+            NewWindow::AskBeforeOpening => {
+                ask_before_opening(&app, &url);
                 NewWindowResponse::Deny
             }
             NewWindow::OpenInApp => {
@@ -436,7 +462,11 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                     let stays = policy::PAGE_SCHEMES.contains(&to.scheme())
                         || matches!(to.scheme(), "http" | "https");
                     if !stays {
-                        open_url(&opener, to);
+                        if policy::opens_without_asking(to) {
+                            open_url(&opener, to);
+                        } else {
+                            ask_before_opening(&opener, to);
+                        }
                     }
                     let _ = &origin;
                     stays

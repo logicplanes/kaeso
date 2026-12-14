@@ -54,7 +54,14 @@ final class PopupWindowController: NSWindowController, NSWindowDelegate, WKUIDel
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, preferences: WKWebpagePreferences) async -> (WKNavigationActionPolicy, WKWebpagePreferences) {
         guard let url = action.request.url, let scheme = url.scheme?.lowercased() else { return (.allow, preferences) }
         if ["http", "https", "about", "blob", "data"].contains(scheme) { return (.allow, preferences) }
-        NSWorkspace.shared.open(url)
+        if NavigationPolicy.opensWithoutAsking(scheme) {
+            NSWorkspace.shared.open(url)
+        } else {
+            let window = window
+            Task { @MainActor in
+                if await Dialogs.confirmOpening(url, in: window) { NSWorkspace.shared.open(url) }
+            }
+        }
         return (.cancel, preferences)
     }
 

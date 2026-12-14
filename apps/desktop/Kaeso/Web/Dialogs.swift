@@ -18,6 +18,18 @@ enum Dialogs {
         return await present(alert, in: window) == .alertFirstButtonReturn
     }
 
+    // Cancel answers Return, so a page that asks again and again can't get an app opened by a held key.
+    static func confirmOpening(_ url: URL, in window: NSWindow?) async -> Bool {
+        let alert = NSAlert()
+        alert.messageText = String(localized: "Open this address in another app?")
+        alert.informativeText = url.absoluteString
+        let open = alert.addButton(withTitle: String(localized: "Open"))
+        let cancel = alert.addButton(withTitle: String(localized: "Cancel"))
+        open.keyEquivalent = ""
+        cancel.keyEquivalent = "\r"
+        return await present(alert, in: window) == .alertFirstButtonReturn
+    }
+
     static func prompt(_ message: String, defaultText: String?, in window: NSWindow?) async -> String? {
         let alert = NSAlert()
         alert.messageText = message

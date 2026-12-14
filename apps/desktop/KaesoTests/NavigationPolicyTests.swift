@@ -41,11 +41,31 @@ final class NavigationPolicyTests: XCTestCase {
         }
     }
 
-    func testOtherSchemesOpenInTheirApp() {
-        for address in ["mailto:owner@example.com", "tel:+15555550100", "x-apple.systempreferences:com.apple.preference.security", "vscode://file/tmp"] {
+    func testMailAndTheAppsOwnSignInOpenInTheirApp() {
+        for address in ["mailto:owner@example.com", "MAILTO:owner@example.com", "kaeso://sign-in?code=c&state=s"] {
             XCTAssertEqual(navigation(address), .openExternally, address)
             XCTAssertEqual(navigation(address, mainFrame: false), .openExternally, address)
             XCTAssertEqual(newWindow(address), .openExternally, address)
+        }
+    }
+
+    func testAnotherAppsAddressOpensOnlyAfterTheyAgree() {
+        for address in [
+            "file:///System/Applications/Calculator.app",
+            "smb://192.0.2.10/share",
+            "afp://192.0.2.10/share",
+            "tel:+15555550100",
+            "x-apple.systempreferences:com.apple.preference.security",
+            "vscode://file/tmp",
+            "vscode:mcp/install?%7B%7D",
+            "cursor://anysphere.cursor-deeplink/mcp/install?name=kaeso",
+            "ms-msdt:/id",
+        ] {
+            XCTAssertEqual(navigation(address), .askBeforeOpening, address)
+            XCTAssertEqual(navigation(address, clicked: true), .askBeforeOpening, address)
+            XCTAssertEqual(navigation(address, mainFrame: false), .askBeforeOpening, address)
+            XCTAssertEqual(newWindow(address), .askBeforeOpening, address)
+            XCTAssertEqual(newWindow(address, clicked: true), .askBeforeOpening, address)
         }
     }
 

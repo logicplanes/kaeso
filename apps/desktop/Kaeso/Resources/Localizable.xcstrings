@@ -1339,6 +1339,23 @@
         }
       }
     },
+    "Open this address in another app?" : {
+      "comment" : "Title of the sheet a page's link to another app's address (a file, a share, an editor) waits behind; the address shows below it.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Adresse in einer anderen App öffnen?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要在其他应用中打开此地址吗？"
+          }
+        }
+      }
+    },
     "Paste" : {
       "comment" : "Edit menu item.",
       "localizations" : {
