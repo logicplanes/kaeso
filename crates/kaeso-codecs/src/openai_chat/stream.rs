@@ -4,6 +4,7 @@ use kaeso_kpp::{
     KppError, Opaque, OpaqueKind, Origin, RawItem, RawJson, ReasoningHeader, ResponseDelta,
     ResponseStart, ResponseStop, StreamEvent, ToolCallHeader, Usage,
 };
+use serde_json::value::RawValue;
 use serde_json::{Map, Value};
 
 use super::DIALECT;
@@ -18,9 +19,7 @@ use super::usage_so_far::UsageSoFar;
 use super::wire::{ChunkChoice, ChunkWire, ToolCallChunk};
 use crate::codec::{EgressCtx, StreamDecoder};
 use crate::sse::{SseEvent, SseItem, SseParser};
-use crate::wire::Ext;
-use crate::wire::StringOr;
-use serde_json::value::RawValue;
+use crate::wire::{Ext, StringOr, carriable, entries_in, entries_of};
 
 pub(crate) const FORM_CHUNK: &str = "chunk";
 pub(crate) const FORM_CONTENT_SLOTS: &str = "cs";
@@ -382,7 +381,6 @@ impl ChatStreamDecoder {
             && framing.is_none()
             && let Some(events) = self.plain_delta(&event.data)
         {
-            self.summed_usage = None;
             out.extend(events);
             return;
         }
@@ -427,12 +425,11 @@ impl ChatStreamDecoder {
         if !self.started || self.start_open || self.finished {
             return None;
         }
-        let top: &RawValue = serde_json::from_str(data).ok()?;
-        let mut envelope: [Option<&RawValue>; 6] = [None; 6];
+        let mut envelope: [Option<&RawValue>; ENVELOPE_KEYS.len()] = [None; ENVELOPE_KEYS.len()];
         let mut obfuscation = None;
         let mut choices = None;
         let mut kv = Nulls::default();
-        let members = crate::wire::entries_of(top)?;
+        let members = entries_in(data)?;
         for (key, value) in &members {
             let value = *value;
             if let Some(i) = ENVELOPE_KEYS.iter().position(|k| *k == key) {
@@ -452,7 +449,7 @@ impl ChatStreamDecoder {
         let mut cv = Nulls::default();
         let mut delta = None;
         let mut indexed = false;
-        let members = crate::wire::entries_of(choice)?;
+        let members = entries_of(choice)?;
         for (key, value) in &members {
             let value = *value;
             match key.as_ref() {
@@ -469,7 +466,7 @@ impl ChatStreamDecoder {
         let mut text = None;
         let mut thought = None;
         let mut calls = None;
-        let members = crate::wire::entries_of(delta?)?;
+        let members = entries_of(delta?)?;
         for (key, value) in &members {
             let value = *value;
             if is_null(value) {
@@ -493,7 +490,7 @@ impl ChatStreamDecoder {
         }
         let field = thought.as_ref().map(|(f, _)| *f);
         let mut extras = self.extras();
-        let delta = match (text, thought, calls) {
+        let mut delta = match (text, thought, calls) {
             (Some(text), None, None) if self.reasoning.is_none() => {
                 BlockDelta::new(self.text?, Delta::Text(text))
             }
@@ -540,7 +537,6 @@ impl ChatStreamDecoder {
         extras
             .form
             .insert(FORM_CHUNK.to_owned(), Value::Object(form));
-        let mut delta = delta;
         delta.extras = extras;
         #[cfg(test)]
         {
@@ -560,7 +556,7 @@ impl ChatStreamDecoder {
         let mut index = None;
         let mut ty = None;
         let mut function = None;
-        let members = crate::wire::entries_of(entry)?;
+        let members = entries_of(entry)?;
         for (key, value) in &members {
             let value = *value;
             match key.as_ref() {
@@ -574,7 +570,7 @@ impl ChatStreamDecoder {
         }
         let mut fv = Nulls::default();
         let mut arguments = None;
-        let fields = crate::wire::entries_of(function?)?;
+        let fields = entries_of(function?)?;
         for (key, value) in &fields {
             let value = *value;
             match key.as_ref() {
@@ -1348,18 +1344,14 @@ struct Nulls<'a> {
 }
 
 impl<'a> Nulls<'a> {
-    // `None` for a member that isn't `null`, or whose name a chunk can't carry as written.
+    // `None` for a member that isn't `null`, or whose name the chunk form can't carry.
     fn add(&mut self, key: &'a str, value: &RawValue, declared: &[&str]) -> Option<()> {
         if !is_null(value) {
             return None;
         }
         if declared.contains(&key) {
             self.declared.push(key);
-        } else if !key.is_empty()
-            && key
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
-        {
+        } else if carriable(key) {
             self.other.push(key);
         } else {
             return None;

@@ -2013,10 +2013,18 @@ mod plain_deltas {
                 with(
                     ChatProfile::compatible("E")
                         .reasoning_fields(&["reasoning_content"])
-                        .encrypted_reasoning_field("encrypted_reasoning"),
+                        .encrypted_reasoning_field("encrypted_content"),
                 ),
             ),
         ]
+    }
+
+    fn context(name: &str) -> EgressCtx {
+        contexts()
+            .into_iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, ctx)| ctx)
+            .unwrap()
     }
 
     // The events of both readings, and how many chunks the one-pass reading took.
@@ -2034,6 +2042,11 @@ mod plain_deltas {
         }
         a.extend(fast.finish());
         b.extend(full.finish());
+        assert_eq!(
+            serde_json::to_string(&a).unwrap(),
+            serde_json::to_string(&b).unwrap(),
+            "the extras keep their order"
+        );
         (a, b, fast.plain_deltas)
     }
 
@@ -2091,6 +2104,9 @@ mod plain_deltas {
             chunk(r#"{"content":"Hi"}"#),
         ];
         let frames = [
+            r#"{ "id" : "c1" , "object":"chat.completion.chunk","created":1,"model":"m", "choices" : [ { "index" : 0 , "delta" : { "cont\u0065nt" : "x" , "role" : null } , "finish_reason" : null } ] }"#.to_owned(),
+            format!(r#"{{{ENV},"error":null,"obfuscation":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            chunk(r#"{"content":"x","logProbs":null,"X-y":null,"":null}"#),
             chunk(r#"{"content":" there"}"#),
             format!(
                 r#"{{"choices":[{{"delta":{{"content":"x","refusal":null}},"logprobs":null,"finish_reason":null,"index":0}}],{ENV},"system_fingerprint":"fp","service_tier":null,"usage":null,"obfuscation":"ab","citations":null}}"#
@@ -2103,7 +2119,13 @@ mod plain_deltas {
             format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}],"x":1}}"#),
             format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"native_finish_reason":"y"}}]}}"#),
             chunk(r#"{"content":"x","x":1}"#),
-            chunk(r#"{"content":"x","X-y":null}"#),
+            chunk(r#"{"content":"x","a.b":null}"#),
+            chunk(r#"{"content":"x","header:x":null}"#),
+            format!(r#"{{{ENV},"a.b":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"error":{{"message":"x"}},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":-0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0e0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            chunk(r#"{"reasoning_content":"y"}"#),
             chunk(r#"{"content":"x","content":"y"}"#),
             format!(r#"{{{ENV},"choices":[{{"index":1,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
             format!(r#"{{{ENV},"choices":[{{"index":0.0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
@@ -2121,13 +2143,13 @@ mod plain_deltas {
             r#"not json"#.to_owned(),
         ];
         for (_, ctx) in contexts() {
-            check(&prefix, &frames, 7, &ctx);
+            check(&prefix, &frames, 10, &ctx);
         }
     }
 
     #[test]
     fn reasoning_chunks_the_one_pass_reading_takes_or_leaves_read_as_before() {
-        let ctx = &contexts()[3].1;
+        let ctx = &context("both");
         let prefix = [chunk(r#"{"role":"assistant","reasoning_content":"Let"}"#)];
         let frames = [
             chunk(r#"{"reasoning_content":" me think"}"#),
@@ -2136,7 +2158,8 @@ mod plain_deltas {
             chunk(r#"{"reasoning_content":""}"#),
             chunk(r#"{"reasoning_content":"a","reasoning":"b"}"#),
             chunk(r#"{"reasoning_content":"a","content":"b"}"#),
-            chunk(r#"{"reasoning_content":"a","encrypted_reasoning":"e"}"#),
+            chunk(r#"{"reasoning_content":"a","encrypted_content":"e"}"#),
+            chunk(r#"{"reasoning_content":"a","encrypted_content":null}"#),
             chunk(r#"{"reasoning_content":5}"#),
             chunk(r#"{"content":"done thinking"}"#),
         ];
@@ -2144,6 +2167,11 @@ mod plain_deltas {
         for (_, other) in contexts() {
             check(&prefix, &frames, 0, &other);
         }
+        let encrypted = [
+            chunk(r#"{"reasoning_content":"a","encrypted_content":null}"#),
+            chunk(r#"{"reasoning_content":"a","encrypted_content":"e"}"#),
+        ];
+        check(&prefix, &encrypted, 1, &context("encrypted"));
     }
 
     #[test]
@@ -2155,6 +2183,7 @@ mod plain_deltas {
             ),
         ];
         let frames = [
+            chunk(r#"{"tool_calls":[{"index":0,"type":"custom","function":{"arguments":"x"}}]}"#),
             chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":"{\"q\":"}}]}"#),
             chunk(
                 r#"{"tool_calls":[{"index":0,"type":"function","id":null,"function":{"name":null,"arguments":"1"}}],"content":null}"#,
@@ -2173,14 +2202,25 @@ mod plain_deltas {
             chunk(r#"{"tool_calls":[{"index":0,"note":null,"function":{"arguments":"x"}}]}"#),
             chunk(r#"{"tool_calls":[{"index":0}]}"#),
             chunk(r#"{"tool_calls":[]}"#),
+            chunk(r#"{"tool_calls":[{"index":0.0,"function":{"arguments":"x"}}]}"#),
         ];
         for (_, ctx) in contexts() {
-            check(&prefix, &frames, 3, &ctx);
+            check(&prefix, &frames, 4, &ctx);
         }
         let unnamed = [
             chunk(r#"{"role":"assistant","content":null}"#),
             chunk(r#"{"tool_calls":[{"index":0,"type":"function","function":{"arguments":""}}]}"#),
         ];
         check(&unnamed, &frames, 0, &ectx());
+        let unknown = [
+            chunk(r#"{"role":"assistant","content":null}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"id":"call_1","type":"mcp","function":{"name":"get","arguments":""}}]}"#,
+            ),
+        ];
+        check(&unknown, &frames, 0, &ectx());
+        let mut thinking = prefix.to_vec();
+        thinking.push(chunk(r#"{"reasoning_content":"r"}"#));
+        check(&thinking, &frames, 0, &context("reasoning_content"));
     }
 }

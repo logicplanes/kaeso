@@ -141,7 +141,12 @@ pub(crate) fn entries_of(raw: &RawValue) -> Option<Vec<(Cow<'_, str>, &RawValue)
     if !raw.get().starts_with('{') {
         return None;
     }
-    let Fields(fields) = serde_json::from_str(raw.get()).ok()?;
+    entries_in(raw.get())
+}
+
+// The members of the object `text` holds, `None` for any other JSON or text that isn't JSON.
+pub(crate) fn entries_in(text: &str) -> Option<Vec<(Cow<'_, str>, &RawValue)>> {
+    let Fields(fields) = serde_json::from_str(text).ok()?;
     Some(fields)
 }
 
@@ -640,7 +645,7 @@ impl<T: Serialize> Serialize for Ext<T> {
 
 const COMPARED_KEYS: usize = 32;
 
-fn carriable(key: &str) -> bool {
+pub(crate) fn carriable(key: &str) -> bool {
     !key.contains('.') && !key.starts_with(HEADER_PREFIX)
 }
 
