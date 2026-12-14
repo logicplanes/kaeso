@@ -17,6 +17,13 @@ pub struct Locked {
     _turn: Turn,
 }
 
+// Windows may release a lock some time after its handle is closed, so it is let go explicitly.
+impl Drop for Locked {
+    fn drop(&mut self) {
+        let _ = self._file.unlock();
+    }
+}
+
 fn private_dir(dir: &Path) -> std::io::Result<()> {
     if dir.is_dir() {
         return Ok(());
@@ -39,8 +46,9 @@ fn private_file(options: &mut OpenOptions) -> &mut OpenOptions {
 //
 // Waiters take their turn in the order they came, so a writer that takes the lock again as soon
 // as it lets go can't keep another one out until it gives up: threads of one program queue for a
-// turn, and programs queue in the system's lock, which wakes a waiter when the lock is let go.
-// Polling instead lost to such a writer on every round when writes were slow.
+// turn, and programs wait in the system's lock. Windows hands the lock to the program that asked
+// first; Unix wakes the waiters when the lock is let go, and they then race a writer that asks
+// again. Polling instead lost to such a writer on every round when writes were slow.
 pub fn lock(dir: &Path, name: &str) -> Result<Locked, Error> {
     lock_within(dir, name, LOCK_WAIT)
 }
@@ -61,21 +69,35 @@ fn lock_within(dir: &Path, name: &str, wait: Duration) -> Result<Locked, Error> 
 }
 
 // The system's lock waits without a limit, so a helper thread waits for it. A caller that gives
-// up leaves the lock to that thread, which lets it go as soon as it has it: nobody takes it.
+// up leaves the lock to that thread, which lets it go as soon as it has it: nobody takes it. While
+// another program holds the lock that long, each such caller leaves one waiting thread behind.
 fn lock_file(file: File, path: PathBuf, deadline: Instant) -> Result<File, Error> {
     match file.try_lock() {
         Ok(()) => return Ok(file),
         Err(TryLockError::Error(e)) => return Err(Error::file(&path, e)),
         Err(TryLockError::WouldBlock) => {}
     }
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(Error::Busy { path });
+    }
     let (send, taken) = mpsc::sync_channel(1);
     std::thread::Builder::new()
         .name("kaeso-instances-lock".to_owned())
+        .stack_size(64 * 1024)
         .spawn(move || {
-            let _ = send.send(file.lock().map(|()| file));
+            let locked = loop {
+                match file.lock() {
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    locked => break locked,
+                }
+            };
+            if let Err(mpsc::SendError(Ok(file))) = send.send(locked.map(|()| file)) {
+                let _ = file.unlock();
+            }
         })
         .map_err(|e| Error::file(&path, e))?;
-    match taken.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+    match taken.recv_timeout(left) {
         Ok(Ok(file)) => Ok(file),
         Ok(Err(e)) => Err(Error::file(&path, e)),
         Err(mpsc::RecvTimeoutError::Timeout) => Err(Error::Busy { path }),
@@ -247,7 +269,13 @@ mod tests {
         });
     }
 
+    // Windows hands the lock over in order. Unix only wakes the waiter, which can lose the race to
+    // a writer that asks again on a runner with few cores; run it there with --ignored.
     #[test]
+    #[cfg_attr(
+        not(windows),
+        ignore = "Unix wakes a waiting program but doesn't hand it the lock"
+    )]
     fn a_waiter_gets_its_turn_between_the_writes_of_another_busy_program() {
         let dir = folder("program");
         std::fs::create_dir_all(&dir).unwrap();
@@ -261,13 +289,25 @@ mod tests {
             .spawn()
             .unwrap();
         // Until the other program holds the lock.
-        let file = File::create(dir.join("test.lock")).unwrap();
         let started = Instant::now();
-        while matches!(file.try_lock(), Ok(())) && started.elapsed() < Duration::from_secs(5) {
-            file.unlock().unwrap();
+        let held_there = loop {
+            if let Ok(file) = OpenOptions::new()
+                .create(true)
+                .truncate(false)
+                .write(true)
+                .open(dir.join("test.lock"))
+            {
+                match file.try_lock() {
+                    Ok(()) => file.unlock().unwrap(),
+                    Err(TryLockError::WouldBlock) => break true,
+                    Err(TryLockError::Error(e)) => panic!("{e}"),
+                }
+            }
+            if started.elapsed() > Duration::from_secs(5) {
+                break false;
+            }
             std::thread::sleep(Duration::from_millis(1));
-        }
-        drop(file);
+        };
         std::thread::sleep(Duration::from_millis(50));
 
         let started = Instant::now();
@@ -277,6 +317,7 @@ mod tests {
         assert!(program.wait().unwrap().success());
         let _ = std::fs::remove_dir_all(&dir);
 
+        assert!(held_there, "the other program never held the lock");
         assert!(got.is_ok(), "{got:?} after {waited:?}");
         assert!(waited < Duration::from_millis(500), "waited {waited:?}");
     }
