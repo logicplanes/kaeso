@@ -173,3 +173,14 @@ test("NOTICE.md must credit what ships", () => {
   asset.copyright = { status: "open-license", originality: "simple", basis: "x", license: "MIT", notice: "Copyright (c) Nobody" };
   assert.match(checkNotice({ assets: [asset] }, notice).join("\n"), /lacks the notice "Copyright \(c\) Nobody"/);
 });
+
+test("NOTICE.md credits the platforms the apps, images and chart name", () => {
+  for (const credit of [
+    "Apple, Mac, macOS and Apple silicon are trademarks of Apple Inc.",
+    "Microsoft, Azure and Windows are trademarks of the Microsoft group of companies.",
+    "Linux® is the registered trademark of Linus Torvalds",
+    "Docker is a trademark or registered trademark of Docker, Inc.",
+    "Kubernetes, Helm and OpenTelemetry are registered trademarks of The Linux Foundation.",
+  ])
+    assert.ok(notice.includes(credit), `NOTICE.md lacks "${credit}"`);
+});
