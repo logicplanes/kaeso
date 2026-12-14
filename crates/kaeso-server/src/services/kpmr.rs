@@ -217,7 +217,8 @@ async fn load_row(state: &AppState, row: catalogue::SnapshotRow) {
     let complete = in_this_format(row.format.as_deref());
     let data = row.data;
     let parsed = off_runtime(move || {
-        serde_json::from_str::<Catalogue>(&data).map(|mut snapshot| {
+        serde_json::from_str::<Catalogue>(&data).map(|snapshot| {
+            let mut snapshot = snapshot.without_withheld();
             if !complete {
                 complete_from_embedded(&mut snapshot);
             }
@@ -369,10 +370,12 @@ async fn stored_catalogue(state: &AppState) -> Result<(Arc<Catalogue>, bool), St
     let complete = in_this_format(row.format.as_deref());
     let data = row.data;
     let old = off_runtime(move || {
-        serde_json::from_str::<Catalogue>(&data).unwrap_or_else(|e| {
-            tracing::warn!(error = %e, "the stored KPMR data does not parse; this update audits no price changes");
-            Catalogue::default()
-        })
+        serde_json::from_str::<Catalogue>(&data)
+            .map(Catalogue::without_withheld)
+            .unwrap_or_else(|e| {
+                tracing::warn!(error = %e, "the stored KPMR data does not parse; this update audits no price changes");
+                Catalogue::default()
+            })
     })
     .await?;
     Ok((Arc::new(old), complete))
