@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 pub const REASONING_BLOB_PREFIX: &str = "kpp:reasoning:v1:";
 
 pub(crate) const MAX_SUMMARY_PARTS: u32 = 4096;
+// Far more than a reply's reasoning and the text before its calls take; a stream has no length
+// limit of its own.
+pub(crate) const MAX_KEPT_BYTES: usize = 16 << 20;
 
 pub(crate) fn summary_part(summary: &mut Vec<String>, index: u32) -> Result<&mut String, KppError> {
     if index >= MAX_SUMMARY_PARTS {
@@ -213,6 +216,8 @@ fn carried(
 pub struct ReasoningCollector {
     order: Vec<(u32, Started)>,
     every: bool,
+    kept: usize,
+    over: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -233,12 +238,21 @@ impl ReasoningCollector {
     /// [`items_for_tool_calls`] does.
     pub fn every() -> Self {
         ReasoningCollector {
-            order: Vec::new(),
             every: true,
+            ..ReasoningCollector::default()
         }
     }
 
     pub fn observe(&mut self, event: &StreamEvent) {
+        if self.over {
+            return;
+        }
+        self.kept = self.kept.saturating_add(kept_size(event));
+        if self.kept > MAX_KEPT_BYTES {
+            self.over = true;
+            self.order = Vec::new();
+            return;
+        }
         match event {
             StreamEvent::BlockStart(s) => match &s.block {
                 BlockHeader::Reasoning(h) => {
@@ -282,8 +296,28 @@ impl ReasoningCollector {
         }
     }
 
+    // The bytes of text and reasoning held for the reply so far.
+    #[cfg(test)]
+    fn held(&self) -> usize {
+        self.order
+            .iter()
+            .map(|(_, started)| match started {
+                Started::Reasoning(r) => {
+                    r.text.iter().map(String::len).sum::<usize>()
+                        + r.summary.iter().map(String::len).sum::<usize>()
+                        + r.opaque.iter().map(|o| o.data.len()).sum::<usize>()
+                }
+                Started::Text(t) => t.len(),
+                _ => 0,
+            })
+            .sum()
+    }
+
     pub fn finish(&mut self) -> Vec<CarriedReasoning> {
         let order = std::mem::take(&mut self.order);
+        if self.over {
+            return Vec::new();
+        }
         let parts: Vec<Part<'_>> = order
             .iter()
             .map(|(_, started)| match started {
@@ -299,6 +333,24 @@ impl ReasoningCollector {
         } else {
             carried(&parts, replayable, false)
         }
+    }
+}
+
+// What an event can add to what the collector holds: its text, reasoning and opaque data.
+fn kept_size(event: &StreamEvent) -> usize {
+    match event {
+        StreamEvent::BlockStart(s) => match &s.block {
+            BlockHeader::Reasoning(h) => h.opaque.iter().map(|o| o.data.len()).sum(),
+            BlockHeader::ToolCall(h) => h.id.len(),
+            _ => 0,
+        },
+        StreamEvent::BlockDelta(d) => match &d.delta {
+            Delta::Text(t) | Delta::ReasoningText(t) => t.len(),
+            Delta::ReasoningSummary(s) => s.text.len(),
+            Delta::Opaque(o) => o.data.len(),
+            _ => 0,
+        },
+        _ => 0,
     }
 }
 
@@ -1244,6 +1296,40 @@ mod tests {
             reasoning_for_tool_calls(&blocks).is_empty(),
             "a Chat Completions or Gemini app's turn keeps no text"
         );
+    }
+
+    #[test]
+    fn a_reply_keeps_at_most_max_kept_bytes_and_nothing_once_it_passes_them() {
+        let piece = "a".repeat(1 << 20);
+        let origin = Origin::new(DialectId::AnthropicMessages).with_provider("anthropic");
+        let deltas: [(BlockHeader, fn(String) -> Delta); 2] = [
+            (BlockHeader::Text, Delta::Text),
+            (
+                BlockHeader::Reasoning(ReasoningHeader::new(origin)),
+                Delta::ReasoningText,
+            ),
+        ];
+        for (header, delta) in deltas {
+            let mut every = ReasoningCollector::every();
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(0, header)));
+            for _ in 0..(MAX_KEPT_BYTES >> 20) + 4 {
+                every.observe(&StreamEvent::BlockDelta(BlockDelta::new(
+                    0,
+                    delta(piece.clone()),
+                )));
+                assert!(
+                    every.held() <= MAX_KEPT_BYTES,
+                    "{} bytes held",
+                    every.held()
+                );
+            }
+            every.observe(&StreamEvent::BlockStop(BlockStop::new(0)));
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(
+                1,
+                BlockHeader::ToolCall(ToolCallHeader::new("call_1", "f")),
+            )));
+            assert!(every.finish().is_empty());
+        }
     }
 
     #[test]
