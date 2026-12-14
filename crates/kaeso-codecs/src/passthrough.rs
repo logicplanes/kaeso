@@ -140,6 +140,9 @@ struct RawSseFramer {
     max_bytes: usize,
     // Whether no frame was passed on yet: see `SseParser`'s `first_line`.
     first: bool,
+    // Whether the app got any bytes yet: a passthrough may hold a frame back or leave it out, so
+    // the first bytes the app gets needn't be the first frame.
+    written: bool,
     // How far `buf` has been searched for the end of its first frame, so a frame that arrives in
     // many pieces is searched once and not again from its start with every piece.
     scan: FrameScan,
@@ -157,6 +160,7 @@ impl RawSseFramer {
             bom: Vec::new(),
             max_bytes: DEFAULT_MAX_FRAME_BYTES,
             first: true,
+            written: false,
             scan: FrameScan::default(),
             #[cfg(test)]
             searched: 0,
@@ -502,14 +506,23 @@ fn feed_framer<S: FrameState>(
         return step;
     }
     let mut framed_err = None;
+    let mut written = framer.written;
     let res = framer.feed(chunk, |frame| {
         if framed_err.is_none() && !state.is_inert() {
+            let from = out.len();
             state.process_frame(frame, out, &mut step);
             if step.error.is_some() {
                 framed_err = step.error.take();
+            } else if first_written(&mut written, out, from) {
+                state.set_inert();
+                framed_err = Some(
+                    KppError::from(SseError::SecondByteOrderMark)
+                        .with_origin(state.origin().clone()),
+                );
             }
         }
     });
+    framer.written = written;
     if let Some(err) = framed_err {
         step.error = Some(err);
     } else if let Err(e) = res
@@ -519,6 +532,23 @@ fn feed_framer<S: FrameState>(
         step.error = Some(KppError::from(e).with_origin(state.origin().clone()));
     }
     step
+}
+
+// Whether the bytes written from `from` on are the app's first and start with a byte order mark,
+// which the app would take as the stream's own; they are taken back then.
+fn first_written(written: &mut bool, out: &mut Vec<u8>, from: usize) -> bool {
+    if *written || out.len() == from {
+        return false;
+    }
+    *written = true;
+    if out
+        .get(from..)
+        .is_some_and(|b| b.starts_with(&BYTE_ORDER_MARK))
+    {
+        out.truncate(from);
+        return true;
+    }
+    false
 }
 
 fn finish_framer<S: FrameState>(
@@ -532,14 +562,23 @@ fn finish_framer<S: FrameState>(
     }
     let mut framed_err = None;
     let from = out.len();
+    let mut written = framer.written;
     let res = framer.finish(|frame| {
         if framed_err.is_none() && !state.is_inert() {
+            let at = out.len();
             state.process_frame(frame, out, &mut step);
             if step.error.is_some() {
                 framed_err = step.error.take();
+            } else if first_written(&mut written, out, at) {
+                state.set_inert();
+                framed_err = Some(
+                    KppError::from(SseError::SecondByteOrderMark)
+                        .with_origin(state.origin().clone()),
+                );
             }
         }
     });
+    framer.written = written;
     end_event(out, from);
     if let Some(err) = framed_err {
         step.error = Some(err);
@@ -2842,6 +2881,26 @@ mod tests {
             assert_eq!(errors.len(), 1, "{chunk}");
             assert_eq!(errors[0].kind, kaeso_kpp::ErrorKind::ProviderError);
             assert_eq!(errors[0].message, message);
+        }
+    }
+
+    #[test]
+    fn a_byte_order_mark_never_reaches_the_app_at_the_start_of_what_it_gets() {
+        let usage = "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4o-mini\",\"choices\":[],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}\n\n";
+        let content = "\u{feff}data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":null}]}\n\n";
+        let raw = format!("{usage}{content}data: [DONE]\n\n");
+        let ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        for step in [raw.len(), 1, 7] {
+            let mut pass = for_stream(DialectId::OpenAiChat, &ectx, &enc).unwrap();
+            let (out, errors, _) = feed_chunked(pass.as_mut(), raw.as_bytes(), step);
+            assert!(!out.starts_with(&BYTE_ORDER_MARK), "in pieces of {step}");
+            assert_eq!(errors.len(), 1, "in pieces of {step}: {errors:?}");
+            assert!(
+                errors[0].message.contains("second byte order mark"),
+                "{}",
+                errors[0].message
+            );
         }
     }
 
