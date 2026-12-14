@@ -129,6 +129,9 @@ pub fn for_stream(
     }
 }
 
+// A frame never starts with a byte order mark: an app's parser takes one at the start of what it
+// receives as the stream's own, and a passthrough may hold frames back, so any frame could come
+// first, while Kaeso's readers take the mark as part of a field name.
 const BYTE_ORDER_MARK: [u8; 3] = [0xEF, 0xBB, 0xBF];
 
 // Splits raw SSE bytes into complete frame slices separated by a blank line while keeping the
@@ -138,11 +141,6 @@ struct RawSseFramer {
     started: bool,
     bom: Vec<u8>,
     max_bytes: usize,
-    // Whether no frame was passed on yet: see `SseParser`'s `first_line`.
-    first: bool,
-    // Whether the app got any bytes yet: a passthrough may hold a frame back or leave it out, so
-    // the first bytes the app gets needn't be the first frame.
-    written: bool,
     // How far `buf` has been searched for the end of its first frame, so a frame that arrives in
     // many pieces is searched once and not again from its start with every piece.
     scan: FrameScan,
@@ -159,8 +157,6 @@ impl RawSseFramer {
             started: false,
             bom: Vec::new(),
             max_bytes: DEFAULT_MAX_FRAME_BYTES,
-            first: true,
-            written: false,
             scan: FrameScan::default(),
             #[cfg(test)]
             searched: 0,
@@ -204,7 +200,7 @@ impl RawSseFramer {
                     if std::str::from_utf8(frame).is_err() {
                         return Err(SseError::InvalidUtf8);
                     }
-                    if std::mem::take(&mut self.first) && frame.starts_with(&BYTE_ORDER_MARK) {
+                    if frame.starts_with(&BYTE_ORDER_MARK) {
                         return Err(SseError::SecondByteOrderMark);
                     }
                     on_frame(frame);
@@ -241,7 +237,7 @@ impl RawSseFramer {
             if std::str::from_utf8(frame).is_err() {
                 return Err(SseError::InvalidUtf8);
             }
-            if std::mem::take(&mut self.first) && frame.starts_with(&BYTE_ORDER_MARK) {
+            if frame.starts_with(&BYTE_ORDER_MARK) {
                 return Err(SseError::SecondByteOrderMark);
             }
             self.scan = FrameScan::from(end);
@@ -283,7 +279,7 @@ impl RawSseFramer {
             return Err(SseError::Truncated);
         }
         if !trailing.iter().all(|&b| b == b'\n' || b == b'\r') {
-            if std::mem::take(&mut self.first) && trailing.starts_with(&BYTE_ORDER_MARK) {
+            if trailing.starts_with(&BYTE_ORDER_MARK) {
                 return Err(SseError::SecondByteOrderMark);
             }
             on_frame(&trailing);
@@ -306,7 +302,7 @@ impl RawSseFramer {
             return Err(SseError::InvalidUtf8);
         }
         if !trailing.iter().all(|&b| b == b'\n' || b == b'\r') {
-            if std::mem::take(&mut self.first) && trailing.starts_with(&BYTE_ORDER_MARK) {
+            if trailing.starts_with(&BYTE_ORDER_MARK) {
                 return Err(SseError::SecondByteOrderMark);
             }
             on_frame(&trailing);
@@ -506,23 +502,14 @@ fn feed_framer<S: FrameState>(
         return step;
     }
     let mut framed_err = None;
-    let mut written = framer.written;
     let res = framer.feed(chunk, |frame| {
         if framed_err.is_none() && !state.is_inert() {
-            let from = out.len();
             state.process_frame(frame, out, &mut step);
             if step.error.is_some() {
                 framed_err = step.error.take();
-            } else if first_written(&mut written, out, from) {
-                state.set_inert();
-                framed_err = Some(
-                    KppError::from(SseError::SecondByteOrderMark)
-                        .with_origin(state.origin().clone()),
-                );
             }
         }
     });
-    framer.written = written;
     if let Some(err) = framed_err {
         step.error = Some(err);
     } else if let Err(e) = res
@@ -532,23 +519,6 @@ fn feed_framer<S: FrameState>(
         step.error = Some(KppError::from(e).with_origin(state.origin().clone()));
     }
     step
-}
-
-// Whether the bytes written from `from` on are the app's first and start with a byte order mark,
-// which the app would take as the stream's own; they are taken back then.
-fn first_written(written: &mut bool, out: &mut Vec<u8>, from: usize) -> bool {
-    if *written || out.len() == from {
-        return false;
-    }
-    *written = true;
-    if out
-        .get(from..)
-        .is_some_and(|b| b.starts_with(&BYTE_ORDER_MARK))
-    {
-        out.truncate(from);
-        return true;
-    }
-    false
 }
 
 fn finish_framer<S: FrameState>(
@@ -562,23 +532,14 @@ fn finish_framer<S: FrameState>(
     }
     let mut framed_err = None;
     let from = out.len();
-    let mut written = framer.written;
     let res = framer.finish(|frame| {
         if framed_err.is_none() && !state.is_inert() {
-            let at = out.len();
             state.process_frame(frame, out, &mut step);
             if step.error.is_some() {
                 framed_err = step.error.take();
-            } else if first_written(&mut written, out, at) {
-                state.set_inert();
-                framed_err = Some(
-                    KppError::from(SseError::SecondByteOrderMark)
-                        .with_origin(state.origin().clone()),
-                );
             }
         }
     });
-    framer.written = written;
     end_event(out, from);
     if let Some(err) = framed_err {
         step.error = Some(err);
@@ -2269,10 +2230,10 @@ mod tests {
             max_bytes in proptest::prop_oneof![proptest::prelude::Just(DEFAULT_MAX_FRAME_BYTES), 1usize..48],
         ) {
             for pieces in [vec![&bytes[..]], bytes.chunks(1).collect(), pieces_at(&bytes, &cuts)] {
-                let before = frames_one_by_one(&pieces, max_bytes);
-                if before.0.first().is_some_and(|f| f.starts_with(&BYTE_ORDER_MARK)) {
-                    proptest::prop_assert_eq!(frames_fed(&pieces, max_bytes), (Vec::new(), Some(SseError::SecondByteOrderMark)));
-                    continue;
+                let mut before = frames_one_by_one(&pieces, max_bytes);
+                if let Some(at) = before.0.iter().position(|f| f.starts_with(&BYTE_ORDER_MARK)) {
+                    before.0.truncate(at);
+                    before.1 = Some(SseError::SecondByteOrderMark);
                 }
                 proptest::prop_assert_eq!(frames_fed(&pieces, max_bytes), before, "{:?}", pieces);
             }
@@ -2303,11 +2264,17 @@ mod tests {
             };
             let mut framer = RawSseFramer::new();
             let mut frames = Vec::new();
-            let framed = pieces.iter().all(|p| framer.feed(p, |f| frames.push(f.to_vec())).is_ok())
-                && framer.finish(|f| frames.push(f.to_vec())).is_ok();
+            let framed = pieces
+                .iter()
+                .try_for_each(|p| framer.feed(p, |f| frames.push(f.to_vec())))
+                .and_then(|()| framer.finish(|f| frames.push(f.to_vec())));
             let whole = read(&pieces);
-            proptest::prop_assert_eq!(framed, whole.is_some(), "{:?}", bytes);
-            if let Some(whole) = whole {
+            match (&framed, &whole) {
+                (Ok(()), None) => proptest::prop_assert!(false, "framed but not read: {:?}", bytes),
+                (Err(e), Some(_)) => proptest::prop_assert_eq!(e, &SseError::SecondByteOrderMark, "{:?}", bytes),
+                _ => {}
+            }
+            if let (Ok(()), Some(whole)) = (framed, whole) {
                 let frames: Vec<&[u8]> = frames.iter().map(Vec::as_slice).collect();
                 proptest::prop_assert_eq!(read(&frames), Some(whole), "{:?}", bytes);
             }
@@ -3313,10 +3280,11 @@ mod tests {
         framer
             .feed(b"\xEF\xBB\xBF\ndata: x\n\n", |f| frames.push(f.to_vec()))
             .unwrap();
-        framer
-            .feed(b"\xEF\xBB\xBFdata: y\n\n", |f| frames.push(f.to_vec()))
-            .unwrap();
-        assert_eq!(frames.len(), 2);
+        assert_eq!(
+            framer.feed(b"\xEF\xBB\xBFdata: y\n\n", |f| frames.push(f.to_vec())),
+            Err(SseError::SecondByteOrderMark)
+        );
+        assert_eq!(frames.len(), 1);
     }
 
     #[test]
