@@ -1112,8 +1112,7 @@ async fn a_key_sees_no_image_generation_of_a_model_it_may_not_use() {
 }
 
 #[tokio::test]
-async fn an_upload_whose_field_name_nests_more_than_32_levels_is_refused_and_the_next_one_goes_through()
- {
+async fn an_upload_whose_field_name_nests_more_than_32_levels_is_refused() {
     let env = env().await;
     for name in [
         format!("metadata{}", "[]".repeat(3_900)),
