@@ -9,6 +9,7 @@ use serde_json::{Map, Value};
 use super::DIALECT;
 use super::convert::{nulls_to_verbatim, parse_ext, to_raw};
 use super::error::{decode_body, with_detail};
+use super::plain;
 use super::profile::ReplyReasoning;
 use super::response::{
     ChatPart, FORM_THINKING, REASONING_CONTENT, decode_finish, plain_text_part, read_part,
@@ -18,8 +19,7 @@ use super::usage_so_far::UsageSoFar;
 use super::wire::{ChunkChoice, ChunkWire, ToolCallChunk};
 use crate::codec::{EgressCtx, StreamDecoder};
 use crate::sse::{SseEvent, SseItem, SseParser};
-use crate::wire::Ext;
-use crate::wire::StringOr;
+use crate::wire::{Ext, StringOr};
 
 pub(crate) const FORM_CHUNK: &str = "chunk";
 pub(crate) const FORM_CONTENT_SLOTS: &str = "cs";
@@ -180,6 +180,9 @@ pub(crate) struct ChatStreamDecoder {
     finished: bool,
     done: bool,
     inert: bool,
+    fast_deltas: bool,
+    #[cfg(test)]
+    pub(crate) plain_deltas: usize,
 }
 
 impl ChatStreamDecoder {
@@ -219,6 +222,17 @@ impl ChatStreamDecoder {
             finished: false,
             done: false,
             inert: false,
+            fast_deltas: true,
+            #[cfg(test)]
+            plain_deltas: 0,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn without_fast_deltas(ctx: &EgressCtx) -> Self {
+        ChatStreamDecoder {
+            fast_deltas: false,
+            ..ChatStreamDecoder::new(ctx)
         }
     }
 
@@ -363,6 +377,13 @@ impl ChatStreamDecoder {
             self.done = true;
             return;
         }
+        if self.fast_deltas
+            && framing.is_none()
+            && let Some(events) = self.plain_delta(&event.data)
+        {
+            out.extend(events);
+            return;
+        }
         let raw: Box<serde_json::value::RawValue> = match serde_json::from_str(&event.data) {
             Ok(raw) => raw,
             Err(e) => {
@@ -394,6 +415,84 @@ impl ChatStreamDecoder {
             Ok(events) => out.extend(events),
             Err(err) => self.fail(out, err),
         }
+    }
+
+    // Most chunks after the first add a piece to a block that is already open: text, reasoning or
+    // a known call's arguments, beside nothing but the envelope and `null`s. Such a chunk is read
+    // in one pass into the events, chunk form and envelope `chunk` gives it; any other chunk, and
+    // one that would end in an error, takes the full reading.
+    fn plain_delta(&mut self, data: &str) -> Option<Vec<StreamEvent>> {
+        if !self.started || self.start_open || self.finished {
+            return None;
+        }
+        let chunk = plain::read(data, self.reasoning_fields)?;
+        let field = chunk.thought.as_ref().map(|(f, _)| *f);
+        let mut extras = self.extras();
+        let mut delta = match (chunk.text, chunk.thought, chunk.call) {
+            (Some(text), None, None) if self.reasoning.is_none() => {
+                BlockDelta::new(self.text?, Delta::Text(text.into_owned()))
+            }
+            (None, Some((_, piece)), None) => {
+                BlockDelta::new(self.reasoning?, Delta::ReasoningText(piece.into_owned()))
+            }
+            (None, None, Some(call)) if self.reasoning.is_none() => {
+                let tool = self.tools.get(&call.index)?;
+                if tool.unknown {
+                    return None;
+                }
+                let mut tc = Map::new();
+                call.v.into_form(&mut tc, "v");
+                call.fv.into_form(&mut tc, "fv");
+                if let Some(ty) = call.ty {
+                    tc.insert("type".to_owned(), Value::String(ty.into_owned()));
+                }
+                if !tc.is_empty() {
+                    extras
+                        .form
+                        .insert(FORM_TOOL_CALL.to_owned(), Value::Object(tc));
+                }
+                BlockDelta::new(
+                    tool.block,
+                    Delta::ToolArguments(call.arguments.into_owned()),
+                )
+            }
+            _ => return None,
+        };
+        let mut form = Map::new();
+        if let Some(obf) = chunk.obfuscation {
+            form.insert(
+                "obf".to_owned(),
+                serde_json::from_str(obf.get()).unwrap_or(Value::Null),
+            );
+        }
+        chunk.kv.into_form(&mut form, "kv");
+        chunk.cv.into_form(&mut form, "cv");
+        chunk.dv.into_form(&mut form, "dv");
+        if let Some(role) = chunk.role {
+            form.insert("role".to_owned(), Value::String(role.into_owned()));
+        }
+        if let Some(field) = field {
+            form.insert(FORM_REASONING_FIELD.to_owned(), Value::from(field));
+        }
+        let mut env = Obj::new();
+        for (key, value) in ENVELOPE_KEYS.iter().zip(chunk.envelope) {
+            if let Some(value) = value {
+                env.insert((*key).to_owned(), RawJson::from(value));
+            }
+        }
+        if self.model.is_empty() {
+            self.model = env_text(&env, "model");
+        }
+        self.chunk_env = Some(env);
+        extras
+            .form
+            .insert(FORM_CHUNK.to_owned(), Value::Object(form));
+        delta.extras = extras;
+        #[cfg(test)]
+        {
+            self.plain_deltas += 1;
+        }
+        Some(vec![StreamEvent::BlockDelta(delta)])
     }
 
     fn close_blocks(&mut self, out: &mut Vec<StreamEvent>) {

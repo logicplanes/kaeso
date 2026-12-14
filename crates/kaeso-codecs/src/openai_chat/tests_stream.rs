@@ -1970,3 +1970,273 @@ fn a_chunk_with_many_entries_fills_the_hold_by_its_events() {
         "every held piece is released, the first chunk's empty one too"
     );
 }
+
+mod plain_deltas {
+    use super::*;
+    use crate::codec::StreamDecoder;
+    use crate::openai_chat::ChatProfile;
+    use crate::openai_chat::stream::ChatStreamDecoder;
+
+    fn contexts() -> Vec<(&'static str, EgressCtx)> {
+        let with = |profile: ChatProfile| {
+            let mut ctx = ectx();
+            ctx.chat_profile = profile;
+            ctx
+        };
+        vec![
+            ("default", ectx()),
+            (
+                "reasoning_content",
+                with(ChatProfile::compatible("A").reasoning_fields(&["reasoning_content"])),
+            ),
+            (
+                "reasoning",
+                with(ChatProfile::compatible("B").reasoning_fields(&["reasoning"])),
+            ),
+            (
+                "both",
+                with(
+                    ChatProfile::compatible("C")
+                        .reasoning_fields(&["reasoning_content", "reasoning"]),
+                ),
+            ),
+            (
+                "thinking parts",
+                with(
+                    ChatProfile::compatible("D")
+                        .thinking_parts()
+                        .reasoning_fields(&["reasoning_content"]),
+                ),
+            ),
+            (
+                "encrypted",
+                with(
+                    ChatProfile::compatible("E")
+                        .reasoning_fields(&["reasoning_content"])
+                        .encrypted_reasoning_field("encrypted_content"),
+                ),
+            ),
+        ]
+    }
+
+    fn context(name: &str) -> EgressCtx {
+        contexts()
+            .into_iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, ctx)| ctx)
+            .unwrap()
+    }
+
+    // The events of both readings, and how many chunks the one-pass reading took.
+    fn both_ways(
+        bytes: &[u8],
+        size: usize,
+        ctx: &EgressCtx,
+    ) -> (Vec<StreamEvent>, Vec<StreamEvent>, usize) {
+        let mut fast = ChatStreamDecoder::new(ctx);
+        let mut full = ChatStreamDecoder::without_fast_deltas(ctx);
+        let (mut a, mut b) = (Vec::new(), Vec::new());
+        for chunk in bytes.chunks(size.max(1)) {
+            a.extend(fast.feed(chunk));
+            b.extend(full.feed(chunk));
+        }
+        a.extend(fast.finish());
+        b.extend(full.finish());
+        assert_eq!(
+            serde_json::to_string(&a).unwrap(),
+            serde_json::to_string(&b).unwrap(),
+            "the extras keep their order"
+        );
+        (a, b, fast.plain_deltas)
+    }
+
+    #[test]
+    fn every_stream_fixture_reads_the_same_with_and_without_the_one_pass_reading() {
+        let mut taken = 0;
+        for (name, bytes) in fixtures(D, "streams", "sse") {
+            for (profile, ctx) in contexts() {
+                for size in [bytes.len(), 7] {
+                    let (fast, full, plain) = both_ways(&bytes, size, &ctx);
+                    assert_eq!(fast, full, "{name}, {profile}, chunks of {size}");
+                    taken += plain;
+                }
+            }
+        }
+        assert!(taken > 500, "the one-pass reading took {taken} chunks");
+    }
+
+    fn data(frames: &[String]) -> String {
+        frames.iter().map(|f| format!("data: {f}\n\n")).collect()
+    }
+
+    const ENV: &str = r#""id":"c1","object":"chat.completion.chunk","created":1,"model":"m""#;
+
+    fn chunk(delta: &str) -> String {
+        format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{delta},"finish_reason":null}}]}}"#)
+    }
+
+    fn check(prefix: &[String], frames: &[String], plain: usize, ctx: &EgressCtx) {
+        let end = [
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{}},"finish_reason":"stop"}}]}}"#),
+            "[DONE]".to_owned(),
+        ];
+        let mut prefix_and_end = prefix.to_vec();
+        prefix_and_end.extend(end.clone());
+        let (_, _, before) = both_ways(data(&prefix_and_end).as_bytes(), usize::MAX, ctx);
+        for (i, frame) in frames.iter().enumerate() {
+            for framing in ["", "id: 7\n", "event: chunk\n"] {
+                let mut body = data(prefix);
+                body.push_str(&format!("{framing}data: {frame}\n\n"));
+                body.push_str(&data(&end));
+                let (fast, full, taken) = both_ways(body.as_bytes(), usize::MAX, ctx);
+                assert_eq!(fast, full, "{framing}{frame}");
+                if i < plain && framing.is_empty() {
+                    assert_eq!(taken - before, 1, "{frame} is read in one pass");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn text_chunks_the_one_pass_reading_takes_or_leaves_read_as_before() {
+        let prefix = [
+            chunk(r#"{"role":"assistant","content":""}"#),
+            chunk(r#"{"content":"Hi"}"#),
+        ];
+        let frames = [
+            r#"{ "id" : "c1" , "object":"chat.completion.chunk","created":1,"model":"m", "choices" : [ { "index" : 0 , "delta" : { "cont\u0065nt" : "x" , "role" : null } , "finish_reason" : null } ] }"#.to_owned(),
+            format!(r#"{{{ENV},"error":null,"obfuscation":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            chunk(r#"{"content":"x","logProbs":null,"X-y":null,"":null}"#),
+            chunk(r#"{"content":" there"}"#),
+            format!(
+                r#"{{"choices":[{{"delta":{{"content":"x","refusal":null}},"logprobs":null,"finish_reason":null,"index":0}}],{ENV},"system_fingerprint":"fp","service_tier":null,"usage":null,"obfuscation":"ab","citations":null}}"#
+            ),
+            r#"{"id":"c2","object":"chat.completion.chunk","model":"other","choices":[{"index":0,"delta":{"content":"\"escé\n"},"finish_reason":null}]}"#.to_owned(),
+            chunk(r#"{"content":""}"#),
+            chunk(r#"{"role":"assistant","content":"r","tool_calls":null}"#),
+            chunk(r#"{"content":"x","role":null}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}}}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}],"x":1}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"native_finish_reason":"y"}}]}}"#),
+            chunk(r#"{"content":"x","x":1}"#),
+            format!(r#"{{{ENV},"usage":null,"usage":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            chunk(r#"{"content":null,"content":"x"}"#),
+            format!("{} x", chunk(r#"{"content":"x"}"#)),
+            chunk(r#"{"content":5}"#),
+            chunk(r#"{"role":1,"content":"x"}"#),
+            chunk(r#"{"content":"x","a.b":null}"#),
+            chunk(r#"{"content":"x","header:x":null}"#),
+            format!(r#"{{{ENV},"a.b":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"error":{{"message":"x"}},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":-0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0e0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            chunk(r#"{"reasoning_content":"y"}"#),
+            chunk(r#"{"content":"x","content":"y"}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":1,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0.0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":"length"}}]}}"#),
+            chunk(r#"{"content":"x","reasoning_content":"y"}"#),
+            format!(r#"{{{ENV},"choices":[]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}}}},{{"index":1,"delta":{{"content":"y"}}}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}],"usage":{{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"delta":null,"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"finish_reason":null}}]}}"#),
+            chunk(r#"{"content":[{"type":"text","text":"x"}]}"#),
+            chunk(r#"{"refusal":"no"}"#),
+            chunk(r#"{"audio":{"data":"AA"}}"#),
+            r#"{"error":{"message":"boom"}}"#.to_owned(),
+            r#"not json"#.to_owned(),
+        ];
+        for (_, ctx) in contexts() {
+            check(&prefix, &frames, 10, &ctx);
+        }
+    }
+
+    #[test]
+    fn reasoning_chunks_the_one_pass_reading_takes_or_leaves_read_as_before() {
+        let ctx = &context("both");
+        let prefix = [chunk(r#"{"role":"assistant","reasoning_content":"Let"}"#)];
+        let frames = [
+            chunk(r#"{"reasoning_content":" me think"}"#),
+            chunk(r#"{"reasoning_content":"a\nb \u00e9"}"#),
+            chunk(r#"{"reasoning":" me think","content":null}"#),
+            chunk(r#"{"reasoning_content":" a","reasoning":null}"#),
+            chunk(r#"{"reasoning_content":""}"#),
+            chunk(r#"{"reasoning_content":"a","reasoning":"b"}"#),
+            chunk(r#"{"reasoning_content":"a","content":"b"}"#),
+            chunk(r#"{"reasoning_content":"a","encrypted_content":"e"}"#),
+            chunk(r#"{"reasoning_content":"a","encrypted_content":null}"#),
+            chunk(r#"{"reasoning_content":5}"#),
+            chunk(r#"{"reasoning_content":"a\nb","reasoning_content":null}"#),
+            chunk(r#"{"content":"done thinking"}"#),
+        ];
+        check(&prefix, &frames, 4, ctx);
+        for (_, other) in contexts() {
+            check(&prefix, &frames, 0, &other);
+        }
+        let encrypted = [
+            chunk(r#"{"reasoning_content":"a","encrypted_content":null}"#),
+            chunk(r#"{"reasoning_content":"a","encrypted_content":"e"}"#),
+        ];
+        check(&prefix, &encrypted, 1, &context("encrypted"));
+    }
+
+    #[test]
+    fn tool_call_chunks_the_one_pass_reading_takes_or_leaves_read_as_before() {
+        let prefix = [
+            chunk(r#"{"role":"assistant","content":null}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"id":"call_1","type":"function","function":{"name":"get","arguments":""}}]}"#,
+            ),
+        ];
+        let frames = [
+            chunk(r#"{"tool_calls":[{"index":0,"type":"custom","function":{"arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":"{\"q\":"}}]}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"type":"function","id":null,"function":{"name":null,"arguments":"1"}}],"content":null}"#,
+            ),
+            chunk(r#"{"tool_calls":[{"index":0,"type":null,"function":{"arguments":"}"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":null}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"id":"call_1","function":{"arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"id":"call_2","function":{"arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{"name":"get","arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":1,"function":{"arguments":"x"}}]}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"function":{"arguments":"x"}},{"index":0,"function":{"arguments":"y"}}]}"#,
+            ),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":"x","extra":1}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"note":null,"function":{"arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0}]}"#),
+            chunk(r#"{"tool_calls":[]}"#),
+            chunk(r#"{"tool_calls":[{"index":0.0,"function":{"arguments":"x"}}]}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"id":null,"id":null,"function":{"arguments":"x"}}]}"#,
+            ),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"function":{"name":null,"name":null,"arguments":"x"}}]}"#,
+            ),
+            chunk(r#"{"tool_calls":[{"index":0,"type":1,"function":{"arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":{}}}]}"#),
+        ];
+        for (_, ctx) in contexts() {
+            check(&prefix, &frames, 4, &ctx);
+        }
+        let unnamed = [
+            chunk(r#"{"role":"assistant","content":null}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"type":"function","function":{"arguments":""}}]}"#),
+        ];
+        check(&unnamed, &frames, 0, &ectx());
+        let unknown = [
+            chunk(r#"{"role":"assistant","content":null}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"id":"call_1","type":"mcp","function":{"name":"get","arguments":""}}]}"#,
+            ),
+        ];
+        check(&unknown, &frames, 0, &ectx());
+        let mut thinking = prefix.to_vec();
+        thinking.push(chunk(r#"{"reasoning_content":"r"}"#));
+        check(&thinking, &frames, 0, &context("reasoning_content"));
+    }
+}

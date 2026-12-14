@@ -59,7 +59,8 @@ impl<T> std::ops::DerefMut for Ext<T> {
 // with the ones before it.
 const LINEAR_KEYS: usize = 16;
 
-struct Key<'a>(Cow<'a, str>);
+// A key or string as written, borrowed where it needs no unescaping.
+pub(crate) struct Key<'a>(pub(crate) Cow<'a, str>);
 
 impl<'de: 'a, 'a> Deserialize<'de> for Key<'a> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -640,7 +641,7 @@ impl<T: Serialize> Serialize for Ext<T> {
 
 const COMPARED_KEYS: usize = 32;
 
-fn carriable(key: &str) -> bool {
+pub(crate) fn carriable(key: &str) -> bool {
     !key.contains('.') && !key.starts_with(HEADER_PREFIX)
 }
 
