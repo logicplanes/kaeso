@@ -123,6 +123,11 @@ impl StreamCarry {
     }
 
     pub async fn keep(mut self) {
+        if self.collector.passed_the_limit() {
+            tracing::warn!(
+                "a streamed reply's reasoning passed what one reply may keep; nothing was kept for its next step"
+            );
+        }
         let mut carried = self.collector.finish();
         if !self.text {
             carried.retain_mut(|c| {

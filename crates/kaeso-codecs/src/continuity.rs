@@ -313,6 +313,11 @@ impl ReasoningCollector {
             .sum()
     }
 
+    /// Whether the reply passed what one reply may keep, so nothing is kept for it.
+    pub fn passed_the_limit(&self) -> bool {
+        self.over
+    }
+
     pub fn finish(&mut self) -> Vec<CarriedReasoning> {
         let order = std::mem::take(&mut self.order);
         if self.over {
@@ -336,20 +341,33 @@ impl ReasoningCollector {
     }
 }
 
-// What an event can add to what the collector holds: its text, reasoning and opaque data.
+// What an event can add to what the collector holds: its text and data, and a share for every
+// entry it may add. A block counts as much as 4 KiB, so a reply holds at most 4,096 of them.
+const BLOCK_COST: usize = 4096;
+const ENTRY_COST: usize = 64;
+
 fn kept_size(event: &StreamEvent) -> usize {
     match event {
-        StreamEvent::BlockStart(s) => match &s.block {
-            BlockHeader::Reasoning(h) => h.opaque.iter().map(|o| o.data.len()).sum(),
-            BlockHeader::ToolCall(h) => h.id.len(),
-            _ => 0,
-        },
-        StreamEvent::BlockDelta(d) => match &d.delta {
-            Delta::Text(t) | Delta::ReasoningText(t) => t.len(),
-            Delta::ReasoningSummary(s) => s.text.len(),
-            Delta::Opaque(o) => o.data.len(),
-            _ => 0,
-        },
+        StreamEvent::BlockStart(s) => {
+            BLOCK_COST
+                + match &s.block {
+                    BlockHeader::Reasoning(h) => h.opaque.iter().map(|o| o.data.len()).sum(),
+                    BlockHeader::ToolCall(h) => h.id.len(),
+                    _ => 0,
+                }
+        }
+        StreamEvent::BlockDelta(d) => {
+            ENTRY_COST
+                + match &d.delta {
+                    Delta::Text(t) | Delta::ReasoningText(t) => t.len(),
+                    Delta::ReasoningSummary(s) => s
+                        .text
+                        .len()
+                        .saturating_add((s.summary_index as usize).saturating_mul(ENTRY_COST)),
+                    Delta::Opaque(o) => o.data.len(),
+                    _ => 0,
+                }
+        }
         _ => 0,
     }
 }
@@ -1331,6 +1349,40 @@ mod tests {
             )));
             assert!(every.finish().is_empty());
         }
+    }
+
+    #[test]
+    fn a_reply_keeps_at_most_4096_blocks_and_counts_the_entries_it_adds() {
+        let mut every = ReasoningCollector::every();
+        for i in 0..10_000 {
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(
+                i,
+                BlockHeader::Text,
+            )));
+            assert!(
+                every.order.len() <= MAX_KEPT_BYTES / BLOCK_COST,
+                "{} blocks",
+                every.order.len()
+            );
+        }
+        assert!(every.passed_the_limit());
+        assert!(every.finish().is_empty());
+
+        let origin = Origin::new(DialectId::OpenAiResponses).with_provider("openai");
+        let mut every = ReasoningCollector::every();
+        every.observe(&StreamEvent::BlockStart(BlockStart::new(
+            0,
+            BlockHeader::Reasoning(ReasoningHeader::new(origin)),
+        )));
+        let mut slots = 0;
+        for _ in 0..1_000 {
+            every.observe(&StreamEvent::BlockDelta(BlockDelta::new(
+                0,
+                Delta::ReasoningSummary(SummaryDelta::new(MAX_SUMMARY_PARTS - 1, "")),
+            )));
+            slots += usize::try_from(MAX_SUMMARY_PARTS).unwrap();
+        }
+        assert!(every.passed_the_limit(), "{slots} summary slots asked for");
     }
 
     #[test]
