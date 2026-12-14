@@ -22,6 +22,14 @@ extension InstancePage {
         return true
     }
 
+    // A page kept in the background has no window; its ask would be an app-wide dialog for a page nobody sees.
+    func askBeforeOpening(_ url: URL) {
+        guard let window else { return }
+        Task { @MainActor in
+            if await Dialogs.confirmOpening(url, in: window) { NSWorkspace.shared.open(url) }
+        }
+    }
+
     // The console's router follows history.pushState, so a page it already shows moves there without loading the console again.
     func show(path: String) {
         let destination = instance.url.appending(path: path)

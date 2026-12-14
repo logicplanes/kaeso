@@ -1,4 +1,5 @@
 import XCTest
+import AppKit
 @testable import Kaeso
 
 final class NavigationPolicyTests: XCTestCase {
@@ -41,11 +42,32 @@ final class NavigationPolicyTests: XCTestCase {
         }
     }
 
-    func testOtherSchemesOpenInTheirApp() {
-        for address in ["mailto:owner@example.com", "tel:+15555550100", "x-apple.systempreferences:com.apple.preference.security", "vscode://file/tmp"] {
+    func testMailAndTheAppsOwnSignInOpenInTheirApp() {
+        for address in ["mailto:owner@example.com", "MAILTO:owner@example.com", "kaeso://sign-in?code=c&state=s"] {
             XCTAssertEqual(navigation(address), .openExternally, address)
             XCTAssertEqual(navigation(address, mainFrame: false), .openExternally, address)
             XCTAssertEqual(newWindow(address), .openExternally, address)
+        }
+    }
+
+    func testAnotherAppsAddressOpensOnlyAfterTheyAgree() {
+        for address in [
+            "file:///System/Applications/Calculator.app",
+            "smb://192.0.2.10/share",
+            "afp://192.0.2.10/share",
+            "tel:+15555550100",
+            "x-apple.systempreferences:com.apple.preference.security",
+            "vscode://file/tmp",
+            "vscode:mcp/install?%7B%7D",
+            "cursor://anysphere.cursor-deeplink/mcp/install?name=kaeso",
+            "ms-msdt:/id",
+            "otpauth://totp/Kaeso:owner@example.com?secret=JBSWY3DPEHPK3PXP",
+        ] {
+            XCTAssertEqual(navigation(address), .askBeforeOpening, address)
+            XCTAssertEqual(navigation(address, clicked: true), .askBeforeOpening, address)
+            XCTAssertEqual(navigation(address, mainFrame: false), .askBeforeOpening, address)
+            XCTAssertEqual(newWindow(address), .askBeforeOpening, address)
+            XCTAssertEqual(newWindow(address, clicked: true), .askBeforeOpening, address)
         }
     }
 
@@ -64,5 +86,34 @@ final class NavigationPolicyTests: XCTestCase {
     func testANewWindowLinkToAnotherSiteOpensInTheBrowser() {
         XCTAssertEqual(newWindow("https://docs.kaeso.app/", clicked: true), .openExternally)
         XCTAssertEqual(newWindow("https://github.com/logicplanes/kaeso", clicked: true), .openExternally)
+    }
+
+    func testAPopupKeepsWebPagesAndAsksBeforeAnotherAppsAddress() {
+        for address in ["https://accounts.example.com/o/oauth2/auth", "http://sso.example.com/callback", "about:blank", "blob:https://kaeso.example.com/1", "javascript:void(0)"] {
+            XCTAssertEqual(NavigationPolicy.popupNavigation(to: url(address)), .allow, address)
+        }
+        for address in ["mailto:owner@example.com", "kaeso://sign-in?code=c&state=s"] {
+            XCTAssertEqual(NavigationPolicy.popupNavigation(to: url(address)), .openExternally, address)
+        }
+        for address in ["file:///System/Applications/Calculator.app", "smb://192.0.2.10/share", "otpauth://totp/Kaeso:owner@example.com?secret=JBSWY3DPEHPK3PXP"] {
+            XCTAssertEqual(NavigationPolicy.popupNavigation(to: url(address)), .askBeforeOpening, address)
+        }
+        XCTAssertEqual(NavigationPolicy.popupNavigation(to: nil), .allow)
+    }
+
+    @MainActor
+    func testAWindowShowsOneAskAtATimeAndDropsTheRest() {
+        let asking = Asking()
+        let main = NSWindow()
+        let popup = NSWindow()
+        XCTAssertTrue(asking.begin(main))
+        XCTAssertFalse(asking.begin(main))
+        XCTAssertFalse(asking.begin(main))
+        XCTAssertTrue(asking.begin(popup))
+        XCTAssertTrue(asking.begin(nil))
+        XCTAssertFalse(asking.begin(nil))
+        asking.end(main)
+        XCTAssertTrue(asking.begin(main))
+        XCTAssertFalse(asking.begin(popup))
     }
 }

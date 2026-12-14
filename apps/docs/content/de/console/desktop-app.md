@@ -114,6 +114,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben Knöpfen für die Seitenleiste und für Zurück und Vor. Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 
 - **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung bei einem Anbieter, öffnen sich als kleine Fenster der App.
+- **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.
 - **Downloads** landen in Ihrem Ordner „Downloads“. Eine Datei, deren Name schon vergeben ist, bekommt eine Nummer, etwa `usage 2.csv`.
 - **Zoomen** Sie mit ⌘+, ⌘- und ⌘0. Jede Instanz merkt sich ihren Zoom.
 - **Suchen** Sie Text auf der Seite mit ⌘F, und **drucken** Sie die Seite mit ⌘P.
