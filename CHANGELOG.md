@@ -4,6 +4,105 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
+Kaeso 0.10.0 lets project admins create API keys for other members, adds a View as preview to the console, and lets identity provider token entries be limited to client apps and networks. Outbound address checks refuse more private addresses, and the desktop apps ask before a page opens another app's address. Several streamed and embeddings replies take less work in the gateway, log exports finish sooner, and the bundled KPMR model data is refreshed.
+
+**Contributors:** @dvnold, @Ivole32
+
+**Full changes:** [v0.9.0...v0.10.0](https://github.com/logicplanes/kaeso/compare/v0.9.0...v0.10.0)
+
+### Added
+
+- The console lets an admin open a member's or an organization role's sheet and choose View as, to see the sidebar, pages and actions that member or role has rights for. It is a preview only: the admin's own session makes every request, and requests that change something are refused until the preview stops. An action a person lacks the right for is now left out instead of shown disabled, and the organization sidebar gets an Administration group linking Members, Limits, Audit log and Settings, each only with the right to see it. ([#1915](https://github.com/logicplanes/kaeso/pull/1915))
+- Project admins with the new `keys.all.create` right can create an API key for another member, either shown once to the admin or left as a provision the member claims and sees once. The key is a normal user key of the member, with `created_by` recording the admin, and it calls models only. A provision lasts 7 days and can be revoked. ([#1928](https://github.com/logicplanes/kaeso/pull/1928))
+- The documentation's console pages show the screens they describe in screenshots, in each page's language and in light and dark. The app for Mac and CLI pages show native captures too, and `Figure` in the UI library gains `fit="shrink"` for screenshots. ([#1929](https://github.com/logicplanes/kaeso/pull/1929))
+- An identity provider token entry can hold `clients`, up to 20 client IDs, so that only tokens naming a listed app are accepted, and `allowed_networks`, up to 50 networks inside the project's and the organization's lists. Generic audiences, namely Keycloak's `account`, Okta's default authorization server audience and the issuer's own URL, are refused unless the entry lists client apps. Entries created before keep working, and the check runs only when the audience or the client apps change. ([#1934](https://github.com/logicplanes/kaeso/pull/1934))
+
+#### Console
+
+- The command palette's Help group opens the documentation in a new tab and offers Send feedback, which opens the feedback dialog and is listed only when the instance has feedback switched on. ([#1923](https://github.com/logicplanes/kaeso/pull/1923))
+
+#### Documentation
+
+- Your address, beside Copy page on pages whose examples name the placeholder address, takes the reader's address once. Code blocks and inline code then show it in all three languages until Use the example is chosen. The address stays in the browser, and Copy page and the `.md` files keep the placeholder. ([#1925](https://github.com/logicplanes/kaeso/pull/1925))
+
+### Changed
+
+- When a CLI or management MCP agent can't grant `tools.use`, the `permission_denied` error now points to the console instead of implying the signed-in person lacks the right. Authorization checks are unchanged, and other missing-rights errors keep their wording. ([#1911](https://github.com/logicplanes/kaeso/pull/1911))
+- Account → Agents shows the sign-in command for the current instance with a copy button, and omits model names that were not reported instead of showing an unknown model. A renamed CLI sign-in stays visible as the registered client when no model is known. OAuth grants and API contracts are unchanged. ([#1912](https://github.com/logicplanes/kaeso/pull/1912))
+- The frame and sidebar of the UI library are redrawn: from 1024px up the sidebar sits on the frame's quiet ground and the content on a panel beside it, while phones and the floating sidebar are unchanged. The console's sidebar is always headed by the organization switcher, with All projects leading back from a project, and the project switcher is removed. The palette's Switch project keeps the current page, and Recent lists what was last opened in the organization. ([#1919](https://github.com/logicplanes/kaeso/pull/1919))
+- A fresh install starts with KPMR's model data as of 14 December 2026, 14:13 UTC, 4224 models and 465 more than the previous data, with no model removed. 23 models whose shutdown day has passed stay as `retired`, and Kaeso refuses a retired model with 410 and names its replacement. Image-only models carry their image output price as `output` again. ([#1932](https://github.com/logicplanes/kaeso/pull/1932))
+- Streamed Responses replies from a Responses provider, where the app leaves `store` on and Kaeso keeps the reasoning for the next step, take about 60% less work in the gateway. The stream is passed through and a second decoder reads only the reasoning. Requests with `store: false` and those with request content logged are unchanged by this. ([#1943](https://github.com/logicplanes/kaeso/pull/1943))
+- NOTICE.md credits the Apple, Mac, macOS, Windows, Linux, Docker and Helm marks that Kaeso names when it says what it runs on. ([#1958](https://github.com/logicplanes/kaeso/pull/1958))
+
+#### Gateway
+
+- Log exports of large projects finish in about half the time, because ClickHouse is read 10,000 rows at a time. Rows, order and format are unchanged, and rows are still written out in chunks of at most 1,000. ([#1944](https://github.com/logicplanes/kaeso/pull/1944))
+
+#### KPP
+
+- The gateway decodes streamed Anthropic Messages replies with about a quarter less work. This applies where it decodes them: with request content logged, which is the default, and always when the app speaks another format. The KPP events are the same. ([#1940](https://github.com/logicplanes/kaeso/pull/1940))
+- The gateway decodes streamed Chat Completions replies with about a fifth less work when request content is logged. Chunks that don't fit the one-pass reading take the full reading as before, and the KPP events are the same. ([#1951](https://github.com/logicplanes/kaeso/pull/1951))
+- OpenAI-format embeddings replies take about a third less work in the gateway, which reads each embedding's numbers in one pass. Malformed embeddings get the same error messages as before. ([#1941](https://github.com/logicplanes/kaeso/pull/1941))
+- Streamed replies take less work in the gateway, which finds the end of each event line eight bytes at a time: about 6 to 11% less in the measured cases. Lines, frames and events are the same. ([#1942](https://github.com/logicplanes/kaeso/pull/1942))
+
+#### CLI
+
+- When an argument gets a value that is none of those it takes and nothing close to suggest, the `kaeso` command lists the allowed values, in English, German and Chinese. A close value still gets the Did you mean suggestion. ([#1916](https://github.com/logicplanes/kaeso/pull/1916))
+
+#### Documentation
+
+- The quick start and local setup pages number their steps, in English, German and Simplified Chinese. ([#1926](https://github.com/logicplanes/kaeso/pull/1926))
+- The get started, CLI, sources and console overview, API keys, members and read a request pages keep to sentences of at most 30 words and paragraphs of at most four sentences. Only where sentences and paragraphs end changes, apart from one clarification that `measured` means Kaeso read the length from the file's header. ([#1930](https://github.com/logicplanes/kaeso/pull/1930), [#1931](https://github.com/logicplanes/kaeso/pull/1931))
+- The app for Mac page shows the app with the redrawn sidebar, in English, German and Simplified Chinese, light and dark. ([#1933](https://github.com/logicplanes/kaeso/pull/1933))
+- The app for Mac page says the app is signed with a Developer ID and notarized, so macOS opens it like any app from an identified developer. ([#1957](https://github.com/logicplanes/kaeso/pull/1957))
+- Keep, export and delete logs gets a Personal data in logs section. It says which parts of a log entry are personal data, that the logs stay in the install's own databases, and how to keep less of it or answer a person about their data. ([#1959](https://github.com/logicplanes/kaeso/pull/1959))
+
+### Fixed
+
+- In Safari and the app for Mac, a switch that is on no longer slides its thumb back and forward when the pointer moves onto it. Colours, timing and the press and loading states are unchanged. ([#1913](https://github.com/logicplanes/kaeso/pull/1913))
+- In the app for Windows and Linux, reloading a page on an install that doesn't answer shows the app's problem screen when the check finds a problem with no page to show, instead of the web view's own error. The console comes back by itself once the install answers. ([#1921](https://github.com/logicplanes/kaeso/pull/1921))
+- F5 reloads the page in the app for Windows and Linux. On Linux, Ctrl with the plus key, including Ctrl+Shift+= on an American layout, zooms in, and Ctrl with the number pad's plus, minus and 0 zooms, and Ctrl with number pad 1 to 9 opens an instance. Shift+F5 and Ctrl+F5 stay unbound. ([#1922](https://github.com/logicplanes/kaeso/pull/1922))
+- Cloudflare's `@cf/google/embeddinggemma-2` is no longer offered, because the embeddings route Kaeso calls refuses it with 400. An upgraded gateway stops offering it at once, and a project that added it sees it delisted at its next sync, with the usual audit entry and webhook. ([#1945](https://github.com/logicplanes/kaeso/pull/1945))
+- Form field names in multipart uploads nest at most 32 levels. A deeper name is refused with 400 `invalid_request` before anything is sent to the provider. ([#1950](https://github.com/logicplanes/kaeso/pull/1950))
+- The desktop apps and the `kaeso` command wait their turn for the instance list instead of giving up as busy while another one keeps writing it. The 10 second limit and the busy error stay. ([#1953](https://github.com/logicplanes/kaeso/pull/1953))
+- A streamed reply keeps at most 16 MiB of reasoning and text for the next step. Past that, the gateway keeps nothing for that reply and logs a warning, and the next step goes as when nothing was kept: a reference to reasoning Kaeso didn't keep is refused, and a provider that wants its reasoning back during tool use, Anthropic for one, may refuse the next request. ([#1956](https://github.com/logicplanes/kaeso/pull/1956))
+- Every release file carries the licences of the third-party code it is built from: the gateway, updater and console images, the `kaeso` command archives and packages, and the apps for Windows, Linux and Mac. ([#1960](https://github.com/logicplanes/kaeso/pull/1960))
+
+#### KPP
+
+- An Images API reply from `/v1/images/generations` or `/v1/images/edits` whose `usage` has no `output_tokens_details` counts its output tokens as image tokens, priced at the model's image output price, so its cost is known again. A model priced only with a text output price is unchanged. ([#1939](https://github.com/logicplanes/kaeso/pull/1939))
+- A provider's event stream that starts with a second byte order mark is refused with a provider error instead of passed through, and the passthrough also refuses any later frame that starts with one. A single byte order mark at the start of the stream is still dropped. ([#1952](https://github.com/logicplanes/kaeso/pull/1952))
+- An ElevenLabs timed-speech line longer than 16 MiB ends the stream with a provider error, and the bytes kept for it are let go. ([#1955](https://github.com/logicplanes/kaeso/pull/1955))
+
+#### Desktop
+
+- The app for Mac shows its Can't reach screen with Try Again and Switch Instance when an install's address doesn't answer, instead of quitting. ([#1917](https://github.com/logicplanes/kaeso/pull/1917))
+- The instance selector in the app for Mac keeps its search field in view when it is opened again after an instance is added. ([#1918](https://github.com/logicplanes/kaeso/pull/1918))
+- Settings (⌘,) in the app for Mac reopens a closed window on the appearance settings. Reload, Find, Zoom and the rest stay off without a window, and Settings stays off while the instance selector is open. ([#1920](https://github.com/logicplanes/kaeso/pull/1920))
+
+#### UI library
+
+- A shell command that wraps on a phone keeps its closing backslash at the end of the line, joined with the word before it. The code, the copied text and the highlighting are unchanged. ([#1927](https://github.com/logicplanes/kaeso/pull/1927))
+- A `List` of more than 100 rows keeps its rows drawn after a group is collapsed and expanded while the list is scrolled down in its own panel. Before, the list could go blank when scrolled up. ([#1962](https://github.com/logicplanes/kaeso/pull/1962))
+
+#### Documentation
+
+- Requirements and Models and aliases now say an install asks KPMR about every minute instead of every hour. The Security page gets a section on the EU AI Act, saying Kaeso adds no notice or marking to replies, so an app has to meet such duties itself if they apply to it. ([#1963](https://github.com/logicplanes/kaeso/pull/1963))
+
+### Security
+
+- The apps ask before a page opens another app's address, such as a file, a network share or an editor, with a native dialog that shows the address and opens nothing unless Open is chosen. Mail links and the app's own sign-in open at once, and web pages are unchanged. Before, such addresses were opened by themselves. ([#1937](https://github.com/logicplanes/kaeso/pull/1937))
+
+#### Gateway
+
+- Outbound address checks for custom providers, MCP servers, webhooks, guardrails, OIDC discovery and SAML metadata now refuse private addresses written as IPv4-translated IPv6. An IPv6 address counts as public only inside `2000::/3`, minus the blocks IANA marks not globally reachable, and local-use NAT64 and Teredo addresses are read as the private IPv4 addresses they can carry. OIDC discovery's plain-http rule now also accepts the newly non-public addresses where private networks are allowed. ([#1935](https://github.com/logicplanes/kaeso/pull/1935), [#1936](https://github.com/logicplanes/kaeso/pull/1936))
+
+#### KPP
+
+- A provider that sends one long streamed event in small pieces no longer costs the gateway seconds of CPU when the stream is passed through. A frame near the 16 MiB limit took about 3.7 s in 16 KiB pieces and 15 s in 4 KiB pieces, and now takes about 18 ms. Frames, errors and limits are unchanged. ([#1948](https://github.com/logicplanes/kaeso/pull/1948))
+
 ## [0.9.0] - 2026-12-12
 
 Kaeso 0.9.0 puts a new `docker-filter` service between the updater and Docker; with the updater on, install this release once with the installer. KPMR handling is more careful: models with unknown modalities or capabilities reach the provider, and a failed sync retries when KPMR says so. Billing follows rerank queries, video tokens and provider-reported costs from OpenRouter and some video providers.
@@ -2357,7 +2456,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.0
 [0.9.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.9.0
 [0.8.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.1
 [0.8.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.0
