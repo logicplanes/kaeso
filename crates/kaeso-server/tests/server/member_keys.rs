@@ -669,6 +669,65 @@ async fn two_claims_at_once_make_one_key() {
 }
 
 #[tokio::test]
+async fn a_claim_and_a_revoke_at_once_end_in_one_key_or_none() {
+    let s = TestServices::start().await;
+    let e = env(&s).await;
+    let mut keys = 0;
+    for round in 0..8 {
+        let id = e
+            .provision(
+                &e.dev_id,
+                json!({ "name": format!("ci-{round}") }),
+                &e.owner.cookie,
+            )
+            .await
+            .expect_status(StatusCode::CREATED)
+            .body["id"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let revoke = format!("{}/key-provisions/{id}/revoke", e.base);
+        let (claim, revoke) = tokio::join!(
+            e.claim(&id, &e.dev),
+            e.app.post(&revoke, json!({}), Some(&e.owner.cookie))
+        );
+        let listed = e
+            .app
+            .get(
+                &format!(
+                    "{}/key-provisions?include_closed=true&user={}&limit=100",
+                    e.base, e.dev_id
+                ),
+                &e.owner.cookie,
+            )
+            .await
+            .expect_status(StatusCode::OK);
+        let provision = listed.body["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["id"] == id.as_str())
+            .unwrap()
+            .clone();
+        let made = e.keys_of(&e.dev_id).await;
+        match (claim.status, revoke.status) {
+            (StatusCode::CREATED, StatusCode::CONFLICT) => {
+                keys += 1;
+                assert_eq!(provision["state"], "claimed", "{provision}");
+                assert_eq!(provision["key_id"], claim.body["id"], "{provision}");
+            }
+            (StatusCode::CONFLICT, StatusCode::OK) => {
+                assert_eq!(provision["state"], "revoked", "{provision}");
+                assert_eq!(provision["key_id"], Value::Null, "{provision}");
+            }
+            other => panic!("round {round}: claim and revoke answered {other:?}"),
+        }
+        assert_eq!(made.len(), keys, "round {round}: {made:?}");
+    }
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn an_agent_provisions_but_never_holds_a_members_secret() {
     let s = TestServices::start().await;
     let e = env(&s).await;

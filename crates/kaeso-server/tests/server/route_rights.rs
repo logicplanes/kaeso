@@ -388,3 +388,189 @@ fn account_sign_in_checks_the_right_of_the_key_it_adds_or_signs_in_again() {
         "starting and checking a ChatGPT or Grok sign-in need the same right"
     );
 }
+
+// Ids are typed (`key_…`, `cred_…`); the pattern of a path parameter's schema names its prefix.
+fn id_prefixes(doc: &Value) -> BTreeMap<String, String> {
+    let schemas = &doc["components"]["schemas"];
+    let mut out = BTreeMap::new();
+    for (name, schema) in schemas.as_object().unwrap() {
+        if let Some(prefix) = schema["pattern"]
+            .as_str()
+            .and_then(|p| p.strip_prefix('^'))
+            .and_then(|p| p.split_once('_'))
+            .map(|(prefix, _)| prefix)
+            .filter(|p| p.bytes().all(|b| b.is_ascii_lowercase()))
+        {
+            out.insert(name.clone(), prefix.to_owned());
+        }
+    }
+    out
+}
+
+#[tokio::test]
+async fn every_route_hides_another_organizations_objects_named_by_id() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let org = owner.org_id.clone();
+    let project = common::first_project(&app, &owner).await;
+    let (admin, _) = common::join_first_project(
+        &app,
+        &owner,
+        json!({ "email": "admin@example.com", "role": "admin" }),
+        "Admin",
+    )
+    .await;
+    let other = app
+        .post(
+            "/me/orgs",
+            json!({ "name": "Elsewhere" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let other_project = common::create_project(&app, &other, &owner.cookie, "Elsewhere").await;
+    let o = format!("/orgs/{other}");
+    let p = format!("{o}/projects/{other_project}");
+    let mut ids: BTreeMap<String, String> = BTreeMap::new();
+    let credential = app
+        .post(
+            &format!("{o}/credentials"),
+            json!({ "provider": "openai", "name": "theirs", "secret": "sk-test-openai-e2e-credential" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED);
+    let mut made = vec![credential.body];
+    for (path, body) in [
+        (
+            format!("{p}/models"),
+            json!({ "provider": "openai", "model_id": "gpt-4o" }),
+        ),
+        (format!("{p}/keys"), json!({ "name": "theirs" })),
+        (
+            format!("{p}/service-accounts"),
+            json!({ "name": "theirs", "role": "viewer" }),
+        ),
+        (format!("{p}/prompts"), json!({ "name": "theirs" })),
+        (format!("{p}/datasets"), json!({ "name": "theirs" })),
+        (
+            format!("{p}/sources"),
+            json!({ "name": "theirs", "kind": "claude_code" }),
+        ),
+        (format!("{o}/platform-keys"), json!({ "name": "theirs" })),
+        (
+            format!("{o}/roles"),
+            json!({ "name": "Theirs", "scope": "project", "rights": ["project.view"] }),
+        ),
+        (
+            format!("{o}/guardrails"),
+            json!({ "name": "theirs", "url": "https://guard.example.com/check" }),
+        ),
+        (
+            format!("{o}/webhooks"),
+            json!({ "name": "theirs", "url": "https://hooks.example.com/in", "kinds": ["provider_keys"] }),
+        ),
+        (
+            format!("{o}/invites"),
+            json!({ "email": "invitee@example.com", "role": "member" }),
+        ),
+    ] {
+        made.push(
+            app.post(&path, body, Some(&owner.cookie))
+                .await
+                .expect_status(StatusCode::CREATED)
+                .body,
+        );
+    }
+    for object in &made {
+        let id = ["", "key", "source", "guardrail", "webhook", "account"]
+            .iter()
+            .find_map(|wrapper| {
+                let inner = if wrapper.is_empty() {
+                    object
+                } else {
+                    &object[*wrapper]
+                };
+                inner["id"].as_str()
+            })
+            .unwrap_or_else(|| panic!("no id in {object}"));
+        let (prefix, _) = id.split_once('_').unwrap();
+        ids.entry(prefix.to_owned())
+            .or_insert_with(|| id.to_owned());
+    }
+    let elsewhere = Owner {
+        org_id: other.clone(),
+        cookie: owner.cookie.clone(),
+        user_id: owner.user_id.clone(),
+    };
+    let (_, stranger) = common::join(
+        &app,
+        &elsewhere,
+        json!({ "email": "stranger@example.com", "role": "member" }),
+        "Stranger",
+    )
+    .await;
+    ids.insert("usr".into(), stranger);
+
+    let doc = serde_json::to_value(kaeso_server::platform::openapi()).unwrap();
+    let prefixes = id_prefixes(&doc);
+    let mut checked = BTreeSet::new();
+    for route in routes() {
+        let op = &doc["paths"][&route.path][route.method.as_str().to_lowercase()];
+        let mut path = route
+            .path
+            .trim_start_matches("/platform/v1")
+            .replace("{org}", &org)
+            .replace("{project}", &project);
+        let mut foreign = false;
+        for param in op["parameters"].as_array().into_iter().flatten() {
+            let name = param["name"].as_str().unwrap();
+            if param["in"] != "path" || name == "org" || name == "project" {
+                continue;
+            }
+            let schema = param["schema"]["$ref"]
+                .as_str()
+                .and_then(|r| r.rsplit('/').next())
+                .unwrap_or_default();
+            let id = prefixes.get(schema).and_then(|prefix| ids.get(prefix));
+            let value = match (id, name) {
+                (Some(id), _) => {
+                    foreign = true;
+                    id.clone()
+                }
+                (None, "prompt") => {
+                    foreign = true;
+                    "theirs".to_owned()
+                }
+                (None, _) => "x0".to_owned(),
+            };
+            path = path.replace(&format!("{{{name}}}"), &value);
+        }
+        if !foreign {
+            continue;
+        }
+        for (who, cookie) in [("admin", &admin), ("owner", &owner.cookie)] {
+            let r = call(&app, &route, &path, cookie).await;
+            let refused = r.status == StatusCode::NOT_FOUND
+                || r.status == StatusCode::FORBIDDEN
+                || (r.status == StatusCode::BAD_REQUEST && body_for(&route.method).is_some());
+            assert!(
+                refused,
+                "{route} as {who} at {path}: {} {:?}",
+                r.status, r.body
+            );
+        }
+        checked.insert(route.path.clone());
+    }
+    assert!(
+        checked.len() > 60,
+        "only {} routes named an object",
+        checked.len()
+    );
+    s.cleanup().await;
+}

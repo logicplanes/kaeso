@@ -432,6 +432,51 @@ async fn the_test_event_is_sent_at_once_and_a_rotated_secret_signs_the_next() {
 }
 
 #[tokio::test]
+async fn a_receiver_that_answers_with_a_redirect_is_never_followed() {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let env = env().await;
+    let elsewhere = MockReceiver::start().await;
+    let moved = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let at = moved.local_addr().unwrap();
+    let location = elsewhere.url.clone();
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = moved.accept().await {
+            let location = location.clone();
+            tokio::spawn(async move {
+                let mut request = vec![0; 1 << 16];
+                let _ = stream.read(&mut request).await;
+                let reply = format!(
+                    "HTTP/1.1 307 Temporary Redirect\r\nlocation: {location}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                );
+                let _ = stream.write_all(reply.as_bytes()).await;
+            });
+        }
+    });
+    let created = add(
+        &env,
+        json!({ "name": "Moved", "url": format!("http://{at}/hook"), "kinds": ["provider_keys"] }),
+    )
+    .await;
+    let id = created["id"].as_str().unwrap();
+    let r = env
+        .app
+        .post(
+            &format!("{}/{id}/test", hooks(&env)),
+            json!({}),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        (&r.body["status"], &r.body["last_status"]),
+        (&json!("failed"), &json!(307)),
+        "{:?}",
+        r.body
+    );
+    assert!(elsewhere.got().is_empty(), "the redirect was followed");
+}
+
+#[tokio::test]
 async fn twenty_failures_in_a_row_turn_a_webhook_off_and_tell_its_managers() {
     let env = env().await;
     let receiver = MockReceiver::start().await;
