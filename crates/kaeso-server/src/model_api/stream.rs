@@ -464,6 +464,7 @@ pub(super) struct PassthroughInitial {
     pub(super) received: usize,
     pub(super) error: Option<UpstreamError>,
     pub(super) provider_error: Option<KppError>,
+    pub(super) observed: Vec<StreamEvent>,
 }
 
 pub(super) enum Peeked {
@@ -482,6 +483,9 @@ pub(super) enum Mode {
     },
     Passthrough {
         passthrough: Box<dyn StreamPassthrough>,
+        // Reads the provider's events beside the passthrough for what only events give, such as
+        // the reasoning a Responses app may point back to.
+        observer: Option<Box<dyn StreamDecoder>>,
         initial: Option<PassthroughInitial>,
     },
 }
@@ -665,6 +669,7 @@ pub(super) async fn peek_keep(
 pub(super) async fn peek_passthrough(
     chunks: &mut kaeso_upstream::ByteStream,
     mut passthrough: Box<dyn StreamPassthrough>,
+    mut observer: Option<&mut Box<dyn StreamDecoder>>,
     wait: Duration,
 ) -> Result<(Box<dyn StreamPassthrough>, PassthroughInitial), KppError> {
     let sleep = sleep_until(Instant::now() + wait);
@@ -677,6 +682,7 @@ pub(super) async fn peek_passthrough(
     let mut saw_output = false;
     let mut error = None;
     let mut provider_error = None;
+    let mut observed = Vec::new();
     while received < PEEK_MOST {
         let next = match poll_next_now(chunks).await {
             Poll::Ready(item) => item,
@@ -691,6 +697,9 @@ pub(super) async fn peek_passthrough(
         match next {
             Some(Ok(bytes)) => {
                 received = received.saturating_add(bytes.len());
+                if let Some(o) = observer.as_deref_mut() {
+                    observed.extend(o.feed(&bytes));
+                }
                 let step = passthrough.feed(&bytes, &mut out);
                 events = events.saturating_add(step.events);
                 ended |= step.ended;
@@ -736,6 +745,7 @@ pub(super) async fn peek_passthrough(
             received,
             error,
             provider_error,
+            observed,
         },
     ))
 }
@@ -977,7 +987,26 @@ struct Pump {
     done: bool,
     initial: Option<Initial>,
     passthrough_initial: Option<PassthroughInitial>,
+    observer: Option<Box<dyn StreamDecoder>>,
     saw_output: bool,
+}
+
+// Feeds the provider's bytes, or its end, to the observer and what it reads to the carry.
+fn observe(
+    observer: &mut Option<Box<dyn StreamDecoder>>,
+    carry: &mut Option<StreamCarry>,
+    bytes: Option<&[u8]>,
+) {
+    let (Some(o), Some(c)) = (observer.as_mut(), carry.as_mut()) else {
+        return;
+    };
+    let events = match bytes {
+        Some(b) => o.feed(b),
+        None => o.finish(),
+    };
+    for event in &events {
+        c.observe(event);
+    }
 }
 
 impl Pump {
@@ -1002,6 +1031,7 @@ impl Pump {
             Some(b) => (Some(b.first), Some(b.aborted)),
             None => (None, None),
         };
+        let mut observer = None;
         let (mut engine, initial, passthrough_initial) = match mode {
             Mode::Codec {
                 decoder,
@@ -1028,8 +1058,12 @@ impl Pump {
             }
             Mode::Passthrough {
                 passthrough,
+                observer: o,
                 initial,
-            } => (StreamEngine::Passthrough(passthrough), None, initial),
+            } => {
+                observer = o;
+                (StreamEngine::Passthrough(passthrough), None, initial)
+            }
         };
         let app = ToApp {
             tx: Some(tx),
@@ -1078,6 +1112,7 @@ impl Pump {
             done: false,
             initial,
             passthrough_initial,
+            observer,
             saw_output: false,
         }
     }
@@ -1139,6 +1174,7 @@ impl Pump {
         match &mut self.engine {
             StreamEngine::Passthrough(pass) => match next {
                 Some(Ok(bytes)) => {
+                    observe(&mut self.observer, &mut self.carry, Some(&bytes));
                     let step = pass.feed(&bytes, out);
                     self.app.progress.events = self.app.progress.events.saturating_add(step.events);
                     *ends |= step.ended;
@@ -1169,6 +1205,7 @@ impl Pump {
                     (true, false)
                 }
                 None => {
+                    observe(&mut self.observer, &mut self.carry, None);
                     let step = pass.finish(out);
                     self.app.progress.events = self.app.progress.events.saturating_add(step.events);
                     *ends |= step.ended;
@@ -1374,6 +1411,11 @@ impl Pump {
                     }
                 }
                 if !capped {
+                    if let Some(c) = self.carry.as_mut() {
+                        for event in &init.observed {
+                            c.observe(event);
+                        }
+                    }
                     out = init.bytes;
                     self.app.progress.events = self.app.progress.events.saturating_add(init.events);
                     ends |= init.ended;
@@ -2290,7 +2332,7 @@ mod tests {
         let pass =
             kaeso_codecs::passthrough::for_stream(DialectId::OpenAiResponses, &ctx, &enc_ctx)
                 .unwrap();
-        let err = match peek_passthrough(&mut chunks, pass, Duration::from_secs(15)).await {
+        let err = match peek_passthrough(&mut chunks, pass, None, Duration::from_secs(15)).await {
             Err(e) => e,
             Ok(_) => panic!("expected error before output"),
         };
@@ -2312,9 +2354,10 @@ mod tests {
         let pass =
             kaeso_codecs::passthrough::for_stream(DialectId::OpenAiResponses, &ctx, &enc_ctx)
                 .unwrap();
-        let (mut pass, initial) = peek_passthrough(&mut chunks, pass, Duration::from_secs(15))
-            .await
-            .unwrap();
+        let (mut pass, initial) =
+            peek_passthrough(&mut chunks, pass, None, Duration::from_secs(15))
+                .await
+                .unwrap();
         let mut full = initial.bytes;
         while let Some(chunk) = chunks.next().await {
             let step = pass.feed(&chunk.unwrap(), &mut full);

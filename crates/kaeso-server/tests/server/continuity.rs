@@ -394,6 +394,75 @@ async fn a_streamed_responses_turn_keeps_its_reasoning_for_the_next_step() {
     drop(stream);
 }
 
+#[tokio::test]
+async fn a_streamed_responses_turn_to_a_responses_provider_keeps_its_reasoning() {
+    // App and provider both speak OpenAI Responses, so the stream reaches the app as the provider
+    // sent it; the reasoning before the calls is still kept for the next step's `item_reference`.
+    let env = env(&[]).await;
+    let body = json!({
+        "model": "gpt-4o",
+        "stream": true,
+        "tools": responses_tools(),
+        "input": "Weather in Paris and Tokyo? [mock:fixture=tools-parallel-stream]",
+    });
+    let (_, mut stream) = common::v1::open_stream(&env, "/v1/responses", false, &body).await;
+    let completed = completed_event(&mut stream).await;
+    drop(stream);
+    let mut conn = env.app.state.valkey.conn();
+    let kept: Vec<String> = redis::cmd("KEYS")
+        .arg(env.app.state.valkey.key("reasoning:*"))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    assert!(!kept.is_empty(), "the reasoning before the calls is kept");
+
+    let output = completed["output"].as_array().unwrap().clone();
+    let reasoning = output.iter().find(|i| i["type"] == "reasoning").unwrap()["id"].clone();
+    let mut input = vec![
+        json!({ "role": "user", "content": "Weather in Paris and Tokyo?" }),
+        json!({ "type": "item_reference", "id": reasoning }),
+    ];
+    let calls: Vec<&Value> = output
+        .iter()
+        .filter(|i| i["type"] == "function_call")
+        .collect();
+    assert_eq!(calls.len(), 2);
+    for c in &calls {
+        input.push(json!({ "type": "function_call", "call_id": c["call_id"], "name": c["name"], "arguments": c["arguments"] }));
+    }
+    for c in &calls {
+        input.push(
+            json!({ "type": "function_call_output", "call_id": c["call_id"], "output": "18 °C" }),
+        );
+    }
+    let step = json!({ "model": "gpt-4o", "tools": responses_tools(), "input": input });
+    let second = responses(&env, &env.key, step.clone()).await;
+    assert_eq!(second.status, StatusCode::OK, "{}", second.text());
+    let sent = env.mock.last().unwrap().json();
+    let types: Vec<&str> = sent["input"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|i| i["type"].as_str())
+        .collect();
+    assert!(!types.contains(&"item_reference"), "{sent}");
+    // The reference was resolved from what Kaeso kept: a key that holds nothing is refused.
+    let other = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/keys", env.owner.org_id, env.project),
+            json!({ "name": "other" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .body["secret"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let r = responses(&env, &other, step).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+}
+
 async fn completed_event(stream: &mut axum::body::Body) -> Value {
     use http_body_util::BodyExt;
     let mut seen = String::new();

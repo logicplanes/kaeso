@@ -344,20 +344,16 @@ fn split_sse_lines(mut text: &str) -> impl Iterator<Item = (&str, &str)> {
         if text.is_empty() {
             return None;
         }
-        match text.find(['\r', '\n']) {
-            Some(pos) => {
-                let (line, rest) = text.split_at(pos);
-                let eol_len = if rest.starts_with("\r\n") { 2 } else { 1 };
-                let (eol, tail) = rest.split_at(eol_len);
-                text = tail;
-                Some((line, eol))
-            }
-            None => {
-                let line = text;
-                text = "";
-                Some((line, ""))
-            }
-        }
+        let pos = crate::scan::first_of(text.as_bytes(), b'\r', b'\n');
+        let (line, rest) = text.split_at_checked(pos).unwrap_or((text, ""));
+        let eol_len = if rest.starts_with("\r\n") {
+            2
+        } else {
+            rest.len().min(1)
+        };
+        let (eol, tail) = rest.split_at(eol_len);
+        text = tail;
+        Some((line, eol))
     })
 }
 

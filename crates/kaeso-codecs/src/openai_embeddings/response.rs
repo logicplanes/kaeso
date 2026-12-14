@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use kaeso_kpp::{
     EmbedEncoding, EmbedResponse, Embedding, EmbeddingVector, Extras, KppError, RawJson, RawUsage,
     Reply, Request, RequestKind, Usage,
@@ -5,7 +7,9 @@ use kaeso_kpp::{
 use serde_json::Value;
 
 use super::DIALECT;
-use super::wire::{CreateEmbeddingResponse, EmbeddingWire, UsageWire};
+use super::wire::{
+    CreateEmbeddingResponse, EmbeddingWire, RawEmbeddingResponse, UsageWire, Vector,
+};
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
 use crate::wire::{Ext, extra_for, extras_from, parse_provider, to_body, verbatim_from_form};
 
@@ -39,16 +43,17 @@ fn from_base64(data: &str) -> Option<Vec<f64>> {
 fn convert(
     vector: &EmbeddingVector,
     want: Option<EmbedEncoding>,
-) -> Result<EmbeddingVector, KppError> {
+) -> Result<Cow<'_, EmbeddingVector>, KppError> {
     Ok(match (vector, want) {
         (EmbeddingVector::Float(v), Some(EmbedEncoding::Base64)) => {
-            EmbeddingVector::Base64(to_base64(v))
+            Cow::Owned(EmbeddingVector::Base64(to_base64(v)))
         }
-        (EmbeddingVector::Base64(s), Some(EmbedEncoding::Float)) => EmbeddingVector::Float(
-            from_base64(s)
-                .ok_or_else(|| bad("a base64 `embedding` is not a list of 32-bit floats"))?,
-        ),
-        (other, _) => other.clone(),
+        (EmbeddingVector::Base64(s), Some(EmbedEncoding::Float)) => {
+            Cow::Owned(EmbeddingVector::Float(from_base64(s).ok_or_else(|| {
+                bad("a base64 `embedding` is not a list of 32-bit floats")
+            })?))
+        }
+        (other, _) => Cow::Borrowed(other),
     })
 }
 
@@ -78,7 +83,8 @@ pub(super) fn decode(
         known: w,
         extra,
         verbatim,
-    } = parse_provider::<CreateEmbeddingResponse>(body, DIALECT)?;
+    } = parse_provider::<CreateEmbeddingResponse>(body, DIALECT)
+        .map_err(|e| embedding_error(body).unwrap_or(e))?;
     let mut data = Vec::with_capacity(w.data.len());
     for item in w.data {
         let Ext {
@@ -86,18 +92,11 @@ pub(super) fn decode(
             extra: item_extra,
             verbatim: item_verbatim,
         } = item;
-        let vector = match item.embedding.get().as_bytes().first() {
-            Some(b'"') => EmbeddingVector::Base64(
-                item.embedding
-                    .parse::<String>()
-                    .map_err(|e| bad(&e.to_string()))?,
-            ),
-            Some(b'[') => EmbeddingVector::Float(
-                item.embedding
-                    .parse::<Vec<f64>>()
-                    .map_err(|_| bad("`embedding` must hold numbers"))?,
-            ),
-            _ => return Err(bad("`embedding` must be an array or a base64 string")),
+        let vector = match item.embedding {
+            Vector::Base64(s) => EmbeddingVector::Base64(s.into_owned()),
+            Vector::Floats(v) => EmbeddingVector::Float(v.into_owned()),
+            Vector::NotNumbers => return Err(bad("`embedding` must hold numbers")),
+            Vector::Other => return Err(bad("`embedding` must be an array or a base64 string")),
         };
         let mut e = Embedding::new(item.index, vector);
         e.extras = extras_from(&origin, item_extra, item_verbatim);
@@ -127,6 +126,27 @@ pub(super) fn decode(
     }
     resp.extras = extras;
     Ok(Reply::Embed(resp))
+}
+
+// What reading the embeddings one at a time says of a body the one-pass reading refuses, such
+// as one with a number out of range: the error each item's embedding gives, else the whole
+// body's.
+fn embedding_error(body: &[u8]) -> Option<KppError> {
+    let w = match parse_provider::<RawEmbeddingResponse>(body, DIALECT) {
+        Ok(w) => w.known,
+        Err(e) => return Some(e),
+    };
+    w.data.iter().find_map(|item| {
+        let raw = &item.known.embedding;
+        match raw.get().as_bytes().first() {
+            Some(b'"') => raw.parse::<String>().err().map(|e| bad(&e.to_string())),
+            Some(b'[') => raw
+                .parse::<Vec<f64>>()
+                .err()
+                .map(|_| bad("`embedding` must hold numbers")),
+            _ => Some(bad("`embedding` must be an array or a base64 string")),
+        }
+    })
 }
 
 fn usage_value(u: &Usage) -> Value {
@@ -159,9 +179,11 @@ pub(super) fn encode(reply: &Reply, ctx: &EncodeCtx) -> Result<Vec<u8>, KppError
         .data
         .iter()
         .map(|e| {
-            let embedding = match &convert(&e.vector, want)? {
-                EmbeddingVector::Float(v) => RawJson::from_serialize(v).map_err(ser)?,
-                EmbeddingVector::Base64(s) => RawJson::from_serialize(s).map_err(ser)?,
+            let embedding = match convert(&e.vector, want)? {
+                Cow::Borrowed(EmbeddingVector::Float(v)) => Vector::Floats(Cow::Borrowed(v)),
+                Cow::Borrowed(EmbeddingVector::Base64(s)) => Vector::Base64(Cow::Borrowed(s)),
+                Cow::Owned(EmbeddingVector::Float(v)) => Vector::Floats(Cow::Owned(v)),
+                Cow::Owned(EmbeddingVector::Base64(s)) => Vector::Base64(Cow::Owned(s)),
                 _ => {
                     return Err(KppError::unsupported_by(
                         "embedding vector kind",

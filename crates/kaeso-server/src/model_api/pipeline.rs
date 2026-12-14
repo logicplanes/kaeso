@@ -3631,12 +3631,24 @@ async fn attempt(
                 && !keep_content
                 && !checks_replies
                 && restoring.is_none()
-                && carry.is_none()
                 && output_cap.is_none()
             {
                 kaeso_codecs::passthrough::for_stream(ingress, &ectx, &encode_ctx)
             } else {
                 None
+            };
+            // The reasoning a reply keeps comes from its events, which a passthrough doesn't
+            // read; the decoder that reads them beside it needn't keep the wire's exact form.
+            let mut observer = match (&passthrough, carry) {
+                (Some(_), Some(_)) => {
+                    let mut octx = ectx.clone();
+                    octx.preserve_wire = false;
+                    Some(
+                        dispatch::stream_decoder(plan.dialect, &octx)
+                            .map_err(fail(Stage::Reply))?,
+                    )
+                }
+                _ => None,
             };
             let mut peeked_decoder = None;
             let mut initial = None;
@@ -3649,6 +3661,7 @@ async fn attempt(
                     match stream::peek_passthrough(
                         &mut chunks,
                         pass,
+                        observer.as_mut(),
                         state.config.streams.keepalive_interval,
                     )
                     .await
@@ -3734,6 +3747,7 @@ async fn attempt(
             let mode = if let Some(passthrough) = peeked_passthrough {
                 stream::Mode::Passthrough {
                     passthrough,
+                    observer,
                     initial: passthrough_initial,
                 }
             } else {
