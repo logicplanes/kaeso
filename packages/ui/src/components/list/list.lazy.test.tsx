@@ -76,6 +76,35 @@ describe("List, loading what it needs", () => {
       page.scrollTop = 0;
     }
   });
+  it("keeps showing the rows in view of a long list scrolled in its own panel after a group closes and opens again", async () => {
+    const panel = document.body.appendChild(document.createElement("div"));
+    panel.style.overflowY = "auto";
+    Object.defineProperty(panel, "clientHeight", { configurable: true, value: 800 });
+    Object.defineProperty(panel, "scrollHeight", { configurable: true, value: 100_000 });
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      const top = this.parentElement?.getAttribute("role") === "grid" && this.getAttribute("role") === "presentation" ? -panel.scrollTop : 0;
+      return { top, bottom: top, left: 0, right: 0, width: 0, height: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
+    });
+    try {
+      const groups = [
+        { id: "bulk", title: "Bulk tools", items: Array.from({ length: 150 }, (_, i) => ({ id: `bulk-${i}`, title: `bulk-${i}` })) },
+        { id: "x", title: "X", items: ["create_post", "get_me", "search_posts"].map((n) => ({ id: n, title: n })) },
+      ];
+      render(<List aria-label="Tools" groups={groups} />, { container: panel });
+      await act(() => lazyModulesSettled());
+      panel.scrollTop = 140 * 44;
+      fireEvent.scroll(panel);
+      const toggle = () => screen.getByRole("button", { name: /^X/ });
+      await userEvent.click(toggle());
+      await userEvent.click(toggle());
+      fireEvent.scroll(panel);
+      expect(screen.getByText("bulk-140")).toBeInTheDocument();
+      expect(screen.getByText("search_posts")).toBeInTheDocument();
+    } finally {
+      rect.mockRestore();
+      panel.remove();
+    }
+  });
   it("moves through a virtualized list with the keyboard", async () => {
     const many = Array.from({ length: 300 }, (_, i) => ({ id: `key-${i}`, title: `key-${i}` }));
     render(<List aria-label="Keys" items={many} />);
