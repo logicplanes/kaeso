@@ -1212,15 +1212,8 @@ fn an_upload_whose_field_name_nests_thousands_of_levels_is_refused() {
             "------kaesofixture\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\nv\r\n"
         );
         b.splice(at..at, field.into_bytes());
-        let headers = headers.clone();
-        let err = std::thread::Builder::new()
-            .stack_size(2 << 20)
-            .spawn(move || {
-                OpenAiImages::decode_call(ImageOperation::Edit, &b, &headers).map(|_| ())
-            })
-            .unwrap()
-            .join()
-            .unwrap()
+        let err = OpenAiImages::decode_call(ImageOperation::Edit, &b, &headers)
+            .map(|_| ())
             .unwrap_err();
         assert_eq!(err.kind, ErrorKind::InvalidRequest);
         assert!(

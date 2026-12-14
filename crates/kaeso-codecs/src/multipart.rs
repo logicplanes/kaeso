@@ -598,21 +598,14 @@ mod tests {
         let body = format!(
             "--b\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nm\r\n--b\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\nv\r\n--b--"
         );
-        let refused = std::thread::Builder::new()
-            .stack_size(2 << 20)
-            .spawn(move || {
-                let parts = read_form(body.as_bytes(), "b", FormLimits::new(4, 1 << 20)).unwrap();
-                let mut out = Map::new();
-                parts
-                    .iter()
-                    .filter(|p| p.name != "model")
-                    .map(|p| insert_nested(&mut out, &p.name, p.text().unwrap_or_default(), &[]))
-                    .collect::<Result<Vec<_>, _>>()
-                    .is_err()
-            })
-            .unwrap()
-            .join()
-            .unwrap();
+        let parts = read_form(body.as_bytes(), "b", FormLimits::new(4, 1 << 20)).unwrap();
+        let mut out = Map::new();
+        let refused = parts
+            .iter()
+            .filter(|p| p.name != "model")
+            .map(|p| insert_nested(&mut out, &p.name, p.text().unwrap_or_default(), &[]))
+            .collect::<Result<Vec<_>, _>>()
+            .is_err();
         assert!(refused);
     }
 
