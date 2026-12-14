@@ -2119,6 +2119,12 @@ mod plain_deltas {
             format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}],"x":1}}"#),
             format!(r#"{{{ENV},"choices":[{{"index":0,"delta":{{"content":"x"}},"native_finish_reason":"y"}}]}}"#),
             chunk(r#"{"content":"x","x":1}"#),
+            format!(r#"{{{ENV},"usage":null,"usage":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            format!(r#"{{{ENV},"choices":[{{"index":0,"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
+            chunk(r#"{"content":null,"content":"x"}"#),
+            format!("{} x", chunk(r#"{"content":"x"}"#)),
+            chunk(r#"{"content":5}"#),
+            chunk(r#"{"role":1,"content":"x"}"#),
             chunk(r#"{"content":"x","a.b":null}"#),
             chunk(r#"{"content":"x","header:x":null}"#),
             format!(r#"{{{ENV},"a.b":null,"choices":[{{"index":0,"delta":{{"content":"x"}},"finish_reason":null}}]}}"#),
@@ -2153,6 +2159,7 @@ mod plain_deltas {
         let prefix = [chunk(r#"{"role":"assistant","reasoning_content":"Let"}"#)];
         let frames = [
             chunk(r#"{"reasoning_content":" me think"}"#),
+            chunk(r#"{"reasoning_content":"a\nb \u00e9"}"#),
             chunk(r#"{"reasoning":" me think","content":null}"#),
             chunk(r#"{"reasoning_content":" a","reasoning":null}"#),
             chunk(r#"{"reasoning_content":""}"#),
@@ -2161,9 +2168,10 @@ mod plain_deltas {
             chunk(r#"{"reasoning_content":"a","encrypted_content":"e"}"#),
             chunk(r#"{"reasoning_content":"a","encrypted_content":null}"#),
             chunk(r#"{"reasoning_content":5}"#),
+            chunk(r#"{"reasoning_content":"a\nb","reasoning_content":null}"#),
             chunk(r#"{"content":"done thinking"}"#),
         ];
-        check(&prefix, &frames, 3, ctx);
+        check(&prefix, &frames, 4, ctx);
         for (_, other) in contexts() {
             check(&prefix, &frames, 0, &other);
         }
@@ -2203,6 +2211,14 @@ mod plain_deltas {
             chunk(r#"{"tool_calls":[{"index":0}]}"#),
             chunk(r#"{"tool_calls":[]}"#),
             chunk(r#"{"tool_calls":[{"index":0.0,"function":{"arguments":"x"}}]}"#),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"id":null,"id":null,"function":{"arguments":"x"}}]}"#,
+            ),
+            chunk(
+                r#"{"tool_calls":[{"index":0,"function":{"name":null,"name":null,"arguments":"x"}}]}"#,
+            ),
+            chunk(r#"{"tool_calls":[{"index":0,"type":1,"function":{"arguments":"x"}}]}"#),
+            chunk(r#"{"tool_calls":[{"index":0,"function":{"arguments":{}}}]}"#),
         ];
         for (_, ctx) in contexts() {
             check(&prefix, &frames, 4, &ctx);
