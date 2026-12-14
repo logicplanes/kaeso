@@ -136,6 +136,30 @@ describe("Identity provider tokens", () => {
     expect(requests("POST", tokens)).toHaveLength(0);
   });
 
+  it("holds back more than 20 client IDs and shows the API's refusal of one under the list", async () => {
+    signedIn();
+    projectData();
+    on("GET", tokens, () => ({ issuer, items: [entry()] }));
+    on("POST", tokens, apiError(422, "invalid_request", "Every entry of `clients` must be a client ID of 1 to 255 visible characters.", { param: "clients" }));
+    const { user } = await renderApp(projectPath("keys?tokenEntry=all"));
+
+    await user.click(await screen.findByRole("button", { name: "Add token entry" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Add token entry" }));
+    await user.type(dialog.getByRole("textbox", { name: "Name" }), "many-apps");
+    await user.type(dialog.getByRole("textbox", { name: "Audience" }), audience);
+    const clients = dialog.getByRole("textbox", { name: "Client IDs" });
+    await user.click(clients);
+    await user.paste(Array.from({ length: 21 }, (_, index) => `app-${index}`).join("\n"));
+    expect(dialog.getByText("A list takes at most 20 client IDs.")).toBeInTheDocument();
+    expect(dialog.getByRole("button", { name: "Add token entry" })).toBeDisabled();
+
+    await user.clear(clients);
+    await user.type(clients, "app with spaces");
+    await user.click(dialog.getByRole("button", { name: "Add token entry" }));
+    expect(await dialog.findByText("Every entry of `clients` must be a client ID of 1 to 255 visible characters.")).toBeInTheDocument();
+    expect(requests("POST", tokens).map((request) => request.body)).toEqual([{ name: "many-apps", audience, clients: ["app with spaces"], enabled: false }]);
+  });
+
   it("marks an entry of a provider the organization no longer uses as disconnected", async () => {
     signedIn();
     projectData();
