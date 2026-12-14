@@ -589,6 +589,21 @@ fn readable(model: &Model) -> bool {
 // (https://developers.cloudflare.com/workers-ai/models/embeddinggemma-2/).
 const WITHHELD: &[(&str, &str)] = &[("cloudflare-ai-gateway", "@cf/google/embeddinggemma-2")];
 
+fn withheld(provider: &str, model: &str) -> bool {
+    WITHHELD.contains(&(provider, model))
+}
+
+impl Catalogue {
+    /// Leaves out the models Kaeso doesn't offer, also from a catalogue stored before they were
+    /// held back.
+    pub fn without_withheld(mut self) -> Self {
+        for (id, provider) in &mut self.providers {
+            provider.models.retain(|model, _| !withheld(id, model));
+        }
+        self
+    }
+}
+
 pub fn parse(json: &[u8], providers: &[ProviderId]) -> Result<Parsed, ParseError> {
     let head: Head<'_> =
         serde_json::from_slice(json).map_err(|e| ParseError::Shape(e.to_string()))?;
@@ -622,7 +637,7 @@ pub fn parse(json: &[u8], providers: &[ProviderId]) -> Result<Parsed, ParseError
             .ok_or_else(no_models)?;
         let mut parsed = BTreeMap::new();
         for (model_id, m) in &models {
-            if WITHHELD.contains(&(id.as_str(), model_id.as_str())) {
+            if withheld(id.as_str(), model_id) {
                 continue;
             }
             match serde_json::from_str::<Model>(m.get()) {
@@ -1413,6 +1428,23 @@ mod tests {
             "Cloudflare's /ai/v1/embeddings answers it 400"
         );
         assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
+
+        let mut stored = parsed.catalogue.clone();
+        let mut gemma = models["@cf/baai/bge-m3"].clone();
+        gemma.id = "@cf/google/embeddinggemma-2".into();
+        stored
+            .providers
+            .get_mut("cloudflare-ai-gateway")
+            .unwrap()
+            .models
+            .insert(gemma.id.clone(), gemma);
+        let read_back = stored.without_withheld();
+        assert!(
+            !read_back.providers["cloudflare-ai-gateway"]
+                .models
+                .contains_key("@cf/google/embeddinggemma-2"),
+            "a catalogue stored before the model was held back loses it when read"
+        );
     }
 
     #[test]
