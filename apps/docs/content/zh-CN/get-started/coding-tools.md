@@ -296,6 +296,14 @@ Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享
 
 如果提供商需要 `offline_access` 才签发刷新令牌，请请求该范围；否则令牌过期后需要重新登录。Open WebUI 会在令牌过期前五分钟内续期，因此 15 分钟或更长的有效期可以避免每个请求都续期。提供商无法访问时，Kaeso 仍会接受由过去一小时内获取的密钥签名的令牌。
 
+条目会接受每一个带有其受众、且来自可调用模型的成员的有效令牌。可以把范围收窄到指定的应用：
+
+- **客户端 ID：** 在条目中列出可以发送令牌的应用的客户端 ID，例如 Open WebUI 的客户端 ID。Kaeso 会将它们与令牌的 `azp`、`appid`、`client_id` 或 `cid` 声明比较，并拒绝签发给其他应用或未指明应用的令牌。
+- **允许的网络：** 在条目的侧滑面板中列出令牌可以来自的网络，例如 Open WebUI 服务器的地址。浏览器或其他机器发送的令牌会被拒绝。该列表必须位于项目和组织的[允许的网络](../console/api-keys.md#允许的网络)之内。
+- **Kaeso 专用的受众：** 有些受众出现在每个应用的令牌中，例如 Keycloak 的 `account`、Okta 的 `api://default` 或签发者自身的 URL。Kaeso 只在同时列出客户端 ID 时接受这样的受众。
+
+对于无法验证的令牌，无论原因是什么，Kaeso 都返回同一条消息。有效的令牌会得知是成员没有访问权限、应用未列出，还是地址不被允许，这样成员就知道该找谁。
+
 访问令牌必须带有条目的受众，并且 `sub` 必须与该成员登录 Kaeso 时相同：
 
 - **Microsoft Entra ID** 会为每个应用注册给同一个人分配不同的 `sub`。在 Kaeso 用于登录的应用注册中选择 **公开 API**，添加 `access_as_user` 等范围，并在清单中将 `requestedAccessTokenVersion` 设为 2（旧版清单中为 `accessTokenAcceptedVersion`）。为 Open WebUI 的应用注册授予该权限，在 `OAUTH_SCOPES` 中加入 `api://<kaeso-client-id>/access_as_user`，并使用 Kaeso 的应用程序（客户端）ID 作为条目的受众。

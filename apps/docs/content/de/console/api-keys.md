@@ -109,6 +109,7 @@ Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Or
 | Organisation        | **Organisationseinstellungen**, **Sicherheit**  | **Erlaubte Netzwerke festlegen**, aus einer Konsolensitzung                                         |
 | Projekt             | Die **Einstellungen** des Projekts              | **Erlaubte Netzwerke festlegen** im Projekt, aus einer Konsolensitzung                              |
 | Schlüssel           | Das Sheet des Schlüssels                        | **Alle Schlüssel verwalten**                                                                        |
+| Tokeneintrag | Das Sheet des Eintrags unter **Identitätsanbieter-Token** | **Alle Schlüssel verwalten**, aus einer Konsolensitzung |
 | Plattform-Schlüssel | Die Details des Plattform-Schlüssels            | **Plattform-Schlüssel erstellen** und jedes Recht der Rolle Admin, aus einer Konsolensitzung        |
 
 Eine Anfrage wird nur angenommen, wenn die Adresse des Aufrufers in jeder gesetzten Liste liegt: in der der Organisation, des Projekts und des Schlüssels. Für einen Plattform-Schlüssel gelten die Liste der Organisation und seine eigene. Eine leere Liste setzt keine eigene Grenze.

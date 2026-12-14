@@ -109,6 +109,7 @@ A list of allowed networks limits where keys work from. The organization, a proj
 | Organization | **Organization settings**, **Security** | **Set allowed networks**, from a console session                                |
 | Project      | The project's **Settings**              | **Set allowed networks** in the project, from a console session                 |
 | Key          | The key's sheet                         | **Manage all keys**                                                             |
+| Token entry | The entry's sheet under **Identity provider tokens** | **Manage all keys**, from a console session |
 | Platform key | The platform key's details              | **Create platform keys** and every right of the Admin role, from a console session |
 
 A request passes only when the caller's address is inside every list that is set: the organization's, the project's and the key's. A platform key follows the organization's list and its own. An empty list adds no limit of its own.

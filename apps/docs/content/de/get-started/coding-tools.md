@@ -296,6 +296,14 @@ Ein Token ruft Modelllisten, Chat Completions, Embeddings, Bilder und die Respon
 
 Fordern Sie `offline_access` an, wo Ihr Anbieter es für Aktualisierungstoken braucht; ohne eines melden sich Personen nach Ablauf ihres Tokens erneut an. Open WebUI erneuert ein Token fünf Minuten vor Ablauf, also vermeidet eine Gültigkeit von 15 Minuten oder mehr eine Erneuerung bei jeder Anfrage. Ist Ihr Anbieter nicht erreichbar, nimmt Kaeso weiter Token an, die mit Schlüsseln aus der letzten Stunde signiert sind.
 
+Ein Eintrag nimmt jedes gültige Token mit seiner Zielgruppe an, das von einem Mitglied stammt, das Modelle aufrufen darf. Grenzen Sie das auf die gemeinte App ein:
+
+- **Client-IDs:** Tragen Sie im Eintrag die Client-IDs der Apps ein, die Token senden dürfen, etwa die von Open WebUI. Kaeso vergleicht sie mit dem Claim `azp`, `appid`, `client_id` oder `cid` des Tokens und lehnt ein Token ab, das für eine andere App ausgestellt wurde oder keine App nennt.
+- **Erlaubte Netzwerke:** Tragen Sie im Sheet des Eintrags die Netzwerke ein, aus denen Token kommen dürfen, etwa die Adresse des Servers von Open WebUI. Ein Token, das ein Browser oder ein anderer Rechner sendet, wird dann abgelehnt. Die Liste liegt innerhalb der [erlaubten Netzwerke](../console/api-keys.md#erlaubte-netzwerke) des Projekts und der Organisation.
+- **Eine eigene Zielgruppe für Kaeso:** Manche Zielgruppen stehen in den Token jeder App, etwa `account` bei Keycloak, `api://default` bei Okta oder die URL des Ausstellers selbst. Kaeso nimmt eine solche nur zusammen mit Client-IDs an.
+
+Ein Token, das Kaeso nicht prüfen kann, erhält für jede Ursache dieselbe Meldung. Ein gültiges Token erfährt, ob dem Mitglied der Zugriff fehlt, die App nicht eingetragen oder die Adresse nicht erlaubt ist, damit die Person weiß, wen sie fragen muss.
+
 Zugriffstoken müssen die Zielgruppe des Eintrags und dasselbe `sub` tragen wie die Anmeldung der Person bei Kaeso:
 
 - **Microsoft Entra ID** gibt einer Person für jede App-Registrierung ein anderes `sub`. Wählen Sie in der App-Registrierung, mit der Kaeso anmeldet, **API verfügbar machen**, fügen Sie einen Bereich wie `access_as_user` hinzu und setzen Sie im Manifest `requestedAccessTokenVersion` auf 2 (`accessTokenAcceptedVersion` in älteren Manifesten). Geben Sie der App-Registrierung von Open WebUI diese Berechtigung, tragen Sie `api://<kaeso-client-id>/access_as_user` in `OAUTH_SCOPES` ein und verwenden Sie die Anwendungs-ID (Client-ID) von Kaeso als Zielgruppe des Eintrags.

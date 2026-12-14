@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, name, oidc_issuer AS \"issuer!\", oidc_audience AS \"audience!\", disabled_at IS NULL AS \"enabled!\", archived_at, last_used_at FROM api_keys WHERE project_id = $1 AND id = $2 AND oidc_audience IS NOT NULL AND archived_at IS NULL FOR NO KEY UPDATE",
+  "query": "SELECT id, name, oidc_issuer AS \"issuer!\", oidc_audience AS \"audience!\", oidc_clients AS clients, allowed_networks, disabled_at IS NULL AS \"enabled!\", archived_at, last_used_at FROM api_keys WHERE project_id = $1 AND oidc_audience IS NOT NULL ORDER BY name, id",
   "describe": {
     "columns": [
       {
@@ -49,12 +49,34 @@
       },
       {
         "ordinal": 4,
+        "name": "clients",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "oidc_clients"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "allowed_networks",
+        "type_info": "CidrArray",
+        "origin": {
+          "Table": {
+            "table": "api_keys",
+            "name": "allowed_networks"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
         "name": "enabled!",
         "type_info": "Bool",
         "origin": "Expression"
       },
       {
-        "ordinal": 5,
+        "ordinal": 7,
         "name": "archived_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -65,7 +87,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 8,
         "name": "last_used_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -78,7 +100,6 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Uuid"
       ]
     },
@@ -87,10 +108,12 @@
       false,
       true,
       true,
+      false,
+      false,
       null,
       true,
       true
     ]
   },
-  "hash": "d66ce39ff98cc4d9ab9f9f8af8812d7fc5a9d8fa97328a45a43501f48cf25718"
+  "hash": "529acc57774553d448491261785be3da757e603ce051b87b8aa65f292e31e831"
 }
