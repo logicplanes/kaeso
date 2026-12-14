@@ -769,3 +769,83 @@ fn jina_gets_embedding_type_in_place_of_encoding_format_and_its_errors_reach_app
     );
     assert_eq!(balance.kind, ErrorKind::Billing);
 }
+
+#[test]
+fn an_embedding_is_read_as_numbers_or_base64_and_anything_else_is_named() {
+    let decode = |embedding: &str| {
+        let body = format!(
+            r#"{{"object":"list","data":[{{"object":"embedding","index":0,"embedding":{embedding}}}],"model":"m"}}"#
+        );
+        OpenAiEmbeddings::decode_response(200, &HeaderList::new(), body.as_bytes(), &embed_ctx())
+    };
+    let vector = |embedding: &str| match decode(embedding).unwrap() {
+        Reply::Embed(r) => r.data[0].vector.clone(),
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(
+        vector("[1, -2, 0.25, 1e-3, -0.0069929855]"),
+        EmbeddingVector::Float(vec![1.0, -2.0, 0.25, 0.001, -0.0069929855])
+    );
+    assert_eq!(vector("[]"), EmbeddingVector::Float(vec![]));
+    assert_eq!(
+        vector(r#""AAAAPw==""#),
+        EmbeddingVector::Base64("AAAAPw==".to_owned())
+    );
+    let err = decode(r#""\ud800""#).unwrap_err();
+    assert_eq!(err.kind, ErrorKind::ProviderError);
+    assert!(
+        err.message
+            .ends_with("response: unexpected end of hex escape at line 1 column 8."),
+        "{}",
+        err.message
+    );
+    for not_numbers in [
+        r#"[0.5, "a"]"#,
+        "[null]",
+        "[[1]]",
+        "[1e400]",
+        r#"["\ud800"]"#,
+        r#"[{"a":1}, 2]"#,
+        "[true]",
+    ] {
+        let err = decode(not_numbers).unwrap_err();
+        assert_eq!(err.kind, ErrorKind::ProviderError, "{not_numbers}");
+        assert!(
+            err.message.ends_with("`embedding` must hold numbers."),
+            "{not_numbers}: {}",
+            err.message
+        );
+    }
+    for other in ["5", "null", "{}", r#"{"a":[1]}"#, "true", "1e400"] {
+        let err = decode(other).unwrap_err();
+        assert!(
+            err.message
+                .ends_with("`embedding` must be an array or a base64 string."),
+            "{other}: {}",
+            err.message
+        );
+    }
+}
+
+#[test]
+fn a_reply_of_many_empty_embeddings_is_read_whole() {
+    let items: Vec<String> = (0..20_000)
+        .map(|i| format!(r#"{{"object":"embedding","index":{i},"embedding":[]}}"#))
+        .collect();
+    let body = format!(
+        r#"{{"object":"list","data":[{}],"model":"m"}}"#,
+        items.join(",")
+    );
+    let reply =
+        OpenAiEmbeddings::decode_response(200, &HeaderList::new(), body.as_bytes(), &embed_ctx())
+            .unwrap();
+    let Reply::Embed(r) = reply else {
+        panic!("not an embedding reply");
+    };
+    assert_eq!(r.data.len(), 20_000);
+    assert!(
+        r.data
+            .iter()
+            .all(|e| e.vector == EmbeddingVector::Float(Vec::new()))
+    );
+}
