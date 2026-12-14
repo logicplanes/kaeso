@@ -1302,7 +1302,8 @@ mod tests {
     fn a_reply_keeps_at_most_max_kept_bytes_and_nothing_once_it_passes_them() {
         let piece = "a".repeat(1 << 20);
         let origin = Origin::new(DialectId::AnthropicMessages).with_provider("anthropic");
-        let deltas: [(BlockHeader, fn(String) -> Delta); 2] = [
+        type MakeDelta = fn(String) -> Delta;
+        let deltas: [(BlockHeader, MakeDelta); 2] = [
             (BlockHeader::Text, Delta::Text),
             (
                 BlockHeader::Reasoning(ReasoningHeader::new(origin)),
