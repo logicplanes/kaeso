@@ -129,6 +129,11 @@ pub fn for_stream(
     }
 }
 
+// A frame never starts with a byte order mark: an app's parser takes one at the start of what it
+// receives as the stream's own, and a passthrough may hold frames back, so any frame could come
+// first, while Kaeso's readers take the mark as part of a field name.
+const BYTE_ORDER_MARK: [u8; 3] = [0xEF, 0xBB, 0xBF];
+
 // Splits raw SSE bytes into complete frame slices separated by a blank line while keeping the
 // exact wire bytes of each frame so valid frames are forwarded with a single copy.
 struct RawSseFramer {
@@ -195,6 +200,9 @@ impl RawSseFramer {
                     if std::str::from_utf8(frame).is_err() {
                         return Err(SseError::InvalidUtf8);
                     }
+                    if frame.starts_with(&BYTE_ORDER_MARK) {
+                        return Err(SseError::SecondByteOrderMark);
+                    }
                     on_frame(frame);
                     start = end;
                 } else {
@@ -228,6 +236,9 @@ impl RawSseFramer {
             }
             if std::str::from_utf8(frame).is_err() {
                 return Err(SseError::InvalidUtf8);
+            }
+            if frame.starts_with(&BYTE_ORDER_MARK) {
+                return Err(SseError::SecondByteOrderMark);
             }
             self.scan = FrameScan::from(end);
             on_frame(frame);
@@ -268,6 +279,9 @@ impl RawSseFramer {
             return Err(SseError::Truncated);
         }
         if !trailing.iter().all(|&b| b == b'\n' || b == b'\r') {
+            if trailing.starts_with(&BYTE_ORDER_MARK) {
+                return Err(SseError::SecondByteOrderMark);
+            }
             on_frame(&trailing);
         }
         Ok(())
@@ -288,6 +302,9 @@ impl RawSseFramer {
             return Err(SseError::InvalidUtf8);
         }
         if !trailing.iter().all(|&b| b == b'\n' || b == b'\r') {
+            if trailing.starts_with(&BYTE_ORDER_MARK) {
+                return Err(SseError::SecondByteOrderMark);
+            }
             on_frame(&trailing);
         }
         Ok(())
@@ -2213,7 +2230,12 @@ mod tests {
             max_bytes in proptest::prop_oneof![proptest::prelude::Just(DEFAULT_MAX_FRAME_BYTES), 1usize..48],
         ) {
             for pieces in [vec![&bytes[..]], bytes.chunks(1).collect(), pieces_at(&bytes, &cuts)] {
-                proptest::prop_assert_eq!(frames_fed(&pieces, max_bytes), frames_one_by_one(&pieces, max_bytes), "{:?}", pieces);
+                let mut before = frames_one_by_one(&pieces, max_bytes);
+                if let Some(at) = before.0.iter().position(|f| f.starts_with(&BYTE_ORDER_MARK)) {
+                    before.0.truncate(at);
+                    before.1 = Some(SseError::SecondByteOrderMark);
+                }
+                proptest::prop_assert_eq!(frames_fed(&pieces, max_bytes), before, "{:?}", pieces);
             }
         }
 
@@ -2222,8 +2244,10 @@ mod tests {
         #[test]
         fn the_framers_frames_read_as_the_whole_stream_reads(
             bytes in sse_bytes(),
+            marks in 0usize..3,
             cuts in proptest::collection::vec(proptest::prelude::any::<proptest::sample::Index>(), 0..12),
         ) {
+            let bytes = [BYTE_ORDER_MARK.repeat(marks), bytes].concat();
             let pieces = pieces_at(&bytes, &cuts);
             let read = |pieces: &[&[u8]]| {
                 let mut parser = crate::sse::SseParser::new();
@@ -2240,12 +2264,17 @@ mod tests {
             };
             let mut framer = RawSseFramer::new();
             let mut frames = Vec::new();
-            let framed = pieces.iter().all(|p| framer.feed(p, |f| frames.push(f.to_vec())).is_ok())
-                && framer.finish(|f| frames.push(f.to_vec())).is_ok();
-            // A second byte order mark at the start reads as a field name to the stream's parser
-            // and as a byte order mark to the app's; neither makes an event with data.
-            proptest::prop_assume!(!frames.first().is_some_and(|f| f.starts_with(&[0xEF, 0xBB, 0xBF])));
-            if let (true, Some(whole)) = (framed, read(&pieces)) {
+            let framed = pieces
+                .iter()
+                .try_for_each(|p| framer.feed(p, |f| frames.push(f.to_vec())))
+                .and_then(|()| framer.finish(|f| frames.push(f.to_vec())));
+            let whole = read(&pieces);
+            match (&framed, &whole) {
+                (Ok(()), None) => proptest::prop_assert!(false, "framed but not read: {:?}", bytes),
+                (Err(e), Some(_)) => proptest::prop_assert_eq!(e, &SseError::SecondByteOrderMark, "{:?}", bytes),
+                _ => {}
+            }
+            if let (Ok(()), Some(whole)) = (framed, whole) {
                 let frames: Vec<&[u8]> = frames.iter().map(Vec::as_slice).collect();
                 proptest::prop_assert_eq!(read(&frames), Some(whole), "{:?}", bytes);
             }
@@ -2823,6 +2852,26 @@ mod tests {
     }
 
     #[test]
+    fn a_byte_order_mark_never_reaches_the_app_at_the_start_of_what_it_gets() {
+        let usage = "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4o-mini\",\"choices\":[],\"usage\":{\"prompt_tokens\":1,\"completion_tokens\":1,\"total_tokens\":2}}\n\n";
+        let content = "\u{feff}data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"content\":\"hi\"},\"finish_reason\":null}]}\n\n";
+        let raw = format!("{usage}{content}data: [DONE]\n\n");
+        let ectx = EgressCtx::for_kind(RequestKind::Generate, StreamMode::on(true));
+        let enc = EncodeCtx::new(RequestKind::Generate, StreamMode::on(true));
+        for step in [raw.len(), 1, 7] {
+            let mut pass = for_stream(DialectId::OpenAiChat, &ectx, &enc).unwrap();
+            let (out, errors, _) = feed_chunked(pass.as_mut(), raw.as_bytes(), step);
+            assert!(!out.starts_with(&BYTE_ORDER_MARK), "in pieces of {step}");
+            assert_eq!(errors.len(), 1, "in pieces of {step}: {errors:?}");
+            assert!(
+                errors[0].message.contains("second byte order mark"),
+                "{}",
+                errors[0].message
+            );
+        }
+    }
+
+    #[test]
     fn chat_passthrough_preserves_wire_and_hides_unasked_usage() {
         let raw = concat!(
             "data: {\"id\":\"chatcmpl-1\",\"object\":\"chat.completion.chunk\",\"created\":1700000000,\"model\":\"gpt-4o-mini\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"\"},\"finish_reason\":null}]}\n\n",
@@ -3208,6 +3257,34 @@ mod tests {
         f13.feed(b"\r", |f| blank_frames.push(f.to_vec())).unwrap();
         f13.finish(|f| blank_frames.push(f.to_vec())).unwrap();
         assert!(blank_frames.is_empty());
+    }
+
+    #[test]
+    fn a_stream_that_starts_with_a_second_byte_order_mark_is_refused() {
+        let bytes = b"\xEF\xBB\xBF\xEF\xBB\xBFdata: x\n\n";
+        for pieces in [vec![&bytes[..]], bytes.chunks(1).collect::<Vec<_>>()] {
+            let mut framer = RawSseFramer::new();
+            let mut frames = Vec::new();
+            let mut got = Ok(());
+            for piece in &pieces {
+                got = framer.feed(piece, |f| frames.push(f.to_vec()));
+                if got.is_err() {
+                    break;
+                }
+            }
+            assert_eq!(got, Err(SseError::SecondByteOrderMark));
+            assert!(frames.is_empty());
+        }
+        let mut framer = RawSseFramer::new();
+        let mut frames = Vec::new();
+        framer
+            .feed(b"\xEF\xBB\xBF\ndata: x\n\n", |f| frames.push(f.to_vec()))
+            .unwrap();
+        assert_eq!(
+            framer.feed(b"\xEF\xBB\xBFdata: y\n\n", |f| frames.push(f.to_vec())),
+            Err(SseError::SecondByteOrderMark)
+        );
+        assert_eq!(frames.len(), 1);
     }
 
     #[test]
