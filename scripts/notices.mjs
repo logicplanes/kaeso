@@ -85,9 +85,15 @@ export function crateNotices({ title, root, target, manifestPath = join(ROOT, "C
   });
 }
 
-/** The npm packages' notices of a workspace package and the workspace packages it uses. */
+/** The npm packages' notices of a workspace package and the workspace packages it uses. On Windows pnpm is a .cmd shim, which only a shell runs. */
 export function npmNotices(title, workspacePackage) {
-  const listed = JSON.parse(execFileSync("pnpm", ["--filter", `${workspacePackage}...`, "licenses", "list", "--prod", "--json"], { ...BIG, cwd: ROOT }));
+  const listed = JSON.parse(
+    execFileSync("pnpm", ["--filter", `${workspacePackage}...`, "licenses", "list", "--prod", "--json"], {
+      ...BIG,
+      cwd: ROOT,
+      shell: process.platform === "win32",
+    }),
+  );
   return render(title, packagesOf(listed));
 }
 
