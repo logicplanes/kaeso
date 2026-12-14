@@ -180,8 +180,7 @@ test("NOTICE.md credits the platforms the apps, images and chart name", () => {
     "Microsoft, Azure and Windows are trademarks of the Microsoft group of companies.",
     "Linux® is the registered trademark of Linus Torvalds",
     "Docker is a trademark or registered trademark of Docker, Inc.",
-    "Helm is a trademark of The Linux Foundation.",
-    "Kubernetes and OpenTelemetry are registered trademarks of The Linux Foundation.",
+    "Kubernetes, Helm and OpenTelemetry are registered trademarks of The Linux Foundation.",
   ])
     assert.ok(notice.includes(credit), `NOTICE.md lacks "${credit}"`);
 });
