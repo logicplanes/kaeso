@@ -54,7 +54,7 @@ Jede Organisation legt fest, ob ihre Anfrageprotokolle die Inhalte von Anfragen 
 
 ## Sagen, dass eine KI antwortet
 
-Kaeso leitet Anfragen an Modelle weiter, die Anbieter bereitstellen, und ist selbst kein KI-Modell. Artikel 50 der KI-Verordnung der EU (Verordnung (EU) 2024/1689) verlangt, dass Menschen erfahren, wenn sie es mit einem KI-System zu tun haben, und dass erzeugte Inhalte gekennzeichnet sind. Diese Pflichten treffen, wer das KI-System anbietet oder betreibt, das Menschen nutzen, etwa eine App, die Sie auf Kaeso aufbauen. Kaeso fügt den Antworten, die es weitergibt, keinen solchen Hinweis und keine Kennzeichnung hinzu, also müssen Ihre Apps das tun.
+Artikel 50 der KI-Verordnung der EU (Verordnung (EU) 2024/1689), der ab dem 2. August 2026 gilt, verlangt von Anbietern und Betreibern von KI-Systemen, je nach ihrer Rolle, Menschen mitzuteilen, wenn sie mit einem solchen System interagieren, und erzeugte Inhalte zu kennzeichnen oder offenzulegen. Kaeso leitet Anfragen an Modelle weiter und fügt den Antworten keinen solchen Hinweis und keine Kennzeichnung hinzu; gelten diese Pflichten für Ihre App, muss sie sie also selbst erfüllen.
 
 ## Aktuell bleiben und hinschauen
 

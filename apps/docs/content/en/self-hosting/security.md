@@ -54,7 +54,7 @@ Each organization chooses whether its request logs keep the bodies of requests a
 
 ## Tell people they are talking to AI
 
-Kaeso passes requests to models that providers offer and is not itself an AI model. Article 50 of the EU AI Act (Regulation (EU) 2024/1689) asks that people learn when they deal with an AI system, and that generated content is marked. These duties fall on whoever provides or deploys the AI system people use, such as an app you build on Kaeso. Kaeso adds no such notice or marking to the replies it passes on, so your apps have to.
+Article 50 of the EU AI Act (Regulation (EU) 2024/1689), which applies from 2 August 2026, asks providers and deployers of AI systems to tell people when they interact with one and to mark or disclose generated content, depending on their role. Kaeso passes requests to models and adds no such notice or marking to the replies, so if these duties apply to your app, it has to meet them itself.
 
 ## Stay current and watch
 
