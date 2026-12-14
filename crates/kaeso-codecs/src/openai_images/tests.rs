@@ -1197,3 +1197,36 @@ fn fields_an_app_wrote_as_null_reach_openai_as_null() {
     let (enc, _) = encode(ImagesProfile::OPENAI, &r).unwrap();
     assert_json_eq("generate", body, &enc.body);
 }
+
+#[test]
+fn an_upload_whose_field_name_nests_thousands_of_levels_is_refused() {
+    let (body, headers) = upload();
+    for name in [
+        format!("x{}", "[]".repeat(3_900)),
+        format!("x{}", "[a]".repeat(2_600)),
+    ] {
+        let mut b = body.clone();
+        let tail = b"------kaesofixture--";
+        let at = b.windows(tail.len()).rposition(|w| w == tail).unwrap();
+        let field = format!(
+            "------kaesofixture\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\nv\r\n"
+        );
+        b.splice(at..at, field.into_bytes());
+        let headers = headers.clone();
+        let err = std::thread::Builder::new()
+            .stack_size(2 << 20)
+            .spawn(move || {
+                OpenAiImages::decode_call(ImageOperation::Edit, &b, &headers).map(|_| ())
+            })
+            .unwrap()
+            .join()
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::InvalidRequest);
+        assert!(
+            err.message.contains("more than 32 levels"),
+            "{}",
+            err.message
+        );
+    }
+}
