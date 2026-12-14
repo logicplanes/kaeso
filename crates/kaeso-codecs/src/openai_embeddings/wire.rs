@@ -35,6 +35,24 @@ pub(super) struct EmbeddingWire<'a> {
     pub embedding: Vector<'a>,
 }
 
+// The reply as it was read before embeddings were read in one pass: only for a body that one
+// pass refuses, so a malformed embedding gets the message it always got.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(super) struct RawEmbeddingResponse {
+    pub object: String,
+    pub data: Vec<Ext<RawEmbeddingWire>>,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub usage: Option<RawJson>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(super) struct RawEmbeddingWire {
+    pub object: String,
+    pub index: u32,
+    pub embedding: RawJson,
+}
+
 /// An embedding as a provider writes it, read in the pass that reads its item: a list of numbers
 /// or a base64 string. Anything else is kept as what it is, for the decoder's error message.
 #[derive(Clone, Debug, PartialEq)]
@@ -71,7 +89,8 @@ impl<'de> Visitor<'de> for VectorVisitor {
     }
 
     fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
-        let mut floats = Vec::with_capacity(seq.size_hint().unwrap_or(1024));
+        // Grows with what is read: an item's embedding may be empty, and a reply may hold many.
+        let mut floats = Vec::new();
         let mut numbers = true;
         while let Some(Number(n)) = seq.next_element::<Number>()? {
             match n {

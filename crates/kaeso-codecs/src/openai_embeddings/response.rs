@@ -7,7 +7,9 @@ use kaeso_kpp::{
 use serde_json::Value;
 
 use super::DIALECT;
-use super::wire::{CreateEmbeddingResponse, EmbeddingWire, UsageWire, Vector};
+use super::wire::{
+    CreateEmbeddingResponse, EmbeddingWire, RawEmbeddingResponse, UsageWire, Vector,
+};
 use crate::codec::{EgressCtx, EncodeCtx, HeaderList};
 use crate::wire::{Ext, extra_for, extras_from, parse_provider, to_body, verbatim_from_form};
 
@@ -81,7 +83,8 @@ pub(super) fn decode(
         known: w,
         extra,
         verbatim,
-    } = parse_provider::<CreateEmbeddingResponse>(body, DIALECT)?;
+    } = parse_provider::<CreateEmbeddingResponse>(body, DIALECT)
+        .map_err(|e| embedding_error(body).unwrap_or(e))?;
     let mut data = Vec::with_capacity(w.data.len());
     for item in w.data {
         let Ext {
@@ -123,6 +126,27 @@ pub(super) fn decode(
     }
     resp.extras = extras;
     Ok(Reply::Embed(resp))
+}
+
+// What reading the embeddings one at a time says of a body the one-pass reading refuses, such
+// as one with a number out of range: the error each item's embedding gives, else the whole
+// body's.
+fn embedding_error(body: &[u8]) -> Option<KppError> {
+    let w = match parse_provider::<RawEmbeddingResponse>(body, DIALECT) {
+        Ok(w) => w.known,
+        Err(e) => return Some(e),
+    };
+    w.data.iter().find_map(|item| {
+        let raw = &item.known.embedding;
+        match raw.get().as_bytes().first() {
+            Some(b'"') => raw.parse::<String>().err().map(|e| bad(&e.to_string())),
+            Some(b'[') => raw
+                .parse::<Vec<f64>>()
+                .err()
+                .map(|_| bad("`embedding` must hold numbers")),
+            _ => Some(bad("`embedding` must be an array or a base64 string")),
+        }
+    })
 }
 
 fn usage_value(u: &Usage) -> Value {

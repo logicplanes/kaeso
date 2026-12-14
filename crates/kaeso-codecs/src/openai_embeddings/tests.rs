@@ -791,10 +791,20 @@ fn an_embedding_is_read_as_numbers_or_base64_and_anything_else_is_named() {
         vector(r#""AAAAPw==""#),
         EmbeddingVector::Base64("AAAAPw==".to_owned())
     );
+    let err = decode(r#""\ud800""#).unwrap_err();
+    assert_eq!(err.kind, ErrorKind::ProviderError);
+    assert!(
+        err.message
+            .ends_with("response: unexpected end of hex escape at line 1 column 8."),
+        "{}",
+        err.message
+    );
     for not_numbers in [
         r#"[0.5, "a"]"#,
         "[null]",
         "[[1]]",
+        "[1e400]",
+        r#"["\ud800"]"#,
         r#"[{"a":1}, 2]"#,
         "[true]",
     ] {
@@ -806,7 +816,7 @@ fn an_embedding_is_read_as_numbers_or_base64_and_anything_else_is_named() {
             err.message
         );
     }
-    for other in ["5", "null", "{}", r#"{"a":[1]}"#, "true"] {
+    for other in ["5", "null", "{}", r#"{"a":[1]}"#, "true", "1e400"] {
         let err = decode(other).unwrap_err();
         assert!(
             err.message
@@ -815,4 +825,27 @@ fn an_embedding_is_read_as_numbers_or_base64_and_anything_else_is_named() {
             err.message
         );
     }
+}
+
+#[test]
+fn a_reply_of_many_empty_embeddings_is_read_whole() {
+    let items: Vec<String> = (0..20_000)
+        .map(|i| format!(r#"{{"object":"embedding","index":{i},"embedding":[]}}"#))
+        .collect();
+    let body = format!(
+        r#"{{"object":"list","data":[{}],"model":"m"}}"#,
+        items.join(",")
+    );
+    let reply =
+        OpenAiEmbeddings::decode_response(200, &HeaderList::new(), body.as_bytes(), &embed_ctx())
+            .unwrap();
+    let Reply::Embed(r) = reply else {
+        panic!("not an embedding reply");
+    };
+    assert_eq!(r.data.len(), 20_000);
+    assert!(
+        r.data
+            .iter()
+            .all(|e| e.vector == EmbeddingVector::Float(Vec::new()))
+    );
 }
