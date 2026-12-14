@@ -95,6 +95,9 @@ pub(crate) struct Decoder {
     started: bool,
     stopped: bool,
     inert: bool,
+    fast_deltas: bool,
+    #[cfg(test)]
+    pub(crate) plain_deltas: usize,
 }
 
 impl Decoder {
@@ -109,6 +112,17 @@ impl Decoder {
             started: false,
             stopped: false,
             inert: false,
+            fast_deltas: true,
+            #[cfg(test)]
+            plain_deltas: 0,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn without_fast_deltas(ctx: &EgressCtx) -> Self {
+        Decoder {
+            fast_deltas: false,
+            ..Decoder::new(ctx)
         }
     }
 
@@ -153,6 +167,9 @@ impl Decoder {
         // server's error in another shape, or in plain text, is still the provider's error.
         if ev.event.as_deref() == Some("error") {
             self.error(&ev.data, out);
+            return Ok(());
+        }
+        if self.fast_deltas && self.plain_delta(&ev, out) {
             return Ok(());
         }
         let data: Box<RawValue> = match serde_json::from_str(&ev.data) {
@@ -434,6 +451,79 @@ impl Decoder {
             },
         );
         Ok(())
+    }
+
+    // Most of a stream is `content_block_delta` frames that hold text, tool arguments or thinking
+    // and nothing else. Such a frame is read in one pass into the event `block_delta` would give;
+    // any other frame, or one that would end in an error, is left to the full reading.
+    fn plain_delta(&mut self, ev: &SseEvent, out: &mut Vec<StreamEvent>) -> bool {
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Frame<'a> {
+            #[serde(rename = "type", borrow)]
+            ty: &'a str,
+            index: u32,
+            #[serde(borrow)]
+            delta: Inner<'a>,
+        }
+        #[derive(serde::Deserialize)]
+        #[serde(deny_unknown_fields)]
+        struct Inner<'a> {
+            #[serde(rename = "type", borrow)]
+            ty: &'a str,
+            // `Some(None)` is a member written as `null`, which the full reading keeps.
+            #[serde(default, borrow, deserialize_with = "present")]
+            text: Option<Option<std::borrow::Cow<'a, str>>>,
+            #[serde(default, borrow, deserialize_with = "present")]
+            partial_json: Option<Option<std::borrow::Cow<'a, str>>>,
+            #[serde(default, borrow, deserialize_with = "present")]
+            thinking: Option<Option<std::borrow::Cow<'a, str>>>,
+        }
+        fn present<'de, D: serde::Deserializer<'de>>(
+            d: D,
+        ) -> Result<Option<Option<std::borrow::Cow<'de, str>>>, D::Error> {
+            <Option<std::borrow::Cow<'de, str>> as serde::Deserialize>::deserialize(d).map(Some)
+        }
+
+        if ev.event.as_deref() != Some("content_block_delta") || !self.started || self.stopped {
+            return false;
+        }
+        let Ok(f) = serde_json::from_str::<Frame<'_>>(&ev.data) else {
+            return false;
+        };
+        if f.ty != "content_block_delta" {
+            return false;
+        }
+        let Inner {
+            ty,
+            text,
+            partial_json,
+            thinking,
+        } = f.delta;
+        let (kind, delta) = match (ty, text, partial_json, thinking) {
+            ("text_delta", Some(Some(t)), None, None) => (Kind::Text, Delta::Text(t.into_owned())),
+            ("input_json_delta", None, Some(Some(j)), None) => {
+                (Kind::Tool, Delta::ToolArguments(j.into_owned()))
+            }
+            ("thinking_delta", None, None, Some(Some(t))) => {
+                (Kind::Reasoning, Delta::ReasoningText(t.into_owned()))
+            }
+            _ => return false,
+        };
+        let kpp = match self.blocks.get(&f.index) {
+            Some(open) if !open.closed && open.kind == kind => open.kpp,
+            _ => return false,
+        };
+        let mut extras = Extras::new(self.origin.clone());
+        framing(ev, "content_block_delta", &mut extras);
+        let mut d = BlockDelta::new(kpp, delta);
+        d.extras = extras;
+        out.push(StreamEvent::BlockDelta(d));
+        #[cfg(test)]
+        {
+            self.plain_deltas += 1;
+        }
+        true
     }
 
     fn block_delta(

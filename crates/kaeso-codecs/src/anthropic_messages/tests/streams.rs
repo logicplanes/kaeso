@@ -876,3 +876,121 @@ mod plain_deltas {
         }
     }
 }
+
+fn decode_both_ways(bytes: &[u8], size: usize) -> (Vec<StreamEvent>, Vec<StreamEvent>) {
+    decode_both_ways_counted(bytes, size).0
+}
+
+// The events of both readings, and how many frames the one-pass reading took.
+fn decode_both_ways_counted(
+    bytes: &[u8],
+    size: usize,
+) -> ((Vec<StreamEvent>, Vec<StreamEvent>), usize) {
+    let ctx = stream_ctx();
+    let mut fast = crate::anthropic_messages::stream::Decoder::new(&ctx);
+    let mut full = crate::anthropic_messages::stream::Decoder::without_fast_deltas(&ctx);
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    for chunk in bytes.chunks(size.max(1)) {
+        a.extend(fast.feed(chunk));
+        b.extend(full.feed(chunk));
+    }
+    a.extend(fast.finish());
+    b.extend(full.finish());
+    ((a, b), fast.plain_deltas)
+}
+
+#[test]
+fn plain_deltas_read_in_one_pass_give_the_events_of_the_full_reading() {
+    let mut taken = 0;
+    for (name, bytes) in fixtures(DIALECT, "streams", "sse") {
+        for size in [bytes.len(), 7] {
+            let ((fast, full), plain) = decode_both_ways_counted(&bytes, size);
+            assert_eq!(fast, full, "{name} in chunks of {size}");
+            taken += plain;
+        }
+    }
+    assert!(taken > 100, "the one-pass reading took {taken} frames");
+}
+
+#[test]
+fn deltas_the_one_pass_reading_leaves_alone_still_read_as_before() {
+    let start = concat!(
+        "event: message_start\n",
+        r#"data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-4-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":3,"output_tokens":1}}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"get","input":{}}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":2,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}}"#,
+        "\n\n",
+    );
+    let end = concat!(
+        "event: content_block_stop\n",
+        r#"data: {"type":"content_block_stop","index":0}"#,
+        "\n\n",
+        "event: content_block_stop\n",
+        r#"data: {"type":"content_block_stop","index":1}"#,
+        "\n\n",
+        "event: content_block_stop\n",
+        r#"data: {"type":"content_block_stop","index":2}"#,
+        "\n\n",
+        "event: message_delta\n",
+        r#"data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":5}}"#,
+        "\n\n",
+        "event: message_stop\n",
+        r#"data: {"type":"message_stop"}"#,
+        "\n\n",
+    );
+    let frames = [
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"plain"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"esc\"aped é\n"}}"#,
+        r#"{"index":0,"delta":{"text":"keys in another order","type":"text_delta"},"type":"content_block_delta"}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"more","extra":1}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"x"},"extra":{"a":[1]}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":null}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","text":"b"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","thinking":"b"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text\u005fdelta","text":"escaped type"}}"#,
+        r#"{"type":"content\u005fblock_delta","index":0,"delta":{"type":"text_delta","text":"escaped frame type"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","thinking":null}}"#,
+        r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{","text":null}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","partial_json":null}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"char_location","cited_text":"c"}}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}}"#,
+        r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"q\":"}}"#,
+        r#"{"type":"content_block_delta","index":1,"delta":{"type":"text_delta","text":"wrong block"}}"#,
+        r#"{"type":"content_block_delta","index":2,"delta":{"type":"input_json_delta","partial_json":"{}"}}"#,
+        r#"{"type":"content_block_delta","index":9,"delta":{"type":"text_delta","text":"never started"}}"#,
+        r#"{"type":"content_block_delta","index":-1,"delta":{"type":"text_delta","text":"negative"}}"#,
+        r#"{"type":"content_block_delta","index":0.0,"delta":{"type":"text_delta","text":"float"}}"#,
+        r#"{"type":"message_delta","index":0,"delta":{"type":"text_delta","text":"another type"}}"#,
+    ];
+    for (i, frame) in frames.iter().enumerate() {
+        for framing in [
+            "event: content_block_delta\n",
+            "event: content_block_delta\nid: 7\n",
+            "",
+        ] {
+            let body = format!("{start}{framing}data: {frame}\n\n{end}");
+            let ((fast, full), plain) = decode_both_ways_counted(body.as_bytes(), body.len());
+            assert_eq!(fast, full, "{framing}{frame}");
+            if i < 3 && !framing.is_empty() {
+                assert_eq!(plain, 1, "{framing}{frame} is read in one pass");
+            }
+        }
+    }
+    let after_stop = format!(
+        "{start}{end}event: content_block_delta\ndata: {}\n\n",
+        frames[0]
+    );
+    let (fast, full) = decode_both_ways(after_stop.as_bytes(), after_stop.len());
+    assert_eq!(fast, full, "a delta after message_stop");
+    let before_start = format!("event: content_block_delta\ndata: {}\n\n", frames[0]);
+    let (fast, full) = decode_both_ways(before_start.as_bytes(), before_start.len());
+    assert_eq!(fast, full, "a delta before message_start");
+}
