@@ -1411,6 +1411,56 @@ async fn seed(env: &Env, n: u64, at: OffsetDateTime) {
 }
 
 #[tokio::test]
+async fn an_export_longer_than_a_page_streams_every_row_once_newest_first_in_chunks() {
+    let env = env(&[]).await;
+    let now = env.app.clock.now().replace_nanosecond(0).unwrap();
+    seed(&env, 10_500, now - time::Duration::hours(1)).await;
+    let req = axum::http::Request::builder()
+        .uri(format!("/platform/v1{}/logs/export", base(&env)))
+        .header(
+            "cookie",
+            format!("__Host-kaeso_session={}", env.owner.cookie),
+        )
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let resp = tower::ServiceExt::oneshot(env.app.router.clone(), req)
+        .await
+        .unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    let mut body = resp.into_body();
+    let mut lines: Vec<Value> = Vec::new();
+    while let Some(frame) = http_body_util::BodyExt::frame(&mut body).await {
+        let Ok(data) = frame.unwrap().into_data() else {
+            continue;
+        };
+        let chunk: Vec<Value> = std::str::from_utf8(&data)
+            .unwrap()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert!(chunk.len() <= 1000, "a chunk of {} rows", chunk.len());
+        lines.extend(chunk);
+    }
+    assert_eq!(lines.len(), 10_500);
+    let ids: std::collections::HashSet<_> = lines
+        .iter()
+        .map(|l| l["id"].as_str().unwrap().to_owned())
+        .collect();
+    assert_eq!(ids.len(), 10_500);
+    let started: Vec<OffsetDateTime> = lines
+        .iter()
+        .map(|l| {
+            OffsetDateTime::parse(
+                l["started_at"].as_str().unwrap(),
+                &time::format_description::well_known::Rfc3339,
+            )
+            .unwrap()
+        })
+        .collect();
+    assert!(started.windows(2).all(|w| w[0] >= w[1]), "newest first");
+}
+
+#[tokio::test]
 async fn exports_stream_large_ranges_in_both_formats() {
     let env = env(&[]).await;
     let now = env.app.clock.now().replace_nanosecond(0).unwrap();

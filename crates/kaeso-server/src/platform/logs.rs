@@ -2387,7 +2387,12 @@ fn csv_line(v: &LogView, money: &Money) -> String {
     line
 }
 
-const EXPORT_PAGE: usize = 1000;
+// Rows read from ClickHouse at a time. Each read of a page costs about the same whatever its
+// size, as ClickHouse reads every part's newest granules before the limit applies, so the
+// export reads large pages and writes them out in chunks of `EXPORT_CHUNK`.
+const EXPORT_PAGE: usize = 10_000;
+
+const EXPORT_CHUNK: usize = 1000;
 
 const EXPORT_CONTENT_BYTES: u64 = 64 << 20;
 
@@ -2408,12 +2413,15 @@ struct ExportState {
 
 fn take_chunk(pending: &mut std::collections::VecDeque<LogRow>, content: bool) -> Vec<LogRow> {
     if !content {
-        return pending.drain(..).collect();
+        let n = pending.len().min(EXPORT_CHUNK);
+        return pending.drain(..n).collect();
     }
     let mut bytes = 0u64;
     let mut chunk = Vec::new();
     while let Some(next) = pending.front() {
-        if !chunk.is_empty() && bytes.saturating_add(next.logical_bytes) > EXPORT_CONTENT_BYTES {
+        if chunk.len() == EXPORT_CHUNK
+            || !chunk.is_empty() && bytes.saturating_add(next.logical_bytes) > EXPORT_CONTENT_BYTES
+        {
             break;
         }
         bytes = bytes.saturating_add(next.logical_bytes);
