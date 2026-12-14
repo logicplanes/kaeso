@@ -139,7 +139,11 @@ impl SseParser {
                 self.skip_lf = false;
             }
         }
-        while let Some(pos) = bytes.iter().position(|&b| b == b'\n' || b == b'\r') {
+        loop {
+            let pos = crate::scan::first_of(bytes, b'\n', b'\r');
+            if pos == bytes.len() {
+                break;
+            }
             let (head, tail) = bytes.split_at(pos);
             let Some((&terminator, after)) = tail.split_first() else {
                 break;
