@@ -687,10 +687,14 @@ async fn a_claim_and_a_revoke_at_once_end_in_one_key_or_none() {
             .unwrap()
             .to_owned();
         let revoke = format!("{}/key-provisions/{id}/revoke", e.base);
-        let (claim, revoke) = tokio::join!(
-            e.claim(&id, &e.dev),
-            e.app.post(&revoke, json!({}), Some(&e.owner.cookie))
-        );
+        let claiming = e.claim(&id, &e.dev);
+        let revoking = e.app.post(&revoke, json!({}), Some(&e.owner.cookie));
+        let (claim, revoke) = if round % 2 == 0 {
+            tokio::join!(claiming, revoking)
+        } else {
+            let (revoke, claim) = tokio::join!(revoking, claiming);
+            (claim, revoke)
+        };
         let listed = e
             .app
             .get(
@@ -714,6 +718,7 @@ async fn a_claim_and_a_revoke_at_once_end_in_one_key_or_none() {
             (StatusCode::CREATED, StatusCode::CONFLICT) => {
                 keys += 1;
                 assert_eq!(provision["state"], "claimed", "{provision}");
+                assert!(claim.body["id"].is_string(), "{:?}", claim.body);
                 assert_eq!(provision["key_id"], claim.body["id"], "{provision}");
             }
             (StatusCode::CONFLICT, StatusCode::OK) => {

@@ -407,46 +407,16 @@ fn id_prefixes(doc: &Value) -> BTreeMap<String, String> {
     out
 }
 
-#[tokio::test]
-async fn every_route_hides_another_organizations_objects_named_by_id() {
-    let s = TestServices::start().await;
-    let app = App::start(&s).await;
-    let owner = app.setup().await;
-    let org = owner.org_id.clone();
-    let project = common::first_project(&app, &owner).await;
-    let (admin, _) = common::join_first_project(
-        &app,
-        &owner,
-        json!({ "email": "admin@example.com", "role": "admin" }),
-        "Admin",
-    )
-    .await;
-    let other = app
-        .post(
-            "/me/orgs",
-            json!({ "name": "Elsewhere" }),
-            Some(&owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::CREATED)
-        .body["id"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    let other_project = common::create_project(&app, &other, &owner.cookie, "Elsewhere").await;
-    let o = format!("/orgs/{other}");
-    let p = format!("{o}/projects/{other_project}");
-    let mut ids: BTreeMap<String, String> = BTreeMap::new();
-    let credential = app
-        .post(
-            &format!("{o}/credentials"),
-            json!({ "provider": "openai", "name": "theirs", "secret": "sk-test-openai-e2e-credential" }),
-            Some(&owner.cookie),
-        )
-        .await
-        .expect_status(StatusCode::CREATED);
-    let mut made = vec![credential.body];
+// One object of each kind a route can name, made in `org` and `project`, by id prefix.
+async fn objects(app: &App, cookie: &str, org: &str, project: &str) -> BTreeMap<String, String> {
+    let o = format!("/orgs/{org}");
+    let p = format!("{o}/projects/{project}");
+    let mut made = Vec::new();
     for (path, body) in [
+        (
+            format!("{o}/credentials"),
+            json!({ "provider": "openai", "name": "theirs", "secret": "sk-test-openai-e2e-credential" }),
+        ),
         (
             format!("{p}/models"),
             json!({ "provider": "openai", "model_id": "gpt-4o" }),
@@ -477,16 +447,17 @@ async fn every_route_hides_another_organizations_objects_named_by_id() {
         ),
         (
             format!("{o}/invites"),
-            json!({ "email": "invitee@example.com", "role": "member" }),
+            json!({ "email": format!("invitee-{org}@example.com"), "role": "member" }),
         ),
     ] {
         made.push(
-            app.post(&path, body, Some(&owner.cookie))
+            app.post(&path, body, Some(cookie))
                 .await
                 .expect_status(StatusCode::CREATED)
                 .body,
         );
     }
+    let mut ids = BTreeMap::new();
     for object in &made {
         let id = ["", "key", "source", "guardrail", "webhook", "account"]
             .iter()
@@ -503,6 +474,45 @@ async fn every_route_hides_another_organizations_objects_named_by_id() {
         ids.entry(prefix.to_owned())
             .or_insert_with(|| id.to_owned());
     }
+    ids
+}
+
+// A route counts only where the first organization's own object gets past the lookup with the same
+// call, so a body refused before any lookup can't make it pass.
+#[tokio::test]
+async fn routes_refuse_another_organizations_objects_named_by_id() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let org = owner.org_id.clone();
+    let project = common::first_project(&app, &owner).await;
+    let (admin, _) = common::join_first_project(
+        &app,
+        &owner,
+        json!({ "email": "admin@example.com", "role": "admin" }),
+        "Admin",
+    )
+    .await;
+    let (_, colleague) = common::join_first_project(
+        &app,
+        &owner,
+        json!({ "email": "colleague@example.com", "role": "member" }),
+        "Colleague",
+    )
+    .await;
+    let other = app
+        .post(
+            "/me/orgs",
+            json!({ "name": "Elsewhere" }),
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let other_project = common::create_project(&app, &other, &owner.cookie, "Elsewhere").await;
     let elsewhere = Owner {
         org_id: other.clone(),
         cookie: owner.cookie.clone(),
@@ -515,19 +525,21 @@ async fn every_route_hides_another_organizations_objects_named_by_id() {
         "Stranger",
     )
     .await;
-    ids.insert("usr".into(), stranger);
+    let mut theirs = objects(&app, &owner.cookie, &other, &other_project).await;
+    theirs.insert("usr".into(), stranger);
+    let mut ours = objects(&app, &owner.cookie, &org, &project).await;
+    ours.insert("usr".into(), colleague);
 
     let doc = serde_json::to_value(kaeso_server::platform::openapi()).unwrap();
     let prefixes = id_prefixes(&doc);
-    let mut checked = BTreeSet::new();
-    for route in routes() {
+    let at = |route: &Route, ids: &BTreeMap<String, String>| -> Option<String> {
         let op = &doc["paths"][&route.path][route.method.as_str().to_lowercase()];
         let mut path = route
             .path
             .trim_start_matches("/platform/v1")
             .replace("{org}", &org)
             .replace("{project}", &project);
-        let mut foreign = false;
+        let mut named = false;
         for param in op["parameters"].as_array().into_iter().flatten() {
             let name = param["name"].as_str().unwrap();
             if param["in"] != "path" || name == "org" || name == "project" {
@@ -537,39 +549,68 @@ async fn every_route_hides_another_organizations_objects_named_by_id() {
                 .as_str()
                 .and_then(|r| r.rsplit('/').next())
                 .unwrap_or_default();
-            let id = prefixes.get(schema).and_then(|prefix| ids.get(prefix));
-            let value = match (id, name) {
-                (Some(id), _) => {
-                    foreign = true;
-                    id.clone()
-                }
-                (None, "prompt") => {
-                    foreign = true;
-                    "theirs".to_owned()
-                }
-                (None, _) => "x0".to_owned(),
-            };
-            path = path.replace(&format!("{{{name}}}"), &value);
+            // Prompts and roles take an id or a name, as a plain string.
+            let prefix = prefixes
+                .get(schema)
+                .map(String::as_str)
+                .or(["prompt", "role"].contains(&name).then_some(name))?;
+            path = path.replace(&format!("{{{name}}}"), ids.get(prefix)?);
+            named = true;
         }
-        if !foreign {
+        named.then_some(path)
+    };
+    let mut routes = routes();
+    routes.sort_by_key(|route| route.method == Method::DELETE);
+    let mut checked = BTreeSet::new();
+    let mut kinds = BTreeSet::new();
+    for route in routes {
+        let (Some(foreign), Some(own)) = (at(&route, &theirs), at(&route, &ours)) else {
+            continue;
+        };
+        let answers = [
+            call(&app, &route, &foreign, &admin).await,
+            call(&app, &route, &foreign, &owner.cookie).await,
+        ];
+        for r in &answers {
+            assert!(!r.status.is_success(), "{route} at {foreign}: {:?}", r.body);
+        }
+        let mine = call(&app, &route, &own, &owner.cookie).await;
+        let reached = ![
+            StatusCode::NOT_FOUND,
+            StatusCode::BAD_REQUEST,
+            StatusCode::FORBIDDEN,
+            StatusCode::UNAUTHORIZED,
+        ]
+        .contains(&mine.status);
+        if !reached {
             continue;
         }
-        for (who, cookie) in [("admin", &admin), ("owner", &owner.cookie)] {
-            let r = call(&app, &route, &path, cookie).await;
-            let refused = r.status == StatusCode::NOT_FOUND
-                || r.status == StatusCode::FORBIDDEN
-                || (r.status == StatusCode::BAD_REQUEST && body_for(&route.method).is_some());
+        for r in &answers {
             assert!(
-                refused,
-                "{route} as {who} at {path}: {} {:?}",
-                r.status, r.body
+                r.status == StatusCode::NOT_FOUND || r.status == StatusCode::FORBIDDEN,
+                "{route} at {foreign}: {} {:?}, while its own object answered {}",
+                r.status,
+                r.body,
+                mine.status
             );
         }
-        checked.insert(route.path.clone());
+        checked.insert(route.to_string());
+        for (prefix, id) in &ours {
+            if own.contains(id.as_str()) {
+                kinds.insert(prefix.clone());
+            }
+        }
     }
+    let made: BTreeSet<String> = ours.keys().cloned().collect();
+    assert_eq!(
+        kinds,
+        made,
+        "kinds no route named: {:?}",
+        made.difference(&kinds)
+    );
     assert!(
-        checked.len() > 60,
-        "only {} routes named an object",
+        checked.len() > 40,
+        "only {} routes reached an object: {checked:?}",
         checked.len()
     );
     s.cleanup().await;
