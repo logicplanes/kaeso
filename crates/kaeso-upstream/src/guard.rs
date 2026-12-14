@@ -258,6 +258,9 @@ mod tests {
             "168.63.129.16",
             "100.100.100.200",
             "fe80::1",
+            "64:ff9b:1:a9fe:a9:fe00::",
+            "64:ff9b:1::a9fe:a9fe",
+            "2001:0:4136:e378:8000:63bf:5601:5601",
         ] {
             assert!(!everything.permits(ip(metadata)), "{metadata}");
         }
