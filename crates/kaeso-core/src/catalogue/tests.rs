@@ -3719,7 +3719,7 @@ fn ionos_models_speak_chat_completions_with_their_own_efforts_and_its_embedding_
         models["sentence-transformers/paraphrase-multilingual-mpnet-base-v2"]
             .status
             .as_deref(),
-        Some("deprecated")
+        Some("retired")
     );
 }
 
@@ -3883,9 +3883,11 @@ fn volcengine_models_speak_chat_completions_with_their_prices_and_ark_retires_ol
         .map(|(id, _)| id.as_str())
         .collect();
     assert_eq!(embedders, ["doubao-embedding-vision-251215"]);
+    let vision = eff(&entry("volcengine", "doubao-embedding-vision-251215"));
     assert!(
-        !eff(&entry("volcengine", "doubao-embedding-vision-251215")).is_embeddings(),
-        "Ark embeds only through /embeddings/multimodal, which isn't OpenAI's embeddings format"
+        vision.is_embeddings() && vision.provider.embeddings().is_none(),
+        "Ark embeds only through /embeddings/multimodal, which isn't OpenAI's embeddings \
+         format, so the model is refused instead of being sent as a generation model"
     );
 }
 
@@ -4009,7 +4011,7 @@ fn tencent_tokenhub_models_speak_chat_completions_with_tokenhubs_prices_and_effo
     assert!(embed.is_embeddings());
     assert_eq!(
         (embed.dialect, embed.fields.input_price),
-        (DialectId::OpenAiEmbeddings, Some(dec!(0.0695)))
+        (DialectId::OpenAiEmbeddings, Some(dec!(0.07422)))
     );
     let models = &snapshot().providers["tencent-tokenhub"].models;
     assert_eq!(
