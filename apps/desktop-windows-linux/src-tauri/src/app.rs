@@ -15,7 +15,9 @@ use tauri::{
 };
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_dialog::{DialogExt, MessageDialogBuilder, MessageDialogKind};
+use tauri_plugin_dialog::{
+    DialogExt, MessageDialogBuilder, MessageDialogButtons, MessageDialogKind, MessageDialogResult,
+};
 use tauri_plugin_opener::OpenerExt;
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -86,6 +88,7 @@ pub struct Kaeso {
     attempt: Mutex<Option<Attempt>>,
     saving: Mutex<HashMap<String, PathBuf>>,
     popups: AtomicU32,
+    asking: Mutex<policy::Asking>,
 }
 
 // A panic while a lock is held leaves plain data behind, never a half-made change, so the app keeps going with it.
@@ -122,6 +125,34 @@ fn data_folder(app: &AppHandle, instance: Uuid) -> PathBuf {
 
 pub fn open_url(app: &AppHandle, url: &Url) {
     let _ = app.opener().open_url(url.as_str(), None::<&str>);
+}
+
+fn ask_before_opening(app: &AppHandle, window: &str, url: &Url) {
+    if !lock(&state(app).asking).begin(window) {
+        return;
+    }
+    let locale = state(app).locale;
+    let (open, cancel) = (
+        locale.text("link.other_app.open"),
+        locale.text("link.other_app.cancel"),
+    );
+    let dialog = app.dialog().message(url.to_string());
+    let dialog = match app.get_window(window) {
+        Some(parent) => dialog.parent(&parent),
+        None => dialog,
+    };
+    let (opener, url, window) = (app.clone(), url.clone(), window.to_owned());
+    // Windows' task dialog makes its first button the default and tauri-plugin-dialog can't choose another, so
+    // Cancel goes first for Enter to press it; only the answer that names Open opens anything.
+    dialog
+        .title(locale.text("link.other_app.title"))
+        .buttons(MessageDialogButtons::OkCancelCustom(cancel, open.clone()))
+        .show_with_result(move |answer| {
+            lock(&state(&opener).asking).end(&window);
+            if matches!(answer, MessageDialogResult::Custom(pressed) if pressed == open) {
+                open_url(&opener, &url);
+            }
+        });
 }
 
 #[derive(Serialize)]
@@ -396,6 +427,12 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                     open_url(&app, to);
                     false
                 }
+                Navigation::AskBeforeOpening => {
+                    if lock(&state(&app).front).page() == Some(id) {
+                        ask_before_opening(&app, MAIN, to);
+                    }
+                    false
+                }
                 Navigation::SignInInBrowser => {
                     sign_in(&app, id, false);
                     false
@@ -411,6 +448,12 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                 open_url(&app, &url);
                 NewWindowResponse::Deny
             }
+            NewWindow::AskBeforeOpening => {
+                if lock(&state(&app).front).page() == Some(id) {
+                    ask_before_opening(&app, MAIN, &url);
+                }
+                NewWindowResponse::Deny
+            }
             NewWindow::OpenInApp => {
                 let number = state(&app).popups.fetch_add(1, Ordering::Relaxed);
                 let Ok(blank) = Url::parse("about:blank") else {
@@ -418,30 +461,33 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                 };
                 let origin = origin.clone();
                 let opener = app.clone();
-                let built = WebviewWindowBuilder::new(
-                    &app,
-                    format!("opened-{number}"),
-                    WebviewUrl::External(blank),
-                )
-                .window_features(features)
-                .title(&name)
-                .on_document_title_changed({
-                    let name = name.clone();
-                    move |window, title| {
-                        let _ = window.set_title(policy::popup_title(&title, &name));
-                    }
-                })
-                .data_directory(data_folder(&app, id))
-                .on_navigation(move |to| {
-                    let stays = policy::PAGE_SCHEMES.contains(&to.scheme())
-                        || matches!(to.scheme(), "http" | "https");
-                    if !stays {
-                        open_url(&opener, to);
-                    }
-                    let _ = &origin;
-                    stays
-                })
-                .build();
+                let popup = format!("opened-{number}");
+                let asking_from = popup.clone();
+                let built = WebviewWindowBuilder::new(&app, popup, WebviewUrl::External(blank))
+                    .window_features(features)
+                    .title(&name)
+                    .on_document_title_changed({
+                        let name = name.clone();
+                        move |window, title| {
+                            let _ = window.set_title(policy::popup_title(&title, &name));
+                        }
+                    })
+                    .data_directory(data_folder(&app, id))
+                    .on_navigation(move |to| {
+                        let _ = &origin;
+                        match policy::popup_navigation(to) {
+                            Navigation::Allow | Navigation::SignInInBrowser => true,
+                            Navigation::OpenExternally => {
+                                open_url(&opener, to);
+                                false
+                            }
+                            Navigation::AskBeforeOpening => {
+                                ask_before_opening(&opener, &asking_from, to);
+                                false
+                            }
+                        }
+                    })
+                    .build();
                 built.map_or(NewWindowResponse::Deny, |window| {
                     NewWindowResponse::Create { window }
                 })
@@ -797,7 +843,10 @@ fn run(app: &AppHandle, command: Command) {
             }
         }
         Command::OpenInBrowser => {
-            if let Some(url) = page(app).and_then(|(_, webview)| webview.url().ok()) {
+            if let Some(url) = page(app)
+                .and_then(|(_, webview)| webview.url().ok())
+                .filter(|url| matches!(url.scheme(), "http" | "https"))
+            {
                 open_url(app, &url);
             }
         }
@@ -1111,6 +1160,7 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         attempt: Mutex::new(None),
         saving: Mutex::new(HashMap::new()),
         popups: AtomicU32::new(0),
+        asking: Mutex::new(policy::Asking::default()),
     });
 
     let window = WindowBuilder::new(app, MAIN)
