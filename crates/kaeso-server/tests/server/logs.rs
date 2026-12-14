@@ -1481,15 +1481,20 @@ async fn exports_stream_large_ranges_in_both_formats() {
         .unwrap();
     assert_eq!(resp.status(), StatusCode::OK);
     assert_eq!(resp.headers()["content-type"], "application/x-ndjson");
-    let body = http_body_util::BodyExt::collect(resp.into_body())
-        .await
-        .unwrap()
-        .to_bytes();
-    let lines: Vec<Value> = std::str::from_utf8(&body)
-        .unwrap()
-        .lines()
-        .map(|l| serde_json::from_str(l).unwrap())
-        .collect();
+    let mut body = resp.into_body();
+    let mut lines: Vec<Value> = Vec::new();
+    while let Some(frame) = http_body_util::BodyExt::frame(&mut body).await {
+        let Ok(data) = frame.unwrap().into_data() else {
+            continue;
+        };
+        let chunk: Vec<Value> = std::str::from_utf8(&data)
+            .unwrap()
+            .lines()
+            .map(|l| serde_json::from_str(l).unwrap())
+            .collect();
+        assert!(chunk.len() <= 1000, "a chunk of {} rows", chunk.len());
+        lines.extend(chunk);
+    }
     assert_eq!(lines.len(), 2500);
     assert!(lines[0]["content"]["request"]["n"].is_u64());
     let ids: std::collections::HashSet<_> = lines
