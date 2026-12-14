@@ -160,7 +160,7 @@ const EMBEDDING = /^text-embedding-/;
 // Azure writes the models Fireworks serves on Microsoft Foundry as `fw-<model>`: `fw-glm-5.3`.
 const FOUNDRY_FIREWORKS = /^fw-/;
 // Folders hosts write before every model: fal's `fal-ai/`, Workers AI's `@cf/`.
-const HOST_FOLDERS: ReadonlySet<string> = new Set(["fal-ai", "cf"]);
+const HOST_FOLDERS: ReadonlySet<string> = new Set(["fal-ai", "cf", "decision-models"]);
 
 /** Who made a model, read from its id as a host writes it; `undefined` when the id doesn't say. */
 export function modelMaker(model: string): ModelMaker | undefined {

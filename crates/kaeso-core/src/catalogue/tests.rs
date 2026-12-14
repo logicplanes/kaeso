@@ -3884,10 +3884,11 @@ fn volcengine_models_speak_chat_completions_with_their_prices_and_ark_retires_ol
         .collect();
     assert_eq!(embedders, ["doubao-embedding-vision-251215"]);
     let vision = eff(&entry("volcengine", "doubao-embedding-vision-251215"));
+    assert!(vision.is_embeddings() && vision.provider.embeddings().is_none());
+    let mut embed = Request::Embed(EmbedRequest::new("m", vec![EmbedInput::Text("x".into())]));
     assert!(
-        vision.is_embeddings() && vision.provider.embeddings().is_none(),
-        "Ark embeds only through /embeddings/multimodal, which isn't OpenAI's embeddings \
-         format, so the model is refused instead of being sent as a generation model"
+        prepare(&mut embed, DialectId::OpenAiEmbeddings, &vision).is_err(),
+        "Ark embeds only through /embeddings/multimodal, which isn't OpenAI's embeddings format"
     );
 }
 

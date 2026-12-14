@@ -26,7 +26,6 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   bosonai: "Kaeso has no mark for Boson AI",
   bria: "Kaeso has no mark for Bria",
   clarityai: "Kaeso has no mark for Clarity AI",
-  "decision-models": "Kaeso has no mark for the maker behind this namespace",
   inworld: "Kaeso has no mark for Inworld AI",
   "inworld-ai": "Kaeso has no mark for Inworld AI",
   krea: "Kaeso has no mark for Krea",
@@ -78,7 +77,7 @@ const HELD_PROVIDER_MARKS = heldBack("provider-marks.ts");
 const HELD_VENDOR_MARKS = heldBack("vendor-marks.ts");
 
 // Namespaces that are part of how a host writes ids, not a maker.
-const HOST_SEGMENTS = new Set(["cf", "accounts", "models", "routers", "fal-ai"]);
+const HOST_SEGMENTS = new Set(["cf", "accounts", "models", "routers", "fal-ai", "decision-models"]);
 
 // The maker of each model family the catalogue names, where the family says it.
 const FAMILY_MAKERS: readonly (readonly [RegExp, string])[] = [
@@ -173,6 +172,7 @@ describe("model makers", () => {
     ["alibaba/wan-3.0/text-to-video", "Alibaba"],
     ["fal-ai/veo3.1", "Google"],
     ["fal-ai/flux/dev", "Black Forest Labs"],
+    ["decision-models/baseten-mammoth-27b-latest", "Baseten"],
     ["kling/v4/text-to-video", "Kling AI"],
     ["bytedance/seedream/v5.5/edit", "ByteDance"],
     ["qwen3.5-397b-a17b", "Alibaba"],
