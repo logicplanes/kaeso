@@ -468,8 +468,9 @@ async fn objects(app: &App, cookie: &str, org: &str, project: &str) -> BTreeMap<
                     &object[*wrapper]
                 };
                 inner["id"].as_str()
-            })
-            .unwrap_or_else(|| panic!("no id in {object}"));
+            });
+        assert!(id.is_some(), "no id in {object}");
+        let id = id.unwrap();
         let (prefix, _) = id.split_once('_').unwrap();
         ids.entry(prefix.to_owned())
             .or_insert_with(|| id.to_owned());
