@@ -354,4 +354,53 @@ mod tests {
         assert!(check_literal(&url("https://1.1.1.1"), &reach).is_ok());
         assert!(check_literal(&url("https://localhost:8000"), &reach).is_ok());
     }
+
+    #[test]
+    fn every_spelling_of_a_private_address_in_a_url_is_refused() {
+        let reach = Reach::public_only();
+        for spelled in [
+            "http://127.0.0.1/",
+            "http://127.1/",
+            "http://127.0.1/",
+            "http://2130706433/",
+            "http://0x7f000001/",
+            "http://0x7f.0.0.1/",
+            "http://0177.0.0.1/",
+            "http://017700000001/",
+            "http://0.0.0.0/",
+            "http://0/",
+            "http://[::]/",
+            "http://[::1]/",
+            "http://[::ffff:127.0.0.1]/",
+            "http://[::ffff:7f00:1]/",
+            "http://[0:0:0:0:0:ffff:127.0.0.1]/",
+            "http://[::127.0.0.1]/",
+            "http://[::ffff:0:7f00:1]/",
+            "http://[64:ff9b::7f00:1]/",
+            "http://[2002:7f00:1::1]/",
+            "http://2852039166/",
+            "http://0xa9fea9fe/",
+            "http://[::ffff:169.254.169.254]/",
+            "http://[fd00:ec2::254]/",
+            "http://10.1/",
+            "http://0300.0250.1.1/",
+        ] {
+            let parsed = url::Url::parse(spelled).unwrap_or_else(|_| unreachable!());
+            assert!(
+                check_literal(&parsed, &reach).is_err(),
+                "{spelled} -> {parsed}"
+            );
+        }
+        for public in [
+            "http://8.8.8.8/",
+            "http://134744072/",
+            "http://[::ffff:0:808:808]/",
+        ] {
+            let parsed = url::Url::parse(public).unwrap_or_else(|_| unreachable!());
+            assert!(
+                check_literal(&parsed, &reach).is_ok(),
+                "{public} -> {parsed}"
+            );
+        }
+    }
 }
