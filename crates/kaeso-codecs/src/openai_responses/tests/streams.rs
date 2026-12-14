@@ -971,3 +971,69 @@ fn a_stream_whose_usage_cannot_be_read_ends_with_a_provider_error() {
         "{events:?}"
     );
 }
+
+#[test]
+fn the_reasoning_a_stream_keeps_is_the_same_whether_or_not_its_wire_form_is_kept() {
+    use crate::continuity::ReasoningCollector;
+    fn without_extras(v: &mut Value) {
+        match v {
+            Value::Object(m) => {
+                m.remove("extras");
+                m.values_mut().for_each(without_extras);
+            }
+            Value::Array(a) => a.iter_mut().for_each(without_extras),
+            _ => {}
+        }
+    }
+    let mut carrying = 0;
+    for (name, bytes) in fixtures(DIR, "streams", "sse") {
+        let read = |preserve_wire: bool| {
+            let mut ctx = gen_ctx();
+            ctx.preserve_wire = preserve_wire;
+            let mut dec = OpenAiResponses::stream_decoder(&ctx);
+            let mut events = Vec::new();
+            for chunk in bytes.chunks(64) {
+                events.extend(dec.feed(chunk));
+            }
+            events.extend(dec.finish());
+            events
+        };
+        let (wire, plain) = (read(true), read(false));
+        let blocks = |events: &[StreamEvent]| -> Vec<Value> {
+            events
+                .iter()
+                .filter(|e| {
+                    matches!(
+                        e,
+                        StreamEvent::BlockStart(_)
+                            | StreamEvent::BlockDelta(_)
+                            | StreamEvent::BlockStop(_)
+                    )
+                })
+                .map(|e| {
+                    let mut v = serde_json::to_value(e).unwrap();
+                    without_extras(&mut v);
+                    v
+                })
+                .collect()
+        };
+        assert_eq!(blocks(&wire), blocks(&plain), "{name}");
+        for every in [true, false] {
+            let carried = |events: &[StreamEvent]| {
+                let mut collector = if every {
+                    ReasoningCollector::every()
+                } else {
+                    ReasoningCollector::new()
+                };
+                events.iter().for_each(|e| collector.observe(e));
+                serde_json::to_value(collector.finish()).unwrap()
+            };
+            let kept = carried(&wire);
+            assert_eq!(kept, carried(&plain), "{name}, every: {every}");
+            if every && kept != json!([]) {
+                carrying += 1;
+            }
+        }
+    }
+    assert!(carrying >= 2, "only {carrying} streams keep reasoning");
+}
