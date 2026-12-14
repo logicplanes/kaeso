@@ -396,9 +396,23 @@ async fn a_streamed_responses_turn_keeps_its_reasoning_for_the_next_step() {
 
 #[tokio::test]
 async fn a_streamed_responses_turn_to_a_responses_provider_keeps_its_reasoning() {
-    // App and provider both speak OpenAI Responses, so the stream reaches the app as the provider
-    // sent it; the reasoning before the calls is still kept for the next step's `item_reference`.
+    // App and provider both speak OpenAI Responses and the project logs no content, so the stream
+    // reaches the app as the provider sent it; the reasoning before the calls is still kept for
+    // the next step's `item_reference`.
     let env = env(&[]).await;
+    let r = env
+        .app
+        .call(
+            axum::http::Method::PATCH,
+            &format!(
+                "/orgs/{}/projects/{}/logs/settings",
+                env.owner.org_id, env.project
+            ),
+            Some(json!({ "content_logging": false })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.body["effective_content_logging"], false, "{:?}", r.body);
     let body = json!({
         "model": "gpt-4o",
         "stream": true,
