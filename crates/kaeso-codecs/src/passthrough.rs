@@ -220,7 +220,6 @@ impl RawSseFramer {
             let Some(end) = self.scan.frame_end(&self.buf) else {
                 break;
             };
-            self.scan = FrameScan::from(end);
             let frame = self.buf.get(start..end).unwrap_or_default();
             if frame.len() > self.max_bytes {
                 return Err(SseError::TooLarge {
@@ -230,6 +229,7 @@ impl RawSseFramer {
             if std::str::from_utf8(frame).is_err() {
                 return Err(SseError::InvalidUtf8);
             }
+            self.scan = FrameScan::from(end);
             on_frame(frame);
             start = end;
         }
@@ -2054,6 +2054,126 @@ mod tests {
         (frames, end)
     }
 
+    // The framer as it was before it kept its search between pieces, with the search above.
+    struct FramerOneByOne {
+        buf: Vec<u8>,
+        started: bool,
+        bom: Vec<u8>,
+        max_bytes: usize,
+    }
+
+    impl FramerOneByOne {
+        fn feed(&mut self, chunk: &[u8], frames: &mut Vec<Vec<u8>>) -> Result<(), SseError> {
+            let mut rest = chunk;
+            if !self.started && !rest.is_empty() {
+                const BOM: [u8; 3] = [0xEF, 0xBB, 0xBF];
+                let take = BOM.len().saturating_sub(self.bom.len()).min(rest.len());
+                let (head, tail) = rest.split_at(take);
+                self.bom.extend_from_slice(head);
+                rest = tail;
+                if self.bom.len() < BOM.len() && BOM.starts_with(&self.bom) {
+                    return Ok(());
+                }
+                self.started = true;
+                if self.bom == BOM {
+                    self.bom.clear();
+                } else {
+                    let prefix = std::mem::take(&mut self.bom);
+                    self.buf.extend_from_slice(&prefix);
+                }
+            }
+            let too_large = || SseError::TooLarge {
+                limit: self.max_bytes,
+            };
+            if self.buf.is_empty() {
+                let mut start = 0usize;
+                while start < rest.len() {
+                    let Some(end) = frame_end_one_by_one(rest, start) else {
+                        let tail = &rest[start..];
+                        if tail.len() > self.max_bytes {
+                            return Err(too_large());
+                        }
+                        self.buf.extend_from_slice(tail);
+                        return Ok(());
+                    };
+                    let frame = &rest[start..end];
+                    if frame.len() > self.max_bytes {
+                        return Err(too_large());
+                    }
+                    std::str::from_utf8(frame).map_err(|_| SseError::InvalidUtf8)?;
+                    frames.push(frame.to_vec());
+                    start = end;
+                }
+                return Ok(());
+            }
+            self.buf.extend_from_slice(rest);
+            if self.buf.len() > self.max_bytes && frame_end_one_by_one(&self.buf, 0).is_none() {
+                return Err(too_large());
+            }
+            let mut start = 0usize;
+            while start < self.buf.len() {
+                let Some(end) = frame_end_one_by_one(&self.buf, start) else {
+                    break;
+                };
+                let frame = &self.buf[start..end];
+                if frame.len() > self.max_bytes {
+                    return Err(too_large());
+                }
+                std::str::from_utf8(frame).map_err(|_| SseError::InvalidUtf8)?;
+                frames.push(frame.to_vec());
+                start = end;
+            }
+            self.buf.drain(..start);
+            if self.buf.len() > self.max_bytes {
+                return Err(too_large());
+            }
+            Ok(())
+        }
+    }
+
+    fn frames_one_by_one(pieces: &[&[u8]], max_bytes: usize) -> (Vec<Vec<u8>>, Option<SseError>) {
+        let mut framer = FramerOneByOne {
+            buf: Vec::new(),
+            started: false,
+            bom: Vec::new(),
+            max_bytes,
+        };
+        let mut frames = Vec::new();
+        for piece in pieces {
+            if let Err(e) = framer.feed(piece, &mut frames) {
+                return (frames, Some(e));
+            }
+        }
+        (frames, None)
+    }
+
+    fn frames_fed(pieces: &[&[u8]], max_bytes: usize) -> (Vec<Vec<u8>>, Option<SseError>) {
+        let mut framer = RawSseFramer {
+            max_bytes,
+            ..RawSseFramer::new()
+        };
+        let mut frames = Vec::new();
+        for piece in pieces {
+            if let Err(e) = framer.feed(piece, |f| frames.push(f.to_vec())) {
+                return (frames, Some(e));
+            }
+        }
+        (frames, None)
+    }
+
+    fn pieces_at<'a>(bytes: &'a [u8], cuts: &[proptest::sample::Index]) -> Vec<&'a [u8]> {
+        let mut points: Vec<usize> = cuts.iter().map(|c| c.index(bytes.len() + 1)).collect();
+        points.sort_unstable();
+        let mut pieces = Vec::new();
+        let mut last = 0;
+        for p in points {
+            pieces.push(&bytes[last..p]);
+            last = p;
+        }
+        pieces.push(&bytes[last..]);
+        pieces
+    }
+
     proptest::proptest! {
         #![proptest_config(proptest::prelude::ProptestConfig::with_cases(512))]
         #[test]
@@ -2084,6 +2204,51 @@ mod tests {
             }
             pieces.push(&bytes[last..]);
             proptest::prop_assert_eq!(&frames_of(&pieces, max_bytes), &whole, "in pieces: {:?}", bytes);
+        }
+
+        #[test]
+        fn frames_are_those_the_framer_gave_before_it_kept_its_search(
+            bytes in sse_bytes(),
+            cuts in proptest::collection::vec(proptest::prelude::any::<proptest::sample::Index>(), 0..12),
+            max_bytes in proptest::prop_oneof![proptest::prelude::Just(DEFAULT_MAX_FRAME_BYTES), 1usize..48],
+        ) {
+            for pieces in [vec![&bytes[..]], bytes.chunks(1).collect(), pieces_at(&bytes, &cuts)] {
+                proptest::prop_assert_eq!(frames_fed(&pieces, max_bytes), frames_one_by_one(&pieces, max_bytes), "{:?}", pieces);
+            }
+        }
+
+        // With reasoning kept, the app gets the framer's frames and the observer reads the stream
+        // with the SSE parser; both must see the same events.
+        #[test]
+        fn the_framers_frames_read_as_the_whole_stream_reads(
+            bytes in sse_bytes(),
+            cuts in proptest::collection::vec(proptest::prelude::any::<proptest::sample::Index>(), 0..12),
+        ) {
+            let pieces = pieces_at(&bytes, &cuts);
+            let read = |pieces: &[&[u8]]| {
+                let mut parser = crate::sse::SseParser::new();
+                let mut out = Vec::new();
+                for piece in pieces {
+                    if parser.feed_into(piece, &mut out).is_err() {
+                        return None;
+                    }
+                }
+                parser.finish().ok().map(|rest| {
+                    out.extend(rest);
+                    out
+                })
+            };
+            let mut framer = RawSseFramer::new();
+            let mut frames = Vec::new();
+            let framed = pieces.iter().all(|p| framer.feed(p, |f| frames.push(f.to_vec())).is_ok())
+                && framer.finish(|f| frames.push(f.to_vec())).is_ok();
+            // A second byte order mark at the start reads as a field name to the stream's parser
+            // and as a byte order mark to the app's; neither makes an event with data.
+            proptest::prop_assume!(!frames.first().is_some_and(|f| f.starts_with(&[0xEF, 0xBB, 0xBF])));
+            if let (true, Some(whole)) = (framed, read(&pieces)) {
+                let frames: Vec<&[u8]> = frames.iter().map(Vec::as_slice).collect();
+                proptest::prop_assert_eq!(read(&frames), Some(whole), "{:?}", bytes);
+            }
         }
 
         #[test]
@@ -3043,6 +3208,24 @@ mod tests {
         f13.feed(b"\r", |f| blank_frames.push(f.to_vec())).unwrap();
         f13.finish(|f| blank_frames.push(f.to_vec())).unwrap();
         assert!(blank_frames.is_empty());
+    }
+
+    #[test]
+    fn a_refused_frame_is_refused_again_and_not_joined_to_what_follows() {
+        let mut framer = RawSseFramer::new();
+        let mut frames = Vec::new();
+        framer
+            .feed(b"data: a", |f| frames.push(f.to_vec()))
+            .unwrap();
+        assert_eq!(
+            framer.feed(b"\xFF\n\n", |f| frames.push(f.to_vec())),
+            Err(SseError::InvalidUtf8)
+        );
+        assert_eq!(
+            framer.feed(b"data: b\n\n", |f| frames.push(f.to_vec())),
+            Err(SseError::InvalidUtf8)
+        );
+        assert!(frames.is_empty());
     }
 
     #[test]
