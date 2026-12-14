@@ -1110,3 +1110,36 @@ async fn a_key_sees_no_image_generation_of_a_model_it_may_not_use() {
     let r = flows(&env, "GET", "/v1/flows/image", &env.key, None).await;
     assert_eq!(r.json()["generations"][0]["id"], id.as_str());
 }
+
+#[tokio::test]
+async fn an_upload_whose_field_name_nests_more_than_32_levels_is_refused_and_the_next_one_goes_through()
+ {
+    let env = env().await;
+    for name in [
+        format!("metadata{}", "[]".repeat(3_900)),
+        format!("metadata{}", "[a]".repeat(1_300)),
+        format!("metadata{}", "[a]".repeat(33)),
+    ] {
+        let r = upload(
+            &env,
+            "/v1/images/edits",
+            &[
+                ("model", "gpt-image-2"),
+                ("prompt", "Put a hat on it"),
+                (name.as_str(), "v"),
+            ],
+            &[("image[]", PNG)],
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
+        assert!(r.text().contains("more than 32 levels"), "{}", r.text());
+    }
+    let r = upload(
+        &env,
+        "/v1/images/edits",
+        &[("model", "gpt-image-2"), ("prompt", "Put a hat on it")],
+        &[("image[]", PNG)],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+}

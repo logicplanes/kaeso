@@ -448,6 +448,10 @@ fn boundary_for(fields: &[FormField<'_>]) -> String {
 
 // Multipart names nest with brackets, as OpenAI's SDKs write `svg[model]` and
 // `svg[reasoning][effort]`; JSON bodies carry the same fields as objects.
+// SDKs nest a field name a few levels (`metadata[key]`, `include[]`); an 8 KiB part header
+// would otherwise allow thousands.
+pub(crate) const MAX_FIELD_DEPTH: usize = 32;
+
 pub(crate) fn insert_nested(
     out: &mut Map<String, Value>,
     name: &str,
@@ -470,6 +474,11 @@ pub(crate) fn insert_nested(
     }
     if !tail.is_empty() || head.is_empty() {
         return Err(format!("the field name `{name}` cannot be read"));
+    }
+    if keys.len() > MAX_FIELD_DEPTH {
+        return Err(format!(
+            "a field name nests more than {MAX_FIELD_DEPTH} levels; Kaeso takes at most {MAX_FIELD_DEPTH}"
+        ));
     }
     let leaf = if keys.is_empty() && integers.contains(&head) {
         value
@@ -563,6 +572,48 @@ mod tests {
             form_boundary("multipart/form-data; charset=utf-8; boundary=\"a b\"").unwrap(),
             "a b"
         );
+    }
+
+    #[test]
+    fn a_field_name_nests_at_most_max_field_depth_levels() {
+        for (inner, keys) in [("[]", "[]"), ("[a]", "[a]"), ("[0]", "[]")] {
+            let mut out = Map::new();
+            let deepest = format!("x{}{inner}", keys.repeat(MAX_FIELD_DEPTH - 1));
+            assert_eq!(deepest.matches('[').count(), MAX_FIELD_DEPTH);
+            insert_nested(&mut out, &deepest, "v", &[]).unwrap();
+            let mut out = Map::new();
+            let deeper = format!("x{}{inner}", keys.repeat(MAX_FIELD_DEPTH));
+            let err = insert_nested(&mut out, &deeper, "v", &[]).unwrap_err();
+            assert!(
+                err.contains(&format!("more than {MAX_FIELD_DEPTH} levels")),
+                "{err}"
+            );
+            assert!(err.len() < 200, "{err}");
+        }
+    }
+
+    #[test]
+    fn a_form_whose_field_name_nests_as_deep_as_its_headers_allow_is_refused() {
+        let name = format!("x{}", "[]".repeat(3_900));
+        let body = format!(
+            "--b\r\nContent-Disposition: form-data; name=\"model\"\r\n\r\nm\r\n--b\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\nv\r\n--b--"
+        );
+        let refused = std::thread::Builder::new()
+            .stack_size(2 << 20)
+            .spawn(move || {
+                let parts = read_form(body.as_bytes(), "b", FormLimits::new(4, 1 << 20)).unwrap();
+                let mut out = Map::new();
+                parts
+                    .iter()
+                    .filter(|p| p.name != "model")
+                    .map(|p| insert_nested(&mut out, &p.name, p.text().unwrap_or_default(), &[]))
+                    .collect::<Result<Vec<_>, _>>()
+                    .is_err()
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert!(refused);
     }
 
     #[test]
