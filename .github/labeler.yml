@@ -55,6 +55,7 @@
   - changed-files:
       - any-glob-to-any-file:
           - crates/kaeso-updater/**
+          - crates/kaeso-notices/**
           - deploy/compose.yaml
           - deploy/.env.example
           - deploy/kaeso.example.toml

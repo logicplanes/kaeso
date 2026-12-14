@@ -1480,7 +1480,10 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: 1
         run: |
           set -euo pipefail
-          pnpm --filter kaeso-desktop app build --ci --bundles "$BUNDLES" --config "$(node -p 'JSON.stringify({ bundle: { createUpdaterArtifacts: true }, plugins: { updater: { pubkey: process.env.KAESO_UPDATER_PUBLIC_KEY } } })')"
+          # The licences of the crates and npm packages the app is built from, in its licenses folder next to NOTICE.md.
+          NOTICES="$(node scripts/notices.mjs app "$RUNNER_TEMP/notices")"
+          export NOTICES
+          pnpm --filter kaeso-desktop app build --ci --bundles "$BUNDLES" --config "$(node -p 'JSON.stringify({ bundle: { createUpdaterArtifacts: true, ...JSON.parse(process.env.NOTICES).bundle }, plugins: { updater: { pubkey: process.env.KAESO_UPDATER_PUBLIC_KEY } } })')"
           {
             echo "### App for $NAME"
             echo

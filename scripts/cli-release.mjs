@@ -6,11 +6,13 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { crateNotices } from "./notices.mjs";
 import { isVersion } from "./version.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 export const PACKAGING = join(ROOT, "crates/kaeso-cli/packaging");
 export const CHECKSUMS = "kaeso-checksums.txt";
+export const NOTICES = "THIRD-PARTY-NOTICES.txt";
 export const RELEASES = "https://github.com/logicplanes/kaeso/releases";
 // The names the installers are published under; install.sh is the installer of an instance.
 export const INSTALLERS = { "install.sh": "install-cli.sh", "install.ps1": "install-cli.ps1" };
@@ -62,8 +64,13 @@ function run(command, args, options = {}) {
   return execFileSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"], ...options });
 }
 
-// The folder every archive unpacks to: the binary, the licence, the completion scripts and the manual pages.
-export function stage({ binary, version, target, out }) {
+// The licences of the crates the command is built from for this target, which its MIT, BSD, ISC and Apache-2.0
+// licences ask every copy to carry.
+const crateNoticesOf = (target) => crateNotices({ title: "The kaeso command: third-party notices", root: "kaeso-cli", target });
+
+// The folder every archive unpacks to: the binary, the licence and third-party notices, the completion scripts and
+// the manual pages.
+export function stage({ binary, version, target, out, notices = crateNoticesOf }) {
   const folder = join(out, folderName(version, target));
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(join(folder, "completions"), { recursive: true });
@@ -71,6 +78,7 @@ export function stage({ binary, version, target, out }) {
   copyFileSync(binary, installed);
   chmodSync(installed, 0o755);
   copyFileSync(join(ROOT, "LICENSE"), join(folder, "LICENSE"));
+  writeFileSync(join(folder, NOTICES), notices(target));
   const env = { ...process.env, KAESO_LANG: "en", KAESO_CONFIG_DIR: join(out, ".config"), KAESO_CREDENTIAL_STORE: "file" };
   const said = run(installed, ["--version"], { env }).trim();
   if (said !== `kaeso ${version}`) throw new Error(`${binary} is "${said}", not kaeso ${version}`);
@@ -86,9 +94,9 @@ function tar() {
   return process.platform === "win32" && existsSync(own) ? own : "tar";
 }
 
-export function pack({ binary, version, target, out }) {
+export function pack({ binary, version, target, out, notices }) {
   mkdirSync(out, { recursive: true });
-  const folder = stage({ binary, version, target, out });
+  const folder = stage({ binary, version, target, out, notices });
   const name = archiveName(version, target);
   rmSync(join(out, name), { force: true });
   const format = windows(target) ? ["-a", "-c", "-f", name] : ["-c", "-z", "-f", name];
@@ -108,6 +116,7 @@ function systemFiles(folder, zsh) {
   const files = {
     "usr/bin/kaeso": join(folder, "kaeso"),
     "usr/share/doc/kaeso-cli/copyright": join(folder, "LICENSE"),
+    [`usr/share/doc/kaeso-cli/${NOTICES}`]: join(folder, NOTICES),
     "usr/share/bash-completion/completions/kaeso": join(folder, "completions/kaeso.bash"),
     "usr/share/fish/vendor_completions.d/kaeso.fish": join(folder, "completions/kaeso.fish"),
     [`${zsh}/_kaeso`]: join(folder, "completions/_kaeso"),

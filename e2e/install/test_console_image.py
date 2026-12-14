@@ -26,9 +26,11 @@ CONTEXT = [
     "deploy/console/edge.Caddyfile",
     "deploy/console/serve.sh",
     "deploy/console/edge.sh",
+    "deploy/console/caddy-notices.sh",
 ]
 ROBOTS_META = '<!--{{with .RespHeader.Get "X-Robots-Tag"}}--><meta name="robots" content="{{html .}}" /><!--{{end}}-->'
 NOINDEX = "noindex, nofollow"
+NPM_NOTICES = "Kaeso console: third-party notices\n\nreact 19.3.1: MIT; [1]\n"
 SHARE = "/share/" + "A" * 43
 DIST = {
     "index.html": f'<!doctype html><head>{ROBOTS_META}</head><div id="root"></div>',
@@ -52,6 +54,8 @@ def checkout_with_umask_077(base: Path) -> tuple[Path, Path]:
     for name in CONTEXT:
         (context / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / name, context / name)
+    (build / "app").mkdir(parents=True, exist_ok=True)
+    (build / "app" / "THIRD-PARTY-NOTICES.txt").write_text(NPM_NOTICES)
     dist = build / "app" / "apps" / "console" / "dist"
     for name, text in DIST.items():
         (dist / name).parent.mkdir(parents=True, exist_ok=True)
@@ -290,6 +294,18 @@ def test_caddy_is_built_with_the_go_and_x_net_releases_that_fix_the_http2_adviso
     assert version(go) >= (1, 26, 9), go
     assert version(net) >= (0, 60, 0), net
     assert version(caddy) >= (2, 11, 7), caddy
+
+
+def test_the_image_carries_the_licences_of_the_npm_packages_and_go_modules_it_is_built_from(image):
+    def read(path: str) -> str:
+        return subprocess.run(["docker", "run", "--rm", "--entrypoint", "cat", image, path], check=True, capture_output=True, text=True).stdout
+
+    assert read("/usr/share/doc/kaeso-console/THIRD-PARTY-NOTICES.txt") == NPM_NOTICES
+    caddy = read("/usr/share/doc/kaeso-console/THIRD-PARTY-NOTICES-caddy.txt")
+    assert caddy.startswith("Caddy and the Go modules it is built from: third-party notices")
+    assert "\n=== github.com/caddyserver/caddy/v2@v" in caddy
+    assert "\n=== golang.org/x/net@v0.60.0\n--- LICENSE\n" in caddy
+    assert "Copyright 2009 The Go Authors" in caddy
 
 
 def test_the_console_stops_with_a_message_when_it_cannot_read_its_files(image):

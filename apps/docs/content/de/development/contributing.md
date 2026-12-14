@@ -105,6 +105,8 @@ Kaeso steht unter der MIT-Lizenz, und alles, was Kaeso ausliefert, hängt nur vo
 
 Werkzeuge, die nur in Tests oder Builds laufen, etwa axe-core, erreichen nie ein Paket, ein Image oder eine veröffentlichte Website. Die Schriften der UI-Bibliothek, Inter und Geist Mono, stehen unter der SIL Open Font License, und `pnpm release:check` lehnt ein Paket ohne ihre Lizenzdateien ab.
 
+Jede Release-Datei trägt die Lizenzen der Crates und npm-Pakete, aus denen sie gebaut ist, in `THIRD-PARTY-NOTICES.txt`; `NOTICE.md` sagt, wo jede liegt. Eine Abhängigkeit ohne eigene Lizenzdatei erhält den Standardtext ihrer Lizenz aus `crates/kaeso-notices/texts`. Fehlt dort der Text für die Lizenz, schlägt `cargo test -p kaeso-notices` für ein Crate fehl und der Build des Konsolen-Images für ein npm-Paket; fügen Sie den Text dort hinzu.
+
 ### Die App für Windows und Linux
 
 Die [App für Windows und Linux](../console/desktop-app-windows-linux.md) ist mit Tauri gebaut, und Tauri bringt zwei Ausnahmen von der Regel oben mit. Der eigene Code der App bleibt unter MIT.

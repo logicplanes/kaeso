@@ -5,6 +5,8 @@ ENV CGO_ENABLED=0 GOTOOLCHAIN=local XCADDY_GO_BUILD_FLAGS="-trimpath -ldflags=-b
 RUN go install github.com/caddyserver/xcaddy/cmd/xcaddy@v0.4.7 \
   && xcaddy build v2.11.7 --output /caddy --replace golang.org/x/net=golang.org/x/net@v0.60.0 \
   && go version -m /caddy | grep -qE '^\s+(dep|=>)\s+golang\.org/x/net\s+v0\.60\.0\s'
+COPY deploy/console/caddy-notices.sh /caddy-notices.sh
+RUN sh /caddy-notices.sh /caddy > /THIRD-PARTY-NOTICES-caddy.txt
 
 FROM node:24.22.3-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5 AS build
 WORKDIR /app
@@ -16,7 +18,8 @@ COPY . .
 RUN pnpm install --offline --frozen-lockfile --filter kaeso-console...
 RUN pnpm --filter kaeso-console... build \
   && rm -rf apps/console/dist/.vite \
-  && find apps/console/dist -name '*.map' -delete
+  && find apps/console/dist -name '*.map' -delete \
+  && node scripts/notices.mjs npm "Kaeso console: third-party notices" kaeso-console > /app/THIRD-PARTY-NOTICES.txt
 
 FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 ARG VERSION=dev
@@ -38,6 +41,8 @@ COPY --chmod=0444 deploy/console/edge.Caddyfile /etc/caddy/edge.Caddyfile
 COPY --chmod=0555 deploy/console/serve.sh /usr/local/bin/kaeso-console
 COPY --chmod=0555 deploy/console/edge.sh /usr/local/bin/kaeso-edge
 COPY --from=build --chmod=0555 /app/apps/console/dist /srv
+COPY --from=build --chmod=0444 /app/THIRD-PARTY-NOTICES.txt /usr/share/doc/kaeso-console/
+COPY --from=caddy --chmod=0444 /THIRD-PARTY-NOTICES-caddy.txt /usr/share/doc/kaeso-console/
 COPY --chmod=0444 LICENSE NOTICE.md packages/ui/LICENSE-Apache-2.0.txt packages/ui/brand-assets.json packages/ui/src/styles/fonts/LICENSE-Inter.txt packages/ui/src/styles/fonts/LICENSE-GeistMono.txt /usr/share/doc/kaeso-console/
 USER console
 RUN caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile \

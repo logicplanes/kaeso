@@ -9,7 +9,8 @@ options:
 packages:
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle
-    # Pinned exactly: scripts/appcast.sh signs updates with sign_update from the same release.
+    # Pinned exactly: scripts/appcast.sh signs updates with sign_update from the same release, and
+    # Kaeso/Resources/Licenses/Sparkle-LICENSE.txt is this release's LICENSE.
     exactVersion: 2.10.1
 settings:
   base:
@@ -40,6 +41,11 @@ targets:
           - Resources/AppIcon.icon/**
       - path: Kaeso/Resources/AppIcon.icon
         type: file
+        buildPhase: resources
+      # Kaeso's licence and notices, and Sparkle's, whose MIT and BSD terms ask every copy to carry them.
+      - path: ../../LICENSE
+        buildPhase: resources
+      - path: ../../NOTICE.md
         buildPhase: resources
     dependencies:
       - package: Sparkle

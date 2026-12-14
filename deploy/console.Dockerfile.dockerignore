@@ -11,6 +11,8 @@
 !packages/ui
 !apps/console
 !deploy/console
+!scripts/notices.mjs
+!crates/kaeso-notices/texts
 **/node_modules
 **/dist
 **/coverage

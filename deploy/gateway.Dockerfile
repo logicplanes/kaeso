@@ -14,8 +14,11 @@ COPY --from=plan /src/recipe.json recipe.json
 RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-instance --recipe-path recipe.json
 COPY . .
 RUN cargo build --profile "${PROFILE}" --locked -p kaeso-instance \
- && mkdir /bin-out \
+ && mkdir /bin-out /doc \
  && cp "target/${PROFILE}/kaeso-instance" /bin-out/kaeso-instance \
+ && cargo metadata --format-version 1 --locked --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" \
+  | cargo run --quiet --profile "${PROFILE}" --locked -p kaeso-notices -- "Kaeso gateway: third-party notices" kaeso-instance > /doc/THIRD-PARTY-NOTICES.txt \
+ && cp LICENSE NOTICE.md /doc/ \
  && mkdir -p /state/kaeso/spool \
  && rm -rf target
 
@@ -46,6 +49,7 @@ LABEL org.opencontainers.image.title="Kaeso gateway" \
       org.opencontainers.image.documentation="https://docs.kaeso.app" \
       org.opencontainers.image.licenses="MIT"
 COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/
+COPY --from=build --chmod=0444 /doc/ /usr/share/doc/kaeso-gateway/
 # The usage spool's folder, the gateway's own, so a volume mounted on it starts out writable.
 COPY --from=build --chown=65532:65532 --chmod=0700 /state/ /var/lib/
 USER nonroot:nonroot

@@ -1,6 +1,8 @@
 *
 !Cargo.toml
 !Cargo.lock
+!LICENSE
+!NOTICE.md
 !.sqlx
 !crates
 crates/*/target

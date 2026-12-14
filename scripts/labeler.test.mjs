@@ -58,6 +58,7 @@ test("a pull request gets the area of every part it changes", () => {
   assert.deepEqual(labelsFor(["deploy/compose.yaml"]), ["area: self-hosting"]);
   assert.deepEqual(labelsFor(["crates/kaeso-update/src/policy.rs"]), ["area: gateway"]);
   assert.deepEqual(labelsFor(["crates/kaeso-updater/src/engine.rs", "deploy/updater.Dockerfile"]), ["area: self-hosting"]);
+  assert.deepEqual(labelsFor(["crates/kaeso-notices/src/lib.rs"]), ["area: self-hosting"]);
   assert.deepEqual(labelsFor(["Cargo.lock", "pnpm-lock.yaml"]), []);
 });
 

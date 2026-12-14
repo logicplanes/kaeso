@@ -1,0 +1,17 @@
+[package]
+name = "kaeso-notices"
+description = "Writes the third-party licence notices for the crates a Kaeso binary is built from, out of `cargo metadata`."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
