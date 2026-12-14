@@ -198,6 +198,7 @@ pub(crate) struct Decoder {
     origin: Origin,
     media_type: Option<String>,
     done: bool,
+    failed: bool,
 }
 
 impl Decoder {
@@ -208,7 +209,27 @@ impl Decoder {
             origin: ctx.origin(D),
             media_type: Some(media_of(&HeaderList::new(), ctx)),
             done: false,
+            failed: false,
         }
+    }
+
+    // A line that never ends is not one ElevenLabs writes; the stream ends instead of growing.
+    fn keep(&mut self, bytes: &[u8], out: &mut Vec<StreamEvent>) {
+        if self.buffer.len().saturating_add(bytes.len()) > crate::sse::DEFAULT_MAX_FRAME_BYTES {
+            self.buffer = Vec::new();
+            self.failed = true;
+            out.push(StreamEvent::Error(bad(&format!(
+                "a streamed line is larger than Kaeso's limit of {} bytes",
+                crate::sse::DEFAULT_MAX_FRAME_BYTES
+            ))));
+            return;
+        }
+        self.buffer.extend_from_slice(bytes);
+    }
+
+    #[cfg(test)]
+    pub(super) fn buffered(&self) -> usize {
+        self.buffer.len()
     }
 
     fn line(&mut self, line: &[u8], out: &mut Vec<StreamEvent>) {
@@ -243,8 +264,11 @@ impl StreamDecoder for Decoder {
             }
             return out;
         }
+        if self.failed {
+            return out;
+        }
         let Some(last) = bytes.iter().rposition(|b| *b == b'\n') else {
-            self.buffer.extend_from_slice(bytes);
+            self.keep(bytes, &mut out);
             return out;
         };
         let (ended, rest) = bytes.split_at(last + 1);
@@ -253,12 +277,15 @@ impl StreamDecoder for Decoder {
         for line in lines.split_inclusive(|b| *b == b'\n') {
             self.line(line, &mut out);
         }
-        self.buffer.extend_from_slice(rest);
+        self.keep(rest, &mut out);
         out
     }
 
     fn finish(&mut self) -> Vec<StreamEvent> {
         let mut out = Vec::new();
+        if self.failed {
+            return out;
+        }
         let rest = std::mem::take(&mut self.buffer);
         self.line(&rest, &mut out);
         if !self.done {
