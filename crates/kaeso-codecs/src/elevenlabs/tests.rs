@@ -521,3 +521,31 @@ fn timed_speech_lines_read_the_same_in_any_chunks() {
     assert_eq!(dec.feed(b"{\"audio_base64\":\"AAAA\"}").len(), 0);
     assert_eq!(dec.feed(b"\n{\"audio_base64\":\"AAAA\"}\n{").len(), 2);
 }
+
+#[test]
+fn a_timed_speech_line_longer_than_the_limit_ends_the_stream_and_is_not_kept() {
+    let mut r = SpeechRequest::new("eleven_flash_v2_5", SpeechOperation::Speech)
+        .with_input("Hi.")
+        .with_voice(Voice::Id(VOICE.into()));
+    r.timestamps = true;
+    r.stream = StreamMode::on(false);
+    let (_, ctx) = encode(&Request::Speech(r));
+    let mut dec = super::reply::Decoder::new(&ctx);
+    let piece = vec![b'a'; 1 << 20];
+    let mut errors = 0;
+    for _ in 0..20 {
+        errors += dec
+            .feed(&piece)
+            .iter()
+            .filter(|e| matches!(e, StreamEvent::Error(_)))
+            .count();
+        assert!(
+            dec.buffered() <= crate::sse::DEFAULT_MAX_FRAME_BYTES,
+            "{} bytes kept",
+            dec.buffered()
+        );
+    }
+    assert_eq!(errors, 1);
+    assert!(dec.feed(b"\n{\"audio_base64\":\"AAAA\"}\n").is_empty());
+    assert!(dec.finish().is_empty());
+}
