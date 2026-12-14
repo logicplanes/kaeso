@@ -97,6 +97,7 @@ const STANDARD_TEXTS: &[(&str, &str)] = &[
     ("Apache-2.0", include_str!("../texts/Apache-2.0.txt")),
     ("BSD-3-Clause", include_str!("../texts/BSD-3-Clause.txt")),
     ("ISC", include_str!("../texts/ISC.txt")),
+    ("MPL-2.0", include_str!("../texts/MPL-2.0.txt")),
 ];
 
 /// The crates outside the workspace that the named packages run with: their normal dependencies, followed through,

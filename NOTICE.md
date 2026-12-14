@@ -161,12 +161,17 @@ KPP's design draws lessons from these projects; no code from them is included:
 
 Every dependency keeps its own licence. `cargo deny` and `pnpm licenses:check` check them against the [license policy](https://docs.kaeso.app/development/contributing#add-a-dependency), and `scripts/brand-assets.mjs`, part of `pnpm licenses:check`, checks the artwork those tools can't see: the registry's own consistency, the hashes of the files it lists, this file's attributions, and the source and builds for held-back drawings and for logos loaded from other sites.
 
+Every release file built from dependencies carries their notices in `THIRD-PARTY-NOTICES.txt`: each crate or npm package it is built from, its licence and the licence files it publishes. `crates/kaeso-notices` writes them for crates from `cargo metadata`, `scripts/notices.mjs` for npm packages, and `deploy/console/caddy-notices.sh` for Go and the modules Caddy is built from. The app for Mac carries Sparkle's licence, `Sparkle-LICENSE.txt`, which also covers the parts Sparkle bundles.
+
 ## What each distribution carries
 
 - **The repository** holds everything above.
 - **`@logicplanes/kaeso-ui` on npm** ships its own `NOTICE.md`, `LICENSE`, `LICENSE-Apache-2.0.txt`, the fonts' licence files and `brand-assets.json`.
-- **The console image** ships `LICENSE`, this file, the Apache License 2.0, the fonts' licence files and `brand-assets.json` in `/usr/share/doc/kaeso-console/`, and its About page links this file for the running version.
-- **The app for Windows and Linux** bundles Inter and Geist Mono for its own window and ships this file and the fonts' licence files in its `licenses` folder.
+- **The console image** ships `LICENSE`, this file, the Apache License 2.0, the fonts' licence files, `brand-assets.json`, `THIRD-PARTY-NOTICES.txt` for its npm packages and `THIRD-PARTY-NOTICES-caddy.txt` for Caddy in `/usr/share/doc/kaeso-console/`, and its About page links this file for the running version.
+- **The gateway and updater images** ship `LICENSE`, this file and `THIRD-PARTY-NOTICES.txt` in `/usr/share/doc/kaeso-gateway/` and `/usr/share/doc/kaeso-updater/`; the updater's image also carries Docker Compose's licence and notice in `/usr/share/doc/docker-compose/`.
+- **The `kaeso` command** ships `LICENSE` and `THIRD-PARTY-NOTICES.txt` in every archive, and in `/usr/share/doc/kaeso-cli/` from its .deb and .rpm.
+- **The app for Windows and Linux** bundles Inter and Geist Mono for its own window and ships this file, the fonts' licence files, `THIRD-PARTY-NOTICES.txt` for its crates and `THIRD-PARTY-NOTICES-npm.txt` for its npm packages in its `licenses` folder.
+- **The app for Mac** ships `LICENSE`, this file and `Sparkle-LICENSE.txt` in its resources.
 - **The gateway and updater images, the `kaeso` command and the apps for Mac, Windows and Linux** carry no third-party marks; the apps show each instance's own console.
 
 ## MIT License

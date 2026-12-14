@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
+import { crateNotices } from "./notices.mjs";
 import { isVersion } from "./version.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -65,20 +66,11 @@ function run(command, args, options = {}) {
 
 // The licences of the crates the command is built from for this target, which its MIT, BSD, ISC and Apache-2.0
 // licences ask every copy to carry.
-export function crateNotices(target) {
-  const big = { maxBuffer: 1 << 28, cwd: ROOT };
-  const metadata = run("cargo", ["metadata", "--format-version", "1", "--locked", "--filter-platform", target], big);
-  return execFileSync("cargo", ["run", "--quiet", "--locked", "-p", "kaeso-notices", "--", "The kaeso command: third-party notices", "kaeso-cli"], {
-    ...big,
-    encoding: "utf8",
-    input: metadata,
-    stdio: ["pipe", "pipe", "inherit"],
-  });
-}
+const crateNoticesOf = (target) => crateNotices({ title: "The kaeso command: third-party notices", root: "kaeso-cli", target });
 
 // The folder every archive unpacks to: the binary, the licence and third-party notices, the completion scripts and
 // the manual pages.
-export function stage({ binary, version, target, out, notices = crateNotices }) {
+export function stage({ binary, version, target, out, notices = crateNoticesOf }) {
   const folder = join(out, folderName(version, target));
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(join(folder, "completions"), { recursive: true });

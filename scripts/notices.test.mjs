@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { appNotices, isLicenceFile, packagesOf, render } from "./notices.mjs";
+
+const listed = {
+  MIT: [
+    {
+      name: "zeta",
+      versions: ["1.0.0", "2.0.0"],
+      paths: ["/m/zeta1", "/m/zeta2"],
+      license: "MIT",
+      author: { name: "Zeta Author" },
+      homepage: "https://example.com/zeta",
+    },
+    { name: "alpha", versions: ["3.1.0"], paths: ["/m/alpha"], license: "MIT", author: "Alpha Author" },
+  ],
+  ISC: [{ name: "bare", versions: ["0.1.0"], paths: ["/m/bare"], license: "ISC", author: "Bare Author" }],
+};
+
+const files = {
+  "/m/zeta1": [["LICENSE", "Copyright (c) Zeta\n\nPermission is hereby granted.\n"]],
+  "/m/zeta2": [["LICENSE.md", "Copyright (c) Zeta\r\n\r\nPermission  is hereby granted.\r\n"]],
+  "/m/alpha": [
+    ["NOTICE", "Alpha notice\n"],
+    ["LICENSE", "Copyright (c) Alpha\n"],
+  ],
+  "/m/bare": [],
+};
+
+test("licence files are found by name in any case, and code files are not", () => {
+  for (const name of ["LICENSE", "license.md", "LICENCE-MIT", "COPYING", "NOTICE.txt", "UNLICENSE"]) assert.ok(isLicenceFile(name), name);
+  for (const name of ["license.js", "README.md", "package.json", "licenses.html"]) assert.ok(!isLicenceFile(name), name);
+});
+
+test("every version of a package is listed once, sorted by name", () => {
+  assert.deepEqual(
+    packagesOf(listed).map((p) => `${p.name} ${p.version} ${p.author}`),
+    ["alpha 3.1.0 Alpha Author", "bare 0.1.0 Bare Author", "zeta 1.0.0 Zeta Author", "zeta 2.0.0 Zeta Author"],
+  );
+});
+
+test("each package names its texts, every distinct text appears once, and a bare package gets its licence's standard text", () => {
+  const text = render(
+    "Example: npm notices",
+    packagesOf(listed),
+    (dir) => files[dir],
+    (id) => `${id} standard wording\n`,
+  );
+  assert.ok(text.startsWith("Example: npm notices\n\nThis program is built with the 4 third-party npm packages below"));
+  assert.ok(text.includes("alpha 3.1.0: MIT; [1] [2]\n"));
+  assert.ok(text.includes("bare 0.1.0: ISC; [3]\n"));
+  assert.ok(text.includes("zeta 1.0.0: MIT, https://example.com/zeta; [4]\n"));
+  assert.ok(text.includes("zeta 2.0.0: MIT, https://example.com/zeta; [4]\n"));
+  assert.equal(text.match(/Permission/g).length, 1);
+  assert.ok(text.includes("[3] bare 0.1.0, ISC, standard text\n"));
+  assert.ok(text.includes("Copyright (c) Bare Author\n\nISC standard wording"));
+});
+
+test("a package with neither a licence file nor a known licence is refused", () => {
+  const odd = [{ name: "odd", version: "1.0.0", license: "SEE LICENSE IN terms.txt", path: "/m/bare" }];
+  assert.throws(
+    () => render("t", odd, (dir) => files[dir]),
+    /odd 1\.0\.0 publishes no licence file, and there is no standard text for SEE LICENSE IN terms\.txt/,
+  );
+});
+
+test("the app for Windows and Linux gets both notices in its licenses folder", () => {
+  const folder = mkdtempSync(join(tmpdir(), "notices-"));
+  try {
+    const asked = [];
+    const crates = (options) => (asked.push(options), "crate notices\n");
+    const npm = (title, name) => (asked.push({ title, name }), "npm notices\n");
+    const config = appNotices(folder, { crates, npm, target: () => "x86_64-pc-windows-msvc" });
+    assert.deepEqual(config, {
+      bundle: {
+        resources: {
+          [join(folder, "THIRD-PARTY-NOTICES.txt")]: "licenses/THIRD-PARTY-NOTICES.txt",
+          [join(folder, "THIRD-PARTY-NOTICES-npm.txt")]: "licenses/THIRD-PARTY-NOTICES-npm.txt",
+        },
+      },
+    });
+    assert.equal(readFileSync(join(folder, "THIRD-PARTY-NOTICES.txt"), "utf8"), "crate notices\n");
+    assert.equal(readFileSync(join(folder, "THIRD-PARTY-NOTICES-npm.txt"), "utf8"), "npm notices\n");
+    assert.equal(asked[0].root, "kaeso-desktop");
+    assert.equal(asked[0].target, "x86_64-pc-windows-msvc");
+    assert.match(asked[0].manifestPath, /apps[\\/]desktop-windows-linux[\\/]src-tauri[\\/]Cargo\.toml$/);
+    assert.equal(asked[1].name, "kaeso-desktop");
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test("the release builds the app with both notices", () => {
+  const release = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
+  assert.match(release, /NOTICES="\$\(node scripts\/notices\.mjs app "\$RUNNER_TEMP\/notices"\)"/);
+  assert.match(release, /bundle: \{ createUpdaterArtifacts: true, \.\.\.JSON\.parse\(process\.env\.NOTICES\)\.bundle \}/);
+});

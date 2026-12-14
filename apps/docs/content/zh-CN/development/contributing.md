@@ -105,6 +105,8 @@ Kaeso 采用 MIT 许可证，它发布的所有内容都只依赖宽松许可证
 
 只在测试或构建中运行的工具（例如 axe-core）永远不会进入软件包、镜像或发布的网站。UI 库的字体 Inter 和 Geist Mono 采用 SIL Open Font License，缺少其许可证文件的软件包会被 `pnpm release:check` 拒绝。
 
+每个发布文件都在 `THIRD-PARTY-NOTICES.txt` 中附带构建它所用的 crate 和 npm 包的许可证；`NOTICE.md` 说明了每个文件的位置。未发布许可证文件的依赖会从 `crates/kaeso-notices/texts` 获取其许可证的标准文本。如果该文件夹中没有该许可证的文本，crate 会使 `cargo test -p kaeso-notices` 失败，npm 包会使控制台镜像的构建失败；请在该文件夹中添加文本。
+
 ### Windows 和 Linux 版应用
 
 [Windows 和 Linux 版应用](../console/desktop-app-windows-linux.md)用 Tauri 构建，Tauri 给上述规则带来两处例外。应用自己的代码仍采用 MIT 许可证。
