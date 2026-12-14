@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 pub const REASONING_BLOB_PREFIX: &str = "kpp:reasoning:v1:";
 
 pub(crate) const MAX_SUMMARY_PARTS: u32 = 4096;
+// Far more than a reply's reasoning and the text before its calls take; a stream has no length
+// limit of its own.
+pub(crate) const MAX_KEPT_BYTES: usize = 16 << 20;
 
 pub(crate) fn summary_part(summary: &mut Vec<String>, index: u32) -> Result<&mut String, KppError> {
     if index >= MAX_SUMMARY_PARTS {
@@ -213,6 +216,8 @@ fn carried(
 pub struct ReasoningCollector {
     order: Vec<(u32, Started)>,
     every: bool,
+    kept: usize,
+    over: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -233,12 +238,21 @@ impl ReasoningCollector {
     /// [`items_for_tool_calls`] does.
     pub fn every() -> Self {
         ReasoningCollector {
-            order: Vec::new(),
             every: true,
+            ..ReasoningCollector::default()
         }
     }
 
     pub fn observe(&mut self, event: &StreamEvent) {
+        if self.over {
+            return;
+        }
+        if let StreamEvent::BlockStart(s) = event {
+            self.charge(block_size(&s.block));
+            if self.over {
+                return;
+            }
+        }
         match event {
             StreamEvent::BlockStart(s) => match &s.block {
                 BlockHeader::Reasoning(h) => {
@@ -268,22 +282,66 @@ impl ReasoningCollector {
                 else {
                     return;
                 };
-                match (started, &d.delta) {
-                    (Started::Text(text), Delta::Text(t)) => text.push_str(t),
+                let added = match (started, &d.delta) {
+                    (Started::Text(text), Delta::Text(t)) => {
+                        text.push_str(t);
+                        t.len()
+                    }
                     (Started::Reasoning(block), delta) => {
+                        let entries =
+                            |b: &ReasoningBlock| b.text.len() + b.summary.len() + b.opaque.len();
+                        let before = entries(block);
                         if add_reasoning_delta(block, delta, new_reasoning_part(d)).is_err() {
                             self.order.retain(|(i, _)| *i != d.index);
+                            return;
                         }
+                        let made = entries(block).saturating_sub(before);
+                        delta_size(delta).saturating_add(made.saturating_mul(ENTRY_COST))
                     }
-                    _ => {}
-                }
+                    _ => 0,
+                };
+                self.charge(added);
             }
             _ => {}
         }
     }
 
+    // Counts what was added; past the limit nothing is held or kept for the reply.
+    fn charge(&mut self, bytes: usize) {
+        self.kept = self.kept.saturating_add(bytes);
+        if self.kept > MAX_KEPT_BYTES {
+            self.over = true;
+            self.order = Vec::new();
+        }
+    }
+
+    // The bytes of text and reasoning held for the reply so far.
+    #[cfg(test)]
+    fn held(&self) -> usize {
+        self.order
+            .iter()
+            .map(|(_, started)| match started {
+                Started::Reasoning(r) => {
+                    r.text.iter().map(String::len).sum::<usize>()
+                        + r.summary.iter().map(String::len).sum::<usize>()
+                        + r.opaque.iter().map(|o| o.data.len()).sum::<usize>()
+                }
+                Started::Text(t) => t.len(),
+                _ => 0,
+            })
+            .sum()
+    }
+
+    /// Whether the reply passed what one reply may keep, so nothing is kept for it.
+    pub fn passed_the_limit(&self) -> bool {
+        self.over
+    }
+
     pub fn finish(&mut self) -> Vec<CarriedReasoning> {
         let order = std::mem::take(&mut self.order);
+        if self.over {
+            return Vec::new();
+        }
         let parts: Vec<Part<'_>> = order
             .iter()
             .map(|(_, started)| match started {
@@ -299,6 +357,29 @@ impl ReasoningCollector {
         } else {
             carried(&parts, replayable, false)
         }
+    }
+}
+
+// What the collector holds counts its text and data and a share for every entry it adds. A block
+// counts as much as 4 KiB, so a reply holds at most 4,096 of them.
+const BLOCK_COST: usize = 4096;
+const ENTRY_COST: usize = 64;
+
+fn block_size(block: &BlockHeader) -> usize {
+    BLOCK_COST
+        + match block {
+            BlockHeader::Reasoning(h) => h.opaque.iter().map(|o| o.data.len()).sum(),
+            BlockHeader::ToolCall(h) => h.id.len(),
+            _ => 0,
+        }
+}
+
+fn delta_size(delta: &Delta) -> usize {
+    match delta {
+        Delta::ReasoningText(t) => t.len(),
+        Delta::ReasoningSummary(s) => s.text.len(),
+        Delta::Opaque(o) => o.data.len(),
+        _ => 0,
     }
 }
 
@@ -1244,6 +1325,104 @@ mod tests {
             reasoning_for_tool_calls(&blocks).is_empty(),
             "a Chat Completions or Gemini app's turn keeps no text"
         );
+    }
+
+    #[test]
+    fn a_reply_keeps_at_most_max_kept_bytes_and_nothing_once_it_passes_them() {
+        let piece = "a".repeat(1 << 20);
+        let origin = Origin::new(DialectId::AnthropicMessages).with_provider("anthropic");
+        type MakeDelta = fn(String) -> Delta;
+        let deltas: [(BlockHeader, MakeDelta); 2] = [
+            (BlockHeader::Text, Delta::Text),
+            (
+                BlockHeader::Reasoning(ReasoningHeader::new(origin)),
+                Delta::ReasoningText,
+            ),
+        ];
+        for (header, delta) in deltas {
+            let mut every = ReasoningCollector::every();
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(0, header)));
+            for _ in 0..(MAX_KEPT_BYTES >> 20) + 4 {
+                every.observe(&StreamEvent::BlockDelta(BlockDelta::new(
+                    0,
+                    delta(piece.clone()),
+                )));
+                assert!(
+                    every.held() <= MAX_KEPT_BYTES,
+                    "{} bytes held",
+                    every.held()
+                );
+            }
+            every.observe(&StreamEvent::BlockStop(BlockStop::new(0)));
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(
+                1,
+                BlockHeader::ToolCall(ToolCallHeader::new("call_1", "f")),
+            )));
+            assert!(every.finish().is_empty());
+        }
+    }
+
+    #[test]
+    fn a_reply_keeps_at_most_4096_blocks_and_counts_the_entries_it_adds() {
+        let mut every = ReasoningCollector::every();
+        for i in 0..10_000 {
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(
+                i,
+                BlockHeader::Text,
+            )));
+            assert!(
+                every.order.len() <= MAX_KEPT_BYTES / BLOCK_COST,
+                "{} blocks",
+                every.order.len()
+            );
+        }
+        assert!(every.passed_the_limit());
+        assert!(every.finish().is_empty());
+
+        let origin = Origin::new(DialectId::OpenAiResponses).with_provider("openai");
+        let mut every = ReasoningCollector::every();
+        for i in 0..100 {
+            every.observe(&StreamEvent::BlockStart(BlockStart::new(
+                i,
+                BlockHeader::Reasoning(ReasoningHeader::new(origin.clone())),
+            )));
+            every.observe(&StreamEvent::BlockDelta(BlockDelta::new(
+                i,
+                Delta::ReasoningSummary(SummaryDelta::new(MAX_SUMMARY_PARTS - 1, "")),
+            )));
+        }
+        assert!(
+            every.passed_the_limit(),
+            "100 blocks of 4,096 summary slots each"
+        );
+    }
+
+    #[test]
+    fn a_long_reply_of_one_token_deltas_keeps_its_reasoning() {
+        let origin = Origin::new(DialectId::AnthropicMessages).with_provider("anthropic");
+        for mut collector in [ReasoningCollector::new(), ReasoningCollector::every()] {
+            collector.observe(&StreamEvent::BlockStart(BlockStart::new(
+                0,
+                BlockHeader::Reasoning(ReasoningHeader::new(origin.clone())),
+            )));
+            for _ in 0..200_000 {
+                collector.observe(&StreamEvent::BlockDelta(BlockDelta::new(
+                    0,
+                    Delta::ReasoningText("tok ".into()),
+                )));
+            }
+            collector.observe(&StreamEvent::BlockStart(BlockStart::new(
+                1,
+                BlockHeader::Text,
+            )));
+            for _ in 0..200_000 {
+                collector.observe(&StreamEvent::BlockDelta(BlockDelta::new(
+                    1,
+                    Delta::Text("tok ".into()),
+                )));
+            }
+            assert!(!collector.passed_the_limit());
+        }
     }
 
     #[test]
