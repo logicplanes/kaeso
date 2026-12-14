@@ -20,6 +20,7 @@ use crate::codec::{EgressCtx, StreamDecoder};
 use crate::sse::{SseEvent, SseItem, SseParser};
 use crate::wire::Ext;
 use crate::wire::StringOr;
+use serde_json::value::RawValue;
 
 pub(crate) const FORM_CHUNK: &str = "chunk";
 pub(crate) const FORM_CONTENT_SLOTS: &str = "cs";
@@ -180,6 +181,9 @@ pub(crate) struct ChatStreamDecoder {
     finished: bool,
     done: bool,
     inert: bool,
+    fast_deltas: bool,
+    #[cfg(test)]
+    pub(crate) plain_deltas: usize,
 }
 
 impl ChatStreamDecoder {
@@ -219,6 +223,17 @@ impl ChatStreamDecoder {
             finished: false,
             done: false,
             inert: false,
+            fast_deltas: true,
+            #[cfg(test)]
+            plain_deltas: 0,
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn without_fast_deltas(ctx: &EgressCtx) -> Self {
+        ChatStreamDecoder {
+            fast_deltas: false,
+            ..ChatStreamDecoder::new(ctx)
         }
     }
 
@@ -363,6 +378,14 @@ impl ChatStreamDecoder {
             self.done = true;
             return;
         }
+        if self.fast_deltas
+            && framing.is_none()
+            && let Some(events) = self.plain_delta(&event.data)
+        {
+            self.summed_usage = None;
+            out.extend(events);
+            return;
+        }
         let raw: Box<serde_json::value::RawValue> = match serde_json::from_str(&event.data) {
             Ok(raw) => raw,
             Err(e) => {
@@ -394,6 +417,182 @@ impl ChatStreamDecoder {
             Ok(events) => out.extend(events),
             Err(err) => self.fail(out, err),
         }
+    }
+
+    // Most chunks after the first add a piece to a block that is already open: text, reasoning or
+    // a known call's arguments, beside nothing but the envelope and `null`s. Such a chunk is read
+    // in one pass into the events, chunk form and envelope `chunk` gives it; any other chunk, and
+    // one that would end in an error, takes the full reading.
+    fn plain_delta(&mut self, data: &str) -> Option<Vec<StreamEvent>> {
+        if !self.started || self.start_open || self.finished {
+            return None;
+        }
+        let top: &RawValue = serde_json::from_str(data).ok()?;
+        let mut envelope: [Option<&RawValue>; 6] = [None; 6];
+        let mut obfuscation = None;
+        let mut choices = None;
+        let mut kv = Nulls::default();
+        let members = crate::wire::entries_of(top)?;
+        for (key, value) in &members {
+            let value = *value;
+            if let Some(i) = ENVELOPE_KEYS.iter().position(|k| *k == key) {
+                *envelope.get_mut(i)? = Some(value);
+            } else {
+                match key.as_ref() {
+                    "obfuscation" => obfuscation = Some(value),
+                    "choices" => choices = Some(value),
+                    other => kv.add(other, value, &["usage"])?,
+                }
+            }
+        }
+        let choices: Vec<&RawValue> = serde_json::from_str(choices?.get()).ok()?;
+        let [choice] = choices.as_slice() else {
+            return None;
+        };
+        let mut cv = Nulls::default();
+        let mut delta = None;
+        let mut indexed = false;
+        let members = crate::wire::entries_of(choice)?;
+        for (key, value) in &members {
+            let value = *value;
+            match key.as_ref() {
+                "index" if value.get() == "0" => indexed = true,
+                "delta" => delta = Some(value),
+                other => cv.add(other, value, &["index", "delta", "finish_reason"])?,
+            }
+        }
+        if !indexed {
+            return None;
+        }
+        let mut dv = Nulls::default();
+        let mut role = None;
+        let mut text = None;
+        let mut thought = None;
+        let mut calls = None;
+        let members = crate::wire::entries_of(delta?)?;
+        for (key, value) in &members {
+            let value = *value;
+            if is_null(value) {
+                dv.add(key, value, &["role", "content", "refusal", "tool_calls"])?;
+                continue;
+            }
+            match key.as_ref() {
+                "role" => role = Some(serde_json::from_str::<String>(value.get()).ok()?),
+                "content" => text = Some(serde_json::from_str::<String>(value.get()).ok()?),
+                "tool_calls" => calls = Some(value),
+                field if thought.is_none() => {
+                    let field = self.reasoning_fields.iter().find(|f| **f == field)?;
+                    let piece = serde_json::from_str::<String>(value.get()).ok()?;
+                    if piece.is_empty() {
+                        return None;
+                    }
+                    thought = Some((*field, piece));
+                }
+                _ => return None,
+            }
+        }
+        let field = thought.as_ref().map(|(f, _)| *f);
+        let mut extras = self.extras();
+        let delta = match (text, thought, calls) {
+            (Some(text), None, None) if self.reasoning.is_none() => {
+                BlockDelta::new(self.text?, Delta::Text(text))
+            }
+            (None, Some((_, piece)), None) => {
+                BlockDelta::new(self.reasoning?, Delta::ReasoningText(piece))
+            }
+            (None, None, Some(calls)) if self.reasoning.is_none() => {
+                let (block, arguments, tc) = self.plain_call(calls)?;
+                if !tc.is_empty() {
+                    extras
+                        .form
+                        .insert(FORM_TOOL_CALL.to_owned(), Value::Object(tc));
+                }
+                BlockDelta::new(block, Delta::ToolArguments(arguments))
+            }
+            _ => return None,
+        };
+        let mut form = Map::new();
+        if let Some(obf) = obfuscation {
+            form.insert(
+                "obf".to_owned(),
+                serde_json::from_str(obf.get()).unwrap_or(Value::Null),
+            );
+        }
+        kv.into_form(&mut form, "kv");
+        cv.into_form(&mut form, "cv");
+        dv.into_form(&mut form, "dv");
+        if let Some(role) = role {
+            form.insert("role".to_owned(), Value::String(role));
+        }
+        if let Some(field) = field {
+            form.insert(FORM_REASONING_FIELD.to_owned(), Value::from(field));
+        }
+        let mut env = Obj::new();
+        for (key, value) in ENVELOPE_KEYS.iter().zip(envelope) {
+            if let Some(value) = value {
+                env.insert((*key).to_owned(), RawJson::from(value));
+            }
+        }
+        if self.model.is_empty() {
+            self.model = env_text(&env, "model");
+        }
+        self.chunk_env = Some(env);
+        extras
+            .form
+            .insert(FORM_CHUNK.to_owned(), Value::Object(form));
+        let mut delta = delta;
+        delta.extras = extras;
+        #[cfg(test)]
+        {
+            self.plain_deltas += 1;
+        }
+        Some(vec![StreamEvent::BlockDelta(delta)])
+    }
+
+    // The block, arguments and tool form of a chunk's only call entry when it continues a known
+    // function call with arguments alone.
+    fn plain_call(&self, calls: &RawValue) -> Option<(u32, String, Map<String, Value>)> {
+        let entries: Vec<&RawValue> = serde_json::from_str(calls.get()).ok()?;
+        let [entry] = entries.as_slice() else {
+            return None;
+        };
+        let mut v = Nulls::default();
+        let mut index = None;
+        let mut ty = None;
+        let mut function = None;
+        let members = crate::wire::entries_of(entry)?;
+        for (key, value) in &members {
+            let value = *value;
+            match key.as_ref() {
+                "index" => index = Some(serde_json::from_str::<u32>(value.get()).ok()?),
+                "type" if !is_null(value) => {
+                    ty = Some(serde_json::from_str::<String>(value.get()).ok()?);
+                }
+                "function" => function = Some(value),
+                other => v.add(other, value, &["index", "id", "type", "function"])?,
+            }
+        }
+        let mut fv = Nulls::default();
+        let mut arguments = None;
+        let fields = crate::wire::entries_of(function?)?;
+        for (key, value) in &fields {
+            let value = *value;
+            match key.as_ref() {
+                "arguments" => arguments = Some(serde_json::from_str::<String>(value.get()).ok()?),
+                other => fv.add(other, value, &["name", "arguments"])?,
+            }
+        }
+        let tool = self.tools.get(&index?)?;
+        if tool.unknown {
+            return None;
+        }
+        let mut tc = Map::new();
+        v.into_form(&mut tc, "v");
+        fv.into_form(&mut tc, "fv");
+        if let Some(ty) = ty {
+            tc.insert("type".to_owned(), Value::String(ty));
+        }
+        Some((tool.block, arguments?, tc))
     }
 
     fn close_blocks(&mut self, out: &mut Vec<StreamEvent>) {
@@ -1133,6 +1332,52 @@ impl ChatStreamDecoder {
             tool.named |= name.is_some();
             tool.complete |= complete;
         }
+    }
+}
+
+fn is_null(value: &RawValue) -> bool {
+    value.get().trim() == "null"
+}
+
+// The members written as `null` that the full reading keeps verbatim: its declared ones first,
+// then the others, each in the order written.
+#[derive(Default)]
+struct Nulls<'a> {
+    declared: Vec<&'a str>,
+    other: Vec<&'a str>,
+}
+
+impl<'a> Nulls<'a> {
+    // `None` for a member that isn't `null`, or whose name a chunk can't carry as written.
+    fn add(&mut self, key: &'a str, value: &RawValue, declared: &[&str]) -> Option<()> {
+        if !is_null(value) {
+            return None;
+        }
+        if declared.contains(&key) {
+            self.declared.push(key);
+        } else if !key.is_empty()
+            && key
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+        {
+            self.other.push(key);
+        } else {
+            return None;
+        }
+        Some(())
+    }
+
+    fn into_form(self, form: &mut Map<String, Value>, name: &str) {
+        if self.declared.is_empty() && self.other.is_empty() {
+            return;
+        }
+        let nulls = self
+            .declared
+            .into_iter()
+            .chain(self.other)
+            .map(|k| (k.to_owned(), Value::Null))
+            .collect();
+        form.insert(name.to_owned(), Value::Object(nulls));
     }
 }
 
