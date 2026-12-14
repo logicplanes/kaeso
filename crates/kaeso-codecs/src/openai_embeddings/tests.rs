@@ -849,3 +849,170 @@ fn a_reply_of_many_empty_embeddings_is_read_whole() {
             .all(|e| e.vector == EmbeddingVector::Float(Vec::new()))
     );
 }
+
+mod one_pass_props {
+    use proptest::prelude::*;
+
+    use super::*;
+    use crate::wire::parse_provider;
+
+    // What the reading before the one-pass visitors gave for `body`: each item's index and
+    // embedding, or the error message.
+    fn read_before(body: &[u8]) -> Result<Vec<(u32, String)>, String> {
+        let bad = |msg: &str| {
+            format!(
+                "The provider sent a response that is not a valid {} response: {msg}.",
+                DIALECT.display_name()
+            )
+        };
+        let w = parse_provider::<super::super::wire::RawEmbeddingResponse>(body, DIALECT)
+            .map_err(|e| e.message)?
+            .known;
+        let mut out = Vec::new();
+        for item in w.data {
+            let raw = &item.known.embedding;
+            let vector = match raw.get().as_bytes().first() {
+                Some(b'"') => {
+                    EmbeddingVector::Base64(raw.parse::<String>().map_err(|e| bad(&e.to_string()))?)
+                }
+                Some(b'[') => EmbeddingVector::Float(
+                    raw.parse::<Vec<f64>>()
+                        .map_err(|_| bad("`embedding` must hold numbers"))?,
+                ),
+                _ => return Err(bad("`embedding` must be an array or a base64 string")),
+            };
+            out.push((item.known.index, format!("{vector:?}")));
+        }
+        Ok(out)
+    }
+
+    fn read_now(body: &[u8]) -> Result<Vec<(u32, String)>, String> {
+        match OpenAiEmbeddings::decode_response(200, &HeaderList::new(), body, &embed_ctx()) {
+            Ok(Reply::Embed(r)) => Ok(r
+                .data
+                .iter()
+                .map(|e| (e.index, format!("{:?}", e.vector)))
+                .collect()),
+            Ok(other) => Err(format!("not an embedding reply: {other:?}")),
+            Err(e) => Err(e.message),
+        }
+    }
+
+    fn number() -> impl Strategy<Value = String> {
+        prop_oneof![
+            6 => any::<f32>().prop_filter("finite", |f| f.is_finite()).prop_map(|f| f.to_string()),
+            2 => any::<i64>().prop_map(|i| i.to_string()),
+            1 => Just("-0".to_owned()),
+            1 => Just("-0.0".to_owned()),
+            1 => Just("1E2".to_owned()),
+            1 => Just("18446744073709551616".to_owned()),
+            1 => Just("1.7976931348623157e308".to_owned()),
+            1 => Just("1e400".to_owned()),
+            1 => Just("-1e-400".to_owned()),
+            1 => Just("0.1000000000000000055511151231257827".to_owned()),
+        ]
+    }
+
+    fn entry() -> impl Strategy<Value = String> {
+        prop_oneof![
+            12 => number(),
+            1 => Just("null".to_owned()),
+            1 => Just(r#""a""#.to_owned()),
+            1 => Just(r#""\ud800""#.to_owned()),
+            1 => Just("true".to_owned()),
+            1 => Just("[1]".to_owned()),
+            1 => Just(r#"{"a":1}"#.to_owned()),
+        ]
+    }
+
+    fn embedding() -> impl Strategy<Value = String> {
+        prop_oneof![
+            8 => proptest::collection::vec(entry(), 0..6).prop_map(|v| format!("[{}]", v.join(","))),
+            2 => "[A-Za-z0-9+/]{0,12}={0,2}".prop_map(|s| format!("\"{s}\"")),
+            1 => Just(r#""AAAAPw==""#.to_owned()),
+            1 => Just(r#""\ud800""#.to_owned()),
+            1 => number(),
+            1 => Just("null".to_owned()),
+            1 => Just("{}".to_owned()),
+            1 => Just(r#"{"a":[1,"b"]}"#.to_owned()),
+            1 => (100usize..140).prop_map(|d| format!("{}1{}", "[".repeat(d), "]".repeat(d))),
+        ]
+    }
+
+    fn item() -> impl Strategy<Value = String> {
+        let extra = prop_oneof![
+            Just(r#""extra":{"a":[1]}"#.to_owned()),
+            Just(r#""embedding":[2]"#.to_owned()),
+            Just(r#""embedding":[3]"#.to_owned()),
+            Just(r#""index":1"#.to_owned()),
+        ];
+        let index = prop_oneof![8 => (0u32..4).prop_map(|i| i.to_string()), 1 => Just("-1".to_owned()), 1 => Just("1.5".to_owned())];
+        (index, embedding(), proptest::collection::vec(extra, 0..2))
+            .prop_flat_map(|(index, embedding, extra)| {
+                let mut members = vec![
+                    r#""object":"embedding""#.to_owned(),
+                    format!(r#""index":{index}"#),
+                    format!(r#""embedding":{embedding}"#),
+                ];
+                members.extend(extra);
+                Just(members).prop_shuffle()
+            })
+            .prop_map(|m| format!("{{{}}}", m.join(",")))
+    }
+
+    #[test]
+    fn deeply_nested_embeddings_are_refused_as_before_without_running_out_of_stack() {
+        for depth in [129, 10_000, 200_000] {
+            for embedding in [
+                format!("{}{}", "[".repeat(depth), "]".repeat(depth)),
+                format!("[1,{}2{}]", "[".repeat(depth), "]".repeat(depth)),
+                format!("{}{}", r#"{"a":"#.repeat(depth), "}".repeat(depth)),
+            ] {
+                let body = format!(
+                    r#"{{"object":"list","data":[{{"object":"embedding","index":0,"embedding":{embedding}}}],"model":"m"}}"#
+                );
+                let now = read_now(body.as_bytes());
+                assert!(now.is_err(), "depth {depth}");
+                assert_eq!(now, read_before(body.as_bytes()), "depth {depth}");
+            }
+        }
+    }
+
+    #[test]
+    fn the_generated_replies_include_ones_both_readings_accept() {
+        use proptest::strategy::ValueTree;
+        let mut runner = proptest::test_runner::TestRunner::deterministic();
+        let mut read = 0;
+        for _ in 0..256 {
+            let items = proptest::collection::vec(item(), 1..3)
+                .new_tree(&mut runner)
+                .unwrap()
+                .current();
+            let body = format!(
+                r#"{{"object":"list","data":[{}],"model":"m"}}"#,
+                items.join(",")
+            );
+            read += usize::from(read_now(body.as_bytes()).is_ok());
+        }
+        assert!(read > 20, "only {read} of 256 replies were read");
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(1024))]
+        #[test]
+        fn any_reply_reads_as_it_did_before_the_one_pass_visitors(
+            items in proptest::collection::vec(item(), 0..4),
+            usage in prop_oneof![Just(""), Just(r#","usage":{"prompt_tokens":3,"total_tokens":3}"#), Just(r#","usage":{"x":1}"#)],
+        ) {
+            let body = format!(r#"{{"object":"list","data":[{}],"model":"m"{usage}}}"#, items.join(","));
+            let now = read_now(body.as_bytes());
+            let before = read_before(body.as_bytes());
+            match (&now, &before) {
+                (Ok(_), Ok(_)) | (Err(_), Err(_)) => prop_assert_eq!(&now, &before, "{}", body),
+                // The usage is checked after the embeddings, by both readings alike.
+                (Err(e), Ok(_)) => prop_assert!(e.contains("usage"), "{}: {}", body, e),
+                (Ok(_), Err(e)) => prop_assert!(false, "{}: read now, refused before with {}", body, e),
+            }
+        }
+    }
+}

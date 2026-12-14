@@ -136,6 +136,13 @@ struct RawSseFramer {
     started: bool,
     bom: Vec<u8>,
     max_bytes: usize,
+    // How far `buf` has been searched for the end of its first frame, so a frame that arrives in
+    // many pieces is searched once and not again from its start with every piece.
+    scan: FrameScan,
+    // The bytes each search for a frame's end could look at, from where it starts to the end of
+    // what it searches.
+    #[cfg(test)]
+    searched: usize,
 }
 
 impl RawSseFramer {
@@ -145,6 +152,9 @@ impl RawSseFramer {
             started: false,
             bom: Vec::new(),
             max_bytes: DEFAULT_MAX_FRAME_BYTES,
+            scan: FrameScan::default(),
+            #[cfg(test)]
+            searched: 0,
         }
     }
 
@@ -201,16 +211,16 @@ impl RawSseFramer {
             return Ok(());
         }
         self.buf.extend_from_slice(rest);
-        if self.buf.len() > self.max_bytes && find_frame_end(&self.buf, 0).is_none() {
-            return Err(SseError::TooLarge {
-                limit: self.max_bytes,
-            });
-        }
         let mut start = 0usize;
         while start < self.buf.len() {
-            let Some(end) = find_frame_end(&self.buf, start) else {
+            #[cfg(test)]
+            {
+                self.searched += self.buf.len() - self.scan.search;
+            }
+            let Some(end) = self.scan.frame_end(&self.buf) else {
                 break;
             };
+            self.scan = FrameScan::from(end);
             let frame = self.buf.get(start..end).unwrap_or_default();
             if frame.len() > self.max_bytes {
                 return Err(SseError::TooLarge {
@@ -225,6 +235,7 @@ impl RawSseFramer {
         }
         if start > 0 {
             self.buf.drain(..start);
+            self.scan.shift(start);
         }
         if self.buf.len() > self.max_bytes {
             return Err(SseError::TooLarge {
@@ -247,6 +258,7 @@ impl RawSseFramer {
             return Ok(());
         }
         let trailing = std::mem::take(&mut self.buf);
+        self.scan = FrameScan::default();
         if std::str::from_utf8(&trailing).is_err() {
             return Err(SseError::InvalidUtf8);
         }
@@ -271,6 +283,7 @@ impl RawSseFramer {
             return Ok(());
         }
         let trailing = std::mem::take(&mut self.buf);
+        self.scan = FrameScan::default();
         if std::str::from_utf8(&trailing).is_err() {
             return Err(SseError::InvalidUtf8);
         }
@@ -305,38 +318,72 @@ fn end_event(out: &mut Vec<u8>, from: usize) {
 // Finds the byte offset right after the blank line terminating the frame starting at `from`, or
 // right after a standalone comment line terminator.
 fn find_frame_end(bytes: &[u8], from: usize) -> Option<usize> {
-    let mut i = from;
-    let mut saw_content = false;
-    while let Some(rest) = bytes.get(i..) {
-        if rest.is_empty() {
-            return None;
+    FrameScan::from(from).frame_end(bytes)
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+struct FrameScan {
+    line: usize,
+    search: usize,
+    saw_content: bool,
+}
+
+impl FrameScan {
+    fn from(at: usize) -> Self {
+        FrameScan {
+            line: at,
+            search: at,
+            saw_content: false,
         }
-        let rel = rest.iter().position(|&b| b == b'\n' || b == b'\r')?;
-        let line_len = rel;
-        let is_comment = !saw_content && line_len > 0 && rest.starts_with(b":");
-        let term = *rest.get(rel)?;
-        i += rel + 1;
-        if term == b'\r' {
-            match bytes.get(i) {
-                Some(b'\n') => i += 1,
-                Some(_) => {}
-                // Wait for the next chunk in case `\r` is the first half of `\r\n`.
-                None => return None,
-            }
-        }
-        if is_comment {
-            return Some(i);
-        }
-        if line_len == 0 {
-            if saw_content {
-                return Some(i);
-            }
-            // Skip stray leading blank lines so they stay attached to the next frame.
-            continue;
-        }
-        saw_content = true;
     }
-    None
+
+    fn shift(&mut self, by: usize) {
+        self.line = self.line.saturating_sub(by);
+        self.search = self.search.saturating_sub(by);
+    }
+
+    fn frame_end(&mut self, bytes: &[u8]) -> Option<usize> {
+        loop {
+            let rest = bytes.get(self.search..).unwrap_or_default();
+            if rest.is_empty() {
+                return None;
+            }
+            let rel = crate::scan::first_of(rest, b'\n', b'\r');
+            if rel == rest.len() {
+                self.search = bytes.len();
+                return None;
+            }
+            let at = self.search + rel;
+            let line_len = at - self.line;
+            let is_comment =
+                !self.saw_content && line_len > 0 && bytes.get(self.line) == Some(&b':');
+            let mut next = at + 1;
+            if bytes.get(at) == Some(&b'\r') {
+                match bytes.get(next) {
+                    Some(b'\n') => next += 1,
+                    Some(_) => {}
+                    // Wait for the next chunk in case `\r` is the first half of `\r\n`.
+                    None => {
+                        self.search = at;
+                        return None;
+                    }
+                }
+            }
+            self.line = next;
+            self.search = next;
+            if is_comment {
+                return Some(next);
+            }
+            if line_len == 0 {
+                if self.saw_content {
+                    return Some(next);
+                }
+                // Skip stray leading blank lines so they stay attached to the next frame.
+                continue;
+            }
+            self.saw_content = true;
+        }
+    }
 }
 
 fn split_sse_lines(mut text: &str) -> impl Iterator<Item = (&str, &str)> {
@@ -1923,6 +1970,130 @@ mod tests {
     use super::*;
     use crate::dispatch;
 
+    // The line split as it was before it searched eight bytes at a time.
+    fn split_one_by_one(mut text: &str) -> Vec<(&str, &str)> {
+        let mut out = Vec::new();
+        while !text.is_empty() {
+            match text.find(['\r', '\n']) {
+                Some(pos) => {
+                    let (line, rest) = text.split_at(pos);
+                    let eol_len = if rest.starts_with("\r\n") { 2 } else { 1 };
+                    let (eol, tail) = rest.split_at(eol_len);
+                    text = tail;
+                    out.push((line, eol));
+                }
+                None => {
+                    out.push((text, ""));
+                    text = "";
+                }
+            }
+        }
+        out
+    }
+
+    // The search for a frame's end as it was, from its start every time.
+    fn frame_end_one_by_one(bytes: &[u8], from: usize) -> Option<usize> {
+        let mut i = from;
+        let mut saw_content = false;
+        while let Some(rest) = bytes.get(i..) {
+            if rest.is_empty() {
+                return None;
+            }
+            let rel = rest.iter().position(|&b| b == b'\n' || b == b'\r')?;
+            let is_comment = !saw_content && rel > 0 && rest.starts_with(b":");
+            let term = *rest.get(rel)?;
+            i += rel + 1;
+            if term == b'\r' {
+                match bytes.get(i) {
+                    Some(b'\n') => i += 1,
+                    Some(_) => {}
+                    None => return None,
+                }
+            }
+            if is_comment {
+                return Some(i);
+            }
+            if rel == 0 {
+                if saw_content {
+                    return Some(i);
+                }
+                continue;
+            }
+            saw_content = true;
+        }
+        None
+    }
+
+    fn sse_bytes() -> impl proptest::strategy::Strategy<Value = Vec<u8>> {
+        use proptest::prelude::*;
+        let piece = prop_oneof![
+            4 => Just(b"\n".to_vec()),
+            3 => Just(b"\r".to_vec()),
+            2 => Just(b"\r\n".to_vec()),
+            3 => Just(b"data: ".to_vec()),
+            1 => Just(b":".to_vec()),
+            1 => Just(vec![0xEF, 0xBB, 0xBF]),
+            1 => Just(vec![0xFF]),
+            4 => "[a-z{}\":, ]{0,20}".prop_map(String::into_bytes),
+        ];
+        proptest::collection::vec(piece, 0..40).prop_map(|p| p.concat())
+    }
+
+    fn frames_of(pieces: &[&[u8]], max_bytes: usize) -> (Vec<Vec<u8>>, Option<SseError>) {
+        let mut framer = RawSseFramer {
+            max_bytes,
+            ..RawSseFramer::new()
+        };
+        let mut frames = Vec::new();
+        for piece in pieces {
+            if let Err(e) = framer.feed(piece, |f| frames.push(f.to_vec())) {
+                return (frames, Some(e));
+            }
+        }
+        let end = framer.finish(|f| frames.push(f.to_vec())).err();
+        (frames, end)
+    }
+
+    proptest::proptest! {
+        #![proptest_config(proptest::prelude::ProptestConfig::with_cases(512))]
+        #[test]
+        fn a_frame_ends_where_a_search_one_byte_at_a_time_ends_it(
+            bytes in sse_bytes(),
+            from in proptest::prelude::any::<proptest::sample::Index>(),
+        ) {
+            let from = from.index(bytes.len() + 1);
+            proptest::prop_assert_eq!(find_frame_end(&bytes, from), frame_end_one_by_one(&bytes, from), "{:?}", bytes);
+        }
+
+        #[test]
+        fn frames_are_the_same_in_any_pieces(
+            bytes in sse_bytes(),
+            cuts in proptest::collection::vec(proptest::prelude::any::<proptest::sample::Index>(), 0..12),
+            max_bytes in proptest::prop_oneof![proptest::prelude::Just(DEFAULT_MAX_FRAME_BYTES), 4usize..48],
+        ) {
+            let whole = frames_of(&[&bytes], max_bytes);
+            let singles: Vec<&[u8]> = bytes.chunks(1).collect();
+            proptest::prop_assert_eq!(&frames_of(&singles, max_bytes), &whole, "byte by byte: {:?}", bytes);
+            let mut points: Vec<usize> = cuts.iter().map(|c| c.index(bytes.len() + 1)).collect();
+            points.sort_unstable();
+            let mut pieces = Vec::new();
+            let mut last = 0;
+            for p in points {
+                pieces.push(&bytes[last..p]);
+                last = p;
+            }
+            pieces.push(&bytes[last..]);
+            proptest::prop_assert_eq!(&frames_of(&pieces, max_bytes), &whole, "in pieces: {:?}", bytes);
+        }
+
+        #[test]
+        fn lines_split_as_a_search_one_byte_at_a_time_splits_them(
+            text in "([\r\n]|\r\n|[a-z:{}\" ]{0,20}|\\PC{0,3}){0,40}",
+        ) {
+            proptest::prop_assert_eq!(split_sse_lines(&text).collect::<Vec<_>>(), split_one_by_one(&text));
+        }
+    }
+
     fn fixture(rel: &str) -> Vec<u8> {
         std::fs::read(format!("{}/fixtures/{rel}", env!("CARGO_MANIFEST_DIR"))).unwrap()
     }
@@ -2872,6 +3043,40 @@ mod tests {
         f13.feed(b"\r", |f| blank_frames.push(f.to_vec())).unwrap();
         f13.finish(|f| blank_frames.push(f.to_vec())).unwrap();
         assert!(blank_frames.is_empty());
+    }
+
+    #[test]
+    fn a_frame_that_arrives_in_small_pieces_is_searched_about_once() {
+        let mut line = b"data: ".to_vec();
+        line.resize(1 << 20, b'a');
+        for (chunk, fed) in [(1usize, 1 << 14), (7, line.len()), (1024, line.len())] {
+            let mut framer = RawSseFramer::new();
+            let mut frames = Vec::new();
+            for piece in line[..fed].chunks(chunk) {
+                framer.feed(piece, |f| frames.push(f.len())).unwrap();
+            }
+            framer.feed(b"\n\n", |f| frames.push(f.len())).unwrap();
+            assert_eq!(frames, [fed + 2], "in pieces of {chunk}");
+            assert!(
+                framer.searched <= 4 * (fed + 2),
+                "in pieces of {chunk}: {} bytes searched for a frame of {}",
+                framer.searched,
+                fed + 2
+            );
+        }
+        let mut framer = RawSseFramer::new();
+        let mut frames = 0;
+        let lines = "data: a\n".repeat(1 << 16);
+        for piece in lines.as_bytes().chunks(64) {
+            framer.feed(piece, |_| frames += 1).unwrap();
+        }
+        framer.feed(b"\n", |_| frames += 1).unwrap();
+        assert_eq!(frames, 1);
+        assert!(
+            framer.searched <= 4 * (lines.len() + 1),
+            "{} bytes searched for a frame of many lines",
+            framer.searched
+        );
     }
 
     #[test]
