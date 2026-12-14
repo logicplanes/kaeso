@@ -17,7 +17,7 @@ const QWEN: &str = "Qwen/Qwen3-8B";
 const EMBED: &str = "Qwen/Qwen3-Embedding-8B";
 const TTS: &str = "FunAudioLLM/CosyVoice2-0.5B";
 const ASR: &str = "FunAudioLLM/SenseVoiceSmall";
-const IN_KPMR: &[&str] = &[R1, QWEN];
+const IN_KPMR: &[&str] = &[R1, QWEN, EMBED, TTS];
 const MP3: &[u8] = b"ID3\x04\0\0\0\0\0\x23TSSE";
 
 fn fixture(folder: &str, name: &str) -> String {

@@ -30,7 +30,12 @@ const MAKERS = {
   },
   cohere: { name: "Cohere", mark: "cohere", namespaces: ["cohere", "cohereforai", "coherelabs"], names: /^(command|c4ai|aya|tiny-aya)/ },
   moonshotai: { name: "Moonshot", mark: "moonshotai", namespaces: ["moonshot", "moonshotai", "kimi"], names: /^(kimi|moonshot)/ },
-  alibaba: { name: "Alibaba", mark: "alibaba", namespaces: ["qwen", "alibaba", "alibaba-nlp", "thenlper", "wan-ai"], names: /^(qwen|qwq|qvq|wan-?\d)/ },
+  alibaba: {
+    name: "Alibaba",
+    mark: "alibaba",
+    namespaces: ["qwen", "alibaba", "alibaba-nlp", "thenlper", "wan-ai", "tongyi-mai", "funaudiollm"],
+    names: /^(qwen|qwq|qvq|wan-?\d)/,
+  },
   zai: { name: "Z.ai", mark: "zai", namespaces: ["zai", "z-ai", "zai-org", "thudm", "zhipuai", "zhipu"], names: /^(glm|chatglm|cogview|cogvideo)/ },
   minimax: { name: "MiniMax", mark: "minimax", namespaces: ["minimax", "minimaxai"], names: /^(minimax|abab)/ },
   google: { name: "Google", mark: "google", namespaces: ["google", "deepmind"], names: /^(gemini|gemma|veo|imagen|lyria)/ },
@@ -73,7 +78,7 @@ const MAKERS = {
   nousresearch: { name: "Nous Research", mark: "nousresearch", namespaces: ["nousresearch"], names: /^hermes-/ },
   reka: { name: "Reka", mark: "reka", namespaces: ["rekaai", "reka"], names: /^reka-/ },
   sakana: { name: "Sakana AI", mark: "sakana", namespaces: ["sakana", "sakanaai"] },
-  recraft: { name: "Recraft", mark: "recraft", namespaces: ["recraft"], names: /^recraft/ },
+  recraft: { name: "Recraft", mark: "recraft", namespaces: ["recraft", "recraft-ai"], names: /^recraft/ },
   morph: { name: "Morph", mark: "morph", namespaces: ["morph"], names: /^morph-/ },
   inception: { name: "Inception", mark: "inception", namespaces: ["inception"], names: /^mercury/ },
   poolside: { name: "poolside", mark: "poolside", namespaces: ["poolside"], names: /^laguna/ },
@@ -119,7 +124,7 @@ const MAKERS = {
   ricursive: { name: "Ricursive Intelligence", mark: "ricursiveai", namespaces: ["ricursiveai", "ricursive-ai"] },
   respan: { name: "Respan", mark: "respan", namespaces: ["respan"] },
   nace: { name: "Nace.AI", mark: "nace-ai", namespaces: ["nace-ai"] },
-  teleai: { name: "TeleAI", mark: "xingchen-agi", namespaces: ["xingchen-agi", "teleai"] },
+  teleai: { name: "TeleAI", mark: "xingchen-agi", namespaces: ["xingchen-agi", "xingchenagi", "teleai"] },
   mindlab: { name: "Mind Lab", mark: "mindai", namespaces: ["mindai", "mindlab"] },
   unbiased: { name: "Unbiased", mark: "unbiased", namespaces: ["unbiased"] },
   dolphin: { name: "Dolphin AI", mark: "cognitivecomputations", namespaces: ["cognitivecomputations", "dphn"] },
@@ -155,7 +160,7 @@ const EMBEDDING = /^text-embedding-/;
 // Azure writes the models Fireworks serves on Microsoft Foundry as `fw-<model>`: `fw-glm-5.3`.
 const FOUNDRY_FIREWORKS = /^fw-/;
 // Folders hosts write before every model: fal's `fal-ai/`, Workers AI's `@cf/`.
-const HOST_FOLDERS: ReadonlySet<string> = new Set(["fal-ai", "cf"]);
+const HOST_FOLDERS: ReadonlySet<string> = new Set(["fal-ai", "cf", "decision-models"]);
 
 /** Who made a model, read from its id as a host writes it; `undefined` when the id doesn't say. */
 export function modelMaker(model: string): ModelMaker | undefined {

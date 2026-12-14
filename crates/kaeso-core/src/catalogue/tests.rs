@@ -3714,12 +3714,12 @@ fn ionos_models_speak_chat_completions_with_their_own_efforts_and_its_embedding_
         (DialectId::OpenAiEmbeddings, Some(dec!(0.02)))
     );
     let models = &snapshot().providers["ionos"].models;
-    assert_eq!(models.len(), 11);
+    assert_eq!(models.len(), 13);
     assert_eq!(
         models["sentence-transformers/paraphrase-multilingual-mpnet-base-v2"]
             .status
             .as_deref(),
-        Some("deprecated")
+        Some("retired")
     );
 }
 
@@ -3877,10 +3877,18 @@ fn volcengine_models_speak_chat_completions_with_their_prices_and_ark_retires_ol
             Some("doubao-seed-2-1-lite-260915")
         )
     );
+    let embedders: Vec<&str> = models
+        .iter()
+        .filter(|(_, m)| m.kind.as_deref() == Some("embedding"))
+        .map(|(id, _)| id.as_str())
+        .collect();
+    assert_eq!(embedders, ["doubao-embedding-vision-251215"]);
+    let vision = eff(&entry("volcengine", "doubao-embedding-vision-251215"));
+    assert!(vision.is_embeddings() && vision.provider.embeddings().is_none());
+    let mut embed = Request::Embed(EmbedRequest::new("m", vec![EmbedInput::Text("x".into())]));
     assert!(
-        models
-            .values()
-            .all(|m| m.kind.as_deref() != Some("embedding"))
+        prepare(&mut embed, DialectId::OpenAiEmbeddings, &vision).is_err(),
+        "Ark embeds only through /embeddings/multimodal, which isn't OpenAI's embeddings format"
     );
 }
 
@@ -3983,7 +3991,11 @@ fn tencent_tokenhub_models_speak_chat_completions_with_tokenhubs_prices_and_effo
             hy3.fields.output_price,
             hy3.fields.cache_read_price
         ),
-        (Some(dec!(0.139)), Some(dec!(0.556)), Some(dec!(0.03475)))
+        (
+            Some(dec!(0.14843)),
+            Some(dec!(0.59374)),
+            Some(dec!(0.03711))
+        )
     );
     assert_eq!(effort_levels(&hy3, DialectId::OpenAiChat), ["low", "high"]);
     assert_eq!(hy3.provider.count_tokens_for(DialectId::OpenAiChat), None);
@@ -4000,7 +4012,7 @@ fn tencent_tokenhub_models_speak_chat_completions_with_tokenhubs_prices_and_effo
     assert!(embed.is_embeddings());
     assert_eq!(
         (embed.dialect, embed.fields.input_price),
-        (DialectId::OpenAiEmbeddings, Some(dec!(0.0695)))
+        (DialectId::OpenAiEmbeddings, Some(dec!(0.07422)))
     );
     let models = &snapshot().providers["tencent-tokenhub"].models;
     assert_eq!(
@@ -4712,7 +4724,7 @@ fn voyage_embedders_embed_and_its_rerankers_rerank_at_voyages_prices() {
             .filter(|m| m.kind.as_deref() == Some(kind))
             .count()
     };
-    assert_eq!((count("embedding"), count("reranking")), (11, 6));
+    assert_eq!((count("embedding"), count("reranking")), (26, 8));
 }
 
 #[test]
@@ -4743,7 +4755,7 @@ fn jina_embedders_embed_and_its_rerankers_rerank_at_jinas_prices() {
             .filter(|m| m.kind.as_deref() == Some(kind))
             .count()
     };
-    assert_eq!((count("embedding"), count("reranking")), (15, 9));
+    assert_eq!((count("embedding"), count("reranking")), (16, 9));
 }
 
 #[test]

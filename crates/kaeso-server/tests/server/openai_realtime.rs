@@ -313,11 +313,12 @@ async fn a_session_runs_on_the_projects_key_and_is_logged_once_with_tokens_audio
         "4800 and 9600 bytes of 24 kHz PCM"
     );
     assert!(o.duration > std::time::Duration::ZERO);
-    // 80 text, 6 image and 64 cached tokens in at $4, $4 and $0.40, 50 audio tokens in at $32,
-    // 13 text tokens out at $24 and 40 audio tokens out at $64, per million.
+    // 80 text and 6 image tokens in at $4 and $5, 60 cached text and audio and 4 cached image
+    // tokens at $0.40 and $0.50, 50 audio tokens in at $32, 13 text tokens out at $24 and 40
+    // audio tokens out at $64, per million.
     assert_eq!(
         kaeso_server::services::usage::costed(&o).1,
-        "0.0048416".parse::<Decimal>().unwrap()
+        "0.004848".parse::<Decimal>().unwrap()
     );
     assert!(o.content_kept);
     // What was typed and what the audio said, as an OpenAI Responses request the console shows

@@ -20,7 +20,7 @@ const BASETEN_SECRET: &str = "test-baseten-decisions-00000000000000";
 const FIREWORKS_SECRET: &str = "fw_test-fireworks-decisions-000000000000";
 const PERPLEXITY_SECRET: &str = "pplx-testperplexitydecisions000000000000";
 
-const MAMMOTH: &str = "decision-models/baseten-mammoth-27b-latest";
+const UNLISTED_BASETEN: &str = "decision-models/example-decider-latest";
 const RUNE: &str = "accounts/fireworks/routers/rune";
 
 /// Where a decision request goes, and the format the provider takes there.
@@ -57,7 +57,7 @@ const TARGETS: [Target; 7] = [
         format: "openai_decisions",
     },
     Target {
-        model: MAMMOTH,
+        model: UNLISTED_BASETEN,
         provider: "baseten",
         path: "/v1/systemone",
         format: "system_one",
@@ -181,10 +181,10 @@ async fn env() -> Env {
     };
     let mut adds: Vec<Value> = TARGETS
         .iter()
-        .filter(|t| ![MAMMOTH, RUNE].contains(&t.model))
+        .filter(|t| ![UNLISTED_BASETEN, RUNE].contains(&t.model))
         .map(|t| json!({ "provider": t.provider, "model_id": t.model }))
         .collect();
-    adds.push(custom(MAMMOTH, "baseten"));
+    adds.push(custom(UNLISTED_BASETEN, "baseten"));
     adds.push(custom(RUNE, "fireworks-ai"));
     adds.push(json!({ "provider": "openrouter", "model_id": "openai/gpt-6.2-sol" }));
     for add in adds {
@@ -980,7 +980,7 @@ async fn the_catalogue_names_the_format_a_decision_only_model_is_sent_in() {
     };
     assert_eq!(sent_as("gemini-decision-1"), "gemini_decisions");
     assert_eq!(sent_as("pplx-decider-v1.2"), "system_one");
-    assert_eq!(sent_as(MAMMOTH), "system_one");
+    assert_eq!(sent_as(UNLISTED_BASETEN), "system_one");
     assert_eq!(
         sent_as("gpt-6-luna"),
         "openai_responses",

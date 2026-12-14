@@ -1123,11 +1123,22 @@ async fn a_sync_kpmr_asks_to_retry_runs_again_when_kpmr_said_and_logs_its_reason
         .await
         .unwrap_err();
     assert_eq!(failed.retry_in(), None, "only a 503 or 429 says when");
-    app.clock.advance(time::Duration::minutes(5));
+    assert_eq!(
+        app.state.kpmr.current().snapshot.refresh_seconds,
+        Some(60),
+        "KPMR asks for a sync every minute"
+    );
+    app.clock
+        .advance(time::Duration::MINUTE - time::Duration::SECOND);
     assert_eq!(
         run_sync_job(&app).await,
         kaeso_server::jobs::Ran::idle("not due"),
-        "without Retry-After a failure waits its backoff"
+        "without Retry-After a failure waits the minute KPMR asks for"
+    );
+    app.clock.advance(time::Duration::SECOND);
+    assert!(
+        kaeso_server::jobs::run_once(&app.state, job).await.is_err(),
+        "and then tries again"
     );
 }
 
