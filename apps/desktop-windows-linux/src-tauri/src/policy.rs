@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use url::Url;
 
 use kaeso_instances::address::same_origin;
@@ -6,6 +8,7 @@ use kaeso_instances::address::same_origin;
 pub enum Navigation {
     Allow,
     OpenExternally,
+    AskBeforeOpening,
     SignInInBrowser,
 }
 
@@ -13,6 +16,29 @@ pub enum Navigation {
 pub enum NewWindow {
     OpenInApp,
     OpenExternally,
+    AskBeforeOpening,
+}
+
+// A page can navigate without a click, so another app's address would otherwise open by itself: a file, a share or any
+// installed app. Mail and the app's own sign-in callback open as before; every other app waits for the person's yes.
+const OPENED_WITHOUT_ASKING: [&str; 2] = ["mailto", "kaeso"];
+
+pub fn opens_without_asking(url: &Url) -> bool {
+    OPENED_WITHOUT_ASKING.contains(&url.scheme())
+}
+
+// A page that asks again and again would stack one dialog behind another; while a window shows one, further asks are dropped.
+#[derive(Debug, Default)]
+pub struct Asking(HashSet<String>);
+
+impl Asking {
+    pub fn begin(&mut self, window: &str) -> bool {
+        self.0.insert(window.to_owned())
+    }
+
+    pub fn end(&mut self, window: &str) {
+        self.0.remove(window);
+    }
 }
 
 pub const PAGE_SCHEMES: [&str; 4] = ["about", "blob", "data", "javascript"];
@@ -36,7 +62,11 @@ pub fn navigation(to: &Url, from: Option<&Url>, instance: &Url, app_handoff: boo
         return Navigation::Allow;
     }
     if !is_web(to) {
-        return Navigation::OpenExternally;
+        return if opens_without_asking(to) {
+            Navigation::OpenExternally
+        } else {
+            Navigation::AskBeforeOpening
+        };
     }
     if same_origin(to, instance) {
         return Navigation::Allow;
@@ -61,6 +91,18 @@ pub fn is_sign_in_page(page: Option<&Url>, instance: &Url) -> bool {
     })
 }
 
+/// A popup shows another site's sign-in, so it keeps every web address and page scheme; other apps' addresses follow the
+/// same rule as the console's page.
+pub fn popup_navigation(to: &Url) -> Navigation {
+    if PAGE_SCHEMES.contains(&to.scheme()) || is_web(to) {
+        Navigation::Allow
+    } else if opens_without_asking(to) {
+        Navigation::OpenExternally
+    } else {
+        Navigation::AskBeforeOpening
+    }
+}
+
 /// A link to another site that the person clicks in the console opens in their browser; the bridge reports the click, since
 /// neither web view tells a clicked link from a redirect.
 pub fn opens_in_browser(link: &Url, page: Option<&Url>, instance: &Url) -> bool {
@@ -74,8 +116,10 @@ pub fn opens_in_browser(link: &Url, page: Option<&Url>, instance: &Url) -> bool 
 pub fn new_window(url: &Url, instance: &Url) -> NewWindow {
     if PAGE_SCHEMES.contains(&url.scheme()) || same_origin(url, instance) {
         NewWindow::OpenInApp
-    } else {
+    } else if is_web(url) || opens_without_asking(url) {
         NewWindow::OpenExternally
+    } else {
+        NewWindow::AskBeforeOpening
     }
 }
 
@@ -126,11 +170,11 @@ mod tests {
     }
 
     #[test]
-    fn mail_and_other_apps_links_leave_the_app() {
+    fn mail_and_the_apps_own_sign_in_leave_the_app() {
         for to in [
             "mailto:owner@example.com",
-            "tel:+15550100",
-            "cursor://anysphere.cursor-deeplink/mcp/install",
+            "MAILTO:owner@example.com",
+            "kaeso://sign-in?code=c&state=s",
         ] {
             assert_eq!(
                 navigation(
@@ -142,7 +186,88 @@ mod tests {
                 Navigation::OpenExternally,
                 "{to}"
             );
+            assert_eq!(
+                new_window(&url(to), &instance()),
+                NewWindow::OpenExternally,
+                "{to}"
+            );
         }
+    }
+
+    #[test]
+    fn another_apps_address_opens_only_after_the_person_agrees() {
+        for to in [
+            "file:///etc/passwd",
+            "file://192.0.2.10/share/run.exe",
+            "smb://192.0.2.10/share",
+            "search-ms:query=x",
+            "ms-msdt:/id",
+            "tel:+15550100",
+            "vscode:mcp/install?%7B%7D",
+            "cursor://anysphere.cursor-deeplink/mcp/install",
+            "otpauth://totp/Kaeso:owner@example.com?secret=JBSWY3DPEHPK3PXP",
+        ] {
+            for from in [
+                Some(url("https://kaeso.example.com/")),
+                Some(url("https://sso.example.com/")),
+                None,
+            ] {
+                for handoff in [false, true] {
+                    assert_eq!(
+                        navigation(&url(to), from.as_ref(), &instance(), handoff),
+                        Navigation::AskBeforeOpening,
+                        "{to} from {from:?}"
+                    );
+                }
+            }
+            assert_eq!(
+                new_window(&url(to), &instance()),
+                NewWindow::AskBeforeOpening,
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_popup_keeps_web_pages_and_asks_before_another_apps_address() {
+        for to in [
+            "https://accounts.example.com/o/oauth2/auth",
+            "http://sso.example.com/callback",
+            "about:blank",
+            "javascript:void(0)",
+        ] {
+            assert_eq!(popup_navigation(&url(to)), Navigation::Allow, "{to}");
+        }
+        for to in ["mailto:owner@example.com", "kaeso://sign-in?code=c&state=s"] {
+            assert_eq!(
+                popup_navigation(&url(to)),
+                Navigation::OpenExternally,
+                "{to}"
+            );
+        }
+        for to in [
+            "file:///etc/passwd",
+            "smb://192.0.2.10/share",
+            "otpauth://totp/Kaeso:owner@example.com?secret=JBSWY3DPEHPK3PXP",
+        ] {
+            assert_eq!(
+                popup_navigation(&url(to)),
+                Navigation::AskBeforeOpening,
+                "{to}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_window_shows_one_ask_at_a_time_and_drops_the_rest() {
+        let mut asking = Asking::default();
+        assert!(asking.begin("main"));
+        assert!(!asking.begin("main"));
+        assert!(!asking.begin("main"));
+        assert!(asking.begin("opened-1"));
+        asking.end("main");
+        assert!(asking.begin("main"));
+        assert!(!asking.begin("opened-1"));
     }
 
     #[test]

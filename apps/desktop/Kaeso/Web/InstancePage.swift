@@ -348,6 +348,9 @@ extension InstancePage: WKNavigationDelegate {
         case .openExternally:
             if let target { NSWorkspace.shared.open(target) }
             return (.cancel, preferences)
+        case .askBeforeOpening:
+            if let target { askBeforeOpening(target) }
+            return (.cancel, preferences)
         case .signInInBrowser:
             delegate?.pageRequestsBrowserSignIn(self, recent: false)
             return (.cancel, preferences)
@@ -395,9 +398,15 @@ extension InstancePage: WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if opensInBrowser(action, newWindow: true) { return nil }
         let decision = NavigationPolicy.newWindow(for: action.request.url, instance: instance.url, clickedLink: action.navigationType == .linkActivated)
-        if decision == .openExternally {
+        switch decision {
+        case .openExternally:
             if let url = action.request.url { NSWorkspace.shared.open(url) }
             return nil
+        case .askBeforeOpening:
+            if let url = action.request.url { askBeforeOpening(url) }
+            return nil
+        case .openInApp:
+            break
         }
         let popup = PopupWindowController(configuration: configuration, features: windowFeatures, parent: window, instance: instance)
         popup.onClose = { [weak self, weak popup] in self?.popups.removeAll { $0 === popup } }
