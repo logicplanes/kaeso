@@ -4170,10 +4170,9 @@ fn workers_ai_embedding_models_embed_through_cloudflare_at_their_neuron_prices()
             .values()
             .filter(|m| m.kind.as_deref() == Some("embedding"))
             .count(),
-        7,
-        "KPMR lists @cf/google/embeddinggemma-2 too; Cloudflare's /ai/v1/embeddings refuses it, \
-         and that refusal reaches apps as recorded in the cloudflare-ai-gateway fixtures"
+        6
     );
+    assert!(!models.contains_key("@cf/google/embeddinggemma-2"));
 }
 
 #[test]
