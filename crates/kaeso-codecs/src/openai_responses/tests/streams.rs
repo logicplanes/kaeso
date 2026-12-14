@@ -1037,3 +1037,110 @@ fn the_reasoning_a_stream_keeps_is_the_same_whether_or_not_its_wire_form_is_kept
     }
     assert!(carrying >= 2, "only {carrying} streams keep reasoning");
 }
+
+mod kept_reasoning_props {
+    use proptest::prelude::*;
+    use serde_json::Value;
+
+    use super::*;
+    use crate::continuity::ReasoningCollector;
+
+    // A change to one `data:` line that a provider could make: members the decoder doesn't know,
+    // a key or a type written with an escape, a repeated id.
+    fn mutate(data: &str, how: u8) -> String {
+        let once = |from: &str, to: &str| data.replacen(from, to, 1);
+        match how % 8 {
+            0 => data.to_owned(),
+            1 => once("{", r#"{"x_extra":{"a":[1,"b"]},"#),
+            2 => once(r#""item":{"#, r#""item":{"x_extra":1,"#),
+            3 => once(r#""part":{"#, r#""part":{"x_extra":null,"#),
+            4 => once(r#""type":""#, r#""type":""#),
+            5 => once(r#""item":{"#, r#""item":{"id":"rs_other","#),
+            6 => once(r#""type":"reasoning""#, r#""type":"reasoning""#),
+            _ => once(r#""delta":""#, r#""delta":"é😀"#),
+        }
+    }
+
+    fn without_extras(v: &mut Value) {
+        match v {
+            Value::Object(m) => {
+                m.remove("extras");
+                m.values_mut().for_each(without_extras);
+            }
+            Value::Array(a) => a.iter_mut().for_each(without_extras),
+            _ => {}
+        }
+    }
+
+    fn read(bytes: &[u8], size: usize, preserve_wire: bool) -> Vec<StreamEvent> {
+        let mut ctx = gen_ctx();
+        ctx.preserve_wire = preserve_wire;
+        let mut dec = OpenAiResponses::stream_decoder(&ctx);
+        let mut events = Vec::new();
+        for chunk in bytes.chunks(size.max(1)) {
+            events.extend(dec.feed(chunk));
+        }
+        events.extend(dec.finish());
+        events
+    }
+
+    fn blocks(events: &[StreamEvent]) -> Vec<Value> {
+        events
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e,
+                    StreamEvent::BlockStart(_)
+                        | StreamEvent::BlockDelta(_)
+                        | StreamEvent::BlockStop(_)
+                )
+            })
+            .map(|e| {
+                let mut v = serde_json::to_value(e).unwrap();
+                without_extras(&mut v);
+                v
+            })
+            .collect()
+    }
+
+    fn kept(events: &[StreamEvent], every: bool) -> Value {
+        let mut collector = if every {
+            ReasoningCollector::every()
+        } else {
+            ReasoningCollector::new()
+        };
+        events.iter().for_each(|e| collector.observe(e));
+        serde_json::to_value(collector.finish()).unwrap()
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+        #[test]
+        fn a_provider_cannot_make_the_kept_reasoning_differ_from_the_full_reading(
+            pick in any::<prop::sample::Index>(),
+            changes in proptest::collection::vec(any::<u8>(), 1..48),
+            size in prop_oneof![Just(usize::MAX), 1usize..96],
+        ) {
+            let all = fixtures(DIR, "streams", "sse");
+            let (name, bytes) = &all[pick.index(all.len())];
+            let text = String::from_utf8(bytes.clone()).unwrap();
+            let mut line = 0;
+            let body: String = text
+                .split_inclusive('\n')
+                .map(|l| match l.strip_prefix("data: ") {
+                    Some(data) => {
+                        line += 1;
+                        format!("data: {}", mutate(data, changes[line % changes.len()]))
+                    }
+                    None => l.to_owned(),
+                })
+                .collect();
+            let size = size.min(body.len());
+            let (wire, plain) = (read(body.as_bytes(), size, true), read(body.as_bytes(), size, false));
+            prop_assert_eq!(blocks(&wire), blocks(&plain), "{}: {}", name, body);
+            for every in [true, false] {
+                prop_assert_eq!(kept(&wire, every), kept(&plain, every), "{} (every: {}): {}", name, every, body);
+            }
+        }
+    }
+}

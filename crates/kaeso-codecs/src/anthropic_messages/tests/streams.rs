@@ -994,3 +994,234 @@ fn deltas_the_one_pass_reading_leaves_alone_still_read_as_before() {
     let (fast, full) = decode_both_ways(before_start.as_bytes(), before_start.len());
     assert_eq!(fast, full, "a delta before message_start");
 }
+
+mod plain_delta_props {
+    use super::*;
+    use proptest::prelude::*;
+    use proptest::strategy::ValueTree;
+
+    const START: &str = concat!(
+        "event: message_start\n",
+        r#"data: {"type":"message_start","message":{"id":"msg_1","type":"message","role":"assistant","model":"claude-haiku-4-5","content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":3,"output_tokens":1}}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"toolu_1","name":"get","input":{}}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":2,"content_block":{"type":"server_tool_use","id":"srvtoolu_1","name":"web_search","input":{}}}"#,
+        "\n\n",
+        "event: content_block_start\n",
+        r#"data: {"type":"content_block_start","index":3,"content_block":{"type":"thinking","thinking":""}}"#,
+        "\n\n",
+    );
+    const END: &str = concat!(
+        "event: content_block_stop\n",
+        r#"data: {"type":"content_block_stop","index":0}"#,
+        "\n\n",
+        "event: message_delta\n",
+        r#"data: {"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":5}}"#,
+        "\n\n",
+        "event: message_stop\n",
+        r#"data: {"type":"message_stop"}"#,
+        "\n\n",
+    );
+
+    fn text() -> impl Strategy<Value = String> {
+        prop_oneof![
+            4 => "[a-z {}\\[\\]:,]{0,12}".prop_map(|s| format!("\"{s}\"")),
+            1 => Just(r#""esc\"aped é\n""#.to_owned()),
+            1 => Just(r#""😀""#.to_owned()),
+            1 => Just(r#""\ud800""#.to_owned()),
+            1 => Just(r#""\u0000""#.to_owned()),
+            1 => Just("null".to_owned()),
+            1 => Just("5".to_owned()),
+            1 => Just(r#"{"a":1}"#.to_owned()),
+        ]
+    }
+
+    // One member of a frame's `delta`, or of the frame: a known key, the same key written with an
+    // escape, or another key; any of them may repeat.
+    fn delta_member() -> impl Strategy<Value = String> {
+        prop_oneof![
+            4 => text().prop_map(|v| format!(r#""text":{v}"#)),
+            3 => text().prop_map(|v| format!(r#""partial_json":{v}"#)),
+            3 => text().prop_map(|v| format!(r#""thinking":{v}"#)),
+            1 => text().prop_map(|v| format!(r#""signature":{v}"#)),
+            1 => Just(r#""citation":{"type":"char_location","cited_text":"c"}"#.to_owned()),
+            1 => text().prop_map(|v| format!(r#""text":{v}"#)),
+            1 => Just(r#""extra":1"#.to_owned()),
+            1 => Just(r#""type":"text_delta""#.to_owned()),
+        ]
+    }
+
+    fn delta_type() -> impl Strategy<Value = String> {
+        prop_oneof![
+            3 => Just(r#""text_delta""#.to_owned()),
+            3 => Just(r#""input_json_delta""#.to_owned()),
+            3 => Just(r#""thinking_delta""#.to_owned()),
+            1 => Just(r#""signature_delta""#.to_owned()),
+            1 => Just(r#""citations_delta""#.to_owned()),
+            1 => Just(r#""text_delta""#.to_owned()),
+            1 => Just("null".to_owned()),
+            1 => Just("7".to_owned()),
+        ]
+    }
+
+    fn index() -> impl Strategy<Value = String> {
+        prop_oneof![
+            8 => (0u32..4).prop_map(|i| i.to_string()),
+            1 => Just("9".to_owned()),
+            1 => Just("-1".to_owned()),
+            1 => Just("0.0".to_owned()),
+            1 => Just("1e0".to_owned()),
+            1 => Just("4294967296".to_owned()),
+            1 => Just(r#""0""#.to_owned()),
+        ]
+    }
+
+    fn string() -> impl Strategy<Value = String> {
+        prop_oneof![
+            4 => "[a-z {}\\[\\]:,]{0,12}".prop_map(|s| format!("\"{s}\"")),
+            1 => Just(r#""esc\"aped é\n""#.to_owned()),
+            1 => Just(r#""\ud83d\ude00""#.to_owned()),
+            1 => Just(r#""\u0000""#.to_owned()),
+            1 => Just(r#""""#.to_owned()),
+        ]
+    }
+
+    // A frame as a provider writes it when nothing is off: the one-pass reading's own case, in
+    // any member order.
+    fn well_formed() -> impl Strategy<Value = String> {
+        let kind = prop_oneof![
+            Just(("text_delta", "text", 0)),
+            Just(("input_json_delta", "partial_json", 1)),
+            Just(("thinking_delta", "thinking", 3)),
+        ];
+        (kind, string())
+            .prop_flat_map(|((ty, field, index), value)| {
+                let inner = Just(vec![
+                    format!(r#""type":"{ty}""#),
+                    format!(r#""{field}":{value}"#),
+                ])
+                .prop_shuffle()
+                .prop_map(|m| format!("{{{}}}", m.join(",")));
+                inner.prop_flat_map(move |inner| {
+                    Just(vec![
+                        r#""type":"content_block_delta""#.to_owned(),
+                        format!(r#""index":{index}"#),
+                        format!(r#""delta":{inner}"#),
+                    ])
+                    .prop_shuffle()
+                })
+            })
+            .prop_map(|m| format!("{{{}}}", m.join(",")))
+    }
+
+    fn frame() -> impl Strategy<Value = String> {
+        prop_oneof![1 => well_formed(), 2 => hostile()]
+    }
+
+    fn hostile() -> impl Strategy<Value = String> {
+        let inner = (
+            delta_type(),
+            proptest::collection::vec(delta_member(), 0..3),
+        )
+            .prop_flat_map(|(ty, rest)| {
+                let mut members = vec![format!(r#""type":{ty}"#)];
+                members.extend(rest);
+                Just(members).prop_shuffle()
+            })
+            .prop_map(|m| format!("{{{}}}", m.join(",")));
+        let ty = prop_oneof![
+            8 => Just(r#""content_block_delta""#.to_owned()),
+            1 => Just(r#""content_block_delta""#.to_owned()),
+            1 => Just(r#""message_delta""#.to_owned()),
+        ];
+        let extra = prop_oneof![
+            Just(r#""extra":{"a":[1]}"#.to_owned()),
+            Just(r#""index":0"#.to_owned()),
+            Just(r#""type":"content_block_delta""#.to_owned()),
+            Just(r#""delta":{"type":"text_delta","text":"again"}"#.to_owned()),
+        ];
+        (ty, index(), inner, proptest::collection::vec(extra, 0..2))
+            .prop_flat_map(|(ty, index, inner, extra)| {
+                let mut members = vec![
+                    format!(r#""type":{ty}"#),
+                    format!(r#""index":{index}"#),
+                    format!(r#""delta":{inner}"#),
+                ];
+                members.extend(extra);
+                Just(members).prop_shuffle()
+            })
+            .prop_map(|m| format!("{{{}}}", m.join(",")))
+    }
+
+    fn framing() -> impl Strategy<Value = &'static str> {
+        prop_oneof![
+            6 => Just("event: content_block_delta\n"),
+            1 => Just("event: content_block_delta\nid: 7\n"),
+            1 => Just(""),
+        ]
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+        #[test]
+        fn any_delta_frames_read_in_one_pass_give_the_events_of_the_full_reading(
+            frames in proptest::collection::vec((framing(), frame()), 1..8),
+            size in prop_oneof![Just(usize::MAX), 1usize..64],
+        ) {
+            let mut body = START.to_owned();
+            for (framing, frame) in &frames {
+                body.push_str(&format!("{framing}data: {frame}\n\n"));
+            }
+            body.push_str(END);
+            let (fast, full) = decode_both_ways(body.as_bytes(), size.min(body.len()));
+            prop_assert_eq!(fast, full, "{}", body);
+        }
+    }
+
+    #[test]
+    fn deeply_nested_deltas_are_read_alike_without_running_out_of_stack() {
+        for depth in [129, 200_000] {
+            let nested = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+            for frame in [
+                format!(
+                    r#"{{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":{nested}}}}}"#
+                ),
+                format!(
+                    r#"{{"type":"content_block_delta","index":0,"delta":{{"type":"text_delta","text":"a","x":{nested}}}}}"#
+                ),
+                format!(
+                    r#"{{"type":"content_block_delta","index":0,"x":{nested},"delta":{{"type":"text_delta","text":"a"}}}}"#
+                ),
+            ] {
+                let body = format!("{START}event: content_block_delta\ndata: {frame}\n\n{END}");
+                let (fast, full) = decode_both_ways(body.as_bytes(), body.len());
+                assert_eq!(fast, full, "depth {depth}");
+                assert!(
+                    fast.iter().any(|e| matches!(e, StreamEvent::Error(_))),
+                    "depth {depth}: the stream ends in an error"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_generated_frames_reach_the_one_pass_reading() {
+        let mut runner = proptest::test_runner::TestRunner::deterministic();
+        let mut taken = 0;
+        for _ in 0..256 {
+            let frame = frame().new_tree(&mut runner).unwrap().current();
+            let body = format!("{START}event: content_block_delta\ndata: {frame}\n\n{END}");
+            taken += decode_both_ways_counted(body.as_bytes(), body.len()).1;
+        }
+        assert!(
+            taken > 20,
+            "only {taken} of 256 frames took the one-pass reading"
+        );
+    }
+}

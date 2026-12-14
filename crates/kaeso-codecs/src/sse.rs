@@ -711,6 +711,67 @@ mod tests {
         })
     }
 
+    // Any bytes, valid SSE or not: lines of every length around the eight-byte words the line
+    // search reads, every line ending, bytes that aren't UTF-8 and a frame limit small enough to
+    // be reached.
+    fn arb_bytes() -> impl Strategy<Value = Vec<u8>> {
+        let piece = prop_oneof![
+            4 => Just(b"\n".to_vec()),
+            3 => Just(b"\r".to_vec()),
+            2 => Just(b"\r\n".to_vec()),
+            3 => Just(b"data: ".to_vec()),
+            1 => Just(b"event: x".to_vec()),
+            1 => Just(b":".to_vec()),
+            1 => Just(vec![0xEF, 0xBB, 0xBF]),
+            1 => Just(vec![0xFF]),
+            1 => Just("é✓".as_bytes().to_vec()),
+            4 => "[a-z{}\":, ]{0,20}".prop_map(String::into_bytes),
+            1 => proptest::collection::vec(any::<u8>(), 0..12),
+        ];
+        proptest::collection::vec(piece, 0..40).prop_map(|p| p.concat())
+    }
+
+    fn read_in(chunks: &[&[u8]], limit: usize) -> (Vec<SseItem>, Option<SseError>) {
+        let mut parser = SseParser::with_limit(limit);
+        let mut out = Vec::new();
+        for chunk in chunks {
+            if let Err(e) = parser.feed_into(chunk, &mut out) {
+                return (out, Some(e));
+            }
+        }
+        match parser.finish() {
+            Ok(rest) => {
+                out.extend(rest);
+                (out, None)
+            }
+            Err(e) => (out, Some(e)),
+        }
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(512))]
+        #[test]
+        fn any_bytes_read_the_same_whole_byte_by_byte_and_in_any_chunks(
+            bytes in arb_bytes(),
+            cuts in proptest::collection::vec(any::<prop::sample::Index>(), 0..10),
+            limit in prop_oneof![Just(DEFAULT_MAX_FRAME_BYTES), 4usize..48],
+        ) {
+            let whole = read_in(&[&bytes], limit);
+            let singles: Vec<&[u8]> = bytes.chunks(1).collect();
+            prop_assert_eq!(&read_in(&singles, limit), &whole, "byte by byte: {:?}", bytes);
+            let mut points: Vec<usize> = cuts.iter().map(|c| c.index(bytes.len() + 1)).collect();
+            points.sort_unstable();
+            let mut pieces = Vec::new();
+            let mut last = 0;
+            for p in points {
+                pieces.push(&bytes[last..p]);
+                last = p;
+            }
+            pieces.push(&bytes[last..]);
+            prop_assert_eq!(&read_in(&pieces, limit), &whole, "in pieces: {:?}", bytes);
+        }
+    }
+
     proptest! {
         #[test]
         fn arbitrary_chunk_splits_yield_the_same_items(
