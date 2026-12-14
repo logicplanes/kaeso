@@ -93,6 +93,15 @@ test("the app for Windows and Linux gets both notices in its licenses folder", (
   }
 });
 
+test("pull requests build the app's packages with both notices, as the release does, and check them", () => {
+  const ci = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+  assert.equal(ci.match(/NOTICES="\$\(node scripts\/notices\.mjs app "\$RUNNER_TEMP\/notices"\)"/g)?.length, 2);
+  assert.match(ci, /app build --ci --bundles deb,rpm,appimage --config "\$NOTICES"/);
+  assert.match(ci, /app build --ci --bundles nsis --config "\$NOTICES"/);
+  assert.match(ci, /dpkg-deb -c/);
+  assert.match(ci, /target\/release\/licenses\/\$name/);
+});
+
 test("the release builds the app with both notices", () => {
   const release = readFileSync(new URL("../.github/workflows/release.yml", import.meta.url), "utf8");
   assert.match(release, /NOTICES="\$\(node scripts\/notices\.mjs app "\$RUNNER_TEMP\/notices"\)"/);
