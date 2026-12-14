@@ -582,6 +582,13 @@ fn readable(model: &Model) -> bool {
     })
 }
 
+// Models a provider lists that the route Kaeso calls refuses. Cloudflare's OpenAI-compatible
+// `/ai/v1/embeddings` answers EmbeddingGemma 2 with 400 (code 5006, recorded in
+// `kaeso-codecs/fixtures/openai_embeddings/providers/cloudflare-ai-gateway/errors/`); Cloudflare
+// documents the model only through `/ai/run`
+// (https://developers.cloudflare.com/workers-ai/models/embeddinggemma-2/).
+const WITHHELD: &[(&str, &str)] = &[("cloudflare-ai-gateway", "@cf/google/embeddinggemma-2")];
+
 pub fn parse(json: &[u8], providers: &[ProviderId]) -> Result<Parsed, ParseError> {
     let head: Head<'_> =
         serde_json::from_slice(json).map_err(|e| ParseError::Shape(e.to_string()))?;
@@ -615,6 +622,9 @@ pub fn parse(json: &[u8], providers: &[ProviderId]) -> Result<Parsed, ParseError
             .ok_or_else(no_models)?;
         let mut parsed = BTreeMap::new();
         for (model_id, m) in &models {
+            if WITHHELD.contains(&(id.as_str(), model_id.as_str())) {
+                continue;
+            }
             match serde_json::from_str::<Model>(m.get()) {
                 Ok(model) if model.id == *model_id && readable(&model) => {
                     parsed.insert(model_id.clone(), model);
@@ -1383,6 +1393,26 @@ mod tests {
             readme.contains(&format!("| Revision | `{revision}` |")),
             "{revision}"
         );
+    }
+
+    #[test]
+    fn a_model_the_route_kaeso_calls_refuses_is_left_out() {
+        let doc = catalogue(
+            r#"{
+            "cloudflare-ai-gateway": {"id": "cloudflare-ai-gateway", "models": {
+                "@cf/google/embeddinggemma-2": {"id": "@cf/google/embeddinggemma-2", "kind": "embedding"},
+                "@cf/baai/bge-m3": {"id": "@cf/baai/bge-m3", "kind": "embedding"}
+            }}
+        }"#,
+        );
+        let parsed = parse(&doc, &known_ids()).unwrap();
+        let models = &parsed.catalogue.providers["cloudflare-ai-gateway"].models;
+        assert!(models.contains_key("@cf/baai/bge-m3"));
+        assert!(
+            !models.contains_key("@cf/google/embeddinggemma-2"),
+            "Cloudflare's /ai/v1/embeddings answers it 400"
+        );
+        assert!(parsed.skipped.is_empty(), "{:?}", parsed.skipped);
     }
 
     #[test]
