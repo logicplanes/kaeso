@@ -929,7 +929,8 @@ mod one_pass_props {
         prop_oneof![
             8 => proptest::collection::vec(entry(), 0..6).prop_map(|v| format!("[{}]", v.join(","))),
             2 => "[A-Za-z0-9+/]{0,12}={0,2}".prop_map(|s| format!("\"{s}\"")),
-            1 => Just(r#""AAAAPw==""#.to_owned()),
+            1 => Just(r#""AAAAPw\u003d\u003d""#.to_owned()),
+            1 => Just(r#""AA\/AP\/==""#.to_owned()),
             1 => Just(r#""\ud800""#.to_owned()),
             1 => number(),
             1 => Just("null".to_owned()),
@@ -943,7 +944,7 @@ mod one_pass_props {
         let extra = prop_oneof![
             Just(r#""extra":{"a":[1]}"#.to_owned()),
             Just(r#""embedding":[2]"#.to_owned()),
-            Just(r#""embedding":[3]"#.to_owned()),
+            Just(r#""\u0065mbedding":[3]"#.to_owned()),
             Just(r#""index":1"#.to_owned()),
         ];
         let index = prop_oneof![8 => (0u32..4).prop_map(|i| i.to_string()), 1 => Just("-1".to_owned()), 1 => Just("1.5".to_owned())];

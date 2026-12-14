@@ -1054,10 +1054,18 @@ mod kept_reasoning_props {
             1 => once("{", r#"{"x_extra":{"a":[1,"b"]},"#),
             2 => once(r#""item":{"#, r#""item":{"x_extra":1,"#),
             3 => once(r#""part":{"#, r#""part":{"x_extra":null,"#),
-            4 => once(r#""type":""#, r#""type":""#),
+            4 => once(r#""type":""#, r#""t\u0079pe":""#),
             5 => once(r#""item":{"#, r#""item":{"id":"rs_other","#),
-            6 => once(r#""type":"reasoning""#, r#""type":"reasoning""#),
-            _ => once(r#""delta":""#, r#""delta":"é😀"#),
+            6 => once(r#""type":"reasoning""#, r#""type":"re\u0061soning""#),
+            _ => once(r#""delta":""#, r#""delta":"\u00e9\ud83d\ude00\/"#),
+        }
+    }
+
+    #[test]
+    fn every_change_changes_a_line_it_applies_to() {
+        let line = r#"{"type":"response.output_item.added","item":{"type":"reasoning","id":"rs_1"},"part":{"type":"x"},"delta":"d"}"#;
+        for how in 1..8 {
+            assert_ne!(mutate(line, how), line, "change {how}");
         }
     }
 

@@ -1033,7 +1033,7 @@ mod plain_delta_props {
         prop_oneof![
             4 => "[a-z {}\\[\\]:,]{0,12}".prop_map(|s| format!("\"{s}\"")),
             1 => Just(r#""esc\"aped é\n""#.to_owned()),
-            1 => Just(r#""😀""#.to_owned()),
+            1 => Just(r#""\ud83d\ude00""#.to_owned()),
             1 => Just(r#""\ud800""#.to_owned()),
             1 => Just(r#""\u0000""#.to_owned()),
             1 => Just("null".to_owned()),
@@ -1051,7 +1051,7 @@ mod plain_delta_props {
             3 => text().prop_map(|v| format!(r#""thinking":{v}"#)),
             1 => text().prop_map(|v| format!(r#""signature":{v}"#)),
             1 => Just(r#""citation":{"type":"char_location","cited_text":"c"}"#.to_owned()),
-            1 => text().prop_map(|v| format!(r#""text":{v}"#)),
+            1 => text().prop_map(|v| format!(r#""t\u0065xt":{v}"#)),
             1 => Just(r#""extra":1"#.to_owned()),
             1 => Just(r#""type":"text_delta""#.to_owned()),
         ]
@@ -1064,7 +1064,7 @@ mod plain_delta_props {
             3 => Just(r#""thinking_delta""#.to_owned()),
             1 => Just(r#""signature_delta""#.to_owned()),
             1 => Just(r#""citations_delta""#.to_owned()),
-            1 => Just(r#""text_delta""#.to_owned()),
+            1 => Just(r#""text\u005fdelta""#.to_owned()),
             1 => Just("null".to_owned()),
             1 => Just("7".to_owned()),
         ]
@@ -1137,13 +1137,13 @@ mod plain_delta_props {
             .prop_map(|m| format!("{{{}}}", m.join(",")));
         let ty = prop_oneof![
             8 => Just(r#""content_block_delta""#.to_owned()),
-            1 => Just(r#""content_block_delta""#.to_owned()),
+            1 => Just(r#""content\u005fblock_delta""#.to_owned()),
             1 => Just(r#""message_delta""#.to_owned()),
         ];
         let extra = prop_oneof![
             Just(r#""extra":{"a":[1]}"#.to_owned()),
             Just(r#""index":0"#.to_owned()),
-            Just(r#""type":"content_block_delta""#.to_owned()),
+            Just(r#""t\u0079pe":"content_block_delta""#.to_owned()),
             Just(r#""delta":{"type":"text_delta","text":"again"}"#.to_owned()),
         ];
         (ty, index(), inner, proptest::collection::vec(extra, 0..2))
