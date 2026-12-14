@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
   CHECKSUMS,
+  NOTICES,
   PACKAGING,
   RELEASES,
   TARGETS,
@@ -63,9 +64,11 @@ function libc() {
 
 const here = `${process.arch === "arm64" ? "aarch64" : "x86_64"}-${process.platform === "darwin" ? "apple-darwin" : `unknown-linux-${libc()}`}`;
 
+const fakeNotices = (target) => `The kaeso command: third-party notices for ${target}\n`;
+
 function release(root, target = here) {
   const out = join(root, "assets");
-  const { name } = pack({ binary: binary(root), version, target, out });
+  const { name } = pack({ binary: binary(root), version, target, out, notices: fakeNotices });
   writeFileSync(join(out, CHECKSUMS), checksums(out));
   return { out, name };
 }
@@ -86,7 +89,7 @@ test("the Release workflow builds every target the script names, and only those"
   assert.deepEqual(built.sort(), [...TARGETS].sort());
 });
 
-test("an archive holds the binary, the licence, the completions of five shells and the manual pages", { skip: !posix }, () =>
+test("an archive holds the binary, the licence and third-party notices, the completions of five shells and the manual pages", { skip: !posix }, () =>
   folder((root) => {
     const { out, name } = release(root);
     const listed = execFileSync("tar", ["-tzf", join(out, name)], { encoding: "utf8" })
@@ -98,6 +101,7 @@ test("an archive holds the binary, the licence, the completions of five shells a
       listed.filter((path) => !path.endsWith("/")),
       [
         "LICENSE",
+        NOTICES,
         "completions/_kaeso",
         "completions/kaeso.bash",
         "completions/kaeso.elv",
@@ -111,12 +115,16 @@ test("an archive holds the binary, the licence, the completions of five shells a
         .sort(),
     );
     assert.deepEqual(readdirSync(out).sort(), [CHECKSUMS, name, top].sort());
+    assert.equal(readFileSync(join(out, top, NOTICES), "utf8"), fakeNotices(here));
   }),
 );
 
 test("a binary of another version is not packed", { skip: !posix }, () =>
   folder((root) => {
-    assert.throws(() => pack({ binary: binary(root, "3.4.5"), version, target: here, out: join(root, "assets") }), /is "kaeso 3\.4\.5", not kaeso 3\.4\.6/);
+    assert.throws(
+      () => pack({ binary: binary(root, "3.4.5"), version, target: here, out: join(root, "assets"), notices: fakeNotices }),
+      /is "kaeso 3\.4\.5", not kaeso 3\.4\.6/,
+    );
   }),
 );
 

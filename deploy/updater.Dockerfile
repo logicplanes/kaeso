@@ -34,6 +34,10 @@ RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-updater --recipe-pa
 COPY . .
 RUN cargo build --profile "${PROFILE}" --locked -p kaeso-updater \
  && cp "target/${PROFILE}/kaeso-updater" /kaeso-updater \
+ && mkdir /doc \
+ && cargo metadata --format-version 1 --locked --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" \
+  | cargo run --quiet --profile "${PROFILE}" --locked -p kaeso-notices -- "Kaeso updater: third-party notices" kaeso-updater > /doc/THIRD-PARTY-NOTICES.txt \
+ && cp LICENSE NOTICE.md /doc/ \
  && rm -rf target \
  && mkdir -p /dirs/kaeso /dirs/maintenance /dirs/state
 
@@ -49,6 +53,7 @@ LABEL org.opencontainers.image.title="Kaeso updater" \
 COPY --from=build --chmod=0555 /kaeso-updater /usr/local/bin/kaeso-updater
 COPY --from=compose /out/docker-compose /usr/local/bin/docker-compose
 COPY --from=compose /out/licenses/ /usr/share/doc/
+COPY --from=build --chmod=0444 /doc/ /usr/share/doc/kaeso-updater/
 COPY --from=build --chown=65532:65532 --chmod=0755 /dirs/ /
 USER nonroot:nonroot
 EXPOSE 8081
