@@ -52,6 +52,10 @@ Erlauben Sie ein Netzwerk nur, wenn jeder Admin einer Organisation die Server da
 
 Jede Organisation legt fest, ob ihre Anfrageprotokolle die Inhalte von Anfragen und Antworten behalten, und wie lange. Standardmäßig bleiben die Inhalte 30 Tage und der Rest jedes Eintrags 90 Tage ([Aufbewahrung](../console/log-retention.md#aufbewahrung)). Die Installation legt die Standardwerte für neue Organisationen fest und die längste Aufbewahrung, die eine Organisation wählen darf. Prompts, Antworten und Client-Adressen in den Protokollen sind oft personenbezogene Daten ([Personenbezogene Daten in Protokollen](../console/log-retention.md#personenbezogene-daten-in-protokollen)).
 
+## Sagen, dass eine KI antwortet
+
+Artikel 50 der KI-Verordnung der EU (Verordnung (EU) 2024/1689), der ab dem 2. August 2026 gilt, verlangt von Anbietern und Betreibern von KI-Systemen, je nach ihrer Rolle, Menschen mitzuteilen, wenn sie mit einem solchen System interagieren, und erzeugte Inhalte zu kennzeichnen oder offenzulegen. Kaeso leitet Anfragen an Modelle weiter und fügt den Antworten keinen solchen Hinweis und keine Kennzeichnung hinzu; gelten diese Pflichten für Ihre App, muss sie sie also selbst erfüllen.
+
 ## Aktuell bleiben und hinschauen
 
 - **Updates.** Sicherheitskorrekturen erscheinen nur im neuesten Release ([Sicherheitsrichtlinie](https://github.com/logicplanes/kaeso/security/policy)). Der Updater installiert neue Releases in Ihrem Update-Fenster oder wenn Sie auf **Jetzt aktualisieren** klicken ([Der Updater](upgrades.md#der-updater)).

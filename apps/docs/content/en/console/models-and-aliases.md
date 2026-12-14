@@ -21,7 +21,7 @@ Each model brings its prices, limits and capabilities from [KPMR](../kpmr/index.
 
 For one of your organization's [custom providers](custom-providers.md#add-its-models), the dialog lists the model ids the provider's own listing names instead. It fills in the limits and capabilities it finds, and you enter the prices.
 
-The install keeps KPMR's data current by itself, about every hour by default, and instance admins see its state under [System](instance-administration.md#check-the-system). A model that KPMR stops listing stays in the catalogue with its last known values, marked **No longer listed**. A model that KPMR marks deprecated is marked **Deprecated**, and one with a shutdown date **Shuts down** with the day; the **Retiring** tab shows who still calls them and moves them to their replacements ([model lifecycle](../concepts/model-lifecycle.md)).
+The install keeps KPMR's data current by itself, asking for changes about every minute by default ([how often](../kpmr/sync.md#how-often-the-gateway-asks)), and instance admins see its state under [System](instance-administration.md#check-the-system). A model that KPMR stops listing stays in the catalogue with its last known values, marked **No longer listed**. A model that KPMR marks deprecated is marked **Deprecated**, and one with a shutdown date **Shuts down** with the day; the **Retiring** tab shows who still calls them and moves them to their replacements ([model lifecycle](../concepts/model-lifecycle.md)).
 
 ## Find a model
 
