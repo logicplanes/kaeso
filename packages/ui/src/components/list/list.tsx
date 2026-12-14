@@ -12,6 +12,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "../../utils/cn.js";
+import { mergeRefs } from "../../utils/merge-refs.js";
 import { figures } from "../../utils/figures.js";
 import { useGutterPadded, useInset } from "../../utils/inset.js";
 import { icons } from "../../icons/vocabulary.js";
@@ -167,6 +168,9 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   const [active, setActive] = useState(-1);
   const [anchor, setAnchor] = useState<number | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
+  // A new ref on every render is detached until after the rows' layout effects, which would find no scroll parent and
+  // measure against the page instead.
+  const refs = useMemo(() => mergeRefs(root, ref), [ref]);
   const bar = useRef<HTMLDivElement | null>(null);
   const width = useLayoutWidth(root);
   const narrow = !!width && width < NARROW;
@@ -396,11 +400,7 @@ export const List = forwardRef<HTMLDivElement, ListProps>(function List(
   return (
     <Headed.Provider value={headed}>
       <div
-        ref={(e) => {
-          root.current = e;
-          if (typeof ref === "function") ref(e);
-          else if (ref) ref.current = e;
-        }}
+        ref={refs}
         role="grid"
         aria-label={ariaLabel}
         aria-rowcount={flat.length ? flat.length + (headed ? 1 : 0) : undefined}
