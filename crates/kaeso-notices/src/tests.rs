@@ -201,6 +201,43 @@ fn a_licence_file_named_in_the_manifest_is_read_from_where_it_says() {
     );
 }
 
+#[test]
+fn every_licence_kaesos_crates_use_without_a_file_has_its_standard_text() {
+    for (id, opening) in [
+        ("MIT", "Permission is hereby granted, free of charge"),
+        ("Apache-2.0", "Apache License"),
+        (
+            "BSD-3-Clause",
+            "Redistribution and use in source and binary forms",
+        ),
+        ("ISC", "Permission to use, copy, modify, and/or distribute"),
+        ("MPL-2.0", "Mozilla Public License Version 2.0"),
+        (
+            "BSL-1.0",
+            "Boost Software License - Version 1.0 - August 17th, 2003",
+        ),
+    ] {
+        let mut metadata = metadata();
+        metadata
+            .packages
+            .iter_mut()
+            .find(|p| p.name == "deep")
+            .unwrap()
+            .license = Some(id.into());
+        let packages = shipped(&metadata, &["app"]).unwrap();
+        let text = render("t", &packages, &files).unwrap_or_else(|e| panic!("{id}: {e}"));
+        assert!(
+            text.contains(&format!("deep 1.0.0, {id}, standard text\n")),
+            "{id}"
+        );
+        assert!(
+            text.contains("Copyright (c) deep Author <deep@example.com>\n\n"),
+            "{id}"
+        );
+        assert!(text.contains(opening), "{id}");
+    }
+}
+
 fn read_dir(dir: &Path) -> Vec<(String, String)> {
     std::fs::read_dir(dir)
         .into_iter()

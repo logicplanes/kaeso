@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const TEXTS = join(ROOT, "crates/kaeso-notices/texts/");
 const BIG = { encoding: "utf8", maxBuffer: 1 << 28 };
-const STANDARD = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "MPL-2.0"];
+const STANDARD = ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "MPL-2.0", "BSL-1.0"];
 
 export const isLicenceFile = (name) => /^(licen[cs]es?|copying|notice|copyright|unlicense)([-._].*)?$/i.test(name) && !/\.(js|ts|json|html)$/i.test(name);
 

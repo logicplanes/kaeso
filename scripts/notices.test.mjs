@@ -59,6 +59,16 @@ test("each package names its texts, every distinct text appears once, and a bare
   assert.ok(text.includes("Copyright (c) Bare Author\n\nISC standard wording"));
 });
 
+test("the standard texts are the ones kaeso-notices uses, BSL-1.0 among them", () => {
+  for (const id of ["MIT", "Apache-2.0", "BSD-3-Clause", "ISC", "MPL-2.0", "BSL-1.0"]) {
+    const bare = [{ name: "bare", version: "1.0.0", license: id, author: "Bare Author", path: "/m/bare" }];
+    assert.ok(render("t", bare, (dir) => files[dir]).includes(`[1] bare 1.0.0, ${id}, standard text\n`), id);
+  }
+  assert.ok(
+    render("t", [{ name: "b", version: "1.0.0", license: "BSL-1.0", path: "/m/bare" }], (dir) => files[dir]).includes("Boost Software License - Version 1.0"),
+  );
+});
+
 test("a package with neither a licence file nor a known licence is refused", () => {
   const odd = [{ name: "odd", version: "1.0.0", license: "SEE LICENSE IN terms.txt", path: "/m/bare" }];
   assert.throws(
