@@ -20,7 +20,7 @@ The Kaeso app for Mac shows the console of every install you use in a native win
 2. Open it and drag **Kaeso** onto **Applications**.
 3. Open Kaeso from your Applications folder.
 
-The app opens with the instance selector. Apple has notarized it, so macOS opens it without a warning.
+The app opens with the instance selector. It is signed with a Developer ID and notarized, so macOS opens it like any app from an identified developer.
 
 ### Build the app yourself
 

@@ -20,7 +20,7 @@ Die Kaeso-App für den Mac zeigt die Konsole jeder Installation, die Sie nutzen,
 2. Öffnen Sie die Datei und ziehen Sie **Kaeso** auf **Applications**.
 3. Öffnen Sie Kaeso aus Ihrem Programme-Ordner.
 
-Die App öffnet sich mit der Instanzauswahl. Apple hat sie notarisiert, daher öffnet macOS sie ohne Warnung.
+Die App öffnet sich mit der Instanzauswahl. Sie ist mit einer Developer ID signiert und notarisiert, daher öffnet macOS sie wie jede App eines bekannten Entwicklers.
 
 ### App selbst bauen
 
