@@ -490,6 +490,26 @@ describe("Markdown", () => {
     expect(short?.querySelector("wbr")).toBeNull();
   });
 
+  it("draws a screenshot as a named figure at half its file's size, with its dark image and caption, and an SVG at its own size", () => {
+    draw([
+      {
+        t: "figure",
+        image: { t: "img", src: "/keys.webp", dark: "/keys.dark.webp", alt: "The API keys page", title: "Every key of the project", width: 2080, height: 1360 },
+      },
+      { t: "figure", image: { t: "img", src: "/mark.svg", alt: "The mark", width: 120, height: 40 } },
+    ]);
+    const figure = screen.getByRole("figure", { name: "Image: The API keys page" });
+    const [light, dark] = within(figure).getAllByRole("img", { name: "The API keys page" });
+    expect(light).toHaveAttribute("src", "/keys.webp");
+    expect(light).toHaveAttribute("width", "1040");
+    expect(light).toHaveAttribute("height", "680");
+    expect(dark).toHaveAttribute("src", "/keys.dark.webp");
+    expect(figure).toHaveTextContent("Every key of the project");
+    const [mark, markDark] = within(screen.getByRole("figure", { name: "Image: The mark" })).getAllByRole("img");
+    expect(mark).toHaveAttribute("width", "120");
+    expect(markDark).toHaveAttribute("src", "/mark.svg");
+  });
+
   it("draws a diagram as one labelled region with its light and dark image and its description for screen readers", () => {
     draw([
       {

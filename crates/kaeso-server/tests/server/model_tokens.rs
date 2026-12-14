@@ -1,8 +1,10 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
 use axum::body::Body;
+use axum::extract::ConnectInfo;
 use axum::http::{Method, Request, StatusCode, header};
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -786,6 +788,365 @@ async fn entries_need_the_keys_right_a_console_session_and_a_unique_audience() {
 }
 
 #[tokio::test]
+async fn an_entry_with_client_apps_takes_only_their_tokens() {
+    let (env, idp, path) = setup(None).await;
+    let created = env
+        .app
+        .post(
+            &path,
+            json!({
+                "name": "open-webui",
+                "audience": AUDIENCE,
+                "clients": [" open-webui ", "notebooks", "open-webui"],
+                "enabled": true
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+    assert_eq!(created.body["clients"], json!(["open-webui", "notebooks"]));
+    let entry = created.body["id"].as_str().unwrap().to_owned();
+    member(&env, &idp, "ada", "developer").await;
+    let models = async |extra: Value| {
+        let mut claims = claims(&env, &idp, "ada");
+        for (name, value) in extra.as_object().unwrap() {
+            claims[name] = value.clone();
+        }
+        let token = idp.signed_access_token(&claims, "test");
+        call(&env, "/v1/models", Some(&env.project), &token, None).await
+    };
+    for listed in [
+        json!({ "azp": "open-webui" }),
+        json!({ "appid": "notebooks" }),
+        json!({ "client_id": "open-webui" }),
+        json!({ "cid": "notebooks" }),
+        json!({ "azp": "open-webui", "client_id": "open-webui" }),
+    ] {
+        let reply = models(listed.clone()).await;
+        assert_eq!(reply.status, StatusCode::OK, "{listed}: {:?}", reply.body);
+    }
+    for other in [
+        json!({}),
+        json!({ "azp": "another-app" }),
+        json!({ "azp": "open-webui", "client_id": "another-app" }),
+        json!({ "azp": ["open-webui"] }),
+    ] {
+        let reply = models(other.clone()).await;
+        assert_eq!(
+            reply.status,
+            StatusCode::UNAUTHORIZED,
+            "{other}: {:?}",
+            reply.body
+        );
+        assert_eq!(
+            reply.body["error"]["message"],
+            "This app may not use identity provider tokens here; ask a project admin to add its client ID.",
+            "{other}"
+        );
+    }
+    // A token nobody signed learns nothing about the entry's apps.
+    let unsigned = forged(
+        &json!({ "alg": "RS256", "kid": "test", "typ": "JWT" }),
+        &claims(&env, &idp, "ada"),
+        b"not a signature",
+    );
+    let reply = call(&env, "/v1/models", Some(&env.project), &unsigned, None).await;
+    assert_eq!(
+        reply.body["error"]["message"],
+        "The identity provider token or project is invalid."
+    );
+
+    let change = async |body: Value| {
+        env.app
+            .call(
+                Method::PATCH,
+                &format!("{path}/{entry}"),
+                Some(body),
+                Some(&env.owner.cookie),
+            )
+            .await
+    };
+    let renamed = change(json!({ "name": "chat" })).await;
+    assert_eq!(renamed.body["clients"], json!(["open-webui", "notebooks"]));
+    for (wrong, message) in [
+        (
+            json!(["", "open-webui"]),
+            "Every entry of `clients` must be a client ID of 1 to 255 visible characters.",
+        ),
+        (
+            json!(["open\nwebui"]),
+            "Every entry of `clients` must be a client ID of 1 to 255 visible characters.",
+        ),
+        (
+            json!(["a".repeat(256)]),
+            "Every entry of `clients` must be a client ID of 1 to 255 visible characters.",
+        ),
+        (
+            json!((0..21).map(|n| format!("app-{n}")).collect::<Vec<_>>()),
+            "`clients` takes at most 20 client IDs.",
+        ),
+    ] {
+        let refused = change(json!({ "clients": wrong })).await;
+        assert_eq!(
+            refused.status,
+            StatusCode::BAD_REQUEST,
+            "{:?}",
+            refused.body
+        );
+        assert_eq!(refused.body["error"]["param"], "clients");
+        assert_eq!(refused.body["error"]["message"], message);
+    }
+    assert_eq!(
+        models(json!({ "azp": "another-app" })).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    let opened = change(json!({ "clients": [] })).await;
+    assert_eq!(opened.status, StatusCode::OK, "{:?}", opened.body);
+    assert_eq!(opened.body["clients"], json!([]));
+    for any in [json!({}), json!({ "azp": "another-app" })] {
+        assert_eq!(models(any).await.status, StatusCode::OK);
+    }
+    let audit = env
+        .app
+        .get(
+            &format!(
+                "/orgs/{}/audit-log?action=model_token.update",
+                env.owner.org_id
+            ),
+            &env.owner.cookie,
+        )
+        .await;
+    let event = &audit.body["data"][0];
+    assert_eq!(
+        event["before"]["clients"],
+        json!(["open-webui", "notebooks"])
+    );
+    assert_eq!(event["after"]["clients"], json!([]));
+}
+
+#[tokio::test]
+async fn an_entry_with_networks_takes_tokens_only_from_them() {
+    let (env, idp, path) = setup(None).await;
+    let org = format!("/orgs/{}", env.owner.org_id);
+    let created = env
+        .app
+        .post(
+            &path,
+            json!({
+                "name": "open-webui",
+                "audience": AUDIENCE,
+                "allowed_networks": ["203.0.113.7", "2001:db8::/48", "203.0.113.7/32"],
+                "enabled": true
+            }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+    assert_eq!(
+        created.body["allowed_networks"],
+        json!(["203.0.113.7/32", "2001:db8::/48"])
+    );
+    let entry = created.body["id"].as_str().unwrap().to_owned();
+    member(&env, &idp, "ada", "developer").await;
+    let ada = idp.signed_access_token(&claims(&env, &idp, "ada"), "test");
+    let from = async |peer: &str, token: &str| {
+        let mut request = Request::get("/v1/models")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .header("x-kaeso-project", &env.project)
+            .body(Body::empty())
+            .unwrap();
+        let peer = SocketAddr::new(peer.parse::<IpAddr>().unwrap(), 40000);
+        request.extensions_mut().insert(ConnectInfo(peer));
+        env.app.raw(request).await
+    };
+    for inside in ["203.0.113.7", "2001:db8::1"] {
+        let reply = from(inside, &ada).await;
+        assert_eq!(reply.status, StatusCode::OK, "{inside}: {:?}", reply.body);
+    }
+    let outside = from("198.51.100.9", &ada).await;
+    assert_eq!(outside.status, StatusCode::FORBIDDEN, "{:?}", outside.body);
+    assert_eq!(
+        outside.body["error"]["message"],
+        "This API key is not allowed from `198.51.100.9`; ask an admin to add it."
+    );
+    // Only a member's valid token learns that the address is the reason.
+    let unsigned = forged(
+        &json!({ "alg": "RS256", "kid": "test", "typ": "JWT" }),
+        &claims(&env, &idp, "ada"),
+        b"not a signature",
+    );
+    let reply = from("198.51.100.9", &unsigned).await;
+    assert_eq!(reply.status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        reply.body["error"]["message"],
+        "The identity provider token or project is invalid."
+    );
+
+    let change = async |body: Value| {
+        env.app
+            .call(
+                Method::PATCH,
+                &format!("{path}/{entry}"),
+                Some(body),
+                Some(&env.owner.cookie),
+            )
+            .await
+    };
+    let renamed = change(json!({ "name": "chat" })).await;
+    assert_eq!(
+        renamed.body["allowed_networks"],
+        json!(["203.0.113.7/32", "2001:db8::/48"])
+    );
+    for (wrong, message) in [
+        (
+            json!(["not-a-network"]),
+            "Every entry of `allowed_networks` must be a network such as `203.0.113.0/24`.",
+        ),
+        (
+            json!(
+                (0..51)
+                    .map(|n| format!("203.0.113.{n}"))
+                    .collect::<Vec<_>>()
+            ),
+            "`allowed_networks` takes at most 50 networks.",
+        ),
+    ] {
+        let refused = change(json!({ "allowed_networks": wrong })).await;
+        assert_eq!(
+            refused.status,
+            StatusCode::BAD_REQUEST,
+            "{:?}",
+            refused.body
+        );
+        assert_eq!(refused.body["error"]["param"], "allowed_networks");
+        assert_eq!(refused.body["error"]["message"], message);
+    }
+    let moved = change(json!({ "allowed_networks": ["198.51.100.0/24"] })).await;
+    assert_eq!(moved.status, StatusCode::OK, "{:?}", moved.body);
+    assert_eq!(from("198.51.100.9", &ada).await.status, StatusCode::OK);
+    assert_eq!(
+        from("203.0.113.7", &ada).await.status,
+        StatusCode::FORBIDDEN
+    );
+    let audit = env
+        .app
+        .get(
+            &format!("{org}/audit-log?action=model_token.update"),
+            &env.owner.cookie,
+        )
+        .await;
+    let event = &audit.body["data"][0];
+    assert_eq!(
+        event["before"]["allowed_networks"],
+        json!(["203.0.113.7/32", "2001:db8::/48"])
+    );
+    assert_eq!(
+        event["after"]["allowed_networks"],
+        json!(["198.51.100.0/24"])
+    );
+
+    let opened = change(json!({ "allowed_networks": [] })).await;
+    assert_eq!(opened.body["allowed_networks"], json!([]));
+    assert_eq!(from("203.0.113.7", &ada).await.status, StatusCode::OK);
+
+    // The entry's list narrows the project's and never reaches outside it.
+    let project = env
+        .app
+        .call(
+            Method::PUT,
+            &format!("{org}/projects/{}/allowed-networks", env.project),
+            Some(json!({ "allowed_networks": ["203.0.113.0/24"] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(project.status, StatusCode::OK, "{:?}", project.body);
+    let beyond = change(json!({ "allowed_networks": ["198.51.100.0/24"] })).await;
+    assert_eq!(beyond.status, StatusCode::BAD_REQUEST, "{:?}", beyond.body);
+    assert_eq!(
+        beyond.body["error"]["message"],
+        "`198.51.100.0/24` is outside the project's allowed networks."
+    );
+    let within = change(json!({ "allowed_networks": ["203.0.113.7"] })).await;
+    assert_eq!(within.status, StatusCode::OK, "{:?}", within.body);
+    assert_eq!(from("203.0.113.7", &ada).await.status, StatusCode::OK);
+    assert_eq!(
+        from("203.0.113.8", &ada).await.status,
+        StatusCode::FORBIDDEN
+    );
+}
+
+#[tokio::test]
+async fn an_audience_every_app_holds_needs_client_apps() {
+    let (env, idp, path) = setup(None).await;
+    const SHARED: &str =
+        "Tokens for every app hold this audience; use one of Kaeso's own or list the client apps.";
+    let issuer = idp.issuer().to_owned();
+    let add = async |audience: &str, clients: Value| {
+        env.app
+            .post(
+                &path,
+                json!({ "name": "open-webui", "audience": audience, "clients": clients, "enabled": true }),
+                Some(&env.owner.cookie),
+            )
+            .await
+    };
+    for shared in [
+        "account".to_owned(),
+        "api://default".to_owned(),
+        issuer.clone(),
+        format!("{issuer}/"),
+        issuer.to_uppercase(),
+    ] {
+        let refused = add(&shared, json!([])).await;
+        assert_eq!(
+            refused.status,
+            StatusCode::BAD_REQUEST,
+            "{shared}: {:?}",
+            refused.body
+        );
+        assert_eq!(refused.body["error"]["param"], "audience", "{shared}");
+        assert_eq!(refused.body["error"]["message"], SHARED, "{shared}");
+    }
+    let created = add("account", json!(["open-webui"])).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{:?}", created.body);
+    let entry = created.body["id"].as_str().unwrap().to_owned();
+    let change = async |body: Value| {
+        env.app
+            .call(
+                Method::PATCH,
+                &format!("{path}/{entry}"),
+                Some(body),
+                Some(&env.owner.cookie),
+            )
+            .await
+    };
+    let opened = change(json!({ "clients": [] })).await;
+    assert_eq!(opened.status, StatusCode::BAD_REQUEST, "{:?}", opened.body);
+    assert_eq!(opened.body["error"]["message"], SHARED);
+    let own = change(json!({ "audience": AUDIENCE, "clients": [] })).await;
+    assert_eq!(own.status, StatusCode::OK, "{:?}", own.body);
+    let back = change(json!({ "audience": "account" })).await;
+    assert_eq!(back.status, StatusCode::BAD_REQUEST, "{:?}", back.body);
+    assert_eq!(back.body["error"]["message"], SHARED);
+
+    // An entry from before the check keeps working and can still be renamed and disabled.
+    sqlx::query("UPDATE api_keys SET oidc_audience = 'account' WHERE id = $1")
+        .bind(uuid(&entry))
+        .execute(&env.app.state.pg)
+        .await
+        .unwrap();
+    member(&env, &idp, "ada", "developer").await;
+    let mut account = claims(&env, &idp, "ada");
+    account["aud"] = json!("account");
+    let token = idp.signed_access_token(&account, "test");
+    let reply = call(&env, "/v1/models", Some(&env.project), &token, None).await;
+    assert_eq!(reply.status, StatusCode::OK, "{:?}", reply.body);
+    let renamed = change(json!({ "name": "chat", "enabled": false })).await;
+    assert_eq!(renamed.status, StatusCode::OK, "{:?}", renamed.body);
+    assert_eq!(renamed.body["audience"], "account");
+}
+
+#[tokio::test]
 async fn tokens_nobody_signed_count_against_the_address_and_members_or_expired_tokens_never_do() {
     let env = v1::env(None, Some(&[("KAESO_KEY_FAILURES_PER_ADDRESS", "3")])).await;
     let idp = MockIdp::start("kaeso", "client-secret").await;
@@ -802,7 +1163,7 @@ async fn tokens_nobody_signed_count_against_the_address_and_members_or_expired_t
         "/orgs/{}/projects/{}/identity-provider-tokens",
         env.owner.org_id, env.project
     );
-    add_entry(&env, &path).await;
+    let entry = add_entry(&env, &path).await;
     member(&env, &idp, "ada", "developer").await;
     linked(&env, &idp, "bo", "member", None).await;
     let get = async |token: &str| call(&env, "/v1/models", Some(&env.project), token, None).await;
@@ -812,18 +1173,33 @@ async fn tokens_nobody_signed_count_against_the_address_and_members_or_expired_t
         "test",
     );
     let bo = idp.signed_access_token(&claims(&env, &idp, "bo"), "test");
-    // Open WebUI sends every member's token from one address: a member without access or an
-    // expired token never blocks the others.
+    let narrowed = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{path}/{entry}"),
+            Some(json!({ "clients": ["open-webui"] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(narrowed.status, StatusCode::OK, "{:?}", narrowed.body);
+    let mut for_open_webui = claims(&env, &idp, "ada");
+    for_open_webui["azp"] = json!("open-webui");
+    let mut for_another_app = for_open_webui.clone();
+    for_another_app["azp"] = json!("another-app");
+    let another_app = idp.signed_access_token(&for_another_app, "test");
+    // Open WebUI sends every member's token from one address: a member without access, an
+    // expired token or another app behind the same address never blocks the others.
     for _ in 0..4 {
-        for token in [&bo, &expired] {
+        for token in [&bo, &expired, &another_app] {
             assert_eq!(get(token).await.status, StatusCode::UNAUTHORIZED);
         }
     }
-    let ada = idp.signed_access_token(&claims(&env, &idp, "ada"), "test");
+    let ada = idp.signed_access_token(&for_open_webui, "test");
     assert_eq!(get(&ada).await.status, StatusCode::OK);
     let unsigned = forged(
         &json!({ "alg": "RS256", "kid": "test", "typ": "JWT" }),
-        &claims(&env, &idp, "ada"),
+        &for_open_webui,
         b"not a signature",
     );
     for _ in 0..3 {

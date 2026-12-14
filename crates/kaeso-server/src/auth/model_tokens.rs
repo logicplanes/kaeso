@@ -32,6 +32,7 @@ pub enum Refused {
     Invalid,
     Expired,
     Member,
+    Client,
     Address(keys::Blocked),
     Unavailable,
 }
@@ -80,6 +81,10 @@ struct Claims {
     at_hash: Option<String>,
     scope: Option<String>,
     scp: Option<Audience>,
+    azp: Option<serde_json::Value>,
+    appid: Option<serde_json::Value>,
+    client_id: Option<serde_json::Value>,
+    cid: Option<serde_json::Value>,
 }
 
 impl Claims {
@@ -89,6 +94,22 @@ impl Claims {
             && self
                 .nbf
                 .is_none_or(|nbf| nbf <= now + CLOCK_SKEW && nbf < self.exp)
+    }
+
+    // The app a token was issued to: `azp` in OpenID Connect and Entra ID's v2 tokens, `appid`
+    // in Entra ID's v1 tokens, `client_id` in RFC 9068 and `cid` in Okta's. A token that names
+    // none, or one the entry doesn't list, is no listed app's.
+    fn issued_to_one_of(&self, clients: &[String]) -> bool {
+        let mut named = [&self.azp, &self.appid, &self.client_id, &self.cid]
+            .into_iter()
+            .flatten()
+            .peekable();
+        named.peek().is_some()
+            && named.all(|claim| {
+                claim
+                    .as_str()
+                    .is_some_and(|id| clients.iter().any(|client| client == id))
+            })
     }
 
     fn is_access_token(&self, typ: Option<&str>) -> bool {
@@ -361,7 +382,7 @@ pub async fn authenticate(
         .map_err(|_| Refused::Invalid)?;
     let token = Token::parse(bearer, state.clock.now())?;
     let claims = &token.claims;
-    let id = model_tokens::candidate(&state.pg, project, &claims.iss, claims.aud.as_slice())
+    let entry = model_tokens::candidate(&state.pg, project, &claims.iss, claims.aud.as_slice())
         .await?
         .ok_or(Refused::Invalid)?;
     let jwks = state
@@ -372,9 +393,12 @@ pub async fn authenticate(
     if !claims.within_lifetime(state.clock.now()) {
         return Err(Refused::Expired);
     }
+    if !entry.clients.is_empty() && !claims.issued_to_one_of(&entry.clients) {
+        return Err(Refused::Client);
+    }
     let key = model_tokens::member(
         &state.pg,
-        id,
+        entry.id,
         &claims.iss,
         &claims.sub,
         claims.aud.as_slice(),
@@ -415,6 +439,43 @@ mod tests {
         ] {
             assert!(asymmetric(&alg));
         }
+    }
+
+    #[test]
+    fn a_token_is_a_listed_apps_only_when_every_client_claim_names_one() {
+        let claims = |extra: serde_json::Value| -> Claims {
+            let mut claims = serde_json::json!({ "iss": "i", "sub": "s", "aud": "a", "exp": 1 });
+            for (name, value) in extra.as_object().unwrap() {
+                claims[name] = value.clone();
+            }
+            serde_json::from_value(claims).unwrap()
+        };
+        let listed = ["open-webui".to_owned(), "notebooks".to_owned()];
+        for name in ["azp", "appid", "client_id", "cid"] {
+            assert!(
+                claims(serde_json::json!({ name: "open-webui" })).issued_to_one_of(&listed),
+                "{name}"
+            );
+            assert!(
+                !claims(serde_json::json!({ name: "other-app" })).issued_to_one_of(&listed),
+                "{name}"
+            );
+        }
+        for refused in [
+            serde_json::json!({}),
+            serde_json::json!({ "azp": "open-webui", "client_id": "other-app" }),
+            serde_json::json!({ "azp": ["open-webui"] }),
+            serde_json::json!({ "azp": "Open-WebUI" }),
+        ] {
+            assert!(
+                !claims(refused.clone()).issued_to_one_of(&listed),
+                "{refused}"
+            );
+        }
+        assert!(
+            claims(serde_json::json!({ "azp": "notebooks", "client_id": "notebooks" }))
+                .issued_to_one_of(&listed)
+        );
     }
 
     #[test]

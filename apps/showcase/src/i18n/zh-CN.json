@@ -918,6 +918,7 @@
   "Without a caption": "没有图注",
   "Wider than its column": "比内容栏更宽",
   "What the figure shows, usually a ThemeImage.": "图示展示的内容，通常是一个 ThemeImage。",
+  "Whether a figure wider than its column scrolls sideways, as a diagram does, or shrinks to fit, as a screenshot does.": "比栏宽的图是像图示那样横向滚动，还是像截图那样缩小以适应栏宽。",
   "Where a figure wider than its column starts, as a share of its width: 0.5, the middle, by default.": "比所在栏更宽的图从哪里开始显示，以其宽度的比例表示：默认 0.5，即中间。",
   "Text that changes with state in a place sized for its widest version, so nothing around it moves.": "随状态变化的文字，所占位置按最宽的版本预留，周围的内容因此不会移动。",
   "Aligned at the start": "起始对齐",

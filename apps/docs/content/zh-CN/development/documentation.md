@@ -473,6 +473,22 @@ Every request to the model API carries an API key.
 
 支持 PNG、JPEG、GIF、WebP、AVIF 和 SVG。来自其他网站的图片不会显示，没有替代文本的图片会导致构建失败。选择在浅色和深色背景下都清晰的图片；SVG 可以用 `@media (prefers-color-scheme: dark)` 自行切换颜色。
 
+单独占一行的图片会显示为插图。它的标题，即文件后引号中的文字，会成为图注：
+
+```markdown
+![包含一个密钥的 API 密钥页面](images/api-keys.webp "API 密钥：项目的每个密钥。")
+```
+
+截图要再添加一个名称以 `.dark` 结尾的文件，例如在 `api-keys.webp` 旁边放 `api-keys.dark.webp`。网站在深色主题下显示它。两个文件的尺寸必须相同。不是 SVG 的插图按一半尺寸显示，所以截图时每个点要用两个像素。
+
+控制台的截图显示开发环境的示例数据，绝不显示含真实数据的安装。控制台运行时（见[本地设置](local-setup.md)），这条命令会重新截取全部截图，涵盖每种语言以及浅色和深色：
+
+```sh
+pnpm --filter kaeso-docs screenshots
+```
+
+截图所示的页面发生变化时，请重新截取。截图中的界面使用页面的语言。
+
 链接 `content/` 中的任何其他文件都会发布该文件。只有当读者仅凭界面标签找不到方向时，才添加截图。图片从不用来展示图示：图示要写成 [Mermaid 代码块](#图示)。
 
 ## 图示

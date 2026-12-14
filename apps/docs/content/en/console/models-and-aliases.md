@@ -6,6 +6,8 @@ order: 2
 
 Choose the models a project's keys may call, and give them names of your own. The project's catalogue, on its **Models** page, lists those models, and Kaeso refuses a request for any other. Changing models, their values and aliases needs the right **Manage models**.
 
+![The Models page of a project, listing each model with its provider, context window and prices](images/models.webp "Models: the project's catalogue, with each model's prices.")
+
 ## Add models
 
 Choose **Add models**, then pick a provider from the searchable list next to the search field and search its models. Providers your organization has connected come first. The dialog remembers the provider until you reload the console or sign out. Before you pick one, it starts on the first provider the organization has a key for. If the organization has no [provider key](provider-keys.md) for it, the dialog says that requests to its models fail until someone adds one.

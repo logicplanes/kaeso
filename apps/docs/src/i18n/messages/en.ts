@@ -32,6 +32,7 @@ export const en = {
   "page.tableIn": "{table}, under {section}",
   "page.table": "Table: {columns}",
   "page.diagram": "Diagram: {title}",
+  "page.image": "Image: {title}",
   "page.task": "Task",
   "page.copy": "Copy page",
   "page.copied": "Copied",

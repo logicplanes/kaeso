@@ -11,14 +11,19 @@ export const KAESO_FIGURE_VARIANTS = {
     },
     plain: { classes: "", description: "No surface, for a figure that brings its own" },
   },
+  fit: {
+    scroll: { classes: "", description: "Keeps what it shows at a readable width and scrolls sideways when the column is narrower, for a diagram (default)" },
+    shrink: { classes: "", description: "Shrinks what it shows to the column and never scrolls, for a screenshot" },
+  },
 } as const;
-export const KAESO_FIGURE_DEFAULT_VARIANTS = { surface: "well" } as const;
+export const KAESO_FIGURE_DEFAULT_VARIANTS = { surface: "well", fit: "scroll" } as const;
 
 export interface FigureProps {
   children: ReactNode;
   label: string;
   caption?: ReactNode | undefined;
   surface?: keyof typeof KAESO_FIGURE_VARIANTS.surface | undefined;
+  fit?: keyof typeof KAESO_FIGURE_VARIANTS.fit | undefined;
   focus?: number | undefined;
   className?: string | undefined;
 }
@@ -50,15 +55,26 @@ function useFocused(focus: number) {
   return content;
 }
 
-export const Figure = forwardRef<HTMLElement, FigureProps>(function Figure({ children, label, caption, surface = "well", focus = 0.5, className }, ref) {
+export const Figure = forwardRef<HTMLElement, FigureProps>(function Figure(
+  { children, label, caption, surface = "well", fit = "scroll", focus = 0.5, className },
+  ref,
+) {
   const content = useFocused(focus);
   return (
-    <figure ref={ref} className={cn("flex min-w-0 flex-col", KAESO_FIGURE_VARIANTS.surface[surface].classes, className)}>
-      <ScrollArea orientation="horizontal" aria-label={label}>
-        <div ref={content} className="mx-auto flex w-fit min-w-full justify-center p-16 sm:p-24">
-          {children}
-        </div>
-      </ScrollArea>
+    <figure
+      ref={ref}
+      {...(fit === "shrink" ? { "aria-label": label } : {})}
+      className={cn("flex min-w-0 flex-col", KAESO_FIGURE_VARIANTS.surface[surface].classes, className)}
+    >
+      {fit === "shrink" ? (
+        <div className="flex min-w-0 justify-center p-8 sm:p-12">{children}</div>
+      ) : (
+        <ScrollArea orientation="horizontal" aria-label={label}>
+          <div ref={content} className="mx-auto flex w-fit min-w-full justify-center p-16 sm:p-24">
+            {children}
+          </div>
+        </ScrollArea>
+      )}
       {caption && (
         <figcaption className={cn("text-small text-pretty text-fg-secondary hairline-t-strong", surface === "well" ? "px-16 py-12 sm:px-24" : "pt-12")}>
           {caption}

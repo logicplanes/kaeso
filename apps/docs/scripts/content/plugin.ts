@@ -15,7 +15,7 @@ import {
   type Locale,
 } from "../../src/i18n/locales.ts";
 import { MESSAGES } from "../../src/i18n/messages/index.ts";
-import type { Block, Inline, PageContent, PageMeta } from "../../src/markdown/ast.ts";
+import type { Block, Inline, PageContent, PageMeta, Picture } from "../../src/markdown/ast.ts";
 import { documentTitle } from "../../src/page/document-title.ts";
 import { llmsIndex, markdownFile, markdownUrl, pageMarkdown } from "./agents.ts";
 import { DIAGRAM_COMMAND } from "./diagram.ts";
@@ -197,9 +197,10 @@ function withAssets(page: SitePage, root: string): string {
     refs.set(r, token);
     return token;
   };
+  const image = (x: Picture): Picture => ({ ...x, src: ref(x.src), ...(x.dark ? { dark: ref(x.dark) } : {}) });
   const inline = (xs: Inline[]): Inline[] =>
     xs.map((x) => {
-      if (x.t === "img") return { ...x, src: ref(x.src) };
+      if (x.t === "img") return image(x);
       if (x.t === "link") return { ...x, c: inline(x.c), ...(x.kind === "file" ? { href: ref(x.href) } : {}) };
       if ("c" in x) return { ...x, c: inline(x.c) };
       return x;
@@ -219,6 +220,8 @@ function withAssets(page: SitePage, root: string): string {
           return { ...b, head: b.head.map(inline), rows: b.rows.map((r) => r.map(inline)) };
         case "links":
           return { ...b, items: b.items.map((card) => ({ ...card, title: inline(card.title), description: inline(card.description) })) };
+        case "figure":
+          return { ...b, image: image(b.image) };
         case "diagram":
           return { ...b, light: ref(b.light), dark: ref(b.dark) };
         default:
@@ -436,6 +439,13 @@ export function kaesoDocs(options: DocsOptions): Plugin {
       const outDir = output.dir ?? join(options.root, "dist");
       const template = readFileSync(join(outDir, "index.html"), "utf8");
       const preload = preloads(bundle);
+      const files = new Map(
+        Object.values(bundle).flatMap((f) => (f.type === "asset" ? f.originalFileNames.map((name) => [resolve(options.root, name), f.fileName] as const) : [])),
+      );
+      const published = (file: string) => {
+        const name = files.get(resolve(options.root, file));
+        return name ? absoluteUrl(options.siteUrl, `/${name}`) : undefined;
+      };
       for (const locale of LOCALES) {
         const siteName = MESSAGES[locale]["site.name"];
         const shared = preload.locale(locale);
@@ -458,7 +468,7 @@ export function kaesoDocs(options: DocsOptions): Plugin {
           const page = site.pages.find((p) => p.path === meta.path);
           const html = pageHtml(template, head(meta.path, meta.title, meta.description, preload.page(meta.path)));
           for (const file of htmlFiles(meta.path, page?.local.endsWith("index.md") ?? false)) writeOut(outDir, file, html);
-          if (page) writeOut(outDir, markdownFile(meta.path), pageMarkdown(site, page, options.siteUrl));
+          if (page) writeOut(outDir, markdownFile(meta.path), pageMarkdown(site, page, options.siteUrl, published));
         }
         const folder = locale === DEFAULT_LOCALE ? "" : `${locale}/`;
         writeOut(outDir, `${folder}llms.txt`, llmsIndex(site, siteName, options.siteUrl));

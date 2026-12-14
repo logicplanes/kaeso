@@ -1,0 +1,23 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO api_keys (id, org_id, project_id, name, secret_hash, secret_prefix, secret_last4, inference, platform, created_by_kind, created_by_id, oidc_issuer, oidc_audience, disabled_at, disabled_reason, oidc_clients, allowed_networks) VALUES ($1, $2, $3, $4, uuid_send($1), '', '', true, false, 'user', $5, $6, $7, CASE WHEN NOT $8 THEN now() END, CASE WHEN NOT $8 THEN 'manual' END, $9, $10)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "Text",
+        "Text",
+        "Bool",
+        "TextArray",
+        "CidrArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "43ff55619a30354278f5db707dab971e7a024aba2f8dd4aa8a491d039e0f1b2e"
+}

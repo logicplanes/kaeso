@@ -102,6 +102,8 @@ Die Seite **Einstellungen** eines Projekts enthält diese Einstellungen:
 | Modellabschaltung | Ob Aliasse am Abschalttag eines Modells zu seinem Ersatz wechseln und ob Anfragen an ein abgeschaltetes Modell den Ersatz bekommen ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)) |
 | Projekt archivieren | Archiviert das Projekt mit seinen Schlüsseln und Dienstkonten endgültig. Seine Schlüssel hören sofort auf zu funktionieren |
 
+![Die Seite Einstellungen eines Projekts mit Bild, Name und ID, der Schlüssellaufzeit und den erlaubten Netzwerken](images/project-settings.webp "Die Einstellungen eines Projekts: Die Einstellungen folgen in der Reihenfolge der Tabelle.")
+
 Kaeso archiviert Projekte und löscht sie nie, damit ihre Nutzung und Protokolle erhalten bleiben. Jedes Projekt lässt sich archivieren.
 
 ## Gespeicherte Antworten

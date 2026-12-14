@@ -6,6 +6,8 @@ order: 2
 
 Wählen Sie die Modelle, die die Schlüssel eines Projekts aufrufen dürfen, und geben Sie ihnen eigene Namen. Der Katalog des Projekts auf seiner Seite **Modelle** listet diese Modelle, und eine Anfrage nach jedem anderen lehnt Kaeso ab. Modelle, ihre Werte und Aliasse zu ändern erfordert das Recht **Modelle verwalten**.
 
+![Die Seite Modelle eines Projekts mit jedem Modell, seinem Anbieter, seinem Kontextfenster und seinen Preisen](images/models.webp "Modelle: der Katalog des Projekts mit den Preisen jedes Modells.")
+
 ## Modelle hinzufügen
 
 Wählen Sie **Modelle hinzufügen**, wählen Sie dann in der durchsuchbaren Liste neben dem Suchfeld einen Anbieter und durchsuchen Sie seine Modelle. Die von Ihrer Organisation verbundenen Anbieter stehen zuerst. Der Dialog merkt sich den Anbieter, bis Sie die Konsole neu laden oder sich abmelden. Bevor Sie einen wählen, beginnt er beim ersten Anbieter, für den die Organisation einen Schlüssel hat. Hat die Organisation keinen [Anbieter-Schlüssel](provider-keys.md) für ihn, weist der Dialog darauf hin, dass Anfragen an seine Modelle fehlschlagen, bis jemand einen hinzufügt.

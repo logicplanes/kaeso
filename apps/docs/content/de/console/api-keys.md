@@ -6,6 +6,8 @@ order: 4
 
 Geben Sie jeder App und jedem Skript einen eigenen API-Schlüssel, und begrenzen Sie, was er aufrufen und ausgeben darf. Ein Schlüssel gehört einem Mitglied oder einem Dienstkonto in einem Projekt und handelt dort mit dessen Rechten. Eigener Modellzugriff und eigene Limits können ihn weiter einschränken.
 
+![Die Seite API-Schlüssel eines Projekts mit jedem Schlüssel, seinem Besitzer, seinen Zugriffen und seiner letzten Verwendung](images/api-keys.webp "API-Schlüssel: jeder Schlüssel des Projekts mit Besitzer und letzter Verwendung.")
+
 ## Schlüssel erstellen
 
 1. Wählen Sie auf der Seite **API-Schlüssel** eines Projekts **Schlüssel erstellen**.
@@ -107,6 +109,7 @@ Eine Liste erlaubter Netzwerke begrenzt, von wo Schlüssel funktionieren. Die Or
 | Organisation        | **Organisationseinstellungen**, **Sicherheit**  | **Erlaubte Netzwerke festlegen**, aus einer Konsolensitzung                                         |
 | Projekt             | Die **Einstellungen** des Projekts              | **Erlaubte Netzwerke festlegen** im Projekt, aus einer Konsolensitzung                              |
 | Schlüssel           | Das Sheet des Schlüssels                        | **Alle Schlüssel verwalten**                                                                        |
+| Tokeneintrag | Das Sheet des Eintrags unter **Identitätsanbieter-Token** | **Alle Schlüssel verwalten**, aus einer Konsolensitzung |
 | Plattform-Schlüssel | Die Details des Plattform-Schlüssels            | **Plattform-Schlüssel erstellen** und jedes Recht der Rolle Admin, aus einer Konsolensitzung        |
 
 Eine Anfrage wird nur angenommen, wenn die Adresse des Aufrufers in jeder gesetzten Liste liegt: in der der Organisation, des Projekts und des Schlüssels. Für einen Plattform-Schlüssel gelten die Liste der Organisation und seine eigene. Eine leere Liste setzt keine eigene Grenze.

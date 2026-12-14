@@ -42,6 +42,8 @@ irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps
 3. Wählen Sie, was der Befehl tun darf, und wählen Sie **Autorisieren**.
 4. Das Terminal gibt `Bei Example (kaeso.example.com) als … angemeldet` aus.
 
+![Ein Terminal mit kaeso login kaeso.example.com: Der Befehl gibt die Adresse aus, die er im Browser öffnet, wartet und meldet dann die Anmeldung bei Example als Ada Okafor](images/cli-sign-in.webp "Eine Anmeldung von Anfang bis Ende. Die lange Adresse ist die, die der Befehl in Ihrem Browser öffnet.")
+
 Der Befehl prüft, ob Kaeso unter der Adresse antwortet, fügt die Instanz Ihrer Liste hinzu und macht sie zur aktuellen. Die Anmeldung legt er im Anmeldedatenspeicher Ihres Betriebssystems ab ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
 
 Die Anmeldung ist ein Agent Ihres Kontos mit dem Namen Kaeso CLI. Er kann nie mehr als Sie, und Sie widerrufen ihn in der Konsole unter **Konto** › **Agenten** ([Agenten](../api/mcp.md)).
@@ -74,6 +76,8 @@ kaeso whoami --instance kaeso.example.com
 
 `kaeso instance list` markiert die aktuelle Instanz mit `*`. `--instance` und `KAESO_INSTANCE` nehmen den Namen, die Adresse oder die ID einer Instanz und gelten für jeden Befehl.
 
+![Ein Terminal mit kaeso instance list, das die Instanz Example mit einem Stern markiert, und kaeso whoami, das Konto, Instanz und Organisation ausgibt](images/cli-instance-list.webp "Der Stern markiert die aktuelle Instanz; kaeso whoami sagt, wer Sie dort sind.")
+
 ## Befehle ausführen
 
 Befehle für die Ressourcen einer Instanz lesen sich überall gleich: eine Ressource, dann was damit geschieht.
@@ -84,6 +88,8 @@ kaeso project list --org Northwind
 ```
 
 `--org` nimmt den Namen oder die ID einer Organisation. Sie lassen es weg, wenn Sie einer einzigen Organisation angehören.
+
+![Ein Terminal mit kaeso project list, das fünf Projekte in Spalten ausgibt: Name, Erstellungstag und ID](images/cli-project-list.webp "kaeso project list: eine Zeile je Projekt, mit der ID, die andere Befehle annehmen.")
 
 ## In Skripten und Agenten nutzen
 

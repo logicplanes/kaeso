@@ -6,6 +6,8 @@ order: 4
 
 Give each app and script its own API key, and limit what it may call and spend. A key belongs to a member or a service account in one project, and acts with their rights there. Its own model access and limits can narrow it further.
 
+![The API keys page of a project, listing each key with its owner, what it may call and when it was last used](images/api-keys.webp "API keys: every key of the project, with its owner and its last use.")
+
 ## Create a key
 
 1. On a project's **API keys** page, choose **Create key**.
@@ -107,6 +109,7 @@ A list of allowed networks limits where keys work from. The organization, a proj
 | Organization | **Organization settings**, **Security** | **Set allowed networks**, from a console session                                |
 | Project      | The project's **Settings**              | **Set allowed networks** in the project, from a console session                 |
 | Key          | The key's sheet                         | **Manage all keys**                                                             |
+| Token entry | The entry's sheet under **Identity provider tokens** | **Manage all keys**, from a console session |
 | Platform key | The platform key's details              | **Create platform keys** and every right of the Admin role, from a console session |
 
 A request passes only when the caller's address is inside every list that is set: the organization's, the project's and the key's. A platform key follows the organization's list and its own. An empty list adds no limit of its own.

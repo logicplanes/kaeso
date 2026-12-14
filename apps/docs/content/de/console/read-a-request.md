@@ -17,6 +17,8 @@ Wählen Sie eine Anfrage, um sie zu öffnen:
 | Antwort | Was die App zurückbekommen hat |
 | Rohdaten | Der Protokolleintrag, wie die Platform API ihn liefert |
 
+![Eine geöffnete Anfrage neben dem Anfrageprotokoll, mit Dauer, Token und Kosten über Zeitverlauf und Route](images/request.webp "Eine geöffnete Anfrage: zuerst das Ergebnis, dann der Zeitverlauf und die Route.")
+
 **Im Playground öffnen** oben an einer Anfrage im Format Anthropic Messages, Chat Completions, Responses oder Gemini probiert sie im [Playground](playground.md) erneut aus. Es nutzt das Modell, das geantwortet hat, sowie System-Prompt, Temperatur, Top P, maximale Tokens und Reasoning-Einstellungen der Anfrage. Der Text ihrer letzten Nutzernachricht steht im Eingabefeld.
 
 Einen dort noch nicht gesendeten Prompt ersetzt es erst, wenn Sie bestätigen, und einen System-Prompt mit mehr als 8.000 Zeichen lässt es mit einem Hinweis weg. Es braucht die Rechte, Anfrageinhalte zu lesen und den Playground zu nutzen.

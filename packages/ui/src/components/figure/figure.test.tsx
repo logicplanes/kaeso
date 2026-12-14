@@ -75,4 +75,16 @@ describe("Figure", () => {
     );
     expect(region().scrollLeft).toBe(500);
   });
+
+  it("shrinks a screenshot to its column instead of scrolling, and keeps its name", () => {
+    render(
+      <Figure label="Image: the API keys page" caption="The API keys page" fit="shrink">
+        <img alt="The API keys page" src="keys.png" />
+      </Figure>,
+    );
+    const figure = screen.getByRole("figure", { name: "Image: the API keys page" });
+    expect(figure).toContainElement(screen.getByRole("img", { name: "The API keys page" }));
+    expect(screen.queryByRole("region")).toBeNull();
+    expect(figure.querySelector("figcaption")).toHaveTextContent("The API keys page");
+  });
 });

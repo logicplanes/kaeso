@@ -473,6 +473,22 @@ Legen Sie das Bild neben die Seite oder in einen Ordner `images/` daneben, und g
 
 PNG, JPEG, GIF, WebP, AVIF und SVG funktionieren. Bilder von anderen Websites werden nicht angezeigt, und ein Bild ohne Alternativtext lässt den Build fehlschlagen. Wählen Sie Bilder, die auf hellem und dunklem Hintergrund lesbar sind; ein SVG kann seine Farben selbst mit `@media (prefers-color-scheme: dark)` umschalten.
 
+Ein Bild in einer eigenen Zeile wird als Abbildung gezeigt. Sein Titel, der Text in Anführungszeichen nach der Datei, wird zur Bildunterschrift:
+
+```markdown
+![Die Seite API-Schlüssel mit einem Schlüssel](images/api-keys.webp "API-Schlüssel: jeder Schlüssel des Projekts.")
+```
+
+Legen Sie für einen Screenshot eine zweite Datei an, deren Name auf `.dark` endet, etwa `api-keys.dark.webp` neben `api-keys.webp`. Die Website zeigt sie im dunklen Design. Beide Dateien müssen gleich groß sein. Eine Abbildung, die kein SVG ist, wird in halber Größe gezeigt; nehmen Sie Screenshots also mit zwei Pixeln pro Punkt auf.
+
+Die Screenshots der Konsole zeigen die Beispieldaten des Entwicklungs-Stacks, nie eine Installation mit echten Daten. Läuft die Konsole ([lokale Einrichtung](local-setup.md)), nimmt dieser Befehl alle erneut auf, in jeder Sprache, hell und dunkel:
+
+```sh
+pnpm --filter kaeso-docs screenshots
+```
+
+Nehmen Sie sie erneut auf, wenn sich eine gezeigte Seite ändert. Ein Screenshot zeigt die Oberfläche in der Sprache der Seite.
+
 Ein Link auf jede andere Datei in `content/` veröffentlicht diese Datei. Fügen Sie einen Screenshot nur hinzu, wo die Leser sich allein mit den Beschriftungen nicht zurechtfinden. Ein Bild zeigt nie ein Diagramm: Zeichnen Sie es als [Mermaid-Block](#diagramme).
 
 ## Diagramme

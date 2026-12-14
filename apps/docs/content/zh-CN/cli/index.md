@@ -42,6 +42,8 @@ irm https://github.com/logicplanes/kaeso/releases/latest/download/install-cli.ps
 3. 选择该命令可以做什么，然后选择**授权**。
 4. 终端输出 `已以 … 的身份登录 Example (kaeso.example.com)`。
 
+![终端中运行 kaeso login kaeso.example.com：命令输出它在浏览器中打开的地址，等待确认，然后输出已以 Ada Okafor 的身份登录 Example](images/cli-sign-in.webp "一次完整的登录。那段长地址就是命令在浏览器中打开的地址。")
+
 该命令会检查 Kaeso 是否在该地址响应，把实例添加到您的列表，并将其设为当前实例。登录信息保存在操作系统的凭据存储中（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
 
 这次登录是您账户下名为 Kaeso CLI 的智能体。它能做的永远不会超过您本人，您可以在控制台的**账户** › **智能体**中撤销它（[智能体](../api/mcp.md)）。
@@ -74,6 +76,8 @@ kaeso whoami --instance kaeso.example.com
 
 `kaeso instance list` 用 `*` 标记当前实例。`--instance` 和 `KAESO_INSTANCE` 接受实例的名称、地址或 ID，适用于所有命令。
 
+![终端中运行 kaeso instance list，用星号标记实例 Example，随后 kaeso whoami 输出账户、实例和组织](images/cli-instance-list.webp "星号标记当前实例；kaeso whoami 显示您在该实例上的身份。")
+
 ## 运行命令
 
 针对实例资源的命令写法处处相同：先是资源，然后是要做的事。
@@ -84,6 +88,8 @@ kaeso project list --org Northwind
 ```
 
 `--org` 接受组织的名称或 ID。如果您只属于一个组织，可以省略它。
+
+![终端中运行 kaeso project list，按列输出五个项目：名称、创建日期和 ID](images/cli-project-list.webp "kaeso project list：每个项目一行，并带有其他命令使用的 ID。")
 
 ## 在脚本和智能体中使用
 

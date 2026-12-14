@@ -71,6 +71,28 @@ describe("safety", () => {
     expect(local.problems[0]).toMatch(/no alt text/);
   });
 
+  it("shows an image on a line of its own as a figure with its dark image and caption, and one in a sentence in the line", () => {
+    const files = { "./keys.webp": { kind: "file" as const, ref: "content/keys.webp", dark: "content/keys.dark.webp", width: 2080, height: 1360 } };
+    const alone = md('![The API keys page](./keys.webp "Every key of the project")', files);
+    expect(alone.blocks).toEqual([
+      {
+        t: "figure",
+        image: {
+          t: "img",
+          src: "content/keys.webp",
+          dark: "content/keys.dark.webp",
+          alt: "The API keys page",
+          title: "Every key of the project",
+          width: 2080,
+          height: 1360,
+        },
+      },
+    ]);
+    expect(json(alone.sections)).toContain("The API keys page Every key of the project");
+    const inSentence = md("The page ![The API keys page](./keys.webp) lists keys.", files);
+    expect(inSentence.blocks[0]?.t).toBe("paragraph");
+  });
+
   it("reports a link to a missing page and draws its words", () => {
     const out = md("See [keys](./keys.md).", { "./keys.md": { kind: "problem", message: "links to ./keys.md, which doesn't exist" } });
     expect(out.problems).toEqual(["links to ./keys.md, which doesn't exist"]);
