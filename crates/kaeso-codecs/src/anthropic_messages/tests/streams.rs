@@ -878,6 +878,14 @@ mod plain_deltas {
 }
 
 fn decode_both_ways(bytes: &[u8], size: usize) -> (Vec<StreamEvent>, Vec<StreamEvent>) {
+    decode_both_ways_counted(bytes, size).0
+}
+
+// The events of both readings, and how many frames the one-pass reading took.
+fn decode_both_ways_counted(
+    bytes: &[u8],
+    size: usize,
+) -> ((Vec<StreamEvent>, Vec<StreamEvent>), usize) {
     let ctx = stream_ctx();
     let mut fast = crate::anthropic_messages::stream::Decoder::new(&ctx);
     let mut full = crate::anthropic_messages::stream::Decoder::without_fast_deltas(&ctx);
@@ -888,17 +896,20 @@ fn decode_both_ways(bytes: &[u8], size: usize) -> (Vec<StreamEvent>, Vec<StreamE
     }
     a.extend(fast.finish());
     b.extend(full.finish());
-    (a, b)
+    ((a, b), fast.plain_deltas)
 }
 
 #[test]
 fn plain_deltas_read_in_one_pass_give_the_events_of_the_full_reading() {
+    let mut taken = 0;
     for (name, bytes) in fixtures(DIALECT, "streams", "sse") {
         for size in [bytes.len(), 7] {
-            let (fast, full) = decode_both_ways(&bytes, size);
+            let ((fast, full), plain) = decode_both_ways_counted(&bytes, size);
             assert_eq!(fast, full, "{name} in chunks of {size}");
+            taken += plain;
         }
     }
+    assert!(taken > 100, "the one-pass reading took {taken} frames");
 }
 
 #[test]
@@ -944,7 +955,11 @@ fn deltas_the_one_pass_reading_leaves_alone_still_read_as_before() {
         r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta"}}"#,
         r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","text":"b"}}"#,
         r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","thinking":"b"}}"#,
-        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"escaped type"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text\u005fdelta","text":"escaped type"}}"#,
+        r#"{"type":"content\u005fblock_delta","index":0,"delta":{"type":"text_delta","text":"escaped frame type"}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","thinking":null}}"#,
+        r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{","text":null}}"#,
+        r#"{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"a","partial_json":null}}"#,
         r#"{"type":"content_block_delta","index":0,"delta":{"type":"citations_delta","citation":{"type":"char_location","cited_text":"c"}}}"#,
         r#"{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{"}}"#,
         r#"{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"q\":"}}"#,
@@ -955,15 +970,18 @@ fn deltas_the_one_pass_reading_leaves_alone_still_read_as_before() {
         r#"{"type":"content_block_delta","index":0.0,"delta":{"type":"text_delta","text":"float"}}"#,
         r#"{"type":"message_delta","index":0,"delta":{"type":"text_delta","text":"another type"}}"#,
     ];
-    for frame in frames {
+    for (i, frame) in frames.iter().enumerate() {
         for framing in [
             "event: content_block_delta\n",
             "event: content_block_delta\nid: 7\n",
             "",
         ] {
             let body = format!("{start}{framing}data: {frame}\n\n{end}");
-            let (fast, full) = decode_both_ways(body.as_bytes(), body.len());
+            let ((fast, full), plain) = decode_both_ways_counted(body.as_bytes(), body.len());
             assert_eq!(fast, full, "{framing}{frame}");
+            if i < 3 && !framing.is_empty() {
+                assert_eq!(plain, 1, "{framing}{frame} is read in one pass");
+            }
         }
     }
     let after_stop = format!(

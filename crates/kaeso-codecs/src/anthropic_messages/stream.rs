@@ -96,6 +96,8 @@ pub(crate) struct Decoder {
     stopped: bool,
     inert: bool,
     fast_deltas: bool,
+    #[cfg(test)]
+    pub(crate) plain_deltas: usize,
 }
 
 impl Decoder {
@@ -111,6 +113,8 @@ impl Decoder {
             stopped: false,
             inert: false,
             fast_deltas: true,
+            #[cfg(test)]
+            plain_deltas: 0,
         }
     }
 
@@ -467,12 +471,18 @@ impl Decoder {
         struct Inner<'a> {
             #[serde(rename = "type", borrow)]
             ty: &'a str,
-            #[serde(default, borrow)]
-            text: Option<std::borrow::Cow<'a, str>>,
-            #[serde(default, borrow)]
-            partial_json: Option<std::borrow::Cow<'a, str>>,
-            #[serde(default, borrow)]
-            thinking: Option<std::borrow::Cow<'a, str>>,
+            // `Some(None)` is a member written as `null`, which the full reading keeps.
+            #[serde(default, borrow, deserialize_with = "present")]
+            text: Option<Option<std::borrow::Cow<'a, str>>>,
+            #[serde(default, borrow, deserialize_with = "present")]
+            partial_json: Option<Option<std::borrow::Cow<'a, str>>>,
+            #[serde(default, borrow, deserialize_with = "present")]
+            thinking: Option<Option<std::borrow::Cow<'a, str>>>,
+        }
+        fn present<'de, D: serde::Deserializer<'de>>(
+            d: D,
+        ) -> Result<Option<Option<std::borrow::Cow<'de, str>>>, D::Error> {
+            <Option<std::borrow::Cow<'de, str>> as serde::Deserialize>::deserialize(d).map(Some)
         }
 
         if ev.event.as_deref() != Some("content_block_delta") || !self.started || self.stopped {
@@ -491,11 +501,11 @@ impl Decoder {
             thinking,
         } = f.delta;
         let (kind, delta) = match (ty, text, partial_json, thinking) {
-            ("text_delta", Some(t), None, None) => (Kind::Text, Delta::Text(t.into_owned())),
-            ("input_json_delta", None, Some(j), None) => {
+            ("text_delta", Some(Some(t)), None, None) => (Kind::Text, Delta::Text(t.into_owned())),
+            ("input_json_delta", None, Some(Some(j)), None) => {
                 (Kind::Tool, Delta::ToolArguments(j.into_owned()))
             }
-            ("thinking_delta", None, None, Some(t)) => {
+            ("thinking_delta", None, None, Some(Some(t))) => {
                 (Kind::Reasoning, Delta::ReasoningText(t.into_owned()))
             }
             _ => return false,
@@ -509,6 +519,10 @@ impl Decoder {
         let mut d = BlockDelta::new(kpp, delta);
         d.extras = extras;
         out.push(StreamEvent::BlockDelta(d));
+        #[cfg(test)]
+        {
+            self.plain_deltas += 1;
+        }
         true
     }
 
