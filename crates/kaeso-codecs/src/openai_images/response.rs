@@ -147,13 +147,15 @@ pub(super) fn usage_of(raw: &RawJson, origin: &Origin) -> Usage {
     }
     // The Images API writes only images, and OpenAI's reply may leave out
     // `output_tokens_details` (https://platform.openai.com/docs/api-reference/images/object), so
-    // its output tokens are image tokens unless it says otherwise.
-    u.output_image_tokens = w
+    // without them its output tokens are image tokens.
+    u.output_image_tokens = match w
         .output_tokens_details
         .as_ref()
         .or(w.completion_tokens_details.as_ref())
-        .and_then(|d| d.image_tokens)
-        .or((u.output_tokens > 0).then_some(u.output_tokens));
+    {
+        Some(details) => details.image_tokens,
+        None => (u.output_tokens > 0).then_some(u.output_tokens),
+    };
     if let Ok(value) = raw.to_value() {
         u.raw = Some(RawUsage::new(origin.clone(), value));
     }

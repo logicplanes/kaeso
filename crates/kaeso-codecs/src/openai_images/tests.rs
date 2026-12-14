@@ -308,6 +308,11 @@ fn replies_carry_images_usage_and_media_types() {
     );
     let r = reply("providers/xai/edit-b64");
     assert_eq!(r.usage.input_image_tokens, Some(1289));
+    assert_eq!(
+        (r.usage.output_tokens, r.usage.output_image_tokens),
+        (0, None),
+        "no output tokens, no image tokens"
+    );
     let Source::Base64(b) = &r.images[0].source else {
         panic!()
     };
