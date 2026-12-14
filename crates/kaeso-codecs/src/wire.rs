@@ -59,7 +59,8 @@ impl<T> std::ops::DerefMut for Ext<T> {
 // with the ones before it.
 const LINEAR_KEYS: usize = 16;
 
-struct Key<'a>(Cow<'a, str>);
+// A key or string as written, borrowed where it needs no unescaping.
+pub(crate) struct Key<'a>(pub(crate) Cow<'a, str>);
 
 impl<'de: 'a, 'a> Deserialize<'de> for Key<'a> {
     fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
@@ -141,12 +142,7 @@ pub(crate) fn entries_of(raw: &RawValue) -> Option<Vec<(Cow<'_, str>, &RawValue)
     if !raw.get().starts_with('{') {
         return None;
     }
-    entries_in(raw.get())
-}
-
-// The members of the object `text` holds, `None` for any other JSON or text that isn't JSON.
-pub(crate) fn entries_in(text: &str) -> Option<Vec<(Cow<'_, str>, &RawValue)>> {
-    let Fields(fields) = serde_json::from_str(text).ok()?;
+    let Fields(fields) = serde_json::from_str(raw.get()).ok()?;
     Some(fields)
 }
 
