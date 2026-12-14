@@ -11,7 +11,7 @@ use serde_json::{Value, json};
 
 const OPENROUTER_SECRET: &str = "sk-or-v1-test-openrouter-credential-0004";
 const VERCEL_SECRET: &str = "vck_test-vercel-credential-0007";
-// KPMR lists it at its cheapest endpoint's $0.007 in and $5.80 out per million tokens.
+// KPMR lists it at OpenRouter's own price, $0.62 in and $2.42 out per million tokens.
 const GLM: &str = "z-ai/glm-5.2";
 const EMBEDDING: &str = "openai/text-embedding-3-small";
 
@@ -104,7 +104,7 @@ async fn an_openrouter_chat_reply_costs_what_openrouter_says_it_charged() {
     assert_eq!(
         recorded(&env).await,
         (usd("0.95"), true),
-        "`usage.cost`, not 194 prompt and 2 completion tokens at KPMR's $0.007 and $5.80"
+        "`usage.cost`, not 194 prompt and 2 completion tokens at KPMR's $0.62 and $2.42"
     );
     assert_eq!(r.json()["usage"]["cost"], number("0.95"), "{}", r.text());
     assert_eq!(r.header("kaeso-cost"), Some("0.95"));
@@ -136,8 +136,8 @@ async fn an_openrouter_chat_reply_costs_what_openrouter_says_it_charged() {
     .await;
     assert_eq!(
         recorded(&env).await,
-        (usd("0.000012958"), true),
-        "a null cost falls back to KPMR: (194 × 0.007 + 2 × 5.8) / 1M"
+        (usd("0.00012512"), true),
+        "a null cost falls back to KPMR: (194 × 0.62 + 2 × 2.42) / 1M"
     );
 }
 
@@ -219,8 +219,8 @@ async fn openrouters_messages_api_says_what_it_charged_in_its_reply_and_its_stre
     .await;
     assert_eq!(
         recorded(&env).await,
-        (usd("0.000104484"), true),
-        "a reply without a cost falls back to KPMR: (12 × 0.007 + 18 × 5.8) / 1M"
+        (usd("0.000051"), true),
+        "a reply without a cost falls back to KPMR: (12 × 0.62 + 18 × 2.42) / 1M"
     );
 }
 

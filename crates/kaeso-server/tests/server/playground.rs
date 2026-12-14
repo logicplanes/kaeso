@@ -189,13 +189,13 @@ async fn a_model_whose_id_names_another_providers_model_is_offered_with_its_prov
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     for body in [
-        json!({ "provider": "togetherai", "model_id": "openai/gpt-oss-120b" }),
+        json!({ "provider": "togetherai", "model_id": "nvidia/NVIDIA-Nemotron-3.5-Super-VL" }),
         json!({
-            "provider": "openai", "model_id": "gpt-oss-120b", "custom": true,
+            "provider": "nvidia", "model_id": "NVIDIA-Nemotron-3.5-Super-VL", "custom": true,
             "overrides": {
                 "input_modalities": ["text"], "output_modalities": ["text"],
                 "context_limit": 128000, "output_limit": 8000,
-                "input_price": "1", "output_price": "2", "egress_dialect": "openai_responses"
+                "input_price": "1", "output_price": "2", "egress_dialect": "openai_chat"
             }
         }),
     ] {
@@ -223,15 +223,21 @@ async fn a_model_whose_id_names_another_providers_model_is_offered_with_its_prov
             .iter()
             .find(|m| {
                 m["provider"] == provider
-                    && m["model_id"].as_str().unwrap().ends_with("gpt-oss-120b")
+                    && m["model_id"]
+                        .as_str()
+                        .unwrap()
+                        .ends_with("NVIDIA-Nemotron-3.5-Super-VL")
             })
             .unwrap()["model"]
             .as_str()
             .unwrap()
             .to_owned()
     };
-    assert_eq!(name("togetherai"), "togetherai/openai/gpt-oss-120b");
-    assert_eq!(name("openai"), "gpt-oss-120b");
+    assert_eq!(
+        name("togetherai"),
+        "togetherai/nvidia/NVIDIA-Nemotron-3.5-Super-VL"
+    );
+    assert_eq!(name("nvidia"), "NVIDIA-Nemotron-3.5-Super-VL");
 
     let r = play(
         &env.app,
@@ -244,7 +250,7 @@ async fn a_model_whose_id_names_another_providers_model_is_offered_with_its_prov
     assert_eq!(r.header("kaeso-provider"), Some("togetherai"));
     assert_eq!(
         env.mock.last().unwrap().json()["model"],
-        "openai/gpt-oss-120b"
+        "nvidia/NVIDIA-Nemotron-3.5-Super-VL"
     );
 
     let r = call(&env, "/v1/models", Some(&env.key), false, None).await;
@@ -256,14 +262,22 @@ async fn a_model_whose_id_names_another_providers_model_is_offered_with_its_prov
         .map(|m| m["id"].as_str().unwrap().to_owned())
         .collect();
     assert!(
-        ids.iter().any(|i| i == "togetherai/openai/gpt-oss-120b"),
+        ids.iter()
+            .any(|i| i == "togetherai/nvidia/NVIDIA-Nemotron-3.5-Super-VL"),
         "{ids:?}"
     );
-    assert!(ids.iter().any(|i| i == "gpt-oss-120b"), "{ids:?}");
-    assert!(!ids.iter().any(|i| i == "openai/gpt-oss-120b"), "{ids:?}");
+    assert!(
+        ids.iter().any(|i| i == "NVIDIA-Nemotron-3.5-Super-VL"),
+        "{ids:?}"
+    );
+    assert!(
+        !ids.iter()
+            .any(|i| i == "nvidia/NVIDIA-Nemotron-3.5-Super-VL"),
+        "{ids:?}"
+    );
     let r = call(
         &env,
-        "/v1/models/togetherai%2Fopenai%2Fgpt-oss-120b",
+        "/v1/models/togetherai%2Fnvidia%2FNVIDIA-Nemotron-3.5-Super-VL",
         Some(&env.key),
         false,
         None,
