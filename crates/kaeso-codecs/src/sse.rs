@@ -43,6 +43,8 @@ pub enum SseError {
     TooLarge { limit: usize },
     #[error("the provider's event stream ended in the middle of an event")]
     Truncated,
+    #[error("the provider's event stream starts with a second byte order mark")]
+    SecondByteOrderMark,
 }
 
 impl From<SseError> for KppError {
@@ -56,6 +58,9 @@ pub struct SseParser {
     line: Vec<u8>,
     skip_lf: bool,
     started: bool,
+    // An app's parser takes a byte order mark at the start of what it receives as the stream's
+    // own, so a second one would hide the first line from Kaeso but not from the app.
+    first_line: bool,
     frame: SseEvent,
     has_fields: bool,
     data_lines: usize,
@@ -79,6 +84,7 @@ impl SseParser {
             line: Vec::new(),
             skip_lf: false,
             started: false,
+            first_line: true,
             frame: SseEvent::default(),
             has_fields: false,
             data_lines: 0,
@@ -182,6 +188,9 @@ impl SseParser {
 
     fn process_line(&mut self, line: &[u8], out: &mut Vec<SseItem>) -> Result<(), SseError> {
         let line = std::str::from_utf8(line).map_err(|_| SseError::InvalidUtf8)?;
+        if std::mem::take(&mut self.first_line) && line.starts_with('\u{feff}') {
+            return Err(SseError::SecondByteOrderMark);
+        }
         if line.is_empty() {
             self.dispatch(out);
             return Ok(());
@@ -487,6 +496,19 @@ mod tests {
         assert_eq!(evs[0].data, "{\"a\":1}");
         assert_eq!(evs[2].event, None);
         assert_eq!(evs[2].data, "line1\nline2");
+    }
+
+    #[test]
+    fn a_stream_that_starts_with_a_second_byte_order_mark_is_refused() {
+        let bytes = b"\xEF\xBB\xBF\xEF\xBB\xBFdata: x\n\n";
+        assert_eq!(parse_all(bytes), Err(SseError::SecondByteOrderMark));
+        let mut parser = SseParser::new();
+        let refused = bytes
+            .chunks(1)
+            .map(|b| parser.feed(b))
+            .find_map(Result::err);
+        assert_eq!(refused, Some(SseError::SecondByteOrderMark));
+        assert_eq!(parse_all(b"\xEF\xBB\xBFdata: x\n\n").unwrap().len(), 1);
     }
 
     #[test]
