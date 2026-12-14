@@ -92,7 +92,8 @@ test("models are picked from the keyboard: Space selects, a row's review button 
   await expect(search).toBeFocused();
   await page.keyboard.type("gpt-5.5");
   const hits = dialog.getByRole("grid", { name: "Models in KPMR" }).getByRole("rowgroup").last().getByRole("row");
-  await expect(hits).toHaveCount(2);
+  // gpt-5.5 and gpt-5.5-pro first, then their dated snapshots, which have no release date of their own.
+  await expect(hits).toHaveCount(4);
   await expect(dialog.getByText("Requests to these models fail until someone adds a key for OpenAI on the Providers page.")).toBeVisible();
   // A Tab pressed as the dialog's resize animation ends can drop focus to the first field.
   await expect(dialog).not.toHaveAttribute("data-resizing");
@@ -130,7 +131,7 @@ test("models are picked from the keyboard: Space selects, a row's review button 
   await expect(search).toBeFocused();
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.type("gpt-5.5-pro");
-  await expect(hits).toHaveCount(1);
+  await expect(hits).toHaveCount(2);
   const review = hit(page, "gpt-5.5-pro").getByRole("button", { name: "Review gpt-5.5-pro" });
   for (let i = 0; i < 16; i++) {
     const focused = await expect(hit(page, "gpt-5.5-pro"))
