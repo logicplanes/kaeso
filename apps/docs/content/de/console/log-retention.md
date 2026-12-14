@@ -66,6 +66,19 @@ Der Tab **Speicher** unter **Protokollierung** zeigt, wie viele Einträge die Or
 
 Kaeso löscht die Protokolle dieser Tage endgültig und behält Nutzung und Kosten. Die Liste zeigt jede Löschung als **In Warteschlange** oder **Erledigt**, und höchstens 10 Löschungen warten zugleich. Sie listet auch die Löschungen, die eine kürzere Aufbewahrung startet, als **Kürzere Aufbewahrung der Metadaten** oder **Kürzere Aufbewahrung der Inhalte**. Eine Löschung, die fehlgeschlagen ist und erneut laufen wird, zeigt „Neuer Versuch:“ und den Fehler. Löschen erfordert das Recht **Protokolle löschen** und eine kürzliche Anmeldung.
 
+## Personenbezogene Daten in Protokollen
+
+Anfrageprotokolle enthalten oft personenbezogene Daten. Jeder Eintrag behält die IP-Adresse des Clients, den User-Agent und den Schlüssel oder das Mitglied, das die Anfrage sendete. Ist **Anfrageinhalte protokollieren** an, wie zu Beginn, behält ein Eintrag auch Anfrage und Antwort: alles, was Menschen eintippten und die App sendete, etwa Namen, E-Mail-Adressen oder Kundendaten.
+
+Die Protokolle bleiben in den eigenen Datenbanken Ihrer Installation, und Kaeso sendet nichts davon an seine Maintainer ([Was Kaeso nach Hause sendet](../self-hosting/usage-report.md)). Wer die Installation betreibt und die Organisationen darauf entscheiden, was aufbewahrt wird, und für diese Protokolle gilt Datenschutzrecht wie die DSGVO wie für alle anderen personenbezogenen Daten, die sie aufbewahren.
+
+So behalten Sie weniger oder antworten einer Person, die nach ihren Daten fragt:
+
+- Schalten Sie **Anfrageinhalte protokollieren** für die Organisation oder ein Projekt aus, oder senden Sie `kaeso-log-content: off` mit einer Anfrage ([Aufbewahrung](#aufbewahrung)).
+- Verkürzen Sie **Aufbewahrung der Inhalte** und **Aufbewahrung der Metadaten**, die bei 30 und 90 Tagen beginnen.
+- Halten Sie E-Mail-Adressen, Telefonnummern, IBANs, Kartennummern und IP-Adressen mit eingebauten Regeln und **Im Anfrageprotokoll maskieren** aus gespeicherten Inhalten heraus ([eingebaute Regeln](guardrails.md#eingebaute-regeln)).
+- Finden Sie die Anfragen einer Person auf der Seite **Anfrageprotokolle** über ihr Mitglied oder ihren Schlüssel, und [exportieren](#protokolle-exportieren) Sie sie oder [löschen](#protokolle-löschen) Sie die Tage, die sie enthalten.
+
 ## Nächste Schritte
 
 - [Anfrageprotokolle](request-logs.md): Finden Sie eine Anfrage, beobachten Sie laufende und folgen Sie einer Coding-Sitzung.

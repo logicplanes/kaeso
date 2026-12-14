@@ -66,6 +66,19 @@ The **Storage** tab, under **Logging**, shows how many entries the organization 
 
 Kaeso deletes the logs of those days for good, and keeps the usage and costs. The list shows each deletion as **Queued** or **Done**, and at most 10 deletions wait at a time. It also lists the deletions a shorter retention starts, as **Shorter metadata retention** or **Shorter content retention**. A deletion that failed and waits to run again shows "Retrying:" and the error. Deleting needs the right **Delete logs** and a recent sign-in.
 
+## Personal data in logs
+
+Request logs often hold personal data. Every entry keeps the client IP address, the user agent and the key or member that sent the request. With **Log request content** on, as it is at first, an entry also keeps the request and the reply: whatever people typed and the app sent, such as names, email addresses or customer records.
+
+The logs stay in your install's own databases, and Kaeso sends none of them to its maintainers ([what Kaeso sends home](../self-hosting/usage-report.md)). Whoever runs the install and the organizations on it decide what is kept, and data protection law such as the GDPR applies to these logs as to any other personal data they keep.
+
+To keep less, or to answer a person who asks about their data:
+
+- Turn off **Log request content** for the organization or a project, or send `kaeso-log-content: off` with a request ([retention](#retention)).
+- Shorten **Content retention** and **Metadata retention**, which start at 30 and 90 days.
+- Keep email addresses, phone numbers, IBANs, card numbers and IP addresses out of stored content with built-in rules and **Mask in the request log** ([built-in rules](guardrails.md#built-in-rules)).
+- Find a person's requests on the **Request logs** page by their member or key, then [export](#export-logs) them, or [delete](#delete-logs) the days that hold them.
+
 ## Next steps
 
 - [Request logs](request-logs.md): Find a request, watch the running ones and follow a coding session.
