@@ -72,7 +72,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     ]
     private lazy var onBand = (x: controls.leadingAnchor.constraint(equalTo: root.leadingAnchor), y: controls.centerYAnchor.constraint(equalTo: root.topAnchor))
     private var displayModeWatch: NSKeyValueObservation?
-    private var placementQueued = false
+    private(set) var placementQueued = false
     private var placeholderShown = false
     private var subscriptions: Set<AnyCancellable> = []
     private let browserSignIn = BrowserSignIn()

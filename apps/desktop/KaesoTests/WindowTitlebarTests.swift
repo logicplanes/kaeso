@@ -99,6 +99,7 @@ final class WindowTitlebarTests: XCTestCase {
         let page = harness.controller.currentPage!
         harness.settle {
             harness.window.contentView?.layoutSubtreeIfNeeded()
+            guard !harness.controller.placementQueued else { return false }
             return collapsed == true ? page.sidebarWidth == 0 : abs(symbol(of: forward).maxX - firstRow().right) < 0.5
         }
         harness.window.contentView?.layoutSubtreeIfNeeded()
@@ -233,7 +234,7 @@ final class WindowTitlebarTests: XCTestCase {
         assertBackAndForwardEndWithTheFirstRow("sidebar shown again")
 
         harness.resize(to: NSSize(width: 800, height: 600))
-        harness.settle { page.sidebarWidth == 0 }
+        harness.settle { page.sidebarWidth == 0 && !harness.controller.placementQueued }
         harness.window.contentView?.layoutSubtreeIfNeeded()
         assertBackAndForwardFollowTheSidebarButton("narrow")
         assertButtonsOnTheLightsLine("narrow")
