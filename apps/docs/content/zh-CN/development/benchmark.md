@@ -153,7 +153,7 @@ sequenceDiagram
 
 ### 再次运行
 
-在 `prod` 上运行 **Benchmark**，可以重复某个版本的基准测试，或测量更早的版本。`baseline` 留空则与前一个版本对比：
+在 `prod` 上运行 **Benchmark**，可以重复某个版本的基准测试，或测量更早的版本。带 Droplet 的运行要花钱，所以只有仓库管理员可以手动启动；由 Release 工作流启动的运行不需要更多权限。`baseline` 留空则与前一个版本对比：
 
 ```bash
 gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2

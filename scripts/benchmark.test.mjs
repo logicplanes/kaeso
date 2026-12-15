@@ -14,6 +14,7 @@ import {
   dropletRequest,
   format,
   judge,
+  mayCreateDroplet,
   markdown,
   median,
   normalize,
@@ -104,6 +105,26 @@ test("the built tag must be the one its release names", () => {
     /tagged v3\.4\.5/,
   );
   assert.throws(() => checkRelease({ version: "3.4.6", release, manifest: { version: "3.4.5", commit: OLD }, tag }), /is for 3\.4\.5/);
+});
+
+test("a droplet run goes ahead for Release on prod or a repository admin, never for write access alone", () => {
+  const repository = "example/kaeso";
+  const byHand = `${repository}/.github/workflows/benchmark.yml@refs/heads/prod`;
+  const release = `${repository}/.github/workflows/release.yml@refs/heads/prod`;
+  const admin = { permission: "admin", role_name: "admin" };
+  assert.equal(mayCreateDroplet({ repository, workflowRef: release, permission: { permission: "write", role_name: "write" } }), true);
+  assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, permission: admin }), true);
+  for (const permission of [
+    { permission: "write", role_name: "maintain" },
+    { permission: "write", role_name: "write" },
+    { permission: "read", role_name: "read" },
+    { permission: "none", role_name: "" },
+    {},
+  ]) {
+    assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, permission }), false, JSON.stringify(permission));
+  }
+  assert.equal(mayCreateDroplet({ repository, workflowRef: `${repository}/.github/workflows/release.yml@refs/heads/dev`, permission: {} }), false);
+  assert.equal(mayCreateDroplet({ repository, workflowRef: `other/kaeso/.github/workflows/release.yml@refs/heads/prod`, permission: {} }), false);
 });
 
 test("numbers are found by path, streams by their count", () => {

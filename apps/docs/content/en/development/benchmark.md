@@ -153,7 +153,7 @@ A run whose report names another version or commit than its tag doesn't count. A
 
 ### Run it again
 
-Run **Benchmark** on `prod` to repeat a release's benchmark or to measure an older one. Leave `baseline` empty to compare with the release before:
+Run **Benchmark** on `prod` to repeat a release's benchmark or to measure an older one. Only a repository admin can start a run with a droplet by hand, since it costs money; a run the Release workflow starts needs no more. Leave `baseline` empty to compare with the release before:
 
 ```bash
 gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2

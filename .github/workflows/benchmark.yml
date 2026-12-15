@@ -56,6 +56,7 @@ jobs:
     outputs:
       version: ${{ steps.plan.outputs.version }}
       plan: ${{ steps.plan.outputs.plan }}
+      ready: ${{ steps.plan.outputs.ready }}
     steps:
       - name: Real runs only from prod
         if: ${{ !inputs.dry_run }}
@@ -75,6 +76,14 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - name: Only a repository admin starts a droplet by hand
+        if: ${{ !inputs.dry_run }}
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          WORKFLOW_REF: ${{ github.workflow_ref }}
+          REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/benchmark.mjs starter --repo "$REPOSITORY" --workflow-ref "$WORKFLOW_REF" --actor "$ACTOR"
       - id: plan
         name: Check both releases and their tags
         env:
@@ -85,13 +94,18 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/benchmark.mjs plan --repo "$REPOSITORY" --version "$VERSION" --baseline "$BASELINE" --rounds "$ROUNDS" --out "$RUNNER_TEMP/plan.json"
-          echo "version=$(jq -r .version "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
-          echo "plan=$(jq -c . "$RUNNER_TEMP/plan.json")" >> "$GITHUB_OUTPUT"
+          {
+            echo "version=$(jq -r .version "$RUNNER_TEMP/plan.json")"
+            echo "plan=$(jq -c . "$RUNNER_TEMP/plan.json")"
+            echo "ready=true"
+          } >> "$GITHUB_OUTPUT"
           jq -r '"Measuring **\(.version)** (`\(.versionCommit[:12])`) against **\(.baseline)** (`\(.baselineCommit[:12])`), \(.rounds) rounds each."' "$RUNNER_TEMP/plan.json" >> "$GITHUB_STEP_SUMMARY"
 
   bench:
     name: Benchmark
     needs: plan
+    # Plan may fail without failing the run, so its result says nothing; only its last step sets ready.
+    if: needs.plan.outputs.ready == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 200
     # A failed benchmark shows here but never fails the release that called it.

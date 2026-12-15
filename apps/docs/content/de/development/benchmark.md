@@ -153,7 +153,7 @@ Ein Lauf, dessen Bericht eine andere Version oder einen anderen Commit als sein 
 
 ### Erneut ausführen
 
-Starten Sie **Benchmark** auf `prod`, um den Benchmark eines Releases zu wiederholen oder ein älteres zu messen. Lassen Sie `baseline` leer, um mit dem Release davor zu vergleichen:
+Starten Sie **Benchmark** auf `prod`, um den Benchmark eines Releases zu wiederholen oder ein älteres zu messen. Nur ein Admin des Repositorys kann einen Lauf mit Droplet von Hand starten, da er Geld kostet; ein Lauf, den der Release-Workflow startet, braucht nicht mehr. Lassen Sie `baseline` leer, um mit dem Release davor zu vergleichen:
 
 ```bash
 gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
