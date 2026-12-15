@@ -120,7 +120,7 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 
 - `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, whose width and state the script reports as `frame`;
 - `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, which leaves its top band to the window buttons, and its own buttons, hidden where the window's buttons stand;
-- `[data-sidebar-root] > :first-child`: the sidebar's first row, whose content's left and right edges the script reports as `frame`'s `content`, so the sidebar button and back and forward line up with it;
+- `[data-sidebar-root] > :first-child`: the sidebar's first row, whose content's left and right edges the script reports as `frame`'s `content`, so back and forward end where it ends;
 - `[data-nav-sheet]`: the sidebar of a narrow window, opened over the page, which leaves the same band;
 - `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window, sized to the titlebar with its actions at its end, and its menu button, hidden;
 - `[data-phone-bar] > div > :is(a, svg)` and `[data-sidebar-root] > :first-child > :is(a, svg)`: the wordmark that older consoles put first in the bar of a narrow window and in the sidebar's first row outside every organization, hidden;

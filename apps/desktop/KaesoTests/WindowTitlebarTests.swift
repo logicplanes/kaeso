@@ -241,8 +241,9 @@ final class WindowTitlebarTests: XCTestCase {
     }
 
     // The window's side of the move, step by step; AppKit's toolbar would stand apart from the window there, a strip of its
-    // own across the screen, so it hides with the menu bar and the buttons stand on the band.
-    func testInFullScreenTheButtonsStandOnTheBandOverTheSidebarsFirstRow() throws {
+    // own across the screen, so it hides with the menu bar and the buttons stand on the band. The window buttons slide back in
+    // with the menu bar where they are in the window, so Kaeso's keep their places from the window, spacing included.
+    func testInFullScreenTheButtonsStandOnTheBandWhereTheyStandInTheWindow() throws {
         harness = WindowHarness(style: .translucent, size: NSSize(width: 1320, height: 820))
         let page = harness.show()
         setSidebar()
@@ -250,6 +251,9 @@ final class WindowTitlebarTests: XCTestCase {
         let titlebarVariable = "getComputedStyle(document.documentElement).getPropertyValue('--k-shell-titlebar')"
         let bar = harness.string(titlebarVariable)
         let pageTop = "String(document.querySelector('[data-sidebar-follows]').getBoundingClientRect().top)"
+        let leadingVariable = "getComputedStyle(document.documentElement).getPropertyValue('--k-shell-leading')"
+        let leading = harness.string(leadingVariable)
+        let inWindow = kaesosButtons.map { square(of: $0).minX }
         let controller = harness.controller
         let window = harness.window
         controller.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification, object: window))
@@ -262,8 +266,12 @@ final class WindowTitlebarTests: XCTestCase {
         for button in kaesosButtons {
             XCTAssertEqual(square(of: button).midY, band / 2, accuracy: 0.01, button.accessibilityLabel() ?? "")
         }
-        XCTAssertEqual(symbol(of: sidebar).minX, firstRow().left, accuracy: 0.5)
+        for (button, x) in zip(kaesosButtons, inWindow) {
+            XCTAssertEqual(square(of: button).minX, x, accuracy: 0.5, button.accessibilityLabel() ?? "")
+        }
+        XCTAssertGreaterThanOrEqual(square(of: sidebar).minX, lights(of: window).map(\.maxX).max() ?? 0)
         assertBackAndForwardEndWithTheFirstRow("full screen")
+        XCTAssertEqual(harness.string(leadingVariable), leading)
         XCTAssertEqual(harness.string(titlebarVariable), bar)
         XCTAssertEqual(try XCTUnwrap(Double(harness.string(pageTop))), Double(band))
 

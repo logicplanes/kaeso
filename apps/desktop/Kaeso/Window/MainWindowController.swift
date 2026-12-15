@@ -62,7 +62,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private var closesAfterFullScreen = false
     private var fullScreen = false
     private var controlsStart: CGFloat = 0
-    private var contentLeft: CGFloat?
     private lazy var controlsItemWidth = controlsItem.widthAnchor.constraint(equalToConstant: Titlebar.controlsWidth)
     private lazy var inItem = [
         controls.leadingAnchor.constraint(equalTo: controlsItem.leadingAnchor),
@@ -387,14 +386,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     }
 
     // Recent pages, back and forward end where the sidebar's first row ends, the last symbol over its last one; with the sidebar
-    // hidden, or a narrow window, they follow the sidebar button. Full screen shows no window buttons and hides the toolbar with the menu
-    // bar, so the buttons stand on the band itself there, the sidebar button on the sidebar's content edge, where it stays
-    // while the sidebar hides.
+    // hidden, or a narrow window, they follow the sidebar button. Full screen hides the toolbar with the menu bar, so the buttons
+    // stand on the band itself there, where they stand in the window: the window buttons slide back in with the menu bar at
+    // their place in the window, over the band's left end, and would cover a sidebar button moved into their room.
     private func placeControls() {
         let row = sidebarRow
-        if let row { contentLeft = row.left }
         if fullScreen {
-            controlsStart = ((contentLeft ?? Titlebar.sidebarContent * layout.zoom) - glyphInset(sidebarButton)).rounded()
             if onBand.x.constant != controlsStart { onBand.x.constant = controlsStart }
             if onBand.y.constant != band / 2 { onBand.y.constant = band / 2 }
         }
