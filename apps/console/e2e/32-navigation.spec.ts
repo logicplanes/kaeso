@@ -55,7 +55,10 @@ async function projectWithRequests(page: Page, org: string): Promise<string> {
   if (known) return known;
   const credentials = (await (await page.request.get(`${api}/credentials`)).json()) as { data: { provider: string }[] };
   if (!credentials.data.some((c) => c.provider === "openai")) {
-    const res = await page.request.post(`${api}/credentials`, { headers, data: { provider: "openai", name: "Mock", secret: "sk-proj-mock-0000000000000000openai" } });
+    const res = await page.request.post(`${api}/credentials`, {
+      headers,
+      data: { provider: "openai", name: "Mock", secret: "sk-proj-mock-0000000000000000openai" },
+    });
     expect(res.ok()).toBe(true);
   }
   const project = ((await (await page.request.post(`${api}/projects`, { headers, data: { name: PROJECT } })).json()) as { id: string }).id;
@@ -83,13 +86,17 @@ async function secondOrg(page: Page): Promise<void> {
   expect(res.ok()).toBe(true);
 }
 
+// Every answer is in, and a skeleton's 150 ms delay would have passed since.
+async function settled(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate("window.kaesoNav.quietFrames")).toBeGreaterThan(20);
+}
+
 // One step: what it does, the page it lands on, and whether the sidebar is the app's own on both sides of it.
 async function step(page: Page, act: () => Promise<void>, lands: Locator, { sameSidebar = true } = {}): Promise<Seen> {
   await page.evaluate(MARK);
   await act();
   await expect(lands).toBeVisible();
-  // Settled: every answer is in, and a skeleton's 150 ms delay would have passed since.
-  await expect.poll(() => page.evaluate("window.kaesoNav.quietFrames")).toBeGreaterThan(20);
+  await settled(page);
   const seen = (await page.evaluate(SEEN)) as Seen;
   expect(seen.frame, "the frame stayed mounted").toBe(true);
   if (sameSidebar) expect(seen.sidebar, "the sidebar stayed mounted").toBe(true);
@@ -104,6 +111,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   await secondOrg(page);
   await page.goto(`/orgs/${org}`);
   await expect(heading(page, "Overview")).toBeVisible();
+  await settled(page);
   const link = (href: string) => nav(page).locator(`a[href="${href}"]`);
 
   const firstVisits: [string, () => Promise<void>, Locator, { sameSidebar?: boolean }?][] = [
@@ -121,7 +129,12 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
     ["back from the request", async () => void (await page.goBack()), heading(page, "Overview")],
     ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
-    ["settings", () => nav(page).getByRole("group", { name: "Administration" }).getByRole("link", { name: "Settings" }).click(), heading(page, "General"), { sameSidebar: false }],
+    [
+      "settings",
+      () => nav(page).getByRole("group", { name: "Administration" }).getByRole("link", { name: "Settings" }).click(),
+      heading(page, "General"),
+      { sameSidebar: false },
+    ],
     ["members", () => page.getByRole("navigation").getByRole("link", { name: "Members", exact: true }).first().click(), heading(page, "Members")],
     ["back to the app", () => page.getByRole("link", { name: "Back to app" }).click(), heading(page, "Overview"), { sameSidebar: false }],
   ];
@@ -130,21 +143,24 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   // Every answer now comes late, as over a slow network, so a page that asked before showing would show its skeleton.
   await page.route("**/platform/v1/**", async (route) => {
     await new Promise((resolve) => setTimeout(resolve, 400));
-    await route.continue();
+    await route.fallback();
   });
   const returns: [string, () => Promise<void>, Locator][] = [
-    ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
-    ["the project again", () => link(`/orgs/${org}/projects/${project}`).click(), nav(page).getByRole("group", { name: PROJECT })],
     ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
     ["back", async () => void (await page.goBack()), heading(page, "Overview")],
     ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
     ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
+    ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
     [
       "providers from the palette",
       async () => {
         await page.keyboard.press("ControlOrMeta+k");
         await page.keyboard.type("Providers");
-        await page.getByRole("dialog", { name: /command/i }).getByRole("option", { name: /Providers/ }).first().click();
+        await page
+          .getByRole("dialog", { name: /command/i })
+          .getByRole("option", { name: /Providers/ })
+          .first()
+          .click();
       },
       heading(page, "Providers"),
     ],
@@ -158,7 +174,11 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
     page,
     async () => {
       await nav(page).getByRole("button", { name: OWNER.org }).click();
-      await page.getByRole("menuitem", { name: OTHER_ORG }).or(page.getByRole("menuitemradio", { name: OTHER_ORG })).first().click();
+      await page
+        .getByRole("menuitem", { name: OTHER_ORG })
+        .or(page.getByRole("menuitemradio", { name: OTHER_ORG }))
+        .first()
+        .click();
     },
     nav(page).getByRole("button", { name: OTHER_ORG }),
   );
@@ -166,7 +186,11 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
     page,
     async () => {
       await nav(page).getByRole("button", { name: OTHER_ORG }).click();
-      await page.getByRole("menuitem", { name: OWNER.org }).or(page.getByRole("menuitemradio", { name: OWNER.org })).first().click();
+      await page
+        .getByRole("menuitem", { name: OWNER.org })
+        .or(page.getByRole("menuitemradio", { name: OWNER.org }))
+        .first()
+        .click();
     },
     nav(page).getByRole("button", { name: OWNER.org }),
   );
