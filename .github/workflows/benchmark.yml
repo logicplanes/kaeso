@@ -350,30 +350,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
-            echo "::error::$VERSION is not a release version."
-            exit 1
-          fi
-          api="repos/$GITHUB_REPOSITORY"
-          files="$RUNNER_TEMP/publish"
-          blob() { jq -n --rawfile content "$1" '{content: $content, encoding: "utf-8"}' | gh api "$api/git/blobs" --input - --jq .sha; }
-          json="$(blob "$files/benchmark.json")"
-          md="$(blob "$files/benchmark.md")"
-          parent="" base=""
-          if parent="$(gh api "$api/git/ref/heads/benchmarks" --jq .object.sha 2>/dev/null)"; then
-            base="$(gh api "$api/git/commits/$parent" --jq .tree.sha)"
-          else
-            parent=""
-          fi
-          tree="$(jq -n --arg base "$base" --arg v "$VERSION" --arg json "$json" --arg md "$md" \
-            '{tree: [{path: "\($v)/benchmark.json", mode: "100644", type: "blob", sha: $json}, {path: "\($v)/benchmark.md", mode: "100644", type: "blob", sha: $md}]}
-             + (if $base == "" then {} else {base_tree: $base} end)' | gh api "$api/git/trees" --input - --jq .sha)"
-          baseline="$(jq -r .baseline "$files/benchmark.json")"
-          commit="$(jq -n --arg tree "$tree" --arg parent "$parent" --arg message "Benchmark of $VERSION against $baseline" \
-            '{message: $message, tree: $tree, parents: (if $parent == "" then [] else [$parent] end)}' | gh api "$api/git/commits" --input - --jq .sha)"
-          if [[ -n "$parent" ]]; then
-            gh api --method PATCH "$api/git/refs/heads/benchmarks" -f sha="$commit" -F force=false --silent
-          else
-            gh api --method POST "$api/git/refs" -f ref=refs/heads/benchmarks -f sha="$commit" --silent
-          fi
+          BRANCH=benchmarks FILES="$RUNNER_TEMP/publish" bash .github/scripts/benchmark/save.sh
           echo "Saved to [\`benchmarks/$VERSION\`]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/tree/benchmarks/$VERSION)." >> "$GITHUB_STEP_SUMMARY"
