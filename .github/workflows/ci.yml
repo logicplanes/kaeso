@@ -414,6 +414,7 @@ jobs:
     if: needs.changes.outputs.cli == 'true'
     permissions:
       contents: read
+      actions: read
     uses: ./.github/workflows/cli.yml
 
   msrv:

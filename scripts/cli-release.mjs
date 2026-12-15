@@ -304,10 +304,27 @@ export async function smoke({ assets, version, target }) {
   }
 }
 
+// A run can hold the archives of more than one build, such as a Release run's Checks and its own
+// build; each takes its own prefix, and a name found twice is never guessed between.
+export function archiveArtifacts(artifacts, prefix) {
+  const live = artifacts.filter((a) => !a.expired);
+  const ids = TARGETS.map((target) => {
+    const name = `${prefix}cli-${target}`;
+    const found = live.filter((a) => a.name === name);
+    if (found.length !== 1) {
+      const ids = found.map((a) => a.id).join(", ");
+      throw new Error(found.length ? `${name} names ${found.length} artifacts of this run (${ids})` : `this run has no artifact ${name}`);
+    }
+    return found[0].id;
+  });
+  return ids.join(",");
+}
+
 const USAGE = `Usage: cli-release.mjs package <binary> <version> <target> <out>
        cli-release.mjs checksums <folder>
        cli-release.mjs manifests <version> <assets> <out>
-       cli-release.mjs smoke <assets> <version> <target>`;
+       cli-release.mjs smoke <assets> <version> <target>
+       cli-release.mjs artifacts <prefix> < artifacts.json`;
 
 async function main([command, ...rest]) {
   if (command === "package" && rest.length === 4) {
@@ -332,6 +349,9 @@ async function main([command, ...rest]) {
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
+  } else if (command === "artifacts" && rest.length <= 1) {
+    const input = readFileSync(0, "utf8");
+    console.log(archiveArtifacts(JSON.parse(input).artifacts, rest[0] ?? ""));
   } else if (command === "smoke" && rest.length === 3) {
     const [assets, version, target] = rest;
     console.log(await smoke({ assets: resolve(assets), version, target }));
