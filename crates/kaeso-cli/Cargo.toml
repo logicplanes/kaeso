@@ -23,6 +23,7 @@ clap_complete = "4.6"
 clap_mangen = "0.3"
 semver.workspace = true
 futures.workspace = true
+memchr.workspace = true
 tokio = { workspace = true, features = ["process"] }
 reqwest = { workspace = true, features = ["json"] }
 serde.workspace = true

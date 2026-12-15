@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use super::render;
 use crate::api::{Api, unreachable};
-use crate::error::{Failure, Outcome};
+use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
 use crate::output::Out;
 
@@ -50,6 +50,74 @@ fn data(block: &str) -> Option<String> {
         .map(|line| line.strip_prefix(' ').unwrap_or(line))
         .collect();
     (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+// The gateway refuses a streamed event larger than this (`kaeso_codecs::sse::DEFAULT_MAX_FRAME_BYTES`),
+// so an instance that sends more is broken or hostile.
+const MAX_EVENT: usize = 16 * 1024 * 1024;
+
+#[derive(Debug, PartialEq, Eq)]
+struct TooLarge;
+
+// Splits a server-sent event stream into its events, with line endings made `\n`. Each byte is
+// searched once and only the unfinished event is kept.
+#[derive(Default)]
+struct Events {
+    pending: Vec<u8>,
+    searched: usize,
+    after_cr: bool,
+    #[cfg(test)]
+    examined: usize,
+}
+
+impl Events {
+    fn push(&mut self, chunk: &[u8]) -> Result<Vec<String>, TooLarge> {
+        self.append(chunk);
+        #[cfg(test)]
+        {
+            self.examined += self.pending.len().saturating_sub(self.searched);
+        }
+        let mut blocks = Vec::new();
+        let mut start = 0;
+        while let Some(end) = blank_line(&self.pending, self.searched) {
+            let block = self.pending.get(start..end).unwrap_or_default();
+            blocks.push(String::from_utf8_lossy(block).into_owned());
+            start = end + 2;
+            self.searched = start;
+        }
+        self.pending.drain(..start);
+        self.searched = self.pending.len().saturating_sub(1);
+        if self.pending.len() > MAX_EVENT {
+            return Err(TooLarge);
+        }
+        Ok(blocks)
+    }
+
+    // Server-sent events end a line with CRLF, LF or CR alone, and a CRLF may span two chunks.
+    fn append(&mut self, chunk: &[u8]) {
+        let mut rest = chunk;
+        if std::mem::take(&mut self.after_cr)
+            && let Some((b'\n', tail)) = rest.split_first()
+        {
+            rest = tail;
+        }
+        while let Some(cr) = memchr::memchr(b'\r', rest) {
+            let (line, tail) = rest.split_at(cr);
+            self.pending.extend_from_slice(line);
+            self.pending.push(b'\n');
+            rest = tail.get(1..).unwrap_or_default();
+            match rest.split_first() {
+                Some((b'\n', tail)) => rest = tail,
+                Some(_) => {}
+                None => self.after_cr = true,
+            }
+        }
+        self.pending.extend_from_slice(rest);
+    }
+}
+
+fn blank_line(bytes: &[u8], from: usize) -> Option<usize> {
+    memchr::memmem::find(bytes.get(from..)?, b"\n\n").map(|at| from + at)
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
@@ -126,6 +194,24 @@ fn emit(out: &Out, told: &mut Told, block: &str) {
     let _ = stdout.flush();
 }
 
+fn too_large(api: &Api) -> Failure {
+    let host = api.instance().host();
+    let limit = MAX_EVENT >> 20;
+    Failure::new(
+        Code::InstanceError,
+        tr!(
+            "{host} sent an event larger than {limit} MiB; kaeso stopped reading it.",
+            "{host} hat ein Ereignis über {limit} MiB gesendet; kaeso liest es nicht weiter.",
+            "{host} 发送的事件超过 {limit} MiB；kaeso 已停止读取。"
+        ),
+    )
+    .hint(tr!(
+        "Check that this address is a Kaeso instance, or tell its operator.",
+        "Prüfen Sie, ob diese Adresse eine Kaeso-Instanz ist, oder wenden Sie sich an ihren Betreiber.",
+        "请确认此地址是否为 Kaeso 实例，或联系其运维人员。"
+    ))
+}
+
 // Runs until the person stops it. The instance ends each stream after a while and names the
 // wait before the next one (`retry: 1000`); a refusal ends the command.
 pub async fn follow(out: &Out, api: &Api, path: &str, query: &[(&str, String)]) -> Outcome<()> {
@@ -138,12 +224,11 @@ pub async fn follow(out: &Out, api: &Api, path: &str, query: &[(&str, String)]) 
     loop {
         let reply = api.open(Method::GET, path, query, None, Some(OPEN)).await?;
         let mut body = reply.bytes_stream();
-        let mut pending = String::new();
+        let mut events = Events::default();
         while let Some(Ok(chunk)) = body.next().await {
-            pending.push_str(&String::from_utf8_lossy(&chunk).replace("\r\n", "\n"));
-            while let Some((block, rest)) = pending.split_once("\n\n") {
-                emit(out, &mut told, block);
-                pending = rest.to_owned();
+            let blocks = events.push(&chunk).map_err(|TooLarge| too_large(api))?;
+            for block in blocks {
+                emit(out, &mut told, &block);
             }
         }
         tokio::time::sleep(AGAIN).await;
@@ -164,6 +249,63 @@ mod tests {
         );
         assert_eq!(data("retry: 1000"), None);
         assert_eq!(data(": keep-alive"), None);
+    }
+
+    fn events(chunks: &[&[u8]]) -> Vec<String> {
+        let mut events = Events::default();
+        chunks
+            .iter()
+            .flat_map(|c| events.push(c).unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn events_end_at_a_blank_line_whatever_ends_its_lines() {
+        assert_eq!(
+            events(&[b"data: 1\n\ndata: 2\r\n\r\ndata: 3\r\rdata: 4\n"]),
+            ["data: 1", "data: 2", "data: 3"]
+        );
+        assert_eq!(
+            events(&[b"data: 1\r", b"\n\r", b"\ndata: 2\n", b"\n"]),
+            ["data: 1", "data: 2"]
+        );
+        assert_eq!(events(&[b"data: 1\r", b"\r"]), ["data: 1"]);
+    }
+
+    #[test]
+    fn a_character_split_between_chunks_stays_whole() {
+        let text = "data: {\"model\":\"模型\"}\n\n".as_bytes();
+        let (a, b) = text.split_at(17);
+        assert_eq!(events(&[a, b]), ["data: {\"model\":\"模型\"}"]);
+    }
+
+    #[test]
+    fn each_byte_is_searched_once_and_only_the_unfinished_event_is_kept() {
+        let mut events = Events::default();
+        let piece = [b'x'; 1024];
+        events.push(b"data: ").unwrap();
+        for _ in 0..1024 {
+            assert!(events.push(&piece).unwrap().is_empty());
+        }
+        let done = events.push(b"\n\ndata: next").unwrap();
+        assert_eq!(done.len(), 1);
+        assert_eq!(done[0].len(), 6 + 1024 * 1024);
+        let sent = 6 + 1024 * 1024 + 12;
+        assert!(events.examined < 2 * sent, "{}", events.examined);
+        assert_eq!(events.pending, b"data: next");
+    }
+
+    #[test]
+    fn an_unfinished_event_over_the_gateways_limit_is_refused() {
+        let mut events = Events::default();
+        let piece = vec![b'x'; 1 << 20];
+        events.push(b"data: ").unwrap();
+        for _ in 0..15 {
+            events.push(&piece).unwrap();
+        }
+        assert_eq!(events.push(&piece[..(1 << 20) - 6]), Ok(Vec::new()));
+        assert_eq!(events.pending.len(), MAX_EVENT);
+        assert_eq!(events.push(b"x"), Err(TooLarge));
     }
 
     #[test]
