@@ -389,7 +389,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let row = sidebarRow
         if let row { contentLeft = row.left }
         if fullScreen {
-            controlsStart = ((contentLeft ?? Titlebar.gutter * layout.zoom) - glyphInset(sidebarButton)).rounded()
+            controlsStart = ((contentLeft ?? Titlebar.sidebarContent * layout.zoom) - glyphInset(sidebarButton)).rounded()
             if onBand.x.constant != controlsStart { onBand.x.constant = controlsStart }
             if onBand.y.constant != band / 2 { onBand.y.constant = band / 2 }
         }

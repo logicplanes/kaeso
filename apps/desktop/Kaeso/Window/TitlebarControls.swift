@@ -10,8 +10,9 @@ enum Titlebar {
     static let cardRadius: CGFloat = 14
     // The console's page header, in CSS pixels: the loading bar and the find bar sit under it.
     static let pageHeader: CGFloat = 52
-    // The console's px-gutter, in CSS pixels: where the page's content starts from its left edge.
-    static let gutter: CGFloat = 24
+    // Where the console's sidebar rows start their content, the organization's picture, in CSS pixels from the page's left edge;
+    // full screen holds its sidebar button there until the sidebar reports its own.
+    static let sidebarContent: CGFloat = 27
     // Room the page leaves between the window's controls and its own content on the title bar.
     static let pageGap: CGFloat = 12
 }
