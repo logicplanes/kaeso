@@ -5,27 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { parse } from "yaml";
-import {
-  TAG,
-  checkRelease,
-  compare,
-  compareVersions,
-  dropletRequest,
-  format,
-  judge,
-  mayCreateDroplet,
-  markdown,
-  median,
-  normalize,
-  offered,
-  plain,
-  previousRelease,
-  publicAddress,
-  staleDroplets,
-  userData,
-  valueAt,
-} from "./benchmark.mjs";
+import { checkRelease, compare, compareVersions, format, judge, markdown, median, plain, previousRelease, valueAt } from "./benchmark.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "benchmark.mjs");
 const NEW = "a".repeat(40);
@@ -105,29 +85,6 @@ test("the built tag must be the one its release names", () => {
     /tagged v3\.4\.5/,
   );
   assert.throws(() => checkRelease({ version: "3.4.6", release, manifest: { version: "3.4.5", commit: OLD }, tag }), /is for 3\.4\.5/);
-});
-
-test("a droplet run goes ahead for Release on prod or a repository admin, never for write access alone", () => {
-  const repository = "example/kaeso";
-  const byHand = `${repository}/.github/workflows/benchmark.yml@refs/heads/prod`;
-  const release = `${repository}/.github/workflows/release.yml@refs/heads/prod`;
-  const admin = { permission: "admin", role_name: "admin" };
-  const write = { permission: "write", role_name: "write" };
-  assert.equal(mayCreateDroplet({ repository, workflowRef: release, attempt: 1, permission: write }), true);
-  assert.equal(mayCreateDroplet({ repository, workflowRef: release, attempt: 2, permission: write }), false, "re-running Release's jobs takes an admin");
-  assert.equal(mayCreateDroplet({ repository, workflowRef: release, attempt: 2, permission: admin }), true);
-  assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, attempt: 1, permission: admin }), true);
-  for (const permission of [
-    { permission: "write", role_name: "maintain" },
-    write,
-    { permission: "read", role_name: "read" },
-    { permission: "none", role_name: "" },
-    {},
-  ]) {
-    assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, attempt: 1, permission }), false, JSON.stringify(permission));
-  }
-  assert.equal(mayCreateDroplet({ repository, workflowRef: `${repository}/.github/workflows/release.yml@refs/heads/dev`, attempt: 1, permission: {} }), false);
-  assert.equal(mayCreateDroplet({ repository, workflowRef: `other/kaeso/.github/workflows/release.yml@refs/heads/prod`, attempt: 1, permission: {} }), false);
 });
 
 test("numbers are found by path, streams by their count", () => {
@@ -245,136 +202,15 @@ test("numbers read the way kaeso-bench writes them", () => {
   assert.equal(format(null, "ms"), "n/a");
 });
 
-test("only what normalize keeps of an artifact is published", () => {
-  const b = compare({ plan, machine, runs: runs([4000, 4100, 3900], [5000, 5050, 4950]) });
-  const tampered = {
-    ...structuredClone(b),
-    extra: "<script>",
-    machine: { ...b.machine, cpu: "<img src=x onerror=alert(1)>" },
-    metrics: b.metrics.map((m, i) => (i === 0 ? { ...m, name: "[x](javascript:alert(1))", unit: "<b>", runs: { baseline: [1, "2"], version: [] } } : m)),
-    parameters: { stream_sizes: [100, "x"], "../path": 1, smoke: false },
-  };
-  const out = normalize(tampered, "3.4.6");
-  assert.equal(out.extra, undefined);
-  assert.equal(out.machine.cpu, "img src x onerror alert(1)");
-  assert.equal(out.metrics[0].name, "x (javascript:alert(1))");
-  assert.equal(out.metrics[0].unit, "rate");
-  assert.deepEqual(out.metrics[0].runs.baseline, [1]);
-  assert.deepEqual(out.parameters, { stream_sizes: [100], smoke: false });
-  assert.deepEqual(out.regressions, ["Baseline: x (javascript:alert(1))"]);
-  assert.deepEqual(normalize(normalize(b, "3.4.6"), "3.4.6"), normalize(b, "3.4.6"));
-  assert.throws(() => normalize(b, "3.4.7"), /is for 3\.4\.6, not 3\.4\.7/);
-  assert.throws(() => normalize(b, "../3.4.6"), /not a version/);
-  assert.throws(() => normalize({ ...b, commits: { version: "x", baseline: OLD } }, "3.4.6"), /names no commits/);
-  assert.throws(() => normalize({ ...b, schema: 2 }, "3.4.6"), /schema 1/);
-  assert.throws(() => normalize({ ...b, complete: false }, "3.4.6"), /lacks a counted run/);
-});
-
-function keys() {
-  const dir = mkdtempSync(join(tmpdir(), "bench-keys-"));
-  execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "", "-f", join(dir, "host")]);
-  execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-C", "runner@example", "-f", join(dir, "client")]);
-  return dir;
+function cli(...args) {
+  try {
+    return { out: execFileSync("node", [script, ...args], { encoding: "utf8", stdio: "pipe" }), err: "", code: 0 };
+  } catch (error) {
+    return { out: String(error.stdout), err: String(error.stderr), code: error.status };
+  }
 }
 
-test("the droplet's user data holds public keys, its own host key and a firewall for the runner alone", () => {
-  const dir = keys();
-  try {
-    const hostPrivate = readFileSync(join(dir, "host"), "utf8");
-    const hostPublic = readFileSync(join(dir, "host.pub"), "utf8");
-    const clientPublic = readFileSync(join(dir, "client.pub"), "utf8");
-    const text = userData({ address: "192.0.2.10", hostPrivate, hostPublic, clientPublic });
-    assert.ok(text.startsWith("#cloud-config\n"));
-    const data = parse(text);
-    assert.equal(data.ssh_keys.ed25519_private, hostPrivate.trim() + "\n");
-    assert.equal(data.ssh_keys.ed25519_public, hostPublic.trim());
-    assert.deepEqual(data.ssh_genkeytypes, []);
-    assert.equal(data.ssh_deletekeys, true);
-    assert.equal(data.ssh_pwauth, false);
-    assert.equal(data.disable_root, true);
-    assert.deepEqual(data.users, [
-      { name: "bench", shell: "/bin/bash", lock_passwd: true, ssh_authorized_keys: [clientPublic.trim().split(" ").slice(0, 2).join(" ")] },
-    ]);
-    assert.deepEqual(data.bootcmd, [
-      ["systemd-run", "--unit=kaeso-bench-power-off", "--on-active=3h", "/usr/bin/systemctl", "poweroff"],
-      ["ufw", "default", "deny", "incoming"],
-      ["ufw", "default", "allow", "outgoing"],
-      ["ufw", "allow", "proto", "tcp", "from", "192.0.2.10", "to", "any", "port", "22"],
-      ["ufw", "--force", "enable"],
-    ]);
-    const sshd = data.write_files.find((f) => f.path === "/etc/ssh/sshd_config.d/00-kaeso-bench.conf").content;
-    for (const line of ["AllowUsers bench", "AuthenticationMethods publickey", "PasswordAuthentication no", "PermitRootLogin no", "AllowTcpForwarding no"]) {
-      assert.ok(sshd.split("\n").includes(line), line);
-    }
-    assert.equal(data.write_files.find((f) => f.path === "/etc/docker/daemon.json").content.trim(), '{"ip": "127.0.0.1"}');
-    assert.ok(!text.includes("runner@example"), "key comments stay on the runner");
-    assert.equal(text.match(/PRIVATE KEY-----/g).length, 2, "the host key is the only private key");
-    assert.throws(() => userData({ address: "192.0.2.10/0", hostPrivate, hostPublic, clientPublic }), /not an IPv4 address/);
-    assert.throws(() => userData({ address: "0.0.0.0\n  - [rm]", hostPrivate, hostPublic, clientPublic }), /not an IPv4 address/);
-    assert.throws(() => userData({ address: "192.0.2.10", hostPrivate, hostPublic, clientPublic: "ssh-rsa AAAA" }), /ssh-ed25519/);
-    assert.throws(() => userData({ address: "192.0.2.10", hostPrivate: "key\nruncmd: [x]", hostPublic, clientPublic }), /private key/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
-
-test("the droplet request names the run, adds no DigitalOcean key or agent, and checks its slugs", () => {
-  const body = dropletRequest({ run: "123456-2", region: "lon1", size: "c-4", image: "ubuntu-24-04-x64", userData: "#cloud-config\n" });
-  assert.deepEqual(body, {
-    name: "kaeso-bench-123456-2",
-    region: "lon1",
-    size: "c-4",
-    image: "ubuntu-24-04-x64",
-    tags: [TAG, "kaeso-bench-run-123456-2"],
-    user_data: "#cloud-config\n",
-    ipv6: false,
-    monitoring: false,
-    backups: false,
-    with_droplet_agent: false,
-  });
-  assert.throws(() => dropletRequest({ run: "1-1;x", region: "lon1", size: "c-4", image: "u", userData: "" }), /run id/);
-  assert.throws(() => dropletRequest({ run: "1-1", region: "LON 1", size: "c-4", image: "u", userData: "" }), /region slug/);
-});
-
-test("sizes, stale droplets and addresses are read from DigitalOcean's answers", () => {
-  const sizes = {
-    sizes: [
-      { slug: "c-4", available: true, regions: ["lon1", "nyc1"] },
-      { slug: "c-8", available: false, regions: ["lon1"] },
-    ],
-  };
-  assert.equal(offered(sizes, "c-4", "lon1"), true);
-  assert.equal(offered(sizes, "c-4", "ams3"), false);
-  assert.equal(offered(sizes, "c-8", "lon1"), false);
-  assert.equal(offered({}, "c-4", "lon1"), false);
-  const now = Date.parse("2026-12-15T12:00:00Z");
-  const list = {
-    droplets: [
-      { id: 1, tags: [TAG], created_at: "2026-12-15T08:59:00Z" },
-      { id: 2, tags: [TAG], created_at: "2026-12-15T09:30:00Z" },
-      { id: 3, tags: ["web"], created_at: "2026-12-01T00:00:00Z" },
-      { id: "4; rm", tags: [TAG], created_at: "2026-12-01T00:00:00Z" },
-    ],
-  };
-  assert.deepEqual(staleDroplets(list, now), [1]);
-  assert.equal(
-    publicAddress({
-      droplet: {
-        networks: {
-          v4: [
-            { type: "private", ip_address: "10.0.0.2" },
-            { type: "public", ip_address: "192.0.2.7" },
-          ],
-        },
-      },
-    }),
-    "192.0.2.7",
-  );
-  assert.equal(publicAddress({ droplet: { networks: { v4: [{ type: "public", ip_address: "192.0.2.7 -oProxyCommand=x" }] } } }), null);
-  assert.equal(publicAddress({ droplet: { networks: { v4: [] } } }), null);
-});
-
-test("report and publish write benchmark.json and benchmark.md from the run's files", () => {
+test("report writes benchmark.json and benchmark.md from the run's files, and fails without both releases", () => {
   const dir = mkdtempSync(join(tmpdir(), "bench-report-"));
   try {
     writeFileSync(join(dir, "plan.json"), JSON.stringify(plan));
@@ -385,34 +221,55 @@ test("report and publish write benchmark.json and benchmark.md from the run's fi
       writeFileSync(join(at, "report.json"), JSON.stringify(run.report));
       writeFileSync(join(at, "exit"), "0\n");
     }
-    execFileSync("node", [
-      script,
-      "report",
-      "--plan",
-      join(dir, "plan.json"),
-      "--machine",
-      join(dir, "machine.json"),
-      "--runs",
-      join(dir, "runs"),
-      "--out",
-      dir,
-    ]);
+    const args = ["report", "--plan", join(dir, "plan.json"), "--machine", join(dir, "machine.json"), "--runs", join(dir, "runs"), "--out", dir];
+    assert.equal(cli(...args).code, 0);
     const written = JSON.parse(readFileSync(join(dir, "benchmark.json"), "utf8"));
     assert.equal(written.version, "3.4.6");
+    assert.equal(written.complete, true);
     assert.equal(written.runs.length, 6);
     assert.match(readFileSync(join(dir, "benchmark.md"), "utf8"), /^## Kaeso 3\.4\.6 against 3\.4\.5\n/);
-    mkdirSync(join(dir, "publish"));
-    execFileSync("node", [script, "publish", "--in", join(dir, "benchmark.json"), "--version", "3.4.6", "--out", join(dir, "publish")]);
-    assert.equal(readFileSync(join(dir, "publish", "benchmark.md"), "utf8"), readFileSync(join(dir, "benchmark.md"), "utf8"));
-    const refused = (() => {
-      try {
-        execFileSync("node", [script, "publish", "--in", join(dir, "benchmark.json"), "--version", "3.4.7", "--out", join(dir, "publish")], { stdio: "pipe" });
-        return "";
-      } catch (error) {
-        return String(error.stderr);
-      }
-    })();
-    assert.match(refused, /::error::benchmark\.json is for 3\.4\.6, not 3\.4\.7/);
+    for (let round = 1; round <= 3; round++) rmSync(join(dir, "runs", `baseline-${round}`, "report.json"));
+    const failed = cli(...args);
+    assert.equal(failed.code, 1);
+    assert.match(failed.err, /::error::a release has no run that counts/);
+    assert.equal(JSON.parse(readFileSync(join(dir, "benchmark.json"), "utf8")).complete, false, "the report is still written for whoever reads the run");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("previous picks the baseline from git ls-remote's tags", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-tags-"));
+  try {
+    const sha = "c".repeat(40);
+    const lines = ["v3.4.5", "v3.4.5^{}", "v3.4.6-rc.1", "v3.4.6", "v3.5.0", "nightly"].map((t) => `${sha}\trefs/tags/${t}`);
+    writeFileSync(join(dir, "tags"), `${lines.join("\n")}\n`);
+    assert.equal(cli("previous", "--version", "3.4.6", "--tags", join(dir, "tags")).out.trim(), "3.4.5");
+    assert.equal(cli("previous", "--version", "3.4.6-rc.2", "--tags", join(dir, "tags")).out.trim(), "3.4.6-rc.1");
+    assert.match(cli("previous", "--version", "3.4.5", "--tags", join(dir, "tags")).err, /no release before 3\.4\.5/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("source names the commit a clone of the tag is built from, after checking it against release.json", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-source-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", ["-C", dir, "-c", "user.name=Example", "-c", "user.email=owner@example.com", "-c", "commit.gpgsign=false", ...args], {
+        encoding: "utf8",
+      }).trim();
+    git("init", "-q");
+    git("commit", "-q", "--allow-empty", "-m", "Fix");
+    const source = git("rev-parse", "HEAD");
+    git("commit", "-q", "--allow-empty", "-m", "Release 3.4.6");
+    const tagged = git("rev-parse", "HEAD");
+    const manifest = join(dir, "release.json");
+    writeFileSync(manifest, JSON.stringify({ version: "3.4.6", commit: source }));
+    assert.equal(cli("source", "--version", "3.4.6", "--dir", dir, "--manifest", manifest).out.trim(), tagged);
+    writeFileSync(manifest, JSON.stringify({ version: "3.4.6", commit: tagged }));
+    assert.match(cli("source", "--version", "3.4.6", "--dir", dir, "--manifest", manifest).err, /names \w+, but the tag v3\.4\.6 is built from/);
+    assert.match(cli("source", "--version", "3.4.6;x", "--dir", dir, "--manifest", manifest).err, /not a version/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

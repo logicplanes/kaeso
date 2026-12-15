@@ -134,10 +134,11 @@ Ein Release veröffentlicht:
 | --- | --- |
 | GitHub-Releases | `vX.Y.Z` mit seinen Notizen, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, dem Helm-Chart, den npm-Tarballs, den `.crate`-Dateien , der [App für den Mac](#die-app-für-den-mac), der [App für Windows und Linux](#die-app-für-windows-und-linux) und dem [Befehl `kaeso`](#der-befehl-kaeso) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` und `kaeso-updater` für `linux/amd64` und `linux/arm64`, mit Build-Provenienz und einer Software-Stückliste (SBOM), und das Helm-Chart als `charts/kaeso` mit Build-Provenienz ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
-| Der Branch `benchmarks` | `X.Y.Z/benchmark.json` und `benchmark.md`, der [Release-Benchmark](benchmark.md#release-benchmark) gegen das Release davor, sobald sein Lauf endet |
 | crates.io | `kaeso-kpp` und `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens` |
 | Amazon S3 | `deploy/aws/quick-server.yaml` und `managed.yaml` unter `https://kaeso-cloudformation.s3.amazonaws.com/vX.Y.Z/` und, bei stabilen Releases, `latest/`, das der Knopf „Auf AWS starten“ öffnet ([AWS](../self-hosting/platforms/aws.md)) |
+
+Nach der Veröffentlichung eines stabilen Releases misst ein Controller außerhalb von CI es gegen das Release davor und veröffentlicht die Ergebnisse im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) ([Release-Benchmark](benchmark.md#release-benchmark)).
 
 Images bekommen die Version als Tag und bei stabilen Releases außerdem `MAJOR.MINOR`, `latest` und ab 1.0.0 `MAJOR`.
 

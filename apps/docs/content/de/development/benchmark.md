@@ -120,69 +120,46 @@ Ein Lauf schlägt fehl, und der Befehl endet mit einem Fehler, wenn eine Prüfun
 
 ## Release-Benchmark
 
-Jedes Release führt den vollständigen Benchmark gegen das Release davor aus, auf einem DigitalOcean-Droplet, das für den Lauf entsteht und danach gelöscht wird. Der [Release-Workflow](releasing.md#release-erstellen) ruft den Workflow **Benchmark** (`.github/workflows/benchmark.yml`) auf, sobald das GitHub-Release veröffentlicht ist. Ein fehlgeschlagener Benchmark zeigt sich in diesem Lauf, lässt das Release aber nie scheitern. Der Release-Lauf bleibt offen, bis der Benchmark endet, etwa 2 bis 3 Stunden; um vorher ein weiteres Release zu starten, brechen Sie den früheren Lauf ab: Sein Release ist schon veröffentlicht, und sein Droplet wird beim Abbruch gelöscht.
+Ein Controller außerhalb von CI misst jedes stabile Release gegen das stabile Release davor. Minuten nach der Veröffentlichung legt er für den Lauf ein DigitalOcean-Droplet an, führt den Benchmark darauf aus und löscht das Droplet danach. Die Ergebnisse stehen im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks): `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md` für jede Version und eine Tabelle aller Versionen in seinem README.
 
 ```mermaid
 sequenceDiagram
   accTitle: Der Release-Benchmark
-  accDescr: Der Runner erzeugt Schlüssel für den Lauf und legt über die DigitalOcean-API ein Droplet an. Er steuert das Droplet über SSH, holt die Berichte, löscht das Droplet und speichert den Vergleich im Branch benchmarks.
-  participant runner as Runner
+  accDescr: Der Controller sieht ein neues stabiles Release, legt über die DigitalOcean-API ein Droplet an und führt den Benchmark darauf über SSH aus. Er holt die Ergebnisse, löscht das Droplet und committet die Ergebnisse ins Repository kaeso-benchmarks.
+  participant controller as Controller
   participant api as DigitalOcean-API
   participant droplet as Droplet
-  participant branch as Branch benchmarks
-  runner->>api: Droplet mit den öffentlichen Schlüsseln des Laufs anlegen
-  runner->>droplet: SSH: beide Tags bauen, abwechselnd ausführen
-  droplet-->>runner: report.json jedes Laufs
-  runner->>api: Droplet löschen und prüfen, dass es weg ist
-  runner->>branch: benchmark.json und benchmark.md
+  participant results as kaeso-benchmarks
+  controller->>api: Droplet mit den öffentlichen Schlüsseln des Laufs anlegen
+  controller->>droplet: SSH: Tag des Releases klonen, scripts/benchmark/run.sh ausführen
+  droplet-->>controller: benchmark.json und benchmark.md
+  controller->>api: Droplet löschen und prüfen, dass es weg ist
+  controller->>results: Ergebnisse und Übersicht committen
 ```
 
 ### Was wo läuft
 
-- **Der Runner** prüft, dass der Tag jedes Releases der Commit ist, den seine `release.json` nennt, erzeugt ein SSH-Schlüsselpaar und einen Host-Schlüssel für das Droplet, legt das Droplet an, steuert es über SSH und vergleicht die Berichte. Er löscht das Droplet, wenn der Job endet, wie auch immer er endet.
-- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es baut `kaeso-bench` aus beiden Tags mit dem Release-Profil und führt dann das neue Release und das davor abwechselnd aus, je dreimal: A B A B A B. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
-- **Die Ergebnisse** stehen in der Zusammenfassung des Jobs, 90 Tage lang im Artefakt `benchmark` des Laufs mit dem Bericht und den Logs jedes Laufs und im Branch `benchmarks` als `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md`.
+- **Der Controller** läuft auf einem Server des Maintainers, nicht in GitHub Actions, sodass der Release-Lauf nie auf ihn wartet und kein Workflow sein DigitalOcean-Token erreicht. Für jeden Lauf erzeugt er ein SSH-Schlüsselpaar und einen Host-Schlüssel, pinnt diesen Host-Schlüssel und lässt per SSH nur seine eigene Adresse an das Droplet.
+- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut und abwechselnd ausführt, je dreimal: A B A B A B. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
+- **Aufräumen**: Der Controller löscht das Droplet, wenn der Lauf endet, wie auch immer er endet, und prüft, dass es weg ist. Ein zweiter Durchgang alle 15 Minuten löscht jedes Benchmark-Droplet, das älter als 4 Stunden ist oder zu keinem Lauf gehört.
+
+### Selbst ausführen
+
+`scripts/benchmark/run.sh` führt denselben Benchmark auf jeder Maschine mit Ubuntu 24.04 aus und braucht kein GitHub-Token. Als root auf einer frischen Maschine installiert es zuerst, was es braucht:
+
+```bash
+sudo scripts/benchmark/run.sh --version 1.4.0 --baseline 1.3.2 --out /var/tmp/bench-out
+```
+
+Es schreibt `benchmark.json`, `benchmark.md`, den Plan, die Maschine und den Bericht jedes Laufs ins Ausgabeverzeichnis. Es endet mit einem Fehler, wenn eines der beiden Releases keinen Lauf hat, der zählt. Lassen Sie `--baseline` weg, um mit dem Release davor zu vergleichen. `--smoke` prüft das Werkzeug in Minuten, mit Debug-Builds und den Größen, die CI nutzt; `--rounds` legt die Läufe pro Release fest, standardmäßig 3.
 
 ### Den Bericht lesen
 
-Die Tabelle des Berichts zeigt für jedes Szenario den Median der drei Läufe jedes Releases und die Änderung. Eine Änderung ist eine Regression, wenn sie mehr als 10 % schlechter ist und jeder Lauf des neuen Releases schlechter ist als jeder Lauf des Releases davor. Die Zusammenfassung nennt jede Regression; keine davon lässt das Release scheitern.
+Die Tabelle des Berichts zeigt für jedes Szenario den Median der drei Läufe jedes Releases und die Änderung. Eine Änderung ist eine Regression, wenn sie mehr als 10 % schlechter ist und jeder Lauf des neuen Releases schlechter ist als jeder Lauf des Releases davor. Der Bericht nennt jede Regression.
 
 Absolute Zahlen hängen vom Host ab, auf dem ein Droplet landet. Vergleichen Sie die beiden Releases innerhalb eines Berichts: Sie liefen auf derselben Maschine, in derselben Stunde, abwechselnd. Der Bericht nennt das CPU-Modell, den Kernel, die Docker-Version, Größe, Region und Image des Droplets und beide Commits.
 
 Ein Lauf, dessen Bericht eine andere Version oder einen anderen Commit als sein Tag nennt, zählt nicht. Ein Lauf, der eine Prüfung nicht besteht, behält seine Zahlen, und der Bericht nennt die Prüfung unter **Runs with problems**.
-
-### Erneut ausführen
-
-Starten Sie **Benchmark** auf `prod`, um den Benchmark eines Releases zu wiederholen oder ein älteres zu messen. Nur ein Admin des Repositorys kann einen Lauf mit Droplet von Hand starten oder wiederholen, da er Geld kostet; der Lauf, den der Release-Workflow startet, braucht nicht mehr. Lassen Sie `baseline` leer, um mit dem Release davor zu vergleichen:
-
-```bash
-gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
-```
-
-Ein Probelauf tut alles außer DigitalOcean aufzurufen, auf jedem Branch. Der Runner vertritt das Droplet über SSH, mit Debug-Builds und den Größen von `--smoke`, und nichts wird im Branch gespeichert:
-
-```bash
-gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f dry_run=true
-```
-
-Ohne Token schreibt der Benchmark eines Releases „No DigitalOcean token is set up yet, so this release has no benchmark.“ in seine Zusammenfassung und endet.
-
-### Token und Sicherheit
-
-Das DigitalOcean-Token ist das Secret `DIGITALOCEAN_BENCH_TOKEN` der Umgebung `benchmark`, die nur von `prod` aus bereitstellt und keine Prüfer verlangt, da eine Prüfung den Release-Lauf aufhalten würde. Release reicht das Secret beim Namen weiter, wie GitHub es für einen aufgerufenen Workflow verlangt, und einen Wert hat es nur im Benchmark-Job, dem einzigen Job in dieser Umgebung. Kein Pull Request, kein Fork und kein anderer Branch kann es lesen. Geben Sie dem Token eigene Bereiche und nichts darüber hinaus:
-
-| Bereich | Wofür |
-| --- | --- |
-| `droplet:create`, `tag:create` | Das Droplet mit seinen Tags anlegen |
-| `droplet:read`, `tag:read`, `sizes:read` | Darauf warten, alte Droplets finden, prüfen, dass die Größe angeboten wird |
-| `droplet:delete` | Es löschen |
-| `regions:read`, `image:read`, `snapshot:read`, `vpc:read`, `actions:read` | Von DigitalOcean mit den Droplet-Bereichen verlangt |
-
-- **Das Droplet hält kein Secret**: kein DigitalOcean-Token, kein GitHub-Token und keinen SSH-Schlüssel aus dem DigitalOcean-Konto. Seine User Data tragen den öffentlichen Schlüssel des Laufs, einen für den Lauf erzeugten Host-Schlüssel und eine Firewall, die nur SSH von der Adresse des Runners hereinlässt. SSH nimmt nur diesen Schlüssel an, für einen Benutzer, ohne Passwörter und ohne Weiterleitungen. DigitalOcean schickt für jedes Droplet ein einmaliges Root-Passwort per E-Mail, da es keinen Schlüssel aus dem Konto bekommt; über das Netz nimmt nichts ein Passwort an, und das Droplet sperrt es, sobald es eingerichtet ist.
-- **Der Runner pinnt den Host-Schlüssel des Droplets** und spricht daher mit keiner anderen Maschine. Das Token erreicht `curl` nur über dessen Standardeingabe, nie auf einer Befehlszeile, in einem Log oder in einer Datei.
-- **Der Job löscht sein Droplet** und prüft, dass es weg ist. Jedes Droplet trägt den Tag `kaeso-bench` und einen mit der ID des Laufs. Geht ein Runner verloren, bevor er es löscht, schaltet sich das Droplet nach 3 Stunden selbst ab, was seine Arbeit beendet, nicht aber die Abrechnung, und der nächste Lauf löscht jedes `kaeso-bench`-Droplet, das älter als 3 Stunden ist. Es läuft immer nur ein Benchmark, und ein neuerer Lauf ersetzt einen, der noch wartet.
-- **Nichts, was das Droplet zurückgibt, läuft als Code.** Der Runner liest seine Berichte als JSON und behält von seinem Text nur einfache Zeichen, und seine Logzeilen können keine Workflow-Befehle auslösen. Der einzige Job, der schreiben darf, hält kein DigitalOcean-Token, erreicht das Droplet nie und schreibt nur `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md` aus dem geprüften Bericht.
-- **Der Workflow** vergibt standardmäßig keine Berechtigungen und jedem Job nur, was er braucht, pinnt jede Action auf ihren Commit und läuft auf nichts, was ein Pull Request starten kann. `actionlint` und `zizmor` prüfen ihn in CI.
 
 ## Nächste Schritte
 
