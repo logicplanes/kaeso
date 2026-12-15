@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -237,7 +237,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
                       ? t("org.sso.registerRedirect", "Register it at the provider as the sign-in callback.")
                       : t("org.sso.sharedRedirect", "Every organization shares it; switch to your own.")
                   }
-                  control={<CopyButton display="inline" value={sso.redirect_url} label={t("org.sso.copyRedirect", "Copy redirect URL")} />}
+                  control={<Address value={sso.redirect_url} label={t("org.sso.copyRedirect", "Copy redirect URL")} />}
                 />
                 {!sso.own_redirect && <OwnRedirect org={org} url={security.sso_redirect_url} canManage={canManage} />}
                 <SettingsRow
@@ -284,16 +284,26 @@ function OwnRedirect({ org, url, canManage }: { org: string; url: string; canMan
       title={t("org.sso.ownRedirect", "Your own redirect URL")}
       description={t("org.sso.ownRedirectHint", "Add it at the provider, then switch to it.")}
       control={
-        <div className="flex min-w-0 items-center gap-8">
-          <CopyButton display="inline" value={url} label={t("org.sso.copyOwnRedirect", "Copy your own redirect URL")} />
+        <Address value={url} label={t("org.sso.copyOwnRedirect", "Copy your own redirect URL")}>
           {canManage && (
             <Button size="sm" loading={move.isPending} onClick={() => move.mutate()}>
               {t("org.sso.switchRedirect", "Switch")}
             </Button>
           )}
-        </div>
+        </Address>
       }
     />
+  );
+}
+
+// An address people copy into their identity provider is shown whole, so it can be checked there character by character.
+function Address({ value, label, children }: { value: string; label: string; children?: ReactNode }) {
+  return (
+    <div className="flex min-w-0 items-center gap-8">
+      <Code>{value}</Code>
+      <CopyButton value={value} label={label} size="xs" />
+      {children}
+    </div>
   );
 }
 
@@ -448,7 +458,7 @@ function SsoDialog({
         <div className="flex flex-col gap-16">
           <ProtocolChoice value={protocol} onChange={setProtocol} />
           <Field label={t("org.sso.redirectUrl", "Redirect URL")}>
-            <CopyButton display="inline" value={redirectUrl} label={t("org.sso.copyRedirect", "Copy redirect URL")} />
+            <Address value={redirectUrl} label={t("org.sso.copyRedirect", "Copy redirect URL")} />
           </Field>
           <Input
             label={t("org.sso.issuerUrl", "Issuer URL")}

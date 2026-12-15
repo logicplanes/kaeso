@@ -883,6 +883,10 @@ describe("the redirect URL of an OpenID Connect connection", () => {
     expect(screen.getByText("Your own redirect URL")).toBeInTheDocument();
     expect(screen.getByText("Add it at the provider, then switch to it.")).toBeInTheDocument();
     expect(screen.getByText(OWN_REDIRECT)).toBeInTheDocument();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(screen.getByRole("button", { name: "Copy redirect URL" }));
+    await user.click(screen.getByRole("button", { name: "Copy your own redirect URL" }));
+    expect(writeText.mock.calls.map(([text]) => text)).toEqual([SHARED_REDIRECT, OWN_REDIRECT]);
     await user.click(screen.getByRole("button", { name: "Switch" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.northwind.test/authorize?state=s"));
     expect(requests("POST", "orgs/:org/security/sso/own-redirect")[0]?.body).toEqual({ next: PATH });
