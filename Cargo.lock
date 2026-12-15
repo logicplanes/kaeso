@@ -3069,6 +3069,7 @@ dependencies = [
  "kaeso-instances",
  "kaeso-update",
  "keyring",
+ "memchr",
  "reqwest",
  "secrecy",
  "semver",

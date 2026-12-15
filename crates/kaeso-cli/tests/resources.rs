@@ -593,6 +593,43 @@ async fn an_export_goes_to_standard_output_or_a_file_as_it_came() {
 }
 
 #[tokio::test]
+async fn following_stops_at_an_event_larger_than_the_gateway_ever_sends() {
+    let stream = format!("event: update\ndata: {}", "x".repeat(16 << 20));
+    let stand = stand("follow-large", move |seen| {
+        (seen.path == project_path("logs/running")).then(|| text("text/event-stream", &stream))
+    })
+    .await;
+
+    for (lang, message) in [
+        (
+            "en",
+            "sent an event larger than 16 MiB; kaeso stopped reading it.",
+        ),
+        (
+            "de",
+            "hat ein Ereignis über 16 MiB gesendet; kaeso liest es nicht weiter.",
+        ),
+        ("zh", "发送的事件超过 16 MiB；kaeso 已停止读取。"),
+    ] {
+        let ran = tokio::time::timeout(
+            std::time::Duration::from_secs(120),
+            stand.run_in(lang, &["request", "follow", "--json"]),
+        )
+        .await
+        .expect("kaeso stops instead of reading on");
+        assert_eq!(ran.code, 10, "{}", ran.err);
+        let error = ran.error();
+        assert_eq!(error["code"], "instance_error");
+        let said = error["message"].as_str().unwrap();
+        assert!(
+            said.starts_with("127.0.0.1:") && said.ends_with(message),
+            "{error}"
+        );
+        assert!(!error["hint"].as_str().unwrap().is_empty(), "{error}");
+    }
+}
+
+#[tokio::test]
 async fn following_requests_prints_each_as_it_starts_and_ends() {
     let running = json!({
         "id": "req_1", "started_at": "2026-03-04T08:30:00Z", "model": "gpt-6-sol",
