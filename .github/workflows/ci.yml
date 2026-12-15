@@ -289,6 +289,19 @@ jobs:
           echo "$SHA256  $archive" | sha256sum -c -
           tar -xzf "$archive" -C "$RUNNER_TEMP" actionlint
           "$RUNNER_TEMP/actionlint" -color
+      - name: zizmor
+        if: ${{ !cancelled() && needs.changes.outputs.workflows == 'true' }}
+        env:
+          VERSION: 1.33.1
+          SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/zizmor.tar.gz"
+          curl -fsSL --retry 3 -o "$archive" "https://github.com/zizmorcore/zizmor/releases/download/v$VERSION/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$SHA256  $archive" | sha256sum -c -
+          tar -xzf "$archive" -C "$RUNNER_TEMP" zizmor
+          "$RUNNER_TEMP/zizmor" --format github .github/workflows
       - name: The self-hosting package is valid
         if: ${{ !cancelled() && needs.changes.outputs.deploy == 'true' }}
         run: docker compose -f deploy/compose.yaml --env-file deploy/.env.example config -q

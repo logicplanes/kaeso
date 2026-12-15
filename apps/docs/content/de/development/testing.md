@@ -42,7 +42,7 @@ Führen Sie dann diese für die Teile aus, die Sie geändert haben:
 | KPP | Die [SDK-Konformität](#sdk-konformität), `cargo test --doc -p kaeso-kpp -p kaeso-codecs` und die [Prüfungen der Fuzz-Targets](#fuzzing) |
 | Das Gateway | Die [SDK-Suite](#sdk-suite) |
 | `deploy/`, ein Dockerfile, die Paketierung | Den [Installationstest](#installationstest) und `docker build -f deploy/console.Dockerfile .` |
-| `.github/workflows` | `actionlint` |
+| `.github/workflows` | `actionlint`, `zizmor .github/workflows` |
 | `apps/desktop` | Die [Tests der App für den Mac](#die-app-für-den-mac) |
 | `apps/desktop-windows-linux` | Die [Tests der App für Windows und Linux](#die-app-für-windows-und-linux) |
 | Eine Oberfläche | Sehen Sie sich jeden geänderten Bildschirm in Hell und Dunkel, in Desktop- und Telefonbreite, auf Englisch, Deutsch und Chinesisch an |
@@ -370,7 +370,7 @@ Die einzige erforderliche Prüfung ist **CI**. Sie besteht, wenn **Changes** und
 | Job | Führt aus |
 | --- | --- |
 | Changes | Entscheidet, welche Bereiche ein Pull Request ändert |
-| Repository checks | Keine `TODO`-, `FIXME`-, `XXX`- oder `HACK`-Notizen in Kommentaren und keine Kommentare in Codeblöcken in Markdown; `actionlint`, wenn sich ein Workflow geändert hat; `docker compose config` für beide Compose-Dateien, wenn sich `deploy/` geändert hat |
+| Repository checks | Keine `TODO`-, `FIXME`-, `XXX`- oder `HACK`-Notizen in Kommentaren und keine Kommentare in Codeblöcken in Markdown; `actionlint` und `zizmor`, wenn sich ein Workflow geändert hat; `docker compose config` für beide Compose-Dateien, wenn sich `deploy/` geändert hat |
 | Rust checks | `cargo fmt` und `cargo clippy` für den Workspace und `fuzz/`, `cargo check` der Fuzz-Targets, dann die PostgreSQL-Migrationen und `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` und die Doc-Tests von `kaeso-kpp` und `kaeso-codecs` |
 | Test CLI | `cargo test -p kaeso-cli` unter macOS und Windows; unter Linux läuft es mit den Tests des Gateways |

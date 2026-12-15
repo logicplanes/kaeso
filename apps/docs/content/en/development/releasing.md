@@ -134,6 +134,7 @@ A release publishes:
 | --- | --- |
 | GitHub releases | `vX.Y.Z` with its notes, `compose.yaml`, `install.sh`, `kaeso.example.toml`, `env.example`, `release.json`, the Helm chart, the npm tarballs, the `.crate` files , the [app for Mac](#the-app-for-mac), the [app for Windows and Linux](#the-app-for-windows-and-linux) and the [`kaeso` command](#the-kaeso-command) |
 | GitHub Container Registry | `kaeso-gateway`, `kaeso-console` and `kaeso-updater` for `linux/amd64` and `linux/arm64`, with build provenance and a software bill of materials, and the Helm chart as `charts/kaeso` with build provenance ([Kubernetes](../self-hosting/platforms/kubernetes.md)) |
+| The `benchmarks` branch | `X.Y.Z/benchmark.json` and `benchmark.md`, the [release benchmark](benchmark.md#release-benchmark) against the release before, once its run ends |
 | crates.io | `kaeso-kpp` and `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` and `@logicplanes/kaeso-tokens` |
 | Amazon S3 | `deploy/aws/quick-server.yaml` and `managed.yaml` at `https://kaeso-cloudformation.s3.amazonaws.com/vX.Y.Z/` and, for stable releases, `latest/`, which the Launch on AWS button opens ([AWS](../self-hosting/platforms/aws.md)) |

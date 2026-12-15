@@ -32,7 +32,7 @@ Kaeso, the open-source, self-hosted AI gateway ([kaeso.app](https://kaeso.app)):
 
 ## Setup
 
-Node.js 24 (`.node-version`), pnpm 11 (pinned in `package.json`, `corepack enable`), rustup (the toolchain in `rust-toolchain.toml` installs itself), a Docker engine with Compose, and Python 3.13; `actionlint` for workflow changes, and the GitHub CLI with the `github/gh-stack` extension for stacked pull requests.
+Node.js 24 (`.node-version`), pnpm 11 (pinned in `package.json`, `corepack enable`), rustup (the toolchain in `rust-toolchain.toml` installs itself), a Docker engine with Compose, and Python 3.13; `actionlint` and `zizmor` for workflow changes, and the GitHub CLI with the `github/gh-stack` extension for stacked pull requests.
 
 ```sh
 pnpm install
@@ -79,7 +79,7 @@ Then, for the parts you changed:
 | The gateway                                              | `e2e/.venv/bin/pytest -q e2e/sdk`, `e2e/.venv/bin/pytest -q e2e/mcp`                                                                                                                                                                                                                     |
 | `deploy/`, a Dockerfile, packaging                       | `e2e/.venv/bin/pytest -q e2e/install`, `docker build -f deploy/console.Dockerfile .`                                                                                                                                                                                                     |
 | The app for Mac (`apps/desktop`)                         | `xcodegen generate` and `xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=macOS" CODE_SIGN_IDENTITY=-` in `apps/desktop`                                                                                                                                    |
-| `.github/workflows`                                      | `actionlint`                                                                                                                                                                                                                                                                             |
+| `.github/workflows`                                      | `actionlint`, `zizmor .github/workflows`                                                                                                                                                                                                                                                 |
 | An interface                                             | Look at every screen you changed in light and dark, at desktop and phone widths, in English, German and Chinese                                                                                                                                                                          |
 
 CI runs these checks in parallel jobs, the longest suites split into shards, for every area a pull request changes, and all of them on `dev`, `prod` and releases; the one required check is **CI**. [Testing](https://docs.kaeso.app/development/testing) explains every suite.

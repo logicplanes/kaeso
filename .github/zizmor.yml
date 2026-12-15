@@ -1,0 +1,4 @@
+rules:
+  self-repository:
+    # actionlint refuses the `$/` form this audit suggests for the repository's own reusable workflows.
+    disable: true
