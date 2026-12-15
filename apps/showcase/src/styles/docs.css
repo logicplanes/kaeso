@@ -126,10 +126,13 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
-  html[data-sidebar-collapsed] .k-expand {
-    display: inline-flex;
+@media (prefers-reduced-motion: no-preference) {
+  .k-expand:active {
+    transform: scale(0.96);
   }
+}
+
+@media (min-width: 1024px) {
   html[data-sidebar-collapsed] .k-bar {
     padding-left: 56px;
   }
