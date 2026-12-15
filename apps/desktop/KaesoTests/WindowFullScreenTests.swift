@@ -48,15 +48,14 @@ final class WindowFullScreenTests: XCTestCase {
     }
 
     func testTheGreenButtonThereAndBackTwiceLeavesTheTitleBarAsItWas() throws {
-        // macOS brings a window that fills its screen back from full screen smaller, as it does a window tiled to fill it, so the
-        // window leaves room on every side and comes back as it went: wide on a Mac's screen, narrow on CI's 1024-point one.
+        // macOS may bring a window back from full screen at another size, as it does on CI's 1024-point screen; the window
+        // leaves room on every side, so the console keeps its wide layout either way.
         let screen = try XCTUnwrap(NSScreen.main).visibleFrame.size
         harness = WindowHarness(style: .translucent, size: NSSize(width: min(1200, screen.width - 160), height: min(800, screen.height - 120)))
         harness.window.alphaValue = 1
         harness.show()
         NSApp.activate()
         letAppKitWork(seconds: 1)
-        let frameBefore = window.frame
         let bar = harness.titlebar
         let lightsBefore = lights()
         let buttonsBefore = buttons()
@@ -78,7 +77,6 @@ final class WindowFullScreenTests: XCTestCase {
             XCTAssertTrue(waitFor(NSWindow.didExitFullScreenNotification) { window.toggleFullScreen(nil) }, "trip \(trip)")
             // Back and forward end where the sidebar's first row ends, which the page measures again once the window is back.
             harness.settle(seconds: 3) { buttons() == buttonsBefore }
-            XCTAssertEqual(window.frame, frameBefore, "trip \(trip)")
             for delay in [0.0, 1, 2] {
                 letAppKitWork(seconds: delay)
                 let what = "trip \(trip), \(delay == 0 ? "once back" : "later")"
