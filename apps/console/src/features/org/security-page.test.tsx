@@ -2,19 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { MemberWithout2fa, SecurityView } from "~/api/generated/types";
 import { ORG, USER, signedIn, whoAmI, withRights } from "~/test/fixtures";
-import {
-  OWN_REDIRECT,
-  SHARED_REDIRECT,
-  hoverReason,
-  notifications,
-  saml,
-  samlCertificate,
-  samlSso,
-  security,
-  sso,
-  ssoDomain,
-  fill,
-} from "~/test/fixtures/org";
+import { OWN_REDIRECT, SHARED_REDIRECT, hoverReason, notifications, saml, samlCertificate, samlSso, security, sso, ssoDomain, fill } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { queryClient } from "~/query";
 import { renderApp } from "~/test/render";
