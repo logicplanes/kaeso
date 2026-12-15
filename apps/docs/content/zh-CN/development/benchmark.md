@@ -118,6 +118,72 @@ ulimit -n 65536
 
 `cargo coverage-gateway` 会以 `--smoke` 运行基准测试（`crates/kaeso-bench/tests/smoke.rs`），因此网关的每次变更都会让 CI 以小规模运行每个场景。
 
+## 版本基准测试
+
+每个版本都会在一台 DigitalOcean Droplet 上，对比前一个版本运行完整的基准测试；这台 Droplet 为本次运行而创建，运行结束后即被删除。GitHub 发布页发布后，[Release 工作流](releasing.md#制作一个版本)会调用 **Benchmark** 工作流（`.github/workflows/benchmark.yml`）。基准测试失败会显示在那次运行中，但绝不会让版本失败。Release 运行会一直保持开启，直到基准测试结束，约 2 到 3 小时；如需在此之前启动另一次 Release，请取消之前的运行：它的版本已经发布，取消时它的 Droplet 也会被删除。
+
+```mermaid
+sequenceDiagram
+  accTitle: 版本基准测试
+  accDescr: 运行器为本次运行生成密钥，并通过 DigitalOcean API 创建一台 Droplet。它通过 SSH 操控这台 Droplet，取回报告，删除 Droplet，并把对比结果保存到 benchmarks 分支。
+  participant runner as 运行器
+  participant api as DigitalOcean API
+  participant droplet as Droplet
+  participant branch as benchmarks 分支
+  runner->>api: 用本次运行的公钥创建 Droplet
+  runner->>droplet: SSH：构建两个标签，轮流运行
+  droplet-->>runner: 每次运行的 report.json
+  runner->>api: 删除 Droplet 并确认它已不存在
+  runner->>branch: benchmark.json 和 benchmark.md
+```
+
+### 各部分在哪里运行
+
+- **运行器**检查每个版本的标签正是其 `release.json` 所写的提交，为 Droplet 生成一对 SSH 密钥和一个主机密钥，创建 Droplet，通过 SSH 操控它并对比报告。作业结束时，无论以何种方式结束，它都会删除 Droplet。
+- **Droplet** 是 `lon1` 中运行 Ubuntu 24.04（`ubuntu-24-04-x64`）的 `c-4`，有 4 个专用 CPU 和 8 GB 内存，每个版本都相同。它用 release 配置从两个标签构建 `kaeso-bench`，然后轮流运行新版本和前一个版本，各三次：A B A B A B。每次运行都使用开发栈上全新的数据库。
+- **结果**写入作业摘要、本次运行的 `benchmark` 工件（含每次运行的报告和日志，保留 90 天），以及 `benchmarks` 分支中的 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`。
+
+### 读懂报告
+
+报告的表格为每个场景给出每个版本三次运行的中位数和变化。当变化差了 10 % 以上，并且新版本的每次运行都比前一个版本的每次运行差时，这一变化就是回退。摘要会列出每项回退；任何回退都不会让版本失败。
+
+绝对数字取决于 Droplet 落在哪台宿主机上。请在同一份报告内对比两个版本：它们在同一台机器上、同一个小时内轮流运行。报告列出 CPU 型号、内核、Docker 版本、Droplet 的规格、区域和镜像，以及两个提交。
+
+如果一次运行的报告写的版本或提交与其标签不符，这次运行不计入。未通过某项检查的运行保留其数字，报告在 **Runs with problems** 下列出该检查。
+
+### 再次运行
+
+在 `prod` 上运行 **Benchmark**，可以重复某个版本的基准测试，或测量更早的版本。带 Droplet 的运行要花钱，所以只有仓库管理员可以手动启动或重新运行；由 Release 工作流启动的那次运行不需要更多权限。`baseline` 留空则与前一个版本对比：
+
+```bash
+gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
+```
+
+试运行会做除调用 DigitalOcean 以外的一切，可在任何分支上进行。运行器通过 SSH 代替 Droplet，使用调试构建和 `--smoke` 的规模，并且不会向分支保存任何内容：
+
+```bash
+gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f dry_run=true
+```
+
+没有令牌时，版本的基准测试会在摘要中写下“No DigitalOcean token is set up yet, so this release has no benchmark.”，然后结束。
+
+### 令牌与安全
+
+DigitalOcean 令牌是 `benchmark` 环境的机密 `DIGITALOCEAN_BENCH_TOKEN`。该环境只允许从 `prod` 部署，并且不要求审阅者，因为审阅会拖住版本的运行。Release 按名称传递这个机密，这是 GitHub 对被调用工作流的要求；它只在基准测试作业中有值，这是该环境中唯一的作业。拉取请求、fork 或其他分支都读不到它。请只给令牌以下自定义范围：
+
+| 范围 | 用途 |
+| --- | --- |
+| `droplet:create`、`tag:create` | 创建 Droplet 及其标签 |
+| `droplet:read`、`tag:read`、`sizes:read` | 等待它就绪，找出旧的 Droplet，确认规格可用 |
+| `droplet:delete` | 删除它 |
+| `regions:read`、`image:read`、`snapshot:read`、`vpc:read`、`actions:read` | DigitalOcean 要求与 Droplet 范围一并授予 |
+
+- **Droplet 上没有任何机密**：没有 DigitalOcean 令牌，没有 GitHub 令牌，也没有来自 DigitalOcean 账户的 SSH 密钥。它的用户数据只携带本次运行的公钥、为本次运行生成的主机密钥，以及只放行来自运行器地址的 SSH 的防火墙。SSH 只接受这把密钥，只对一个用户开放，不允许密码，也不允许转发。由于 Droplet 没有从账户获得密钥，DigitalOcean 会为每台 Droplet 通过电子邮件发送一次性 root 密码；网络上没有任何服务接受密码，Droplet 完成设置后也会锁定该密码。
+- **运行器固定 Droplet 的主机密钥**，因此不会与其他机器通信。令牌只通过标准输入交给 `curl`，从不出现在命令行、日志或文件中。
+- **作业会删除它的 Droplet**并确认它已不存在。每台 Droplet 都带有 `kaeso-bench` 标签和一个含运行 ID 的标签。如果运行器在删除之前丢失，Droplet 会在 3 小时后自行关机，这会停止它的工作，但不会停止计费；下一次运行会删除任何超过 3 小时的 `kaeso-bench` Droplet。同一时间只运行一个基准测试，较新的运行会取代仍在等待的运行。
+- **Droplet 返回的任何内容都不会作为代码运行。** 运行器把它的报告当作 JSON 读取，只保留其文本中的普通字符，它的日志行也无法触发工作流命令。唯一可以写入的作业不持有 DigitalOcean 令牌，从不接触 Droplet，并且只根据检查过的报告写出 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`。
+- **工作流**默认不授予任何权限，每个作业只获得所需的权限，每个 Action 都固定到其提交，并且不会被拉取请求触发。CI 中由 `actionlint` 和 `zizmor` 检查它。
+
 ## 下一步
 
 - [测试](testing.md)：运行变更必须通过的每一项检查。

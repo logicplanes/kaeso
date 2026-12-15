@@ -1557,3 +1557,15 @@ jobs:
             ${{ runner.temp }}/cli/*.rpm
             ${{ runner.temp }}/cli/install-cli.sh
             ${{ runner.temp }}/cli/install-cli.ps1
+
+  # Runs once the release is published and can't fail it: each of its jobs may fail without failing this run.
+  benchmark:
+    name: Benchmark
+    needs: [validate, github-release]
+    permissions:
+      contents: write # its publish job commits the results to the benchmarks branch
+    uses: ./.github/workflows/benchmark.yml
+    with:
+      version: ${{ needs.validate.outputs.version }}
+    secrets:
+      DIGITALOCEAN_BENCH_TOKEN: ${{ secrets.DIGITALOCEAN_BENCH_TOKEN }}

@@ -42,7 +42,7 @@ Then run these for the parts you changed:
 | KPP | The [SDK conformance suite](#sdk-conformance), `cargo test --doc -p kaeso-kpp -p kaeso-codecs` and the [fuzz targets' checks](#fuzzing) |
 | The gateway | The [SDK suite](#sdk-suite) |
 | `deploy/`, a Dockerfile, packaging | The [install test](#install-test) and `docker build -f deploy/console.Dockerfile .` |
-| `.github/workflows` | `actionlint` |
+| `.github/workflows` | `actionlint`, `zizmor .github/workflows` |
 | `apps/desktop` | The [app for Mac's tests](#the-app-for-mac) |
 | `apps/desktop-windows-linux` | The [app for Windows and Linux's tests](#the-app-for-windows-and-linux) |
 | An interface | Look at every screen you changed in light and dark, at desktop and phone widths, in English, German and Chinese |
@@ -370,7 +370,7 @@ The one required check is **CI**. It passes when **Changes** and **Repository ch
 | Job | Runs |
 | --- | --- |
 | Changes | Decides which areas a pull request changes |
-| Repository checks | No `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
+| Repository checks | No `TODO`, `FIXME`, `XXX` or `HACK` notes in comments and no comments in Markdown code blocks; `actionlint` and `zizmor` when a workflow changed; `docker compose config` for both Compose files when `deploy/` changed |
 | Rust checks | `cargo fmt` and `cargo clippy` for the workspace and `fuzz/`, `cargo check` of the fuzz targets, then the PostgreSQL migrations and `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` and the doc tests of `kaeso-kpp` and `kaeso-codecs` |
 | Test CLI | `cargo test -p kaeso-cli` on macOS and Windows; Linux runs it with the gateway's tests |
