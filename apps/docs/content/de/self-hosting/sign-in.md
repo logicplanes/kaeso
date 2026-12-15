@@ -17,6 +17,8 @@ Die Seite bietet Single Sign-on erst nach der Adresse an, und kein Link startet 
 
 Single Sign-on ersetzt auch nie die Sitzung eines anderen Kontos. Kommt vom Anbieter ein anderes Konto zurück, während der Browser angemeldet ist, bleibt er angemeldet, und die Seite meldet `signed_in_as_other`. Um das Konto zu wechseln, melden Sie sich zuerst ab.
 
+Die Anbieter aller Organisationen antworten an dieselbe Weiterleitungs-URL. Deshalb prüft Kaeso, dass eine OpenID-Connect-Antwort vom Anbieter der Organisation kommt, deren Anmeldung sie abschließt. Nennt die Antwort ihren Issuer (`iss`, [RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)), muss das genau der Issuer des Anbieters sein. Ein Anbieter, dessen Discovery-Dokument `iss` zusagt, muss ihn jedes Mal senden. Sonst zeigt die Anmeldeseite `answer_unverified`, und Kaeso schickt den Code der Antwort an keinen Anbieter. Keycloak sagt `iss` zu; lassen Sie dort für den Client von Kaeso **Exclude Issuer From Authentication Response** ausgeschaltet.
+
 Nach der Anmeldung kehren Personen zu der Konsolenseite zurück, die sie zuerst geöffnet hatten, auch über den Identitätsanbieter.
 
 ## Kürzliche Anmeldungen

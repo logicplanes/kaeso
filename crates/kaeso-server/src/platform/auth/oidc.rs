@@ -360,6 +360,8 @@ pub struct Callback {
     pub error: Option<String>,
     #[doc = "The provider's description of the error."]
     pub error_description: Option<String>,
+    #[doc = "The issuer of the identity provider that answered (RFC 9207). An answer that names another issuer, or none when the provider's metadata promises one, is refused with `answer_unverified`."]
+    pub iss: Option<String>,
 }
 
 pub(super) fn redirect(location: &str) -> Response {
@@ -497,7 +499,7 @@ async fn answer(
         Err(e) => return (Back::default(), Err(e)),
     };
     let outcome = match cb.code.as_deref() {
-        Some(code) => complete(state, ctx, &flow, code).await,
+        Some(code) => complete(state, ctx, &flow, code, cb.iss.as_deref()).await,
         None => Err(incomplete()),
     };
     (flow.back, outcome)
@@ -684,7 +686,13 @@ async fn still_connected(
     Ok(())
 }
 
-async fn complete(state: &AppState, ctx: &Ctx, flow: &Flow, code: &str) -> ApiResult<Response> {
+async fn complete(
+    state: &AppState,
+    ctx: &Ctx,
+    flow: &Flow,
+    code: &str,
+    iss: Option<&str>,
+) -> ApiResult<Response> {
     let org = flow.org;
     let connection = oidc::get(&state.pg, org.uuid())
         .await?
@@ -694,6 +702,7 @@ async fn complete(state: &AppState, ctx: &Ctx, flow: &Flow, code: &str) -> ApiRe
         .await?
         .finish(
             code,
+            iss,
             &flow.verifier,
             &flow.nonce,
             connection.require_email_verified,

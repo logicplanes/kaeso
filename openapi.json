@@ -682,6 +682,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "iss",
+            "in": "query",
+            "description": "The issuer of the identity provider that answered (RFC 9207). An answer that names another issuer, or none when the provider's metadata promises one, is refused with `answer_unverified`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {

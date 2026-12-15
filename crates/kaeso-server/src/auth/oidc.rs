@@ -4,12 +4,15 @@ use std::time::Duration;
 use kaeso_core::net::is_public;
 use kaeso_upstream::guard::{self, Lookup, Reach};
 use openidconnect::core::{
-    CoreAuthPrompt, CoreAuthenticationFlow, CoreClient, CoreProviderMetadata,
+    CoreAuthDisplay, CoreAuthPrompt, CoreAuthenticationFlow, CoreClaimName, CoreClaimType,
+    CoreClient, CoreClientAuthMethod, CoreGrantType, CoreJsonWebKey,
+    CoreJweContentEncryptionAlgorithm, CoreJweKeyManagementAlgorithm, CoreResponseMode,
+    CoreResponseType, CoreSubjectIdentifierType,
 };
 use openidconnect::{
-    AuthorizationCode, ClientId, ClientSecret, CsrfToken, HttpRequest, HttpResponse, IssuerUrl,
-    Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier, RedirectUrl, Scope,
-    TokenResponse,
+    AdditionalProviderMetadata, AuthorizationCode, ClientId, ClientSecret, CsrfToken, HttpRequest,
+    HttpResponse, IssuerUrl, Nonce, OAuth2TokenResponse, PkceCodeChallenge, PkceCodeVerifier,
+    ProviderMetadata, RedirectUrl, Scope, TokenResponse,
 };
 use secrecy::SecretString;
 
@@ -172,8 +175,53 @@ fn reach(allow_private: bool) -> Reach {
     }
 }
 
+#[derive(Clone, Debug, Default, serde::Deserialize, serde::Serialize)]
+pub struct ResponseIssuer {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    authorization_response_iss_parameter_supported: Option<serde_json::Value>,
+}
+
+impl AdditionalProviderMetadata for ResponseIssuer {}
+
+impl ResponseIssuer {
+    fn promised(&self) -> bool {
+        self.authorization_response_iss_parameter_supported == Some(serde_json::Value::Bool(true))
+    }
+}
+
+pub type Metadata = ProviderMetadata<
+    ResponseIssuer,
+    CoreAuthDisplay,
+    CoreClientAuthMethod,
+    CoreClaimName,
+    CoreClaimType,
+    CoreGrantType,
+    CoreJweContentEncryptionAlgorithm,
+    CoreJweKeyManagementAlgorithm,
+    CoreJsonWebKey,
+    CoreResponseMode,
+    CoreResponseType,
+    CoreSubjectIdentifierType,
+>;
+
+// RFC 9207 §2.4: every organization's provider answers at one redirect address, so before a code
+// goes to this provider's token endpoint, `iss` must be its issuer, compared as a plain string.
+fn check_issuer(issuer: &str, promised: bool, iss: Option<&str>) -> Result<(), OidcError> {
+    match iss {
+        Some(iss) if iss == issuer => Ok(()),
+        Some(iss) => Err(OidcError::Token(format!(
+            "the answer names the issuer {}, not {issuer}",
+            iss.chars().take(200).collect::<String>()
+        ))),
+        None if promised => Err(OidcError::Token(
+            "the answer names no issuer, though the provider's metadata says it does".into(),
+        )),
+        None => Ok(()),
+    }
+}
+
 pub struct Provider {
-    metadata: CoreProviderMetadata,
+    metadata: Metadata,
     client_id: String,
     client_secret: ClientSecret,
     redirect: RedirectUrl,
@@ -264,10 +312,16 @@ impl Provider {
     pub async fn finish(
         &self,
         code: &str,
+        iss: Option<&str>,
         pkce_verifier: &str,
         nonce: &str,
         require_email_verified: bool,
     ) -> Result<Identity, OidcError> {
+        check_issuer(
+            self.metadata.issuer(),
+            self.metadata.additional_metadata().promised(),
+            iss,
+        )?;
         let allow_private = self.allow_private;
         let http = move |req: HttpRequest| fetch(allow_private, req);
         let client = self.client();
@@ -315,14 +369,11 @@ impl Provider {
     }
 }
 
-pub async fn discover(
-    issuer: &str,
-    allow_private: bool,
-) -> Result<CoreProviderMetadata, OidcError> {
+pub async fn discover(issuer: &str, allow_private: bool) -> Result<Metadata, OidcError> {
     let issuer =
         IssuerUrl::new(issuer.to_owned()).map_err(|e| OidcError::Config(format!("issuer: {e}")))?;
     let http = move |req: HttpRequest| fetch(allow_private, req);
-    let metadata = CoreProviderMetadata::discover_async(issuer.clone(), &http)
+    let metadata = Metadata::discover_async(issuer.clone(), &http)
         .await
         .map_err(|e| provider_error(&e))?;
     check_sign_in_page(&issuer, metadata.authorization_endpoint().url())?;
@@ -491,6 +542,53 @@ mod tests {
                 ),
                 "{page}"
             );
+        }
+    }
+
+    #[test]
+    fn an_answer_must_name_this_providers_issuer_exactly() {
+        let issuer = "https://login.example/tenant";
+        assert!(check_issuer(issuer, false, Some(issuer)).is_ok());
+        assert!(check_issuer(issuer, true, Some(issuer)).is_ok());
+        assert!(check_issuer(issuer, false, None).is_ok());
+        for other in [
+            "https://other.example/tenant",
+            "https://login.example/tenant/",
+            "https://LOGIN.example/tenant",
+            " https://login.example/tenant",
+            "",
+        ] {
+            assert!(
+                matches!(
+                    check_issuer(issuer, false, Some(other)),
+                    Err(OidcError::Token(_))
+                ),
+                "{other:?}"
+            );
+        }
+        assert!(matches!(
+            check_issuer(issuer, true, None),
+            Err(OidcError::Token(_))
+        ));
+    }
+
+    #[test]
+    fn only_a_literal_true_in_the_metadata_promises_an_issuer() {
+        let read = |v: serde_json::Value| {
+            serde_json::from_value::<ResponseIssuer>(v)
+                .unwrap()
+                .promised()
+        };
+        assert!(read(
+            serde_json::json!({ "authorization_response_iss_parameter_supported": true })
+        ));
+        for v in [
+            serde_json::json!({}),
+            serde_json::json!({ "authorization_response_iss_parameter_supported": false }),
+            serde_json::json!({ "authorization_response_iss_parameter_supported": "true" }),
+            serde_json::json!({ "authorization_response_iss_parameter_supported": null }),
+        ] {
+            assert!(!read(v.clone()), "{v}");
         }
     }
 

@@ -66,6 +66,7 @@ struct Inner {
     client_secret: String,
     key: CoreRsaPrivateSigningKey,
     jwks_requests: AtomicUsize,
+    token_requests: AtomicUsize,
     jwks_available: AtomicBool,
     grants: Mutex<HashMap<String, Grant>>,
     // The extra claims of each address's ID tokens; none unless set.
@@ -76,6 +77,8 @@ struct Inner {
     access: Mutex<HashMap<String, String>>,
     graph_refuses: Mutex<bool>,
     fault: Mutex<Fault>,
+    // Whether the metadata promises `iss` in authorization responses (RFC 9207) and answers carry it.
+    iss_parameter: AtomicBool,
     hold: Mutex<Option<Hold>>,
 }
 
@@ -110,6 +113,8 @@ pub struct MockIdp {
 pub struct Authorized {
     pub code: String,
     pub state: String,
+    /// The `iss` the answer carries, when the provider sends it.
+    pub iss: Option<String>,
 }
 
 impl MockIdp {
@@ -188,6 +193,7 @@ impl MockIdp {
             client_secret: client_secret.to_owned(),
             key,
             jwks_requests: AtomicUsize::new(0),
+            token_requests: AtomicUsize::new(0),
             jwks_available: AtomicBool::new(true),
             grants: Mutex::new(HashMap::new()),
             claims: Mutex::new(HashMap::new()),
@@ -195,6 +201,7 @@ impl MockIdp {
             access: Mutex::new(HashMap::new()),
             graph_refuses: Mutex::new(false),
             fault: Mutex::new(Fault::None),
+            iss_parameter: AtomicBool::new(false),
             hold: Mutex::new(None),
         });
         let app = Router::new()
@@ -216,6 +223,10 @@ impl MockIdp {
 
     pub fn jwks_requests(&self) -> usize {
         self.inner.jwks_requests.load(Ordering::Relaxed)
+    }
+
+    pub fn token_requests(&self) -> usize {
+        self.inner.token_requests.load(Ordering::Relaxed)
     }
 
     pub fn set_jwks_available(&self, available: bool) {
@@ -255,6 +266,11 @@ impl MockIdp {
             *f = fault;
         }
     }
+    /// Promises `iss` in the metadata and sends it with every answer (RFC 9207).
+    pub fn set_iss_parameter(&self, on: bool) {
+        self.inner.iss_parameter.store(on, Ordering::Relaxed);
+    }
+
     pub fn hold_next_token(&self) -> HeldToken {
         let (reached_tx, reached) = tokio::sync::oneshot::channel();
         let (release, release_rx) = tokio::sync::oneshot::channel();
@@ -315,6 +331,10 @@ fn grant(
     Ok(Authorized {
         code,
         state: param("state")?,
+        iss: inner
+            .iss_parameter
+            .load(Ordering::Relaxed)
+            .then(|| inner.issuer.clone()),
     })
 }
 
@@ -361,18 +381,21 @@ async fn sign_in(
         return (StatusCode::BAD_REQUEST, "missing redirect_uri").into_response();
     };
     match grant(&inner, &form, &format!("sub-{email}"), &email, &name) {
-        Ok(Authorized { code, state }) => {
+        Ok(Authorized { code, state, iss }) => {
             let mut to = redirect;
             to.query_pairs_mut()
                 .append_pair("code", &code)
                 .append_pair("state", &state);
+            if let Some(iss) = iss {
+                to.query_pairs_mut().append_pair("iss", &iss);
+            }
             (StatusCode::SEE_OTHER, [(header::LOCATION, to.to_string())]).into_response()
         }
         Err(e) => (StatusCode::BAD_REQUEST, e).into_response(),
     }
 }
 
-async fn discovery(State(inner): State<Arc<Inner>>) -> Json<CoreProviderMetadata> {
+async fn discovery(State(inner): State<Arc<Inner>>) -> Json<serde_json::Value> {
     let issuer = &inner.issuer;
     let metadata = CoreProviderMetadata::new(
         IssuerUrl::new(issuer.clone()).expect("issuer"),
@@ -390,6 +413,10 @@ async fn discovery(State(inner): State<Arc<Inner>>) -> Json<CoreProviderMetadata
         CoreClaimName::new("email".into()),
         CoreClaimName::new("name".into()),
     ]));
+    let mut metadata = serde_json::to_value(metadata).expect("metadata");
+    if inner.iss_parameter.load(Ordering::Relaxed) {
+        metadata["authorization_response_iss_parameter_supported"] = serde_json::Value::Bool(true);
+    }
     Json(metadata)
 }
 
@@ -415,6 +442,7 @@ async fn token(
     headers: HeaderMap,
     Form(form): Form<TokenForm>,
 ) -> (StatusCode, Json<serde_json::Value>) {
+    inner.token_requests.fetch_add(1, Ordering::Relaxed);
     let hold = inner.hold.lock().ok().and_then(|mut h| h.take());
     if let Some(hold) = hold {
         let _ = hold.reached.send(());

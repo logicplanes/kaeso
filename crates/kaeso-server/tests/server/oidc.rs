@@ -3399,3 +3399,124 @@ async fn signing_in_again_offers_single_sign_on_only_when_nothing_else_confirms(
     );
     s.cleanup().await;
 }
+
+fn state_param(authorization_url: &str) -> String {
+    let url = url::Url::parse(authorization_url).unwrap();
+    url.query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap()
+}
+
+async fn callback_with_iss(
+    app: &App,
+    code: &str,
+    state: &str,
+    binding: &str,
+    iss: &str,
+) -> common::Resp {
+    app.raw(
+        Request::get(format!(
+            "/platform/v1/auth/oidc/callback?code={code}&state={state}&iss={}",
+            urlencode(iss)
+        ))
+        .header(header::COOKIE, format!("__Host-kaeso_oidc={binding}"))
+        .body(Body::empty())
+        .unwrap(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn an_answer_naming_another_organizations_issuer_never_reaches_a_token_endpoint() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let acme_idp = MockIdp::start("kaeso", "client-secret").await;
+    acme_idp.set_iss_parameter(true);
+    connect_org(&app, &owner.org_id, &acme_idp, "acme.example", None, true).await;
+    set_default_role(&app, &owner.org_id, "member").await;
+
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = acme_idp.authorize(&flow.url, "ada@acme.example", "Ada");
+    assert_eq!(auth.iss.as_deref(), Some(acme_idp.issuer()));
+    let r = callback_with_iss(
+        &app,
+        &auth.code,
+        &auth.state,
+        &flow.binding,
+        acme_idp.issuer(),
+    )
+    .await;
+    assert_eq!(location(&r), format!("{ORIGIN}/"), "{:?}", r.headers);
+
+    let other = another_org(&app, "Other").await;
+    let other_idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(
+        &app,
+        &other,
+        &other_idp,
+        "other.example",
+        Some("Other ID"),
+        true,
+    )
+    .await;
+    let other_flow = start(&app, json!({ "email": "eve@other.example" })).await;
+    let acme_flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let acme_auth = acme_idp.authorize(&acme_flow.url, "ada@acme.example", "Ada");
+
+    let r = callback_with_iss(
+        &app,
+        &acme_auth.code,
+        &state_param(&other_flow.url),
+        &other_flow.binding,
+        acme_idp.issuer(),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::SEE_OTHER);
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
+    );
+    assert!(r.cookie().is_none());
+    assert_eq!(other_idp.token_requests(), 0);
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn a_provider_that_promises_its_issuer_in_answers_is_held_to_it() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    idp.set_iss_parameter(true);
+    connect_org(&app, &owner.org_id, &idp, "acme.example", None, true).await;
+    set_default_role(&app, &owner.org_id, "member").await;
+
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
+    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
+    );
+    assert!(r.cookie().is_none());
+
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
+    let slashed = format!("{}/", idp.issuer());
+    let r = callback_with_iss(&app, &auth.code, &auth.state, &flow.binding, &slashed).await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
+    );
+    assert_eq!(idp.token_requests(), 0);
+
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
+    let r = callback_with_iss(&app, &auth.code, &auth.state, &flow.binding, idp.issuer()).await;
+    assert_eq!(location(&r), format!("{ORIGIN}/"), "{:?}", r.headers);
+    assert!(r.cookie().is_some());
+    assert_eq!(idp.token_requests(), 1);
+    s.cleanup().await;
+}
