@@ -9,6 +9,15 @@ on:
         description: The release whose tag is built, as X.Y.Z; the caller's commit when empty
         type: string
         default: ""
+      # A Release run also runs the Checks, which build the archives too; each build's artifacts keep their own names.
+      artifact-prefix:
+        description: Put before the names of the artifacts this workflow uploads
+        type: string
+        default: checks-
+    outputs:
+      downloads-artifact-id:
+        description: The id of the artifact with every download, the checksums, the installers and the manifests
+        value: ${{ jobs.downloads.outputs.artifact-id }}
 
 permissions:
   contents: read
@@ -114,7 +123,7 @@ jobs:
       - run: rm "$RUNNER_TEMP/cli/kaeso-checksums.txt"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: cli-${{ matrix.target }}
+          name: ${{ inputs.artifact-prefix }}cli-${{ matrix.target }}
           path: ${{ runner.temp }}/cli/*
           if-no-files-found: error
           retention-days: 7
@@ -124,6 +133,11 @@ jobs:
     needs: archive
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: inputs.version == ''
@@ -138,9 +152,22 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
+      - name: Find this build's archives, once each
+        id: archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREFIX: ${{ inputs.artifact-prefix }}
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | {id, name, expired}' \
+            | jq -s '{artifacts: .}' > "$RUNNER_TEMP/artifacts.json"
+          rerun=()
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then rerun=(--rerun); fi
+          ids="$(node scripts/cli-release.mjs artifacts "$PREFIX" "${rerun[@]}" < "$RUNNER_TEMP/artifacts.json")"
+          echo "ids=$ids" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          pattern: cli-*
+          artifact-ids: ${{ steps.archives.outputs.ids }}
           merge-multiple: true
           path: ${{ runner.temp }}/cli
       - name: Write the checksums, the installers and the package manifests
@@ -159,8 +186,9 @@ jobs:
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        id: upload
         with:
-          name: kaeso-downloads
+          name: ${{ inputs.artifact-prefix }}kaeso-downloads
           path: ${{ runner.temp }}/cli/*
           if-no-files-found: error
           retention-days: 7

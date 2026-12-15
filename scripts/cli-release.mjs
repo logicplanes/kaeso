@@ -304,10 +304,28 @@ export async function smoke({ assets, version, target }) {
   }
 }
 
+// A run can hold the archives of more than one build, such as a Release run's Checks and its own
+// build; each takes its own prefix, and a name found twice is never guessed between. Only a re-run
+// attempt, which uploads a name again beside the earlier attempt's, takes the newest.
+export function archiveArtifacts(artifacts, prefix, { rerun = false } = {}) {
+  const live = artifacts.filter((a) => !a.expired);
+  const ids = TARGETS.map((target) => {
+    const name = `${prefix}cli-${target}`;
+    const found = live.filter((a) => a.name === name);
+    if (found.length === 0) throw new Error(`this run has no artifact ${name}`);
+    if (found.length > 1 && !rerun) {
+      throw new Error(`${name} names ${found.length} artifacts of this run (${found.map((a) => a.id).join(", ")})`);
+    }
+    return Math.max(...found.map((a) => a.id));
+  });
+  return ids.join(",");
+}
+
 const USAGE = `Usage: cli-release.mjs package <binary> <version> <target> <out>
        cli-release.mjs checksums <folder>
        cli-release.mjs manifests <version> <assets> <out>
-       cli-release.mjs smoke <assets> <version> <target>`;
+       cli-release.mjs smoke <assets> <version> <target>
+       cli-release.mjs artifacts <prefix> [--rerun] < artifacts.json`;
 
 async function main([command, ...rest]) {
   if (command === "package" && rest.length === 4) {
@@ -332,6 +350,9 @@ async function main([command, ...rest]) {
     } finally {
       rmSync(work, { recursive: true, force: true });
     }
+  } else if (command === "artifacts" && rest.length >= 1 && rest.length <= 2 && (rest.length === 1 || rest[1] === "--rerun")) {
+    const input = readFileSync(0, "utf8");
+    console.log(archiveArtifacts(JSON.parse(input).artifacts, rest[0], { rerun: rest[1] === "--rerun" }));
   } else if (command === "smoke" && rest.length === 3) {
     const [assets, version, target] = rest;
     console.log(await smoke({ assets: resolve(assets), version, target }));
