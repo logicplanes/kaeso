@@ -1355,5 +1355,6 @@
   "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its mark, or the source icon where Kaeso may not show the mark, and its name beside it.": "Der Client einer Quelle, etwa Claude Code, Codex oder LiteLLM, als Kachel mit seinem Zeichen, oder mit dem Quellen-Symbol, wo Kaeso das Zeichen nicht zeigen darf, und sein Name daneben.",
   "What the button does for the client, such as Add to Claude; also the tooltip.": "Was die Schaltfläche für den Client tut, etwa „Add to Claude“; zugleich der Tooltip.",
   "Which client it is; `cursor` is Grok Build, formerly Cursor.": "Welcher Client es ist; `cursor` ist Grok Build, früher Cursor.",
-  "The client's name, shown in the pill when Kaeso may not show the client's mark.": "Der Name des Clients, in der Pille gezeigt, wenn Kaeso das Zeichen des Clients nicht zeigen darf."
+  "The client's name, shown in the pill when Kaeso may not show the client's mark.": "Der Name des Clients, in der Pille gezeigt, wenn Kaeso das Zeichen des Clients nicht zeigen darf.",
+  "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.": "`false` lässt die Wortmarke aus der Telefonleiste weg, wie die Konsole es tut, sodass nur die Aktionen und der Navigationsschalter an ihrem Ende stehen; standardmäßig an, wie auf den Dokumentationsseiten."
 }

@@ -27,6 +27,13 @@ describe("when the gateway can't be reached at start", () => {
     await waitFor(() => expect(notifications().queryByText(RETRYING)).not.toBeInTheDocument());
   });
 
+  it("shows no wordmark above the message", async () => {
+    on("GET", "auth/session", apiError(400, "unavailable", "The gateway is starting."));
+    await renderApp(`/orgs/${ORG}/projects`);
+    await screen.findByRole("heading", { name: "Kaeso isn't answering" });
+    expect(screen.queryByRole("img", { name: "Kaeso" })).not.toBeInTheDocument();
+  });
+
   it("tries again on its own every few seconds", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"], shouldAdvanceTime: true });
     onTestFinished(() => void vi.useRealTimers());
