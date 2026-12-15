@@ -1,6 +1,7 @@
 use std::time::Duration;
 
 use bytes::Bytes;
+use kaeso_core::id::McpServerId;
 use kaeso_core::rights::OrgRight;
 use kaeso_core::secret;
 use kaeso_crypto::{CryptoError, Sealed};
@@ -26,6 +27,7 @@ use crate::state::AppState;
 
 pub const CLIENT_DOCUMENT_PATH: &str = "oauth/client.json";
 pub const CALLBACK_PATH: &str = "oauth/upstream/callback";
+const SERVER_PATH: &str = "oauth/upstream";
 const STATE_LIFETIME: time::Duration = time::Duration::minutes(10);
 const RENEW_BEFORE: time::Duration = time::Duration::seconds(60);
 const DEFAULT_LIFETIME: i64 = 3600;
@@ -65,6 +67,8 @@ pub enum SignInError {
     Expired,
     #[error("the sign-in answer came from another authorization server")]
     IssuerMismatch,
+    #[error("the sign-in answer arrived at another redirect URI than its sign-in named")]
+    OtherAddress,
     #[error("the sign-in was declined: {0}")]
     Denied(String),
     #[error("the person may no longer change this connection")]
@@ -109,13 +113,30 @@ pub fn callback_url(state: &AppState) -> String {
     endpoint(state, CALLBACK_PATH)
 }
 
+pub fn server_callback_url(state: &AppState, server: McpServerId) -> String {
+    endpoint(state, &format!("{SERVER_PATH}/{server}/callback"))
+}
+
+pub fn server_document_url(state: &AppState, server: McpServerId) -> String {
+    endpoint(state, &format!("{SERVER_PATH}/{server}/client.json"))
+}
+
 // The Client ID Metadata Document Kaeso signs in to MCP servers with: its URL is the client id.
-pub fn client_document(state: &AppState) -> Value {
+// Each server has one of its own, whose only redirect URI is that server's, so an authorization
+// server sends its answers there alone; the shared one stays for connections made with it.
+pub fn client_document(state: &AppState, server: Option<McpServerId>) -> Value {
+    let (id, redirect) = match server {
+        Some(server) => (
+            server_document_url(state, server),
+            server_callback_url(state, server),
+        ),
+        None => (client_document_url(state), callback_url(state)),
+    };
     json!({
-        "client_id": client_document_url(state),
+        "client_id": id,
         "client_name": "Kaeso",
         "client_uri": endpoint(state, ""),
-        "redirect_uris": [callback_url(state)],
+        "redirect_uris": [redirect],
         "grant_types": ["authorization_code", "refresh_token"],
         "response_types": ["code"],
         "token_endpoint_auth_method": "none",
@@ -322,19 +343,39 @@ struct Client {
     auth: Option<String>,
 }
 
+// A dynamically registered or described client sends its answers to the server's own redirect URI,
+// so another server's authorization server can't send one there. A public client registered
+// before with the shared one is registered again: its connections refresh with the client id
+// alone. A confidential one keeps the shared address, since its connections need its secret.
 async fn client_for(
     state: &AppState,
     server: &ServerRow,
     auth: &AuthServer,
-) -> Result<(Client, Option<SecretString>), SignInError> {
-    let manual = server.oauth_registration.as_deref() == Some("manual");
+) -> Result<(Client, Option<SecretString>, String), SignInError> {
+    let own = server_callback_url(state, McpServerId::from_uuid(server.id));
+    let registration = server.oauth_registration.as_deref();
+    let manual = registration == Some("manual");
     // Client credentials belong to the authorization server that issued them, so Kaeso never
     // reuses them with another one; a manual client is the admin's statement for this server.
     let same_issuer = server
         .oauth_issuer
         .as_deref()
         .is_some_and(|i| trimmed(i) == trimmed(&auth.issuer));
-    if let Some(id) = server.oauth_client_id.as_deref()
+    let redirect = if manual {
+        Some(callback_url(state))
+    } else if same_issuer && registration == Some("dcr") {
+        let registered = mcp_servers::oauth_redirect_uri(&state.pg, server.id).await?;
+        if registered.as_deref() == Some(own.as_str()) {
+            Some(own.clone())
+        } else if server.has_client_secret {
+            Some(callback_url(state))
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    if let (Some(redirect), Some(id)) = (redirect, server.oauth_client_id.as_deref())
         && (same_issuer || (manual && server.oauth_issuer.is_none()))
     {
         let secret = match mcp_servers::client_secret(&state.pg, server.id).await? {
@@ -349,6 +390,7 @@ async fn client_for(
                 &auth.issuer,
                 id,
                 secret.as_ref(),
+                None,
             )
             .await?;
         }
@@ -363,26 +405,37 @@ async fn client_for(
                 auth: Some(method.to_owned()),
             },
             secret,
+            redirect,
         ));
     }
     if manual {
         return Err(SignInError::NoRegistration);
     }
     if auth.cimd {
-        let id = client_document_url(state);
-        remember_client(state, server.id, "cimd", &auth.issuer, &id, None).await?;
+        let id = server_document_url(state, McpServerId::from_uuid(server.id));
+        remember_client(
+            state,
+            server.id,
+            "cimd",
+            &auth.issuer,
+            &id,
+            None,
+            Some(&own),
+        )
+        .await?;
         return Ok((
             Client {
                 id,
                 auth: Some("none".to_owned()),
             },
             None,
+            own,
         ));
     }
     let Some(registration) = &auth.registration_endpoint else {
         return Err(SignInError::NoRegistration);
     };
-    let mut document = client_document(state);
+    let mut document = client_document(state, Some(McpServerId::from_uuid(server.id)));
     if let Some(o) = document.as_object_mut() {
         o.remove("client_id");
     }
@@ -398,7 +451,16 @@ async fn client_for(
     }
     let id = string(&answer, "client_id").ok_or(SignInError::NoRegistration)?;
     let secret = string(&answer, "client_secret").map(SecretString::from);
-    remember_client(state, server.id, "dcr", &auth.issuer, &id, secret.as_ref()).await?;
+    remember_client(
+        state,
+        server.id,
+        "dcr",
+        &auth.issuer,
+        &id,
+        secret.as_ref(),
+        Some(&own),
+    )
+    .await?;
     let method = string(&answer, "token_endpoint_auth_method").unwrap_or_else(|| {
         if secret.is_some() {
             "client_secret_basic".to_owned()
@@ -412,6 +474,7 @@ async fn client_for(
             auth: Some(method),
         },
         secret,
+        own,
     ))
 }
 
@@ -442,6 +505,7 @@ async fn remember_client(
     issuer: &str,
     id: &str,
     secret: Option<&SecretString>,
+    redirect_uri: Option<&str>,
 ) -> Result<(), SignInError> {
     let sealed = match secret {
         Some(s) => Some(kaeso_crypto::seal(
@@ -466,6 +530,7 @@ async fn remember_client(
                     wrapped_key: &s.wrapped_key,
                     key_id: &s.key_id,
                 }),
+            redirect_uri,
         },
     )
     .await?;
@@ -536,7 +601,7 @@ pub async fn begin(
 ) -> Result<Begun, SignInError> {
     let server_url = Url::parse(&server.url).map_err(|_| SignInError::NoAuthServer)?;
     let auth = discover(state, &server_url, challenge).await?;
-    let (client, _) = client_for(state, server, &auth).await?;
+    let (client, _, redirect_uri) = client_for(state, server, &auth).await?;
     let (challenge, verifier) = PkceCodeChallenge::new_random_sha256();
     let token = kaeso_crypto::random_token();
     let now = state.clock.now();
@@ -549,7 +614,7 @@ pub async fn begin(
         issuer: auth.issuer.clone(),
         iss_parameter: auth.iss_parameter,
         client: client.clone(),
-        redirect_uri: callback_url(state),
+        redirect_uri,
         resource: auth.resource.clone(),
         token_endpoint: auth.token_endpoint.to_string(),
         userinfo_endpoint: auth.userinfo_endpoint.as_ref().map(Url::to_string),
@@ -663,6 +728,7 @@ pub async fn finish(
     state: &AppState,
     params: &CallbackParams,
     signed_in: Option<&SessionRow>,
+    arrived: Option<&str>,
 ) -> Result<Finished, (Option<Finished>, SignInError)> {
     let Some(token) = params.state.as_deref() else {
         return Err((None, SignInError::Expired));
@@ -696,6 +762,11 @@ pub async fn finish(
         None if pending.iss_parameter => return Err(fail(SignInError::IssuerMismatch)),
         _ => {}
     }
+    // Any authorization server can send a code to an address it may use, so an answer counts only
+    // at the one its sign-in named; a server's own address is registered with its own client alone.
+    if arrived != Some(pending.redirect_uri.as_str()) {
+        return Err(fail(SignInError::OtherAddress));
+    }
     let Some(code) = params.code.as_deref() else {
         return Err(fail(SignInError::Denied("no code".into())));
     };
@@ -718,8 +789,10 @@ pub async fn finish(
         .await
         .map_err(|e| fail(e.into()))?
     {
-        Some(s) => Some(open_secret(state, server.id, s).map_err(|e| fail(e.into()))?),
-        None => None,
+        Some(s) if server.oauth_client_id.as_deref() == Some(pending.client.id.as_str()) => {
+            Some(open_secret(state, server.id, s).map_err(|e| fail(e.into()))?)
+        }
+        _ => None,
     };
     let token_endpoint =
         stored_address(&server.url, "token_endpoint", &pending.token_endpoint).map_err(fail)?;
@@ -1131,9 +1204,16 @@ async fn renewed(
         id: tokens.client_id.clone(),
         auth: tokens.client_auth.clone(),
     };
+    // The server's secret belongs to its current client; a connection made with an earlier, public
+    // client refreshes with that client's id alone.
+    let current = mcp_servers::get_by_id(&mut *tx, server.id)
+        .await?
+        .and_then(|s| s.oauth_client_id);
     let secret = match mcp_servers::client_secret(&mut *tx, server.id).await? {
-        Some(s) => Some(open_secret(state, server.id, s)?),
-        None => None,
+        Some(s) if current.as_deref() == Some(tokens.client_id.as_str()) => {
+            Some(open_secret(state, server.id, s)?)
+        }
+        _ => None,
     };
     let Some(refresh) = tokens.refresh_token.clone() else {
         return signed_out(state, tx, server, row, "no refresh token").await;

@@ -20,6 +20,8 @@ order: 17
 
 如果服务器的授权服务器既不接受客户端元数据文档，也不接受注册，对话框会要求输入客户端 ID；对机密客户端，还需输入其密钥。请在那里用重定向 URI `https://kaeso.example.com/oauth/upstream/callback` 注册 Kaeso。
 
+否则，Kaeso 会为每个服务器描述或注册一个客户端，其唯一的重定向 URI 是该服务器自己的地址，例如 `https://kaeso.example.com/oauth/upstream/mcp_01jq3v6g5s8x2a4b7c9d0e1f2h/callback`。答复只在其登录所指定的地址上有效，因此一个服务器的授权服务器无法完成另一个服务器的登录。Kaeso 之前为其注册了公共客户端的服务器，会在下次登录时改用自己的地址；机密客户端则保留共用地址，因为其连接需要它的密钥。
+
 Kaeso 只在服务器登录元数据中的 `https` 地址登录；仅当服务器自身的地址是 `http` 时，才接受 `http` 地址。
 
 ## 重新登录或替换密钥

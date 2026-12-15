@@ -108,6 +108,48 @@ async fn kaeso_publishes_its_client_metadata_document() {
     assert_eq!(r.body["token_endpoint_auth_method"], "none");
     assert_eq!(r.body["application_type"], "web");
     assert_eq!(r.headers[header::CACHE_CONTROL], "public, max-age=3600");
+
+    let server = kaeso_core::id::McpServerId::new();
+    let own = app
+        .raw(
+            Request::builder()
+                .uri(format!("/oauth/upstream/{server}/client.json"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(own.status, StatusCode::OK);
+    assert_eq!(
+        own.body["client_id"],
+        format!("{ORIGIN}/oauth/upstream/{server}/client.json")
+    );
+    assert_eq!(
+        own.body["redirect_uris"],
+        serde_json::json!([format!("{ORIGIN}/oauth/upstream/{server}/callback")])
+    );
+    let unknown = app
+        .raw(
+            Request::builder()
+                .uri("/oauth/upstream/x/client.json")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(unknown.status, StatusCode::NOT_FOUND);
+}
+
+fn own_address(row: &ServerRow) -> String {
+    format!(
+        "{ORIGIN}/oauth/upstream/{}/callback",
+        kaeso_core::id::McpServerId::from_uuid(row.id)
+    )
+}
+
+fn own_document(row: &ServerRow) -> String {
+    format!(
+        "{ORIGIN}/oauth/upstream/{}/client.json",
+        kaeso_core::id::McpServerId::from_uuid(row.id)
+    )
 }
 
 #[tokio::test]
@@ -127,14 +169,11 @@ async fn a_shared_oauth_connection_signs_in_with_the_client_metadata_document() 
         .unwrap();
     let asked = Url::parse(&begun.url).unwrap();
     let q: std::collections::HashMap<_, _> = asked.query_pairs().into_owned().collect();
-    assert_eq!(q["client_id"], format!("{ORIGIN}/oauth/client.json"));
+    assert_eq!(q["client_id"], own_document(&row));
     assert_eq!(q["code_challenge_method"], "S256");
     assert_eq!(q["resource"], mock.url());
     assert_eq!(q["scope"], "posts.read posts.write");
-    assert_eq!(
-        q["redirect_uri"],
-        format!("{ORIGIN}/oauth/upstream/callback")
-    );
+    assert_eq!(q["redirect_uri"], own_address(&row));
 
     let back = mock.authorize(&begun.url);
     assert_eq!(
@@ -143,7 +182,8 @@ async fn a_shared_oauth_connection_signs_in_with_the_client_metadata_document() 
     );
     let token = &mock.token_requests()[0];
     assert_eq!(token["grant_type"], "authorization_code");
-    assert_eq!(token["client_id"], format!("{ORIGIN}/oauth/client.json"));
+    assert_eq!(token["client_id"], own_document(&row));
+    assert_eq!(token["redirect_uri"], own_address(&row));
     assert!(token.contains_key("code_verifier"));
 
     let stored = connections::of_server(&app.state.pg, row.id).await.unwrap();
@@ -562,5 +602,204 @@ async fn a_secret_header_is_sent_as_given_and_kept_per_person() {
             .await
             .unwrap()
             .is_none()
+    );
+}
+
+fn answered_at(back: &str, address: &str) -> String {
+    let url = Url::parse(back).unwrap();
+    format!("{address}?{}", url.query().unwrap_or_default())
+}
+
+#[tokio::test]
+async fn a_registered_client_answers_at_its_servers_own_address_only() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options {
+        oauth: Some(OAuth {
+            cimd: false,
+            ..OAuth::default()
+        }),
+        ..Options::default()
+    })
+    .await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let row = server(&app, &owner, &mock.url(), "oauth", "shared", Some("dcr")).await;
+
+    let begun = mcp_connections::begin(&app.state, &row, None, uuid(&owner.user_id), None)
+        .await
+        .unwrap();
+    let asked: std::collections::HashMap<_, _> = Url::parse(&begun.url)
+        .unwrap()
+        .query_pairs()
+        .into_owned()
+        .collect();
+    assert_eq!(asked["redirect_uri"], own_address(&row));
+    let back = mock.authorize(&begun.url);
+    let shared = answered_at(&back, &format!("{ORIGIN}/oauth/upstream/callback"));
+    assert_eq!(
+        follow(&app, &shared, Some(&owner.cookie)).await,
+        connected_page(&owner, &row, "failed")
+    );
+    assert!(mock.token_requests().is_empty(), "no code left Kaeso");
+
+    let back = connect(&app, &owner, &mock, &reload(&app, &row).await).await;
+    assert_eq!(back, connected_page(&owner, &row, "connected"));
+    assert_eq!(mock.token_requests()[0]["redirect_uri"], own_address(&row));
+    assert_eq!(
+        mock.registered_clients().len(),
+        1,
+        "registered once, for its own address"
+    );
+}
+
+#[tokio::test]
+async fn an_answer_at_one_servers_address_never_finishes_another_servers_sign_in() {
+    let s = TestServices::start().await;
+    let honest = MockMcp::start(Options {
+        oauth: Some(OAuth {
+            iss: false,
+            ..OAuth::default()
+        }),
+        ..Options::default()
+    })
+    .await;
+    let other = MockMcp::start(Options {
+        oauth: Some(OAuth {
+            cimd: false,
+            dcr: false,
+            iss: false,
+            ..OAuth::default()
+        }),
+        ..Options::default()
+    })
+    .await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let honest_row = server(&app, &owner, &honest.url(), "oauth", "shared", Some("cimd")).await;
+    let other_row = server(
+        &app,
+        &owner,
+        &other.url(),
+        "oauth",
+        "shared",
+        Some("manual"),
+    )
+    .await;
+    servers::set_manual_client(&app.state.pg, other_row.id, "kaeso", None)
+        .await
+        .unwrap();
+    let other_row = reload(&app, &other_row).await;
+
+    let theirs = mcp_connections::begin(&app.state, &other_row, None, uuid(&owner.user_id), None)
+        .await
+        .unwrap();
+    let their_state: String = Url::parse(&theirs.url)
+        .unwrap()
+        .query_pairs()
+        .find(|(k, _)| k == "state")
+        .map(|(_, v)| v.into_owned())
+        .unwrap();
+    let ours = mcp_connections::begin(&app.state, &honest_row, None, uuid(&owner.user_id), None)
+        .await
+        .unwrap();
+    let back = honest.authorize(&ours.url);
+    let mut url = Url::parse(&back).unwrap();
+    assert_eq!(format!("{ORIGIN}{}", url.path()), own_address(&honest_row));
+    let pairs: Vec<(String, String)> = url
+        .query_pairs()
+        .into_owned()
+        .map(|(k, v)| {
+            if k == "state" {
+                (k, their_state.clone())
+            } else {
+                (k, v)
+            }
+        })
+        .collect();
+    url.query_pairs_mut().clear().extend_pairs(pairs);
+    assert_eq!(
+        follow(&app, url.as_str(), Some(&owner.cookie)).await,
+        connected_page(&owner, &other_row, "failed")
+    );
+    assert!(
+        other.token_requests().is_empty(),
+        "the code never reached the other server"
+    );
+    assert!(honest.token_requests().is_empty());
+}
+
+#[tokio::test]
+async fn a_client_registered_before_moves_to_its_servers_own_address_where_its_connections_allow() {
+    let s = TestServices::start().await;
+    let public = MockMcp::start(Options {
+        oauth: Some(OAuth {
+            cimd: false,
+            ..OAuth::default()
+        }),
+        ..Options::default()
+    })
+    .await;
+    let confidential = MockMcp::start(Options {
+        oauth: Some(OAuth {
+            cimd: false,
+            confidential: true,
+            ..OAuth::default()
+        }),
+        ..Options::default()
+    })
+    .await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let before = |row: &ServerRow| {
+        sqlx::query("UPDATE mcp_servers SET oauth_redirect_uri = NULL WHERE id = $1")
+            .bind(row.id)
+            .execute(&app.state.pg)
+    };
+
+    let row = server(&app, &owner, &public.url(), "oauth", "shared", Some("dcr")).await;
+    assert_eq!(
+        connect(&app, &owner, &public, &row).await,
+        connected_page(&owner, &row, "connected")
+    );
+    before(&row).await.unwrap();
+    let first = reload(&app, &row).await.oauth_client_id.unwrap();
+    assert_eq!(
+        connect(&app, &owner, &public, &reload(&app, &row).await).await,
+        connected_page(&owner, &row, "connected")
+    );
+    let second = reload(&app, &row).await.oauth_client_id.unwrap();
+    assert_ne!(first, second, "a public client is registered again");
+    assert_eq!(public.registered_clients().len(), 2);
+    assert_eq!(
+        public.token_requests()[1]["redirect_uri"],
+        own_address(&row)
+    );
+
+    let row = server(
+        &app,
+        &owner,
+        &confidential.url(),
+        "oauth",
+        "shared",
+        Some("dcr"),
+    )
+    .await;
+    assert_eq!(
+        connect(&app, &owner, &confidential, &row).await,
+        connected_page(&owner, &row, "connected")
+    );
+    before(&row).await.unwrap();
+    assert_eq!(
+        connect(&app, &owner, &confidential, &reload(&app, &row).await).await,
+        connected_page(&owner, &row, "connected")
+    );
+    assert_eq!(
+        confidential.registered_clients().len(),
+        1,
+        "its connections need its secret"
+    );
+    assert_eq!(
+        confidential.token_requests()[1]["redirect_uri"],
+        format!("{ORIGIN}/oauth/upstream/callback")
     );
 }

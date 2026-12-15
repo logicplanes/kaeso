@@ -20,6 +20,8 @@ Eine Adresse in einem privaten Netz funktioniert nur, wenn die Installation das 
 
 Nimmt der Autorisierungsserver des Servers weder Client-Metadatendokumente noch Registrierungen an, fragt der Dialog nach einer Client-ID und, bei einem vertraulichen Client, nach seinem Geheimnis. Registrieren Sie Kaeso dort mit der Weiterleitungs-URI `https://kaeso.example.com/oauth/upstream/callback`.
 
+Sonst beschreibt oder registriert Kaeso für jeden Server einen Client, dessen einzige Weiterleitungs-URI die eigene des Servers ist, etwa `https://kaeso.example.com/oauth/upstream/mcp_01jq3v6g5s8x2a4b7c9d0e1f2h/callback`. Eine Antwort zählt nur an der Adresse, die ihre Anmeldung genannt hat, damit der Autorisierungsserver eines Servers keine Anmeldung eines anderen abschließen kann. Ein Server, dessen öffentlichen Client Kaeso früher registriert hat, wechselt bei seiner nächsten Anmeldung zur eigenen Adresse; ein vertraulicher Client behält die geteilte Adresse, da seine Verbindungen sein Geheimnis brauchen.
+
 Kaeso meldet sich nur an `https`-Adressen aus den Anmelde-Metadaten des Servers an, oder an `http`-Adressen, wenn die Adresse des Servers selbst `http` ist.
 
 ## Erneut anmelden oder das Geheimnis ersetzen

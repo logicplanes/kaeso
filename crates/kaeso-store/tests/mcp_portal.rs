@@ -300,6 +300,7 @@ async fn oauth_clients_checks_and_projects_are_kept_per_server() {
                 issuer: "https://auth.example.com",
                 client_id: "kaeso",
                 secret: Some(sealed(b"secret")),
+                redirect_uri: None,
             },
         )
         .await
@@ -314,6 +315,7 @@ async fn oauth_clients_checks_and_projects_are_kept_per_server() {
                 issuer: "https://auth.example.com",
                 client_id: "kaeso",
                 secret: None,
+                redirect_uri: None,
             },
         )
         .await

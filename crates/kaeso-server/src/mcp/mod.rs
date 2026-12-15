@@ -45,6 +45,14 @@ pub fn router(state: &AppState, platform: Router) -> Router<AppState> {
         .route("/oauth/client.json", get(upstream::client_document))
         .route("/oauth/upstream/callback", get(upstream::callback))
         .route(
+            "/oauth/upstream/{server}/callback",
+            get(upstream::server_callback),
+        )
+        .route(
+            "/oauth/upstream/{server}/client.json",
+            get(upstream::server_client_document),
+        )
+        .route(
             "/mcp",
             post(server::post)
                 .get(server::not_allowed)

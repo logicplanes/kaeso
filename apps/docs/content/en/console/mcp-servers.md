@@ -20,6 +20,8 @@ An address on a private network works only when the install allows its network i
 
 When the server's authorization server takes neither client metadata documents nor registration, the dialog asks for a client id and, for a confidential client, its secret. Register Kaeso there with the redirect URI `https://kaeso.example.com/oauth/upstream/callback`.
 
+Otherwise Kaeso describes or registers a client for each server, whose only redirect URI is that server's own, such as `https://kaeso.example.com/oauth/upstream/mcp_01jq3v6g5s8x2a4b7c9d0e1f2h/callback`. An answer counts only at the address its sign-in named, so one server's authorization server can't finish another server's sign-in. A server whose public client Kaeso registered before moves to its own address at its next sign-in; a confidential client keeps the shared address, since its connections need its secret.
+
 Kaeso signs in only at `https` addresses from the server's sign-in metadata, or at `http` ones when the server's own address is `http`.
 
 ## Sign in again or replace the secret

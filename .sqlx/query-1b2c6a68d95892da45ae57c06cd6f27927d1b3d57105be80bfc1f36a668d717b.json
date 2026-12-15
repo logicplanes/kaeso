@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE mcp_servers SET oauth_registration = 'manual', oauth_issuer = NULL, oauth_client_id = $2, oauth_client_secret_ciphertext = $3, oauth_client_secret_nonce = $4, oauth_client_secret_wrapped_key = $5, oauth_client_secret_key_id = $6, oauth_redirect_uri = NULL, revision = revision + 1, updated_at = now() WHERE id = $1 AND auth_method = 'oauth'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Bytea",
+        "Bytea",
+        "Bytea",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "1b2c6a68d95892da45ae57c06cd6f27927d1b3d57105be80bfc1f36a668d717b"
+}

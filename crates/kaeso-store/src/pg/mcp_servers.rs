@@ -69,6 +69,7 @@ pub struct OAuthClient<'a> {
     pub issuer: &'a str,
     pub client_id: &'a str,
     pub secret: Option<Sealed<'a>>,
+    pub redirect_uri: Option<&'a str>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -207,7 +208,7 @@ pub async fn set_oauth_client(
     Ok(sqlx::query!(
         "UPDATE mcp_servers SET oauth_registration = $2, oauth_issuer = $3, oauth_client_id = $4, \
          oauth_client_secret_ciphertext = $5, oauth_client_secret_nonce = $6, \
-         oauth_client_secret_wrapped_key = $7, oauth_client_secret_key_id = $8, \
+         oauth_client_secret_wrapped_key = $7, oauth_client_secret_key_id = $8, oauth_redirect_uri = $9, \
          revision = revision + 1, updated_at = now() WHERE id = $1 AND auth_method = 'oauth'",
         id,
         c.registration,
@@ -216,12 +217,28 @@ pub async fn set_oauth_client(
         secret.map(|s| s.ciphertext),
         secret.map(|s| s.nonce),
         secret.map(|s| s.wrapped_key),
-        secret.map(|s| s.key_id)
+        secret.map(|s| s.key_id),
+        c.redirect_uri
     )
     .execute(db)
     .await?
     .rows_affected()
         == 1)
+}
+
+// The redirect URI the stored client was registered or described with; `None` for a client the
+// admin registered by hand, and for one registered before servers had addresses of their own.
+pub async fn oauth_redirect_uri(
+    db: impl PgExecutor<'_>,
+    id: Uuid,
+) -> Result<Option<String>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT oauth_redirect_uri FROM mcp_servers WHERE id = $1",
+        id
+    )
+    .fetch_optional(db)
+    .await?
+    .flatten())
 }
 
 // A client the admin registered by hand: its issuer is learned on the first sign-in.
@@ -234,7 +251,7 @@ pub async fn set_manual_client(
     Ok(sqlx::query!(
         "UPDATE mcp_servers SET oauth_registration = 'manual', oauth_issuer = NULL, oauth_client_id = $2, \
          oauth_client_secret_ciphertext = $3, oauth_client_secret_nonce = $4, \
-         oauth_client_secret_wrapped_key = $5, oauth_client_secret_key_id = $6, \
+         oauth_client_secret_wrapped_key = $5, oauth_client_secret_key_id = $6, oauth_redirect_uri = NULL, \
          revision = revision + 1, updated_at = now() WHERE id = $1 AND auth_method = 'oauth'",
         id,
         client_id,
