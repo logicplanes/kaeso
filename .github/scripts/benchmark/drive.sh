@@ -3,7 +3,7 @@
 # fetches its results. The machine's output never reaches the runner's log unescaped, so it can't issue workflow commands.
 # Environment: ADDRESS, PORT, SSH_USER, KEY (private key file), HOST_KEY (the machine's public host key file), PLAN (plan.json),
 # MODE (full or smoke), GUARDS (true on a droplet: cloud-init, the firewall and the power-off timer must be in place),
-# SSH_ATTEMPTS (one every 10 seconds), DEADLINE_MINUTES, OUT (local directory for the results), REPOSITORY_URL.
+# SSH_ATTEMPTS (one every 20 seconds at most), DEADLINE (Unix time by which machine.sh must have ended), OUT (local directory for the results), REPOSITORY_URL.
 set -euo pipefail
 set +x
 
@@ -28,7 +28,7 @@ quoted() {
   token="$(openssl rand -hex 16)"
   echo "::stop-commands::$token"
   cat
-  echo "::$token::"
+  printf '\n::%s::\n' "$token"
 }
 
 echo "Waiting for SSH on the machine"
@@ -45,7 +45,7 @@ done
 if [[ "$GUARDS" == true ]]; then
   echo "Waiting for cloud-init"
   set +e
-  remote cloud-init status --wait --long 2>&1 | quoted
+  remote timeout 1200 cloud-init status --wait --long 2>&1 | head -c 65536 | quoted
   status="${PIPESTATUS[0]}"
   set -e
   # cloud-init exits 2 when it finished with recoverable errors, such as a deprecated key; the checks below decide.
@@ -63,7 +63,7 @@ args=(
   "$REPOSITORY_URL"
   "$(jq -r .version "$PLAN")" "$(jq -r .versionCommit "$PLAN")"
   "$(jq -r .baseline "$PLAN")" "$(jq -r .baselineCommit "$PLAN")"
-  "$(jq -r .rounds "$PLAN")" "$MODE" "$work"
+  "$(jq -r .rounds "$PLAN")" "$MODE"
 )
 remote "cat > machine.sh" <"$here/machine.sh"
 remote "setsid -f bash machine.sh $(printf '%q ' "${args[@]}") </dev/null >/dev/null 2>&1"
@@ -72,23 +72,22 @@ echo "machine.sh started; it builds both releases and runs them in turn"
 shown=0
 progress() {
   local lines
-  lines="$(remote "wc -l < $work/machine.log 2>/dev/null || echo 0" 2>/dev/null || echo "$shown")"
+  lines="$(remote "wc -l < $work/machine.log 2>/dev/null || echo 0" 2>/dev/null | head -c 20 || echo "$shown")"
   if [[ "$lines" =~ ^[0-9]+$ && "$lines" -gt "$shown" ]]; then
-    remote "sed -n '$((shown + 1)),${lines}p' $work/machine.log | grep '^machine.sh: ' | head -c 4096" 2>/dev/null | quoted || true
+    remote "sed -n '$((shown + 1)),${lines}p' $work/machine.log | grep '^machine.sh: '" 2>/dev/null | head -c 4096 | quoted || true
     shown="$lines"
   fi
 }
-deadline=$((SECONDS + DEADLINE_MINUTES * 60))
 while :; do
   sleep 60
   progress
-  if code="$(remote "cat $work/machine.exit 2>/dev/null" 2>/dev/null)" && [[ -n "$code" ]]; then
+  if code="$(remote "cat $work/machine.exit 2>/dev/null" 2>/dev/null | head -c 8)" && [[ -n "$code" ]]; then
     [[ "$code" =~ ^[0-9]{1,3}$ ]] || code=unreadable
     progress
     break
   fi
-  if ((SECONDS > deadline)); then
-    echo "::error::machine.sh didn't finish within $DEADLINE_MINUTES minutes; the results so far are kept."
+  if (($(date +%s) > DEADLINE)); then
+    echo "::error::machine.sh didn't finish in time; the results so far are kept."
     code=timeout
     break
   fi
@@ -97,16 +96,16 @@ echo "machine.sh ended: $code"
 
 fetch() {
   mkdir -p "$(dirname "$OUT/$2")"
-  if ! remote "head -c 8388608 -- $(printf '%q' "$work/$1")" >"$OUT/$2" 2>/dev/null; then rm -f "$OUT/$2"; fi
+  if ! remote "cat -- $(printf '%q' "$work/$1")" 2>/dev/null | head -c 8388608 >"$OUT/$2" || [[ ! -s "$OUT/$2" ]]; then rm -f "$OUT/$2"; fi
 }
 mkdir -p "$OUT"
 fetch out/machine.json machine.json
 for round in $(seq 1 "$(jq -r .rounds "$PLAN")"); do
   for side in version baseline; do
     for file in report.json report.md exit; do fetch "out/runs/$side-$round/$file" "runs/$side-$round/$file"; done
-    remote "tail -c 1048576 -- $work/out/runs/$side-$round/stdout.log" >"$OUT/runs/$side-$round/stdout.log" 2>/dev/null || true
-    remote "tail -c 4194304 -- $work/out/runs/$side-$round/gateway.log" >"$OUT/runs/$side-$round/gateway.log" 2>/dev/null || true
+    remote "tail -c 1048576 -- $work/out/runs/$side-$round/stdout.log" 2>/dev/null | head -c 1048576 >"$OUT/runs/$side-$round/stdout.log" || true
+    remote "tail -c 4194304 -- $work/out/runs/$side-$round/gateway.log" 2>/dev/null | head -c 4194304 >"$OUT/runs/$side-$round/gateway.log" || true
   done
 done
-remote "tail -c 4194304 -- $work/machine.log" >"$OUT/machine.log" 2>/dev/null || true
+remote "tail -c 4194304 -- $work/machine.log" 2>/dev/null | head -c 4194304 >"$OUT/machine.log" || true
 [[ "$code" == 0 ]]

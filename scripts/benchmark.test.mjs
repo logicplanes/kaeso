@@ -112,19 +112,22 @@ test("a droplet run goes ahead for Release on prod or a repository admin, never 
   const byHand = `${repository}/.github/workflows/benchmark.yml@refs/heads/prod`;
   const release = `${repository}/.github/workflows/release.yml@refs/heads/prod`;
   const admin = { permission: "admin", role_name: "admin" };
-  assert.equal(mayCreateDroplet({ repository, workflowRef: release, permission: { permission: "write", role_name: "write" } }), true);
-  assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, permission: admin }), true);
+  const write = { permission: "write", role_name: "write" };
+  assert.equal(mayCreateDroplet({ repository, workflowRef: release, attempt: 1, permission: write }), true);
+  assert.equal(mayCreateDroplet({ repository, workflowRef: release, attempt: 2, permission: write }), false, "re-running Release's jobs takes an admin");
+  assert.equal(mayCreateDroplet({ repository, workflowRef: release, attempt: 2, permission: admin }), true);
+  assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, attempt: 1, permission: admin }), true);
   for (const permission of [
     { permission: "write", role_name: "maintain" },
-    { permission: "write", role_name: "write" },
+    write,
     { permission: "read", role_name: "read" },
     { permission: "none", role_name: "" },
     {},
   ]) {
-    assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, permission }), false, JSON.stringify(permission));
+    assert.equal(mayCreateDroplet({ repository, workflowRef: byHand, attempt: 1, permission }), false, JSON.stringify(permission));
   }
-  assert.equal(mayCreateDroplet({ repository, workflowRef: `${repository}/.github/workflows/release.yml@refs/heads/dev`, permission: {} }), false);
-  assert.equal(mayCreateDroplet({ repository, workflowRef: `other/kaeso/.github/workflows/release.yml@refs/heads/prod`, permission: {} }), false);
+  assert.equal(mayCreateDroplet({ repository, workflowRef: `${repository}/.github/workflows/release.yml@refs/heads/dev`, attempt: 1, permission: {} }), false);
+  assert.equal(mayCreateDroplet({ repository, workflowRef: `other/kaeso/.github/workflows/release.yml@refs/heads/prod`, attempt: 1, permission: {} }), false);
 });
 
 test("numbers are found by path, streams by their count", () => {

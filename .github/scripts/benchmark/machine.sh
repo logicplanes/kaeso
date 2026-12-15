@@ -3,24 +3,24 @@
 # each on fresh databases. It holds no secret and talks to nothing but public package, crate and image hosts.
 set -euo pipefail
 
+work="$HOME/kaeso-bench"
+mkdir -p "$work"
+exec >>"$work/machine.log" 2>&1
+trap 'echo "$?" > "$work/machine.exit"' EXIT
+
 usage() {
-  echo "usage: machine.sh <repository URL> <version> <commit> <baseline> <baseline commit> <rounds> <full|smoke> <work dir>" >&2
+  echo "usage: machine.sh <repository URL> <version> <commit> <baseline> <baseline commit> <rounds> <full|smoke>"
   exit 2
 }
-[[ $# -eq 8 ]] || usage
-repo="$1" version="$2" commit="$3" baseline="$4" baseline_commit="$5" rounds="$6" mode="$7" work="$8"
+[[ $# -eq 7 ]] || usage
+repo="$1" version="$2" commit="$3" baseline="$4" baseline_commit="$5" rounds="$6" mode="$7"
 semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
 [[ "$repo" =~ ^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]] || usage
 [[ "$version" =~ $semver && "$baseline" =~ $semver ]] || usage
 [[ "$commit" =~ ^[0-9a-f]{40}$ && "$baseline_commit" =~ ^[0-9a-f]{40}$ ]] || usage
 [[ "$rounds" =~ ^[1-9]$ ]] || usage
 [[ "$mode" == full || "$mode" == smoke ]] || usage
-[[ "$work" =~ ^[A-Za-z0-9_.-]+$ ]] || usage
 
-mkdir -p "$work"
-work="$(cd "$work" && pwd)"
-exec >>"$work/machine.log" 2>&1
-trap 'echo "$?" > "$work/machine.exit"' EXIT
 export PATH="$HOME/.cargo/bin:$PATH"
 for tool in git docker cargo rustup cc jq lscpu; do
   command -v "$tool" >/dev/null || { echo "machine.sh: $tool is missing"; exit 1; }

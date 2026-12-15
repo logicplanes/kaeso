@@ -68,9 +68,10 @@ export function checkRelease({ version, release, manifest, tag }) {
   return tag.commit;
 }
 
-// A droplet costs money, so a run with one goes ahead only for Release on prod or a repository admin; write access isn't enough.
-export function mayCreateDroplet({ repository, workflowRef, permission }) {
-  if (workflowRef === `${repository}/.github/workflows/release.yml@refs/heads/prod`) return true;
+// A droplet costs money, so a run with one goes ahead only for Release on prod as it first ran, or for a repository admin;
+// write access, which is enough to start a workflow or re-run a job, isn't.
+export function mayCreateDroplet({ repository, workflowRef, attempt, permission }) {
+  if (workflowRef === `${repository}/.github/workflows/release.yml@refs/heads/prod` && attempt === 1) return true;
   return permission?.role_name === "admin" && permission?.permission === "admin";
 }
 
@@ -573,9 +574,9 @@ function main([command, ...rest]) {
     case "starter": {
       if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/.test(o.actor ?? "")) throw new Error(`${plain(o.actor, 60)} is not a GitHub account`);
       const permission = JSON.parse(gh("api", `repos/${o.repo}/collaborators/${encodeURIComponent(o.actor)}/permission`));
-      if (!mayCreateDroplet({ repository: o.repo, workflowRef: o["workflow-ref"], permission })) {
+      if (!mayCreateDroplet({ repository: o.repo, workflowRef: o["workflow-ref"], attempt: Number(o.attempt), permission })) {
         throw new Error(
-          `${o.actor} isn't a repository admin, and only a repository admin starts a benchmark with a droplet by hand. Ask one, or start a dry run.`,
+          `${o.actor} isn't a repository admin, and only a repository admin starts or re-runs a benchmark with a droplet by hand. Ask one, or start a dry run.`,
         );
       }
       break;

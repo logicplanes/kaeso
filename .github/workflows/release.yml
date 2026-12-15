@@ -1567,3 +1567,5 @@ jobs:
     uses: ./.github/workflows/benchmark.yml
     with:
       version: ${{ needs.validate.outputs.version }}
+    secrets:
+      DIGITALOCEAN_BENCH_TOKEN: ${{ secrets.DIGITALOCEAN_BENCH_TOKEN }}

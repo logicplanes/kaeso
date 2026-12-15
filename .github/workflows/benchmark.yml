@@ -17,6 +17,10 @@ on:
         description: Everything but DigitalOcean, with the runner standing in for the droplet
         type: boolean
         default: false
+    secrets:
+      DIGITALOCEAN_BENCH_TOKEN:
+        description: Passed by name; only the benchmark environment, which deploys from prod alone, gives it a value
+        required: false
   workflow_dispatch:
     inputs:
       version:
@@ -80,10 +84,11 @@ jobs:
         if: ${{ !inputs.dry_run }}
         env:
           ACTOR: ${{ github.triggering_actor }}
+          ATTEMPT: ${{ github.run_attempt }}
           WORKFLOW_REF: ${{ github.workflow_ref }}
           REPOSITORY: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/benchmark.mjs starter --repo "$REPOSITORY" --workflow-ref "$WORKFLOW_REF" --actor "$ACTOR"
+        run: node scripts/benchmark.mjs starter --repo "$REPOSITORY" --workflow-ref "$WORKFLOW_REF" --attempt "$ATTEMPT" --actor "$ACTOR"
       - id: plan
         name: Check both releases and their tags
         env:
@@ -206,6 +211,7 @@ jobs:
             exit 1
           fi
           echo "id=$id" >> "$GITHUB_OUTPUT"
+          date +%s > "$dir/created"
           for attempt in $(seq 1 60); do
             digitalocean GET "droplets/$id" "$dir/droplet.json"
             address="$(node scripts/benchmark.mjs address --droplet "$dir/droplet.json")"
@@ -259,11 +265,12 @@ jobs:
           ADDRESS="$(cat "$dir/address")"
           export ADDRESS KEY="$dir/client" HOST_KEY="$dir/host.pub" PLAN="$dir/plan.json" OUT="$dir/results"
           export REPOSITORY_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          # machine.sh must end well before the droplet powers itself off, 3 hours after it was created, and before this job's timeout.
           if [[ "$ADDRESS" == 127.0.0.1 ]]; then
             SSH_USER="$(id -un)"
-            export PORT=2222 SSH_USER MODE=smoke GUARDS=false SSH_ATTEMPTS=6 DEADLINE_MINUTES=120
+            export PORT=2222 SSH_USER MODE=smoke GUARDS=false SSH_ATTEMPTS=6 DEADLINE="$(($(date +%s) + 120 * 60))"
           else
-            export PORT=22 SSH_USER=bench MODE=full GUARDS=true SSH_ATTEMPTS=90 DEADLINE_MINUTES=150
+            export PORT=22 SSH_USER=bench MODE=full GUARDS=true SSH_ATTEMPTS=45 DEADLINE="$(($(cat "$dir/created") + 160 * 60))"
           fi
           bash .github/scripts/benchmark/drive.sh
       - id: report

@@ -120,7 +120,7 @@ A run fails, and the command exits with an error, when a check fails. The checks
 
 ## Release benchmark
 
-Every release runs the full benchmark against the release before it, on a DigitalOcean droplet made for the run and deleted after it. The [Release](releasing.md#make-a-release) workflow calls the **Benchmark** workflow (`.github/workflows/benchmark.yml`) once the GitHub release is published. A benchmark that fails shows in that run, but never fails or holds back the release.
+Every release runs the full benchmark against the release before it, on a DigitalOcean droplet made for the run and deleted after it. The [Release](releasing.md#make-a-release) workflow calls the **Benchmark** workflow (`.github/workflows/benchmark.yml`) once the GitHub release is published. A benchmark that fails shows in that run but never fails the release. The Release run stays open until the benchmark ends, about 2 to 3 hours; to start another Release before that, cancel the earlier run, whose release is already out and whose droplet is deleted as it stops.
 
 ```mermaid
 sequenceDiagram
@@ -153,7 +153,7 @@ A run whose report names another version or commit than its tag doesn't count. A
 
 ### Run it again
 
-Run **Benchmark** on `prod` to repeat a release's benchmark or to measure an older one. Only a repository admin can start a run with a droplet by hand, since it costs money; a run the Release workflow starts needs no more. Leave `baseline` empty to compare with the release before:
+Run **Benchmark** on `prod` to repeat a release's benchmark or to measure an older one. Only a repository admin can start or re-run a run with a droplet by hand, since it costs money; the run the Release workflow starts needs no more. Leave `baseline` empty to compare with the release before:
 
 ```bash
 gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
@@ -169,7 +169,7 @@ Without a token, a release's benchmark writes "No DigitalOcean token is set up y
 
 ### Token and security
 
-The DigitalOcean token is the secret `DIGITALOCEAN_BENCH_TOKEN` of the `benchmark` environment, which deploys only from `prod` and has no required reviewers, since a review would hold the release run. Only the benchmark job uses that environment, so no pull request, fork or other branch can read the token. Give the token custom scopes and nothing more:
+The DigitalOcean token is the secret `DIGITALOCEAN_BENCH_TOKEN` of the `benchmark` environment, which deploys only from `prod` and has no required reviewers, since a review would hold the release run. Release passes the secret on by name, as GitHub requires for a called workflow, and it has a value only in the benchmark job, the one job in that environment. No pull request, fork or other branch can read it. Give the token custom scopes and nothing more:
 
 | Scope | Used for |
 | --- | --- |
@@ -178,9 +178,9 @@ The DigitalOcean token is the secret `DIGITALOCEAN_BENCH_TOKEN` of the `benchmar
 | `droplet:delete` | Delete it |
 | `regions:read`, `image:read`, `snapshot:read`, `vpc:read`, `actions:read` | Required by DigitalOcean with the droplet scopes |
 
-- **The droplet holds no secret**: no DigitalOcean token, no GitHub token and no SSH key from the DigitalOcean account. Its user data carries the run's public key, a host key made for the run and a firewall that lets in only SSH from the runner's address. SSH takes only that key, for one user, with no passwords and no forwarding.
+- **The droplet holds no secret**: no DigitalOcean token, no GitHub token and no SSH key from the DigitalOcean account. Its user data carries the run's public key, a host key made for the run and a firewall that lets in only SSH from the runner's address. SSH takes only that key, for one user, with no passwords and no forwarding. DigitalOcean emails a one-time root password for each droplet, since it gets no key from the account; nothing takes a password over the network, and the droplet locks it once it is set up.
 - **The runner pins the droplet's host key**, so it talks to no other machine. The token reaches `curl` only on its standard input, never on a command line, in a log or in a file.
-- **No droplet outlives its run**: each carries the tag `kaeso-bench` and one with the run's ID. The job deletes it and checks that it is gone, the next run deletes any `kaeso-bench` droplet older than 3 hours, and the droplet powers itself off after 3 hours. One benchmark runs at a time.
+- **The job deletes its droplet** and checks that it is gone. Each droplet carries the tag `kaeso-bench` and one with the run's ID. If a runner is lost before it deletes one, the droplet powers itself off after 3 hours, which stops its work but not its billing, and the next run deletes any `kaeso-bench` droplet older than 3 hours. One benchmark runs at a time, and a newer run replaces one that is still waiting.
 - **Nothing the droplet returns runs as code.** The runner reads its reports as JSON and keeps only plain characters of its text, and its log lines can't issue workflow commands. The only job that may write holds no DigitalOcean token, never reaches the droplet, and writes nothing but `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` from the checked report.
 - **The workflow** grants no permissions by default and each job only what it needs, pins every action by its commit, and runs on nothing a pull request can start. `actionlint` and `zizmor` check it in CI.
 

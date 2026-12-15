@@ -120,7 +120,7 @@ Ein Lauf schlägt fehl, und der Befehl endet mit einem Fehler, wenn eine Prüfun
 
 ## Release-Benchmark
 
-Jedes Release führt den vollständigen Benchmark gegen das Release davor aus, auf einem DigitalOcean-Droplet, das für den Lauf entsteht und danach gelöscht wird. Der [Release-Workflow](releasing.md#release-erstellen) ruft den Workflow **Benchmark** (`.github/workflows/benchmark.yml`) auf, sobald das GitHub-Release veröffentlicht ist. Ein fehlgeschlagener Benchmark zeigt sich in diesem Lauf, lässt das Release aber nie scheitern und hält es nie auf.
+Jedes Release führt den vollständigen Benchmark gegen das Release davor aus, auf einem DigitalOcean-Droplet, das für den Lauf entsteht und danach gelöscht wird. Der [Release-Workflow](releasing.md#release-erstellen) ruft den Workflow **Benchmark** (`.github/workflows/benchmark.yml`) auf, sobald das GitHub-Release veröffentlicht ist. Ein fehlgeschlagener Benchmark zeigt sich in diesem Lauf, lässt das Release aber nie scheitern. Der Release-Lauf bleibt offen, bis der Benchmark endet, etwa 2 bis 3 Stunden; um vorher ein weiteres Release zu starten, brechen Sie den früheren Lauf ab: Sein Release ist schon veröffentlicht, und sein Droplet wird beim Abbruch gelöscht.
 
 ```mermaid
 sequenceDiagram
@@ -153,7 +153,7 @@ Ein Lauf, dessen Bericht eine andere Version oder einen anderen Commit als sein 
 
 ### Erneut ausführen
 
-Starten Sie **Benchmark** auf `prod`, um den Benchmark eines Releases zu wiederholen oder ein älteres zu messen. Nur ein Admin des Repositorys kann einen Lauf mit Droplet von Hand starten, da er Geld kostet; ein Lauf, den der Release-Workflow startet, braucht nicht mehr. Lassen Sie `baseline` leer, um mit dem Release davor zu vergleichen:
+Starten Sie **Benchmark** auf `prod`, um den Benchmark eines Releases zu wiederholen oder ein älteres zu messen. Nur ein Admin des Repositorys kann einen Lauf mit Droplet von Hand starten oder wiederholen, da er Geld kostet; der Lauf, den der Release-Workflow startet, braucht nicht mehr. Lassen Sie `baseline` leer, um mit dem Release davor zu vergleichen:
 
 ```bash
 gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
@@ -169,7 +169,7 @@ Ohne Token schreibt der Benchmark eines Releases „No DigitalOcean token is set
 
 ### Token und Sicherheit
 
-Das DigitalOcean-Token ist das Secret `DIGITALOCEAN_BENCH_TOKEN` der Umgebung `benchmark`, die nur von `prod` aus bereitstellt und keine Prüfer verlangt, da eine Prüfung den Release-Lauf aufhalten würde. Nur der Benchmark-Job nutzt diese Umgebung, sodass kein Pull Request, kein Fork und kein anderer Branch das Token lesen kann. Geben Sie dem Token eigene Bereiche und nichts darüber hinaus:
+Das DigitalOcean-Token ist das Secret `DIGITALOCEAN_BENCH_TOKEN` der Umgebung `benchmark`, die nur von `prod` aus bereitstellt und keine Prüfer verlangt, da eine Prüfung den Release-Lauf aufhalten würde. Release reicht das Secret beim Namen weiter, wie GitHub es für einen aufgerufenen Workflow verlangt, und einen Wert hat es nur im Benchmark-Job, dem einzigen Job in dieser Umgebung. Kein Pull Request, kein Fork und kein anderer Branch kann es lesen. Geben Sie dem Token eigene Bereiche und nichts darüber hinaus:
 
 | Bereich | Wofür |
 | --- | --- |
@@ -178,9 +178,9 @@ Das DigitalOcean-Token ist das Secret `DIGITALOCEAN_BENCH_TOKEN` der Umgebung `b
 | `droplet:delete` | Es löschen |
 | `regions:read`, `image:read`, `snapshot:read`, `vpc:read`, `actions:read` | Von DigitalOcean mit den Droplet-Bereichen verlangt |
 
-- **Das Droplet hält kein Secret**: kein DigitalOcean-Token, kein GitHub-Token und keinen SSH-Schlüssel aus dem DigitalOcean-Konto. Seine User Data tragen den öffentlichen Schlüssel des Laufs, einen für den Lauf erzeugten Host-Schlüssel und eine Firewall, die nur SSH von der Adresse des Runners hereinlässt. SSH nimmt nur diesen Schlüssel an, für einen Benutzer, ohne Passwörter und ohne Weiterleitungen.
+- **Das Droplet hält kein Secret**: kein DigitalOcean-Token, kein GitHub-Token und keinen SSH-Schlüssel aus dem DigitalOcean-Konto. Seine User Data tragen den öffentlichen Schlüssel des Laufs, einen für den Lauf erzeugten Host-Schlüssel und eine Firewall, die nur SSH von der Adresse des Runners hereinlässt. SSH nimmt nur diesen Schlüssel an, für einen Benutzer, ohne Passwörter und ohne Weiterleitungen. DigitalOcean schickt für jedes Droplet ein einmaliges Root-Passwort per E-Mail, da es keinen Schlüssel aus dem Konto bekommt; über das Netz nimmt nichts ein Passwort an, und das Droplet sperrt es, sobald es eingerichtet ist.
 - **Der Runner pinnt den Host-Schlüssel des Droplets** und spricht daher mit keiner anderen Maschine. Das Token erreicht `curl` nur über dessen Standardeingabe, nie auf einer Befehlszeile, in einem Log oder in einer Datei.
-- **Kein Droplet überlebt seinen Lauf**: Jedes trägt den Tag `kaeso-bench` und einen mit der ID des Laufs. Der Job löscht es und prüft, dass es weg ist, der nächste Lauf löscht jedes `kaeso-bench`-Droplet, das älter als 3 Stunden ist, und das Droplet schaltet sich nach 3 Stunden selbst ab. Es läuft immer nur ein Benchmark.
+- **Der Job löscht sein Droplet** und prüft, dass es weg ist. Jedes Droplet trägt den Tag `kaeso-bench` und einen mit der ID des Laufs. Geht ein Runner verloren, bevor er es löscht, schaltet sich das Droplet nach 3 Stunden selbst ab, was seine Arbeit beendet, nicht aber die Abrechnung, und der nächste Lauf löscht jedes `kaeso-bench`-Droplet, das älter als 3 Stunden ist. Es läuft immer nur ein Benchmark, und ein neuerer Lauf ersetzt einen, der noch wartet.
 - **Nichts, was das Droplet zurückgibt, läuft als Code.** Der Runner liest seine Berichte als JSON und behält von seinem Text nur einfache Zeichen, und seine Logzeilen können keine Workflow-Befehle auslösen. Der einzige Job, der schreiben darf, hält kein DigitalOcean-Token, erreicht das Droplet nie und schreibt nur `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md` aus dem geprüften Bericht.
 - **Der Workflow** vergibt standardmäßig keine Berechtigungen und jedem Job nur, was er braucht, pinnt jede Action auf ihren Commit und läuft auf nichts, was ein Pull Request starten kann. `actionlint` und `zizmor` prüfen ihn in CI.
 

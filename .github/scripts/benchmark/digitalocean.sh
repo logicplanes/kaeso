@@ -1,6 +1,7 @@
 # shellcheck shell=bash
-# Sourced by the Benchmark workflow. The token goes to curl on standard input, never on a command line, in the
-# environment of curl or in a file.
+# Sourced by the Benchmark workflow. The token goes to curl on standard input, never on a command line, into the
+# environment of a child process or into a file.
+export -n DIGITALOCEAN_TOKEN
 
 # digitalocean METHOD PATH OUT [BODY]: writes the answer to OUT and fails on any status but 2xx.
 digitalocean() {

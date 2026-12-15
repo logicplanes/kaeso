@@ -120,7 +120,7 @@ ulimit -n 65536
 
 ## 版本基准测试
 
-每个版本都会在一台 DigitalOcean Droplet 上，对比前一个版本运行完整的基准测试；这台 Droplet 为本次运行而创建，运行结束后即被删除。GitHub 发布页发布后，[Release 工作流](releasing.md#制作一个版本)会调用 **Benchmark** 工作流（`.github/workflows/benchmark.yml`）。基准测试失败会显示在那次运行中，但绝不会让版本失败或拖住版本。
+每个版本都会在一台 DigitalOcean Droplet 上，对比前一个版本运行完整的基准测试；这台 Droplet 为本次运行而创建，运行结束后即被删除。GitHub 发布页发布后，[Release 工作流](releasing.md#制作一个版本)会调用 **Benchmark** 工作流（`.github/workflows/benchmark.yml`）。基准测试失败会显示在那次运行中，但绝不会让版本失败。Release 运行会一直保持开启，直到基准测试结束，约 2 到 3 小时；如需在此之前启动另一次 Release，请取消之前的运行：它的版本已经发布，取消时它的 Droplet 也会被删除。
 
 ```mermaid
 sequenceDiagram
@@ -153,7 +153,7 @@ sequenceDiagram
 
 ### 再次运行
 
-在 `prod` 上运行 **Benchmark**，可以重复某个版本的基准测试，或测量更早的版本。带 Droplet 的运行要花钱，所以只有仓库管理员可以手动启动；由 Release 工作流启动的运行不需要更多权限。`baseline` 留空则与前一个版本对比：
+在 `prod` 上运行 **Benchmark**，可以重复某个版本的基准测试，或测量更早的版本。带 Droplet 的运行要花钱，所以只有仓库管理员可以手动启动或重新运行；由 Release 工作流启动的那次运行不需要更多权限。`baseline` 留空则与前一个版本对比：
 
 ```bash
 gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
@@ -169,7 +169,7 @@ gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f dry_run=true
 
 ### 令牌与安全
 
-DigitalOcean 令牌是 `benchmark` 环境的机密 `DIGITALOCEAN_BENCH_TOKEN`。该环境只允许从 `prod` 部署，并且不要求审阅者，因为审阅会拖住版本的运行。只有基准测试作业使用该环境，所以拉取请求、fork 或其他分支都读不到这个令牌。请只给令牌以下自定义范围：
+DigitalOcean 令牌是 `benchmark` 环境的机密 `DIGITALOCEAN_BENCH_TOKEN`。该环境只允许从 `prod` 部署，并且不要求审阅者，因为审阅会拖住版本的运行。Release 按名称传递这个机密，这是 GitHub 对被调用工作流的要求；它只在基准测试作业中有值，这是该环境中唯一的作业。拉取请求、fork 或其他分支都读不到它。请只给令牌以下自定义范围：
 
 | 范围 | 用途 |
 | --- | --- |
@@ -178,9 +178,9 @@ DigitalOcean 令牌是 `benchmark` 环境的机密 `DIGITALOCEAN_BENCH_TOKEN`。
 | `droplet:delete` | 删除它 |
 | `regions:read`、`image:read`、`snapshot:read`、`vpc:read`、`actions:read` | DigitalOcean 要求与 Droplet 范围一并授予 |
 
-- **Droplet 上没有任何机密**：没有 DigitalOcean 令牌，没有 GitHub 令牌，也没有来自 DigitalOcean 账户的 SSH 密钥。它的用户数据只携带本次运行的公钥、为本次运行生成的主机密钥，以及只放行来自运行器地址的 SSH 的防火墙。SSH 只接受这把密钥，只对一个用户开放，不允许密码，也不允许转发。
+- **Droplet 上没有任何机密**：没有 DigitalOcean 令牌，没有 GitHub 令牌，也没有来自 DigitalOcean 账户的 SSH 密钥。它的用户数据只携带本次运行的公钥、为本次运行生成的主机密钥，以及只放行来自运行器地址的 SSH 的防火墙。SSH 只接受这把密钥，只对一个用户开放，不允许密码，也不允许转发。由于 Droplet 没有从账户获得密钥，DigitalOcean 会为每台 Droplet 通过电子邮件发送一次性 root 密码；网络上没有任何服务接受密码，Droplet 完成设置后也会锁定该密码。
 - **运行器固定 Droplet 的主机密钥**，因此不会与其他机器通信。令牌只通过标准输入交给 `curl`，从不出现在命令行、日志或文件中。
-- **没有 Droplet 会比它的运行活得更久**：每台都带有 `kaeso-bench` 标签和一个含运行 ID 的标签。作业会删除它并确认它已不存在，下一次运行会删除任何超过 3 小时的 `kaeso-bench` Droplet，Droplet 也会在 3 小时后自行关机。同一时间只运行一个基准测试。
+- **作业会删除它的 Droplet**并确认它已不存在。每台 Droplet 都带有 `kaeso-bench` 标签和一个含运行 ID 的标签。如果运行器在删除之前丢失，Droplet 会在 3 小时后自行关机，这会停止它的工作，但不会停止计费；下一次运行会删除任何超过 3 小时的 `kaeso-bench` Droplet。同一时间只运行一个基准测试，较新的运行会取代仍在等待的运行。
 - **Droplet 返回的任何内容都不会作为代码运行。** 运行器把它的报告当作 JSON 读取，只保留其文本中的普通字符，它的日志行也无法触发工作流命令。唯一可以写入的作业不持有 DigitalOcean 令牌，从不接触 Droplet，并且只根据检查过的报告写出 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`。
 - **工作流**默认不授予任何权限，每个作业只获得所需的权限，每个 Action 都固定到其提交，并且不会被拉取请求触发。CI 中由 `actionlint` 和 `zizmor` 检查它。
 
