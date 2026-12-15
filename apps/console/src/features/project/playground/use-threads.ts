@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiError } from "~/api/errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { locale, t } from "~/i18n";
-import { useUnmount } from "~/shell/tabs/context";
+import { useUnmount } from "~/shell/tabs/page-hooks";
 import { applyEvent, endResponse, isLive, newResponse, type Mode, type ResponseState, type Turn } from "./responses";
 import type { DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
 import type { TurnFile } from "./attachments";

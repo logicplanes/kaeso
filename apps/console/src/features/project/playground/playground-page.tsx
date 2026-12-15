@@ -13,7 +13,7 @@ import { useModelPickerProviders, useProviders } from "~/kaeso/providers";
 import { useOrgPrices } from "~/kaeso/org-prices";
 import { USD } from "~/format/currency";
 import { usePageCreateAction } from "~/shell/create-action";
-import { usePageBusy } from "~/shell/tabs/context";
+import { usePageBusy } from "~/shell/tabs/page-hooks";
 import { ProjectHeader } from "~/shell/project-header";
 import { modelRef } from "./request";
 import { parametersOf, searchOf } from "./search";

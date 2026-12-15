@@ -5,7 +5,6 @@ import { RouterProvider } from "@tanstack/react-router";
 import { LinkProvider, ThemeProvider } from "@logicplanes/kaeso-ui";
 import { queryClient } from "./query";
 import { createAppRouter, loadPageChunks, type AppRouter } from "./router";
-import { desktopShell } from "./shell/desktop";
 import { RouterLink } from "./shell/router-link";
 import { AppToaster } from "./shell/toaster";
 import { apply, load, resolve, storedChoice, translateRoutes } from "./i18n";
@@ -17,8 +16,9 @@ if (!root) throw new Error("index.html has no #root");
 
 // A window of the app that draws its pages in tabs gets a router for each tab; a browser keeps one on its own history.
 async function app(): Promise<{ router: AppRouter; routers: () => readonly AppRouter[]; view: ReactNode }> {
-  const shell = desktopShell();
-  if (shell?.tabs) return (await import("./shell/tabs/start")).startWindowTabs(shell.tabs, shell.post);
+  // Read here rather than through shell/desktop.ts, whose chunk would then load with every page in a browser too.
+  const shell = window.kaesoShell;
+  if (shell?.tabs && typeof shell.post === "function") return (await import("./shell/tabs/start")).startWindowTabs(shell.tabs, shell.post);
   const router = createAppRouter();
   return { router, routers: () => [router], view: <RouterProvider router={router} /> };
 }

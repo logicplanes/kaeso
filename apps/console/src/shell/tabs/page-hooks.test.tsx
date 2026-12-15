@@ -1,6 +1,7 @@
 import { render } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { TabContext, usePageBusy, useUnmount, type TabHandle } from "./context";
+import { TabContext, type TabHandle } from "./context";
+import { usePageBusy, useUnmount } from "./page-hooks";
 
 function tab(front: { shown: boolean }) {
   const kept = new Map<object, () => void>();
