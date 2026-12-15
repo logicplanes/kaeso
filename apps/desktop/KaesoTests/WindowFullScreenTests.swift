@@ -48,10 +48,10 @@ final class WindowFullScreenTests: XCTestCase {
     }
 
     func testTheGreenButtonThereAndBackTwiceLeavesTheTitleBarAsItWas() throws {
-        // AppKit brings a window back from full screen inside its screen, so one wider than the screen would come back narrower,
-        // in the console's narrow layout; the window fits CI's 1024-point screen and stays in the wide layout.
+        // macOS brings a window that fills its screen back from full screen smaller, as it does a window tiled to fill it, so the
+        // window leaves room on every side and comes back as it went: wide on a Mac's screen, narrow on CI's 1024-point one.
         let screen = try XCTUnwrap(NSScreen.main).visibleFrame.size
-        harness = WindowHarness(style: .translucent, size: NSSize(width: min(1200, screen.width), height: min(800, screen.height)))
+        harness = WindowHarness(style: .translucent, size: NSSize(width: min(1200, screen.width - 160), height: min(800, screen.height - 120)))
         harness.window.alphaValue = 1
         harness.show()
         NSApp.activate()
