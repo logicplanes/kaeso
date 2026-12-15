@@ -1194,17 +1194,12 @@ async fn first_event(body: Body) -> Option<Bytes> {
     use futures::StreamExt;
     let mut chunks = body.into_data_stream();
     let read = async {
-        let mut seen: Vec<u8> = Vec::new();
+        let mut events = Events::default();
         while let Some(Ok(chunk)) = chunks.next().await {
-            seen.extend_from_slice(&chunk);
-            while let Some(end) = seen.windows(2).position(|w| w == b"\n\n") {
-                let block: Vec<u8> = seen.drain(..end + 2).collect();
-                if let Some(data) = event_data(&block) {
-                    return Some(data);
-                }
-            }
-            if seen.len() > MAX_EVENT_BYTES {
-                return None;
+            match events.push(&chunk) {
+                Next::Event(data) => return Some(data),
+                Next::More => {}
+                Next::TooLarge => return None,
             }
         }
         None
@@ -1213,6 +1208,53 @@ async fn first_event(body: Body) -> Option<Bytes> {
         .await
         .ok()
         .flatten()
+}
+
+enum Next {
+    Event(Bytes),
+    More,
+    TooLarge,
+}
+
+// Remembers how far the kept bytes are known to hold no blank line, so each byte is searched once
+// however the stream is cut.
+#[derive(Default)]
+struct Events {
+    seen: Vec<u8>,
+    searched: usize,
+    #[cfg(test)]
+    examined: usize,
+}
+
+impl Events {
+    fn push(&mut self, chunk: &[u8]) -> Next {
+        self.seen.extend_from_slice(chunk);
+        let mut start = 0;
+        while let Some(end) = self.blank_line() {
+            let data = event_data(self.seen.get(start..end + 2).unwrap_or_default());
+            start = end + 2;
+            self.searched = start;
+            if let Some(data) = data {
+                return Next::Event(data);
+            }
+        }
+        self.seen.drain(..start);
+        self.searched = self.seen.len().saturating_sub(1);
+        if self.seen.len() > MAX_EVENT_BYTES {
+            return Next::TooLarge;
+        }
+        Next::More
+    }
+
+    fn blank_line(&mut self) -> Option<usize> {
+        let tail = self.seen.get(self.searched..)?;
+        let found = memchr::memmem::find(tail, b"\n\n");
+        #[cfg(test)]
+        {
+            self.examined += found.map_or(tail.len(), |at| at + 2);
+        }
+        found.map(|at| self.searched + at)
+    }
 }
 
 // A block without `data:` lines, such as the `retry:` a stream opens with, is no event.
@@ -1281,6 +1323,34 @@ mod tests {
             b": keepalive\n\nretry: 1000\n\n",
         ))]);
         assert_eq!(first_event(Body::from_stream(quiet)).await, None);
+    }
+
+    #[test]
+    fn each_byte_of_a_long_event_is_searched_once() {
+        let mut events = Events::default();
+        let piece = [b'x'; 1024];
+        assert!(matches!(events.push(b"data: "), Next::More));
+        for _ in 0..1024 {
+            assert!(matches!(events.push(&piece), Next::More));
+        }
+        let sent = 6 + 1024 * 1024 + 2;
+        let Next::Event(data) = events.push(b"\n\n") else {
+            panic!("the event ends at the blank line");
+        };
+        assert_eq!(data.len(), 1024 * 1024);
+        assert!(events.examined <= sent + 1026, "{}", events.examined);
+    }
+
+    #[test]
+    fn a_blank_line_split_between_chunks_ends_the_event_and_too_much_ends_the_wait() {
+        let mut events = Events::default();
+        assert!(matches!(events.push(b"retry: 1000\n"), Next::More));
+        assert!(matches!(events.push(b"\ndata: 1\n"), Next::More));
+        assert!(matches!(events.push(b"\n"), Next::Event(d) if d == "1"));
+        let mut events = Events::default();
+        let piece = vec![b'x'; MAX_EVENT_BYTES];
+        assert!(matches!(events.push(&piece), Next::More));
+        assert!(matches!(events.push(b"x"), Next::TooLarge));
     }
 
     #[test]
