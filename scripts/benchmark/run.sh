@@ -41,6 +41,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 report="$here/../benchmark.mjs"
 mkdir -p "$out" "$work"
 out="$(cd "$out" && pwd)"
+rm -rf "$out/runs" "$out/plan.json" "$out/machine.json" "$out/benchmark.json" "$out/benchmark.md" "$out/run.log"
 work="$(cd "$work" && pwd)"
 exec > >(tee -a "$out/run.log") 2>&1
 say() { echo "run.sh: $*"; }
@@ -57,8 +58,8 @@ if [[ ${#missing[@]} -gt 0 ]]; then
     exit 1
   fi
   say "installing ${missing[*]}"
-  apt-get update -q
-  apt-get install -y -q --no-install-recommends "${missing[@]}"
+  apt-get -o DPkg::Lock::Timeout=600 update -q
+  apt-get -o DPkg::Lock::Timeout=600 install -y -q --no-install-recommends "${missing[@]}"
 fi
 if ! docker info >/dev/null 2>&1 && [[ "$(id -u)" == 0 ]]; then systemctl start docker; fi
 
