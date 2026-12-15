@@ -3,7 +3,7 @@
 # fetches its results. The machine's output never reaches the runner's log unescaped, so it can't issue workflow commands.
 # Environment: ADDRESS, PORT, SSH_USER, KEY (private key file), HOST_KEY (the machine's public host key file), PLAN (plan.json),
 # MODE (full or smoke), GUARDS (true on a droplet: cloud-init, the firewall and the power-off timer must be in place),
-# DEADLINE_MINUTES, OUT (local directory for the results), REPOSITORY_URL.
+# SSH_ATTEMPTS (one every 10 seconds), DEADLINE_MINUTES, OUT (local directory for the results), REPOSITORY_URL.
 set -euo pipefail
 set +x
 
@@ -32,10 +32,11 @@ quoted() {
 }
 
 echo "Waiting for SSH on the machine"
-for attempt in $(seq 1 90); do
+for attempt in $(seq 1 "$SSH_ATTEMPTS"); do
   if remote true 2>/dev/null; then break; fi
-  if [[ "$attempt" == 90 ]]; then
-    echo "::error::The machine didn't accept the run's SSH key with the host key the run gave it within 15 minutes."
+  if [[ "$attempt" == "$SSH_ATTEMPTS" ]]; then
+    remote true 2>&1 | quoted || true
+    echo "::error::The machine didn't accept the run's SSH key with the host key the run gave it."
     exit 1
   fi
   sleep 10

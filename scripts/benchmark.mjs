@@ -209,6 +209,7 @@ export function compare({ plan, machine, runs, threshold = THRESHOLD }) {
     baseline: plan.baseline,
     commits: { version: plan.versionCommit, baseline: plan.baselineCommit },
     profile: plain(first?.report.kaeso?.profile ?? "unknown", 20),
+    complete: usable("version").length > 0 && usable("baseline").length > 0,
     threshold,
     order: checked.map((run) => run.side),
     machine: {
@@ -313,6 +314,7 @@ export function normalize(input, expectedVersion) {
   if (input.version !== expectedVersion) throw new Error(`benchmark.json is for ${plain(input.version, 40)}, not ${expectedVersion}`);
   if (!VERSION.test(input.baseline ?? "")) throw new Error("benchmark.json names no baseline version");
   if (!COMMIT.test(input.commits?.version ?? "") || !COMMIT.test(input.commits?.baseline ?? "")) throw new Error("benchmark.json names no commits");
+  if (input.complete !== true) throw new Error("benchmark.json lacks a counted run of one of the releases");
   const units = new Set(["ms", "us", "bytes", "rate", "mbps"]);
   const m = input.machine ?? {};
   const out = {
@@ -321,6 +323,7 @@ export function normalize(input, expectedVersion) {
     baseline: input.baseline,
     commits: { version: input.commits.version, baseline: input.commits.baseline },
     profile: plain(input.profile, 20),
+    complete: true,
     threshold: finite(input.threshold) ?? THRESHOLD,
     order: (Array.isArray(input.order) ? input.order : []).filter((side) => side === "version" || side === "baseline"),
     machine: {

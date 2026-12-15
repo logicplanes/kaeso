@@ -228,6 +228,7 @@ jobs:
           KbdInteractiveAuthentication no
           PermitRootLogin no
           StrictModes no
+          UsePAM yes
           PidFile $dir/sshd.pid
           EOF
           sudo mkdir -p /run/sshd
@@ -246,9 +247,9 @@ jobs:
           export REPOSITORY_URL="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           if [[ "$ADDRESS" == 127.0.0.1 ]]; then
             SSH_USER="$(id -un)"
-            export PORT=2222 SSH_USER MODE=smoke GUARDS=false DEADLINE_MINUTES=120
+            export PORT=2222 SSH_USER MODE=smoke GUARDS=false SSH_ATTEMPTS=6 DEADLINE_MINUTES=120
           else
-            export PORT=22 SSH_USER=bench MODE=full GUARDS=true DEADLINE_MINUTES=150
+            export PORT=22 SSH_USER=bench MODE=full GUARDS=true SSH_ATTEMPTS=90 DEADLINE_MINUTES=150
           fi
           bash .github/scripts/benchmark/drive.sh
       - id: report
@@ -262,12 +263,17 @@ jobs:
           jq -s '.[0] + .[1]' "$dir/results/machine.json" "$dir/droplet-info.json" > "$dir/machine.json"
           node scripts/benchmark.mjs report --plan "$dir/plan.json" --machine "$dir/machine.json" --runs "$dir/results/runs" --out "$dir/results"
           cat "$dir/results/benchmark.md" >> "$GITHUB_STEP_SUMMARY"
+          echo "written=true" >> "$GITHUB_OUTPUT"
+          if [[ "$(jq -r .complete "$dir/results/benchmark.json")" != true ]]; then
+            echo "::error::A release has no run that counts, so there is no comparison to save."
+            exit 1
+          fi
           regressions="$(jq '.regressions | length' "$dir/results/benchmark.json")"
           if [[ "$regressions" != 0 ]]; then
             echo "::warning::$regressions numbers regressed past the threshold; the job summary names them."
           fi
           echo "built=true" >> "$GITHUB_OUTPUT"
-      - if: ${{ !cancelled() && steps.report.outputs.built == 'true' }}
+      - if: ${{ !cancelled() && steps.report.outputs.written == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: benchmark
@@ -303,6 +309,7 @@ jobs:
         run: |
           pid="$RUNNER_TEMP/bench/sshd.pid"
           if [[ -s "$pid" ]]; then sudo kill "$(cat "$pid")" || true; fi
+          if [[ -f "$RUNNER_TEMP/bench/sshd.log" ]]; then sudo tail -n 20 "$RUNNER_TEMP/bench/sshd.log"; fi
           docker compose --project-name kaeso-bench down --volumes --remove-orphans 2>/dev/null || true
 
   publish:

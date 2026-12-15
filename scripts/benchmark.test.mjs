@@ -148,6 +148,7 @@ test("the comparison takes the medians of both releases' runs in their order", (
   assert.equal(b.machine.cores, 4);
   assert.equal(b.profile, "release");
   assert.ok(b.runs.every((run) => run.counted && run.problems.length === 0));
+  assert.equal(b.complete, true);
 });
 
 test("a slower release is named as a regression", () => {
@@ -186,6 +187,13 @@ test("runs of the wrong build don't count, and failed checks are named", () => {
       ["baseline", 3, true, ['failed the check "every stalled stream ended" in slow-clients']],
     ],
   );
+  assert.equal(b.complete, true);
+  const none = compare({
+    plan,
+    machine,
+    runs: runs([1, 1, 1], [1, 1, 1], { "baseline-1": { report: null }, "baseline-2": { report: null }, "baseline-3": { report: null } }),
+  });
+  assert.equal(none.complete, false, "a release without a counted run leaves nothing to compare");
   const md = markdown(b);
   assert.match(md, /- 3\.4\.6, round 3 \(not counted\): exited with 101 and wrote no report/);
   assert.match(md, /- 3\.4\.5, round 3: failed the check "every stalled stream ended" in slow-clients/);
@@ -235,6 +243,7 @@ test("only what normalize keeps of an artifact is published", () => {
   assert.throws(() => normalize(b, "../3.4.6"), /not a version/);
   assert.throws(() => normalize({ ...b, commits: { version: "x", baseline: OLD } }, "3.4.6"), /names no commits/);
   assert.throws(() => normalize({ ...b, schema: 2 }, "3.4.6"), /schema 1/);
+  assert.throws(() => normalize({ ...b, complete: false }, "3.4.6"), /lacks a counted run/);
 });
 
 function keys() {
