@@ -94,6 +94,14 @@ describe("WindowTabs", () => {
     expect(screen.getByRole("tab", { name: "API keys" })).toHaveAttribute("aria-selected", "true");
   });
 
+  it("marks where each tab starts with a hairline that assistive technology skips", () => {
+    render(<Row />);
+    const lines = [...document.querySelectorAll("[data-window-tab]")].map((tab) => tab.querySelector(":scope > [data-window-tab-separator]"));
+    expect(lines).toHaveLength(3);
+    for (const line of lines) expect(line).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getAllByRole("tab")).toHaveLength(3);
+  });
+
   it("closes a tab with its × or a middle click", async () => {
     render(<Row />);
     expect(within(screen.getByRole("tablist")).queryAllByRole("button")).toEqual([]);

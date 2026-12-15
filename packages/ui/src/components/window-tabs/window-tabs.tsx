@@ -225,6 +225,7 @@ export const WindowTabs = forwardRef<HTMLDivElement, WindowTabsProps>(function W
               style={{ width, ...(dx ? { transform: `translateX(${dx}px)` } : {}) }}
               {...(gone ? { "aria-hidden": true, inert: true } : {})}
             >
+              <span aria-hidden data-window-tab-separator="" className="window-tab-separator" />
               <ContextMenu>
                 <ContextMenu.Trigger data-window-control="" className="group/wt relative flex h-28 w-full" {...(force ? { "data-force": force } : {})}>
                   <Tooltip content={tab.title} delay={600}>
