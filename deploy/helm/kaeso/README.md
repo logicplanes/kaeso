@@ -8,10 +8,10 @@ This chart runs the gateway and the console on Kubernetes 1.30 or later, with He
 
 - The gateway, 2 replicas, non-root with a read-only root file system, ready on `/readyz`, and a metrics Service on port 9100 that no Ingress reaches. Its usage spool, where a stopping gateway keeps usage PostgreSQL can't take, is an `emptyDir`, or a claim you name in `gateway.usageSpool.existingClaim`. A `ServiceMonitor` and a HorizontalPodAutoscaler are optional.
 - The console.
-- A migration Job that runs once, as a Helm hook, before every upgrade, and before an install with your own stores, reaches the gateways.
+- A migration Job that runs once, as a Helm hook, before an install or upgrade reaches the gateways, or after it when it starts a bundled PostgreSQL or ClickHouse.
 - An Ingress, or an HTTPRoute for the Gateway API, that sends the APIs to the gateway and every other path to the console.
 - PodDisruptionBudgets, and a Secret with the master keys the chart made, kept on upgrade and uninstall.
-- With `bundled.enabled`, single copies of PostgreSQL, ClickHouse and Valkey for trying Kaeso out. In production, bring your own.
+- With `bundled.enabled`, single copies of PostgreSQL, ClickHouse and Valkey for trying Kaeso out, or with `bundled.<store>.enabled` only the ones you name, beside stores of your own. In production, bring your own.
 
 ## Install
 

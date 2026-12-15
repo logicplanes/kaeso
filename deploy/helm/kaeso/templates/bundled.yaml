@@ -1,9 +1,28 @@
-{{- if .Values.bundled.enabled }}
+{{- $stores := include "kaeso.bundledStores" . | fromJsonArray }}
+{{- if $stores }}
 {{- $fullname := include "kaeso.fullname" . }}
 {{- $b := .Values.bundled }}
+{{- $files := or (has "postgres" $stores) (has "clickhouse" $stores) }}
+{{- if eq (len $stores) 3 }}
 # For trying Kaeso out: one copy of each store, as the Compose install runs them. Not for
 # production: no replicas, no backups. They run as root with the capabilities Compose gives them,
 # so a namespace that enforces the restricted Pod Security Standard refuses them.
+{{- else }}
+{{- $names := dict "postgres" "PostgreSQL" "clickhouse" "ClickHouse" "valkey" "Valkey" }}
+{{- $named := list }}
+{{- $root := list }}
+{{- range $stores }}
+{{- $named = append $named (get $names .) }}
+{{- if ne . "valkey" }}{{ $root = append $root (get $names .) }}{{ end }}
+{{- end }}
+# For trying Kaeso out: one copy of {{ join " and " $named }}, as the Compose install runs {{ ternary "it" "them" (eq (len $named) 1) }}.
+# Not for production: no replicas, no backups.
+{{- if $root }}
+# {{ join " and " $root }} {{ ternary "runs" "run" (eq (len $root) 1) }} as root with the capabilities Compose gives {{ ternary "it" "them" (eq (len $root) 1) }}, so a namespace
+# that enforces the restricted Pod Security Standard refuses {{ ternary "it" "them" (eq (len $root) 1) }}.
+{{- end }}
+{{- end }}
+{{- if $files }}
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -11,11 +30,14 @@ metadata:
   labels:
     {{- include "kaeso.labels" . | nindent 4 }}
 data:
+  {{- if has "postgres" $stores }}
   postgres-init.sh: |
     psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" -v password="$KAESO_POSTGRES_PASSWORD" <<'SQL'
     CREATE ROLE kaeso LOGIN PASSWORD :'password';
     CREATE DATABASE kaeso OWNER kaeso;
     SQL
+  {{- end }}
+  {{- if has "clickhouse" $stores }}
   clickhouse.xml: |
     <clickhouse>
         <!-- Kaeso reads none of ClickHouse's own diagnostics tables. -->
@@ -41,9 +63,13 @@ data:
             <ttl>event_date + INTERVAL 30 DAY DELETE</ttl>
         </error_log>
     </clickhouse>
-{{- range $store := list "postgres" "clickhouse" "valkey" }}
+  {{- end }}
+{{- end }}
+{{- range $i, $store := $stores }}
 {{- $port := get (dict "postgres" 5432 "clickhouse" 8123 "valkey" 6379) $store }}
+{{- if or $files $i }}
 ---
+{{- end }}
 apiVersion: v1
 kind: Service
 metadata:
@@ -61,6 +87,7 @@ spec:
       targetPort: {{ $port }}
       protocol: TCP
 {{- end }}
+{{- if has "postgres" $stores }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -130,6 +157,8 @@ spec:
           configMap:
             name: {{ $fullname }}-bundled
   {{- include "kaeso.bundledClaim" (dict "root" . "size" $b.postgres.storage) | nindent 2 }}
+{{- end }}
+{{- if has "clickhouse" $stores }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -190,6 +219,8 @@ spec:
           configMap:
             name: {{ $fullname }}-bundled
   {{- include "kaeso.bundledClaim" (dict "root" . "size" $b.clickhouse.storage) | nindent 2 }}
+{{- end }}
+{{- if has "valkey" $stores }}
 ---
 apiVersion: apps/v1
 kind: StatefulSet
@@ -250,4 +281,5 @@ spec:
             - name: data
               mountPath: /data
   {{- include "kaeso.bundledClaim" (dict "root" . "size" $b.valkey.storage) | nindent 2 }}
+{{- end }}
 {{- end }}

@@ -9,7 +9,7 @@ Das Helm-Chart in `deploy/helm/kaeso` betreibt Gateway und Konsole auf einem Kub
 ```mermaid
 flowchart LR
   accTitle: Kaeso auf Kubernetes
-  accDescr: Apps und Browser erreichen das Ingress oder Gateway des Clusters über TLS. Es schickt die APIs, den MCP-Server und dessen Anmeldung an das Gateway-Deployment und jeden anderen Pfad an das Konsolen-Deployment. Ein Migrations-Job läuft, bevor jede Installation und jedes Upgrade die Gateways erreicht. Die Gateways nutzen PostgreSQL, Valkey und ClickHouse, die Sie mitbringen oder das Chart mitliefert, rufen die Modellanbieter auf, und Prometheus liest ihren Metrik-Service.
+  accDescr: Apps und Browser erreichen das Ingress oder Gateway des Clusters über TLS. Es schickt die APIs, den MCP-Server und dessen Anmeldung an das Gateway-Deployment und jeden anderen Pfad an das Konsolen-Deployment. Ein Migrations-Job läuft, bevor eine Installation oder ein Upgrade die Gateways erreicht, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet. Die Gateways nutzen PostgreSQL, Valkey und ClickHouse, die Sie mitbringen oder das Chart mitliefert, rufen die Modellanbieter auf, und Prometheus liest ihren Metrik-Service.
   clients[Apps und Browser]:::outside
   subgraph cluster [Der Cluster]
     edge[Ingress oder HTTPRoute<br>TLS]
@@ -37,11 +37,11 @@ flowchart LR
 | Gateway-Deployment und -Service | Das Image `kaeso-gateway`, 2 Replikate, bereit über `/readyz` und lebendig über `/healthz` auf Port 8080. Es läuft als Nicht-Root-Benutzer mit schreibgeschütztem Root-Dateisystem, ohne Capabilities und ohne Rechteausweitung, wie das Compose-Paket es betreibt |
 | Metrik-Service | Nur Port 9100, sodass kein Ingress und keine Route je die Metriken erreicht. Ein `ServiceMonitor` für den Prometheus Operator ist optional |
 | Konsolen-Deployment und -Service | Das Image `kaeso-console` auf Port 3000, schreibgeschützt, mit Arbeitsverzeichnissen für Caddy |
-| Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor jede Installation und jedes Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren |
+| Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor eine Installation oder ein Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet |
 | Ingress oder HTTPRoute | Die APIs zum Gateway und jeder andere Pfad zur Konsole, auf einem Host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway und eine Konsole gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
 | Secret `<release>-generated` | Die Master-Keys, die das Chart erzeugt hat, und die Passwörter der mitgelieferten Datenspeicher |
-| Mitgelieferte Datenspeicher | Optional je ein StatefulSet für PostgreSQL, ClickHouse und Valkey, mit den Images, die das Compose-Paket pinnt |
+| Mitgelieferte Datenspeicher | Optional je ein StatefulSet für PostgreSQL, ClickHouse und Valkey, jeder für sich, mit den Images, die das Compose-Paket pinnt |
 
 Der [Updater](../upgrades.md#der-updater) steuert Docker und gehört nicht zum Chart; eine Helm-Installation aktualisiert mit `helm upgrade`.
 
@@ -101,7 +101,34 @@ Der [Updater](../upgrades.md#der-updater) steuert Docker und gehört nicht zum C
 
 ### Kaeso ausprobieren
 
-`--set bundled.enabled=true` betreibt je eine Kopie von PostgreSQL, ClickHouse und Valkey im Release, mit Passwörtern, die das Chart erzeugt. Sie haben keine Replikate und keine Sicherungen und laufen mit den Capabilities, die das Compose-Paket ihnen gibt; ein Namespace, der den Pod Security Standard „restricted“ durchsetzt, lehnt sie deshalb ab. Mit ihnen und `mail.transport=log` braucht Kaeso außerhalb des Clusters nur das Ingress, das `publicUrl` erreicht.
+`--set bundled.enabled=true` betreibt je eine Kopie von PostgreSQL, ClickHouse und Valkey im Release, mit Passwörtern, die das Chart erzeugt. Sie haben keine Replikate und keine Sicherungen. Mit ihnen und `mail.transport=log` braucht Kaeso außerhalb des Clusters nur das Ingress, das `publicUrl` erreicht.
+
+Das mitgelieferte PostgreSQL und das mitgelieferte ClickHouse laufen als root mit den Capabilities, die das Compose-Paket ihnen gibt. Ein Namespace, der den Pod Security Standard „restricted“ durchsetzt, lehnt deshalb jeden der beiden ab, solange er keine Ausnahme macht. Das mitgelieferte Valkey läuft als eigener Benutzer seines Images und erfüllt den Standard, wie der Rest des Charts. Weniger mitgelieferte Datenspeicher bedeuten weniger Ausnahmen.
+
+### Einzelne Datenspeicher mitliefern
+
+`bundled.postgres.enabled`, `bundled.clickhouse.enabled` und `bundled.valkey.enabled` liefern je einen Datenspeicher mit. Ein Datenspeicher ohne eigenen Schalter folgt `bundled.enabled`: `bundled.enabled: true` liefert also weiter alle drei mit, und `bundled.clickhouse.enabled: false` daneben die anderen beiden. Jeder Datenspeicher, den das Chart nicht mitliefert, nimmt seine URL aus `<store>.existingSecret`, wie in Schritt 2. ClickHouse darf keines von beiden haben; dann behält Kaeso keine Anfrageprotokolle. Ein Datenspeicher, der mitgeliefert wird und zugleich ein Secret hat, lässt die Installation mit einer Meldung scheitern, die beide Werte nennt.
+
+Eigenes PostgreSQL und Valkey, etwa verwaltete Dienste, mit einem mitgelieferten ClickHouse für die Anfrageprotokolle:
+
+```yaml title="values.yaml"
+bundled:
+  clickhouse:
+    enabled: true
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+Eigenes PostgreSQL und Valkey und kein ClickHouse, also keine Anfrageprotokolle:
+
+```yaml title="values.yaml"
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+Ein Upgrade, das einen mitgelieferten Datenspeicher auf einen eigenen umstellt, lässt die anderen Datenspeicher, ihre Daten und ihre Passwörter, wie sie waren. Es entfernt das StatefulSet des umgestellten Datenspeichers, behält aber sein Volume, und `<release>-generated` behält sein Passwort, sodass er seine Daten wiederfindet, wenn Sie ihn erneut mitliefern. Das Chart verschiebt keine Daten: Kopieren Sie sie vorher in Ihren eigenen Datenspeicher ([Sicherungen](../backups.md)).
+
+Eine Installation oder ein Upgrade, das ein mitgeliefertes PostgreSQL oder ClickHouse startet, zum ersten Mal oder erneut, führt den Migrations-Job aus, nachdem die Gateways gewechselt haben, weil der Datenspeicher mit dem Release startet. Die neuen Gateways migrieren ihn beim Start. Machen Sie ein solches Upgrade für sich, nicht zusammen mit einer neuen Kaeso-Version.
 
 ## Master-Keys
 
@@ -168,7 +195,7 @@ Das Gateway liefert Prometheus-Metriken auf Port 9100 des Service `<release>-gat
      --namespace kaeso --reset-then-reuse-values --wait
    ```
 
-Der Migrations-Job läuft zuerst, einmal; die Gateways wechseln auf das neue Release, nachdem er gelungen ist, und ein Upgrade, dessen Migration scheitert, ändert nichts. Ein Release, dessen Notes Schritte von Hand verlangen, oder eine neue Hauptversion kann außerdem verlangen, dass kein altes Gateway läuft, während es migriert: Skalieren Sie die Gateways dann vor dem Upgrade mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0. Die Seite **Updates** der Konsole sagt, wenn ein Release das verlangt ([Upgrades](../upgrades.md)).
+Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitgelieferten Datenspeicher ([einzelne Datenspeicher mitliefern](#einzelne-datenspeicher-mitliefern)); die Gateways wechseln auf das neue Release, nachdem er gelungen ist, und ein Upgrade, dessen Migration scheitert, ändert nichts. Ein Release, dessen Notes Schritte von Hand verlangen, oder eine neue Hauptversion kann außerdem verlangen, dass kein altes Gateway läuft, während es migriert: Skalieren Sie die Gateways dann vor dem Upgrade mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0. Die Seite **Updates** der Konsole sagt, wenn ein Release das verlangt ([Upgrades](../upgrades.md)).
 
 ## Deinstallieren
 
@@ -176,7 +203,7 @@ Der Migrations-Job läuft zuerst, einmal; die Gateways wechseln auf das neue Rel
 
 ## Was geprüft wurde
 
-CI rendert das Chart mit seinen Standardwerten und mit den mitgelieferten Datenspeichern und prüft jedes Manifest gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte (`e2e/kubernetes`). Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
+CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
 
 ## Nächste Schritte
 

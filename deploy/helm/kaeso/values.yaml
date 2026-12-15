@@ -1,6 +1,6 @@
 # Kaeso on Kubernetes. The defaults run the gateway and the console against PostgreSQL,
-# ClickHouse and Valkey that you bring; `bundled.enabled` runs single copies of them for trying
-# Kaeso out. https://docs.kaeso.app/self-hosting/platforms/kubernetes
+# ClickHouse and Valkey that you bring; `bundled` runs single copies of them, all or some, for
+# trying Kaeso out. https://docs.kaeso.app/self-hosting/platforms/kubernetes
 
 # The URL people and apps use to reach Kaeso, such as https://kaeso.example.com. Required.
 publicUrl: ""
@@ -120,7 +120,8 @@ masterKeys:
   existingSecret: ""
   key: master-keys
 
-# Connection URLs from Secrets you name, when `bundled.enabled` is off.
+# Connection URLs from Secrets you name, for each store the chart doesn't bundle. A store that is
+# both bundled and given a Secret fails the install.
 postgres:
   existingSecret: ""
   key: url
@@ -199,11 +200,16 @@ securityContext:
     drop: [ALL]
 
 # Single copies of PostgreSQL, ClickHouse and Valkey, with the images the Compose install pins,
-# for trying Kaeso out. Not for production: no replicas, no backups, no tuning.
+# for trying Kaeso out. Not for production: no replicas, no backups, no tuning. The bundled
+# PostgreSQL and ClickHouse run as root, so the restricted Pod Security Standard needs an exception
+# for each of them.
 bundled:
+  # All three stores, unless a store's own `enabled` says otherwise.
   enabled: false
   storageClass: ""
   postgres:
+    # true or false bundles this store or not, whatever bundled.enabled says; unset follows it.
+    enabled: null
     image: postgres:18.7-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
     storage: 8Gi
     resources:
@@ -213,6 +219,7 @@ bundled:
       limits:
         memory: 2Gi
   clickhouse:
+    enabled: null
     image: clickhouse/clickhouse-server:26.3.77.6-alpine@sha256:b2bb44184efbe5ccdbbf829df6d10d0a1c2a82b437da1ead8d54a94faa751c06
     storage: 16Gi
     resources:
@@ -222,6 +229,7 @@ bundled:
       limits:
         memory: 4Gi
   valkey:
+    enabled: null
     image: valkey/valkey:9.2.1-alpine@sha256:3ad5a213cb1bc2fd4a113c89b6248a88655a6bf1dda69519d04e03cd3e3d2742
     storage: 2Gi
     maxmemory: 512mb

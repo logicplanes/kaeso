@@ -92,7 +92,7 @@ Der Render-Blueprint wurde am selben Tag aus einem leeren Render-Projekt in Fran
 | Azure, schneller Server | Nicht ausgerollt; die Vorlage besteht das ARM Template Test Toolkit |
 | Coolify, Dokploy | Nicht auf den Plattformen ausgerollt; beide Dateien liefen am 9. November 2026 lokal mit Docker, mit gesunden Diensten, Pfadweiterleitung und Einrichtungslink |
 | CapRover | Nicht ausgerollt; die Vorlage lässt sich lesen und nutzt nur Felder, die CapRover liest |
-| Kubernetes | Auf einem kind-Cluster in CI mit den mitgelieferten Datenspeichern installiert, eine Anfrage bedient und ohne gescheiterte Anfrage upgegradet; auf keinem verwalteten Cluster installiert |
+| Kubernetes | Auf einem kind-Cluster in CI mit den mitgelieferten Datenspeichern installiert, eine Anfrage bedient und ohne gescheiterte Anfrage upgegradet, und mit nur Valkey mitgeliefert unter dem Pod Security Standard „restricted“; auf keinem verwalteten Cluster installiert |
 
 ## Nächste Schritte
 

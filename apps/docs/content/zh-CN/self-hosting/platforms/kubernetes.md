@@ -9,7 +9,7 @@ order: 11
 ```mermaid
 flowchart LR
   accTitle: Kubernetes 上的 Kaeso
-  accDescr: 应用和浏览器通过 TLS 访问集群的 Ingress 或 Gateway。它把各类 API、MCP 服务器及其登录发往网关 Deployment，其他所有路径发往控制台 Deployment。每次安装和升级在到达网关之前都会先运行迁移 Job。网关使用您自备或 chart 内置的 PostgreSQL、Valkey 和 ClickHouse，调用模型服务商，Prometheus 抓取其指标 Service。
+  accDescr: 应用和浏览器通过 TLS 访问集群的 Ingress 或 Gateway。它把各类 API、MCP 服务器及其登录发往网关 Deployment，其他所有路径发往控制台 Deployment。安装或升级在到达网关之前会先运行迁移 Job；如果它启动了内置的 PostgreSQL 或 ClickHouse，则在之后运行。网关使用您自备或 chart 内置的 PostgreSQL、Valkey 和 ClickHouse，调用模型服务商，Prometheus 抓取其指标 Service。
   clients[应用和浏览器]:::outside
   subgraph cluster [集群]
     edge[Ingress 或 HTTPRoute<br>TLS]
@@ -37,11 +37,11 @@ flowchart LR
 | 网关 Deployment 和 Service | `kaeso-gateway` 镜像，2 个副本，在端口 8080 上通过 `/readyz` 判断就绪、通过 `/healthz` 判断存活。它以非 root 用户运行，根文件系统只读，不带任何 capability，也不允许提权，与 Compose 安装包的运行方式相同 |
 | 指标 Service | 只有端口 9100，因此任何 Ingress 或路由都不会触及指标。可选为 Prometheus Operator 创建 `ServiceMonitor` |
 | 控制台 Deployment 和 Service | 端口 3000 上的 `kaeso-console` 镜像，只读，并为 Caddy 提供临时目录 |
-| 迁移 Job | 作为 Helm hook 运行 `kaeso-instance migrate`，在每次安装和升级到达网关之前执行，使网关永远不会同时迁移 |
+| 迁移 Job | 作为 Helm hook 运行 `kaeso-instance migrate`，在安装或升级到达网关之前执行，使网关永远不会同时迁移；如果它启动了内置的 PostgreSQL 或 ClickHouse，则在之后执行 |
 | Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台 |
 | PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
-| 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，使用 Compose 安装包固定的镜像 |
+| 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，每个都可单独启用，使用 Compose 安装包固定的镜像 |
 
 [更新器](../upgrades.md#更新器)通过 Docker 工作，不属于 chart；Helm 安装通过 `helm upgrade` 更新。
 
@@ -101,7 +101,34 @@ flowchart LR
 
 ### 试用 Kaeso
 
-`--set bundled.enabled=true` 会在 release 中各运行一份 PostgreSQL、ClickHouse 和 Valkey，使用 chart 生成的密码。它们没有副本，也没有备份，并以 Compose 安装包赋予的 capability 运行，因此强制执行 restricted Pod 安全标准的命名空间会拒绝它们。使用它们并设置 `mail.transport=log` 时，Kaeso 在集群之外只需要能访问 `publicUrl` 的 Ingress。
+`--set bundled.enabled=true` 会在 release 中各运行一份 PostgreSQL、ClickHouse 和 Valkey，使用 chart 生成的密码。它们没有副本，也没有备份。使用它们并设置 `mail.transport=log` 时，Kaeso 在集群之外只需要能访问 `publicUrl` 的 Ingress。
+
+内置的 PostgreSQL 和 ClickHouse 以 root 身份运行，并带有 Compose 安装包赋予的 capability，因此强制执行 restricted Pod 安全标准的命名空间会拒绝其中每一个，除非为它设置例外。内置的 Valkey 以其镜像自带的用户运行，符合该标准，chart 的其余部分也是如此。内置的数据存储越少，需要的例外就越少。
+
+### 只内置部分数据存储
+
+`bundled.postgres.enabled`、`bundled.clickhouse.enabled` 和 `bundled.valkey.enabled` 各内置一个数据存储。未设置自身开关的数据存储跟随 `bundled.enabled`，因此 `bundled.enabled: true` 仍会内置全部三个，再加上 `bundled.clickhouse.enabled: false` 则只内置另外两个。chart 不内置的每个数据存储都从 `<store>.existingSecret` 读取其 URL，如第 2 步所示。ClickHouse 可以两者都没有，此时 Kaeso 不保留请求日志。如果一个数据存储既被内置又设置了 Secret，安装会失败，并给出同时指明这两个值的消息。
+
+自备的 PostgreSQL 和 Valkey（例如托管服务），加上一个用于请求日志的内置 ClickHouse：
+
+```yaml title="values.yaml"
+bundled:
+  clickhouse:
+    enabled: true
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+自备的 PostgreSQL 和 Valkey，不使用 ClickHouse，因此没有请求日志：
+
+```yaml title="values.yaml"
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+把一个内置数据存储切换为自备数据存储的升级，会让其他数据存储及其数据和密码保持不变。它会移除被切换数据存储的 StatefulSet，但保留其卷，`<release>-generated` 也会保留其密码，因此再次内置它时能找回其数据。chart 不会迁移数据：请先把数据复制到您自备的数据存储中（[备份](../backups.md)）。
+
+首次或再次启动内置 PostgreSQL 或 ClickHouse 的安装或升级，会在网关更新之后才运行迁移 Job，因为该数据存储随 release 一起启动。新的网关会在启动时迁移它。请单独进行这样的升级，不要与新的 Kaeso 版本一起进行。
 
 ## 主密钥
 
@@ -168,7 +195,7 @@ gateway:
      --namespace kaeso --reset-then-reuse-values --wait
    ```
 
-迁移 Job 会先运行一次；它成功后，网关才会滚动更新到新版本，迁移失败的升级不会改变任何内容。如果某个版本的说明要求手动步骤，或者是新的主版本，它还可能要求迁移期间不运行任何旧网关：此时请在升级前用 `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` 把网关缩到 0。控制台的**更新**页面会说明某个版本是否有此要求（[升级](../upgrades.md)）。
+迁移 Job 会先运行一次，除非该升级启动了内置数据存储（[只内置部分数据存储](#只内置部分数据存储)）；它成功后，网关才会滚动更新到新版本，迁移失败的升级不会改变任何内容。如果某个版本的说明要求手动步骤，或者是新的主版本，它还可能要求迁移期间不运行任何旧网关：此时请在升级前用 `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` 把网关缩到 0。控制台的**更新**页面会说明某个版本是否有此要求（[升级](../upgrades.md)）。
 
 ## 卸载
 
@@ -176,7 +203,7 @@ gateway:
 
 ## 已验证的内容
 
-CI 会用默认值和内置数据存储的值渲染 chart，并按 Kubernetes 的 schema 检查每个清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
+CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
 
 ## 下一步
 

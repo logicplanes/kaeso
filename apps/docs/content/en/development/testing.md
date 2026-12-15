@@ -300,7 +300,7 @@ The console image also runs Caddy, as in a real install. `KAESO_TEST_GATEWAY_IMA
 e2e/.venv/bin/pytest -q e2e/kubernetes
 ```
 
-This suite checks the Helm chart in `deploy/helm/kaeso`. `test_chart.py` renders it with `helm template` and compares it with the Compose install it mirrors, and checks every manifest with `kubeconform`; it needs `helm`, and `kubeconform` for that one test. `test_kind.py` installs the chart with its bundled stores on the cluster of `kubectl`'s current context, such as a [kind](https://kind.sigs.k8s.io) cluster with the images loaded. It gets the setup link, sends a request to the mock provider that the request log records, and upgrades the install while it keeps serving. It runs only with `KAESO_TEST_KIND=1`.
+This suite checks the Helm chart in `deploy/helm/kaeso`. `test_chart.py` renders it with `helm template` and compares it with the Compose install it mirrors, and checks every manifest with `kubeconform`; it needs `helm`, and `kubeconform` for that one test. `test_kind.py` installs the chart with its bundled stores on the cluster of `kubectl`'s current context, such as a [kind](https://kind.sigs.k8s.io) cluster with the images loaded. It gets the setup link, sends a request to the mock provider that the request log records, upgrades the install while it keeps serving, switches Valkey to one outside the release, and turns the bundled ClickHouse off and on again. A second install bundles only Valkey, in a namespace that enforces the restricted Pod Security Standard, with PostgreSQL and ClickHouse outside the release. It runs only with `KAESO_TEST_KIND=1`.
 
 ## Fuzzing
 

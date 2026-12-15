@@ -1,6 +1,7 @@
 """The Helm chart as `helm template` renders it, checked against the Compose install it mirrors."""
 
 import base64
+import itertools
 import json
 import re
 import shutil
@@ -288,10 +289,140 @@ def test_the_chart_says_what_it_needs_and_refuses_values_it_doesnt_know():
     assert "transport" in refused("--set", f"publicUrl={URL}", *STORES, "--set", "mail.transport=smtps")
 
 
+STORE_NAMES = ["postgres", "clickhouse", "valkey"]
+PORTS = {"postgres": 5432, "clickhouse": 8123, "valkey": 6379}
+URLS = {
+    "postgres": "postgres://kaeso:{}@kaeso-postgres:5432/kaeso",
+    "clickhouse": "http://kaeso:{}@kaeso-clickhouse:8123",
+    "valkey": "redis://:{}@kaeso-valkey:6379",
+}
+VARIABLES = {"postgres": "KAESO_POSTGRES_URL", "clickhouse": "KAESO_CLICKHOUSE_URL", "valkey": "KAESO_VALKEY_URL"}
+FILES = {"postgres": "postgres-init.sh", "clickhouse": "clickhouse.xml"}
+PASSWORDS = {"postgres": ["postgres-password", "postgres-superuser-password"], "clickhouse": ["clickhouse-password"], "valkey": ["valkey-password"]}
+
+
+def mix(bundled: set[str], shorthand: bool) -> list[str]:
+    """Bundles these stores with their own switches, or with bundled.enabled and switches off for the
+    rest, and gives every other store a Secret."""
+    args = ["--set", "bundled.enabled=true"] if shorthand else []
+    for store in STORE_NAMES:
+        if shorthand and store not in bundled:
+            args += ["--set", f"bundled.{store}.enabled=false"]
+        if not shorthand and store in bundled:
+            args += ["--set", f"bundled.{store}.enabled=true"]
+        if store not in bundled:
+            args += ["--set", f"{store}.existingSecret={store}-secret"]
+    return args
+
+
+MIXES = [
+    pytest.param(set(stores), shorthand, id=f"{'+'.join(stores) or 'none'}-{'shorthand' if shorthand else 'own'}")
+    for n in range(4)
+    for stores in itertools.combinations(STORE_NAMES, n)
+    for shorthand in (False, True)
+    if stores or not shorthand
+]
+
+
+@pytest.mark.parametrize(("bundled", "shorthand"), MIXES)
+def test_each_store_is_bundled_or_brought_on_its_own(bundled, shorthand):
+    docs = render(*mix(bundled, shorthand))
+
+    def names(kind: str) -> set[str]:
+        return {d["metadata"]["name"] for d in docs if d["kind"] == kind}
+
+    assert names("StatefulSet") == {f"kaeso-{s}" for s in bundled}
+    assert names("Service") - {"kaeso-gateway", "kaeso-gateway-metrics", "kaeso-console"} == {f"kaeso-{s}" for s in bundled}
+    for store in bundled:
+        [port] = one(docs, "Service", f"kaeso-{store}")["spec"]["ports"]
+        assert port["port"] == PORTS[store]
+    files = {FILES[s] for s in bundled if s in FILES}
+    if files:
+        assert set(one(docs, "ConfigMap", "kaeso-bundled")["data"]) == files
+    else:
+        assert "kaeso-bundled" not in names("ConfigMap"), "a bundled Valkey alone needs no files"
+
+    [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+    env = env_of(gateway)
+    for store in STORE_NAMES:
+        ref = env[VARIABLES[store]]["valueFrom"]["secretKeyRef"]
+        expected = {"name": "kaeso-generated", "key": f"{store}-url"} if store in bundled else {"name": f"{store}-secret", "key": "url"}
+        assert ref == expected, store
+
+    data = one(docs, "Secret", "kaeso-generated")["stringData"]
+    expected_keys = {"master-keys"} | {k for s in bundled for k in [*PASSWORDS[s], f"{s}-url"]}
+    assert set(data) == expected_keys
+    for store in bundled:
+        assert data[f"{store}-url"] == URLS[store].format(data[PASSWORDS[store][0]])
+
+    hook = one(docs, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"]
+    waits = bool(bundled & {"postgres", "clickhouse"})
+    assert hook == ("post-install,pre-upgrade" if waits else "pre-install,pre-upgrade"), "the Job waits for a bundled store it connects to"
+
+
+def test_bundled_enabled_alone_still_bundles_all_three(bundled):
+    assert {d["metadata"]["name"] for d in bundled if d["kind"] == "StatefulSet"} == {f"kaeso-{s}" for s in STORE_NAMES}
+    explicit = render("--set", "bundled.enabled=true", *(a for s in STORE_NAMES for a in ("--set", f"bundled.{s}.enabled=null")))
+    assert [d["metadata"]["name"] for d in explicit if d["kind"] == "StatefulSet"] == [d["metadata"]["name"] for d in bundled if d["kind"] == "StatefulSet"]
+
+
+def test_a_bundled_clickhouse_alone_keeps_the_request_logs_beside_stores_you_bring():
+    docs = render("--set", "bundled.clickhouse.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "valkey.existingSecret=vk")
+    [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+    assert env_of(gateway)["KAESO_CLICKHOUSE_URL"]["valueFrom"]["secretKeyRef"] == {"name": "kaeso-generated", "key": "clickhouse-url"}
+    assert env_of(gateway)["KAESO_POSTGRES_URL"]["valueFrom"]["secretKeyRef"] == {"name": "pg", "key": "url"}
+
+
+def test_without_clickhouse_the_other_stores_can_still_be_bundled():
+    docs = render("--set", "bundled.enabled=true", "--set", "bundled.clickhouse.enabled=false")
+    [gateway] = one(docs, "Deployment", "kaeso-gateway")["spec"]["template"]["spec"]["containers"]
+    assert "KAESO_CLICKHOUSE_URL" not in env_of(gateway)
+    assert "clickhouse-url" not in one(docs, "Secret", "kaeso-generated")["stringData"]
+
+
+def test_no_store_bundled_and_master_keys_of_your_own_need_no_generated_secret():
+    docs = render(*STORES, "--set", "masterKeys.existingSecret=keys", *(a for s in STORE_NAMES for a in ("--set", f"bundled.{s}.enabled=false")))
+    assert not [d for d in docs if d["kind"] == "Secret"]
+    valkey = render("--set", "bundled.valkey.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "masterKeys.existingSecret=keys")
+    assert set(one(valkey, "Secret", "kaeso-generated")["stringData"]) == {"valkey-password", "valkey-url"}
+
+
+@pytest.mark.parametrize("store", STORE_NAMES)
+@pytest.mark.parametrize("how", ["bundled.enabled=true", "bundled.{}.enabled=true"])
+def test_a_store_both_bundled_and_given_a_secret_is_refused(store, how):
+    others = [a for s in STORE_NAMES if s != store for a in ("--set", f"{s}.existingSecret={s}-secret")] if "{}" in how else []
+    err = refused("--set", f"publicUrl={URL}", "--set", how.format(store), "--set", f"{store}.existingSecret=mine", *others)
+    assert (
+        f"{store} is both bundled and given {store}.existingSecret (mine): set bundled.{store}.enabled to false to use the Secret, "
+        f"or remove {store}.existingSecret to bundle it"
+    ) in err
+
+
+@pytest.mark.parametrize("store", ["postgres", "valkey"])
+def test_a_required_store_neither_bundled_nor_given_a_secret_is_refused(store):
+    other = "valkey" if store == "postgres" else "postgres"
+    err = refused("--set", f"publicUrl={URL}", "--set", f"{other}.existingSecret=theirs")
+    assert f"set {store}.existingSecret to the Secret with its URL, or bundled.enabled to try Kaeso out" in err
+    err = refused("--set", f"publicUrl={URL}", "--set", "bundled.enabled=true", "--set", f"bundled.{store}.enabled=false")
+    assert f"set {store}.existingSecret to the Secret with its URL, or bundled.{store}.enabled to true to bundle it" in err
+
+
+def test_an_upgrade_preview_without_the_cluster_migrates_first_as_before():
+    # An upgrade that creates a bundled store migrates after it; only the kind test sees a cluster.
+    for args in (mix({"postgres"}, shorthand=False), mix({"clickhouse"}, shorthand=False), mix({"valkey"}, shorthand=False), STORES):
+        docs = render(*args, "--is-upgrade")
+        assert one(docs, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"].endswith(",pre-upgrade"), args
+
+
+@pytest.mark.parametrize("value", ["yes", "1", "[]"])
+def test_a_store_switch_takes_only_true_false_or_nothing(value):
+    err = refused("--set", f"publicUrl={URL}", *STORES, "--set-json", f'bundled.postgres.enabled={json.dumps(value) if value == "yes" else value}')
+    assert "/bundled/postgres/enabled" in err
+
+
 @pytest.mark.skipif(shutil.which("kubeconform") is None, reason="needs kubeconform")
 def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
     full = [
-        *STORES,
         "--set", "bundled.enabled=true",
         "--set", "gateway.metrics.serviceMonitor.enabled=true",
         "--set", "gateway.autoscaling.enabled=true",
@@ -299,7 +430,8 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
         "--set", "httpRoute.parentRefs[0].name=public",
         "--set-json", 'gateway.config={"upstream":{"request_timeout":"900s"}}',
     ]
-    for name, args in [("default", STORES), ("full", full)]:
+    mixes = [(f"mix-{'-'.join(sorted(m.values[0])) or 'none'}", mix(*m.values)) for m in MIXES if not m.values[1]]
+    for name, args in [("default", STORES), ("full", full), *mixes]:
         out = helm("template", "kaeso", str(CHART), "--set", f"publicUrl={URL}", *args).stdout
         (tmp_path / f"{name}.yaml").write_text(out)
     catalog = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"

@@ -1,9 +1,13 @@
 """A fresh install of the chart on a kind cluster with the bundled stores: the setup link, a
-request to the mock provider that the request log records, and an upgrade that keeps serving.
+request to the mock provider that the request log records, an upgrade that keeps serving, and one
+that switches a store to one of your own. Then a second install that bundles only Valkey, in a
+namespace that enforces the restricted Pod Security Standard.
 
 Runs against the cluster of kubectl's current context, with the images CI built loaded into it
 (`kind load docker-image`). Set KAESO_TEST_KIND=1 to run it."""
 
+import base64
+import json
 import os
 import re
 import socket
@@ -14,12 +18,15 @@ from pathlib import Path
 import httpx
 import openai
 import pytest
+import yaml
 
 pytestmark = pytest.mark.skipif(os.environ.get("KAESO_TEST_KIND") != "1", reason="needs a kind cluster: set KAESO_TEST_KIND=1")
 
 ROOT = Path(__file__).resolve().parents[2]
 CHART = ROOT / "deploy" / "helm" / "kaeso"
 NAMESPACE = "kaeso"
+STORES_NAMESPACE = "stores"
+RESTRICTED = "kaeso-restricted"
 SETUP_LINK = re.compile(r"(\S+)#token=(\S+)")
 # kind keeps a loaded image under Docker Hub's library name.
 REGISTRY = "docker.io/library"
@@ -34,8 +41,8 @@ def run(*args: str, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(args, check=True, text=True, capture_output=True, **kwargs)
 
 
-def kubectl(*args: str, **kwargs) -> subprocess.CompletedProcess:
-    return run("kubectl", "--namespace", NAMESPACE, *args, **kwargs)
+def kubectl(*args: str, namespace: str = NAMESPACE, **kwargs) -> subprocess.CompletedProcess:
+    return run("kubectl", "--namespace", namespace, *args, **kwargs)
 
 
 def free_port() -> int:
@@ -54,19 +61,20 @@ def poll(fetch, what: str, seconds: float = 120):
     raise TimeoutError(f"{what} did not happen within {seconds} seconds")
 
 
-def diagnose() -> str:
+def diagnose(namespace: str = NAMESPACE) -> str:
     out = subprocess.run(
-        ["kubectl", "--namespace", NAMESPACE, "get", "pods,jobs,events", "-o", "wide"], capture_output=True, text=True
+        ["kubectl", "--namespace", namespace, "get", "pods,jobs,replicasets,statefulsets,events", "-o", "wide"], capture_output=True, text=True
     )
     logs = subprocess.run(
-        ["kubectl", "--namespace", NAMESPACE, "logs", "--tail", "40", "-l", "app.kubernetes.io/component=gateway", "--all-containers"],
+        ["kubectl", "--namespace", namespace, "logs", "--tail", "40", "-l", "app.kubernetes.io/component=gateway", "--all-containers"],
         capture_output=True,
         text=True,
     )
     return out.stdout + out.stderr + logs.stdout + logs.stderr
 
 
-MOCK = """
+# Stores of your own, outside the release, with the images the chart bundles, and the mock provider.
+OWN_STORES = """
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -80,7 +88,7 @@ spec:
     spec:
       containers:
         - name: mock
-          image: %(image)s
+          image: %(mock)s
           imagePullPolicy: Never
           ports:
             - containerPort: 8080
@@ -93,21 +101,126 @@ spec:
   selector: {app: mock}
   ports:
     - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+spec:
+  selector:
+    matchLabels: {app: postgres}
+  template:
+    metadata:
+      labels: {app: postgres}
+    spec:
+      containers:
+        - name: postgres
+          image: %(postgres)s
+          env:
+            - {name: POSTGRES_USER, value: kaeso}
+            - {name: POSTGRES_PASSWORD, value: own-postgres}
+            - {name: POSTGRES_DB, value: kaeso}
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "kaeso", "-d", "kaeso"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector: {app: postgres}
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clickhouse
+spec:
+  selector:
+    matchLabels: {app: clickhouse}
+  template:
+    metadata:
+      labels: {app: clickhouse}
+    spec:
+      containers:
+        - name: clickhouse
+          image: %(clickhouse)s
+          env:
+            - {name: CLICKHOUSE_USER, value: kaeso}
+            - {name: CLICKHOUSE_PASSWORD, value: own-clickhouse}
+            - {name: CLICKHOUSE_DB, value: kaeso}
+          readinessProbe:
+            httpGet: {path: /ping, port: 8123}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse
+spec:
+  selector: {app: clickhouse}
+  ports:
+    - port: 8123
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: valkey
+spec:
+  selector:
+    matchLabels: {app: valkey}
+  template:
+    metadata:
+      labels: {app: valkey}
+    spec:
+      containers:
+        - name: valkey
+          image: %(valkey)s
+          args: ["valkey-server", "--requirepass", "own-valkey", "--maxmemory-policy", "noeviction"]
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "valkey-cli -a own-valkey --no-auth-warning ping | grep -qx PONG"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: valkey
+spec:
+  selector: {app: valkey}
+  ports:
+    - port: 6379
 """
+OWN_URLS = {
+    "postgres": f"postgres://kaeso:own-postgres@postgres.{STORES_NAMESPACE}:5432/kaeso",
+    "clickhouse": f"http://kaeso:own-clickhouse@clickhouse.{STORES_NAMESPACE}:8123",
+    "valkey": f"redis://:own-valkey@valkey.{STORES_NAMESPACE}:6379",
+}
 
 
 @pytest.fixture(scope="module")
-def install():
+def own_stores():
+    mock, mock_tag = tag_of("KAESO_TEST_MOCK_IMAGE", "kaeso-mock:ci")
+    bundled = yaml.safe_load((CHART / "values.yaml").read_text())["bundled"]
+    images = {store: bundled[store]["image"] for store in ("postgres", "clickhouse", "valkey")}
+    run("kubectl", "create", "namespace", STORES_NAMESPACE)
+    try:
+        kubectl("apply", "-f", "-", namespace=STORES_NAMESPACE, input=OWN_STORES % {"mock": f"{REGISTRY}/{mock}:{mock_tag}", **images})
+        for name in ("mock", "postgres", "clickhouse", "valkey"):
+            try:
+                kubectl("rollout", "status", f"deployment/{name}", "--timeout=5m", namespace=STORES_NAMESPACE)
+            except subprocess.CalledProcessError as e:
+                raise AssertionError(f"{name} did not start: {e.stderr}\n{diagnose(STORES_NAMESPACE)}") from e
+        yield OWN_URLS
+    finally:
+        subprocess.run(["kubectl", "delete", "namespace", STORES_NAMESPACE, "--wait=false"], check=False)
+
+
+def base_values(url: str) -> list[str]:
     gateway, gateway_tag = tag_of("KAESO_TEST_GATEWAY_IMAGE", "kaeso-gateway:ci")
     console, console_tag = tag_of("KAESO_TEST_CONSOLE_IMAGE", "kaeso-console:ci")
-    mock, mock_tag = tag_of("KAESO_TEST_MOCK_IMAGE", "kaeso-mock:ci")
-    port = free_port()
-    url = f"http://localhost:{port}"
-    run("kubectl", "create", "namespace", NAMESPACE)
-    kubectl("apply", "-f", "-", input=MOCK % {"image": f"{REGISTRY}/{mock}:{mock_tag}"})
-    values = [
+    return [
         "--set", f"publicUrl={url}",
-        "--set", "bundled.enabled=true",
         "--set", f"image.registry={REGISTRY}",
         "--set", "image.pullPolicy=Never",
         "--set", f"gateway.image.repository={gateway}",
@@ -118,40 +231,90 @@ def install():
         "--set", "mail.transport=log",
         "--set-string", "gateway.env.KAESO_KPMR_SYNC=false",
         "--set-string", "gateway.env.KAESO_UPDATES_CHECK=false",
-        "--set-string", "gateway.env.KAESO_PROVIDERS_OPENAI_BASE_URL=http://mock:8080",
+        "--set-string", f"gateway.env.KAESO_PROVIDERS_OPENAI_BASE_URL=http://mock.{STORES_NAMESPACE}:8080",
     ]
-    forward = None
+
+
+def ready_gateway(namespace: str, release: str) -> str | None:
+    selector = f"app.kubernetes.io/instance={release},app.kubernetes.io/component=gateway"
+    pods = json.loads(kubectl("get", "pods", "-l", selector, "-o", "json", namespace=namespace).stdout)["items"]
+    for pod in pods:
+        conditions = pod["status"].get("conditions", [])
+        if not pod["metadata"].get("deletionTimestamp") and any(c["type"] == "Ready" and c["status"] == "True" for c in conditions):
+            return pod["metadata"]["name"]
+    return None
+
+
+def installed(release: str, namespace: str, values: list[str]):
+    port = int(next(v.split(":")[-1] for v in values if v.startswith("publicUrl=")))
+    url = f"http://localhost:{port}"
+    forwards: list[subprocess.Popen] = []
+
+    def healthy() -> bool:
+        try:
+            return httpx.get(f"{url}/healthz", timeout=2).status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    # A port-forward stays with the pod it started on, so after a rollout it starts again on a
+    # gateway that is ready and not stopping.
+    def forward() -> None:
+        for old in forwards:
+            old.terminate()
+            old.wait()
+        pod = poll(lambda: ready_gateway(namespace, release), "a ready gateway", seconds=120)
+        forwards.append(
+            subprocess.Popen(
+                ["kubectl", "--namespace", namespace, "port-forward", f"pod/{pod}", f"{port}:8080"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        )
+        poll(healthy, "the gateway answering through port-forward", seconds=60)
+
     try:
         try:
-            installed = run("helm", "install", "kaeso", str(CHART), "--namespace", NAMESPACE, "--wait", "--timeout", "10m", *values)
+            done = run("helm", "install", release, str(CHART), "--namespace", namespace, "--wait", "--timeout", "10m", *values)
         except subprocess.CalledProcessError as e:
-            raise AssertionError(f"helm install failed: {e.stderr}\n{diagnose()}") from e
-        forward = subprocess.Popen(
-            ["kubectl", "--namespace", NAMESPACE, "port-forward", "service/kaeso-gateway", f"{port}:8080"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-
-        def healthy() -> bool:
-            try:
-                return httpx.get(f"{url}/healthz", timeout=2).status_code == 200
-            except httpx.HTTPError:
-                return False
-
-        poll(healthy, "the gateway answering through port-forward", seconds=60)
-        yield {"url": url, "values": values, "notes": installed.stdout}
+            raise AssertionError(f"helm install failed: {e.stderr}\n{diagnose(namespace)}") from e
+        forward()
+        yield {
+            "url": url,
+            "values": values,
+            "notes": done.stdout,
+            "warnings": done.stderr,
+            "release": release,
+            "namespace": namespace,
+            "forward": forward,
+        }
     finally:
-        if forward:
-            forward.terminate()
-        subprocess.run(["kubectl", "--namespace", NAMESPACE, "get", "all,events"], check=False)
-        subprocess.run(["helm", "uninstall", "kaeso", "--namespace", NAMESPACE, "--wait"], check=False)
-        subprocess.run(["kubectl", "delete", "namespace", NAMESPACE, "--wait=false"], check=False)
+        for old in forwards:
+            old.terminate()
+        subprocess.run(["kubectl", "--namespace", namespace, "get", "all,events"], check=False)
+        subprocess.run(["helm", "uninstall", release, "--namespace", namespace, "--wait"], check=False)
+        subprocess.run(["kubectl", "delete", "namespace", namespace, "--wait=false"], check=False)
+
+
+def upgrade(install, *extra: str) -> None:
+    namespace = install["namespace"]
+    try:
+        run("helm", "upgrade", install["release"], str(CHART), "--namespace", namespace, "--wait", "--timeout", "10m", *install["values"], *extra)
+    except subprocess.CalledProcessError as e:
+        raise AssertionError(f"helm upgrade failed: {e.stderr}\n{diagnose(namespace)}") from e
+    install["forward"]()
 
 
 @pytest.fixture(scope="module")
-def key(install) -> str:
-    url = install["url"]
-    printed = kubectl("exec", "deployment/kaeso-gateway", "--", "kaeso-instance", "setup-link").stdout
+def install(own_stores):
+    port = free_port()
+    run("kubectl", "create", "namespace", NAMESPACE)
+    values = [*base_values(f"http://localhost:{port}"), "--set", "bundled.enabled=true"]
+    yield from installed("kaeso", NAMESPACE, values)
+
+
+def set_up(install) -> str:
+    url, namespace, release = install["url"], install["namespace"], install["release"]
+    printed = kubectl("exec", f"deployment/{release}-gateway", "--", "kaeso-instance", "setup-link", namespace=namespace).stdout
     link = SETUP_LINK.search(printed)
     assert link, printed
     assert link.group(1).startswith(url), "the setup link opens the install's own address"
@@ -184,16 +347,43 @@ def key(install) -> str:
     return secret
 
 
+@pytest.fixture(scope="module")
+def key(install) -> str:
+    return set_up(install)
+
+
+def ask(install, key: str, tag: str | None = None) -> None:
+    client = openai.OpenAI(base_url=f"{install['url']}/v1", api_key=key, max_retries=0)
+    headers = {"kaeso-tags": tag} if tag else None
+    reply = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}], extra_headers=headers)
+    assert reply.choices[0].message.content
+
+
+def logs(install, **query) -> list[dict]:
+    r = install["http"].get(f"/platform/v1{install['base']}/logs", params=query)
+    if r.status_code == 503:
+        return []
+    assert r.status_code == 200, r.text
+    return r.json().get("data", [])
+
+
+def logged(install) -> int:
+    return len(logs(install))
+
+
+def has_log(install, log: str) -> bool:
+    r = install["http"].get(f"/platform/v1{install['base']}/logs/{log}")
+    assert r.status_code in (200, 404, 503), r.text
+    return r.status_code == 200
+
+
 def test_the_notes_say_how_to_get_the_setup_link(install):
     assert "kaeso-instance setup-link" in install["notes"]
 
 
 def test_a_fresh_install_serves_a_request_and_records_it(install, key):
-    client = openai.OpenAI(base_url=f"{install['url']}/v1", api_key=key, max_retries=0)
-    reply = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
-    assert reply.choices[0].message.content
-    http, base = install["http"], install["base"]
-    poll(lambda: len(http.get(f"/platform/v1{base}/logs").json().get("data", [])) >= 1, "the request in the bundled ClickHouse", seconds=60)
+    ask(install, key)
+    poll(lambda: logged(install) >= 1, "the request in the bundled ClickHouse", seconds=60)
 
 
 LOAD = """
@@ -219,13 +409,7 @@ def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     )
     kubectl("wait", "--for=condition=Ready", "pod/load", "--timeout=120s")
     time.sleep(5)
-    try:
-        run(
-            "helm", "upgrade", "kaeso", str(CHART), "--namespace", NAMESPACE, "--wait", "--timeout", "10m", *install["values"],
-            "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}",
-        )
-    except subprocess.CalledProcessError as e:
-        raise AssertionError(f"helm upgrade failed: {e.stderr}\n{diagnose()}") from e
+    upgrade(install, "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}")
     time.sleep(5)
     kubectl("exec", "load", "--", "touch", "/tmp/stop")
     kubectl("wait", "--for=jsonpath={.status.phase}=Succeeded", "pod/load", "--timeout=120s")
@@ -233,3 +417,99 @@ def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     assert int(counts["ok"]) > 20 and counts["failed"] == "0", counts
     jobs = kubectl("get", "jobs", "-o", "name").stdout
     assert "kaeso-migrate" not in jobs, "the migration ran and its Job went away once it succeeded"
+
+
+def generated(namespace: str, name: str) -> dict[str, str]:
+    data = json.loads(kubectl("get", "secret", name, "-o", "json", namespace=namespace).stdout)["data"]
+    return {k: base64.b64decode(v).decode() for k, v in data.items()}
+
+
+def kinds(namespace: str, kind: str) -> set[str]:
+    return set(kubectl("get", kind, "-o", "name", namespace=namespace).stdout.split())
+
+
+def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(install, key, own_stores):
+    before = generated(NAMESPACE, "kaeso-generated")
+    [earlier] = logs(install, limit=1)
+    kubectl("create", "secret", "generic", "own-valkey", f"--from-literal=url={own_stores['valkey']}")
+    install["values"] = [*install["values"], "--set", "bundled.valkey.enabled=false", "--set", "valkey.existingSecret=own-valkey"]
+    upgrade(install)
+    after = generated(NAMESPACE, "kaeso-generated")
+    kept = ["master-keys", "postgres-password", "postgres-superuser-password", "clickhouse-password", "postgres-url", "clickhouse-url"]
+    assert {k: after[k] for k in kept} == {k: before[k] for k in kept}, "the other stores' secrets stay as they were"
+    assert "valkey-url" not in after
+    assert after["valkey-password"] == before["valkey-password"], "kept for the volume, should Valkey be bundled again"
+    assert kinds(NAMESPACE, "statefulsets") == {"statefulset.apps/kaeso-postgres", "statefulset.apps/kaeso-clickhouse"}
+
+    # The key lives in the bundled PostgreSQL and the earlier requests in the bundled ClickHouse.
+    ask(install, key, tag="kind-own-valkey")
+    poll(lambda: logs(install, tag="kind-own-valkey"), "the new request in the request log", seconds=60)
+    assert has_log(install, earlier["id"]), "the earlier requests stay beside it"
+
+    def own_valkey_used() -> bool:
+        size = kubectl("exec", "deployment/valkey", "--", "valkey-cli", "-a", "own-valkey", "--no-auth-warning", "dbsize", namespace=STORES_NAMESPACE)
+        return int(size.stdout.strip() or 0) > 0
+
+    poll(own_valkey_used, "the gateway writing to your own Valkey", seconds=60)
+
+
+def migration_hook(install) -> str:
+    hooks = run("helm", "get", "hooks", install["release"], "--namespace", install["namespace"]).stdout
+    [job] = [d for d in yaml.safe_load_all(hooks) if d and d["kind"] == "Job"]
+    return job["metadata"]["annotations"]["helm.sh/hook"]
+
+
+def test_a_store_bundled_again_finds_its_data(install, key):
+    [earlier] = logs(install, limit=1)
+    upgrade(install, "--set", "bundled.clickhouse.enabled=false")
+    secret = generated(NAMESPACE, "kaeso-generated")
+    assert "clickhouse-url" not in secret and secret["clickhouse-password"], "the password stays for the volume"
+    assert "statefulset.apps/kaeso-clickhouse" not in kinds(NAMESPACE, "statefulsets")
+    assert "persistentvolumeclaim/data-kaeso-clickhouse-0" in kinds(NAMESPACE, "persistentvolumeclaims")
+    ask(install, key)
+
+    upgrade(install)
+    # ClickHouse's StatefulSet only exists once the upgrade applied it, so its migration runs after.
+    assert migration_hook(install) == "post-install,post-upgrade"
+    poll(lambda: has_log(install, earlier["id"]), "the earlier requests back in the request log", seconds=120)
+    ask(install, key, tag="kind-bundled-again")
+    poll(lambda: logs(install, tag="kind-bundled-again"), "a new request beside them", seconds=60)
+    upgrade(install, "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}")
+    assert migration_hook(install) == "post-install,pre-upgrade", "with every bundled store in place, migrations run first again"
+
+
+@pytest.fixture(scope="module")
+def restricted(own_stores):
+    port = free_port()
+    run("kubectl", "create", "namespace", RESTRICTED)
+    kubectl(
+        "label", "namespace", RESTRICTED, "pod-security.kubernetes.io/enforce=restricted", "pod-security.kubernetes.io/warn=restricted",
+        namespace=RESTRICTED,
+    )
+    kubectl(
+        "create", "secret", "generic", "own-stores",
+        f"--from-literal=postgres={own_stores['postgres']}", f"--from-literal=clickhouse={own_stores['clickhouse']}",
+        namespace=RESTRICTED,
+    )
+    values = [
+        *base_values(f"http://localhost:{port}"),
+        "--set", "bundled.valkey.enabled=true",
+        "--set", "postgres.existingSecret=own-stores", "--set", "postgres.key=postgres",
+        "--set", "clickhouse.existingSecret=own-stores", "--set", "clickhouse.key=clickhouse",
+        "--set", "gateway.replicaCount=1",
+        "--set", "console.replicaCount=1",
+    ]
+    yield from installed("kaeso-mixed", RESTRICTED, values)
+
+
+def test_an_install_that_bundles_only_valkey_runs_under_the_restricted_pod_security_standard(restricted):
+    assert "violate PodSecurity" not in restricted["warnings"], restricted["warnings"]
+    assert kinds(RESTRICTED, "statefulsets") == {"statefulset.apps/kaeso-mixed-valkey"}
+    assert set(generated(RESTRICTED, "kaeso-mixed-generated")) == {"master-keys", "valkey-password", "valkey-url"}
+    assert "The bundled Valkey is for trying Kaeso out" in restricted["notes"]
+
+
+def test_an_install_with_your_own_postgres_and_clickhouse_serves_and_records_a_request(restricted):
+    key = set_up(restricted)
+    ask(restricted, key)
+    poll(lambda: logged(restricted) >= 1, "the request in your own ClickHouse", seconds=60)

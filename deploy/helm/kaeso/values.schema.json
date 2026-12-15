@@ -479,7 +479,8 @@
       "type": "object",
       "properties": {
         "enabled": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Run single copies of every store, PostgreSQL, ClickHouse and Valkey, unless bundled.<store>.enabled says otherwise."
         },
         "storageClass": {
           "type": "string"
@@ -487,6 +488,10 @@
         "postgres": {
           "type": "object",
           "properties": {
+            "enabled": {
+              "type": ["boolean", "null"],
+              "description": "Run a single PostgreSQL in the release. Unset, it follows bundled.enabled."
+            },
             "image": {
               "type": "string",
               "minLength": 1
@@ -503,6 +508,10 @@
         "clickhouse": {
           "type": "object",
           "properties": {
+            "enabled": {
+              "type": ["boolean", "null"],
+              "description": "Run a single ClickHouse in the release. Unset, it follows bundled.enabled."
+            },
             "image": {
               "type": "string",
               "minLength": 1
@@ -519,6 +528,10 @@
         "valkey": {
           "type": "object",
           "properties": {
+            "enabled": {
+              "type": ["boolean", "null"],
+              "description": "Run a single Valkey in the release. Unset, it follows bundled.enabled."
+            },
             "image": {
               "type": "string",
               "minLength": 1
