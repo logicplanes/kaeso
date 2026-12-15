@@ -24,7 +24,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: The release to measure, for example 0.10.1
+        description: The release to measure, as X.Y.Z
         type: string
         required: true
       baseline:
