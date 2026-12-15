@@ -18,7 +18,6 @@ import {
   type Ref,
 } from "react";
 import { Collapsible } from "@base-ui/react/collapsible";
-import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 import { cn } from "../../utils/cn.js";
 import { holdResizes, observeResize } from "../../utils/observe-resize.js";
 import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
@@ -829,7 +828,19 @@ function PersonName({ label, caption }: { label: ReactNode; caption: ReactNode |
   const ref = useRef<HTMLSpanElement>(null);
   const cut = useCut(ref, true);
   return (
-    <Tooltip content={caption === undefined ? label : <>{label} · {caption}</>} side="right" disabled={!cut}>
+    <Tooltip
+      content={
+        caption === undefined ? (
+          label
+        ) : (
+          <>
+            {label} · {caption}
+          </>
+        )
+      }
+      side="right"
+      disabled={!cut}
+    >
       <span ref={ref} className="min-w-0 truncate font-medium text-fg">
         {label}
         {caption !== undefined && <span className="font-regular text-fg-tertiary"> · {caption}</span>}
@@ -1005,10 +1016,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
       <div className="flex items-center justify-between">
         <Collapsible.Trigger
           id={labelId}
-          className={cn(
-            GROUP_LABEL,
-            "group/fold cursor-pointer gap-4 rounded-sidebar transition-control hover:text-fg-secondary focus-ring-inset coarse:h-44",
-          )}
+          className={cn(GROUP_LABEL, "group/fold cursor-pointer gap-4 rounded-sidebar transition-control hover:text-fg-secondary focus-ring-inset coarse:h-44")}
         >
           <span className="truncate">{label}</span>
           <Icon icon={icons.chevronRight} size="xs" className="shrink-0 transition-transform duration-180 ease-move group-data-panel-open/fold:rotate-90" />
@@ -1071,7 +1079,8 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
     <>
       {(leading || icon || quiet) && (
         <span className="flex size-20 shrink-0 items-center justify-center">
-          {leading ?? (icon && <Icon icon={icon} size="sm" className={cn("transition-control group-hover/si:text-fg", active ? "text-fg" : "text-fg-secondary")} />)}
+          {leading ??
+            (icon && <Icon icon={icon} size="sm" className={cn("transition-control group-hover/si:text-fg", active ? "text-fg" : "text-fg-secondary")} />)}
         </span>
       )}
       {rail ? (
@@ -1125,7 +1134,6 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
   );
 });
 Item.displayName = "Sidebar.Item";
-
 
 const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactNode | undefined; className?: string | undefined }>(function SidebarBackLink(
   { href, children, className },

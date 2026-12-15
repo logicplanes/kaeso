@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Sidebar: {
     description:
-      "The app's navigation: the switcher of the place the app is in with its own quiet actions beside it (`Sidebar.Action`), or the wordmark; one 32px row for every destination (`Sidebar.Item`), filled across its width when current, icons and pictures on one line; the main destinations first, then sections with a muted label that folds and remembers; a foot under a hairline with at most one plate (`SidebarMeter`) and the person in one row (`Sidebar.Switcher variant=\"person\"`); collapsible, resizable and a rail of 40px squares.",
+      'The app\'s navigation: the switcher of the place the app is in with its own quiet actions beside it (`Sidebar.Action`), or the wordmark; one 32px row for every destination (`Sidebar.Item`), filled across its width when current, icons and pictures on one line; the main destinations first, then sections with a muted label that folds and remembers; a foot under a hairline with at most one plate (`SidebarMeter`) and the person in one row (`Sidebar.Switcher variant="person"`); collapsible, resizable and a rail of 40px squares.',
     props: {
       "aria-label": "Defines a string value that labels the current element.",
       resizable: "Draggable right edge (232–280px), remembered.",
