@@ -126,10 +126,14 @@
   display: none;
 }
 
-@media (min-width: 1024px) {
-  html[data-sidebar-collapsed] .k-expand {
-    display: inline-flex;
+/* A plain transform: Safari restarts transitions of Tailwind's registered scale properties. */
+@media (prefers-reduced-motion: no-preference) {
+  .k-expand:active {
+    transform: scale(0.96);
   }
+}
+
+@media (min-width: 1024px) {
   html[data-sidebar-collapsed] .k-bar {
     padding-left: 56px;
   }

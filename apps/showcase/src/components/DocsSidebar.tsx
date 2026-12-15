@@ -1,6 +1,19 @@
 import type * as React from "react";
 import { useEffect, useRef, useState } from "react";
-import { useSidebar, Button, PortalContainer, Toaster, Sidebar, ThemeProvider, ThemeMenu, TooltipProvider, Icon, icons } from "@logicplanes/kaeso-ui";
+import {
+  useSidebar,
+  Button,
+  PortalContainer,
+  Toaster,
+  Sidebar,
+  ThemeProvider,
+  ThemeMenu,
+  Tooltip,
+  TooltipProvider,
+  Icon,
+  icons,
+  cn,
+} from "@logicplanes/kaeso-ui";
 import { NavSheet } from "@kaeso-ui-src/components/app-frame/nav-sheet";
 import type { NavSection } from "~/lib/nav";
 import { DocsSearch } from "./DocsSearch";
@@ -87,6 +100,7 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
               <Toaster />
               <DocsSearch sections={sections} open={searchOpen} onOpenChange={setSearchOpen} />
               <SyncCollapsed />
+              <ExpandToggle />
             </Sidebar.Provider>
           </TooltipProvider>
         </PortalContainer>
@@ -96,22 +110,63 @@ export default function DocsSidebar({ sections, path: initial }: { sections: Nav
 }
 
 function SyncCollapsed() {
-  const { collapsed, setCollapsed } = useSidebar();
+  const { collapsed } = useSidebar();
   useEffect(() => {
     const apply = () => {
       if (collapsed) document.documentElement.setAttribute("data-sidebar-collapsed", "");
       else document.documentElement.removeAttribute("data-sidebar-collapsed");
     };
     apply();
-    const expand = (e: Event) => setCollapsed(false, { animate: (e as CustomEvent<{ animate?: boolean }>).detail?.animate ?? true });
     document.addEventListener("astro:after-swap", apply);
-    window.addEventListener("kaeso:expand-sidebar", expand);
-    return () => {
-      document.removeEventListener("astro:after-swap", apply);
-      window.removeEventListener("kaeso:expand-sidebar", expand);
-    };
-  }, [collapsed, setCollapsed]);
+    return () => document.removeEventListener("astro:after-swap", apply);
+  }, [collapsed]);
   return null;
+}
+
+const PEEK_DELAY = 750;
+const PEEK_LEAVE = 160;
+
+// In the island rather than in each page, so it stays above every page's own sticky bar.
+function ExpandToggle() {
+  const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
+  const { lang } = useDocsLang();
+  const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(intent.current), []);
+  const label = docsText(lang, "Expand sidebar");
+  return (
+    <Tooltip content={label} {...(shortcut ? { shortcut: ["["] } : {})}>
+      <button
+        type="button"
+        data-sidebar-expand=""
+        data-sidebar-follows=""
+        aria-label={label}
+        aria-expanded={false}
+        onPointerDown={() => clearTimeout(intent.current)}
+        onClick={(e) => {
+          clearTimeout(intent.current);
+          setCollapsed(false, { animate: e.detail > 0 });
+        }}
+        onPointerEnter={() => {
+          clearTimeout(intent.current);
+          if (!peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
+        }}
+        onPointerLeave={(e) => {
+          clearTimeout(intent.current);
+          if (!peeking) return;
+          const doc = e.currentTarget.ownerDocument;
+          intent.current = setTimeout(() => {
+            if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
+          }, PEEK_LEAVE);
+        }}
+        className={cn(
+          "k-expand fixed top-18 left-12 z-20 hidden size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          collapsed && "lg:inline-flex",
+        )}
+      >
+        <Icon icon={icons.sidebar} size="sm" />
+      </button>
+    </Tooltip>
+  );
 }
 
 function DocsSheet({
@@ -125,12 +180,7 @@ function DocsSheet({
   returnFocus: React.RefObject<HTMLElement | null>;
   children: React.ReactNode;
 }) {
-  const { peeking, setPeeking, collapsed } = useSidebar();
-  useEffect(() => {
-    const peek = () => collapsed && setPeeking(true);
-    window.addEventListener("kaeso:peek-sidebar", peek);
-    return () => window.removeEventListener("kaeso:peek-sidebar", peek);
-  }, [collapsed, setPeeking]);
+  const { peeking, setPeeking } = useSidebar();
   return (
     <NavSheet
       open={navOpen || peeking}

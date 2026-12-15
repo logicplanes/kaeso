@@ -18,7 +18,11 @@ export default defineConfig({
   projects: [
     { name: "chromium", testIgnore: "a11y.spec.ts", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
     { name: "a11y", testMatch: "a11y.spec.ts", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
-    { name: "webkit", testMatch: "nav-sheet.spec.ts", use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
+    {
+      name: "webkit",
+      testMatch: ["nav-sheet.spec.ts", "sidebar-collapse.spec.ts"],
+      use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } },
+    },
   ],
   webServer: {
     command: `pnpm exec astro preview --port ${port}`,
