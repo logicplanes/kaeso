@@ -201,7 +201,7 @@ gateway:
 
 ## 已验证的内容
 
-CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
+CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
 
 ## 下一步
 

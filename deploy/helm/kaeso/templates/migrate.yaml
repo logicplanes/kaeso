@@ -1,12 +1,25 @@
 {{- if .Values.migrations.enabled }}
 {{- $fullname := include "kaeso.fullname" . }}
 {{/*
-A bundled PostgreSQL or ClickHouse starts with the release, so on an install that bundles one the
-Job runs after the release is created; on every upgrade, and on an install whose PostgreSQL and
-ClickHouse are your own, before the gateways change. Migrating doesn't connect to Valkey.
+A bundled PostgreSQL or ClickHouse starts with the release, so the Job runs after an install or an
+upgrade that creates one, while the new gateways migrate it as they start; otherwise before the
+gateways change. Migrating doesn't connect to Valkey.
 */}}
-{{- $waits := or (include "kaeso.bundles" (dict "root" . "store" "postgres")) (include "kaeso.bundles" (dict "root" . "store" "clickhouse")) }}
-{{- $hook := ternary "post-install,pre-upgrade" "pre-install,pre-upgrade" (not (empty $waits)) }}
+{{- $waits := list }}
+{{- range $store := list "postgres" "clickhouse" }}
+{{- if include "kaeso.bundles" (dict "root" $ "store" $store) }}
+{{- $waits = append $waits $store }}
+{{- end }}
+{{- end }}
+{{- $created := false }}
+{{- if .Release.IsUpgrade }}
+{{- range $waits }}
+{{- if not (lookup "apps/v1" "StatefulSet" $.Release.Namespace (printf "%s-%s" $fullname .)) }}
+{{- $created = true }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $hook := printf "%s,%s" (ternary "post-install" "pre-install" (not (empty $waits))) (ternary "post-upgrade" "pre-upgrade" $created) }}
 {{- if .Values.gateway.config }}
 apiVersion: v1
 kind: ConfigMap

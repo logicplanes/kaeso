@@ -300,7 +300,7 @@ e2e/.venv/bin/pytest -q e2e/install
 e2e/.venv/bin/pytest -q e2e/kubernetes
 ```
 
-这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，在实例持续提供服务的同时升级它，并把 Valkey 切换为 release 之外的实例。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外。只有设置 `KAESO_TEST_KIND=1` 时才运行。
+这个套件检查 `deploy/helm/kaeso` 中的 Helm chart。`test_chart.py` 用 `helm template` 渲染它，与它所对应的 Compose 安装进行比较，并用 `kubeconform` 检查每个清单；它需要 `helm`，其中那一项测试还需要 `kubeconform`。`test_kind.py` 在 `kubectl` 当前上下文的集群中安装带内置数据存储的 chart，例如已加载镜像的 [kind](https://kind.sigs.k8s.io) 集群。它获取设置链接，向模拟服务商发送一个由请求日志记录的请求，在实例持续提供服务的同时升级它，把 Valkey 切换为 release 之外的实例，并把内置的 ClickHouse 关闭后重新启用。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，PostgreSQL 和 ClickHouse 则位于 release 之外。只有设置 `KAESO_TEST_KIND=1` 时才运行。
 
 ## 模糊测试
 

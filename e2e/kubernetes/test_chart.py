@@ -400,8 +400,22 @@ def test_a_store_both_bundled_and_given_a_secret_is_refused(store, how):
 
 @pytest.mark.parametrize("store", ["postgres", "valkey"])
 def test_a_required_store_neither_bundled_nor_given_a_secret_is_refused(store):
-    err = refused("--set", f"publicUrl={URL}", "--set", "bundled.enabled=true", "--set", f"bundled.{store}.enabled=false")
+    other = "valkey" if store == "postgres" else "postgres"
+    err = refused("--set", f"publicUrl={URL}", "--set", f"{other}.existingSecret=theirs")
     assert f"set {store}.existingSecret to the Secret with its URL, or bundled.enabled to try Kaeso out" in err
+    err = refused("--set", f"publicUrl={URL}", "--set", "bundled.enabled=true", "--set", f"bundled.{store}.enabled=false")
+    assert f"set {store}.existingSecret to the Secret with its URL, or bundled.{store}.enabled to true to bundle it" in err
+
+
+def test_an_upgrade_that_creates_a_bundled_postgres_or_clickhouse_migrates_after_it():
+    # Without a cluster, lookup finds no StatefulSet, as on an upgrade that bundles a store anew.
+    for store in ("postgres", "clickhouse"):
+        docs = render(*mix({store}, shorthand=False), "--is-upgrade")
+        assert one(docs, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "post-install,post-upgrade", store
+    valkey = render(*mix({"valkey"}, shorthand=False), "--is-upgrade")
+    assert one(valkey, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "pre-install,pre-upgrade"
+    own = render(*STORES, "--is-upgrade")
+    assert one(own, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "pre-install,pre-upgrade"
 
 
 @pytest.mark.parametrize("value", ["yes", "1", "[]"])
@@ -420,9 +434,8 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
         "--set", "httpRoute.parentRefs[0].name=public",
         "--set-json", 'gateway.config={"upstream":{"request_timeout":"900s"}}',
     ]
-    mixed = ["--set", "bundled.clickhouse.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "valkey.existingSecret=vk"]
-    valkey = ["--set", "bundled.valkey.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "masterKeys.existingSecret=keys"]
-    for name, args in [("default", STORES), ("full", full), ("mixed", mixed), ("valkey", valkey)]:
+    mixes = [(f"mix-{'-'.join(sorted(m.values[0])) or 'none'}", mix(*m.values)) for m in MIXES if not m.values[1]]
+    for name, args in [("default", STORES), ("full", full), *mixes]:
         out = helm("template", "kaeso", str(CHART), "--set", f"publicUrl={URL}", *args).stdout
         (tmp_path / f"{name}.yaml").write_text(out)
     catalog = "https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json"

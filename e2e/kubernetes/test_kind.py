@@ -235,35 +235,73 @@ def base_values(url: str) -> list[str]:
     ]
 
 
+def ready_gateway(namespace: str, release: str) -> str | None:
+    selector = f"app.kubernetes.io/instance={release},app.kubernetes.io/component=gateway"
+    pods = json.loads(kubectl("get", "pods", "-l", selector, "-o", "json", namespace=namespace).stdout)["items"]
+    for pod in pods:
+        conditions = pod["status"].get("conditions", [])
+        if not pod["metadata"].get("deletionTimestamp") and any(c["type"] == "Ready" and c["status"] == "True" for c in conditions):
+            return pod["metadata"]["name"]
+    return None
+
+
 def installed(release: str, namespace: str, values: list[str]):
     port = int(next(v.split(":")[-1] for v in values if v.startswith("publicUrl=")))
     url = f"http://localhost:{port}"
-    forward = None
+    forwards: list[subprocess.Popen] = []
+
+    def healthy() -> bool:
+        try:
+            return httpx.get(f"{url}/healthz", timeout=2).status_code == 200
+        except httpx.HTTPError:
+            return False
+
+    # A port-forward stays with the pod it started on, so after a rollout it starts again on a
+    # gateway that is ready and not stopping.
+    def forward() -> None:
+        for old in forwards:
+            old.terminate()
+            old.wait()
+        pod = poll(lambda: ready_gateway(namespace, release), "a ready gateway", seconds=120)
+        forwards.append(
+            subprocess.Popen(
+                ["kubectl", "--namespace", namespace, "port-forward", f"pod/{pod}", f"{port}:8080"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        )
+        poll(healthy, "the gateway answering through port-forward", seconds=60)
+
     try:
         try:
             done = run("helm", "install", release, str(CHART), "--namespace", namespace, "--wait", "--timeout", "10m", *values)
         except subprocess.CalledProcessError as e:
             raise AssertionError(f"helm install failed: {e.stderr}\n{diagnose(namespace)}") from e
-        forward = subprocess.Popen(
-            ["kubectl", "--namespace", namespace, "port-forward", f"service/{release}-gateway", f"{port}:8080"],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-
-        def healthy() -> bool:
-            try:
-                return httpx.get(f"{url}/healthz", timeout=2).status_code == 200
-            except httpx.HTTPError:
-                return False
-
-        poll(healthy, "the gateway answering through port-forward", seconds=60)
-        yield {"url": url, "values": values, "notes": done.stdout, "warnings": done.stderr, "release": release, "namespace": namespace}
+        forward()
+        yield {
+            "url": url,
+            "values": values,
+            "notes": done.stdout,
+            "warnings": done.stderr,
+            "release": release,
+            "namespace": namespace,
+            "forward": forward,
+        }
     finally:
-        if forward:
-            forward.terminate()
+        for old in forwards:
+            old.terminate()
         subprocess.run(["kubectl", "--namespace", namespace, "get", "all,events"], check=False)
         subprocess.run(["helm", "uninstall", release, "--namespace", namespace, "--wait"], check=False)
         subprocess.run(["kubectl", "delete", "namespace", namespace, "--wait=false"], check=False)
+
+
+def upgrade(install, *extra: str) -> None:
+    namespace = install["namespace"]
+    try:
+        run("helm", "upgrade", install["release"], str(CHART), "--namespace", namespace, "--wait", "--timeout", "10m", *install["values"], *extra)
+    except subprocess.CalledProcessError as e:
+        raise AssertionError(f"helm upgrade failed: {e.stderr}\n{diagnose(namespace)}") from e
+    install["forward"]()
 
 
 @pytest.fixture(scope="module")
@@ -321,7 +359,9 @@ def ask(install, key: str) -> None:
 
 
 def logged(install) -> int:
-    return len(install["http"].get(f"/platform/v1{install['base']}/logs").json().get("data", []))
+    r = install["http"].get(f"/platform/v1{install['base']}/logs")
+    assert r.status_code == 200, r.text
+    return len(r.json().get("data", []))
 
 
 def test_the_notes_say_how_to_get_the_setup_link(install):
@@ -356,13 +396,7 @@ def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     )
     kubectl("wait", "--for=condition=Ready", "pod/load", "--timeout=120s")
     time.sleep(5)
-    try:
-        run(
-            "helm", "upgrade", "kaeso", str(CHART), "--namespace", NAMESPACE, "--wait", "--timeout", "10m", *install["values"],
-            "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}",
-        )
-    except subprocess.CalledProcessError as e:
-        raise AssertionError(f"helm upgrade failed: {e.stderr}\n{diagnose()}") from e
+    upgrade(install, "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}")
     time.sleep(5)
     kubectl("exec", "load", "--", "touch", "/tmp/stop")
     kubectl("wait", "--for=jsonpath={.status.phase}=Succeeded", "pod/load", "--timeout=120s")
@@ -386,13 +420,8 @@ def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(insta
     logs_before = logged(install)
     assert logs_before >= 1
     kubectl("create", "secret", "generic", "own-valkey", f"--from-literal=url={own_stores['valkey']}")
-    try:
-        run(
-            "helm", "upgrade", "kaeso", str(CHART), "--namespace", NAMESPACE, "--wait", "--timeout", "10m", *install["values"],
-            "--set", "bundled.valkey.enabled=false", "--set", "valkey.existingSecret=own-valkey",
-        )
-    except subprocess.CalledProcessError as e:
-        raise AssertionError(f"helm upgrade failed: {e.stderr}\n{diagnose()}") from e
+    install["values"] = [*install["values"], "--set", "bundled.valkey.enabled=false", "--set", "valkey.existingSecret=own-valkey"]
+    upgrade(install)
     after = generated(NAMESPACE, "kaeso-generated")
     kept = ["master-keys", "postgres-password", "postgres-superuser-password", "clickhouse-password", "postgres-url", "clickhouse-url"]
     assert {k: after[k] for k in kept} == {k: before[k] for k in kept}, "the other stores' secrets stay as they were"
@@ -409,6 +438,31 @@ def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(insta
         return int(size.stdout.strip() or 0) > 0
 
     poll(own_valkey_used, "the gateway writing to your own Valkey", seconds=60)
+
+
+def migration_hook(install) -> str:
+    hooks = run("helm", "get", "hooks", install["release"], "--namespace", install["namespace"]).stdout
+    [job] = [d for d in yaml.safe_load_all(hooks) if d and d["kind"] == "Job"]
+    return job["metadata"]["annotations"]["helm.sh/hook"]
+
+
+def test_a_store_bundled_again_finds_its_data(install, key):
+    logs_before = logged(install)
+    upgrade(install, "--set", "bundled.clickhouse.enabled=false")
+    secret = generated(NAMESPACE, "kaeso-generated")
+    assert "clickhouse-url" not in secret and secret["clickhouse-password"], "the password stays for the volume"
+    assert "statefulset.apps/kaeso-clickhouse" not in kinds(NAMESPACE, "statefulsets")
+    assert "persistentvolumeclaim/data-kaeso-clickhouse-0" in kinds(NAMESPACE, "persistentvolumeclaims")
+    ask(install, key)
+
+    upgrade(install)
+    # ClickHouse's StatefulSet only exists once the upgrade applied it, so its migration runs after.
+    assert migration_hook(install) == "post-install,post-upgrade"
+    poll(lambda: logged(install) >= logs_before, "the earlier requests back in the request log", seconds=120)
+    ask(install, key)
+    poll(lambda: logged(install) > logs_before, "a new request beside them", seconds=60)
+    upgrade(install, "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}")
+    assert migration_hook(install) == "post-install,pre-upgrade", "with every bundled store in place, migrations run first again"
 
 
 @pytest.fixture(scope="module")

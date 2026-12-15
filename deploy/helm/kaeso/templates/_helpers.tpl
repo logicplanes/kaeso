@@ -109,7 +109,8 @@ name: {{ include "kaeso.generatedSecret" $root }}
 key: {{ .store }}-url
 {{- else -}}
 {{- $store := index $root.Values .store -}}
-name: {{ required (printf "set %s.existingSecret to the Secret with its URL, or bundled.enabled to try Kaeso out" .store) $store.existingSecret }}
+{{- $hint := ternary (printf "bundled.%s.enabled to true to bundle it" .store) "bundled.enabled to try Kaeso out" (and $root.Values.bundled.enabled true) -}}
+name: {{ required (printf "set %s.existingSecret to the Secret with its URL, or %s" .store $hint) $store.existingSecret }}
 key: {{ $store.key }}
 {{- end -}}
 {{- end -}}
