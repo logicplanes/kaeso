@@ -5,15 +5,8 @@ import { pathToFileURL } from "node:url";
 
 export const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$/;
 const COMMIT = /^[0-9a-f]{40}$/;
-const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
-const SSH_PUBLIC = /^ssh-ed25519 [A-Za-z0-9+/]+={0,2}$/;
-const SSH_PRIVATE = /^-----BEGIN OPENSSH PRIVATE KEY-----\n[A-Za-z0-9+/=\n]+\n-----END OPENSSH PRIVATE KEY-----$/;
-const SLUG = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
-export const TAG = "kaeso-bench";
 export const THRESHOLD = 0.1;
-export const LIFETIME_HOURS = 3;
-export const USER = "bench";
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
 
 function parseVersion(text) {
@@ -66,13 +59,6 @@ export function checkRelease({ version, release, manifest, tag }) {
   const source = tag.subject === `Release ${version}` ? tag.parent : tag.commit;
   if (manifest.commit !== source) throw new Error(`release.json of v${version} names ${manifest.commit}, but the tag v${version} is built from ${source}`);
   return tag.commit;
-}
-
-// A droplet costs money, so a run with one goes ahead only for Release on prod as it first ran, or for a repository admin;
-// write access, which is enough to start a workflow or re-run a job, isn't.
-export function mayCreateDroplet({ repository, workflowRef, attempt, permission }) {
-  if (workflowRef === `${repository}/.github/workflows/release.yml@refs/heads/prod` && attempt === 1) return true;
-  return permission?.role_name === "admin" && permission?.permission === "admin";
 }
 
 const per = (n) => n.toLocaleString("en-US");
@@ -310,189 +296,6 @@ export function markdown(b) {
   return `${lines.join("\n")}\n`;
 }
 
-function numbers(list) {
-  return Array.isArray(list) ? list.map(finite).filter((v) => v !== null) : [];
-}
-
-// The published files come only from what this function keeps of the artifact's benchmark.json.
-export function normalize(input, expectedVersion) {
-  if (!VERSION.test(expectedVersion)) throw new Error(`${plain(expectedVersion, 40)} is not a version like 1.4.0 or 1.4.0-rc.1`);
-  if (input?.schema !== 1) throw new Error("benchmark.json is not schema 1");
-  if (input.version !== expectedVersion) throw new Error(`benchmark.json is for ${plain(input.version, 40)}, not ${expectedVersion}`);
-  if (!VERSION.test(input.baseline ?? "")) throw new Error("benchmark.json names no baseline version");
-  if (!COMMIT.test(input.commits?.version ?? "") || !COMMIT.test(input.commits?.baseline ?? "")) throw new Error("benchmark.json names no commits");
-  if (input.complete !== true) throw new Error("benchmark.json lacks a counted run of one of the releases");
-  const units = new Set(["ms", "us", "bytes", "rate", "mbps"]);
-  const m = input.machine ?? {};
-  const out = {
-    schema: 1,
-    version: input.version,
-    baseline: input.baseline,
-    commits: { version: input.commits.version, baseline: input.commits.baseline },
-    profile: plain(input.profile, 20),
-    complete: true,
-    threshold: finite(input.threshold) ?? THRESHOLD,
-    order: (Array.isArray(input.order) ? input.order : []).filter((side) => side === "version" || side === "baseline"),
-    machine: {
-      size: plain(m.size, 40),
-      region: plain(m.region, 40),
-      image: plain(m.image, 80),
-      cpu: plain(m.cpu),
-      cores: finite(m.cores),
-      memory_bytes: finite(m.memory_bytes),
-      kernel: plain(m.kernel, 80),
-      os: plain(m.os, 80),
-      docker: plain(m.docker, 40),
-    },
-    parameters: null,
-    runs: (Array.isArray(input.runs) ? input.runs : []).map((run) => ({
-      side: run?.side === "version" ? "version" : "baseline",
-      round: finite(run?.round),
-      exit: finite(run?.exit),
-      counted: run?.counted === true,
-      problems: (Array.isArray(run?.problems) ? run.problems : []).map((p) => plain(p, 200)),
-    })),
-    metrics: (Array.isArray(input.metrics) ? input.metrics : []).map((row) => ({
-      scenario: plain(row?.scenario, 60),
-      name: plain(row?.name, 80),
-      unit: units.has(row?.unit) ? row.unit : "rate",
-      better: row?.better === "higher" ? "higher" : "lower",
-      runs: { baseline: numbers(row?.runs?.baseline), version: numbers(row?.runs?.version) },
-      baseline: finite(row?.baseline),
-      version: finite(row?.version),
-      change: finite(row?.change),
-      regression: row?.regression === true,
-    })),
-    regressions: [],
-  };
-  if (input.parameters && typeof input.parameters === "object") {
-    out.parameters = Object.fromEntries(
-      Object.entries(input.parameters)
-        .filter(([key]) => /^[a-z_]{1,40}$/.test(key))
-        .map(([key, value]) => [key, Array.isArray(value) ? numbers(value) : typeof value === "boolean" ? value : (finite(value) ?? plain(value, 60))]),
-    );
-  }
-  out.regressions = out.metrics.filter((row) => row.regression).map((row) => `${row.scenario}: ${row.name}`);
-  return out;
-}
-
-function sshKey(text, pattern, what) {
-  const key = text.trim().split(/\s+/).slice(0, 2).join(" ");
-  if (pattern === SSH_PRIVATE) {
-    const armored = text.trim();
-    if (!SSH_PRIVATE.test(armored)) throw new Error(`${what} is not an OpenSSH private key`);
-    return armored;
-  }
-  if (!pattern.test(key)) throw new Error(`${what} is not an ssh-ed25519 public key`);
-  return key;
-}
-
-// cloud-init user data: the droplet gets public keys, the host key this run made, and a firewall that lets only the runner in.
-export function userData({ address, hostPrivate, hostPublic, clientPublic, hours = LIFETIME_HOURS }) {
-  if (!IPV4.test(address)) throw new Error(`${plain(address, 60)} is not an IPv4 address`);
-  if (!Number.isInteger(hours) || hours < 1 || hours > 6) throw new Error("the lifetime is 1 to 6 hours");
-  const host = sshKey(hostPrivate, SSH_PRIVATE, "the host key");
-  const hostPub = sshKey(hostPublic, SSH_PUBLIC, "the host's public key");
-  const client = sshKey(clientPublic, SSH_PUBLIC, "the runner's public key");
-  const indent = (text, n) =>
-    text
-      .split("\n")
-      .map((line) => " ".repeat(n) + line)
-      .join("\n");
-  return `#cloud-config
-bootcmd:
-  - [systemd-run, --unit=kaeso-bench-power-off, --on-active=${hours}h, /usr/bin/systemctl, poweroff]
-  - [ufw, default, deny, incoming]
-  - [ufw, default, allow, outgoing]
-  - [ufw, allow, proto, tcp, from, "${address}", to, any, port, "22"]
-  - [ufw, --force, enable]
-disable_root: true
-ssh_pwauth: false
-ssh_deletekeys: true
-ssh_genkeytypes: []
-ssh_keys:
-  ed25519_private: |
-${indent(host, 4)}
-  ed25519_public: ${hostPub}
-users:
-  - name: ${USER}
-    shell: /bin/bash
-    lock_passwd: true
-    ssh_authorized_keys:
-      - ${client}
-write_files:
-  - path: /etc/ssh/sshd_config.d/00-kaeso-bench.conf
-    permissions: "0644"
-    content: |
-      HostKey /etc/ssh/ssh_host_ed25519_key
-      AllowUsers ${USER}
-      AuthenticationMethods publickey
-      PasswordAuthentication no
-      KbdInteractiveAuthentication no
-      PermitRootLogin no
-      AllowTcpForwarding no
-      AllowAgentForwarding no
-      AllowStreamLocalForwarding no
-      PermitTunnel no
-      X11Forwarding no
-  - path: /etc/docker/daemon.json
-    permissions: "0644"
-    content: |
-      {"ip": "127.0.0.1"}
-swap:
-  filename: /swapfile
-  size: 4294967296
-package_update: true
-packages:
-  - build-essential
-  - cmake
-  - pkg-config
-  - git
-  - jq
-  - docker.io
-  - docker-compose-v2
-  - rustup
-runcmd:
-  - [passwd, --lock, root]
-  - [usermod, --append, --groups, docker, ${USER}]
-`;
-}
-
-export function dropletRequest({ run, region, size, image, userData: data }) {
-  if (!/^\d{1,20}-\d{1,4}$/.test(run)) throw new Error(`${plain(run, 40)} is not <run id>-<attempt>`);
-  for (const [what, slug] of Object.entries({ region, size, image })) if (!SLUG.test(slug)) throw new Error(`${plain(slug, 60)} is not a ${what} slug`);
-  return {
-    name: `${TAG}-${run}`,
-    region,
-    size,
-    image,
-    tags: [TAG, `${TAG}-run-${run}`],
-    user_data: data,
-    ipv6: false,
-    monitoring: false,
-    backups: false,
-    with_droplet_agent: false,
-  };
-}
-
-export function offered(sizes, size, region) {
-  const found = (sizes?.sizes ?? []).find((s) => s?.slug === size);
-  return Boolean(found?.available && Array.isArray(found.regions) && found.regions.includes(region));
-}
-
-export function staleDroplets(list, now, hours = LIFETIME_HOURS) {
-  return (list?.droplets ?? [])
-    .filter((d) => Array.isArray(d?.tags) && d.tags.includes(TAG) && Number.isSafeInteger(d.id))
-    .filter((d) => now - Date.parse(d.created_at) > hours * 3600 * 1000)
-    .map((d) => d.id);
-}
-
-export function publicAddress(droplet) {
-  const v4 = droplet?.droplet?.networks?.v4 ?? [];
-  const address = v4.find((n) => n?.type === "public")?.ip_address;
-  return typeof address === "string" && IPV4.test(address) ? address : null;
-}
-
 function readJson(path) {
   const size = statSync(path).size;
   if (size > MAX_FILE_BYTES) throw new Error(`${path} is ${size} bytes, more than a benchmark writes`);
@@ -522,23 +325,8 @@ function readRuns(dir, plan) {
   return runs;
 }
 
-function git(...args) {
-  return execFileSync("git", args, { encoding: "utf8" }).trim();
-}
-
-function gh(...args) {
-  return execFileSync("gh", args, { encoding: "utf8", maxBuffer: MAX_FILE_BYTES });
-}
-
-function tagOf(version) {
-  const commit = git("rev-parse", `refs/tags/v${version}^{commit}`);
-  return { commit, subject: git("log", "-1", "--format=%s", commit), parent: git("rev-parse", `${commit}^`) };
-}
-
-function verifiedRelease(repo, version) {
-  const release = JSON.parse(gh("release", "view", `v${version}`, "--repo", repo, "--json", "tagName,isDraft"));
-  const manifest = JSON.parse(gh("release", "download", `v${version}`, "--repo", repo, "--pattern", "release.json", "--output", "-"));
-  return checkRelease({ version, release, manifest, tag: tagOf(version) });
+function git(dir, ...args) {
+  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8" }).trim();
 }
 
 function options(args) {
@@ -553,60 +341,31 @@ function options(args) {
 function main([command, ...rest]) {
   const o = options(rest);
   switch (command) {
-    case "plan": {
-      const version = o.version.replace(/^v/, "");
-      if (!VERSION.test(version)) throw new Error(`${plain(version, 40)} is not a version like 1.4.0 or 1.4.0-rc.1`);
-      const tags = git("tag", "--list", "v*").split("\n").filter(Boolean);
-      const baseline = o.baseline ? o.baseline.replace(/^v/, "") : previousRelease(version, tags);
-      if (!baseline) throw new Error(`no release before ${version} to compare it with`);
-      if (!VERSION.test(baseline) || compareVersions(baseline, version) >= 0) throw new Error(`${plain(baseline, 40)} is not a release before ${version}`);
-      const plan = {
-        version,
-        versionCommit: verifiedRelease(o.repo, version),
-        baseline,
-        baselineCommit: verifiedRelease(o.repo, baseline),
-        rounds: Number.parseInt(o.rounds, 10),
+    case "previous": {
+      const tags = readFileSync(o.tags, "utf8")
+        .split("\n")
+        .map((line) =>
+          line
+            .trim()
+            .split(/\s+/)
+            .at(-1)
+            ?.replace(/^refs\/tags\//, "")
+            .replace(/\^\{\}$/, ""),
+        )
+        .filter(Boolean);
+      const baseline = previousRelease(o.version, tags);
+      if (!baseline) throw new Error(`no release before ${plain(o.version, 40)} to compare it with`);
+      console.log(baseline);
+      break;
+    }
+    case "source": {
+      if (!VERSION.test(o.version ?? "")) throw new Error(`${plain(o.version, 40)} is not a version like 1.4.0 or 1.4.0-rc.1`);
+      const tag = {
+        commit: git(o.dir, "rev-parse", "HEAD^{commit}"),
+        subject: git(o.dir, "log", "-1", "--format=%s"),
+        parent: git(o.dir, "rev-parse", "HEAD^"),
       };
-      if (!(plan.rounds >= 1 && plan.rounds <= 9)) throw new Error("rounds are 1 to 9");
-      writeFileSync(o.out, `${JSON.stringify(plan, null, 1)}\n`);
-      break;
-    }
-    case "starter": {
-      if (!/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?:\[bot\])?$/.test(o.actor ?? "")) throw new Error(`${plain(o.actor, 60)} is not a GitHub account`);
-      const permission = JSON.parse(gh("api", `repos/${o.repo}/collaborators/${encodeURIComponent(o.actor)}/permission`));
-      if (!mayCreateDroplet({ repository: o.repo, workflowRef: o["workflow-ref"], attempt: Number(o.attempt), permission })) {
-        throw new Error(
-          `${o.actor} isn't a repository admin, and only a repository admin starts or re-runs a benchmark with a droplet by hand. Ask one, or start a dry run.`,
-        );
-      }
-      break;
-    }
-    case "user-data":
-      writeFileSync(
-        o.out,
-        userData({
-          address: o.address,
-          hostPrivate: readFileSync(o["host-key"], "utf8"),
-          hostPublic: readFileSync(`${o["host-key"]}.pub`, "utf8"),
-          clientPublic: readFileSync(o["client-key"], "utf8"),
-        }),
-      );
-      break;
-    case "droplet":
-      writeFileSync(
-        o.out,
-        JSON.stringify(dropletRequest({ run: o.run, region: o.region, size: o.size, image: o.image, userData: readFileSync(o["user-data"], "utf8") })),
-      );
-      break;
-    case "offered":
-      process.exitCode = offered(readJson(o.sizes), o.size, o.region) ? 0 : 1;
-      break;
-    case "stale":
-      for (const id of staleDroplets(readJson(o.list), Date.now())) console.log(id);
-      break;
-    case "address": {
-      const address = publicAddress(readJson(o.droplet));
-      if (address) console.log(address);
+      console.log(checkRelease({ version: o.version, release: { tagName: `v${o.version}`, isDraft: false }, manifest: readJson(o.manifest), tag }));
       break;
     }
     case "report": {
@@ -614,16 +373,11 @@ function main([command, ...rest]) {
       const benchmark = compare({ plan, machine: readJson(o.machine), runs: readRuns(o.runs, plan) });
       writeFileSync(join(o.out, "benchmark.json"), `${JSON.stringify(benchmark, null, 1)}\n`);
       writeFileSync(join(o.out, "benchmark.md"), markdown(benchmark));
-      break;
-    }
-    case "publish": {
-      const benchmark = normalize(readJson(o.in), o.version);
-      writeFileSync(join(o.out, "benchmark.json"), `${JSON.stringify(benchmark, null, 1)}\n`);
-      writeFileSync(join(o.out, "benchmark.md"), markdown(benchmark));
+      if (!benchmark.complete) throw new Error("a release has no run that counts, so there is no comparison");
       break;
     }
     default:
-      throw new Error("usage: benchmark.mjs plan|starter|user-data|droplet|offered|stale|address|report|publish --name value …");
+      throw new Error("usage: benchmark.mjs previous|source|report --name value …");
   }
 }
 
