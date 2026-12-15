@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translateRoutes } from "~/i18n";
+import { queryClient } from "~/query";
 import { ORG, PROJECT, signedIn, signedOut } from "~/test/fixtures";
 import { methods } from "~/test/fixtures/public";
 import { apiKey, projectData } from "~/test/fixtures/project";
@@ -15,6 +16,7 @@ import { at, defined } from "~/test/defined";
 
 const KEYS = `/orgs/${ORG}/projects/${PROJECT}/keys`;
 const LIMITS = `/orgs/${ORG}/projects/${PROJECT}/limits`;
+const MEMBERS = `/orgs/${ORG}/projects/${PROJECT}/members`;
 const id = (n: number) => n.toString(16).padStart(24, "0");
 // A project's page names its tab with the project, as the window's title does.
 const KEYS_TAB = "API keys · Checkout assistant";
@@ -67,6 +69,7 @@ const shown = (el: Element) => {
 };
 const search = () => screen.queryAllByPlaceholderText("Name or key").find(shown) ?? null;
 const visibleBody = () => [...document.querySelectorAll<HTMLElement>("[data-frame-body]")].find(shown) ?? null;
+const visibleSkeletons = () => [...document.querySelectorAll(".animate-skeleton")].filter(shown);
 
 describe("a window that draws its pages in tabs", () => {
   it("shows each tab named after its page, the one in front selected", async () => {
@@ -121,6 +124,55 @@ describe("a window that draws its pages in tabs", () => {
     expect(screen.getByRole("navigation", { name: "Console" })).toBe(sidebar);
     expect(within(sidebar).getByRole("link", { name: "API keys" })).toHaveAttribute("aria-current", "page");
     expect(requests("GET", "orgs/:org/projects/:project/keys")).toHaveLength(keysAsked);
+  });
+
+  it("starts a page's data once when a pointer reaches its sidebar link, through the tab in front only", async () => {
+    const { store, send, user } = await renderTabs(KEYS, saved(KEYS, LIMITS));
+    await screen.findByPlaceholderText("Name or key");
+    send({ type: "tab", action: "select", number: 2 });
+    await screen.findByRole("heading", { name: "Limits", level: 1 });
+    send({ type: "tab", action: "select", number: 1 });
+    await screen.findByPlaceholderText("Name or key");
+    expect(store.routers()).toHaveLength(2);
+    const asked = () => requests("GET", "orgs/:org/projects/:project/sources");
+    expect(asked()).toHaveLength(0);
+
+    const routers = store.routers();
+    const preloads = routers.map((router) => vi.spyOn(router, "preloadRoute"));
+    const sidebar = screen.getByRole("navigation", { name: "Console" });
+    await user.hover(within(sidebar).getByRole("link", { name: "Sources" }));
+    await waitFor(() => expect(asked()).toHaveLength(1));
+    expect(routers.filter((_, n) => at(preloads, n).mock.calls.length > 0)).toEqual([store.active().router]);
+    expect(preloads.reduce((sum, preload) => sum + preload.mock.calls.length, 0)).toBe(1);
+
+    await user.click(within(sidebar).getByRole("link", { name: "Sources" }));
+    await screen.findByRole("heading", { name: "Sources", level: 1 });
+    expect(asked()).toHaveLength(1);
+  });
+
+  it("brings a tab forward with its data at once, asking again quietly only for what is older than its kind allows", async () => {
+    const { send } = await renderTabs(KEYS, saved(KEYS, MEMBERS));
+    await screen.findByPlaceholderText("Name or key");
+    send({ type: "tab", action: "select", number: 2 });
+    await screen.findByRole("heading", { name: "Members", level: 1 });
+    send({ type: "tab", action: "select", number: 1 });
+    await screen.findByPlaceholderText("Name or key");
+    const age = (key: readonly unknown[], ms: number) => {
+      for (const q of queryClient.getQueryCache().findAll({ queryKey: key })) q.setState({ dataUpdatedAt: Date.now() - ms });
+    };
+    age(["orgs", ORG, "projects", PROJECT, "keys"], 61_000);
+    age(["orgs", ORG, "projects", PROJECT, "members"], 4 * 60_000);
+    const keysAsked = requests("GET", "orgs/:org/projects/:project/keys").length;
+    const membersAsked = requests("GET", "orgs/:org/projects/:project/members").length;
+
+    send({ type: "tab", action: "select", number: 2 });
+    await screen.findByRole("heading", { name: "Members", level: 1 });
+    expect(visibleSkeletons()).toHaveLength(0);
+    send({ type: "tab", action: "select", number: 1 });
+    await screen.findByPlaceholderText("Name or key");
+    expect(visibleSkeletons()).toHaveLength(0);
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/keys").length).toBeGreaterThan(keysAsked));
+    expect(requests("GET", "orgs/:org/projects/:project/members")).toHaveLength(membersAsked);
   });
 
   it("goes back and forward in the tab in front only, each tab with its own history", async () => {
