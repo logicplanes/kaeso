@@ -1,5 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { isApiError } from "./api/errors";
+import { fresh } from "./api/fresh";
 import { toastedWhenLoading } from "./api/load-error";
 import { toastApiError } from "./api/toast-error";
 import { t } from "./i18n";
@@ -19,7 +20,7 @@ export const queryClient = new QueryClient({
   }),
   defaultOptions: {
     queries: {
-      staleTime: 10_000,
+      staleTime: fresh.settled,
       gcTime: 10 * 60_000,
       refetchOnWindowFocus: true,
       retry: (count, error) => (isApiError(error) && error.status >= 400 && error.status < 500 ? false : count < 2),

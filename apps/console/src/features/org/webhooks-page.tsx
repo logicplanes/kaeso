@@ -24,6 +24,7 @@ import {
 } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
+import { fresh } from "~/api/fresh";
 import type { WebhookDeliveryView, WebhookFormat, WebhookView } from "~/api/generated/types";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { webhooksKey, webhooksQuery } from "~/api/queries/webhooks";
@@ -53,6 +54,7 @@ export const WEBHOOK_KINDS = [
 
 const deliveriesQuery = (org: string, webhook: string) => ({
   queryKey: [...webhooksKey(org), webhook, "deliveries"],
+  staleTime: fresh.moving,
   queryFn: async (): Promise<WebhookDeliveryView[]> =>
     data(await api.GET("/platform/v1/orgs/{org}/webhooks/{webhook}/deliveries", { params: { path: { org, webhook } } })).data,
 });

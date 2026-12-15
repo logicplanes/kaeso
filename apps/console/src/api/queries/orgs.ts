@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type {
   InviteView,
   LogJobView,
@@ -66,12 +67,14 @@ export const invitesQuery = (org: string, pendingOnly: boolean) =>
 export const platformKeyQuery = (org: string, key: string) =>
   queryOptions({
     queryKey: ["orgs", org, "platform-keys", "one", key],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgKeyView> => data(await api.GET("/platform/v1/orgs/{org}/platform-keys/{key}", { params: { path: { org, key } } })),
   });
 
 export const platformKeysQuery = (org: string, includeArchived: boolean) =>
   queryOptions({
     queryKey: ["orgs", org, "platform-keys", { includeArchived }],
+    staleTime: fresh.moving,
     queryFn: (): Promise<OrgKeyView[]> =>
       allPages(async (after) =>
         data(
@@ -116,11 +119,13 @@ export const orgStoredResponsesQuery = (org: string) =>
 export const logStorageQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "logs", "storage"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<StorageView> => data(await api.GET("/platform/v1/orgs/{org}/logs/storage", { params: { path: { org } } })),
   });
 
 export const logDeletionsQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "logs", "deletions"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<LogJobView[]> => data(await api.GET("/platform/v1/orgs/{org}/logs/deletions", { params: { path: { org } } })).data,
   });

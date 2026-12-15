@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type {
   InstanceFeedbackView,
   InstanceOrgUsage,
@@ -91,6 +92,7 @@ export const instanceOrgsQuery = (search: string, sort: "created" | "deletion" =
 export const instanceOrgUsageQuery = (org: string) =>
   queryOptions({
     queryKey: ["instance", "orgs", "one", org, "usage"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<InstanceOrgUsage> => data(await api.GET("/platform/v1/instance/orgs/{org}/usage", { params: { path: { org } } })),
   });
 

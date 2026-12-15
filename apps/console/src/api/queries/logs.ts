@@ -2,6 +2,7 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { shiftDay } from "~/format/period";
 import { dayStart } from "~/format/zone";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { ClientApp, LogEntryView, LogView, LoggedEndpoint, RequestFormat, ToolCallEntryView, ToolCallView } from "../generated/types";
 import { nextPageParam, refetchOnFocusWhileOnePage, type Page } from "../paging";
 
@@ -164,6 +165,7 @@ export type SessionsSort = "recent" | "started" | "cost";
 export const logSessionsQuery = (org: string, project: string, filters: LogFilters, by: SessionsBy, sort: SessionsSort = "recent") =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "logs", "sessions", by, sort, filters],
+    staleTime: fresh.moving,
     queryFn: async ({ signal }) =>
       data(
         await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs/sessions", {
@@ -177,6 +179,7 @@ export const logSessionsQuery = (org: string, project: string, filters: LogFilte
 export const logErrorsQuery = (org: string, project: string, filters: LogFilters) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "logs", "errors", filters],
+    staleTime: fresh.moving,
     queryFn: async ({ signal }) =>
       data(
         await api.GET("/platform/v1/orgs/{org}/projects/{project}/logs/errors", {
@@ -191,6 +194,7 @@ const utcDayStart = (day: string) => `${day}T00:00:00.000Z`;
 export const logsInfiniteQuery = (org: string, project: string, filters: LogFilters) =>
   infiniteQueryOptions({
     queryKey: ["orgs", org, "projects", project, "logs", "list", filters],
+    staleTime: fresh.moving,
     initialPageParam: undefined as { after: string; from: string } | undefined,
     queryFn: async ({ pageParam, signal }) => {
       const query = { ...logsParams(filters), ...pageParam };
@@ -230,6 +234,7 @@ async function newestRows<T>(fetchPage: (after: string | undefined) => Promise<P
 export const newestLogsQuery = (org: string, project: string, filters: LogFilters, since?: string, rows = 100) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "logs", "newest", filters, since ?? null, rows],
+    staleTime: fresh.moving,
     queryFn: ({ signal }): Promise<NewestLogs> => {
       const query = { ...logsParams(filters), ...(since ? { from: since } : {}), limit: rows };
       return newestRows(
@@ -243,7 +248,9 @@ export const newestLogsQuery = (org: string, project: string, filters: LogFilter
         since,
       );
     },
-    gcTime: 0,
+    // Each look past `since` is asked once and never again, so it isn't kept; the newest few a page shows are, so the page
+    // shows them at once when it opens again.
+    ...(since ? { gcTime: 0 } : {}),
   });
 
 export const logEntryQuery = (org: string, project: string, log: string) =>
@@ -330,6 +337,7 @@ export function toolCallParams(f: ToolCallFilters, now = Date.now()) {
 export const toolCallsInfiniteQuery = (org: string, project: string, filters: ToolCallFilters) =>
   infiniteQueryOptions({
     queryKey: ["orgs", org, "projects", project, "logs", "tool-calls", filters],
+    staleTime: fresh.moving,
     initialPageParam: undefined as { after: string; from: string } | undefined,
     queryFn: async ({ pageParam, signal }) => {
       const query = { ...toolCallParams(filters), ...pageParam };

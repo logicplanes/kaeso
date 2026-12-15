@@ -49,7 +49,7 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 
 - A busy control says so at once (`aria-busy`, clicks ignored); its spinner waits out the 300ms delay, then stays at least 400ms so it never flickers. `useDelayedLoading` times any other indicator the same way.
 - A page's own indicator that goes away with the page can wait out the delay in CSS alone: `show-after-delay`.
-- A skeleton shows at once: it is the shape of the page, not an indicator.
+- A skeleton is the shape of the page, not an indicator: it takes its place at once but stays unseen for 150ms (`--k-skeleton-delay`), so a load faster than that shows nothing and nothing moves when it lands.
 - With reduced motion the ring holds still and the light passes from route to route by opacity alone; skeletons hold still.
 
 ## Rules

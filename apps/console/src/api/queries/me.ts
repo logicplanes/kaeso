@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { CallerAddress, KeyView, Me, NotificationSettings, SessionListItem, SsoLinks } from "../generated/types";
 import { allPages } from "../paging";
 
@@ -16,6 +17,7 @@ export const ssoLinksQuery = queryOptions({
 
 export const mySessionsQuery = queryOptions({
   queryKey: ["me", "sessions"],
+  staleTime: fresh.moving,
   queryFn: async (): Promise<SessionListItem[]> => data(await api.GET("/platform/v1/me/sessions")).data,
 });
 

@@ -302,7 +302,7 @@ describe("RankList", () => {
     const faint = container.querySelectorAll<HTMLElement>("div[aria-hidden]");
     expect(faint).toHaveLength(4);
     expect([...faint].map((r) => r.style.opacity)).toEqual(["1", "0.8", "0.4", "0.2"]);
-    expect(container.querySelector(".animate-pulse-quiet")).toBeNull();
+    expect(container.querySelector(".animate-skeleton")).toBeNull();
     expect(screen.getByText("Nothing in this period").closest("[aria-busy]")).toBeNull();
     rerender(<RankList aria-label="Keys" items={[]} rows={3} empty="Nothing in this period" onOpen={() => {}} />);
     expect(screen.getByText("Nothing in this period")).toHaveClass("min-h-36", "coarse:min-h-44");

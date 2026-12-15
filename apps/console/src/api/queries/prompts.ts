@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { PromptUsage, PromptVersionView, PromptView } from "../generated/types";
 import { allPages } from "../paging";
 
@@ -42,6 +43,7 @@ export const promptVersionsQuery = (org: string, project: string, prompt: string
 export const promptUsageQuery = (org: string, project: string, prompt: string) =>
   queryOptions({
     queryKey: [...promptsKey(org, project), "one", prompt, "usage"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<PromptUsage> =>
       data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/prompts/{prompt}/usage", { params: { path: { org, project, prompt } } })),
   });

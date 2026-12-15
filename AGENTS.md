@@ -36,7 +36,7 @@ Node.js 24 (`.node-version`), pnpm 11 (pinned in `package.json`, `corepack enabl
 
 ```sh
 pnpm install
-pnpm --filter kaeso-console exec playwright install chromium
+pnpm --filter kaeso-console exec playwright install chromium webkit
 pnpm --filter kaeso-showcase exec playwright install webkit
 cargo install cargo-deny cargo-llvm-cov cargo-nextest sqlx-cli --locked
 docker compose -f deploy/compose.dev.yaml up -d --wait

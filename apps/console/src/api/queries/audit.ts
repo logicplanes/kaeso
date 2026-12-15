@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { AuditEventView } from "../generated/types";
 import { dayEnd, dayStart } from "~/format/zone";
 import type { AuditFilters } from "./audit-search";
@@ -25,6 +26,7 @@ const scopeKey = (scope: AuditScope) => ("org" in scope ? ["org", scope.org, ...
 export const auditLogQuery = (scope: AuditScope, filters: AuditFilters) =>
   infiniteQueryOptions({
     queryKey: ["audit-log", ...scopeKey(scope), filters],
+    staleTime: fresh.moving,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam, signal }) => {
       const query = { ...auditParams(filters), limit: 100, ...(pageParam ? { after: pageParam } : {}) };

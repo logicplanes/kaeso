@@ -440,7 +440,7 @@ export const motion = {
     drawer: "cubic-bezier(0.32, 0.72, 0, 1)",
     pulse: "cubic-bezier(0.4, 0, 0.6, 1)",
   },
-  skeleton: { duration: 1600, low: 0.55 },
+  skeleton: { duration: 1600, low: 0.55, delay: 150 },
   spinner: { turn: 1800, delay: 300, minimum: 400 },
 } as const;
 

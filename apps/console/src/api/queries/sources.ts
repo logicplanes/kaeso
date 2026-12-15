@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { ExternalSourceView } from "../generated/types";
 import { allPages } from "../paging";
 
@@ -7,6 +8,7 @@ import { allPages } from "../paging";
 export const sourcesQuery = (org: string, project: string) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "sources", "list"],
+    staleTime: fresh.moving,
     queryFn: (): Promise<ExternalSourceView[]> =>
       allPages(async (after) =>
         data(

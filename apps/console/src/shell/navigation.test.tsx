@@ -1,0 +1,185 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { queryClient } from "~/query";
+import { ORG, PROJECT, myMembership, signedIn, whoAmI, membership } from "~/test/fixtures";
+import { apiKey, listed, me, projectData, projectPath } from "~/test/fixtures/project";
+import { logRow } from "~/test/fixtures/project-logs";
+import { on, page, requests } from "~/test/network";
+import { renderApp, type RenderedApp } from "~/test/render";
+
+const OTHER_ORG = "org_contoso";
+const sidebar = () => screen.getByRole("navigation", { name: "Console" });
+const frame = () => document.querySelector("[data-app-frame]");
+const skeletons = () => document.querySelectorAll(".animate-skeleton");
+
+function project() {
+  signedIn({
+    session: whoAmI({ memberships: [membership(), membership({ org_id: OTHER_ORG, org_name: "Contoso Research" })] }),
+    memberships: [myMembership(), myMembership({ org_id: OTHER_ORG, org_name: "Contoso Research", projects: [] })],
+  });
+  projectData({ keys: [apiKey()], members: [me()] });
+  on("GET", "orgs/:org/projects/:project/logs", listed([logRow({ id: "req_latest" })]));
+  on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+  on("GET", "orgs/:org/projects/:project/usage/timeline", { data: [] });
+  on("GET", "orgs/:org/projects/:project/audit-log", page([]));
+  on("GET", "orgs/:org/usage", { data: [] });
+  on("GET", "orgs/:org/usage/timeline", { data: [] });
+  on("GET", "orgs/:org/members", page([]));
+  on("GET", "orgs/:org/invites", page([]));
+  on("GET", "orgs/:org/credentials", page([]));
+  on("GET", "orgs/:org/mcp-servers", page([]));
+  on("GET", "orgs/:org/audit-log", page([]));
+}
+
+async function go(app: RenderedApp, href: string) {
+  await act(() => app.router.navigate({ href }));
+  await waitFor(() => expect(app.router.state.status).toBe("idle"));
+}
+
+async function back(app: RenderedApp) {
+  await act(async () => {
+    app.router.history.back();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+  await waitFor(() => expect(app.router.state.status).toBe("idle"));
+}
+
+describe("moving around the console", () => {
+  it("keeps the frame and the sidebar mounted across pages, projects, the projects list, settings and organizations", async () => {
+    project();
+    const app = await renderApp(projectPath());
+    await screen.findByRole("heading", { name: "Overview", level: 1 });
+    const kept = { frame: frame(), sidebar: sidebar() };
+
+    for (const href of [projectPath("keys"), projectPath("logs"), `/orgs/${ORG}/projects`, `/orgs/${ORG}`, `/orgs/${ORG}/projects/proj_support`]) {
+      await go(app, href);
+      expect(frame()).toBe(kept.frame);
+      expect(sidebar()).toBe(kept.sidebar);
+    }
+
+    await go(app, "/settings/account/appearance");
+    await screen.findByRole("heading", { name: "Appearance", level: 1 });
+    expect(frame()).toBe(kept.frame);
+
+    await go(app, `/orgs/${OTHER_ORG}`);
+    expect(frame()).toBe(kept.frame);
+    const theirs = sidebar();
+    await go(app, `/orgs/${ORG}`);
+    expect(frame()).toBe(kept.frame);
+    expect(sidebar()).toBe(theirs);
+  });
+
+  it("starts a page's data when a pointer reaches its link in the sidebar, before the click", async () => {
+    project();
+    const app = await renderApp(`/orgs/${ORG}/projects`);
+    await screen.findByRole("heading", { name: "Projects", level: 1 });
+    const LIMITS = "orgs/:org/projects/:project/limits";
+    expect(requests("GET", LIMITS)).toHaveLength(0);
+
+    await app.user.hover(within(sidebar()).getByRole("link", { name: /Checkout assistant/ }));
+    await waitFor(() => expect(requests("GET", LIMITS)).toHaveLength(1));
+    expect(app.router.state.location.pathname).toBe(`/orgs/${ORG}/projects`);
+
+    await app.user.click(within(sidebar()).getByRole("link", { name: /Checkout assistant/ }));
+    await screen.findByRole("heading", { name: "Overview", level: 1 });
+    expect(requests("GET", LIMITS)).toHaveLength(1);
+  });
+
+  it("starts a page's data when a link to it in the page gets the keyboard's focus", async () => {
+    project();
+    await renderApp(projectPath());
+    const latest = await screen.findByRole("list", { name: "Latest requests" });
+    await waitFor(() => expect(within(latest).getAllByRole("listitem")).toHaveLength(1));
+    const fullList = () => requests("GET", "orgs/:org/projects/:project/logs").filter((r) => r.query.get("limit") === "100");
+    expect(fullList()).toHaveLength(0);
+
+    act(() =>
+      screen
+        .getByRole("main")
+        .querySelector<HTMLElement>(`a[href="${projectPath("logs")}"]`)
+        ?.focus(),
+    );
+    await waitFor(() => expect(fullList()).toHaveLength(1));
+  });
+
+  it("returns a page to where it was scrolled on Back and on Forward, and opens a new page at its top", async () => {
+    project();
+    const app = await renderApp(projectPath());
+    await screen.findByRole("heading", { name: "Overview", level: 1 });
+    const body = () => {
+      const scroller = document.querySelector<HTMLElement>("main > div[data-frame-body]");
+      if (!scroller) throw new Error("The page has no body to scroll.");
+      return scroller;
+    };
+    const scrollTo = (top: number) =>
+      act(() => {
+        body().scrollTop = top;
+        body().dispatchEvent(new Event("scroll", { bubbles: true }));
+      });
+    scrollTo(320);
+
+    await go(app, projectPath("keys"));
+    await screen.findByRole("heading", { name: "API keys", level: 1 });
+    expect(body().scrollTop).toBe(0);
+    scrollTo(40);
+
+    await back(app);
+    await screen.findByRole("heading", { name: "Overview", level: 1 });
+    await waitFor(() => expect(body().scrollTop).toBe(320));
+
+    await act(async () => {
+      app.router.history.forward();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await screen.findByRole("heading", { name: "API keys", level: 1 });
+    await waitFor(() => expect(body().scrollTop).toBe(40));
+  });
+
+  it("opens a page seen before with its data at once, no skeleton, and doesn't ask again while that is fresh", async () => {
+    project();
+    const app = await renderApp(projectPath());
+    const latest = await screen.findByRole("list", { name: "Latest requests" });
+    await waitFor(() => expect(within(latest).getAllByRole("listitem")).toHaveLength(1));
+    await waitFor(() => expect(skeletons()).toHaveLength(0));
+    const asked = requests("GET").length;
+    const newest = requests("GET", "orgs/:org/projects/:project/logs").length;
+
+    await go(app, projectPath("keys"));
+    await screen.findByRole("heading", { name: "API keys", level: 1 });
+    await back(app);
+
+    expect(screen.getByRole("heading", { name: "Overview", level: 1 })).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Latest requests" })).getAllByRole("listitem")).toHaveLength(1);
+    expect(skeletons()).toHaveLength(0);
+    expect(requests("GET", "orgs/:org/projects/:project/logs")).toHaveLength(newest);
+    expect(
+      requests("GET")
+        .slice(asked)
+        .map((r) => r.path),
+    ).not.toContain(`/platform/v1/orgs/${ORG}/projects/${PROJECT}/members`);
+  });
+
+  it("asks again, quietly, for moving data older than a minute, but not for settled data four minutes old", async () => {
+    project();
+    const app = await renderApp(projectPath("keys"));
+    await screen.findByRole("heading", { name: "API keys", level: 1 });
+    await go(app, projectPath("members"));
+    await screen.findByRole("heading", { name: "Members", level: 1 });
+    const age = (key: readonly unknown[], ms: number) => {
+      for (const q of queryClient.getQueryCache().findAll({ queryKey: key })) q.setState({ dataUpdatedAt: Date.now() - ms });
+    };
+    const keysAsked = requests("GET", "orgs/:org/projects/:project/keys").length;
+
+    age(["orgs", ORG, "projects", PROJECT, "keys"], 61_000);
+    age(["orgs", ORG, "projects", PROJECT, "members"], 4 * 60_000);
+    const membersAsked = requests("GET", "orgs/:org/projects/:project/members").length;
+    await back(app);
+    expect(screen.getByRole("heading", { name: "API keys", level: 1 })).toBeInTheDocument();
+    expect(skeletons()).toHaveLength(0);
+    await waitFor(() => expect(requests("GET", "orgs/:org/projects/:project/keys").length).toBeGreaterThan(keysAsked));
+
+    await go(app, projectPath("members"));
+    expect(skeletons()).toHaveLength(0);
+    expect(requests("GET", "orgs/:org/projects/:project/members")).toHaveLength(membersAsked);
+  });
+});

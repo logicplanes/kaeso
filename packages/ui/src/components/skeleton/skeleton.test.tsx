@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Skeleton } from "./skeleton.js";
 
 describe("Skeleton", () => {
@@ -10,7 +12,7 @@ describe("Skeleton", () => {
         <Skeleton lines={2} />
       </>,
     );
-    const shapes = container.querySelectorAll(".animate-pulse-quiet");
+    const shapes = container.querySelectorAll(".animate-skeleton");
     expect(shapes).toHaveLength(3);
     for (const s of shapes) expect(s).toHaveClass("forced-colors:outline");
     expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
@@ -85,5 +87,14 @@ describe("Skeleton", () => {
     );
     expect(container.querySelector("p > span[aria-hidden]")).toBeInTheDocument();
     expect(container.querySelector("p > span[role=status]")).toBeInTheDocument();
+  });
+});
+
+describe("animate-skeleton", () => {
+  const css = readFileSync(join(__dirname, "../../styles/kaeso.css"), "utf8");
+  it("keeps the shape's place unseen for the skeleton delay, then breathes, so a load faster than that shows nothing", () => {
+    expect(css).toMatch(
+      /@utility animate-skeleton \{\s*animation:\s*k-hidden 1ms var\(--k-skeleton-delay\) backwards,\s*k-pulse var\(--k-skeleton-duration\) var\(--k-ease-pulse\) var\(--k-skeleton-delay\) infinite;/,
+    );
   });
 });

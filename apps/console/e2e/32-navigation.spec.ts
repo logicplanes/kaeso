@@ -1,0 +1,228 @@
+import type { Locator, Page } from "@playwright/test";
+import { expect, test, OWNER, signInAsOwner } from "./support";
+
+test.describe.configure({ mode: "serial" });
+
+const PROJECT = "Navigation";
+const OTHER_ORG = "Navigation Labs";
+
+// In-page code is a string: the e2e tsconfig has no DOM types. Counts the frames that paint a skeleton and the frames in a
+// row with no Platform API request open, and remembers the frame and the sidebar a step starts with.
+const WATCH = `(() => {
+  const nav = (window.kaesoNav = { skeletonFrames: 0, open: 0, quietFrames: 0, frame: null, sidebar: null });
+  const ask = window.fetch;
+  window.fetch = (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (!url.includes("/platform/v1/")) return ask(input, init);
+    nav.open++;
+    return ask(input, init).finally(() => nav.open--);
+  };
+  const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
+  const tick = () => {
+    if ([...document.querySelectorAll(".animate-skeleton")].some(shown)) nav.skeletonFrames++;
+    nav.quietFrames = nav.open ? 0 : nav.quietFrames + 1;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})()`;
+const MARK = `(() => {
+  const nav = window.kaesoNav;
+  nav.skeletonFrames = 0;
+  nav.frame = document.querySelector("[data-app-frame]");
+  nav.sidebar = document.querySelector("[data-sidebar-root]");
+})()`;
+const SEEN = `(() => {
+  const nav = window.kaesoNav;
+  return { frame: nav.frame === document.querySelector("[data-app-frame]"), sidebar: nav.sidebar === document.querySelector("[data-sidebar-root]"), skeletonFrames: nav.skeletonFrames };
+})()`;
+
+type Seen = { frame: boolean; sidebar: boolean; skeletonFrames: number };
+
+const orgOf = (page: Page) => /\/orgs\/([^/]+)/.exec(new URL(page.url()).pathname)?.[1] ?? "";
+const nav = (page: Page) => page.getByRole("navigation", { name: "Console" });
+const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
+const rows = (page: Page) =>
+  page
+    .getByRole("grid", { name: "Requests" })
+    .getByRole("row")
+    .filter({ hasNot: page.getByRole("columnheader"), has: page.locator("time") });
+
+async function projectWithRequests(page: Page, org: string): Promise<string> {
+  const headers = { origin: new URL(page.url()).origin };
+  const api = `/platform/v1/orgs/${org}`;
+  const listed = (await (await page.request.get(`${api}/projects`)).json()) as { data: { id: string; name: string }[] };
+  const known = listed.data.find((p) => p.name === PROJECT)?.id;
+  if (known) return known;
+  const credentials = (await (await page.request.get(`${api}/credentials`)).json()) as { data: { provider: string }[] };
+  if (!credentials.data.some((c) => c.provider === "openai")) {
+    const res = await page.request.post(`${api}/credentials`, {
+      headers,
+      data: { provider: "openai", name: "Mock", secret: "sk-proj-mock-0000000000000000openai" },
+    });
+    expect(res.ok()).toBe(true);
+  }
+  const project = ((await (await page.request.post(`${api}/projects`, { headers, data: { name: PROJECT } })).json()) as { id: string }).id;
+  const base = `${api}/projects/${project}`;
+  expect((await page.request.post(`${base}/models/batch`, { headers, data: { provider: "openai", model_ids: ["gpt-6-sol"] } })).ok()).toBe(true);
+  const key = (await (await page.request.post(`${base}/keys`, { headers, data: { name: "Walk key", access: "inference" } })).json()) as { secret: string };
+  for (let i = 0; i < 3; i++) {
+    const res = await page.request.post("/v1/chat/completions", {
+      headers: { authorization: `Bearer ${key.secret}` },
+      data: { model: "gpt-6-sol", messages: [{ role: "user", content: `Navigate ${i}` }] },
+    });
+    expect(res.status()).toBe(200);
+  }
+  await expect(async () => {
+    const logs = (await (await page.request.get(`${base}/logs`)).json()) as { data: unknown[] };
+    expect(logs.data.length).toBe(3);
+  }).toPass({ timeout: 30_000 });
+  return project;
+}
+
+async function secondOrg(page: Page): Promise<void> {
+  const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_name: string }[] };
+  if (memberships.data.some((m) => m.org_name === OTHER_ORG)) return;
+  const res = await page.request.post("/platform/v1/me/orgs", { headers: { origin: new URL(page.url()).origin }, data: { name: OTHER_ORG } });
+  expect(res.ok()).toBe(true);
+}
+
+// Every answer is in, and a skeleton's 150 ms delay would have passed since.
+async function settled(page: Page): Promise<void> {
+  await expect.poll(() => page.evaluate("window.kaesoNav.quietFrames")).toBeGreaterThan(20);
+}
+
+// One step: what it does, the page it lands on, and whether the sidebar is the app's own on both sides of it.
+async function step(page: Page, act: () => Promise<void>, lands: Locator, { sameSidebar = true } = {}): Promise<Seen> {
+  await page.evaluate(MARK);
+  await act();
+  await expect(lands).toBeVisible();
+  await settled(page);
+  const seen = (await page.evaluate(SEEN)) as Seen;
+  expect(seen.frame, "the frame stayed mounted").toBe(true);
+  if (sameSidebar) expect(seen.sidebar, "the sidebar stayed mounted").toBe(true);
+  return seen;
+}
+
+test("moving around keeps the frame and the sidebar, and a page seen before opens without a skeleton", async ({ page }) => {
+  await page.addInitScript({ content: WATCH });
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  const project = await projectWithRequests(page, org);
+  await secondOrg(page);
+  await page.goto(`/orgs/${org}`);
+  await expect(heading(page, "Overview")).toBeVisible();
+  await settled(page);
+  const link = (href: string) => nav(page).locator(`a[href="${href}"]`);
+
+  const firstVisits: [string, () => Promise<void>, Locator, { sameSidebar?: boolean }?][] = [
+    ["analytics", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
+    ["the project", () => link(`/orgs/${org}/projects/${project}`).click(), nav(page).getByRole("group", { name: PROJECT })],
+    ["its request logs", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
+    [
+      "a request",
+      async () => {
+        await rows(page).first().locator("time").first().click();
+        await expect(page).toHaveURL(/[?&]log=/);
+      },
+      page.getByRole("dialog"),
+    ],
+    ["back from the request", async () => void (await page.goBack()), heading(page, "Overview")],
+    ["all projects", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
+    ["providers", () => nav(page).getByRole("link", { name: "Providers", exact: true }).click(), heading(page, "Providers")],
+    [
+      "settings",
+      () => nav(page).getByRole("group", { name: "Administration" }).getByRole("link", { name: "Settings" }).click(),
+      heading(page, "General"),
+      { sameSidebar: false },
+    ],
+    ["members", () => page.getByRole("navigation").getByRole("link", { name: "Members", exact: true }).first().click(), heading(page, "Members")],
+    ["back to the app", () => page.getByRole("link", { name: "Back to app" }).click(), heading(page, "Overview"), { sameSidebar: false }],
+  ];
+  for (const [, act, lands, options] of firstVisits) await step(page, act, lands, options);
+
+  // Every answer now comes late, as over a slow network, so a page that asked before showing would show its skeleton.
+  await page.route("**/platform/v1/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.fallback();
+  });
+  const returns: [string, () => Promise<void>, Locator][] = [
+    ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
+    ["back", async () => void (await page.goBack()), heading(page, "Overview")],
+    ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
+    ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
+    ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
+    [
+      "providers from the palette",
+      async () => {
+        await page.keyboard.press("ControlOrMeta+k");
+        await page.keyboard.type("Providers");
+        await page
+          .getByRole("dialog", { name: /command/i })
+          .getByRole("option", { name: /Providers/ })
+          .first()
+          .click();
+      },
+      heading(page, "Providers"),
+    ],
+  ];
+  for (const [name, act, lands] of returns) {
+    const seen = await step(page, act, lands);
+    expect(seen.skeletonFrames, `${name}: frames with a skeleton`).toBe(0);
+  }
+
+  await step(
+    page,
+    async () => {
+      await nav(page).getByRole("button", { name: OWNER.org }).click();
+      await page
+        .getByRole("menuitem", { name: OTHER_ORG })
+        .or(page.getByRole("menuitemradio", { name: OTHER_ORG }))
+        .first()
+        .click();
+    },
+    nav(page).getByRole("button", { name: OTHER_ORG }),
+  );
+  const back = await step(
+    page,
+    async () => {
+      await nav(page).getByRole("button", { name: OTHER_ORG }).click();
+      await page
+        .getByRole("menuitem", { name: OWNER.org })
+        .or(page.getByRole("menuitemradio", { name: OWNER.org }))
+        .first()
+        .click();
+    },
+    nav(page).getByRole("button", { name: OWNER.org }),
+  );
+  expect(back.skeletonFrames, "the first organization again: frames with a skeleton").toBe(0);
+});
+
+test("Back and Forward return a page to where it was scrolled, and a new page opens at its top", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  const project = await projectWithRequests(page, org);
+  await page.setViewportSize({ width: 1440, height: 320 });
+  await page.goto(`/orgs/${org}/projects/${project}`);
+  await expect(heading(page, "Overview")).toBeVisible();
+  const body = page.locator("main > div.overflow-y-auto");
+  const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
+  await body.evaluate((el) => {
+    const box = el as unknown as { scrollTop: number; scrollHeight: number };
+    box.scrollTop = box.scrollHeight;
+  });
+  await expect.poll(top).toBeGreaterThan(0);
+  const scrolled = await top();
+
+  await nav(page).locator(`a[href="/orgs/${org}/projects/${project}/keys"]`).click();
+  await expect(heading(page, "API keys")).toBeVisible();
+  expect(await top()).toBe(0);
+  await page.goBack();
+  await expect(heading(page, "Overview")).toBeVisible();
+  await expect.poll(top).toBe(scrolled);
+  await page.goForward();
+  await expect(heading(page, "API keys")).toBeVisible();
+  expect(await top()).toBe(0);
+  await page.goBack();
+  await expect(heading(page, "Overview")).toBeVisible();
+  await expect.poll(top).toBe(scrolled);
+});

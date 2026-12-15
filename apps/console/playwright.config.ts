@@ -21,9 +21,12 @@ export default defineConfig({
   use: {
     baseURL: CONSOLE_URL,
     trace: "retain-on-failure",
-    ...devices["Desktop Chrome"],
-    viewport: { width: 1440, height: 900 },
   },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"], viewport: { width: 1440, height: 900 } } },
+    // Moving around also runs in Safari's engine, which the app for Mac uses.
+    { name: "webkit", testMatch: /32-navigation\.spec\.ts$/, use: { ...devices["Desktop Safari"], viewport: { width: 1440, height: 900 } } },
+  ],
   webServer: [
     consoleServer(CONSOLE_PORT, CONSOLE_URL, STACK_URLS.gateway, "node_modules/.vite-e2e"),
     consoleServer(SSO_CONSOLE_PORT, SSO_CONSOLE_URL, STACK_URLS.ssoGateway, "node_modules/.vite-e2e-sso"),

@@ -11,6 +11,8 @@ import { on, page, requests, type ApiRequest } from "~/test/network";
 import { auditLogQuery } from "./audit";
 import { instanceOrgsQuery, instanceUsersQuery } from "./instance";
 import { logEntryQuery, logsInfiniteQuery } from "./logs";
+import { projectMembersQuery } from "./members";
+import { projectUsageQuery } from "./usage";
 import { refetchOnFocusWhileOnePage } from "../paging";
 
 const refocus = () => {
@@ -81,6 +83,34 @@ describe("a long list that hasn't loaded yet", () => {
 });
 
 describe("how long data stays fresh", () => {
+  const aged = async (options: { queryKey: QueryKey }, ms: number) => {
+    queryClient
+      .getQueryCache()
+      .find({ queryKey: options.queryKey })
+      ?.setState({ dataUpdatedAt: Date.now() - ms });
+    await queryClient.prefetchQuery(options as never);
+  };
+
+  it("asks again for usage, which moves with every request, once it is a minute old", async () => {
+    on("GET", "orgs/:org/projects/:project/usage", { data: [] });
+    const usage = projectUsageQuery(ORG, PROJECT, "2026-10-01", "2026-10-15", "day");
+    await queryClient.fetchQuery(usage);
+    await aged(usage, 59_000);
+    expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(1);
+    await aged(usage, 61_000);
+    expect(requests("GET", "orgs/:org/projects/:project/usage")).toHaveLength(2);
+  });
+
+  it("keeps a project's members, which change only when someone changes them, for five minutes", async () => {
+    on("GET", "orgs/:org/projects/:project/members", page([]));
+    const members = projectMembersQuery(ORG, PROJECT);
+    await queryClient.fetchQuery(members);
+    await aged(members, 4 * 60_000 + 59_000);
+    expect(requests("GET", "orgs/:org/projects/:project/members")).toHaveLength(1);
+    await aged(members, 5 * 60_000 + 1_000);
+    expect(requests("GET", "orgs/:org/projects/:project/members")).toHaveLength(2);
+  });
+
   it("keeps a request's details, which don't change, for minutes", async () => {
     on("GET", "orgs/:org/projects/:project/logs/:log", logEntry());
     await queryClient.fetchQuery(logEntryQuery(ORG, PROJECT, "req_0001"));
@@ -92,7 +122,7 @@ describe("how long data stays fresh", () => {
     expect(requests("GET", "orgs/:org/projects/:project/logs/:log")).toHaveLength(1);
   });
 
-  it("shares a just-checked session between the parts of a page, and checks it again on focus", async () => {
+  it("shares a session checked within the minute between pages and their parts, and checks it again on focus after that", async () => {
     signedIn();
     await queryClient.fetchQuery(sessionQuery);
     const observers = [new QueryObserver(queryClient, sessionQuery), new QueryObserver(queryClient, sessionQuery)];
@@ -103,7 +133,13 @@ describe("how long data stays fresh", () => {
     queryClient
       .getQueryCache()
       .find({ queryKey: sessionQuery.queryKey })
-      ?.setState({ dataUpdatedAt: Date.now() - 6_000 });
+      ?.setState({ dataUpdatedAt: Date.now() - 59_000 });
+    refocus();
+    expect(queryClient.isFetching()).toBe(0);
+    queryClient
+      .getQueryCache()
+      .find({ queryKey: sessionQuery.queryKey })
+      ?.setState({ dataUpdatedAt: Date.now() - 61_000 });
     refocus();
     await waitFor(() => expect(requests("GET", "auth/session")).toHaveLength(2));
     for (const stop of stops) stop();
