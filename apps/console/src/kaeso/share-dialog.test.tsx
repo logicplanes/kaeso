@@ -25,7 +25,7 @@ function policy(allow: string, max_days: number | null) {
     require_sso: false,
     sso: null,
     sso_default_role: null,
-    sso_redirect_url: "https://console.northwind.test/sso/callback",
+    sso_redirect_url: "https://console.northwind.test/platform/v1/auth/oidc/org_northwind/callback",
     saml_acs_url: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs",
     saml_entity_id: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata",
     max_key_lifetime_days: null,

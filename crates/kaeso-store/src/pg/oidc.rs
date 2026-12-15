@@ -23,6 +23,7 @@ pub struct Connection {
     pub auto_redirect: bool,
     pub require_email_verified: bool,
     pub confirms_sign_in: Option<bool>,
+    pub own_redirect: bool,
 }
 
 pub async fn get(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Option<Connection>, StoreError> {
@@ -31,8 +32,8 @@ pub async fn get(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Option<Connect
         "SELECT c.org_id, c.protocol, c.issuer, c.client_id, c.secret_ciphertext, c.secret_nonce, c.wrapped_key, c.key_id, \
          COALESCE(array_agg(d.domain ORDER BY d.domain) FILTER (WHERE d.domain IS NOT NULL), '{}') AS \"domains!\", \
          COALESCE(array_agg(d.domain ORDER BY d.domain) FILTER (WHERE d.verified_at IS NOT NULL), '{}') AS \"verified_domains!\", \
-         c.verification_token, c.display_name, c.auto_redirect, c.require_email_verified, c.confirms_sign_in \
-         FROM org_oidc c LEFT JOIN org_oidc_domains d ON d.org_id = c.org_id \
+         c.verification_token, c.display_name, c.auto_redirect, c.require_email_verified, c.confirms_sign_in, \
+         c.own_redirect FROM org_oidc c LEFT JOIN org_oidc_domains d ON d.org_id = c.org_id \
          WHERE c.org_id = $1 GROUP BY c.org_id",
         org_id
     )
@@ -136,15 +137,19 @@ pub enum Upserted {
 
 // Whether the provider honours max_age=0 depends on the provider and its app, so a connection to
 // another issuer or client id starts unknown again; `confirms_sign_in` is never taken from `c`.
+// Only a connection exactly as it was may keep the shared redirect URL: another provider or app
+// is registered anew anyway, so it moves to the org's own; `c.own_redirect` counts for a new row.
 pub async fn upsert(db: &mut sqlx::PgConnection, c: &Connection) -> Result<Upserted, StoreError> {
     sqlx::query!(
         "INSERT INTO org_oidc (org_id, issuer, client_id, secret_ciphertext, secret_nonce, wrapped_key, key_id, \
-         display_name, auto_redirect, verification_token, require_email_verified, protocol) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT (org_id) DO UPDATE SET issuer = $2, client_id = $3, \
+         display_name, auto_redirect, verification_token, require_email_verified, protocol, own_redirect) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT (org_id) DO UPDATE SET issuer = $2, client_id = $3, \
          secret_ciphertext = $4, secret_nonce = $5, wrapped_key = $6, key_id = $7, display_name = $8, \
          auto_redirect = $9, require_email_verified = $11, protocol = $12, updated_at = now(), \
          confirms_sign_in = CASE WHEN org_oidc.issuer = $2 AND org_oidc.client_id = $3 AND org_oidc.protocol = $12 \
-         THEN org_oidc.confirms_sign_in END",
+         THEN org_oidc.confirms_sign_in END, \
+         own_redirect = CASE WHEN org_oidc.issuer = $2 AND org_oidc.client_id = $3 AND org_oidc.protocol = $12 \
+         THEN org_oidc.own_redirect ELSE true END",
         c.org_id,
         c.issuer,
         c.client_id,
@@ -156,7 +161,8 @@ pub async fn upsert(db: &mut sqlx::PgConnection, c: &Connection) -> Result<Upser
         c.auto_redirect,
         c.verification_token,
         c.require_email_verified,
-        c.protocol
+        c.protocol,
+        c.own_redirect
     )
     .execute(&mut *db)
     .await?;
@@ -186,6 +192,18 @@ pub async fn upsert(db: &mut sqlx::PgConnection, c: &Connection) -> Result<Upser
         .await?;
     }
     Ok(Upserted::Saved)
+}
+
+pub async fn set_own_redirect(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "UPDATE org_oidc SET own_redirect = true, updated_at = now() \
+         WHERE org_id = $1 AND protocol = 'oidc' AND NOT own_redirect",
+        org_id
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
 }
 
 pub async fn verified_elsewhere(
@@ -280,8 +298,8 @@ pub async fn all_sealed(db: impl PgExecutor<'_>) -> Result<Vec<Connection>, Stor
         Connection,
         "SELECT org_id, protocol, issuer, client_id, secret_ciphertext, secret_nonce, wrapped_key, key_id, \
          '{}'::text[] AS \"domains!\", '{}'::text[] AS \"verified_domains!\", \
-         verification_token, display_name, auto_redirect, require_email_verified, confirms_sign_in FROM org_oidc \
-         WHERE protocol = 'oidc'"
+         verification_token, display_name, auto_redirect, require_email_verified, confirms_sign_in, own_redirect \
+         FROM org_oidc WHERE protocol = 'oidc'"
     )
     .fetch_all(db)
     .await?)

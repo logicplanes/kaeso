@@ -232,6 +232,13 @@ pub fn redirect_url(state: &AppState) -> String {
     format!("{}platform/v1/auth/oidc/callback", state.config.public_url)
 }
 
+pub fn org_redirect_url(state: &AppState, org: kaeso_core::id::OrgId) -> String {
+    format!(
+        "{}platform/v1/auth/oidc/{org}/callback",
+        state.config.public_url
+    )
+}
+
 fn check_sign_in_page(issuer: &IssuerUrl, page: &url::Url) -> Result<(), OidcError> {
     match page.scheme() {
         "https" => Ok(()),
@@ -249,6 +256,7 @@ impl Provider {
         issuer: &str,
         client_id: &str,
         client_secret: String,
+        redirect: &str,
     ) -> Result<Provider, OidcError> {
         let allow_private = state.config.auth.oidc_allow_private_networks;
         let metadata = discover(issuer, allow_private).await?;
@@ -256,7 +264,7 @@ impl Provider {
             metadata,
             client_id: client_id.to_owned(),
             client_secret: ClientSecret::new(client_secret),
-            redirect: RedirectUrl::new(redirect_url(state))
+            redirect: RedirectUrl::new(redirect.to_owned())
                 .map_err(|e| OidcError::Config(e.to_string()))?,
             allow_private,
         })

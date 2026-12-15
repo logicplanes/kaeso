@@ -1114,6 +1114,7 @@
   "errors.ssoOnly": "Your organization requires single sign-on; continue with its identity provider.",
   "errors.ssoOrgOrEmail": "Send either `org` or `email`.",
   "errors.ssoOtherAccount": "You signed in at the identity provider as someone else; sign in there as yourself.",
+  "errors.ssoOwnRedirectAlready": "This connection already uses the organization's own redirect URL.",
   "errors.ssoProtocol": "`protocol` is `oidc` or `saml`.",
   "errors.ssoPublicMail": "{domain} is a public mail domain; name your organization's own domains.",
   "errors.ssoRequiredStopFirst": "SSO is required in this organization; stop requiring it first.",

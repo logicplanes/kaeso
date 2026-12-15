@@ -17,7 +17,7 @@ order: 8
 
 单点登录也从不替换另一个账户的会话。如果浏览器已登录，而身份提供商返回的是另一个账户，浏览器保持登录，页面提示 `signed_in_as_other`。如需切换账户，请先退出登录。
 
-所有组织的身份提供商都返回到同一个重定向 URL，因此 Kaeso 会检查 OpenID Connect 答复是否来自它所完成登录的那个组织的身份提供商。答复注明其颁发者时（`iss`，[RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)），必须与该身份提供商的颁发者完全一致。发现文档声明会发送 `iss` 的身份提供商，每次都必须发送。否则登录页会显示 `answer_unverified`，Kaeso 也绝不会把答复中的代码发送给任何身份提供商。Keycloak 声明会发送 `iss`，因此请在其中为 Kaeso 的客户端保持 **Exclude Issuer From Authentication Response** 关闭。
+Kaeso 只接受来自其所完成登录的那个组织的身份提供商的 OpenID Connect 答复。组织自己的重定向 URL 只接受该组织自己发起的登录（[自己的重定向 URL](../console/single-sign-on.md#自己的重定向-url)）。答复注明其颁发者时（`iss`，[RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)），必须与该身份提供商的颁发者完全一致。发现文档声明会发送 `iss` 的身份提供商，每次都必须发送。否则登录页会显示 `answer_unverified`，Kaeso 也绝不会把答复中的代码发送给任何身份提供商。Keycloak 声明会发送 `iss`，因此请在其中为 Kaeso 的客户端保持 **Exclude Issuer From Authentication Response** 关闭。
 
 登录后，用户会回到最初打开的控制台页面，经由身份提供商登录也是如此。
 

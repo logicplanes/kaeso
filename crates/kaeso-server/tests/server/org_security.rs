@@ -52,9 +52,12 @@ async fn sso_session(app: &App, idp: &MockIdp, email: &str) -> String {
         email,
         "Ada Lovelace",
     );
+    let back = auth.redirect_uri.as_deref().unwrap();
     let callback = Request::get(format!(
-        "/platform/v1/auth/oidc/callback?code={}&state={}",
-        auth.code, auth.state
+        "{}?code={}&state={}",
+        back.strip_prefix(common::ORIGIN).unwrap(),
+        auth.code,
+        auth.state
     ))
     .header(header::COOKIE, format!("__Host-kaeso_oidc={binding}"))
     .body(Body::empty())
@@ -81,7 +84,11 @@ async fn security_settings_start_open_and_follow_each_switch() {
     assert_eq!(r.body["sso_default_role"], Value::Null);
     assert_eq!(
         r.body["sso_redirect_url"],
-        format!("{}/platform/v1/auth/oidc/callback", common::ORIGIN)
+        format!(
+            "{}/platform/v1/auth/oidc/{}/callback",
+            common::ORIGIN,
+            owner.org_id
+        )
     );
 
     for days in [0, 3651] {
@@ -238,12 +245,8 @@ async fn an_sso_connection_is_stored_kept_required_and_removed() {
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert_eq!(r.body["sso"]["domains"][0]["verified"], true);
     assert_eq!(r.body["sso"]["domains"][1]["verified"], true);
-    assert!(
-        r.body["sso"]["redirect_url"]
-            .as_str()
-            .unwrap()
-            .starts_with(common::ORIGIN)
-    );
+    assert_eq!(r.body["sso"]["redirect_url"], r.body["sso_redirect_url"]);
+    assert_eq!(r.body["sso"]["own_redirect"], true);
     assert_eq!(r.body["sso_default_role"]["id"], "developer");
     assert_eq!(r.body["sso_default_preset"], "developer");
 

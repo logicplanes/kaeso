@@ -437,6 +437,7 @@
   "errors.ssoLinkRequired": "Ihr Konto ist nicht mit dieser SSO verknüpft; melden Sie sich anders an und verknüpfen Sie es unter „Konto“.",
   "errors.ssoLinkedElsewhere": "Diese SSO-Identität ist bereits mit einem anderen Kaeso-Konto verknüpft.",
   "errors.ssoOtherAccount": "Sie haben sich beim Identitätsanbieter als jemand anderes angemeldet; melden Sie sich dort als Sie selbst an.",
+  "errors.ssoOwnRedirectAlready": "Diese Verbindung nutzt schon die eigene Weiterleitungs-URL der Organisation.",
   "errors.ssoSignedInAsOther": "Dieser Browser ist bei einem anderen Konto angemeldet; melden Sie sich zuerst ab und dann erneut an.",
   "errors.ssoNeedsDomain": "Mindestens eine E-Mail-Domain angeben, deren Benutzer sich über diesen Anbieter anmelden.",
   "errors.ssoCannotConfirm": "Der Identitätsanbieter kann keine kürzliche Anmeldung bestätigen; nutzen Sie Ihr Passwort oder einen Link per E-Mail.",

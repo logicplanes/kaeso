@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { act, screen, waitFor, within } from "@testing-library/react";
 import type { MemberWithout2fa, SecurityView } from "~/api/generated/types";
 import { ORG, USER, signedIn, whoAmI, withRights } from "~/test/fixtures";
-import { hoverReason, notifications, saml, samlCertificate, samlSso, security, sso, ssoDomain, fill } from "~/test/fixtures/org";
+import { OWN_REDIRECT, SHARED_REDIRECT, hoverReason, notifications, saml, samlCertificate, samlSso, security, sso, ssoDomain, fill } from "~/test/fixtures/org";
 import { apiError, on, requests } from "~/test/network";
 import { queryClient } from "~/query";
 import { renderApp } from "~/test/render";
@@ -219,7 +219,7 @@ describe("connecting an identity provider", () => {
     const dialog = await screen.findByRole("dialog", { name: "Connect an identity provider" });
     const next = () => within(dialog).getByRole("button", { name: "Continue" });
     expect(within(dialog).getByText("Create an OpenID Connect app at your provider with this redirect URL, then enter its issuer URL.")).toBeInTheDocument();
-    expect(within(dialog).getByText("https://console.northwind.test/sso/callback")).toBeInTheDocument();
+    expect(within(dialog).getByText("https://console.northwind.test/platform/v1/auth/oidc/org_northwind/callback")).toBeInTheDocument();
     await hoverReason(user, next(), "Enter the issuer URL");
     const issuer = within(dialog).getByRole("textbox", { name: "Issuer URL" });
     await fill(user, issuer, "login.example.com");
@@ -854,5 +854,82 @@ describe("SAML single sign-on", () => {
     await user.click(within(dialog).getByRole("button", { name: "Continue" }));
     await fill(user, await within(dialog).findByRole("textbox", { name: "Client id" }), "app-1");
     await hoverReason(user, within(dialog).getByRole("button", { name: "Continue" }), "Enter the client secret");
+  });
+});
+
+describe("the redirect URL of an OpenID Connect connection", () => {
+  const shared = () => security({ sso: sso({ own_redirect: false, redirect_url: SHARED_REDIRECT }) });
+
+  it("moves a connection from the shared address to the organization's own through the provider", async () => {
+    signedIn();
+    const assign = vi.spyOn(window.location, "assign").mockImplementation(() => undefined);
+    serveSecurity(shared());
+    on("POST", "orgs/:org/security/sso/own-redirect", { authorization_url: "https://login.northwind.test/authorize?state=s" });
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText("Every organization shares it; switch to your own.")).toBeInTheDocument();
+    expect(screen.getByText(SHARED_REDIRECT)).toBeInTheDocument();
+    expect(screen.getByText("Your own redirect URL")).toBeInTheDocument();
+    expect(screen.getByText("Add it at the provider, then switch to it.")).toBeInTheDocument();
+    expect(screen.getByText(OWN_REDIRECT)).toBeInTheDocument();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    await user.click(screen.getByRole("button", { name: "Copy redirect URL" }));
+    await user.click(screen.getByRole("button", { name: "Copy your own redirect URL" }));
+    expect(writeText.mock.calls.map(([text]) => text)).toEqual([SHARED_REDIRECT, OWN_REDIRECT]);
+    await user.click(screen.getByRole("button", { name: "Switch" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://login.northwind.test/authorize?state=s"));
+    expect(requests("POST", "orgs/:org/security/sso/own-redirect")[0]?.body).toEqual({ next: PATH });
+  });
+
+  it("keeps the shared address for the same app and shows the own one for another", async () => {
+    signedIn();
+    serveSecurity(shared());
+    const { user } = await renderApp(PATH);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog");
+    const moved = "Another issuer or client id uses your own redirect URL; register this one.";
+    expect(within(dialog).getByText(SHARED_REDIRECT)).toBeInTheDocument();
+    expect(within(dialog).queryByText(OWN_REDIRECT)).not.toBeInTheDocument();
+    const issuer = within(dialog).getByRole("textbox", { name: "Issuer URL" });
+    await user.clear(issuer);
+    await fill(user, issuer, "https://login.other.test");
+    expect(within(dialog).getAllByText(OWN_REDIRECT).length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText(moved).length).toBeGreaterThan(0);
+    await user.clear(issuer);
+    await fill(user, issuer, "https://login.northwind.test/");
+    expect(within(dialog).getByText(SHARED_REDIRECT)).toBeInTheDocument();
+    expect(within(dialog).queryByText(moved)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    const client = await within(dialog).findByRole("textbox", { name: "Client id" });
+    expect(within(dialog).queryByText(OWN_REDIRECT)).not.toBeInTheDocument();
+    await user.clear(client);
+    await fill(user, client, "client-456");
+    expect(within(dialog).getAllByText(OWN_REDIRECT).length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText(moved).length).toBeGreaterThan(0);
+  });
+
+  it("shows the own address without the switch to people who can't manage single sign-on", async () => {
+    withRights(["org.view"], { role: "admin" });
+    serveSecurity(shared());
+    await renderApp(PATH);
+    expect(await screen.findByText(OWN_REDIRECT)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Switch" })).not.toBeInTheDocument();
+  });
+
+  it("has nothing to switch once the connection uses its own address", async () => {
+    signedIn();
+    serveSecurity(security({ sso: sso() }));
+    await renderApp(PATH);
+    expect(await screen.findByText("Register it at the provider as the sign-in callback.")).toBeInTheDocument();
+    expect(screen.getByText(OWN_REDIRECT)).toBeInTheDocument();
+    expect(screen.queryByText("Your own redirect URL")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Switch" })).not.toBeInTheDocument();
+  });
+
+  it("says so when the provider brought the browser back to the new address", async () => {
+    signedIn();
+    serveSecurity(security({ sso: sso() }));
+    await renderApp(`${PATH}#sso_redirect=own`);
+    expect(await notifications().findByText("Single sign-on now uses your own redirect URL")).toBeInTheDocument();
+    expect(window.location.hash).toBe("");
   });
 });
