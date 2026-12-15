@@ -139,7 +139,8 @@ final class WindowStateTests: XCTestCase {
         harness.show()
         let button = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))
         XCTAssertNotEqual(button.focusRingType, .none)
-        XCTAssertEqual(button.focusRingMaskBounds, button.bounds)
+        XCTAssertEqual(button.focusRingMaskBounds.size, NSSize(width: Titlebar.buttonSize, height: Titlebar.buttonSize))
+        XCTAssertEqual(button.convert(button.focusRingMaskBounds, to: button.superview), button.alignmentRect(forFrame: button.frame))
         XCTAssertEqual(button.cell?.accessibilityRole(), .button)
         XCTAssertEqual(button.accessibilityLabel(), String(localized: "Back"))
         XCTAssertEqual(button.toolTip, "\(String(localized: "Back")) (⌘[)")
@@ -172,6 +173,7 @@ final class WindowStateTests: XCTestCase {
         let sidebar = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
         let back = harness.titlebarButton(#selector(MainWindowController.goBack(_:)))
         let forward = harness.titlebarButton(#selector(MainWindowController.goForward(_:)))
+        XCTAssertTrue([sidebar, back, forward].allSatisfy { $0.owner === harness.window })
         var inFront = true
         for button in [sidebar, back, forward] { button.isInFront = { _ in inFront } }
         NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: harness.window)
@@ -188,6 +190,28 @@ final class WindowStateTests: XCTestCase {
         inFront = true
         NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: harness.window)
         XCTAssertEqual([sidebar, back, forward].map(\.contentTintColor), [.labelColor, .labelColor, .tertiaryLabelColor])
+    }
+
+    // In full screen AppKit moves the toolbar into a window of its own that is never key; the buttons follow the main window.
+    func testTheTitlebarButtonsFollowTheWindowTheyBelongTo() {
+        let button = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: nil, action: #selector(MainWindowController.goBack(_:)))
+        let owner = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.borderless], backing: .buffered, defer: true)
+        let toolbarWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 80, height: 80), styleMask: [.borderless], backing: .buffered, defer: true)
+        for window in [owner, toolbarWindow] { window.isReleasedWhenClosed = false }
+        var front: NSWindow?
+        button.isInFront = { $0 === front }
+        button.isEnabled = true
+        toolbarWindow.contentView?.addSubview(button)
+        button.owner = owner
+
+        front = owner
+        NotificationCenter.default.post(name: NSWindow.didBecomeMainNotification, object: owner)
+        XCTAssertEqual(button.contentTintColor, .labelColor)
+        front = toolbarWindow
+        NotificationCenter.default.post(name: NSWindow.didResignMainNotification, object: owner)
+        XCTAssertEqual(button.contentTintColor, .tertiaryLabelColor)
+        NotificationCenter.default.post(name: NSWindow.didBecomeKeyNotification, object: toolbarWindow)
+        XCTAssertEqual(button.contentTintColor, .tertiaryLabelColor)
     }
 
     private func resolved(_ color: NSColor, in appearance: NSAppearance) -> NSColor {

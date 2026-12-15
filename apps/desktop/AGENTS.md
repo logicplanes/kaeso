@@ -66,7 +66,7 @@ The app and the console talk only through the bridge. Its two halves are `Kaeso/
 
 ### What the app gives the page
 
-Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the titlebar's height and the room the window buttons need), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
+Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the height of the title bar, which AppKit's unified toolbar sets, with the window buttons and the app's own on its centre line and the page's content below it, and the room the window's controls take on it from the left edge), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
 
 | Member       | Value                                                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------- |

@@ -25,8 +25,9 @@
   }
 }
 
-/* The sidebar leaves its top band to the window buttons, docked or opened over the page in a narrow window; the console's own
-   collapse button gives way to the window's. */
+/* The window's title bar is --k-shell-titlebar tall, its buttons on its centre line and the window's own controls up to
+   --k-shell-leading; the page's content starts below it. The sidebar's first row, docked or opened over the page in a narrow
+   window, starts there; the console's own collapse button gives way to the window's. */
 :root[data-shell] .sidebar-motion [data-sidebar-root],
 :root[data-shell] [data-nav-sheet] [data-sidebar-root] {
   padding-top: calc(var(--k-shell-titlebar, 52px) - 8px);
@@ -51,14 +52,15 @@
   --k-line-strong: var(--shell-edge-strong);
 }
 
-/* The page is a card 8px inside the window, beside the sidebar, and the window's controls are placed for exactly that
-   (ChromeLayout). The app sets the card itself, so an install whose console pads the page instead looks the same. */
+/* The page is a card below the title bar and 8px inside the window's other edges, beside the sidebar, so its header shares the
+   line of the sidebar's first row (ChromeLayout). The app sets the card itself, so an install whose console pads the page
+   instead looks the same. */
 :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
   padding-top: 0 !important;
 }
 @media (min-width: 64rem) {
   :root[data-shell] [data-app-frame="screen"] > [data-sidebar-follows] {
-    margin: 8px 8px 8px 0;
+    margin: var(--k-shell-titlebar, 52px) 8px 8px 0;
     border-radius: 14px;
     box-shadow:
       0 0 0 0.5px var(--shell-edge),
@@ -77,15 +79,9 @@
   padding-bottom: 8px;
 }
 
-/* With the sidebar collapsed the window's own buttons stand where the expand button was; it keeps their room. */
+/* With the sidebar collapsed the window's own sidebar button, on the title bar, brings it back. */
 :root[data-shell] [data-sidebar-expand] {
-  visibility: hidden !important;
-  pointer-events: none !important;
-}
-:root[data-shell] header > [data-sidebar-expand],
-:root[data-shell] header > div > [data-sidebar-expand] {
-  width: calc(var(--k-shell-leading, 194px) - 36px) !important;
-  min-width: calc(var(--k-shell-leading, 194px) - 36px) !important;
+  display: none !important;
 }
 
 /* Narrow windows show the console's phone bar; the window buttons stand at its start. */

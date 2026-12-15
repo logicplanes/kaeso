@@ -52,7 +52,7 @@ final class WindowOverlayTests: XCTestCase {
 
     func testANarrowWindowOpensSheetsUnderItsBar() {
         open(size: NSSize(width: 800, height: 700))
-        XCTAssertEqual(top("sheet"), 52)
+        XCTAssertEqual(top("sheet"), harness.titlebar.height)
         XCTAssertGreaterThanOrEqual(top("sheet"), buttonsBottom)
     }
 
@@ -64,6 +64,6 @@ final class WindowOverlayTests: XCTestCase {
     func testATallDialogInAShortWindowStaysBelowTheWindowButtons() {
         open(size: NSSize(width: 800, height: 460))
         XCTAssertGreaterThanOrEqual(top("dialog"), buttonsBottom)
-        XCTAssertEqual(top("dialog"), 52)
+        XCTAssertEqual(top("dialog"), harness.titlebar.height)
     }
 }

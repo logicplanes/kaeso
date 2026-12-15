@@ -2,12 +2,38 @@ import AppKit
 import Combine
 
 enum Titlebar {
-    static let height: CGFloat = 52
-    static let lightsLeading: CGFloat = 20
-    static let fullScreenLeading: CGFloat = 14
     static let buttonSize: CGFloat = 28
+    static let buttonGap: CGFloat = 2
+    static let sidebarGap: CGFloat = 8
+    static let controlsWidth = 3 * buttonSize + sidebarGap + buttonGap
     static let cardInset: CGFloat = 8
     static let cardRadius: CGFloat = 14
+    // The console's page header, in CSS pixels: the loading bar and the find bar sit under it.
+    static let pageHeader: CGFloat = 52
+    // Room the page leaves between the window's controls and its own content on the title bar.
+    static let pageGap: CGFloat = 12
+}
+
+// The title bar is AppKit's: a unified toolbar's, as in Safari and Finder, with the window buttons where AppKit puts them on
+// each macOS. Its height is the row they are centred in, read from the buttons, never from a number of our own.
+struct TitlebarMetrics: Equatable, Sendable {
+    // From the window's top edge to the window buttons' centre line, in points.
+    var center: CGFloat
+
+    var height: CGFloat { center * 2 }
+
+    // While the window is in full screen the buttons live in the menu bar's toolbar window, and their place there says
+    // nothing about this window.
+    @MainActor
+    static func read(from window: NSWindow) -> TitlebarMetrics? {
+        guard let close = window.standardWindowButton(.closeButton), close.window === window, !window.styleMask.contains(.fullScreen) else { return nil }
+        let frame = close.convert(close.bounds, to: nil)
+        return frame.height > 0 ? TitlebarMetrics(center: window.frame.height - frame.midY) : nil
+    }
+}
+
+extension NSToolbarItem.Identifier {
+    static let windowControls = NSToolbarItem.Identifier("app.kaeso.window-controls")
 }
 
 @MainActor
@@ -18,6 +44,8 @@ final class TitlebarButton: NSButton {
     private var label = ""
     private var windowWatch: AnyCancellable?
     var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow }
+    // The window whose state the tint follows. In full screen the toolbar moves into a window of its own that is never key.
+    weak var owner: NSWindow? { didSet { watchWindow() } }
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
@@ -57,11 +85,21 @@ final class TitlebarButton: NSButton {
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-    // With Full Keyboard Access the ring follows the button's rounded hover shape instead of its square frame.
-    override var focusRingMaskBounds: NSRect { bounds }
+    // AppKit gives the button a frame taller than the square it lays out and centres the symbol in (its alignment rect); the
+    // hover fill and the focus ring take that square, so they are as wide as they are tall and centred on the symbol.
+    var plate: NSRect {
+        let insets = alignmentRectInsets
+        return NSRect(
+            x: insets.left, y: isFlipped ? insets.top : insets.bottom,
+            width: bounds.width - insets.left - insets.right, height: bounds.height - insets.top - insets.bottom
+        )
+    }
+
+    // With Full Keyboard Access the ring follows the button's rounded hover shape instead of its frame.
+    override var focusRingMaskBounds: NSRect { plate }
 
     override func drawFocusRingMask() {
-        NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
+        NSBezierPath(roundedRect: plate, xRadius: 7, yRadius: 7).fill()
     }
 
     override var isEnabled: Bool { didSet { refreshTint() } }
@@ -86,13 +124,17 @@ final class TitlebarButton: NSButton {
     }
 
     private func refreshTint() {
-        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false)
+        let tint = Self.tint(enabled: isEnabled, inFront: (owner ?? window).map(isInFront) ?? false)
         if contentTintColor != tint { contentTintColor = tint }
     }
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        windowWatch = window.map { window in
+        watchWindow()
+    }
+
+    private func watchWindow() {
+        windowWatch = (owner ?? window).map { window in
             let changes = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification]
             return Publishers.MergeMany(changes.map { NotificationCenter.default.publisher(for: $0, object: window) })
                 .sink { [weak self] _ in self?.refreshTint() }
@@ -123,13 +165,13 @@ final class TitlebarButton: NSButton {
 
     private func showHistory() {
         guard let menu = historyMenu?(), menu.numberOfItems > 0 else { return }
-        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: isFlipped ? bounds.maxY + 4 : -4), in: self)
+        menu.popUp(positioning: nil, at: NSPoint(x: plate.minX, y: isFlipped ? plate.maxY + 4 : plate.minY - 4), in: self)
     }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let tracking { removeTrackingArea(tracking) }
-        let area = NSTrackingArea(rect: bounds, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self)
+        let area = NSTrackingArea(rect: plate, options: [.mouseEnteredAndExited, .activeAlways], owner: self)
         addTrackingArea(area)
         tracking = area
     }
@@ -141,18 +183,9 @@ final class TitlebarButton: NSButton {
         let pressed = isHighlighted
         if isEnabled && (hovering || pressed) {
             NSColor.labelColor.withAlphaComponent(pressed ? 0.12 : 0.07).setFill()
-            NSBezierPath(roundedRect: bounds, xRadius: 7, yRadius: 7).fill()
+            NSBezierPath(roundedRect: plate, xRadius: 7, yRadius: 7).fill()
         }
         super.draw(dirtyRect)
-    }
-}
-
-// The gaps between the buttons belong to the page under them, like the rest of the title bar.
-@MainActor
-final class TitlebarControlStack: NSStackView {
-    override func hitTest(_ point: NSPoint) -> NSView? {
-        let hit = super.hitTest(point)
-        return hit === self ? nil : hit
     }
 }
 
@@ -204,33 +237,5 @@ final class TitlebarDragView: NSView {
         } else {
             window.performDrag(with: event)
         }
-    }
-}
-
-@MainActor
-enum TrafficLights {
-    // AppKit lays the window buttons out for a 28pt title bar; they move to the middle of the console's header, 52pt tall.
-    // The container grows with them, or the lower half of each button wouldn't take clicks.
-    static func place(in window: NSWindow, leading: CGFloat, center: CGFloat) {
-        guard let close = window.standardWindowButton(.closeButton),
-              let mini = window.standardWindowButton(.miniaturizeButton),
-              let zoom = window.standardWindowButton(.zoomButton),
-              let container = close.superview?.superview
-        else { return }
-        var frame = container.frame
-        let height = center * 2
-        frame.size.height = height
-        frame.origin.y = window.frame.height - height
-        if container.frame != frame { container.frame = frame }
-        let spacing = mini.frame.minX - close.frame.minX
-        for (index, button) in [close, mini, zoom].enumerated() {
-            let origin = NSPoint(x: leading + CGFloat(index) * spacing, y: ((height - button.frame.height) / 2).rounded())
-            if button.frame.origin != origin { button.setFrameOrigin(origin) }
-        }
-    }
-
-    static func trailingEdge(in window: NSWindow) -> CGFloat {
-        guard let zoom = window.standardWindowButton(.zoomButton) else { return 78 }
-        return zoom.frame.maxX
     }
 }
