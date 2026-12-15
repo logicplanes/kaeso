@@ -22,7 +22,7 @@ open build/Build/Products/Debug/Kaeso.app
 xcodebuild test -project Kaeso.xcodeproj -scheme Kaeso -destination "platform=macOS" -derivedDataPath build CODE_SIGN_IDENTITY=-
 ```
 
-`xcodegen generate` writes `Kaeso.xcodeproj` from `project.yml`; run it again after adding, moving or removing a file. `test` builds the app and runs `KaesoTests` inside it, as the **App for Mac** job in CI does on the newest macOS runner whenever `apps/desktop` changes. To run a build beside a copy of the app you use, give it its own bundle identifier and folder, such as `PRODUCT_BUNDLE_IDENTIFIER=app.kaeso.desktop.dev` and `-derivedDataPath build/dev`: the sandbox then gives it its own instances, cookies and settings. `KAESO_VERSION=<version>` and `KAESO_BUILD=<number>` set the version About shows.
+`xcodegen generate` writes `Kaeso.xcodeproj` from `project.yml`; run it again after adding, moving or removing a file. `test` builds the app and runs `KaesoTests` inside it, as the **App for Mac** job in CI does on the newest macOS runner whenever `apps/desktop` changes. CI also sets `TEST_RUNNER_KAESO_FULL_SCREEN_TESTS=1`, which runs the trips through full screen with the green button; they take the screen, so set it locally only on a Mac nobody is using. To run a build beside a copy of the app you use, give it its own bundle identifier and folder, such as `PRODUCT_BUNDLE_IDENTIFIER=app.kaeso.desktop.dev` and `-derivedDataPath build/dev`: the sandbox then gives it its own instances, cookies and settings. `KAESO_VERSION=<version>` and `KAESO_BUILD=<number>` set the version About shows.
 
 ## Updates and releases
 
@@ -66,7 +66,7 @@ The app and the console talk only through the bridge. Its two halves are `Kaeso/
 
 ### What the app gives the page
 
-Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the height of the title bar, which AppKit's unified toolbar sets, with the window buttons and the app's own on its centre line and the page's content below it, and the room the window's controls take on it from the left edge), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
+Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the height of the title bar, which AppKit's unified toolbar sets and full screen keeps, with the window buttons and the app's own on its centre line and the page's content below it, and the room the window's controls take on it from the left edge), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
 
 | Member       | Value                                                                                                                       |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------- |
@@ -87,16 +87,16 @@ The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `wind
 
 The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` parses it and ignores anything else.
 
-| `type`              | Fields                                   | Accepted from            |
-| ------------------- | ---------------------------------------- | ------------------------ |
-| `drag`              |                                          | Any page                 |
-| `theme`             | `value`: `light`, `dark` or none         | Any page                 |
-| `frame`             | `present`, `collapsed`, `width`, `panel` | The instance, main frame |
-| `switch-instance`   |                                          | The instance, main frame |
-| `appearance`        | `sidebar`, `transparency`                | The instance, main frame |
-| `updates`           | `automatic`: `true` or `false`           | The instance, main frame |
-| `check-for-updates` |                                          | The instance, main frame |
-| `browser-sign-in`   | `recent`: `true` for a recent sign-in    | The instance, main frame |
+| `type`              | Fields                                              | Accepted from            |
+| ------------------- | --------------------------------------------------- | ------------------------ |
+| `drag`              |                                                     | Any page                 |
+| `theme`             | `value`: `light`, `dark` or none                    | Any page                 |
+| `frame`             | `present`, `collapsed`, `width`, `panel`, `content` | The instance, main frame |
+| `switch-instance`   |                                                     | The instance, main frame |
+| `appearance`        | `sidebar`, `transparency`                           | The instance, main frame |
+| `updates`           | `automatic`: `true` or `false`                      | The instance, main frame |
+| `check-for-updates` |                                                     | The instance, main frame |
+| `browser-sign-in`   | `recent`: `true` for a recent sign-in               | The instance, main frame |
 
 The `updates` member, event and message, and the `check-for-updates` message, are the same in every app that updates itself, the app for Windows and Linux included; an app whose updates come from a package manager leaves `updates` out, and the console's Desktop page then shows no version, button or choice. `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in.
 
@@ -112,6 +112,7 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 
 - `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, whose width and state the script reports as `frame`;
 - `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, which leaves its top band to the window buttons, and its own buttons, hidden where the window's buttons stand;
+- `[data-sidebar-root] > :first-child`: the sidebar's first row, whose content's left and right edges the script reports as `frame`'s `content`, so the sidebar button and back and forward line up with it;
 - `[data-nav-sheet]`: the sidebar of a narrow window, opened over the page, which leaves the same band;
 - `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window, sized to the titlebar, and its menu button, hidden;
 - `.sheet-motion` with `[data-side]`: sheets, which open under the bar of a narrow window;

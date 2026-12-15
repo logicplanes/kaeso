@@ -10,6 +10,8 @@ enum Titlebar {
     static let cardRadius: CGFloat = 14
     // The console's page header, in CSS pixels: the loading bar and the find bar sit under it.
     static let pageHeader: CGFloat = 52
+    // The console's px-gutter, in CSS pixels: where the page's content starts from its left edge.
+    static let gutter: CGFloat = 24
     // Room the page leaves between the window's controls and its own content on the title bar.
     static let pageGap: CGFloat = 12
 }
@@ -44,8 +46,6 @@ final class TitlebarButton: NSButton {
     private var label = ""
     private var windowWatch: AnyCancellable?
     var isInFront: (NSWindow) -> Bool = { $0.isMainWindow || $0.isKeyWindow }
-    // The window whose state the tint follows. In full screen the toolbar moves into a window of its own that is never key.
-    weak var owner: NSWindow? { didSet { watchWindow() } }
     // Back and forward list the pages behind them when held or right-clicked, as Safari's do.
     var historyMenu: (() -> NSMenu?)?
 
@@ -124,7 +124,7 @@ final class TitlebarButton: NSButton {
     }
 
     private func refreshTint() {
-        let tint = Self.tint(enabled: isEnabled, inFront: (owner ?? window).map(isInFront) ?? false)
+        let tint = Self.tint(enabled: isEnabled, inFront: window.map(isInFront) ?? false)
         if contentTintColor != tint { contentTintColor = tint }
     }
 
@@ -134,7 +134,7 @@ final class TitlebarButton: NSButton {
     }
 
     private func watchWindow() {
-        windowWatch = (owner ?? window).map { window in
+        windowWatch = window.map { window in
             let changes = [NSWindow.didBecomeKeyNotification, NSWindow.didResignKeyNotification, NSWindow.didBecomeMainNotification, NSWindow.didResignMainNotification]
             return Publishers.MergeMany(changes.map { NotificationCenter.default.publisher(for: $0, object: window) })
                 .sink { [weak self] _ in self?.refreshTint() }
