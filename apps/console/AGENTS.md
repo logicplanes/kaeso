@@ -16,7 +16,7 @@ The **Kaeso console**: the web interface of a Kaeso install. People set Kaeso up
 ```
 corepack enable
 pnpm install
-pnpm --filter kaeso-console exec playwright install chromium
+pnpm --filter kaeso-console exec playwright install chromium webkit
 pnpm stack:up
 pnpm seed
 pnpm dev

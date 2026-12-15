@@ -29,7 +29,7 @@ export interface SkeletonProps extends HTMLAttributes<HTMLDivElement> {
   announce?: boolean | string | undefined;
 }
 
-const BASE = "bg-fill-2 animate-pulse-quiet forced-colors:outline forced-colors:-outline-offset-1";
+const BASE = "bg-fill-2 animate-skeleton forced-colors:outline forced-colors:-outline-offset-1";
 const FIELD_WIDTHS = ["w-3/5", "w-2/5", "w-1/2", "w-1/3", "w-2/3"];
 
 export const Skeleton = forwardRef<HTMLDivElement, SkeletonProps>(function Skeleton({ shape = "block", lines, announce, className, ...props }, ref) {

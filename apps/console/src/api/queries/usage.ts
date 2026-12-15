@@ -1,10 +1,11 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { TimelineBucket, UsageRow, UsageSpan } from "../generated/types";
 
 export type GroupBy = "day" | "week" | "month" | "model" | "key" | "member" | "route" | "project" | "billed_to" | "source";
 
-const CHARTED = { refetchOnWindowFocus: false } as const;
+const CHARTED = { refetchOnWindowFocus: false, staleTime: fresh.moving } as const;
 
 export const projectUsageQuery = (org: string, project: string, from: string, to: string, groupBy: GroupBy) =>
   queryOptions({
@@ -35,7 +36,7 @@ export const monthByProjectQuery = (org: string, today: string) => orgUsageQuery
 export const usageSpanQuery = (org: string, project?: string) =>
   queryOptions({
     queryKey: project ? ["orgs", org, "projects", project, "usage", "span"] : ["orgs", org, "usage", "span"],
-    staleTime: 60_000,
+    staleTime: fresh.moving,
     queryFn: async (): Promise<UsageSpan> =>
       project
         ? data(await api.GET("/platform/v1/orgs/{org}/projects/{project}/usage/span", { params: { path: { org, project } } }))

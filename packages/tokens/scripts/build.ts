@@ -72,6 +72,7 @@ for (const [name, v] of Object.entries(t.motion.ease)) fixed.push(`  --k-ease-${
 fixed.push(
   `  --k-skeleton-duration: ${t.motion.skeleton.duration}ms;`,
   `  --k-skeleton-low: ${t.motion.skeleton.low};`,
+  `  --k-skeleton-delay: ${t.motion.skeleton.delay}ms;`,
   `  --k-spinner-turn: ${t.motion.spinner.turn}ms;`,
   `  --k-spinner-delay: ${t.motion.spinner.delay}ms;`,
 );

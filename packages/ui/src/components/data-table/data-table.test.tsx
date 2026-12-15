@@ -253,7 +253,7 @@ describe("DataTable on the gutter", () => {
     expect(faint()[0]).toHaveClass("row-rule");
     expect(faint()[9]!.style.opacity).toBe(String(1 / 9));
     expect(screen.getByRole("heading", { name: "No costs yet" })).toHaveClass("text-title-sm");
-    expect(document.querySelector(".animate-pulse-quiet")).toBeNull();
+    expect(document.querySelector(".animate-skeleton")).toBeNull();
     rerender(
       <InsetContent>
         <DataTable aria-label="Costs" data={[]} columns={columns} getRowId={(r) => r.id} />

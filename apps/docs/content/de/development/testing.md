@@ -66,10 +66,10 @@ Die [Continuous Integration](#continuous-integration) führt dieselben Prüfunge
 
 `pnpm --filter <package> <script>` führt das Skript eines Pakets aus. Die Pakete heißen `kaeso-console`, `kaeso-docs`, `kaeso-showcase`, `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens`. Nachdem Sie eine Bibliothek geändert haben, führen Sie vor einem gefilterten Lauf `pnpm build:packages` aus. Die Coverage-Schwellen jedes Pakets stehen in seiner `vitest.config.ts` und steigen nur.
 
-Playwright braucht Chromium und für die Suite des Showcases zusätzlich WebKit, die Sie einmalig installieren:
+Playwright braucht Chromium und für die Suite des Showcases und die Navigations-Spec der Konsole zusätzlich WebKit, die Sie einmalig installieren:
 
 ```bash
-pnpm --filter kaeso-console exec playwright install chromium
+pnpm --filter kaeso-console exec playwright install chromium webkit
 pnpm --filter kaeso-showcase exec playwright install webkit
 ```
 
@@ -86,7 +86,7 @@ node apps/console/scripts/stack.mjs up --e2e
 KAESO_E2E_STACK=running pnpm --filter kaeso-console e2e
 ```
 
-Die Specs bauen aufeinander auf, beginnend mit `01-public`, das die Installation einrichtet. CI führt sie in fünf Teilen aus, und eine neue Spec läuft in Teil 5, sofern `PART_1`, `PART_2`, `PART_3` oder `PART_4` in `.github/workflows/ci.yml` sie nicht nennt. Die Teile sollten etwa gleich lange dauern. Eine Spec, die ihre eigenen Daten mitbringt, kann in jedem Teil laufen. Eine lange wird deshalb in Dateien aufgeteilt und in kürzeren Teilen genannt, wie die Prüfungen auf Telefonbreite und Layoutverschiebungen nach Bereich und Breite. Ein Test schlägt bei jedem Fehler fehl, den der Browser meldet, auch bei einem `console.error`. Specs importieren deshalb `test` und `expect` aus `apps/console/e2e/support.ts`.
+Die Specs bauen aufeinander auf, beginnend mit `01-public`, das die Installation einrichtet. CI führt sie in fünf Teilen aus, und eine neue Spec läuft in Teil 5, sofern `PART_1`, `PART_2`, `PART_3` oder `PART_4` in `.github/workflows/ci.yml` sie nicht nennt. Die Teile sollten etwa gleich lange dauern. Eine Spec, die ihre eigenen Daten mitbringt, kann in jedem Teil laufen. Eine lange wird deshalb in Dateien aufgeteilt und in kürzeren Teilen genannt, wie die Prüfungen auf Telefonbreite und Layoutverschiebungen nach Bereich und Breite. Ein Test schlägt bei jedem Fehler fehl, den der Browser meldet, auch bei einem `console.error`. Specs importieren deshalb `test` und `expect` aus `apps/console/e2e/support.ts`. Jede Spec läuft in Chromium, die Navigations-Spec zusätzlich in WebKit, der Engine der App für Mac.
 
 ### Die Dokumentations-Website
 

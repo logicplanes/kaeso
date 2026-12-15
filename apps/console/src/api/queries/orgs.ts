@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type {
   InviteView,
   LogJobView,
@@ -104,23 +105,27 @@ export const logSettingsQuery = (org: string) =>
 export const orgResponseCacheQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "response-cache"] as const,
+    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgResponseCache> => data(await api.GET("/platform/v1/orgs/{org}/response-cache", { params: { path: { org } } })),
   });
 
 export const orgStoredResponsesQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "stored-responses"] as const,
+    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgStoredResponses> => data(await api.GET("/platform/v1/orgs/{org}/stored-responses", { params: { path: { org } } })),
   });
 
 export const logStorageQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "logs", "storage"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<StorageView> => data(await api.GET("/platform/v1/orgs/{org}/logs/storage", { params: { path: { org } } })),
   });
 
 export const logDeletionsQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "logs", "deletions"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<LogJobView[]> => data(await api.GET("/platform/v1/orgs/{org}/logs/deletions", { params: { path: { org } } })).data,
   });

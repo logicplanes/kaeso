@@ -942,7 +942,7 @@ describe("instance updates page", () => {
     history();
     await renderApp(PATH);
     const star = await screen.findByRole("link", { name: /Star on GitHub/ });
-    expect(star.querySelector("[aria-hidden].animate-pulse-quiet")).not.toBeNull();
+    expect(star.querySelector("[aria-hidden].animate-skeleton")).not.toBeNull();
     answer(updates({ github_stars: 1234 }));
     expect(await screen.findByRole("link", { name: /Star on GitHub 1\.2K/i })).toBe(star);
   });

@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import type { KeyView } from "../generated/types";
 import { allPages } from "../paging";
 
@@ -20,6 +21,7 @@ export function keyFilter({ owner, archived }: { owner?: string | undefined; arc
 export const keysPageQuery = (org: string, project: string, filter: KeyFilter = {}) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "keys", filter],
+    staleTime: fresh.moving,
     queryFn: async () =>
       data(
         await api.GET("/platform/v1/orgs/{org}/projects/{project}/keys", {
@@ -33,6 +35,7 @@ const unarchivedKeys = (keys: KeyView[]): KeyView[] => keys.filter((k) => k.stat
 export const allKeysQuery = (org: string, project: string, { include_archived, ...owner }: KeyFilter = {}) =>
   queryOptions({
     queryKey: ["orgs", org, "projects", project, "keys", "all", owner],
+    staleTime: fresh.moving,
     queryFn: (): Promise<KeyView[]> =>
       allPages(async (after) =>
         data(

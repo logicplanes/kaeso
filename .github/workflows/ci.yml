@@ -1216,6 +1216,9 @@ jobs:
         with:
           libraries: true
           playwright: kaeso-console
+      - name: WebKit, for the specs that also run in Safari's engine
+        if: contains(steps.specs.outputs.specs, '32-navigation')
+        run: pnpm --filter kaeso-console exec playwright install --with-deps webkit
       - run: pnpm --filter kaeso-console generate
       - name: Playwright
         env:

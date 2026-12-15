@@ -10,7 +10,7 @@ export const sessionQuery = queryOptions({
     setFormatTimeZone(who.timezone);
     return sessionAs(who);
   },
-  staleTime: 5_000,
+  staleTime: 60_000,
 });
 
 export const membershipsQuery = queryOptions({

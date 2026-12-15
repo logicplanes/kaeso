@@ -4,6 +4,8 @@ import { STACK_URLS } from "./stack";
 export { expect };
 
 const FAILED_REQUEST = /^Failed to load resource: the server responded with a status of \d{3}\b/;
+// WebKit without interactive-widget logs the viewport's key as an error and ignores it (https://bugs.webkit.org/show_bug.cgi?id=259770).
+const UNKNOWN_VIEWPORT_KEY = /^Viewport argument key "interactive-widget" not recognized and ignored\./;
 
 const REPORT = "__kaesoE2eBrowserError";
 type ErrorGlobals = {
@@ -22,7 +24,7 @@ export const test = base.extend<{ browserErrors: undefined }>({
       const watchPage = (page: Page) => {
         page.on("pageerror", (e) => report(page, `uncaught ${e.name}: ${e.message}`));
         page.on("console", (m) => {
-          if (m.type() === "error" && !FAILED_REQUEST.test(m.text())) report(page, `console.error: ${m.text()}`);
+          if (m.type() === "error" && !FAILED_REQUEST.test(m.text()) && !UNKNOWN_VIEWPORT_KEY.test(m.text())) report(page, `console.error: ${m.text()}`);
         });
       };
       const watch = async (c: BrowserContext) => {

@@ -175,7 +175,7 @@ describe("List", () => {
         .map((r) => r.style.opacity)
         .slice(0, 3),
     ).toEqual(["1", "1", String(8 / 9)]);
-    expect(container.querySelector(".animate-pulse-quiet")).toBeNull();
+    expect(container.querySelector(".animate-skeleton")).toBeNull();
     expect(screen.getByRole("grid", { name: "Keys" })).not.toHaveAttribute("aria-busy");
     rerender(
       <InsetContent>

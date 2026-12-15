@@ -95,6 +95,7 @@ const md = [
       ...Object.entries(t.motion.ease).map(([k, v]) => [code(`--k-ease-${k}`), v]),
       [code("--k-spinner-turn"), `${t.motion.spinner.turn}ms`],
       [code("--k-skeleton-duration"), `${t.motion.skeleton.duration}ms`],
+      [code("--k-skeleton-delay"), `${t.motion.skeleton.delay}ms`],
       ["spinner delay (before it shows)", `${t.motion.spinner.delay}ms`],
       ["spinner minimum (once shown)", `${t.motion.spinner.minimum}ms`],
     ],

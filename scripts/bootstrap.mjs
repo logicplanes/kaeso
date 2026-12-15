@@ -244,7 +244,7 @@ async function main() {
   if (options.seed && setupToken(stack) !== null) run("Adding the sample data", "pnpm", ["seed"]);
   else if (options.seed) console.log("\n==> The stack is set up already, so its data stays. pnpm stack:down && pnpm bootstrap starts afresh.");
   if (options.all) {
-    run("Installing the browsers for the end-to-end tests", "pnpm", ["--filter", "kaeso-console", "exec", "playwright", "install", "chromium"]);
+    run("Installing the browsers for the end-to-end tests", "pnpm", ["--filter", "kaeso-console", "exec", "playwright", "install", "chromium", "webkit"]);
     run("Installing WebKit for the showcase's tests", "pnpm", ["--filter", "kaeso-showcase", "exec", "playwright", "install", "webkit"]);
     const missing = Object.entries(CARGO_TOOLS)
       .filter(([, command]) => !output("cargo", [command, "--version"]))
