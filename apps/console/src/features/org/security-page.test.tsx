@@ -892,14 +892,31 @@ describe("the redirect URL of an OpenID Connect connection", () => {
     expect(requests("POST", "orgs/:org/security/sso/own-redirect")[0]?.body).toEqual({ next: PATH });
   });
 
-  it("keeps editing a connection on the address it uses", async () => {
+  it("keeps the shared address for the same app and shows the own one for another", async () => {
     signedIn();
     serveSecurity(shared());
     const { user } = await renderApp(PATH);
     await user.click(await screen.findByRole("button", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog");
+    const moved = "Another issuer or client id uses your own redirect URL; register this one.";
     expect(within(dialog).getByText(SHARED_REDIRECT)).toBeInTheDocument();
     expect(within(dialog).queryByText(OWN_REDIRECT)).not.toBeInTheDocument();
+    const issuer = within(dialog).getByRole("textbox", { name: "Issuer URL" });
+    await user.clear(issuer);
+    await fill(user, issuer, "https://login.other.test");
+    expect(within(dialog).getAllByText(OWN_REDIRECT).length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText(moved).length).toBeGreaterThan(0);
+    await user.clear(issuer);
+    await fill(user, issuer, "https://login.northwind.test/");
+    expect(within(dialog).getByText(SHARED_REDIRECT)).toBeInTheDocument();
+    expect(within(dialog).queryByText(moved)).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    const client = await within(dialog).findByRole("textbox", { name: "Client id" });
+    expect(within(dialog).queryByText(OWN_REDIRECT)).not.toBeInTheDocument();
+    await user.clear(client);
+    await fill(user, client, "client-456");
+    expect(within(dialog).getAllByText(OWN_REDIRECT).length).toBeGreaterThan(0);
+    expect(within(dialog).getAllByText(moved).length).toBeGreaterThan(0);
   });
 
   it("shows the own address without the switch to people who can't manage single sign-on", async () => {

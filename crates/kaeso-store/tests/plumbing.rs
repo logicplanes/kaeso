@@ -412,56 +412,77 @@ async fn a_command_is_answered_while_a_bulk_connection_is_busy() {
 }
 
 #[tokio::test]
-async fn an_sso_connection_keeps_its_redirect_url_until_it_moves_to_its_own() {
+async fn an_sso_connection_keeps_the_shared_redirect_url_only_while_it_stays_as_it_was() {
     use kaeso_store::pg::oidc;
     let s = TestServices::start().await;
-    let (earlier, new) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
-    for org in [earlier, new] {
-        kaeso_store::pg::orgs::insert(&s.pg, org, "Acme", 30, 30)
+    let orgs: Vec<uuid::Uuid> = (0..4).map(|_| uuid::Uuid::now_v7()).collect();
+    for org in &orgs {
+        kaeso_store::pg::orgs::insert(&s.pg, *org, "Acme", 30, 30)
             .await
             .unwrap();
+        sqlx::query(
+            "INSERT INTO org_oidc (org_id, issuer, client_id, secret_ciphertext, secret_nonce, \
+             wrapped_key, key_id, verification_token) VALUES ($1, 'https://idp.example.com', \
+             'kaeso', '\\x01', '\\x02', '\\x03', 'k1', 'token')",
+        )
+        .bind(org)
+        .execute(&s.pg)
+        .await
+        .unwrap();
     }
-    sqlx::query(
-        "INSERT INTO org_oidc (org_id, issuer, client_id, secret_ciphertext, secret_nonce, \
-         wrapped_key, key_id, verification_token) VALUES ($1, 'https://idp.example.com', \
-         'kaeso', '\\x01', '\\x02', '\\x03', 'k1', 'token')",
-    )
-    .bind(earlier)
-    .execute(&s.pg)
-    .await
-    .unwrap();
+    let [same, issuer, client, saml] = orgs[..] else {
+        unreachable!()
+    };
+    sqlx::query("UPDATE org_oidc SET protocol = 'saml' WHERE org_id = $1")
+        .bind(saml)
+        .execute(&s.pg)
+        .await
+        .unwrap();
     let mut conn = s.pg.acquire().await.unwrap();
-    let mut stored = oidc::get(&mut *conn, earlier).await.unwrap().unwrap();
+    let mut stored = oidc::get(&mut *conn, same).await.unwrap().unwrap();
     assert!(
         !stored.own_redirect,
         "a connection from before keeps the shared address"
     );
-    stored.own_redirect = true;
+    let pool = s.pg.clone();
+    let own = move |org| {
+        let pool = pool.clone();
+        async move { oidc::get(&pool, org).await.unwrap().unwrap().own_redirect }
+    };
+
+    stored.secret_ciphertext = vec![9];
     stored.display_name = Some("Acme ID".into());
     oidc::upsert(&mut conn, &stored).await.unwrap();
-    let saved = oidc::get(&mut *conn, earlier).await.unwrap().unwrap();
-    assert_eq!(saved.display_name.as_deref(), Some("Acme ID"));
-    assert!(!saved.own_redirect, "saving it again doesn't move it");
-    assert!(oidc::set_own_redirect(&mut *conn, earlier).await.unwrap());
-    assert!(!oidc::set_own_redirect(&mut *conn, earlier).await.unwrap());
-    assert!(
-        oidc::get(&mut *conn, earlier)
-            .await
-            .unwrap()
-            .unwrap()
-            .own_redirect
-    );
-
-    stored.org_id = new;
-    stored.domains = Vec::new();
+    assert!(!own(same).await, "a new secret or name keeps the address");
+    stored.org_id = issuer;
+    stored.issuer = "https://other.example.com".into();
+    oidc::upsert(&mut conn, &stored).await.unwrap();
+    assert!(own(issuer).await, "another issuer moves it");
+    stored.org_id = client;
+    stored.issuer = "https://idp.example.com".into();
+    stored.client_id = "other".into();
+    oidc::upsert(&mut conn, &stored).await.unwrap();
+    assert!(own(client).await, "another client id moves it");
+    stored.org_id = saml;
+    stored.client_id = "kaeso".into();
     oidc::upsert(&mut conn, &stored).await.unwrap();
     assert!(
-        oidc::get(&mut *conn, new)
-            .await
-            .unwrap()
-            .unwrap()
-            .own_redirect
+        own(saml).await,
+        "a SAML connection replaced by OpenID Connect moves it"
     );
+
+    assert!(oidc::set_own_redirect(&mut *conn, same).await.unwrap());
+    assert!(!oidc::set_own_redirect(&mut *conn, same).await.unwrap());
+    assert!(own(same).await);
+
+    let new = uuid::Uuid::now_v7();
+    kaeso_store::pg::orgs::insert(&s.pg, new, "Beta", 30, 30)
+        .await
+        .unwrap();
+    stored.org_id = new;
+    stored.own_redirect = true;
+    oidc::upsert(&mut conn, &stored).await.unwrap();
+    assert!(own(new).await);
     drop(conn);
     s.cleanup().await;
 }

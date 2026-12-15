@@ -137,7 +137,8 @@ pub enum Upserted {
 
 // Whether the provider honours max_age=0 depends on the provider and its app, so a connection to
 // another issuer or client id starts unknown again; `confirms_sign_in` is never taken from `c`.
-// `own_redirect` is taken only for a new row; `set_own_redirect` changes it later.
+// Only a connection exactly as it was may keep the shared redirect URL: another provider or app
+// is registered anew anyway, so it moves to the org's own; `c.own_redirect` counts for a new row.
 pub async fn upsert(db: &mut sqlx::PgConnection, c: &Connection) -> Result<Upserted, StoreError> {
     sqlx::query!(
         "INSERT INTO org_oidc (org_id, issuer, client_id, secret_ciphertext, secret_nonce, wrapped_key, key_id, \
@@ -146,7 +147,9 @@ pub async fn upsert(db: &mut sqlx::PgConnection, c: &Connection) -> Result<Upser
          secret_ciphertext = $4, secret_nonce = $5, wrapped_key = $6, key_id = $7, display_name = $8, \
          auto_redirect = $9, require_email_verified = $11, protocol = $12, updated_at = now(), \
          confirms_sign_in = CASE WHEN org_oidc.issuer = $2 AND org_oidc.client_id = $3 AND org_oidc.protocol = $12 \
-         THEN org_oidc.confirms_sign_in END",
+         THEN org_oidc.confirms_sign_in END, \
+         own_redirect = CASE WHEN org_oidc.issuer = $2 AND org_oidc.client_id = $3 AND org_oidc.protocol = $12 \
+         THEN org_oidc.own_redirect ELSE true END",
         c.org_id,
         c.issuer,
         c.client_id,

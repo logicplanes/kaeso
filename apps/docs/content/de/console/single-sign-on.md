@@ -24,9 +24,9 @@ Die OpenID-Connect-Verbindung jeder Organisation hat eine eigene Weiterleitungs-
 
 1. Tragen Sie die **Eigene Weiterleitungs-URL** in der App beim Anbieter ein, neben der geteilten.
 2. Wählen Sie **Wechseln** und melden Sie sich einmal beim Anbieter an. Dabei wird niemand bei Kaeso angemeldet.
-3. Sobald der Anbieter Sie an die neue Adresse zurückschickt, nutzt die Verbindung sie, und die Seite meldet es. Entfernen Sie dann die geteilte Adresse aus der App beim Anbieter.
+3. Sobald der Anbieter Sie an die neue Adresse zurückschickt, nutzt die Verbindung sie, und die Seite meldet es. Entfernen Sie nach einigen Minuten, wenn vorher begonnene Anmeldungen abgeschlossen sind, die geteilte Adresse aus der App beim Anbieter.
 
-Lehnt der Anbieter die neue Adresse ab, ändert sich nichts, und die Seite zeigt den Grund. Anmeldungen, die vor dem Wechsel begonnen haben, enden an der Adresse, mit der sie begonnen haben. Der Wechsel braucht **SSO verwalten** und eine kürzliche Anmeldung.
+Lehnt der Anbieter die neue Adresse ab, ändert sich nichts, und die Seite zeigt den Grund. Anmeldungen, die vor dem Wechsel begonnen haben, enden an der Adresse, mit der sie begonnen haben. Der Wechsel braucht **SSO verwalten** und eine kürzliche Anmeldung. Wer die Verbindung mit einem anderen Issuer oder einer anderen Client-ID speichert oder SAML durch OpenID Connect ersetzt, wechselt sie ebenfalls zur eigenen Adresse; tragen Sie diese beim Anbieter ein.
 
 ### E-Mail-Domains bestätigen
 

@@ -3834,6 +3834,11 @@ async fn the_move_to_its_own_redirect_url_changes_nothing_unless_its_starter_get
     let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
     let r = answer_at(&app, &own, &auth, &switch.binding).await;
     assert_eq!(location(&r), format!("{page}#sso_error=expired"));
+    assert_eq!(
+        idp.token_requests(),
+        1,
+        "only the answer the provider issued was redeemed"
+    );
     let switch = begin_own_redirect(&app, &owner).await;
     let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
     let r = answer_in_session(
@@ -3845,6 +3850,7 @@ async fn the_move_to_its_own_redirect_url_changes_nothing_unless_its_starter_get
     )
     .await;
     assert_eq!(location(&r), format!("{page}#sso_error=answer_unverified"));
+    assert_eq!(idp.token_requests(), 1);
 
     let view = sso_view(&app, &owner).await;
     assert_eq!(view["sso"]["own_redirect"], false);
@@ -3856,5 +3862,146 @@ async fn the_move_to_its_own_redirect_url_changes_nothing_unless_its_starter_get
         .await;
     assert_eq!(late.status, StatusCode::FORBIDDEN, "{:?}", late.body);
     assert_eq!(late.error_type(), "recent_sign_in_required");
+    s.cleanup().await;
+}
+
+async fn put_sso(app: &App, owner: &Owner, idp: &MockIdp, client_id: &str, secret: Option<&str>) {
+    let mut body = json!({
+        "issuer": idp.issuer(),
+        "client_id": client_id,
+        "domains": ["acme.example"],
+        "default_role": "member",
+    });
+    if let Some(secret) = secret {
+        body["client_secret"] = json!(secret);
+    }
+    app.call(
+        axum::http::Method::PUT,
+        &format!("/orgs/{}/security/sso", owner.org_id),
+        Some(body),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+}
+
+#[tokio::test]
+async fn only_a_connection_kept_as_it_was_stays_on_the_shared_redirect_url() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(&app, &owner.org_id, &idp, "acme.example", None, true).await;
+
+    put_sso(&app, &owner, &idp, "kaeso", Some("client-secret")).await;
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(
+        view["sso"]["own_redirect"], false,
+        "a new secret keeps the address"
+    );
+    assert_eq!(view["sso"]["redirect_url"], shared_address());
+
+    let other = MockIdp::start("kaeso", "client-secret").await;
+    put_sso(&app, &owner, &other, "kaeso", Some("client-secret")).await;
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(view["sso"]["own_redirect"], true, "another issuer moves it");
+    assert_eq!(view["sso"]["redirect_url"], own_address(&owner.org_id));
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = other.authorize(&flow.url, "ada@acme.example", "Ada");
+    assert_eq!(auth.redirect_uri, Some(own_address(&owner.org_id)));
+
+    sqlx::query("UPDATE org_oidc SET own_redirect = false")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    let renamed = MockIdp::start("kaeso-2", "client-secret").await;
+    sqlx::query("UPDATE org_oidc SET issuer = $1")
+        .bind(renamed.issuer())
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    put_sso(&app, &owner, &renamed, "kaeso-2", Some("client-secret")).await;
+    assert_eq!(
+        sso_view(&app, &owner).await["sso"]["own_redirect"],
+        true,
+        "another client id moves it"
+    );
+
+    sqlx::query("UPDATE org_oidc SET protocol = 'saml', own_redirect = false")
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    let refused = app
+        .post(&own_redirect_path(&owner), json!({}), Some(&owner.cookie))
+        .await;
+    assert_eq!(refused.status, StatusCode::CONFLICT, "{:?}", refused.body);
+    assert_eq!(
+        sso_view(&app, &owner).await["sso"]["own_redirect"],
+        true,
+        "SAML has its own address"
+    );
+    put_sso(&app, &owner, &renamed, "kaeso-2", Some("client-secret")).await;
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(view["sso"]["protocol"], "oidc");
+    assert_eq!(
+        view["sso"]["own_redirect"], true,
+        "SAML replaced by OpenID Connect moves it"
+    );
+    assert_eq!(view["sso"]["redirect_url"], own_address(&owner.org_id));
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_switch_finishes_only_for_someone_still_allowed_and_a_connection_unchanged() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(&app, &owner.org_id, &idp, "acme.example", None, true).await;
+    let own = own_address(&owner.org_id);
+    let page = format!("{ORIGIN}{}", security_page(&owner));
+    let (admin, admin_id) = common::join(
+        &app,
+        &owner,
+        json!({ "email": "bob@example.com", "role": "admin" }),
+        "Bob",
+    )
+    .await;
+    let admin_owner = Owner {
+        cookie: admin.clone(),
+        user_id: admin_id.clone(),
+        org_id: owner.org_id.clone(),
+    };
+
+    let switch = begin_own_redirect(&app, &admin_owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    app.call(
+        axum::http::Method::PATCH,
+        &format!("/orgs/{}/members/{admin_id}", owner.org_id),
+        Some(json!({ "role": "member" })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let r = answer_in_session(&app, &own, &auth, &switch.binding, &admin).await;
+    assert_eq!(location(&r), format!("{page}#sso_error=expired"));
+
+    let switch = begin_own_redirect(&app, &owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    let other = MockIdp::start("kaeso", "client-secret").await;
+    sqlx::query("UPDATE org_oidc SET issuer = $1")
+        .bind(other.issuer())
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+    let r = answer_in_session(&app, &own, &auth, &switch.binding, &owner.cookie).await;
+    assert_eq!(location(&r), format!("{page}#sso_error=expired"));
+    assert_eq!(
+        other.token_requests(),
+        0,
+        "the earlier provider's code goes nowhere else"
+    );
+    assert_eq!(idp.token_requests(), 0);
+    assert_eq!(sso_view(&app, &owner).await["sso"]["own_redirect"], false);
     s.cleanup().await;
 }

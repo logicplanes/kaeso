@@ -24,9 +24,9 @@ Each organization's OpenID Connect connection has a redirect URL of its own, `ht
 
 1. Add **Your own redirect URL** to the app at your provider, beside the shared one.
 2. Choose **Switch** and sign in at the provider once. This signs nobody in to Kaeso.
-3. Once the provider sends you back to the new address, the connection uses it, and the page says so. Then remove the shared address from the app at your provider.
+3. Once the provider sends you back to the new address, the connection uses it, and the page says so. After a few minutes, once sign-ins started before have finished, remove the shared address from the app at your provider.
 
-If the provider refuses the new address, nothing changes and the page shows why. Sign-ins started before the switch finish at the address they started with. Switching needs **Manage SSO** and a recent sign-in.
+If the provider refuses the new address, nothing changes and the page shows why. Sign-ins started before the switch finish at the address they started with. Switching needs **Manage SSO** and a recent sign-in. Saving the connection with another issuer or client id, or replacing SAML with OpenID Connect, moves it to its own address as well; register that one at the provider.
 
 ### Verify your email domains
 

@@ -175,7 +175,7 @@ enum Purpose {
     SignIn,
     Link(UserId),
     Confirm { user: UserId, session: SessionId },
-    OwnRedirect(UserId),
+    OwnRedirect { user: UserId, session: SessionId },
 }
 
 pub(crate) struct Linking {
@@ -205,10 +205,18 @@ pub(crate) async fn begin_own_redirect(
     ctx: &Ctx,
     org: OrgId,
     user: UserId,
+    session: SessionId,
     next: Option<String>,
 ) -> ApiResult<Linking> {
     throttle_ip(state, ctx, TOKENS_PER_IP).await?;
-    let begun = begin(state, ctx, org, Purpose::OwnRedirect(user), next).await?;
+    let begun = begin(
+        state,
+        ctx,
+        org,
+        Purpose::OwnRedirect { user, session },
+        next,
+    )
+    .await?;
     Ok(Linking {
         authorization_url: begun.authorization_url,
         cookie: begun.cookie,
@@ -243,7 +251,7 @@ async fn begin(
         Purpose::SignIn => (None, None, None),
         Purpose::Link(user) => (Some(user), None, None),
         Purpose::Confirm { user, session } => (None, Some((user, session)), None),
-        Purpose::OwnRedirect(user) => (None, None, Some(user)),
+        Purpose::OwnRedirect { user, session } => (None, None, Some((user, session))),
     };
     if connection.protocol == oidc::SAML {
         if own_redirect.is_some() {
@@ -279,8 +287,11 @@ async fn begin(
                 "link_user": link.map(|u| u.to_string()),
                 "confirm_user": confirm.map(|(u, _)| u.to_string()),
                 "confirm_session": confirm.map(|(_, s)| s.to_string()),
-                "own_redirect_user": own_redirect.map(|u| u.to_string()),
+                "own_redirect_user": own_redirect.map(|(u, _)| u.to_string()),
+                "own_redirect_session": own_redirect.map(|(_, s)| s.to_string()),
                 "redirect_uri": redirect_uri,
+                "issuer": connection.issuer,
+                "client_id": connection.client_id,
             }),
             expires_at: ctx.now + FLOW_LIFETIME,
         },
@@ -610,8 +621,9 @@ pub(super) struct Flow {
     pub(super) request_id: Option<String>,
     pub(super) link_user: Option<UserId>,
     pub(super) confirm: Option<(UserId, SessionId)>,
-    own_redirect_user: Option<UserId>,
+    own_redirect: Option<(UserId, SessionId)>,
     redirect_uri: Option<String>,
+    started_with: Option<(String, String)>,
     pub(super) back: Back,
 }
 
@@ -631,8 +643,9 @@ impl Flow {
             request_id: None,
             link_user,
             confirm,
-            own_redirect_user: None,
+            own_redirect: None,
             redirect_uri: None,
+            started_with: None,
             back,
         }
     }
@@ -647,8 +660,9 @@ impl Flow {
             request_id: None,
             link_user: None,
             confirm: None,
-            own_redirect_user: None,
+            own_redirect: None,
             redirect_uri: None,
+            started_with: None,
             back: Back::default(),
         }
     }
@@ -686,14 +700,15 @@ pub(super) async fn take_flow(
         .and_then(|o| o.parse().ok())
         .ok_or_else(expired)?;
     let request_id = field("request_id");
-    let redirect_uri = field("redirect_uri");
     let (nonce, verifier) = match (kind, field("nonce"), field("pkce_verifier")) {
         (TokenKind::SamlRequest, _, _) if request_id.is_some() => (String::new(), String::new()),
-        (TokenKind::OidcState, Some(nonce), Some(verifier)) if redirect_uri.is_some() => {
-            (nonce, verifier)
-        }
+        (TokenKind::OidcState, Some(nonce), Some(verifier)) => (nonce, verifier),
         _ => return Err(expired()),
     };
+    // Sign-ins started before flows named their redirect URL all used the shared one.
+    let redirect_uri = (kind == TokenKind::OidcState)
+        .then(|| field("redirect_uri").unwrap_or_else(|| crate::auth::oidc::redirect_url(state)));
+    let started_with = field("issuer").zip(field("client_id"));
     let link_user = match field("link_user") {
         Some(u) => Some(u.parse::<UserId>().map_err(|_| expired())?),
         None => None,
@@ -705,9 +720,12 @@ pub(super) async fn take_flow(
         )),
         _ => None,
     };
-    let own_redirect_user = match field("own_redirect_user") {
-        Some(u) => Some(u.parse::<UserId>().map_err(|_| expired())?),
-        None => None,
+    let own_redirect = match (field("own_redirect_user"), field("own_redirect_session")) {
+        (Some(u), Some(s)) => Some((
+            u.parse::<UserId>().map_err(|_| expired())?,
+            s.parse::<SessionId>().map_err(|_| expired())?,
+        )),
+        _ => None,
     };
     Ok(Flow {
         kind,
@@ -717,11 +735,12 @@ pub(super) async fn take_flow(
         request_id,
         link_user,
         confirm,
-        own_redirect_user,
+        own_redirect,
         redirect_uri,
+        started_with,
         back: Back {
             next: field("next"),
-            to_page: link_user.is_some() || confirm.is_some() || own_redirect_user.is_some(),
+            to_page: link_user.is_some() || confirm.is_some() || own_redirect.is_some(),
         },
     })
 }
@@ -802,6 +821,16 @@ async fn complete(
         .await?
         .filter(|c| c.protocol == oidc::OIDC)
         .ok_or_else(expired)?;
+    // A connection repointed since the sign-in started names another provider, which must never
+    // get a code the earlier one issued.
+    if flow.started_with.as_ref().is_some_and(|(issuer, client)| {
+        *issuer != connection.issuer || *client != connection.client_id
+    }) {
+        return Err(expired());
+    }
+    if let Some((user, session)) = flow.own_redirect {
+        may_switch(state, ctx, org, user, session).await?;
+    }
     let redirect_uri = flow.redirect_uri.as_deref().ok_or_else(expired)?;
     let identity = provider(state, org, &connection, redirect_uri)
         .await?
@@ -817,7 +846,7 @@ async fn complete(
             tracing::info!(error = %e, "SSO answer refused");
             ApiError::Authentication(e.message().to_owned())
         })?;
-    if let Some(user) = flow.own_redirect_user {
+    if let Some((user, _)) = flow.own_redirect {
         return own_redirect_confirmed(state, ctx, flow, &connection, user).await;
     }
     finish(state, ctx, flow, connection, identity).await
@@ -825,6 +854,24 @@ async fn complete(
 
 // Only the person who started the switch, in the same session and still allowed to manage single
 // sign-on, finishes it; anyone else could otherwise change the org's connection with a link.
+async fn may_switch(
+    state: &AppState,
+    ctx: &Ctx,
+    org: OrgId,
+    user: UserId,
+    session: SessionId,
+) -> ApiResult<()> {
+    let current = ctx.session().map_err(|_| expired())?;
+    if current.id != session.uuid()
+        || current.user_id != user.uuid()
+        || !manages_sso(state, org, user).await?
+    {
+        tracing::info!(org = %org, "switch to the org's own redirect URL refused: another session or no longer allowed");
+        return Err(expired());
+    }
+    Ok(())
+}
+
 async fn own_redirect_confirmed(
     state: &AppState,
     ctx: &Ctx,
@@ -833,11 +880,6 @@ async fn own_redirect_confirmed(
     user: UserId,
 ) -> ApiResult<Response> {
     let org = flow.org;
-    let session = ctx.session().map_err(|_| expired())?;
-    if session.user_id != user.uuid() || !manages_sso(state, org, user).await? {
-        tracing::info!(org = %org, "switch to the org's own redirect URL refused: another session or no longer allowed");
-        return Err(expired());
-    }
     let mut tx = state.pg.begin().await?;
     still_connected(&mut tx, connection, None).await?;
     if oidc::set_own_redirect(&mut *tx, org.uuid()).await? {

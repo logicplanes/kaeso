@@ -725,6 +725,7 @@
   "org.sso.nameIdPersistent": "Asks for a persistent id that never changes.",
   "org.sso.nameIdUnspecified": "Takes the format the provider sends.",
   "org.sso.nameNotRead": "Not read; people set their own name.",
+  "org.sso.newAppOwnRedirect": "Another issuer or client id uses your own redirect URL; register this one.",
   "org.sso.newMembers": "New members from SSO",
   "org.sso.notConnected": "Not connected.",
   "org.sso.notDomains": "{count, plural, one {{domains} isn't a domain, like example.com} other {{domains} aren't domains, like example.com}}",

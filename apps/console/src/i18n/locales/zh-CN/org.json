@@ -816,6 +816,7 @@
   "org.sso.emailFromNameId": "名称 ID 即为地址。",
   "org.sso.nameFrom": "姓名",
   "org.sso.nameNotRead": "不读取；用户自行设置姓名。",
+  "org.sso.newAppOwnRedirect": "更换颁发者或客户端 ID 后将使用您自己的重定向 URL；请注册此地址。",
   "org.sso.groupsFrom": "组",
   "org.sso.groupsFromClaim": "来自组声明指定的属性。",
   "org.sso.idpInitiated": "从提供商登录",

@@ -921,6 +921,7 @@ pub async fn own_redirect(
 ) -> ApiResult<Response> {
     let scope = ctx.org()?;
     let me = ctx.user_id()?;
+    let session = kaeso_core::id::SessionId::from_uuid(ctx.session()?.id);
     let back = next::validate(&state.config.public_url, req.next.as_deref())?;
     let connection = oidc::get(&state.pg, scope.org.id)
         .await?
@@ -928,7 +929,7 @@ pub async fn own_redirect(
     if connection.protocol != oidc::OIDC || connection.own_redirect {
         return Err(ApiError::Conflict(ALREADY_OWN.into()));
     }
-    let started = begin_own_redirect(&state, &ctx, scope.id(), me, back).await?;
+    let started = begin_own_redirect(&state, &ctx, scope.id(), me, session, back).await?;
     Ok((
         [(header::SET_COOKIE, started.cookie)],
         Json(StartResponse {

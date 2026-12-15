@@ -255,7 +255,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
           org={org}
           current={sso ?? null}
           defaultRole={security.sso_default_role?.id ?? null}
-          redirectUrl={sso && !isSaml(sso) ? sso.redirect_url : security.sso_redirect_url}
+          ownRedirectUrl={security.sso_redirect_url}
           acsUrl={security.saml_acs_url}
           entityId={security.saml_entity_id}
           onClose={() => setEditing(false)}
@@ -344,6 +344,9 @@ function DisconnectDialog({ org, required, open, onOpenChange }: { org: string; 
   );
 }
 
+const sameApp = (current: SsoView, issuer: string, clientId: string) =>
+  current.issuer === issuer.trim().replace(/\/+$/, "") && current.client_id === clientId.trim();
+
 function buttonSentence(sso: SsoView): string {
   if (sso.name)
     return sso.auto_redirect
@@ -358,7 +361,7 @@ function SsoDialog({
   org,
   current,
   defaultRole,
-  redirectUrl,
+  ownRedirectUrl,
   acsUrl,
   entityId,
   onClose,
@@ -366,7 +369,7 @@ function SsoDialog({
   org: string;
   current: SsoView | null;
   defaultRole: string | null;
-  redirectUrl: string;
+  ownRedirectUrl: string;
   acsUrl: string;
   entityId: string;
   onClose: () => void;
@@ -439,11 +442,23 @@ function SsoDialog({
       : undefined;
   const clientReason = !clientId.trim()
     ? t("org.sso.enterClientId", "Enter the client id")
-    : !secret && (!oidcCurrent || oidcCurrent.issuer !== issuer.trim().replace(/\/+$/, "") || oidcCurrent.client_id !== clientId.trim())
+    : !secret && (!oidcCurrent || !sameApp(oidcCurrent, issuer, clientId))
       ? t("org.sso.enterSecret", "Enter the client secret")
       : undefined;
   const samlStored = stored === "saml";
   const blocked = protocol === "saml" ? (metadataReason(saml, samlStored) ?? attributesReason(saml)) : (providerReason ?? clientReason);
+  // The server keeps the shared address only for the same issuer and client id; another app is registered anew.
+  const keepsShared = !!oidcCurrent && !oidcCurrent.own_redirect && sameApp(oidcCurrent, issuer, clientId);
+  const redirectUrl = keepsShared ? oidcCurrent.redirect_url : ownRedirectUrl;
+  const movesToOwn = !!oidcCurrent && !oidcCurrent.own_redirect && !keepsShared;
+  const redirectField = (
+    <Field
+      label={t("org.sso.redirectUrl", "Redirect URL")}
+      description={movesToOwn ? t("org.sso.newAppOwnRedirect", "Another issuer or client id uses your own redirect URL; register this one.") : undefined}
+    >
+      <Address value={redirectUrl} label={t("org.sso.copyRedirect", "Copy redirect URL")} />
+    </Field>
+  );
   const switching = stored !== null && stored !== protocol;
   const switchHint = t("org.sso.switchHint", "Saving replaces the connection and ends the sessions it signed in.");
   const oidcSteps = [
@@ -457,9 +472,7 @@ function SsoDialog({
       content: (
         <div className="flex flex-col gap-16">
           <ProtocolChoice value={protocol} onChange={setProtocol} />
-          <Field label={t("org.sso.redirectUrl", "Redirect URL")}>
-            <Address value={redirectUrl} label={t("org.sso.copyRedirect", "Copy redirect URL")} />
-          </Field>
+          {redirectField}
           <Input
             label={t("org.sso.issuerUrl", "Issuer URL")}
             placeholder={t("org.sso.issuerExample", "https://login.example.com")}
@@ -493,6 +506,7 @@ function SsoDialog({
             onChange={(e) => setSecret(e.target.value)}
             autoComplete="off"
           />
+          {movesToOwn && redirectField}
         </div>
       ),
     },

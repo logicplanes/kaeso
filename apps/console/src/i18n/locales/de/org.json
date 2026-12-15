@@ -816,6 +816,7 @@
   "org.sso.emailFromNameId": "Die Name-ID ist die Adresse.",
   "org.sso.nameFrom": "Name",
   "org.sso.nameNotRead": "Nicht gelesen; Personen legen ihren Namen selbst fest.",
+  "org.sso.newAppOwnRedirect": "Ein anderer Issuer oder eine andere Client-ID nutzt Ihre eigene Weiterleitungs-URL; tragen Sie diese ein.",
   "org.sso.groupsFrom": "Gruppen",
   "org.sso.groupsFromClaim": "Aus dem Attribut, das der Gruppen-Claim nennt.",
   "org.sso.idpInitiated": "Anmeldung beim Anbieter",
