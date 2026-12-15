@@ -42,7 +42,7 @@ cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 | KPP | [SDK 一致性](#sdk-一致性)套件、`cargo test --doc -p kaeso-kpp -p kaeso-codecs` 以及[模糊测试目标的检查](#模糊测试) |
 | 网关 | [SDK 测试套件](#sdk-测试套件) |
 | `deploy/`、Dockerfile、打包 | [安装测试](#安装测试)和 `docker build -f deploy/console.Dockerfile .` |
-| `.github/workflows` | `actionlint` |
+| `.github/workflows` | `actionlint`, `zizmor .github/workflows` |
 | `apps/desktop` | [Mac 版应用的测试](#mac-版应用) |
 | `apps/desktop-windows-linux` | [Windows 和 Linux 版应用的测试](#windows-和-linux-版应用) |
 | 界面 | 在浅色和深色主题、桌面和手机宽度下，用英语、德语和中文查看每个改动过的界面 |
@@ -370,7 +370,7 @@ CI 工作流 `.github/workflows/ci.yml` 在每个拉取请求、每次推送到 
 | 作业 | 运行内容 |
 | --- | --- |
 | Changes | 判断拉取请求改动了哪些领域 |
-| Repository checks | 注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
+| Repository checks | 注释中没有 `TODO`、`FIXME`、`XXX` 或 `HACK` 备注，Markdown 代码块中没有注释；工作流有改动时运行 `actionlint` 和 `zizmor`；`deploy/` 有改动时对两个 Compose 文件运行 `docker compose config` |
 | Rust checks | 对工作区和 `fuzz/` 运行 `cargo fmt` 和 `cargo clippy`，对模糊测试目标运行 `cargo check`，然后执行 PostgreSQL 迁移并运行 `cargo sqlx prepare --workspace --check` |
 | Test KPP | `cargo coverage-kpp` 以及 `kaeso-kpp` 和 `kaeso-codecs` 的文档测试 |
 | Test CLI | 在 macOS 和 Windows 上运行 `cargo test -p kaeso-cli`；Linux 上随网关的测试一起运行 |

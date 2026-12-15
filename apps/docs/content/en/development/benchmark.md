@@ -118,6 +118,72 @@ A run fails, and the command exits with an error, when a check fails. The checks
 
 `cargo coverage-gateway` runs the benchmark with `--smoke` (`crates/kaeso-bench/tests/smoke.rs`), so CI runs every scenario at small sizes on every change to the gateway.
 
+## Release benchmark
+
+Every release runs the full benchmark against the release before it, on a DigitalOcean droplet made for the run and deleted after it. The [Release](releasing.md#make-a-release) workflow calls the **Benchmark** workflow (`.github/workflows/benchmark.yml`) once the GitHub release is published. A benchmark that fails shows in that run, but never fails or holds back the release.
+
+```mermaid
+sequenceDiagram
+  accTitle: The release benchmark
+  accDescr: The runner makes keys for the run and creates a droplet through the DigitalOcean API. It drives the droplet over SSH, fetches the reports, deletes the droplet and saves the comparison to the benchmarks branch.
+  participant runner as Runner
+  participant api as DigitalOcean API
+  participant droplet as Droplet
+  participant branch as benchmarks branch
+  runner->>api: Create a droplet with the run's public keys
+  runner->>droplet: SSH: build both tags, run them in turn
+  droplet-->>runner: report.json of every run
+  runner->>api: Delete the droplet and check it is gone
+  runner->>branch: benchmark.json and benchmark.md
+```
+
+### What runs where
+
+- **The runner** checks that each release's tag is the commit its `release.json` names, makes an SSH key pair and a host key for the droplet, creates the droplet, drives it over SSH and compares the reports. It deletes the droplet when the job ends, however it ends.
+- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, in `lon1` on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release. It builds `kaeso-bench` from both tags with the release profile, then runs the new release and the one before in turn, three times each: A B A B A B. Every run gets fresh databases on the development stack.
+- **The results** go to the job summary, to the run's `benchmark` artifact with every run's report and logs for 90 days, and to the `benchmarks` branch as `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md`.
+
+### Read the report
+
+The report's table shows, for each scenario, the median of each release's three runs and the change. A change is a regression when it is more than 10 % worse and every run of the new release is worse than every run of the release before. The summary names each regression; none of them fails the release.
+
+Absolute numbers depend on the host a droplet lands on. Compare the two releases within one report: they ran on the same machine, in the same hour, in turns. The report names the CPU model, the kernel, the Docker version, the droplet's size, region and image, and both commits.
+
+A run whose report names another version or commit than its tag doesn't count. A run that fails a check keeps its numbers, and the report lists the check under **Runs with problems**.
+
+### Run it again
+
+Run **Benchmark** on `prod` to repeat a release's benchmark or to measure an older one. Leave `baseline` empty to compare with the release before:
+
+```bash
+gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f baseline=1.3.2
+```
+
+A dry run does everything but call DigitalOcean, on any branch. The runner stands in for the droplet over SSH, with debug builds and the `--smoke` sizes, and nothing is saved to the branch:
+
+```bash
+gh workflow run benchmark.yml --ref prod -f version=1.4.0 -f dry_run=true
+```
+
+Without a token, a release's benchmark writes "No DigitalOcean token is set up yet, so this release has no benchmark." to its summary and ends.
+
+### Token and security
+
+The DigitalOcean token is the secret `DIGITALOCEAN_BENCH_TOKEN` of the `benchmark` environment, which deploys only from `prod` and has no required reviewers, since a review would hold the release run. Only the benchmark job uses that environment, so no pull request, fork or other branch can read the token. Give the token custom scopes and nothing more:
+
+| Scope | Used for |
+| --- | --- |
+| `droplet:create`, `tag:create` | Create the droplet with its tags |
+| `droplet:read`, `tag:read`, `sizes:read` | Wait for it, find old droplets, check the size is offered |
+| `droplet:delete` | Delete it |
+| `regions:read`, `image:read`, `snapshot:read`, `vpc:read`, `actions:read` | Required by DigitalOcean with the droplet scopes |
+
+- **The droplet holds no secret**: no DigitalOcean token, no GitHub token and no SSH key from the DigitalOcean account. Its user data carries the run's public key, a host key made for the run and a firewall that lets in only SSH from the runner's address. SSH takes only that key, for one user, with no passwords and no forwarding.
+- **The runner pins the droplet's host key**, so it talks to no other machine. The token reaches `curl` only on its standard input, never on a command line, in a log or in a file.
+- **No droplet outlives its run**: each carries the tag `kaeso-bench` and one with the run's ID. The job deletes it and checks that it is gone, the next run deletes any `kaeso-bench` droplet older than 3 hours, and the droplet powers itself off after 3 hours. One benchmark runs at a time.
+- **Nothing the droplet returns runs as code.** The runner reads its reports as JSON and keeps only plain characters of its text, and its log lines can't issue workflow commands. The only job that may write holds no DigitalOcean token, never reaches the droplet, and writes nothing but `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` from the checked report.
+- **The workflow** grants no permissions by default and each job only what it needs, pins every action by its commit, and runs on nothing a pull request can start. `actionlint` and `zizmor` check it in CI.
+
 ## Next steps
 
 - [Testing](testing.md): Run every check a change must pass.
