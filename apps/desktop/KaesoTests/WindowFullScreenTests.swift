@@ -48,11 +48,15 @@ final class WindowFullScreenTests: XCTestCase {
     }
 
     func testTheGreenButtonThereAndBackTwiceLeavesTheTitleBarAsItWas() throws {
-        harness = WindowHarness(style: .translucent, size: NSSize(width: 1200, height: 800))
+        // AppKit brings a window back from full screen inside its screen, so one wider than the screen would come back narrower,
+        // in the console's narrow layout; the window fits CI's 1024-point screen and stays in the wide layout.
+        let screen = try XCTUnwrap(NSScreen.main).visibleFrame.size
+        harness = WindowHarness(style: .translucent, size: NSSize(width: min(1200, screen.width), height: min(800, screen.height)))
         harness.window.alphaValue = 1
         harness.show()
         NSApp.activate()
         letAppKitWork(seconds: 1)
+        let frameBefore = window.frame
         let bar = harness.titlebar
         let lightsBefore = lights()
         let buttonsBefore = buttons()
@@ -72,9 +76,9 @@ final class WindowFullScreenTests: XCTestCase {
             // In full screen the green button stands in the toolbar AppKit hides with the menu bar; ⌃⌘F and View › Exit Full
             // Screen take this way out.
             XCTAssertTrue(waitFor(NSWindow.didExitFullScreenNotification) { window.toggleFullScreen(nil) }, "trip \(trip)")
-            // Back and forward end where the sidebar's first row ends, which the page measures; on a screen narrower than the
-            // window, full screen showed the console's narrow layout, and the page measures the row again once it is back.
+            // Back and forward end where the sidebar's first row ends, which the page measures again once the window is back.
             harness.settle(seconds: 3) { buttons() == buttonsBefore }
+            XCTAssertEqual(window.frame, frameBefore, "trip \(trip)")
             for delay in [0.0, 1, 2] {
                 letAppKitWork(seconds: delay)
                 let what = "trip \(trip), \(delay == 0 ? "once back" : "later")"
