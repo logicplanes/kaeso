@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertDialog,
@@ -23,6 +23,7 @@ import { api, data } from "~/api/client";
 import type { SecurityView, SsoView } from "~/api/generated/types";
 import { membersWithout2faQuery, orgViewKey, securityQuery } from "~/api/queries/orgs";
 import { awaitingFirst } from "~/api/first-answer";
+import { takeFragment } from "~/auth/fragment";
 import { useApiMutation } from "~/auth/mutation";
 import { useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
@@ -106,6 +107,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
   const [editing, setEditing] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
   const sso = security.sso;
+  useMovedToOwnRedirect();
   const verify = useApiMutation({
     mutationFn: async () => data(await api.POST("/platform/v1/orgs/{org}/security/sso/verify", { params: { path: { org } } })),
     invalidates: [["orgs", org, "security"]],
@@ -230,9 +232,14 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
               <>
                 <SettingsRow
                   title={t("org.sso.redirectUrl", "Redirect URL")}
-                  description={t("org.sso.registerRedirect", "Register it at the provider as the sign-in callback.")}
+                  description={
+                    sso.own_redirect
+                      ? t("org.sso.registerRedirect", "Register it at the provider as the sign-in callback.")
+                      : t("org.sso.sharedRedirect", "Every organization shares it; switch to your own.")
+                  }
                   control={<CopyButton display="inline" value={sso.redirect_url} label={t("org.sso.copyRedirect", "Copy redirect URL")} />}
                 />
+                {!sso.own_redirect && <OwnRedirect org={org} url={security.sso_redirect_url} canManage={canManage} />}
                 <SettingsRow
                   title={t("org.sso.keyId", "Key id")}
                   description={t("org.sso.keyIdHint", "The master key that encrypts the client secret.")}
@@ -248,7 +255,7 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
           org={org}
           current={sso ?? null}
           defaultRole={security.sso_default_role?.id ?? null}
-          redirectUrl={security.sso_redirect_url}
+          redirectUrl={sso && !isSaml(sso) ? sso.redirect_url : security.sso_redirect_url}
           acsUrl={security.saml_acs_url}
           entityId={security.saml_entity_id}
           onClose={() => setEditing(false)}
@@ -259,6 +266,42 @@ function SingleSignOn({ org, security }: { org: string; security: SecurityView }
       </DialogScope>
     </Section>
   );
+}
+
+function OwnRedirect({ org, url, canManage }: { org: string; url: string; canManage: boolean }) {
+  const move = useApiMutation({
+    mutationFn: async () =>
+      data(
+        await api.POST("/platform/v1/orgs/{org}/security/sso/own-redirect", {
+          params: { path: { org } },
+          body: { next: window.location.pathname },
+        }),
+      ),
+    onSuccess: (r) => window.location.assign(r.authorization_url),
+  });
+  return (
+    <SettingsRow
+      title={t("org.sso.ownRedirect", "Your own redirect URL")}
+      description={t("org.sso.ownRedirectHint", "Add it at the provider, then switch to it.")}
+      control={
+        <div className="flex min-w-0 items-center gap-8">
+          <CopyButton display="inline" value={url} label={t("org.sso.copyOwnRedirect", "Copy your own redirect URL")} />
+          {canManage && (
+            <Button size="sm" loading={move.isPending} onClick={() => move.mutate()}>
+              {t("org.sso.switchRedirect", "Switch")}
+            </Button>
+          )}
+        </div>
+      }
+    />
+  );
+}
+
+function useMovedToOwnRedirect() {
+  useEffect(() => {
+    if (takeFragment("sso_redirect") === "own")
+      toast.success(t("org.sso.movedToOwnRedirect", "Single sign-on now uses your own redirect URL"), { id: "sso-redirect" });
+  }, []);
 }
 
 function DisconnectDialog({ org, required, open, onOpenChange }: { org: string; required: boolean; open: boolean; onOpenChange: (open: boolean) => void }) {

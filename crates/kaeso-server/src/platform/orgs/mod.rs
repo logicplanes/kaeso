@@ -72,6 +72,10 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
             routes!(security::delete_sso),
         ))
         .routes(s.route(
+            Access::OrgSession(R::SecuritySsoManage),
+            routes!(security::own_redirect),
+        ))
+        .routes(s.route(
             Access::Org(R::SecuritySsoManage),
             routes!(security::verify_domains),
         ))

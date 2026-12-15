@@ -412,6 +412,61 @@ async fn a_command_is_answered_while_a_bulk_connection_is_busy() {
 }
 
 #[tokio::test]
+async fn an_sso_connection_keeps_its_redirect_url_until_it_moves_to_its_own() {
+    use kaeso_store::pg::oidc;
+    let s = TestServices::start().await;
+    let (earlier, new) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    for org in [earlier, new] {
+        kaeso_store::pg::orgs::insert(&s.pg, org, "Acme", 30, 30)
+            .await
+            .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO org_oidc (org_id, issuer, client_id, secret_ciphertext, secret_nonce, \
+         wrapped_key, key_id, verification_token) VALUES ($1, 'https://idp.example.com', \
+         'kaeso', '\\x01', '\\x02', '\\x03', 'k1', 'token')",
+    )
+    .bind(earlier)
+    .execute(&s.pg)
+    .await
+    .unwrap();
+    let mut conn = s.pg.acquire().await.unwrap();
+    let mut stored = oidc::get(&mut *conn, earlier).await.unwrap().unwrap();
+    assert!(
+        !stored.own_redirect,
+        "a connection from before keeps the shared address"
+    );
+    stored.own_redirect = true;
+    stored.display_name = Some("Acme ID".into());
+    oidc::upsert(&mut conn, &stored).await.unwrap();
+    let saved = oidc::get(&mut *conn, earlier).await.unwrap().unwrap();
+    assert_eq!(saved.display_name.as_deref(), Some("Acme ID"));
+    assert!(!saved.own_redirect, "saving it again doesn't move it");
+    assert!(oidc::set_own_redirect(&mut *conn, earlier).await.unwrap());
+    assert!(!oidc::set_own_redirect(&mut *conn, earlier).await.unwrap());
+    assert!(
+        oidc::get(&mut *conn, earlier)
+            .await
+            .unwrap()
+            .unwrap()
+            .own_redirect
+    );
+
+    stored.org_id = new;
+    stored.domains = Vec::new();
+    oidc::upsert(&mut conn, &stored).await.unwrap();
+    assert!(
+        oidc::get(&mut *conn, new)
+            .await
+            .unwrap()
+            .unwrap()
+            .own_redirect
+    );
+    drop(conn);
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn an_sso_domain_signs_in_through_one_organization() {
     use kaeso_store::pg::oidc::{self, Upserted};
     let s = TestServices::start().await;
@@ -437,6 +492,7 @@ async fn an_sso_domain_signs_in_through_one_organization() {
         auto_redirect: true,
         require_email_verified: true,
         confirms_sign_in: None,
+        own_redirect: false,
     };
     let mut conn = s.pg.acquire().await.unwrap();
     assert_eq!(

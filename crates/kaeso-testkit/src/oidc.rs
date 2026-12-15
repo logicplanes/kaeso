@@ -55,6 +55,7 @@ pub enum Fault {
 struct Grant {
     nonce: String,
     challenge: String,
+    redirect_uri: Option<String>,
     subject: String,
     email: String,
     name: String,
@@ -113,6 +114,8 @@ pub struct MockIdp {
 pub struct Authorized {
     pub code: String,
     pub state: String,
+    /// Where the sign-in asked to be sent back.
+    pub redirect_uri: Option<String>,
     /// The `iss` the answer carries, when the provider sends it.
     pub iss: Option<String>,
 }
@@ -321,6 +324,7 @@ fn grant(
     let grant = Grant {
         nonce: param("nonce")?,
         challenge: param("code_challenge")?,
+        redirect_uri: q.get("redirect_uri").cloned(),
         subject: subject.to_owned(),
         email: email.to_owned(),
         name: name.to_owned(),
@@ -331,6 +335,7 @@ fn grant(
     Ok(Authorized {
         code,
         state: param("state")?,
+        redirect_uri: q.get("redirect_uri").cloned(),
         iss: inner
             .iss_parameter
             .load(Ordering::Relaxed)
@@ -381,7 +386,9 @@ async fn sign_in(
         return (StatusCode::BAD_REQUEST, "missing redirect_uri").into_response();
     };
     match grant(&inner, &form, &format!("sub-{email}"), &email, &name) {
-        Ok(Authorized { code, state, iss }) => {
+        Ok(Authorized {
+            code, state, iss, ..
+        }) => {
             let mut to = redirect;
             to.query_pairs_mut()
                 .append_pair("code", &code)
@@ -435,6 +442,7 @@ struct TokenForm {
     grant_type: String,
     code: String,
     code_verifier: Option<String>,
+    redirect_uri: Option<String>,
 }
 
 async fn token(
@@ -482,6 +490,10 @@ async fn token(
     };
     let verifier = form.code_verifier.unwrap_or_default();
     if URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes())) != grant.challenge {
+        return error("invalid_grant");
+    }
+    // RFC 6749 §4.1.3: a code is redeemed with the redirect URI its authorization request named.
+    if grant.redirect_uri.is_some() && form.redirect_uri != grant.redirect_uri {
         return error("invalid_grant");
     }
     let fault = inner.fault.lock().map(|f| f.clone()).unwrap_or_default();

@@ -8,7 +8,7 @@ use common::{App, ORIGIN, Owner, clients};
 use kaeso_core::clock::Clock;
 use kaeso_core::id::OrgId;
 use kaeso_store::pg::oidc;
-use kaeso_testkit::oidc::{Fault, MockIdp};
+use kaeso_testkit::oidc::{Authorized, Fault, MockIdp};
 use kaeso_testkit::services::TestServices;
 use serde_json::json;
 
@@ -67,6 +67,7 @@ async fn connect_org_with(
             auto_redirect,
             require_email_verified: true,
             confirms_sign_in: None,
+            own_redirect: false,
         },
     )
     .await
@@ -105,6 +106,20 @@ async fn callback(app: &App, code: &str, state: &str, binding: Option<&str>) -> 
     app.raw(req.body(Body::empty()).unwrap()).await
 }
 
+async fn answered(app: &App, auth: &Authorized, binding: Option<&str>) -> common::Resp {
+    let to = auth.redirect_uri.as_deref().unwrap();
+    let mut req = Request::get(format!(
+        "{}?code={}&state={}",
+        to.strip_prefix(ORIGIN).unwrap(),
+        auth.code,
+        auth.state
+    ));
+    if let Some(b) = binding {
+        req = req.header(header::COOKIE, format!("__Host-kaeso_oidc={b}"));
+    }
+    app.raw(req.body(Body::empty()).unwrap()).await
+}
+
 async fn provider_error(app: &App, state: &str, binding: &str) -> common::Resp {
     app.raw(
         Request::get(format!(
@@ -136,7 +151,7 @@ async fn a_first_sso_sign_in_creates_the_user_with_the_default_role() {
         "{ORIGIN}/platform/v1/auth/oidc/callback"
     ))));
     let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada Lovelace");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     assert_eq!(r.status, StatusCode::SEE_OTHER, "{:?}", r.headers);
     assert_eq!(location(&r), format!("{ORIGIN}/"));
     let cleared = r
@@ -173,7 +188,7 @@ async fn a_first_sso_sign_in_creates_the_user_with_the_default_role() {
         app.get("/auth/session", &cookie).await.body["memberships"][0]["access"],
         "ok"
     );
-    let again = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let again = answered(&app, &auth, Some(&flow.binding)).await;
     assert!(location(&again).contains("sso_error="));
     s.cleanup().await;
 }
@@ -198,7 +213,7 @@ async fn an_org_admits_its_sso_users_under_every_account_creation_setting() {
         .unwrap();
         let flow = start(&app, json!({ "email": email })).await;
         let auth = idp.authorize(&flow.url, email, "Member");
-        let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+        let r = answered(&app, &auth, Some(&flow.binding)).await;
         assert_eq!(location(&r), format!("{ORIGIN}/"), "{setting}");
         let who = app.get("/auth/session", &r.cookie().unwrap()).await;
         assert_eq!(who.body["memberships"][0]["preset"], "member", "{setting}");
@@ -315,7 +330,7 @@ async fn without_an_invite_or_default_role_there_is_no_access() {
     connect(&app, &owner, &idp, None).await;
     let flow = start(&app, json!({ "email": "bob@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "bob@acme.example", "Bob");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     assert!(location(&r).contains("sso_error="), "{}", location(&r));
     assert!(r.cookie().is_none());
 
@@ -338,7 +353,7 @@ async fn without_an_invite_or_default_role_there_is_no_access() {
     .unwrap();
     let flow = start(&app, json!({ "email": "bob@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "bob@acme.example", "Bob");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     let who = app
         .get("/auth/session", &r.cookie().expect("signed in"))
         .await;
@@ -378,7 +393,7 @@ async fn joining_by_sso_takes_one_invitation_and_retires_the_others() {
 
     let flow = start(&app, json!({ "email": "bob@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "bob@acme.example", "Bob");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     let who = app
         .get("/auth/session", &r.cookie().expect("signed in"))
         .await;
@@ -427,7 +442,7 @@ async fn sso_signs_in_existing_accounts_once_linked_and_only_where_they_are_memb
     let sign_in = || async {
         let flow = start(&app, json!({ "email": "eve@acme.example" })).await;
         let auth = idp.authorize(&flow.url, "eve@acme.example", "Eve");
-        callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await
+        answered(&app, &auth, Some(&flow.binding)).await
     };
 
     let r = sign_in().await;
@@ -515,13 +530,13 @@ async fn forged_or_misdirected_answers_are_refused() {
         idp.set_fault(fault.clone());
         let flow = start(&app, json!({ "email": "eve@acme.example" })).await;
         let auth = idp.authorize(&flow.url, "eve@acme.example", "Eve");
-        let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+        let r = answered(&app, &auth, Some(&flow.binding)).await;
         refused_with(&r, code);
     }
     idp.set_fault(Fault::None);
     let flow = start(&app, json!({ "email": "eve@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "owner@example.com", "Owner");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     assert!(
         location(&r).ends_with("#sso_error=domain_not_allowed"),
         "{}",
@@ -530,11 +545,11 @@ async fn forged_or_misdirected_answers_are_refused() {
     assert!(r.cookie().is_none());
     let flow = start(&app, json!({ "email": "eve@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "eve@acme.example", "Eve");
-    let r = callback(&app, &auth.code, &auth.state, None).await;
+    let r = answered(&app, &auth, None).await;
     assert!(location(&r).contains("sso_error="));
-    let r = callback(&app, &auth.code, &auth.state, Some("other-browser")).await;
+    let r = answered(&app, &auth, Some("other-browser")).await;
     assert!(location(&r).contains("sso_error="));
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     assert_eq!(
         location(&r),
         format!("{ORIGIN}/"),
@@ -854,7 +869,7 @@ async fn only_a_signed_in_member_names_its_org_to_start_sso() {
     )
     .await;
     let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada Lovelace");
-    let back = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let back = answered(&app, &auth, Some(&flow.binding)).await;
     assert_eq!(
         location(&back),
         format!("{ORIGIN}/orgs/x/projects/y/logs#top")
@@ -904,7 +919,7 @@ async fn next_never_sends_the_browser_off_the_install() {
     .await
     .unwrap();
     let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada Lovelace");
-    let back = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let back = answered(&app, &auth, Some(&flow.binding)).await;
     assert_eq!(location(&back), format!("{ORIGIN}/"));
 
     let flow = start(
@@ -913,7 +928,7 @@ async fn next_never_sends_the_browser_off_the_install() {
     )
     .await;
     let auth = idp.authorize(&flow.url, "eve@else.example", "Eve");
-    let back = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let back = answered(&app, &auth, Some(&flow.binding)).await;
     let to = location(&back);
     assert!(
         to.starts_with(&format!(
@@ -976,7 +991,7 @@ async fn a_refusal_at_the_provider_ends_the_flow_and_keeps_the_way_back() {
         format!("{ORIGIN}/sign-in?next=%2Fsettings%2Faccount{refused}")
     );
     assert!(r.cookie().is_none());
-    let late = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let late = answered(&app, &auth, Some(&flow.binding)).await;
     assert!(
         location(&late).ends_with("#sso_error=expired"),
         "the refused flow can't be finished afterwards: {}",
@@ -993,7 +1008,7 @@ async fn a_refusal_at_the_provider_ends_the_flow_and_keeps_the_way_back() {
     assert_eq!(location(&r), format!("{ORIGIN}/sign-in{refused}"));
     let r = provider_error(&app, "unknown-state", &flow.binding).await;
     assert_eq!(location(&r), format!("{ORIGIN}/sign-in{refused}"));
-    let back = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let back = answered(&app, &auth, Some(&flow.binding)).await;
     assert_eq!(
         location(&back),
         format!("{ORIGIN}/orgs"),
@@ -1023,7 +1038,7 @@ async fn a_refusal_after_the_provider_keeps_the_page_to_come_back_to() {
     .await;
     for flow in [by_org, by_email] {
         let auth = idp.authorize(&flow.url, "bob@acme.example", "Bob");
-        let back = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+        let back = answered(&app, &auth, Some(&flow.binding)).await;
         assert_eq!(
             location(&back),
             format!("{ORIGIN}/sign-in?next=%2Forgs#sso_error=no_access"),
@@ -1153,7 +1168,7 @@ async fn answer_as(
     email: &str,
 ) -> common::Resp {
     let auth = idp.authorize_as(&flow.url, subject, email, "Someone");
-    callback(app, &auth.code, &auth.state, Some(&flow.binding)).await
+    answered(app, &auth, Some(&flow.binding)).await
 }
 
 pub(crate) async fn link_account(
@@ -1179,7 +1194,7 @@ pub(crate) async fn link_account(
         email,
         "Someone",
     );
-    callback(app, &auth.code, &auth.state, Some(&binding)).await
+    answered(app, &auth, Some(&binding)).await
 }
 
 async fn set_default_role(app: &App, org: &str, preset: &str) {
@@ -1866,7 +1881,7 @@ async fn answered_during(
 ) -> common::Resp {
     let auth = idp.authorize_as(url, &format!("sub-{email}"), email, "Someone");
     let mut held = idp.hold_next_token();
-    let answer = callback(app, &auth.code, &auth.state, Some(binding));
+    let answer = answered(app, &auth, Some(binding));
     let change = async move {
         held.reached().await;
         change.await;
@@ -2350,7 +2365,7 @@ async fn an_unverified_domain_neither_signs_in_nor_creates_accounts() {
     set_default_role(&app, &owner.org_id, "member").await;
     let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     let who = app
         .get("/auth/session", &r.cookie().expect("signed in"))
         .await;
@@ -2421,10 +2436,7 @@ async fn confirm_as(
     let url = r.body["authorization_url"].as_str().unwrap().to_owned();
     let binding = r.set_cookie("__Host-kaeso_oidc").unwrap();
     let auth = idp.authorize_as(&url, subject, email, "Someone");
-    (
-        url,
-        callback(app, &auth.code, &auth.state, Some(&binding)).await,
-    )
+    (url, answered(app, &auth, Some(&binding)).await)
 }
 
 async fn add_provider_key(app: &App, org: &str, cookie: &str) -> common::Resp {
@@ -3495,7 +3507,7 @@ async fn a_provider_that_promises_its_issuer_in_answers_is_held_to_it() {
 
     let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
     let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
-    let r = callback(&app, &auth.code, &auth.state, Some(&flow.binding)).await;
+    let r = answered(&app, &auth, Some(&flow.binding)).await;
     assert_eq!(
         location(&r),
         format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
@@ -3518,5 +3530,331 @@ async fn a_provider_that_promises_its_issuer_in_answers_is_held_to_it() {
     assert_eq!(location(&r), format!("{ORIGIN}/"), "{:?}", r.headers);
     assert!(r.cookie().is_some());
     assert_eq!(idp.token_requests(), 1);
+    s.cleanup().await;
+}
+
+async fn own_redirect(app: &App, org: &str) {
+    sqlx::query("UPDATE org_oidc SET own_redirect = true WHERE org_id = $1")
+        .bind(common::uuid(org))
+        .execute(&app.state.pg)
+        .await
+        .unwrap();
+}
+
+fn own_address(org: &str) -> String {
+    format!("{ORIGIN}/platform/v1/auth/oidc/{org}/callback")
+}
+
+fn shared_address() -> String {
+    format!("{ORIGIN}/platform/v1/auth/oidc/callback")
+}
+
+async fn answer_at(app: &App, address: &str, auth: &Authorized, binding: &str) -> common::Resp {
+    app.raw(
+        Request::get(format!(
+            "{}?code={}&state={}",
+            address.strip_prefix(ORIGIN).unwrap(),
+            auth.code,
+            auth.state
+        ))
+        .header(header::COOKIE, format!("__Host-kaeso_oidc={binding}"))
+        .body(Body::empty())
+        .unwrap(),
+    )
+    .await
+}
+
+async fn sso_view(app: &App, owner: &Owner) -> serde_json::Value {
+    app.get(&format!("/orgs/{}/security", owner.org_id), &owner.cookie)
+        .await
+        .expect_status(StatusCode::OK)
+        .body
+}
+
+#[tokio::test]
+async fn a_connection_on_its_own_redirect_url_signs_in_there_and_nowhere_else() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(&app, &owner.org_id, &idp, "acme.example", None, true).await;
+    own_redirect(&app, &owner.org_id).await;
+    set_default_role(&app, &owner.org_id, "member").await;
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(view["sso"]["own_redirect"], true);
+    assert_eq!(view["sso"]["redirect_url"], own_address(&owner.org_id));
+    assert_eq!(view["sso_redirect_url"], own_address(&owner.org_id));
+
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
+    assert_eq!(auth.redirect_uri, Some(own_address(&owner.org_id)));
+    let r = answer_at(&app, &shared_address(), &auth, &flow.binding).await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
+    );
+    assert!(r.cookie().is_none());
+    assert_eq!(idp.token_requests(), 0);
+
+    let flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let auth = idp.authorize(&flow.url, "ada@acme.example", "Ada");
+    let r = answer_at(&app, &own_address(&owner.org_id), &auth, &flow.binding).await;
+    assert_eq!(location(&r), format!("{ORIGIN}/"), "{:?}", r.headers);
+    let who = app.get("/auth/session", &r.cookie().unwrap()).await;
+    assert_eq!(who.body["user"]["email"], "ada@acme.example");
+    assert_eq!(
+        idp.token_requests(),
+        1,
+        "the code went once, with its own redirect URI"
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn an_answer_at_an_orgs_own_address_never_finishes_another_orgs_sign_in() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let acme = app.setup().await;
+    let acme_idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(&app, &acme.org_id, &acme_idp, "acme.example", None, true).await;
+    own_redirect(&app, &acme.org_id).await;
+    set_default_role(&app, &acme.org_id, "member").await;
+    let other = another_org(&app, "Other").await;
+    let other_idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(
+        &app,
+        &other,
+        &other_idp,
+        "other.example",
+        Some("Other ID"),
+        true,
+    )
+    .await;
+    own_redirect(&app, &other).await;
+
+    let other_flow = start(&app, json!({ "email": "eve@other.example" })).await;
+    let acme_flow = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let mut acme_auth = acme_idp.authorize(&acme_flow.url, "ada@acme.example", "Ada");
+    let acme_state = std::mem::replace(&mut acme_auth.state, state_param(&other_flow.url));
+    let r = answer_at(
+        &app,
+        &own_address(&acme.org_id),
+        &acme_auth,
+        &other_flow.binding,
+    )
+    .await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
+    );
+    assert!(r.cookie().is_none());
+    assert_eq!(other_idp.token_requests(), 0);
+    assert_eq!(acme_idp.token_requests(), 0);
+
+    acme_auth.state = acme_state;
+    let r = answer_at(
+        &app,
+        &own_address(&acme.org_id),
+        &acme_auth,
+        &acme_flow.binding,
+    )
+    .await;
+    assert_eq!(location(&r), format!("{ORIGIN}/"), "{:?}", r.headers);
+    let who = app.get("/auth/session", &r.cookie().unwrap()).await;
+    assert_eq!(who.body["user"]["email"], "ada@acme.example");
+    s.cleanup().await;
+}
+
+fn own_redirect_path(owner: &Owner) -> String {
+    format!("/orgs/{}/security/sso/own-redirect", owner.org_id)
+}
+
+fn security_page(owner: &Owner) -> String {
+    format!("/settings/orgs/{}/security", owner.org_id)
+}
+
+async fn begin_own_redirect(app: &App, owner: &Owner) -> Flow {
+    let r = app
+        .post(
+            &own_redirect_path(owner),
+            json!({ "next": security_page(owner) }),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    Flow {
+        url: r.body["authorization_url"].as_str().unwrap().to_owned(),
+        binding: r.set_cookie("__Host-kaeso_oidc").unwrap(),
+    }
+}
+
+async fn answer_in_session(
+    app: &App,
+    address: &str,
+    auth: &Authorized,
+    binding: &str,
+    session: &str,
+) -> common::Resp {
+    app.raw(
+        Request::get(format!(
+            "{}?code={}&state={}",
+            address.strip_prefix(ORIGIN).unwrap(),
+            auth.code,
+            auth.state
+        ))
+        .header(
+            header::COOKIE,
+            format!("__Host-kaeso_oidc={binding}; __Host-kaeso_session={session}"),
+        )
+        .body(Body::empty())
+        .unwrap(),
+    )
+    .await
+}
+
+#[tokio::test]
+async fn a_connection_moves_to_its_own_redirect_url_once_the_provider_answers_there() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(&app, &owner.org_id, &idp, "acme.example", None, true).await;
+    set_default_role(&app, &owner.org_id, "member").await;
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(view["sso"]["own_redirect"], false);
+    assert_eq!(view["sso"]["redirect_url"], shared_address());
+    assert_eq!(view["sso_redirect_url"], own_address(&owner.org_id));
+
+    let before = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let before_auth = idp.authorize(&before.url, "ada@acme.example", "Ada");
+    assert_eq!(before_auth.redirect_uri, Some(shared_address()));
+
+    let switch = begin_own_redirect(&app, &owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    assert_eq!(auth.redirect_uri, Some(own_address(&owner.org_id)));
+    let r = answer_in_session(
+        &app,
+        &own_address(&owner.org_id),
+        &auth,
+        &switch.binding,
+        &owner.cookie,
+    )
+    .await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}{}#sso_redirect=own", security_page(&owner))
+    );
+    assert!(r.cookie().is_none(), "nobody is signed in by it");
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(view["sso"]["own_redirect"], true);
+    assert_eq!(view["sso"]["redirect_url"], own_address(&owner.org_id));
+    let audited = audited_after(&app, "security.sso_update").await;
+    assert_eq!(audited["own_redirect"], true);
+    assert_eq!(audited["redirect_url"], own_address(&owner.org_id));
+
+    let r = answer_at(&app, &shared_address(), &before_auth, &before.binding).await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/"),
+        "a sign-in started before finishes"
+    );
+    let after = start(&app, json!({ "email": "ada@acme.example" })).await;
+    let after_auth = idp.authorize(&after.url, "ada@acme.example", "Ada");
+    assert_eq!(after_auth.redirect_uri, Some(own_address(&owner.org_id)));
+    let r = answer_at(&app, &shared_address(), &after_auth, &after.binding).await;
+    assert_eq!(
+        location(&r),
+        format!("{ORIGIN}/sign-in#sso_error=answer_unverified")
+    );
+
+    let again = app
+        .post(&own_redirect_path(&owner), json!({}), Some(&owner.cookie))
+        .await;
+    assert_eq!(again.status, StatusCode::CONFLICT, "{:?}", again.body);
+    assert_eq!(
+        again.body["error"]["message"],
+        "This connection already uses the organization's own redirect URL."
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn the_move_to_its_own_redirect_url_changes_nothing_unless_its_starter_gets_an_answer() {
+    let s = TestServices::start().await;
+    let app = App::start(&s).await;
+    let owner = app.setup().await;
+    let idp = MockIdp::start("kaeso", "client-secret").await;
+    connect_org(&app, &owner.org_id, &idp, "acme.example", None, true).await;
+    let own = own_address(&owner.org_id);
+    let page = format!("{ORIGIN}{}", security_page(&owner));
+
+    let switch = begin_own_redirect(&app, &owner).await;
+    let refused = app
+        .raw(
+            Request::get(format!(
+                "{}?error=access_denied&state={}",
+                own.strip_prefix(ORIGIN).unwrap(),
+                state_param(&switch.url)
+            ))
+            .header(
+                header::COOKIE,
+                format!(
+                    "__Host-kaeso_oidc={}; __Host-kaeso_session={}",
+                    switch.binding, owner.cookie
+                ),
+            )
+            .body(Body::empty())
+            .unwrap(),
+        )
+        .await;
+    assert_eq!(
+        location(&refused),
+        format!("{page}#sso_error=provider_refused")
+    );
+
+    let switch = begin_own_redirect(&app, &owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    idp.set_fault(Fault::WrongAudience);
+    let r = answer_in_session(&app, &own, &auth, &switch.binding, &owner.cookie).await;
+    assert_eq!(location(&r), format!("{page}#sso_error=answer_unverified"));
+    idp.set_fault(Fault::None);
+
+    let (member, _) = common::join(
+        &app,
+        &owner,
+        json!({ "email": "bob@example.com", "role": "admin" }),
+        "Bob",
+    )
+    .await;
+    let switch = begin_own_redirect(&app, &owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    let r = answer_in_session(&app, &own, &auth, &switch.binding, &member).await;
+    assert_eq!(location(&r), format!("{page}#sso_error=expired"));
+    let switch = begin_own_redirect(&app, &owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    let r = answer_at(&app, &own, &auth, &switch.binding).await;
+    assert_eq!(location(&r), format!("{page}#sso_error=expired"));
+    let switch = begin_own_redirect(&app, &owner).await;
+    let auth = idp.authorize(&switch.url, "it@acme.example", "IT");
+    let r = answer_in_session(
+        &app,
+        &shared_address(),
+        &auth,
+        &switch.binding,
+        &owner.cookie,
+    )
+    .await;
+    assert_eq!(location(&r), format!("{page}#sso_error=answer_unverified"));
+
+    let view = sso_view(&app, &owner).await;
+    assert_eq!(view["sso"]["own_redirect"], false);
+    assert_eq!(view["sso"]["redirect_url"], shared_address());
+
+    app.clock.advance(time::Duration::minutes(16));
+    let late = app
+        .post(&own_redirect_path(&owner), json!({}), Some(&owner.cookie))
+        .await;
+    assert_eq!(late.status, StatusCode::FORBIDDEN, "{:?}", late.body);
+    assert_eq!(late.error_type(), "recent_sign_in_required");
     s.cleanup().await;
 }

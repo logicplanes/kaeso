@@ -20,7 +20,7 @@ use crate::platform::audit::Action;
 use crate::platform::cookies;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
-use crate::platform::params::Query;
+use crate::platform::params::{Path, Query};
 use crate::services::invites as invite_service;
 use crate::state::AppState;
 
@@ -175,6 +175,7 @@ enum Purpose {
     SignIn,
     Link(UserId),
     Confirm { user: UserId, session: SessionId },
+    OwnRedirect(UserId),
 }
 
 pub(crate) struct Linking {
@@ -191,6 +192,23 @@ pub(crate) async fn begin_link(
 ) -> ApiResult<Linking> {
     throttle_ip(state, ctx, TOKENS_PER_IP).await?;
     let begun = begin(state, ctx, org, Purpose::Link(user), next).await?;
+    Ok(Linking {
+        authorization_url: begun.authorization_url,
+        cookie: begun.cookie,
+    })
+}
+
+// The answer only proves that the provider sends people back to the org's own redirect URL;
+// nobody is signed in or linked by it.
+pub(crate) async fn begin_own_redirect(
+    state: &AppState,
+    ctx: &Ctx,
+    org: OrgId,
+    user: UserId,
+    next: Option<String>,
+) -> ApiResult<Linking> {
+    throttle_ip(state, ctx, TOKENS_PER_IP).await?;
+    let begun = begin(state, ctx, org, Purpose::OwnRedirect(user), next).await?;
     Ok(Linking {
         authorization_url: begun.authorization_url,
         cookie: begun.cookie,
@@ -221,15 +239,24 @@ async fn begin(
     next: Option<String>,
 ) -> ApiResult<Begun> {
     let connection = oidc::get(&state.pg, org.uuid()).await?.ok_or_else(no_sso)?;
-    let (link, confirm) = match purpose {
-        Purpose::SignIn => (None, None),
-        Purpose::Link(user) => (Some(user), None),
-        Purpose::Confirm { user, session } => (None, Some((user, session))),
+    let (link, confirm, own_redirect) = match purpose {
+        Purpose::SignIn => (None, None, None),
+        Purpose::Link(user) => (Some(user), None, None),
+        Purpose::Confirm { user, session } => (None, Some((user, session)), None),
+        Purpose::OwnRedirect(user) => (None, None, Some(user)),
     };
     if connection.protocol == oidc::SAML {
+        if own_redirect.is_some() {
+            return Err(no_sso());
+        }
         return super::saml::begin(state, ctx, org, link, confirm, next).await;
     }
-    let provider = provider(state, org, &connection).await?;
+    let redirect_uri = if connection.own_redirect || own_redirect.is_some() {
+        crate::auth::oidc::org_redirect_url(state, org)
+    } else {
+        crate::auth::oidc::redirect_url(state)
+    };
+    let provider = provider(state, org, &connection, &redirect_uri).await?;
     let scopes = kaeso_store::pg::sso_groups::settings(&state.pg, org.uuid())
         .await?
         .map(|s| s.scopes)
@@ -252,6 +279,8 @@ async fn begin(
                 "link_user": link.map(|u| u.to_string()),
                 "confirm_user": confirm.map(|(u, _)| u.to_string()),
                 "confirm_session": confirm.map(|(_, s)| s.to_string()),
+                "own_redirect_user": own_redirect.map(|u| u.to_string()),
+                "redirect_uri": redirect_uri,
             }),
             expires_at: ctx.now + FLOW_LIFETIME,
         },
@@ -331,7 +360,12 @@ async fn member_org(state: &AppState, ctx: &Ctx, org: OrgId) -> ApiResult<()> {
     Ok(())
 }
 
-async fn provider(state: &AppState, org: OrgId, c: &oidc::Connection) -> ApiResult<Provider> {
+async fn provider(
+    state: &AppState,
+    org: OrgId,
+    c: &oidc::Connection,
+    redirect_uri: &str,
+) -> ApiResult<Provider> {
     let sealed = Sealed {
         ciphertext: c.secret_ciphertext.clone(),
         nonce: c.secret_nonce.clone(),
@@ -341,7 +375,7 @@ async fn provider(state: &AppState, org: OrgId, c: &oidc::Connection) -> ApiResu
     let secret = kaeso_crypto::open(&state.keyring, &sealed, &secret_aad(org))
         .map_err(ApiError::internal)?;
     let secret = String::from_utf8(secret.expose_secret().clone()).map_err(ApiError::internal)?;
-    Provider::discover(state, &c.issuer, &c.client_id, secret)
+    Provider::discover(state, &c.issuer, &c.client_id, secret, redirect_uri)
         .await
         .map_err(|e| {
             tracing::info!(error = %e, "SSO provider unusable");
@@ -444,9 +478,9 @@ pub(super) fn binding_from(
 #[utoipa::path(
     get,
     path = "/auth/oidc/callback",
-    summary = "The identity provider returns here. On success the session cookie is\n\
-    set and the browser goes to the console; on failure to the sign-in page\n\
-    with an error code in `#sso_error=`.",
+    summary = "The identity provider of a connection on the redirect URL every organization\n\
+    shares returns here. On success the session cookie is set and the browser goes to the\n\
+    console; on failure to the sign-in page with an error code in `#sso_error=`.",
     description = "The codes: `no_sso`, `invalid_link`, `expired`, \
     `incomplete`, `provider_refused`, `provider_unreachable`, `answer_unverified`, \
     `provider_incompatible`, `email_unverified`, `invalid_email`, `domain_not_allowed`, \
@@ -454,7 +488,9 @@ pub(super) fn binding_from(
     `linked_elsewhere`, `signed_in_as_other`, `org_scheduled`, `throttled` and `failed`. \
     `signed_in_as_other` means the browser is signed in to another account, which stays signed \
     in; an answer for the same account replaces its session. Show your own message for each; \
-    new codes may appear, so show a general one for a code you don't know.",
+    new codes may appear, so show a general one for a code you don't know. An answer to a \
+    sign-in started with an organization's own redirect URL is refused here with \
+    `answer_unverified`.",
     tag = "auth",
     params(Callback),
     responses((status = 303, description = "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."))
@@ -465,18 +501,58 @@ pub async fn callback(
     headers: HeaderMap,
     cb: Result<Query<Callback>, ApiError>,
 ) -> Response {
-    let (back, outcome) = match cb {
-        Ok(Query(cb)) => answer(&state, &ctx, &headers, cb).await,
-        Err(e) => (Back::default(), Err(e)),
-    };
-    outcome.unwrap_or_else(|e| refused(&state, TokenKind::OidcState, &e, &back))
+    let arrived = crate::auth::oidc::redirect_url(&state);
+    callback_at(&state, &ctx, &headers, cb, Some(&arrived)).await
 }
 
+#[utoipa::path(
+    get,
+    path = "/auth/oidc/{org}/callback",
+    summary = "The identity provider of a connection on the organization's own redirect URL\n\
+    returns here, as to `auth/oidc/callback`.",
+    description = "Only an answer to a sign-in this organization started with this address is \
+    taken; any other is refused with `answer_unverified` before Kaeso reads the provider's \
+    discovery document or redeems the code. The codes are those of `auth/oidc/callback`.",
+    tag = "auth",
+    params(("org" = OrgId, Path), Callback),
+    responses((status = 303, description = "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."))
+)]
+pub async fn org_callback(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(org): Path<String>,
+    headers: HeaderMap,
+    cb: Result<Query<Callback>, ApiError>,
+) -> Response {
+    let arrived = org
+        .parse::<OrgId>()
+        .ok()
+        .map(|org| crate::auth::oidc::org_redirect_url(&state, org));
+    callback_at(&state, &ctx, &headers, cb, arrived.as_deref()).await
+}
+
+async fn callback_at(
+    state: &AppState,
+    ctx: &Ctx,
+    headers: &HeaderMap,
+    cb: Result<Query<Callback>, ApiError>,
+    arrived: Option<&str>,
+) -> Response {
+    let (back, outcome) = match cb {
+        Ok(Query(cb)) => answer(state, ctx, headers, cb, arrived).await,
+        Err(e) => (Back::default(), Err(e)),
+    };
+    outcome.unwrap_or_else(|e| refused(state, TokenKind::OidcState, &e, &back))
+}
+
+// Every provider that answers at an address can send a code there, so an answer only counts at
+// the address its sign-in was started with: an org's own address names that org's provider alone.
 async fn answer(
     state: &AppState,
     ctx: &Ctx,
     headers: &HeaderMap,
     cb: Callback,
+    arrived: Option<&str>,
 ) -> (Back, ApiResult<Response>) {
     let flow = match cb.state.as_deref() {
         Some(flow_state) => take_flow(state, ctx, TokenKind::OidcState, headers, flow_state).await,
@@ -498,6 +574,14 @@ async fn answer(
         Ok(flow) => flow,
         Err(e) => return (Back::default(), Err(e)),
     };
+    if flow.redirect_uri.is_none() || flow.redirect_uri.as_deref() != arrived {
+        tracing::info!(
+            started_with = flow.redirect_uri.as_deref().unwrap_or_default(),
+            arrived = arrived.unwrap_or_default(),
+            "SSO answer refused: it arrived at another redirect URL than its sign-in started with"
+        );
+        return (flow.back, Err(unverified()));
+    }
     let outcome = match cb.code.as_deref() {
         Some(code) => complete(state, ctx, &flow, code, cb.iss.as_deref()).await,
         None => Err(incomplete()),
@@ -507,6 +591,11 @@ async fn answer(
 
 pub(super) fn incomplete() -> ApiError {
     ApiError::Authentication(INCOMPLETE.into())
+}
+
+fn unverified() -> ApiError {
+    let unverifiable = crate::auth::oidc::OidcError::Token(String::new());
+    ApiError::Authentication(unverifiable.message().to_owned())
 }
 
 fn no_access() -> ApiError {
@@ -521,6 +610,8 @@ pub(super) struct Flow {
     pub(super) request_id: Option<String>,
     pub(super) link_user: Option<UserId>,
     pub(super) confirm: Option<(UserId, SessionId)>,
+    own_redirect_user: Option<UserId>,
+    redirect_uri: Option<String>,
     pub(super) back: Back,
 }
 
@@ -540,6 +631,8 @@ impl Flow {
             request_id: None,
             link_user,
             confirm,
+            own_redirect_user: None,
+            redirect_uri: None,
             back,
         }
     }
@@ -554,6 +647,8 @@ impl Flow {
             request_id: None,
             link_user: None,
             confirm: None,
+            own_redirect_user: None,
+            redirect_uri: None,
             back: Back::default(),
         }
     }
@@ -591,9 +686,12 @@ pub(super) async fn take_flow(
         .and_then(|o| o.parse().ok())
         .ok_or_else(expired)?;
     let request_id = field("request_id");
+    let redirect_uri = field("redirect_uri");
     let (nonce, verifier) = match (kind, field("nonce"), field("pkce_verifier")) {
         (TokenKind::SamlRequest, _, _) if request_id.is_some() => (String::new(), String::new()),
-        (TokenKind::OidcState, Some(nonce), Some(verifier)) => (nonce, verifier),
+        (TokenKind::OidcState, Some(nonce), Some(verifier)) if redirect_uri.is_some() => {
+            (nonce, verifier)
+        }
         _ => return Err(expired()),
     };
     let link_user = match field("link_user") {
@@ -607,6 +705,10 @@ pub(super) async fn take_flow(
         )),
         _ => None,
     };
+    let own_redirect_user = match field("own_redirect_user") {
+        Some(u) => Some(u.parse::<UserId>().map_err(|_| expired())?),
+        None => None,
+    };
     Ok(Flow {
         kind,
         org,
@@ -615,9 +717,11 @@ pub(super) async fn take_flow(
         request_id,
         link_user,
         confirm,
+        own_redirect_user,
+        redirect_uri,
         back: Back {
             next: field("next"),
-            to_page: link_user.is_some() || confirm.is_some(),
+            to_page: link_user.is_some() || confirm.is_some() || own_redirect_user.is_some(),
         },
     })
 }
@@ -698,7 +802,8 @@ async fn complete(
         .await?
         .filter(|c| c.protocol == oidc::OIDC)
         .ok_or_else(expired)?;
-    let identity = provider(state, org, &connection)
+    let redirect_uri = flow.redirect_uri.as_deref().ok_or_else(expired)?;
+    let identity = provider(state, org, &connection, redirect_uri)
         .await?
         .finish(
             code,
@@ -712,7 +817,60 @@ async fn complete(
             tracing::info!(error = %e, "SSO answer refused");
             ApiError::Authentication(e.message().to_owned())
         })?;
+    if let Some(user) = flow.own_redirect_user {
+        return own_redirect_confirmed(state, ctx, flow, &connection, user).await;
+    }
     finish(state, ctx, flow, connection, identity).await
+}
+
+// Only the person who started the switch, in the same session and still allowed to manage single
+// sign-on, finishes it; anyone else could otherwise change the org's connection with a link.
+async fn own_redirect_confirmed(
+    state: &AppState,
+    ctx: &Ctx,
+    flow: &Flow,
+    connection: &oidc::Connection,
+    user: UserId,
+) -> ApiResult<Response> {
+    let org = flow.org;
+    let session = ctx.session().map_err(|_| expired())?;
+    if session.user_id != user.uuid() || !manages_sso(state, org, user).await? {
+        tracing::info!(org = %org, "switch to the org's own redirect URL refused: another session or no longer allowed");
+        return Err(expired());
+    }
+    let mut tx = state.pg.begin().await?;
+    still_connected(&mut tx, connection, None).await?;
+    if oidc::set_own_redirect(&mut *tx, org.uuid()).await? {
+        ctx.audit(Some(org), Action::SecuritySsoUpdate)
+            .by(user)
+            .target("org", org)
+            .after(serde_json::json!({ "own_redirect": true, "redirect_url": flow.redirect_uri }))
+            .write(&mut tx)
+            .await?;
+    }
+    tx.commit().await?;
+    let mut page = url::Url::parse(&signed_in_location(state, flow.back.next.as_deref()))
+        .map_err(ApiError::internal)?;
+    page.set_fragment(Some("sso_redirect=own"));
+    let mut response = redirect(page.as_str());
+    if let Ok(v) = binding_cookie(state, flow.kind, "", 0) {
+        response.headers_mut().append(header::SET_COOKIE, v);
+    }
+    Ok(response)
+}
+
+async fn manages_sso(state: &AppState, org: OrgId, user: UserId) -> ApiResult<bool> {
+    let found = members::access_context(&state.pg, org.uuid(), Some(user.uuid()), None).await?;
+    let Some((org, grant)) = found.and_then(|f| Some((f.org, f.org_grant?))) else {
+        return Ok(false);
+    };
+    if org.state == "scheduled_for_deletion" {
+        return Ok(false);
+    }
+    Ok(crate::platform::grants::org_from_store(&grant)
+        .map_err(ApiError::internal)?
+        .effective()
+        .contains(kaeso_core::rights::OrgRight::SecuritySsoManage))
 }
 
 // Everything after the identity is known, the same for an OpenID Connect and a SAML answer.

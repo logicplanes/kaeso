@@ -18,6 +18,16 @@ Single sign-on lets members sign in through your identity provider, over OpenID 
 
 Once you connect, the page shows the **Redirect URL**: register it at your provider as the sign-in callback. Over SAML it shows the **ACS URL** and the **Entity id** instead, with the provider's signing certificates. To send members to single sign-on from your intranet or a bookmark, link to your install's sign-in page, such as `https://kaeso.example.com/sign-in`. It asks for their address first ([the sign-in page](../self-hosting/sign-in.md#the-sign-in-page)).
 
+### Your own redirect URL
+
+Each organization's OpenID Connect connection has a redirect URL of its own, `https://kaeso.example.com/platform/v1/auth/oidc/<organization id>/callback`, and Kaeso takes an answer there only for a sign-in that organization started. Connections made before Kaeso gave each organization its own address still use the one every organization shares, `https://kaeso.example.com/platform/v1/auth/oidc/callback`, and keep working; **Security** shows **Your own redirect URL** under it. To move such a connection:
+
+1. Add **Your own redirect URL** to the app at your provider, beside the shared one.
+2. Choose **Switch** and sign in at the provider once. This signs nobody in to Kaeso.
+3. Once the provider sends you back to the new address, the connection uses it, and the page says so. Then remove the shared address from the app at your provider.
+
+If the provider refuses the new address, nothing changes and the page shows why. Sign-ins started before the switch finish at the address they started with. Switching needs **Manage SSO** and a recent sign-in.
+
 ### Verify your email domains
 
 Single sign-on signs in and admits only addresses at verified domains, so no organization can claim a domain it doesn't hold. For each domain, **Security** shows whether it is **Verified** or **Unverified**, and the TXT record an unverified one needs. Add it at your DNS provider, then choose **Verify** next to the domain:

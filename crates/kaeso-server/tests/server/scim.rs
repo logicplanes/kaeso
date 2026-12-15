@@ -45,6 +45,7 @@ async fn connect(app: &App, org: &str, domain: &str) {
             auto_redirect: false,
             require_email_verified: true,
             confirms_sign_in: None,
+            own_redirect: false,
         },
     )
     .await

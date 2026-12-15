@@ -18,6 +18,16 @@ Mit Single Sign-on melden sich Mitglieder über Ihren Identitätsanbieter an, pe
 
 Nach dem Verbinden zeigt die Seite die **Weiterleitungs-URL**: Tragen Sie sie beim Anbieter als Callback der Anmeldung ein. Per SAML zeigt sie stattdessen die **ACS-URL** und die **Entitäts-ID**, mit den Signaturzertifikaten des Anbieters. Um Mitglieder aus dem Intranet oder über ein Lesezeichen zu Single Sign-on zu schicken, verlinken Sie die Anmeldeseite Ihrer Installation, etwa `https://kaeso.example.com/sign-in`. Sie fragt zuerst nach der Adresse ([die Anmeldeseite](../self-hosting/sign-in.md#die-anmeldeseite)).
 
+### Eigene Weiterleitungs-URL
+
+Die OpenID-Connect-Verbindung jeder Organisation hat eine eigene Weiterleitungs-URL, `https://kaeso.example.com/platform/v1/auth/oidc/<organization id>/callback`, und Kaeso nimmt dort nur Antworten auf Anmeldungen an, die diese Organisation begonnen hat. Verbindungen, die entstanden sind, bevor Kaeso jeder Organisation eine eigene Adresse gab, nutzen weiter die Adresse, die alle Organisationen teilen, `https://kaeso.example.com/platform/v1/auth/oidc/callback`, und funktionieren weiter; **Sicherheit** zeigt darunter **Eigene Weiterleitungs-URL**. So wechseln Sie eine solche Verbindung:
+
+1. Tragen Sie die **Eigene Weiterleitungs-URL** in der App beim Anbieter ein, neben der geteilten.
+2. Wählen Sie **Wechseln** und melden Sie sich einmal beim Anbieter an. Dabei wird niemand bei Kaeso angemeldet.
+3. Sobald der Anbieter Sie an die neue Adresse zurückschickt, nutzt die Verbindung sie, und die Seite meldet es. Entfernen Sie dann die geteilte Adresse aus der App beim Anbieter.
+
+Lehnt der Anbieter die neue Adresse ab, ändert sich nichts, und die Seite zeigt den Grund. Anmeldungen, die vor dem Wechsel begonnen haben, enden an der Adresse, mit der sie begonnen haben. Der Wechsel braucht **SSO verwalten** und eine kürzliche Anmeldung.
+
 ### E-Mail-Domains bestätigen
 
 Single Sign-on meldet nur Adressen bestätigter Domains an und lässt nur sie beitreten, damit keine Organisation eine Domain beansprucht, die ihr nicht gehört. Für jede Domain zeigt **Sicherheit**, ob sie **Bestätigt** oder **Nicht bestätigt** ist, und den TXT-Eintrag, den eine nicht bestätigte braucht. Legen Sie ihn bei Ihrem DNS-Anbieter an und wählen Sie dann **Bestätigen** neben der Domain:

@@ -39,6 +39,7 @@ async fn connect(app: &App, owner: &Owner, idp: &MockIdp) {
             auto_redirect: false,
             require_email_verified: true,
             confirms_sign_in: None,
+            own_redirect: false,
         },
     )
     .await

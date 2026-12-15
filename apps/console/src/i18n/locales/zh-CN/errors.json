@@ -437,6 +437,7 @@
   "errors.ssoLinkRequired": "您的账户尚未关联此 SSO；请用其他方式登录，然后在“账户”中关联。",
   "errors.ssoLinkedElsewhere": "此 SSO 身份已关联到另一个 Kaeso 账户。",
   "errors.ssoOtherAccount": "您在身份提供方以其他人的身份登录；请在那里以您本人身份登录。",
+  "errors.ssoOwnRedirectAlready": "此连接已在使用该组织自己的重定向 URL。",
   "errors.ssoSignedInAsOther": "此浏览器已登录另一个账户；请先退出登录，然后重新登录。",
   "errors.ssoNeedsDomain": "请至少指定一个通过此提供商登录的邮箱域名。",
   "errors.ssoCannotConfirm": "身份提供方无法确认近期登录；请使用密码或电子邮件登录链接。",

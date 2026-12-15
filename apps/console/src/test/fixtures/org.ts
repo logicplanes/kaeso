@@ -108,6 +108,9 @@ export function ssoDomain(domain: string, verified = true): SsoView["domains"][n
   };
 }
 
+export const OWN_REDIRECT = "https://console.northwind.test/platform/v1/auth/oidc/org_northwind/callback";
+export const SHARED_REDIRECT = "https://console.northwind.test/platform/v1/auth/oidc/callback";
+
 export function sso(overrides: Partial<SsoView> = {}): SsoView {
   return {
     protocol: "oidc",
@@ -116,7 +119,8 @@ export function sso(overrides: Partial<SsoView> = {}): SsoView {
     client_id: "client-123",
     domains: [ssoDomain("northwind.test")],
     key_id: "mk_sso",
-    redirect_url: "https://console.northwind.test/sso/callback",
+    redirect_url: OWN_REDIRECT,
+    own_redirect: true,
     name: null,
     auto_redirect: false,
     require_email_verified: true,
@@ -166,7 +170,7 @@ export function security(overrides: Partial<SecurityView> = {}): SecurityView {
     require_sso: false,
     sso: null,
     sso_default_role: null,
-    sso_redirect_url: "https://console.northwind.test/sso/callback",
+    sso_redirect_url: OWN_REDIRECT,
     saml_acs_url: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/acs",
     saml_entity_id: "https://console.northwind.test/platform/v1/auth/saml/org_northwind/metadata",
     max_key_lifetime_days: null,

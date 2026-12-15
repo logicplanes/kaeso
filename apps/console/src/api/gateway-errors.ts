@@ -313,6 +313,9 @@ const messages = (): Rule[] => [
   rule("errors.dnsUnreadable", () => t("errors.dnsUnreadable", "The domain's DNS records couldn't be read; try again shortly.")),
   rule("errors.ssoRequiredStopFirst", () => t("errors.ssoRequiredStopFirst", "SSO is required in this organization; stop requiring it first.")),
   rule("errors.setUpSsoFirst", () => t("errors.setUpSsoFirst", "Set up an SSO connection before requiring SSO.")),
+  rule("errors.ssoOwnRedirectAlready", () =>
+    t("errors.ssoOwnRedirectAlready", "This connection already uses the organization's own redirect URL."),
+  ),
   rule("errors.ssoProtocol", () => t("errors.ssoProtocol", "`protocol` is `oidc` or `saml`.")),
   rule("errors.samlOnlyWithSaml", () => t("errors.samlOnlyWithSaml", "Send `saml` only with the protocol `saml`.")),
   rule("errors.samlRequired", () => t("errors.samlRequired", "`saml` is required for a SAML connection.")),

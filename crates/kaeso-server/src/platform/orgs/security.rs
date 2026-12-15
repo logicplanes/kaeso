@@ -1,6 +1,7 @@
 use axum::Json;
 use axum::extract::State;
-use axum::http::StatusCode;
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use kaeso_core::id::{OrgId, SessionId};
 use kaeso_core::rights::OrgPreset;
 use kaeso_crypto::{ExposeSecret, Sealed};
@@ -15,7 +16,8 @@ use crate::auth::saml::{NameIdFormat, SamlError};
 use crate::auth::sessions;
 use crate::platform::access::Ctx;
 use crate::platform::audit::Action;
-use crate::platform::auth::oidc::secret_aad;
+use crate::platform::auth::next;
+use crate::platform::auth::oidc::{StartResponse, begin_own_redirect, secret_aad};
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{RoleBook, RoleRef, check_org, org_to_store};
 use crate::platform::json::Body;
@@ -47,6 +49,11 @@ pub struct SsoView {
     #[doc = "Where the provider must send users back (register it there): the\n\
         OpenID Connect redirect URL, or for `saml` the assertion consumer service."]
     pub redirect_url: String,
+    #[doc = "Whether `redirect_url` is the org's own address. `false` for an OpenID\n\
+        Connect connection still on the redirect URL every organization shares, which\n\
+        `POST …/security/sso/own-redirect` moves to `sso_redirect_url`; always `true`\n\
+        for `saml`."]
+    pub own_redirect: bool,
     #[doc = "The name on the sign-in button, such as `Acme ID`; `null`: the button\n\
         says SSO."]
     pub name: Option<String>,
@@ -164,8 +171,9 @@ pub struct SecurityView {
     pub sso_default_role: Option<RoleRef>,
     #[doc = "The SSO connection, if one is set up."]
     pub sso: Option<SsoView>,
-    #[doc = "Where an identity provider must send users back: the redirect URL\n\
-        to register in its OpenID Connect app, also before a connection exists."]
+    #[doc = "The org's own redirect URL: the one to register in an identity\n\
+        provider's OpenID Connect app for a new connection, also before one exists, and\n\
+        the one a connection on the shared address moves to."]
     pub sso_redirect_url: String,
     #[doc = "The SAML assertion consumer service: where an identity provider posts
         its answer, to register in its SAML app, also before a connection exists."]
@@ -183,16 +191,20 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         Some(settings) => Some(saml_view(settings)?),
         None => None,
     };
-    let redirect_url = |protocol: &str| {
-        if protocol == oidc::SAML {
+    let own_redirect = |c: &oidc::Connection| c.protocol == oidc::SAML || c.own_redirect;
+    let redirect_url = |c: &oidc::Connection| {
+        if c.protocol == oidc::SAML {
             crate::platform::auth::saml::acs_url(state, OrgId::from_uuid(org.id))
+        } else if c.own_redirect {
+            crate::auth::oidc::org_redirect_url(state, OrgId::from_uuid(org.id))
         } else {
             crate::auth::oidc::redirect_url(state)
         }
     };
     let sso = oidc::get(&state.pg, org.id).await?.map(|c| SsoView {
         saml: saml.filter(|_| c.protocol == oidc::SAML),
-        redirect_url: redirect_url(&c.protocol),
+        redirect_url: redirect_url(&c),
+        own_redirect: own_redirect(&c),
         protocol: c.protocol,
         domains: c
             .domains
@@ -235,7 +247,7 @@ async fn view(state: &AppState, org: &orgs::Org) -> ApiResult<SecurityView> {
         sso_default_preset: org.sso_default_preset.clone(),
         sso_default_role,
         sso,
-        sso_redirect_url: crate::auth::oidc::redirect_url(state),
+        sso_redirect_url: crate::auth::oidc::org_redirect_url(state, OrgId::from_uuid(org.id)),
         saml_acs_url: crate::platform::auth::saml::acs_url(state, OrgId::from_uuid(org.id)),
         saml_entity_id: crate::platform::auth::saml::entity_id(state, OrgId::from_uuid(org.id)),
         shared_links: crate::platform::share::SharedLinksPolicy::of(
@@ -404,7 +416,8 @@ async fn oidc_target(
             ));
         }
     };
-    Provider::discover(state, &issuer, client_id, secret.clone())
+    let redirect = crate::auth::oidc::org_redirect_url(state, org);
+    Provider::discover(state, &issuer, client_id, secret.clone(), &redirect)
         .await
         .map_err(|e| {
             tracing::info!(error = %e, "SSO connection unusable");
@@ -734,6 +747,7 @@ pub async fn put_sso(
             auto_redirect,
             require_email_verified,
             confirms_sign_in: None,
+            own_redirect: true,
         },
     )
     .await?;
@@ -868,6 +882,60 @@ pub async fn verify_domains(
         ended.forget(&state).await;
     }
     Ok(Json(view(&state, &row).await?))
+}
+
+const ALREADY_OWN: &str = "This connection already uses the organization's own redirect URL.";
+
+#[derive(Debug, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "Where to come back to from the identity provider.")]
+pub struct OwnRedirectRequest {
+    #[doc = "The console path to come back to, as in `POST auth/oidc/start`. Without\n\
+        it, the console's start page."]
+    #[schema(example = "/settings/orgs/org_acme/security")]
+    pub next: Option<String>,
+}
+
+#[utoipa::path(
+    post,
+    path = "/orgs/{org}/security/sso/own-redirect",
+    summary = "Starts moving an OpenID Connect connection from the redirect URL every\n\
+    organization shares to the org's own (`sso_redirect_url`): answers with the provider's URL.",
+    description = "Register the org's own redirect URL at the provider first. The browser signs \
+    in there once, without signing anyone in to Kaeso; when the provider sends it back to the \
+    new address, the connection uses that address from then on and the browser comes back to \
+    `next` with `#sso_redirect=own`. Otherwise it comes back to `next` with an error code in \
+    `#sso_error=`, as in `auth/oidc/callback`, and nothing changes. Sign-ins started before \
+    finish at the address they started with. Needs a console session with a sign-in within \
+    the last 15 minutes.",
+    tag = "orgs",
+    params(("org" = OrgId, Path)),
+    request_body = OwnRedirectRequest,
+    responses((status = 200, body = StartResponse))
+)]
+pub async fn own_redirect(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path(_org): Path<String>,
+    Body(req): Body<OwnRedirectRequest>,
+) -> ApiResult<Response> {
+    let scope = ctx.org()?;
+    let me = ctx.user_id()?;
+    let back = next::validate(&state.config.public_url, req.next.as_deref())?;
+    let connection = oidc::get(&state.pg, scope.org.id)
+        .await?
+        .ok_or_else(|| ApiError::not_found("SSO connection"))?;
+    if connection.protocol != oidc::OIDC || connection.own_redirect {
+        return Err(ApiError::Conflict(ALREADY_OWN.into()));
+    }
+    let started = begin_own_redirect(&state, &ctx, scope.id(), me, back).await?;
+    Ok((
+        [(header::SET_COOKIE, started.cookie)],
+        Json(StartResponse {
+            authorization_url: started.authorization_url,
+        }),
+    )
+        .into_response())
 }
 
 #[utoipa::path(

@@ -643,8 +643,8 @@
         "tags": [
           "auth"
         ],
-        "summary": "The identity provider returns here. On success the session cookie is\nset and the browser goes to the console; on failure to the sign-in page\nwith an error code in `#sso_error=`.",
-        "description": "The codes: `no_sso`, `invalid_link`, `expired`, `incomplete`, `provider_refused`, `provider_unreachable`, `answer_unverified`, `provider_incompatible`, `email_unverified`, `invalid_email`, `domain_not_allowed`, `no_verified_domain`, `deactivated`, `no_access`, `accept_invite`, `link_required`, `linked_elsewhere`, `signed_in_as_other`, `org_scheduled`, `throttled` and `failed`. `signed_in_as_other` means the browser is signed in to another account, which stays signed in; an answer for the same account replaces its session. Show your own message for each; new codes may appear, so show a general one for a code you don't know.\n\n**Access:** public; no authentication.",
+        "summary": "The identity provider of a connection on the redirect URL every organization\nshares returns here. On success the session cookie is set and the browser goes to the\nconsole; on failure to the sign-in page with an error code in `#sso_error=`.",
+        "description": "The codes: `no_sso`, `invalid_link`, `expired`, `incomplete`, `provider_refused`, `provider_unreachable`, `answer_unverified`, `provider_incompatible`, `email_unverified`, `invalid_email`, `domain_not_allowed`, `no_verified_domain`, `deactivated`, `no_access`, `accept_invite`, `link_required`, `linked_elsewhere`, `signed_in_as_other`, `org_scheduled`, `throttled` and `failed`. `signed_in_as_other` means the browser is signed in to another account, which stays signed in; an answer for the same account replaces its session. Show your own message for each; new codes may appear, so show a general one for a code you don't know. An answer to a sign-in started with an organization's own redirect URL is refused here with `answer_unverified`.\n\n**Access:** public; no authentication.",
         "operationId": "getAuthOidcCallback",
         "parameters": [
           {
@@ -767,6 +767,101 @@
           },
           "413": {
             "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {}
+        ],
+        "x-kaeso-access": "public"
+      }
+    },
+    "/platform/v1/auth/oidc/{org}/callback": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "The identity provider of a connection on the organization's own redirect URL\nreturns here, as to `auth/oidc/callback`.",
+        "description": "Only an answer to a sign-in this organization started with this address is taken; any other is refused with `answer_unverified` before Kaeso reads the provider's discovery document or redeems the code. The codes are those of `auth/oidc/callback`.\n\n**Access:** public; no authentication.",
+        "operationId": "getAuthOidcOrgCallback",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "description": "The authorization code.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "description": "The state from `auth/oidc/start`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error",
+            "in": "query",
+            "description": "An error from the provider.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "error_description",
+            "in": "query",
+            "description": "The provider's description of the error.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "iss",
+            "in": "query",
+            "description": "The issuer of the identity provider that answered (RFC 9207). An answer that names another issuer, or none when the provider's metadata promises one, is refused with `answer_unverified`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "303": {
+            "description": "Redirect to the console (signed in) or to the sign-in page with `#sso_error=`."
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
           },
           "429": {
             "$ref": "#/components/responses/RateLimited"
@@ -34472,6 +34567,80 @@
         "x-kaeso-access": "right:security.sso.manage"
       }
     },
+    "/platform/v1/orgs/{org}/security/sso/own-redirect": {
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Starts moving an OpenID Connect connection from the redirect URL every\norganization shares to the org's own (`sso_redirect_url`): answers with the provider's URL.",
+        "description": "Register the org's own redirect URL at the provider first. The browser signs in there once, without signing anyone in to Kaeso; when the provider sends it back to the new address, the connection uses that address from then on and the browser comes back to `next` with `#sso_redirect=own`. Otherwise it comes back to `next` with an error code in `#sso_error=`, as in `auth/oidc/callback`, and nothing changes. Sign-ins started before finish at the address they started with. Needs a console session with a sign-in within the last 15 minutes.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only.",
+        "operationId": "postOrgsOrgSecuritySsoOwnRedirect",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnRedirectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "x-kaeso-access": "right:security.sso.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/security/sso/verify": {
       "post": {
         "tags": [
@@ -55490,6 +55659,21 @@
           }
         }
       },
+      "OwnRedirectRequest": {
+        "type": "object",
+        "description": "Where to come back to from the identity provider.",
+        "properties": {
+          "next": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The console path to come back to, as in `POST auth/oidc/start`. Without\nit, the console's start page.",
+            "example": "/settings/orgs/org_acme/security"
+          }
+        },
+        "additionalProperties": false
+      },
       "OwnershipTransfer": {
         "type": "object",
         "description": "Who becomes an owner.",
@@ -60827,7 +61011,7 @@
           },
           "sso_redirect_url": {
             "type": "string",
-            "description": "Where an identity provider must send users back: the redirect URL\nto register in its OpenID Connect app, also before a connection exists."
+            "description": "The org's own redirect URL: the one to register in an identity\nprovider's OpenID Connect app for a new connection, also before one exists, and\nthe one a connection on the shared address moves to."
           }
         }
       },
@@ -62767,6 +62951,7 @@
           "domains",
           "key_id",
           "redirect_url",
+          "own_redirect",
           "auto_redirect",
           "require_email_verified"
         ],
@@ -62808,6 +62993,10 @@
               "null"
             ],
             "description": "The name on the sign-in button, such as `Acme ID`; `null`: the button\nsays SSO."
+          },
+          "own_redirect": {
+            "type": "boolean",
+            "description": "Whether `redirect_url` is the org's own address. `false` for an OpenID\nConnect connection still on the redirect URL every organization shares, which\n`POST …/security/sso/own-redirect` moves to `sso_redirect_url`; always `true`\nfor `saml`."
           },
           "protocol": {
             "type": "string",

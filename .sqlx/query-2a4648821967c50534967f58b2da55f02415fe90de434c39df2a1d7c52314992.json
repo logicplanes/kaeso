@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_oidc SET own_redirect = true, updated_at = now() WHERE org_id = $1 AND protocol = 'oidc' AND NOT own_redirect",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "2a4648821967c50534967f58b2da55f02415fe90de434c39df2a1d7c52314992"
+}
