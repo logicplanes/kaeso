@@ -9,7 +9,7 @@ The Helm chart in `deploy/helm/kaeso` runs the gateway and the console on a Kube
 ```mermaid
 flowchart LR
   accTitle: Kaeso on Kubernetes
-  accDescr: Apps and browsers reach the cluster's Ingress or Gateway over TLS. It sends the APIs, the MCP server and its sign-in to the gateway Deployment and every other path to the console Deployment. A migration Job runs before each install and upgrade reaches the gateways. The gateways use PostgreSQL, Valkey and ClickHouse, which you bring or the chart bundles, call the model providers, and Prometheus scrapes their metrics Service.
+  accDescr: Apps and browsers reach the cluster's Ingress or Gateway over TLS. It sends the APIs, the MCP server and its sign-in to the gateway Deployment and every other path to the console Deployment. A migration Job runs before an install or upgrade reaches the gateways, or after it when it starts a bundled PostgreSQL or ClickHouse. The gateways use PostgreSQL, Valkey and ClickHouse, which you bring or the chart bundles, call the model providers, and Prometheus scrapes their metrics Service.
   clients[Apps and browsers]:::outside
   subgraph cluster [The cluster]
     edge[Ingress or HTTPRoute<br>TLS]
@@ -37,7 +37,7 @@ flowchart LR
 | Gateway Deployment and Service | The `kaeso-gateway` image, 2 replicas, ready on `/readyz` and alive on `/healthz` at port 8080. It runs as a non-root user with a read-only root file system, no capabilities and no privilege escalation, as the Compose package runs it |
 | Metrics Service | Port 9100 alone, so no Ingress or route ever reaches the metrics. A `ServiceMonitor` for the Prometheus Operator is optional |
 | Console Deployment and Service | The `kaeso-console` image at port 3000, read-only, with scratch space for Caddy |
-| Migration Job | `kaeso-instance migrate`, as a Helm hook before every install and upgrade reaches the gateways, so they never migrate side by side |
+| Migration Job | `kaeso-instance migrate`, as a Helm hook before an install or upgrade reaches the gateways, so they never migrate side by side, or after it when it starts a bundled PostgreSQL or ClickHouse |
 | Ingress, or HTTPRoute | The APIs to the gateway and every other path to the console, on one host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
@@ -128,6 +128,8 @@ valkey: { existingSecret: kaeso-stores, key: valkey }
 
 An upgrade that switches one bundled store to your own leaves the other stores, their data and their passwords as they were. It removes the switched store's StatefulSet but keeps its volume, and `<release>-generated` keeps its password, so bundling it again finds its data. The chart doesn't move data: copy it into your own store first ([backups](../backups.md)).
 
+An install or upgrade that starts a bundled PostgreSQL or ClickHouse, for the first time or again, runs the migration Job after the gateways change, because the store starts with the release. The new gateways migrate it as they start. Make such an upgrade on its own, not together with a new Kaeso version.
+
 ## Master keys
 
 The master keys encrypt provider keys and other secrets at rest ([backups and master keys](../backups.md)). Without `masterKeys.existingSecret`, the chart makes one on the first install, keeps it in `<release>-generated` on every upgrade, and leaves that Secret behind on `helm uninstall`. Copy it into a password manager:
@@ -193,7 +195,7 @@ The gateway serves Prometheus metrics on port 9100 of the Service `<release>-gat
      --namespace kaeso --reset-then-reuse-values --wait
    ```
 
-The migration Job runs first, once; the gateways roll over to the new release after it succeeded, and an upgrade whose migration fails changes nothing. A release whose notes ask for steps by hand, or a new major version, can also ask that no old gateway runs while it migrates: then scale the gateways to 0 with `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` before you upgrade. The console's **Updates** page says when a release asks for that ([upgrades](../upgrades.md)).
+The migration Job runs first, once, unless the upgrade starts a bundled store ([bundle some stores](#bundle-some-stores)); the gateways roll over to the new release after it succeeded, and an upgrade whose migration fails changes nothing. A release whose notes ask for steps by hand, or a new major version, can also ask that no old gateway runs while it migrates: then scale the gateways to 0 with `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` before you upgrade. The console's **Updates** page says when a release asks for that ([upgrades](../upgrades.md)).
 
 ## Uninstall
 

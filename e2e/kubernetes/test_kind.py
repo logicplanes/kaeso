@@ -352,16 +352,29 @@ def key(install) -> str:
     return set_up(install)
 
 
-def ask(install, key: str) -> None:
+def ask(install, key: str, tag: str | None = None) -> None:
     client = openai.OpenAI(base_url=f"{install['url']}/v1", api_key=key, max_retries=0)
-    reply = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}])
+    headers = {"kaeso-tags": tag} if tag else None
+    reply = client.chat.completions.create(model="gpt-4o", messages=[{"role": "user", "content": "Hello"}], extra_headers=headers)
     assert reply.choices[0].message.content
 
 
-def logged(install) -> int:
-    r = install["http"].get(f"/platform/v1{install['base']}/logs")
+def logs(install, **query) -> list[dict]:
+    r = install["http"].get(f"/platform/v1{install['base']}/logs", params=query)
+    if r.status_code == 503:
+        return []
     assert r.status_code == 200, r.text
-    return len(r.json().get("data", []))
+    return r.json().get("data", [])
+
+
+def logged(install) -> int:
+    return len(logs(install))
+
+
+def has_log(install, log: str) -> bool:
+    r = install["http"].get(f"/platform/v1{install['base']}/logs/{log}")
+    assert r.status_code in (200, 404, 503), r.text
+    return r.status_code == 200
 
 
 def test_the_notes_say_how_to_get_the_setup_link(install):
@@ -417,8 +430,7 @@ def kinds(namespace: str, kind: str) -> set[str]:
 
 def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(install, key, own_stores):
     before = generated(NAMESPACE, "kaeso-generated")
-    logs_before = logged(install)
-    assert logs_before >= 1
+    [earlier] = logs(install, limit=1)
     kubectl("create", "secret", "generic", "own-valkey", f"--from-literal=url={own_stores['valkey']}")
     install["values"] = [*install["values"], "--set", "bundled.valkey.enabled=false", "--set", "valkey.existingSecret=own-valkey"]
     upgrade(install)
@@ -430,8 +442,9 @@ def test_switching_one_store_to_your_own_keeps_the_others_data_and_secrets(insta
     assert kinds(NAMESPACE, "statefulsets") == {"statefulset.apps/kaeso-postgres", "statefulset.apps/kaeso-clickhouse"}
 
     # The key lives in the bundled PostgreSQL and the earlier requests in the bundled ClickHouse.
-    ask(install, key)
-    poll(lambda: logged(install) > logs_before, "the new request beside the earlier ones in the request log", seconds=60)
+    ask(install, key, tag="kind-own-valkey")
+    poll(lambda: logs(install, tag="kind-own-valkey"), "the new request in the request log", seconds=60)
+    assert has_log(install, earlier["id"]), "the earlier requests stay beside it"
 
     def own_valkey_used() -> bool:
         size = kubectl("exec", "deployment/valkey", "--", "valkey-cli", "-a", "own-valkey", "--no-auth-warning", "dbsize", namespace=STORES_NAMESPACE)
@@ -447,7 +460,7 @@ def migration_hook(install) -> str:
 
 
 def test_a_store_bundled_again_finds_its_data(install, key):
-    logs_before = logged(install)
+    [earlier] = logs(install, limit=1)
     upgrade(install, "--set", "bundled.clickhouse.enabled=false")
     secret = generated(NAMESPACE, "kaeso-generated")
     assert "clickhouse-url" not in secret and secret["clickhouse-password"], "the password stays for the volume"
@@ -458,9 +471,9 @@ def test_a_store_bundled_again_finds_its_data(install, key):
     upgrade(install)
     # ClickHouse's StatefulSet only exists once the upgrade applied it, so its migration runs after.
     assert migration_hook(install) == "post-install,post-upgrade"
-    poll(lambda: logged(install) >= logs_before, "the earlier requests back in the request log", seconds=120)
-    ask(install, key)
-    poll(lambda: logged(install) > logs_before, "a new request beside them", seconds=60)
+    poll(lambda: has_log(install, earlier["id"]), "the earlier requests back in the request log", seconds=120)
+    ask(install, key, tag="kind-bundled-again")
+    poll(lambda: logs(install, tag="kind-bundled-again"), "a new request beside them", seconds=60)
     upgrade(install, "--set-string", f"gateway.podAnnotations.kaeso-test/upgraded={int(time.time())}")
     assert migration_hook(install) == "post-install,pre-upgrade", "with every bundled store in place, migrations run first again"
 

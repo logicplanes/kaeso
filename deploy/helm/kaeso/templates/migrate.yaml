@@ -3,7 +3,8 @@
 {{/*
 A bundled PostgreSQL or ClickHouse starts with the release, so the Job runs after an install or an
 upgrade that creates one, while the new gateways migrate it as they start; otherwise before the
-gateways change. Migrating doesn't connect to Valkey.
+gateways change. Migrating doesn't connect to Valkey. A preview that can't see the cluster, such
+as `helm upgrade --dry-run`, shows the usual pre-upgrade.
 */}}
 {{- $waits := list }}
 {{- range $store := list "postgres" "clickhouse" }}
@@ -12,7 +13,7 @@ gateways change. Migrating doesn't connect to Valkey.
 {{- end }}
 {{- end }}
 {{- $created := false }}
-{{- if .Release.IsUpgrade }}
+{{- if and .Release.IsUpgrade (lookup "apps/v1" "Deployment" .Release.Namespace (printf "%s-gateway" $fullname)) }}
 {{- range $waits }}
 {{- if not (lookup "apps/v1" "StatefulSet" $.Release.Namespace (printf "%s-%s" $fullname .)) }}
 {{- $created = true }}

@@ -9,7 +9,7 @@ Das Helm-Chart in `deploy/helm/kaeso` betreibt Gateway und Konsole auf einem Kub
 ```mermaid
 flowchart LR
   accTitle: Kaeso auf Kubernetes
-  accDescr: Apps und Browser erreichen das Ingress oder Gateway des Clusters über TLS. Es schickt die APIs, den MCP-Server und dessen Anmeldung an das Gateway-Deployment und jeden anderen Pfad an das Konsolen-Deployment. Ein Migrations-Job läuft, bevor jede Installation und jedes Upgrade die Gateways erreicht. Die Gateways nutzen PostgreSQL, Valkey und ClickHouse, die Sie mitbringen oder das Chart mitliefert, rufen die Modellanbieter auf, und Prometheus liest ihren Metrik-Service.
+  accDescr: Apps und Browser erreichen das Ingress oder Gateway des Clusters über TLS. Es schickt die APIs, den MCP-Server und dessen Anmeldung an das Gateway-Deployment und jeden anderen Pfad an das Konsolen-Deployment. Ein Migrations-Job läuft, bevor eine Installation oder ein Upgrade die Gateways erreicht, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet. Die Gateways nutzen PostgreSQL, Valkey und ClickHouse, die Sie mitbringen oder das Chart mitliefert, rufen die Modellanbieter auf, und Prometheus liest ihren Metrik-Service.
   clients[Apps und Browser]:::outside
   subgraph cluster [Der Cluster]
     edge[Ingress oder HTTPRoute<br>TLS]
@@ -37,7 +37,7 @@ flowchart LR
 | Gateway-Deployment und -Service | Das Image `kaeso-gateway`, 2 Replikate, bereit über `/readyz` und lebendig über `/healthz` auf Port 8080. Es läuft als Nicht-Root-Benutzer mit schreibgeschütztem Root-Dateisystem, ohne Capabilities und ohne Rechteausweitung, wie das Compose-Paket es betreibt |
 | Metrik-Service | Nur Port 9100, sodass kein Ingress und keine Route je die Metriken erreicht. Ein `ServiceMonitor` für den Prometheus Operator ist optional |
 | Konsolen-Deployment und -Service | Das Image `kaeso-console` auf Port 3000, schreibgeschützt, mit Arbeitsverzeichnissen für Caddy |
-| Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor jede Installation und jedes Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren |
+| Migrations-Job | `kaeso-instance migrate` als Helm-Hook, bevor eine Installation oder ein Upgrade die Gateways erreicht, damit sie nie nebeneinander migrieren, oder danach, wenn sie ein mitgeliefertes PostgreSQL oder ClickHouse startet |
 | Ingress oder HTTPRoute | Die APIs zum Gateway und jeder andere Pfad zur Konsole, auf einem Host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway und eine Konsole gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
 | Secret `<release>-generated` | Die Master-Keys, die das Chart erzeugt hat, und die Passwörter der mitgelieferten Datenspeicher |
@@ -128,6 +128,8 @@ valkey: { existingSecret: kaeso-stores, key: valkey }
 
 Ein Upgrade, das einen mitgelieferten Datenspeicher auf einen eigenen umstellt, lässt die anderen Datenspeicher, ihre Daten und ihre Passwörter, wie sie waren. Es entfernt das StatefulSet des umgestellten Datenspeichers, behält aber sein Volume, und `<release>-generated` behält sein Passwort, sodass er seine Daten wiederfindet, wenn Sie ihn erneut mitliefern. Das Chart verschiebt keine Daten: Kopieren Sie sie vorher in Ihren eigenen Datenspeicher ([Sicherungen](../backups.md)).
 
+Eine Installation oder ein Upgrade, das ein mitgeliefertes PostgreSQL oder ClickHouse startet, zum ersten Mal oder erneut, führt den Migrations-Job aus, nachdem die Gateways gewechselt haben, weil der Datenspeicher mit dem Release startet. Die neuen Gateways migrieren ihn beim Start. Machen Sie ein solches Upgrade für sich, nicht zusammen mit einer neuen Kaeso-Version.
+
 ## Master-Keys
 
 Die Master-Keys verschlüsseln Anbieterschlüssel und andere Geheimnisse im Ruhezustand ([Sicherungen und Master-Keys](../backups.md)). Ohne `masterKeys.existingSecret` erzeugt das Chart bei der ersten Installation einen, behält ihn bei jedem Upgrade in `<release>-generated` und lässt dieses Secret bei `helm uninstall` stehen. Kopieren Sie ihn in einen Passwortmanager:
@@ -193,7 +195,7 @@ Das Gateway liefert Prometheus-Metriken auf Port 9100 des Service `<release>-gat
      --namespace kaeso --reset-then-reuse-values --wait
    ```
 
-Der Migrations-Job läuft zuerst, einmal; die Gateways wechseln auf das neue Release, nachdem er gelungen ist, und ein Upgrade, dessen Migration scheitert, ändert nichts. Ein Release, dessen Notes Schritte von Hand verlangen, oder eine neue Hauptversion kann außerdem verlangen, dass kein altes Gateway läuft, während es migriert: Skalieren Sie die Gateways dann vor dem Upgrade mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0. Die Seite **Updates** der Konsole sagt, wenn ein Release das verlangt ([Upgrades](../upgrades.md)).
+Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitgelieferten Datenspeicher ([einzelne Datenspeicher mitliefern](#einzelne-datenspeicher-mitliefern)); die Gateways wechseln auf das neue Release, nachdem er gelungen ist, und ein Upgrade, dessen Migration scheitert, ändert nichts. Ein Release, dessen Notes Schritte von Hand verlangen, oder eine neue Hauptversion kann außerdem verlangen, dass kein altes Gateway läuft, während es migriert: Skalieren Sie die Gateways dann vor dem Upgrade mit `kubectl --namespace kaeso scale deployment/kaeso-gateway --replicas 0` auf 0. Die Seite **Updates** der Konsole sagt, wenn ein Release das verlangt ([Upgrades](../upgrades.md)).
 
 ## Deinstallieren
 

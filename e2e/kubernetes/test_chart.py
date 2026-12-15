@@ -407,15 +407,11 @@ def test_a_required_store_neither_bundled_nor_given_a_secret_is_refused(store):
     assert f"set {store}.existingSecret to the Secret with its URL, or bundled.{store}.enabled to true to bundle it" in err
 
 
-def test_an_upgrade_that_creates_a_bundled_postgres_or_clickhouse_migrates_after_it():
-    # Without a cluster, lookup finds no StatefulSet, as on an upgrade that bundles a store anew.
-    for store in ("postgres", "clickhouse"):
-        docs = render(*mix({store}, shorthand=False), "--is-upgrade")
-        assert one(docs, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "post-install,post-upgrade", store
-    valkey = render(*mix({"valkey"}, shorthand=False), "--is-upgrade")
-    assert one(valkey, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "pre-install,pre-upgrade"
-    own = render(*STORES, "--is-upgrade")
-    assert one(own, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"] == "pre-install,pre-upgrade"
+def test_an_upgrade_preview_without_the_cluster_migrates_first_as_before():
+    # An upgrade that creates a bundled store migrates after it; only the kind test sees a cluster.
+    for args in (mix({"postgres"}, shorthand=False), mix({"clickhouse"}, shorthand=False), mix({"valkey"}, shorthand=False), STORES):
+        docs = render(*args, "--is-upgrade")
+        assert one(docs, "Job", "kaeso-migrate")["metadata"]["annotations"]["helm.sh/hook"].endswith(",pre-upgrade"), args
 
 
 @pytest.mark.parametrize("value", ["yes", "1", "[]"])
