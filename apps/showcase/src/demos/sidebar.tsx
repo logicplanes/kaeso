@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Sidebar, SidebarMeter, AppFrame, PageHeader, Avatar, Badge, Button, Menu, icons, type IconData } from "@logicplanes/kaeso-ui";
+import { Sidebar, SidebarMeter, AppFrame, PageHeader, Avatar, Button, Menu, icons, type IconData } from "@logicplanes/kaeso-ui";
 import { members, org, projects } from "~/fixtures/kaeso";
 import { StateSection, forceIn } from "~/lib/states";
 
 export const meta = {
   title: "Sidebar",
   description:
-    "The console navigation: the place it is in with its own actions, the first destinations as pills, 32px rows on one alignment line, groups that remember, a foot with usage, links and the person, a quiet resize edge, collapse and rail.",
+    "The console navigation: the place it is in with its own quiet actions, one 32px row for every destination filled across its width when current, sections that fold and remember, a foot with usage and the person in one row, a quiet resize edge, collapse and a rail of squares.",
   group: "Layout",
   entry: "sidebar",
   import: "Sidebar",
@@ -24,11 +24,11 @@ export const meta = {
 };
 
 type Page = { id: string; label: string; icon: IconData; count?: number };
-const primary: Page[] = [
+const general: Page[] = [
   { id: "overview", label: "Overview", icon: icons.overview },
   { id: "usage", label: "Analytics", icon: icons.usage },
+  { id: "logs", label: "Request logs", icon: icons.requestLog, count: 128 },
 ];
-const general: Page[] = [{ id: "logs", label: "Request logs", icon: icons.requestLog, count: 128 }];
 const project: Page[] = [
   { id: "keys", label: "Keys", icon: icons.key, count: 6 },
   { id: "models", label: "Models", icon: icons.model },
@@ -39,7 +39,7 @@ const organization: Page[] = [
   { id: "audit", label: "Audit log", icon: icons.audit },
   { id: "settings", label: "Settings", icon: icons.settings },
 ];
-const all = [...primary, ...general, ...project, ...organization];
+const all = [...general, ...project, ...organization];
 
 function Items({ pages, current, onSelect }: { pages: Page[]; current: string; onSelect: (id: string) => void }) {
   return pages.map((p) => (
@@ -69,15 +69,13 @@ export function Person({ force }: { force?: string }) {
   return (
     <Sidebar.Switcher
       variant="person"
-      avatar={<Avatar name={me.name} size={32} decorative />}
+      avatar={<Avatar name={me.name} size={24} decorative />}
       label={me.name}
       caption={me.preset}
       header={<Menu.Header avatar={<Avatar name={me.name} size={40} decorative />} name={me.name} email={me.email} />}
       {...(force ? { "data-force": force } : {})}
     >
       <Menu.Item icon={icons.settings}>Account settings</Menu.Item>
-      <Menu.Separator />
-      <Menu.Item icon={icons.documentation}>Documentation</Menu.Item>
       <Menu.Separator />
       <Menu.Item icon={icons.signOut}>Sign out</Menu.Item>
     </Sidebar.Switcher>
@@ -88,7 +86,10 @@ function Foot() {
   return (
     <Sidebar.Footer layout="stack">
       <SidebarMeter value={0.36} label="December budget" valueLabel="36%" valueText="36%, $32.40 of $90.00" href="#limits" />
-      <Person />
+      <Sidebar.FootRow>
+        <Person />
+        <Sidebar.Action icon={icons.documentation} label="Documentation" href="https://docs.kaeso.app" external />
+      </Sidebar.FootRow>
     </Sidebar.Footer>
   );
 }
@@ -131,18 +132,15 @@ function Nav({ current, onSelect, rail = false }: { current: string; onSelect: (
         {rail ? <Sidebar.RailToggle /> : <Sidebar.CollapseToggle />}
       </Sidebar.Brand>
       <Sidebar.Content>
-        <Sidebar.Primary>
-          <Items pages={primary} current={current} onSelect={onSelect} />
-        </Sidebar.Primary>
-        <Sidebar.Group>
-          <Items pages={general} current={current} onSelect={onSelect} />
-        </Sidebar.Group>
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-6">
           <ProjectPlace />
           <Sidebar.Group>
-            <Items pages={project} current={current} onSelect={onSelect} />
+            <Items pages={general} current={current} onSelect={onSelect} />
           </Sidebar.Group>
         </div>
+        <Sidebar.Group label="Gateway" id="gateway">
+          <Items pages={project} current={current} onSelect={onSelect} />
+        </Sidebar.Group>
         <Sidebar.Group label="Organization" id="organization">
           <Items pages={organization} current={current} onSelect={onSelect} />
         </Sidebar.Group>
@@ -309,21 +307,21 @@ function Still({
             ) : (
               <div className="flex flex-col gap-4">
                 <ProjectPlace {...(place ? { force: place } : {})} />
-                <Sidebar.Primary>
+                <Sidebar.Group>
                   <Sidebar.Item icon={icons.overview} active>
                     Overview
                   </Sidebar.Item>
                   <Sidebar.Item icon={icons.usage} data-force={place ? "hover" : undefined}>
                     Analytics
                   </Sidebar.Item>
-                </Sidebar.Primary>
-                <Sidebar.Group>
                   <Sidebar.Item icon={icons.requestLog} count={128}>
                     Request logs
                   </Sidebar.Item>
-                  <Sidebar.Item leading={<Avatar name={projects[1]!.name} kind="org" size={20} decorative />} trailing={<Badge>Default</Badge>}>
-                    {projects[1]!.name}
+                  <Sidebar.Item icon={icons.update} tag="New">
+                    Updates
                   </Sidebar.Item>
+                  <Sidebar.Item leading={<Avatar name={projects[1]!.name} kind="org" size={20} decorative />}>{projects[1]!.name}</Sidebar.Item>
+                  <Sidebar.Item quiet>View all</Sidebar.Item>
                 </Sidebar.Group>
               </div>
             )}
@@ -339,7 +337,10 @@ function Still({
                 {...(meter >= 1 ? { "data-force": "hover" } : {})}
               />
             )}
-            <Person {...(person ? { force: person } : {})} />
+            <Sidebar.FootRow>
+              <Person {...(person ? { force: person } : {})} />
+              <Sidebar.Action icon={icons.documentation} label="Documentation" href="https://docs.kaeso.app" external />
+            </Sidebar.FootRow>
           </Sidebar.Footer>
         </Sidebar>
       </Sidebar.Provider>

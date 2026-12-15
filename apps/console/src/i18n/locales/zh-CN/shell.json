@@ -215,5 +215,7 @@
   "shell.budget.usedOf": "{used} / {amount}",
   "shell.budget.month": "{month}预算",
   "shell.budget.spoken": "{percent}，{used}",
-  "shell.accountSettings": "账户设置"
+  "shell.accountSettings": "账户设置",
+  "shell.viewAll": "查看全部",
+  "shell.projectSwitcher": "切换项目或查看全部项目"
 }

@@ -1718,6 +1718,29 @@
 
 /* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
    out everything below the panel again on every frame. */
+/* A sidebar section folding: its rows grow from and to nothing. From the keyboard and with reduced motion it switches at once. */
+@utility fold-motion {
+  overflow: clip;
+  height: var(--collapsible-panel-height);
+  transition-property: height;
+  transition-duration: var(--k-duration-disclosure);
+  transition-timing-function: var(--k-ease-standard);
+  &[data-starting-style],
+  &[data-ending-style] {
+    height: 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms;
+  }
+  :root:not([data-k-pointer]) & {
+    transition-duration: 0ms;
+  }
+}
+/* The sidebar's list lays out on its own, so a section folding never lays out the page beside it. */
+@utility sidebar-list {
+  contain: layout;
+}
+
 @utility collapse-motion {
   overflow: clip;
   transition-property: opacity;

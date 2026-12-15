@@ -1,7 +1,7 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
+import { Sidebar, Text } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
 import { waitsForAdmin } from "~/features/instance/update-status";
@@ -23,7 +23,7 @@ export function SettingsSidebar() {
   const pathname = useLocation({ select: (l) => l.pathname });
   const updates = useQuery({ ...updatesQuery, enabled: session.can_administer_instance });
   const trailing = (p: SettingsPage) =>
-    p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
+    p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? t("shell.settings.updateNew", "New") : undefined;
   const back = last ? placePath(last) : org ? orgPath(org) : "/";
   const match = (p: SettingsPage) => !query.trim() || p.label().toLowerCase().includes(query.trim().toLowerCase());
   const ownPages = accountPages();
@@ -52,7 +52,7 @@ export function SettingsSidebar() {
             icon={p.icon}
             href={`${base}/${p.path}`}
             active={pathname === `${base}/${p.path}` || pathname.startsWith(`${base}/${p.path}/`)}
-            trailing={extra?.(p)}
+            tag={extra?.(p)}
           >
             {p.label()}
           </Sidebar.Item>
@@ -78,7 +78,7 @@ export function SettingsSidebar() {
         {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}
         {group(undefined, "/settings", ABOUT_PAGES)}
         {query.trim() && !anyMatch && (
-          <Text variant="small" tone="secondary" className="mx-12">
+          <Text variant="small" tone="secondary" className="mx-8">
             {t("shell.noSettingsMatch", "No settings match")}
           </Text>
         )}

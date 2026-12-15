@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Avatar, Menu, icons, useTheme, type ThemePreference } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
@@ -12,6 +12,9 @@ import { forgetUserData } from "~/auth/user-data";
 import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
 import { desktopShell, switchInstance } from "./desktop";
+import { orgProjectsQuery } from "~/api/queries/projects";
+import { ProjectPicture } from "~/kaeso/project-picture";
+import { orgPath, projectPath } from "./pages";
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
@@ -56,6 +59,30 @@ export function OrgMenu({ org, onCreate }: { org: string; onCreate: () => void }
   );
 }
 
+export function ProjectMenu({ org, project }: { org: string; project: string }) {
+  const projects = useQuery(orgProjectsQuery(org)).data ?? [];
+  const navigate = useNavigate();
+  return (
+    <>
+      {projects.length > 0 && (
+        <Menu.Group label={t("common.projects", "Projects")}>
+          <Menu.RadioGroup value={project} onValueChange={(next) => void navigate({ href: projectPath(org, String(next)) })}>
+            {projects.map((p) => (
+              <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<ProjectPicture org={org} project={p} />}>
+                {p.name}
+              </Menu.RadioItem>
+            ))}
+          </Menu.RadioGroup>
+        </Menu.Group>
+      )}
+      <Menu.Separator />
+      <Menu.LinkItem icon={icons.project} href={`${orgPath(org)}/projects`}>
+        {t("shell.allProjects", "All projects")}
+      </Menu.LinkItem>
+    </>
+  );
+}
+
 export function AccountMenu({ onCreate }: { onCreate: () => void }) {
   const session = useSession();
   const memberships = useMemberships();
@@ -91,10 +118,6 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
           {t("shell.createOrg", "Create organization")}
         </Menu.Item>
       )}
-      <Menu.Separator />
-      <Menu.LinkItem icon={icons.documentation} href={docsPage("/")} external>
-        {t("shell.documentation", "Documentation")}
-      </Menu.LinkItem>
       {session.feedback && (
         <Menu.Item icon={icons.mail} onClick={openFeedback}>
           {t("shell.feedback", "Send feedback")}

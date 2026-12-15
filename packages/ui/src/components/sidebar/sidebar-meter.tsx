@@ -2,6 +2,8 @@ import { forwardRef, type Ref } from "react";
 import { cn } from "../../utils/cn.js";
 import { useLinkComponent } from "../../utils/link-provider.js";
 import { Tooltip } from "../tooltip/tooltip.js";
+import { Icon } from "../icon/icon.js";
+import { icons } from "../../icons/vocabulary.js";
 import { useSidebarLayout } from "./sidebar.js";
 
 const ringTone = (value: number) => (value >= 1 ? "var(--k-danger)" : value >= 0.8 ? "var(--k-viz-2)" : "var(--k-viz-1)");
@@ -21,7 +23,7 @@ export interface SidebarMeterProps {
   "data-force"?: string | undefined;
 }
 
-/** One compact row for a sidebar's foot: a ring of the share used, what it measures and the percentage, on a hairline plate. Its own module, so an app can load it after the first page. */
+/** One compact pill for a sidebar's foot: a ring of the share used, what it measures, the percentage and, as a link, a chevron, in a full-radius hairline. Its own module, so an app can load it after the first page. */
 export const SidebarMeter = forwardRef<HTMLElement, SidebarMeterProps>(function SidebarMeter(
   { value, label, valueLabel, valueText, href, className, "data-force": force },
   ref,
@@ -48,9 +50,9 @@ export const SidebarMeter = forwardRef<HTMLElement, SidebarMeterProps>(function 
     </svg>
   );
   const classes = cn(
-    "group/meter flex h-32 w-full min-w-0 items-center gap-10 rounded-sidebar text-small font-medium text-fg shadow-ring transition-control",
-    href && "cursor-pointer press-scale hover:bg-fill-2 active:bg-fill-3 focus-ring-inset",
-    rail ? "justify-center px-0" : "px-12",
+    "group/meter flex min-w-0 items-center gap-10 rounded-pill text-body text-fg shadow-ring transition-control",
+    href && "cursor-pointer press-scale hover:bg-fill-1 active:bg-fill-2 focus-ring-inset",
+    rail ? "mx-auto size-40 justify-center px-0" : "h-32 w-full pr-10 pl-10",
     className,
   );
   const inner = (
@@ -65,6 +67,7 @@ export const SidebarMeter = forwardRef<HTMLElement, SidebarMeterProps>(function 
             {valueLabel}
           </span>
           <span className="sr-only">{valueText}</span>
+          {href && <Icon icon={icons.chevronRight} size="xs" className="shrink-0 text-fg-tertiary transition-control group-hover/meter:text-fg-secondary" />}
         </>
       )}
     </>

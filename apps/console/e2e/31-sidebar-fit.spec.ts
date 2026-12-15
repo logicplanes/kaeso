@@ -50,30 +50,40 @@ async function setUp(page: Page) {
   return { org, project, headers };
 }
 
-test("the longest navigation fits above the foot at 1440x900 and in the app for Mac's default window, in every language", async ({ page, browser }) => {
+test("the longest navigation fits above the foot at 1440x900 and in the app for Mac's default window, every section open, in every language", async ({
+  page,
+  browser,
+}) => {
   const { org, project, headers } = await setUp(page);
   const path = `/orgs/${org}/projects/${project}`;
   try {
     for (const locale of ["en", "de", "zh-CN"]) {
       expect((await page.request.patch("/platform/v1/me", { headers, data: { locale } })).ok()).toBe(true);
-      for (const window of [
-        { name: "browser", viewport: { width: 1440, height: 900 }, mac: false },
-        { name: "app for Mac", viewport: { width: 1320, height: 860 }, mac: true },
-      ]) {
-        const context = await browser.newContext({ viewport: window.viewport, storageState: await page.context().storageState() });
-        if (window.mac) await context.addInitScript({ content: MAC_SHELL });
-        const tab = await context.newPage();
-        await tab.goto(path);
-        const nav = tab.getByRole("navigation", { name: /^(Console|Konsole|控制台)$/ });
-        await expect(nav.locator("circle").first()).toBeAttached();
-        await expect(nav.locator(`a[href="${path}/settings"]`)).toBeVisible();
-        const fit = (await tab.evaluate(MEASURE)) as Fit;
-        expect(fit.budget, `${locale}, ${window.name}`).toBe(true);
-        expect(fit.rows, `${locale}, ${window.name}`).toBeGreaterThanOrEqual(15);
-        expect(fit.hidden, `${locale}, ${window.name}: rows under the foot`).toEqual([]);
-        expect(fit.scrolls, `${locale}, ${window.name}: the list scrolls`).toBe(false);
-        await context.close();
-      }
+      for (const [where, last, least] of [
+        [path, `${path}/settings`, 15],
+        [`/orgs/${org}`, `/settings/orgs/${org}/general`, 10],
+      ] as const)
+        for (const window of [
+          { name: "browser", viewport: { width: 1440, height: 900 }, mac: false },
+          { name: "app for Mac", viewport: { width: 1320, height: 860 }, mac: true },
+        ]) {
+          const context = await browser.newContext({ viewport: window.viewport, storageState: await page.context().storageState() });
+          if (window.mac) await context.addInitScript({ content: MAC_SHELL });
+          const tab = await context.newPage();
+          await tab.goto(where);
+          const nav = tab.getByRole("navigation", { name: /^(Console|Konsole|控制台)$/ });
+          if (where === path) await expect(nav.locator("circle").first()).toBeAttached();
+          await expect(nav.locator(`a[href="${last}"]`)).toBeVisible();
+          for (const fold of await nav.locator("[data-sidebar-list] button[aria-expanded]:not([aria-haspopup])").all())
+            await expect(fold).toHaveAttribute("aria-expanded", "true");
+          const fit = (await tab.evaluate(MEASURE)) as Fit;
+          const at = `${locale}, ${window.name}, ${where === path ? "project" : "organization"}`;
+          if (where === path) expect(fit.budget, at).toBe(true);
+          expect(fit.rows, at).toBeGreaterThanOrEqual(least);
+          expect(fit.hidden, `${at}: rows under the foot`).toEqual([]);
+          expect(fit.scrolls, `${at}: the list scrolls`).toBe(false);
+          await context.close();
+        }
     }
   } finally {
     await page.request.patch("/platform/v1/me", { headers, data: { locale: "en" } });
@@ -106,6 +116,27 @@ test("on a phone the sidebar's foot scrolls with its list instead of covering it
     await sheet.getByRole("link", { name: "Settings", exact: true }).scrollIntoViewIfNeeded();
     await expect(sheet.getByRole("link", { name: "Settings", exact: true })).toBeInViewport();
     await context.close();
+  } finally {
+    await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/archive`, { headers });
+  }
+});
+
+test("a section folds from its name, hides its pages and stays folded after a reload", async ({ page }) => {
+  const { org, project, headers } = await setUp(page);
+  try {
+    await page.goto(`/orgs/${org}/projects/${project}`);
+    const nav = page.getByRole("navigation", { name: "Console" });
+    const fold = nav.getByRole("button", { name: "Gateway", exact: true });
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeVisible();
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeHidden();
+    await page.reload();
+    await expect(nav.getByRole("button", { name: "Gateway", exact: true })).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeHidden();
+    await nav.getByRole("button", { name: "Gateway", exact: true }).press("Enter");
+    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeVisible();
   } finally {
     await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/archive`, { headers });
   }

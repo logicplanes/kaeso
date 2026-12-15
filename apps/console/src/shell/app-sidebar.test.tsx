@@ -25,38 +25,51 @@ atFixtureTime();
 const sidebar = () => screen.getByRole("navigation", { name: "Console" });
 
 describe("the sidebar in a project", () => {
-  it("lists the project's pages the person holds rights for and links back to the organization's projects", async () => {
+  it("lists the project's pages the person holds rights for under one project row whose menu leads back to all projects", async () => {
     signedIn({ projectRights: ALL_PROJECT_RIGHTS.filter((r) => r !== "keys.all.view" && r !== "project.audit_log.view") });
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
     await within(nav).findByRole("link", { name: "Limits" });
-    expect(within(nav).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
     expect(within(nav).getByRole("link", { name: "Request logs" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}/logs`);
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
     expect(within(nav).getByRole("link", { name: "Limits" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Overview" })).not.toHaveAttribute("aria-current");
-    expect(within(nav).getByRole("link", { name: "All projects" })).not.toHaveAttribute("aria-current");
     expect(within(nav).queryByRole("link", { name: "API keys" })).not.toBeInTheDocument();
     expect(within(nav).queryByRole("link", { name: "Audit log" })).not.toBeInTheDocument();
-    const heading = within(nav).getByText("Checkout assistant");
-    expect(heading.compareDocumentPosition(within(nav).getByRole("link", { name: "Overview" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const place = within(nav).getByRole("button", { name: "Checkout assistant", description: "Switch project or see all projects" });
+    expect(place.compareDocumentPosition(within(nav).getByRole("link", { name: "Overview" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it("opens the project's overview and analytics from pills at the top, the current one filled", async () => {
+  it("switches project from the project row's menu, which also leads to all projects", async () => {
+    signedIn({ projects: [project(), project({ id: OTHER_PROJECT, name: "Support triage" })] });
+    on("GET", "orgs/:org/projects/:project/limits", page([]));
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    await user.click(await within(nav).findByRole("button", { name: "Checkout assistant", description: "Switch project or see all projects" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true");
+    expect(within(menu).getByRole("menuitem", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    await user.click(within(menu).getByRole("menuitemradio", { name: /Support triage/ }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}/projects/${OTHER_PROJECT}`));
+  });
+
+  it("gives every page the same row, the current one filled across its width, and its sections fold", async () => {
     signedIn();
     on("GET", "orgs/:org/projects/:project/limits", page([]));
-    await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
+    const { user } = await renderApp(`/orgs/${ORG}/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    const overview = await within(nav).findByRole("link", { name: "Overview" });
-    const pills = overview.closest("ul") as HTMLElement;
-    expect(
-      within(pills)
-        .getAllByRole("link")
-        .map((l) => l.textContent),
-    ).toEqual(["Overview", "Analytics"]);
-    expect(overview).toHaveClass("rounded-pill");
-    expect(within(nav).getByRole("link", { name: "Request logs" })).not.toHaveClass("rounded-pill");
+    const limits = await within(nav).findByRole("link", { name: "Limits" });
+    const overview = within(nav).getByRole("link", { name: "Overview" });
+    expect(limits).toHaveClass("w-full", "h-32", "bg-fill-3", "font-medium");
+    expect(overview).toHaveClass("w-full", "h-32");
+    expect(overview).not.toHaveClass("rounded-pill", "bg-fill-3");
+    const fold = within(nav).getByRole("button", { name: "Administration" });
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    await user.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(localStorage.getItem("kaeso:kaeso:sidebar:group:project-administration")).toBe("false");
+    expect(within(nav).getByRole("button", { name: "Gateway" })).toHaveAttribute("aria-expanded", "true");
   });
 
   it("groups the project's pages: what it does first, then what the gateway serves, then its administration", async () => {
@@ -73,7 +86,7 @@ describe("the sidebar in a project", () => {
     const all = within(nav)
       .getAllByRole("link")
       .map((link) => link.textContent);
-    expect(all.slice(0, 6)).toEqual(["All projects", "Overview", "Analytics", "Request logs", "Playground", "Evals"]);
+    expect(all.slice(0, 5)).toEqual(["Overview", "Analytics", "Request logs", "Playground", "Evals"]);
   });
 
   it("leaves out the heading of a group none of whose pages the person may see", async () => {
@@ -101,8 +114,8 @@ describe("the sidebar in a project", () => {
       within(nav)
         .getAllByRole("link")
         .map((link) => link.textContent)
-        .slice(0, 2),
-    ).toEqual(["All projects", "Limits"]);
+        .slice(0, 1),
+    ).toEqual(["Limits"]);
   });
 
   it("names an organization the person isn't in plainly, then leaves it", async () => {
@@ -118,7 +131,7 @@ describe("the sidebar in a project", () => {
     on("GET", "orgs/:org/projects/:project/limits", page([]));
     const { router } = await renderApp(`/orgs/org_other/projects/${PROJECT}/limits`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(await within(nav).findByRole("link", { name: "All projects" })).toHaveAttribute("href", "/orgs/org_other/projects");
+    expect(await within(nav).findByRole("button", { description: "Switch project or see all projects" })).toBeInTheDocument();
     release();
     expect(await notifications().findByText("That organization doesn't exist or you can't access it")).toBeInTheDocument();
     await waitFor(() => expect(router.state.location.pathname).toBe(`/orgs/${ORG}`));
@@ -174,7 +187,8 @@ describe("the sidebar in an organization", () => {
     await renderApp(`/orgs/${ORG}/projects`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
     expect(within(nav).getByRole("link", { name: "Overview" })).toHaveAttribute("href", `/orgs/${ORG}`);
-    expect(await within(nav).findByRole("link", { name: /^Projects \d+$/ })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(await within(nav).findByRole("link", { name: "View all" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(within(nav).getByRole("link", { name: "View all" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).queryByRole("link", { name: "Providers" })).not.toBeInTheDocument();
     expect(await within(nav).findByRole("link", { name: "Support triage" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${OTHER_PROJECT}`);
     expect(within(nav).getByRole("link", { name: "Checkout assistant" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
@@ -311,8 +325,8 @@ describe("the account switcher", () => {
   it("shows the person's role in the organization under their name, and their address outside one", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/projects`);
-    const card = await screen.findByRole("button", { name: "Ada Okafor Owner", description: "Account and sign out" });
-    expect(within(card).getByText("Owner")).toBeInTheDocument();
+    const card = await screen.findByRole("button", { name: "Ada Okafor · Owner", description: "Account and sign out" });
+    expect(within(card).getByText(/Owner/)).toHaveClass("text-fg-tertiary");
   });
 
   it("chooses the theme from the account menu and keeps it", async () => {
@@ -590,7 +604,7 @@ describe("the switcher for a person outside every organization", () => {
     signedIn({ session: whoAmI({ memberships: [], user: person({ avatar_url: "/avatars/ada.webp" }) }), memberships: [] });
     const { user } = await renderApp("/");
     const switcher = await screen.findByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" });
-    expect(switcher).toHaveAccessibleName(`Ada Okafor ${whoAmI().user.email}`);
+    expect(switcher).toHaveAccessibleName(`Ada Okafor · ${whoAmI().user.email}`);
     await waitFor(() => expect(switcher.querySelector('img[src="/avatars/ada.webp"]')).not.toBeNull());
     await user.click(switcher);
     const menu = await screen.findByRole("menu");
@@ -617,27 +631,36 @@ describe("the sidebar on an install without request logs", () => {
 });
 
 describe("the sidebar's foot", () => {
-  it("holds only the person, whose menu links the account settings, the documentation in a new tab and the instance", async () => {
+  it("holds the person in one row with the documentation beside it, and the account settings in the person's menu", async () => {
     signedIn();
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    expect(within(nav).queryByRole("link", { name: /Documentation/ })).not.toBeInTheDocument();
-    expect(within(nav).getAllByRole("link", { name: "Settings" })).toHaveLength(1);
-    await user.click(await within(nav).findByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" }));
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: "Account settings" })).toHaveAttribute("href", "/settings/account/profile");
-    const docs = within(menu).getByRole("menuitem", { name: /^Documentation/ });
+    const docs = await within(nav).findByRole("link", { name: "Documentation (opens in a new tab)" });
     expect(docs).toHaveAttribute("href", "https://docs.kaeso.app/");
     expect(docs).toHaveAttribute("target", "_blank");
+    const person = within(nav).getByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" });
+    expect(person.compareDocumentPosition(docs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(nav).getAllByRole("link", { name: "Settings" })).toHaveLength(1);
+    await user.click(person);
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Account settings" })).toHaveAttribute("href", "/settings/account/profile");
+    expect(within(menu).queryByRole("menuitem", { name: /Documentation/ })).not.toBeInTheDocument();
   });
 
-  it("counts the organization's projects beside their page", async () => {
+  it("lists the first five projects with their tile, then View all", async () => {
     signedIn();
-    on("GET", "orgs/:org/projects", page([project(), project({ id: OTHER_PROJECT, name: "Support triage" })]));
+    const many = Array.from({ length: 7 }, (_, i) => project({ id: `proj_${i}`, name: `Project ${i + 1}` }));
+    on("GET", "orgs/:org/projects", page(many));
     await renderApp(`/orgs/${ORG}`);
     const nav = await screen.findByRole("navigation", { name: "Console" });
-    const link = await within(nav).findByRole("link", { name: "Projects 2" });
-    expect(within(link).getByText("2")).toHaveClass("tabular");
+    const section = await within(nav).findByRole("group", { name: "Projects" });
+    await within(section).findByRole("link", { name: "Project 1" });
+    const links = within(section).getAllByRole("link");
+    expect(links).toHaveLength(6);
+    for (const n of [1, 2, 3, 4, 5]) expect(within(section).getByRole("link", { name: `Project ${n}` })).toBeInTheDocument();
+    expect(within(section).queryByRole("link", { name: "Project 6" })).not.toBeInTheDocument();
+    expect(links.at(-1)).toHaveTextContent("View all");
+    expect(within(section).getByRole("link", { name: "View all" })).toHaveClass("text-fg-tertiary");
   });
 });
 

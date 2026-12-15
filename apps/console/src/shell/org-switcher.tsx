@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Avatar, Sidebar, Text } from "@logicplanes/kaeso-ui";
 import { useSession } from "~/auth/session";
 import { locale, t } from "~/i18n";
@@ -7,6 +8,8 @@ import { inZone, yearOf } from "~/format/zone";
 import { preloadPictures } from "./pictures";
 import { OpensWhenReady, useSidebarMenus } from "./sidebar-menus-load";
 import { openCreateOrg } from "./create-org-host";
+import { projectQuery } from "~/api/queries/projects";
+import { ProjectPicture } from "~/kaeso/project-picture";
 
 export function deletionCaption(iso: string | null | undefined, now = new Date()): string {
   if (!iso) return t("shell.deletion.scheduled", "Scheduled for deletion");
@@ -49,7 +52,7 @@ export function AccountSwitcher({ org }: { org?: string | undefined }) {
     <OpensWhenReady ready={!!menus}>
       <Sidebar.Switcher
         variant="person"
-        avatar={<Avatar name={session.user.name} {...picture} size={32} decorative />}
+        avatar={<Avatar name={session.user.name} {...picture} size={24} decorative />}
         label={session.user.name}
         caption={role ?? session.user.email}
         aria-label={t("shell.orgSwitcher.personDescription", "Account and sign out")}
@@ -69,6 +72,22 @@ export function AccountSwitcher({ org }: { org?: string | undefined }) {
       >
         {menus && <menus.AccountMenu onCreate={openCreateOrg} />}
       </Sidebar.Switcher>
+    </OpensWhenReady>
+  );
+}
+
+export function ProjectSwitcher({ org, project }: { org: string; project: string }) {
+  const opened = useQuery(projectQuery(org, project)).data;
+  const menus = useSidebarMenus();
+  return (
+    <OpensWhenReady ready={!!menus}>
+      <Sidebar.Place
+        avatar={<ProjectPicture org={org} project={opened} />}
+        label={opened?.name ?? ""}
+        aria-label={t("shell.projectSwitcher", "Switch project or see all projects")}
+      >
+        {menus && <menus.ProjectMenu org={org} project={project} />}
+      </Sidebar.Place>
     </OpensWhenReady>
   );
 }

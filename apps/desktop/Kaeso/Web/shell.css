@@ -39,6 +39,14 @@
   gap: 0 !important;
 }
 
+/* Beside the place, the sidebar's own buttons (search; collapse gave way above) move up onto the window-button band, at the
+   sidebar's right end, as a Mac app's do: the band's start holds the lights and the app's sidebar, back and forward buttons. */
+:root[data-shell] .sidebar-motion [data-sidebar-root] > div:has([data-sidebar-collapse]) > span:last-child {
+  position: absolute;
+  top: calc((var(--k-shell-titlebar, 52px) - 28px) / 2);
+  right: 12px;
+}
+
 /* Translucent and glass: the sidebar lies on the window's material. Its fills and lines are translucent too, or the line
    over the account would vanish into the material's grey. */
 :root[data-shell]:not([data-shell-sidebar="solid"]) .sidebar-motion [data-sidebar-root] {

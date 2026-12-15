@@ -3,7 +3,7 @@ import type { ComponentDocs } from "../../component-docs.js";
 export const docs = {
   Sidebar: {
     description:
-      'The app\'s navigation: the wordmark or the switcher of the place the app is in, with its own actions beside it (`Sidebar.Action`) or search under it (`Sidebar.Search`) or a field that filters its links (`Sidebar.Filter`); the first destinations as pills (`Sidebar.Primary`), groups of 32px links on one alignment line, and a foot with a usage ring (`SidebarMeter`), links and the person (`Sidebar.Switcher variant="person"`); collapsible and resizable.',
+      "The app's navigation: the switcher of the place the app is in with its own quiet actions beside it (`Sidebar.Action`), or the wordmark; one 32px row for every destination (`Sidebar.Item`), filled across its width when current, icons and pictures on one line; the main destinations first, then sections with a muted label that folds and remembers; a foot under a hairline with at most one plate (`SidebarMeter`) and the person in one row (`Sidebar.Switcher variant=\"person\"`); collapsible, resizable and a rail of 40px squares.",
     props: {
       "aria-label": "Defines a string value that labels the current element.",
       resizable: "Draggable right edge (232–280px), remembered.",
@@ -11,7 +11,7 @@ export const docs = {
   },
   SidebarMeter: {
     description:
-      "One compact row at a sidebar's foot for a share of a limit, such as the month's spend against its budget: a 32px row on a hairline plate with a 16px ring, what it measures and the percentage. The ring turns amber from 80% and red at 100%. A module of its own, so an app can load it after the first page.",
+      "One compact pill at a sidebar's foot for a share of a limit, such as the month's spend against its budget: a 32px full-radius hairline with a 16px ring, what it measures, the percentage and, as a link, a chevron. The ring turns amber from 80% and red at 100%. A module of its own, so an app can load it after the first page.",
     props: {
       value: "The share used, from 0 to 1; 1 and more is over the limit.",
       label: 'What it measures, such as "December budget".',

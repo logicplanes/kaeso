@@ -10,11 +10,11 @@ The guides follow the order a new team needs them: providers, models and keys fi
 
 ## Find your way around the console
 
-The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**, also in a project; **Search** beside it opens the command palette. **Overview** and **Analytics** come first, side by side. In a project, **All projects** leads back and the project's name heads its pages. Under an organization's projects, **Administration** leads to its members, limits, audit log and settings.
+The sidebar shows the organization's pages, or a project's when you work in one. The menu at its top switches organization and opens **Organization settings**, also in a project; **Search** beside it opens the command palette. Every page has one row, and the page you are on is filled across the sidebar's width. In a project, the project's name heads its pages; its menu switches to another project or leads to **All projects**. On the organization's pages, **Projects** lists the first five with **View all** under them, and **Administration** leads to its members, limits, audit log and settings. A section folds from its name, and the sidebar remembers which ones you folded.
 
 On the organization's pages, **Recent** under the projects lists the keys, models, members, service accounts and requests you opened last in it. A project's pages come in three groups: the ones for daily work first, then **Gateway** for what the project serves, and **Administration** for its members, audit log and settings.
 
-At its foot, a ring and a percentage show how much of the month's spend budget the organization or project has used, when it has one that counts all its spend from the 1st and you may see its limits and costs. Under it are your name and role; their menu opens **Account settings**, **Instance** for instance admins, the **Documentation**, **Send feedback** and the theme. What the sidebar lists depends on your [rights](members-and-roles.md).
+At its foot, a ring and a percentage show how much of the month's spend budget the organization or project has used, when it has one that counts all its spend from the 1st and you may see its limits and costs. Under it are your name and role, with **Documentation** beside them; their menu opens **Account settings**, **Instance** for instance admins, **Send feedback** and the theme. What the sidebar lists depends on your [rights](members-and-roles.md).
 
 Press ⌘K, or Ctrl+K, to search pages, keys, models and members, to create things, or to switch organization or project. Paste a request's id, `req_…` from its `kaeso-request-id` header, to open it in the current project's request log.
 

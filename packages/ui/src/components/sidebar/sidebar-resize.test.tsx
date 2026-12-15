@@ -28,7 +28,7 @@ describe("Sidebar resizing", () => {
       </Sidebar.Provider>,
     );
     fireEvent.keyDown(edge(), { key: "ArrowRight" });
-    expect(edge()).toHaveAttribute("aria-valuenow", "256");
+    expect(edge()).toHaveAttribute("aria-valuenow", "272");
     for (let i = 0; i < 10; i++) fireEvent.keyDown(edge(), { key: "ArrowRight" });
     expect(edge()).toHaveAttribute("aria-valuenow", "280");
     for (let i = 0; i < 20; i++) fireEvent.keyDown(edge(), { key: "ArrowLeft" });
@@ -59,15 +59,15 @@ describe("Sidebar resizing", () => {
     expect(screen.getByText("Drag")).toHaveClass("font-semibold");
     fireEvent.pointerLeave(edge());
     expect(screen.queryByText("Drag")).toBeNull();
-    fireEvent.pointerDown(edge(), { clientX: 248 });
-    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 250 })));
+    fireEvent.pointerDown(edge(), { clientX: 264 });
+    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 266 })));
     expect(document.body.style.cursor).toBe("");
-    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 270 })));
+    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 276 })));
     expect(document.body.style.cursor).toBe("col-resize");
     act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 270");
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 276");
     expect(document.body.style.cursor).toBe("");
-    fireEvent.pointerDown(edge(), { clientX: 270 });
+    fireEvent.pointerDown(edge(), { clientX: 276 });
     act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
     expect(screen.getByRole("status")).toHaveTextContent("collapsed");
   });
@@ -82,19 +82,19 @@ describe("Sidebar resizing", () => {
       </Sidebar.Provider>,
     );
     const column = screen.getByRole("navigation").closest(".sidebar-motion");
-    fireEvent.pointerDown(edge(), { clientX: 248 });
+    fireEvent.pointerDown(edge(), { clientX: 264 });
     act(() => {
-      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 252 }));
-      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 264 }));
+      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 260 }));
+      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 248 }));
     });
-    expect(column).toHaveStyle({ width: "264px" });
-    expect(screen.getByRole("navigation")).toHaveStyle({ "--k-sidebar-width": "264px" });
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 248");
+    expect(column).toHaveStyle({ width: "248px" });
+    expect(screen.getByRole("navigation")).toHaveStyle({ "--k-sidebar-width": "248px" });
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 264");
     expect(localStorage.getItem("kaeso:console:width")).toBeNull();
     act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 264");
-    expect(column).toHaveStyle({ width: "264px" });
-    expect(localStorage.getItem("kaeso:console:width")).toBe("264");
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 248");
+    expect(column).toHaveStyle({ width: "248px" });
+    expect(localStorage.getItem("kaeso:console:width")).toBe("248");
   });
 
   it("ends a drag the browser cancels without collapsing, and ignores other buttons", () => {
@@ -106,20 +106,20 @@ describe("Sidebar resizing", () => {
         <State />
       </Sidebar.Provider>,
     );
-    fireEvent.pointerDown(edge(), { clientX: 248, pointerId: 1 });
+    fireEvent.pointerDown(edge(), { clientX: 264, pointerId: 1 });
     act(() => {
-      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 262, pointerId: 1 }));
+      edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 250, pointerId: 1 }));
       edge().dispatchEvent(new PointerEvent("pointercancel", { pointerId: 1 }));
       edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 276, pointerId: 1 }));
       edge().dispatchEvent(new PointerEvent("pointerup", { pointerId: 1 }));
     });
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 262");
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 250");
     expect(document.body.style.cursor).toBe("");
     expect(document.body.style.userSelect).toBe("");
-    fireEvent.pointerDown(edge(), { clientX: 262, button: 2 });
+    fireEvent.pointerDown(edge(), { clientX: 250, button: 2 });
     expect(document.body.style.cursor).toBe("");
     act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 262");
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 250");
   });
 
   it("lets go of the page when it unmounts mid-drag", () => {
@@ -130,8 +130,8 @@ describe("Sidebar resizing", () => {
         </Sidebar>
       </Sidebar.Provider>,
     );
-    fireEvent.pointerDown(edge(), { clientX: 248 });
-    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 260 })));
+    fireEvent.pointerDown(edge(), { clientX: 264 });
+    act(() => edge().dispatchEvent(new PointerEvent("pointermove", { clientX: 250 })));
     expect(document.body.style.cursor).toBe("col-resize");
     unmount();
     expect(document.body.style.cursor).toBe("");
@@ -313,7 +313,7 @@ describe("Sidebar parts", () => {
 
   it("gives defaults outside a provider", () => {
     render(<State />);
-    expect(screen.getByRole("status")).toHaveTextContent("expanded full 248");
+    expect(screen.getByRole("status")).toHaveTextContent("expanded full 264");
   });
 });
 
@@ -478,7 +478,7 @@ describe("Sidebar's resize edge by keyboard", () => {
         <State />
       </Sidebar.Provider>,
     );
-    expect(edge()).toHaveAttribute("aria-valuetext", "248 px");
+    expect(edge()).toHaveAttribute("aria-valuetext", "264 px");
     fireEvent.keyDown(edge(), { key: "Home" });
     expect(edge()).toHaveAttribute("aria-valuetext", "232 px");
     fireEvent.keyDown(edge(), { key: "End" });
@@ -504,7 +504,7 @@ describe("Sidebar groups and loading", () => {
     expect(screen.getByRole("status", { name: "Loading navigation" })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("opens a collapsible group from its 28px sentence-case label row with its chevron at the end", async () => {
+  it("opens a collapsible group from its 28px sentence-case label with the chevron right after the words", async () => {
     render(
       <Sidebar.Provider>
         <Sidebar.Group label="Settings">
@@ -513,9 +513,9 @@ describe("Sidebar groups and loading", () => {
       </Sidebar.Provider>,
     );
     const trigger = screen.getByRole("button", { name: "Settings" });
-    expect(trigger).toHaveClass("h-28", "coarse:h-44", "rounded-sidebar", "px-12", "text-small", "text-fg-tertiary", "focus-ring-inset");
+    expect(trigger).toHaveClass("h-28", "coarse:h-44", "rounded-sidebar", "px-8", "text-small", "text-fg-tertiary", "focus-ring-inset");
     expect(trigger).not.toHaveClass("uppercase");
-    expect(trigger.lastElementChild?.querySelector("svg")).not.toBeNull();
+    expect(trigger.lastElementChild?.tagName.toLowerCase()).toBe("svg");
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "false");

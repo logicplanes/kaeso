@@ -466,9 +466,10 @@ describe("Sidebar", () => {
       </Sidebar.Provider>,
     );
     const place = screen.getByRole("button", { name: "Checkout assistant", description: "Switch project" });
-    expect(place).toHaveClass("h-32", "px-12", "gap-10", "font-semibold", "text-fg");
-    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-16");
-    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("h-32", "px-12", "gap-10");
+    expect(place).toHaveClass("h-32", "px-8", "gap-8", "font-medium", "text-body-lg", "text-fg");
+    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-20");
+    expect(place.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("h-32", "px-8", "gap-8");
     fireEvent.click(place);
     await waitFor(() => expect(screen.getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByTestId("menu-picture").parentElement).toHaveClass("size-16");
@@ -580,7 +581,7 @@ describe("Sidebar part refs", () => {
     );
     expect(screen.getByRole("button", { name: "Northwind Labs" }).querySelector("svg")).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
-    expect(search).toHaveClass("w-full", "h-32", "pl-12", "bg-fill-1", "shadow-ring", "hover:bg-fill-2");
+    expect(search).toHaveClass("w-full", "h-32", "pl-10", "gap-10", "bg-fill-1", "shadow-ring", "hover:bg-fill-2");
     expect(search).not.toHaveClass("bg-fill-2");
     expect(search).toHaveTextContent(/Search.*K$/);
     fireEvent.click(search);
@@ -602,8 +603,8 @@ describe("Sidebar head and links", () => {
     );
     const head = screen.getByRole("button", { name: "Search ranking Northwind Labs" });
     const item = screen.getByRole("link", { name: "Overview" });
-    expect(head).toHaveClass("pl-8", "gap-6", "h-44");
-    expect(item).toHaveClass("px-12", "gap-10");
+    expect(head).toHaveClass("pl-6", "gap-8", "h-44");
+    expect(item).toHaveClass("px-8", "gap-8");
     expect(screen.getByTestId("head").parentElement).toHaveClass("size-24");
   });
 
@@ -645,12 +646,12 @@ describe("Sidebar head and links", () => {
     );
     const link = screen.getByRole("link", { name: "All projects" });
     const item = screen.getByRole("link", { name: "Overview" });
-    for (const shared of ["h-32", "px-12", "gap-10", "text-small", "font-medium", "text-fg-secondary", "hover:bg-fill-2", "press-scale"]) {
+    for (const shared of ["h-32", "px-8", "gap-8", "text-body-lg", "text-fg-secondary", "hover:bg-fill-2", "press-scale"]) {
       expect(link).toHaveClass(shared);
       expect(item).toHaveClass(shared);
     }
-    expect(link.querySelector("svg")).toHaveClass("size-16");
-    expect(item.querySelector("svg")).toHaveClass("size-16");
+    expect(link.querySelector("svg")?.parentElement).toHaveClass("size-20");
+    expect(item.querySelector("svg")?.parentElement).toHaveClass("size-20");
     unmount();
     render(
       <Sidebar.Provider shortcut={false} defaultRail>
@@ -699,46 +700,63 @@ describe("Sidebar head and links", () => {
 });
 
 describe("Sidebar redesign parts", () => {
-  it("sets the first destinations as pills side by side, the current one filled and named the page", () => {
+  it("gives every destination one row: 32px, a 20px icon box, the current one filled across its width in medium", () => {
     render(
       <Sidebar.Provider shortcut={false}>
-        <Sidebar.Primary>
+        <Sidebar.Group>
           <Sidebar.Item icon={icons.overview} href="/" active>
             Overview
           </Sidebar.Item>
           <Sidebar.Item icon={icons.usage} href="/analytics">
             Analytics
           </Sidebar.Item>
-        </Sidebar.Primary>
+        </Sidebar.Group>
       </Sidebar.Provider>,
     );
-    const list = screen.getByRole("list");
-    expect(list).toHaveClass("flex", "gap-4");
-    expect(list).not.toHaveClass("flex-col");
     const overview = screen.getByRole("link", { name: "Overview" });
     const analytics = screen.getByRole("link", { name: "Analytics" });
     expect(overview).toHaveAttribute("aria-current", "page");
-    expect(overview).toHaveClass("rounded-pill", "h-32", "px-12", "bg-fill-3", "text-fg", "press-scale");
-    expect(overview).not.toHaveClass("w-full");
-    expect(analytics).toHaveClass("rounded-pill", "text-fg-secondary", "hover:bg-fill-2");
-    expect(analytics).not.toHaveAttribute("aria-current");
+    for (const row of [overview, analytics]) expect(row).toHaveClass("h-32", "w-full", "px-8", "gap-8", "rounded-sidebar", "text-body-lg", "press-scale");
+    expect(overview).toHaveClass("bg-fill-3", "font-medium", "text-fg");
+    expect(overview).not.toHaveClass("rounded-pill");
+    expect(analytics).toHaveClass("text-fg-secondary", "hover:bg-fill-2");
+    expect(analytics).not.toHaveClass("font-medium");
+    expect(overview.querySelector("svg")?.parentElement).toHaveClass("size-20");
   });
 
-  it("stacks the pills as icons in the rail, their names kept for screen readers", () => {
+  it("makes each row a centred 40px square in the rail, its name kept for screen readers", () => {
     render(
       <Sidebar.Provider shortcut={false} defaultRail>
-        <Sidebar.Primary>
-          <Sidebar.Item icon={icons.overview} href="/">
+        <Sidebar.Group>
+          <Sidebar.Item icon={icons.overview} href="/" active>
             Overview
           </Sidebar.Item>
-        </Sidebar.Primary>
+        </Sidebar.Group>
       </Sidebar.Provider>,
     );
-    expect(screen.getByRole("list")).toHaveClass("flex-col");
     const link = screen.getByRole("link", { name: "Overview" });
-    expect(link).toHaveClass("rounded-sidebar", "justify-center");
-    expect(link).not.toHaveClass("rounded-pill");
+    expect(link).toHaveClass("size-40", "mx-auto", "justify-center", "rounded-sidebar", "bg-fill-3");
     expect(screen.getByText("Overview")).toHaveClass("sr-only");
+  });
+
+  it("sets a tag beside the label in a soft pill, and a quiet closing row on the labels' line", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Group>
+          <Sidebar.Item icon={icons.update} href="/updates" tag="New">
+            Updates
+          </Sidebar.Item>
+          <Sidebar.Item href="/projects" quiet>
+            View all
+          </Sidebar.Item>
+        </Sidebar.Group>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByText("New")).toHaveClass("rounded-pill", "bg-fill-2", "text-caption");
+    expect(screen.getByRole("link", { name: "Updates New" })).toBeInTheDocument();
+    const all = screen.getByRole("link", { name: "View all" });
+    expect(all).toHaveClass("text-fg-tertiary");
+    expect(all.firstElementChild).toHaveClass("size-20");
   });
 
   it("sets a count right-aligned in tabular figures", () => {
@@ -766,7 +784,7 @@ describe("Sidebar redesign parts", () => {
     expect(link.querySelectorAll("svg")).toHaveLength(2);
   });
 
-  it("shows usage as one row on a hairline plate: a ring, what it measures and the share, spoken with the amounts", () => {
+  it("shows usage as one full-radius hairline pill: a ring, what it measures, the share and a chevron, spoken with the amounts", () => {
     render(
       <Sidebar.Provider shortcut={false}>
         <SidebarMeter value={0.36} label="December budget" valueLabel="36%" valueText="36%, $32.40 of $90.00" href="/limits" />
@@ -774,8 +792,9 @@ describe("Sidebar redesign parts", () => {
     );
     const link = screen.getByRole("link", { name: "December budget 36%, $32.40 of $90.00" });
     expect(link).toHaveAttribute("href", "/limits");
-    expect(link).toHaveClass("h-32", "shadow-ring", "rounded-sidebar");
+    expect(link).toHaveClass("h-32", "shadow-ring", "rounded-pill", "pl-10");
     expect(link).not.toHaveClass("shadow-xs");
+    expect(link.querySelectorAll("svg")).toHaveLength(2);
     expect(screen.getByText("36%")).toHaveAttribute("aria-hidden", "true");
     const arc = link.querySelectorAll("circle")[1]!;
     expect(arc).toHaveAttribute("stroke", "var(--k-viz-1)");
@@ -813,7 +832,7 @@ describe("Sidebar redesign parts", () => {
     expect(screen.getByRole("link", { name: "December budget, $32.40 of $90.00" })).toHaveClass("justify-center");
   });
 
-  it("closes the sidebar with the person: avatar, name over a second line, and a more button for the menu", () => {
+  it("closes the sidebar with the person in one row: avatar, name, the role after a dot, and the chevron", () => {
     render(
       <Sidebar.Provider shortcut={false}>
         <Sidebar.Switcher variant="person" avatar={<span data-testid="avatar" />} label="Ada Okafor" caption="Owner">
@@ -821,11 +840,11 @@ describe("Sidebar redesign parts", () => {
         </Sidebar.Switcher>
       </Sidebar.Provider>,
     );
-    const card = screen.getByRole("button", { name: "Ada Okafor Owner", description: "Open the account menu" });
-    expect(card).toHaveClass("h-44", "gap-10", "press-scale");
-    expect(screen.getByTestId("avatar").parentElement).toHaveClass("size-32");
-    expect(screen.getByText("Owner")).toHaveClass("text-caption", "text-fg-secondary");
-    expect(card.lastElementChild).toHaveAttribute("aria-hidden");
+    const card = screen.getByRole("button", { name: "Ada Okafor · Owner", description: "Open the account menu" });
+    expect(card).toHaveClass("h-40", "gap-8", "press-scale");
+    expect(screen.getByTestId("avatar").parentElement).toHaveClass("size-24");
+    expect(screen.getByText(/Owner/)).toHaveClass("text-fg-tertiary", "font-regular");
+    expect(screen.getByText(/Owner/).parentElement).toHaveClass("truncate", "font-medium");
   });
 
   it("puts the head's own actions in 28px beside the place, and keeps them 32px in a rail", () => {
@@ -912,9 +931,66 @@ describe("Sidebar redesign parts", () => {
         </Sidebar.Group>
       </Sidebar.Provider>,
     );
-    const label = screen.getByText("Administration");
-    expect(label).toHaveClass("text-small", "text-fg-tertiary", "px-12");
+    const label = screen.getByText("Administration").parentElement!;
+    expect(label).toHaveClass("text-small", "text-fg-tertiary", "px-8");
     expect(label).not.toHaveClass("uppercase");
     expect(screen.getByRole("group", { name: "Administration" })).toBeInTheDocument();
+  });
+});
+
+describe("Sidebar sections", () => {
+  it("folds from a label with its chevron after the words, says so, remembers it, and grows its rows with fold-motion", async () => {
+    localStorage.clear();
+    const { unmount } = render(
+      <Sidebar.Provider shortcut={false} storageKey="fold-test">
+        <Sidebar.Group label="Gateway" id="gateway" action={<button type="button">Filter</button>}>
+          <Sidebar.Item href="/keys">API keys</Sidebar.Item>
+        </Sidebar.Group>
+      </Sidebar.Provider>,
+    );
+    const fold = screen.getByRole("button", { name: "Gateway" });
+    expect(fold).toHaveAttribute("aria-expanded", "true");
+    expect(fold).toHaveClass("text-small", "text-fg-tertiary", "px-8");
+    expect(fold.lastElementChild?.tagName.toLowerCase()).toBe("svg");
+    expect(fold.parentElement).toContainElement(screen.getByRole("button", { name: "Filter" }));
+    expect(screen.getByRole("link", { name: "API keys" }).closest(".fold-motion")).not.toBeNull();
+    expect(screen.getByRole("group", { name: "Gateway" })).toContainElement(screen.getByRole("link", { name: "API keys" }));
+    fireEvent.click(fold);
+    expect(fold).toHaveAttribute("aria-expanded", "false");
+    expect(localStorage.getItem("kaeso:fold-test:group:gateway")).toBe("false");
+    unmount();
+    render(
+      <Sidebar.Provider shortcut={false} storageKey="fold-test">
+        <Sidebar.Group label="Gateway" id="gateway">
+          <Sidebar.Item href="/keys">API keys</Sidebar.Item>
+        </Sidebar.Group>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Gateway" })).toHaveAttribute("aria-expanded", "false");
+    localStorage.clear();
+  });
+
+  it("keeps the person and one action in one foot row, stacked in the rail", () => {
+    const { unmount } = render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.FootRow>
+          <span>Ada Okafor</span>
+          <Sidebar.Action icon={icons.documentation} label="Documentation" href="https://docs.example.com" external />
+        </Sidebar.FootRow>
+      </Sidebar.Provider>,
+    );
+    const docs = screen.getByRole("link", { name: "Documentation (opens in a new tab)" });
+    expect(docs).toHaveAttribute("target", "_blank");
+    expect(docs.parentElement).toHaveClass("flex", "items-center");
+    expect(docs.parentElement).not.toHaveClass("flex-col-reverse");
+    unmount();
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar.FootRow>
+          <span>Ada Okafor</span>
+        </Sidebar.FootRow>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByText("Ada Okafor").parentElement).toHaveClass("flex-col-reverse");
   });
 });

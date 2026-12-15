@@ -6,9 +6,10 @@ import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
 import { useMemberships, useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
+import { docsPage } from "~/format/docs";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
-import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
+import { AccountSwitcher, OrgSwitcher, ProjectSwitcher } from "./org-switcher";
 import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath, type OrgAreaPage, type ProjectPage } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
@@ -22,6 +23,9 @@ const RECENT_ICON: RecentIcons = {
   "service-account": icons.serviceAccount,
   request: icons.requestLog,
 };
+
+// The sidebar lists this many projects and recent items; the rest are a click away on the projects page and in the palette.
+const LISTED = 5;
 
 // The budget row reads limits and formats money, which no first page needs; it comes in after them.
 const SpendMeter = lazy(() => import("./spend-meter").then((m) => ({ default: m.SpendMeter })));
@@ -48,7 +52,10 @@ export function AppSidebar() {
             <SpendMeter org={org} {...(inProject ? { project } : {})} />
           </Suspense>
         )}
-        <AccountSwitcher {...(org ? { org } : {})} />
+        <Sidebar.FootRow>
+          <AccountSwitcher {...(org ? { org } : {})} />
+          <Sidebar.Action icon={icons.documentation} label={t("shell.documentation", "Documentation")} href={docsPage("/")} external />
+        </Sidebar.FootRow>
       </Sidebar.Footer>
     </Sidebar>
   );
@@ -57,30 +64,24 @@ export function AppSidebar() {
 function OrgArea({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const pathname = useLocation({ select: (l) => l.pathname });
-  const projects = useQuery(orgProjectsQuery(org));
   const base = orgPath(org);
-  const shown = ORG_AREA_PAGES.filter((p) => rights.has(p.right));
   const item = (p: OrgAreaPage) => {
     const href = p.path ? `${base}/${p.path}` : base;
-    const count = p.id === "projects" ? projects.data?.length : undefined;
     return (
       <Sidebar.Item
         key={p.id}
         icon={p.icon}
         href={href}
         active={pathname === href || pathname === `${href}/` || (!!p.subpages && pathname.startsWith(`${href}/`))}
-        {...(count !== undefined ? { count } : {})}
       >
         {p.label()}
       </Sidebar.Item>
     );
   };
-  const primary = shown.filter((p) => p.primary);
-  const rest = shown.filter((p) => !p.primary);
+  const top = ORG_AREA_PAGES.filter((p) => p.id !== "projects" && rights.has(p.right));
   return (
     <>
-      {primary.length > 0 && <Sidebar.Primary>{primary.map(item)}</Sidebar.Primary>}
-      {rest.length > 0 && <Sidebar.Group>{rest.map(item)}</Sidebar.Group>}
+      {top.length > 0 && <Sidebar.Group>{top.map(item)}</Sidebar.Group>}
       <Projects org={org} />
       <OrgAdministration org={org} />
       <Recent org={org} />
@@ -93,7 +94,7 @@ function OrgAdministration({ org }: { org: string }) {
   const pages = ORG_ADMINISTRATION_PAGES.filter((p) => rights.has(p.right));
   if (!pages.length) return null;
   return (
-    <Sidebar.Group label={t("shell.group.administration", "Administration")} collapsible={false}>
+    <Sidebar.Group label={t("shell.group.administration", "Administration")} id="org-administration">
       {pages.map((p) => (
         <Sidebar.Item key={p.id} icon={p.icon} href={`/settings/orgs/${org}/${p.path}`}>
           {p.label()}
@@ -107,7 +108,6 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const pages = useProjectPages(org, project);
   const pathname = useLocation({ select: (l) => l.pathname });
   const base = projectPath(org, project);
-  const opened = useQuery(projectQuery(org, project)).data;
   const item = (p: ProjectPage) => {
     const href = p.path ? `${base}/${p.path}` : base;
     const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
@@ -117,46 +117,50 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
       </Sidebar.Item>
     );
   };
-  const primary = pages.filter((p) => p.primary);
-  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id && !p.primary) })).filter(({ own }) => own.length > 0);
+  const here = (own: ProjectPage[]) => own.some((p) => p.path && (pathname === `${base}/${p.path}` || pathname.startsWith(`${base}/${p.path}/`)));
+  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id) })).filter(({ own }) => own.length > 0);
   return (
     <>
-      <div className="flex flex-col gap-2">
-        <Sidebar.Group>
-          <Sidebar.Item icon={icons.chevronLeft} href={`${orgPath(org)}/projects`}>
-            {t("shell.allProjects", "All projects")}
-          </Sidebar.Item>
-        </Sidebar.Group>
-        <Sidebar.Place avatar={<ProjectPicture org={org} project={opened} />} label={opened?.name ?? ""} />
+      <div className="flex flex-col gap-6">
+        <ProjectSwitcher org={org} project={project} />
+        {groups[0] && !groups[0].group.label && <Sidebar.Group>{groups[0].own.map(item)}</Sidebar.Group>}
       </div>
-      {primary.length > 0 && <Sidebar.Primary>{primary.map(item)}</Sidebar.Primary>}
-      {groups.map(({ group, own }) => (
-        <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
-          {own.map(item)}
-        </Sidebar.Group>
-      ))}
+      {groups
+        .filter(({ group }) => group.label)
+        .map(({ group, own }) => (
+          <Sidebar.Group key={group.id} label={group.label?.()} id={`project-${group.id}`} current={here(own)}>
+            {own.map(item)}
+          </Sidebar.Group>
+        ))}
     </>
   );
 }
 
 function Projects({ org }: { org: string }) {
   const projects = useQuery(orgProjectsQuery(org));
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const page = `${orgPath(org)}/projects`;
   const list = projects.data ?? [];
   return (
-    <Sidebar.Group label={t("common.projects", "Projects")} id="projects">
+    <Sidebar.Group label={t("common.projects", "Projects")} id="projects" current={pathname === page || pathname === `${page}/`}>
       {projects.isPending && <Sidebar.Loading rows={2} />}
-      {list.map((p) => (
+      {list.slice(0, LISTED).map((p) => (
         <Sidebar.Item key={p.id} leading={<ProjectPicture org={org} project={p} />} href={projectPath(org, p.id)}>
           {p.name}
         </Sidebar.Item>
       ))}
+      <Sidebar.Item quiet href={page} active={pathname === page || pathname === `${page}/`}>
+        {t("shell.viewAll", "View all")}
+      </Sidebar.Item>
     </Sidebar.Group>
   );
 }
 
 function Recent({ org }: { org: string }) {
   const base = `${orgPath(org)}/`;
-  const recent = readRecent().filter((r) => r.href.startsWith(base));
+  const recent = readRecent()
+    .filter((r) => r.href.startsWith(base))
+    .slice(0, LISTED);
   if (useViewAs() || !recent.length) return null;
   return (
     <Sidebar.Group label={t("shell.palette.recent", "Recent")} id="recent">

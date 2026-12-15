@@ -575,7 +575,7 @@
   "The composer's height.": "输入区的高度。",
   "The confirm label, the verb and object: \"Delete key\".": "确认按钮的文字，由动词和对象组成：“删除密钥”。",
   "The confirm of a destructive flow. Its trigger is usually danger-secondary.": "破坏性流程中的确认按钮。其触发按钮通常为 danger-secondary。",
-  "The console navigation: the place it is in with its own actions, the first destinations as pills, 32px rows on one alignment line, groups that remember, a foot with usage, links and the person, a quiet resize edge, collapse and rail.": "控制台导航：当前所在位置及其操作、以胶囊形式并排的首要目的地、对齐在同一条线上的 32px 行、会记住状态的分组、带用量、链接和个人信息的底部、低调的调整宽度边缘、收起与图标栏模式。",
+  "The console navigation: the place it is in with its own quiet actions, one 32px row for every destination filled across its width when current, sections that fold and remember, a foot with usage and the person in one row, a quiet resize edge, collapse and a rail of squares.": "控制台导航：当前所在位置及其低调的操作、每个目的地一行 32px（当前页面整行填充）、可折叠并记住状态的分区、在一行中显示用量和个人信息的底部、低调的调整宽度边缘、收起与方块图标栏模式。",
   "The console's table: a 36px header on a strong rule, 40px rows on hairlines, numbers right, sorting, resizing, selection, virtualization.": "控制台的表格：36px 表头立在一条较深的线上，40px 的行以细线分隔，数字右对齐，支持排序、调整列宽、选择和虚拟化。",
   "The content that scrolls.": "滚动的内容。",
   "The content that shows when it is open.": "打开时显示的内容。",

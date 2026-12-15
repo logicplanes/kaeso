@@ -215,5 +215,7 @@
   "shell.budget.usedOf": "{used} von {amount}",
   "shell.budget.month": "{month}-Budget",
   "shell.budget.spoken": "{percent}, {used}",
-  "shell.accountSettings": "Kontoeinstellungen"
+  "shell.accountSettings": "Kontoeinstellungen",
+  "shell.viewAll": "Alle anzeigen",
+  "shell.projectSwitcher": "Projekt wechseln oder alle Projekte ansehen"
 }
