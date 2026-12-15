@@ -25,10 +25,11 @@ final class ShellScriptTests: XCTestCase {
     }
 
     func testGeometryJSONIsWholePoints() throws {
-        XCTAssertEqual(geometry.json, #"{"titlebar":52,"leading":146}"#)
-        let parsed = try object(ShellGeometry(titlebar: 60.9, leading: 146.2).json)
+        XCTAssertEqual(geometry.json, #"{"titlebar":52,"leading":146,"control":28}"#)
+        let parsed = try object(ShellGeometry(titlebar: 60.9, leading: 146.2, control: 22.4).json)
         XCTAssertEqual(parsed["titlebar"] as? Int, 60)
         XCTAssertEqual(parsed["leading"] as? Int, 146)
+        XCTAssertEqual(parsed["control"] as? Int, 22)
     }
 
     func testLiteralIsAJavaScriptStringOfTheText() throws {
@@ -55,7 +56,7 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.toggleSidebarEvent)
         try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2")))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
-        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152}"#)
+        XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"control":28}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
         XCTAssertEqual(page.json("dispatched[2].detail"), #"{"type":"toggle-sidebar"}"#)
         XCTAssertEqual(page.json("dispatched[3].detail"), #"{"type":"updates","automatic":false,"version":"1.4.2"}"#)
@@ -81,8 +82,41 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.string("attributes['data-shell-sidebar']"), "glass")
         XCTAssertEqual(page.string("properties['--k-shell-titlebar']"), "52px")
         XCTAssertEqual(page.string("properties['--k-shell-leading']"), "146px")
+        XCTAssertEqual(page.string("properties['--k-shell-control']"), "28px")
         XCTAssertEqual(page.string("String(document.adoptedStyleSheets.length)"), "1")
         XCTAssertEqual(page.string("document.adoptedStyleSheets[0].text"), stylesheet)
+        XCTAssertEqual(page.string("typeof kaesoShell.tabs"), "undefined")
+    }
+
+    func testTheKeptTabsGoOnlyToTheInstancesOwnPages() throws {
+        let saved = #"{"current":"a1","tabs":[{"id":"a1","url":"/keys","title":"</script> \u2028 Keys"}]}"#
+        let tabs = ShellTabs(saved: saved, origin: "https://kaeso.example.com")
+        let own = try ShellPage()
+        try own.run(ShellScript.source(geometry: geometry, appearance: appearance, tabs: tabs, stylesheet: ""))
+        XCTAssertEqual(own.json("kaesoShell.tabs.saved"), #"{"current":"a1","tabs":[{"id":"a1","url":"/keys","title":"</script>   Keys"}]}"#)
+        XCTAssertEqual(own.string("String(Object.isFrozen(kaesoShell.tabs))"), "true")
+
+        let none = try ShellPage()
+        try none.run(ShellScript.source(geometry: geometry, appearance: appearance, tabs: ShellTabs(saved: "null", origin: "https://kaeso.example.com"), stylesheet: ""))
+        XCTAssertEqual(none.json("kaesoShell.tabs"), #"{"saved":null}"#, "a window without kept tabs still tells the console it may draw them")
+
+        let elsewhere = try ShellPage(origin: "https://sso.example.com")
+        try elsewhere.run(ShellScript.source(geometry: geometry, appearance: appearance, tabs: tabs, stylesheet: ""))
+        XCTAssertEqual(elsewhere.string("typeof kaesoShell.tabs"), "undefined", "a sign-in page of another site never reads the console's pages")
+        XCTAssertEqual(elsewhere.string("kaesoShell.platform"), "macos")
+    }
+
+    func testTheWindowsCommandsReachThePageAsEvents() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.tabEvent("new", ["url": "/keys?q=\"a\"", "inFront": true]))
+        try page.run(ShellScript.tabEvent("select", ["number": 9]))
+        try page.run(ShellScript.tabEvent("close"))
+        try page.run(ShellScript.historyEvent("go", ["delta": -2]))
+        try page.run(ShellScript.historyEvent("back", ["type": "drag"]))
+        XCTAssertEqual(page.json("dispatched.map(function (e) { return e.detail; })"), """
+        [{"action":"new","inFront":true,"type":"tab","url":"/keys?q=\\"a\\""},{"action":"select","number":9,"type":"tab"},\
+        {"action":"close","type":"tab"},{"action":"go","delta":-2,"type":"history"},{"action":"back","type":"history"}]
+        """)
     }
 
     func testTheShellOffersTheUpdateChoiceOnlyWhenTheAppUpdatesItself() throws {
@@ -248,9 +282,10 @@ private final class ShellPage {
     }
     """
 
-    init() throws {
+    init(origin: String = "https://kaeso.example.com") throws {
         context = try XCTUnwrap(JSContext())
         try run(Self.dom)
+        try run("var location = { origin: \(ShellScript.literal(origin)) };")
     }
 
     func run(_ script: String) throws {

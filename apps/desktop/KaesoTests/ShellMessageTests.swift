@@ -136,5 +136,53 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertTrue(ShellMessage.checkForUpdates.needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: false).needsInstanceOrigin)
         XCTAssertTrue(ShellMessage.browserSignIn(recent: true).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.tabs(WindowTabs(current: "a", tabs: [])).needsInstanceOrigin)
+        XCTAssertTrue(ShellMessage.closeWindow.needsInstanceOrigin)
+    }
+
+    private func tab(_ id: String, _ urls: [String], index: Int? = nil) -> [String: Any] {
+        [
+            "id": id, "url": urls[index ?? urls.count - 1], "title": "Keys", "busy": true, "scroll": 120.5,
+            "entries": urls.map { ["url": $0, "title": "Page \($0)"] }, "index": index ?? urls.count - 1,
+        ]
+    }
+
+    func testTabsTakeWhatTheConsoleSends() throws {
+        let body: [String: Any] = [
+            "type": "tabs", "current": "b", "tabs": [tab("a", ["/one"]), tab("b", ["/one", "/two", "/three"], index: 1)],
+            "closed": 2, "visited": [["url": "/two", "title": "Two"], ["url": "https://example.com/", "title": "Elsewhere"]],
+        ]
+        guard case .tabs(let tabs) = message(body) else { return XCTFail("no tabs") }
+        XCTAssertEqual(tabs.current, "b")
+        XCTAssertEqual(tabs.tabs.map(\.id), ["a", "b"])
+        XCTAssertEqual(tabs.front?.url, "/two")
+        XCTAssertEqual(tabs.front?.scroll, 120.5)
+        XCTAssertEqual(tabs.back.map(\.url), ["/one"])
+        XCTAssertEqual(tabs.forward.map(\.url), ["/three"])
+        XCTAssertEqual(tabs.closed, 2)
+        XCTAssertEqual(tabs.visited.map(\.url), ["/two"], "only the console's own pages")
+    }
+
+    func testTabsThatCannotBeTheConsolesAreNoMessage() {
+        let good = tab("a", ["/one"])
+        var otherSite = good
+        otherSite["url"] = "//example.com/keys"
+        var lost = good
+        lost["index"] = 3
+        var empty = good
+        empty["entries"] = []
+        XCTAssertNil(message(["type": "tabs", "current": "a", "tabs": []]))
+        XCTAssertNil(message(["type": "tabs", "current": "b", "tabs": [good]]))
+        XCTAssertNil(message(["type": "tabs", "tabs": [good]]))
+        XCTAssertNil(message(["type": "tabs", "current": "a", "tabs": [good, otherSite]]))
+        XCTAssertNil(message(["type": "tabs", "current": "a", "tabs": [lost]]))
+        XCTAssertNil(message(["type": "tabs", "current": "a", "tabs": [empty]]))
+        XCTAssertNil(message(["type": "tabs", "current": "a", "tabs": Array(repeating: good, count: WindowTabs.most + 1)]))
+        XCTAssertNotNil(message(["type": "tabs", "current": "a", "tabs": [good]]))
+    }
+
+    func testCloseWindowNeedsNothingElse() {
+        XCTAssertEqual(message(["type": "close-window"]), .closeWindow)
+        XCTAssertNil(message(["type": "close_window"]))
     }
 }

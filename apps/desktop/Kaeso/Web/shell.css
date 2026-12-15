@@ -9,12 +9,14 @@
   --shell-fill-2: rgb(0 0 0 / 0.08);
   --shell-edge: rgb(0 0 0 / 0.09);
   --shell-edge-strong: rgb(0 0 0 / 0.12);
+  --shell-raised: #ffffff;
 }
 :root[data-shell][data-theme="dark"] {
   --shell-fill-1: rgb(255 255 255 / 0.06);
   --shell-fill-2: rgb(255 255 255 / 0.1);
   --shell-edge: rgb(255 255 255 / 0.09);
   --shell-edge-strong: rgb(255 255 255 / 0.13);
+  --shell-raised: rgb(255 255 255 / 0.12);
 }
 @media (prefers-color-scheme: dark) {
   :root[data-shell]:not([data-theme="light"]) {
@@ -22,6 +24,7 @@
     --shell-fill-2: rgb(255 255 255 / 0.1);
     --shell-edge: rgb(255 255 255 / 0.09);
     --shell-edge-strong: rgb(255 255 255 / 0.13);
+    --shell-raised: rgb(255 255 255 / 0.12);
   }
 }
 
@@ -50,6 +53,26 @@
   --k-fill-3: var(--shell-fill-2);
   --k-line: var(--shell-edge);
   --k-line-strong: var(--shell-edge-strong);
+}
+
+/* The console's tabs stand on the title band, on the window's material like the sidebar, with fills and lines as translucent. */
+/* On the window's material the tab in front stands out as the raised control does on a solid fill: lighter than the band,
+   in dark too, where the solid control's own grey would read as a hole in it. */
+:root[data-shell]:not([data-shell-sidebar="solid"]) [data-frame-band] {
+  --k-fill-1: var(--shell-fill-1);
+  --k-fill-2: var(--shell-fill-1);
+  --k-fill-3: var(--shell-fill-2);
+  --k-line: var(--shell-edge);
+  --k-line-strong: var(--shell-edge-strong);
+  --k-control-on-fill: var(--shell-raised);
+}
+
+/* Every control on the title band is as tall as the window's own buttons whatever the page's zoom: the tabs, + and the menu. */
+:root[data-shell] [data-frame-band] [data-window-control] {
+  height: var(--k-shell-control, 28px) !important;
+}
+:root[data-shell] [data-frame-band] button[data-window-control]:not([role="tab"]) {
+  width: var(--k-shell-control, 28px) !important;
 }
 
 /* The page is a card below the title bar and 8px inside the window's other edges, beside the sidebar, so its header shares the

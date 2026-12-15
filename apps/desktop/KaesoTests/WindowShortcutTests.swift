@@ -26,9 +26,9 @@ final class WindowShortcutTests: XCTestCase {
 
     func testTheNumberShortcutsOpenTheFirstNineInstancesBeforeTheMenuWasOpened() {
         harness.show()
-        XCTAssertEqual(harness.sent { harness.press("2") }, ["Contoso"])
+        XCTAssertEqual(harness.sent { harness.press("2", [.control, .command]) }, ["Contoso"])
         XCTAssertEqual(page.instance.name, "Contoso")
-        harness.press("3")
+        harness.press("3", [.control, .command])
         XCTAssertEqual(page.instance.name, "Fabrikam")
         XCTAssertEqual(harness.commands.openedInstances, Array(harness.store.instances.map(\.id).suffix(2)))
     }
@@ -36,13 +36,13 @@ final class WindowShortcutTests: XCTestCase {
     func testTheNumberShortcutsFollowInstancesAddedAndRemoved() {
         harness.show()
         let added = harness.store.add(url: URL(string: "https://tailspin.example.com")!, name: "Tailspin")
-        harness.press("4")
+        harness.press("4", [.control, .command])
         XCTAssertEqual(page.instance.id, added.id)
 
         harness.store.remove(harness.store.instances[1].id)
-        harness.press("2")
+        harness.press("2", [.control, .command])
         XCTAssertEqual(page.instance.name, "Fabrikam")
-        XCTAssertFalse(harness.press("4"))
+        XCTAssertFalse(harness.press("4", [.control, .command]))
     }
 
     func testSwitchAndAddGoToTheSelector() {
@@ -193,7 +193,7 @@ final class WindowShortcutTests: XCTestCase {
     // fill or quit the test host.
     func testCloseFullScreenMinimizeAndQuitAreTheSystemsOwn() {
         let expected: [(String, NSEvent.ModifierFlags, Selector)] = [
-            ("w", .command, #selector(NSWindow.performClose(_:))),
+            ("w", [.command, .shift], #selector(NSWindow.performClose(_:))),
             ("f", [.command, .control], #selector(NSWindow.toggleFullScreen(_:))),
             ("m", .command, #selector(NSWindow.performMiniaturize(_:))),
             ("q", .command, #selector(NSApplication.terminate(_:))),
