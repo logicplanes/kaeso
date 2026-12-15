@@ -155,6 +155,7 @@ enum ShellScript {
             if (e.detail.type === "appearance") style(e.detail);
             if (e.detail.type === "updates") choose(e.detail);
             if (e.detail.type === "toggle-sidebar") toggleSidebar();
+            if (e.detail.type === "measure") sendFrame();
           });
           const INTERACTIVE = 'a[href],button,input,textarea,select,label,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="separator"],[role="combobox"],[role="textbox"],[role="option"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[draggable="true"],[data-no-window-drag]';
           const LAYER = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[aria-modal="true"]';
@@ -220,6 +221,7 @@ enum ShellScript {
           new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-theme", "data-shell-sidebar"] });
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
+          window.matchMedia("(min-width: 1024px)").addEventListener("change", queueFrame);
           document.addEventListener("DOMContentLoaded", queueFrame);
         })();
         """
@@ -239,6 +241,9 @@ enum ShellScript {
     }
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
+
+    // Measured at once, without waiting for the page's next frame, which WebKit holds back while the window moves between spaces.
+    static let measureEvent = dispatch("{\"type\":\"measure\"}")
 
     static let busyCheck = """
     (() => {

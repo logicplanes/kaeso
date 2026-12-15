@@ -72,9 +72,12 @@ final class WindowFullScreenTests: XCTestCase {
             // In full screen the green button stands in the toolbar AppKit hides with the menu bar; ⌃⌘F and View › Exit Full
             // Screen take this way out.
             XCTAssertTrue(waitFor(NSWindow.didExitFullScreenNotification) { window.toggleFullScreen(nil) }, "trip \(trip)")
+            // Back and forward end where the sidebar's first row ends, which the page measures; on a screen narrower than the
+            // window, full screen showed the console's narrow layout, and the page measures the row again once it is back.
+            harness.settle(seconds: 3) { buttons() == buttonsBefore }
             for delay in [0.0, 1, 2] {
                 letAppKitWork(seconds: delay)
-                let what = "trip \(trip), \(delay == 0 ? "at once" : "later")"
+                let what = "trip \(trip), \(delay == 0 ? "once back" : "later")"
                 XCTAssertEqual(harness.titlebar, bar, what)
                 XCTAssertEqual(lights(), lightsBefore, what)
                 XCTAssertEqual(buttons(), buttonsBefore, what)

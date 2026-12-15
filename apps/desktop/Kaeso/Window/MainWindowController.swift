@@ -562,9 +562,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         setFullScreen(true)
     }
 
+    // A screen narrower than the window shows the console's narrow layout, so the page measures its sidebar again either way.
     func windowDidEnterFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
+        currentPage?.measure()
     }
 
     func windowWillExitFullScreen(_ notification: Notification) {
@@ -575,6 +577,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     func windowDidExitFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
+        currentPage?.measure()
         if closesAfterFullScreen {
             closesAfterFullScreen = false
             window?.orderOut(nil)

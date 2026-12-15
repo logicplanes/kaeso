@@ -215,6 +215,10 @@ final class InstancePage: NSView {
         webView.evaluateJavaScript(ShellScript.toggleSidebarEvent)
     }
 
+    func measure() {
+        webView.evaluateJavaScript(ShellScript.measureEvent)
+    }
+
     func isBusy() async -> Bool {
         await withCheckedContinuation { continuation in
             webView.evaluateJavaScript(ShellScript.busyCheck) { value, _ in

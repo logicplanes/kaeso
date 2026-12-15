@@ -166,6 +166,15 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.string("String(clicks)"), "1")
     }
 
+    func testAskedToMeasureThePageReportsItsFrameAtOnceWithoutWaitingForAFrame() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        let frames = "posted.filter(function (m) { return m.type === 'frame'; })"
+        XCTAssertEqual(page.json(frames), "[]")
+        try page.run(ShellScript.measureEvent)
+        XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"width":0,"panel":"","content":null}]"#)
+    }
+
     func testAPressInTheTitlebarBandAsksForADrag() throws {
         let page = try ShellPage()
         try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))

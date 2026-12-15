@@ -81,6 +81,7 @@ The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `wind
 - `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
 - `updates`, with `automatic` and `version`, when the update choice changes in any instance or in Sparkle's update window;
 - `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
+- `measure`, when the window is back from full screen; the script reports `frame` again at once;
 - `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below).
 
 ### What the page may send
