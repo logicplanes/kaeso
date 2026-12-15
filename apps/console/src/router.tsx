@@ -1,10 +1,11 @@
-import { createRouter } from "@tanstack/react-router";
+import { createRouter, type RouterHistory } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
 import { queryClient } from "./query";
 
-export function createAppRouter() {
+export function createAppRouter({ history }: { history?: RouterHistory } = {}) {
   return createRouter({
     routeTree,
+    ...(history ? { history } : {}),
     context: { queryClient },
     defaultPreload: "intent",
     defaultPreloadStaleTime: 0,
@@ -13,7 +14,7 @@ export function createAppRouter() {
   });
 }
 
-type AppRouter = ReturnType<typeof createAppRouter>;
+export type AppRouter = ReturnType<typeof createAppRouter>;
 
 export function loadPageChunks(router: AppRouter, pathname: string): Promise<unknown> {
   const [branch] = router.getMatchedRoutes(pathname);

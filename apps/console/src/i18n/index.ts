@@ -48,10 +48,11 @@ export interface Loaded {
 }
 
 let provider: typeof LocaleProvider | undefined;
-let routes: AnyRouter | undefined;
+let routes: () => readonly AnyRouter[] = () => [];
 
-export function translateRoutes(router: AnyRouter): void {
-  routes = router;
+/** The routers whose pages are on screen, so a change of language loads their texts first: one, or a window's tabs. */
+export function translateRoutes(routers: () => readonly AnyRouter[]): void {
+  routes = routers;
 }
 
 export async function load(next: Locale): Promise<Loaded> {
@@ -60,7 +61,7 @@ export async function load(next: Locale): Promise<Loaded> {
   try {
     const translated = import("./translated");
     const own = catalogs[next]().catch(() => undefined);
-    const loaded = await (await translated).translate(next, own, routes);
+    const loaded = await (await translated).translate(next, own, routes());
     provider = loaded.provider;
     return loaded;
   } catch {

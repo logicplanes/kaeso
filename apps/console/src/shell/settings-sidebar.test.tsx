@@ -155,6 +155,8 @@ describe("the settings sidebar", () => {
     on("GET", "orgs/:org/members", page([member()]));
     const { user } = await renderApp(PROFILE);
     const nav = await sidebar();
+    await user.hover(within(nav).getByText("Account"));
+    expect(requests("GET", "orgs/:org/members")).toHaveLength(0);
     await user.hover(within(nav).getByRole("link", { name: "Members" }));
     await waitFor(() => expect(requests("GET", "orgs/:org/members")).toHaveLength(1));
   });
