@@ -1216,8 +1216,8 @@ enum Next {
     TooLarge,
 }
 
-// The bytes after the last blank line, and how far they are known to hold none, so each byte is
-// searched once however the stream is cut.
+// Remembers how far the kept bytes are known to hold no blank line, so each byte is searched once
+// however the stream is cut.
 #[derive(Default)]
 struct Events {
     seen: Vec<u8>,
@@ -1229,13 +1229,16 @@ struct Events {
 impl Events {
     fn push(&mut self, chunk: &[u8]) -> Next {
         self.seen.extend_from_slice(chunk);
+        let mut start = 0;
         while let Some(end) = self.blank_line() {
-            let block: Vec<u8> = self.seen.drain(..end + 2).collect();
-            self.searched = 0;
-            if let Some(data) = event_data(&block) {
+            let data = event_data(self.seen.get(start..end + 2).unwrap_or_default());
+            start = end + 2;
+            self.searched = start;
+            if let Some(data) = data {
                 return Next::Event(data);
             }
         }
+        self.seen.drain(..start);
         self.searched = self.seen.len().saturating_sub(1);
         if self.seen.len() > MAX_EVENT_BYTES {
             return Next::TooLarge;
@@ -1335,7 +1338,7 @@ mod tests {
             panic!("the event ends at the blank line");
         };
         assert_eq!(data.len(), 1024 * 1024);
-        assert!(events.examined < 2 * sent, "{}", events.examined);
+        assert!(events.examined <= sent + 1026, "{}", events.examined);
     }
 
     #[test]
