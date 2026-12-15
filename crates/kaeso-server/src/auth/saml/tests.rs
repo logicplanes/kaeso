@@ -846,11 +846,13 @@ fn every_error_has_a_short_message() {
     }
 }
 
-/// An answer whose deepest element is `depth` levels down: Response, Assertion,
-/// AttributeStatement, Attribute and AttributeValue, then nested elements inside the value.
+// Response, Assertion, AttributeStatement, Attribute and AttributeValue; nested elements in the
+// value make up the rest.
+const LEVELS_AROUND_THE_VALUE: usize = 5;
+
 fn nested(depth: usize, how: Signed) -> String {
     let answer = answer();
-    let inner = depth - 5;
+    let inner = depth - LEVELS_AROUND_THE_VALUE;
     let value = format!(
         "{}x{}",
         "<n:e xmlns:n=\"urn:example:nested\">".repeat(inner),
@@ -863,28 +865,29 @@ fn nested(depth: usize, how: Signed) -> String {
              <saml:AttributeValue>{value}</saml:AttributeValue></saml:Attribute>"
         ),
     );
-    let assertion = match how {
-        Signed::Assertion | Signed::Both => signer().sign(&assertion, &answer.assertion_id),
-        _ => assertion,
-    };
-    answer.response(&assertion)
+    let response = answer.response(&assertion);
+    match how {
+        Signed::Response => signer().sign(&response, &answer.response_id),
+        Signed::Nothing => response,
+        other => panic!("{other:?} isn't used here"),
+    }
 }
 
 // The gateway's request handlers run on Tokio worker threads, which have 2 MiB of stack.
-fn on_a_worker_stack<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+fn on_a_stack<T: Send + 'static>(bytes: usize, f: impl FnOnce() -> T + Send + 'static) -> T {
     std::thread::Builder::new()
-        .stack_size(2 << 20)
+        .stack_size(bytes)
         .spawn(f)
         .expect("a thread")
         .join()
-        .expect("no stack overflow")
+        .expect("the check returns")
 }
 
 #[test]
 fn an_answer_as_deep_as_the_parser_allows_is_verified_on_a_worker_stack() {
-    let signed = nested(256, Signed::Assertion);
+    let signed = nested(256, Signed::Response);
     let unsigned = nested(256, Signed::Nothing);
-    let (signed, unsigned) = on_a_worker_stack(move || (check(&signed), check(&unsigned)));
+    let (signed, unsigned) = on_a_stack(2 << 20, move || (check(&signed), check(&unsigned)));
     let verified = signed.unwrap_or_else(|e| panic!("refused: {e}"));
     assert_eq!(verified.name_id, ADA);
     match unsigned {
@@ -895,8 +898,8 @@ fn an_answer_as_deep_as_the_parser_allows_is_verified_on_a_worker_stack() {
 
 #[test]
 fn an_answer_one_level_deeper_is_refused_before_its_signature_is_checked() {
-    let deeper = nested(257, Signed::Assertion);
-    let refused = on_a_worker_stack(move || check(&deeper));
+    let deeper = nested(257, Signed::Nothing);
+    let refused = on_a_stack(2 << 20, move || check(&deeper));
     match refused {
         Err(SamlError::Answer(why)) => assert!(why.contains("depth"), "{why}"),
         other => panic!("{other:?}"),
