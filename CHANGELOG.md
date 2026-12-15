@@ -4,6 +4,10 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- Single sign-on over OpenID Connect takes an answer only at the redirect URL its sign-in was started with, and a new connection uses the organization's own redirect URL. An existing connection keeps the redirect URL every organization shares until an admin registers its own at the provider and chooses Switch under Settings, Security, or until its provider, client id or protocol changes. An answer's `iss`, when the provider sends it or its discovery document promises it, must name the organization's issuer before the code is redeemed. Reported by Ivole32, who also wrote the issuer check. ([#1967](https://github.com/logicplanes/kaeso/pull/1967), [GHSA-fgxg-mwvj-258w](https://github.com/logicplanes/kaeso/security/advisories/GHSA-fgxg-mwvj-258w))
+
 ## [0.10.0] - 2026-12-14
 
 Kaeso 0.10.0 lets project admins create API keys for other members, adds a View as preview to the console, and lets identity provider token entries be limited to client apps and networks. Outbound address checks refuse more private addresses, and the desktop apps ask before a page opens another app's address. Several streamed and embeddings replies take less work in the gateway, log exports finish sooner, and the bundled KPMR model data is refreshed.
