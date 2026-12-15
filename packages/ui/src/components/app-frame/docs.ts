@@ -10,6 +10,8 @@ export const docs = {
       children: "The page, in the content panel.",
       corner: "A bottom-right status area. Unused by default.",
       fill: "`screen` fills the viewport (default); `parent` fills its container (previews, embedded tools).",
+      band: "What a desktop app's window shows on its title band, such as its tabs: above the card in a wide window, in the phone bar in a narrow one.",
+      bandStart: "How far from the window's left edge the band's content may start, to stay clear of the window's own buttons.",
       phoneActions: "Icon buttons in the phone bar before the navigation toggle, such as search, so it is one tap away; pass `tooltip={false}` to each.",
       sidebar: "The Sidebar.",
       wordmark:

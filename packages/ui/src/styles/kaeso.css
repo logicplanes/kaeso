@@ -1711,6 +1711,28 @@
   background-color: var(--k-control-on-fill);
 }
 
+/* A window's tabs and the buttons beside them press in like the window's own buttons; a tab being dragged stays at its size. */
+@utility window-tab-press {
+  &:active:not(:disabled, :where([data-dragging]) *) {
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(0.96);
+    }
+  }
+}
+
+/* A tab takes its share of the row and gives way to a dragged one over 150ms; the dragged one follows the pointer at once. */
+@utility window-tab-motion {
+  transition-property: width, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--k-ease-standard);
+  &[data-dragging] {
+    transition-property: width;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms;
+  }
+}
+
 /* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
    out everything below the panel again on every frame. */
 @utility collapse-motion {

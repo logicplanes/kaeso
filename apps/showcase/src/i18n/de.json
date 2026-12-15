@@ -1356,5 +1356,22 @@
   "What the button does for the client, such as Add to Claude; also the tooltip.": "Was die Schaltfläche für den Client tut, etwa „Add to Claude“; zugleich der Tooltip.",
   "Which client it is; `cursor` is Grok Build, formerly Cursor.": "Welcher Client es ist; `cursor` ist Grok Build, früher Cursor.",
   "The client's name, shown in the pill when Kaeso may not show the client's mark.": "Der Name des Clients, in der Pille gezeigt, wenn Kaeso das Zeichen des Clients nicht zeigen darf.",
-  "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.": "`false` lässt die Wortmarke aus der Telefonleiste weg, wie die Konsole es tut, sodass nur die Aktionen und der Navigationsschalter an ihrem Ende stehen; standardmäßig an, wie auf den Dokumentationsseiten."
+  "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.": "`false` lässt die Wortmarke aus der Telefonleiste weg, wie die Konsole es tut, sodass nur die Aktionen und der Navigationsschalter an ihrem Ende stehen; standardmäßig an, wie auf den Dokumentationsseiten.",
+  "A narrow window": "Ein schmales Fenster",
+  "Called when + is pressed.": "Wird aufgerufen, wenn + gedrückt wird.",
+  "Called with a dragged tab's id and its new place in the row, counted without it; leave it out to keep the order fixed.": "Wird mit der ID eines gezogenen Tabs und seinem neuen Platz in der Reihe aufgerufen, ohne ihn selbst gezählt; ohne diese Funktion bleibt die Reihenfolge fest.",
+  "Called with a tab's id from its menu, to close every other tab; leave it out to drop the item.": "Wird aus dem Menü eines Tabs mit seiner ID aufgerufen, um alle anderen Tabs zu schließen; ohne diese Funktion fehlt der Eintrag.",
+  "Called with a tab's id from its menu, to copy its page's address; leave it out to drop the item.": "Wird aus dem Menü eines Tabs mit seiner ID aufgerufen, um die Adresse seiner Seite zu kopieren; ohne diese Funktion fehlt der Eintrag.",
+  "Called with a tab's id from its menu, to open the same page in a new tab; leave it out to drop the item.": "Wird aus dem Menü eines Tabs mit seiner ID aufgerufen, um dieselbe Seite in einem neuen Tab zu öffnen; ohne diese Funktion fehlt der Eintrag.",
+  "Called with a tab's id when its × is pressed, it is middle-clicked or Close tab is chosen.": "Wird mit der ID eines Tabs aufgerufen, wenn sein × gedrückt, er mit der mittleren Maustaste angeklickt oder „Tab schließen“ gewählt wird.",
+  "Called with the id of the tab chosen with the pointer, the arrow keys or the menu.": "Wird mit der ID des Tabs aufgerufen, der mit dem Zeiger, den Pfeiltasten oder dem Menü gewählt wurde.",
+  "How far from the window's left edge the band's content may start, to stay clear of the window's own buttons.": "Wie weit vom linken Rand des Fensters der Inhalt des Bands beginnen darf, damit er die eigenen Buttons des Fensters frei lässt.",
+  "More tabs than fit": "Mehr Tabs, als Platz haben",
+  "Tabs on a title band": "Tabs auf einem Titelband",
+  "The id of the tab in front.": "Die ID des vorderen Tabs.",
+  "The row of a wide window, or only the tab in front for a narrow one.": "Die Reihe eines breiten Fensters oder nur der vordere Tab für ein schmales.",
+  "The tab row's accessible name; Tabs by default.": "Der zugängliche Name der Tab-Reihe; standardmäßig „Tabs“.",
+  "The tabs in their order: an id, the page's title, its icon from the navigation and whether it is working.": "Die Tabs in ihrer Reihenfolge: eine ID, der Titel der Seite, ihr Symbol aus der Navigation und ob sie gerade arbeitet.",
+  "The tabs of a desktop app window on its title band, every one as wide as the others.": "Die Tabs des Fensters einer Desktop-App auf seinem Titelband, jeder so breit wie die anderen.",
+  "What a desktop app's window shows on its title band, such as its tabs: above the card in a wide window, in the phone bar in a narrow one.": "Was das Fenster einer Desktop-App auf seinem Titelband zeigt, etwa seine Tabs: in einem breiten Fenster über der Karte, in einem schmalen in der Telefonleiste."
 }

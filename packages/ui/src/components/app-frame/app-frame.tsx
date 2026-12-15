@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type HTMLAttributes,
   type ReactNode,
   type RefObject,
@@ -48,13 +49,30 @@ export interface AppFrameProps {
   brandLabel?: string | undefined;
   wordmark?: boolean | undefined;
   phoneActions?: ReactNode | undefined;
+  band?: ReactNode | undefined;
+  bandStart?: number | undefined;
   className?: string | undefined;
 }
 
+const WIDE = "(min-width: 1024px)";
+const watchWide = (change: () => void) => {
+  const query = window.matchMedia(WIDE);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+};
+const useWide = () =>
+  useSyncExternalStore(
+    watchWide,
+    () => window.matchMedia(WIDE).matches,
+    () => true,
+  );
+
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
-  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneActions, className },
+  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneActions, band, bandStart = 0, className },
   ref,
 ) {
+  const wide = useWide();
+  const card = useRef<HTMLElement | null>(null);
   const [navOpen, setNavOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement | null>(null);
   const sheetReady = useRef(false);
@@ -85,17 +103,26 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
           href={brandHref}
           label={brandLabel}
           actions={phoneActions}
+          band={wide ? null : band}
           open={navOpen}
           onToggle={() => setNavOpen((o) => !o)}
           toggleRef={toggle}
         />
         <Main
+          ref={(el: HTMLElement | null) => {
+            card.current = el;
+          }}
           id={mainId}
           data-sidebar-follows=""
           className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-panel outline-none safe-area-panel frame-panel lg:my-8 lg:mr-8 lg:rounded-panel lg:shadow-panel"
         >
           {children}
         </Main>
+        {band && wide && (
+          <FrameBand card={card} start={bandStart}>
+            {band}
+          </FrameBand>
+        )}
         {corner && <div className={cn(fill === "parent" ? "absolute" : "fixed", "right-16 bottom-16 z-10 flex items-center gap-8")}>{corner}</div>}
         {fill === "parent" ? <PortalContainer className="contents">{sheet}</PortalContainer> : sheet}
       </div>
@@ -125,12 +152,51 @@ function SkipLink({ target }: { target: string }) {
 }
 SkipLink.displayName = "AppFrame.SkipLink";
 
+// The band above the card, where a desktop app's window keeps its title bar: as wide as the card and starting no further
+// left than `start`, clear of the window's own buttons. It follows the card as the sidebar slides, so it is measured, not laid out.
+function FrameBand({ card, start, children }: { card: RefObject<HTMLElement | null>; start: number; children: ReactNode }) {
+  const band = useRef<HTMLDivElement | null>(null);
+  // What the band holds mounts once the band is placed, so it measures the band's real width at once: in a window that
+  // starts behind others, a resize observer's frame wouldn't come until the window is shown.
+  const [placed, setPlaced] = useState(false);
+  useLayoutEffect(() => {
+    setPlaced(true);
+    const main = card.current;
+    const el = band.current;
+    if (!main || !el) return;
+    const place = () => {
+      const left = main.offsetLeft;
+      el.style.left = `${left}px`;
+      el.style.width = `${main.offsetWidth}px`;
+      el.style.height = `${main.offsetTop}px`;
+      el.style.paddingLeft = `${Math.max(0, start - left)}px`;
+    };
+    place();
+    const sizes = new ResizeObserver(place);
+    sizes.observe(main);
+    const root = main.ownerDocument.documentElement;
+    const variables = new MutationObserver(place);
+    variables.observe(root, { attributes: true, attributeFilter: ["style", "class"] });
+    return () => {
+      sizes.disconnect();
+      variables.disconnect();
+    };
+  }, [card, start]);
+  return (
+    <div ref={band} data-frame-band="" className="absolute top-0 flex items-center">
+      {placed && children}
+    </div>
+  );
+}
+FrameBand.displayName = "AppFrame.Band";
+
 function PhoneBar({
   banner,
   wordmark,
   href,
   label,
   actions,
+  band,
   open,
   onToggle,
   toggleRef,
@@ -140,6 +206,7 @@ function PhoneBar({
   href: string | undefined;
   label: string | undefined;
   actions: ReactNode;
+  band: ReactNode;
   open: boolean;
   onToggle: () => void;
   toggleRef: RefObject<HTMLButtonElement | null>;
@@ -150,6 +217,11 @@ function PhoneBar({
     <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
       <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
         {wordmark && <BrandWordmark href={href} label={label} />}
+        {band && (
+          <div data-frame-band="" className="flex h-full min-w-0 flex-1 items-center">
+            {band}
+          </div>
+        )}
         <span className="flex items-center">
           {actions}
           <Button

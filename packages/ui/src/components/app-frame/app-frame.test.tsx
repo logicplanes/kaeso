@@ -1,5 +1,5 @@
-import { createRef, type ReactNode } from "react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { createRef, useLayoutEffect, useRef, type ReactNode } from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame } from "./app-frame.js";
@@ -72,10 +72,24 @@ describe("AppFrame.Settings", () => {
   });
 });
 
-function Shell({ brandHref, wordmark, phoneActions }: { brandHref?: string; wordmark?: boolean; phoneActions?: ReactNode }) {
+function Shell({
+  brandHref,
+  wordmark,
+  phoneActions,
+  band,
+  bandStart,
+}: {
+  brandHref?: string;
+  wordmark?: boolean;
+  phoneActions?: ReactNode;
+  band?: ReactNode;
+  bandStart?: number;
+}) {
   return (
     <Sidebar.Provider shortcut={false}>
       <AppFrame
+        band={band}
+        bandStart={bandStart}
         brandHref={brandHref}
         brandLabel="Kaeso home"
         wordmark={wordmark}
@@ -384,5 +398,62 @@ describe("AppFrame's panel", () => {
     const sidebar = screen.getByRole("navigation", { name: "Console" });
     expect(sidebar).toHaveClass("bg-panel", "lg:bg-chrome");
     expect(sidebar).not.toHaveClass("divider-r");
+  });
+});
+
+describe("AppFrame's band", () => {
+  const setViewport = (width: number) =>
+    (window as unknown as { happyDOM: { setViewport: (v: { width: number; height: number }) => void } }).happyDOM.setViewport({ width, height: 800 });
+
+  it("lies over the card above its top edge in a wide window, starting clear of the window's own buttons", () => {
+    setViewport(1280);
+    const card = (left: number, top: number, width: number) => ({ offsetLeft: left, offsetTop: top, offsetWidth: width });
+    const measured = card(240, 40, 1032);
+    for (const name of ["offsetLeft", "offsetTop", "offsetWidth"] as const)
+      vi.spyOn(HTMLElement.prototype, name, "get").mockImplementation(function (this: HTMLElement) {
+        return this.tagName === "MAIN" ? measured[name] : 0;
+      });
+    render(<Shell band={<span>Tabs here</span>} bandStart={300} />);
+    const band = screen.getByText("Tabs here").closest<HTMLElement>("[data-frame-band]")!;
+    expect(band.closest("[data-phone-bar]")).toBeNull();
+    expect(band.style.left).toBe("240px");
+    expect(band.style.width).toBe("1032px");
+    expect(band.style.height).toBe("40px");
+    expect(band.style.paddingLeft).toBe("60px");
+    vi.restoreAllMocks();
+  });
+
+  it("is placed before what it holds first measures it, so a window that opens behind others draws its tabs right", () => {
+    setViewport(1280);
+    vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockImplementation(function (this: HTMLElement) {
+      return this.tagName === "MAIN" ? 1032 : 0;
+    });
+    const seen: string[] = [];
+    function Measures() {
+      const ref = useRef<HTMLSpanElement>(null);
+      useLayoutEffect(() => {
+        seen.push(ref.current?.closest<HTMLElement>("[data-frame-band]")?.style.width ?? "");
+      }, []);
+      return <span ref={ref}>Tabs here</span>;
+    }
+    render(<Shell band={<Measures />} />);
+    expect(seen).toEqual(["1032px"]);
+    vi.restoreAllMocks();
+  });
+
+  it("sits in the phone bar, before its buttons, in a narrow window", () => {
+    setViewport(700);
+    render(<Shell band={<span>Tabs here</span>} />);
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    const band = within(bar).getByText("Tabs here").closest<HTMLElement>("[data-frame-band]")!;
+    const toggle = within(bar).getByRole("button", { name: "Open navigation" });
+    expect(band.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.querySelectorAll("[data-frame-band]")).toHaveLength(1);
+  });
+
+  it("is left out without a band", () => {
+    setViewport(1280);
+    render(<Shell />);
+    expect(document.querySelector("[data-frame-band]")).toBeNull();
   });
 });

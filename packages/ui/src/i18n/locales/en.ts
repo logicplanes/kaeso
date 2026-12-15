@@ -558,5 +558,12 @@ const en: Readonly<Record<string, string>> = {
   "userMessage.showAll": "Show all",
   "userMessage.showLess": "Show less",
   "waterfall.span": "Started after {offset}, took {duration}",
+  "windowTabs.allTabs": "All tabs",
+  "windowTabs.closeOtherTabs": "Close other tabs",
+  "windowTabs.closeTab": "Close tab",
+  "windowTabs.copyLink": "Copy link",
+  "windowTabs.duplicateTab": "Duplicate tab",
+  "windowTabs.label": "Tabs",
+  "windowTabs.newTab": "New tab",
 };
 export default en;

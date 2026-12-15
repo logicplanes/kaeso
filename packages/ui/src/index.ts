@@ -27,6 +27,7 @@ export * from "./components/radio/index.js";
 export * from "./components/switch/index.js";
 export * from "./components/segmented/index.js";
 export * from "./components/tabs/index.js";
+export * from "./components/window-tabs/index.js";
 export * from "./components/menu/index.js";
 export * from "./components/select/index.js";
 export * from "./components/swap-text/index.js";
