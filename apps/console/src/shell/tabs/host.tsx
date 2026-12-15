@@ -9,7 +9,7 @@ import { pageLabel } from "../page-icon";
 import { toast } from "../toast";
 import { TabContext } from "./context";
 import * as model from "./model";
-import { isFramed, type TabRuntime, type TabsStore } from "./store";
+import type { TabRuntime, TabsStore } from "./store";
 
 const EVENT = "kaeso:shell";
 
@@ -32,8 +32,10 @@ export function copyLink(url: string) {
   void navigator.clipboard.writeText(url).then(() => toast(t("shell.tabs.linkCopied", "Link copied")));
 }
 
+// A page is framed once its tab's console layout has loaded, as in a browser: before that its session is unknown, and the
+// frame's own queries would fail for a person who isn't signed in instead of the layout sending them to sign in.
 function useFramed(rt: TabRuntime): boolean {
-  return useRouterState({ router: rt.router, select: (s) => isFramed(rt.router, s.location.pathname) });
+  return useRouterState({ router: rt.router, select: (s) => s.matches.some((match) => match.routeId === "/_app" && match.status === "success") });
 }
 
 /**
@@ -67,8 +69,10 @@ export function TabsApp({ store }: { store: TabsStore }) {
     .filter((rt) => rt.ready)
     .map((rt) => <TabPage key={rt.id} runtime={rt} shown={rt.id === current} frameSlot={frameSlot} bareSlot={bareSlot} />);
 
+  // The bare slot comes first, so it is in place before the pages' layout effects move a page outside the frame into it.
   return (
     <>
+      <div ref={bareSlot} className="contents" />
       <RouterContextProvider router={active.router}>
         {frameShown ? (
           <div className="contents" hidden={!framed}>
@@ -81,7 +85,6 @@ export function TabsApp({ store }: { store: TabsStore }) {
           pages
         )}
       </RouterContextProvider>
-      <div ref={bareSlot} className="contents" />
     </>
   );
 }

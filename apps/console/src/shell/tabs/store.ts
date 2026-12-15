@@ -23,11 +23,6 @@ export type TabsStore = ReturnType<typeof createTabsStore>;
 
 const SCROLLER = "[data-frame-body]";
 
-/** Whether the page at `pathname` sits in the app's frame, beside the sidebar, or fills the window, as sign-in does. */
-export function isFramed(router: AppRouter, pathname: string): boolean {
-  return router.getMatchedRoutes(pathname)[0].some((route) => route.id === "/_app");
-}
-
 const nothing = () => undefined;
 
 export function createTabsStore(initial: model.TabsState) {

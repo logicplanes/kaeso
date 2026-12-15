@@ -1,9 +1,10 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { translateRoutes } from "~/i18n";
-import { ORG, PROJECT, signedIn } from "~/test/fixtures";
+import { ORG, PROJECT, signedIn, signedOut } from "~/test/fixtures";
+import { methods } from "~/test/fixtures/public";
 import { apiKey, projectData } from "~/test/fixtures/project";
-import { requests } from "~/test/network";
+import { on, requests } from "~/test/network";
 import { renderView } from "~/test/render";
 import { connectBridge, startingState, type TabsMessage } from "./bridge";
 import { TabsApp, copyLink } from "./host";
@@ -211,6 +212,17 @@ describe("a window that draws its pages in tabs", () => {
     expect(await screen.findByPlaceholderText("Name or key")).toBeInTheDocument();
     expect(screen.getByRole("navigation", { name: "Console" })).toBeInTheDocument();
     expect(document.querySelector(`[data-frame-body]`)?.closest("[data-app-frame]")).not.toBeNull();
+  });
+
+  it("sends a person without a session to sign in, with no frame around the sign-in page", async () => {
+    signedOut();
+    on("GET", "auth/methods", methods());
+    const store = createTabsStore(startingState(null, KEYS));
+    await renderView(<TabsApp store={store} />);
+    expect(await screen.findByRole("heading", { name: "Sign in", level: 1 })).toBeInTheDocument();
+    expect(store.active().router.state.location.search).toEqual({ next: KEYS });
+    expect(screen.queryByRole("navigation", { name: "Console" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
   });
 
   it("starts the tabs clear of the window's own buttons", async () => {
