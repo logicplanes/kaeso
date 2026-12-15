@@ -1,16 +1,19 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query";
 import { api, data } from "../client";
+import { fresh } from "../fresh";
 import { nextPageParam } from "../paging";
 import type { AgentCatalogue, AgentView, Grantable, InstanceAgentPolicy, List_AgentActivityView, OrgAgentPolicy, OrgAgentView } from "../generated/types";
 
 export const agentsQuery = queryOptions({
   queryKey: ["me", "agents"],
+  staleTime: fresh.moving,
   queryFn: async (): Promise<AgentView[]> => data(await api.GET("/platform/v1/me/agents")).data,
 });
 
 export const agentQuery = (agent: string) =>
   queryOptions({
     queryKey: ["me", "agents", agent],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<AgentView> => data(await api.GET("/platform/v1/me/agents/{agent}", { params: { path: { agent } } })),
   });
 
@@ -28,6 +31,7 @@ export const grantableQuery = queryOptions({
 export const agentActivityQuery = (agent: string) =>
   infiniteQueryOptions({
     queryKey: ["me", "agents", agent, "activity"],
+    staleTime: fresh.moving,
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }): Promise<List_AgentActivityView> =>
       data(
@@ -41,6 +45,7 @@ export const agentActivityQuery = (agent: string) =>
 export const orgAgentsQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "agents"],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgAgentView[]> => data(await api.GET("/platform/v1/orgs/{org}/agents", { params: { path: { org } } })).data,
   });
 

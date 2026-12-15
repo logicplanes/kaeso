@@ -159,7 +159,7 @@ describe("moving around the console", () => {
     ).not.toContain(`/platform/v1/orgs/${ORG}/projects/${PROJECT}/members`);
   });
 
-  it("asks again, quietly, for moving data older than a minute and settled data older than five minutes", async () => {
+  it("asks again, quietly, for moving data older than a minute, but not for settled data four minutes old", async () => {
     project();
     const app = await renderApp(projectPath("keys"));
     await screen.findByRole("heading", { name: "API keys", level: 1 });

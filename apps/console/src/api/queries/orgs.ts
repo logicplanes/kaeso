@@ -67,12 +67,14 @@ export const invitesQuery = (org: string, pendingOnly: boolean) =>
 export const platformKeyQuery = (org: string, key: string) =>
   queryOptions({
     queryKey: ["orgs", org, "platform-keys", "one", key],
+    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgKeyView> => data(await api.GET("/platform/v1/orgs/{org}/platform-keys/{key}", { params: { path: { org, key } } })),
   });
 
 export const platformKeysQuery = (org: string, includeArchived: boolean) =>
   queryOptions({
     queryKey: ["orgs", org, "platform-keys", { includeArchived }],
+    staleTime: fresh.moving,
     queryFn: (): Promise<OrgKeyView[]> =>
       allPages(async (after) =>
         data(
@@ -105,14 +107,12 @@ export const logSettingsQuery = (org: string) =>
 export const orgResponseCacheQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "response-cache"] as const,
-    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgResponseCache> => data(await api.GET("/platform/v1/orgs/{org}/response-cache", { params: { path: { org } } })),
   });
 
 export const orgStoredResponsesQuery = (org: string) =>
   queryOptions({
     queryKey: ["orgs", org, "stored-responses"] as const,
-    staleTime: fresh.moving,
     queryFn: async (): Promise<OrgStoredResponses> => data(await api.GET("/platform/v1/orgs/{org}/stored-responses", { params: { path: { org } } })),
   });
 

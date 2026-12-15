@@ -6,13 +6,21 @@ test.describe.configure({ mode: "serial" });
 const PROJECT = "Navigation";
 const OTHER_ORG = "Navigation Labs";
 
-// In-page code is a string: the e2e tsconfig has no DOM types. Counts the frames that paint a skeleton, and remembers the
-// frame and the sidebar a step starts with.
+// In-page code is a string: the e2e tsconfig has no DOM types. Counts the frames that paint a skeleton and the frames in a
+// row with no Platform API request open, and remembers the frame and the sidebar a step starts with.
 const WATCH = `(() => {
-  const nav = (window.kaesoNav = { skeletonFrames: 0, frame: null, sidebar: null });
+  const nav = (window.kaesoNav = { skeletonFrames: 0, open: 0, quietFrames: 0, frame: null, sidebar: null });
+  const ask = window.fetch;
+  window.fetch = (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (!url.includes("/platform/v1/")) return ask(input, init);
+    nav.open++;
+    return ask(input, init).finally(() => nav.open--);
+  };
   const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
   const tick = () => {
     if ([...document.querySelectorAll(".animate-skeleton")].some(shown)) nav.skeletonFrames++;
+    nav.quietFrames = nav.open ? 0 : nav.quietFrames + 1;
     requestAnimationFrame(tick);
   };
   requestAnimationFrame(tick);
@@ -80,8 +88,8 @@ async function step(page: Page, act: () => Promise<void>, lands: Locator, { same
   await page.evaluate(MARK);
   await act();
   await expect(lands).toBeVisible();
-  // Long enough for a skeleton's delay to pass and for React to show what a late answer would have changed.
-  await page.waitForTimeout(600);
+  // Settled: every answer is in, and a skeleton's 150 ms delay would have passed since.
+  await expect.poll(() => page.evaluate("window.kaesoNav.quietFrames")).toBeGreaterThan(20);
   const seen = (await page.evaluate(SEEN)) as Seen;
   expect(seen.frame, "the frame stayed mounted").toBe(true);
   if (sameSidebar) expect(seen.sidebar, "the sidebar stayed mounted").toBe(true);
@@ -119,11 +127,16 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
   ];
   for (const [, act, lands, options] of firstVisits) await step(page, act, lands, options);
 
+  // Every answer now comes late, as over a slow network, so a page that asked before showing would show its skeleton.
+  await page.route("**/platform/v1/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    await route.continue();
+  });
   const returns: [string, () => Promise<void>, Locator][] = [
     ["analytics again", () => nav(page).getByRole("link", { name: "Analytics", exact: true }).click(), heading(page, "Analytics")],
     ["the project again", () => link(`/orgs/${org}/projects/${project}`).click(), nav(page).getByRole("group", { name: PROJECT })],
     ["its request logs again", () => link(`/orgs/${org}/projects/${project}/logs`).click(), rows(page).nth(2)],
-    ["back", async () => void (await page.goBack()), nav(page).getByRole("group", { name: PROJECT })],
+    ["back", async () => void (await page.goBack()), heading(page, "Overview")],
     ["forward", async () => void (await page.goForward()), rows(page).nth(2)],
     ["all projects again", () => nav(page).getByRole("link", { name: "All projects" }).click(), heading(page, "Projects")],
     [

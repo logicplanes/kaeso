@@ -12,7 +12,7 @@ inputs:
     description: The workspace package whose Playwright version installs the browser
     default: ""
   browser:
-    description: The Playwright browser to install
+    description: The Playwright browsers to install, separated by spaces
     default: chromium
 
 runs:
@@ -63,7 +63,10 @@ runs:
         PACKAGE: ${{ inputs.playwright }}
         BROWSER: ${{ inputs.browser }}
       run: |
-        pnpm --filter "$PACKAGE" exec playwright install "$BROWSER"
-        if ! pnpm --filter "$PACKAGE" exec node -e 'require("@playwright/test")[process.env.BROWSER].launch().then((browser) => browser.close())'; then
-          pnpm --filter "$PACKAGE" exec playwright install-deps "$BROWSER"
-        fi
+        read -ra browsers <<< "$BROWSER"
+        pnpm --filter "$PACKAGE" exec playwright install "${browsers[@]}"
+        for browser in "${browsers[@]}"; do
+          if ! BROWSER=$browser pnpm --filter "$PACKAGE" exec node -e 'require("@playwright/test")[process.env.BROWSER].launch().then((browser) => browser.close())'; then
+            pnpm --filter "$PACKAGE" exec playwright install-deps "$browser"
+          fi
+        done
