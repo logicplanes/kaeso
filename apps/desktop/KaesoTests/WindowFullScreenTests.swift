@@ -80,7 +80,7 @@ final class WindowFullScreenTests: XCTestCase {
                 let what = "trip \(trip), \(delay == 0 ? "once back" : "later")"
                 XCTAssertEqual(harness.titlebar, bar, what)
                 XCTAssertEqual(lights(), lightsBefore, what)
-                XCTAssertEqual(buttons(), buttonsBefore, what)
+                XCTAssertEqual(buttons(), buttonsBefore, "\(what), screen \(window.screen?.frame.size ?? .zero), \(String(describing: harness.controller.currentPage?.shellFrame))")
             }
         }
     }

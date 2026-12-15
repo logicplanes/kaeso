@@ -175,6 +175,21 @@ final class ShellScriptTests: XCTestCase {
         XCTAssertEqual(page.json(frames), #"[{"type":"frame","present":false,"collapsed":false,"width":0,"panel":"","content":null}]"#)
     }
 
+    // WebKit holds animation frames back while the window moves between spaces, as on the way out of full screen.
+    func testAChangeWhileAnimationFramesWaitStillReachesTheApp() throws {
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
+        let frames = "posted.filter(function (m) { return m.type === 'frame'; }).map(function (m) { return m.present; })"
+        let resize = "listeners.resize.forEach(function (fn) { fn(); });"
+        try page.run(ShellScript.measureEvent)
+        try page.run("selectors['[data-app-frame=\"screen\"]'] = { querySelector: function () { return null; } };" + resize)
+        XCTAssertEqual(page.json(frames), "[false]", "no animation frame came")
+        try page.run("runTimers();")
+        XCTAssertEqual(page.json(frames), "[false,true]")
+        try page.run("selectors['[data-app-frame=\"screen\"]'] = null;" + resize + "runTimers();")
+        XCTAssertEqual(page.json(frames), "[false,true,false]", "the next change goes out too")
+    }
+
     func testAPressInTheTitlebarBandAsksForADrag() throws {
         let page = try ShellPage()
         try page.run(ShellScript.source(geometry: geometry, appearance: appearance, stylesheet: ""))
@@ -202,6 +217,9 @@ private final class ShellPage {
     window.dispatchEvent = function (e) { dispatched.push(e); (listeners[e.type] || []).forEach(function (fn) { fn(e); }); return true; };
     window.matchMedia = function () { return { matches: true, addEventListener: function () {} }; };
     window.requestAnimationFrame = function () { return 0; };
+    var timers = [];
+    window.setTimeout = function (fn) { timers.push(fn); return timers.length; };
+    function runTimers() { var due = timers; timers = []; due.forEach(function (fn) { fn(); }); }
     function CustomEvent(type, init) { this.type = type; this.detail = init && init.detail; }
     function Element() {}
     function CSSStyleSheet() { this.text = null; }

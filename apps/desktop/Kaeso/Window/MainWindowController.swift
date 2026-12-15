@@ -566,7 +566,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     func windowDidEnterFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
-        currentPage?.measure()
+        measureWhileSettling()
     }
 
     func windowWillExitFullScreen(_ notification: Notification) {
@@ -577,7 +577,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     func windowDidExitFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
-        currentPage?.measure()
+        measureWhileSettling()
         if closesAfterFullScreen {
             closesAfterFullScreen = false
             window?.orderOut(nil)
@@ -593,6 +593,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         changingFullScreen = false
         closesAfterFullScreen = false
         setFullScreen(true)
+    }
+
+    // WebKit holds a page's rendering back for a while after its window changes spaces, so the page may take its new width
+    // after the first measure and report nothing of its own until it draws again; the window asks it a few more times.
+    private func measureWhileSettling() {
+        currentPage?.measure()
+        for delay in [0.25, 0.5, 1, 2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.currentPage?.measure() }
+        }
     }
 
     private func setFullScreen(_ on: Bool) {

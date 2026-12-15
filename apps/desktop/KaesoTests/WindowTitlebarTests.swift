@@ -277,6 +277,34 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(page.mode, .console)
     }
 
+    // A screen narrower than the window shows the console's narrow layout in full screen. Back in the window, WebKit draws the
+    // page late, so it can take its width back after the first measure and report nothing of its own; the window asks again.
+    // The page here never draws, and the wait lets a report it queued before then run out.
+    func testAfterAFullScreenNarrowerThanTheWindowBackAndForwardFindTheSidebarAgain() {
+        harness = WindowHarness(style: .translucent, size: NSSize(width: 1320, height: 820))
+        let page = harness.show()
+        setSidebar()
+        let controller = harness.controller
+        let window = harness.window
+        harness.evaluate("window.requestAnimationFrame = () => 0; window.setTimeout = () => 0;")
+        harness.settle(seconds: 0.5) { false }
+        controller.windowWillEnterFullScreen(Notification(name: NSWindow.willEnterFullScreenNotification, object: window))
+        harness.evaluate("document.querySelector('.sidebar-motion').style.display = 'none'")
+        controller.windowDidEnterFullScreen(Notification(name: NSWindow.didEnterFullScreenNotification, object: window))
+        harness.settle { page.sidebarWidth == 0 }
+        XCTAssertEqual(page.sidebarWidth, 0)
+
+        controller.windowWillExitFullScreen(Notification(name: NSWindow.willExitFullScreenNotification, object: window))
+        controller.windowDidExitFullScreen(Notification(name: NSWindow.didExitFullScreenNotification, object: window))
+        harness.evaluate("document.querySelector('.sidebar-motion').style.display = ''")
+        harness.settle(seconds: 3) {
+            window.contentView?.layoutSubtreeIfNeeded()
+            return abs(symbol(of: forward).maxX - firstRow().right) < 0.5
+        }
+        window.contentView?.layoutSubtreeIfNeeded()
+        assertBackAndForwardEndWithTheFirstRow("after full screen")
+    }
+
     func testKaesosButtonsStartWhereAppKitPutsAToolbarsFirstItem() {
         harness = WindowHarness(style: .solid)
         harness.show()

@@ -213,10 +213,13 @@ enum ShellScript {
             frame = next;
             post({ type: "frame", present, collapsed, width, panel, content });
           };
+          // WebKit holds animation frames back while the window moves between spaces; the timer reports the frame anyway, so
+          // a change then isn't lost and the queue never stays shut.
           const queueFrame = () => {
             if (queued) return;
             queued = true;
-            requestAnimationFrame(sendFrame);
+            requestAnimationFrame(() => queued && sendFrame());
+            setTimeout(() => queued && sendFrame(), 200);
           };
           new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-theme", "data-shell-sidebar"] });
           window.addEventListener("resize", queueFrame);
