@@ -14,7 +14,7 @@ test("a project budget, a member limit above it is warned about, then edited and
   await dialog.getByLabel("Amount").fill("50");
   await submitSteps(dialog, "Add limit");
   await expect(page.getByText("Added the monthly spend budget of 50 USD")).toBeVisible();
-  await expect(page.getByText("$0.00 of $50.00")).toBeVisible();
+  await expect(page.getByText("$0.00 of $50.00", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Add limit" }).first().click();
   dialog = page.getByRole("dialog", { name: "Add limit" });
@@ -35,11 +35,11 @@ test("a project budget, a member limit above it is warned about, then edited and
   await edit.getByLabel("Amount").fill("25");
   await edit.getByRole("button", { name: "Save limit" }).click();
   await expect(page.getByText("Limit saved")).toBeVisible();
-  await expect(page.getByText("$0.00 of $25.00")).toBeVisible();
+  await expect(page.getByText("$0.00 of $25.00", { exact: true })).toBeVisible();
 
   await page.getByRole("row").filter({ hasText: "Lin Park" }).click();
   await page.getByRole("dialog", { name: "Edit limit" }).getByRole("button", { name: "Remove limit" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Remove limit" }).click();
   await expect(page.getByText("Limit removed")).toBeVisible();
-  await expect(page.getByText("$0.00 of $25.00")).toHaveCount(0);
+  await expect(page.getByText("$0.00 of $25.00", { exact: true })).toHaveCount(0);
 });

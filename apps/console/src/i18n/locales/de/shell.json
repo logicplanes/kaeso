@@ -206,5 +206,14 @@
   "shell.feedback.tooLongReason": "Kürzen Sie zuerst die Nachricht",
   "shell.feedback.writeFirst": "Schreiben Sie zuerst eine Nachricht",
   "shell.usageReport.decline": "Nicht senden",
-  "shell.usageReport.agree": "Bericht senden"
+  "shell.usageReport.agree": "Bericht senden",
+  "shell.documentation": "Dokumentation",
+  "shell.theme": "Design",
+  "shell.theme.system": "System",
+  "shell.theme.light": "Hell",
+  "shell.theme.dark": "Dunkel",
+  "shell.budget.usedOf": "{used} von {amount}",
+  "shell.budget.month": "{month}-Budget",
+  "shell.budget.spoken": "{percent}, {used}",
+  "shell.accountSettings": "Kontoeinstellungen"
 }

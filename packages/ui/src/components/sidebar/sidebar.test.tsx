@@ -7,6 +7,8 @@ import { LinkProvider, type LinkComponentProps } from "../../utils/link-provider
 import { Menu } from "../menu/menu.js";
 import { icons } from "../../icons/vocabulary.js";
 import { BrandWordmark, KAESO_SIDEBAR_VARIANTS, Sidebar, useSidebar } from "./sidebar.js";
+import { SidebarMeter } from "./sidebar-meter.js";
+import { SidebarFloatingContext } from "./sidebar-context.js";
 
 function State() {
   const { collapsed } = useSidebar();
@@ -464,9 +466,9 @@ describe("Sidebar", () => {
       </Sidebar.Provider>,
     );
     const place = screen.getByRole("button", { name: "Checkout assistant", description: "Switch project" });
-    expect(place).toHaveClass("h-36", "px-16", "gap-8", "font-medium", "text-fg");
-    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-18");
-    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("px-16", "gap-10");
+    expect(place).toHaveClass("h-32", "px-12", "gap-10", "font-semibold", "text-fg");
+    expect(screen.getByTestId("picture").parentElement).toHaveClass("size-16");
+    expect(screen.getByRole("link", { name: "Northwind Labs" })).toHaveClass("h-32", "px-12", "gap-10");
     fireEvent.click(place);
     await waitFor(() => expect(screen.getByRole("menuitemradio", { name: /Checkout assistant/ })).toHaveAttribute("aria-checked", "true"));
     expect(screen.getByTestId("menu-picture").parentElement).toHaveClass("size-16");
@@ -578,7 +580,7 @@ describe("Sidebar part refs", () => {
     );
     expect(screen.getByRole("button", { name: "Northwind Labs" }).querySelector("svg")).toBeInTheDocument();
     const search = screen.getByRole("button", { name: "Search" });
-    expect(search).toHaveClass("w-full", "h-32", "bg-fill-1", "shadow-ring", "hover:bg-fill-2");
+    expect(search).toHaveClass("w-full", "h-32", "pl-12", "bg-fill-1", "shadow-ring", "hover:bg-fill-2");
     expect(search).not.toHaveClass("bg-fill-2");
     expect(search).toHaveTextContent(/Search.*K$/);
     fireEvent.click(search);
@@ -600,9 +602,9 @@ describe("Sidebar head and links", () => {
     );
     const head = screen.getByRole("button", { name: "Search ranking Northwind Labs" });
     const item = screen.getByRole("link", { name: "Overview" });
-    expect(head).toHaveClass("pl-16", "gap-8", "h-44");
-    expect(item).toHaveClass("px-16", "gap-10");
-    expect(screen.getByTestId("head").parentElement).toHaveClass("size-18");
+    expect(head).toHaveClass("pl-8", "gap-6", "h-44");
+    expect(item).toHaveClass("px-12", "gap-10");
+    expect(screen.getByTestId("head").parentElement).toHaveClass("size-24");
   });
 
   it("centres the head's picture in the rail", () => {
@@ -643,7 +645,7 @@ describe("Sidebar head and links", () => {
     );
     const link = screen.getByRole("link", { name: "All projects" });
     const item = screen.getByRole("link", { name: "Overview" });
-    for (const shared of ["h-32", "px-16", "gap-10", "text-small", "font-medium", "text-fg-secondary", "hover:bg-fill-2"]) {
+    for (const shared of ["h-32", "px-12", "gap-10", "text-small", "font-medium", "text-fg-secondary", "hover:bg-fill-2", "press-scale"]) {
       expect(link).toHaveClass(shared);
       expect(item).toHaveClass(shared);
     }
@@ -693,5 +695,226 @@ describe("Sidebar head and links", () => {
       </Sidebar.Provider>,
     );
     expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+});
+
+describe("Sidebar redesign parts", () => {
+  it("sets the first destinations as pills side by side, the current one filled and named the page", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Primary>
+          <Sidebar.Item icon={icons.overview} href="/" active>
+            Overview
+          </Sidebar.Item>
+          <Sidebar.Item icon={icons.usage} href="/analytics">
+            Analytics
+          </Sidebar.Item>
+        </Sidebar.Primary>
+      </Sidebar.Provider>,
+    );
+    const list = screen.getByRole("list");
+    expect(list).toHaveClass("flex", "gap-4");
+    expect(list).not.toHaveClass("flex-col");
+    const overview = screen.getByRole("link", { name: "Overview" });
+    const analytics = screen.getByRole("link", { name: "Analytics" });
+    expect(overview).toHaveAttribute("aria-current", "page");
+    expect(overview).toHaveClass("rounded-pill", "h-32", "px-12", "bg-fill-3", "text-fg", "press-scale");
+    expect(overview).not.toHaveClass("w-full");
+    expect(analytics).toHaveClass("rounded-pill", "text-fg-secondary", "hover:bg-fill-2");
+    expect(analytics).not.toHaveAttribute("aria-current");
+  });
+
+  it("stacks the pills as icons in the rail, their names kept for screen readers", () => {
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar.Primary>
+          <Sidebar.Item icon={icons.overview} href="/">
+            Overview
+          </Sidebar.Item>
+        </Sidebar.Primary>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("list")).toHaveClass("flex-col");
+    const link = screen.getByRole("link", { name: "Overview" });
+    expect(link).toHaveClass("rounded-sidebar", "justify-center");
+    expect(link).not.toHaveClass("rounded-pill");
+    expect(screen.getByText("Overview")).toHaveClass("sr-only");
+  });
+
+  it("sets a count right-aligned in tabular figures", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Item icon={icons.project} href="/projects" count={5}>
+          Projects
+        </Sidebar.Item>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByText("5")).toHaveClass("tabular", "text-right", "text-fg-tertiary");
+  });
+
+  it("opens an outside page in a new tab, says so to screen readers and marks it with an arrow", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Item icon={icons.documentation} href="https://docs.example.com" external>
+          Documentation
+        </Sidebar.Item>
+      </Sidebar.Provider>,
+    );
+    const link = screen.getByRole("link", { name: "Documentation (opens in a new tab)" });
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+    expect(link.querySelectorAll("svg")).toHaveLength(2);
+  });
+
+  it("shows usage as one row on a hairline plate: a ring, what it measures and the share, spoken with the amounts", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <SidebarMeter value={0.36} label="December budget" valueLabel="36%" valueText="36%, $32.40 of $90.00" href="/limits" />
+      </Sidebar.Provider>,
+    );
+    const link = screen.getByRole("link", { name: "December budget 36%, $32.40 of $90.00" });
+    expect(link).toHaveAttribute("href", "/limits");
+    expect(link).toHaveClass("h-32", "shadow-ring", "rounded-sidebar");
+    expect(link).not.toHaveClass("shadow-xs");
+    expect(screen.getByText("36%")).toHaveAttribute("aria-hidden", "true");
+    const arc = link.querySelectorAll("circle")[1]!;
+    expect(arc).toHaveAttribute("stroke", "var(--k-viz-1)");
+    expect(arc).toHaveAttribute("stroke-dasharray", "36 100");
+  });
+
+  it("turns the ring amber near the budget and red past it, and leaves it empty without use", () => {
+    const { rerender, container } = render(
+      <Sidebar.Provider shortcut={false}>
+        <SidebarMeter value={0.86} label="December budget" valueLabel="86%" valueText="86%" />
+      </Sidebar.Provider>,
+    );
+    expect(container.querySelectorAll("circle")[1]).toHaveAttribute("stroke", "var(--k-viz-2)");
+    rerender(
+      <Sidebar.Provider shortcut={false}>
+        <SidebarMeter value={1.2} label="December budget" valueLabel="120%" valueText="120%" />
+      </Sidebar.Provider>,
+    );
+    expect(container.querySelectorAll("circle")[1]).toHaveAttribute("stroke", "var(--k-danger)");
+    expect(container.querySelectorAll("circle")[1]).toHaveAttribute("stroke-dasharray", "100 100");
+    rerender(
+      <Sidebar.Provider shortcut={false}>
+        <SidebarMeter value={0} label="December budget" valueLabel="0%" valueText="0%" />
+      </Sidebar.Provider>,
+    );
+    expect(container.querySelectorAll("circle")).toHaveLength(1);
+  });
+
+  it("keeps the meter's words for screen readers in the rail", () => {
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <SidebarMeter value={0.36} label="December budget" valueLabel="36%" valueText="$32.40 of $90.00" href="/limits" />
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("link", { name: "December budget, $32.40 of $90.00" })).toHaveClass("justify-center");
+  });
+
+  it("closes the sidebar with the person: avatar, name over a second line, and a more button for the menu", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Switcher variant="person" avatar={<span data-testid="avatar" />} label="Ada Okafor" caption="Owner">
+          <Menu.Item>Sign out</Menu.Item>
+        </Sidebar.Switcher>
+      </Sidebar.Provider>,
+    );
+    const card = screen.getByRole("button", { name: "Ada Okafor Owner", description: "Open the account menu" });
+    expect(card).toHaveClass("h-44", "gap-10", "press-scale");
+    expect(screen.getByTestId("avatar").parentElement).toHaveClass("size-32");
+    expect(screen.getByText("Owner")).toHaveClass("text-caption", "text-fg-secondary");
+    expect(card.lastElementChild).toHaveAttribute("aria-hidden");
+  });
+
+  it("puts the head's own actions in 28px beside the place, and keeps them 32px in a rail", () => {
+    const { unmount } = render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Main" resizable={false}>
+          <Sidebar.Brand lead={<span>Northwind Labs</span>}>
+            <Sidebar.Action icon={icons.search} label="Search" />
+            <Sidebar.CollapseToggle />
+          </Sidebar.Brand>
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("button", { name: "Search" })).toHaveClass("size-28");
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toHaveClass("size-28");
+    unmount();
+    render(
+      <Sidebar.Provider shortcut={false} defaultRail>
+        <Sidebar aria-label="Main" resizable={false}>
+          <Sidebar.Brand lead={<span>Northwind Labs</span>}>
+            <Sidebar.Action icon={icons.search} label="Search" />
+          </Sidebar.Brand>
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const search = screen.getByRole("button", { name: "Search" });
+    expect(search).toHaveClass("size-32");
+    expect(search.parentElement?.parentElement).toHaveClass("flex-col");
+  });
+
+  it("scrolls as a whole in the phone's sheet, so the foot follows the list instead of covering it, and keeps the head in view", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <SidebarFloatingContext.Provider value>
+          <Sidebar aria-label="Main">
+            <Sidebar.Brand lead={<span>Northwind Labs</span>}>
+              <Sidebar.CollapseToggle />
+            </Sidebar.Brand>
+            <Sidebar.Content data-testid="list" />
+            <Sidebar.Footer layout="stack" data-testid="foot" />
+          </Sidebar>
+        </SidebarFloatingContext.Provider>
+      </Sidebar.Provider>,
+    );
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(nav).toHaveClass("overflow-y-auto", "touch-pan-y");
+    expect(screen.getByTestId("list")).toHaveClass("flex-auto");
+    expect(screen.getByTestId("list")).not.toHaveClass("overflow-y-auto", "min-h-0");
+    expect(screen.getByText("Northwind Labs").closest("nav > *")).toHaveClass("sticky", "top-0", "bg-panel");
+  });
+
+  it("scrolls only its list beside the page, with the foot pinned under it", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Main">
+          <Sidebar.Content data-testid="list" />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByRole("navigation", { name: "Main" })).not.toHaveClass("overflow-y-auto");
+    expect(screen.getByTestId("list")).toHaveClass("min-h-0", "flex-1", "overflow-y-auto");
+    expect(screen.getByTestId("list")).toHaveAttribute("data-sidebar-list");
+  });
+
+  it("stacks the foot's bands when asked, and keeps the row of controls by default", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Main" resizable={false}>
+          <Sidebar.Footer data-testid="row" />
+          <Sidebar.Footer data-testid="stack" layout="stack" />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    expect(screen.getByTestId("row")).toHaveClass("min-h-52", "items-center", "sidebar-foot");
+    expect(screen.getByTestId("stack")).toHaveClass("flex-col", "items-stretch");
+    expect(screen.getByTestId("stack")).not.toHaveClass("sidebar-foot");
+  });
+
+  it("labels groups in sentence case at the items' text size, never as small capitals", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar.Group label="Administration" collapsible={false}>
+          <Sidebar.Item href="/members">Members</Sidebar.Item>
+        </Sidebar.Group>
+      </Sidebar.Provider>,
+    );
+    const label = screen.getByText("Administration");
+    expect(label).toHaveClass("text-small", "text-fg-tertiary", "px-12");
+    expect(label).not.toHaveClass("uppercase");
+    expect(screen.getByRole("group", { name: "Administration" })).toBeInTheDocument();
   });
 });

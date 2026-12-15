@@ -54,7 +54,7 @@ Loading keeps one beat of 600ms on the pulse easing. The spinner is three routes
 
 ## Rules
 
-- A pressed button scales to 0.97 and back, and never when it is disabled; `static` keeps one still where the movement would distract. With reduced motion it only darkens.
+- A pressed button scales to 0.96 and back, and never when it is disabled; `static` keeps one still where the movement would distract. With reduced motion it only darkens.
 - Popups (menus, popovers, selects, tooltips) grow from 0.95 at their trigger (`transform-origin` from Base UI's `--transform-origin`) as they fade in, and shrink back as they fade out. Dialogs grow from 0.95 in the center. Sheets slide from their edge. Nothing grows from 0.
 - The first tooltip waits 500ms; the next one opens at once and without motion while one has just been shown.
 - A dialog whose content changes stays centered and grows or shrinks to its new size from the size it has, in `--k-duration-dialog` on the `move` curve; a sheet from the bottom grows upwards. A dialog's content takes its new size and place at once and only the dialog's edges move over it, so a button never slides away from a pointer pressing it. Keep one dialog open through a task, and change its content, rather than closing one dialog and opening another. Its layers and steps cross-fade in place through a 2px blur.

@@ -8,6 +8,7 @@ export { ArrowSwitch } from "./octicons/arrow-switch.js";
 export { ArrowUp } from "./octicons/arrow-up.js";
 export { ArrowUpRight } from "./octicons/arrow-up-right.js";
 export { Bell } from "./octicons/bell.js";
+export { Book } from "./octicons/book.js";
 export { Broadcast } from "./octicons/broadcast.js";
 export { Calendar } from "./octicons/calendar.js";
 export { Check } from "./octicons/check.js";

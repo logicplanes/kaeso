@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Menu, icons } from "@logicplanes/kaeso-ui";
+import { Avatar, Menu, icons, useTheme, type ThemePreference } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
@@ -78,8 +78,8 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
 
   return (
     <>
-      <Menu.LinkItem icon={icons.member} href="/settings/account/profile">
-        {t("shell.account", "Account")}
+      <Menu.LinkItem icon={icons.settings} href="/settings/account/profile">
+        {t("shell.accountSettings", "Account settings")}
       </Menu.LinkItem>
       {session.user.is_instance_admin && (
         <Menu.LinkItem icon={icons.instance} href="/settings/instance/general">
@@ -91,6 +91,10 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
           {t("shell.createOrg", "Create organization")}
         </Menu.Item>
       )}
+      <Menu.Separator />
+      <Menu.LinkItem icon={icons.documentation} href={docsPage("/")} external>
+        {t("shell.documentation", "Documentation")}
+      </Menu.LinkItem>
       {session.feedback && (
         <Menu.Item icon={icons.mail} onClick={openFeedback}>
           {t("shell.feedback", "Send feedback")}
@@ -101,6 +105,8 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
           {t("shell.installKaeso", "Install Kaeso")}
         </Menu.LinkItem>
       )}
+      <Menu.Separator />
+      <ThemeItems />
       <LegalMenuItems legal={session.legal} />
       <Menu.Separator />
       {desktopShell() && (
@@ -112,6 +118,25 @@ export function AccountMenu({ onCreate }: { onCreate: () => void }) {
         {t("shell.signOut", "Sign out")}
       </Menu.Item>
     </>
+  );
+}
+
+function ThemeItems() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <Menu.Group label={t("shell.theme", "Theme")}>
+      <Menu.RadioGroup value={theme} onValueChange={(v) => setTheme(v as ThemePreference)}>
+        <Menu.RadioItem value="system" icon={icons.themeSystem}>
+          {t("shell.theme.system", "System")}
+        </Menu.RadioItem>
+        <Menu.RadioItem value="light" icon={icons.themeLight}>
+          {t("shell.theme.light", "Light")}
+        </Menu.RadioItem>
+        <Menu.RadioItem value="dark" icon={icons.themeDark}>
+          {t("shell.theme.dark", "Dark")}
+        </Menu.RadioItem>
+      </Menu.RadioGroup>
+    </Menu.Group>
   );
 }
 

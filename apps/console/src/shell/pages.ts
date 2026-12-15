@@ -9,11 +9,20 @@ export interface OrgAreaPage {
   path: string;
   right: string;
   subpages?: true;
+  primary?: true;
 }
 
 export const ORG_AREA_PAGES: OrgAreaPage[] = [
-  { id: "overview", label: () => t("shell.page.overview", "Overview"), icon: icons.overview, path: "", right: "org.view" },
-  { id: "analytics", label: () => t("shell.page.analytics", "Analytics"), icon: icons.usage, path: "analytics", right: "usage.org.view", subpages: true },
+  { id: "overview", label: () => t("shell.page.overview", "Overview"), icon: icons.overview, path: "", right: "org.view", primary: true },
+  {
+    id: "analytics",
+    label: () => t("shell.page.analytics", "Analytics"),
+    icon: icons.usage,
+    path: "analytics",
+    right: "usage.org.view",
+    subpages: true,
+    primary: true,
+  },
   { id: "projects", label: () => t("common.projects", "Projects"), icon: icons.project, path: "projects", right: "org.view" },
   { id: "providers", label: () => t("shell.page.providers", "Providers"), icon: icons.provider, path: "providers", right: "provider_credentials.view" },
   { id: "mcp-servers", label: () => t("shell.page.mcpServers", "MCP servers"), icon: icons.instance, path: "mcp-servers", right: "mcp_servers.view" },
@@ -37,6 +46,7 @@ export interface ProjectPage {
   /** The letter that opens the page after `g`; the shortcuts, the palette, the sidebar and the shortcut sheet all read it. */
   key: string;
   group: ProjectGroup;
+  primary?: true;
 }
 
 export type ProjectGroup = "use" | "gateway" | "administration";
@@ -56,6 +66,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     right: "usage.view",
     key: "o",
     group: "use",
+    primary: true,
   },
   {
     id: "analytics",
@@ -65,6 +76,7 @@ export const PROJECT_PAGES: ProjectPage[] = [
     right: "usage.view",
     key: "u",
     group: "use",
+    primary: true,
   },
   {
     id: "logs",

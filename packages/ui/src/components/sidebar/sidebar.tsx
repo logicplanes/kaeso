@@ -21,7 +21,7 @@ import { Collapsible } from "@base-ui/react/collapsible";
 import { DISCLOSURE_TRIGGER, DisclosureChevron } from "../collapsible/disclosure.js";
 import { cn } from "../../utils/cn.js";
 import { holdResizes, observeResize } from "../../utils/observe-resize.js";
-import { useLinkComponent } from "../../utils/link-provider.js";
+import { NewTabNote, useLinkComponent } from "../../utils/link-provider.js";
 import { showsText, useHiddenDescription } from "../../utils/hidden-description.js";
 import { useStoredState } from "../../hooks/use-stored-state.js";
 import { SidebarFloatingContext, SidebarSheetContext } from "./sidebar-context.js";
@@ -59,14 +59,39 @@ export const KAESO_SIDEBAR_VARIANTS = {
       classes: "text-fg-secondary hover:bg-fill-2 hover:text-fg active:bg-fill-3",
       description: "A navigation item: a quiet rounded row that darkens and fills under the pointer",
     },
-    active: { classes: "bg-fill-3 text-fg", description: "The current page, a filled row" },
+    active: { classes: "bg-fill-3 text-fg", description: "The current page, a filled row with its icon and label in the text color" },
+  },
+  shape: {
+    row: { classes: "h-32 w-full rounded-sidebar px-12", description: "A 32px row across the sidebar, its icon on the sidebar's one alignment line (default)" },
+    pill: { classes: "h-32 rounded-pill px-12", description: "A 32px pill as wide as its words, side by side in `Sidebar.Primary`, like a page's pill tabs" },
   },
   caption: {
     secondary: { classes: "text-fg-secondary", description: "A quiet second line under the switcher's label (default)" },
     danger: { classes: "text-danger-text", description: "A second line that warns: the organization is scheduled for deletion" },
   },
+  switcher: {
+    place: {
+      classes: "h-36 pr-4 pl-8 text-body font-medium",
+      description: "The place at the head: its 24px picture, its name and the up and down chevron right after it (default)",
+    },
+    person: {
+      classes: "h-44 pr-8 pl-8 text-small font-medium",
+      description: "The person at the foot: a 32px avatar, the name over a quiet second line such as the role, and a more button",
+    },
+  },
+  footer: {
+    row: { classes: "min-h-52 items-center gap-8", description: "Controls side by side, such as the theme and the language (default)" },
+    stack: { classes: "flex-col items-stretch gap-8", description: "Bands one under the other: a meter, links, then the person" },
+  },
 } as const;
-export const KAESO_SIDEBAR_DEFAULT_VARIANTS = { mode: "expanded", item: "default", caption: "secondary" } as const;
+export const KAESO_SIDEBAR_DEFAULT_VARIANTS = {
+  mode: "expanded",
+  item: "default",
+  shape: "row",
+  caption: "secondary",
+  switcher: "place",
+  footer: "row",
+} as const;
 
 export interface SidebarToggleOptions {
   /** Slide the sidebar and the page instead of switching at once; leave it off for keyboard toggles, which never animate. Default `true`. */
@@ -102,7 +127,9 @@ export const useSidebar = () => useContext(Ctx);
 // Items, groups and the brand only need these two; reading them apart from the rest keeps a collapse,
 // a drag or a peek from rendering every row of the sidebar again.
 const LayoutCtx = createContext<{ rail: boolean; storageKey: string | undefined }>({ rail: false, storageKey: undefined });
-const useLayout = () => useContext(LayoutCtx);
+/** The sidebar's layout for parts that live in their own module: whether it is a rail. */
+export const useSidebarLayout = () => useContext(LayoutCtx);
+const useLayout = useSidebarLayout;
 const SlideCtx = createContext<{ current: boolean }>({ current: false });
 
 export interface SidebarProviderProps {
@@ -301,7 +328,7 @@ const Root = forwardRef<HTMLElement, SidebarProps>(function Sidebar({ resizable 
       data-sidebar-root=""
       className={cn(
         "relative flex h-full shrink-0 flex-col text-fg",
-        floating ? "bg-panel" : "bg-panel lg:bg-chrome",
+        floating ? "touch-pan-y touch-pinch-zoom overflow-y-auto overscroll-contain bg-panel scrollbar-quiet" : "bg-panel lg:bg-chrome",
         rail ? KAESO_SIDEBAR_VARIANTS.mode.rail.classes : KAESO_SIDEBAR_VARIANTS.mode.expanded.classes,
         className,
       )}
@@ -383,7 +410,14 @@ const EDGE_ABOVE_LIST = "transition-control data-rows-under:hairline-b-strong";
 const EDGE_BELOW_LIST = "transition-control data-rows-under:hairline-t-strong";
 
 const Header = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarHeader({ className, ...props }, ref) {
-  return <div ref={ref} className={cn("mt-8 flex h-52 shrink-0 items-center gap-4 px-8", EDGE_ABOVE_LIST, className)} {...props} />;
+  const floating = useContext(SidebarFloatingContext);
+  return (
+    <div
+      ref={ref}
+      className={cn("mt-8 flex h-52 shrink-0 items-center gap-4 px-8", EDGE_ABOVE_LIST, floating && "sticky top-0 z-10 bg-panel", className)}
+      {...props}
+    />
+  );
 });
 Header.displayName = "Sidebar.Header";
 
@@ -396,13 +430,20 @@ export interface SidebarBrandProps {
   className?: string | undefined;
 }
 
+// Beside a place's name the head's own actions take 28px, so a name of about fifteen letters still shows whole.
+const HeadCtx = createContext(false);
+
 const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBrand({ lead, href, label = "Kaeso", children, className }, ref) {
   const { rail } = useLayout();
   if (lead) {
     return (
-      <Header ref={ref} className={cn(rail ? (children ? "h-auto min-h-52 flex-col justify-center py-6" : "justify-center") : "gap-4 px-12", className)}>
+      <Header ref={ref} className={cn(rail ? (children ? "h-auto min-h-52 flex-col justify-center py-6" : "justify-center") : "gap-0 px-12", className)}>
         <span className={cn("flex min-w-0", !rail && "flex-1")}>{lead}</span>
-        {children && <span className="flex shrink-0 items-center">{children}</span>}
+        {children && (
+          <span className={cn("flex shrink-0 items-center", rail && "flex-col gap-4")}>
+            <HeadCtx.Provider value={!rail}>{children}</HeadCtx.Provider>
+          </span>
+        )}
       </Header>
     );
   }
@@ -540,6 +581,8 @@ export interface SidebarSwitcherProps {
   footer?: ReactNode | undefined;
   /** Where the menu opens: above a switcher at the foot, below one at the top. */
   side?: "top" | "bottom" | undefined;
+  /** `place` heads the sidebar with the place's picture and an up and down chevron; `person` closes it with the signed-in person, a second line such as their role, and a more button. */
+  variant?: keyof typeof KAESO_SIDEBAR_VARIANTS.switcher | undefined;
   "aria-label"?: string | undefined;
   className?: string | undefined;
   "data-force"?: string | undefined;
@@ -556,6 +599,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
     header,
     footer,
     side = "top",
+    variant = "place",
     "aria-label": ariaLabel,
     className,
     "data-force": force,
@@ -566,7 +610,8 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
   const t = useUiText();
   const hasCaption = showsText(caption);
   const named = showsText(label);
-  const hint = ariaLabel ?? t("sidebar.switchOrOpenSettings", "Switch or open settings");
+  const person = variant === "person";
+  const hint = ariaLabel ?? (person ? t("sidebar.accountMenu", "Open the account menu") : t("sidebar.switchOrOpenSettings", "Switch or open settings"));
   const purpose = useHiddenDescription(named ? hint : undefined);
   return (
     <>
@@ -581,23 +626,38 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
             {...(named ? { "aria-describedby": purpose.id } : { "aria-label": hint })}
             {...(force ? { "data-force": force } : {})}
             className={cn(
-              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset coarse:h-44",
-              hasCaption && !rail && "h-44",
+              "group/sw flex w-full min-w-0 cursor-pointer items-center rounded-sidebar text-left text-fg transition-control press-scale hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset",
+              KAESO_SIDEBAR_VARIANTS.switcher[variant].classes,
+              person ? "gap-10" : "gap-6 coarse:h-44",
+              !person && hasCaption && !rail && "h-44",
               rail && "justify-center px-0",
               className,
             )}
           >
-            <span className="relative flex size-18 shrink-0 items-center justify-center">
+            <span className={cn("relative flex shrink-0 items-center justify-center", person ? "size-32" : "size-24")}>
               {avatar}
               {rail && hasCaption && captionTone === "danger" && (
                 <Icon icon={icons.warning} size="xs" className="absolute -right-6 -bottom-6 rounded-pill bg-panel text-danger-text" />
               )}
             </span>
-            {!rail && <SwitcherName label={label} caption={hasCaption ? caption : undefined} captionTone={captionTone} />}
+            {!rail &&
+              (person ? (
+                <>
+                  <SwitcherName label={label} caption={hasCaption ? caption : undefined} captionTone={captionTone} />
+                  {trailing}
+                  <span aria-hidden className="flex size-24 shrink-0 items-center justify-center text-fg-tertiary transition-control group-hover/sw:text-fg">
+                    <Icon icon={icons.more} size="sm" />
+                  </span>
+                </>
+              ) : (
+                <span className="flex min-w-0 flex-1 items-center gap-4">
+                  <SwitcherName label={label} caption={hasCaption ? caption : undefined} captionTone={captionTone} fit />
+                  {trailing}
+                  <Icon icon={icons.unfold} size="xs" className="shrink-0 text-fg-tertiary transition-control group-hover/sw:text-fg-secondary" />
+                </span>
+              ))}
             {rail && named && <span className="sr-only">{label}</span>}
             {rail && hasCaption && <span className="sr-only">{caption}</span>}
-            {!rail && trailing}
-            {!rail && <Icon icon={icons.unfold} size="xs" className="shrink-0 text-fg-tertiary transition-control group-hover/sw:text-fg-secondary" />}
           </button>
         }
       >
@@ -633,14 +693,14 @@ const Place = forwardRef<HTMLElement, SidebarPlaceProps>(function SidebarPlace(
   const purpose = useHiddenDescription(named ? hint : undefined);
   const naming = named ? (purpose.id ? { "aria-describedby": purpose.id } : {}) : hint ? { "aria-label": hint } : {};
   const classes = cn(
-    "group/place flex h-36 w-full min-w-0 items-center gap-8 rounded-sidebar px-16 text-left text-body font-medium text-fg",
-    (children || href) && "cursor-pointer transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-3 focus-ring-inset coarse:h-44",
+    "group/place flex h-32 w-full min-w-0 items-center gap-10 rounded-sidebar px-12 text-left text-body font-semibold text-fg",
+    (children || href) && "cursor-pointer transition-control press-scale hover:bg-fill-2 active:bg-fill-3 open:bg-fill-3 focus-ring-inset coarse:h-44",
     rail && "justify-center px-0",
     className,
   );
   const inner = (
     <>
-      <span className="flex size-18 shrink-0 items-center justify-center">{avatar}</span>
+      <span className="flex size-16 shrink-0 items-center justify-center">{avatar}</span>
       {rail ? <span className="sr-only">{label}</span> : <PlaceName label={label} />}
     </>
   );
@@ -704,10 +764,12 @@ function SwitcherName({
   label,
   caption,
   captionTone,
+  fit = false,
 }: {
   label: ReactNode;
   caption: ReactNode | undefined;
   captionTone: keyof typeof KAESO_SIDEBAR_VARIANTS.caption;
+  fit?: boolean | undefined;
 }) {
   const name = useRef<HTMLSpanElement>(null);
   const under = useRef<HTMLSpanElement>(null);
@@ -725,7 +787,7 @@ function SwitcherName({
   if (caption === undefined) {
     return (
       <Tooltip content={label} side="right" sideOffset={8 + past} disabled={!shown}>
-        <span ref={name} className="min-w-0 flex-1 truncate">
+        <span ref={name} className={cn("min-w-0 truncate", !fit && "flex-1")}>
           {label}
         </span>
       </Tooltip>
@@ -744,7 +806,7 @@ function SwitcherName({
       shape="multiline"
       disabled={!shown}
     >
-      <span ref={column} className="flex min-w-0 flex-1 flex-col">
+      <span ref={column} className={cn("flex min-w-0 flex-col", !fit && "flex-1")}>
         <span ref={name} className="truncate">
           {label}
         </span>
@@ -770,6 +832,7 @@ function PlaceName({ label }: { label: string }) {
 
 const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarContent({ className, ...props }, ref) {
   const { rail } = useLayout();
+  const floating = useContext(SidebarFloatingContext);
   const own = useRef<HTMLDivElement | null>(null);
   const refs = useMemo(() => mergeRefs(own, ref), [ref]);
   useEffect(() => {
@@ -807,12 +870,14 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
     };
   }, []);
   // Browsers read touch-action only up to the nearest scroller, so this list has to leave sideways drags to the
-  // phone sheet around it, which closes on a swipe.
+  // phone sheet around it, which closes on a swipe. In the sheet the whole sidebar scrolls, its foot after the list.
   return (
     <div
       ref={refs}
+      data-sidebar-list=""
       className={cn(
-        "flex min-h-0 flex-1 touch-pan-y touch-pinch-zoom flex-col gap-12 overflow-y-auto overscroll-contain pt-8 pb-16 scrollbar-quiet",
+        "flex touch-pan-y touch-pinch-zoom flex-col gap-8 pt-4 pb-8",
+        floating ? "flex-auto" : "min-h-0 flex-1 overflow-y-auto overscroll-contain scrollbar-quiet",
         rail ? "px-8" : "px-12",
         className,
       )}
@@ -822,15 +887,22 @@ const Content = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(funct
 });
 Content.displayName = "Sidebar.Content";
 
-const Footer = forwardRef<HTMLDivElement, HTMLAttributes<HTMLDivElement>>(function SidebarFooter({ className, ...props }, ref) {
+export interface SidebarFooterProps extends HTMLAttributes<HTMLDivElement> {
+  /** `row` sets controls side by side, such as the theme and the language; `stack` sets bands one under the other: a meter, links, then the person. */
+  layout?: keyof typeof KAESO_SIDEBAR_VARIANTS.footer | undefined;
+}
+
+const Footer = forwardRef<HTMLDivElement, SidebarFooterProps>(function SidebarFooter({ layout = "row", className, ...props }, ref) {
   const { rail } = useLayout();
+  const stack = layout === "stack";
   return (
     <div
       ref={ref}
       className={cn(
-        "mb-8 flex min-h-52 shrink-0 items-center gap-8 py-8 sidebar-foot",
+        "mb-8 flex shrink-0 py-8",
+        stack ? KAESO_SIDEBAR_VARIANTS.footer.stack.classes : cn(KAESO_SIDEBAR_VARIANTS.footer.row.classes, "sidebar-foot"),
         EDGE_BELOW_LIST,
-        rail ? "flex-col-reverse justify-center gap-4 px-8" : "px-12",
+        rail ? cn("justify-center gap-4 px-8", stack ? "items-center" : "flex-col-reverse") : "px-12",
         className,
       )}
       {...props}
@@ -870,7 +942,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
     return (
       <div ref={ref} {...(named ? { role: "group", "aria-labelledby": labelId } : {})} className={cn("flex flex-col", className)}>
         {named && (
-          <div id={labelId} className="flex h-32 items-center px-16 text-caption font-medium text-fg-tertiary">
+          <div id={labelId} className="flex h-28 min-w-0 items-center px-12 text-small text-fg-tertiary">
             {label}
           </div>
         )}
@@ -881,10 +953,7 @@ const Group = forwardRef<HTMLDivElement, SidebarGroupProps>(function SidebarGrou
   return (
     <Collapsible.Root ref={ref} open={open} onOpenChange={(o: boolean) => setOpen(o)} className={cn("flex flex-col", className)}>
       <Collapsible.Trigger
-        className={cn(
-          DISCLOSURE_TRIGGER,
-          "h-32 rounded-sidebar px-16 text-caption font-medium text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-44",
-        )}
+        className={cn(DISCLOSURE_TRIGGER, "h-28 rounded-sidebar px-12 text-small text-fg-tertiary hover:bg-fill-2 hover:text-fg active:bg-fill-3 coarse:h-44")}
       >
         <span className="min-w-0 flex-1 truncate">{label}</span>
         <DisclosureChevron />
@@ -902,6 +971,8 @@ export interface SidebarItemProps {
   icon?: IconData | undefined;
   leading?: ReactNode | undefined;
   href?: string | undefined;
+  /** Opens `href` in a new tab, marked with an arrow and named so for screen readers: for pages outside the app, such as its documentation. */
+  external?: boolean | undefined;
   onClick?: ((e: MouseEvent<HTMLElement>) => void) | undefined;
   active?: boolean | undefined;
   count?: number | undefined;
@@ -912,13 +983,16 @@ export interface SidebarItemProps {
   "data-force"?: string | undefined;
 }
 
-const DEPTH = ["", "pl-40", "pl-64"] as const;
+const DEPTH = ["", "pl-36", "pl-60"] as const;
+
+const PillCtx = createContext(false);
 
 const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
-  { children, icon, leading, href, onClick, active, count, trailing, depth = 0, shortcut, className, "data-force": force },
+  { children, icon, leading, href, external, onClick, active, count, trailing, depth = 0, shortcut, className, "data-force": force },
   ref,
 ) {
   const { rail } = useLayout();
+  const pill = useContext(PillCtx) && !rail;
   const LinkComp = useLinkComponent();
   const sheet = useContext(SidebarSheetContext);
   const label = useRef<HTMLSpanElement>(null);
@@ -928,9 +1002,11 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
     if (sheet && !sheet.peek && !href && !e.defaultPrevented) sheet.close();
   };
   const classes = cn(
-    "group/si flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar px-16 text-left text-small font-medium transition-control focus-ring-inset coarse:h-44",
+    "group/si flex min-w-0 cursor-pointer items-center gap-10 text-left text-small font-medium transition-control press-scale focus-ring-inset coarse:h-44",
+    KAESO_SIDEBAR_VARIANTS.shape[pill ? "pill" : "row"].classes,
     active ? KAESO_SIDEBAR_VARIANTS.item.active.classes : KAESO_SIDEBAR_VARIANTS.item.default.classes,
-    !rail && DEPTH[depth],
+    pill && "gap-8",
+    !rail && !pill && DEPTH[depth],
     rail && "justify-center px-0",
     className,
   );
@@ -939,17 +1015,23 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
       {leading ? (
         <span className="flex size-16 shrink-0 items-center justify-center">{leading}</span>
       ) : (
-        icon && <Icon icon={icon} size="sm" className={cn("text-fg-secondary transition-control group-hover/si:text-fg", active && "text-fg")} />
+        icon && <Icon icon={icon} size="sm" className={cn("transition-control group-hover/si:text-fg", active ? "text-fg" : "text-fg-secondary")} />
       )}
       {rail ? (
         <span className="sr-only">{children}</span>
       ) : (
-        <span ref={label} className="min-w-0 flex-1 truncate">
+        <span ref={label} className={cn("min-w-0 truncate", !pill && "flex-1")}>
           {children}
         </span>
       )}
-      {!rail && count !== undefined && <span className={cn("text-caption font-medium tabular", active ? "text-fg" : "text-fg-tertiary")}>{count}</span>}
+      {!rail && count !== undefined && (
+        <span className={cn("min-w-16 text-right text-caption font-medium tabular", active ? "text-fg" : "text-fg-tertiary")}>{count}</span>
+      )}
       {!rail && trailing}
+      {!rail && external && (
+        <Icon icon={icons.externalLink} size="xs" className="shrink-0 text-fg-tertiary transition-control group-hover/si:text-fg-secondary" />
+      )}
+      {external && <NewTabNote />}
     </>
   );
   const common = {
@@ -958,16 +1040,22 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
     ...(force ? { "data-force": force } : {}),
   };
   const el = href ? (
-    <LinkComp ref={ref as React.Ref<HTMLAnchorElement>} href={href} {...common} {...(onClick ? { onClick } : {})}>
-      {inner}
-    </LinkComp>
+    external ? (
+      <a ref={ref as React.Ref<HTMLAnchorElement>} href={href} target="_blank" rel="noopener noreferrer" {...common} {...(onClick ? { onClick } : {})}>
+        {inner}
+      </a>
+    ) : (
+      <LinkComp ref={ref as React.Ref<HTMLAnchorElement>} href={href} {...common} {...(onClick ? { onClick } : {})}>
+        {inner}
+      </LinkComp>
+    )
   ) : (
     <button ref={ref as React.Ref<HTMLButtonElement>} type="button" {...common} onClick={activate}>
       {inner}
     </button>
   );
   return (
-    <li className="flex">
+    <li className={pill ? "flex min-w-0" : "flex"}>
       <Tooltip content={children} side="right" disabled={!rail && !cut} {...(rail && shortcut ? { shortcut } : {})}>
         {el}
       </Tooltip>
@@ -975,6 +1063,25 @@ const Item = forwardRef<HTMLElement, SidebarItemProps>(function SidebarItem(
   );
 });
 Item.displayName = "Sidebar.Item";
+
+export interface SidebarPrimaryProps {
+  /** Two or three `Sidebar.Item`s: the places people open most, such as the overview and its analytics. */
+  children: ReactNode;
+  className?: string | undefined;
+}
+
+/** The sidebar's first destinations as pills side by side, the current one filled; a rail stacks them as icons. */
+const Primary = forwardRef<HTMLUListElement, SidebarPrimaryProps>(function SidebarPrimary({ children, className }, ref) {
+  const { rail } = useLayout();
+  return (
+    <PillCtx.Provider value>
+      <ul ref={ref} className={cn("flex", rail ? "flex-col gap-2" : "min-w-0 gap-4", className)}>
+        {children}
+      </ul>
+    </PillCtx.Provider>
+  );
+});
+Primary.displayName = "Sidebar.Primary";
 
 const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactNode | undefined; className?: string | undefined }>(function SidebarBackLink(
   { href, children, className },
@@ -989,7 +1096,7 @@ const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactN
       ref={ref}
       href={href}
       className={cn(
-        "group/back flex h-32 w-full min-w-0 flex-1 items-center gap-10 rounded-sidebar px-16 text-small font-medium transition-control focus-ring-inset coarse:h-44",
+        "group/back flex h-32 w-full min-w-0 flex-1 items-center gap-10 rounded-sidebar px-12 text-small font-medium transition-control press-scale focus-ring-inset coarse:h-44",
         KAESO_SIDEBAR_VARIANTS.item.default.classes,
         rail && "justify-center px-0",
         className,
@@ -1014,7 +1121,7 @@ const Loading = forwardRef<HTMLDivElement, { rows?: number | undefined }>(functi
   return (
     <div ref={ref} role="status" aria-label={t("sidebar.loading", "Loading navigation")} aria-busy className="flex flex-col gap-2">
       {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="flex h-32 items-center gap-10 px-16">
+        <div key={i} className="flex h-32 items-center gap-10 px-12">
           <Skeleton className="size-16 rounded-pill" />
           <Skeleton className="h-12 rounded-pill" style={{ width: `${48 + ((i * 37) % 40)}%` }} />
         </div>
@@ -1037,6 +1144,7 @@ export type SidebarActionProps = {
 
 const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function SidebarAction({ icon, label, shortcut, onClick, className }, ref) {
   const { rail } = useLayout();
+  const head = useContext(HeadCtx);
   const sheet = useContext(SidebarSheetContext);
   const activate = () => {
     onClick?.();
@@ -1050,7 +1158,8 @@ const Action = forwardRef<HTMLButtonElement, SidebarActionProps>(function Sideba
         aria-label={label}
         onClick={activate}
         className={cn(
-          "relative inline-flex size-32 shrink-0 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          "relative inline-flex shrink-0 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control press-scale tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          head ? "size-28" : "size-32",
           className,
         )}
       >
@@ -1081,7 +1190,7 @@ const Search = forwardRef<HTMLButtonElement, Omit<SidebarActionProps, "icon">>(f
           if (sheet && !sheet.peek) sheet.close();
         }}
         className={cn(
-          "flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar pr-8 pl-16 text-left text-small font-medium bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
+          "flex h-32 w-full min-w-0 cursor-pointer items-center gap-10 rounded-sidebar pr-8 pl-12 text-left text-small font-medium bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring-inset coarse:h-44",
           className,
         )}
       >
@@ -1118,7 +1227,7 @@ const Filter = forwardRef<HTMLInputElement, SidebarFilterProps>(function Sidebar
       <div
         onMouseDown={focusInputOnPress}
         className={cn(
-          "flex h-32 w-full min-w-0 cursor-text items-center gap-10 rounded-sidebar pr-6 pl-16 text-small bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 has-focus-visible:bg-fill-2 has-focus-visible:text-fg has-focus-visible:shadow-control-selected coarse:h-44",
+          "flex h-32 w-full min-w-0 cursor-text items-center gap-10 rounded-sidebar pr-6 pl-12 text-small bg-fill-1 shadow-ring text-fg-secondary transition-control hover:bg-fill-2 has-focus-visible:bg-fill-2 has-focus-visible:text-fg has-focus-visible:shadow-control-selected coarse:h-44",
           className,
         )}
       >
@@ -1163,6 +1272,7 @@ Filter.displayName = "Sidebar.Filter";
 const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function SidebarCollapseToggle({ className }, ref) {
   const { collapsed, setCollapsed, shortcut } = useSidebar();
   const sheet = useContext(SidebarSheetContext);
+  const head = useContext(HeadCtx);
   const t = useUiText();
   const label = sheet
     ? sheet.peek
@@ -1186,7 +1296,8 @@ const CollapseToggle = forwardRef<HTMLButtonElement, { className?: string | unde
         {...(sheet ? {} : { "aria-expanded": !collapsed })}
         onClick={onClick}
         className={cn(
-          "relative inline-flex size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          "relative inline-flex cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control press-scale tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          head ? "size-28" : "size-32",
           className,
         )}
       >
@@ -1231,6 +1342,7 @@ export const Sidebar = Object.assign(Root, {
   Footer,
   Group,
   Item,
+  Primary,
   BackLink,
   Action,
   Search,

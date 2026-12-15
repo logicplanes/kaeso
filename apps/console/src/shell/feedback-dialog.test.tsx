@@ -13,7 +13,7 @@ const CLIENT = { browser: "Firefox 140", system: "macOS" };
 
 async function openDialog(path = PATH) {
   const app = await renderApp(path);
-  await app.user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+  await app.user.click(await screen.findByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" }));
   await app.user.click(await screen.findByRole("menuitem", { name: "Send feedback" }));
   const dialog = await screen.findByRole("dialog", { name: "Send feedback" });
   await within(dialog).findByRole("textbox", { name: "Message" });
@@ -24,14 +24,14 @@ describe("the account menu", () => {
   it("has no Send feedback when the install doesn't offer it", async () => {
     signedIn({ session: whoAmI({ feedback: false }) });
     const off = await renderApp(PATH);
-    await off.user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await off.user.click(await screen.findByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" }));
     expect(within(await screen.findByRole("menu")).queryByRole("menuitem", { name: "Send feedback" })).not.toBeInTheDocument();
   });
 
   it("offers Send feedback above the legal links", async () => {
     signedIn({ session: whoAmI({ feedback: true, legal: { imprint_url: "https://example.com/imprint", privacy_url: null } }) });
     const on_ = await renderApp(PATH);
-    await on_.user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await on_.user.click(await screen.findByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" }));
     const items = within(await screen.findByRole("menu"))
       .getAllByRole("menuitem")
       .map((i) => i.textContent);
@@ -181,7 +181,7 @@ describe("the feedback dialog", () => {
     signedIn({ session: whoAmI({ feedback: true }) });
     on("GET", "me/feedback", apiError(500, "internal", "Something went wrong in the gateway; report request r1 to your admin."));
     const { user } = await renderApp(PATH);
-    await user.click(await screen.findByRole("button", { name: "Ada Okafor", description: "Account and sign out" }));
+    await user.click(await screen.findByRole("button", { name: /^Ada Okafor/, description: "Account and sign out" }));
     await user.click(await screen.findByRole("menuitem", { name: "Send feedback" }));
     const dialog = await screen.findByRole("dialog", { name: "Send feedback" });
     expect(await within(dialog).findByText(/Something went wrong in the gateway/, {}, { timeout: 5000 })).toBeInTheDocument();

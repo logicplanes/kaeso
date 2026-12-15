@@ -73,7 +73,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await page.getByRole("option", { name: "Switch narrow" }).click();
   await expect(page).toHaveURL(new RegExp(`/projects/${narrow}/analytics/breakdown\\?by=model$`));
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Console" }).getByRole("group", { name: "Switch narrow" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Console" }).getByText("Switch narrow", { exact: true })).toBeVisible();
   await expect(breakdownRows(page)).toHaveCount(1);
   await expect(breakdownRows(page).first()).toContainText("gpt-6-sol");
   expect(await page.locator("main > div.overflow-y-auto").evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
@@ -98,7 +98,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await page.goto(`/orgs/${org}/projects`);
   await page.getByRole("main").getByRole("row").filter({ hasText: "Switch narrow" }).first().click();
   await expect(page).toHaveURL(new RegExp(`/projects/${narrow}`));
-  await expect(page.getByRole("navigation", { name: "Console" }).getByRole("group", { name: "Switch narrow" })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Console" }).getByText("Switch narrow", { exact: true })).toBeVisible();
 });
 
 async function menuFrames(page: Page, shownFor: number, atLeast: number): Promise<string[]> {

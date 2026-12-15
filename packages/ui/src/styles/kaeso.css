@@ -161,6 +161,17 @@
   transition-timing-function: var(--k-ease-standard);
 }
 
+/* Rows, pills and icon buttons without a material answer a press like a button. Plain transform, not Tailwind's scale
+   utility: its registered properties restart in Safari whenever a hover style of the same element changes. */
+@utility press-scale {
+  &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
+  &[data-force~="pressed"]:not([data-static]) {
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(0.96);
+    }
+  }
+}
+
 @utility material-primary {
   background-color: var(--k-ink);
   background-image: var(--k-primary-gradient);
@@ -185,7 +196,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -222,7 +233,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -275,7 +286,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -308,7 +319,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -339,7 +350,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,
@@ -373,7 +384,7 @@
   &:active:not(:disabled, [data-disabled], [aria-disabled="true"], [data-static]),
   &[data-force~="pressed"]:not([data-static]) {
     @media (prefers-reduced-motion: no-preference) {
-      transform: scale(0.97);
+      transform: scale(0.96);
     }
   }
   &:disabled,

@@ -4,7 +4,7 @@ description: Keep your account secure, sign out other browsers, and choose your 
 order: 24
 ---
 
-Your account is under **Account**, in the menu at the foot of the sidebar. It has these pages:
+Your account is under **Account settings**, in the menu under your name at the foot of the sidebar. It has these pages:
 
 | Page | What it holds |
 | --- | --- |

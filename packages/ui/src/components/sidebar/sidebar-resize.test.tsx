@@ -504,7 +504,7 @@ describe("Sidebar groups and loading", () => {
     expect(screen.getByRole("status", { name: "Loading navigation" })).toHaveAttribute("aria-busy", "true");
   });
 
-  it("opens a collapsible group from a 32px pill row with its chevron at the end", async () => {
+  it("opens a collapsible group from its 28px sentence-case label row with its chevron at the end", async () => {
     render(
       <Sidebar.Provider>
         <Sidebar.Group label="Settings">
@@ -513,7 +513,8 @@ describe("Sidebar groups and loading", () => {
       </Sidebar.Provider>,
     );
     const trigger = screen.getByRole("button", { name: "Settings" });
-    expect(trigger).toHaveClass("h-32", "coarse:h-44", "rounded-sidebar", "px-16", "focus-ring-inset");
+    expect(trigger).toHaveClass("h-28", "coarse:h-44", "rounded-sidebar", "px-12", "text-small", "text-fg-tertiary", "focus-ring-inset");
+    expect(trigger).not.toHaveClass("uppercase");
     expect(trigger.lastElementChild?.querySelector("svg")).not.toBeNull();
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     await userEvent.click(trigger);

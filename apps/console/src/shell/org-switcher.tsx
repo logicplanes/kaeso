@@ -27,7 +27,7 @@ export function OrgSwitcher({ org }: { org: string }) {
     <OpensWhenReady ready={!!menus}>
       <Sidebar.Switcher
         side="bottom"
-        avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={20} decorative />}
+        avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={24} decorative />}
         label={name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
         aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}
@@ -38,17 +38,20 @@ export function OrgSwitcher({ org }: { org: string }) {
   );
 }
 
-export function AccountSwitcher() {
+export function AccountSwitcher({ org }: { org?: string | undefined }) {
   const session = useSession();
   const picture = session.user.avatar_url ? { src: session.user.avatar_url } : {};
+  const role = org ? session.memberships.find((m) => m.org_id === org)?.role.name : undefined;
   const menus = useSidebarMenus();
   useEffect(() => preloadPictures([session.user.avatar_url]), [session.user.avatar_url]);
 
   return (
     <OpensWhenReady ready={!!menus}>
       <Sidebar.Switcher
-        avatar={<Avatar name={session.user.name} {...picture} size={20} decorative />}
+        variant="person"
+        avatar={<Avatar name={session.user.name} {...picture} size={32} decorative />}
         label={session.user.name}
+        caption={role ?? session.user.email}
         aria-label={t("shell.orgSwitcher.personDescription", "Account and sign out")}
         header={
           <div className="flex min-w-0 items-center gap-10">

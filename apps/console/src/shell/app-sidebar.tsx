@@ -1,3 +1,4 @@
+import { Suspense, lazy } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation, useParams } from "@tanstack/react-router";
 import { Sidebar, icons } from "@logicplanes/kaeso-ui";
@@ -8,7 +9,7 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath, type OrgAreaPage, type ProjectPage } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
@@ -22,6 +23,9 @@ const RECENT_ICON: RecentIcons = {
   request: icons.requestLog,
 };
 
+// The budget row reads limits and formats money, which no first page needs; it comes in after them.
+const SpendMeter = lazy(() => import("./spend-meter").then((m) => ({ default: m.SpendMeter })));
+
 export function AppSidebar() {
   const params = useParams({ strict: false });
   const memberships = useMemberships();
@@ -30,15 +34,21 @@ export function AppSidebar() {
   const project = params.project;
   const opened = useQuery({ ...projectQuery(org ?? "", project ?? ""), enabled: !!org && !!project });
   const gone = isApiError(opened.error) && (opened.error.type === "not_found" || opened.error.type === "permission_denied");
+  const inProject = !!org && !!project && !gone;
   return (
     <Sidebar aria-label={t("shell.sidebar", "Console")}>
       <Sidebar.Brand lead={org ? <OrgSwitcher org={org} /> : undefined}>
+        <Sidebar.Action icon={icons.search} label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
-      <Sidebar.Search label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />
-      <Sidebar.Content>{org && project && !gone ? <ProjectArea org={org} project={project} /> : org && <OrgArea org={org} />}</Sidebar.Content>
-      <Sidebar.Footer>
-        <AccountSwitcher />
+      <Sidebar.Content>{inProject ? <ProjectArea org={org} project={project} /> : org && <OrgArea org={org} />}</Sidebar.Content>
+      <Sidebar.Footer layout="stack">
+        {org && (
+          <Suspense fallback={null}>
+            <SpendMeter org={org} {...(inProject ? { project } : {})} />
+          </Suspense>
+        )}
+        <AccountSwitcher {...(org ? { org } : {})} />
       </Sidebar.Footer>
     </Sidebar>
   );
@@ -47,24 +57,30 @@ export function AppSidebar() {
 function OrgArea({ org }: { org: string }) {
   const rights = useOrgRights(org);
   const pathname = useLocation({ select: (l) => l.pathname });
+  const projects = useQuery(orgProjectsQuery(org));
   const base = orgPath(org);
+  const shown = ORG_AREA_PAGES.filter((p) => rights.has(p.right));
+  const item = (p: OrgAreaPage) => {
+    const href = p.path ? `${base}/${p.path}` : base;
+    const count = p.id === "projects" ? projects.data?.length : undefined;
+    return (
+      <Sidebar.Item
+        key={p.id}
+        icon={p.icon}
+        href={href}
+        active={pathname === href || pathname === `${href}/` || (!!p.subpages && pathname.startsWith(`${href}/`))}
+        {...(count !== undefined ? { count } : {})}
+      >
+        {p.label()}
+      </Sidebar.Item>
+    );
+  };
+  const primary = shown.filter((p) => p.primary);
+  const rest = shown.filter((p) => !p.primary);
   return (
     <>
-      <Sidebar.Group>
-        {ORG_AREA_PAGES.filter((p) => rights.has(p.right)).map((p) => {
-          const href = p.path ? `${base}/${p.path}` : base;
-          return (
-            <Sidebar.Item
-              key={p.id}
-              icon={p.icon}
-              href={href}
-              active={pathname === href || pathname === `${href}/` || (!!p.subpages && pathname.startsWith(`${href}/`))}
-            >
-              {p.label()}
-            </Sidebar.Item>
-          );
-        })}
-      </Sidebar.Group>
+      {primary.length > 0 && <Sidebar.Primary>{primary.map(item)}</Sidebar.Primary>}
+      {rest.length > 0 && <Sidebar.Group>{rest.map(item)}</Sidebar.Group>}
       <Projects org={org} />
       <OrgAdministration org={org} />
       <Recent org={org} />
@@ -91,35 +107,32 @@ function ProjectArea({ org, project }: { org: string; project: string }) {
   const pages = useProjectPages(org, project);
   const pathname = useLocation({ select: (l) => l.pathname });
   const base = projectPath(org, project);
-  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id) })).filter(({ own }) => own.length > 0);
-  const list = (own: typeof pages) =>
-    own.map((p) => {
-      const href = p.path ? `${base}/${p.path}` : base;
-      const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
-      return (
-        <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
-          {p.label()}
-        </Sidebar.Item>
-      );
-    });
-  const [first, ...rest] = groups;
-  const name = useQuery(projectQuery(org, project)).data?.name;
-  const lead = first && !first.group.label ? first : undefined;
+  const opened = useQuery(projectQuery(org, project)).data;
+  const item = (p: ProjectPage) => {
+    const href = p.path ? `${base}/${p.path}` : base;
+    const active = p.path ? pathname === href || pathname.startsWith(`${href}/`) : pathname === base;
+    return (
+      <Sidebar.Item key={p.id} icon={p.icon} href={href} active={active} shortcut={[["g"], [p.key]]}>
+        {p.label()}
+      </Sidebar.Item>
+    );
+  };
+  const primary = pages.filter((p) => p.primary);
+  const groups = PROJECT_GROUPS.map((group) => ({ group, own: pages.filter((p) => p.group === group.id && !p.primary) })).filter(({ own }) => own.length > 0);
   return (
     <>
-      <Sidebar.Group>
-        <Sidebar.Item icon={icons.chevronLeft} href={`${orgPath(org)}/projects`}>
-          {t("shell.allProjects", "All projects")}
-        </Sidebar.Item>
-      </Sidebar.Group>
-      {lead && (
-        <Sidebar.Group label={name} collapsible={false}>
-          {list(lead.own)}
+      <div className="flex flex-col gap-2">
+        <Sidebar.Group>
+          <Sidebar.Item icon={icons.chevronLeft} href={`${orgPath(org)}/projects`}>
+            {t("shell.allProjects", "All projects")}
+          </Sidebar.Item>
         </Sidebar.Group>
-      )}
-      {(lead ? rest : groups).map(({ group, own }) => (
+        <Sidebar.Place avatar={<ProjectPicture org={org} project={opened} />} label={opened?.name ?? ""} />
+      </div>
+      {primary.length > 0 && <Sidebar.Primary>{primary.map(item)}</Sidebar.Primary>}
+      {groups.map(({ group, own }) => (
         <Sidebar.Group key={group.id} label={group.label?.()} collapsible={false}>
-          {list(own)}
+          {own.map(item)}
         </Sidebar.Group>
       ))}
     </>

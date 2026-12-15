@@ -477,6 +477,7 @@ const zhCN: Readonly<Record<string, string>> = {
   "shareBar.summary": "{label}：{shares}",
   "shareBar.valueShare": "{label} {value}（{share}）",
   "sheet.close": "关闭",
+  "sidebar.accountMenu": "打开账户菜单",
   "sidebar.backToApp": "返回应用",
   "sidebar.clickToCollapse": "**点击**收起",
   "sidebar.closeNavigation": "关闭导航",

@@ -11,7 +11,8 @@ const cases = [
   { path: "/components/menu", trigger: { name: "Key actions" }, header: false },
   { path: "/components/menu/examples", trigger: { name: "Ada Okafor" }, header: true },
   { path: "/components/sidebar", trigger: { description: "Switch project" }, header: false },
-  { path: "/components/sidebar", trigger: { description: "Switch or open settings" }, header: true },
+  { path: "/components/sidebar", trigger: { description: "Switch or open settings" }, header: false },
+  { path: "/components/sidebar", trigger: { description: "Open the account menu" }, header: true },
 ] as const;
 
 test.use({ reducedMotion: "no-preference" });

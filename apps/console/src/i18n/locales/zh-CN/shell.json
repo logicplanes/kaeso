@@ -206,5 +206,14 @@
   "shell.feedback.tooLongReason": "请先缩短消息",
   "shell.feedback.writeFirst": "请先写一条消息",
   "shell.usageReport.decline": "不发送",
-  "shell.usageReport.agree": "发送报告"
+  "shell.usageReport.agree": "发送报告",
+  "shell.documentation": "文档",
+  "shell.theme": "主题",
+  "shell.theme.system": "跟随系统",
+  "shell.theme.light": "浅色",
+  "shell.theme.dark": "深色",
+  "shell.budget.usedOf": "{used} / {amount}",
+  "shell.budget.month": "{month}预算",
+  "shell.budget.spoken": "{percent}，{used}",
+  "shell.accountSettings": "账户设置"
 }

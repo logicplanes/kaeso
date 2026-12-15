@@ -477,6 +477,7 @@ const en: Readonly<Record<string, string>> = {
   "shareBar.summary": "{label}: {shares}",
   "shareBar.valueShare": "{label} {value} ({share})",
   "sheet.close": "Close",
+  "sidebar.accountMenu": "Open the account menu",
   "sidebar.backToApp": "Back to app",
   "sidebar.clickToCollapse": "**Click** to collapse",
   "sidebar.closeNavigation": "Close navigation",
