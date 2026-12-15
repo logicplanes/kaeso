@@ -124,10 +124,11 @@ function SyncCollapsed() {
 }
 
 const PEEK_DELAY = 750;
+const PEEK_LEAVE = 160;
 
 // In the island rather than in each page, so it stays above every page's own sticky bar.
 function ExpandToggle() {
-  const { collapsed, setCollapsed, setPeeking, shortcut } = useSidebar();
+  const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
   const { lang } = useDocsLang();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
@@ -140,17 +141,25 @@ function ExpandToggle() {
         data-sidebar-follows=""
         aria-label={label}
         aria-expanded={false}
+        onPointerDown={() => clearTimeout(intent.current)}
         onClick={(e) => {
           clearTimeout(intent.current);
           setCollapsed(false, { animate: e.detail > 0 });
         }}
         onPointerEnter={() => {
           clearTimeout(intent.current);
-          intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
+          if (!peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
         }}
-        onPointerLeave={() => clearTimeout(intent.current)}
+        onPointerLeave={(e) => {
+          clearTimeout(intent.current);
+          if (!peeking) return;
+          const doc = e.currentTarget.ownerDocument;
+          intent.current = setTimeout(() => {
+            if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
+          }, PEEK_LEAVE);
+        }}
         className={cn(
-          "k-expand absolute top-18 left-12 z-20 hidden size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
+          "k-expand fixed top-18 left-12 z-20 hidden size-32 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
           collapsed && "lg:inline-flex",
         )}
       >

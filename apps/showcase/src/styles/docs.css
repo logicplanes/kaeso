@@ -126,6 +126,7 @@
   display: none;
 }
 
+/* A plain transform: Safari restarts transitions of Tailwind's registered scale properties. */
 @media (prefers-reduced-motion: no-preference) {
   .k-expand:active {
     transform: scale(0.96);

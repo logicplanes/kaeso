@@ -104,12 +104,60 @@ test("[ opens the sidebar again from the control, and focus shows a ring", async
   const control = expand(page);
   await expect(control).toBeFocused();
   const ring = await control.evaluate((el) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--k-focus)";
+    document.body.append(probe);
+    const focus = getComputedStyle(probe).color;
+    probe.remove();
     const cs = getComputedStyle(el);
-    return (cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0) || cs.boxShadow !== "none";
+    return cs.outlineStyle !== "none" && parseFloat(cs.outlineWidth) > 0 && cs.outlineColor === focus;
   });
   expect(ring, "keyboard focus is visible").toBe(true);
   await page.keyboard.press("[");
   await expect(page.locator("html")).not.toHaveAttribute("data-sidebar-collapsed", "");
+});
+
+test.describe("peek", () => {
+  const PEEK_DELAY = 750;
+  const sheet = (page: Page) => page.getByRole("dialog", { name: "Navigation" });
+
+  test("resting the pointer on the control peeks the sidebar, and it closes when the pointer goes elsewhere", async ({ page }) => {
+    await open(page, "/");
+    await collapseFromSidebar(page);
+    await page.clock.install();
+    await expand(page).hover();
+    await page.clock.runFor(PEEK_DELAY);
+    await expect(sheet(page).getByRole("link", { name: "Overview" })).toBeVisible();
+    await page.mouse.move(1000, 600);
+    await expect(sheet(page)).toHaveCount(0);
+    await expect(page.locator("html")).toHaveAttribute("data-sidebar-collapsed", "");
+  });
+
+  test("a press before the delay opens the sidebar and never peeks", async ({ page }) => {
+    await open(page, "/");
+    await collapseFromSidebar(page);
+    await page.clock.install();
+    const at = await box(expand(page));
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.clock.runFor(PEEK_DELAY - 100);
+    await page.mouse.down();
+    await page.clock.runFor(200);
+    await page.mouse.up();
+    await expect(page.locator("html")).not.toHaveAttribute("data-sidebar-collapsed", "");
+    await page.clock.runFor(PEEK_DELAY);
+    await expect(sheet(page)).toHaveCount(0);
+  });
+
+  test("a pointer that leaves before the delay never peeks", async ({ page }) => {
+    await open(page, "/");
+    await collapseFromSidebar(page);
+    await page.clock.install();
+    await expand(page).hover();
+    await page.clock.runFor(PEEK_DELAY - 100);
+    await page.mouse.move(1000, 600);
+    await page.clock.runFor(PEEK_DELAY);
+    await expect(sheet(page)).toHaveCount(0);
+  });
 });
 
 test.describe("narrow layout", () => {
@@ -143,6 +191,8 @@ test.describe("with motion", () => {
     const at = await box(control);
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await expect.poll(async () => (await look()).bg).not.toBe(rest.bg);
+    await page.mouse.move(720, 600);
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await page.mouse.down();
     await expect.poll(async () => (await look()).transform).toBe("matrix(0.96, 0, 0, 0.96, 0, 0)");
     await page.mouse.up();
