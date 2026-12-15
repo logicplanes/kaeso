@@ -87,8 +87,13 @@ export function select(state: TabsState, id: string | undefined): TabsState {
   return { ...state, current: tab.id, mounted: show(state.mounted, tab.id) };
 }
 
-export function open(state: TabsState, tab: Tab, { after = state.current, inFront = true }: { after?: string; inFront?: boolean } = {}): TabsState {
-  const at = state.tabs.findIndex((t) => t.id === after);
+/** A tab opens right after the one it came from, as a link's does in a browser; one of its own opens at the end, where + is. */
+export function open(
+  state: TabsState,
+  tab: Tab,
+  { after = state.current, inFront = true, atEnd = false }: { after?: string; inFront?: boolean; atEnd?: boolean } = {},
+): TabsState {
+  const at = atEnd ? -1 : state.tabs.findIndex((t) => t.id === after);
   const tabs = [...state.tabs];
   tabs.splice(at === -1 ? tabs.length : at + 1, 0, tab);
   const next = { ...state, tabs };

@@ -20,6 +20,6 @@ export function ProjectHeader({
   actions?: ReactNode;
 }) {
   const current = useQuery(projectQuery(org, project));
-  usePageTitle(page, current.data?.name ?? t("common.project", "Project"));
+  usePageTitle(page, current.data?.name ?? t("common.project", "Project"), { project: true });
   return <PageHeader start={<AppFrame.MenuButton />} title={page} {...(tabs ? { tabs } : {})} {...(actions ? { actions } : {})} />;
 }

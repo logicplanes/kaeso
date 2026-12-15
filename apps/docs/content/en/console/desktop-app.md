@@ -122,9 +122,9 @@ The window buttons sit in the head of the sidebar, beside the button for the sid
 
 ## Open pages in tabs
 
-Each instance keeps its pages in tabs on the title bar, from the left edge of the page beside the sidebar. Every tab is as wide as the others, with the page's icon from the sidebar and its name, and the tab in front stands out from the bar. Switching is instant, and the sidebar stays as it is.
+Each instance keeps its pages in tabs on the title bar, from the left edge of the page beside the sidebar. Every tab is as wide as the others, with the page's icon from the sidebar and its name, followed by the project's for a project's page, and the tab in front stands out from the bar. Switching is instant, and the sidebar stays as it is.
 
-- **Open a tab** with ⌘T or the **+** after the tabs: it shows the instance's home page.
+- **Open a tab** with ⌘T or the **+** after the tabs: it opens at the end of the row, on the instance's home page.
 - **Open a link in a new tab**: ⌘-click a link of the console, click it with the middle mouse button, or Control-click it and choose **Open Link in New Tab**. The tab opens behind the one in front; ⇧⌘-click brings it forward.
 - **Switch tabs** by clicking one, with ⌃Tab and ⌃⇧Tab, or with ⌘1 to ⌘8 for a tab by its place and ⌘9 for the last one. When the tabs don't fit, the **⌄** at the end of the bar lists them all.
 - **Move a tab** by dragging it along the bar.

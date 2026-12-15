@@ -151,9 +151,9 @@ export function createTabsStore(initial: model.TabsState) {
       const tab = state.tabs.find((t) => t.id === id);
       return tab ? model.tabHref(tab) : "/";
     },
-    open(href: string, { inFront = true, title = "", after }: { inFront?: boolean; title?: string; after?: string } = {}) {
+    open(href: string, { inFront = true, title = "", after, atEnd = false }: { inFront?: boolean; title?: string; after?: string; atEnd?: boolean } = {}) {
       const tab = model.makeTab(href, { title, icon: pageIcon(new URL(href, "http://tab.example").pathname) });
-      dispatch((s) => model.open(s, tab, { inFront, ...(after ? { after } : {}) }));
+      dispatch((s) => model.open(s, tab, { inFront, atEnd, ...(after ? { after } : {}) }));
       return tab.id;
     },
     /** Lets go of the pages of tabs that are closed or no longer kept rendered, once React has taken them out. */

@@ -16,6 +16,9 @@ import { at, defined } from "~/test/defined";
 const KEYS = `/orgs/${ORG}/projects/${PROJECT}/keys`;
 const LIMITS = `/orgs/${ORG}/projects/${PROJECT}/limits`;
 const id = (n: number) => n.toString(16).padStart(24, "0");
+// A project's page names its tab with the project, as the window's title does.
+const KEYS_TAB = "API keys · Checkout assistant";
+const LIMITS_TAB = "Limits · Checkout assistant";
 
 let stops: (() => void)[] = [];
 beforeEach(() => {
@@ -73,10 +76,20 @@ describe("a window that draws its pages in tabs", () => {
         strip()
           .getAllByRole("tab")
           .map((t) => t.textContent),
-      ).toEqual(["API keys", "Kaeso"]),
+      ).toEqual([KEYS_TAB, "Kaeso"]),
     );
-    expect(strip().getByRole("tab", { name: "API keys" })).toHaveAttribute("aria-selected", "true");
+    expect(strip().getByRole("tab", { name: KEYS_TAB })).toHaveAttribute("aria-selected", "true");
     expect(document.title).toMatch(/^API keys · /);
+  });
+
+  it("names a project's tabs with the project and the organization's with the page alone", async () => {
+    on("GET", "orgs/:org/usage/span", { first_day: "2026-09-01", last_day: "2026-10-15" });
+    on("GET", "orgs/:org/usage", { data: [] });
+    const { send } = await renderTabs(`/orgs/${ORG}/projects/${PROJECT}/settings`);
+    await waitFor(() => expect(strip().getByRole("tab", { name: "Settings · Checkout assistant" })).toHaveAttribute("aria-selected", "true"));
+    send({ type: "tab", action: "new", url: `/orgs/${ORG}/analytics` });
+    await waitFor(() => expect(strip().getByRole("tab", { name: "Analytics" })).toHaveAttribute("aria-selected", "true"));
+    expect(document.title).toMatch(/^Analytics · .+ · Kaeso$/);
   });
 
   it("names a tab whose page isn't rendered after its page in the navigation once the language changes, until it renders again", async () => {
@@ -97,12 +110,12 @@ describe("a window that draws its pages in tabs", () => {
     const keysAsked = requests("GET", "orgs/:org/projects/:project/keys").length;
 
     fireEvent.pointerDown(strip().getByRole("tab", { name: "Kaeso" }), { button: 0, pointerId: 1 });
-    await waitFor(() => expect(strip().getByRole("tab", { name: "Limits" })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(strip().getByRole("tab", { name: LIMITS_TAB })).toHaveAttribute("aria-selected", "true"));
     expect(search()).toBeNull();
     expect(screen.getByRole("navigation", { name: "Console" })).toBe(sidebar);
     expect(within(sidebar).getByRole("link", { name: "Limits" })).toHaveAttribute("aria-current", "page");
 
-    fireEvent.pointerDown(strip().getByRole("tab", { name: "API keys" }), { button: 0, pointerId: 1 });
+    fireEvent.pointerDown(strip().getByRole("tab", { name: KEYS_TAB }), { button: 0, pointerId: 1 });
     await waitFor(() => expect(search()).toHaveValue("web"));
     expect(document.querySelector("[data-app-frame]")).toBe(frame);
     expect(screen.getByRole("navigation", { name: "Console" })).toBe(sidebar);
@@ -166,7 +179,7 @@ describe("a window that draws its pages in tabs", () => {
         strip()
           .getAllByRole("tab")
           .map((t) => t.textContent),
-      ).toEqual(["API keys", "Limits", "Limits"]),
+      ).toEqual([KEYS_TAB, LIMITS_TAB, LIMITS_TAB]),
     );
   });
 
@@ -236,11 +249,11 @@ describe("a window that draws its pages in tabs", () => {
     const { user, last } = await renderTabs(KEYS, saved(KEYS, LIMITS));
     await user.click(screen.getByRole("button", { name: "New tab" }));
     await waitFor(() => expect(last().tabs).toHaveLength(3));
-    expect(last().current).toBe(last().tabs[1]?.id);
+    expect(last().current).toBe(last().tabs[2]?.id);
 
     fireEvent.contextMenu(at(strip().getAllByRole("tab"), 0));
     await user.click(await screen.findByRole("menuitem", { name: "Duplicate tab" }));
-    await waitFor(() => expect(last().tabs.map((t) => t.url)).toEqual([KEYS, KEYS, expect.any(String), LIMITS]));
+    await waitFor(() => expect(last().tabs.map((t) => t.url)).toEqual([KEYS, KEYS, LIMITS, expect.any(String)]));
 
     fireEvent.contextMenu(at(strip().getAllByRole("tab"), 0));
     await user.click(await screen.findByRole("menuitem", { name: "Copy link" }));

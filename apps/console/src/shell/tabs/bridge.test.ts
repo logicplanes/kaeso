@@ -138,6 +138,16 @@ describe("the bridge between a window's tabs and the app", () => {
     expect(posted.at(-1)?.tabs[0]?.scroll).toBe(80);
   });
 
+  it("opens ⌘T's tab at the end of the row and a link's right after the tab in front, behind it if asked", () => {
+    const { store, send } = connect("/a", "/b");
+    send({ type: "tab", action: "new" });
+    expect(store.get().tabs.map((t) => m.tabHref(t))).toEqual(["/a", "/b", "/"]);
+    store.dispatch((s) => m.select(s, at(s.tabs, 0).id));
+    send({ type: "tab", action: "new", url: "/c", inFront: false });
+    expect(store.get().tabs.map((t) => m.tabHref(t))).toEqual(["/a", "/c", "/b", "/"]);
+    expect(store.get().current).toBe(at(store.get().tabs, 0).id);
+  });
+
   it("takes the app's commands for tabs and ignores anything else", () => {
     const { store, copied, send } = connect("/a", "/b", "/c");
     send(null);

@@ -169,7 +169,7 @@ function tabCommand(store: TabsStore, d: Record<string, unknown>, copyLink: (url
   const id = tabId(store, d["id"]);
   switch (d["action"]) {
     case "new":
-      store.open(ownPath(d["url"]) ?? "/", { inFront: d["inFront"] !== false });
+      store.open(ownPath(d["url"]) ?? "/", { inFront: d["inFront"] !== false, atEnd: d["url"] === undefined });
       return;
     case "close":
       return store.dispatch((s) => model.close(s, id));

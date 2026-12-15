@@ -134,7 +134,7 @@ function Strip({ store, state }: { store: TabsStore; state: model.TabsState }) {
       current={state.current}
       onSelect={(id) => store.dispatch((s) => model.select(s, id))}
       onClose={(id) => (state.tabs.length > 1 ? store.dispatch((s) => model.close(s, id)) : desktopShell()?.post({ type: "close-window" }))}
-      onNew={() => store.open("/")}
+      onNew={() => store.open("/", { atEnd: true })}
       onMove={(id, to) => store.dispatch((s) => model.move(s, id, to))}
       onCloseOthers={(id) => store.dispatch((s) => model.closeOthers(s, id))}
       onDuplicate={(id) => store.dispatch((s) => model.duplicate(s, id))}

@@ -122,9 +122,9 @@ Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben dem Knopf für die Sei
 
 ## Seiten in Tabs öffnen
 
-Jede Instanz hält ihre Seiten in Tabs in der Titelleiste, ab dem linken Rand der Seite neben der Seitenleiste. Jeder Tab ist so breit wie die anderen, mit dem Symbol der Seite aus der Seitenleiste und ihrem Namen, und der Tab vorn hebt sich von der Leiste ab. Der Wechsel geschieht sofort, und die Seitenleiste bleibt, wie sie ist.
+Jede Instanz hält ihre Seiten in Tabs in der Titelleiste, ab dem linken Rand der Seite neben der Seitenleiste. Jeder Tab ist so breit wie die anderen, mit dem Symbol der Seite aus der Seitenleiste und ihrem Namen, bei der Seite eines Projekts gefolgt von dem des Projekts, und der Tab vorn hebt sich von der Leiste ab. Der Wechsel geschieht sofort, und die Seitenleiste bleibt, wie sie ist.
 
-- **Tab öffnen** mit ⌘T oder dem **+** nach den Tabs: Er zeigt die Startseite der Instanz.
+- **Tab öffnen** mit ⌘T oder dem **+** nach den Tabs: Er öffnet sich am Ende der Reihe mit der Startseite der Instanz.
 - **Link in neuem Tab öffnen**: Klicken Sie bei gedrückter ⌘-Taste auf einen Link der Konsole, klicken Sie mit der mittleren Maustaste darauf, oder klicken Sie bei gedrückter Control-Taste darauf und wählen Sie **Link in neuem Tab öffnen**. Der Tab öffnet sich hinter dem vorderen; mit ⇧⌘-Klick kommt er nach vorn.
 - **Tabs wechseln** Sie per Klick, mit ⌃Tab und ⌃⇧Tab oder mit ⌘1 bis ⌘8 für einen Tab nach seinem Platz und ⌘9 für den letzten. Passen nicht alle Tabs in die Leiste, listet das **⌄** an ihrem Ende alle auf.
 - **Tab verschieben** Sie, indem Sie ihn entlang der Leiste ziehen.

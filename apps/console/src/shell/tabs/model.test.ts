@@ -17,6 +17,12 @@ describe("a window's tabs", () => {
     expect(behind.mounted).toContain("d");
   });
 
+  it("opens a tab of its own at the end of the row, where + stands", () => {
+    const s = m.open(start("a", "b", "c"), tab("d"), { atEnd: true });
+    expect(ids(s)).toEqual(["a", "b", "c", "d"]);
+    expect(s.current).toBe("d");
+  });
+
   it("closes the tab in front to the one after it, or the one before at the end, and never the last tab", () => {
     let s = m.select(start("a", "b", "c"), "b");
     s = m.close(s, "b");
