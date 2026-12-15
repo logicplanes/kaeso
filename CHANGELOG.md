@@ -65,7 +65,6 @@ Kaeso 0.10.0 lets project admins create API keys for other members, adds a View 
 - In the app for Windows and Linux, reloading a page on an install that doesn't answer shows the app's problem screen when the check finds a problem with no page to show, instead of the web view's own error. The console comes back by itself once the install answers. ([#1921](https://github.com/logicplanes/kaeso/pull/1921))
 - F5 reloads the page in the app for Windows and Linux. On Linux, Ctrl with the plus key, including Ctrl+Shift+= on an American layout, zooms in, and Ctrl with the number pad's plus, minus and 0 zooms, and Ctrl with number pad 1 to 9 opens an instance. Shift+F5 and Ctrl+F5 stay unbound. ([#1922](https://github.com/logicplanes/kaeso/pull/1922))
 - Cloudflare's `@cf/google/embeddinggemma-2` is no longer offered, because the embeddings route Kaeso calls refuses it with 400. An upgraded gateway stops offering it at once, and a project that added it sees it delisted at its next sync, with the usual audit entry and webhook. ([#1945](https://github.com/logicplanes/kaeso/pull/1945))
-- Form field names in multipart uploads nest at most 32 levels. A deeper name is refused with 400 `invalid_request` before anything is sent to the provider. ([#1950](https://github.com/logicplanes/kaeso/pull/1950))
 - The desktop apps and the `kaeso` command wait their turn for the instance list instead of giving up as busy while another one keeps writing it. The 10 second limit and the busy error stay. ([#1953](https://github.com/logicplanes/kaeso/pull/1953))
 - A streamed reply keeps at most 16 MiB of reasoning and text for the next step. Past that, the gateway keeps nothing for that reply and logs a warning, and the next step goes as when nothing was kept: a reference to reasoning Kaeso didn't keep is refused, and a provider that wants its reasoning back during tool use, Anthropic for one, may refuse the next request. ([#1956](https://github.com/logicplanes/kaeso/pull/1956))
 - Every release file carries the licences of the third-party code it is built from: the gateway, updater and console images, the `kaeso` command archives and packages, and the apps for Windows, Linux and Mac. ([#1960](https://github.com/logicplanes/kaeso/pull/1960))
@@ -94,6 +93,7 @@ Kaeso 0.10.0 lets project admins create API keys for other members, adds a View 
 ### Security
 
 - The apps ask before a page opens another app's address, such as a file, a network share or an editor, with a native dialog that shows the address and opens nothing unless Open is chosen. Mail links and the app's own sign-in open at once, and web pages are unchanged. Before, such addresses were opened by themselves. ([#1937](https://github.com/logicplanes/kaeso/pull/1937))
+- Form field names in multipart uploads nest at most 32 levels. A deeper name is refused with 400 `invalid_request` before anything is sent to the provider. Before, one upload whose field name nested thousands of levels deep ended the gateway process. ([#1950](https://github.com/logicplanes/kaeso/pull/1950), [GHSA-9xv8-xwqq-mfj6](https://github.com/logicplanes/kaeso/security/advisories/GHSA-9xv8-xwqq-mfj6))
 
 #### Gateway
 
