@@ -3,7 +3,8 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AppFrame, PEEK_DELAY } from "./app-frame.js";
 import { PageHeader } from "../page-header/page-header.js";
-import { Sidebar, useSidebar } from "../sidebar/sidebar.js";
+import { Sidebar } from "../sidebar/sidebar.js";
+import { useSidebar } from "../sidebar/sidebar-state.js";
 import { lazyModulesSettled } from "../../utils/lazy-module.js";
 
 const loads = vi.hoisted(() => ({ attempts: [] as { arrive: () => void }[] }));

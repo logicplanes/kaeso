@@ -94,6 +94,7 @@ export { Terminal } from "./octicons/terminal.js";
 export { ThreeBars } from "./octicons/three-bars.js";
 export { Tools } from "./octicons/tools.js";
 export { Trash } from "./octicons/trash.js";
+export { TriangleDown } from "./octicons/triangle-down.js";
 export { Undo } from "./octicons/undo.js";
 export { Unmute } from "./octicons/unmute.js";
 export { Upload } from "./octicons/upload.js";

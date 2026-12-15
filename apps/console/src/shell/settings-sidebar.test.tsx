@@ -12,13 +12,14 @@ async function sidebar() {
   return screen.findByRole("navigation", { name: "Settings" });
 }
 
+// The settings' own panel, beside the rail.
 const links = (nav: HTMLElement) =>
-  within(nav)
+  within(nav.querySelector<HTMLElement>(".sidebar-panel") ?? nav)
     .getAllByRole("link")
     .map((l) => l.getAttribute("aria-label") ?? l.textContent);
 
 describe("the settings sidebar", () => {
-  it("lists the account, organization and instance pages and leads back to the console", async () => {
+  it("lists the account, organization and instance pages, and the rail's Home leads back to the console", async () => {
     signedIn();
     on("GET", "me", me());
     window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: PROJECT }));
@@ -26,22 +27,27 @@ describe("the settings sidebar", () => {
     const nav = await sidebar();
     await within(nav).findByRole("link", { name: "Profile" });
     expect(within(nav).getByRole("link", { name: "Profile" })).toHaveAttribute("aria-current", "page");
-    expect(within(nav).getByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
-    expect(within(nav).getByText("Northwind Labs")).toBeInTheDocument();
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
+    expect(within(nav).getByText("Northwind Labs", { selector: ".sidebar-panel *" })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Platform keys" })).toHaveAttribute("href", `/settings/orgs/${ORG}/platform-keys`);
     expect(within(nav).getByRole("link", { name: "System" })).toHaveAttribute("href", "/settings/instance/system");
     expect(within(nav).queryByRole("link", { name: "Model sources" })).not.toBeInTheDocument();
     expect(within(nav).getAllByRole("link", { name: "Audit log" })).toHaveLength(2);
   });
 
-  it("keeps the collapse button in its head, beside the way back", async () => {
+  it("titles its panel Settings, which the rail's Settings, the current area, hides and shows", async () => {
     signedIn();
     on("GET", "me", me());
-    await renderApp(PROFILE);
+    const { user } = await renderApp(PROFILE);
     const nav = await sidebar();
-    const collapse = await within(nav).findByRole("button", { name: "Collapse sidebar" });
+    const title = await within(nav).findByText("Settings", { selector: ".sidebar-panel *" });
     const profile = await within(nav).findByRole("link", { name: "Profile" });
-    expect(collapse.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(title.compareDocumentPosition(profile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const area = within(nav).getByRole("button", { name: "Settings" });
+    expect(area).toHaveAttribute("aria-current", "true");
+    await user.click(area);
+    expect(area).toHaveAttribute("aria-expanded", "false");
+    expect(within(nav).queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
   });
 
   it("stays on the person's own organization while an instance admin looks at another one", async () => {
@@ -80,7 +86,6 @@ describe("the settings sidebar", () => {
     const nav = await sidebar();
     await within(nav).findByRole("link", { name: "General" });
     expect(links(nav)).toEqual([
-      "Back to app",
       "Profile",
       "Security",
       "Sessions",
@@ -95,7 +100,7 @@ describe("the settings sidebar", () => {
       "Logging",
       "About",
     ]);
-    expect(within(nav).getByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}`);
+    expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("href", `/orgs/${ORG}`);
   });
 
   it("ends with About, after the instance's pages, and finds it by name", async () => {
@@ -109,7 +114,7 @@ describe("the settings sidebar", () => {
     expect(within(nav).getByRole("link", { name: "About" })).toHaveAttribute("href", "/settings/about");
     const search = within(nav).getByRole("searchbox", { name: "Search settings" });
     await user.type(search, "abo");
-    expect(links(nav)).toEqual(["Back to app", "About"]);
+    expect(links(nav)).toEqual(["About"]);
     await user.type(search, "{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/about"));
     expect(within(nav).getByRole("link", { name: "About" })).toHaveAttribute("aria-current", "page");
@@ -125,7 +130,7 @@ describe("the settings sidebar", () => {
     expect(within(nav).getByText("No settings match")).toBeInTheDocument();
     await user.clear(search);
     await user.type(search, "  sess  ");
-    expect(links(nav)).toEqual(["Back to app", "Sessions"]);
+    expect(links(nav)).toEqual(["Sessions"]);
     await user.type(search, "{Enter}");
     await waitFor(() => expect(router.state.location.pathname).toBe("/settings/account/sessions"));
   });
@@ -138,7 +143,7 @@ describe("the settings sidebar", () => {
     const all = links(nav);
     const search = within(nav).getByRole("searchbox", { name: "Search settings" });
     await user.type(search, "sess");
-    expect(links(nav)).toEqual(["Back to app", "Sessions"]);
+    expect(links(nav)).toEqual(["Sessions"]);
     await user.click(within(nav).getByRole("button", { name: "Clear search" }));
     expect(search).toHaveValue("");
     expect(search).toHaveFocus();

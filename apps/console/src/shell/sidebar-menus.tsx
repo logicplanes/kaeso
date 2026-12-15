@@ -1,6 +1,7 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Fragment } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Avatar, Menu, icons, useTheme, type ThemePreference } from "@logicplanes/kaeso-ui";
+import { Avatar, Menu, icons, useSidebar, useTheme, type ThemePreference } from "@logicplanes/kaeso-ui";
 import { api } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import { toastApiError } from "~/api/toast-error";
@@ -12,9 +13,6 @@ import { forgetUserData } from "~/auth/user-data";
 import { anyLegalLink } from "./legal-links";
 import { docsPage } from "~/format/docs";
 import { desktopShell, switchInstance } from "./desktop";
-import { orgProjectsQuery } from "~/api/queries/projects";
-import { ProjectPicture } from "~/kaeso/project-picture";
-import { orgPath, projectPath } from "./pages";
 
 // The dialog's host is among the shell's late listeners, which have loaded by the time a menu opens.
 const openFeedback = () => void import("./listeners").then((m) => m.openFeedback());
@@ -59,26 +57,75 @@ export function OrgMenu({ org, onCreate }: { org: string; onCreate: () => void }
   );
 }
 
-export function ProjectMenu({ org, project }: { org: string; project: string }) {
-  const projects = useQuery(orgProjectsQuery(org)).data ?? [];
-  const navigate = useNavigate();
+export function OrgActionsMenu({ org }: { org: string }) {
+  const { setCollapsed } = useSidebar();
+  const wide = typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
   return (
     <>
-      {projects.length > 0 && (
-        <Menu.Group label={t("common.projects", "Projects")}>
-          <Menu.RadioGroup value={project} onValueChange={(next) => void navigate({ href: projectPath(org, String(next)) })}>
-            {projects.map((p) => (
-              <Menu.RadioItem key={p.id} value={p.id} closeOnClick leading={<ProjectPicture org={org} project={p} />}>
-                {p.name}
-              </Menu.RadioItem>
-            ))}
-          </Menu.RadioGroup>
-        </Menu.Group>
-      )}
-      <Menu.Separator />
-      <Menu.LinkItem icon={icons.project} href={`${orgPath(org)}/projects`}>
-        {t("shell.allProjects", "All projects")}
+      <Menu.LinkItem icon={icons.settings} href={`/settings/orgs/${org}/general`}>
+        {t("shell.orgSettings", "Organization settings")}
       </Menu.LinkItem>
+      {wide && (
+        <>
+          <Menu.Separator />
+          <Menu.Item icon={icons.sidebar} shortcut={["["]} onClick={() => setCollapsed(true, { animate: true })}>
+            {t("shell.hideSidebar", "Hide sidebar")}
+          </Menu.Item>
+        </>
+      )}
+    </>
+  );
+}
+
+/** One thing the New button offers: a page or dialog that already creates it, or the page's own create action. */
+export interface NewEntry {
+  id: string;
+  label: string;
+  /** The project or organization it is created in, set over its items. */
+  group?: string | undefined;
+  href?: string | undefined;
+  run?: (() => void) | undefined;
+  shortcut?: string[] | undefined;
+  disabledReason?: string | undefined;
+}
+
+export function NewMenu({ entries }: { entries: NewEntry[] }) {
+  const item = (e: NewEntry) =>
+    e.href ? (
+      <Menu.LinkItem key={e.id} icon={icons.add} href={e.href}>
+        {e.label}
+      </Menu.LinkItem>
+    ) : (
+      <Menu.Item
+        key={e.id}
+        icon={icons.add}
+        {...(e.run ? { onClick: e.run } : {})}
+        {...(e.shortcut ? { shortcut: e.shortcut } : {})}
+        {...(e.disabledReason ? { disabled: true, description: e.disabledReason } : {})}
+      >
+        {e.label}
+      </Menu.Item>
+    );
+  const page = entries.filter((e) => e.id === "page");
+  const groups = [...new Set(entries.flatMap((e) => (e.group ? [e.group] : [])))];
+  const rest = entries.filter((e) => e.id !== "page" && !e.group);
+  const sections = [
+    ...(page.length ? [page.map(item)] : []),
+    ...groups.map((g) => (
+      <Menu.Group key={g} label={g}>
+        {entries.filter((e) => e.group === g).map(item)}
+      </Menu.Group>
+    )),
+    ...(rest.length ? [rest.map(item)] : []),
+  ];
+  return (
+    <>
+      {sections.map((section, i) => (
+        <Fragment key={i}>
+          {i > 0 && <Menu.Separator />}
+          {section}
+        </Fragment>
+      ))}
     </>
   );
 }

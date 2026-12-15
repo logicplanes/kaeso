@@ -1,7 +1,8 @@
 import { icons } from "@logicplanes/kaeso-ui";
 import { describe, expect, it } from "vitest";
 import { ORG_AREA_PAGES, PROJECT_PAGES } from "./pages";
-import { ACCOUNT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES } from "./settings-pages";
+import { ACCOUNT_PAGES, INSTANCE_PAGES } from "./settings-pages";
+import { ORG_SETTINGS_PAGES } from "./org-settings-pages";
 
 describe("pages", () => {
   it("gives every page in the sidebar an icon from the installed library", () => {

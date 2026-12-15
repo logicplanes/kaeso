@@ -224,7 +224,7 @@ describe("the organization overview", () => {
     const list = await screen.findByRole("list", { name: "Projects" });
     await waitFor(() => expect(within(list).getAllByRole("button")[0]).toHaveTextContent(/Checkout assistant.*30/));
     expect(within(list).getAllByRole("button")[1]).toHaveTextContent(/Support triage.*10/);
-    expect(screen.getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "All projects" })).toHaveAttribute("href", `/orgs/${ORG}/projects`);
   });
 
   it("shows the two newest models as cards and every new one in a dialog", async () => {
@@ -328,7 +328,7 @@ describe("the organization overview", () => {
     const sliceColour = (name: string) => (within(legend).getByText(name).closest("li")?.querySelector("[aria-hidden]") as HTMLElement).style.background;
     const sidebar = screen.getByRole("navigation", { name: "Console" });
     const tileColour = async (name: string) =>
-      ((await within(sidebar).findByRole("link", { name })).querySelector("[aria-hidden]") as HTMLElement).style.backgroundColor;
+      ((await within(sidebar).findByRole("button", { name })).querySelector("[aria-hidden]") as HTMLElement).style.backgroundColor;
     await waitFor(() => expect(sliceColour("Checkout assistant")).toBe("var(--k-swatch-1)"));
     expect(await tileColour("Checkout assistant")).toBe(sliceColour("Checkout assistant"));
     expect(await tileColour("Support triage")).toBe(sliceColour("Support triage"));

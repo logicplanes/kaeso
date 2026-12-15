@@ -17,9 +17,7 @@ import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
-import { useSidebar, BrandWordmark } from "../sidebar/sidebar.js";
-import { Tooltip } from "../tooltip/tooltip.js";
-import { Icon } from "../icon/icon.js";
+import { useSidebar, BrandWordmark } from "../sidebar/sidebar-state.js";
 import { PortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
@@ -240,46 +238,40 @@ function usePendingDismiss(pending: boolean, toggle: RefObject<HTMLElement | nul
 
 const MenuButton = forwardRef<HTMLButtonElement, { className?: string | undefined }>(function AppFrameMenuButton({ className }, ref) {
   const { openNav, sheetReady } = useAppFrame();
-  const { collapsed, setCollapsed, peeking, setPeeking, shortcut } = useSidebar();
+  const { collapsed, setCollapsed, peeking, setPeeking, shortcut, railed } = useSidebar();
   const intent = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(intent.current), []);
   const t = useUiText();
   const wide = () => typeof window !== "undefined" && window.matchMedia("(min-width: 1024px)").matches;
-  const label = collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation");
-  // The sidebar's own quiet 28px square, so the page's title row and the sidebar's head carry the same button.
   return (
-    <Tooltip content={label} {...(collapsed && shortcut ? { shortcut: ["["] } : {})}>
-      <button
-        type="button"
-        ref={ref}
-        onPointerEnter={() => {
-          clearTimeout(intent.current);
-          if (collapsed && wide() && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
-        }}
-        onPointerLeave={(e) => {
-          clearTimeout(intent.current);
-          if (!sheetReady.current || !peeking) return setPeeking(false);
-          const doc = e.currentTarget.ownerDocument;
-          intent.current = setTimeout(() => {
-            if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
-          }, PEEK_LEAVE);
-        }}
-        data-sidebar-expand=""
-        aria-label={label}
-        onClick={(e) => {
-          clearTimeout(intent.current);
-          if (collapsed && wide()) setCollapsed(false, { animate: e.detail > 0 });
-          else openNav();
-        }}
-        className={cn(
-          "relative hidden size-28 shrink-0 cursor-pointer items-center justify-center rounded-sidebar text-fg-secondary transition-control press-scale tap-target hover:bg-fill-2 hover:text-fg active:bg-fill-3 focus-ring",
-          collapsed && "lg:inline-flex",
-          className,
-        )}
-      >
-        <Icon icon={icons.sidebar} size="sm" />
-      </button>
-    </Tooltip>
+    <Button
+      variant="ghost"
+      size="sm"
+      ref={ref}
+      onPointerEnter={() => {
+        clearTimeout(intent.current);
+        if (collapsed && wide() && !peeking) intent.current = setTimeout(() => setPeeking(true), PEEK_DELAY);
+      }}
+      onPointerLeave={(e) => {
+        clearTimeout(intent.current);
+        if (!sheetReady.current || !peeking) return setPeeking(false);
+        const doc = e.currentTarget.ownerDocument;
+        intent.current = setTimeout(() => {
+          if (!doc.querySelector("[data-nav-sheet]")?.matches(":hover")) setPeeking(false);
+        }, PEEK_LEAVE);
+      }}
+      icon={icons.sidebar}
+      data-sidebar-expand=""
+      aria-label={collapsed ? t("appFrame.expandSidebar", "Expand sidebar") : t("appFrame.openNavigation", "Open navigation")}
+      shortcut={collapsed && shortcut ? ["["] : undefined}
+      onClick={(e) => {
+        clearTimeout(intent.current);
+        if (collapsed && wide()) setCollapsed(false, { animate: e.detail > 0 });
+        else openNav();
+      }}
+      // Beside the app's rail its current area's square brings the panel back.
+      className={cn("hidden", collapsed && !railed && "lg:inline-flex", className)}
+    />
   );
 });
 MenuButton.displayName = "AppFrame.MenuButton";
@@ -343,7 +335,7 @@ export interface SettingsPageProps extends Omit<HTMLAttributes<HTMLDivElement>, 
 const Settings = forwardRef<HTMLDivElement, SettingsPageProps>(function AppFrameSettings({ title, description, actions, className, children, ...props }, ref) {
   return (
     <Body ref={ref} className="relative">
-      <MenuButton className="absolute top-12 left-gutter z-10" />
+      <MenuButton className="absolute top-10 left-gutter z-10" />
       <div className={cn("w-full px-gutter pt-16 pb-96 lg:mx-auto lg:max-w-settings lg:pt-64", className)} {...props}>
         <header className="flex flex-wrap items-start justify-between gap-x-16 gap-y-8 pb-24 rule-b">
           <h1 className="min-w-0 text-title-lg font-semibold text-fg text-balance sm:flex-1">{title}</h1>

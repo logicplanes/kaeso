@@ -1,16 +1,17 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { Sidebar, Text } from "@logicplanes/kaeso-ui";
+import { AppSidebar, Text } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
 import { waitsForAdmin } from "~/features/instance/update-status";
 import { useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
-import { orgPath, placePath } from "./pages";
-import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
+import { ABOUT_PAGES, INSTANCE_PAGES, accountPages } from "./settings-pages";
+import { ORG_SETTINGS_PAGES, type SettingsPage } from "./org-settings-pages";
 
+/** The settings' panel beside the rail: every settings page the person may open, with a field that filters them. */
 export function SettingsSidebar() {
   const params = useParams({ strict: false });
   const session = useSession();
@@ -23,7 +24,6 @@ export function SettingsSidebar() {
   const pathname = useLocation({ select: (l) => l.pathname });
   const updates = useQuery({ ...updatesQuery, enabled: session.can_administer_instance });
   const trailing = (p: SettingsPage) => (p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? t("shell.settings.updateNew", "New") : undefined);
-  const back = last ? placePath(last) : org ? orgPath(org) : "/";
   const match = (p: SettingsPage) => !query.trim() || p.label().toLowerCase().includes(query.trim().toLowerCase());
   const ownPages = accountPages();
   const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];
@@ -44,9 +44,9 @@ export function SettingsSidebar() {
     const shown = pages.filter(match);
     if (!shown.length) return null;
     return (
-      <Sidebar.Group label={label} collapsible={false}>
+      <AppSidebar.Group label={label} collapsible={false}>
         {shown.map((p) => (
-          <Sidebar.Item
+          <AppSidebar.Item
             key={p.id}
             icon={p.icon}
             href={`${base}/${p.path}`}
@@ -54,24 +54,22 @@ export function SettingsSidebar() {
             tag={extra?.(p)}
           >
             {p.label()}
-          </Sidebar.Item>
+          </AppSidebar.Item>
         ))}
-      </Sidebar.Group>
+      </AppSidebar.Group>
     );
   };
   return (
-    <Sidebar aria-label={t("common.settings", "Settings")}>
-      <Sidebar.Brand lead={<Sidebar.BackLink href={back}>{t("shell.backToApp", "Back to app")}</Sidebar.BackLink>}>
-        <Sidebar.CollapseToggle />
-      </Sidebar.Brand>
-      <Sidebar.Filter
+    <>
+      <AppSidebar.Title>{t("common.settings", "Settings")}</AppSidebar.Title>
+      <AppSidebar.Filter
         label={t("shell.searchSettings", "Search settings")}
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         onClear={() => setQuery("")}
         onKeyDown={(e) => e.key === "Enter" && query.trim() && matches[0] && void navigate({ href: matches[0] })}
       />
-      <Sidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
+      <AppSidebar.Content onPointerOver={prefetch} onFocus={prefetch}>
         {group(t("shell.account", "Account"), "/settings/account", ownPages)}
         {org && group(orgName, `/settings/orgs/${org}`, orgPages)}
         {session.user.is_instance_admin && group(t("shell.instance", "Instance"), "/settings/instance", INSTANCE_PAGES, trailing)}
@@ -81,7 +79,7 @@ export function SettingsSidebar() {
             {t("shell.noSettingsMatch", "No settings match")}
           </Text>
         )}
-      </Sidebar.Content>
-    </Sidebar>
+      </AppSidebar.Content>
+    </>
   );
 }

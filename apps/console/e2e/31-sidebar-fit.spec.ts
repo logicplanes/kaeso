@@ -25,15 +25,19 @@ const MAC_SHELL = `(() => {
   }
 })()`;
 
+// The rail never scrolls; the panel's tree, in its default state (the current project open, the others folded), fits
+// above the window's bottom without scrolling.
 const MEASURE = `(() => {
-  const list = document.querySelector("[data-sidebar-root] [data-sidebar-list]");
-  const foot = list.nextElementSibling.getBoundingClientRect();
-  const rows = [...list.querySelectorAll("a, button")].map((row) => ({ name: row.textContent.trim(), bottom: row.getBoundingClientRect().bottom }));
-  const hidden = rows.filter((row) => row.bottom > Math.min(foot.top, list.getBoundingClientRect().bottom) + 0.5).map((row) => row.name);
-  return { rows: rows.length, hidden, scrolls: list.scrollHeight > list.clientHeight + 1, budget: !!list.parentElement.querySelector("circle") };
+  const root = document.querySelector("[data-sidebar-root]");
+  const list = root.querySelector("[data-sidebar-list]");
+  const rail = root.querySelector("[data-sidebar-rail]");
+  const rows = [...list.querySelectorAll("[data-sidebar-row]")].map((row) => ({ name: row.textContent.trim(), bottom: row.getBoundingClientRect().bottom }));
+  const hidden = rows.filter((row) => row.bottom > list.getBoundingClientRect().bottom + 0.5).map((row) => row.name);
+  const railOut = [...rail.querySelectorAll("a, button")].filter((el) => el.getBoundingClientRect().bottom > window.innerHeight + 0.5).length;
+  return { rows: rows.length, hidden, scrolls: list.scrollHeight > list.clientHeight + 1, budget: !!rail.querySelector("circle"), railOut };
 })()`;
 
-type Fit = { rows: number; hidden: string[]; scrolls: boolean; budget: boolean };
+type Fit = { rows: number; hidden: string[]; scrolls: boolean; budget: boolean; railOut: number };
 
 async function setUp(page: Page) {
   await signInAsOwner(page);
@@ -50,18 +54,15 @@ async function setUp(page: Page) {
   return { org, project, headers };
 }
 
-test("the longest navigation fits above the foot at 1440x900 and in the app for Mac's default window, every section open, in every language", async ({
-  page,
-  browser,
-}) => {
+test("the tree's first view fits beside the rail at 1440x900 and in the app for Mac's default window, in every language", async ({ page, browser }) => {
   const { org, project, headers } = await setUp(page);
   const path = `/orgs/${org}/projects/${project}`;
   try {
     for (const locale of ["en", "de", "zh-CN"]) {
       expect((await page.request.patch("/platform/v1/me", { headers, data: { locale } })).ok()).toBe(true);
       for (const [where, last, least] of [
-        [path, `${path}/settings`, 15],
-        [`/orgs/${org}`, `/settings/orgs/${org}/general`, 10],
+        [path, `${path}/models`, 15],
+        [`/orgs/${org}`, `/orgs/${org}/projects`, 10],
       ] as const)
         for (const window of [
           { name: "browser", viewport: { width: 1440, height: 900 }, mac: false },
@@ -74,14 +75,15 @@ test("the longest navigation fits above the foot at 1440x900 and in the app for 
           const nav = tab.getByRole("navigation", { name: /^(Console|Konsole|控制台)$/ });
           if (where === path) await expect(nav.locator("circle").first()).toBeAttached();
           await expect(nav.locator(`a[href="${last}"]`)).toBeVisible();
-          for (const fold of await nav.locator("[data-sidebar-list] button[aria-expanded]:not([aria-haspopup])").all())
-            await expect(fold).toHaveAttribute("aria-expanded", "true");
+          for (const name of [/^(Organization|Organisation|组织)$/, /^(Projects|Projekte|项目)$/])
+            await expect(nav.locator("[data-sidebar-list]").getByRole("button", { name })).toHaveAttribute("aria-expanded", "true");
           const fit = (await tab.evaluate(MEASURE)) as Fit;
           const at = `${locale}, ${window.name}, ${where === path ? "project" : "organization"}`;
           if (where === path) expect(fit.budget, at).toBe(true);
           expect(fit.rows, at).toBeGreaterThanOrEqual(least);
-          expect(fit.hidden, `${at}: rows under the foot`).toEqual([]);
-          expect(fit.scrolls, `${at}: the list scrolls`).toBe(false);
+          expect(fit.hidden, `${at}: rows under the window's bottom`).toEqual([]);
+          expect(fit.scrolls, `${at}: the tree scrolls`).toBe(false);
+          expect(fit.railOut, `${at}: the rail's squares past the window's bottom`).toBe(0);
           await context.close();
         }
     }
@@ -91,7 +93,7 @@ test("the longest navigation fits above the foot at 1440x900 and in the app for 
   }
 });
 
-test("on a phone the sidebar's foot scrolls with its list instead of covering it", async ({ page, browser }) => {
+test("on a phone the sheet holds the rail and the panel side by side; the rail stays while the panel scrolls", async ({ page, browser }) => {
   const { org, project, headers } = await setUp(page);
   try {
     const context = await browser.newContext({
@@ -104,16 +106,16 @@ test("on a phone the sidebar's foot scrolls with its list instead of covering it
     await tab.goto(`/orgs/${org}/projects/${project}`);
     await tab.locator("[data-phone-bar] button[aria-haspopup='dialog']").first().tap();
     const sheet = tab.locator("[data-nav-sheet] [data-sidebar-root]");
-    await expect(sheet.getByRole("link", { name: "Settings", exact: true })).toBeAttached();
+    await expect(sheet.getByRole("link", { name: "All projects", exact: true })).toBeAttached();
     const layout = (await tab.evaluate(`(() => {
       const nav = document.querySelector("[data-nav-sheet] [data-sidebar-root]");
-      const list = nav.querySelector("[data-sidebar-list]");
-      const foot = nav.lastElementChild;
-      return { listScrolls: list.scrollHeight > list.clientHeight + 1, footAfterList: foot.getBoundingClientRect().top >= list.getBoundingClientRect().bottom - 0.5 };
-    })()`)) as { listScrolls: boolean; footAfterList: boolean };
-    expect(layout.listScrolls).toBe(false);
-    expect(layout.footAfterList).toBe(true);
-    await sheet.getByRole("link", { name: "Settings", exact: true }).scrollIntoViewIfNeeded();
+      const rail = nav.querySelector("[data-sidebar-rail]").getBoundingClientRect();
+      const panel = nav.querySelector("[data-sidebar-list]").parentElement.getBoundingClientRect();
+      return { side: rail.right <= panel.left + 0.5, within: panel.right <= window.innerWidth, railFits: rail.bottom <= window.innerHeight + 0.5 };
+    })()`)) as { side: boolean; within: boolean; railFits: boolean };
+    expect(layout).toEqual({ side: true, within: true, railFits: true });
+    await sheet.getByRole("link", { name: "All projects", exact: true }).scrollIntoViewIfNeeded();
+    await expect(sheet.getByRole("link", { name: "All projects", exact: true })).toBeInViewport();
     await expect(sheet.getByRole("link", { name: "Settings", exact: true })).toBeInViewport();
     await context.close();
   } finally {
@@ -121,22 +123,26 @@ test("on a phone the sidebar's foot scrolls with its list instead of covering it
   }
 });
 
-test("a section folds from its name, hides its pages and stays folded after a reload", async ({ page }) => {
+test("a section folds from its name, hides its pages and stays folded after a reload; the arrows walk the tree", async ({ page }) => {
   const { org, project, headers } = await setUp(page);
   try {
     await page.goto(`/orgs/${org}/projects/${project}`);
     const nav = page.getByRole("navigation", { name: "Console" });
-    const fold = nav.getByRole("button", { name: "Gateway", exact: true });
+    const fold = nav.getByRole("button", { name: "Organization", exact: true });
     await expect(fold).toHaveAttribute("aria-expanded", "true");
-    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Providers", exact: true })).toBeVisible();
     await fold.click();
     await expect(fold).toHaveAttribute("aria-expanded", "false");
-    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeHidden();
+    await expect(nav.getByRole("link", { name: "Providers", exact: true })).toBeHidden();
     await page.reload();
-    await expect(nav.getByRole("button", { name: "Gateway", exact: true })).toHaveAttribute("aria-expanded", "false");
-    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeHidden();
-    await nav.getByRole("button", { name: "Gateway", exact: true }).press("Enter");
-    await expect(nav.getByRole("link", { name: "API keys", exact: true })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Organization", exact: true })).toHaveAttribute("aria-expanded", "false");
+    await expect(nav.getByRole("link", { name: "Providers", exact: true })).toBeHidden();
+    await nav.getByRole("button", { name: "Organization", exact: true }).press("ArrowRight");
+    await expect(nav.getByRole("link", { name: "Providers", exact: true })).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await expect(nav.getByRole("link", { name: "Providers", exact: true })).toBeFocused();
+    await page.keyboard.press("ArrowLeft");
+    await expect(nav.getByRole("button", { name: "Organization", exact: true })).toBeFocused();
   } finally {
     await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/archive`, { headers });
   }

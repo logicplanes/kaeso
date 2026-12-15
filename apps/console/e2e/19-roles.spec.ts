@@ -12,6 +12,7 @@ import {
   signInWithPassword,
   submitSteps,
   toastText,
+  openProjectPage,
 } from "./support";
 
 test.describe.configure({ mode: "serial" });
@@ -121,7 +122,7 @@ test("the role is given in the project, limits the member to it, and they see wh
   await signInAsOwner(page);
   await openFirstProject(page);
   const project = new URL(page.url()).pathname;
-  await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "Members" }).click();
+  await openProjectPage(page, "Members");
   await gridRow(page, "Members", NOOR.name).click();
   const sheet = page.getByRole("dialog", { name: NOOR.name });
   await sheet.getByRole("combobox", { name: "Role" }).click();
@@ -179,7 +180,7 @@ test("the role changes for everyone who has it, can't be deleted while held, the
 
   await page.goto(`/orgs/${orgOf(page)}`);
   await openFirstProject(page);
-  await page.getByRole("navigation", { name: "Console" }).getByRole("link", { name: "Members" }).click();
+  await openProjectPage(page, "Members");
   await gridRow(page, "Members", NOOR.name).click();
   const member = page.getByRole("dialog", { name: NOOR.name });
   await member.getByRole("combobox", { name: "Role" }).click();

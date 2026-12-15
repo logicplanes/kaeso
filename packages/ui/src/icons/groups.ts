@@ -68,6 +68,7 @@ export const ICON_GROUPS = {
     "sort",
     "switcher",
     "unfold",
+    "fold",
     "expand",
     "collapse",
     "show",

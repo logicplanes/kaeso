@@ -102,9 +102,25 @@ export async function openFirstProject(page: Page): Promise<void> {
   const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string }[] };
   const org = new URL(page.url()).pathname.split("/")[2] ?? memberships.data[0]?.org_id ?? "";
   const project = await firstProjectOf(page, org);
-  await nav.locator(`a[href="/orgs/${org}/projects/${project}"]`).click();
+  const base = `/orgs/${org}/projects/${project}`;
+  // The tree lists every project folded but the one the page is in; the first project's row opens its pages.
+  const branch = nav.getByRole("button", { name: FIRST_PROJECT, exact: true });
+  await branch.waitFor();
+  if ((await branch.getAttribute("aria-expanded")) === "false") await branch.click();
+  await nav.locator(`a[href="${base}"]`).click();
   await expect(page).toHaveURL(/\/orgs\/[^/]+\/projects\/[^/]+$/);
-  await nav.locator(`a[href="/orgs/${org}/projects/${project}/members"]`).waitFor();
+  await nav.locator(`a[href="${base}"][aria-current="page"]`).waitFor();
+}
+
+/** Opens a page of the project the console is in from the sidebar, unfolding the project's More when the page waits there. */
+export async function openProjectPage(page: Page, name: string): Promise<void> {
+  const nav = page.getByRole("navigation", { name: "Console" });
+  const project = /^\/orgs\/[^/]+\/projects\/[^/]+/.exec(new URL(page.url()).pathname)?.[0] ?? "";
+  await nav.locator(`a[href="${project}"]`).waitFor();
+  const link = nav.locator(`a[href^="${project}/"]`).filter({ hasText: new RegExp(`^${name}$`) });
+  // The project's More sits in the list of the project's own rows, beside its overview.
+  if (!(await link.count())) await nav.locator(`ul:has(> li > a[href="${project}"])`).getByRole("button", { name: "More", exact: true }).click();
+  await link.click();
 }
 
 export async function signInToProject(page: Page): Promise<void> {

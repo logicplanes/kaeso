@@ -41,7 +41,7 @@ const WITHOUT_REF = new Map([
   ["src/utils/inset.tsx#RaisedContent", "a context provider around its children"],
   ["src/utils/portal-context.tsx#PortalContainer", "a context provider; its host element is a mount point after the children, not a root around them"],
   ["src/components/tooltip/tooltip-provider.tsx#TooltipProvider", "a context provider around its children"],
-  ["src/components/sidebar/sidebar.tsx#Provider", "a context provider around its children"],
+  ["src/components/sidebar/sidebar-state.tsx#Provider", "a context provider around its children"],
   ["src/components/dialog/scope.tsx#DialogScope", "a context provider that remounts its children"],
   ["src/components/tooltip/tooltip.tsx#Tooltip", "its child is the trigger and takes its own ref"],
   ["src/components/popover/popover-root.tsx#PopoverRoot", "Base UI's root renders no element"],
@@ -59,6 +59,8 @@ const WITHOUT_REF = new Map([
   ["src/components/list/virtual-rows.tsx#VirtualRows", "internal, loaded lazily by List"],
   ["src/components/select/option-checkbox.tsx#OptionCheckbox", "internal to Select"],
   ["src/components/sidebar/sidebar-menu.tsx#SidebarMenuRoot", "internal, loaded lazily by the sidebar's menus"],
+  ["src/components/sidebar/sidebar-state.tsx#LazyMenu", "its trigger element is the menu's trigger and takes its own ref; internal to both sidebars"],
+  ["src/components/sidebar/sidebar-state.tsx#ResizeEdge", "internal to both sidebars, which reach their own root"],
   ["src/components/tooltip/tooltip-root.tsx#TooltipRoot", "internal, loaded lazily by Tooltip"],
 ]);
 

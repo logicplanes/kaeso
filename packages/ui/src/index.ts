@@ -34,6 +34,7 @@ export * from "./components/popover/index.js";
 export * from "./components/combobox/index.js";
 export * from "./components/skeleton/index.js";
 export * from "./components/sidebar/index.js";
+export * from "./components/app-sidebar/index.js";
 export * from "./components/app-frame/index.js";
 export * from "./components/theme-menu/index.js";
 export * from "./components/theme-image/index.js";

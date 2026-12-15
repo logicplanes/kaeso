@@ -1008,7 +1008,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .collapse-motion {
+  /* Panels that grow or fade by a transition have no animation, so the panel's motion is read as one kind. */
+  .collapse-motion,
+  .fold-motion {
     animation-duration: 0s !important;
   }
   /* What happens at once without reduced motion stays at once with it, against the fast fade above. */
@@ -1716,8 +1718,6 @@
   background-color: var(--k-control-on-fill);
 }
 
-/* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
-   out everything below the panel again on every frame. */
 /* A sidebar section folding: its rows grow from and to nothing. From the keyboard and with reduced motion it switches at once. */
 @utility fold-motion {
   overflow: clip;
@@ -1741,6 +1741,8 @@
   contain: layout;
 }
 
+/* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
+   out everything below the panel again on every frame. */
 @utility collapse-motion {
   overflow: clip;
   transition-property: opacity;
@@ -2189,6 +2191,10 @@
   &[data-sliding] {
     overflow: visible;
   }
+}
+/* The panel beside a rail: hidden or sliding, nothing of it shows past the rail's edge or around the page. */
+@utility sidebar-panel {
+  overflow: clip;
 }
 /* The sidebar's foot mirrors its head; when the row is tight the last control (a language name) truncates first. */
 @utility sidebar-foot {

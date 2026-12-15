@@ -110,8 +110,8 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 
 `shell.css` and the injected script find the console's parts by markup that `@logicplanes/kaeso-ui` renders, not by anything the console promises. When the library renames or restructures one of these, change `shell.css` and `ShellScript.swift` in the same pull request and look at the app in every material, in light and dark:
 
-- `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, whose width and state the script reports as `frame`;
-- `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, which leaves its top band to the window buttons, and its own buttons, hidden where the window's buttons stand; the head's other buttons, the last child of the row that holds `[data-sidebar-collapse]`, move onto the band;
+- `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, rail and panel together, whose width and state the script reports as `frame`; beside a rail the column never collapses, its panel hides (`[data-panel-hidden]`) and the rail stays;
+- `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, whose rail and panel both leave their top band to the window buttons, the rail's button that hides and shows the panel, which **View › Show Sidebar** clicks, and the page's expand button, which keeps the window buttons' room while the panel is hidden;
 - `[data-nav-sheet]`: the sidebar of a narrow window, opened over the page, which leaves the same band;
 - `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window, sized to the titlebar, and its menu button, hidden;
 - `.sheet-motion` with `[data-side]`: sheets, which open under the bar of a narrow window;

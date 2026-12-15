@@ -66,7 +66,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   const body = page.locator("main > div.overflow-y-auto");
   await body.evaluate((el) => void ((el as unknown as Scroller).scrollTop = (el as unknown as Scroller).scrollHeight));
   await expect.poll(() => body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBeGreaterThan(0);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.keyboard.type("Switch project");
   await page.getByRole("option", { name: /Switch project/ }).click();
   await page.keyboard.type("Switch narrow");
@@ -87,7 +87,7 @@ test("switching projects client-side shows the new project's data, at its top, w
   await expect(breakdownRows(page)).toHaveCount(1);
   expect(await body.evaluate((el) => (el as unknown as Scroller).scrollTop)).toBe(0);
 
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("button", { name: "Search", exact: true }).click();
   await page.keyboard.type("Switch project");
   await page.getByRole("option", { name: /Switch project/ }).click();
   await page.keyboard.type("Switch wide");

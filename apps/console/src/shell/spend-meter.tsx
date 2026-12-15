@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { SidebarMeter } from "@logicplanes/kaeso-ui";
+import { AppSidebarMeter } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatPercent } from "@logicplanes/kaeso-ui/format";
 import { limitsQuery, monthSpendBudget } from "~/api/queries/limits";
 import { orgLimitsQuery } from "~/api/queries/org-limits";
@@ -43,7 +43,7 @@ function BudgetRow({ budget, href }: { budget: Budget; href: string }) {
   const percent = formatPercent(share, 0);
   const used = limitUse(budget, (v) => t("shell.budget.usedOf", "{used} of {amount}", v)).exact;
   return (
-    <SidebarMeter
+    <AppSidebarMeter
       value={share}
       label={t("shell.budget.month", "{month} budget", { month })}
       valueLabel={percent}

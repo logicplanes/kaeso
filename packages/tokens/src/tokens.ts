@@ -327,7 +327,7 @@ export const row = {
   tableComfortable: 48,
   menu: 34,
   menuCoarse: 44,
-  sidebar: 32,
+  sidebar: 36,
   option: 34,
   settings: 64,
   settingsSingle: 56,
@@ -335,7 +335,7 @@ export const row = {
   palette: 40,
 } as const;
 
-export const chrome = { header: 52, toolbar: 48, sidebar: 264, sidebarMin: 232, sidebarMax: 280, rail: 60, inset: 8 } as const;
+export const chrome = { header: 52, toolbar: 48, sidebar: 248, sidebarMin: 232, sidebarMax: 280, rail: 60, inset: 8 } as const;
 
 export const space = [2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80, 96] as const;
 
@@ -357,7 +357,7 @@ export const radius = {
   tooltip: "8px",
   palette: "14px",
   "palette-item": "8px",
-  sidebar: "10px",
+  sidebar: "8px",
   checkbox: "4px",
   org: "6px",
   kbd: "4px",

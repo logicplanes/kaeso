@@ -25,26 +25,11 @@
   }
 }
 
-/* The sidebar leaves its top band to the window buttons, docked or opened over the page in a narrow window; the console's own
-   collapse button gives way to the window's. */
+/* Both tiers of the sidebar, the rail and the panel, leave their top band to the window buttons, docked or opened over the
+   page in a narrow window: the organization's picture and the panel's title row line up under them. */
 :root[data-shell] .sidebar-motion [data-sidebar-root],
 :root[data-shell] [data-nav-sheet] [data-sidebar-root] {
   padding-top: calc(var(--k-shell-titlebar, 52px) - 8px);
-}
-:root[data-shell] [data-sidebar-collapse] {
-  display: none !important;
-}
-:root[data-shell] [data-sidebar-root] > div:has([data-sidebar-collapse]) {
-  padding-right: 12px !important;
-  gap: 0 !important;
-}
-
-/* Beside the place, the sidebar's own buttons (search; collapse gave way above) move up onto the window-button band, at the
-   sidebar's right end, as a Mac app's do: the band's start holds the lights and the app's sidebar, back and forward buttons. */
-:root[data-shell] .sidebar-motion [data-sidebar-root] > div:has([data-sidebar-collapse]) > span:last-child {
-  position: absolute;
-  top: calc((var(--k-shell-titlebar, 52px) - 28px) / 2);
-  right: 12px;
 }
 
 /* Translucent and glass: the sidebar lies on the window's material. Its fills and lines are translucent too, or the line
@@ -85,7 +70,8 @@
   padding-bottom: 8px;
 }
 
-/* With the sidebar collapsed the window's own buttons stand where the expand button was; it keeps their room. */
+/* With the sidebar collapsed the window's own buttons stand where the expand button was; it keeps their room. Beside the
+   rail, whose panel is hidden, the page's title keeps the room the buttons take past the rail. */
 :root[data-shell] [data-sidebar-expand] {
   visibility: hidden !important;
   pointer-events: none !important;
@@ -94,6 +80,14 @@
 :root[data-shell] header > div > [data-sidebar-expand] {
   width: calc(var(--k-shell-leading, 194px) - 36px) !important;
   min-width: calc(var(--k-shell-leading, 194px) - 36px) !important;
+}
+@media (min-width: 64rem) {
+  :root[data-shell] [data-app-frame]:has([data-panel-hidden]) header > [data-sidebar-expand],
+  :root[data-shell] [data-app-frame]:has([data-panel-hidden]) header > div > [data-sidebar-expand] {
+    display: inline-flex !important;
+    width: calc(var(--k-shell-leading, 194px) - 84px) !important;
+    min-width: calc(var(--k-shell-leading, 194px) - 84px) !important;
+  }
 }
 
 /* Narrow windows show the console's phone bar; the window buttons stand at its start. */

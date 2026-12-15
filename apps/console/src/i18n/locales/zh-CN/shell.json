@@ -1,7 +1,6 @@
 {
   "shell.account": "账户",
   "shell.allProjects": "所有项目",
-  "shell.backToApp": "返回应用",
   "shell.backToConsole": "返回控制台",
   "shell.connection.retryNow": "立即重试",
   "shell.connection.retrying": "无法连接网关，正在重试",
@@ -23,8 +22,6 @@
   "shell.export.saved": "{size}，用时 {duration}",
   "shell.export.started": "导出已开始",
   "shell.goToOverview": "前往概览",
-  "shell.group.administration": "管理",
-  "shell.group.gateway": "网关",
   "shell.home": "Kaeso 首页",
   "shell.installKaeso": "安装 Kaeso",
   "shell.instance": "实例",
@@ -216,6 +213,14 @@
   "shell.budget.month": "{month}预算",
   "shell.budget.spoken": "{percent}，{used}",
   "shell.accountSettings": "账户设置",
-  "shell.viewAll": "查看全部",
-  "shell.projectSwitcher": "切换项目或查看全部项目"
+  "shell.rail.home": "首页",
+  "shell.rail.areas": "区域",
+  "shell.orgActions": "组织操作",
+  "shell.new.key": "创建密钥",
+  "shell.new.serviceAccount": "创建服务账号",
+  "shell.new.project": "创建项目",
+  "shell.new.invite": "邀请成员",
+  "shell.new": "新建",
+  "shell.more": "更多",
+  "shell.hideSidebar": "隐藏侧边栏"
 }

@@ -23,9 +23,9 @@ export const BUDGETS = [
   // 0.5 kB (0.6 kB in German and Chinese) are View as: the previewed rights in place of the session's and the client's
   // refusal of every change, with its message; they sit in the client, so every budget here carries them.
   // 0.05 kB (0.35 kB in German, 0.3 kB in Chinese) are the gateway's six messages about keys created for other members
-  // and the audit log's names for those keys. 0.05 kB in German and 0.1 kB in Chinese are the account menu's
-  // Account settings in the first texts.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 204.7, "zh-CN": 203.7 } },
+  // and the audit log's names for those keys. 0.25 kB in German and 0.35 kB in Chinese are the app sidebar's words in the
+  // first texts: its areas, New and what it creates, More, Hide sidebar and the account menu's Account settings.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 204.9, "zh-CN": 203.95 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -50,17 +50,18 @@ export const BUDGETS = [
   // sign-in, with the shell's host for its banner and the project list of the previewed member. 0.1 kB (0.15 kB in
   // Chinese) are the organization sidebar's Administration group: Members, Limits, Audit log and Settings.
   // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
-  // 1.35 kB (1.55 kB in German and Chinese) are the redesigned sidebar: one row for every page, the head's search and
-  // collapse buttons, sections that fold and remember it, the project's row with a menu of the projects, the person in one
-  // row with the documentation beside it, Account settings and the theme in its menu, and rows that answer a press. Its
-  // month's budget pill loads after the page.
+  // 5.3 kB (5.5 kB in German, 5.55 kB in Chinese) are the app sidebar: the rail of areas with the organization, help and
+  // the person, the panel's title row with the organization's menu and New, which reads the rights of the project the
+  // person is in, and the tree of every project with its pages, sections and More that fold, remember and walk with the
+  // arrow keys, with the organization's settings pages under its More. The documentation sidebar no longer loads. The
+  // month's budget ring loads after the page.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 224.55,
-    languages: { de: 283.9, "zh-CN": 282.95 },
+    ceiling: 228.5,
+    languages: { de: 287.85, "zh-CN": 286.9 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -77,10 +78,10 @@ export const BUDGETS = [
   // Chinese) are the gateway's messages about identity provider tokens, as on sign-in, and the audit log's name for their
   // entries. 0.1 kB in German and Chinese are the gateway's messages about a key's tool and inference access and an
   // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview. 1 kB (1.15 kB in German and 1.2 kB in Chinese)
-  // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview. 1.35 kB (1.5 kB in
-  // German, 1.55 kB in Chinese) are the redesigned sidebar, as on the project overview, with the first five projects and View all.
+  // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview. 5.3 kB (5.5 kB in
+  // German, 5.55 kB in Chinese) are the app sidebar, as on the project overview.
   // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.35, languages: { de: 285.5, "zh-CN": 284.5 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 230.3, languages: { de: 289.45, "zh-CN": 288.5 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

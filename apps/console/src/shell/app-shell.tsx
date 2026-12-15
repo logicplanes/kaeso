@@ -1,11 +1,11 @@
 import { Suspense, lazy, useEffect, useState } from "react";
 import { Outlet, useLocation, useParams } from "@tanstack/react-router";
-import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
+import { AppFrame, AppSidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
 import { useMemberships } from "~/auth/session";
 import { t } from "~/i18n";
-import { AppSidebar } from "./app-sidebar";
+import { ConsoleSidebar } from "./app-sidebar";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
@@ -20,12 +20,12 @@ const ShellListeners = lazy(() => import("./listeners"));
 
 if (location.pathname.startsWith("/settings")) void loadSettingsSidebar();
 
-function SettingsSidebarSlot() {
+function SettingsPanel() {
   const [loaded, setLoaded] = useState(loadedSettingsSidebar);
   useEffect(() => {
     if (!loaded) void loadSettingsSidebar().then(setLoaded);
   }, [loaded]);
-  return loaded ? <loaded.SettingsSidebar /> : <Sidebar aria-label={t("common.settings", "Settings")} />;
+  return loaded ? <loaded.SettingsSidebar /> : <AppSidebar.Title>{t("common.settings", "Settings")}</AppSidebar.Title>;
 }
 
 export function AppShell() {
@@ -44,15 +44,15 @@ export function AppShell() {
   return (
     <TooltipProvider>
       <CreateActionProvider>
-        <Sidebar.Provider storageKey="kaeso:sidebar">
-          <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} {...brand}>
+        <AppSidebar.Provider storageKey="kaeso:sidebar">
+          <AppFrame sidebar={<ConsoleSidebar {...(settings ? { settings: <SettingsPanel /> } : {})} />} {...brand}>
             <ViewAsHost />
             <Outlet />
           </AppFrame>
           <Suspense fallback={null}>
             <ShellListeners />
           </Suspense>
-        </Sidebar.Provider>
+        </AppSidebar.Provider>
         <CommandPaletteHost />
         <RecentSignInHost />
         <SsoErrorHost />

@@ -5,7 +5,7 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
-import { ORG_SETTINGS_PAGES } from "./settings-pages";
+import { ORG_SETTINGS_PAGES } from "./org-settings-pages";
 
 /** A page `g` and a letter opens from where the person is. */
 export interface GoKey {

@@ -575,7 +575,7 @@
   "The composer's height.": "输入区的高度。",
   "The confirm label, the verb and object: \"Delete key\".": "确认按钮的文字，由动词和对象组成：“删除密钥”。",
   "The confirm of a destructive flow. Its trigger is usually danger-secondary.": "破坏性流程中的确认按钮。其触发按钮通常为 danger-secondary。",
-  "The console navigation: the place it is in with its own quiet actions, one 32px row for every destination filled across its width when current, sections that fold and remember, a foot with usage and the person in one row, a quiet resize edge, collapse and a rail of squares.": "控制台导航：当前所在位置及其低调的操作、每个目的地一行 32px（当前页面整行填充）、可折叠并记住状态的分区、在一行中显示用量和个人信息的底部、低调的调整宽度边缘、收起与方块图标栏模式。",
+  "The navigation of a documentation site: the place it is in, 32px rows with softly rounded fills, groups that remember, a quiet resize edge, collapse and rail. Apps use AppSidebar.": "文档站点的导航：当前所在位置、带柔和圆角底色的 32px 行、会记住状态的分组、低调的调整宽度边缘、收起与图标栏模式。应用请使用 AppSidebar。",
   "The console's table: a 36px header on a strong rule, 40px rows on hairlines, numbers right, sorting, resizing, selection, virtualization.": "控制台的表格：36px 表头立在一条较深的线上，40px 的行以细线分隔，数字右对齐，支持排序、调整列宽、选择和虚拟化。",
   "The content that scrolls.": "滚动的内容。",
   "The content that shows when it is open.": "打开时显示的内容。",
@@ -1086,7 +1086,6 @@
   "A request that fell back": "一次发生回退的请求",
   "Each line a sent request took takes the colour of the answer at its end: the model that failed in red, the one that answered in green.": "已发送请求经过的每条连线都采用其末端应答的颜色：失败的模型为红色，应答的模型为绿色。",
   "A sent request's answer is a word on each step it tried, such as “529 Overloaded” or “200 OK”; the colours of its lines and rings repeat it, and the tree is marked busy while the request is on its way.": "已发送请求的应答以文字显示在它尝试过的每个步骤上，例如“529 Overloaded”或“200 OK”；连线和描边的颜色只是重复这一信息，请求进行中时树被标记为忙碌。",
-  "Keeps the button still when pressed, for a control whose 0.96 press would distract; it still darkens.": "按下时按钮保持不动，用于按下缩小到 0.96 会分散注意力的控件；颜色仍会变深。",
   "A status word in its tone's color, with an optional icon. Status is never color alone.": "以其色调颜色显示的状态词，可带一个图标。状态从不只靠颜色表达。",
   "Makes it the select-all box of a `CheckboxGroup`: checked when every value in the group's `allValues` is, a dash when some are, and checking it checks them all.": "使其成为 `CheckboxGroup` 的全选框：组内 `allValues` 中的每个值都选中时它被选中，部分选中时显示横线，勾选它会选中全部。",
   "Pill tabs at the start of the row (`Tabs variant=\"pill\"`). In a settings column their first label lines up with the title.": "行首的胶囊标签页（`Tabs variant=\"pill\"`）。在设置栏中，第一个标签与标题对齐。",
@@ -1355,5 +1354,12 @@
   "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its mark, or the source icon where Kaeso may not show the mark, and its name beside it.": "来源的客户端（如 Claude Code、Codex 或 LiteLLM），以带其标志的图块显示，Kaeso 不得显示其标志时则显示来源图标，名称显示在旁边。",
   "What the button does for the client, such as Add to Claude; also the tooltip.": "按钮为该客户端执行的操作，例如“Add to Claude”；同时也是提示框。",
   "Which client it is; `cursor` is Grok Build, formerly Cursor.": "对应哪个客户端；`cursor` 指 Grok Build（原 Cursor）。",
-  "The client's name, shown in the pill when Kaeso may not show the client's mark.": "客户端的名称，在 Kaeso 不得显示其标志时显示在胶囊中。"
+  "The client's name, shown in the pill when Kaeso may not show the client's mark.": "客户端的名称，在 Kaeso 不得显示其标志时显示在胶囊中。",
+  "Keeps the button still when pressed, for a control whose 0.96 press would distract; it still darkens.": "按下时按钮保持不动，用于按下缩小到 0.96 会分散注意力的控件；颜色仍会变深。",
+  "The app's navigation on a desktop, in two tiers: a rail of its areas that always stays, and beside it the area's panel, a tree of 28px rows that fold and remember.": "应用在桌面上的导航，分为两层：始终保留的区域图标栏，以及旁边该区域的面板——由可折叠并记住状态的 28px 行组成的树。",
+  "Click a row to move the current page; fold a section, a project or More from its row. The current area's square in the rail hides the panel, and so do the edge and [.": "点击一行即可切换当前页面；通过所在行折叠分区、项目或“更多”。图标栏中当前区域的方块可隐藏面板，边缘和 [ 也可以。",
+  "Panel hidden": "面板已隐藏",
+  "The rail alone: its current area's square brings the panel back.": "只剩图标栏：点击当前区域的方块即可重新显示面板。",
+  "The rail beside the panel, as an `AppSidebar.Rail`.": "面板旁的图标栏，使用 `AppSidebar.Rail`。",
+  "The panel's draggable right edge (232–280px), remembered; a double-click sets it back to 248px.": "面板可拖动的右边缘（232–280px），会被记住；双击可恢复为 248px。"
 }

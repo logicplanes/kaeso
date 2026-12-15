@@ -1,6 +1,5 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Avatar, Sidebar, Text } from "@logicplanes/kaeso-ui";
+import { AppSidebar, Avatar, Text } from "@logicplanes/kaeso-ui";
 import { useSession } from "~/auth/session";
 import { locale, t } from "~/i18n";
 import { dateFormatter } from "@logicplanes/kaeso-ui/format";
@@ -8,8 +7,6 @@ import { inZone, yearOf } from "~/format/zone";
 import { preloadPictures } from "./pictures";
 import { OpensWhenReady, useSidebarMenus } from "./sidebar-menus-load";
 import { openCreateOrg } from "./create-org-host";
-import { projectQuery } from "~/api/queries/projects";
-import { ProjectPicture } from "~/kaeso/project-picture";
 
 export function deletionCaption(iso: string | null | undefined, now = new Date()): string {
   if (!iso) return t("shell.deletion.scheduled", "Scheduled for deletion");
@@ -28,15 +25,14 @@ export function OrgSwitcher({ org }: { org: string }) {
 
   return (
     <OpensWhenReady ready={!!menus}>
-      <Sidebar.Switcher
-        side="bottom"
+      <AppSidebar.RailSwitcher
         avatar={<Avatar name={name} {...(current?.org_avatar_url ? { src: current.org_avatar_url } : {})} kind="org" size={24} decorative />}
         label={name}
         {...(caption ? { caption, captionTone: "danger" as const } : {})}
         aria-label={t("shell.orgSwitcher.description", "Switch or open settings")}
       >
         {menus && <menus.OrgMenu org={org} onCreate={openCreateOrg} />}
-      </Sidebar.Switcher>
+      </AppSidebar.RailSwitcher>
     </OpensWhenReady>
   );
 }
@@ -50,8 +46,8 @@ export function AccountSwitcher({ org }: { org?: string | undefined }) {
 
   return (
     <OpensWhenReady ready={!!menus}>
-      <Sidebar.Switcher
-        variant="person"
+      <AppSidebar.RailSwitcher
+        at="bottom"
         avatar={<Avatar name={session.user.name} {...picture} size={24} decorative />}
         label={session.user.name}
         caption={role ?? session.user.email}
@@ -71,23 +67,7 @@ export function AccountSwitcher({ org }: { org?: string | undefined }) {
         }
       >
         {menus && <menus.AccountMenu onCreate={openCreateOrg} />}
-      </Sidebar.Switcher>
-    </OpensWhenReady>
-  );
-}
-
-export function ProjectSwitcher({ org, project }: { org: string; project: string }) {
-  const opened = useQuery(projectQuery(org, project)).data;
-  const menus = useSidebarMenus();
-  return (
-    <OpensWhenReady ready={!!menus}>
-      <Sidebar.Place
-        avatar={<ProjectPicture org={org} project={opened} />}
-        label={opened?.name ?? ""}
-        aria-label={t("shell.projectSwitcher", "Switch project or see all projects")}
-      >
-        {menus && <menus.ProjectMenu org={org} project={project} />}
-      </Sidebar.Place>
+      </AppSidebar.RailSwitcher>
     </OpensWhenReady>
   );
 }

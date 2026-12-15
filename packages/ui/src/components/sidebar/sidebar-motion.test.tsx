@@ -76,7 +76,7 @@ const edge = () => screen.getByRole("separator", { name: "Resize sidebar; press 
 const column = () => document.querySelector(".sidebar-motion")!;
 const page = () => document.querySelector("[data-sidebar-follows]")!;
 const clickEdge = () => {
-  fireEvent.pointerDown(edge(), { clientX: 264 });
+  fireEvent.pointerDown(edge(), { clientX: 248 });
   act(() => edge().dispatchEvent(new PointerEvent("pointerup")));
 };
 const moves = (el: Element) =>
@@ -89,8 +89,8 @@ describe("Sidebar collapsing", () => {
     clickEdge();
     expect(column()).toHaveStyle({ width: "0px" });
     expect(column()).toHaveAttribute("data-sliding");
-    expect(moves(page())).toEqual([["translateX(264px) → translateX(0)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
-    expect(moves(panel)).toEqual([["translateX(0px) → translateX(-264px)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
+    expect(moves(page())).toEqual([["translateX(248px) → translateX(0)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
+    expect(moves(panel)).toEqual([["translateX(0px) → translateX(-248px)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
     const onlyTransforms = Object.keys({ transform: "" });
     expect([...new Set(slides.flatMap((s) => s.frames.flatMap((f) => Object.keys(f))))]).toEqual(onlyTransforms);
     act(() => slides.at(-1)!.finish());
@@ -103,9 +103,9 @@ describe("Sidebar collapsing", () => {
     clickEdge();
     slides = [];
     fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }), { detail: 1 });
-    expect(column()).toHaveStyle({ width: "264px" });
-    expect(moves(page())).toEqual([["translateX(-264px) → translateX(0)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
-    expect(moves(panel)).toEqual([["translateX(-264px) → translateX(0px)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
+    expect(column()).toHaveStyle({ width: "248px" });
+    expect(moves(page())).toEqual([["translateX(-248px) → translateX(0)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
+    expect(moves(panel)).toEqual([["translateX(-248px) → translateX(0px)", 260, "cubic-bezier(0.32, 0.72, 0, 1)"]]);
   });
 
   it("slides only the pages beside it, not one inside an embedded app frame that already moves with them", () => {
@@ -133,7 +133,7 @@ describe("Sidebar collapsing", () => {
     fireEvent.keyDown(edge(), { key: "Enter" });
     expect(column()).toHaveStyle({ width: "0px" });
     fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }), { detail: 0 });
-    expect(column()).toHaveStyle({ width: "264px" });
+    expect(column()).toHaveStyle({ width: "248px" });
     fireEvent.keyDown(window, { key: "[" });
     expect(column()).toHaveStyle({ width: "0px" });
     expect(slides).toEqual([]);
@@ -169,7 +169,7 @@ describe("Sidebar collapsing", () => {
     const before = rendered;
     fireEvent.keyDown(window, { key: "[" });
     fireEvent.keyDown(window, { key: "[" });
-    expect(column()).toHaveStyle({ width: "264px" });
+    expect(column()).toHaveStyle({ width: "248px" });
     expect(rendered).toBe(before);
   });
 });
