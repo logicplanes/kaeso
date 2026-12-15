@@ -620,10 +620,12 @@ async fn following_stops_at_an_event_larger_than_the_gateway_ever_sends() {
         assert_eq!(ran.code, 10, "{}", ran.err);
         let error = ran.error();
         assert_eq!(error["code"], "instance_error");
+        let said = error["message"].as_str().unwrap();
         assert!(
-            error["message"].as_str().unwrap().ends_with(message),
+            said.starts_with("127.0.0.1:") && said.ends_with(message),
             "{error}"
         );
+        assert!(!error["hint"].as_str().unwrap().is_empty(), "{error}");
     }
 }
 

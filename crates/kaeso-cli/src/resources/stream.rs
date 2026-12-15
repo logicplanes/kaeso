@@ -52,15 +52,13 @@ fn data(block: &str) -> Option<String> {
     (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
-// The gateway refuses a streamed event larger than this (`kaeso_codecs::sse::DEFAULT_MAX_FRAME_BYTES`),
-// so an instance that sends more is broken or hostile.
+// The live-requests feed names at most 100 requests per event, far below this; Kaeso's own reader of
+// streamed events stops at the same size (`kaeso_codecs::sse::DEFAULT_MAX_FRAME_BYTES`).
 const MAX_EVENT: usize = 16 * 1024 * 1024;
 
 #[derive(Debug, PartialEq, Eq)]
 struct TooLarge;
 
-// Splits a server-sent event stream into its events, with line endings made `\n`. Each byte is
-// searched once and only the unfinished event is kept.
 #[derive(Default)]
 struct Events {
     pending: Vec<u8>,
@@ -68,22 +66,24 @@ struct Events {
     after_cr: bool,
     #[cfg(test)]
     examined: usize,
+    #[cfg(test)]
+    moved: usize,
 }
 
 impl Events {
     fn push(&mut self, chunk: &[u8]) -> Result<Vec<String>, TooLarge> {
         self.append(chunk);
-        #[cfg(test)]
-        {
-            self.examined += self.pending.len().saturating_sub(self.searched);
-        }
         let mut blocks = Vec::new();
         let mut start = 0;
-        while let Some(end) = blank_line(&self.pending, self.searched) {
+        while let Some(end) = self.blank_line() {
             let block = self.pending.get(start..end).unwrap_or_default();
             blocks.push(String::from_utf8_lossy(block).into_owned());
             start = end + 2;
             self.searched = start;
+        }
+        #[cfg(test)]
+        {
+            self.moved += self.pending.len() - start;
         }
         self.pending.drain(..start);
         self.searched = self.pending.len().saturating_sub(1);
@@ -95,6 +95,9 @@ impl Events {
 
     // Server-sent events end a line with CRLF, LF or CR alone, and a CRLF may span two chunks.
     fn append(&mut self, chunk: &[u8]) {
+        if chunk.is_empty() {
+            return;
+        }
         let mut rest = chunk;
         if std::mem::take(&mut self.after_cr)
             && let Some((b'\n', tail)) = rest.split_first()
@@ -114,10 +117,16 @@ impl Events {
         }
         self.pending.extend_from_slice(rest);
     }
-}
 
-fn blank_line(bytes: &[u8], from: usize) -> Option<usize> {
-    memchr::memmem::find(bytes.get(from..)?, b"\n\n").map(|at| from + at)
+    fn blank_line(&mut self) -> Option<usize> {
+        let tail = self.pending.get(self.searched..)?;
+        let found = memchr::memmem::find(tail, b"\n\n");
+        #[cfg(test)]
+        {
+            self.examined += found.map_or(tail.len(), |at| at + 2);
+        }
+        found.map(|at| self.searched + at)
+    }
 }
 
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
@@ -270,6 +279,7 @@ mod tests {
             ["data: 1", "data: 2"]
         );
         assert_eq!(events(&[b"data: 1\r", b"\r"]), ["data: 1"]);
+        assert_eq!(events(&[b"data: 1\r", b"", b"\n", b"\n"]), ["data: 1"]);
     }
 
     #[test]
@@ -292,6 +302,17 @@ mod tests {
         assert_eq!(done[0].len(), 6 + 1024 * 1024);
         let sent = 6 + 1024 * 1024 + 12;
         assert!(events.examined < 2 * sent, "{}", events.examined);
+        assert_eq!(events.pending, b"data: next");
+    }
+
+    #[test]
+    fn many_events_in_one_chunk_are_searched_and_moved_once() {
+        let mut events = Events::default();
+        let chunk = "data: {}\n\n".repeat(100_000) + "data: next";
+        let done = events.push(chunk.as_bytes()).unwrap();
+        assert_eq!(done.len(), 100_000);
+        assert!(events.examined <= chunk.len(), "{}", events.examined);
+        assert_eq!(events.moved, "data: next".len());
         assert_eq!(events.pending, b"data: next");
     }
 
