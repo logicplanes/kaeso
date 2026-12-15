@@ -11,7 +11,7 @@ This chart runs the gateway and the console on Kubernetes 1.30 or later, with He
 - A migration Job that runs once, as a Helm hook, before every upgrade, and before an install with your own stores, reaches the gateways.
 - An Ingress, or an HTTPRoute for the Gateway API, that sends the APIs to the gateway and every other path to the console.
 - PodDisruptionBudgets, and a Secret with the master keys the chart made, kept on upgrade and uninstall.
-- With `bundled.enabled`, single copies of PostgreSQL, ClickHouse and Valkey for trying Kaeso out. In production, bring your own.
+- With `bundled.enabled`, single copies of PostgreSQL, ClickHouse and Valkey for trying Kaeso out, or with `bundled.<store>.enabled` only the ones you name, beside stores of your own. In production, bring your own.
 
 ## Install
 

@@ -41,7 +41,7 @@ flowchart LR
 | Ingress 或 HTTPRoute | 在同一主机名上，把 API 发往网关，其他所有路径发往控制台 |
 | PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
-| 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，使用 Compose 安装包固定的镜像 |
+| 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，每个都可单独启用，使用 Compose 安装包固定的镜像 |
 
 [更新器](../upgrades.md#更新器)通过 Docker 工作，不属于 chart；Helm 安装通过 `helm upgrade` 更新。
 
@@ -101,7 +101,32 @@ flowchart LR
 
 ### 试用 Kaeso
 
-`--set bundled.enabled=true` 会在 release 中各运行一份 PostgreSQL、ClickHouse 和 Valkey，使用 chart 生成的密码。它们没有副本，也没有备份，并以 Compose 安装包赋予的 capability 运行，因此强制执行 restricted Pod 安全标准的命名空间会拒绝它们。使用它们并设置 `mail.transport=log` 时，Kaeso 在集群之外只需要能访问 `publicUrl` 的 Ingress。
+`--set bundled.enabled=true` 会在 release 中各运行一份 PostgreSQL、ClickHouse 和 Valkey，使用 chart 生成的密码。它们没有副本，也没有备份。使用它们并设置 `mail.transport=log` 时，Kaeso 在集群之外只需要能访问 `publicUrl` 的 Ingress。
+
+内置的 PostgreSQL 和 ClickHouse 以 root 身份运行，并带有 Compose 安装包赋予的 capability，因此强制执行 restricted Pod 安全标准的命名空间会拒绝其中每一个，除非为它设置例外。内置的 Valkey 以其镜像自带的用户运行，符合该标准，chart 的其余部分也是如此。内置的数据存储越少，需要的例外就越少。
+
+### 只内置部分数据存储
+
+`bundled.postgres.enabled`、`bundled.clickhouse.enabled` 和 `bundled.valkey.enabled` 各内置一个数据存储。未设置自身开关的数据存储跟随 `bundled.enabled`，因此 `bundled.enabled: true` 仍会内置全部三个，再加上 `bundled.clickhouse.enabled: false` 则只内置另外两个。chart 不内置的每个数据存储都从 `<store>.existingSecret` 读取其 URL，如第 2 步所示。ClickHouse 可以两者都没有，此时 Kaeso 不保留请求日志。如果一个数据存储既被内置又设置了 Secret，安装会失败，并给出同时指明这两个值的消息。
+
+自备的 PostgreSQL 和 Valkey（例如托管服务），加上一个用于请求日志的内置 ClickHouse：
+
+```yaml title="values.yaml"
+bundled:
+  clickhouse:
+    enabled: true
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+自备的 PostgreSQL 和 Valkey，不使用 ClickHouse，因此没有请求日志：
+
+```yaml title="values.yaml"
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+把一个内置数据存储切换为自备数据存储的升级，会让其他数据存储及其数据和密码保持不变。它会移除被切换数据存储的 StatefulSet，但保留其卷，`<release>-generated` 也会保留其密码，因此再次内置它时能找回其数据。chart 不会迁移数据：请先把数据复制到您自备的数据存储中（[备份](../backups.md)）。
 
 ## 主密钥
 
@@ -176,7 +201,7 @@ gateway:
 
 ## 已验证的内容
 
-CI 会用默认值和内置数据存储的值渲染 chart，并按 Kubernetes 的 schema 检查每个清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
+CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
 
 ## 下一步
 

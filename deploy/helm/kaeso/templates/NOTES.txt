@@ -1,7 +1,11 @@
 Kaeso {{ .Chart.AppVersion }} is installed as {{ .Release.Name }} in {{ .Release.Namespace }}.
-{{- if .Values.bundled.enabled }}
+{{- $stores := list }}
+{{- range include "kaeso.bundledStores" . | fromJsonArray }}
+{{- $stores = append $stores (get (dict "postgres" "PostgreSQL" "clickhouse" "ClickHouse" "valkey" "Valkey") .) }}
+{{- end }}
+{{- if $stores }}
 
-The bundled PostgreSQL, ClickHouse and Valkey are for trying Kaeso out, not for production.
+The bundled {{ if eq (len $stores) 1 }}{{ first $stores }} is{{ else }}{{ initial $stores | join ", " }} and {{ last $stores }} are{{ end }} for trying Kaeso out, not for production.
 {{- end }}
 {{- if not .Values.masterKeys.existingSecret }}
 

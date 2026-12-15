@@ -41,7 +41,7 @@ flowchart LR
 | Ingress, or HTTPRoute | The APIs to the gateway and every other path to the console, on one host |
 | PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
-| Bundled stores | Optional single StatefulSets of PostgreSQL, ClickHouse and Valkey, with the images the Compose package pins |
+| Bundled stores | Optional single StatefulSets of PostgreSQL, ClickHouse and Valkey, each on its own, with the images the Compose package pins |
 
 The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the chart; a Helm install updates with `helm upgrade`.
 
@@ -101,7 +101,32 @@ The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the ch
 
 ### Try Kaeso out
 
-`--set bundled.enabled=true` runs one copy each of PostgreSQL, ClickHouse and Valkey in the release, with passwords the chart makes. They have no replicas and no backups, and they run with the capabilities the Compose package gives them, so a namespace that enforces the restricted Pod Security Standard refuses them. With them and `mail.transport=log`, Kaeso needs nothing outside the cluster but the Ingress that reaches `publicUrl`.
+`--set bundled.enabled=true` runs one copy each of PostgreSQL, ClickHouse and Valkey in the release, with passwords the chart makes. They have no replicas and no backups. With them and `mail.transport=log`, Kaeso needs nothing outside the cluster but the Ingress that reaches `publicUrl`.
+
+The bundled PostgreSQL and ClickHouse run as root with the capabilities the Compose package gives them, so a namespace that enforces the restricted Pod Security Standard refuses each of them unless it makes an exception. The bundled Valkey runs as its image's own user and passes the standard, as the rest of the chart does. Bundling fewer stores means fewer exceptions.
+
+### Bundle some stores
+
+`bundled.postgres.enabled`, `bundled.clickhouse.enabled` and `bundled.valkey.enabled` bundle one store each. A store whose own switch is unset follows `bundled.enabled`, so `bundled.enabled: true` still bundles all three, and `bundled.clickhouse.enabled: false` beside it bundles the other two. Every store the chart doesn't bundle takes its URL from `<store>.existingSecret`, as in step 2. ClickHouse may have neither, and then Kaeso keeps no request logs. A store that is both bundled and given a Secret fails the install with a message that names both values.
+
+Your own PostgreSQL and Valkey, such as managed services, with a bundled ClickHouse for the request logs:
+
+```yaml title="values.yaml"
+bundled:
+  clickhouse:
+    enabled: true
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+Your own PostgreSQL and Valkey and no ClickHouse, so no request logs:
+
+```yaml title="values.yaml"
+postgres: { existingSecret: kaeso-stores, key: postgres }
+valkey: { existingSecret: kaeso-stores, key: valkey }
+```
+
+An upgrade that switches one bundled store to your own leaves the other stores, their data and their passwords as they were. It removes the switched store's StatefulSet but keeps its volume, and `<release>-generated` keeps its password, so bundling it again finds its data. The chart doesn't move data: copy it into your own store first ([backups](../backups.md)).
 
 ## Master keys
 
@@ -176,7 +201,7 @@ The migration Job runs first, once; the gateways roll over to the new release af
 
 ## What was validated
 
-CI renders the chart with its default and its bundled values and checks every manifest against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed (`e2e/kubernetes`). The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
+CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords. A second install bundles only Valkey, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
 
 ## Next steps
 

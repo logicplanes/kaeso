@@ -92,7 +92,7 @@ The Render Blueprint was created from an empty Render project in Frankfurt on th
 | Azure quick server | Not deployed; the template passes the ARM template test toolkit |
 | Coolify, Dokploy | Not deployed on the platforms; both files ran locally with Docker on 2026-11-09, with healthy services, path routing and the setup link |
 | CapRover | Not deployed; the template parses and uses only fields CapRover reads |
-| Kubernetes | Installed with the bundled stores, served a request and upgraded without a failed request on a kind cluster in CI; not installed on a managed cluster |
+| Kubernetes | Installed with the bundled stores, served a request and upgraded without a failed request on a kind cluster in CI, and with only Valkey bundled under the restricted Pod Security Standard; not installed on a managed cluster |
 
 ## Next steps
 

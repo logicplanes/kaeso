@@ -1,10 +1,12 @@
 {{- if .Values.migrations.enabled }}
 {{- $fullname := include "kaeso.fullname" . }}
 {{/*
-On an install with the bundled stores, they start with the release, so the Job runs after it is
-created; on every upgrade, and on an install with stores of your own, before the gateways change.
+A bundled PostgreSQL or ClickHouse starts with the release, so on an install that bundles one the
+Job runs after the release is created; on every upgrade, and on an install whose PostgreSQL and
+ClickHouse are your own, before the gateways change. Migrating doesn't connect to Valkey.
 */}}
-{{- $hook := ternary "post-install,pre-upgrade" "pre-install,pre-upgrade" .Values.bundled.enabled }}
+{{- $waits := or (include "kaeso.bundles" (dict "root" . "store" "postgres")) (include "kaeso.bundles" (dict "root" . "store" "clickhouse")) }}
+{{- $hook := ternary "post-install,pre-upgrade" "pre-install,pre-upgrade" (not (empty $waits)) }}
 {{- if .Values.gateway.config }}
 apiVersion: v1
 kind: ConfigMap

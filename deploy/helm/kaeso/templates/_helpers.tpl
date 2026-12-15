@@ -74,10 +74,37 @@ A value of the generated Secret: the one it already holds, so upgrades keep it, 
 {{- end -}}
 {{- end -}}
 
+{{/*
+"true" when the chart runs this store itself: its own bundled.<store>.enabled when set, otherwise
+bundled.enabled. Empty when the store comes from the operator.
+*/}}
+{{- define "kaeso.bundles" -}}
+{{- $values := .root.Values -}}
+{{- $own := get (index $values.bundled .store) "enabled" -}}
+{{- $bundled := ternary $own $values.bundled.enabled (kindIs "bool" $own) -}}
+{{- if $bundled -}}
+{{- with (index $values .store).existingSecret -}}
+{{- fail (printf "%s is both bundled and given %s.existingSecret (%s): set bundled.%s.enabled to false to use the Secret, or remove %s.existingSecret to bundle it" $.store $.store . $.store $.store) -}}
+{{- end -}}
+true
+{{- end -}}
+{{- end -}}
+
+{{/* The stores the chart runs itself, as a JSON list in the order postgres, clickhouse, valkey. */}}
+{{- define "kaeso.bundledStores" -}}
+{{- $stores := list -}}
+{{- range list "postgres" "clickhouse" "valkey" -}}
+{{- if include "kaeso.bundles" (dict "root" $ "store" .) -}}
+{{- $stores = append $stores . -}}
+{{- end -}}
+{{- end -}}
+{{- toJson $stores -}}
+{{- end -}}
+
 {{/* Where each connection URL comes from: the bundled stores' Secret, or the operator's. */}}
 {{- define "kaeso.storeUrl" -}}
 {{- $root := .root -}}
-{{- if $root.Values.bundled.enabled -}}
+{{- if include "kaeso.bundles" . -}}
 name: {{ include "kaeso.generatedSecret" $root }}
 key: {{ .store }}-url
 {{- else -}}
@@ -122,7 +149,7 @@ key: {{ $store.key }}
   valueFrom:
     secretKeyRef:
       {{- include "kaeso.storeUrl" (dict "root" . "store" "postgres") | nindent 6 }}
-{{- if or .Values.bundled.enabled .Values.clickhouse.existingSecret }}
+{{- if or (include "kaeso.bundles" (dict "root" . "store" "clickhouse")) .Values.clickhouse.existingSecret }}
 - name: KAESO_CLICKHOUSE_URL
   valueFrom:
     secretKeyRef:
