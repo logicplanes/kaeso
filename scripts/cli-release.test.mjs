@@ -99,6 +99,16 @@ test("a build takes its own archives, each found exactly once", () => {
   assert.throws(() => archiveArtifacts(twice, "release-"), /release-cli-aarch64-pc-windows-msvc names 2 artifacts of this run \(\d+, 999\)/);
   const expired = [...both, { id: 999, name: "release-cli-aarch64-pc-windows-msvc", expired: true }];
   assert.equal(archiveArtifacts(expired, "release-"), TARGETS.map((_, i) => 200 + i).join(","));
+  assert.equal(archiveArtifacts(twice, "release-", { rerun: true }).split(",")[TARGETS.indexOf("aarch64-pc-windows-msvc")], "999", "a re-run takes the newest");
+  assert.throws(
+    () =>
+      archiveArtifacts(
+        twice.filter((a) => a.name !== "release-cli-x86_64-apple-darwin"),
+        "release-",
+        { rerun: true },
+      ),
+    /no artifact/,
+  );
   const missing = both.filter((a) => a.name !== "release-cli-x86_64-apple-darwin");
   assert.throws(() => archiveArtifacts(missing, "release-"), /this run has no artifact release-cli-x86_64-apple-darwin/);
   assert.throws(() => archiveArtifacts(run("checks-"), "release-"), /this run has no artifact release-cli-/);
@@ -113,6 +123,9 @@ test("the command prints the ids and fails loudly on a name found twice", () => 
   const refused = spawnSync(process.execPath, [script, "artifacts", "release-"], { input: twice, encoding: "utf8" });
   assert.equal(refused.status, 1);
   assert.match(refused.stderr, /names 2 artifacts of this run/);
+  const rerun = spawnSync(process.execPath, [script, "artifacts", "release-", "--rerun"], { input: twice, encoding: "utf8" });
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.equal(rerun.stdout.trim().split(",")[0], "50");
 });
 
 test("the Checks and a release upload their archives under names of their own", () => {
@@ -121,7 +134,8 @@ test("the Checks and a release upload their archives under names of their own", 
   assert.match(cli, /name: \$\{\{ inputs\.artifact-prefix \}\}cli-\$\{\{ matrix\.target \}\}/);
   assert.match(cli, /name: \$\{\{ inputs\.artifact-prefix \}\}kaeso-downloads/);
   assert.match(cli, /artifact-prefix:\n(?:.*\n)*?\s+default: checks-/);
-  assert.match(cli, /node scripts\/cli-release\.mjs artifacts "\$PREFIX"/);
+  assert.match(cli, /node scripts\/cli-release\.mjs artifacts "\$PREFIX" "\$\{rerun\[@\]\}"/);
+  assert.match(cli, /if \[\[ "\$GITHUB_RUN_ATTEMPT" != 1 \]\]; then rerun=\(--rerun\); fi/);
   assert.doesNotMatch(cli, /pattern: /, "archives are downloaded by id, never by a pattern");
   assert.match(read("release.yml"), /uses: \.\/\.github\/workflows\/cli\.yml\n\s+with:\n(?:.*\n)*?\s+artifact-prefix: release-/);
   assert.doesNotMatch(read("release.yml"), /name: kaeso-downloads/, "the release takes its downloads by the id its own build gave them");

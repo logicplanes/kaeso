@@ -161,7 +161,9 @@ jobs:
           set -euo pipefail
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[] | {id, name, expired}' \
             | jq -s '{artifacts: .}' > "$RUNNER_TEMP/artifacts.json"
-          ids="$(node scripts/cli-release.mjs artifacts "$PREFIX" < "$RUNNER_TEMP/artifacts.json")"
+          rerun=()
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then rerun=(--rerun); fi
+          ids="$(node scripts/cli-release.mjs artifacts "$PREFIX" "${rerun[@]}" < "$RUNNER_TEMP/artifacts.json")"
           echo "ids=$ids" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
