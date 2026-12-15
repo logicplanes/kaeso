@@ -4,6 +4,20 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-15
+
+Kaeso 0.10.1 changes how single sign-on over OpenID Connect handles redirect URLs: a new connection uses the organization's own redirect URL, and an existing connection keeps the shared one until an admin switches or its provider, client id or protocol changes. It also fixes `kaeso request follow` so it reads the live-requests stream in linear time and stops at an event larger than 16 MiB.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.0...v0.10.1](https://github.com/logicplanes/kaeso/compare/v0.10.0...v0.10.1)
+
+### Fixed
+
+#### CLI
+
+- `kaeso request follow` reads the live-requests stream as bytes, searching each byte once and keeping only the unfinished event, so one long event or many events in one chunk no longer make the command slow and large. A character split between two chunks no longer comes out as `�`. An unfinished event over 16 MiB ends the command with exit code 10 (`instance_error`) and a message in English, German and Chinese. ([#1965](https://github.com/logicplanes/kaeso/pull/1965))
+
 ### Security
 
 - Single sign-on over OpenID Connect takes an answer only at the redirect URL its sign-in was started with, and a new connection uses the organization's own redirect URL. An existing connection keeps the redirect URL every organization shares until an admin registers its own at the provider and chooses Switch under Settings, Security, or until its provider, client id or protocol changes. An answer's `iss`, when the provider sends it or its discovery document promises it, must name the organization's issuer before the code is redeemed. Reported by Ivole32, who also wrote the issuer check. ([#1967](https://github.com/logicplanes/kaeso/pull/1967), [GHSA-fgxg-mwvj-258w](https://github.com/logicplanes/kaeso/security/advisories/GHSA-fgxg-mwvj-258w))
@@ -2460,7 +2474,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.1
 [0.10.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.0
 [0.9.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.9.0
 [0.8.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.8.1
