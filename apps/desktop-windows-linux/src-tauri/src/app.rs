@@ -320,10 +320,9 @@ fn show_page(app: &AppHandle, known: &Instance) {
 }
 
 fn allow_bridge(app: &AppHandle, known: &Instance) {
-    let origin = known.url.as_str().trim_end_matches('/');
     let capability = CapabilityBuilder::new(format!("bridge-{}", known.id))
         .local(false)
-        .remote(format!("{origin}/*"))
+        .remote(shell::bridge_pattern(&known.url))
         .webview(label(known.id))
         .permission("allow-shell-post");
     let _ = app.add_capability(capability);

@@ -75,10 +75,30 @@ impl ShellMessage {
         }
     }
 
-    // Only the instance's own pages may steer the app; any page, a sign-in included, may set the window's colors.
+    // Only the instance's own pages reach the bridge (its capability names their origin); coloring the window needs nothing
+    // more, steering the app also needs the main frame.
     pub const fn needs_instance_origin(&self) -> bool {
         !matches!(self, Self::Theme(_))
     }
+}
+
+// The capability that lets the instance's pages use the bridge names them as a URL pattern, where `:`, `*`, `?`, `+`,
+// parentheses and braces mean something: an IPv6 host's colons would start a named group and fail the whole pattern.
+pub fn bridge_pattern(instance: &Url) -> String {
+    let host: String = instance
+        .host_str()
+        .unwrap_or_default()
+        .chars()
+        .flat_map(|c| {
+            let special = matches!(c, ':' | '*' | '?' | '+' | '(' | ')' | '{' | '}' | '\\');
+            special.then_some('\\').into_iter().chain([c])
+        })
+        .collect();
+    let port = instance
+        .port()
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
+    format!("{}://{host}{port}/*", instance.scheme())
 }
 
 // Runs before the page's own code, in the main frame only: a frame inside the console never gets the bridge.
@@ -243,6 +263,47 @@ mod tests {
             updates_event(&updates),
             r#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} }));"#
         );
+    }
+
+    #[test]
+    fn the_bridge_takes_every_page_of_the_instance_and_no_other_origin() {
+        use std::str::FromStr;
+        use tauri::utils::acl::RemoteUrlPattern;
+
+        for address in [
+            "kaeso.example.com",
+            "https://kaeso.example.com:8443",
+            "localhost:8080",
+            "http://192.168.1.20:3000",
+            "[::1]:8080",
+            "http://[fd12:3456::1]",
+            "https://[2001:db8::1:0:0:1]:8443",
+            "https://bücher.example",
+            "kaeso.local",
+        ] {
+            let instance = kaeso_instances::address::normalize(address).unwrap();
+            let pattern = bridge_pattern(&instance);
+            let allowed = RemoteUrlPattern::from_str(&pattern)
+                .unwrap_or_else(|e| panic!("{address}: {pattern} is no URL pattern: {e}"));
+            for page in [
+                "/",
+                "/orgs/org_1/projects/proj_2/logs?period=7d#top",
+                "/sign-in",
+            ] {
+                assert!(
+                    allowed.test(&instance.join(page).unwrap()),
+                    "{address}: {page}"
+                );
+            }
+            let mut elsewhere = instance.clone();
+            elsewhere.set_port(Some(9)).unwrap();
+            assert!(
+                !allowed.test(&elsewhere.join("/").unwrap()),
+                "{address}: another port"
+            );
+            let identity_provider = Url::parse("https://login.example.org/authorize").unwrap();
+            assert!(!allowed.test(&identity_provider), "{address}: another site");
+        }
     }
 
     #[test]
