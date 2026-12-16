@@ -10,6 +10,8 @@ export const docs = {
       children: "The page, in the content panel.",
       corner: "A bottom-right status area. Unused by default.",
       fill: "`screen` fills the viewport (default); `parent` fills its container (previews, embedded tools).",
+      phoneLead:
+        "What stands at the left of the phone bar in the wordmark's place: the same switcher or back link as `Sidebar.Brand`'s `lead`, so the place the app is in is one tap away; it fits its content, a long name ends in an ellipsis before the buttons, and a switcher's menu opens below it. Given, it takes the wordmark's place even where it shows nothing, so leave it out where the bar should keep the wordmark.",
       phoneActions: "Icon buttons in the phone bar before the navigation toggle, such as search, so it is one tap away; pass `tooltip={false}` to each.",
       sidebar: "The Sidebar.",
       wordmark:

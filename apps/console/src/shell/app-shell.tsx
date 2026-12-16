@@ -4,7 +4,7 @@ import { AppFrame, Sidebar, TooltipProvider } from "@logicplanes/kaeso-ui";
 import { RecentSignInHost } from "~/auth/recent-sign-in";
 import { SsoErrorHost } from "~/auth/sso-error-host";
 import { t } from "~/i18n";
-import { AppSidebar } from "./app-sidebar";
+import { AppSidebar, PlaceLead } from "./app-sidebar";
 import { CommandPaletteHost } from "./palette";
 import { CreateActionProvider } from "./create-action";
 import { CreateOrgHost } from "./create-org-host";
@@ -35,7 +35,7 @@ export function AppShell() {
     <TooltipProvider>
       <CreateActionProvider>
         <Sidebar.Provider storageKey="kaeso:sidebar">
-          <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} wordmark={false}>
+          <AppFrame sidebar={settings ? <SettingsSidebarSlot /> : <AppSidebar />} wordmark={false} phoneLead={<PlaceLead settings={settings} />}>
             <ViewAsHost />
             <Outlet />
           </AppFrame>
