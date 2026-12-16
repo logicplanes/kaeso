@@ -87,8 +87,8 @@ final class ZoomTests: XCTestCase {
 }
 
 final class UserAgentTests: XCTestCase {
-    func testNamesSafariAndKaeso() throws {
-        let pattern = try NSRegularExpression(pattern: #"^Version/[0-9.]+ Safari/605\.1\.15 Kaeso/[0-9A-Za-z.\-]+$"#)
+    func testNamesSafariAndKaesoButNotTheAppsVersion() throws {
+        let pattern = try NSRegularExpression(pattern: #"^Version/[0-9.]+ Safari/605\.1\.15 Kaeso$"#)
         let name = UserAgent.applicationName
         XCTAssertNotNil(pattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)), name)
     }

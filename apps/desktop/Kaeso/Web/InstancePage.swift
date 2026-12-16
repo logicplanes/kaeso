@@ -93,7 +93,7 @@ final class InstancePage: NSView {
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.isTextInteractionEnabled = true
         configuration.userContentController.addUserScript(
-            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance.url), injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
         configuration.userContentController.add(bridge, name: ShellScript.handlerName)
         webView = ShellWebView(frame: .zero, configuration: configuration)
@@ -208,7 +208,7 @@ final class InstancePage: NSView {
     }
 
     func apply(_ updates: ShellUpdates) {
-        webView.evaluateJavaScript(ShellScript.updatesEvent(updates))
+        webView.evaluateJavaScript(ShellScript.updatesEvent(updates, at: instance.url))
     }
 
     func toggleSidebar() {
@@ -247,7 +247,7 @@ final class InstancePage: NSView {
         case .handoff(let handoff):
             // The code signs in whoever holds it; it goes only to the instance's own page, never to a site the page moved on to.
             guard let shown = webView.url, instance.owns(shown) else { return }
-            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff))
+            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff, at: instance.url))
         }
     }
 
@@ -477,11 +477,11 @@ enum Log {
 }
 
 enum UserAgent {
-    // Some identity providers refuse an embedded browser that doesn't name Safari; the app names the Safari on this Mac.
+    // Some identity providers refuse an embedded browser that doesn't name Safari; the app names the Safari on this Mac. Every
+    // site the window shows reads this, so the app's own version stays out of it.
     static let applicationName: String = {
         let safari = Bundle(url: URL(fileURLWithPath: "/Applications/Safari.app"))?.infoDictionary?["CFBundleShortVersionString"] as? String
-        let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "Version/\(safari ?? "26.0") Safari/605.1.15 Kaeso/\(app)"
+        return "Version/\(safari ?? "26.0") Safari/605.1.15 Kaeso"
     }()
 }
 
