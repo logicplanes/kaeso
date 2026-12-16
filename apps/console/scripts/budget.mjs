@@ -24,7 +24,8 @@ export const BUDGETS = [
   // refusal of every change, with its message; they sit in the client, so every budget here carries them.
   // 0.05 kB (0.35 kB in German, 0.3 kB in Chinese) are the gateway's six messages about keys created for other members
   // and the audit log's names for those keys.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 204.65, "zh-CN": 203.6 } },
+  // 0.1 kB in German and Chinese are each message rule's words around its placeholders, checked before its pattern.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.35, languages: { de: 204.75, "zh-CN": 203.7 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
