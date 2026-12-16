@@ -224,9 +224,17 @@ ask() {
   read -r answer </dev/tty || answer=
 }
 
+# A download that starts on https never leaves it, also not when a server redirects it. Other addresses, such as the
+# file:// folder of releases the tests use, never redirect to a file.
 download() {
+  case "$1" in
+    https://*) proto='=https' redirect='=https' only=--https-only ;;
+    *) proto='=https,http,file' redirect='=https,http' only= ;;
+  esac
   if command -v curl >/dev/null 2>&1; then
-    curl -fsSL --retry 3 -o "$2" "$1"
+    curl -fsSL --proto "$proto" --proto-redir "$redirect" --retry 3 -o "$2" "$1"
+  elif [ -n "$only" ] && wget --help 2>&1 | grep -q -e --https-only; then
+    wget -q "$only" -O "$2" "$1"
   else
     wget -q -O "$2" "$1"
   fi

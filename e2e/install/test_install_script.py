@@ -1,9 +1,13 @@
 import os
 import re
 import shutil
+import ssl
 import stat
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -1020,3 +1024,63 @@ def test_no_page_prints_the_master_key_through_a_cloud_run_command():
     retained = re.compile(r"setupLink|SetupLink|setup_link|run-command|RunShellScript|Cloud Shell")
     found = [f"{name}:{number}" for name, number, line in shipped_commands() if "master-keys" in line and retained.search(line)]
     assert found == [], "a cloud keeps a run command's output; read the key over SSH instead: " + ", ".join(found)
+
+
+@contextmanager
+def serving(answer, tls: Path | None = None):
+    """A server on this machine that answers every GET with answer(path) -> (status, headers, body); it counts requests."""
+    hits: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            status, headers, body = answer(self.path)
+            self.send_response(status)
+            for name, value in {**headers, "Content-Length": str(len(body))}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    if tls:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(tls / "cert.pem", tls / "key.pem")
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server.server_address[1], hits
+    finally:
+        server.shutdown()
+
+
+@pytest.mark.skipif(shutil.which("openssl") is None or shutil.which("curl") is None, reason="needs openssl and curl")
+def test_a_download_that_starts_on_https_never_follows_a_redirect_to_plain_http(tmp_path):
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
+         "-addext", "subjectAltName=DNS:localhost", "-keyout", tmp_path / "key.pem", "-out", tmp_path / "cert.pem"],
+        check=True, capture_output=True,
+    )
+    trust = {"CURL_CA_BUNDLE": str(tmp_path / "cert.pem")}
+    compose = (200, {}, b"services: {}\n")
+    with serving(lambda _: compose) as (plain, plain_hits):
+        def answer(path: str):
+            to = f"http://127.0.0.1:{plain}/compose.yaml" if path == "/to-http" else f"https://localhost:{tls_port}/final"
+            return compose if path == "/final" else (302, {"Location": to}, b"")
+
+        with serving(answer, tls=tmp_path) as (tls_port, _):
+            followed = run_part(f'download https://localhost:{tls_port}/to-https "{tmp_path}/kept"', tmp_path, trust)
+            assert followed.returncode == 0, followed.stderr
+            assert (tmp_path / "kept").read_text() == "services: {}\n", "a redirect that stays on https is followed"
+
+            refused = run_part(f'download https://localhost:{tls_port}/to-http "{tmp_path}/downgraded"', tmp_path, trust)
+            assert refused.returncode != 0
+            assert plain_hits == [], "the download never reached plain http"
+
+        from_folder = tmp_path / "releases" / "compose.yaml"
+        from_folder.parent.mkdir()
+        from_folder.write_text("services: {}\n")
+        local = run_part(f'download "{from_folder.as_uri()}" "{tmp_path}/local"', tmp_path)
+        assert local.returncode == 0 and (tmp_path / "local").read_text() == "services: {}\n", "a folder of releases still works"
