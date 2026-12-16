@@ -215,7 +215,6 @@ mod tests {
         [u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d])]
     }
 
-    // Every IPv6 form Kaeso knows to carry an IPv4 address on to it, for any IPv4 address.
     fn carriers(v4: Ipv4Addr, rest: [u16; 5]) -> Vec<Ipv6Addr> {
         let [a, b] = halves(v4);
         vec![

@@ -139,8 +139,6 @@ mod tests {
     }
 
     proptest! {
-        // Whatever a caller writes into `X-Forwarded-For` before the first proxy it can't skip,
-        // the address stays the one that proxy appended.
         #[test]
         fn what_a_caller_writes_before_an_untrusted_hop_never_matters(
             sent in prop::collection::vec(hop(), 0..6),
@@ -170,11 +168,24 @@ mod tests {
         #[test]
         fn a_peer_outside_the_trusted_proxies_is_the_address(
             peer in any::<u32>().prop_map(std::net::Ipv4Addr::from),
+            mapped in any::<bool>(),
             forwarded in prop::collection::vec(hop(), 0..6),
         ) {
-            let peer = IpAddr::V4(peer);
-            prop_assume!(!nets().iter().any(|n| n.contains(&peer)));
-            prop_assert_eq!(resolve(Some(peer), &forwarded.join(","), &nets()), Some(peer));
+            let v4 = IpAddr::V4(peer);
+            prop_assume!(!nets().iter().any(|n| n.contains(&v4)));
+            let seen = if mapped { IpAddr::V6(peer.to_ipv6_mapped()) } else { v4 };
+            prop_assert_eq!(resolve(Some(seen), &forwarded.join(","), &nets()), Some(v4));
+        }
+
+        #[test]
+        fn a_trusted_proxy_written_as_ipv6_is_still_trusted(
+            client in any::<u32>().prop_map(std::net::Ipv4Addr::from),
+            last in 0u8..=255,
+        ) {
+            let client = IpAddr::V4(client);
+            prop_assume!(!nets().iter().any(|n| n.contains(&client)));
+            let proxy = IpAddr::V6(std::net::Ipv4Addr::new(10, 0, 0, last).to_ipv6_mapped());
+            prop_assert_eq!(resolve(Some(proxy), &client.to_string(), &nets()), Some(client));
         }
     }
 }

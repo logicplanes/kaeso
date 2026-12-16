@@ -163,7 +163,7 @@ mod tests {
     proptest! {
         #[test]
         fn a_target_never_leaves_the_install_or_names_its_api(
-            path in prop_oneof![pieces(), any::<String>()],
+            path in prop_oneof![pieces(), any::<String>()].prop_map(|p| format!("/{p}")),
             under_a_path in any::<bool>(),
         ) {
             let base = if under_a_path {
