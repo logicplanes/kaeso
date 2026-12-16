@@ -53,14 +53,40 @@ export function formatTimeZone(): string | undefined {
   return zone;
 }
 
+const MOST_CACHED = 500;
+
+// Building an Intl formatter costs far more than formatting with one, and a table formats a value
+// in every cell, so formatters and zone checks are made once per locale and options.
+function remember<T>(cache: Map<string, T>, key: string, make: () => T): T {
+  if (cache.has(key)) return cache.get(key) as T;
+  const value = make();
+  if (cache.size >= MOST_CACHED) cache.clear();
+  cache.set(key, value);
+  return value;
+}
+
+const zones = new Map<string, string | undefined>();
+
 function validZone(timeZone: string | undefined): string | undefined {
   if (!timeZone) return undefined;
-  try {
-    new Intl.DateTimeFormat("en", { timeZone });
-    return timeZone;
-  } catch {
-    return undefined;
-  }
+  return remember(zones, timeZone, () => {
+    try {
+      new Intl.DateTimeFormat("en", { timeZone });
+      return timeZone;
+    } catch {
+      return undefined;
+    }
+  });
+}
+
+const numberFormats = new Map<string, Intl.NumberFormat>();
+
+function numberFormat(locale: string, options: Intl.NumberFormatOptions): Intl.NumberFormat {
+  // JSON writes NaN, Infinity and null alike though Intl takes only some of them, so only options
+  // JSON keeps apart share a formatter.
+  const plain = Object.values(options).every((v) => v === undefined || typeof v === "string" || typeof v === "boolean" || Number.isFinite(v));
+  if (!plain) return new Intl.NumberFormat(locale, options);
+  return remember(numberFormats, `${locale}|${JSON.stringify(options)}`, () => new Intl.NumberFormat(locale, options));
 }
 
 const COMPACT = { maximumFractionDigits: 1, maximumSignificantDigits: 3, roundingPriority: "morePrecision" } as const;
@@ -111,17 +137,17 @@ function bind(settings: () => FormatSettings): Formatters {
   const numberLocale = () => (locale() === "en" ? "en-US" : locale());
 
   function formatNumber(value: number, options: Intl.NumberFormatOptions = {}): string {
-    return new Intl.NumberFormat(numberLocale(), { maximumFractionDigits: 2, ...options }).format(value);
+    return numberFormat(numberLocale(), { maximumFractionDigits: 2, ...options }).format(value);
   }
 
-  const nativeCompact = (value: number) => new Intl.NumberFormat(numberLocale(), { notation: "compact", ...COMPACT }).format(value);
+  const nativeCompact = (value: number) => numberFormat(numberLocale(), { notation: "compact", ...COMPACT }).format(value);
 
   function formatTokens(value: number): string {
     if (Math.abs(value) < 1000) return formatNumber(value, { maximumFractionDigits: 0 });
     const compact = nativeCompact(value);
     // German and Chinese have no short form below a million and ten thousand, so 793,640 would stand in full beside 2.89 million.
     if (abbreviated(compact)) return compact;
-    const thousands = Number(new Intl.NumberFormat("en-US", { ...COMPACT, useGrouping: false }).format(value / 1000));
+    const thousands = Number(numberFormat("en-US", { ...COMPACT, useGrouping: false }).format(value / 1000));
     const promoted = nativeCompact(thousands * 1000);
     if (abbreviated(promoted)) return promoted;
     return t("format.thousands", "{value}K", { value: formatNumber(thousands, COMPACT) });
@@ -149,7 +175,7 @@ function bind(settings: () => FormatSettings): Formatters {
   }
 
   function formatPercent(ratio: number, digits = 1): string {
-    return new Intl.NumberFormat(numberLocale(), { style: "percent", maximumFractionDigits: digits }).format(ratio);
+    return numberFormat(numberLocale(), { style: "percent", maximumFractionDigits: digits }).format(ratio);
   }
 
   function formatUSD(amount: string, options: { significant?: number | undefined; decimals?: number | undefined } = {}): string {
@@ -167,7 +193,7 @@ function bind(settings: () => FormatSettings): Formatters {
   function localUSD(text: string): string {
     const m = /^(−?)\$([\d,]+)(?:\.(\d+))?$/.exec(text);
     if (locale() === "en" || locale().startsWith("zh") || !m) return text;
-    const parts = new Intl.NumberFormat(numberLocale(), { style: "currency", currency: "USD" }).formatToParts(1000.5);
+    const parts = numberFormat(numberLocale(), { style: "currency", currency: "USD" }).formatToParts(1000.5);
     const part = (type: string) => parts.find((p) => p.type === type)?.value;
     const at = parts.findIndex((p) => p.type === "currency");
     const before = at < parts.findIndex((p) => p.type === "integer");
