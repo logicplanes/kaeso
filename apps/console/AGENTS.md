@@ -41,7 +41,7 @@ How the console reads data, checks rights, loads its code and shows errors is in
 | `src/test/`     | The unit-test harness: rendering the app, the network stub, the fixed clock and the fixtures                                                                                      |
 | `src/`          | At its top: the entry point, the router, the query client, search-parameter patches and the storage helpers                                                                       |
 | `eslint/`       | The layout-only, no-color and no-literal-text lint rules, with tests                                                                                                              |
-| `scripts/`      | Client and route generation, the stack, the seed, the README's recording, bundle budgets, the licence check and the catalog check                                                 |
+| `scripts/`      | Client and route generation, the stack, the seed, the README's recording, the pictures before and after (`shots.mjs`), bundle budgets, the licence check and the catalog check    |
 | `stack/`        | The mock provider, the mock MCP server, the mock identity provider, the mock ChatGPT and Grok sign-in, the mock release feed and updater, and the master key the local stack uses |
 | `public/`       | The favicons and the web app manifest                                                                                                                                             |
 | `e2e/`          | Playwright suites against a stack of their own                                                                                                                                    |
@@ -60,9 +60,11 @@ pnpm --filter kaeso-console licenses:check
 pnpm --filter kaeso-console e2e
 ```
 
-`test` runs Vitest with coverage thresholds. `build` fails when a route's JavaScript exceeds its budget (`scripts/budget.mjs`); `licenses:check` then checks the licence of every package in the bundle. `e2e` starts the console's own stack on other ports (console 3100, gateway 28080), so it never touches the development data; `KAESO_GATEWAY_IMAGE` runs it against a prebuilt gateway image. The container image is `deploy/console.Dockerfile` with `deploy/console/Caddyfile`; `docker build -f deploy/console.Dockerfile .` builds it. Then look at every page you changed in light and dark, at desktop and phone widths, in English, German and Chinese.
+`test` runs Vitest with coverage thresholds. `build` fails when a route's JavaScript exceeds its budget (`scripts/budget.mjs`); `licenses:check` then checks the licence of every package in the bundle. `e2e` starts the console's own stack on other ports (console 3100, gateway 28080), so it never touches the development data; `KAESO_GATEWAY_IMAGE` runs it against a prebuilt gateway image. The container image is `deploy/console.Dockerfile` with `deploy/console/Caddyfile`; `docker build -f deploy/console.Dockerfile .` builds it. Then take pictures before and after with `pnpm shots` and look at every one at full size ([pictures](../../AGENTS.md#pictures)).
 
 ## Rules
+
+The [security checklist](../../AGENTS.md#security) holds the console's part too: text as React text, links through `safeHref`, tokens in the fragment.
 
 1. **Only the Platform API**, and every call through the client in `src/api/`. Nothing the API cannot do is shown; nothing is faked.
 2. **Rights come from the API, never guessed.** Org rights from `auth/session`; project rights from `GET …/projects/{project}/my-rights`; each right's name, description, category and needs from the catalogue (`GET orgs/{org}/rights`), never from code. A `403` is the final word: hide a whole area the person cannot see and every action they have no right to; a setting they can read but not change stays visible, locked, with the right's name and who can give it ("You need Manage log settings; ask Ada Okafor for it.", `useNeedsRight`). An administrator previews another member's or a role's console with **View as** (`src/auth/view-as.ts`): their rights replace the session's, and the client refuses every request that changes something. Providers too: each provider's name, key page, key prefix and formats come from `GET orgs/{org}/providers` (`useProviders`), never from code.

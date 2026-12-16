@@ -59,6 +59,7 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds 
 5. **Tests in `KaesoTests`**, with XCTest and `@testable import Kaeso`, asserting on what a person sees or what the app does: the address that opens, the message that is refused, the row that is selected. Inject the clock and a `UserDefaults(suiteName:)` of the test's own; no sleeps, no network.
 6. **The app's words follow Kaeso's voice**: plain words, a verb first on buttons, no exclamation points, problems that say what to do next. Menu items take macOS's title case.
 7. **Comments follow the root rule**: only a reason the code can't say, such as a WebKit quirk or a security invariant.
+8. **A visible change shows itself**: pictures before and after, from a build of `origin/dev` and one of the branch, in light and dark, in every material it touches ([pictures](../../AGENTS.md#pictures)).
 
 ## The bridge with the console
 

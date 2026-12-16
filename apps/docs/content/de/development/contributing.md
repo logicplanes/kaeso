@@ -31,8 +31,8 @@ Entfernen Sie API-Schlüssel, Anbieter-Schlüssel, Sitzungscookies und personenb
 3. Ändern Sie den Code, bis der Test besteht.
 4. Ändern Sie alles andere, was die Änderung berührt, im selben Pull Request. Eine Änderung an der Platform API aktualisiert Gateway, Konsole und `openapi.json` gemeinsam. Eine KPP-Änderung beginnt mit einer [Fixture](kpp/fixtures.md) und aktualisiert die Mapping-Seite des Dialekts.
 5. Aktualisieren Sie die Dokumentation auf Englisch, Deutsch und vereinfachtem Chinesisch, wenn Personen, die Kaeso nutzen, betreiben oder integrieren, die Änderung bemerken ([Dokumentation schreiben](documentation.md)).
-6. Führen Sie die Prüfungen unter [Bevor eine Änderung fertig ist](testing.md#bevor-eine-änderung-fertig-ist) aus. Sehen Sie sich jede geänderte Oberfläche in Hell und Dunkel, in Desktop- und Telefonbreite und in allen drei Sprachen an.
-7. Öffnen Sie einen Pull Request nach `dev`, der genau diese eine Änderung enthält. Die Vorlage fragt, was sich warum geändert hat, wie Sie es getestet haben, und nach ihrer Checkliste.
+6. Führen Sie die Prüfungen unter [Bevor eine Änderung fertig ist](testing.md#bevor-eine-änderung-fertig-ist) aus. Machen Sie von jeder geänderten Oberfläche [Bilder vorher und nachher](testing.md#bilder-vorher-und-nachher) und sehen Sie sich jedes an.
+7. Öffnen Sie einen Pull Request nach `dev`, der genau diese eine Änderung enthält. Die Vorlage fragt, was Personen bemerken, wer das Geänderte erreicht und wo es geprüft wird, wie Sie es getestet haben, nach den Bildern und nach ihrer Checkliste.
 
 Schreiben Sie nach einer Änderung an der Platform API `openapi.json` neu und committen Sie die Datei mit der Änderung:
 

@@ -11,7 +11,7 @@ Rules for working on the UI library: `@logicplanes/kaeso-tokens` in `packages/to
 
 ## Checks
 
-The root definition of done covers the library. `pnpm build` builds both packages, checks the bundle budgets (`packages/ui/scripts/budgets.mjs`) and builds the showcase, whose page generator writes `packages/ui/ai/component-guides.md`; `pnpm release:check` packs both packages and checks the tarballs; `pnpm --filter kaeso-showcase e2e` runs the showcase's Playwright suite against its build. Then look at the changed component's `/components/<slug>/states` page in light and dark, at desktop and phone widths, in English, German and Chinese, and fix what looks wrong.
+The root definition of done covers the library. `pnpm build` builds both packages, checks the bundle budgets (`packages/ui/scripts/budgets.mjs`) and builds the showcase, whose page generator writes `packages/ui/ai/component-guides.md`; `pnpm release:check` packs both packages and checks the tarballs; `pnpm --filter kaeso-showcase e2e` runs the showcase's Playwright suite against its build. Then look at the changed component's `/components/<slug>/states` page in light and dark, at desktop and phone widths, in English, German and Chinese, fix what looks wrong, and put the pictures before and after into the pull request ([pictures](../AGENTS.md#pictures)).
 
 ## Design rules
 

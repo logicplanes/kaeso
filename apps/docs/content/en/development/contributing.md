@@ -31,8 +31,8 @@ Remove API keys, provider keys, session cookies and personal data from anything 
 3. Change the code until the test passes.
 4. Change everything else the change touches, in the same pull request. A Platform API change updates the gateway, the console and `openapi.json` together. A KPP change starts with a [fixture](kpp/fixtures.md) and updates the dialect's mapping page.
 5. Update the documentation in English, German and Simplified Chinese when people who use, run or integrate Kaeso will notice the change ([writing documentation](documentation.md)).
-6. Run the checks under [before a change is done](testing.md#before-a-change-is-done). Look at every interface you changed in light and dark, at desktop and phone widths, in all three languages.
-7. Open a pull request into `dev` that holds this one change. The template asks what changed and why, how you tested it, and for its checklist.
+6. Run the checks under [before a change is done](testing.md#before-a-change-is-done). For every interface you changed, take [pictures before and after](testing.md#pictures-before-and-after) and look at each one.
+7. Open a pull request into `dev` that holds this one change. The template asks what people notice, who can reach what you changed and how it is checked, how you tested it, for the pictures and for its checklist.
 
 After a Platform API change, write `openapi.json` again and commit it with the change:
 

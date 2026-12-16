@@ -68,6 +68,7 @@ The Release workflow's **App for Windows and Linux** job builds and signs the NS
 4. **Tests on both sides**, asserting on what a person sees or what the app does: Vitest and Testing Library for the page, with the coverage thresholds in `vitest.config.ts`, and unit tests beside the Rust code. Inject the clock and a temporary folder; no sleeps, no network.
 5. **Never hold a lock across a call that shows something.** Opening an instance, rebuilding the menu and sending a snapshot each take the state's locks themselves; take what you need out of a lock, release it, then call them.
 6. **Comments follow the root rule**: only a reason the code can't say, such as a WebKitGTK quirk or a security invariant.
+7. **A visible change shows itself**: pictures before and after, from a build of `origin/dev` and one of the branch, on Windows or Linux, in light and dark ([pictures](../../AGENTS.md#pictures)).
 
 ## The bridge with the console
 
