@@ -19,6 +19,7 @@ runs:
       run: |
         python -m venv e2e/.venv
         e2e/.venv/bin/pip install --require-hashes -r e2e/requirements.txt
-    # The checkout's own environment, at a path that no input or event names.
+    # A fixed path in the checkout. Only CI's unprivileged jobs use this action, and scripts/release-caches.test.mjs keeps
+    # it out of every release job.
     - shell: bash
       run: echo "$GITHUB_WORKSPACE/e2e/.venv/bin" >> "$GITHUB_PATH" # zizmor: ignore[github-env]

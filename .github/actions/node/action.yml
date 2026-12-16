@@ -15,7 +15,7 @@ inputs:
     description: The Playwright browsers to install, separated by spaces
     default: chromium
   cache:
-    description: Restore the pnpm store and the built libraries from the cache; a release turns it off, so it uses nothing another run wrote
+    description: Restore the pnpm store, the built libraries and the browser from the cache; a release turns it off, so it uses nothing another run wrote
     default: "true"
 
 runs:
@@ -27,7 +27,7 @@ runs:
         node-version-file: .node-version
         cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
         cache-dependency-path: pnpm-lock.yaml
-        package-manager-cache: ${{ inputs.cache == 'true' }}
+        package-manager-cache: false
     - shell: bash
       env:
         FILTER: ${{ inputs.filter }}
@@ -55,7 +55,7 @@ runs:
       env:
         PACKAGE: ${{ inputs.playwright }}
       run: echo "version=$(pnpm --filter "$PACKAGE" exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-    - if: inputs.playwright != ''
+    - if: inputs.playwright != '' && inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ~/.cache/ms-playwright

@@ -103,10 +103,6 @@ jobs:
               - openapi.json
               - CHANGELOG.md
               - .github/labeler.yml
-              # scripts/release-caches.test.mjs reads what the release restores.
-              - .github/workflows/release.yml
-              - .github/workflows/cli.yml
-              - .github/actions/node/action.yml
               # scripts/advisories.test.mjs compares the two advisory lists.
               - deny.toml
               - osv-scanner.toml
@@ -209,6 +205,8 @@ jobs:
               - .github/workflows/**
               - .github/actions/**
               - .github/scripts/**
+              # zizmor reads Dependabot's configuration too.
+              - .github/dependabot.yml
       - name: Areas
         env:
           RUST: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' }}
