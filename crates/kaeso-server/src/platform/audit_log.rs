@@ -78,9 +78,18 @@ pub struct AuditEventView {
     pub request_id: Option<RequestId>,
 }
 
-fn mask_webhook_snapshot(mut v: Option<serde_json::Value>) -> Option<serde_json::Value> {
+// Webhook, MCP server and guardrail addresses can carry a credential in their path or query, so
+// the audit log, which more people read than may change them, keeps only their origin.
+pub(crate) fn mask_address(
+    action: &str,
+    mut v: Option<serde_json::Value>,
+) -> Option<serde_json::Value> {
+    let masked = ["webhook.", "mcp_server.", "guardrail."]
+        .iter()
+        .any(|p| action.starts_with(p));
     if let Some(serde_json::Value::String(raw)) = v
         .as_mut()
+        .filter(|_| masked)
         .and_then(serde_json::Value::as_object_mut)
         .and_then(|o| o.get_mut("url"))
     {
@@ -91,10 +100,15 @@ fn mask_webhook_snapshot(mut v: Option<serde_json::Value>) -> Option<serde_json:
 
 impl AuditEventView {
     pub fn from_row(mut e: Event) -> AuditEventView {
-        if e.target_kind.as_deref() == Some("webhook") || e.action.starts_with("webhook.") {
-            e.before = mask_webhook_snapshot(e.before);
-            e.after = mask_webhook_snapshot(e.after);
+        let action = match e.target_kind.as_deref() {
+            Some("webhook") => "webhook.",
+            Some("mcp_server") => "mcp_server.",
+            Some("guardrail") => "guardrail.",
+            _ => e.action.as_str(),
         }
+        .to_owned();
+        e.before = mask_address(&action, e.before);
+        e.after = mask_address(&action, e.after);
         let actor_id = e.actor_id.map(|id| match e.actor_kind.as_str() {
             "user" | "agent" => UserId::from_uuid(id).to_string(),
             "api_key" => kaeso_core::id::ApiKeyId::from_uuid(id).to_string(),

@@ -28,6 +28,7 @@ use crate::services::guardrails::{self as service, Action, Answer, Failure, Phas
 use crate::services::mcp_servers::{UrlProblem, clean_name, parse_url};
 use crate::state::AppState;
 use kaeso_core::masking::{Rules, RulesError};
+use kaeso_core::rights::OrgRight;
 
 type Tagged = [(axum::http::HeaderName, axum::http::HeaderValue); 1];
 
@@ -97,7 +98,8 @@ pub struct GuardrailView {
     #[doc = "The name people and apps see, such as in an error."]
     #[schema(example = "PII check")]
     pub name: String,
-    #[doc = "For `http`: the address Kaeso posts to."]
+    #[doc = "For `http`: the address Kaeso posts to. Without `guardrails.manage`, only its\n\
+        origin, with `/…` when it has a path or query."]
     #[schema(example = "https://guardrail.example.com/check")]
     pub url: Option<String>,
     #[doc = "For `rules`: what they find and what they do."]
@@ -273,11 +275,26 @@ pub async fn list(
     let org = ctx.org()?.org.id;
     let links = links(&state, org).await?;
     let rows = store::list(&state.pg, org).await?;
+    let manages = ctx.org()?.rights.contains(OrgRight::GuardrailsManage);
     Ok(Json(List::complete(
         rows.iter()
-            .map(|r| view(r, links.get(&r.id).map(Vec::as_slice).unwrap_or_default()))
+            .map(|r| {
+                shown(
+                    view(r, links.get(&r.id).map(Vec::as_slice).unwrap_or_default()),
+                    manages,
+                )
+            })
             .collect(),
     )))
+}
+
+// An address can carry the guardrail service's key in its path or query, so only people who may
+// change the guardrail see it whole.
+fn shown(mut v: GuardrailView, manages: bool) -> GuardrailView {
+    if !manages {
+        v.url = v.url.as_deref().map(super::webhooks::masked_url);
+    }
+    v
 }
 
 #[utoipa::path(
@@ -294,7 +311,11 @@ pub async fn get(
     Path((_org, guardrail)): Path<(String, String)>,
 ) -> ApiResult<(Tagged, Json<GuardrailView>)> {
     let row = guardrail_row(&state, ctx.org()?.org.id, &guardrail).await?;
-    Ok((etag(row.revision), Json(one(&state, &row).await?)))
+    let manages = ctx.org()?.rights.contains(OrgRight::GuardrailsManage);
+    Ok((
+        etag(row.revision),
+        Json(shown(one(&state, &row).await?, manages)),
+    ))
 }
 
 #[derive(Deserialize, ToSchema)]
