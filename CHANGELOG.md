@@ -4,6 +4,71 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-16
+
+Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle PostgreSQL, ClickHouse and Valkey one at a time, with optional NetworkPolicies for bundled stores. The gateway now sends security headers on every answer, masks MCP server and guardrail addresses for people who can't change them, and opens members-only shared links only for a member's console session that meets the organization's sign-in rules. The console opens pages you have seen without a skeleton, and several lookups and formatters are faster. No change is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.1...v0.10.2](https://github.com/logicplanes/kaeso/compare/v0.10.1...v0.10.2)
+
+### Added
+
+- The Helm chart can bundle PostgreSQL, ClickHouse and Valkey one at a time, beside stores of your own, with `bundled.postgres.enabled`, `bundled.clickhouse.enabled` and `bundled.valkey.enabled` (`null` by default). Unset, a store follows `bundled.enabled`, so `bundled.enabled: true` still means all three. The bundled PostgreSQL and ClickHouse each need a Pod Security exception, the bundled Valkey needs none, and a store that is both bundled and given `<store>.existingSecret` fails the install with a message naming both settings. ([#1976](https://github.com/logicplanes/kaeso/pull/1976))
+- The app for Mac shows an instance's pages in tabs on its title bar. Switching shows the other tab's page at once, as it was left, and the sidebar doesn't render again. Each tab has its own back and forward, and the pages of the eight tabs looked at last stay rendered while the page of a ninth tab leaves the DOM, keeping its address, title, icon and scroll. ([#1980](https://github.com/logicplanes/kaeso/pull/1980))
+- With `networkPolicy.enabled: true`, the Helm chart gives each bundled store a NetworkPolicy. PostgreSQL and ClickHouse take connections only from the gateway's pods and the migration Job's, Valkey only from the gateway's, and `networkPolicy.storeClients` lists further peers, such as a backup job. It is off by default because it needs a network plugin that enforces it; stores you bring yourself are left as they are. ([#1996](https://github.com/logicplanes/kaeso/pull/1996))
+
+### Changed
+
+- The console no longer shows the Kaeso wordmark in its phone bar and sidebar; it stays on the sign-in pages, the About page and the documentation and showcase sites. `AppFrame` and `Sidebar.Brand` take `wordmark={false}`, and the wordmark stays on by default for other apps built with the library. ([#1977](https://github.com/logicplanes/kaeso/pull/1977))
+- The console opens pages you have seen with their data at once, without a skeleton or a reload, and a skeleton stays unseen for the first 150 ms of a load. Usage, logs, keys and other data that moves is fresh for a minute, and members, settings and other data that changes only when someone changes it is fresh for five minutes, up from 10 seconds. The same walk through the console sends about 40% fewer API requests. ([#1978](https://github.com/logicplanes/kaeso/pull/1978))
+- The console's content security policy now also says `trusted-types 'none'`, so no script can create a Trusted Types policy. The console makes no policy of its own, so nothing changes for people. ([#1985](https://github.com/logicplanes/kaeso/pull/1985))
+- `formatNumber`, `formatPercent`, `formatTokens`, the currency formatting and the time zone checks reuse their `Intl` formatters instead of building one per value. Every output stays as it was. ([#1993](https://github.com/logicplanes/kaeso/pull/1993))
+- A download in the installers that starts over a secure connection stays on one: a redirect to an unencrypted connection fails the download, and with wget the file is deleted. The default download sources are all secure, so a normal install only sees such a downgrade refused. ([#1998](https://github.com/logicplanes/kaeso/pull/1998))
+- On a phone, the console's top bar shows the organization you are in, with its picture, name and chevron, and tapping it opens the organization menu. Settings pages show Back to app there, and outside every organization the left stays empty. `AppFrame` gets `phoneLead`, which takes over from the wordmark when both are given. ([#2000](https://github.com/logicplanes/kaeso/pull/2000))
+- The contributor and agent guides ask every change for security answers, pictures before and after and proof it was verified. A script takes the console's before and after pictures from the seeded stack, and a check on every pull request fails when an agent file links a missing file or heading, names a missing path or runs a script that isn't there. ([#1991](https://github.com/logicplanes/kaeso/pull/1991))
+- Releases build the app for Windows and Linux without restoring any cache another run wrote: it no longer restores the pnpm store or the built UI library, so it builds the library itself. A test now walks every release job for the same rule. ([#2001](https://github.com/logicplanes/kaeso/pull/2001))
+- CI builds and tests only from the committed lockfiles: ten cargo commands now pass `--locked`, and a test checks the cargo, pnpm and pip commands of every workflow and Dockerfile. Node.js moves to 24.24.0 in `.node-version`, the console image's build stage and the development stack. ([#2002](https://github.com/logicplanes/kaeso/pull/2002))
+
+#### Gateway
+
+- The MCP server's reader for the first event of an event stream searches only the new bytes of each chunk instead of its whole buffer again. Behaviour is unchanged, including the 4 MiB limit without a blank line. ([#1970](https://github.com/logicplanes/kaeso/pull/1970))
+- Every answer of the gateway now carries its security headers, not only the Platform API's: the model API, MCP, OAuth, ingest, SCIM, `/healthz`, `/readyz`, `robots.txt` and unknown paths. `Strict-Transport-Security` is sent on an install whose public URL is https, a header a route sets itself is kept, and the metrics listener stays as it is. API clients don't read these headers, so nothing changes for apps. ([#1983](https://github.com/logicplanes/kaeso/pull/1983))
+- Requests under limits and through alias routes cost Valkey fewer commands: the admission script reads a limit's summary with one `HMGET` instead of five `HGET`s and writes only what changed, and an alias step whose cooldown read found no record sends no `DEL`. What the script stores is unchanged, so a gateway of the previous release sees the same values during a rolling update. ([#1995](https://github.com/logicplanes/kaeso/pull/1995))
+- Opening a request in the request log, and the feedback endpoints that look a request up, first look within a day either side of the request id's time. A row written further from it, or an id of another version, is still found by the old lookup when the bounded one finds nothing. ([#2003](https://github.com/logicplanes/kaeso/pull/2003))
+
+#### Console
+
+- The request log translates error messages faster: each rule keeps the words before its first placeholder and after its last, and a message that doesn't start and end with them skips the rule. Every message is translated exactly as before. ([#1994](https://github.com/logicplanes/kaeso/pull/1994))
+
+#### CLI
+
+- `kaeso up` and `kaeso update` download releases only over https, on the first request and after every redirect (at most 8), with plain http only from this machine. `KAESO_RELEASES_URL` set to anything else is refused. They also have a 15-second connect timeout and stop reading an answer at its size limit. ([#1992](https://github.com/logicplanes/kaeso/pull/1992))
+
+#### Desktop
+
+- The app for Mac tells only the instance's own pages its version and update choice, and hands the sign-in code only to a page whose `window.location.origin` is the instance's. The user agent now names Safari and `Kaeso` without the app's version. ([#1988](https://github.com/logicplanes/kaeso/pull/1988))
+- The app for Windows and Linux checks `window.location.origin` in the page before the `sign-in-code` and `updates` events do anything, because a navigation can commit between its earlier check and the script running. ([#1989](https://github.com/logicplanes/kaeso/pull/1989))
+
+### Fixed
+
+- The window buttons of the app for Mac sit where macOS puts them. The window now has a unified toolbar with a transparent title bar, so AppKit places the buttons and keeps them there, and the app no longer moves them itself. ([#1975](https://github.com/logicplanes/kaeso/pull/1975))
+- Members-only shared links open only in a console session of one of the organization's members that meets the organization's sign-in rules. API keys, even one made for another organization, no longer count as a member; agents were already refused, and links for anyone work as before. The console shows the gateway's message with Sign in again on a 403 instead of saying the link is gone. ([#1982](https://github.com/logicplanes/kaeso/pull/1982))
+- MCP server and guardrail addresses show only their origin, followed by `/…` when the address has a path or query, to people who can't change them. Only holders of `mcp_servers.manage` or `guardrails.manage` see the whole address. Audit snapshots of `webhook.*`, `mcp_server.*` and `guardrail.*` entries keep only the origin when written, and older entries are masked when read. ([#1999](https://github.com/logicplanes/kaeso/pull/1999))
+
+#### Desktop
+
+- The app for Windows and Linux works with an instance at an IPv6 address, where its pages couldn't reach the app before. The capability pattern for the instance's pages now escapes the host's special characters, so it parses and still matches only the instance's origin. ([#1997](https://github.com/logicplanes/kaeso/pull/1997))
+
+#### UI library
+
+- The UI showcase shows its button to open the sidebar again after collapsing it on every page, including the home and not-found pages, where another bar had covered it. ([#1974](https://github.com/logicplanes/kaeso/pull/1974))
+- Command lists keep each row on the option it shows when more matches arrive above it while searching, so a click chooses the option under the pointer. Rows are keyed by their option's value. ([#1990](https://github.com/logicplanes/kaeso/pull/1990))
+
+### Security
+
+- The transitive `semver` in the lockfile moves from 6.3.1 to 6.3.2, which closes a range-parsing ReDoS reached only through Babel in the console's and docs' build and lint tooling. ([#1979](https://github.com/logicplanes/kaeso/pull/1979))
+
 ## [0.10.1] - 2026-12-15
 
 Kaeso 0.10.1 changes how single sign-on over OpenID Connect handles redirect URLs: a new connection uses the organization's own redirect URL, and an existing connection keeps the shared one until an admin switches or its provider, client id or protocol changes. It also fixes `kaeso request follow` so it reads the live-requests stream in linear time and stops at an event larger than 16 MiB.
@@ -2474,7 +2539,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.2...HEAD
+[0.10.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.2
 [0.10.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.1
 [0.10.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.0
 [0.9.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.9.0
