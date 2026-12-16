@@ -53,8 +53,6 @@ Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle Postgre
 ### Fixed
 
 - The window buttons of the app for Mac sit where macOS puts them. The window now has a unified toolbar with a transparent title bar, so AppKit places the buttons and keeps them there, and the app no longer moves them itself. ([#1975](https://github.com/logicplanes/kaeso/pull/1975))
-- Members-only shared links open only in a console session of one of the organization's members that meets the organization's sign-in rules. API keys, even one made for another organization, no longer count as a member; agents were already refused, and links for anyone work as before. The console shows the gateway's message with Sign in again on a 403 instead of saying the link is gone. ([#1982](https://github.com/logicplanes/kaeso/pull/1982))
-- MCP server and guardrail addresses show only their origin, followed by `/…` when the address has a path or query, to people who can't change them. Only holders of `mcp_servers.manage` or `guardrails.manage` see the whole address. Audit snapshots of `webhook.*`, `mcp_server.*` and `guardrail.*` entries keep only the origin when written, and older entries are masked when read. ([#1999](https://github.com/logicplanes/kaeso/pull/1999))
 
 #### Desktop
 
@@ -67,6 +65,8 @@ Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle Postgre
 
 ### Security
 
+- Members-only shared links open only in a console session of one of the organization's members that meets the organization's sign-in rules. API keys, even one made for another organization, no longer count as a member; agents were already refused, and links for anyone work as before. The console shows the gateway's message with Sign in again on a 403 instead of saying the link is gone. ([#1982](https://github.com/logicplanes/kaeso/pull/1982), [GHSA-9j99-p5cg-x63m](https://github.com/logicplanes/kaeso/security/advisories/GHSA-9j99-p5cg-x63m))
+- MCP server and guardrail addresses show only their origin, followed by `/…` when the address has a path or query, to people who can't change them. Only holders of `mcp_servers.manage` or `guardrails.manage` see the whole address. Audit snapshots of `webhook.*`, `mcp_server.*` and `guardrail.*` entries keep only the origin when written, and older entries are masked when read. ([#1999](https://github.com/logicplanes/kaeso/pull/1999), [GHSA-m7vr-m22q-jv6w](https://github.com/logicplanes/kaeso/security/advisories/GHSA-m7vr-m22q-jv6w))
 - The transitive `semver` in the lockfile moves from 6.3.1 to 6.3.2, which closes a range-parsing ReDoS reached only through Babel in the console's and docs' build and lint tooling. ([#1979](https://github.com/logicplanes/kaeso/pull/1979))
 
 ## [0.10.1] - 2026-12-15
