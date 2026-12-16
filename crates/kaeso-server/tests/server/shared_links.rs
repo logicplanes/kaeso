@@ -386,7 +386,7 @@ async fn a_members_only_link_needs_a_console_session_that_meets_the_organization
         r.body["error"]["message"],
         "This organization requires two-factor authentication; set it up, then sign in again."
     );
-    assert_eq!(r.body.get("days"), None, "{:?}", r.body);
+    assert_eq!(r.body["error"]["type"], "permission_denied", "{:?}", r.body);
 }
 
 #[tokio::test]

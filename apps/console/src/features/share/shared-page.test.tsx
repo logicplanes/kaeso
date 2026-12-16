@@ -287,6 +287,16 @@ describe("a shared link's page", () => {
     expect(screen.getByRole("link", { name: "Sign in" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/share/${TOKEN}`)}`);
   });
 
+  it("tells a member whose sign-in the organization doesn't accept what it asks for, not that the link is gone", async () => {
+    signedOut();
+    on("GET", "share/:token", apiError(403, "permission_denied", "This organization requires two-factor authentication; set it up, then sign in again."));
+    await renderApp(`/share/${TOKEN}`);
+    expect(await screen.findByRole("heading", { name: "Your sign-in doesn't open this organization", level: 1 })).toBeInTheDocument();
+    expect(screen.getByText("This organization requires two-factor authentication; set it up, then sign in again.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sign in again" })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/share/${TOKEN}`)}`);
+    expect(screen.queryByText("This link doesn't work")).not.toBeInTheDocument();
+  });
+
   it("says a link that expired or was revoked doesn't work", async () => {
     signedOut();
     on("GET", "share/:token", apiError(404, "not_found", "This shared link doesn't exist, has expired or was revoked."));
