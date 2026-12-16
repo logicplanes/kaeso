@@ -35,7 +35,7 @@ Quellen: die [Responses-Referenz](https://docs.x.ai/developers/rest-api-referenc
 | Typen von Input-Items (Anfrage) | nur `XAI_INPUT_ITEMS` (`xai_input_items()`) | SpaceX lehnt jeden anderen Typ mit einem 422 ab, der die angenommenen auflistet (`errors/recorded-codex-agent-message.json`), und nimmt auch `custom_tool_call_output` an, das diese Liste auslässt (`responses/recorded-codex-gpt-history.json`). Codex' `agent_message` wird zu einer Nachricht, `custom_tool_call`, `local_shell_call` und ihre Ausgaben zu einem Funktionsaufruf und seiner Ausgabe ([Tool-Verlauf von Codex](cross-format.md#tool-verlauf-von-codex)); jeder andere Typ ist vor dem Senden `Unsupported`. |
 | `tool_choice` in einer Anfrage ohne Tools (Anfrage) | weggelassen | SpaceX lehnt es ab (`A tool_choice was set on the request but no tools were specified`), wie es die Hilfsaufrufe von Codex senden ([weggelassene Tools](cross-format.md#weggelassene-tools)). |
 | `presence_penalty` (Anfrage) | Extras | SpaceX ignoriert es und gibt `0.0` zurück. |
-| `max_output_tokens` (Anfrage) | `sampling.max_output_tokens` | SpaceX wendet es nur auf die sichtbare Ausgabe an, nicht auf Reasoning-Token (Responses-Referenz), wie bei [Chat Completions](openai-chat-providers.md#spacex). |
+| `max_output_tokens` (Anfrage) | `sampling.max_output_tokens` | SpaceX wendet es nur auf die sichtbare Ausgabe an, nicht auf Reasoning-Token (Responses-Referenz), wie bei [Chat Completions](openai-chat-model-makers.md#spacex). |
 | `{"error": "<message>"}` | `KppError` | Siehe die [Fehlertabelle](openai-responses.md#fehler-errorresponse). |
 
 ## Vercel

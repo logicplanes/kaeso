@@ -135,3 +135,31 @@ fn the_default_profile_reads_cache_from_the_details_only() {
     let r = reply_with(ChatProfile::OPENAI, &fixture("openai-cache-doc"));
     assert_eq!(counts(&r.usage), (1200, 0, 0, 35));
 }
+
+#[test]
+fn a_claude_models_top_level_counts_win_over_details_that_say_zero() {
+    let body = json!({
+        "id": "", "object": "chat.completion", "created": 1, "model": "anthropic-claude-opus-4.5",
+        "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "Done."}}],
+        "usage": {"prompt_tokens": 14, "completion_tokens": 2, "total_tokens": 16,
+            "prompt_tokens_details": {"cached_tokens": 0},
+            "cache_read_input_tokens": 1043, "cache_created_input_tokens": 0}
+    });
+    let r = reply_with(DIGITALOCEAN, body.to_string().as_bytes());
+    assert_eq!(counts(&r.usage), (14, 1043, 0, 2));
+}
+
+#[test]
+fn top_level_cache_fields_in_another_form_leave_the_usage_readable() {
+    for profile in [ChatProfile::OPENAI, DIGITALOCEAN] {
+        let body = json!({
+            "id": "", "object": "chat.completion", "created": 1, "model": "some-model",
+            "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "Done."}}],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 2, "total_tokens": 22,
+                "prompt_tokens_details": {"cached_tokens": 5},
+                "cache_read_input_tokens": 5.0, "cache_created_input_tokens": "0", "cache_creation": 0}
+        });
+        let r = reply_with(profile, body.to_string().as_bytes());
+        assert_eq!(counts(&r.usage), (15, 5, 0, 2), "{profile:?}");
+    }
+}

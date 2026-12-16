@@ -110,12 +110,12 @@ DeepInfra 的 Responses API 不存储任何内容，不被使用：Responses 应
 | `user` | `user` | 其 schema 没有 `safety_identifier`，因此终端用户的 ID 以 `user` 发送（`end_user_as_user()`）。 |
 | `max_completion_tokens` | `sampling.max_output_tokens` | schema 写明至少 256；DigitalOcean 也接受更小的值。 |
 | `usage.cache_read_input_tokens`、`cache_created_input_tokens`、`cache_creation` | `Usage.cache_read_tokens`、`cache_write_tokens` | `top_level_cache(["anthropic-"])`：Claude 模型的 `prompt_tokens` 不包含它们（`responses/claude-cache-doc`），其他模型则包含；托管模型还会发送 `prompt_tokens_details.cached_tokens`。`speed` 留在原始 usage 中。 |
-| Anthropic 形式的 `reasoning`、`prompt_cache_retention`、`X-Model-Affinity` | extras | 请求发往其他方言时被拒绝，与其他仅限 Chat 的字段相同。 |
+| Anthropic 形式的 `reasoning`、`prompt_cache_retention` | extras | 请求发往其他方言时被拒绝，与其他仅限 Chat 的字段相同。 |
 | 它不认识的字段 | 照常发送 | DigitalOcean 会默默接受；托管模型会处理 `logprobs`、`n` 和 `response_format`。 |
 | 密钥被拒时的 `{"id": "Unauthorized", "message"}`；其他错误为 `error` 对象，旁边还有 `message` 和 `status_code` | `KppError` | 错误类型取决于状态码（`errors/recorded-invalid-api-key`、`errors/recorded-unknown-model`）。超出账户等级的模型返回 403（`errors/recorded-subscription-tier`）。 |
 | 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | 通过 `context_window_messages` 识别（`errors/recorded-context-length`）。 |
 | `x-ratelimit-{limit,remaining,reset}-{requests,tokens-per-minute,tokens-per-day}` | — | `reset` 是 Unix 时间，而不是时长；429 带有 `Retry-After`。 |
-| `GET /v1/models` | `ModelList` | 列出密钥可访问的所有模型，包括嵌入、图像、语音、视频和决策模型，以及 DigitalOcean 的 `router:*` 推理路由器，每个都带有 `owned_by`。没有 `GET /v1/models/{model}`。 |
+| `GET /v1/models` | `ModelList` | 列出密钥可访问的所有模型，包括嵌入、图像、语音、视频和决策模型，以及 DigitalOcean 的 `router:*` 模型调用路由器，每个都带有 `owned_by`。没有 `GET /v1/models/{model}`。 |
 
 对于 Claude 模型，Anthropic 应用的请求原样发往 DigitalOcean 位于 `/v1/messages` 的 Messages API（[原生 Messages API](anthropic-messages-providers.md#原生-messages-api)）；它的托管模型也能在那里响应，但 Kaeso 向它们发送 Chat Completions。它的 Responses API 以流式发送 OpenAI 的事件，而不是其 OpenAPI 文档所示的 `response.chunk` 对象；Kaeso 只向 KPMR 标记为只响应 Responses 的模型（例如 `openai-gpt-5.5`）发送 Responses，Responses 应用通过 Chat Completions 访问其余模型。fal 模型只通过 DigitalOcean 自己的 `/v1/async-invoke` 任务响应，Kaeso 不调用它。
 

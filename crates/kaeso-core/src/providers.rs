@@ -815,6 +815,10 @@ impl ProviderRef {
         self.built_in().is_some_and(|p| p.refuses_key(message))
     }
 
+    pub fn withholds_model(&self, message: &str) -> bool {
+        self.built_in().is_some_and(|p| p.withholds_model(message))
+    }
+
     pub fn exceeds_context(&self, message: &str) -> bool {
         match self {
             ProviderRef::BuiltIn(p) => p.exceeds_context(message),

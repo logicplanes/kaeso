@@ -139,7 +139,18 @@ pub enum CacheCounts {
     /// `cache_creation`'s 5-minute and 1-hour split, as DigitalOcean reports them. They are inside
     /// `prompt_tokens`, except for the models whose ids start with one of `beside`, whose
     /// `prompt_tokens` leaves them out as Anthropic's `input_tokens` does.
+    #[non_exhaustive]
     TopLevel { beside: &'static [&'static str] },
+}
+
+impl CacheCounts {
+    /// Whether `model`'s `prompt_tokens` leaves its cache reads and writes out.
+    pub(crate) fn beside(self, model: &str) -> bool {
+        match self {
+            CacheCounts::TopLevel { beside } => beside.iter().any(|p| model.starts_with(p)),
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

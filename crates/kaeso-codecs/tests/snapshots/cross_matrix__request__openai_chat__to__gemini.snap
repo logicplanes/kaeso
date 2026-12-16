@@ -4236,6 +4236,31 @@ expression: outcomes
     },
     "path": "/v1beta/models/anthropic-claude-opus-4.5:generateContent"
   },
+  "providers/digitalocean/claude-cache-stream-doc": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Who may end the agreement?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 100
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a contracts assistant. Answer from the agreement below."
+          }
+        ]
+      }
+    },
+    "path": "/v1beta/models/anthropic-claude-opus-4.5:streamGenerateContent?alt=sse"
+  },
   "providers/digitalocean/greeting-stream-doc": {
     "body": {
       "contents": [

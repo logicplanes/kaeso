@@ -31,6 +31,22 @@ where
     Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
 }
 
+// Fields only some providers send, read leniently: one that writes them in another form keeps the
+// usage it could always be read with, as before these fields were read at all.
+fn lenient_count<'de, D>(deserializer: D) -> Result<Option<u64>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(serde_json::Value::deserialize(deserializer)?.as_u64())
+}
+
+fn lenient_cache_creation<'de, D>(deserializer: D) -> Result<Option<CacheCreationWire>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    Ok(serde_json::from_value(serde_json::Value::deserialize(deserializer)?).ok())
+}
+
 pub(crate) fn role_tag(raw: &RawValue) -> Result<Option<String>, serde_json::Error> {
     #[derive(Deserialize)]
     struct Tag {
@@ -356,11 +372,23 @@ pub(crate) struct UsageWire {
     // (https://platform.stepfun.ai/docs/en/guides/developer/prompt-cache).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cached_tokens: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_count",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(crate) cache_read_input_tokens: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_count",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(crate) cache_created_input_tokens: Option<u64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "lenient_cache_creation",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub(crate) cache_creation: Option<CacheCreationWire>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) prompt_tokens_details: Option<PromptTokensDetails>,

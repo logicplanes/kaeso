@@ -603,14 +603,14 @@ pub(crate) fn decode_usage(
 
 fn usage_from_wire(wire: &UsageWire, cache: CacheCounts, model: &str) -> Usage {
     let details = wire.prompt_tokens_details.as_ref();
-    let (top_read, top_written, beside) = match cache {
-        CacheCounts::TopLevel { beside } => (
+    let (top_read, top_written) = match cache {
+        CacheCounts::TopLevel { .. } => (
             wire.cache_read_input_tokens,
             wire.cache_created_input_tokens,
-            beside.iter().any(|p| model.starts_with(p)),
         ),
-        _ => (None, None, false),
+        _ => (None, None),
     };
+    let beside = cache.beside(model);
     let prompt = if beside {
         wire.prompt_tokens
             .saturating_add(top_read.unwrap_or(0))
@@ -618,17 +618,23 @@ fn usage_from_wire(wire: &UsageWire, cache: CacheCounts, model: &str) -> Usage {
     } else {
         wire.prompt_tokens
     };
-    let cached = details
-        .and_then(|d| d.cached_tokens)
-        .or(wire.cached_tokens)
-        .or(top_read)
-        .unwrap_or(0)
-        .min(prompt);
-    let written = details
-        .and_then(|d| d.cache_write_tokens)
-        .or(top_written)
-        .unwrap_or(0)
-        .min(prompt.saturating_sub(cached));
+    // For a model whose prompt leaves the cache out, the top-level counts are the ones it adds;
+    // the details beside them may say 0.
+    let from_details = details.and_then(|d| d.cached_tokens).or(wire.cached_tokens);
+    let written_in_details = details.and_then(|d| d.cache_write_tokens);
+    let (cached, written) = if beside {
+        (
+            top_read.or(from_details),
+            top_written.or(written_in_details),
+        )
+    } else {
+        (
+            from_details.or(top_read),
+            written_in_details.or(top_written),
+        )
+    };
+    let cached = cached.unwrap_or(0).min(prompt);
+    let written = written.unwrap_or(0).min(prompt.saturating_sub(cached));
     let reasoning = wire
         .completion_tokens_details
         .as_ref()

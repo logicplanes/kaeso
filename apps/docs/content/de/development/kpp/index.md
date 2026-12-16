@@ -299,6 +299,7 @@ Verändert ein Pull Request die Ausgabe über Dialekte hinweg, prüfen Sie den S
 - [Anthropic-Modelllisten](anthropic-models.md): Finden Sie, wohin jedes Feld der Modellliste von Anthropic in KPP gehört.
 - [OpenAI Chat Completions](openai-chat.md): Finden Sie, wohin jedes Feld des Formats Chat Completions in KPP gehört.
 - [Chat-Completions-Anbieter](openai-chat-providers.md): Sehen Sie, wie sich der Codec an jeden Anbieter anpasst, der Chat Completions spricht.
+- [Chat-Completions-Modellhersteller](openai-chat-model-makers.md): Sehen Sie, was die Modellhersteller, die ihre eigenen Modelle bereitstellen, zu Chat Completions ergänzen.
 - [Chat-Completions-Inferenz-Clouds](openai-chat-inference-clouds.md): Sehen Sie, was die Inferenz-Clouds offener Modelle zu Chat Completions ergänzen.
 - [Chat-Completions-Gateways](openai-chat-gateways.md): Sehen Sie, was die Gateways und Router, die Anfragen an andere Anbieter weitergeben, zu Chat Completions ergänzen.
 - [OpenAI Responses](openai-responses.md): Finden Sie, wohin jedes Feld des Formats Responses in KPP gehört.

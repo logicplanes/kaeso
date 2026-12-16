@@ -35,7 +35,7 @@ OpenAI 以外的服务商使用 [OpenAI Responses](openai-responses.md) 时各�
 | 输入 item 类型（请求） | 仅 `XAI_INPUT_ITEMS`（`xai_input_items()`） | SpaceX 以 422 拒绝其他类型，并列出它接受的类型（`errors/recorded-codex-agent-message.json`）；它也接受该列表遗漏的 `custom_tool_call_output`（`responses/recorded-codex-gpt-history.json`）。Codex 的 `agent_message` 变为一条消息，`custom_tool_call`、`local_shell_call` 及其输出变为函数调用及其输出（参见 [Codex 工具历史](cross-format.md#codex-工具历史)）；其他类型在发送前即为 `Unsupported`。 |
 | 没有工具的请求中的 `tool_choice`（请求） | 省略 | SpaceX 拒绝它（`A tool_choice was set on the request but no tools were specified`），Codex 的辅助调用会这样发送（[省略的工具](cross-format.md#省略的工具)）。 |
 | `presence_penalty`（请求） | extras | SpaceX 会忽略它，并回显 `0.0`。 |
-| `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-providers.md#spacex) 相同。 |
+| `max_output_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Responses 参考），与 [Chat Completions](openai-chat-model-makers.md#spacex) 相同。 |
 | `{"error": "<message>"}` | `KppError` | 见[错误表](openai-responses.md#错误errorresponse)。 |
 
 ## Vercel

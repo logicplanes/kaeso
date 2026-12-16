@@ -21,6 +21,7 @@ The `-doc` replies are the examples of DigitalOcean's own documentation; the `re
 | `requests/claude-cache-doc.json`, `responses/claude-cache-doc.json` | a Claude model's usage: `prompt_tokens` 14 beside `cache_read_input_tokens` 1043, `total_tokens` without the cache | doc (prompt caching page's usage; the request and the reply's text written around it) |
 | `requests/openai-cache-doc.json`, `responses/openai-cache-doc.json` | an OpenAI model's usage: the 1,200 cache tokens inside `prompt_tokens`, written under `ephemeral_1h_input_tokens` | doc (prompt caching page) |
 | `requests/hosted-cache-doc.json`, `responses/hosted-cache-doc.json` | a DigitalOcean-hosted model's usage: `cache_read_input_tokens` and `prompt_tokens_details.cached_tokens` inside `prompt_tokens` | doc (prompt caching page's usage; the reply's text written around it) |
+| `requests/claude-cache-stream-doc.json`, `streams/claude-cache-stream-doc.sse` | the same Claude usage streamed with `include_usage`, in a `choices: []` chunk of its own and with `prompt_tokens_details.cached_tokens: 0` beside the top-level counts, as `recorded-stream-include-usage.sse` has them | doc (prompt caching page's usage, in the recorded stream's shape) |
 | `requests/greeting-stream-doc.json`, `streams/greeting-stream-doc.sse` | a stream without usage, ending in `data: [DONE]` | doc (the API introduction) |
 | `requests/recorded-reasoning-length.json`, `responses/recorded-reasoning-length.json` | `openai-gpt-oss-120b` with `max_completion_tokens: 16`: the reasoning used every token, so `content` is `null` beside `reasoning_content`, `finish_reason: "length"`; the usage's top-level cache fields and `speed: null`, without `prompt_tokens_details` | live |
 | `requests/recorded-stream-include-usage.json`, `streams/recorded-stream-include-usage.sse` | `glm-5.3-flash` streamed with `include_usage`: `delta.reasoning_content`, then a `choices: []` chunk with the usage, both cache styles and `reasoning_tokens` | live |
@@ -30,6 +31,8 @@ The `-doc` replies are the examples of DigitalOcean's own documentation; the `re
 | `requests/invalid-api-key.json`, `errors/recorded-invalid-api-key.json` | 401 `{"id": "Unauthorized", "message": "Unable to authenticate you" }`, DigitalOcean's own error shape | live, without a key and with a made-up one |
 | `errors/rate-limited-doc.json` | 429 `{"id": "too_many_requests", "message"}` | doc (OpenAPI document) |
 | `errors/blocked-key-doc.json` | 403 for a key paused at its spend threshold | doc (model access keys page) |
+
+The cross-format snapshots decode every file with the default Chat profile, so they show a Claude model's `prompt_tokens` 14 and no cache; apps get these replies through DigitalOcean's profile, which adds the cache to the prompt (the server tests in `provider_digitalocean.rs` check that).
 
 ## Where DigitalOcean differs from OpenAI Chat Completions
 

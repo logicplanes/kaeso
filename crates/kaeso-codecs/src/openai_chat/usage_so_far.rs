@@ -37,7 +37,12 @@ impl UsageSoFar {
             self.incremental = Some(self.prefixes.iter().any(|p| model.starts_with(p)));
         }
         if self.prefixes.is_empty() || self.incremental == Some(false) {
-            return Ok((usage, None));
+            let whole = self
+                .cache
+                .beside(model)
+                .then(|| whole_prompt(raw, &usage))
+                .flatten();
+            return Ok((usage, whole));
         }
         let read = match self.sum.take() {
             // Only the total, after the finish, holds every count at least as high as the sum:
@@ -64,6 +69,38 @@ impl UsageSoFar {
             (usage, None)
         })
     }
+}
+
+// A usage whose `prompt_tokens` leaves the cache out, as the profile says, written the way every
+// other Chat usage counts it: the whole prompt, with the cache in `prompt_tokens_details`.
+fn whole_prompt(raw: &RawJson, usage: &Usage) -> Option<RawJson> {
+    let mut value = raw.to_value().ok()?;
+    let fields = value.as_object_mut()?;
+    let prompt = usage.total_input_tokens();
+    let completion = fields
+        .get("completion_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    fields.insert("prompt_tokens".to_owned(), Value::from(prompt));
+    fields.insert(
+        "total_tokens".to_owned(),
+        Value::from(prompt.saturating_add(completion)),
+    );
+    let details = fields
+        .entry("prompt_tokens_details")
+        .or_insert_with(|| Value::Object(Map::new()));
+    let details = details.as_object_mut()?;
+    details.insert(
+        "cached_tokens".to_owned(),
+        Value::from(usage.cache_read_tokens),
+    );
+    if usage.cache_write_tokens > 0 {
+        details.insert(
+            "cache_write_tokens".to_owned(),
+            Value::from(usage.cache_write_tokens),
+        );
+    }
+    RawJson::try_from(&value).ok()
 }
 
 fn covers(usage: &Usage, sum: &Usage) -> bool {

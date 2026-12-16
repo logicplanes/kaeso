@@ -110,7 +110,7 @@ Sources: DigitalOcean's [OpenAPI document](https://github.com/digitalocean/opena
 | `user` | `user` | The schema has no `safety_identifier`, so the end user's id goes as `user` (`end_user_as_user()`). |
 | `max_completion_tokens` | `sampling.max_output_tokens` | The schema says at least 256; DigitalOcean takes smaller values. |
 | `usage.cache_read_input_tokens`, `cache_created_input_tokens`, `cache_creation` | `Usage.cache_read_tokens`, `cache_write_tokens` | `top_level_cache(["anthropic-"])`: a Claude model's `prompt_tokens` leaves them out (`responses/claude-cache-doc`), every other model's includes them; the hosted models also send `prompt_tokens_details.cached_tokens`. `speed` stays in the raw usage. |
-| `reasoning` in Anthropic's form, `prompt_cache_retention`, `X-Model-Affinity` | extras | Refused when the request goes to another dialect, like other Chat-only fields. |
+| `reasoning` in Anthropic's form, `prompt_cache_retention` | extras | Refused when the request goes to another dialect, like other Chat-only fields. |
 | fields it doesn't know | sent | DigitalOcean takes them without a word; the hosted models act on `logprobs`, `n` and `response_format`. |
 | a refused key's `{"id": "Unauthorized", "message"}`; other errors in an `error` object beside `message` and `status_code` | `KppError` | The kind follows the status (`errors/recorded-invalid-api-key`, `errors/recorded-unknown-model`). A model above the account's tier answers 403 (`errors/recorded-subscription-tier`). |
 | a 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | Through `context_window_messages` (`errors/recorded-context-length`). |

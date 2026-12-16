@@ -97,6 +97,77 @@ async fn a_claude_models_cache_reads_count_as_part_of_the_prompt() {
     let o = env.outcomes().await.pop().unwrap();
     assert_eq!(o.provider, Some("digitalocean"));
     assert!(!format!("{o:?}").contains(SECRET));
+    let billed = o.usage.unwrap();
+    assert_eq!(
+        (billed.input_tokens, billed.cache_read_tokens),
+        (14, 1043),
+        "{billed:?}"
+    );
+}
+
+fn sse_data(text: &str) -> Vec<Value> {
+    text.lines()
+        .filter_map(|l| l.strip_prefix("data: "))
+        .filter_map(|d| serde_json::from_str(d).ok())
+        .collect()
+}
+
+#[tokio::test]
+async fn a_streamed_claude_models_usage_counts_its_cache_as_part_of_the_prompt() {
+    let env = env().await;
+    let mut body = chat(
+        CLAUDE,
+        &format!(
+            "Who may end the agreement? {}",
+            fixture("claude-cache-stream-doc")
+        ),
+    );
+    body["stream"] = json!(true);
+    body["stream_options"] = json!({ "include_usage": true });
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(body),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let chunks = sse_data(&r.text());
+    let usage = &chunks.iter().rev().find(|c| !c["usage"].is_null()).unwrap()["usage"];
+    assert_eq!(usage["prompt_tokens"], 1057, "{usage}");
+    assert_eq!(usage["prompt_tokens_details"]["cached_tokens"], 1043);
+    assert_eq!(usage["total_tokens"], 1157);
+    let billed = env.outcomes().await.pop().unwrap().usage.unwrap();
+    assert_eq!(
+        (billed.input_tokens, billed.cache_read_tokens),
+        (14, 1043),
+        "{billed:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_model_above_the_accounts_tier_is_one_the_key_cant_call_not_a_refused_key() {
+    let env = env().await;
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(chat(
+            CLAUDE,
+            "Hello [mock:error=providers/digitalocean/recorded-subscription-tier]",
+        )),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::NOT_FOUND, "{}", r.text());
+    assert!(
+        r.text()
+            .contains("this model is not available for your subscription tier"),
+        "{}",
+        r.text()
+    );
+    assert!(!r.text().contains("refused this project's provider key"));
 }
 
 #[tokio::test]
