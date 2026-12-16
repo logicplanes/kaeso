@@ -14,6 +14,9 @@ inputs:
   browser:
     description: The Playwright browsers to install, separated by spaces
     default: chromium
+  cache:
+    description: Restore the pnpm store, the built libraries and the browser from the cache; a release turns it off, so it uses nothing another run wrote
+    default: "true"
 
 runs:
   using: composite
@@ -22,19 +25,20 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
       with:
         node-version-file: .node-version
-        cache: pnpm
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
         cache-dependency-path: pnpm-lock.yaml
+        package-manager-cache: false
     - shell: bash
       env:
         FILTER: ${{ inputs.filter }}
       run: pnpm install --frozen-lockfile --prefer-offline ${FILTER:+--filter "$FILTER"}
     # The key names the content of every tracked file a library build reads, so a hit is the build of exactly this source.
     - id: libraries
-      if: inputs.libraries == 'true'
+      if: inputs.libraries == 'true' && inputs.cache == 'true'
       shell: bash
       run: echo "key=libraries-${RUNNER_OS}-${RUNNER_ARCH}-$(git ls-files -s -- packages patches package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
     - id: built
-      if: inputs.libraries == 'true'
+      if: inputs.libraries == 'true' && inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: |
@@ -51,7 +55,7 @@ runs:
       env:
         PACKAGE: ${{ inputs.playwright }}
       run: echo "version=$(pnpm --filter "$PACKAGE" exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
-    - if: inputs.playwright != ''
+    - if: inputs.playwright != '' && inputs.cache == 'true'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
       with:
         path: ~/.cache/ms-playwright

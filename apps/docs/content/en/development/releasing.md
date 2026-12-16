@@ -144,7 +144,7 @@ Images are tagged with the version and, for stable releases, with `MAJOR.MINOR`,
 
 ### Clean builds
 
-Release jobs restore no cache that another run could have written. The images build with `no-cache`, and pnpm and Cargo start from an empty store. The npm packages are packed from an install without lifecycle scripts. The **crates.io build** job packages and compiles `kaeso-kpp` and `kaeso-codecs` without a publishing token. The **crates.io** job then holds the token and uploads them with `cargo publish --no-verify`, so it runs no build script.
+Release jobs restore no cache that another run could have written. The images build with `no-cache`, and pnpm and Cargo start from an empty store; the app for Windows and Linux builds the UI library itself instead of restoring it. `scripts/release-caches.test.mjs` checks every release job for this. The npm packages are packed from an install without lifecycle scripts. The **crates.io build** job packages and compiles `kaeso-kpp` and `kaeso-codecs` without a publishing token. The **crates.io** job then holds the token and uploads them with `cargo publish --no-verify`, so it runs no build script.
 
 ### Commits and attestations
 

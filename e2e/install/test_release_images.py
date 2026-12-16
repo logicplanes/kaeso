@@ -160,17 +160,6 @@ def test_the_tag_job_pushes_the_tag_then_only_tries_to_fast_forward_prod():
     assert 'v$VERSION^{commit}:refs/heads/dev' in sync
 
 
-def test_no_release_job_restores_a_cache_another_run_could_have_written():
-    assert "cache-from" not in WORKFLOW
-    assert "cache-to" not in WORKFLOW
-    assert "rust-cache" not in WORKFLOW
-    assert "actions/cache" not in WORKFLOW
-    assert not re.search(r"^\s+cache: ", WORKFLOW, re.M)
-    setups = re.findall(r"uses: actions/setup-node@\w+\n((?:\s{8}.*\n)+)", WORKFLOW)
-    assert setups and all("package-manager-cache: false" in setup for setup in setups), setups
-    assert re.search(r"^          no-cache: true$", job("image"), re.M)
-
-
 def test_the_npm_packages_are_packed_from_an_install_without_lifecycle_scripts():
     installs = re.findall(r"pnpm install[^\n]*", job("pack"))
     assert installs == ["pnpm install --frozen-lockfile --ignore-scripts"]
