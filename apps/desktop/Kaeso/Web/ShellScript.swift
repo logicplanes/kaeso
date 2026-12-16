@@ -13,9 +13,9 @@ struct ShellAppearance: Equatable, Sendable {
     var styles: [String]
 
     var json: String {
-        let styles = self.styles.map { "\"\($0)\"" }.joined(separator: ",")
+        let styles = self.styles.map(ShellScript.literal).joined(separator: ",")
         let amount = String(format: "%.2f", locale: Locale(identifier: "en_US_POSIX"), transparency)
-        return "{\"sidebar\":\"\(sidebar)\",\"transparency\":\(amount),\"styles\":[\(styles)]}"
+        return "{\"sidebar\":\(ShellScript.literal(sidebar)),\"transparency\":\(amount),\"styles\":[\(styles)]}"
     }
 }
 
@@ -102,10 +102,13 @@ enum ShellScript {
 
     // Runs before the page's own code, so the console's first paint already sits in the window.
     // The console's policy allows styles only from its own origin; a constructed sheet is outside that rule.
-    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, stylesheet: String = stylesheet) -> String {
+    // The script runs in every page the window shows, a single sign-on's included; only the instance's own pages learn the
+    // app's version and update choice. Without an instance no page is its own.
+    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, instance: URL? = nil, stylesheet: String = stylesheet) -> String {
         """
         (() => {
           if (window.kaesoShell) return;
+          const own = \(isOrigin(instance));
           const root = document.documentElement;
           const handler = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.\(handlerName);
           const post = (message) => { try { handler && handler.postMessage(message); } catch (_) {} };
@@ -118,7 +121,7 @@ enum ShellScript {
           style(appearance);
           let updates;
           const choose = (u) => { updates = Object.freeze({ automatic: u.automatic === true, version: String(u.version) }); };
-          \(updates.map { "choose(\($0.json));" } ?? "")
+          \(updates.map { "if (own) choose(\($0.json));" } ?? "")
           const place = (g) => {
             band = g.titlebar;
             root.style.setProperty("--k-shell-titlebar", g.titlebar + "px");
@@ -153,7 +156,7 @@ enum ShellScript {
             if (!e.detail) return;
             if (e.detail.type === "geometry") place(e.detail);
             if (e.detail.type === "appearance") style(e.detail);
-            if (e.detail.type === "updates") choose(e.detail);
+            if (e.detail.type === "updates" && updates) choose(e.detail);
             if (e.detail.type === "toggle-sidebar") toggleSidebar();
             if (e.detail.type === "measure") sendFrame();
           });
@@ -235,6 +238,16 @@ enum ShellScript {
         return String(decoding: data, as: UTF8.self)
     }
 
+    // The browser serializes both origins, so case, default ports, IPv6 brackets and international names compare as WebKit sees them.
+    static func isOrigin(_ instance: URL?) -> String {
+        "(() => { try { return window.location.origin === new URL(\(literal(instance?.absoluteString ?? ""))).origin; } catch (_) { return false; } })()"
+    }
+
+    // The app checks the page's address before it sends, but a navigation can commit before the script runs, so the page checks again.
+    static func atInstance(_ instance: URL, _ script: String) -> String {
+        "if (\(isOrigin(instance))) { \(script) }"
+    }
+
     static func dispatch(_ detail: String) -> String {
         "window.dispatchEvent(new CustomEvent(\"\(event)\", { detail: \(detail) }));"
     }
@@ -260,12 +273,12 @@ enum ShellScript {
     })()
     """
 
-    static func signInCodeEvent(_ handoff: BrowserSignInHandoff) -> String {
-        dispatch("{\"type\":\"sign-in-code\",\"code\":\(literal(handoff.code)),\"verifier\":\(literal(handoff.verifier))}")
+    static func signInCodeEvent(_ handoff: BrowserSignInHandoff, at instance: URL) -> String {
+        atInstance(instance, dispatch("{\"type\":\"sign-in-code\",\"code\":\(literal(handoff.code)),\"verifier\":\(literal(handoff.verifier))}"))
     }
 
-    static func updatesEvent(_ updates: ShellUpdates) -> String {
-        dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic),\"version\":\(literal(updates.version))}")
+    static func updatesEvent(_ updates: ShellUpdates, at instance: URL) -> String {
+        atInstance(instance, dispatch("{\"type\":\"updates\",\"automatic\":\(updates.automatic),\"version\":\(literal(updates.version))}"))
     }
 
     static func appearanceEvent(_ appearance: ShellAppearance) -> String {

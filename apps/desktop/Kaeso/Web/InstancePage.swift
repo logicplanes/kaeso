@@ -93,7 +93,7 @@ final class InstancePage: NSView {
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.isTextInteractionEnabled = true
         configuration.userContentController.addUserScript(
-            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance.url), injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
         configuration.userContentController.add(bridge, name: ShellScript.handlerName)
         webView = ShellWebView(frame: .zero, configuration: configuration)
@@ -208,7 +208,7 @@ final class InstancePage: NSView {
     }
 
     func apply(_ updates: ShellUpdates) {
-        webView.evaluateJavaScript(ShellScript.updatesEvent(updates))
+        webView.evaluateJavaScript(ShellScript.updatesEvent(updates, at: instance.url))
     }
 
     func toggleSidebar() {
@@ -247,7 +247,7 @@ final class InstancePage: NSView {
         case .handoff(let handoff):
             // The code signs in whoever holds it; it goes only to the instance's own page, never to a site the page moved on to.
             guard let shown = webView.url, instance.owns(shown) else { return }
-            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff))
+            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff, at: instance.url))
         }
     }
 

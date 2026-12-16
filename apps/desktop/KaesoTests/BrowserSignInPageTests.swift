@@ -22,8 +22,9 @@ final class BrowserSignInMessageTests: XCTestCase {
     }
 
     func testTheCodeEventCarriesTheCodeAndVerifierAsJSONStrings() {
-        let script = ShellScript.signInCodeEvent(BrowserSignInHandoff(code: "abc", verifier: "x\"y"))
-        XCTAssertEqual(script, #"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"type":"sign-in-code","code":"abc","verifier":"x\"y"} }));"#)
+        let script = ShellScript.signInCodeEvent(BrowserSignInHandoff(code: "abc", verifier: "x\"y"), at: URL(string: "https://kaeso.example.com")!)
+        XCTAssertTrue(script.hasSuffix(#"{ window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"type":"sign-in-code","code":"abc","verifier":"x\"y"} })); }"#), script)
+        XCTAssertTrue(script.hasPrefix(#"if ((() => { try { return window.location.origin === new URL("https:\/\/kaeso.example.com").origin;"#), script)
     }
 }
 
