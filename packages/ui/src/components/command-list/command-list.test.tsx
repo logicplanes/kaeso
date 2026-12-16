@@ -2,7 +2,7 @@ import { createRef, useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CommandList, type CommandListGroup } from "./command-list.js";
+import { CommandList, type CommandListGroup, type CommandListItem } from "./command-list.js";
 import { PickerPopover, PickerTrigger } from "./picker-popover.js";
 import { commandMatch, itemMatch } from "./match.js";
 import { Dialog } from "../dialog/dialog.js";
@@ -161,6 +161,46 @@ describe("CommandList", () => {
     fireEvent.change(search, { target: { value: "Model 7-42" } });
     fireEvent.keyDown(search, { key: "Enter" });
     expect(onSelect).toHaveBeenCalledWith("p7-m42");
+  });
+
+  it("chooses the row a click lands on when keywords arriving while searching add matches above it", () => {
+    const onSelect = vi.fn();
+    const contains = (item: CommandListItem, q: string) => ([item.label, ...(item.keywords ?? [])].join(" ").toLowerCase().includes(q.toLowerCase()) ? 1 : 0);
+    const components = (keywords: string[]): CommandListGroup[] => [
+      {
+        id: "components",
+        label: "Components",
+        items: [
+          { value: "button", label: "Button", keywords },
+          { value: "select", label: "Select" },
+        ],
+      },
+    ];
+    const list = (keywords: string[]) => <CommandList groups={components(keywords)} aria-label="Pages" query="select" match={contains} onSelect={onSelect} />;
+    const { rerender } = render(list([]));
+    const select = screen.getByRole("option", { name: "Select" });
+    rerender(list(["selector"]));
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Button", "Select"]);
+    expect(select).toHaveTextContent(/^Select$/);
+    fireEvent.click(select);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith("select");
+  });
+
+  it("keeps one row for each option when two options share a value", () => {
+    const twice: CommandListGroup[] = [
+      {
+        id: "recent",
+        items: [
+          { value: "gpt-5", label: "GPT-5" },
+          { value: "gpt-5", label: "GPT-5 again" },
+        ],
+      },
+    ];
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<CommandList groups={twice} aria-label="Models" />);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["GPT-5", "GPT-5 again"]);
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
 
   it("toggles several rows with checkboxes", async () => {

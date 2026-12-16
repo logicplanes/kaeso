@@ -133,7 +133,7 @@ export const CommandListHeightContext = createContext<CommandListHeight | null>(
 type Row =
   | { kind: "header"; group: CommandListGroup; gi: number }
   | { kind: "loading"; gi: number }
-  | { kind: "item"; item: CommandListItem; gi: number; option: number; score: number };
+  | { kind: "item"; item: CommandListItem; gi: number; option: number; score: number; key: string };
 
 function buildRows(shown: { group: CommandListGroup; items: { item: CommandListItem; score: number }[] }[]) {
   const rows: Row[] = [];
@@ -143,9 +143,12 @@ function buildRows(shown: { group: CommandListGroup; items: { item: CommandListI
     const first = rows.length;
     if (group.label) rows.push({ kind: "header", group, gi });
     if (group.loading && items.length === 0) rows.push({ kind: "loading", gi });
+    const seen = new Map<string, number>();
     for (const { item, score } of items) {
+      const n = seen.get(item.value) ?? 0;
+      seen.set(item.value, n + 1);
       options.push({ row: rows.length, item, gi });
-      rows.push({ kind: "item", item, gi, option: options.length - 1, score });
+      rows.push({ kind: "item", item, gi, option: options.length - 1, score, key: n ? `${item.value}\u0000${n}` : item.value });
     }
     spans.push({ first, last: rows.length - 1 });
   });
@@ -536,9 +539,10 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
                   {indexes.map((index) => {
                     const row = rows[index];
                     if (row?.kind !== "item" && row?.kind !== "loading") return null;
+                    // Keyed by option, not by place: a row that results arriving above it push down stays the row a click on it chooses.
                     return (
                       <div
-                        key={index}
+                        key={row.kind === "item" ? row.key : "loading"}
                         role="presentation"
                         className="absolute left-0 w-full"
                         style={{ top: (offsets[index] ?? 0) - top, height: sizeOf(row, heights) }}
