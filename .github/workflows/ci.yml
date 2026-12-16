@@ -106,6 +106,10 @@ jobs:
               # scripts/advisories.test.mjs compares the two advisory lists.
               - deny.toml
               - osv-scanner.toml
+              # scripts/locked-builds.test.mjs reads every command that installs or builds.
+              - .github/workflows/**
+              - .github/actions/**
+              - deploy/*.Dockerfile
               - scripts/**
               - apps/**
               - packages/**
@@ -342,12 +346,12 @@ jobs:
         with:
           tool: sqlx-cli
       - if: ${{ !cancelled() }}
-        run: cargo clippy --workspace --all-targets --all-features
+        run: cargo clippy --locked --workspace --all-targets --all-features
       - if: ${{ !cancelled() }}
-        run: cargo clippy --manifest-path fuzz/Cargo.toml --all-targets
+        run: cargo clippy --locked --manifest-path fuzz/Cargo.toml --all-targets
       - name: The fuzz targets build
         if: ${{ !cancelled() }}
-        run: cargo check --manifest-path fuzz/Cargo.toml --bins
+        run: cargo check --locked --manifest-path fuzz/Cargo.toml --bins
       - if: ${{ !cancelled() }}
         run: docker compose -f deploy/compose.dev.yaml up -d --wait postgres
       - name: The query data in .sqlx is current, after the migrations
@@ -375,8 +379,8 @@ jobs:
       - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
         with:
           tool: cargo-llvm-cov
-      - run: cargo coverage-kpp
-      - run: cargo test --doc -p kaeso-kpp -p kaeso-codecs --all-features
+      - run: cargo coverage-kpp --locked
+      - run: cargo test --locked --doc -p kaeso-kpp -p kaeso-codecs --all-features
       - name: Coverage summary
         if: always()
         run: |
@@ -405,7 +409,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - run: cargo test -p kaeso-cli -p kaeso-instances
+      - run: cargo test --locked -p kaeso-cli -p kaeso-instances
 
   # Every archive the Release workflow publishes, built, installed and upgraded the same way.
   cli-downloads:
@@ -541,7 +545,7 @@ jobs:
           tool: cargo-llvm-cov,cargo-nextest
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
       - name: This shard's tests, with coverage
-        run: cargo llvm-cov nextest --no-report --no-fail-fast --workspace --exclude kaeso-kpp --exclude kaeso-codecs --exclude kpp-conformance --exclude xtask --all-features --partition "hash:$SHARD/4"
+        run: cargo llvm-cov nextest --locked --no-report --no-fail-fast --workspace --exclude kaeso-kpp --exclude kaeso-codecs --exclude kpp-conformance --exclude xtask --all-features --partition "hash:$SHARD/4"
       - name: This shard's coverage report
         run: cargo llvm-cov report --lcov --output-path "$RUNNER_TEMP/lcov-$SHARD.info" --ignore-filename-regex "$(node scripts/lcov.mjs ignore)"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -601,7 +605,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - run: cargo test -p xtask -p kpp-conformance
+      - run: cargo test --locked -p xtask -p kpp-conformance
 
   rust-dependencies:
     name: Rust dependencies
@@ -672,7 +676,7 @@ jobs:
       - uses: ./.github/actions/python
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
       - name: Build the gateway and the test kit once, for every step below
-        run: cargo build -p kaeso-instance -p kaeso-testkit --bins
+        run: cargo build --locked -p kaeso-instance -p kaeso-testkit --bins
       - name: The OpenAPI document is current
         run: |
           set -o pipefail
