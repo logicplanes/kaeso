@@ -71,7 +71,7 @@ def image(tmp_path_factory):
     context, build = checkout_with_umask_077(tmp_path_factory.mktemp("console"))
     tag = f"kaeso-console:umask-{uuid.uuid4().hex[:8]}"
     built = subprocess.run(
-        ["docker", "build", "-q", "-f", str(context / "deploy" / "console.Dockerfile")]
+        ["docker", "build", "--progress=plain", "-f", str(context / "deploy" / "console.Dockerfile")]
         + ["--build-context", f"build={build}", "-t", tag, str(context)],
         capture_output=True,
         text=True,
