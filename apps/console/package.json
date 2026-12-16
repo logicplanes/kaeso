@@ -29,7 +29,8 @@
     "stack:up": "node scripts/stack.mjs up",
     "stack:down": "node scripts/stack.mjs down",
     "seed": "node scripts/seed.mjs",
-    "demo": "node scripts/demo.mjs"
+    "demo": "node scripts/demo.mjs",
+    "shots": "node scripts/shots.mjs"
   },
   "dependencies": {
     "@logicplanes/kaeso-ui": "workspace:*",

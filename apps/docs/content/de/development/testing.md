@@ -45,9 +45,19 @@ Führen Sie dann diese für die Teile aus, die Sie geändert haben:
 | `.github/workflows` | `actionlint`, `zizmor .github/workflows` |
 | `apps/desktop` | Die [Tests der App für den Mac](#die-app-für-den-mac) |
 | `apps/desktop-windows-linux` | Die [Tests der App für Windows und Linux](#die-app-für-windows-und-linux) |
-| Eine Oberfläche | Sehen Sie sich jeden geänderten Bildschirm in Hell und Dunkel, in Desktop- und Telefonbreite, auf Englisch, Deutsch und Chinesisch an |
+| Eine Oberfläche | [Bilder vorher und nachher](#bilder-vorher-und-nachher) |
 
 Die [Continuous Integration](#continuous-integration) führt dieselben Prüfungen für jeden Pull Request aus.
+
+### Bilder vorher und nachher
+
+Ein Pull Request, der ändert, was Personen sehen, zeigt es in Bildern vorher und nachher. Sie zeigen Hell und Dunkel, Telefon- und Desktopbreite, Englisch, dazu Deutsch und Chinesisch, wo sich Wörter ändern, und WebKit. Für die Konsole macht `pnpm shots` sie in einem Durchgang aus dem [Stack mit Beispieldaten](stack.md). Es baut die Konsole zweimal: an der Stelle, an der Ihr Branch `origin/dev` verlässt, und aus Ihrem Checkout. Dann zeigt es beide mit denselben Daten und schreibt eine Tabelle der Bilder nach `apps/console/.shots/out/pictures.md`:
+
+```bash
+pnpm shots /orgs/{org}/projects/{project}/keys --languages en,de,zh-CN
+```
+
+`{org}` und `{project}` stehen für die Organisation und das Projekt der Beispieldaten. `--plan` nimmt ein Modul, das Seiten und einen Schritt für jede auflistet, etwa das Öffnen eines Dialogs; `pnpm shots --help` listet alle Optionen. Sehen Sie sich jedes Bild in voller Größe an und beheben Sie, was falsch aussieht, bevor Sie pushen.
 
 ## TypeScript
 

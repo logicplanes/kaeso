@@ -6,7 +6,7 @@ import globals from "globals";
 import kaeso from "./eslint/kaeso.js";
 
 export default tseslint.config(
-  { ignores: ["dist", "coverage", "node_modules", "src/api/generated", "src/routeTree.gen.ts", "test-results", "playwright-report"] },
+  { ignores: ["dist", "coverage", "node_modules", "src/api/generated", "src/routeTree.gen.ts", "test-results", "playwright-report", ".shots"] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   { rules: { "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }] } },
@@ -33,7 +33,7 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ["scripts/demo-page.mjs"],
+    files: ["scripts/demo-page.mjs", "scripts/shots-page.mjs"],
     languageOptions: { globals: globals.browser },
   },
   {

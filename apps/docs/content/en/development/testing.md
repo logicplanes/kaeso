@@ -45,9 +45,19 @@ Then run these for the parts you changed:
 | `.github/workflows` | `actionlint`, `zizmor .github/workflows` |
 | `apps/desktop` | The [app for Mac's tests](#the-app-for-mac) |
 | `apps/desktop-windows-linux` | The [app for Windows and Linux's tests](#the-app-for-windows-and-linux) |
-| An interface | Look at every screen you changed in light and dark, at desktop and phone widths, in English, German and Chinese |
+| An interface | [Pictures before and after](#pictures-before-and-after) |
 
 [Continuous integration](#continuous-integration) runs the same checks on every pull request.
+
+### Pictures before and after
+
+A pull request that changes what people see shows it in pictures before and after. They cover light and dark, phone and desktop width, English, German and Chinese where words change, and WebKit. For the console, `pnpm shots` takes them from the [stack with sample data](stack.md) in one go. It builds the console twice, from where your branch leaves `origin/dev` and from your checkout. It shows both with the same data and writes a table of the pictures to `apps/console/.shots/out/pictures.md`:
+
+```bash
+pnpm shots /orgs/{org}/projects/{project}/keys --languages en,de,zh-CN
+```
+
+`{org}` and `{project}` stand for the sample organization and project. `--plan` takes a module that lists pages and a step to run on each, such as opening a dialog; `pnpm shots --help` lists every option. Look at every picture at full size and fix what looks wrong before you push.
 
 ## TypeScript
 
