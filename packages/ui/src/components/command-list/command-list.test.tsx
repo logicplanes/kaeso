@@ -186,7 +186,7 @@ describe("CommandList", () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith("select");
   });
 
-  it("keeps one row for each option when two options share a value", () => {
+  it("keeps one row for each option when two options share a value, also when a search hides the first", () => {
     const twice: CommandListGroup[] = [
       {
         id: "recent",
@@ -197,10 +197,14 @@ describe("CommandList", () => {
       },
     ];
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    render(<CommandList groups={twice} aria-label="Models" />);
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["GPT-5", "GPT-5 again"]);
-    expect(error).not.toHaveBeenCalled();
+    const { rerender } = render(<CommandList groups={twice} aria-label="Models" query="" />);
+    const again = screen.getByRole("option", { name: "GPT-5 again" });
+    rerender(<CommandList groups={twice} aria-label="Models" query="again" />);
+    const errors = error.mock.calls.length;
     error.mockRestore();
+    expect(screen.getAllByRole("option")).toEqual([again]);
+    expect(again).toHaveTextContent(/^GPT-5 again$/);
+    expect(errors).toBe(0);
   });
 
   it("toggles several rows with checkboxes", async () => {
