@@ -77,14 +77,14 @@ Before the page's own code runs, the app injects `shell.js` into the main frame 
 
 | `type`              | Fields                                | Accepted from            |
 | ------------------- | ------------------------------------- | ------------------------ |
-| `theme`             | `value`: `light`, `dark` or none      | Any page                 |
+| `theme`             | `value`: `light`, `dark` or none      | The instance             |
 | `switch-instance`   |                                       | The instance, main frame |
 | `browser-sign-in`   | `recent`: `true` for a recent sign-in | The instance, main frame |
 | `open-link`         | `url`: an `http`, `https` or `mailto` | The instance, main frame |
 | `updates`           | `automatic`: `true` or `false`        | The instance, main frame |
 | `check-for-updates` |                                       | The instance, main frame |
 
-`theme` only colors the window, so an identity provider's page may send it too. Everything that steers the app needs the instance's own origin in the main frame (`ShellMessage::needs_instance_origin`). Never widen that rule for a new message.
+Only the instance's own pages reach `shell_post` at all: the app gives each instance's web view a capability for its origin alone (`shell::bridge_pattern`, a URL pattern with the host's special characters escaped, so an IPv6 address works), and Tauri checks the page's address before the command runs. An identity provider's page therefore can't color the window here, unlike in the app for Mac. Everything that steers the app also needs the main frame (`ShellMessage::needs_instance_origin`). Never widen that rule for a new message.
 
 Sign-in through the browser works as in the app for Mac, with the default browser in place of `ASWebAuthenticationSession`: the app opens `/sign-in/app#challenge=…&state=…`, the browser comes back through a `kaeso://` link that the system hands to the running app, the app checks `state` in constant time and loads `/sign-in/app-callback#code=…&verifier=…` in the instance's own web view. A recent sign-in adds `recent=1` and comes back as a `sign-in-code` event instead of a navigation.
 
