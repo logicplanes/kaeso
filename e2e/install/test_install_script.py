@@ -1055,16 +1055,38 @@ def serving(answer, tls: Path | None = None):
         yield server.server_address[1], hits
     finally:
         server.shutdown()
+        server.server_close()
 
 
-@pytest.mark.skipif(shutil.which("openssl") is None or shutil.which("curl") is None, reason="needs openssl and curl")
-def test_a_download_that_starts_on_https_never_follows_a_redirect_to_plain_http(tmp_path):
+INSTALLERS = {"instance": SCRIPT, "kaeso command": ROOT / "crates" / "kaeso-cli" / "packaging" / "install.sh"}
+
+
+def downloader_only(tmp_path: Path, tool: str) -> dict[str, str]:
+    """A PATH with one downloader, so the installer takes the branch for it."""
+    bin_dir = tmp_path / f"only-{tool}"
+    bin_dir.mkdir()
+    for name in ("sh", "grep", "rm", tool):
+        (bin_dir / name).symlink_to(shutil.which(name))
+    return {"PATH": str(bin_dir)}
+
+
+@pytest.mark.parametrize("tool", ["curl", "wget"])
+@pytest.mark.parametrize("installer", INSTALLERS)
+def test_a_download_that_starts_on_https_never_follows_a_redirect_to_plain_http(installer, tool, tmp_path):
+    if not (shutil.which("openssl") and shutil.which(tool)):
+        pytest.skip(f"needs openssl and {tool}")
+    functions = INSTALLERS[installer].read_text().rsplit("main \"$@\"", 1)[0]
+
+    def download(url: str, to: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+        return subprocess.run(["sh", "-c", f'{functions}\ndownload "{url}" "{to}"'], cwd=tmp_path, env=env, capture_output=True, text=True)
+
     subprocess.run(
         ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
          "-addext", "subjectAltName=DNS:localhost", "-keyout", tmp_path / "key.pem", "-out", tmp_path / "cert.pem"],
         check=True, capture_output=True,
     )
-    trust = {"CURL_CA_BUNDLE": str(tmp_path / "cert.pem")}
+    (tmp_path / "wgetrc").write_text(f"ca_certificate = {tmp_path / 'cert.pem'}\n")
+    env = {"HOME": str(tmp_path), "CURL_CA_BUNDLE": str(tmp_path / "cert.pem"), "WGETRC": str(tmp_path / "wgetrc"), **downloader_only(tmp_path, tool)}
     compose = (200, {}, b"services: {}\n")
     with serving(lambda _: compose) as (plain, plain_hits):
         def answer(path: str):
@@ -1072,16 +1094,19 @@ def test_a_download_that_starts_on_https_never_follows_a_redirect_to_plain_http(
             return compose if path == "/final" else (302, {"Location": to}, b"")
 
         with serving(answer, tls=tmp_path) as (tls_port, _):
-            followed = run_part(f'download https://localhost:{tls_port}/to-https "{tmp_path}/kept"', tmp_path, trust)
+            followed = download(f"https://localhost:{tls_port}/to-https", tmp_path / "kept", env)
             assert followed.returncode == 0, followed.stderr
             assert (tmp_path / "kept").read_text() == "services: {}\n", "a redirect that stays on https is followed"
 
-            refused = run_part(f'download https://localhost:{tls_port}/to-http "{tmp_path}/downgraded"', tmp_path, trust)
+            refused = download(f"https://localhost:{tls_port}/to-http", tmp_path / "downgraded", env)
             assert refused.returncode != 0
-            assert plain_hits == [], "the download never reached plain http"
+            assert not (tmp_path / "downgraded").exists(), "nothing that came over plain http is kept"
+            if tool == "curl":
+                assert plain_hits == [], "curl never reaches plain http"
 
+    if installer == "instance" and tool == "curl":
         from_folder = tmp_path / "releases" / "compose.yaml"
         from_folder.parent.mkdir()
         from_folder.write_text("services: {}\n")
-        local = run_part(f'download "{from_folder.as_uri()}" "{tmp_path}/local"', tmp_path)
+        local = download(from_folder.as_uri(), tmp_path / "local", env)
         assert local.returncode == 0 and (tmp_path / "local").read_text() == "services: {}\n", "a folder of releases still works"

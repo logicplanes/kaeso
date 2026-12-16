@@ -228,15 +228,17 @@ ask() {
 # file:// folder of releases the tests use, never redirect to a file.
 download() {
   case "$1" in
-    https://*) proto='=https' redirect='=https' only=--https-only ;;
-    *) proto='=https,http,file' redirect='=https,http' only= ;;
+    https://*) proto='=https' redirect='=https' ;;
+    *) proto='=https,http,file' redirect='=https,http' ;;
   esac
   if command -v curl >/dev/null 2>&1; then
     curl -fsSL --proto "$proto" --proto-redir "$redirect" --retry 3 -o "$2" "$1"
-  elif [ -n "$only" ] && wget --help 2>&1 | grep -q -e --https-only; then
-    wget -q "$only" -O "$2" "$1"
   else
-    wget -q -O "$2" "$1"
+    # wget's --https-only doesn't cover redirects, so a file that came through a plain http hop is thrown away.
+    wget -q -S -O "$2" "$1" 2>"$2.headers" && { [ "$proto" != '=https' ] || ! grep -qi '^ *location: *http:' "$2.headers"; }
+    kept=$?
+    rm -f "$2.headers"
+    [ "$kept" -eq 0 ] || { rm -f "$2"; return 1; }
   fi
 }
 
