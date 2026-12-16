@@ -319,6 +319,77 @@ async fn members_only_links_need_a_members_session_and_the_policy_holds() {
 }
 
 #[tokio::test]
+async fn a_members_only_link_needs_a_console_session_that_meets_the_organizations_sign_in_rules() {
+    let env = env().await;
+    let org = env.owner.org_id.clone();
+    let (_, token) = made(&env, json!({ "kind": "analytics", "expires_in_days": 30 })).await;
+    let elsewhere = env
+        .app
+        .post(
+            "/me/orgs",
+            json!({ "name": "Elsewhere" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let project = common::create_project(&env.app, &elsewhere, &env.owner.cookie, "Side").await;
+    let mut keys = Vec::new();
+    for (org, project) in [(&elsewhere, &project), (&org, &env.project)] {
+        keys.push(
+            env.app
+                .post(
+                    &format!("/orgs/{org}/projects/{project}/keys"),
+                    json!({ "name": "script", "access": "both" }),
+                    Some(&env.owner.cookie),
+                )
+                .await
+                .expect_status(StatusCode::CREATED)
+                .body["secret"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    for key in &keys {
+        let r = env
+            .app
+            .with_key(Method::GET, &format!("/share/{token}"), None, key)
+            .await;
+        assert_eq!(r.status, StatusCode::UNAUTHORIZED, "{:?}", r.body);
+        assert_eq!(
+            r.body["error"]["message"],
+            "This link is for the organization's members; sign in to see it."
+        );
+    }
+    assert_eq!(
+        open(&env, &token, Some(&env.owner.cookie)).await.status,
+        StatusCode::OK
+    );
+
+    let r = env
+        .app
+        .call(
+            Method::PUT,
+            &format!("/orgs/{org}/security/require-2fa"),
+            Some(json!({ "enabled": true })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let r = open(&env, &token, Some(&env.owner.cookie)).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    assert_eq!(
+        r.body["error"]["message"],
+        "This organization requires two-factor authentication; set it up, then sign in again."
+    );
+    assert_eq!(r.body.get("days"), None, "{:?}", r.body);
+}
+
+#[tokio::test]
 async fn expired_revoked_and_unknown_links_say_the_same() {
     let env = env().await;
     allow(&env, "anyone", json!(90)).await;
