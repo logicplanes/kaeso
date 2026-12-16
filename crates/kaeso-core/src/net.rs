@@ -207,4 +207,94 @@ mod tests {
             assert!(is_public(ip.parse().unwrap()), "{ip}");
         }
     }
+
+    use proptest::prelude::*;
+
+    fn halves(v4: Ipv4Addr) -> [u16; 2] {
+        let [a, b, c, d] = v4.octets();
+        [u16::from_be_bytes([a, b]), u16::from_be_bytes([c, d])]
+    }
+
+    fn carriers(v4: Ipv4Addr, rest: [u16; 5]) -> Vec<Ipv6Addr> {
+        let [a, b] = halves(v4);
+        vec![
+            v4.to_ipv6_mapped(),
+            Ipv6Addr::new(0, 0, 0, 0, 0xffff, 0, a, b),
+            Ipv6Addr::new(0x64, 0xff9b, 0, 0, 0, 0, a, b),
+            Ipv6Addr::new(0x2002, a, b, rest[0], rest[1], rest[2], rest[3], rest[4]),
+        ]
+    }
+
+    fn special_v4() -> impl Strategy<Value = Ipv4Addr> {
+        let block = prop::sample::select(vec![
+            (Ipv4Addr::new(0, 0, 0, 0), 8),
+            (Ipv4Addr::new(10, 0, 0, 0), 8),
+            (Ipv4Addr::new(100, 64, 0, 0), 10),
+            (Ipv4Addr::new(127, 0, 0, 0), 8),
+            (Ipv4Addr::new(169, 254, 0, 0), 16),
+            (Ipv4Addr::new(172, 16, 0, 0), 12),
+            (Ipv4Addr::new(192, 0, 0, 0), 24),
+            (Ipv4Addr::new(192, 0, 2, 0), 24),
+            (Ipv4Addr::new(192, 168, 0, 0), 16),
+            (Ipv4Addr::new(198, 18, 0, 0), 15),
+            (Ipv4Addr::new(198, 51, 100, 0), 24),
+            (Ipv4Addr::new(203, 0, 113, 0), 24),
+            (Ipv4Addr::new(224, 0, 0, 0), 4),
+            (Ipv4Addr::new(240, 0, 0, 0), 4),
+            (AZURE_WIRE_SERVER, 32),
+            (ALIBABA_METADATA, 32),
+        ]);
+        (block, any::<u32>()).prop_map(|((base, len), bits)| {
+            let host = u32::MAX.checked_shr(len).unwrap_or(0);
+            Ipv4Addr::from(u32::from(base) | (bits & host))
+        })
+    }
+
+    proptest! {
+        #[test]
+        fn an_ipv4_address_carried_in_ipv6_is_judged_as_the_ipv4_address(
+            v4 in any::<u32>().prop_map(Ipv4Addr::from),
+            rest in any::<[u16; 5]>(),
+        ) {
+            for v6 in carriers(v4, rest) {
+                prop_assert_eq!(is_public(IpAddr::V6(v6)), is_public(IpAddr::V4(v4)), "{}", v6);
+                prop_assert_eq!(
+                    is_link_local_or_metadata(IpAddr::V6(v6)),
+                    is_link_local_or_metadata(IpAddr::V4(v4)),
+                    "{}",
+                    v6
+                );
+            }
+        }
+
+        #[test]
+        fn no_private_or_special_ipv4_address_is_public_in_any_form(
+            v4 in special_v4(),
+            rest in any::<[u16; 5]>(),
+        ) {
+            prop_assert!(!is_public(IpAddr::V4(v4)), "{}", v4);
+            for v6 in carriers(v4, rest) {
+                prop_assert!(!is_public(IpAddr::V6(v6)), "{}", v6);
+            }
+            let [a, b] = halves(v4);
+            let compatible = Ipv6Addr::new(0, 0, 0, 0, 0, 0, a, b);
+            prop_assert!(!is_public(IpAddr::V6(compatible)), "{}", compatible);
+            let teredo = Ipv6Addr::new(0x2001, 0, rest[0], rest[1], rest[2], rest[3], !a, !b);
+            prop_assert!(!is_public(IpAddr::V6(teredo)), "{}", teredo);
+        }
+
+        #[test]
+        fn nothing_outside_global_unicast_or_inside_local_nat64_is_public(bits in any::<u128>()) {
+            let v6 = Ipv6Addr::from(bits);
+            let s = v6.segments();
+            let carries_v4 = (s[..5] == [0; 5] && (s[5] == 0 || s[5] == 0xffff))
+                || s[..6] == [0, 0, 0, 0, 0xffff, 0]
+                || s[..6] == [0x64, 0xff9b, 0, 0, 0, 0];
+            if (s[0] & 0xe000) != 0x2000 && !carries_v4 {
+                prop_assert!(!is_public(IpAddr::V6(v6)), "{}", v6);
+            }
+            let local = Ipv6Addr::from(bits & !(u128::MAX << 80) | (0x0064_ff9b_0001_u128 << 80));
+            prop_assert!(!is_public(IpAddr::V6(local)), "{}", local);
+        }
+    }
 }
