@@ -320,9 +320,15 @@ fn show_page(app: &AppHandle, known: &Instance) {
 }
 
 fn allow_bridge(app: &AppHandle, known: &Instance) {
+    let pattern = shell::bridge_pattern(&known.url);
+    // Tauri panics on a pattern it can't parse while it holds the lock every IPC call takes, which would end the whole
+    // app's bridge, its own page's included; such an instance goes without the bridge instead.
+    if pattern.parse::<tauri::utils::url::UrlPattern>().is_err() {
+        return;
+    }
     let capability = CapabilityBuilder::new(format!("bridge-{}", known.id))
         .local(false)
-        .remote(shell::bridge_pattern(&known.url))
+        .remote(pattern)
         .webview(label(known.id))
         .permission("allow-shell-post");
     let _ = app.add_capability(capability);

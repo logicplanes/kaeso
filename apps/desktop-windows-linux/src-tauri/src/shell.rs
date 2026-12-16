@@ -82,8 +82,8 @@ impl ShellMessage {
     }
 }
 
-// The capability that lets the instance's pages use the bridge names them as a URL pattern, where `:`, `*`, `?`, `+`,
-// parentheses and braces mean something: an IPv6 host's colons would start a named group and fail the whole pattern.
+// The capability that lets the instance's pages use the bridge names them as a URL pattern, where an IPv6 host's colons
+// would start a named group and a `*` in a host would match every subdomain.
 pub fn bridge_pattern(instance: &Url) -> String {
     let host: String = instance
         .host_str()
@@ -280,6 +280,7 @@ mod tests {
             "https://[2001:db8::1:0:0:1]:8443",
             "https://bücher.example",
             "kaeso.local",
+            "https://*.example.com",
         ] {
             let instance = kaeso_instances::address::normalize(address).unwrap();
             let pattern = bridge_pattern(&instance);
@@ -303,6 +304,19 @@ mod tests {
             );
             let identity_provider = Url::parse("https://login.example.org/authorize").unwrap();
             assert!(!allowed.test(&identity_provider), "{address}: another site");
+            let sibling = Url::parse("https://kaeso.example.com/").unwrap();
+            assert!(
+                instance.host_str() == sibling.host_str() || !allowed.test(&sibling),
+                "{address}: another host of the same domain"
+            );
+            let mut other_scheme = instance.join("/").unwrap();
+            let scheme = if instance.scheme() == "https" {
+                "http"
+            } else {
+                "https"
+            };
+            other_scheme.set_scheme(scheme).unwrap();
+            assert!(!allowed.test(&other_scheme), "{address}: another scheme");
         }
     }
 
