@@ -8,7 +8,7 @@ extension InstancePage {
         let controller = webView.configuration.userContentController
         controller.removeAllUserScripts()
         controller.addUserScript(
-            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates), injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            WKUserScript(source: ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance.url), injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
     }
 }
