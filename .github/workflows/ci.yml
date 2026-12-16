@@ -110,6 +110,7 @@ jobs:
               - .github/workflows/**
               - .github/actions/**
               - deploy/*.Dockerfile
+              - .oss-scanner/Dockerfile
               - scripts/**
               - apps/**
               - packages/**
