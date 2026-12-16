@@ -42,6 +42,7 @@ flowchart LR
 | PodDisruptionBudgets, HorizontalPodAutoscaler | Höchstens ein Gateway und eine Konsole gleichzeitig nicht verfügbar; Gateways nach CPU zu skalieren ist optional |
 | Secret `<release>-generated` | Die Master-Keys, die das Chart erzeugt hat, und die Passwörter der mitgelieferten Datenspeicher |
 | Mitgelieferte Datenspeicher | Optional je ein StatefulSet für PostgreSQL, ClickHouse und Valkey, jeder für sich, mit den Images, die das Compose-Paket pinnt |
+| NetworkPolicies | Optional, eine für jeden mitgelieferten Datenspeicher: Nur das Gateway und bei PostgreSQL und ClickHouse der Migrations-Job erreichen ihn, und er selbst baut keine Verbindung auf |
 
 Der [Updater](../upgrades.md#der-updater) steuert Docker und gehört nicht zum Chart; eine Helm-Installation aktualisiert mit `helm upgrade`.
 
@@ -104,6 +105,8 @@ Der [Updater](../upgrades.md#der-updater) steuert Docker und gehört nicht zum C
 `--set bundled.enabled=true` betreibt je eine Kopie von PostgreSQL, ClickHouse und Valkey im Release, mit Passwörtern, die das Chart erzeugt. Sie haben keine Replikate und keine Sicherungen. Mit ihnen und `mail.transport=log` braucht Kaeso außerhalb des Clusters nur das Ingress, das `publicUrl` erreicht.
 
 Das mitgelieferte PostgreSQL und das mitgelieferte ClickHouse laufen als root mit den Capabilities, die das Compose-Paket ihnen gibt. Ein Namespace, der den Pod Security Standard „restricted“ durchsetzt, lehnt deshalb jeden der beiden ab, solange er keine Ausnahme macht. Das mitgelieferte Valkey läuft als eigener Benutzer seines Images und erfüllt den Standard, wie der Rest des Charts. Weniger mitgelieferte Datenspeicher bedeuten weniger Ausnahmen.
+
+`networkPolicy.enabled: true` gibt jedem mitgelieferten Datenspeicher eine NetworkPolicy. PostgreSQL und ClickHouse nehmen Verbindungen auf ihrem Port nur vom Gateway und vom Migrations-Job an, Valkey nur vom Gateway, sodass kein anderer Pod im Cluster sie erreicht, weder in diesem Namespace noch in einem anderen. Kein Datenspeicher baut selbst eine Verbindung auf. Weitere Gegenstellen, die die Datenspeicher erreichen dürfen, etwa einen Sicherungs-Job, tragen Sie in `networkPolicy.storeClients` ein. Die NetworkPolicies brauchen ein Netzwerk-Plugin, das sie durchsetzt, und lassen eigene Datenspeicher, das Gateway und die Konsole, wie sie sind.
 
 ### Einzelne Datenspeicher mitliefern
 
@@ -203,7 +206,7 @@ Der Migrations-Job läuft zuerst, einmal, außer das Upgrade startet einen mitge
 
 ## Was geprüft wurde
 
-CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
+CI rendert das Chart mit seinen Standardwerten, mit den mitgelieferten Datenspeichern und mit jeder Mischung aus mitgelieferten und eigenen Datenspeichern und prüft die Manifeste gegen die Schemas von Kubernetes. Auf einem kind-Cluster installiert es das Chart mit den mitgelieferten Datenspeichern und den Images der Änderung, öffnet den Einrichtungslink, schickt eine Anfrage an einen Mock-Anbieter und findet sie im Anfrageprotokoll, upgradet dann, während Anfragen weiterlaufen, und prüft, dass keine scheiterte. Mit eingeschalteten NetworkPolicies prüft es, dass ein Pod mit den Labels des Gateways jeden mitgelieferten Datenspeicher erreicht und einer mit denen der Migration PostgreSQL und ClickHouse, während ein Pod ohne diese Labels oder mit ihnen in einem anderen Namespace keinen erreicht. Danach stellt es Valkey auf ein eigenes um und prüft, dass die anderen Datenspeicher ihre Daten und Passwörter behalten haben, schaltet das mitgelieferte ClickHouse aus und wieder ein und findet darin die früheren Anfragen. Eine zweite Installation liefert nur Valkey mit, mit seiner NetworkPolicy, in einem Namespace, der den Pod Security Standard „restricted“ durchsetzt, und bedient eine Anfrage mit eigenem PostgreSQL und ClickHouse (`e2e/kubernetes`). Auf einem verwalteten Cluster wie EKS, GKE oder AKS wurde das Chart noch nicht installiert.
 
 ## Nächste Schritte
 

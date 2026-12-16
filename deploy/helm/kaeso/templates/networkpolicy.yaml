@@ -1,0 +1,39 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $stores := include "kaeso.bundledStores" . | fromJsonArray }}
+{{- range $i, $store := $stores }}
+{{- $port := get (dict "postgres" 5432 "clickhouse" 8123 "valkey" 6379) $store }}
+{{- /* The migration Job reads and writes PostgreSQL and ClickHouse only. */}}
+{{- $clients := ternary (list "gateway") (list "gateway" "migrate") (eq $store "valkey") }}
+{{- if $i }}
+---
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "kaeso.fullname" $ }}-{{ $store }}
+  labels:
+    {{- include "kaeso.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: {{ $store }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "kaeso.selector" (dict "root" $ "component" $store) | nindent 6 }}
+  # No egress rule: a store never opens a connection, so one holding its password can't make it reach anywhere.
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - from:
+        {{- range $clients }}
+        - podSelector:
+            matchLabels:
+              {{- include "kaeso.selector" (dict "root" $ "component" .) | nindent 14 }}
+        {{- end }}
+        {{- with $.Values.networkPolicy.storeClients }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      ports:
+        - port: {{ $port }}
+          protocol: TCP
+{{- end }}
+{{- end }}

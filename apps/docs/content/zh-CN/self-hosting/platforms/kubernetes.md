@@ -42,6 +42,7 @@ flowchart LR
 | PodDisruptionBudget、HorizontalPodAutoscaler | 同一时间最多有一个网关和一个控制台不可用；可选按 CPU 扩缩网关 |
 | Secret `<release>-generated` | chart 生成的主密钥，以及内置数据存储的密码 |
 | 内置数据存储 | 可选的 PostgreSQL、ClickHouse 和 Valkey 各一个 StatefulSet，每个都可单独启用，使用 Compose 安装包固定的镜像 |
+| NetworkPolicy | 可选，每个内置数据存储一个：只有网关（对 PostgreSQL 和 ClickHouse 还有迁移 Job）能访问它，数据存储自身不发起任何连接 |
 
 [更新器](../upgrades.md#更新器)通过 Docker 工作，不属于 chart；Helm 安装通过 `helm upgrade` 更新。
 
@@ -104,6 +105,8 @@ flowchart LR
 `--set bundled.enabled=true` 会在 release 中各运行一份 PostgreSQL、ClickHouse 和 Valkey，使用 chart 生成的密码。它们没有副本，也没有备份。使用它们并设置 `mail.transport=log` 时，Kaeso 在集群之外只需要能访问 `publicUrl` 的 Ingress。
 
 内置的 PostgreSQL 和 ClickHouse 以 root 身份运行，并带有 Compose 安装包赋予的 capability，因此强制执行 restricted Pod 安全标准的命名空间会拒绝其中每一个，除非为它设置例外。内置的 Valkey 以其镜像自带的用户运行，符合该标准，chart 的其余部分也是如此。内置的数据存储越少，需要的例外就越少。
+
+`networkPolicy.enabled: true` 会为每个内置数据存储创建一个 NetworkPolicy。PostgreSQL 和 ClickHouse 只接受来自网关和迁移 Job、发往其自身端口的连接，Valkey 只接受来自网关的连接，因此集群中的其他 Pod，无论在本命名空间还是其他命名空间，都无法访问它们。数据存储自身不发起任何连接。其他需要访问数据存储的对端（例如备份 Job）可以列在 `networkPolicy.storeClients` 中。这些策略需要能强制执行它们的网络插件，并且不影响自备的数据存储、网关和控制台。
 
 ### 只内置部分数据存储
 
@@ -203,7 +206,7 @@ gateway:
 
 ## 已验证的内容
 
-CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
+CI 会用默认值、内置数据存储的值以及内置与自备数据存储的每种组合渲染 chart，并按 Kubernetes 的 schema 检查清单。它会在 kind 集群上用内置数据存储和本次变更的镜像安装 chart，打开设置链接，向模拟服务商发送一个请求并在请求日志中找到它，然后在请求持续进行时升级，并检查没有任何请求失败。启用 NetworkPolicy 后，它会检查带有网关标签的 Pod 能访问每个内置数据存储，带有迁移 Job 标签的 Pod 能访问 PostgreSQL 和 ClickHouse，而没有这些标签的 Pod，或在其他命名空间中带有这些标签的 Pod，都无法访问。之后它把 Valkey 切换为自备的实例，并检查其他数据存储保留了各自的数据和密码，再把内置的 ClickHouse 关闭后重新启用，并在其中找到之前的请求。第二次安装只内置 Valkey 并启用其 NetworkPolicy，位于强制执行 restricted Pod 安全标准的命名空间中，并使用自备的 PostgreSQL 和 ClickHouse 处理一个请求（`e2e/kubernetes`）。chart 尚未在 EKS、GKE 或 AKS 等托管集群上安装过。
 
 ## 下一步
 
