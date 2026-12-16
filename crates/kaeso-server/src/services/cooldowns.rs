@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::{Mutex, PoisonError};
 
 use kaeso_core::catalogue::route::Failure as Reason;
@@ -172,6 +172,9 @@ pub struct Cooldowns {
 #[derive(Debug, Default)]
 pub struct Lookup {
     found: HashMap<Key, Held>,
+    // The keys Valkey answered for, and those of them it kept a record under, lapsed or not.
+    asked: HashSet<Key>,
+    kept: HashSet<Key>,
 }
 
 impl Lookup {
@@ -181,6 +184,14 @@ impl Lookup {
 
     pub fn held(&self, step: &Step<'_>, now: OffsetDateTime) -> Option<Held> {
         longest(step.keys().iter().filter_map(|k| self.found.get(k)), now)
+    }
+
+    // A plan limit's record outlives its hold to lengthen the next one, so a step with any
+    // record, held or lapsed, is released when it answers.
+    fn may_hold(&self, step: &Step<'_>) -> bool {
+        step.keys()
+            .iter()
+            .any(|k| !self.asked.contains(k) || self.kept.contains(k) || self.found.contains_key(k))
     }
 }
 
@@ -226,21 +237,27 @@ impl Cooldowns {
         match read {
             Ok(mut values) => {
                 let rest = values.split_off(keys.len().min(values.len()));
-                let found = keys
-                    .into_iter()
-                    .zip(values)
-                    .filter_map(|(key, value)| {
-                        let held: Held = serde_json::from_str(&value?).ok()?;
-                        (held.until > now).then_some((key, held))
-                    })
-                    .collect();
-                (Lookup { found }, Some(rest))
+                let mut lookup = Lookup::default();
+                for (key, value) in keys.into_iter().zip(values) {
+                    lookup.asked.insert(key.clone());
+                    let Some(value) = value else {
+                        continue;
+                    };
+                    lookup.kept.insert(key.clone());
+                    if let Ok(held) = serde_json::from_str::<Held>(&value)
+                        && held.until > now
+                    {
+                        lookup.found.insert(key, held);
+                    }
+                }
+                (lookup, Some(rest))
             }
             Err(e) => {
                 tracing::warn!(error = %e, "cannot read route cooldowns from Valkey; using this gateway's own");
                 (
                     Lookup {
                         found: self.memory.snapshot(&keys, now),
+                        ..Lookup::default()
                     },
                     None,
                 )
@@ -363,8 +380,13 @@ impl Cooldowns {
         (length, u64::try_from(length.whole_milliseconds()).ok())
     }
 
-    pub async fn release(&self, valkey: &Valkey, step: &Step<'_>) {
+    // A route that read the step's keys before its first step and found no record sends no DEL;
+    // a hold another request sets after that read is newer than this answer and lasts until it lapses.
+    pub async fn release(&self, valkey: &Valkey, step: &Step<'_>, seen: &Lookup) {
         self.memory.release(step);
+        if !seen.may_hold(step) {
+            return;
+        }
         let names: Vec<String> = step.keys().iter().map(|k| valkey_key(valkey, k)).collect();
         let mut conn = valkey.conn();
         let deleted: Result<(), redis::RedisError> =
@@ -475,6 +497,37 @@ mod tests {
         assert_eq!(m.held(&at(FABLE), now), None);
     }
 
+    #[test]
+    fn a_step_that_answers_is_forgotten_in_valkey_only_when_valkey_may_keep_it() {
+        let now = OffsetDateTime::UNIX_EPOCH;
+        let mut seen = Lookup::default();
+        seen.asked.extend(at(FABLE).keys());
+        seen.asked.extend(at(OPUS).keys());
+        assert!(!seen.may_hold(&at(FABLE)), "read and found nothing");
+        let never_read = Step {
+            provider: "openai",
+            ..at(OPUS)
+        };
+        assert!(seen.may_hold(&never_read), "a step the lookup didn't read");
+        seen.kept.insert(at(OPUS).key(Reach::Provider));
+        assert!(
+            seen.may_hold(&at(OPUS)),
+            "a lapsed plan limit's record still sets the next hold's length"
+        );
+        assert!(
+            seen.may_hold(&at(FABLE)),
+            "the record is the provider's, which both steps share"
+        );
+        let mut failed_here = Lookup::default();
+        failed_here.asked.extend(at(FABLE).keys());
+        failed_here.add(&at(FABLE), Reach::Model, held(now + MODEL));
+        assert!(failed_here.may_hold(&at(FABLE)), "held by this request");
+        assert!(
+            Lookup::default().may_hold(&at(FABLE)),
+            "Valkey gave no answer"
+        );
+    }
+
     #[tokio::test]
     async fn a_route_with_one_step_asks_valkey_nothing_and_one_with_two_reads_what_is_held() {
         let now = OffsetDateTime::UNIX_EPOCH;
@@ -495,6 +548,10 @@ mod tests {
             .await;
         assert_eq!(both.held(&at(FABLE), now).map(|h| h.status), Some(402));
         assert_eq!(both.held(&at(OPUS), now), None);
+        assert!(
+            both.may_hold(&at(OPUS)),
+            "Valkey gave no answer, so its record may be there"
+        );
     }
 
     #[test]

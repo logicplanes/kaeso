@@ -37,4 +37,4 @@ jobs:
           tool: cargo-nextest
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
       - name: Every stability scenario, the nightly ones included
-        run: cargo nextest run --profile stability --no-fail-fast -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'
+        run: cargo nextest run --locked --profile stability --no-fail-fast -p kaeso-server --test server --run-ignored all -E 'test(/^stability::/)'

@@ -27,7 +27,8 @@ export const BUDGETS = [
   // 0.6 kB (0.7 kB in German and Chinese) are the app for Mac's tabs, as far as a browser loads them: the tab a page's title
   // reports to, the start that loads the tabs only in a window that draws them, and the library's measuring hooks, which
   // keep their numbers while a tab behind another hides its page.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 205.35, "zh-CN": 204.3 } },
+  // 0.1 kB in German and Chinese are each message rule's words around its placeholders, checked before its pattern.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 205.45, "zh-CN": 204.4 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with

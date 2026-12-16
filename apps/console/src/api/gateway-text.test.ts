@@ -34,6 +34,7 @@ describe("the gateway's messages", () => {
       const written = english.replace(/\{(\w+)\}/g, "‹$1›");
       expect(r.text(values), r.key).toBe(written);
       expect(pattern(english).test(written), r.key).toBe(true);
+      expect(written.startsWith(r.head) && written.endsWith(r.tail), r.key).toBe(true);
     }
   });
 
