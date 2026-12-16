@@ -234,6 +234,53 @@ async fn timings_logged_in_whole_milliseconds_read_as_microseconds_without_rewri
 }
 
 #[tokio::test]
+async fn a_request_is_read_by_its_id_wherever_its_row_was_logged() {
+    let s = TestServices::start().await;
+    let ch = &s.clickhouse;
+    ch.migrate(&s.pg).await.unwrap();
+    let (org, project) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    let id_time = |id: uuid::Uuid| {
+        let (seconds, nanos) = id.get_timestamp().unwrap().to_unix();
+        i64::try_from(seconds).unwrap() * 1000 + i64::from(nanos / 1_000_000)
+    };
+    let at_start = uuid::Uuid::now_v7();
+    let days_later = uuid::Uuid::now_v7();
+    let other_version = uuid::Uuid::from_u128(0x0193_2c4f_8a1e_4b3d_9c2a_5e6f_7a8b_9c0d);
+    let elsewhere = uuid::Uuid::now_v7();
+    let day = 24 * 60 * 60 * 1000;
+    for (id, project, started) in [
+        (at_start, project, id_time(at_start)),
+        (days_later, project, id_time(days_later) + 3 * day),
+        (other_version, project, id_time(at_start) - 2 * day),
+        (elsewhere, uuid::Uuid::now_v7(), id_time(elsewhere)),
+    ] {
+        ch.client()
+            .query(
+                "INSERT INTO request_log (request_id, org_id, project_id, started_at, finished_at, expires_at, status) \
+                 VALUES (?, ?, ?, fromUnixTimestamp64Milli(?), fromUnixTimestamp64Milli(?), now() + INTERVAL 7 DAY, 200)",
+            )
+            .bind(id)
+            .bind(org)
+            .bind(project)
+            .bind(started)
+            .bind(started)
+            .execute()
+            .await
+            .unwrap();
+    }
+    let read = |id| kaeso_store::clickhouse::logs::get(ch, org, project, id);
+    for id in [at_start, days_later, other_version] {
+        assert_eq!(read(id).await.unwrap().map(|r| r.request_id), Some(id));
+    }
+    assert!(
+        read(elsewhere).await.unwrap().is_none(),
+        "another project's request"
+    );
+    assert!(read(uuid::Uuid::now_v7()).await.unwrap().is_none());
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn an_abandoned_lock_holder_releases_the_lock() {
     let s = TestServices::start().await;
     let pool = kaeso_store::pg::connect(&s.pg_url, 1, TCP).unwrap();

@@ -123,4 +123,66 @@ mod tests {
             assert_eq!(target(&base, path), None, "{path:?}");
         }
     }
+
+    use proptest::prelude::*;
+
+    fn pieces() -> impl Strategy<Value = String> {
+        let piece = prop::sample::select(vec![
+            "/",
+            "//",
+            "\\",
+            ".",
+            "..",
+            "%2e",
+            "%2E",
+            "%2f",
+            "%5c",
+            "@",
+            ":",
+            "?",
+            "#",
+            "%",
+            "a",
+            "orgs",
+            "platform",
+            "v1",
+            "evil.example",
+            "kaeso.example.com",
+            "\t",
+            "\u{3002}",
+            "\u{ff0f}",
+            "\u{2215}",
+            "https:",
+            "javascript:",
+            " ",
+            "\u{0}",
+        ]);
+        prop::collection::vec(piece, 0..12).prop_map(|p| p.concat())
+    }
+
+    proptest! {
+        #[test]
+        fn a_target_never_leaves_the_install_or_names_its_api(
+            path in prop_oneof![pieces(), any::<String>()].prop_map(|p| format!("/{p}")),
+            under_a_path in any::<bool>(),
+        ) {
+            let base = if under_a_path {
+                Url::parse("https://kaeso.example.com/kaeso/").unwrap()
+            } else {
+                base()
+            };
+            if let Some(url) = target(&base, &path) {
+                let again = Url::parse(url.as_str()).unwrap();
+                prop_assert_eq!(again.origin(), base.origin(), "{:?} -> {}", path, url);
+                prop_assert!(again.username().is_empty() && again.password().is_none(), "{}", url);
+                let rest = again.path().strip_prefix(base.path());
+                prop_assert!(rest.is_some(), "{:?} -> {}", path, url);
+                let rest = rest.unwrap_or_default();
+                prop_assert!(!rest.starts_with('/'), "{:?} -> {}", path, url);
+                let first = rest.split('/').next().unwrap_or_default();
+                prop_assert!(!NOT_CONSOLE.contains(&first), "{:?} -> {}", path, url);
+                prop_assert!(path.len() <= MAX_LEN);
+            }
+        }
+    }
 }

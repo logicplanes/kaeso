@@ -222,6 +222,7 @@ test("moving around keeps the frame and the sidebar, and a page seen before open
 });
 
 test("Back and Forward return a page to where it was scrolled, and a new page opens at its top", async ({ page }) => {
+  await page.addInitScript({ content: WATCH });
   await signInAsOwner(page);
   const org = orgOf(page);
   const project = await projectWithRequests(page, org);
@@ -230,6 +231,10 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await page.goto(`/orgs/${org}/projects/${project}`);
   await expect(heading(page, "Overview")).toBeVisible();
   await tabsDrawn(page);
+  // Before its answers are in, the overview is only as tall as its skeleton, and leaving it cancels them, so Back would
+  // draw it loading again and the place scrolled to would be past its end.
+  await expect(page.getByRole("group", { name: "This project at a glance" })).toBeVisible();
+  await settled(page);
   const body = page.locator("main [data-frame-body]").filter({ visible: true });
   const top = () => body.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop);
   await body.evaluate((el) => {

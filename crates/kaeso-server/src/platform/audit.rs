@@ -337,11 +337,12 @@ fn notices(action: Action) -> bool {
 }
 
 fn snapshot(action: &'static str, side: &'static str, v: impl Serialize) -> Option<Value> {
-    serde_json::to_value(v)
+    let v = serde_json::to_value(v)
         .inspect_err(|e| {
             tracing::error!(error = %e, action, side, "audit snapshot could not be serialized");
         })
-        .ok()
+        .ok();
+    super::audit_log::mask_address(action, v)
 }
 
 pub async fn system(

@@ -4,7 +4,7 @@ description: Fügen Sie die MCP-Server der Organisation hinzu, melden Sie sich a
 order: 17
 ---
 
-**MCP-Server** listet die Server, aus denen die Projekte Ihrer Organisation Tools beziehen können. Jede Zeile zeigt die Adresse des Servers, sein Kürzel, wie Kaeso verbunden ist, seine Tools und die Projekte, die ihn nutzen. Sie brauchen `mcp_servers.view`, um die Seite zu sehen, und `mcp_servers.manage`, um sie zu ändern ([MCP-Portal](../concepts/mcp-portal.md) erklärt die Teile).
+**MCP-Server** listet die Server, aus denen die Projekte Ihrer Organisation Tools beziehen können. Jede Zeile zeigt die Adresse des Servers, sein Kürzel, wie Kaeso verbunden ist, seine Tools und die Projekte, die ihn nutzen. Sie brauchen `mcp_servers.view`, um die Seite zu sehen (Pfad und Query jeder Adresse sind dabei maskiert, da eine Adresse den Schlüssel des Servers enthalten kann), und `mcp_servers.manage`, um vollständige Adressen zu sehen oder sie zu ändern ([MCP-Portal](../concepts/mcp-portal.md) erklärt die Teile).
 
 ## Einen Server hinzufügen
 

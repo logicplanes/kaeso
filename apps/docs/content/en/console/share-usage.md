@@ -64,7 +64,7 @@ The page opens at `https://kaeso.example.com/share/…` in the viewer's language
 
 **Organization settings** → **Shared links** lists the links that still work, with their audience, maker, views, last opening and expiry. **Revoke** stops a link at once. Without `usage.share.manage` you see and revoke only your own links.
 
-Under **Organization settings** → **Security**, **Shared links** sets **Allow shared links** (**Off**, **Members only** or **Anyone with the link**) and the **Longest expiry**. Tightening the policy applies to links made before: with **Off** they stop working, and with **Members only** they need a member's sign-in. Instance admins can turn shared links off for the whole install ([instance administration](instance-administration.md#change-install-settings)).
+Under **Organization settings** → **Security**, **Shared links** sets **Allow shared links** (**Off**, **Members only** or **Anyone with the link**) and the **Longest expiry**. Tightening the policy applies to links made before: with **Off** they stop working, and with **Members only** they need a member's sign-in that meets the organization's sign-in rules, such as two-factor authentication or single sign-on. Instance admins can turn shared links off for the whole install ([instance administration](instance-administration.md#change-install-settings)).
 
 Making, opening and revoking a link are in the audit log. Holders of `usage.share.manage` get an email when someone shares a link, and the organization's webhooks for **Security settings changed** get a `share.created` event ([webhooks](webhooks.md)).
 

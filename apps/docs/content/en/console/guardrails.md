@@ -6,7 +6,7 @@ order: 10
 
 A guardrail is an HTTP service of your organization that Kaeso asks before a request goes to a model and, if you choose, before the model's reply goes back. It can let the request through, block it or rewrite its text. [Built-in rules](#built-in-rules) do the most common checks inside Kaeso, without a service of yours. Kaeso knows which key, member and project sent each request, and the request log keeps every verdict.
 
-You need `guardrails.view` to see **Organization settings** › **Guardrails** and `guardrails.manage` to change it.
+You need `guardrails.view` to see **Organization settings** › **Guardrails** (with each address's path and query masked, since an address can hold your service's key) and `guardrails.manage` to see full addresses or change it.
 
 ## Add a guardrail
 

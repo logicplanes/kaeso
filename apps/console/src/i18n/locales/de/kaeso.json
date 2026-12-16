@@ -524,6 +524,8 @@
   "kaeso.share.pageTitle": "Geteilte Nutzung",
   "kaeso.share.membersOnly": "Dieser Link ist für die Mitglieder einer Organisation",
   "kaeso.share.membersOnlyHint": "Melden Sie sich mit einem Konto der Organisation an, die ihn geteilt hat.",
+  "kaeso.share.signInAgain": "Erneut anmelden",
+  "kaeso.share.signInRules": "Ihre Anmeldung öffnet diese Organisation nicht",
   "kaeso.share.signIn": "Anmelden",
   "kaeso.share.gone": "Dieser Link funktioniert nicht",
   "kaeso.share.goneHint": "Er ist vielleicht abgelaufen oder widerrufen; bitten Sie um einen neuen.",

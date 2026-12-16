@@ -571,7 +571,7 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                     && address::same_origin(load.url(), &own)
                     && let Some(updates) = shell_updates(page.app_handle())
                 {
-                    let _ = page.eval(shell::updates_event(&updates));
+                    let _ = page.eval(shell::updates_event(&updates, &own));
                 }
             }
         })
@@ -674,7 +674,7 @@ fn signed_in(app: &AppHandle, callback: &str) {
                 .url()
                 .is_ok_and(|url| address::same_origin(&url, &known.url))
             {
-                let _ = webview.eval(shell::sign_in_code_event(&code, &verifier));
+                let _ = webview.eval(shell::sign_in_code_event(&code, &verifier, &known.url));
             }
         }
     }
@@ -696,14 +696,15 @@ fn choose_updates(app: &AppHandle, automatic: bool) {
     let Some(chosen) = shell_updates(app) else {
         return;
     };
-    let event = shell::updates_event(&chosen);
     for (id, page) in pages(app) {
-        let own = instance(app, id).is_some_and(|known| {
-            page.url()
-                .is_ok_and(|url| address::same_origin(&url, &known.url))
-        });
-        if own {
-            let _ = page.eval(&event);
+        let Some(known) = instance(app, id) else {
+            continue;
+        };
+        if page
+            .url()
+            .is_ok_and(|url| address::same_origin(&url, &known.url))
+        {
+            let _ = page.eval(shell::updates_event(&chosen, &known.url));
         }
     }
 }

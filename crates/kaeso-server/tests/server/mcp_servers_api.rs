@@ -1204,3 +1204,157 @@ async fn an_app_written_for_0_7_0_still_sets_and_reads_the_change_policy() {
         "a refused change changes nothing"
     );
 }
+
+#[tokio::test]
+async fn people_who_cant_change_a_server_and_the_audit_log_see_only_the_origin_of_its_address() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let app = App::start_with(&s, &[LOOPBACK]).await;
+    let owner = app.setup().await;
+    let project = common::first_project(&app, &owner).await;
+    let origin = Url::parse(&mock.url())
+        .unwrap()
+        .origin()
+        .ascii_serialization();
+    let masked = format!("{origin}/…");
+    let first = format!("{}?api_key=Qy8ServerKey41", mock.url());
+
+    let created = add(
+        &app,
+        &owner,
+        json!({ "handle": "x", "name": "X", "url": first, "auth_method": "none", "projects": [project] }),
+    )
+    .await;
+    assert_eq!(created["url"], first);
+    let id = created["id"].as_str().unwrap().to_owned();
+    let one = format!("{}/{id}", servers(&owner));
+    let at_project = format!("/orgs/{}/projects/{project}/mcp-servers", owner.org_id);
+    assert_eq!(app.get(&one, &owner.cookie).await.body["url"], first);
+    assert_eq!(
+        app.get(&servers(&owner), &owner.cookie).await.body["data"][0]["url"],
+        first
+    );
+    assert_eq!(
+        app.get(&at_project, &owner.cookie).await.body["data"][0]["url"],
+        first
+    );
+
+    let (developer, _) = common::join_first_project(
+        &app,
+        &owner,
+        json!({ "email": "developer@example.com", "role": "developer" }),
+        "Developer",
+    )
+    .await;
+    let (viewer, _) = common::join_first_project(
+        &app,
+        &owner,
+        json!({ "email": "viewer@example.com", "role": "member" }),
+        "Viewer",
+    )
+    .await;
+    for (path, who, at) in [
+        (servers(&owner), &developer, "/data/0/url"),
+        (one.clone(), &developer, "/url"),
+        (at_project.clone(), &developer, "/data/0/url"),
+        (at_project.clone(), &viewer, "/data/0/url"),
+    ] {
+        let r = app.get(&path, who).await;
+        assert_eq!(r.status, StatusCode::OK, "{path}: {:?}", r.body);
+        assert_eq!(
+            r.body.pointer(at),
+            Some(&json!(masked)),
+            "{path}: {:?}",
+            r.body
+        );
+        assert!(!r.body.to_string().contains("Qy8ServerKey41"), "{path}");
+    }
+
+    let r = app
+        .call(
+            Method::PATCH,
+            &one,
+            Some(json!({ "name": "Renamed" })),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["url"], first);
+    app.call(Method::DELETE, &one, None, Some(&owner.cookie))
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
+
+    let audit = app
+        .get(
+            &format!("/orgs/{}/audit-log?limit=100", owner.org_id),
+            &owner.cookie,
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let text = audit.body.to_string();
+    assert!(!text.contains("Qy8ServerKey41"), "{text}");
+    let entries: Vec<&Value> = audit.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|e| e["target_id"] == id.as_str())
+        .collect();
+    assert!(entries.len() >= 3, "{entries:?}");
+    for e in entries {
+        for side in ["before", "after"] {
+            if let Some(url) = e[side].get("url") {
+                assert_eq!(url, &json!(masked), "{e:?}");
+            }
+        }
+    }
+
+    let stored: Vec<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT before->>'url', after->>'url' FROM audit_events WHERE target_kind = 'mcp_server'",
+    )
+    .fetch_all(&app.state.pg)
+    .await
+    .unwrap();
+    assert!(stored.len() >= 3, "{stored:?}");
+    for (before, after) in &stored {
+        for url in [before, after].into_iter().flatten() {
+            assert_eq!(url, &masked, "the stored entry keeps only the origin");
+        }
+    }
+
+    let earlier = kaeso_core::id::AuditEventId::new();
+    kaeso_store::pg::audit::insert(
+        &app.state.pg,
+        &kaeso_store::pg::audit::NewEvent {
+            id: earlier.uuid(),
+            org_id: Some(uuid(&owner.org_id)),
+            project_id: None,
+            actor_kind: "user",
+            actor_id: Some(uuid(&owner.user_id)),
+            agent_id: None,
+            action: "mcp_server.create",
+            target_kind: Some("mcp_server"),
+            target_id: Some("mcp_earlier"),
+            before: None,
+            after: Some(json!({ "name": "Earlier", "url": first })),
+            ip: None,
+            user_agent: None,
+            request_id: None,
+            at: kaeso_core::clock::Clock::now(&app.clock),
+        },
+    )
+    .await
+    .unwrap();
+    for path in [
+        format!("/orgs/{}/audit-log/{earlier}", owner.org_id),
+        format!("/orgs/{}/audit-log?limit=100", owner.org_id),
+    ] {
+        let r = app
+            .get(&path, &owner.cookie)
+            .await
+            .expect_status(StatusCode::OK);
+        let text = r.body.to_string();
+        assert!(!text.contains("Qy8ServerKey41"), "{path}: {text}");
+        assert!(text.contains(&masked), "{path}: {text}");
+    }
+    s.cleanup().await;
+}
