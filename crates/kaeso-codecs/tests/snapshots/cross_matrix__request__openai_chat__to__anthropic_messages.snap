@@ -4821,6 +4821,203 @@ expression: outcomes
     "param": null,
     "unsupported": "thinking"
   },
+  "providers/digitalocean/claude-cache-doc": {
+    "body": {
+      "max_tokens": 100,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Who may end the agreement?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "anthropic-claude-opus-4.5",
+      "system": [
+        {
+          "cache_control": {
+            "ttl": "5m",
+            "type": "ephemeral"
+          },
+          "text": "You are a contracts assistant. Answer from the agreement below.",
+          "type": "text"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/claude-cache-stream-doc": {
+    "body": {
+      "max_tokens": 100,
+      "messages": [
+        {
+          "content": [
+            {
+              "text": "Who may end the agreement?",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "anthropic-claude-opus-4.5",
+      "stream": true,
+      "system": [
+        {
+          "cache_control": {
+            "ttl": "5m",
+            "type": "ephemeral"
+          },
+          "text": "You are a contracts assistant. Answer from the agreement below.",
+          "type": "text"
+        }
+      ]
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/greeting-stream-doc": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Hello",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "meta-llama/Llama-3.3-70B-Instruct",
+      "stream": true
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/hosted-cache-doc": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Summarize our refund policy in one sentence.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "glm-5.3"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/invalid-api-key": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "hi",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "openai-gpt-oss-20b"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/openai-cache-doc": {
+    "body": {
+      "max_tokens": 4096,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "ttl": "1h",
+                "type": "ephemeral"
+              },
+              "text": "Summarize the following text:\n\nArtificial intelligence is transforming industries by automating tasks, improving efficiency, and enabling new innovations...",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "gpt-4o-mini",
+      "system": [
+        {
+          "cache_control": {
+            "ttl": "1h",
+            "type": "ephemeral"
+          },
+          "text": "You are a helpful assistant that summarizes text.",
+          "type": "text"
+        }
+      ],
+      "temperature": 0.2
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/recorded-reasoning-length": {
+    "body": {
+      "max_tokens": 16,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Say hi in one word.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "openai-gpt-oss-120b"
+    },
+    "path": "/v1/messages"
+  },
+  "providers/digitalocean/recorded-stream-include-usage": {
+    "body": {
+      "max_tokens": 8,
+      "messages": [
+        {
+          "content": [
+            {
+              "cache_control": {
+                "type": "ephemeral"
+              },
+              "text": "Say hi in one word.",
+              "type": "text"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "model": "glm-5.3-flash",
+      "stream": true
+    },
+    "path": "/v1/messages"
+  },
   "providers/fireworks-ai/fireworks-fields": {
     "message": "`top_k` comes from an OpenAI Chat Completions request and has no equivalent in Anthropic Messages. Remove it, or send the request to a model served through its original format.",
     "param": null,

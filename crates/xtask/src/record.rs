@@ -755,6 +755,7 @@ mod tests {
         dialects: &[DialectId::OpenAiChat, DialectId::AnthropicMessages],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: kaeso_core::provider::ModelListing::Complete,

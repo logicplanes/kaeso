@@ -2207,6 +2207,117 @@ expression: outcomes
       "totalTokenCount": 462
     }
   },
+  "providers/digitalocean/claude-cache-doc": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Either party may end the agreement with thirty days' written notice."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "MAX_TOKENS",
+        "index": 0
+      }
+    ],
+    "modelVersion": "anthropic-claude-opus-4.5",
+    "responseId": "",
+    "usageMetadata": {
+      "candidatesTokenCount": 100,
+      "promptTokenCount": 14,
+      "totalTokenCount": 114
+    }
+  },
+  "providers/digitalocean/hosted-cache-doc": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Refunds are issued within 30 days of purchase."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "glm-5.3",
+    "responseId": "chatcmpl-0",
+    "usageMetadata": {
+      "cachedContentTokenCount": 128,
+      "candidatesTokenCount": 217,
+      "promptTokenCount": 214,
+      "totalTokenCount": 431
+    }
+  },
+  "providers/digitalocean/openai-cache-doc": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Artificial intelligence is reshaping industries by automating processes, increasing efficiency, and enabling innovation."
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "gpt-4o-mini",
+    "responseId": "chatcmpl-xyz789",
+    "usageMetadata": {
+      "candidatesTokenCount": 35,
+      "promptTokenCount": 1200,
+      "totalTokenCount": 1235
+    }
+  },
+  "providers/digitalocean/reasoning-doc": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "# Calculating 27 × 453\n\nI'll break this into smaller parts:\n\n**Step 1:** Break down 453 into 400 + 50 + 3\n\n**Step 2:** Multiply each part by 27\n- 27 × 400 = 10,800\n- 27 × 50 = 1,350\n- 27 × 3 = 81\n\n**Step 3:** Add the results\n- 10,800 + 1,350 + 81 = **12,231**"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "anthropic-claude-opus-4.5",
+    "responseId": "",
+    "usageMetadata": {
+      "candidatesTokenCount": 0,
+      "promptTokenCount": 0,
+      "totalTokenCount": 0
+    }
+  },
+  "providers/digitalocean/recorded-reasoning-length": {
+    "candidates": [
+      {
+        "content": {
+          "role": "model"
+        },
+        "finishReason": "MAX_TOKENS",
+        "index": 0
+      }
+    ],
+    "modelVersion": "openai-gpt-oss-120b",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 16,
+      "promptTokenCount": 73,
+      "totalTokenCount": 89
+    }
+  },
   "providers/fireworks-ai/fireworks-fields": {
     "candidates": [
       {

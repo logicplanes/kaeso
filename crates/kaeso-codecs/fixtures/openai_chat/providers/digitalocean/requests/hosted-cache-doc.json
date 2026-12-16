@@ -1,0 +1,10 @@
+{
+  "model": "glm-5.3",
+  "prompt_cache_key": "tenant-a",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Summarize our refund policy in one sentence."
+    }
+  ]
+}

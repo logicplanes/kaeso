@@ -242,6 +242,14 @@ impl SystemOneProfile {
         ..SystemOneProfile::TYPESAFE
     };
 
+    /// DigitalOcean (`/v1/systemone`), which passes requests on to TypeSafe: text only, no box
+    /// questions, and 64K tokens a request and 32K a question with no way past them
+    /// (<https://docs.digitalocean.com/products/inference/how-to/use-system-one-api/>).
+    pub const DIGITALOCEAN: SystemOneProfile = SystemOneProfile {
+        name: "DigitalOcean",
+        ..SystemOneProfile::FIREWORKS
+    };
+
     /// Cloudflare Workers AI's Clef models (`/run/@cf/cloudflare/{model}` beside the account's
     /// `/v1`, which is `/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/{model}`): the
     /// short model name in the body, 1 to 64 questions with instructions and ids of letters,

@@ -26,7 +26,7 @@ nav: Chat 服务商
 | `with_top_k()` | 把 Anthropic 或 Gemini 应用的 top-k 采样以 `top_k` 发送；没有该设置时省略 `top_k`（[top K](sampling.md#top-k)）。 | 服务商在 Chat Completions 中写明了 `top_k`。 |
 | `with_message_bookkeeping()` | 发送 Chat 应用助手消息中的簿记键，即 `cross::CHAT_ASSISTANT_BOOKKEEPING`（目前是原 Grok CLI、现 Grok Build TUI 的 `model_id`，包括 `null`）。没有此设置时，编码器省略它们。 | 模型从不读取它们，而多数 Chat 提供商会拒绝未声明的消息字段（Groq、Mistral 以及兼容 OpenAI 的代理），因此只有已知接受它们的提供商才会收到。 |
 | `with_empty_content_arrays()` | 按原样发送 Chat 应用的 `content: []`。没有此设置时，编码器在助手消息上发送 `null`，在其他消息上发送 `""`。 | OpenAI 拒绝 `[]`（"Expected an array with minimum length 1"），而 Grok Build（原 Cursor）在每个没有文本的工具轮次之后都会发送它（[空内容](cross-format.md#空内容)）。 |
-| `tool_patterns(ToolPatterns::Compiled)` | 为会编译每个 `pattern`、并拒绝其引擎不支持的 ECMAScript 转义的服务商改写函数工具参数 schema 中的 `pattern` 关键字：`\0` 变为 `\x00`，字符类中的 `\b` 变为 `\x08`；带命名反向引用（`\k<name>`）或空字符类（`[]`、`[^]`）的 pattern 会从其属性中省略。`patternProperties` 的键按同样方式改写。该工具会在 `kaeso-adapted` 中注明。 | pattern 的含义不变；模型看到的是用服务商接受的转义写出的同一约束（[DeepSeek](#deepseek)）。 |
+| `tool_patterns(ToolPatterns::Compiled)` | 为会编译每个 `pattern`、并拒绝其引擎不支持的 ECMAScript 转义的服务商改写函数工具参数 schema 中的 `pattern` 关键字：`\0` 变为 `\x00`，字符类中的 `\b` 变为 `\x08`；带命名反向引用（`\k<name>`）或空字符类（`[]`、`[^]`）的 pattern 会从其属性中省略。`patternProperties` 的键按同样方式改写。该工具会在 `kaeso-adapted` 中注明。 | pattern 的含义不变；模型看到的是用服务商接受的转义写出的同一约束（[DeepSeek](openai-chat-model-makers.md#deepseek)）。 |
 | `tool_schema_root(root)` | 把服务商不接受的函数工具根部联合合并为一个对象 schema，并在 `kaeso-adapted` 中注明该工具；`ToolSchemaRoot::ObjectUnions` 保留由内联对象组成的联合，`ToolSchemaRoot::TypedObjectUnions` 还会在没有 `type` 的根部写上 `type: "object"`。 | 工具、它的属性和模型的参数都保留；只有根部的形状改变（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）。 |
 | `any_audio_format()` | 接受任何能对应到媒体类型的 `input_audio.format`（[音频](openai-chat.md#内容部分)）；没有这项设置时只接受 `wav` 和 `mp3`（`input_audio_formats`），其他音频为 `Unsupported`（`` audio format `flac` ``）。不带 `format` 发送的 data URL 按原样发送。 | OpenAI 的规范列出 `wav` 和 `mp3`；OpenRouter 会把任何格式转发给模型自己的服务商。 |
 | `with_video_url()` | 把 `Block::Video` 作为 `video_url` 部分发送，内容为 URL 或 base64 data URL；没有这项设置时，视频为 `Unsupported`。 | OpenAI 的 API 没有视频部分；只有在文档中写明 `video_url` 的服务商才会收到它。 |
@@ -57,6 +57,7 @@ Kaeso 读取回复时的设置（`ChatProfile::reply`，即一个 `ReplyProfile`
 | `reasoning_fields(fields)` | 把这些消息键中第一个含非空字符串的键（例如 DeepSeek 的 `reasoning_content` 或 Groq 的 `reasoning`）读作 `Block::Reasoning`，放在回复的其他块之前，并用形式 `reasoning_field` 记下键名。在流中，每个增量的该键变为同一个推理块的 `BlockDelta(ReasoningText)`，数据块上带形式 `rf`。回答、拒绝或工具调用开始时，推理块结束；第一个真正的文本片段之前的空文本片段不会打开文本块（形式 `et`）。空字符串、`null` 或其他类型仍是 extra。 | 不丢弃任何内容：Chat 应用按原样收回该键，其他格式的应用发回的推理以这些键中的第一个到达提供商，增量中的其他键（Groq 的 `channel`）仍是数据块的 extras，其他格式以各自的推理形式得到推理，原始块保存在[推理数据块](reasoning.md#推理数据块)中。没有此设置时，每个流式推理片段都会是一个没有 KPP 事件的数据块，并各自记录为一个未知块。 |
 | `encrypted_reasoning_field(field)` | 对 Chat 应用原样保留这个消息和增量键，即服务商对推理的加密原文（Volcengine Ark 的 `encrypted_content`），并把它作为来源为 Chat Completions 的 `openai_encrypted_reasoning` opaque 附加到推理块；在流中作为当前推理块的 opaque 增量。其他格式的应用发回该块时，编码器把 opaque 写回助手消息的 `field`。 | 服务商在多轮工具调用中需要原样收回它；其他格式用自己的推理载体（Anthropic 的签名、Responses 的 `encrypted_content`）携带它。 |
 | `error_detail(path)` | 把错误体中该路径上的字符串（例如 OpenRouter 的 `error.metadata.raw`）追加到错误消息之后：`<message>: <detail>`。该值缺失、为空、不是字符串，或已包含在消息中时，不做任何改变。流错误同样处理。 | 错误体保持原样：Chat 应用原样收到服务商的错误，其他格式则在消息中得到原因，而笼统的消息（`Provider returned error`）对它们毫无帮助。网关会从每条服务商错误消息中去掉类似密钥的字符串。 |
+| `top_level_cache(beside)` | 当 `prompt_tokens_details` 中没有缓存读取和写入时，从 usage 顶层的 `cache_read_input_tokens` 和 `cache_created_input_tokens` 读取，并视为 `prompt_tokens` 的一部分；对于 ID 以 `beside` 中某一项开头的模型，它们优先于可能为 0 的明细，并按 Anthropic 的计法加在 `prompt_tokens` 之上，`cache_creation` 中 5 分钟和 1 小时的划分成为缓存写入明细。在流中，由数据块所写的模型决定。 | 原始 usage 中的数字保持服务商发送时的样子，只有相加方式不同。DigitalOcean 的 Claude 模型不把缓存计入 `prompt_tokens`，其他模型则计入。 |
 
 `refusing` 和 `refusing_in_messages` 各自接收完整列表；第二次调用会替换第一次。拒绝时按应用写下的方式命名字段。Chat 应用的键用它自己的名称和路径（`logit_bias`、`messages[1].name`），来自其他格式的拒绝块用它的 KPP 路径（`messages[1].blocks[0]`）。
 
@@ -75,6 +76,7 @@ Kaeso 读取回复时的设置（`ChatProfile::reply`，即一个 `ReplyProfile`
 | DeepInfra（`deepinfra`） | `with_top_k()`, `max_tokens()`、`system_role()`、`end_user_as_user()`、`with_video_url()`、`reasoning_fields(["reasoning_content"])`；拒绝 `audio`、`function_call`、`functions`、`logit_bias`、`metadata`、`modalities`、`parallel_tool_calls`、`prediction`、`prompt_cache_retention`、`store`、`top_logprobs` 和 `web_search_options` | DeepInfra 的 [OpenAPI document](https://api.deepinfra.com/openapi.json)，2026-11-14 阅读（`OpenAIChatCompletionsIn` 只有 `max_tokens`、`user`，没有任何被拒绝的字段；角色为 `system`、`user`、`assistant` 和 `tool`；`video_url` 部分；assistant 消息上的 `reasoning_content`）；据此构建于 `fixtures/openai_chat/providers/deepinfra/` |
 | Amazon Bedrock（`amazon-bedrock`） | OpenAI 的设置，位于密钥所选区域运行时主机上的 API 根路径 `/openai/v1` 之下 | AWS 的 [Chat Completions 指南](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html)，2026-11-14 阅读，其中将该路径描述为 OpenAI 的 API，并未列出它省略的字段；`fixtures/openai_chat/providers/amazon-bedrock/` |
 | DeepSeek（`deepseek`） | `max_tokens()`、`system_role()`、`reasoning_fields(["reasoning_content"])`、`tool_schema_root(ToolSchemaRoot::TypedObjectUnions)`、`tool_patterns(ToolPatterns::Compiled)`、`forced_tool_without_thinking()`, `reasoning_on_tool_calls()`, `json_mode()` | 2026-11-02 通过 Kaeso 网关实际检查：DeepSeek 拒绝没有 `type: "object"` 的工具根部（[联合类型的工具 schema](cross-format.md#联合类型的工具-schema)）；DeepSeek 的 API 参考和思考模式指南（`reasoning_content`），`responses/recorded-thinking-reasoning-content` 和 `streams/recorded-thinking-stream`；`fixtures/openai_chat/providers/deepseek/responses/recorded-max-completion-tokens-limit`：DeepSeek 忽略 `max_completion_tokens`（要求 20，实际 133 个 completion token），而其 API 参考记载的是 `max_tokens`；`fixtures/openai_chat/providers/deepseek/errors/recorded-plain-developer-string`：DeepSeek 对 `developer` 角色返回 422 `unknown variant`；DeepSeek 的 [JSON output](https://api-docs.deepseek.com/guides/json_mode) 指南（`json_mode()`） |
+| DigitalOcean（`digitalocean`） | `end_user_as_user()`、`reasoning_fields(["reasoning_content"])`、`top_level_cache(["anthropic-"])` | DigitalOcean 的 [OpenAPI 文档](https://github.com/digitalocean/openapi)（`user`、`reasoning_content`）和 [Prompt caching](https://docs.digitalocean.com/products/inference/how-to/use-prompt-caching/) 页面（各类模型的 usage）；`responses/claude-cache-doc`、`responses/recorded-reasoning-length`、`streams/recorded-stream-include-usage` |
 | Fireworks AI（`fireworks-ai`） | `with_top_k()`, `end_user_as_user()`、`with_video_url()`、`reasoning_fields(["reasoning_content"])` | Fireworks 的 [Create Chat Completion](https://docs.fireworks.ai/api-reference/post-chatcompletions) 参考（有 `user`、没有 `safety_identifier`，`reasoning_content`，`video_url` 部分）、其 [reasoning 指南](https://docs.fireworks.ai/guides/reasoning)和[视频与音频输入](https://docs.fireworks.ai/guides/video-audio-inputs)，2026-11-09 阅读；据此构建于 `fixtures/openai_chat/providers/fireworks-ai/` |
 | Groq（`groq`） | `system_role()`、`end_user_as_user()`、`without_cache_key()`、`reasoning_fields(["reasoning"])`；拒绝 `logit_bias`、`logprobs`、`prompt_cache_key` 和 `top_logprobs`，以及消息中的 `name` 和 `refusal` | Groq 的 OpenAI 兼容性页面（https://console.groq.com/docs/openai，其中列出 `logprobs`、`logit_bias`、`top_logprobs` 和 `messages[].name` 不受支持）；`fixtures/openai_chat/providers/groq/errors/` 中的 `recorded-logit-bias`、`recorded-logprobs-top-logprobs-doc`、`recorded-tools-results-parallel-error`（assistant 消息中的 `refusal`）和 `recorded-tools-single`（Qwen 的聊天模板拒绝 `developer` 角色）；Groq 的推理指南（`reasoning`），`responses/recorded-reasoning-format-parsed` 和 `streams/recorded-stream-doc`；2026-11-02 通过 Kaeso 网关实际检查，Groq 对 `safety_identifier` 回应 400 `property 'safety_identifier' is unsupported`，并接受 `user`；对 `prompt_cache_key` 回应 400 `property 'prompt_cache_key' is unsupported` |
 | Hugging Face（`huggingface`） | `max_tokens()`、`system_role()`、`without_end_user()`、`reasoning_fields(["reasoning_content", "reasoning"])` | Hugging Face 的 [chat completion](https://huggingface.co/docs/inference-providers/tasks/chat-completion) 参考及其在 `huggingface.js` 中的 schema（只有 `max_tokens`，没有 `user` 或 `safety_identifier`，`role` 按原样转发），2026-11-10 阅读；推理字段取决于路由器背后的服务商；据此构建于 `fixtures/openai_chat/providers/huggingface/` |
@@ -105,124 +107,4 @@ Kaeso 读取回复时的设置（`ChatProfile::reply`，即一个 `ReplyProfile`
 
 ## 使用此格式的服务商
 
-提供 Chat Completions 的其他服务商（OpenAI 以外）会录制到 `fixtures/openai_chat/providers/<id>/`（[fixture](fixtures.md)）。它们的额外字段遵循上述规则；本节列出每个服务商增加的内容。 托管开放模型的推理云（例如 Fireworks AI 和 Nebius Token Factory）有单独的页面：[Chat Completions 推理云](openai-chat-inference-clouds.md)，OpenRouter 和 Vercel 等网关和路由器也有：[Chat Completions 网关](openai-chat-gateways.md)。
-
-### DeepSeek
-
-来源：DeepSeek 的 [API 参考](https://api-docs.deepseek.com/api/create-chat-completion)、[思考模式指南](https://api-docs.deepseek.com/guides/thinking_mode/)和[错误码](https://api-docs.deepseek.com/quick_start/error_codes)（2026-10-19 阅读），以及 `fixtures/openai_chat/providers/deepseek/` 中的实时录制。
-
-| DeepSeek 字段 | KPP | 说明 |
-|---|---|---|
-| `thinking`（请求） | extras | 请求发往其他方言时会被拒绝，与其他仅限 Chat 的字段相同。 |
-| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`。Chat 应用会原样收到它们；Chat 应用带有该字段的助手轮次会将其发回 DeepSeek。Anthropic Messages 应用得到 `thinking` 块，Responses 应用得到推理项；它们发回时，该推理会以 `reasoning_content` 返回给 DeepSeek（[推理](reasoning.md)），这正是其思考模式在工具调用轮次中所期望的。 |
-| `usage.prompt_cache_hit_tokens`、`prompt_cache_miss_tokens` | 用量的 `raw` | 命中数等于 `prompt_tokens_details.cached_tokens`，后者按缓存读取类型化。 |
-
-当模型可以调用工具时，DeepSeek 会编译工具参数 schema 中的每个 `pattern`，其引擎读不懂某个 pattern 时就以 400 `Invalid schema for function '<name>': "<pattern>" is not a "regex"` 拒绝请求；`tool_choice: "none"` 时它不检查这些 pattern。2026-11-07 通过 Kaeso 网关实时探测，每个请求一个 pattern：它接受 `\x00`、`\u0000`、`\u{41}`、`\cA`、`\p{L}`、`\p{Letter}`、前瞻和后顾、指向已存在分组的编号反向引用、占有量词 `a++` 和嵌套量词；它拒绝 `\0`（Claude Code 的 Artifact 工具发送 `^[^\0]*$`）、八进制 `\07`、没有分组的 `\1`、`\Z`、`\x0`、原子分组 `(?>a)`、`[\b]`、`[]`、裸露的 `a{`、未闭合的分组和 `(?<x>a)\k<x>`。配置中的 `tool_patterns(ToolPatterns::Compiled)` 改写其中含义不变的 ECMAScript 转义（`\0` → `\x00`，`[\b]` → `[\x08]`），并省略带命名反向引用或空字符类的 pattern；其余的本身也不是合法的 ECMAScript，会原样到达 DeepSeek（[服务商配置](#服务商配置)）。
-| 服务器繁忙时发送的 `: keep-alive` 行和空行 | `Extra` | 与其他 SSE 注释一样，仅限同一方言。 |
-| HTTP 402 | `Billing` | 余额不足，无论 `code` 为何。 |
-| `developer` 消息导致的 HTTP 422 | `InvalidRequest` | DeepSeek 不认识该角色；应用会收到 DeepSeek 的错误。 |
-| 额外的模型字段（`name`、`context_window`、`max_output_tokens`、`input_modalities`、`output_modalities`、`effort`、`api_capabilities`） | 模型 extras | DeepSeek 的模型列表没有 `created`。 |
-
-### SpaceX
-
-来源：xAI 的 [Chat Completions 参考](https://docs.x.ai/developers/rest-api-reference/inference/chat-completions)和[模型参考](https://docs.x.ai/developers/rest-api-reference/inference/models)（2026-10-19 阅读），以及 `fixtures/openai_chat/providers/xai/` 中的实时录制。SpaceX 自身的格式是 [OpenAI Responses](openai-responses.md#使用此格式的服务商)；模型通过其 `egress_dialect` 使用 Chat Completions。
-
-| SpaceX 字段 | KPP | 说明 |
-|---|---|---|
-| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`。Chat 应用会原样收到它们；Anthropic Messages 应用得到 `thinking` 块，Responses 应用得到推理项（[推理](reasoning.md)）。 |
-| `citations`、`system_fingerprint`、`service_tier` | extras | 发往其他方言时省略。 |
-| `max_completion_tokens`（请求） | `sampling.max_output_tokens` | SpaceX 只把它用于可见输出，不用于推理 token（Chat Completions 参考；`responses/recorded-max-completion-tokens-reasoning`：要求 20，可见 18 个、推理 271 个 token）。用量两者都计入，因此输出可能超过上限；在硬性预算和 Token 速率下，网关为 SpaceX 的推理模型（`PROVIDERS` 中的 `reasoning_beyond_output_limit`）预留模型自身的输出上限（[限额与预算](../../console/limits-and-budgets.md)）。 |
-| `usage.num_sources_used`、`cost_in_usd_ticks`、`prompt_tokens_details.text_tokens` 和 `image_tokens` | 用量的 `raw` | Token 数按上文的类型化字段处理。SpaceX 的 `completion_tokens` 不含推理，推理计入 `total_tokens`，因此输出为 `completion_tokens` 加 `reasoning_tokens`。 |
-| `{"error": "<message>"}`，400 时带有 `"code": "invalid-argument"` | `KppError` | 该字符串即为错误消息，应用以 OpenAI 错误格式和 SpaceX 的状态码收到它。密钥错误时返回 400，消息以 `Incorrect API key provided` 开头；SpaceX 的 `refused_key_messages` 列出了该消息，因此网关会报告密钥被拒绝。 |
-| 推理模型的 `presence_penalty`、不支持推理的模型的 `reasoning_effort` | | SpaceX 返回 400，应用会收到该错误。对于目录中标为不支持推理的模型，网关会省略推理强度（[没有推理强度等级的模型](reasoning.md#没有推理强度等级的模型)）。 |
-| `search_parameters`（请求） | extras | 实时搜索已弃用，SpaceX 返回 410；应用会收到这个 410。 |
-| 额外的模型字段（`aliases`、以美分计的每 1 亿 Token 价格、`capabilities.reasoning_effort`、图像的 `pricing`） | 模型 extras | |
-
-### Moonshot
-
-来源：Moonshot 的 [Chat Completions](https://platform.kimi.ai/docs/api/chat)、[模型参数](https://platform.kimi.ai/docs/api/models-overview)、[思考模型](https://platform.kimi.ai/docs/guide/use-thinking-models)、[Partial Mode](https://platform.kimi.ai/docs/guide/use-partial-mode-feature-of-kimi-api)和[错误](https://platform.kimi.ai/docs/api/errors)页面（2026-10-30 阅读），以及 `fixtures/openai_chat/providers/moonshotai/` 中用 `kimi-k2.6` 和 `kimi-k3` 录制的实时记录。
-
-| Moonshot 字段 | KPP | 说明 |
-|---|---|---|
-| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置中的 `reasoning_fields`，与 DeepSeek 相同。关闭思考时，Moonshot 发送 `reasoning_content: ""`，它保留为 extras。其他格式的应用发回的推理会以助手轮次中的 `reasoning_content` 送达 Moonshot，这正是 Moonshot 对其思考模型的要求。 |
-| `thinking: {type}`（请求） | extras | `kimi-k2.6` 的开关；`kimi-k2.7-code` 只接受 `enabled`（否则返回 400）。Chat 应用发送的按原样发送；请求发往其他方言时被拒绝，与其他仅限 Chat 的字段相同。 |
-| `reasoning_effort` | `reasoning.effort` | K3 模型的文档列出 `low`、`high` 和 `max`，KPMR 也是如此，因此 Kaeso 在发送前拒绝其他级别。Moonshot 本身也接受 `none`，此时关闭思考（`responses/recorded-reasoning-effort-none`）。`kimi-k2.6` 在 `none` 时关闭思考；`kimi-k2.7-code` 始终思考，对 `none` 返回 400。 |
-| `temperature`、`top_p`、`n`、`frequency_penalty`、`presence_penalty` | `sampling` | 每个模型只接受一个值：`temperature` 为 1（关闭思考的 `kimi-k2.6` 为 0.6），`top_p` 为 0.95，`n` 为 1，惩罚参数为 0。其他值会得到 400 `invalid temperature: only 1 is allowed for this model`（`errors/recorded-temperature`、`errors/recorded-top-p`）。目录将这些模型标记为不接受 `temperature`，因此 Kaeso 会省略 1 以外的值，并在 `kaeso-left-out` 中列出；其他值按发送时的原样到达 Moonshot。 |
-| `max_tokens`、`max_completion_tokens` | `max_output_tokens` | 两者都生效（`responses/recorded-max-tokens-honoured`、`responses/recorded-max-completion-tokens-honoured`）；思考内容计入上限。 |
-| 最后一条 assistant 消息中的 `partial: true` | 消息 extras | Partial Mode：回复接着该消息续写，不含预填内容。`partial_prefill()` 为其他格式的应用加上它；没有它时，Moonshot 会重新回答并重复预填内容（`responses/recorded-prefill-without-partial`）。 |
-| `developer` 角色 | `Role::System` | 返回 400 被拒绝；`system_role()` 改为发送 `system`。 |
-| `usage.cached_tokens`（与 `usage.prompt_tokens_details.cached_tokens` 并列）以及 `prompt_tokens_details.cache_write_tokens` | `Usage` | 缓存数量从 `prompt_tokens_details` 读取；顶层的副本保留在原始用量中。 |
-| `logprobs`、`top_logprobs`、`stop`、`seed`、`response_format`、`tool_choice`、`prediction`、`user`、`safety_identifier`、`prompt_cache_key`、消息中的 `name` | 发送 | Moonshot 接受这些字段。模型思考时，它对 `tool_choice: "required"` 返回 400（`errors/recorded-tool-choice-required-thinking`）。 |
-| `logit_bias`、`functions`、助手消息中的 `refusal` 内容部分 | 发送 | Moonshot 返回 400，应用会以自己的格式收到（`errors/recorded-logit-bias-refused`）。 |
-| `audio`、`metadata`、`modalities`、`parallel_tool_calls`、`service_tier`、`store`、`verbosity`、`web_search_options` | 拒绝 | Moonshot 返回 200 并忽略它们；配置在发送前拒绝它们。`parallel_tool_calls: true` 则会被省略（[服务商配置](#服务商配置)）。 |
-| OpenAI 格式的错误，带有 Moonshot 自己的 `type`，例如 `invalid_authentication_error`、`resource_not_found_error` 或 `rate_limit_reached_error` | `KppError` | 类型取决于状态码；根据 Moonshot 的错误页面，`exceeded_current_quota_error`（余额用尽时的 429）属于计费拒绝，`engine_overloaded_error`（429）属于过载（`errors/exceeded-current-quota`、`errors/engine-overloaded`）。速率限制消息中含有账户的组织和密钥 ID（`ak-…`）；网关会从每条服务商错误消息中去掉两者。 |
-| `GET /v1/models`：OpenAI 的列表，`owned_by: "moonshot"`，每个模型还带有 `context_length`、`supports_reasoning`、`reasoning`、`modalities` 等字段 | `ModelList`、extras | 错误的密钥会得到 401，因此模型检查能发现它。 |
-
-### Perplexity
-
-来源：Perplexity 的 [OpenAPI 文档](https://docs.perplexity.ai/openapi.json)（`POST /v1/sonar`）、其[迁移指南](https://docs.perplexity.ai/docs/agent-api/migrate-from-sonar/how-to.md)和[速率限制](https://docs.perplexity.ai/docs/admin/rate-limits-usage-tiers.md)页面，以及其 [Python SDK](https://github.com/perplexityai/perplexity-py) 在提交 `1a79c5d` 中的类型，查阅于 2026-11-12。由于没有密钥，`fixtures/openai_chat/providers/perplexity/` 中的 fixtures 根据这些来源构建，而非录制。Perplexity 已于 2026-09-27 结束对 Sonar Chat Completions 的支持；它仍通过 Agent API 作答。
-
-| Perplexity 字段 | KPP | 说明 |
-|---|---|---|
-| `POST /v1/sonar` | `ChatProfile::at_path` | Perplexity 没有 `/v1/chat/completions`。 |
-| `search_mode`、`search_domain_filter`、`search_language_filter`、`search_recency_filter`、日期过滤器、`return_images`、`return_related_questions`、`enable_search_classifier`、`disable_search`、`language_preference`、`web_search_options` | extras | 对 Chat 应用按原样发送；来自没有这些字段的其他格式时为 `Unsupported`。 |
-| `citations`、`search_results`、`images`、`related_questions` | extras | 按原样返回给 Chat 应用；对其他方言省略，这些应用收到带 `[1]` 标记的文本。 |
-| `usage.cost`、`citation_tokens`、`num_search_queries`、`search_context_size` | `raw` 用量 | Kaeso 按目录中的 token 价格记录成本；搜索费用 `cost.request_cost` 不包含在内。 |
-| 回复选项中 `message` 旁的 `delta` | extras | 对 Chat 应用往返保持不变。 |
-| 流式块带有 `delta`、目前为止的消息、引用、累计的 `usage`、`status` 和 `type`，没有 `[DONE]` | 事件、`Usage` | 文本来自 `delta`；以最后一次用量为准。`stream_mode: "concise"` 被拒绝。 |
-| 429 `{"error": {"type": "request_rate_limit_exceeded", "code": 429}}`，带 `Retry-After` | 种类为 `RateLimited` 的 `KppError` | `token_rate_limit_exceeded` 会指明时间窗口 `TPM` 或 `TPH`。 |
-| 422 `{"detail": [{"loc", "msg", "type"}]}` | 种类为 `InvalidRequest` 的 `KppError` | 第一个条目给出消息和字段。 |
-| `GET /v1/models` | `ModelList` | 列出 Agent API 的模型，例如 `perplexity/sonar` 和 `anthropic/claude-opus-5`，而不是 `/v1/sonar` 接受的 ID，因此该服务商的模型列表不完整。 |
-
-### Cohere
-
-来源：Cohere 的 [Compatibility API](https://docs.cohere.com/docs/compatibility-api) 页面（2026-10-30 查阅），以及 `fixtures/openai_chat/providers/cohere/` 中使用 `command-a-03-2025`、`command-a-reasoning-08-2025` 和 `command-a-vision-07-2025` 的实时录制。Kaeso 的基础 URL 为 `https://api.cohere.ai/compatibility`，使用 `Authorization: Bearer`。
-
-| Cohere 字段 | KPP | 说明 |
-|---|---|---|
-| `developer` 消息、`max_completion_tokens`、`seed`、`tool_choice`（`auto`、`none`、`required`、指定函数）、严格工具、带 JSON Schema 的 `response_format`、视觉模型上的 `image_url` 部分 | 与 OpenAI 相同 | 录制于 `responses/`。`developer` 消息的作用与 `system` 消息相同。 |
-| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`；`completion_tokens_details.reasoning_tokens` 计入其中。 |
-| `reasoning_effort` | `reasoning.effort` | 仅 `none` 和 `high`；目录为 Cohere 的推理模型提供这两个级别，因此 Kaeso 会在发送前拒绝或映射其他级别。Cohere 对 `medium` 和 `low` 返回 422（`errors/recorded-reasoning-effort-medium`）。 |
-| Cohere 未声明的字段 | — | Cohere 以 200 回答并忽略它们，因此配置会拒绝应用所依赖的字段，例如 `functions` 和 `web_search_options`。 |
-| `usage`，含为零的 `audio_tokens` 和预测 token 明细 | `Usage`、`raw` 用量 | 流只有在设置 `stream_options.include_usage`（网关会设置）时才发送用量，位于 `choices: []` 的最后一个块中（`streams/recorded-stream`；`streams/recorded-stream-no-options` 没有）。 |
-| 错误：`{"id", "message"}`，有时带 `error_type` | `KppError` | 没有 OpenAI 的 `error` 对象。错误类型取决于状态码：密钥错误为 401，未知模型为 404，Cohere 拒绝的请求为 400 和 422。应用会收到带有 Cohere 消息的 OpenAI 错误，即 ``The provider returned an error (HTTP 404): model '…' not found, …``；`openai_chat::tests::cohere_error_bodies_reach_apps_with_cohere_message_and_status` 代替往返测试检查每个录制的响应体。有些值要到发送后才被 Cohere 拒绝：同时使用 `frequency_penalty` 和 `presence_penalty`、大多数模型上的 `logprobs`、超过模型输出上限的 `max_tokens`、发给无视觉能力模型的图像，以及 `file` 和 `input_audio` 部分。 |
-| `GET /v1/models`、`GET /v1/models/{model}` | `ModelList`、`ModelInfo` | OpenAI 的格式，带 `owned_by: "cohere"`；两者都以 401 拒绝错误的密钥（`errors/list-invalid-api-key`）。 |
-
-Cohere 自身 Chat API 的字段（`documents`、`citation_options`、`connectors`）和重排序无法通过 Compatibility API 使用。录制时，Cohere 有时会流式返回与问题无关的 token，还有一次返回 422 `NO_VALID_RESPONSE_GENERATED`（`errors/recorded-no-valid-response`）；两种情况重试后都恢复正常。
-
-### QwenCloud
-
-来源：阿里云百炼（Model Studio，现为 QwenCloud）的 [OpenAI 兼容](https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope)、[深度思考](https://www.alibabacloud.com/help/en/model-studio/deep-thinking)和 [API 密钥](https://www.alibabacloud.com/help/en/model-studio/get-api-key)页面（2026-10-30 查阅），以及 `fixtures/openai_chat/providers/alibaba/` 中在国际站（新加坡）地域使用 `qwen3.7-flash`、`qwen3.8-flash`、`qwen-flash` 和 `qwen3-vl-plus` 的实时录制。Kaeso 的基础 URL 为 QwenCloud 的 `https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode`，使用 `Authorization: Bearer`。录制是在百炼的 `https://dashscope-intl.aliyuncs.com/compatible-mode` 上进行的，它提供相同的 API，使用相同的密钥。
-
-| QwenCloud 字段 | KPP | 说明 |
-|---|---|---|
-| `max_completion_tokens`、`seed`、`stop`、两种惩罚参数、`logprobs`、`tool_choice`（`auto`、`none`、`required`、指定函数）、`parallel_tool_calls`、带 JSON Schema 的 `response_format`、旧版 `functions`、预填的助手消息、视觉模型上的 `image_url` 部分 | 与 OpenAI 相同 | 录制于 `responses/`。指定函数的 `tool_choice` 以 `finish_reason: "tool_calls"` 回答；`tool_choice` 为 `allowed_tools` 时返回 400（`errors/recorded-allowed-tools`）。 |
-| `enable_thinking`、`thinking_budget`（请求） | `reasoning.mode`、`reasoning.budget_tokens` | 通过配置的 `thinking_switch`。QwenCloud 以 400 拒绝为 0 或超过 131072 的预算、不小于 `max_completion_tokens` 的预算、`kimi-k3` 上的 `thinking_budget`（`errors/recorded-thinking-budget-*`），以及只能思考的模型上的 `enable_thinking: false`（`errors/recorded-thinking-only-model-off`）。 |
-| `reasoning_effort` | `reasoning.effort` | 与 `enable_thinking: true` 一起发送给目录条目列出了强度级别的模型，例如 `qwen3.8-max` 和 `kimi-k3`；对于其他模型，网关会省略强度（[没有推理强度等级的模型](reasoning.md#没有推理强度等级的模型)）。QwenCloud 自己也会检查取值（`errors/recorded-reasoning-effort-max`）。 |
-| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields`。思考块旁带有 `content: ""`，不会开启文本块。应用回传的思考以助手轮次上的 `reasoning_content` 发送给 QwenCloud，QwenCloud 会接受（`responses/recorded-reasoning-sent-back`）。 |
-| `max_tokens` | `max_output_tokens` | 只限制回答：开启思考时 `max_tokens: 50` 得到 453 个 completion token（`responses/recorded-max-tokens-beyond-reasoning`），而 `max_completion_tokens` 同时限制两者（`responses/recorded-max-completion-tokens-thinking`）。除非 Chat 应用写了 `max_tokens`，Kaeso 都发送 `max_completion_tokens`；预留花费时，对思考模型按模型的输出上限计算。 |
-| `usage.prompt_tokens_details.text_tokens`、`image_tokens`、`completion_tokens_details.text_tokens` | `raw` 用量 | QwenCloud 自己的 token 明细。 |
-| `system_fingerprint`、错误顶层的 `request_id` | 扩展字段 | 发往其他方言时省略。 |
-| 流中 `id: ""`、随后 `id: null` 的参数块 | `Delta::ToolCall` | 它们延续第一个块开启的调用（`streams/recorded-tools-stream`）。 |
-| QwenCloud 未声明的字段 | — | QwenCloud 以 200 回答并忽略它们，因此配置会拒绝应用所依赖的字段，例如 `logit_bias`、`store` 和 `web_search_options`。 |
-| OpenAI 格式的错误，`code` 例如 `invalid_api_key`、`model_not_found` 或 `invalid_parameter_error` | `KppError` | 错误类型取决于状态码：密钥错误为 401，免费额度账号用完某个模型的免费额度时为 403（`errors/recorded-free-tier-exhausted`），未知模型为 404，其余为 400，其中包括只回答流式请求的模型（`errors/recorded-stream-only-model`）。 |
-| `GET /v1/models`、`GET /v1/models/{model}` | `ModelList`、`ModelInfo` | OpenAI 的格式，带 `owned_by: "system"`，所有模型在一页中返回，`first_id` 为 `model-id-0`；两者都以 401 拒绝错误的密钥（`errors/list-invalid-api-key`）。 |
-
-在这个地域，QwenCloud 还在 `/compatible-mode/v1/responses` 提供 OpenAI Responses，在 `/apps/anthropic/v1/messages` 提供 Anthropic Messages；只有 Chat Completions 和 Embeddings 经过录制并列出。密钥只能在其所属地域使用：中国（北京）地域为 `https://dashscope.aliyuncs.com/compatible-mode`，使用该地域自己的密钥。
-
-### Upstage
-
-来源：Upstage 的 [API reference](https://console.upstage.ai/api/chat) 及其 [reasoning](https://console.upstage.ai/docs/capabilities/generate/reasoning)、[structured outputs](https://console.upstage.ai/docs/capabilities/generate/structured-outputs)、[tool calling](https://console.upstage.ai/docs/capabilities/generate/tool-calling) 和 [error codes](https://console.upstage.ai/docs/resources/error-codes) 页面，2026-11-14 阅读。未经成功调用测试：`fixtures/openai_chat/providers/upstage/` 中的回复和流是参考和指南中的示例，错误是在没有有效密钥的情况下实时返回的。Upstage 的指南把基础 URL 写作 `https://api.upstage.ai/v1`，因此 Kaeso 的基础 URL 为 `https://api.upstage.ai`，使用 `Authorization: Bearer`；较旧的 `/v1/solar/…` 路径仍然可用。韩国区域是主机 `kr.api.upstage.ai`，路径相同。
-
-| Upstage 字段 | KPP | 说明 |
-|---|---|---|
-| `message.reasoning`、`delta.reasoning` | `Block::Reasoning` | 通过配置的 `reasoning_fields`。除非 `reasoning_effort` 为 `low` 到 `max`，否则思考关闭；`none` 和 `minimal` 会关闭思考。 |
-| `max_completion_tokens` | `max_tokens` | 参考只有 `max_tokens`（`max_tokens()`）。 |
-| `developer` 角色 | `Role::System` | 参考列出 `system`、`user`、`assistant` 和 `tool`，因此 `system_role()` 发送 `system`。 |
-| 终端用户的 ID | 省略 | 参考没有 `user` 或 `safety_identifier`（`without_end_user()`）。 |
-| `stop`、`seed`、`logprobs`、`logit_bias`、`metadata`、`store` 以及参考未列出的其他字段 | 拒绝 | 文档没有说明 Upstage 会拒绝还是丢弃未声明的字段，因此配置拒绝它们。 |
-| 纯 UUID 形式的 `id`、`system_fingerprint: null`、`logprobs: null`、带日期快照的 `model` | 原样往返 | `responses/greeting-doc`。 |
-| 带 `param: ""` 的 401 `invalid_api_key` | `KppError` | 密钥被拒绝；缺少密钥时返回相同的正文（`errors/recorded-invalid-api-key`）。 |
-| `GET /v1/models` | `ModelList` | 需要密钥且不在参考中，因此列表不完整；没有 `GET /v1/models/{model}`（404 `text/plain`）。 |
-
-Upstage 还提供无状态的 Responses API 和 Anthropic Messages 端点，Kaeso 不使用它们：Responses 和 Anthropic 应用通过 Chat Completions 访问 Upstage。它没有 Token 计数，因此 Kaeso 自行估算 Token 计数。它的嵌入使用 OpenAI 的形式（[OpenAI Embeddings](openai-embeddings.md#upstage)）；它的文档解析和 OCR API 不是 OpenAI 格式。
+提供 Chat Completions 的其他服务商（OpenAI 以外）会录制到 `fixtures/openai_chat/providers/<id>/`（[fixture](fixtures.md)）。它们的额外字段遵循上述规则；每个服务商增加的内容见其所属分组的页面：提供自家模型的模型厂商（例如 DeepSeek、Moonshot 和 Cohere）见 [Chat Completions 模型厂商](openai-chat-model-makers.md)；托管开放模型的推理云（例如 Fireworks AI 和 Nebius Token Factory）见 [Chat Completions 推理云](openai-chat-inference-clouds.md)；OpenRouter 和 Vercel 等网关和路由器见 [Chat Completions 网关](openai-chat-gateways.md)。

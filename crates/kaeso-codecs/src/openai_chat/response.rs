@@ -1,7 +1,8 @@
 use indexmap::IndexMap;
 use kaeso_kpp::{
-    AudioBlock, Block, Citation, Extras, KppError, Opaque, OpaqueKind, Origin, RawItem, RawJson,
-    RawUsage, ReasoningBlock, Reply, RequestKind, Response, Source, StopReason, TextBlock, Usage,
+    AudioBlock, Block, CacheWriteBreakdown, Citation, Extras, KppError, Opaque, OpaqueKind, Origin,
+    RawItem, RawJson, RawUsage, ReasoningBlock, Reply, RequestKind, Response, Source, StopReason,
+    TextBlock, Usage,
 };
 use serde_json::Value;
 
@@ -10,7 +11,7 @@ use super::convert::{
     add_nested, decode_tool_call, encode_tool_call, ext_nested, ext_with, extras_of,
     is_tool_call_item, note_kept_call, parse_ext, to_raw,
 };
-use super::profile::ReplyReasoning;
+use super::profile::{CacheCounts, ReplyReasoning};
 use super::wire::{
     ChatResponse, Choice, CompletionTokensDetails, PromptTokensDetails, ResponseMessage, UsageWire,
 };
@@ -220,7 +221,12 @@ pub(crate) fn decode_response(body: &[u8], ctx: &EgressCtx) -> Result<Reply, Kpp
     let mut response = Response::new(known.id, known.model, blocks);
     response.stop = decode_finish(&finish);
     if let Some(usage) = known.usage {
-        response.usage = decode_usage(&usage, &origin)?;
+        response.usage = decode_usage(
+            &usage,
+            ctx.chat_profile.reply.cache_counts,
+            &response.model,
+            &origin,
+        )?;
     }
     response.extras = extras;
     Ok(Reply::Generate(response))
@@ -567,7 +573,7 @@ pub(crate) fn priced_wire_usage(wire: &Value, pricer: &Pricer) -> Option<Value> 
         return None;
     }
     let typed = serde_json::from_value::<UsageWire>(wire.clone()).ok()?;
-    let mut usage = usage_from_wire(&typed);
+    let mut usage = usage_from_wire(&typed, CacheCounts::Details, "");
     usage.raw = Some(RawUsage::new(Origin::new(DIALECT), wire.clone()));
     Some(crate::cost::priced(
         wire.clone(),
@@ -577,7 +583,12 @@ pub(crate) fn priced_wire_usage(wire: &Value, pricer: &Pricer) -> Option<Value> 
     ))
 }
 
-pub(crate) fn decode_usage(raw: &kaeso_kpp::RawJson, origin: &Origin) -> Result<Usage, KppError> {
+pub(crate) fn decode_usage(
+    raw: &kaeso_kpp::RawJson,
+    cache: CacheCounts,
+    model: &str,
+    origin: &Origin,
+) -> Result<Usage, KppError> {
     let wire: UsageWire = raw.parse().map_err(|e| {
         KppError::provider(format!(
             "The provider sent an OpenAI Chat Completions usage object that Kaeso cannot read: {}.",
@@ -585,34 +596,62 @@ pub(crate) fn decode_usage(raw: &kaeso_kpp::RawJson, origin: &Origin) -> Result<
         ))
     })?;
     let value: Value = raw.to_value().unwrap_or(Value::Null);
-    let mut usage = usage_from_wire(&wire);
+    let mut usage = usage_from_wire(&wire, cache, model);
     usage.raw = Some(RawUsage::new(origin.clone(), value));
     Ok(usage)
 }
 
-fn usage_from_wire(wire: &UsageWire) -> Usage {
+fn usage_from_wire(wire: &UsageWire, cache: CacheCounts, model: &str) -> Usage {
     let details = wire.prompt_tokens_details.as_ref();
-    let cached = details
-        .and_then(|d| d.cached_tokens)
-        .or(wire.cached_tokens)
-        .unwrap_or(0)
-        .min(wire.prompt_tokens);
-    let written = details
-        .and_then(|d| d.cache_write_tokens)
-        .unwrap_or(0)
-        .min(wire.prompt_tokens.saturating_sub(cached));
+    let (top_read, top_written) = match cache {
+        CacheCounts::TopLevel { .. } => (
+            wire.cache_read_input_tokens,
+            wire.cache_created_input_tokens,
+        ),
+        _ => (None, None),
+    };
+    let beside = cache.beside(model);
+    let prompt = if beside {
+        wire.prompt_tokens
+            .saturating_add(top_read.unwrap_or(0))
+            .saturating_add(top_written.unwrap_or(0))
+    } else {
+        wire.prompt_tokens
+    };
+    // For a model whose prompt leaves the cache out, the top-level counts are the ones it adds;
+    // the details beside them may say 0.
+    let from_details = details.and_then(|d| d.cached_tokens).or(wire.cached_tokens);
+    let written_in_details = details.and_then(|d| d.cache_write_tokens);
+    let (cached, written) = if beside {
+        (
+            top_read.or(from_details),
+            top_written.or(written_in_details),
+        )
+    } else {
+        (
+            from_details.or(top_read),
+            written_in_details.or(top_written),
+        )
+    };
+    let cached = cached.unwrap_or(0).min(prompt);
+    let written = written.unwrap_or(0).min(prompt.saturating_sub(cached));
     let reasoning = wire
         .completion_tokens_details
         .as_ref()
         .and_then(|d| d.reasoning_tokens);
     let mut usage = Usage::new(
-        wire.prompt_tokens
-            .saturating_sub(cached)
-            .saturating_sub(written),
+        prompt.saturating_sub(cached).saturating_sub(written),
         output_tokens(wire, reasoning.unwrap_or(0)),
     );
     usage.cache_read_tokens = cached;
     usage.cache_write_tokens = written;
+    // The 5-minute and 1-hour split is Claude's; DigitalOcean files an OpenAI model's 24-hour
+    // writes under `ephemeral_1h_input_tokens` too, which its one write price covers.
+    if beside && written > 0 {
+        usage.cache_write_breakdown = wire.cache_creation.as_ref().map(|c| {
+            CacheWriteBreakdown::new(c.ephemeral_5m_input_tokens, c.ephemeral_1h_input_tokens)
+        });
+    }
     usage.reasoning_tokens = reasoning;
     usage.input_audio_tokens = details.and_then(|d| d.audio_tokens);
     usage.output_audio_tokens = wire
@@ -647,6 +686,9 @@ pub(crate) fn encode_usage(usage: &Usage) -> Value {
         completion_tokens: usage.output_tokens,
         total_tokens: prompt.saturating_add(usage.output_tokens),
         cached_tokens: None,
+        cache_read_input_tokens: None,
+        cache_created_input_tokens: None,
+        cache_creation: None,
         prompt_tokens_details: Some(details),
         completion_tokens_details: (usage.reasoning_tokens.is_some()
             || usage.output_audio_tokens.is_some())
@@ -660,7 +702,7 @@ pub(crate) fn encode_usage(usage: &Usage) -> Value {
         return typed;
     };
     if let Ok(raw_wire) = serde_json::from_value::<UsageWire>(raw.clone()) {
-        let mut same = usage_from_wire(&raw_wire);
+        let mut same = usage_from_wire(&raw_wire, CacheCounts::Details, "");
         same.raw = usage.raw.clone();
         if same == *usage {
             return raw.clone();

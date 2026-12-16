@@ -1,0 +1,27 @@
+{
+  "id": "chatcmpl-0",
+  "object": "chat.completion",
+  "created": 1772134300,
+  "model": "glm-5.3",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Refunds are issued within 30 days of purchase.",
+        "reasoning_content": null,
+        "refusal": null
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 214,
+    "completion_tokens": 217,
+    "total_tokens": 431,
+    "cache_read_input_tokens": 128,
+    "prompt_tokens_details": {
+      "cached_tokens": 128
+    }
+  }
+}

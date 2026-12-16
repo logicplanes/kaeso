@@ -115,6 +115,7 @@ SpaceX 通过其编辑 API 进行 remix，Gemini Omni 延续先前的交互。�
 | Replicate | `google/veo-3.1`、`kwaivgi/kling-v2.5-turbo-pro`；每个都需要 `seconds` | 首帧和尾帧，上传或链接；Veo 上最多 3 张参考图（8 秒、16:9） | 否 | [HTTP API](https://replicate.com/docs/reference/http)，各模型的 schema |
 | OpenAI | 否：OpenAI 于 2026 年 9 月 24 日关闭了 Sora，因此 `sora-*` 模型返回 400 | — | — | [弃用](https://platform.openai.com/docs/deprecations) |
 | Vercel | 否：Vercel 只通过其 AI SDK 记录视频功能，而不是通过 HTTP | — | — | [视频生成](https://vercel.com/docs/ai-gateway/modalities/video-generation) |
+| DigitalOcean | 暂不支持：`/v1/videos` 上的 `wan2-2-t2v-a14b`，Kaeso 尚未映射 | — | — | [Multimodal inference](https://docs.digitalocean.com/products/inference/how-to/use-multimodal-inference/) |
 | QwenCloud | Wan 文生视频和图生视频，例如 `wan3.0-video`、`wan2.7-t2v` 和 `wan2.6-i2v-flash` | 第一帧，上传或链接，适用于图生视频模型和 Wan 3.0 | 否 | [视频生成](https://docs.qwencloud.com/api-reference/video-generation/wan-text-to-video/create-task) |
 | Anthropic、DeepSeek、Groq、Mistral、Cohere、Ollama Cloud、Moonshot、Cerebras | 服务商不提供 | — | — | 各服务商的 API 参考 |
 | Fireworks AI、Nebius Token Factory、SambaNova、Scaleway、Hugging Face、NVIDIA、Baseten、SiliconFlow | 不通过 Kaeso 提供 | — | — | [支持的服务商](../concepts/supported-providers.md) |

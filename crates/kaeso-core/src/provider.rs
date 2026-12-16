@@ -964,6 +964,10 @@ pub struct Provider {
     /// each is also one of `dialects`.
     pub native: &'static [NativeDialect],
     pub refused_key_messages: &'static [&'static str],
+    /// The starts of the messages of a refusal that holds back one model from the key, not the
+    /// key itself, such as a model the account's plan doesn't include: Kaeso reads it as a
+    /// model the key can't call, and keeps calling the provider's other models with it.
+    pub withheld_model_messages: &'static [&'static str],
     pub context_window_messages: &'static [&'static str],
     pub reasoning_beyond_output_limit: bool,
     pub listing: ModelListing,
@@ -1078,6 +1082,7 @@ pub const PROVIDERS: &[Provider] = &[
         ],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1123,6 +1128,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::AnthropicMessages],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1164,6 +1170,7 @@ pub const PROVIDERS: &[Provider] = &[
         // tool's `type: "custom"` with 422 (https://api-docs.deepseek.com/guides/anthropic_api).
         native: &[NativeDialect::of(DialectId::AnthropicMessages).at("/anthropic/v1")],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1215,6 +1222,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiResponses, DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &["Incorrect API key provided"],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: true,
         listing: ModelListing::Complete,
@@ -1272,6 +1280,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1313,6 +1322,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1366,6 +1376,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://openrouter.ai/docs/api/api-reference/anthropic-messages/create-a-message.md, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages)],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1413,6 +1424,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &["too large for model with"],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1480,6 +1492,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-compat.md, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages)],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1529,6 +1542,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1587,6 +1601,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://docs.ollama.com/api/anthropic-compatibility.md, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages)],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1634,6 +1649,7 @@ pub const PROVIDERS: &[Provider] = &[
             .at("/anthropic/v1")
             .for_models(&["kimi-k3*"])],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1723,6 +1739,7 @@ pub const PROVIDERS: &[Provider] = &[
             .from_host_root("/apps/anthropic/v1")
             .for_models(&["qwen*"])],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: true,
         listing: ModelListing::Complete,
@@ -1776,6 +1793,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1835,6 +1853,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::AnthropicMessages],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1892,6 +1911,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::AnthropicMessages],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -1964,6 +1984,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::ElevenLabs],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2004,6 +2025,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::Gemini, DialectId::GeminiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2051,6 +2073,7 @@ pub const PROVIDERS: &[Provider] = &[
         ],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2138,6 +2161,7 @@ pub const PROVIDERS: &[Provider] = &[
         // count (https://docs.fireworks.ai/tools-sdks/anthropic-compatibility.md, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages)],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2183,6 +2207,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2231,6 +2256,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://docs.sambanova.ai/docs/en/features/messages, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages).counting_tokens()],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2281,6 +2307,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2328,6 +2355,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://huggingface.co/docs/inference-providers/guides/messages-api.md, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages)],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2375,6 +2403,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2421,6 +2450,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2470,6 +2500,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         // `max_tokens` caps only the answer, `thinking_budget` the thinking before it
         // (https://docs.siliconflow.com/en/userguide/capabilities/reasoning).
@@ -2521,6 +2552,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // A key's listing leaves out models it can still name, such as regional variants, and
@@ -2592,6 +2624,7 @@ pub const PROVIDERS: &[Provider] = &[
         ],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // There is no model listing in a model format; a model check asks Cloudflare's Workers AI
@@ -2646,6 +2679,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` lists the Agent API's models, such as `perplexity/sonar`, and none of
@@ -2726,6 +2760,7 @@ pub const PROVIDERS: &[Provider] = &[
         // "authentication_error"`, which the System One codec reads as a refused key.
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` lists "the models and aliases available to the authenticated account"
@@ -2782,6 +2817,7 @@ pub const PROVIDERS: &[Provider] = &[
             .at("/anthropic/v1")
             .counting_tokens()],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -2856,6 +2892,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` needs a key and isn't in the API reference; Upstage's own Claude Code
@@ -2930,6 +2967,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` needs a token and lists every model the hub serves; there is no
@@ -3004,6 +3042,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://docs.novita.ai/api-reference/basic-error-code.md).
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         // `max_tokens` counts reasoning tokens too (https://docs.novita.ai/guides/LLM-FAQ.md).
         reasoning_beyond_output_limit: false,
@@ -3085,6 +3124,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         // 400 `OutofContextError` (https://docs.volcengine.com/docs/zh/ark/error-codes.md).
         context_window_messages: &["exceed max message tokens"],
         // A Chat app's own `max_tokens` limits only the answer on most models
@@ -3183,6 +3223,7 @@ pub const PROVIDERS: &[Provider] = &[
             "Forbidden: authentication failed.",
             "The provider returned an error (HTTP 403): Forbidden: authentication failed.",
         ],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -3248,6 +3289,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` answers only with a key and lists chat and speech models alike
@@ -3337,6 +3379,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://cloud.tencent.com/document/product/1823/130079, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages)],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         // Reasoning and answer share the output limit
         // (https://cloud.tencent.com/document/product/1823/132252).
@@ -3402,6 +3445,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiChat, DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /models` lists text models only unless asked for `?type=embedding`
@@ -3480,6 +3524,7 @@ pub const PROVIDERS: &[Provider] = &[
             "Missing required parameters in the API Key",
             "Authentication failed",
         ],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // bedrock-runtime lists no models (`GET /openai/v1/models` is a 404
@@ -3561,6 +3606,7 @@ pub const PROVIDERS: &[Provider] = &[
         ],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /openai/v1/models` lists the models a resource may deploy, not its deployments.
@@ -3632,6 +3678,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // Voyage AI serves no `GET /v1/models` (404, recorded 2026-11-14).
@@ -3678,6 +3725,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::OpenAiEmbeddings],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` lists every model as `jina-ai/<id>`, while requests name it without
@@ -3728,6 +3776,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::Fal],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         listing: ModelListing::Complete,
@@ -3778,6 +3827,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::Replicate],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // The model check reads the official models collection, the models Kaeso maps; a model
@@ -3830,6 +3880,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::Deepgram],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // `GET /v1/models` lists each voice and model variant (`aura-2-thalia-en`,
@@ -3884,6 +3935,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::Cartesia],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // Cartesia lists no models; the model check reads one voice, which only shows that the
@@ -3940,6 +3992,7 @@ pub const PROVIDERS: &[Provider] = &[
         // (https://cloud.baidu.com/doc/qianfan-docs/s/6mh3e6gjp, read 2026-11-25).
         native: &[NativeDialect::of(DialectId::AnthropicMessages).from_host_root("/anthropic/v1")],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         // `max_tokens` and `max_completion_tokens` both count the answer and the chain of thought
         // (https://cloud.baidu.com/doc/qianfan-api/s/wmwbl48n4).
@@ -4026,6 +4079,7 @@ pub const PROVIDERS: &[Provider] = &[
         dialects: &[DialectId::AssemblyAi],
         native: &[],
         refused_key_messages: &[],
+        withheld_model_messages: &[],
         context_window_messages: &[],
         reasoning_beyond_output_limit: false,
         // The Sync API lists no models and has no request that checks a key, so a model check
@@ -4035,6 +4089,78 @@ pub const PROVIDERS: &[Provider] = &[
         chat: ChatProfile::compatible("AssemblyAI"),
         responses: ResponsesProfile::compatible("AssemblyAI"),
         messages: MessagesProfile::compatible("AssemblyAI"),
+        gemini: GeminiProfile::GOOGLE_AI_STUDIO,
+        account: None,
+        routes: &[],
+        service_account: None,
+        account_scope: None,
+        api_root: None,
+        regional: None,
+        key_endpoint: None,
+    },
+    Provider {
+        id: "digitalocean",
+        name: "DigitalOcean",
+        // Model access keys are made only in the control panel, scoped to models and optionally
+        // a VPC (https://docs.digitalocean.com/products/inference/how-to/manage-model-access-keys/),
+        // and start with `doo_v1_`; a full-access personal access token (`dop_v1_`) works too.
+        key_page: KeyPage {
+            url: "https://cloud.digitalocean.com/model-studio/manage-keys",
+            label: "Inference → Model Access Keys",
+        },
+        key_prefix: Some("doo_v1_"),
+        // Serverless inference has one host, apart from the control-plane API, with every API
+        // under `/v1` (https://docs.digitalocean.com/products/inference/how-to/si-endpoints/).
+        default_base_url: "https://inference.do-ai.run",
+        auth: AuthStyle::Bearer,
+        generation: DialectId::OpenAiChat,
+        count_tokens: None,
+        embeddings: Some(DialectId::OpenAiEmbeddings),
+        // "Unknown fields in the request body are rejected": `input`, `model`, `encoding_format`
+        // and `user` only (DigitalOcean's OpenAPI document, `embeddings_request.yml`).
+        embeddings_profile: EmbeddingsProfile::compatible("DigitalOcean").without_dimensions(),
+        rerank: None,
+        // fal's models answer only through DigitalOcean's asynchronous `/v1/async-invoke`, which
+        // Kaeso doesn't call yet.
+        images: &[
+            ImagesEgress::openai(ImagesProfile::DIGITALOCEAN).for_models("openai-gpt-image-*"),
+            ImagesEgress::openai(ImagesProfile::DIGITALOCEAN).for_models("stable-diffusion-*"),
+        ],
+        speech: &[],
+        transcriptions: &[],
+        videos: &[],
+        // TypeSafe's Jev at `/v1/systemone`, passed on to TypeSafe
+        // (https://docs.digitalocean.com/products/inference/how-to/use-system-one-api/).
+        decisions: &[DecisionsEgress::system_one(SystemOneProfile::DIGITALOCEAN)],
+        dialects: &[
+            DialectId::OpenAiChat,
+            DialectId::OpenAiResponses,
+            DialectId::AnthropicMessages,
+            DialectId::OpenAiEmbeddings,
+        ],
+        // The Messages API at `/v1/messages` serves the Claude models, for Claude Code
+        // (https://docs.digitalocean.com/products/inference/how-to/use-messages-api/).
+        native: &[NativeDialect::of(DialectId::AnthropicMessages).for_models(&["anthropic-*"])],
+        refused_key_messages: &[],
+        // The 403 for a model the account's tier doesn't include (recorded live); the key still
+        // calls every other model.
+        withheld_model_messages: &["this model is not available for your subscription tier"],
+        // vLLM's 400 for a prompt beyond the context window (recorded live).
+        context_window_messages: &["This model's maximum context length is"],
+        // Reasoning tokens count toward `max_completion_tokens`
+        // (https://docs.digitalocean.com/products/inference/how-to/use-reasoning/).
+        reasoning_beyond_output_limit: false,
+        listing: ModelListing::Complete,
+        end_user_limit: None,
+        // The chat schema has `user` and no `safety_identifier`, and answers with
+        // `reasoning_content`; the Claude models' usage leaves cache reads and writes out of
+        // `prompt_tokens` (https://docs.digitalocean.com/products/inference/how-to/use-prompt-caching/).
+        chat: ChatProfile::compatible("DigitalOcean")
+            .end_user_as_user()
+            .reasoning_fields(&["reasoning_content"])
+            .top_level_cache(&["anthropic-"]),
+        responses: ResponsesProfile::compatible("DigitalOcean"),
+        messages: MessagesProfile::compatible("DigitalOcean"),
         gemini: GeminiProfile::GOOGLE_AI_STUDIO,
         account: None,
         routes: &[],
@@ -4103,6 +4229,12 @@ impl Provider {
         self.refused_key_messages
             .iter()
             .any(|refusal| message.starts_with(refusal))
+    }
+
+    pub fn withholds_model(&self, message: &str) -> bool {
+        self.withheld_model_messages
+            .iter()
+            .any(|withheld| message.starts_with(withheld))
     }
 
     pub fn exceeds_context(&self, message: &str) -> bool {
@@ -4454,7 +4586,7 @@ mod tests {
         assert!(provider("gemini").is_none());
         assert_eq!(
             ids(),
-            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai"
+            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai, digitalocean"
         );
     }
 
@@ -5527,7 +5659,8 @@ mod tests {
                 "tencent-tokenhub",
                 "voyage",
                 "jina",
-                "qianfan"
+                "qianfan",
+                "digitalocean"
             ]
         );
     }
@@ -6359,6 +6492,7 @@ mod tests {
             "perplexity",
             "typesafe",
             "cloudflare-ai-gateway",
+            "digitalocean",
         ];
         for p in PROVIDERS {
             assert_eq!(!p.decisions.is_empty(), served.contains(&p.id), "{}", p.id);
@@ -6418,6 +6552,87 @@ mod tests {
         let listed = ["jev-latest".to_owned()];
         assert_eq!(p.listing.serves(&listed, "jev-latest"), Some(true));
         assert_eq!(p.listing.serves(&listed, "jev-1.13.0"), None);
+    }
+
+    #[test]
+    fn digitalocean_serves_chat_claude_through_messages_embeddings_images_and_system_one() {
+        let p = provider("digitalocean").unwrap();
+        assert_eq!(
+            (p.name, p.auth, p.generation),
+            ("DigitalOcean", AuthStyle::Bearer, DialectId::OpenAiChat)
+        );
+        assert_eq!(
+            p.dialects,
+            [
+                DialectId::OpenAiChat,
+                DialectId::OpenAiResponses,
+                DialectId::AnthropicMessages,
+                DialectId::OpenAiEmbeddings
+            ]
+        );
+        assert_eq!(p.default_base_url, "https://inference.do-ai.run");
+        assert_eq!(
+            (p.api_root, p.key_prefix, p.count_tokens),
+            (None, Some("doo_v1_"), None)
+        );
+        for key in ["doo_v1_0123456789abcdef", "dop_v1_0123456789abcdef"] {
+            let redacted = crate::secret::redact_tokens(&format!("Key {key} was refused."));
+            assert!(!redacted.contains("0123456789abcdef"), "{redacted}");
+        }
+        assert_eq!(
+            p.key_page.url,
+            "https://cloud.digitalocean.com/model-studio/manage-keys"
+        );
+        assert_eq!(p.listing, ModelListing::Complete);
+        assert!(
+            p.native(DialectId::AnthropicMessages, "anthropic-claude-opus-5.5")
+                .is_some()
+        );
+        assert_eq!(p.native(DialectId::AnthropicMessages, "glm-5.3"), None);
+        assert_eq!(
+            p.native(DialectId::OpenAiResponses, "openai-gpt-6.2-sol"),
+            None
+        );
+        assert_eq!(p.auth_for(DialectId::AnthropicMessages), AuthStyle::Bearer);
+        assert_eq!(p.chat.request.end_user_field, EndUserField::User);
+        assert_eq!(p.chat.reply.reasoning_fields, ["reasoning_content"]);
+        assert_eq!(
+            p.chat.reply.cache_counts,
+            ChatProfile::compatible("DigitalOcean")
+                .top_level_cache(&["anthropic-"])
+                .reply
+                .cache_counts
+        );
+        assert!(!p.embeddings_profile.dimensions);
+        let images = p
+            .images
+            .iter()
+            .find(|e| e.serves("openai-gpt-image-2"))
+            .unwrap();
+        assert_eq!(images.profile, ImagesProfile::DIGITALOCEAN);
+        assert_eq!(images.profile.generations_path, "/v1/images/generations");
+        assert!(
+            p.images
+                .iter()
+                .any(|e| e.serves("stable-diffusion-3.5-large"))
+        );
+        for fal in ["fal-ai/fast-sdxl", "fal-ai/flux/schnell"] {
+            assert!(!p.images.iter().any(|e| e.serves(fal)), "{fal}");
+        }
+        let decisions = p
+            .decisions
+            .iter()
+            .find(|e| e.serves("typesafe-jev-1.13.0"))
+            .unwrap();
+        assert_eq!(decisions.dialect, DialectId::SystemOne);
+        assert_eq!(decisions.system_one.path, "/v1/systemone");
+        assert!(!decisions.box_questions() && decisions.system_one.long_context.is_none());
+        assert!(p.speech.is_empty() && p.transcriptions.is_empty() && p.videos.is_empty());
+        assert!(p.rerank.is_none());
+        assert!(p.exceeds_context(
+            "This model's maximum context length is 262144 tokens. However, you requested 8 output \
+             tokens and your prompt contains 300004 input tokens."
+        ));
     }
 
     #[test]
@@ -6489,7 +6704,8 @@ mod tests {
                 "deepgram",
                 "cartesia",
                 "qianfan",
-                "assemblyai"
+                "assemblyai",
+                "digitalocean"
             ]
         );
         assert_eq!(

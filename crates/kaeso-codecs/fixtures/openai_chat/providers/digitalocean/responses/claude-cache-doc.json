@@ -1,0 +1,30 @@
+{
+  "choices": [
+    {
+      "finish_reason": "length",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": "Either party may end the agreement with thirty days' written notice.",
+        "reasoning_content": null,
+        "refusal": null,
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1771946745,
+  "id": "",
+  "model": "anthropic-claude-opus-4.5",
+  "object": "chat.completion",
+  "usage": {
+    "cache_created_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_read_input_tokens": 1043,
+    "completion_tokens": 100,
+    "prompt_tokens": 14,
+    "total_tokens": 114
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "data": [
+    {
+      "embedding": [
+        -1.3672130107879639,
+        1.5960897207260132,
+        -1.1073249578475952
+      ],
+      "index": 0,
+      "object": "embedding"
+    },
+    {
+      "embedding": [
+        0.611463189125061,
+        -5.768718242645264,
+        -1.378511667251587
+      ],
+      "index": 1,
+      "object": "embedding"
+    }
+  ],
+  "model": "qwen3-embedding-0.6b",
+  "object": "list",
+  "usage": {
+    "prompt_tokens": 5,
+    "total_tokens": 5
+  }
+}

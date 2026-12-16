@@ -124,6 +124,7 @@ Kaeso sendet Entscheidungen über die eigene Decisions-API jedes Anbieters, glei
 | Vercel AI Gateway | OpenAI Decisions | `/v1/decisions` | die Entscheidungsmodelle, die Vercel listet |
 | Baseten | System One | `/v1/systemone` | Bilder in einer Nutzernachricht, höchstens 16; keine Box-Fragen |
 | Fireworks AI | System One | `/inference/v1/systemone` | nur Text; keine Box-Fragen |
+| DigitalOcean | System One | `/v1/systemone` | TypeSafes Jev; nur Text; keine Box-Fragen |
 | Perplexity | System One | `/v1/decisions` | Decider-Modelle; Bilder als Data-URLs im State, höchstens 8; keine Box-Fragen |
 | TypeSafe | System One | `/v1/systemone` | Jev; Bilder als Assets oder hochgeladene Teile; Box-Fragen mit Jev 1.14; langer Kontext, wenn eine Anfrage ihn braucht |
 | Cloudflare AI Gateway | System One | `/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/{model}` | Clef, Clef-flash und Clef-omni, über das Gateway des Schlüssels; höchstens 64 Fragen und 4 Bilder; keine Box-Fragen |

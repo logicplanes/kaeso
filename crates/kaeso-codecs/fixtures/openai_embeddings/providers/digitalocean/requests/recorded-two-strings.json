@@ -1,0 +1,8 @@
+{
+  "model": "qwen3-embedding-0.6b",
+  "input": [
+    "hello world",
+    "second"
+  ],
+  "encoding_format": "float"
+}

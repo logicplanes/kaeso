@@ -45,6 +45,7 @@ The gateway's `pipeline::native_egress` sends a generation in the app's own dial
 | Fireworks AI (`fireworks-ai`) | `/inference/v1/messages` | every model | — | [Anthropic compatibility](https://docs.fireworks.ai/tools-sdks/anthropic-compatibility.md) |
 | SambaNova (`sambanova`) | `/v1/messages` | every language model | `/v1/messages/count_tokens` | [Messages](https://docs.sambanova.ai/docs/en/features/messages) |
 | Vercel (`vercel`) | `/v1/messages` | every model | — | [Anthropic compatibility](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-compat.md) |
+| DigitalOcean (`digitalocean`) | `/v1/messages` | `anthropic-*` | — | [Messages API](https://docs.digitalocean.com/products/inference/how-to/use-messages-api/) |
 
 Baseten's and Standard Compute's Messages endpoints aren't native: they drop thinking, which their Chat Completions keeps. SpaceX's Messages API is deprecated, and Venice and Perplexity serve Messages only for other products, so none of them is listed. All pages were read on 2026-11-25.
 

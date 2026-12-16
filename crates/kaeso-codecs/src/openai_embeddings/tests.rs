@@ -182,8 +182,8 @@ fn every_error_fixture_round_trips_with_status_and_retry_after() {
         // NVIDIA answers with RFC 9457 problem documents, SiliconFlow with `{"code", "message", "data"}`,
         // Cloudflare with its `errors` envelope, IONOS with its `messages`, Novita AI with
         // `{"code", "reason", "message", "metadata"}`, OVHcloud with a bare `message`, Venice with
-        // `{"error": "<text>"}` and Voyage AI and Jina AI with `{"detail": "<text>"}`; apps get them in OpenAI's
-        // shape.
+        // `{"error": "<text>"}`, Voyage AI and Jina AI with `{"detail": "<text>"}` and DigitalOcean with
+        // `{"id", "message"}`; apps get them in OpenAI's shape.
         if FOREIGN_ERROR_BODIES.contains(&name.as_str())
             || name.starts_with("providers/cloudflare-ai-gateway/")
             || name.starts_with("providers/ionos/")
@@ -193,6 +193,7 @@ fn every_error_fixture_round_trips_with_status_and_retry_after() {
             || name.starts_with("providers/ovhcloud/")
             || name.starts_with("providers/siliconflow/")
             || name.starts_with("providers/venice/")
+            || name.starts_with("providers/digitalocean/")
             || name.starts_with("providers/voyage/")
             || name.starts_with("providers/jina/")
         {
@@ -227,6 +228,30 @@ fn every_error_fixture_round_trips_with_status_and_retry_after() {
     assert_eq!(kind("overloaded-503", 503), ErrorKind::Overloaded);
     assert_eq!(kind("invalid-api-key-401", 401), ErrorKind::Authentication);
     assert_eq!(kind("invalid-input-400", 400), ErrorKind::InvalidRequest);
+}
+
+#[test]
+fn a_refused_digitalocean_key_keeps_its_message_and_reads_as_authentication() {
+    let name = "providers/digitalocean/recorded-invalid-api-key";
+    let err = OpenAiEmbeddings::decode_error(401, &HeaderList::new(), &fixture("errors", name));
+    assert_eq!(
+        (&err.kind, err.status),
+        (&ErrorKind::Authentication, Some(401))
+    );
+    assert!(
+        err.message.contains("Unable to authenticate you"),
+        "{}",
+        err.message
+    );
+    let out = OpenAiEmbeddings::encode_error(&err);
+    let sent: Value = serde_json::from_slice(&out.body).unwrap();
+    assert_eq!(out.status, 401);
+    assert!(
+        sent["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("Unable to authenticate you")
+    );
 }
 
 #[test]

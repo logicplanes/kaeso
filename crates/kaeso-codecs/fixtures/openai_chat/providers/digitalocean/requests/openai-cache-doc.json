@@ -1,0 +1,15 @@
+{
+  "model": "gpt-4o-mini",
+  "prompt_cache_retention": "24h",
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a helpful assistant that summarizes text."
+    },
+    {
+      "role": "user",
+      "content": "Summarize the following text:\n\nArtificial intelligence is transforming industries by automating tasks, improving efficiency, and enabling new innovations..."
+    }
+  ],
+  "temperature": 0.2
+}

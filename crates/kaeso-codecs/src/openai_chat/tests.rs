@@ -81,6 +81,18 @@ const FOREIGN_ERROR_BODIES: &[(&str, ErrorKind)] = &[
         ErrorKind::RateLimited,
     ),
     (
+        "providers/digitalocean/recorded-invalid-api-key",
+        ErrorKind::Authentication,
+    ),
+    (
+        "providers/digitalocean/rate-limited-doc",
+        ErrorKind::RateLimited,
+    ),
+    (
+        "providers/digitalocean/blocked-key-doc",
+        ErrorKind::PermissionDenied,
+    ),
+    (
         "providers/siliconflow/recorded-invalid-api-key",
         ErrorKind::Authentication,
     ),

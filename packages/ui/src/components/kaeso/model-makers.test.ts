@@ -27,8 +27,10 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   bria: "Kaeso has no mark for Bria",
   clarityai: "Kaeso has no mark for Clarity AI",
   inworld: "Kaeso has no mark for Inworld AI",
+  juice: "Kaeso has no mark for Juice",
   "inworld-ai": "Kaeso has no mark for Inworld AI",
   krea: "Kaeso has no mark for Krea",
+  langchain: "Kaeso has no mark for LangChain",
   leonardo: "Kaeso has no mark for Leonardo.Ai",
   lightricks: "Kaeso has no mark for Lightricks",
   modaic: "Kaeso has no mark for Modaic",
@@ -55,12 +57,14 @@ const UNMARKED_NAMESPACES: Record<string, string> = {
   undi95: "a community group that fine-tunes other makers' models",
   radixark: "an inference company whose model is post-trained from another maker's",
   tngtech: "a consultancy that merges other makers' models",
+  "stable-audio-25": "a host's folder named for the model, not its maker",
   stealth: "a code name for an unannounced model",
   tbc: "a code name for an unannounced model",
 };
 
-// Inference servers whose logo Kaeso can't show (NOTICE.md): their tiles show the provider icon.
+// Providers and inference servers whose logo Kaeso doesn't show (NOTICE.md): their tiles show the provider icon.
 const UNMARKED_PROVIDERS: Record<string, string> = {
+  digitalocean: "DigitalOcean comes without a mark for now",
   sglang: "SGLang's logo is licensed CC BY-NC-ND 4.0, which allows no altered copies",
   "mlx-lm": "MLX LM has no logo of its own, and Apple's guidelines don't allow its logo for compatibility references",
 };
@@ -136,6 +140,7 @@ const NOT_THE_FAMILY_MAKER = new Set([
   "openrouter/sao10k/l3.1-euryale-70b",
   "openrouter/tngtech/deepseek-r1t2-chimera",
   "venice/olafangensan-glm-4.7-flash-heretic",
+  "venice/obliteratus-kimi-k3-1-pro",
 ]);
 const familyMaker = (family: string | null) => (family ? FAMILY_MAKERS.find(([pattern]) => pattern.test(family))?.[1] : undefined);
 

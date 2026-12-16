@@ -630,6 +630,7 @@ impl ChatPassthrough {
                 running_usage: None,
                 usage_so_far: crate::openai_chat::usage_so_far::UsageSoFar::new(
                     ctx.chat_profile.reply.incremental_usage,
+                    ctx.chat_profile.reply.cache_counts,
                 ),
                 usage_chunk: None,
                 stop: StopReason::EndTurn,

@@ -332,6 +332,29 @@ expression: outcomes
       "totalTokenCount": 168
     }
   },
+  "providers/digitalocean/recorded-glm": {
+    "candidates": [
+      {
+        "content": {
+          "parts": [
+            {
+              "text": "Hi!"
+            }
+          ],
+          "role": "model"
+        },
+        "finishReason": "STOP",
+        "index": 0
+      }
+    ],
+    "modelVersion": "glm-5.3-flash",
+    "responseId": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "usageMetadata": {
+      "candidatesTokenCount": 7,
+      "promptTokenCount": 18,
+      "totalTokenCount": 25
+    }
+  },
   "providers/fireworks-ai/thinking-effort": {
     "candidates": [
       {

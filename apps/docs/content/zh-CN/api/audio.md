@@ -96,6 +96,7 @@ console.log(transcript.text);
 | SiliconFlow | `/v1/audio/speech`：CosyVoice 和 Fish Speech，音色写作 `<model>:<voice>`；mp3、opus、wav 或 pcm | `/v1/audio/transcriptions`：SenseVoice 和 TeleSpeech，只返回文本 | [create speech](https://docs.siliconflow.com/en/api-reference/audio/create-speech)、[create transcription](https://docs.siliconflow.com/en/api-reference/audio/create-audio-transcriptions) |
 | Cartesia | `/tts/bytes`：`sonic-3.6`、`sonic-3.5`、`sonic-3`，`voice` 为声音 ID；mp3、wav 或 pcm | `/stt`：`ink-whisper`，必须提供 `language` | [TTS](https://docs.cartesia.ai/api-reference/tts/bytes)、[STT](https://docs.cartesia.ai/api-reference/stt/transcribe) |
 | AssemblyAI | 不经 Kaeso | Sync API `/v1/transcribe`：`universal-3-6-pro`；最长 20 分钟、最大 256 MB，30 秒期限，不检测语言，不标注说话人 | [Sync API](https://www.assemblyai.com/docs/api-reference/sync-api/transcribe) |
+| DigitalOcean | 暂不支持：`qwen3-tts-voicedesign` 需要 `instructions`，并且无论请求什么格式都返回 WAV | 不提供 | [Multimodal inference](https://docs.digitalocean.com/products/inference/how-to/use-multimodal-inference/) |
 | Anthropic、DeepSeek、Moonshot、Cerebras、Ollama Cloud、Fireworks AI、Nebius Token Factory、SambaNova、Hugging Face、NVIDIA、Baseten | 不通过 Kaeso 提供 | 不通过 Kaeso 提供 | [支持的服务商](../concepts/supported-providers.md) |
 
 发给没有该 API 的服务商的请求会在发送任何内容之前被拒绝，例如“Anthropic offers no speech API Kaeso can call, so `claude-haiku-4-5` can't speak.”。如果项目的 OpenAI 密钥是 [ChatGPT 账户](../console/provider-keys.md#使用-chatgpt-账户登录)，发往 OpenAI 的请求同样会被拒绝，因为该账户无法生成语音或转写音频；错误会要求使用 API 密钥。

@@ -1,0 +1,27 @@
+{
+  "model": "anthropic-claude-opus-4.5",
+  "max_completion_tokens": 100,
+  "messages": [
+    {
+      "role": "system",
+      "content": [
+        {
+          "type": "text",
+          "text": "You are a contracts assistant. Answer from the agreement below.",
+          "cache_control": {
+            "type": "ephemeral",
+            "ttl": "5m"
+          }
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "content": "Who may end the agreement?"
+    }
+  ],
+  "stream": true,
+  "stream_options": {
+    "include_usage": true
+  }
+}

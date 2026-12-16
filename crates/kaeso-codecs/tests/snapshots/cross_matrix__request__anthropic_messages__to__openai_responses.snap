@@ -1180,6 +1180,20 @@ expression: outcomes
     },
     "path": "/v1/responses"
   },
+  "providers/digitalocean/recorded-glm": {
+    "body": {
+      "input": [
+        {
+          "content": "Say hi in one word.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 16,
+      "model": "glm-5.3-flash",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
   "providers/fireworks-ai/invalid-api-key": {
     "message": "`max_tokens 1` is not supported by OpenAI Responses. OpenAI Responses needs an output limit of at least 16 tokens; raise it or route the request to another model.",
     "param": "max_tokens",

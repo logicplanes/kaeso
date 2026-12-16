@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "model not found",
+    "type": "not_found_error"
+  },
+  "message": "model not found",
+  "status_code": 404
+}

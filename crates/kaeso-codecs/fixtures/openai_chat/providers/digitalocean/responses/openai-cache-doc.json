@@ -1,0 +1,27 @@
+{
+  "id": "chatcmpl-xyz789",
+  "object": "chat.completion",
+  "created": 1772134300,
+  "model": "gpt-4o-mini",
+  "choices": [
+    {
+      "index": 0,
+      "finish_reason": "stop",
+      "message": {
+        "role": "assistant",
+        "content": "Artificial intelligence is reshaping industries by automating processes, increasing efficiency, and enabling innovation."
+      }
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 1200,
+    "completion_tokens": 35,
+    "total_tokens": 1235,
+    "cache_read_input_tokens": 0,
+    "cache_created_input_tokens": 1200,
+    "cache_creation": {
+      "ephemeral_5m_input_tokens": 0,
+      "ephemeral_1h_input_tokens": 1200
+    }
+  }
+}

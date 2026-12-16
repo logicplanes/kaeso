@@ -2215,6 +2215,111 @@ expression: outcomes
       }
     }
   },
+  "providers/digitalocean/claude-cache-doc": {
+    "content": [
+      {
+        "text": "Either party may end the agreement with thirty days' written notice.",
+        "type": "text"
+      }
+    ],
+    "id": "",
+    "model": "anthropic-claude-opus-4.5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 14,
+      "output_tokens": 100
+    }
+  },
+  "providers/digitalocean/hosted-cache-doc": {
+    "content": [
+      {
+        "text": "Refunds are issued within 30 days of purchase.",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-0",
+    "model": "glm-5.3",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 128,
+      "input_tokens": 86,
+      "output_tokens": 217
+    }
+  },
+  "providers/digitalocean/openai-cache-doc": {
+    "content": [
+      {
+        "text": "Artificial intelligence is reshaping industries by automating processes, increasing efficiency, and enabling innovation.",
+        "type": "text"
+      }
+    ],
+    "id": "chatcmpl-xyz789",
+    "model": "gpt-4o-mini",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 1200,
+      "output_tokens": 35
+    }
+  },
+  "providers/digitalocean/reasoning-doc": {
+    "content": [
+      {
+        "text": "# Calculating 27 × 453\n\nI'll break this into smaller parts:\n\n**Step 1:** Break down 453 into 400 + 50 + 3\n\n**Step 2:** Multiply each part by 27\n- 27 × 400 = 10,800\n- 27 × 50 = 1,350\n- 27 × 3 = 81\n\n**Step 3:** Add the results\n- 10,800 + 1,350 + 81 = **12,231**",
+        "type": "text"
+      }
+    ],
+    "id": "",
+    "model": "anthropic-claude-opus-4.5",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "end_turn",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    }
+  },
+  "providers/digitalocean/recorded-reasoning-length": {
+    "content": [],
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "openai-gpt-oss-120b",
+    "role": "assistant",
+    "stop_details": null,
+    "stop_reason": "max_tokens",
+    "stop_sequence": null,
+    "type": "message",
+    "usage": {
+      "cache_creation": null,
+      "cache_creation_input_tokens": 0,
+      "cache_read_input_tokens": 0,
+      "input_tokens": 73,
+      "output_tokens": 16
+    }
+  },
   "providers/fireworks-ai/fireworks-fields": {
     "content": [
       {

@@ -234,6 +234,9 @@ base_url = "https://qianfan.baidubce.com/v2"
 [providers.assemblyai]
 base_url = "https://sync.assemblyai.com"
 
+[providers.digitalocean]
+base_url = "https://inference.do-ai.run"
+
 [custom_providers]
 enabled = true
 allowed_networks = ""

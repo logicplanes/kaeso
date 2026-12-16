@@ -1,20 +1,23 @@
 use kaeso_kpp::{KppError, Origin, RawJson, Usage};
 use serde_json::{Map, Number, Value};
 
+use super::profile::CacheCounts;
 use super::response::decode_usage;
 
 // The models `ReplyProfile::incremental_usage` names count each chunk's own tokens; those counts
 // add up here, so the rest of Kaeso reads them as the cumulative counts of every other model.
 pub(crate) struct UsageSoFar {
     prefixes: &'static [&'static str],
+    cache: CacheCounts,
     incremental: Option<bool>,
     sum: Option<Usage>,
 }
 
 impl UsageSoFar {
-    pub(crate) fn new(prefixes: &'static [&'static str]) -> Self {
+    pub(crate) fn new(prefixes: &'static [&'static str], cache: CacheCounts) -> Self {
         UsageSoFar {
             prefixes,
+            cache,
             incremental: None,
             sum: None,
         }
@@ -29,12 +32,17 @@ impl UsageSoFar {
         finished: bool,
         origin: &Origin,
     ) -> Result<(Usage, Option<RawJson>), KppError> {
-        let usage = decode_usage(raw, origin)?;
+        let usage = decode_usage(raw, self.cache, model, origin)?;
         if self.incremental.is_none() && !model.is_empty() {
             self.incremental = Some(self.prefixes.iter().any(|p| model.starts_with(p)));
         }
         if self.prefixes.is_empty() || self.incremental == Some(false) {
-            return Ok((usage, None));
+            let whole = self
+                .cache
+                .beside(model)
+                .then(|| whole_prompt(raw, &usage))
+                .flatten();
+            return Ok((usage, whole));
         }
         let read = match self.sum.take() {
             // Only the total, after the finish, holds every count at least as high as the sum:
@@ -47,7 +55,10 @@ impl UsageSoFar {
                         "Kaeso could not add up the provider's streamed usage: {e}."
                     ))
                 })?;
-                (decode_usage(&summed, origin)?, Some(summed))
+                (
+                    decode_usage(&summed, self.cache, model, origin)?,
+                    Some(summed),
+                )
             }
             _ => (usage.clone(), None),
         };
@@ -58,6 +69,38 @@ impl UsageSoFar {
             (usage, None)
         })
     }
+}
+
+// A usage whose `prompt_tokens` leaves the cache out, as the profile says, written the way every
+// other Chat usage counts it: the whole prompt, with the cache in `prompt_tokens_details`.
+fn whole_prompt(raw: &RawJson, usage: &Usage) -> Option<RawJson> {
+    let mut value = raw.to_value().ok()?;
+    let fields = value.as_object_mut()?;
+    let prompt = usage.total_input_tokens();
+    let completion = fields
+        .get("completion_tokens")
+        .and_then(Value::as_u64)
+        .unwrap_or(0);
+    fields.insert("prompt_tokens".to_owned(), Value::from(prompt));
+    fields.insert(
+        "total_tokens".to_owned(),
+        Value::from(prompt.saturating_add(completion)),
+    );
+    let details = fields
+        .entry("prompt_tokens_details")
+        .or_insert_with(|| Value::Object(Map::new()));
+    let details = details.as_object_mut()?;
+    details.insert(
+        "cached_tokens".to_owned(),
+        Value::from(usage.cache_read_tokens),
+    );
+    if usage.cache_write_tokens > 0 {
+        details.insert(
+            "cache_write_tokens".to_owned(),
+            Value::from(usage.cache_write_tokens),
+        );
+    }
+    RawJson::try_from(&value).ok()
 }
 
 fn covers(usage: &Usage, sum: &Usage) -> bool {
@@ -122,7 +165,7 @@ mod tests {
     #[test]
     fn models_the_profile_doesnt_name_are_read_as_counting_everything_so_far() {
         for (prefixes, model) in [(&[][..], WORKERS_AI), (&["@cf/"][..], "openai/gpt-6-luna")] {
-            let mut so_far = UsageSoFar::new(prefixes);
+            let mut so_far = UsageSoFar::new(prefixes, CacheCounts::Details);
             let origin = Origin::from(DialectId::OpenAiChat);
             for (n, finished) in [(1, false), (2, false), (2, true), (3, true)] {
                 let sent =
@@ -136,7 +179,7 @@ mod tests {
 
     #[test]
     fn increments_add_up_and_the_total_after_the_finish_takes_their_place() {
-        let mut so_far = UsageSoFar::new(&["@cf/"]);
+        let mut so_far = UsageSoFar::new(&["@cf/"], CacheCounts::Details);
         let origin = Origin::from(DialectId::OpenAiChat);
         let chunk = |p: u64, c: u64, cached: u64, neurons: f64| {
             raw(json!({
@@ -180,7 +223,7 @@ mod tests {
             (WORKERS_AI, [(13, 0), (13, 1), (13, 3)]),
             ("openai/gpt-6-luna", [(13, 0), (0, 1), (0, 2)]),
         ] {
-            let mut so_far = UsageSoFar::new(&["@cf/"]);
+            let mut so_far = UsageSoFar::new(&["@cf/"], CacheCounts::Details);
             let mut seen = Vec::new();
             for (named, p, c) in [("", 13, 0), (model, 0, 1), (model, 0, 2)] {
                 let (usage, _) = so_far.read(&sent(p, c), named, false, &origin).unwrap();
@@ -192,7 +235,7 @@ mod tests {
 
     #[test]
     fn increments_add_up_before_the_finish_even_when_one_covers_the_sum() {
-        let mut so_far = UsageSoFar::new(&["@cf/"]);
+        let mut so_far = UsageSoFar::new(&["@cf/"], CacheCounts::Details);
         let origin = Origin::from(DialectId::OpenAiChat);
         let sent = |c: u64| raw(json!({"prompt_tokens": 0, "completion_tokens": c}));
         let mut seen = Vec::new();
@@ -231,7 +274,7 @@ mod tests {
 
     #[test]
     fn an_unreadable_count_is_refused_like_any_other_usage() {
-        let mut so_far = UsageSoFar::new(&["@cf/"]);
+        let mut so_far = UsageSoFar::new(&["@cf/"], CacheCounts::Details);
         let origin = Origin::from(DialectId::OpenAiChat);
         so_far
             .read(

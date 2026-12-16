@@ -4211,6 +4211,142 @@ expression: outcomes
     "param": null,
     "unsupported": "thinking"
   },
+  "providers/digitalocean/claude-cache-doc": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Who may end the agreement?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 100
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a contracts assistant. Answer from the agreement below."
+          }
+        ]
+      }
+    },
+    "path": "/v1beta/models/anthropic-claude-opus-4.5:generateContent"
+  },
+  "providers/digitalocean/claude-cache-stream-doc": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Who may end the agreement?"
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 100
+      },
+      "systemInstruction": {
+        "parts": [
+          {
+            "text": "You are a contracts assistant. Answer from the agreement below."
+          }
+        ]
+      }
+    },
+    "path": "/v1beta/models/anthropic-claude-opus-4.5:streamGenerateContent?alt=sse"
+  },
+  "providers/digitalocean/greeting-stream-doc": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Hello"
+            }
+          ],
+          "role": "user"
+        }
+      ]
+    },
+    "path": "/v1beta/models/meta-llama%2FLlama-3.3-70B-Instruct:streamGenerateContent?alt=sse"
+  },
+  "providers/digitalocean/hosted-cache-doc": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Summarize our refund policy in one sentence."
+            }
+          ],
+          "role": "user"
+        }
+      ]
+    },
+    "path": "/v1beta/models/glm-5.3:generateContent"
+  },
+  "providers/digitalocean/invalid-api-key": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "hi"
+            }
+          ],
+          "role": "user"
+        }
+      ]
+    },
+    "path": "/v1beta/models/openai-gpt-oss-20b:generateContent"
+  },
+  "providers/digitalocean/openai-cache-doc": {
+    "message": "`prompt_cache_retention` comes from an OpenAI Chat Completions request and has no equivalent in Gemini API. Remove it, or send the request to a model served through its original format.",
+    "param": null,
+    "unsupported": "prompt_cache_retention"
+  },
+  "providers/digitalocean/recorded-reasoning-length": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Say hi in one word."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 16
+      }
+    },
+    "path": "/v1beta/models/openai-gpt-oss-120b:generateContent"
+  },
+  "providers/digitalocean/recorded-stream-include-usage": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Say hi in one word."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 8
+      }
+    },
+    "path": "/v1beta/models/glm-5.3-flash:streamGenerateContent?alt=sse"
+  },
   "providers/fireworks-ai/fireworks-fields": {
     "message": "`top_k` comes from an OpenAI Chat Completions request and has no equivalent in Gemini API. Remove it, or send the request to a model served through its original format.",
     "param": null,

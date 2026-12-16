@@ -323,6 +323,22 @@ impl ImagesProfile {
         refused_fields: &["moderation", "style", "input_fidelity", "complexity", "svg"],
     };
 
+    /// DigitalOcean: generations only, answered with the images' bytes, `user`, and the qualities
+    /// and output formats GPT Image 2 takes there (`create_image_request.yml` in
+    /// <https://github.com/digitalocean/openapi> at `18ce775`).
+    pub const DIGITALOCEAN: ImagesProfile = ImagesProfile {
+        provider: "DigitalOcean",
+        edits: EditsForm::None,
+        delivery: DeliveryForm::Fixed,
+        mask: false,
+        edits_stream: false,
+        user: UserField::User,
+        qualities: Some(&["auto", "high", "medium", "low"]),
+        formats: Some(&["png", "webp", "jpeg"]),
+        refused_fields: &["style"],
+        ..ImagesProfile::OPENAI
+    };
+
     /// A provider that names itself `provider` and otherwise speaks OpenAI's Images API.
     pub const fn compatible(provider: &'static str) -> ImagesProfile {
         ImagesProfile {

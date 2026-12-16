@@ -1199,6 +1199,19 @@ expression: outcomes
     },
     "path": "/v1/chat/completions"
   },
+  "providers/digitalocean/recorded-glm": {
+    "body": {
+      "max_completion_tokens": 16,
+      "messages": [
+        {
+          "content": "Say hi in one word.",
+          "role": "user"
+        }
+      ],
+      "model": "glm-5.3-flash"
+    },
+    "path": "/v1/chat/completions"
+  },
   "providers/fireworks-ai/invalid-api-key": {
     "body": {
       "max_completion_tokens": 1,

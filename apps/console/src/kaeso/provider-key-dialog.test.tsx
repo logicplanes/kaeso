@@ -1465,6 +1465,27 @@ describe("ProviderKeyDialog", () => {
     ]);
   });
 
+  it("adds a DigitalOcean model access key with DigitalOcean's key page and the key's prefix as its hint", async () => {
+    on("POST", CREDENTIALS, credential({ provider: "digitalocean", name: "DigitalOcean prod", is_default: true }));
+    const { user, dialog } = await open();
+
+    await choose(user, dialog, "DigitalOcean");
+
+    expect(await within(dialog).findByRole("heading", { name: "Paste your DigitalOcean API key" })).toBeVisible();
+    const link = within(dialog).getByRole("link", { name: "cloud.digitalocean.com (opens in a new tab)" });
+    expect(link).toHaveAttribute("href", "https://cloud.digitalocean.com/model-studio/manage-keys");
+    expect(readable(link.closest("p"))).toBe("Create one at cloud.digitalocean.com under Inference → Model Access Keys; it starts with doo_v1_.");
+    expect(within(dialog).getByLabelText("DigitalOcean API key")).toHaveAttribute("placeholder", "doo_v1_…");
+    await user.type(within(dialog).getByLabelText("DigitalOcean API key"), "doo_v1_example0001");
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "DigitalOcean prod");
+    await user.click(within(dialog).getByRole("button", { name: "Add key" }));
+
+    expect(await notifications().findByText("DigitalOcean prod is the DigitalOcean default")).toBeInTheDocument();
+    expect(requests("POST", CREDENTIALS).map((r) => r.body)).toEqual([
+      { provider: "digitalocean", name: "DigitalOcean prod", secret: "doo_v1_example0001", make_default: false },
+    ]);
+  });
+
   it("adds a Cohere key, which has no fixed prefix, with Cohere's dashboard as its key hint", async () => {
     on("POST", CREDENTIALS, credential({ provider: "cohere", name: "Cohere prod", is_default: true }));
     const { user, dialog } = await open();
