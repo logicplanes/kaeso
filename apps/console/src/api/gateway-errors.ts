@@ -14,7 +14,10 @@ interface Rule {
 }
 
 interface Compiled extends Rule {
-  pattern: RegExp;
+  english: string;
+  head: string;
+  tail: string;
+  pattern?: RegExp;
 }
 
 const rule = (key: ErrorKey, text: (values: Values) => string, convert?: Readonly<Record<string, Convert>>): Rule =>
@@ -1849,10 +1852,12 @@ const ownerAmounts = (): Rule[] => [
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const PLACEHOLDER = /\{(\w+)\}/;
+
 export function pattern(englishText: string): RegExp {
   const names = new Set<string>();
   let source = "";
-  for (const [i, part] of englishText.split(/\{(\w+)\}/).entries()) {
+  for (const [i, part] of englishText.split(PLACEHOLDER).entries()) {
     if (i % 2 === 0) source += escape(part);
     else {
       source += names.has(part) ? `\\k<${part}>` : `(?<${part}>.+)`;
@@ -1862,7 +1867,14 @@ export function pattern(englishText: string): RegExp {
   return new RegExp(`^${source}$`, "s");
 }
 
-const compile = (rules: Rule[]): Compiled[] => rules.map((r) => ({ ...r, pattern: pattern(english[r.key]) }));
+// A message only matches a rule that starts and ends with the words around its placeholders, so
+// those are checked first and a rule's pattern is built only once a message gets past them.
+const compile = (rules: Rule[]): Compiled[] =>
+  rules.map((r) => {
+    const text = english[r.key];
+    const parts = text.split(PLACEHOLDER);
+    return { ...r, english: text, head: String(parts[0]), tail: String(parts.at(-1)) };
+  });
 
 let tables:
   { messages: Compiled[]; limits: Compiled[]; owners: Compiled[]; ownerAmounts: Compiled[]; toolChoices: Compiled[]; timeoutStages: Compiled[] } | undefined;
@@ -1916,7 +1928,8 @@ const converters: Record<Convert, (value: string) => string | undefined> = {
 
 function apply(rules: Compiled[], text: string): string | undefined {
   for (const r of rules) {
-    const match = r.pattern.exec(text);
+    if (!text.startsWith(r.head) || !text.endsWith(r.tail)) continue;
+    const match = (r.pattern ??= pattern(r.english)).exec(text);
     if (!match) continue;
     const values: Values = {};
     let whole = true;
@@ -1939,7 +1952,7 @@ export function knownMessage(message: string): string | undefined {
   return apply(compiled().messages, message);
 }
 
-export function rules(): { key: string; text: (values: Values) => string }[] {
+export function rules(): { key: string; text: (values: Values) => string; head: string; tail: string }[] {
   const all = compiled();
   return [...all.messages, ...all.limits, ...all.owners, ...all.ownerAmounts, ...all.toolChoices, ...all.timeoutStages];
 }
