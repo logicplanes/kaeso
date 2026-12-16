@@ -1,9 +1,13 @@
 import os
 import re
 import shutil
+import ssl
 import stat
 import subprocess
 import sys
+import threading
+from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import httpx
@@ -1020,3 +1024,89 @@ def test_no_page_prints_the_master_key_through_a_cloud_run_command():
     retained = re.compile(r"setupLink|SetupLink|setup_link|run-command|RunShellScript|Cloud Shell")
     found = [f"{name}:{number}" for name, number, line in shipped_commands() if "master-keys" in line and retained.search(line)]
     assert found == [], "a cloud keeps a run command's output; read the key over SSH instead: " + ", ".join(found)
+
+
+@contextmanager
+def serving(answer, tls: Path | None = None):
+    """A server on this machine that answers every GET with answer(path) -> (status, headers, body); it counts requests."""
+    hits: list[str] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            status, headers, body = answer(self.path)
+            self.send_response(status)
+            for name, value in {**headers, "Content-Length": str(len(body))}.items():
+                self.send_header(name, value)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    if tls:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
+        context.load_cert_chain(tls / "cert.pem", tls / "key.pem")
+        server.socket = context.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield server.server_address[1], hits
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+INSTALLERS = {"instance": SCRIPT, "kaeso command": ROOT / "crates" / "kaeso-cli" / "packaging" / "install.sh"}
+
+
+def downloader_only(tmp_path: Path, tool: str) -> dict[str, str]:
+    """A PATH with one downloader, so the installer takes the branch for it."""
+    bin_dir = tmp_path / f"only-{tool}"
+    bin_dir.mkdir()
+    for name in ("sh", "grep", "rm", tool):
+        (bin_dir / name).symlink_to(shutil.which(name))
+    return {"PATH": str(bin_dir)}
+
+
+@pytest.mark.parametrize("tool", ["curl", "wget"])
+@pytest.mark.parametrize("installer", INSTALLERS)
+def test_a_download_that_starts_on_https_never_follows_a_redirect_to_plain_http(installer, tool, tmp_path):
+    if not (shutil.which("openssl") and shutil.which(tool)):
+        pytest.skip(f"needs openssl and {tool}")
+    functions = INSTALLERS[installer].read_text().rsplit("main \"$@\"", 1)[0]
+
+    def download(url: str, to: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
+        return subprocess.run(["sh", "-c", f'{functions}\ndownload "{url}" "{to}"'], cwd=tmp_path, env=env, capture_output=True, text=True)
+
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=localhost",
+         "-addext", "subjectAltName=DNS:localhost", "-keyout", tmp_path / "key.pem", "-out", tmp_path / "cert.pem"],
+        check=True, capture_output=True,
+    )
+    (tmp_path / "wgetrc").write_text(f"ca_certificate = {tmp_path / 'cert.pem'}\n")
+    env = {"HOME": str(tmp_path), "CURL_CA_BUNDLE": str(tmp_path / "cert.pem"), "WGETRC": str(tmp_path / "wgetrc"), **downloader_only(tmp_path, tool)}
+    compose = (200, {}, b"services: {}\n")
+    with serving(lambda _: compose) as (plain, plain_hits):
+        def answer(path: str):
+            to = f"http://127.0.0.1:{plain}/compose.yaml" if path == "/to-http" else f"https://localhost:{tls_port}/final"
+            return compose if path == "/final" else (302, {"Location": to}, b"")
+
+        with serving(answer, tls=tmp_path) as (tls_port, _):
+            followed = download(f"https://localhost:{tls_port}/to-https", tmp_path / "kept", env)
+            assert followed.returncode == 0, followed.stderr
+            assert (tmp_path / "kept").read_text() == "services: {}\n", "a redirect that stays on https is followed"
+
+            refused = download(f"https://localhost:{tls_port}/to-http", tmp_path / "downgraded", env)
+            assert refused.returncode != 0
+            assert not (tmp_path / "downgraded").exists(), "nothing that came over plain http is kept"
+            if tool == "curl":
+                assert plain_hits == [], "curl never reaches plain http"
+
+    if installer == "instance" and tool == "curl":
+        from_folder = tmp_path / "releases" / "compose.yaml"
+        from_folder.parent.mkdir()
+        from_folder.write_text("services: {}\n")
+        local = download(from_folder.as_uri(), tmp_path / "local", env)
+        assert local.returncode == 0 and (tmp_path / "local").read_text() == "services: {}\n", "a folder of releases still works"
