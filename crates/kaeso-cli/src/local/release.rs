@@ -98,7 +98,6 @@ fn unreachable(url: &str) -> Failure {
     ))
 }
 
-// The same rule as `kaeso upgrade`: releases come over https, or in clear text from this machine only.
 fn releases_url(given: Option<&str>) -> Outcome<String> {
     let text = given
         .map(str::trim)
@@ -135,6 +134,18 @@ async fn download(http: &reqwest::Client, url: &str, limit: usize) -> Outcome<Op
     let mut response = http.get(url).send().await.map_err(|_| unreachable(url))?;
     if response.status() == StatusCode::NOT_FOUND {
         return Ok(None);
+    }
+    if response.status().is_redirection() {
+        return Err(Failure::failed(tr!(
+            "{url} sends the download on to an address that isn't https, or through too many redirects, so kaeso didn't follow it.",
+            "{url} leitet den Download an eine Adresse ohne https oder über zu viele Umleitungen weiter, daher ist kaeso nicht gefolgt.",
+            "{url} 将下载转到了非 https 地址，或经过了过多次重定向，因此 kaeso 没有跟随。"
+        ))
+        .hint(tr!(
+            "Set {RELEASES_VAR} to a copy of {RELEASES} that serves its files over https, or unset it.",
+            "Setzen Sie {RELEASES_VAR} auf eine Kopie von {RELEASES}, die ihre Dateien über https ausliefert, oder entfernen Sie die Variable.",
+            "请将 {RELEASES_VAR} 设为通过 https 提供文件的 {RELEASES} 镜像，或取消设置。"
+        )));
     }
     if !response.status().is_success() {
         return Err(unreachable(url));
@@ -329,7 +340,9 @@ mod tests {
         let read = download(&client().unwrap(), &format!("{base}/release.json"), 1024).await;
         assert_eq!(
             read.err().map(|f| f.message),
-            Some(format!("Couldn't download {base}/release.json."))
+            Some(format!(
+                "{base}/release.json sends the download on to an address that isn't https, or through too many redirects, so kaeso didn't follow it."
+            ))
         );
         assert_eq!(reached.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
