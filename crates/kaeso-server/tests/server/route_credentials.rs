@@ -351,6 +351,22 @@ fn model_routes() -> Vec<String> {
         let value = &value[value.find('"').unwrap() + 1..];
         out.push(fill(&value[..value.find('"').unwrap()]));
     }
+    // Wildcard routes read what follows them, so placeholders alone can be refused before the key
+    // is looked at; these are paths apps really call there.
+    out.extend(
+        [
+            "/v1/models/gemini-x:generateContent",
+            "/v1beta/models/gemini-x:generateContent",
+            "/v1beta/models/gemini-x:streamGenerateContent",
+            "/v1/text-to-speech/voice1",
+            "/v1/text-to-speech/voice1/stream",
+            "/v1/text-to-dialogue/stream",
+            "/v1/music/stream",
+            "/v1/voice-changer/voice1",
+            "/v1/voices/voice1",
+        ]
+        .map(str::to_owned),
+    );
     out.sort();
     out.dedup();
     assert!(out.len() > 50, "only {} model routes: {out:?}", out.len());
