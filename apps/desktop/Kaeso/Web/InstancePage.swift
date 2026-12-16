@@ -477,11 +477,11 @@ enum Log {
 }
 
 enum UserAgent {
-    // Some identity providers refuse an embedded browser that doesn't name Safari; the app names the Safari on this Mac.
+    // Some identity providers refuse an embedded browser that doesn't name Safari; the app names the Safari on this Mac. Every
+    // site the window shows reads this, so the app's own version stays out of it.
     static let applicationName: String = {
         let safari = Bundle(url: URL(fileURLWithPath: "/Applications/Safari.app"))?.infoDictionary?["CFBundleShortVersionString"] as? String
-        let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "Version/\(safari ?? "26.0") Safari/605.1.15 Kaeso/\(app)"
+        return "Version/\(safari ?? "26.0") Safari/605.1.15 Kaeso"
     }()
 }
 

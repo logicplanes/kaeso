@@ -243,9 +243,17 @@ enum ShellScript {
         "(() => { try { return window.location.origin === new URL(\(literal(instance?.absoluteString ?? ""))).origin; } catch (_) { return false; } })()"
     }
 
-    // The app checks the page's address before it sends, but a navigation can commit before the script runs, so the page checks again.
+    // The app checks the page's address before it sends, but a navigation can commit before the script runs, so the page checks
+    // again. This runs after the page's own code, which may have replaced URL, so the origin is written here, as a page reads it.
     static func atInstance(_ instance: URL, _ script: String) -> String {
-        "if (\(isOrigin(instance))) { \(script) }"
+        "if (window.location.origin === \(literal(origin(of: instance)))) { \(script) }"
+    }
+
+    static func origin(of url: URL) -> String {
+        let scheme = url.scheme?.lowercased() ?? ""
+        let host = (url.host(percentEncoded: true) ?? "").lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        let port = url.port.flatMap { $0 == (scheme == "https" ? 443 : scheme == "http" ? 80 : nil) ? nil : $0 }
+        return "\(scheme)://\(host.contains(":") ? "[\(host)]" : host)\(port.map { ":\($0)" } ?? "")"
     }
 
     static func dispatch(_ detail: String) -> String {

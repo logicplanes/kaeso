@@ -154,9 +154,29 @@ final class ShellScriptTests: XCTestCase {
         try moved.run(ShellScript.signInCodeEvent(handoff, at: instance))
         XCTAssertEqual(moved.json("dispatched"), "[]", "a page the window moved on to never gets the code")
 
+        let replacing = try ShellPage(origin: "https://login.example.org")
+        try replacing.run("URL = function () { this.origin = location.origin; };")
+        try replacing.run(ShellScript.signInCodeEvent(handoff, at: instance))
+        try replacing.run(ShellScript.updatesEvent(ShellUpdates(automatic: true, version: "1.4.2"), at: instance))
+        XCTAssertEqual(replacing.json("dispatched"), "[]", "a page that replaced URL still gets nothing")
+
         let own = try ShellPage()
         try own.run(ShellScript.signInCodeEvent(handoff, at: instance))
         XCTAssertEqual(own.json("dispatched.map(function (e) { return e.detail; })"), #"[{"type":"sign-in-code","code":"abc","verifier":"x\"y"}]"#)
+    }
+
+    func testTheInstancesOriginIsWrittenAsAPageReadsIt() throws {
+        let origins = [
+            "https://kaeso.example.com": "https://kaeso.example.com",
+            "https://KAESO.example.com:443/": "https://kaeso.example.com",
+            "http://kaeso.local:8080": "http://kaeso.local:8080",
+            "http://192.168.1.20:80/": "http://192.168.1.20",
+            "http://[::1]:3000": "http://[::1]:3000",
+            "https://xn--bcher-kva.example": "https://xn--bcher-kva.example",
+        ]
+        for (address, origin) in origins {
+            XCTAssertEqual(ShellScript.origin(of: try XCTUnwrap(URL(string: address))), origin, address)
+        }
     }
 
     func testAppearanceValuesReachThePageAsText() throws {
