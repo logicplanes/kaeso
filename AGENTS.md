@@ -167,7 +167,7 @@ Every pull request that changes what people see, in the console, the UI library,
 - English, and German and Simplified Chinese wherever words change or length matters;
 - WebKit, the engine of the app for Mac, and Chromium too where layout or motion differs.
 
-For the console, `pnpm shots` takes the whole set from the seeded stack (`pnpm stack:up`, `pnpm seed`) in one go. It builds the console from where the branch leaves `origin/dev` and from the checkout, shows both with the same data at `https://kaeso.example.com`, and writes the table to `apps/console/.shots/out/pictures.md`; it warns about pages wider than the window and errors the browser reports:
+For the console, `pnpm shots` takes the whole set from the seeded stack (`pnpm stack:up`, `pnpm seed`) in one go. It builds the console from where the branch leaves `origin/dev` and from the checkout, shows both with the same data at `https://kaeso.example.com`, and writes the pictures with their table, `pictures.md`, to its output folder; it warns about pages wider than the window and errors the browser reports:
 
 ```sh
 pnpm shots /orgs/{org}/projects/{project}/keys --languages en,de,zh-CN --browsers webkit,chromium
