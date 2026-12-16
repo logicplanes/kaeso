@@ -166,7 +166,6 @@ impl Modify for Components {
 pub fn router(state: &AppState) -> (Router<AppState>, OpenApiDoc) {
     let (router, doc) = build(&Secure::new(state));
     let limit = state.config.body_limits.platform_api.as_usize();
-    let hsts = state.config.public_url.scheme() == "https";
     let router = router
         .route(PREFIX, any(error::unknown_endpoint))
         .route(&format!("{PREFIX}/{{*rest}}"), any(error::unknown_endpoint))
@@ -186,9 +185,7 @@ pub fn router(state: &AppState) -> (Router<AppState>, OpenApiDoc) {
             state.clone(),
             time_zone_header,
         ))
-        .layer(axum::middleware::from_fn(move |req, next| {
-            security_headers(req, next, hsts)
-        }))
+        .layer(axum::middleware::from_fn(no_store))
         .layer(compression())
         .layer(axum::middleware::from_fn(reads_only_compressed));
     (router, doc)
@@ -316,35 +313,15 @@ async fn time_zone_header(
     resp
 }
 
-async fn security_headers(
+async fn no_store(
     req: axum::extract::Request,
     next: axum::middleware::Next,
-    hsts: bool,
 ) -> axum::response::Response {
     use axum::http::{HeaderValue, header};
     let mut resp = next.run(req).await;
-    let h = resp.headers_mut();
-    h.insert(
-        header::X_CONTENT_TYPE_OPTIONS,
-        HeaderValue::from_static("nosniff"),
-    );
-    h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
-    h.insert(
-        header::REFERRER_POLICY,
-        HeaderValue::from_static("no-referrer"),
-    );
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'none'; frame-ancestors 'none'"),
-    );
-    h.entry(header::CACHE_CONTROL)
+    resp.headers_mut()
+        .entry(header::CACHE_CONTROL)
         .or_insert(HeaderValue::from_static("no-store"));
-    if hsts {
-        h.insert(
-            header::STRICT_TRANSPORT_SECURITY,
-            HeaderValue::from_static("max-age=31536000; includeSubDomains"),
-        );
-    }
     resp
 }
 

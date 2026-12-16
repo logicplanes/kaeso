@@ -1373,5 +1373,6 @@
   "The tab row's accessible name; Tabs by default.": "标签页行的无障碍名称；默认为“标签页”。",
   "The tabs in their order: an id, the page's title, its icon from the navigation and whether it is working.": "按顺序排列的标签页：ID、页面标题、其在导航中的图标，以及页面是否正在处理。",
   "The tabs of a desktop app window on its title band, every one as wide as the others.": "桌面应用窗口标题栏中的标签页，每个标签页宽度相同。",
-  "What a desktop app's window shows on its title band, such as its tabs: above the card in a wide window, in the phone bar in a narrow one.": "桌面应用窗口在标题栏中显示的内容，例如其标签页：宽窗口中位于卡片上方，窄窗口中位于手机顶栏内。"
+  "What a desktop app's window shows on its title band, such as its tabs: above the card in a wide window, in the phone bar in a narrow one, where it takes `phoneLead`'s place.": "桌面应用窗口在标题栏中显示的内容，例如其标签页：宽窗口中位于卡片上方，窄窗口中位于手机顶栏内，并取代 `phoneLead` 的位置。",
+  "What stands at the left of the phone bar in the wordmark's place: the same switcher or back link as `Sidebar.Brand`'s `lead`, so the place the app is in is one tap away; it fits its content, a long name ends in an ellipsis before the buttons, and a switcher's menu opens below it. Given, it takes the wordmark's place even where it shows nothing, so leave it out where the bar should keep the wordmark.": "手机顶栏左侧代替文字标志显示的内容：与 `Sidebar.Brand` 的 `lead` 相同的切换器或返回链接，让应用当前所在的位置一触即达；其宽度随内容而定，过长的名称会在按钮之前以省略号结尾，切换器的菜单在其下方打开。一旦传入，即使不显示任何内容也会占据文字标志的位置，因此在顶栏应保留文字标志的地方不要传入。"
 }

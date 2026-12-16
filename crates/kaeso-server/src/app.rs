@@ -8,6 +8,7 @@ use crate::{health, http, mcp, model_api, platform, portal};
 
 pub fn router(state: AppState) -> Router {
     let (platform, _) = platform::router(&state);
+    let https = state.config.public_url.scheme() == "https";
     let in_process = platform.clone().with_state(state.clone());
     let cors = crate::http::cors::Cors {
         origins: state.config.cors.origins.clone(),
@@ -50,5 +51,10 @@ pub fn router(state: AppState) -> Router {
             http::cors::middleware,
         ))
     };
-    router.layer(http::robots::noindex())
+    router
+        .layer(http::robots::noindex())
+        .layer(middleware::from_fn_with_state(
+            https,
+            http::secure_headers::middleware,
+        ))
 }

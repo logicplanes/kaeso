@@ -8,7 +8,7 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { openPalette } from "./palette-store";
 import { AccountSwitcher, OrgSwitcher } from "./org-switcher";
-import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, projectPath } from "./pages";
+import { ORG_ADMINISTRATION_PAGES, ORG_AREA_PAGES, PROJECT_GROUPS, orgPath, placePath, projectPath } from "./pages";
 import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
@@ -23,11 +23,26 @@ const RECENT_ICON: RecentIcons = {
   request: icons.requestLog,
 };
 
-export function AppSidebar() {
+function useShellOrg(): string | undefined {
   const params = useShellParams();
   const memberships = useMemberships();
+  return params.org ?? readLast()?.org ?? memberships[0]?.org_id;
+}
+
+export function BackToApp({ org }: { org: string | undefined }) {
   const last = readLast();
-  const org = params.org ?? last?.org ?? memberships[0]?.org_id;
+  return <Sidebar.BackLink href={last ? placePath(last) : org ? orgPath(org) : "/"}>{t("shell.backToApp", "Back to app")}</Sidebar.BackLink>;
+}
+
+export function PlaceLead({ settings }: { settings: boolean }) {
+  const org = useShellOrg();
+  if (settings) return <BackToApp org={org} />;
+  return org ? <OrgSwitcher org={org} /> : null;
+}
+
+export function AppSidebar() {
+  const params = useShellParams();
+  const org = useShellOrg();
   const project = params.project;
   const opened = useQuery({ ...projectQuery(org ?? "", project ?? ""), enabled: !!org && !!project });
   const gone = isApiError(opened.error) && (opened.error.type === "not_found" || opened.error.type === "permission_denied");

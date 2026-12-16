@@ -55,13 +55,15 @@ export const BUDGETS = [
   // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs as on sign-in, with AppFrame's title band for them,
   // placed before the page measures it, and the frame that renders once around every tab's page.
+  // 0.1 kB (0.15 kB in German and Chinese) are the phone bar's lead: the organization's switcher, or Back to app in settings, at its
+  // left, beside the tabs' band.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 224.55,
-    languages: { de: 283.8, "zh-CN": 282.8 },
+    ceiling: 224.65,
+    languages: { de: 283.95, "zh-CN": 282.95 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -81,7 +83,8 @@ export const BUDGETS = [
   // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview.
   // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs, their title band and the frame, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.35, languages: { de: 285.4, "zh-CN": 284.4 } },
+  // 0.1 kB are the phone bar's lead, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.45, languages: { de: 285.5, "zh-CN": 284.5 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

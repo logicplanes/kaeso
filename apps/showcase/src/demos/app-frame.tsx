@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from "react";
-import { AppFrame, Sidebar, useSidebar, PageHeader, Tabs, Button, Avatar, Empty, FilterRow, List, Badge, Select, icons } from "@logicplanes/kaeso-ui";
-import { members } from "~/fixtures/kaeso";
+import { AppFrame, Sidebar, useSidebar, PageHeader, Tabs, Button, Avatar, Empty, FilterRow, List, Badge, Select, Menu, icons } from "@logicplanes/kaeso-ui";
+import { members, org } from "~/fixtures/kaeso";
 import { StateSection } from "~/lib/states";
 
 export const meta = {
@@ -13,10 +13,25 @@ export const meta = {
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
     "Below 1024px a bar above the panel shows the wordmark alone at the top left, on the page's gutter and 28px down, and the navigation toggle at the right; the toggle is named Open navigation, says whether the sheet is open (aria-expanded), and takes the focus back when the sheet closes. Without the wordmark, as in the console, the toggle keeps its place at the right.",
+    "With phoneLead, as in the console, the organization's switcher takes the wordmark's place in the bar: named by the organization's whole name however far its text is cut, it opens the same menu as the sidebar's switcher, under it, with the same keys.",
     "A collapsed sidebar peeks when its expand button is held under the pointer for 750ms; the peek closes when the pointer leaves for the page, never dims it, and stays inside an embedded frame.",
     "Expanding the sidebar with the button or [ gives the focus back to the item that collapsed it, or to its collapse button.",
   ],
 };
+function OrgSwitcher({ name }: { name: string }) {
+  return (
+    <Sidebar.Switcher side="bottom" avatar={<Avatar name={name} kind="org" size={20} decorative />} label={name}>
+      <Menu.Group label="Organizations">
+        <Menu.Item icon={icons.check}>{name}</Menu.Item>
+        <Menu.Item>Southwind Retail</Menu.Item>
+      </Menu.Group>
+      <Menu.Separator />
+      <Menu.Item icon={icons.settings}>Organization settings</Menu.Item>
+      <Menu.Item icon={icons.add}>Create organization</Menu.Item>
+    </Sidebar.Switcher>
+  );
+}
+
 function Collapsed({ peek }: { peek: boolean }) {
   const { setCollapsed, setPeeking } = useSidebar();
   useEffect(() => {
@@ -31,21 +46,25 @@ export function Frame({
   page,
   collapsed,
   wordmark = true,
+  place,
 }: {
   settings?: boolean;
   page?: ReactNode;
   collapsed?: "collapsed" | "peek";
   wordmark?: boolean;
+  place?: string;
 }) {
+  const lead = place ? <OrgSwitcher name={place} /> : undefined;
   return (
     <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
       <Sidebar.Provider shortcut={false}>
         <AppFrame
           fill="parent"
           wordmark={wordmark}
+          phoneLead={lead}
           sidebar={
             <Sidebar aria-label="Main">
-              <Sidebar.Brand wordmark={wordmark}>
+              <Sidebar.Brand lead={lead} wordmark={wordmark}>
                 <Sidebar.CollapseToggle />
               </Sidebar.Brand>
               <Sidebar.Content>
@@ -119,7 +138,7 @@ export const examples = [
   { id: "settings", title: "Settings mode: a settings list", fn: "SettingsMode", minHeight: 600 },
 ];
 export function App() {
-  return <Frame />;
+  return <Frame place={org.name} wordmark={false} />;
 }
 export function SettingsMode() {
   return <Frame settings page={<MembersPage />} />;
@@ -183,6 +202,12 @@ export function States() {
       <StateSection title="Without the wordmark, as in the console">
         <div className="flex w-640 flex-col gap-24">
           <Frame wordmark={false} />
+        </div>
+      </StateSection>
+      <StateSection title="The organization's switcher at the top, as in the console">
+        <div className="flex w-640 flex-col gap-24">
+          <Frame place={org.name} wordmark={false} />
+          <Frame place="Northwind Laboratories for Applied Research and Developments" wordmark={false} />
         </div>
       </StateSection>
       <StateSection title="Collapsed, and peeking inside the frame">

@@ -18,7 +18,7 @@ import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
-import { useSidebar, BrandWordmark } from "../sidebar/sidebar.js";
+import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar.js";
 import { PortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
@@ -48,6 +48,7 @@ export interface AppFrameProps {
   brandHref?: string | undefined;
   brandLabel?: string | undefined;
   wordmark?: boolean | undefined;
+  phoneLead?: ReactNode | undefined;
   phoneActions?: ReactNode | undefined;
   band?: ReactNode | undefined;
   bandStart?: number | undefined;
@@ -68,7 +69,7 @@ const useWide = () =>
   );
 
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
-  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneActions, band, bandStart = 0, className },
+  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, band, bandStart = 0, className },
   ref,
 ) {
   const wide = useWide();
@@ -100,6 +101,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}
+          lead={phoneLead}
           href={brandHref}
           label={brandLabel}
           actions={phoneActions}
@@ -193,6 +195,7 @@ FrameBand.displayName = "AppFrame.Band";
 function PhoneBar({
   banner,
   wordmark,
+  lead,
   href,
   label,
   actions,
@@ -203,6 +206,7 @@ function PhoneBar({
 }: {
   banner: boolean;
   wordmark: boolean;
+  lead: ReactNode;
   href: string | undefined;
   label: string | undefined;
   actions: ReactNode;
@@ -213,30 +217,39 @@ function PhoneBar({
 }) {
   const Bar = banner ? "header" : "div";
   const t = useUiText();
+  const controls = (
+    <>
+      {actions}
+      <Button
+        variant="ghost"
+        size="sm"
+        ref={toggleRef}
+        icon={icons.sidebar}
+        aria-label={t("appFrame.openNavigation", "Open navigation")}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        tooltip={false}
+        onClick={onToggle}
+      />
+    </>
+  );
   return (
     <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
-      <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
-        {wordmark && <BrandWordmark href={href} label={label} />}
-        {band && (
+      {band ? (
+        // A desktop app's tabs take the bar's room; the organization's switcher stays in the navigation sheet.
+        <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
+          {wordmark && <BrandWordmark href={href} label={label} />}
           <div data-frame-band="" className="flex h-full min-w-0 flex-1 items-center">
             {band}
           </div>
-        )}
-        <span className="flex items-center">
-          {actions}
-          <Button
-            variant="ghost"
-            size="sm"
-            ref={toggleRef}
-            icon={icons.sidebar}
-            aria-label={t("appFrame.openNavigation", "Open navigation")}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            tooltip={false}
-            onClick={onToggle}
-          />
-        </span>
-      </div>
+          <span className="flex items-center">{controls}</span>
+        </div>
+      ) : (
+        <div className={cn("mt-8 flex h-52 items-center gap-8 px-gutter", lead || wordmark ? "justify-between" : "justify-end")}>
+          {lead ? <PhoneBarLead>{lead}</PhoneBarLead> : wordmark && <BrandWordmark href={href} label={label} />}
+          <span className="flex shrink-0 items-center">{controls}</span>
+        </div>
+      )}
     </Bar>
   );
 }

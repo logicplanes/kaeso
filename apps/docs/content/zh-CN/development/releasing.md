@@ -144,7 +144,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 ### 干净构建
 
-发布作业不会恢复任何可能由其他运行写入的缓存。镜像以 `no-cache` 构建，pnpm 和 Cargo 从空的存储开始。npm 软件包从不运行生命周期脚本的安装中打包。**crates.io build** 作业在没有发布令牌的情况下打包并编译 `kaeso-kpp` 和 `kaeso-codecs`。随后 **crates.io** 作业持有令牌，用 `cargo publish --no-verify` 上传它们，因此不会运行任何构建脚本。
+发布作业不会恢复任何可能由其他运行写入的缓存。镜像以 `no-cache` 构建，pnpm 和 Cargo 从空的存储开始；Windows 和 Linux 版应用会自行构建 UI 库，而不是从缓存恢复。`scripts/release-caches.test.mjs` 会对每个发布作业检查这一点。npm 软件包从不运行生命周期脚本的安装中打包。**crates.io build** 作业在没有发布令牌的情况下打包并编译 `kaeso-kpp` 和 `kaeso-codecs`。随后 **crates.io** 作业持有令牌，用 `cargo publish --no-verify` 上传它们，因此不会运行任何构建脚本。
 
 ### 提交与证明
 

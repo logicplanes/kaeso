@@ -226,7 +226,12 @@ describe("the organization switcher", () => {
       memberships: [myMembership(), myMembership({ org_id: "org_globex", org_name: "Globex" })],
     });
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
+    await user.click(
+      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+        name: "Northwind Labs",
+        description: "Switch or open settings",
+      }),
+    );
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByRole("menuitem", { name: "Organization settings" })).toHaveAttribute("href", `/settings/orgs/${ORG}/general`);
     expect(within(menu).queryByRole("menuitem", { name: "Sign out" })).not.toBeInTheDocument();
@@ -245,7 +250,10 @@ describe("the organization switcher", () => {
       ],
     });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    const switcher = await screen.findByRole("button", { name: "Northwind Labs Deletion on 20 Oct", description: "Switch or open settings" });
+    const switcher = await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+      name: "Northwind Labs Deletion on 20 Oct",
+      description: "Switch or open settings",
+    });
     expect(switcher).toHaveTextContent("Deletion on 20 Oct");
     await user.click(switcher);
     const menu = await screen.findByRole("menu");
@@ -256,7 +264,12 @@ describe("the organization switcher", () => {
   it("leaves out the organization list for a person in one organization who can't create more", async () => {
     signedIn({ session: whoAmI({ can_create_orgs: false, user: { ...whoAmI().user, is_instance_admin: false } }) });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
+    await user.click(
+      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+        name: "Northwind Labs",
+        description: "Switch or open settings",
+      }),
+    );
     const menu = await screen.findByRole("menu");
     expect(within(menu).queryByRole("menuitemradio")).not.toBeInTheDocument();
     expect(within(menu).queryByRole("menuitem", { name: "Create organization" })).not.toBeInTheDocument();
@@ -335,7 +348,12 @@ describe("the account switcher", () => {
       return { id: "org_new", name: "Initech" };
     });
     const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
+    await user.click(
+      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+        name: "Northwind Labs",
+        description: "Switch or open settings",
+      }),
+    );
     await user.click(await screen.findByRole("menuitem", { name: "Create organization" }));
     const dialog = await screen.findByRole("dialog", { name: "Create organization" });
     const create = within(dialog).getByRole("button", { name: "Create organization" });
@@ -351,7 +369,12 @@ describe("the account switcher", () => {
     signedIn();
     on("POST", "me/orgs", apiError(400, "invalid_request", "A name has at most 100 characters.", { param: "name" }));
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
+    await user.click(
+      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+        name: "Northwind Labs",
+        description: "Switch or open settings",
+      }),
+    );
     await user.click(await screen.findByRole("menuitem", { name: "Create organization" }));
     const dialog = await screen.findByRole("dialog", { name: "Create organization" });
     const name = within(dialog).getByRole("textbox", { name: "Name" });
@@ -368,7 +391,12 @@ describe("the account switcher", () => {
     signedIn();
     on("POST", "me/orgs", apiError(403, "permission_denied", "You can't create organizations on this instance."));
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
+    await user.click(
+      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+        name: "Northwind Labs",
+        description: "Switch or open settings",
+      }),
+    );
     await user.click(await screen.findByRole("menuitem", { name: "Create organization" }));
     const dialog = await screen.findByRole("dialog", { name: "Create organization" });
     await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Initech");
@@ -538,7 +566,12 @@ describe("organization pictures in the switcher's menu", () => {
       memberships: [myMembership({ org_avatar_url: "/avatars/org.webp" }), myMembership(second)],
     });
     const { user } = await renderApp(`/orgs/${ORG}/projects`);
-    await user.click(await screen.findByRole("button", { name: "Northwind Labs", description: "Switch or open settings" }));
+    await user.click(
+      await within(await screen.findByRole("navigation", { name: "Console" })).findByRole("button", {
+        name: "Northwind Labs",
+        description: "Switch or open settings",
+      }),
+    );
     const menu = await screen.findByRole("menu");
     await waitFor(() =>
       expect(within(menu).getByRole("menuitemradio", { name: "Northwind Labs" }).querySelector('img[src="/avatars/org.webp"]')).not.toBeNull(),

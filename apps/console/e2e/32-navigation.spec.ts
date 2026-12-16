@@ -257,3 +257,96 @@ test("Back and Forward return a page to where it was scrolled, and a new page op
   await expect(heading(page, "Overview")).toBeVisible();
   await expect.poll(top).toBe(scrolled);
 });
+
+const LONG_NAME = "Northwind Laboratories for Applied Research and Developments";
+
+// A phone the size of an iPhone 15: touch and a mobile viewport, without motion so a menu is measured where it rests.
+async function onPhone(page: Page, locale = "en-US"): Promise<Page> {
+  const browser = page.context().browser();
+  if (!browser) throw new Error("no browser");
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+    reducedMotion: "reduce",
+    locale,
+    storageState: await page.context().storageState(),
+  });
+  return context.newPage();
+}
+
+async function boxOf(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const box = await locator.boundingBox();
+  if (!box) throw new Error("not on screen");
+  return box;
+}
+
+test("on a phone, the bar shows the organization at its left and opens the sidebar's menu under it", async ({ page }) => {
+  await signInAsOwner(page);
+  const org = orgOf(page);
+  const memberships = (await (await page.request.get("/platform/v1/me/memberships")).json()) as { data: { org_id: string; org_name: string }[] };
+  const name = memberships.data.find((m) => m.org_id === org)?.org_name ?? OWNER.org;
+  const phone = await onPhone(page);
+  await phone.goto(`/orgs/${org}/projects`);
+  const bar = phone.locator("[data-phone-bar]");
+  const switcher = bar.getByRole("button", { name, exact: true });
+  const toggle = bar.getByRole("button", { name: "Open navigation" });
+  await expect(switcher).toHaveAccessibleDescription("Switch or open settings");
+  await expect(bar.getByRole("img")).toHaveCount(0);
+  const [own, end] = [await boxOf(switcher), await boxOf(toggle)];
+  expect(own.x, "the switcher starts on the 16px gutter").toBe(16);
+  expect(Math.round(end.x + end.width), "the navigation button ends on the gutter").toBe(390 - 16);
+  expect(Math.abs(own.y + own.height / 2 - (end.y + end.height / 2)), "both on one line").toBeLessThanOrEqual(1);
+  const avatar = await boxOf(switcher.locator("span").first());
+  expect(avatar.x, "the avatar 12px into the switcher").toBe(28);
+
+  await switcher.tap();
+  const menu = phone.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Organization settings" })).toBeVisible();
+  await expect.poll(async () => (await boxOf(menu)).y, { message: "the menu opens under the switcher" }).toBeGreaterThanOrEqual(own.y + own.height);
+  await expect.poll(async () => Math.round((await boxOf(menu)).x), { message: "the menu starts under the switcher" }).toBe(16);
+  await phone.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+
+  await switcher.tap();
+  await phone.getByRole("menu").getByRole("menuitem", { name: "Organization settings" }).tap();
+  await expect(phone).toHaveURL(new RegExp(`/settings/orgs/${org}/general$`));
+  await bar.getByRole("link", { name: "Back to app" }).tap();
+  await expect(phone).toHaveURL(new RegExp(`/orgs/${org}$`));
+  await expect(switcher).toBeVisible();
+  await phone.context().close();
+});
+
+for (const [locale, description] of [
+  ["en-US", "Switch or open settings"],
+  ["de-DE", "Wechseln oder Einstellungen öffnen"],
+  ["zh-CN", "切换或打开设置"],
+] as const) {
+  test(`on a phone in ${locale}, a long organization name ends in an ellipsis before the navigation button`, async ({ page }) => {
+    await signInAsOwner(page);
+    const org = orgOf(page);
+    const phone = await onPhone(page, locale);
+    await phone.route("**/platform/v1/auth/session", async (route) => {
+      const response = await route.fetch();
+      const who = (await response.json()) as { memberships: { org_id: string; org_name: string }[] };
+      for (const m of who.memberships) if (m.org_id === org) m.org_name = LONG_NAME;
+      await route.fulfill({ response, json: who });
+    });
+    await phone.goto(`/orgs/${org}/projects`);
+    const bar = phone.locator("[data-phone-bar]");
+    const switcher = bar.getByRole("button", { name: LONG_NAME, exact: true });
+    await expect(switcher).toHaveAccessibleDescription(description);
+    const text = switcher.getByText(LONG_NAME, { exact: true });
+    await expect(text).toHaveCSS("text-overflow", "ellipsis");
+    expect(await text.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
+      true,
+    );
+    const [own, end, whole] = [await boxOf(switcher), await boxOf(bar.locator('button[aria-haspopup="dialog"]')), await boxOf(bar)];
+    expect(own.x).toBe(16);
+    expect(own.y + own.height, "one line, inside the bar").toBeLessThanOrEqual(whole.y + whole.height);
+    expect(own.x + own.width, "the name stops 8px before the navigation button").toBeLessThanOrEqual(end.x - 8 + 0.5);
+    expect(Math.round(end.x + end.width)).toBe(390 - 16);
+    expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
+    await phone.context().close();
+  });
+}
