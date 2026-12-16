@@ -44,3 +44,7 @@ Kaeso holds provider keys, API keys, sessions and request logs, and it decodes u
 - weaknesses of the container images, the Compose package, the Helm chart or the console's Caddy configuration.
 
 Never put keys, tokens or personal data in a report, an issue, a fixture or a test. Use placeholders such as `sk-kso-…`, `kaeso.example.com` and `owner@example.com`.
+
+## Fixing a problem
+
+A fix starts with a failing test and is described by what Kaeso now does, without the steps of an attack, until the advisory is published. [Security in AGENTS.md](AGENTS.md#security) has the checks every change answers.

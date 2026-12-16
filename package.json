@@ -38,7 +38,8 @@
     "stack:up": "pnpm --filter kaeso-console stack:up",
     "stack:down": "pnpm --filter kaeso-console stack:down",
     "seed": "pnpm --filter kaeso-console seed",
-    "demo": "pnpm --filter kaeso-console demo"
+    "demo": "pnpm --filter kaeso-console demo",
+    "shots": "pnpm --filter kaeso-console shots"
   },
   "devDependencies": {
     "@anthropic-ai/sdk": "1.17.0",
