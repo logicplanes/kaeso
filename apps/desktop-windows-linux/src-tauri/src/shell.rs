@@ -120,16 +120,31 @@ pub fn toggle_sidebar_event() -> String {
     dispatch(&serde_json::json!({ "type": "toggle-sidebar" }))
 }
 
-pub fn updates_event(updates: &ShellUpdates) -> String {
-    dispatch(&serde_json::json!({
-        "type": "updates",
-        "automatic": updates.automatic,
-        "version": updates.version,
-    }))
+// The app checks the page's address before it sends, but a navigation can commit before the script runs, so the page checks
+// its own origin again; the url crate serializes an origin as the browser does.
+fn at_instance(instance: &Url, script: &str) -> String {
+    let origin = Value::from(instance.origin().ascii_serialization());
+    format!("if (window.location.origin === {origin}) {{ {script} }}")
 }
 
-pub fn sign_in_code_event(code: &str, verifier: &str) -> String {
-    dispatch(&serde_json::json!({ "type": "sign-in-code", "code": code, "verifier": verifier }))
+pub fn updates_event(updates: &ShellUpdates, instance: &Url) -> String {
+    at_instance(
+        instance,
+        &dispatch(&serde_json::json!({
+            "type": "updates",
+            "automatic": updates.automatic,
+            "version": updates.version,
+        })),
+    )
+}
+
+pub fn sign_in_code_event(code: &str, verifier: &str, instance: &Url) -> String {
+    at_instance(
+        instance,
+        &dispatch(
+            &serde_json::json!({ "type": "sign-in-code", "code": code, "verifier": verifier }),
+        ),
+    )
 }
 
 pub fn show_path(path: &str) -> String {
@@ -260,9 +275,47 @@ mod tests {
             "{script}"
         );
         assert_eq!(
-            updates_event(&updates),
-            r#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} }));"#
+            updates_event(&updates, &origin),
+            r#"if (window.location.origin === "http://127.0.0.1:8080") { window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} })); }"#
         );
+    }
+
+    #[test]
+    fn what_the_app_tells_about_itself_reaches_only_the_instances_own_origin() {
+        let updates = ShellUpdates {
+            automatic: true,
+            version: "1.4.2".into(),
+        };
+        for (address, origin) in [
+            ("https://kaeso.example.com/", "https://kaeso.example.com"),
+            (
+                "HTTPS://Kaeso.Example.com:443/orgs",
+                "https://kaeso.example.com",
+            ),
+            (
+                "https://kaeso.example.com:8443",
+                "https://kaeso.example.com:8443",
+            ),
+            ("http://localhost:80/", "http://localhost"),
+            ("http://192.168.1.20:8080", "http://192.168.1.20:8080"),
+            ("http://[::1]:8080/", "http://[::1]:8080"),
+            (
+                "https://[2001:DB8:0:0:1:0:0:1]:8443",
+                "https://[2001:db8::1:0:0:1]:8443",
+            ),
+            ("https://bücher.example/", "https://xn--bcher-kva.example"),
+        ] {
+            let instance = Url::parse(address).unwrap();
+            let guard = format!("if (window.location.origin === \"{origin}\") {{ ");
+            assert!(
+                updates_event(&updates, &instance).starts_with(&guard),
+                "{address}"
+            );
+            assert!(
+                sign_in_code_event("c", "v", &instance).starts_with(&guard),
+                "{address}"
+            );
+        }
     }
 
     #[test]
@@ -326,9 +379,14 @@ mod tests {
             toggle_sidebar_event(),
             r#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"type":"toggle-sidebar"} }));"#
         );
-        let event = sign_in_code_event("c\"ode", "verifier");
+        let instance = Url::parse("https://kaeso.example.com/orgs").unwrap();
+        let event = sign_in_code_event("c\"ode", "verifier", &instance);
         assert!(
             event.contains(r#""code":"c\"ode""#) && event.contains(r#""verifier":"verifier""#),
+            "{event}"
+        );
+        assert!(
+            event.starts_with(r#"if (window.location.origin === "https://kaeso.example.com") { window.dispatchEvent("#),
             "{event}"
         );
         assert_eq!(
