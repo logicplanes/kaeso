@@ -267,26 +267,26 @@ mod tests {
             version: "1.4.2".into(),
         };
         for (address, origin) in [
+            ("https://kaeso.example.com/", "https://kaeso.example.com"),
             (
-                "https://kaeso.example.com/",
-                r#""https://kaeso.example.com""#,
+                "HTTPS://Kaeso.Example.com:443/orgs",
+                "https://kaeso.example.com",
             ),
             (
-                "https://KAESO.example.com:443/console",
-                r#""https://kaeso.example.com""#,
+                "https://kaeso.example.com:8443",
+                "https://kaeso.example.com:8443",
             ),
-            ("http://192.0.2.10:8080", r#""http://192.0.2.10:8080""#),
+            ("http://localhost:80/", "http://localhost"),
+            ("http://192.168.1.20:8080", "http://192.168.1.20:8080"),
+            ("http://[::1]:8080/", "http://[::1]:8080"),
             (
-                "http://[2001:db8::1]:8080/",
-                r#""http://[2001:db8::1]:8080""#,
+                "https://[2001:DB8:0:0:1:0:0:1]:8443",
+                "https://[2001:db8::1:0:0:1]:8443",
             ),
-            (
-                "https://bücher.example/",
-                r#""https://xn--bcher-kva.example""#,
-            ),
+            ("https://bücher.example/", "https://xn--bcher-kva.example"),
         ] {
             let instance = Url::parse(address).unwrap();
-            let guard = format!("if (window.location.origin === {origin}) {{ ");
+            let guard = format!("if (window.location.origin === \"{origin}\") {{ ");
             assert!(
                 updates_event(&updates, &instance).starts_with(&guard),
                 "{address}"
