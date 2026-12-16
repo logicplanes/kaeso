@@ -524,6 +524,8 @@
   "kaeso.share.pageTitle": "共享的用量",
   "kaeso.share.membersOnly": "此链接仅供组织成员使用",
   "kaeso.share.membersOnlyHint": "请使用分享它的组织中的账户登录。",
+  "kaeso.share.signInAgain": "重新登录",
+  "kaeso.share.signInRules": "您的登录方式无法打开此组织",
   "kaeso.share.signIn": "登录",
   "kaeso.share.gone": "此链接无效",
   "kaeso.share.goneHint": "它可能已过期或被撤销；请向分享者索取新链接。",

@@ -104,6 +104,16 @@ export function SharedPage({ token }: { token: string }) {
   }
   if (view.isError) {
     const signIn = isApiError(view.error) && view.error.status === 401;
+    const signInRules = isApiError(view.error) && view.error.status === 403;
+    if (signInRules) {
+      return (
+        <PublicPage title={t("kaeso.share.signInRules", "Your sign-in doesn't open this organization")} description={view.error.message}>
+          <Button size="xl" variant="primary" fullWidth href={`/sign-in?next=${encodeURIComponent(`/share/${token}`)}`}>
+            {t("kaeso.share.signInAgain", "Sign in again")}
+          </Button>
+        </PublicPage>
+      );
+    }
     return signIn ? (
       <PublicPage
         title={t("kaeso.share.membersOnly", "This link is for an organization's members")}

@@ -624,6 +624,8 @@
   "kaeso.share.share": "Share",
   "kaeso.share.showCosts": "Show costs",
   "kaeso.share.signIn": "Sign in",
+  "kaeso.share.signInAgain": "Sign in again",
+  "kaeso.share.signInRules": "Your sign-in doesn't open this organization",
   "kaeso.share.snapshot": "Snapshot: this period, as it is now",
   "kaeso.share.snapshotBadge": "Snapshot",
   "kaeso.share.soft": "Only alerts once it's used up",
