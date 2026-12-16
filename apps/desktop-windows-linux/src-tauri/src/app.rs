@@ -320,10 +320,15 @@ fn show_page(app: &AppHandle, known: &Instance) {
 }
 
 fn allow_bridge(app: &AppHandle, known: &Instance) {
-    let origin = known.url.as_str().trim_end_matches('/');
+    let pattern = shell::bridge_pattern(&known.url);
+    // Tauri panics on a pattern it can't parse while it holds the lock every IPC call takes, which would end the whole
+    // app's bridge, its own page's included; such an instance goes without the bridge instead.
+    if pattern.parse::<tauri::utils::url::UrlPattern>().is_err() {
+        return;
+    }
     let capability = CapabilityBuilder::new(format!("bridge-{}", known.id))
         .local(false)
-        .remote(format!("{origin}/*"))
+        .remote(pattern)
         .webview(label(known.id))
         .permission("allow-shell-post");
     let _ = app.add_capability(capability);
@@ -566,7 +571,7 @@ fn create_page(app: &AppHandle, window: &Window, known: &Instance) -> tauri::Res
                     && address::same_origin(load.url(), &own)
                     && let Some(updates) = shell_updates(page.app_handle())
                 {
-                    let _ = page.eval(shell::updates_event(&updates));
+                    let _ = page.eval(shell::updates_event(&updates, &own));
                 }
             }
         })
@@ -669,7 +674,7 @@ fn signed_in(app: &AppHandle, callback: &str) {
                 .url()
                 .is_ok_and(|url| address::same_origin(&url, &known.url))
             {
-                let _ = webview.eval(shell::sign_in_code_event(&code, &verifier));
+                let _ = webview.eval(shell::sign_in_code_event(&code, &verifier, &known.url));
             }
         }
     }
@@ -691,14 +696,15 @@ fn choose_updates(app: &AppHandle, automatic: bool) {
     let Some(chosen) = shell_updates(app) else {
         return;
     };
-    let event = shell::updates_event(&chosen);
     for (id, page) in pages(app) {
-        let own = instance(app, id).is_some_and(|known| {
-            page.url()
-                .is_ok_and(|url| address::same_origin(&url, &known.url))
-        });
-        if own {
-            let _ = page.eval(&event);
+        let Some(known) = instance(app, id) else {
+            continue;
+        };
+        if page
+            .url()
+            .is_ok_and(|url| address::same_origin(&url, &known.url))
+        {
+            let _ = page.eval(shell::updates_event(&chosen, &known.url));
         }
     }
 }

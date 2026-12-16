@@ -199,6 +199,17 @@ securityContext:
   capabilities:
     drop: [ALL]
 
+# A NetworkPolicy for each bundled store, for clusters whose network plugin enforces them: PostgreSQL
+# and ClickHouse take connections only from the gateway and the migration job, Valkey only from the
+# gateway, each on its own port, and no store opens a connection itself. No other pod in the cluster,
+# in this namespace or another, can reach them. The gateway and the console are left open to whatever
+# routes to them.
+networkPolicy:
+  enabled: false
+  # More NetworkPolicy peers that may reach the bundled stores, such as a backup job:
+  # [{podSelector: {matchLabels: {app: backup}}}]
+  storeClients: []
+
 # Single copies of PostgreSQL, ClickHouse and Valkey, with the images the Compose install pins,
 # for trying Kaeso out. Not for production: no replicas, no backups, no tuning. The bundled
 # PostgreSQL and ClickHouse run as root, so the restricted Pod Security Standard needs an exception

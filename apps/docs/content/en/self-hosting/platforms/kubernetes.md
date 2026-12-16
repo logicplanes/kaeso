@@ -42,6 +42,7 @@ flowchart LR
 | PodDisruptionBudgets, HorizontalPodAutoscaler | At most one gateway and one console down at a time; scaling the gateways on CPU is optional |
 | Secret `<release>-generated` | The master keys the chart made, and the bundled stores' passwords |
 | Bundled stores | Optional single StatefulSets of PostgreSQL, ClickHouse and Valkey, each on its own, with the images the Compose package pins |
+| NetworkPolicies | Optional, one for each bundled store: only the gateway, and for PostgreSQL and ClickHouse the migration Job, reach it, and the store opens no connection |
 
 The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the chart; a Helm install updates with `helm upgrade`.
 
@@ -104,6 +105,8 @@ The [updater](../upgrades.md#the-updater) drives Docker and isn't part of the ch
 `--set bundled.enabled=true` runs one copy each of PostgreSQL, ClickHouse and Valkey in the release, with passwords the chart makes. They have no replicas and no backups. With them and `mail.transport=log`, Kaeso needs nothing outside the cluster but the Ingress that reaches `publicUrl`.
 
 The bundled PostgreSQL and ClickHouse run as root with the capabilities the Compose package gives them, so a namespace that enforces the restricted Pod Security Standard refuses each of them unless it makes an exception. The bundled Valkey runs as its image's own user and passes the standard, as the rest of the chart does. Bundling fewer stores means fewer exceptions.
+
+`networkPolicy.enabled: true` gives each bundled store a NetworkPolicy. PostgreSQL and ClickHouse take connections on their own port only from the gateway and the migration Job, Valkey only from the gateway, so no other pod in the cluster reaches them, in this namespace or another. No store opens a connection itself. List more peers that may reach the stores, such as a backup job, in `networkPolicy.storeClients`. The policies need a network plugin that enforces them, and they leave stores of your own, the gateway and the console as they are.
 
 ### Bundle some stores
 
@@ -203,7 +206,7 @@ The migration Job runs first, once, unless the upgrade starts a bundled store ([
 
 ## What was validated
 
-CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords, and turns the bundled ClickHouse off and on again and finds the earlier requests in it. A second install bundles only Valkey, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
+CI renders the chart with its default values, its bundled values and every mix of bundled stores and stores of your own, and checks the manifests against Kubernetes' schemas. On a kind cluster it installs the chart with the bundled stores and the images of the change, opens the setup link, sends a request to a mock provider and finds it in the request log, then upgrades while requests keep running and checks that none failed. With NetworkPolicies on, it checks that a pod with the gateway's labels reaches each bundled store and one with the migration's reaches PostgreSQL and ClickHouse, while a pod without those labels, or with them in another namespace, reaches none. It then switches Valkey to one of its own and checks that the other stores kept their data and passwords, and turns the bundled ClickHouse off and on again and finds the earlier requests in it. A second install bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted Pod Security Standard, and serves a request with PostgreSQL and ClickHouse of its own (`e2e/kubernetes`). The chart has not been installed on a managed cluster such as EKS, GKE or AKS.
 
 ## Next steps
 
