@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { formatDate, setFormatLocale } from "@logicplanes/kaeso-ui/format";
 import { type Locale } from "~/i18n";
 import { applyLanguage } from "~/test/language";
@@ -329,5 +329,19 @@ describe("a refusal of a timeline's range or step", () => {
     expect((await errorFromResponse(refusal("By hour, `from` and `to` are at most 62 days apart; use the daily usage."))).message).toBe(
       "按小时统计时，`from` 与 `to` 最多相隔 62 天，请使用每日用量。",
     );
+  });
+});
+
+describe("a provider's own message", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("is shown as written, after only the rules whose words frame it ran their patterns", async () => {
+    const { knownMessage, rules } = await import("./gateway-errors");
+    const message = "The engine is currently overloaded, please try again later.";
+    knownMessage(message);
+    const ran = vi.spyOn(RegExp.prototype, "exec");
+    expect(knownMessage(message)).toBeUndefined();
+    expect(rules().length).toBeGreaterThan(500);
+    expect(ran.mock.calls.length).toBeLessThan(10);
   });
 });
