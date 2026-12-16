@@ -475,6 +475,36 @@
     "securityContext": {
       "type": "object"
     },
+    "networkPolicy": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Give each bundled store a NetworkPolicy that lets only the gateway, the migration job and networkPolicy.storeClients reach it."
+        },
+        "storeClients": {
+          "type": "array",
+          "description": "More NetworkPolicy peers (podSelector, namespaceSelector, ipBlock) that may reach the bundled stores.",
+          "items": {
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "podSelector": {
+                "type": "object"
+              },
+              "namespaceSelector": {
+                "type": "object"
+              },
+              "ipBlock": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "additionalProperties": false
+    },
     "bundled": {
       "type": "object",
       "properties": {

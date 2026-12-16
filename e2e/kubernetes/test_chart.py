@@ -420,6 +420,30 @@ def test_a_store_switch_takes_only_true_false_or_nothing(value):
     assert "/bundled/postgres/enabled" in err
 
 
+def test_network_policies_let_only_the_gateway_and_the_migration_reach_each_bundled_store():
+    assert not [d for d in render("--set", "bundled.enabled=true") if d["kind"] == "NetworkPolicy"], "off unless asked for"
+    backup = {"podSelector": {"matchLabels": {"app": "backup"}}}
+    docs = render("--set", "bundled.enabled=true", "--set", "networkPolicy.enabled=true", "--set-json", f"networkPolicy.storeClients=[{json.dumps(backup)}]")
+    policies = {d["metadata"]["name"]: d["spec"] for d in docs if d["kind"] == "NetworkPolicy"}
+    assert set(policies) == {"kaeso-postgres", "kaeso-clickhouse", "kaeso-valkey"}
+    pods = lambda component: {"app.kubernetes.io/name": "kaeso", "app.kubernetes.io/instance": "kaeso", "app.kubernetes.io/component": component}
+    for store, port, clients in (("postgres", 5432, ["gateway", "migrate"]), ("clickhouse", 8123, ["gateway", "migrate"]), ("valkey", 6379, ["gateway"])):
+        spec = policies[f"kaeso-{store}"]
+        assert spec["podSelector"]["matchLabels"] == pods(store)
+        assert spec["policyTypes"] == ["Ingress", "Egress"] and "egress" not in spec, "the store opens no connection"
+        [rule] = spec["ingress"]
+        assert rule["from"] == [*({"podSelector": {"matchLabels": pods(c)}} for c in clients), backup], "pods of this release alone: no namespaceSelector"
+        assert rule["ports"] == [{"port": port, "protocol": "TCP"}]
+        selected = one(docs, "StatefulSet", f"kaeso-{store}")["spec"]["template"]["metadata"]["labels"]
+        assert selected.items() >= pods(store).items(), "the policy selects the store's pods"
+    for component, kind, name in (("gateway", "Deployment", "kaeso-gateway"), ("migrate", "Job", "kaeso-migrate")):
+        assert one(docs, kind, name)["spec"]["template"]["metadata"]["labels"].items() >= pods(component).items()
+    only_valkey = render("--set", "bundled.valkey.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "networkPolicy.enabled=true")
+    assert [d["metadata"]["name"] for d in only_valkey if d["kind"] == "NetworkPolicy"] == ["kaeso-valkey"], "stores you bring get none"
+    for peers in ("backup", "[{}]", '[{"podSelecter": {"matchLabels": {"app": "backup"}}}]'):
+        assert "networkPolicy/storeClients" in refused("--set", f"publicUrl={URL}", "--set-json", f"networkPolicy.storeClients={json.dumps(peers) if peers == 'backup' else peers}")
+
+
 @pytest.mark.skipif(shutil.which("kubeconform") is None, reason="needs kubeconform")
 def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
     full = [
@@ -428,6 +452,7 @@ def test_every_rendered_manifest_is_valid_kubernetes(tmp_path):
         "--set", "gateway.autoscaling.enabled=true",
         "--set", "httpRoute.enabled=true",
         "--set", "httpRoute.parentRefs[0].name=public",
+        "--set", "networkPolicy.enabled=true",
         "--set-json", 'gateway.config={"upstream":{"request_timeout":"900s"}}',
     ]
     mixes = [(f"mix-{'-'.join(sorted(m.values[0])) or 'none'}", mix(*m.values)) for m in MIXES if not m.values[1]]
