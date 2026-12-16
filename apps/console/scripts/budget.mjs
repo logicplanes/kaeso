@@ -49,13 +49,14 @@ export const BUDGETS = [
   // sign-in, with the shell's host for its banner and the project list of the previewed member. 0.1 kB (0.15 kB in
   // Chinese) are the organization sidebar's Administration group: Members, Limits, Audit log and Settings.
   // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
+  // 0.1 kB are the phone bar's lead: the organization's switcher, or Back to app in settings, at its left.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 223.2,
-    languages: { de: 282.35, "zh-CN": 281.35 },
+    ceiling: 223.3,
+    languages: { de: 282.45, "zh-CN": 281.45 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -74,7 +75,8 @@ export const BUDGETS = [
   // eval's key, as on sign-in. 0.05 kB in German and Chinese are the frame's page as a panel, as on the project overview. 1 kB (1.15 kB in German and 1.2 kB in Chinese)
   // are View as and 0.1 kB (0.15 kB in German) the Administration group, as on the project overview.
   // 0.5 kB in German and 0.4 kB in Chinese are the gateway's messages about keys created for other members, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 225, languages: { de: 283.95, "zh-CN": 282.95 } },
+  // 0.1 kB are the phone bar's lead, as on the project overview.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 225.1, languages: { de: 284.05, "zh-CN": 283.05 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

@@ -109,7 +109,7 @@ export const PhoneBarLead = forwardRef<HTMLSpanElement, { children: ReactNode }>
   const { storageKey } = useLayout();
   const layout = useMemo(() => ({ rail: false, storageKey }), [storageKey]);
   return (
-    <span ref={ref} data-phone-lead="" className="flex min-w-0 flex-1">
+    <span ref={ref} className="flex min-w-0 flex-1">
       <LayoutCtx.Provider value={layout}>
         <BarCtx.Provider value={true}>{children}</BarCtx.Provider>
       </LayoutCtx.Provider>
@@ -588,7 +588,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
   return (
     <>
       <LazyMenu
-        side={side}
+        side={bar ? "bottom" : side}
         header={header}
         footer={footer}
         trigger={
@@ -736,11 +736,13 @@ function SwitcherName({
   const captionCut = useCut(under, caption !== undefined);
   const shown = cut || captionCut;
   const [past, setPast] = useState(0);
-  // The whole name opens beside the switcher, past its chevron, rather than over it; in the phone bar, under it.
+  // The whole name opens beside the switcher, past its chevron, rather than over it; in the phone bar, below its edge.
   useLayoutEffect(() => {
     const anchor = (caption === undefined ? name : column).current;
     const button = anchor?.closest("button");
-    if (shown && anchor && button && !bar) setPast(Math.max(0, button.getBoundingClientRect().right - anchor.getBoundingClientRect().right));
+    if (!shown || !anchor || !button) return;
+    const [own, text] = [button.getBoundingClientRect(), anchor.getBoundingClientRect()];
+    setPast(Math.max(0, bar ? own.bottom - text.bottom : own.right - text.right));
   }, [shown, caption, bar]);
   const side = bar ? "bottom" : "right";
   if (caption === undefined) {

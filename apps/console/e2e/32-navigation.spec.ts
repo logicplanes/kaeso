@@ -277,9 +277,8 @@ test("on a phone, the bar shows the organization at its left and opens the sideb
   await switcher.tap();
   const menu = phone.getByRole("menu");
   await expect(menu.getByRole("menuitem", { name: "Organization settings" })).toBeVisible();
-  const opened = await boxOf(menu);
-  expect(opened.y, "the menu opens under the switcher").toBeGreaterThanOrEqual(own.y + own.height);
-  expect(Math.round(opened.x), "the menu starts under the switcher").toBe(16);
+  await expect.poll(async () => (await boxOf(menu)).y, { message: "the menu opens under the switcher" }).toBeGreaterThanOrEqual(own.y + own.height);
+  await expect.poll(async () => Math.round((await boxOf(menu)).x), { message: "the menu starts under the switcher" }).toBe(16);
   await phone.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);
 
@@ -313,11 +312,13 @@ for (const [locale, description] of [
     await expect(switcher).toHaveAccessibleDescription(description);
     const text = switcher.getByText(LONG_NAME, { exact: true });
     await expect(text).toHaveCSS("text-overflow", "ellipsis");
-    expect(await text.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(true);
-    const [own, end, whole] = [await boxOf(switcher), await boxOf(bar.locator(":scope > div > span").last()), await boxOf(bar)];
+    expect(await text.evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth)).toBe(
+      true,
+    );
+    const [own, end, whole] = [await boxOf(switcher), await boxOf(bar.locator('button[aria-haspopup="dialog"]')), await boxOf(bar)];
     expect(own.x).toBe(16);
     expect(own.y + own.height, "one line, inside the bar").toBeLessThanOrEqual(whole.y + whole.height);
-    expect(own.x + own.width, "the name stops 8px before the buttons").toBeLessThanOrEqual(end.x - 8 + 0.5);
+    expect(own.x + own.width, "the name stops 8px before the navigation button").toBeLessThanOrEqual(end.x - 8 + 0.5);
     expect(Math.round(end.x + end.width)).toBe(390 - 16);
     expect(await phone.evaluate("document.documentElement.scrollWidth")).toBeLessThanOrEqual(390);
     await phone.context().close();

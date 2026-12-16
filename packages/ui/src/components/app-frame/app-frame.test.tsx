@@ -114,7 +114,7 @@ function Shell({
 
 function OrgSwitcher({ name }: { name: string }) {
   return (
-    <Sidebar.Switcher side="bottom" avatar={null} label={name}>
+    <Sidebar.Switcher avatar={null} label={name}>
       <Menu.Item>Southwind Retail</Menu.Item>
       <Menu.Item>Organization settings</Menu.Item>
     </Sidebar.Switcher>
@@ -227,7 +227,7 @@ describe("AppFrame's phone bar", () => {
     expect(name).not.toHaveClass("flex-1");
     expect(bar.firstElementChild).toHaveClass("px-gutter");
   });
-  it("keeps the sidebar's own switcher full width", () => {
+  it("keeps the sidebar's own switcher full width, opening its menu to its own side", async () => {
     render(
       <Sidebar.Provider shortcut={false}>
         <Sidebar aria-label="Console">
@@ -238,8 +238,10 @@ describe("AppFrame's phone bar", () => {
     const button = screen.getByRole("button", { name: "Northwind Labs" });
     expect(button).toHaveClass("w-full", "pl-16");
     expect(within(button).getByText("Northwind Labs")).toHaveClass("flex-1");
+    await userEvent.click(button);
+    expect((await screen.findByRole("menu")).closest("[data-side]")).toHaveAttribute("data-side", "top");
   });
-  it("opens the switcher's menu under it from a tap or the keyboard, with the sidebar's items", async () => {
+  it("opens the switcher's menu under it from a tap or the keyboard, with the sidebar's items, whatever side it opens to in a sidebar", async () => {
     const user = userEvent.setup();
     render(<Shell wordmark={false} phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;

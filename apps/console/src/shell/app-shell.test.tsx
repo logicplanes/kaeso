@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ORG, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
+import { ORG, PROJECT, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { on } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -30,10 +30,12 @@ describe("the bar of a narrow window", () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/projects`);
     await screen.findByRole("navigation", { name: "Console" });
-    const buttons = await bar().findAllByRole("button");
-    expect(buttons.map((b) => b.textContent || b.getAttribute("aria-label"))).toEqual(["NNorthwind Labs", "Open navigation"]);
-    expect(buttons[0]).toHaveAccessibleName("Northwind Labs");
-    expect(buttons[0]).toHaveAccessibleDescription("Switch or open settings");
+    const switcher = await bar().findByRole("button", { name: "Northwind Labs" });
+    const buttons = bar().getAllByRole("button");
+    expect(buttons).toHaveLength(2);
+    expect(buttons[0]).toBe(switcher);
+    expect(buttons[1]).toHaveAccessibleName("Open navigation");
+    expect(switcher).toHaveAccessibleDescription("Switch or open settings");
     expect(bar().queryByRole("link")).not.toBeInTheDocument();
     expect(bar().queryByRole("img")).not.toBeInTheDocument();
   });
@@ -88,10 +90,11 @@ describe("the bar of a narrow window", () => {
   it("leads back to the app on a settings page, as the settings sidebar's head, without the wordmark", async () => {
     signedIn();
     on("GET", "me", me());
+    window.localStorage.setItem("kaeso:last", JSON.stringify({ org: ORG, project: PROJECT }));
     await renderApp(PROFILE);
     const nav = await screen.findByRole("navigation", { name: "Settings" });
-    const back = bar().getByRole("link", { name: "Back to app" });
-    expect(back).toHaveAttribute("href", within(nav).getByRole("link", { name: "Back to app" }).getAttribute("href"));
+    expect(await within(nav).findByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
+    expect(bar().getByRole("link", { name: "Back to app" })).toHaveAttribute("href", `/orgs/${ORG}/projects/${PROJECT}`);
     expect(bar().getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
     expect(bar().queryByRole("img")).not.toBeInTheDocument();
   });
