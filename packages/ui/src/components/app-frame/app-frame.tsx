@@ -17,7 +17,7 @@ import { GutterContent, InsetContent } from "../../utils/inset.js";
 import { cn } from "../../utils/cn.js";
 import { icons } from "../../icons/vocabulary.js";
 import { Button, buttonClasses } from "../button/button.js";
-import { useSidebar, BrandWordmark } from "../sidebar/sidebar.js";
+import { useSidebar, BrandWordmark, PhoneBarLead } from "../sidebar/sidebar.js";
 import { PortalContainer } from "../../utils/portal-context.js";
 import { lazyModule, useLazyModule } from "../../utils/lazy-module.js";
 import { whenIdle } from "../../utils/when-idle.js";
@@ -47,12 +47,13 @@ export interface AppFrameProps {
   brandHref?: string | undefined;
   brandLabel?: string | undefined;
   wordmark?: boolean | undefined;
+  phoneLead?: ReactNode | undefined;
   phoneActions?: ReactNode | undefined;
   className?: string | undefined;
 }
 
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
-  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneActions, className },
+  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneLead, phoneActions, className },
   ref,
 ) {
   const [navOpen, setNavOpen] = useState(false);
@@ -82,6 +83,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         <PhoneBar
           banner={fill === "screen"}
           wordmark={wordmark}
+          lead={phoneLead}
           href={brandHref}
           label={brandLabel}
           actions={phoneActions}
@@ -128,6 +130,7 @@ SkipLink.displayName = "AppFrame.SkipLink";
 function PhoneBar({
   banner,
   wordmark,
+  lead,
   href,
   label,
   actions,
@@ -137,6 +140,7 @@ function PhoneBar({
 }: {
   banner: boolean;
   wordmark: boolean;
+  lead: ReactNode;
   href: string | undefined;
   label: string | undefined;
   actions: ReactNode;
@@ -148,9 +152,9 @@ function PhoneBar({
   const t = useUiText();
   return (
     <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
-      <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
-        {wordmark && <BrandWordmark href={href} label={label} />}
-        <span className="flex items-center">
+      <div className={cn("mt-8 flex h-52 items-center gap-8 px-gutter", lead || wordmark ? "justify-between" : "justify-end")}>
+        {lead ? <PhoneBarLead>{lead}</PhoneBarLead> : wordmark && <BrandWordmark href={href} label={label} />}
+        <span className="flex shrink-0 items-center">
           {actions}
           <Button
             variant="ghost"

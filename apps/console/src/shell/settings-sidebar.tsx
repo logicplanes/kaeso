@@ -8,7 +8,7 @@ import { waitsForAdmin } from "~/features/instance/update-status";
 import { useMemberships, useOrgRights, useSession } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
-import { orgPath, placePath } from "./pages";
+import { BackToApp } from "./app-sidebar";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
 
 export function SettingsSidebar() {
@@ -24,7 +24,6 @@ export function SettingsSidebar() {
   const updates = useQuery({ ...updatesQuery, enabled: session.can_administer_instance });
   const trailing = (p: SettingsPage) =>
     p.id === "updates" && updates.data && waitsForAdmin(updates.data) ? <Badge tone="info">{t("shell.settings.updateNew", "New")}</Badge> : undefined;
-  const back = last ? placePath(last) : org ? orgPath(org) : "/";
   const match = (p: SettingsPage) => !query.trim() || p.label().toLowerCase().includes(query.trim().toLowerCase());
   const ownPages = accountPages();
   const orgPages = org ? ORG_SETTINGS_PAGES.filter((p) => !p.right || orgRights.has(p.right)) : [];
@@ -62,7 +61,7 @@ export function SettingsSidebar() {
   };
   return (
     <Sidebar aria-label={t("common.settings", "Settings")}>
-      <Sidebar.Brand lead={<Sidebar.BackLink href={back}>{t("shell.backToApp", "Back to app")}</Sidebar.BackLink>}>
+      <Sidebar.Brand lead={<BackToApp org={org} />}>
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
       <Sidebar.Filter

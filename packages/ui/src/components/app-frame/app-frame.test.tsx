@@ -72,13 +72,26 @@ describe("AppFrame.Settings", () => {
   });
 });
 
-function Shell({ brandHref, wordmark, phoneActions }: { brandHref?: string; wordmark?: boolean; phoneActions?: ReactNode }) {
+function Shell({
+  brandHref,
+  wordmark,
+  phoneLead,
+  phoneActions,
+  rail = false,
+}: {
+  brandHref?: string;
+  wordmark?: boolean;
+  phoneLead?: ReactNode;
+  phoneActions?: ReactNode;
+  rail?: boolean;
+}) {
   return (
-    <Sidebar.Provider shortcut={false}>
+    <Sidebar.Provider shortcut={false} defaultRail={rail}>
       <AppFrame
         brandHref={brandHref}
         brandLabel="Kaeso home"
         wordmark={wordmark}
+        phoneLead={phoneLead}
         phoneActions={phoneActions}
         sidebar={
           <Sidebar aria-label="Console">
@@ -96,6 +109,15 @@ function Shell({ brandHref, wordmark, phoneActions }: { brandHref?: string; word
         <PageHeader start={<AppFrame.MenuButton />} title="Request logs" />
       </AppFrame>
     </Sidebar.Provider>
+  );
+}
+
+function OrgSwitcher({ name }: { name: string }) {
+  return (
+    <Sidebar.Switcher side="bottom" avatar={null} label={name}>
+      <Menu.Item>Southwind Retail</Menu.Item>
+      <Menu.Item>Organization settings</Menu.Item>
+    </Sidebar.Switcher>
   );
 }
 
@@ -161,6 +183,116 @@ describe("AppFrame's phone bar", () => {
         .getAllByRole("button")
         .map((b) => b.getAttribute("aria-label")),
     ).toEqual(["Search", "Open navigation"]);
+  });
+  it("puts the place's switcher first, in the wordmark's place, with its actions and the navigation toggle at the end", () => {
+    render(
+      <Shell
+        brandHref="/"
+        wordmark={false}
+        phoneLead={<OrgSwitcher name="Northwind Labs" />}
+        phoneActions={<Button variant="ghost" size="sm" icon={icons.search} aria-label="Search" tooltip={false} />}
+      />,
+    );
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    expect(within(bar).queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((b) => b.textContent || b.getAttribute("aria-label")),
+    ).toEqual(["Northwind Labs", "Search", "Open navigation"]);
+    const row = bar.firstElementChild!;
+    expect(row).toHaveClass("justify-between", "gap-8");
+    const [lead, end] = [...row.children];
+    expect(lead).toHaveClass("flex", "min-w-0", "flex-1");
+    expect(end).toHaveClass("shrink-0");
+  });
+  it("gives the lead the wordmark's place even where the wordmark stays on", () => {
+    render(<Shell brandHref="/" phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    expect(within(bar).queryByRole("link", { name: "Kaeso home" })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole("img", { name: "Kaeso home" })).not.toBeInTheDocument();
+    expect(within(bar).getByRole("button", { name: "Northwind Labs" })).toBeInTheDocument();
+  });
+  it("fits the switcher to its name, starting on the gutter with its avatar 12px in, and ends a long name in an ellipsis", () => {
+    const long = "Northwind Laboratories for Applied Research and Developments";
+    expect(long).toHaveLength(60);
+    render(<Shell wordmark={false} phoneLead={<OrgSwitcher name={long} />} />);
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    const button = within(bar).getByRole("button", { name: long });
+    expect(button).toHaveClass("max-w-full", "min-w-0", "pl-12");
+    expect(button).not.toHaveClass("w-full");
+    expect(button).not.toHaveClass("pl-16");
+    const name = within(button).getByText(long);
+    expect(name).toHaveClass("min-w-0", "truncate");
+    expect(name).not.toHaveClass("flex-1");
+    expect(bar.firstElementChild).toHaveClass("px-gutter");
+  });
+  it("keeps the sidebar's own switcher full width", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Console">
+          <Sidebar.Brand lead={<OrgSwitcher name="Northwind Labs" />} wordmark={false} />
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const button = screen.getByRole("button", { name: "Northwind Labs" });
+    expect(button).toHaveClass("w-full", "pl-16");
+    expect(within(button).getByText("Northwind Labs")).toHaveClass("flex-1");
+  });
+  it("opens the switcher's menu under it from a tap or the keyboard, with the sidebar's items", async () => {
+    const user = userEvent.setup();
+    render(<Shell wordmark={false} phoneLead={<OrgSwitcher name="Northwind Labs" />} />);
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    const button = within(bar).getByRole("button", { name: "Northwind Labs" });
+    expect(button).toHaveAccessibleDescription("Switch or open settings");
+    await user.click(button);
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((i) => i.textContent),
+    ).toEqual(["Southwind Retail", "Organization settings"]);
+    expect(menu.closest("[data-side]")).toHaveAttribute("data-side", "bottom");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("menuitem", { name: "Southwind Retail" })).toHaveFocus());
+  });
+  it.each([
+    ["de", de, "Wechseln oder Einstellungen öffnen"],
+    ["zh-CN", zhCN, "切换或打开设置"],
+  ])("names the switcher by the whole name and describes it in %s", (locale, messages, description) => {
+    const long = "Northwind Laboratories for Applied Research and Developments";
+    render(
+      <LocaleProvider locale={locale} messages={messages}>
+        <Shell wordmark={false} phoneLead={<OrgSwitcher name={long} />} />
+      </LocaleProvider>,
+    );
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    expect(within(bar).getByRole("button", { name: long })).toHaveAccessibleDescription(description);
+  });
+  it("shows the switcher's name and a back link's words while the sidebar is a rail", () => {
+    render(
+      <Shell
+        rail
+        wordmark={false}
+        phoneLead={
+          <>
+            <OrgSwitcher name="Northwind Labs" />
+            <Sidebar.BackLink href="/">Back to app</Sidebar.BackLink>
+          </>
+        }
+      />,
+    );
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    expect(within(within(bar).getByRole("button", { name: "Northwind Labs" })).getByText("Northwind Labs")).not.toHaveClass("sr-only");
+    const back = within(bar).getByRole("link", { name: "Back to app" });
+    expect(within(back).getByText("Back to app")).not.toHaveClass("sr-only");
+    expect(back).toHaveClass("max-w-full", "px-12");
+    expect(back).not.toHaveClass("w-full");
+    expect(back).not.toHaveClass("flex-1");
   });
   it("opens the sidebar sheet, says so, and gives the focus back to the toggle when it closes", async () => {
     render(<Shell brandHref="/" />);

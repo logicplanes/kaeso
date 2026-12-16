@@ -1,6 +1,6 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ORG, signedIn } from "~/test/fixtures";
+import { ORG, membership, myMembership, signedIn, whoAmI } from "~/test/fixtures";
 import { me } from "~/test/fixtures/instance-account";
 import { on } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -26,22 +26,73 @@ describe("the bar of a narrow window", () => {
     return within(found);
   };
 
-  it("holds only the button that opens the navigation, without the wordmark", async () => {
+  it("holds the organization's switcher at the start and the button that opens the navigation at the end, without the wordmark", async () => {
     signedIn();
     await renderApp(`/orgs/${ORG}/projects`);
     await screen.findByRole("navigation", { name: "Console" });
-    expect(bar().getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
+    const buttons = await bar().findAllByRole("button");
+    expect(buttons.map((b) => b.textContent || b.getAttribute("aria-label"))).toEqual(["NNorthwind Labs", "Open navigation"]);
+    expect(buttons[0]).toHaveAccessibleName("Northwind Labs");
+    expect(buttons[0]).toHaveAccessibleDescription("Switch or open settings");
     expect(bar().queryByRole("link")).not.toBeInTheDocument();
     expect(bar().queryByRole("img")).not.toBeInTheDocument();
   });
 
-  it("holds no wordmark on a settings page either", async () => {
+  it("opens the same organization menu as the sidebar's switcher", async () => {
+    const second = membership({ org_id: "org_globex", org_name: "Globex" });
+    signedIn({
+      session: whoAmI({ memberships: [membership(), second] }),
+      memberships: [myMembership(), myMembership({ org_id: "org_globex", org_name: "Globex" })],
+    });
+    const { user, router } = await renderApp(`/orgs/${ORG}/projects`);
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    const items = async () => {
+      const menu = await screen.findByRole("menu");
+      const all = [...within(menu).getAllByRole("menuitem"), ...within(menu).queryAllByRole("menuitemradio")].map((i) => i.textContent);
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+      return all;
+    };
+    await user.click(await within(nav).findByRole("button", { name: "Northwind Labs" }));
+    const fromSidebar = await items();
+    await user.click(bar().getByRole("button", { name: "Northwind Labs" }));
+    expect(await items()).toEqual(fromSidebar);
+    expect(fromSidebar).toContain("Organization settings");
+
+    await user.click(bar().getByRole("button", { name: "Northwind Labs" }));
+    await user.click(within(await screen.findByRole("menu")).getByRole("menuitemradio", { name: "Globex" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/orgs/org_globex"));
+    expect(await bar().findByRole("button", { name: "Globex" })).toBeInTheDocument();
+  });
+
+  it("keeps a long name whole in the switcher's accessible name", async () => {
+    const name = "Northwind Laboratories for Applied Research and Developments";
+    signedIn({ session: whoAmI({ memberships: [membership({ org_name: name })] }), memberships: [myMembership({ org_name: name })] });
+    await renderApp(`/orgs/${ORG}/projects`);
+    const switcher = await bar().findByRole("button", { name });
+    expect(within(switcher).getByText(name)).toHaveClass("truncate");
+  });
+
+  it("leaves the start empty outside every organization, as the sidebar's head", async () => {
+    signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
+    await renderApp("/");
+    await screen.findByRole("navigation", { name: "Console" });
+    expect(
+      bar()
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Open navigation"]);
+    expect(bar().queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("leads back to the app on a settings page, as the settings sidebar's head, without the wordmark", async () => {
     signedIn();
     on("GET", "me", me());
     await renderApp(PROFILE);
-    await screen.findByRole("navigation", { name: "Settings" });
+    const nav = await screen.findByRole("navigation", { name: "Settings" });
+    const back = bar().getByRole("link", { name: "Back to app" });
+    expect(back).toHaveAttribute("href", within(nav).getByRole("link", { name: "Back to app" }).getAttribute("href"));
     expect(bar().getByRole("button", { name: "Open navigation" })).toBeInTheDocument();
-    expect(bar().queryByRole("link")).not.toBeInTheDocument();
     expect(bar().queryByRole("img")).not.toBeInTheDocument();
   });
 });

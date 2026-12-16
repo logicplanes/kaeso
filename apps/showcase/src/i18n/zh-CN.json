@@ -1356,5 +1356,6 @@
   "What the button does for the client, such as Add to Claude; also the tooltip.": "按钮为该客户端执行的操作，例如“Add to Claude”；同时也是提示框。",
   "Which client it is; `cursor` is Grok Build, formerly Cursor.": "对应哪个客户端；`cursor` 指 Grok Build（原 Cursor）。",
   "The client's name, shown in the pill when Kaeso may not show the client's mark.": "客户端的名称，在 Kaeso 不得显示其标志时显示在胶囊中。",
-  "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.": "设为 `false` 时手机顶栏不显示文字标志，与控制台一致，只有操作按钮和导航开关留在其末端；默认开启，与文档网站一致。"
+  "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.": "设为 `false` 时手机顶栏不显示文字标志，与控制台一致，只有操作按钮和导航开关留在其末端；默认开启，与文档网站一致。",
+  "What stands at the left of the phone bar in the wordmark's place: the same switcher or back link as `Sidebar.Brand`'s `lead`, so the place the app is in is one tap away; it fits its content, and a long name ends in an ellipsis before the buttons.": "手机顶栏左侧代替文字标志显示的内容：与 `Sidebar.Brand` 的 `lead` 相同的切换器或返回链接，让应用当前所在的位置一触即达；其宽度随内容而定，过长的名称会在按钮之前以省略号结尾。"
 }

@@ -103,6 +103,20 @@ export const useSidebar = () => useContext(Ctx);
 // a drag or a peek from rendering every row of the sidebar again.
 const LayoutCtx = createContext<{ rail: boolean; storageKey: string | undefined }>({ rail: false, storageKey: undefined });
 const useLayout = () => useContext(LayoutCtx);
+const BarCtx = createContext(false);
+
+export const PhoneBarLead = forwardRef<HTMLSpanElement, { children: ReactNode }>(function PhoneBarLead({ children }, ref) {
+  const { storageKey } = useLayout();
+  const layout = useMemo(() => ({ rail: false, storageKey }), [storageKey]);
+  return (
+    <span ref={ref} data-phone-lead="" className="flex min-w-0 flex-1">
+      <LayoutCtx.Provider value={layout}>
+        <BarCtx.Provider value={true}>{children}</BarCtx.Provider>
+      </LayoutCtx.Provider>
+    </span>
+  );
+});
+PhoneBarLead.displayName = "PhoneBarLead";
 const SlideCtx = createContext<{ current: boolean }>({ current: false });
 
 export interface SidebarProviderProps {
@@ -565,6 +579,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
   ref,
 ) {
   const { rail } = useLayout();
+  const bar = useContext(BarCtx);
   const t = useUiText();
   const hasCaption = showsText(caption);
   const named = showsText(label);
@@ -583,7 +598,8 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
             {...(named ? { "aria-describedby": purpose.id } : { "aria-label": hint })}
             {...(force ? { "data-force": force } : {})}
             className={cn(
-              "group/sw flex h-36 w-full min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 pl-16 text-left text-body font-medium text-fg transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset coarse:h-44",
+              "group/sw flex h-36 min-w-0 cursor-pointer items-center gap-8 rounded-sidebar pr-8 text-left text-body font-medium text-fg transition-control hover:bg-fill-2 active:bg-fill-3 open:bg-fill-2 focus-ring-inset coarse:h-44",
+              bar ? "max-w-full pl-12" : "w-full pl-16",
               hasCaption && !rail && "h-44",
               rail && "justify-center px-0",
               className,
@@ -595,7 +611,7 @@ const Switcher = forwardRef<HTMLButtonElement, SidebarSwitcherProps>(function Si
                 <Icon icon={icons.warning} size="xs" className="absolute -right-6 -bottom-6 rounded-pill bg-panel text-danger-text" />
               )}
             </span>
-            {!rail && <SwitcherName label={label} caption={hasCaption ? caption : undefined} captionTone={captionTone} />}
+            {!rail && <SwitcherName label={label} caption={hasCaption ? caption : undefined} captionTone={captionTone} bar={bar} />}
             {rail && named && <span className="sr-only">{label}</span>}
             {rail && hasCaption && <span className="sr-only">{caption}</span>}
             {!rail && trailing}
@@ -706,10 +722,12 @@ function SwitcherName({
   label,
   caption,
   captionTone,
+  bar,
 }: {
   label: ReactNode;
   caption: ReactNode | undefined;
   captionTone: keyof typeof KAESO_SIDEBAR_VARIANTS.caption;
+  bar: boolean;
 }) {
   const name = useRef<HTMLSpanElement>(null);
   const under = useRef<HTMLSpanElement>(null);
@@ -718,16 +736,17 @@ function SwitcherName({
   const captionCut = useCut(under, caption !== undefined);
   const shown = cut || captionCut;
   const [past, setPast] = useState(0);
-  // The whole name opens beside the switcher, past its chevron, rather than over it.
+  // The whole name opens beside the switcher, past its chevron, rather than over it; in the phone bar, under it.
   useLayoutEffect(() => {
     const anchor = (caption === undefined ? name : column).current;
     const button = anchor?.closest("button");
-    if (shown && anchor && button) setPast(Math.max(0, button.getBoundingClientRect().right - anchor.getBoundingClientRect().right));
-  }, [shown, caption]);
+    if (shown && anchor && button && !bar) setPast(Math.max(0, button.getBoundingClientRect().right - anchor.getBoundingClientRect().right));
+  }, [shown, caption, bar]);
+  const side = bar ? "bottom" : "right";
   if (caption === undefined) {
     return (
-      <Tooltip content={label} side="right" sideOffset={8 + past} disabled={!shown}>
-        <span ref={name} className="min-w-0 flex-1 truncate">
+      <Tooltip content={label} side={side} sideOffset={8 + past} disabled={!shown}>
+        <span ref={name} className={cn("min-w-0 truncate", !bar && "flex-1")}>
           {label}
         </span>
       </Tooltip>
@@ -741,12 +760,12 @@ function SwitcherName({
           <span className="font-regular text-fg-secondary">{caption}</span>
         </span>
       }
-      side="right"
+      side={side}
       sideOffset={8 + past}
       shape="multiline"
       disabled={!shown}
     >
-      <span ref={column} className="flex min-w-0 flex-1 flex-col">
+      <span ref={column} className={cn("flex min-w-0 flex-col", !bar && "flex-1")}>
         <span ref={name} className="truncate">
           {label}
         </span>
@@ -983,6 +1002,7 @@ const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactN
   ref,
 ) {
   const { rail } = useLayout();
+  const bar = useContext(BarCtx);
   const LinkComp = useLinkComponent();
   const t = useUiText();
   const label = children ?? t("sidebar.backToApp", "Back to app");
@@ -991,7 +1011,8 @@ const BackLink = forwardRef<HTMLAnchorElement, { href: string; children?: ReactN
       ref={ref}
       href={href}
       className={cn(
-        "group/back flex h-32 w-full min-w-0 flex-1 items-center gap-10 rounded-sidebar px-16 text-small font-medium transition-control focus-ring-inset coarse:h-44",
+        "group/back flex h-32 min-w-0 items-center gap-10 rounded-sidebar text-small font-medium transition-control focus-ring-inset coarse:h-44",
+        bar ? "max-w-full px-12" : "w-full flex-1 px-16",
         KAESO_SIDEBAR_VARIANTS.item.default.classes,
         rail && "justify-center px-0",
         className,
