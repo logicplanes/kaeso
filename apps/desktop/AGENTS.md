@@ -119,5 +119,5 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 - `[data-phone-bar] > div > :is(a, svg)` and `[data-sidebar-root] > :first-child > :is(a, svg)`: the wordmark that older consoles put first in the bar of a narrow window and in the sidebar's first row outside every organization, hidden;
 - `.sheet-motion` with `[data-side]`: sheets, which open under the bar of a narrow window;
 - `.dialog-limits` and `.dialog-limits-top`: dialogs, whose centered ones stay below the title band in a short window;
-- `.min-h-dvh > .absolute.top-0.left-0:first-child`: the wordmark on older consoles' sign-in screens, hidden because the window's title already names the instance;
+- `.min-h-dvh > .absolute.top-0.left-0:first-child`: the wordmark on the sign-in screens, hidden because the window's title already names the instance;
 - `[data-theme]` on `<html>`: the console's chosen theme, which the script reports as `theme`.

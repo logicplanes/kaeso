@@ -29,15 +29,6 @@ describe("AuthLayout", () => {
     expect(screen.getByText("Signed in as owner@example.com · returns to app.example.com").parentElement).toHaveClass("w-full", "max-w-auth", "text-center");
   });
 
-  it("shows the wordmark in its corner, or leaves it out when asked", () => {
-    const { unmount } = render(<AuthLayout title="Sign in" />);
-    expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
-    unmount();
-    render(<AuthLayout title="Sign in" wordmark={false} />);
-    expect(screen.queryByRole("img")).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 1, name: "Sign in" })).toBeInTheDocument();
-  });
-
   it("holds no form slot for children that render nothing", () => {
     render(
       <AuthLayout title="Signed in again" description="You can close this window and continue in Kaeso.">

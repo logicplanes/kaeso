@@ -26,9 +26,9 @@ afterEach(() => {
 });
 
 describe("the email step", () => {
-  it("shows no wordmark in the page's corner", async () => {
+  it("shows the wordmark in the page's corner", async () => {
     await atMethods("/sign-in");
-    expect(screen.queryByRole("img", { name: "Kaeso" })).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
   });
 
   it("labels every field with visible text, not a placeholder", async () => {

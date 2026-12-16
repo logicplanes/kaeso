@@ -6,7 +6,7 @@ const PublicLegalLinks = lazy(() => import("./legal-links").then((m) => ({ defau
 export function PublicPage({ legal = true, ...props }: ComponentProps<typeof AuthLayout> & { legal?: boolean }) {
   return (
     <main className="relative">
-      <AuthLayout {...props} wordmark={false} />
+      <AuthLayout {...props} />
       {legal && (
         <div className="absolute inset-x-16 bottom-24">
           <Suspense fallback={null}>
