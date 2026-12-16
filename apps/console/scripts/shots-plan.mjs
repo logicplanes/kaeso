@@ -1,3 +1,5 @@
+import { existsSync, statSync } from "node:fs";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { parseArgs } from "node:util";
 
 export const ORIGIN = "https://kaeso.example.com";
@@ -158,4 +160,19 @@ export function table(list, options) {
     return [`#### ${page.name}`, "", "| | Before | After |", "| --- | --- | --- |", ...rows].join("\n");
   });
   return `${sections.join("\n\n")}\n`;
+}
+
+// The file a built console answers an address with: one inside its folder, or the app's page for every route.
+export function builtFile(dist, pathname) {
+  const page = join(dist, "index.html");
+  let path;
+  try {
+    path = decodeURIComponent(pathname);
+  } catch {
+    return page;
+  }
+  const file = join(dist, path);
+  const inside = relative(dist, file);
+  if (!inside || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside)) return page;
+  return existsSync(file) && statSync(file).isFile() ? file : page;
 }

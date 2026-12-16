@@ -66,7 +66,7 @@ test("every kind of problem is named with its file", () => {
     "AGENTS.md: runs `pnpm --filter kaeso-console e3e`, which isn't a script of kaeso-console",
     "AGENTS.md: runs `pnpm --filter kaeso-cosnole e2e`, but no package is called kaeso-cosnole",
     "AGENTS.md: runs `pnpm tset`, which isn't a script in package.json",
-    "apps/console/AGENTS.md: links the root rules as ../../AGENTS.md",
+    "apps/console/AGENTS.md: doesn't link the root rules (../../AGENTS.md)",
     "apps/console/AGENTS.md: names `scripts/gone.mjs`, which doesn't exist",
     "packages/AGENTS.md: has no packages/CLAUDE.md beside it that loads it with @AGENTS.md",
   ]);
@@ -83,10 +83,15 @@ test("anchors are GitHub's: lowercase, punctuation dropped, letters of every lan
 
 test("paths and commands are read from code, not from prose or links", () => {
   const text =
-    "Run `pnpm shots --help` or `KAESO_X=1 pnpm --filter kaeso-docs lastmod`, then `pnpm exec vitest`, `pnpm dlx x` and `pnpm -r build`.\n\n```sh\npnpm build:packages\n```\n\n`apps/console/` and `src/test/network.ts`, not `owner/repo`, `/settings/account` or https://example.com/a/b.\n";
+    "Run `pnpm shots --help` or `KAESO_X=1 pnpm --filter kaeso-docs lastmod`, then `pnpm exec vitest`, `pnpm dlx x`, `pnpm -r build`, `pnpm --dir apps/docs x`, " +
+    "`pnpm -C apps/docs x`, `pnpm --filter=kaeso-console e2e`, `pnpm -F kaeso-ui... build`, `pnpm --workspace-concurrency 1 e2e`, `pnpm approve-builds` and `pnpm i`.\n\n" +
+    "```sh\npnpm build:packages\n```\n\n`apps/console/` and `src/test/network.ts`, not `owner/repo`, `/settings/account` or https://example.com/a/b.\n";
   assert.deepEqual(pnpmCommands(text), [
     { filter: undefined, script: "shots" },
     { filter: "kaeso-docs", script: "lastmod" },
+    { filter: "kaeso-console", script: "e2e" },
+    { filter: "kaeso-ui...", script: "build" },
+    { filter: undefined, script: "e2e" },
     { filter: undefined, script: "build:packages" },
   ]);
   assert.deepEqual(repositoryPaths(text), ["apps/console/", "src/test/network.ts"]);

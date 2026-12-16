@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, posix, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -8,8 +8,13 @@ export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const PR_TEMPLATE = ".github/pull_request_template.md";
 export const PR_SECTIONS = ["What people notice", "Security", "Testing", "Pictures"];
 
-const PNPM_COMMANDS = new Set(["add", "dlx", "exec", "install", "remove", "update", "why", "outdated", "audit", "store", "run", "-r", "--version"]);
-const TOP_LEVEL = /^(?:crates|apps|packages|scripts|deploy|e2e|fuzz|patches|\.github|\.cargo|\.oss-scanner)\//;
+const PNPM_COMMANDS = new Set(
+  "add approve-builds audit config create deploy dlx env exec fetch i import init install licenses link list ls outdated pack patch patch-commit prune publish rebuild remove run setup store unlink update up why".split(
+    " ",
+  ),
+);
+const WITH_VALUE = new Set(["--filter", "-F", "--dir", "-C", "--workspace-concurrency", "--reporter", "--loglevel"]);
+const TOP_LEVEL = /^(?:crates|apps|packages|plugins|scripts|deploy|e2e|fuzz|patches|\.github|\.cargo|\.config|\.sqlx|\.oss-scanner)\//;
 
 export function agentFiles(root = ROOT) {
   const listed = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "--", "*AGENTS.md", "*CLAUDE.md"], {
@@ -27,8 +32,7 @@ export function slug(heading) {
   return heading
     .trim()
     .toLowerCase()
-    .replace(/<[^>]+>/g, "")
-    .replace(/[^\p{L}\p{N}\s_-]/gu, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, "")
     .replace(/\s/g, "-");
 }
 
@@ -86,15 +90,13 @@ export function pnpmCommands(markdown) {
       let i = 1;
       let filter;
       while (words[i]?.startsWith("-")) {
-        if (words[i] === "--filter" || words[i] === "-F") {
-          filter = words[i + 1];
-          i += 2;
-        } else if (words[i] === "-r" || words[i] === "--recursive") {
-          continue parts;
-        } else i += 1;
+        const [option, value] = words[i].split(/=(.*)/s);
+        if (["-r", "--recursive", "--dir", "-C"].includes(option)) continue parts;
+        if (option === "--filter" || option === "-F") filter = value ?? words[i + 1];
+        i += value === undefined && WITH_VALUE.has(option) ? 2 : 1;
       }
       const script = words[i];
-      if (!script || PNPM_COMMANDS.has(script) || script.includes("<") || script.includes("…")) continue;
+      if (!script || PNPM_COMMANDS.has(script) || /[<…]/.test(script)) continue;
       out.push({ filter: filter?.replace(/^"|"$/g, ""), script });
     }
   }
@@ -103,14 +105,7 @@ export function pnpmCommands(markdown) {
 
 function packages(root) {
   const out = new Map();
-  const dirs = ["apps", "packages"].flatMap((d) =>
-    existsSync(join(root, d))
-      ? execFileSync("ls", [join(root, d)], { encoding: "utf8" })
-          .split("\n")
-          .filter(Boolean)
-          .map((n) => `${d}/${n}`)
-      : [],
-  );
+  const dirs = ["apps", "packages"].flatMap((d) => (existsSync(join(root, d)) ? readdirSync(join(root, d)).map((n) => `${d}/${n}`) : []));
   for (const dir of ["", ...dirs]) {
     const file = join(root, dir, "package.json");
     if (!existsSync(file)) continue;
@@ -164,7 +159,7 @@ export function problems(root = ROOT) {
         say(`has no ${claude} beside it that loads it with @AGENTS.md`);
       if (file !== "AGENTS.md" && file !== "packages/ui/AGENTS.md") {
         const up = relative(dirname(file), "AGENTS.md").split("\\").join("/");
-        if (!links(text).some((l) => l.split("#")[0] === up)) say(`links the root rules as ${up}`);
+        if (!links(text).some((l) => l.split("#")[0] === up)) say(`doesn't link the root rules (${up})`);
       }
     }
 
@@ -195,7 +190,7 @@ export function problems(root = ROOT) {
     for (const { filter, script } of pnpmCommands(text)) {
       if (filter === undefined) {
         if (!scripts.get("")?.has(script)) say(`runs \`pnpm ${script}\`, which isn't a script in package.json`);
-      } else if (!filter.includes("*") && !filter.startsWith(".")) {
+      } else if (!/[*.{}[\]!^]/.test(filter)) {
         const own = scripts.get(filter);
         if (!own) say(`runs \`pnpm --filter ${filter} ${script}\`, but no package is called ${filter}`);
         else if (!own.has(script)) say(`runs \`pnpm --filter ${filter} ${script}\`, which isn't a script of ${filter}`);

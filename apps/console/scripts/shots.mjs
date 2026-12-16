@@ -1,11 +1,11 @@
-import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, webkit } from "@playwright/test";
 import { fontsLoaded, noSkeleton, overflow, remember, twoFrames } from "./shots-page.mjs";
-import { LANGUAGES, ORIGIN, USAGE, WIDTHS, fileName, fill, isUrl, pages, parseOptions, table, variants } from "./shots-plan.mjs";
+import { LANGUAGES, ORIGIN, USAGE, WIDTHS, builtFile, fileName, fill, isUrl, pages, parseOptions, table, variants } from "./shots-plan.mjs";
 import { STACKS, urls } from "./stack.mjs";
 
 const CONSOLE = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -15,6 +15,7 @@ const GATEWAY = process.env.KAESO_GATEWAY_URL ?? urls(STACKS.dev).gateway;
 const PUBLIC_URL = process.env.KAESO_PUBLIC_URL ?? STACKS.dev.publicUrl;
 const ENGINES = { webkit, chromium };
 const WAIT = 10_000;
+const STREAM = 3_000;
 // WebKit logs the viewport's interactive-widget key as an error (https://bugs.webkit.org/show_bug.cgi?id=259770), as e2e/support.ts knows.
 const UNKNOWN_VIEWPORT_KEY = /^Viewport argument key "interactive-widget" not recognized and ignored\./;
 const API = ["/platform/", "/v1/", "/mcp", "/oauth/", "/ingest/", "/.well-known/oauth-"];
@@ -36,15 +37,28 @@ function buildRef(ref) {
   // The commit this branch starts from, so changes that reached the ref since then don't show as this branch's.
   const sha = execFileSync("git", ["merge-base", "HEAD", ref], { cwd: REPOSITORY, encoding: "utf8" }).trim();
   const dist = join(CACHE, `dist-${sha.slice(0, 12)}`);
-  if (existsSync(join(dist, "index.html"))) return dist;
+  if (existsSync(dist)) return dist;
   const tree = mkdtempSync(join(tmpdir(), "kaeso-shots-"));
+  const cleanUp = () => {
+    spawnSync("git", ["worktree", "remove", "--force", tree], { cwd: REPOSITORY, stdio: "ignore" });
+    rmSync(tree, { recursive: true, force: true });
+    spawnSync("git", ["worktree", "prune"], { cwd: REPOSITORY, stdio: "ignore" });
+  };
+  const interrupted = () => {
+    cleanUp();
+    process.exit(130);
+  };
+  process.once("SIGINT", interrupted);
   try {
     run("git", ["worktree", "add", "--detach", tree, sha], REPOSITORY);
     run("pnpm", ["install", "--frozen-lockfile", "--prefer-offline"], tree);
-    cpSync(buildConsole(tree), dist, { recursive: true });
+    const partial = `${dist}.partial`;
+    rmSync(partial, { recursive: true, force: true });
+    cpSync(buildConsole(tree), partial, { recursive: true });
+    renameSync(partial, dist);
   } finally {
-    execFileSync("git", ["worktree", "remove", "--force", tree], { cwd: REPOSITORY, stdio: "ignore" });
-    rmSync(tree, { recursive: true, force: true });
+    process.off("SIGINT", interrupted);
+    cleanUp();
   }
   return dist;
 }
@@ -63,20 +77,43 @@ const TYPES = {
   ".txt": "text/plain; charset=utf-8",
 };
 
+// An event stream stays open, so it is answered with what arrives in its first seconds: enough for its snapshot.
+async function body(response) {
+  if (!(response.headers.get("content-type") ?? "").includes("text/event-stream")) return Buffer.from(await response.arrayBuffer());
+  const reader = response.body.getReader();
+  const chunks = [];
+  const until = Date.now() + STREAM;
+  for (;;) {
+    const left = until - Date.now();
+    const next = left > 0 ? await Promise.race([reader.read(), new Promise((done) => setTimeout(() => done({ done: true }), left))]) : { done: true };
+    if (next.done) break;
+    chunks.push(next.value);
+  }
+  await reader.cancel().catch(() => undefined);
+  return Buffer.concat(chunks);
+}
+
 // A built console is answered from its folder as the console's Caddy would, its API calls by the gateway. WebKit
 // sends no cookies with requests answered here, so every request carries the session itself.
 async function answer(route, side, cookie) {
   const request = route.request();
   const url = new URL(request.url());
-  const headers = { ...request.headers(), cookie, ...(request.headers().origin ? { origin: PUBLIC_URL } : {}) };
-  const api = API.some((prefix) => url.pathname.startsWith(prefix));
-  if (side.url || api) {
-    const base = api && side.dist ? GATEWAY : side.url;
-    return route.fulfill({ response: await route.fetch({ url: base + url.pathname + url.search, headers, timeout: WAIT }) });
+  if (API.some((prefix) => url.pathname.startsWith(prefix))) {
+    const { host: _host, "content-length": _length, "accept-encoding": _encoding, ...asked } = request.headers();
+    const headers = { ...asked, cookie, ...(asked.origin ? { origin: PUBLIC_URL } : {}) };
+    const response = await fetch((side.url ?? GATEWAY) + url.pathname + url.search, {
+      method: request.method(),
+      headers,
+      body: request.postDataBuffer() ?? undefined,
+      redirect: "manual",
+      signal: AbortSignal.timeout(WAIT),
+    });
+    const { "content-length": _, "content-encoding": __, ...kept } = Object.fromEntries(response.headers);
+    return route.fulfill({ status: response.status, headers: kept, body: await body(response) });
   }
-  const file = join(side.dist, decodeURIComponent(url.pathname));
-  const found = file.startsWith(side.dist) && existsSync(file) && statSync(file).isFile() ? file : join(side.dist, "index.html");
-  return route.fulfill({ status: 200, contentType: TYPES[extname(found)] ?? "application/octet-stream", body: readFileSync(found) });
+  if (side.url) return route.fulfill({ response: await route.fetch({ url: side.url + url.pathname + url.search, timeout: WAIT }) });
+  const file = builtFile(side.dist, url.pathname);
+  return route.fulfill({ status: 200, contentType: TYPES[extname(file)] ?? "application/octet-stream", body: readFileSync(file) });
 }
 
 async function platform(method, path, cookie, body) {
@@ -168,8 +205,11 @@ async function main() {
   const after = options.after ? { url: options.after.replace(/\/+$/, "") } : { dist: buildConsole(REPOSITORY) };
   if (session.locale && session.locale !== "auto") await platform("PATCH", "me", cookie, { locale: "auto" });
   try {
-    rmSync(options.out, { recursive: true, force: true });
-    for (const side of ["before", "after"]) mkdirSync(join(options.out, side), { recursive: true });
+    rmSync(join(options.out, "pictures.md"), { force: true });
+    for (const side of ["before", "after"]) {
+      rmSync(join(options.out, side), { recursive: true, force: true });
+      mkdirSync(join(options.out, side), { recursive: true });
+    }
     for (const browser of options.browsers) {
       const engine = await ENGINES[browser].launch();
       try {
@@ -183,6 +223,7 @@ async function main() {
     }
   } finally {
     if (session.locale && session.locale !== "auto") await platform("PATCH", "me", cookie, { locale: session.locale });
+    await platform("POST", "auth/logout", cookie);
   }
   writeFileSync(join(options.out, "pictures.md"), table(list, options));
   console.log(`shots: ${join(options.out, "pictures.md")}`);

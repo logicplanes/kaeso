@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { caption, fileName, fill, pages, parseOptions, slug, table, variants } from "./shots-plan.mjs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
+import { builtFile, caption, fileName, fill, pages, parseOptions, slug, table, variants } from "./shots-plan.mjs";
 
 describe("parseOptions", () => {
   it("takes before from dev and shoots WebKit in light and dark, at phone and desktop width, in English", () => {
@@ -119,5 +122,36 @@ describe("variants and the table", () => {
       ].join("\n"),
     );
     expect(table([{ name: "keys" }], options)).toContain('<img src="before/keys-phone-light-en-webkit.png"');
+  });
+});
+
+describe("builtFile", () => {
+  const root = mkdtempSync(join(tmpdir(), "kaeso-shots-plan-"));
+  const dist = join(root, "dist-1");
+  mkdirSync(join(dist, "assets"), { recursive: true });
+  mkdirSync(join(root, "dist-1x"));
+  for (const file of ["index.html", "assets/app.js", "favicon.svg"]) writeFileSync(join(dist, file), file);
+  writeFileSync(join(root, "dist-1x/secret.txt"), "not the console's");
+  writeFileSync(join(root, "outside.txt"), "not the console's");
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  it("answers the console's own files, and its page for every route", () => {
+    expect(builtFile(dist, "/assets/app.js")).toBe(join(dist, "assets/app.js"));
+    expect(builtFile(dist, "/favicon.svg")).toBe(join(dist, "favicon.svg"));
+    expect(builtFile(dist, "/orgs/org_1/projects/prj_2/keys")).toBe(join(dist, "index.html"));
+    expect(builtFile(dist, "/assets")).toBe(join(dist, "index.html"));
+    expect(builtFile(dist, "/")).toBe(join(dist, "index.html"));
+  });
+
+  it("never answers a file outside the console's folder, however the address is written", () => {
+    for (const path of [
+      "/../outside.txt",
+      "/..%2Foutside.txt",
+      "/%2E%2E/outside.txt",
+      "/..%2Fdist-1x%2Fsecret.txt",
+      "/assets/..%2F..%2Foutside.txt",
+      "/%E0%A4%A",
+    ])
+      expect(builtFile(dist, path)).toBe(join(dist, "index.html"));
   });
 });

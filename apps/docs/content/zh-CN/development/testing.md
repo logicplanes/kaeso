@@ -51,7 +51,7 @@ cargo run -q -p kaeso-instance -- openapi | diff - openapi.json
 
 ### 前后对比截图
 
-改变用户所见内容的拉取请求要用前后对比截图来展示。截图涵盖浅色和深色主题、手机和桌面宽度、英语，文字有变化时还有德语和中文，并且使用 WebKit。对于控制台，`pnpm shots` 会从[带示例数据的开发栈](stack.md)一次拍完。它构建两次控制台：一次在你的分支离开 `origin/dev` 的位置，一次从你的检出。然后用相同的数据显示两者，并把截图表格写入 `apps/console/.shots/out/pictures.md`：
+改变用户所见内容的拉取请求要用前后对比截图来展示。截图涵盖浅色和深色主题、手机和桌面宽度、英语，文字有变化时还有德语和中文，并且使用 WebKit。对于控制台，`pnpm shots` 会从[带示例数据的开发栈](stack.md)一次拍完。它构建两次控制台：一次基于您的分支从 `origin/dev` 分出的提交，一次基于您当前的检出。然后用相同的数据显示两者，并把截图表格写入 `apps/console/.shots/out/pictures.md`：
 
 ```bash
 pnpm shots /orgs/{org}/projects/{project}/keys --languages en,de,zh-CN

@@ -277,6 +277,9 @@ jobs:
             }
             process.exit(found ? 1 : 0);
           '
+      - name: Agent files link, name and run only what exists
+        if: ${{ !cancelled() }}
+        run: node scripts/agent-files.mjs
       - name: actionlint
         if: ${{ !cancelled() && needs.changes.outputs.workflows == 'true' }}
         env:

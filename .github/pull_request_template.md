@@ -25,4 +25,4 @@
 - [ ] New wire fields have a fixture with provenance and a row on the dialect's mapping page
 - [ ] New text and changed pages exist in English, German and Simplified Chinese
 - [ ] The documentation in `apps/docs/content` is updated, or no change is needed
-- [ ] No hosts, accounts, keys, usage or other products' names in the code, the pictures or this text
+- [ ] No hosts, accounts, keys or usage in the code, the pictures or this text, and no other products' names but those Kaeso works with
