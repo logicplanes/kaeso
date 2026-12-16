@@ -123,15 +123,17 @@ fail() {
 # A download that starts on https never leaves it, also not when a server redirects it.
 download() {
   case "$1" in
-    https://*) proto='=https' only=--https-only ;;
-    *) proto='=https,http' only= ;;
+    https://*) proto='=https' ;;
+    *) proto='=https,http' ;;
   esac
   if command -v curl >/dev/null 2>&1; then
     curl -fsL --proto "$proto" --proto-redir "$proto" --retry 3 -o "$2" "$1"
-  elif [ -n "$only" ] && wget --help 2>&1 | grep -q -e --https-only; then
-    wget -q "$only" -O "$2" "$1"
   else
-    wget -q -O "$2" "$1"
+    # wget's --https-only doesn't cover redirects, so a file that came through a plain http hop is thrown away.
+    wget -q -S -O "$2" "$1" 2>"$2.headers" && { [ "$proto" != '=https' ] || ! grep -qi '^ *location: *http:' "$2.headers"; }
+    kept=$?
+    rm -f "$2.headers"
+    [ "$kept" -eq 0 ] || { rm -f "$2"; return 1; }
   fi && [ -s "$2" ]
 }
 

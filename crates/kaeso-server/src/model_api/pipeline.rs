@@ -4490,7 +4490,10 @@ async fn route(
         let took = u64::try_from(ended.duration_since(began).as_millis()).unwrap_or(u64::MAX);
         let mut failure = match tried {
             Ok(done) => {
-                state.cooldowns.release(&state.valkey, &at).await;
+                state
+                    .cooldowns
+                    .release(&state.valkey, &at, &held_steps)
+                    .await;
                 walked.push(Walked {
                     path: planned.path.clone(),
                     model: Some(model),

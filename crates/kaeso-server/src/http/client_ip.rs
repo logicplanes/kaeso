@@ -122,4 +122,70 @@ mod tests {
         );
         assert_eq!(resolve(ip("2001:db8::1"), "", &nets()), ip("2001:db8::1"));
     }
+
+    use proptest::prelude::*;
+
+    fn hop() -> impl Strategy<Value = String> {
+        prop_oneof![
+            any::<u32>().prop_map(|v| std::net::Ipv4Addr::from(v).to_string()),
+            any::<u128>().prop_map(|v| std::net::Ipv6Addr::from(v).to_string()),
+            (0u32..256).prop_map(|v| format!("10.0.0.{v}")),
+            Just("127.0.0.1".to_owned()),
+            Just("::ffff:10.0.0.1".to_owned()),
+            Just("unknown".to_owned()),
+            Just("[2001:db8::1]:443".to_owned()),
+            Just(String::new()),
+        ]
+    }
+
+    proptest! {
+        #[test]
+        fn what_a_caller_writes_before_an_untrusted_hop_never_matters(
+            sent in prop::collection::vec(hop(), 0..6),
+            appended in prop::collection::vec(hop(), 0..4),
+            client in any::<u32>().prop_map(|v| std::net::Ipv4Addr::from(v).to_string()),
+        ) {
+            let peer = ip("10.0.0.1");
+            let honest = [vec![client.clone()], appended.clone()].concat().join(",");
+            let forged = [sent, vec![client], appended].concat().join(",");
+            let untrusted_first = honest
+                .rsplit(',')
+                .map(str::trim)
+                .filter(|h| !h.is_empty())
+                .map(|h| h.parse::<IpAddr>().map(|ip| ip.to_canonical()))
+                .find(|h| !h.as_ref().is_ok_and(|ip| nets().iter().any(|n| n.contains(ip))));
+            if untrusted_first.is_some() {
+                prop_assert_eq!(
+                    resolve(peer, &forged, &nets()),
+                    resolve(peer, &honest, &nets()),
+                    "{} vs {}",
+                    forged,
+                    honest
+                );
+            }
+        }
+
+        #[test]
+        fn a_peer_outside_the_trusted_proxies_is_the_address(
+            peer in any::<u32>().prop_map(std::net::Ipv4Addr::from),
+            mapped in any::<bool>(),
+            forwarded in prop::collection::vec(hop(), 0..6),
+        ) {
+            let v4 = IpAddr::V4(peer);
+            prop_assume!(!nets().iter().any(|n| n.contains(&v4)));
+            let seen = if mapped { IpAddr::V6(peer.to_ipv6_mapped()) } else { v4 };
+            prop_assert_eq!(resolve(Some(seen), &forwarded.join(","), &nets()), Some(v4));
+        }
+
+        #[test]
+        fn a_trusted_proxy_written_as_ipv6_is_still_trusted(
+            client in any::<u32>().prop_map(std::net::Ipv4Addr::from),
+            last in 0u8..=255,
+        ) {
+            let client = IpAddr::V4(client);
+            prop_assume!(!nets().iter().any(|n| n.contains(&client)));
+            let proxy = IpAddr::V6(std::net::Ipv4Addr::new(10, 0, 0, last).to_ipv6_mapped());
+            prop_assert_eq!(resolve(Some(proxy), &client.to_string(), &nets()), Some(client));
+        }
+    }
 }

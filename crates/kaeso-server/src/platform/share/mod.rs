@@ -17,7 +17,7 @@ use uuid::Uuid;
 use self::data::{KINDS, METRICS, Seen, SharedBreakdown, SharedData, SharedLimit, SharedRow};
 use crate::auth::agents::AgentCaller;
 use crate::auth::throttle::Throttle;
-use crate::platform::access::{Ctx, agent_scope};
+use crate::platform::access::{Area, Caller, Ctx, agent_scope, require_policy};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{org_from_store, project_from_store};
@@ -780,14 +780,20 @@ async fn opened(state: &AppState, ctx: &Ctx, token: &str) -> ApiResult<Opened> {
     })
 }
 
+// A link for members opens in a member's console session that meets the organization's sign-in
+// rules, as opening the organization would; keys and agents act for other scopes and never count.
 async fn viewer_is_member(state: &AppState, ctx: &Ctx, org: Uuid) -> ApiResult<bool> {
-    let Some(user) = ctx.acting_user() else {
+    let Caller::Session(session) = &ctx.caller else {
         return Ok(false);
     };
-    if ctx.agent().is_some() {
+    if seen_by(state, session.user_id, org, None).await?.is_none() {
         return Ok(false);
     }
-    Ok(seen_by(state, user.uuid(), org, None).await?.is_some())
+    let Some(found) = kaeso_store::pg::orgs::get(&state.pg, org).await? else {
+        return Ok(false);
+    };
+    require_policy(state, session, Area::of_org(&found)).await?;
+    Ok(true)
 }
 
 #[utoipa::path(

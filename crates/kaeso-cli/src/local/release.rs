@@ -3,7 +3,7 @@ use std::time::Duration;
 use kaeso_update::Version;
 use kaeso_update::manifest::{self, Manifest};
 use kaeso_update::{policy, signature};
-use reqwest::StatusCode;
+use reqwest::{StatusCode, Url};
 use sha2::{Digest, Sha256};
 
 use crate::error::{Code, Failure, Outcome};
@@ -13,6 +13,7 @@ const RELEASES: &str = "https://github.com/logicplanes/kaeso/releases";
 // The installer reads the same variable; the tests serve releases from this machine with it.
 pub(super) const RELEASES_VAR: &str = "KAESO_RELEASES_URL";
 const MAX_COMPOSE: usize = 1024 * 1024;
+const CONNECT: Duration = Duration::from_secs(15);
 const TIMEOUT: Duration = Duration::from_secs(120);
 
 #[derive(Clone, Debug)]
@@ -97,32 +98,71 @@ fn unreachable(url: &str) -> Failure {
     ))
 }
 
+fn releases_url(given: Option<&str>) -> Outcome<String> {
+    let text = given
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .unwrap_or(RELEASES)
+        .trim_end_matches('/');
+    match Url::parse(&format!("{text}/")) {
+        Ok(url) if crate::upgrade::safe(&url) => Ok(text.to_owned()),
+        _ => Err(Failure::usage(tr!(
+            "{RELEASES_VAR} is \"{text}\", which is no https address.",
+            "{RELEASES_VAR} ist „{text}“ und damit keine https-Adresse.",
+            "{RELEASES_VAR} 为“{text}”，不是 https 地址。"
+        ))
+        .hint(tr!(
+            "Set it to the address of a copy of {RELEASES}, or unset it.",
+            "Setzen Sie die Adresse einer Kopie von {RELEASES} oder entfernen Sie die Variable.",
+            "请将其设为 {RELEASES} 的镜像地址，或取消设置。"
+        ))),
+    }
+}
+
+fn client() -> Outcome<reqwest::Client> {
+    kaeso_crypto::tls::install();
+    reqwest::Client::builder()
+        .user_agent(concat!("kaeso-cli/", env!("CARGO_PKG_VERSION")))
+        .connect_timeout(CONNECT)
+        .timeout(TIMEOUT)
+        .redirect(crate::upgrade::redirects())
+        .build()
+        .map_err(|e| Failure::failed(e.to_string()))
+}
+
 async fn download(http: &reqwest::Client, url: &str, limit: usize) -> Outcome<Option<Vec<u8>>> {
-    let response = http.get(url).send().await.map_err(|_| unreachable(url))?;
+    let mut response = http.get(url).send().await.map_err(|_| unreachable(url))?;
     if response.status() == StatusCode::NOT_FOUND {
         return Ok(None);
+    }
+    if response.status().is_redirection() {
+        return Err(Failure::failed(tr!(
+            "{url} sends the download on to an address that isn't https, or through too many redirects, so kaeso didn't follow it.",
+            "{url} leitet den Download an eine Adresse ohne https oder über zu viele Umleitungen weiter, daher ist kaeso nicht gefolgt.",
+            "{url} 将下载转到了非 https 地址，或经过了过多次重定向，因此 kaeso 没有跟随。"
+        ))
+        .hint(tr!(
+            "Set {RELEASES_VAR} to a copy of {RELEASES} that serves its files over https, or unset it.",
+            "Setzen Sie {RELEASES_VAR} auf eine Kopie von {RELEASES}, die ihre Dateien über https ausliefert, oder entfernen Sie die Variable.",
+            "请将 {RELEASES_VAR} 设为通过 https 提供文件的 {RELEASES} 镜像，或取消设置。"
+        )));
     }
     if !response.status().is_success() {
         return Err(unreachable(url));
     }
-    let bytes = response.bytes().await.map_err(|_| unreachable(url))?;
-    if bytes.len() > limit {
-        return Err(mismatch());
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.map_err(|_| unreachable(url))? {
+        if body.len() + chunk.len() > limit {
+            return Err(mismatch());
+        }
+        body.extend_from_slice(&chunk);
     }
-    Ok(Some(bytes.to_vec()))
+    Ok(Some(body))
 }
 
 pub(super) async fn fetch(wanted: Option<&Version>) -> Outcome<Release> {
-    kaeso_crypto::tls::install();
-    let http = reqwest::Client::builder()
-        .user_agent(concat!("kaeso-cli/", env!("CARGO_PKG_VERSION")))
-        .timeout(TIMEOUT)
-        .build()
-        .map_err(|e| Failure::failed(e.to_string()))?;
-    let releases = std::env::var(RELEASES_VAR)
-        .ok()
-        .filter(|url| !url.is_empty())
-        .unwrap_or_else(|| RELEASES.to_owned());
+    let releases = releases_url(std::env::var(RELEASES_VAR).ok().as_deref())?;
+    let http = client()?;
     let from = match wanted {
         Some(version) => format!("{releases}/download/v{version}"),
         None => format!("{releases}/latest/download"),
@@ -215,6 +255,96 @@ mod tests {
         assert_eq!(version.err().map(|f| f.message).as_deref(), Some(refused));
         let junk = checked(b"<html>", compose, None, None);
         assert_eq!(junk.err().map(|f| f.message).as_deref(), Some(refused));
+    }
+
+    #[test]
+    fn releases_come_over_https_or_from_this_machine() {
+        assert_eq!(releases_url(None).ok().as_deref(), Some(RELEASES));
+        assert_eq!(releases_url(Some("  ")).ok().as_deref(), Some(RELEASES));
+        assert_eq!(
+            releases_url(Some("https://mirror.example.com/kaeso/releases/"))
+                .ok()
+                .as_deref(),
+            Some("https://mirror.example.com/kaeso/releases")
+        );
+        assert_eq!(
+            releases_url(Some("http://127.0.0.1:8080")).ok().as_deref(),
+            Some("http://127.0.0.1:8080")
+        );
+        for refused in [
+            "http://mirror.example.com/releases",
+            "http://192.0.2.10/releases",
+            "ftp://mirror.example.com/releases",
+            "mirror.example.com/releases",
+        ] {
+            let failure = releases_url(Some(refused)).err();
+            assert_eq!(
+                failure.map(|f| (f.code, f.message)),
+                Some((
+                    Code::Usage,
+                    format!("KAESO_RELEASES_URL is \"{refused}\", which is no https address.")
+                )),
+                "{refused}"
+            );
+        }
+    }
+
+    async fn serve(app: axum::Router) -> String {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        format!("http://{address}")
+    }
+
+    #[tokio::test]
+    async fn a_download_stops_reading_at_its_limit() {
+        let endless = || async {
+            let piece = axum::body::Bytes::from_static(&[b'x'; 4096]);
+            axum::body::Body::from_stream(futures::stream::repeat_with(move || {
+                Ok::<_, std::io::Error>(piece.clone())
+            }))
+        };
+        let base =
+            serve(axum::Router::new().route("/release.json", axum::routing::get(endless))).await;
+        let http = client().unwrap();
+        let read = tokio::time::timeout(
+            Duration::from_secs(20),
+            download(&http, &format!("{base}/release.json"), 64 * 1024),
+        )
+        .await
+        .expect("the download ends at its limit instead of reading on");
+        assert_eq!(
+            read.err().map(|f| f.message).as_deref(),
+            Some("The downloaded release doesn't match its manifest, so nothing was changed.")
+        );
+    }
+
+    #[tokio::test]
+    async fn a_redirect_to_plain_http_elsewhere_is_not_followed() {
+        let reached = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let counted = reached.clone();
+        let target = serve(axum::Router::new().fallback(move || {
+            counted.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            async { "{}" }
+        }))
+        .await;
+        // The same server, by an address the rule doesn't count as this machine.
+        let elsewhere = target.replace("127.0.0.1", "[::ffff:127.0.0.1]");
+        let base = serve(axum::Router::new().route(
+            "/release.json",
+            axum::routing::get(move || async move {
+                axum::response::Redirect::temporary(&format!("{elsewhere}/release.json"))
+            }),
+        ))
+        .await;
+        let read = download(&client().unwrap(), &format!("{base}/release.json"), 1024).await;
+        assert_eq!(
+            read.err().map(|f| f.message),
+            Some(format!(
+                "{base}/release.json sends the download on to an address that isn't https, or through too many redirects, so kaeso didn't follow it."
+            ))
+        );
+        assert_eq!(reached.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     #[test]

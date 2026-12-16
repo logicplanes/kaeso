@@ -79,7 +79,7 @@ gh stack submit
 - **只在代码无法说明原因时写注释。** 名称、类型、小函数和测试说明代码做什么，本文档说明如何使用。注释只写细心的读者否则会忽略的原因。它说明针对别处缺陷的变通做法（附上链接）、类型无法保证的安全约束，或某个限制或顺序的来源。注释从不描述下一行代码在做什么；不要提交被注释掉的代码或 `TODO` 备注，请改为创建 issue。文档注释只用于已发布的 crate 和包的公共 API。这些页面的代码块中从不包含注释。**Repository checks** 任务会拒绝 `TODO`、`FIXME`、`XXX` 和 `HACK` 备注，其余由评审决定。
 - **测试断言的是人或应用看到的内容。** 测试是确定性的：注入时钟，不使用 sleep。覆盖率阈值只升不降。
 - **界面只使用 `@logicplanes/kaeso-ui`**，`className` 只用于布局，每个词都有三种语言（[翻译](translations.md)）。
-- **JavaScript 只用 pnpm**，一次性工具用 `pnpm dlx`。Cargo 构建 Rust 代码，锁文件只通过各自的工具修改。
+- **JavaScript 只用 pnpm**，一次性工具用 `pnpm dlx`。Cargo 构建 Rust 代码，锁文件只通过各自的工具修改。CI 按锁文件原样安装和构建（`--frozen-lockfile`、`--locked`、`--require-hashes`，由 `scripts/locked-builds.test.mjs` 检查），因此依赖变更要在同一个拉取请求中附带其锁文件。
 - **仓库中不放机密信息或个人数据。** Kaeso 本身写作 `kaeso.example.com`，密钥写作 `sk-kso-…`，读者或所有者写作 `owner@example.com`。其他一切，例如身份提供商或 SMTP 服务器，使用保留域名 `example.com` 或 `.example` 下的其他名称（[RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)），绝不使用真实的主机、密钥或人员。
 - **拉取请求、议题、评论和提交信息中不写您自己的实例或账号的细节：** 不写测试变更所用的主机、地址或路径，不写服务商账号的密钥、套餐、余额或配额，也不写用量数字。写“一个线上实例”或“一台测试服务器”，描述服务商的行为，而不是您的账号拥有什么。
 - **仓库中不放计划。** 路线图、待办事项和未决问题都放到 issue 中。
