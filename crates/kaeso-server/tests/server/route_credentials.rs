@@ -143,6 +143,27 @@ async fn keys(app: &App, owner: &Owner, project: &str) -> Keys {
         &owner.cookie,
     )
     .await;
+    for key in [&org_archived, &org_disabled, &org_expiring] {
+        app.with_key(Method::GET, &format!("/orgs/{org}/projects"), None, key)
+            .await
+            .expect_status(StatusCode::OK);
+    }
+    for key in [&project_archived, &project_disabled, &project_expiring] {
+        app.with_key(
+            Method::GET,
+            &format!("/orgs/{org}/projects/{project}"),
+            None,
+            key,
+        )
+        .await
+        .expect_status(StatusCode::OK);
+        let models = Request::builder()
+            .uri("/v1/models")
+            .header(header::AUTHORIZATION, format!("Bearer {key}"))
+            .body(Body::empty())
+            .unwrap();
+        assert_eq!(app.raw(models).await.status, StatusCode::OK);
+    }
     for path in [
         format!("{org_keys}/{archived}/archive"),
         format!("{org_keys}/{disabled}/disable"),
@@ -175,6 +196,11 @@ async fn keys(app: &App, owner: &Owner, project: &str) -> Keys {
         project_expiring,
         signed_out: fresh,
     }
+}
+
+// Well formed, so it reaches the lookup by hash rather than being refused by its shape.
+fn made_up(prefix: &str) -> String {
+    format!("{prefix}{}", "0".repeat(48))
 }
 
 fn refused_as_unknown(r: &common::Resp, what: &str) {
@@ -211,10 +237,8 @@ async fn every_platform_route_but_the_public_ones_refuses_callers_without_workin
             ("a disabled org key", &k.org_disabled),
             ("an archived project key", &k.project_archived),
             ("a disabled project key", &k.project_disabled),
-            (
-                "a made-up key",
-                &"sk-kso-0000000000000000000000000000000000000000".to_owned(),
-            ),
+            ("a made-up project key", &made_up("sk-kso-")),
+            ("a made-up org key", &made_up("sk-kso-org-")),
         ] {
             refused_as_unknown(
                 &as_key(&app, op, &path, key).await,
@@ -395,10 +419,7 @@ async fn every_model_route_refuses_callers_without_a_working_key() {
             for (who, key) in [
                 ("an archived key", &k.project_archived),
                 ("a disabled key", &k.project_disabled),
-                (
-                    "a made-up key",
-                    &"sk-kso-0000000000000000000000000000000000000000".to_owned(),
-                ),
+                ("a made-up key", &made_up("sk-kso-")),
             ] {
                 let r = model_call(&app, &method, &path, Some(key)).await;
                 assert_eq!(
@@ -418,6 +439,8 @@ async fn every_model_route_refuses_callers_without_a_working_key() {
             asked.push((method, path.clone()));
         }
     }
+    let listed: Vec<String> = asked.iter().map(|(m, p)| format!("{m} {p}")).collect();
+    insta::assert_snapshot!("model_routes_that_ask_for_a_key", listed.join("\n"));
     assert!(
         asked.len() > 50,
         "only {} model calls asked for a key",
@@ -451,7 +474,7 @@ async fn the_mcp_servers_and_source_ingest_refuse_callers_without_a_working_key(
             Some(k.project_archived.as_str()),
             Some(k.project_disabled.as_str()),
             Some(k.org_archived.as_str()),
-            Some("sk-kso-0000000000000000000000000000000000000000"),
+            Some(made_up("sk-kso-").as_str()),
         ] {
             let mut req = Request::builder()
                 .method(Method::POST)
@@ -475,6 +498,52 @@ async fn the_mcp_servers_and_source_ingest_refuse_callers_without_a_working_key(
             );
         }
     }
+    let sources = format!("/orgs/{}/projects/{project}/sources", owner.org_id);
+    let mut source_keys = Vec::new();
+    for name in ["archived", "replaced"] {
+        let made = app
+            .post(
+                &sources,
+                json!({ "kind": "http", "name": name }),
+                Some(&owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::CREATED);
+        let id = made.body["source"]["id"]
+            .as_str()
+            .or(made.body["id"].as_str())
+            .unwrap()
+            .to_owned();
+        source_keys.push((id, made.body["key"].as_str().unwrap().to_owned()));
+    }
+    let events = |key: &str| {
+        Request::builder()
+            .method(Method::POST)
+            .uri("/ingest/v1/events")
+            .header(header::CONTENT_TYPE, "application/json")
+            .header(header::AUTHORIZATION, format!("Bearer {key}"))
+            .body(Body::from(json!({ "requests": [] }).to_string()))
+            .unwrap()
+    };
+    for (_, key) in &source_keys {
+        let r = app.raw(events(key)).await;
+        assert!(
+            !matches!(r.status, StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN),
+            "{:?}",
+            r.body
+        );
+    }
+    for (path, (id, _)) in ["archive", "rotate"].iter().zip(&source_keys) {
+        let r = app
+            .post(
+                &format!("{sources}/{id}/{path}"),
+                json!({}),
+                Some(&owner.cookie),
+            )
+            .await;
+        assert!(r.status.is_success(), "{path}: {:?}", r.body);
+    }
+    let (archived, replaced) = (&source_keys[0].1, &source_keys[1].1);
     for path in [
         "/ingest/otlp/v1/logs",
         "/ingest/otlp/v1/traces",
@@ -483,26 +552,23 @@ async fn the_mcp_servers_and_source_ingest_refuse_callers_without_a_working_key(
         "/ingest/v1/litellm",
         "/ingest/v1/antigravity",
     ] {
-        for key in [
-            None,
-            Some(k.project_archived.as_str()),
-            Some(k.org_disabled.as_str()),
-            Some("sk-kso-src-0000000000000000000000000000000000000000"),
+        for (key, status) in [
+            (None, StatusCode::UNAUTHORIZED),
+            (Some(k.project_archived.clone()), StatusCode::UNAUTHORIZED),
+            (Some(k.org_disabled.clone()), StatusCode::UNAUTHORIZED),
+            (Some(made_up("sk-kso-src-")), StatusCode::UNAUTHORIZED),
+            (Some(replaced.clone()), StatusCode::UNAUTHORIZED),
+            (Some(archived.clone()), StatusCode::FORBIDDEN),
         ] {
             let mut req = Request::builder()
                 .method(Method::POST)
                 .uri(path)
                 .header(header::CONTENT_TYPE, "application/json");
-            if let Some(key) = key {
+            if let Some(key) = &key {
                 req = req.header(header::AUTHORIZATION, format!("Bearer {key}"));
             }
             let r = app.raw(req.body(Body::from("{}")).unwrap()).await;
-            assert_eq!(
-                r.status,
-                StatusCode::UNAUTHORIZED,
-                "{path} {key:?}: {:?}",
-                r.body
-            );
+            assert_eq!(r.status, status, "{path} {key:?}: {:?}", r.body);
         }
     }
     s.cleanup().await;
