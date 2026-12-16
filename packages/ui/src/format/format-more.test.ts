@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   createFormatters,
   formatBytes,
@@ -6,6 +6,8 @@ import {
   formatDate,
   formatDuration,
   formatLocale,
+  formatNumber,
+  formatPercent,
   formatPrice,
   formatRelative,
   formatTimeZone,
@@ -254,5 +256,52 @@ describe("formatters bound to a language", () => {
     expect(createFormatters({ locale: "en", timeZone: "Asia/Tokyo" }).formatDate(at, { time: true })).toBe("1 Jan 2027, 08:30");
     expect(createFormatters({ locale: "en" }).formatDate(at, { time: true })).toBe("31 Dec 2026, 18:30");
     expect(createFormatters({ locale: "en", timeZone: "Mars/Olympus" }).formatDate(at, { time: true })).toBe("31 Dec 2026, 18:30");
+  });
+});
+
+describe("formatters made once", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    setFormatTimeZone(undefined);
+  });
+
+  it("format a table's worth of numbers with one Intl formatter per language and options", () => {
+    const made = vi.spyOn(Intl, "NumberFormat");
+    const cells = Array.from({ length: 1000 }, (_, i) => i * 1234.5678);
+    const written = cells.map((n) => `${formatNumber(n)} ${formatPercent(n / 1e6)} ${formatTokens(n)}`);
+    expect(written[1]).toBe("1,234.57 0.1% 1.23K");
+    expect(written[999]).toBe("1,233,333.23 123.3% 1.23M");
+    setFormatLocale("de");
+    expect(formatNumber(1234.5)).toBe("1.234,5");
+    expect(made.mock.calls.length).toBeLessThanOrEqual(6);
+  });
+
+  it("check a zone once however often it is set", () => {
+    const made = vi.spyOn(Intl, "DateTimeFormat");
+    for (let i = 0; i < 100; i++) setFormatTimeZone(i % 2 ? "Pacific/Chatham" : "Venus/Ishtar");
+    expect(formatTimeZone()).toBe("Pacific/Chatham");
+    expect(made.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it("still format right after more option sets than they keep", () => {
+    const made = vi.spyOn(Intl, "NumberFormat");
+    expect(formatNumber(1.5, { minimumFractionDigits: 3, maximumFractionDigits: 3 })).toBe("1.500");
+    for (let significant = 1; significant <= 21; significant++) {
+      for (let integer = 1; integer <= 21; integer++) {
+        for (const minimumFractionDigits of [0, 1])
+          formatNumber(7, { maximumSignificantDigits: significant, minimumIntegerDigits: integer, minimumFractionDigits });
+      }
+    }
+    const before = made.mock.calls.length;
+    expect(formatNumber(1.5, { minimumFractionDigits: 3, maximumFractionDigits: 3 })).toBe("1.500");
+    expect(made.mock.calls.length - before, "dropped with the others and built again").toBe(1);
+    expect(formatNumber(1234.5678)).toBe("1,234.57");
+  });
+
+  it("refuse an option Intl refuses however a similar one was written before", () => {
+    expect(formatNumber(1234.5, { maximumFractionDigits: null as unknown as number })).toBe("1,235");
+    expect(() => formatNumber(1234.5, { maximumFractionDigits: Number.NaN })).toThrow(RangeError);
+    expect(formatNumber(12345.5, { useGrouping: 0 as unknown as boolean })).toBe("12345.5");
+    expect(() => formatNumber(12345.5, { useGrouping: "0" as unknown as boolean })).toThrow(RangeError);
   });
 });
