@@ -67,6 +67,13 @@ runs:
         pnpm --filter "$PACKAGE" exec playwright install "${browsers[@]}"
         for browser in "${browsers[@]}"; do
           if ! BROWSER=$browser pnpm --filter "$PACKAGE" exec node -e 'require("@playwright/test")[process.env.BROWSER].launch().then((browser) => browser.close())'; then
-            pnpm --filter "$PACKAGE" exec playwright install-deps "$browser"
+            # apt-get update fails the whole install when one of the runner image's package sources answers with an error for a moment.
+            for attempt in 1 2 3; do
+              status=0
+              pnpm --filter "$PACKAGE" exec playwright install-deps "$browser" || status=$?
+              if [ "$status" = 0 ]; then break; fi
+              if [ "$attempt" = 3 ]; then exit "$status"; fi
+              sleep 20
+            done
           fi
         done

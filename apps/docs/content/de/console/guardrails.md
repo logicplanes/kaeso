@@ -6,7 +6,7 @@ order: 10
 
 Eine Guardrail ist ein HTTP-Dienst Ihrer Organisation, den Kaeso fragt, bevor eine Anfrage an ein Modell geht, und auf Wunsch, bevor die Antwort des Modells zurückgeht. Sie kann die Anfrage durchlassen, blockieren oder ihren Text umschreiben. [Eingebaute Regeln](#eingebaute-regeln) erledigen die häufigsten Prüfungen in Kaeso selbst, ohne einen Dienst von Ihnen. Kaeso weiß, welcher Schlüssel, welches Mitglied und welches Projekt jede Anfrage gesendet hat, und das Anfrageprotokoll behält jedes Urteil.
 
-Sie brauchen `guardrails.view`, um **Organisationseinstellungen** › **Guardrails** zu sehen, und `guardrails.manage`, um dort etwas zu ändern.
+Sie brauchen `guardrails.view`, um **Organisationseinstellungen** › **Guardrails** zu sehen (Pfad und Query jeder Adresse sind dabei maskiert, da eine Adresse den Schlüssel Ihres Dienstes enthalten kann), und `guardrails.manage`, um vollständige Adressen zu sehen oder dort etwas zu ändern.
 
 ## Eine Guardrail hinzufügen
 

@@ -43052,7 +43052,7 @@
               "string",
               "null"
             ],
-            "description": "For `http`: the address Kaeso posts to.",
+            "description": "For `http`: the address Kaeso posts to. Without `guardrails.manage`, only its\norigin, with `/…` when it has a path or query.",
             "example": "https://guardrail.example.com/check"
           }
         }
@@ -46876,7 +46876,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "For `http`: the address Kaeso posts to.",
+                  "description": "For `http`: the address Kaeso posts to. Without `guardrails.manage`, only its\norigin, with `/…` when it has a path or query.",
                   "example": "https://guardrail.example.com/check"
                 }
               }
@@ -48324,7 +48324,7 @@
                 },
                 "url": {
                   "type": "string",
-                  "description": "Its Streamable HTTP address.",
+                  "description": "Its Streamable HTTP address. Without `mcp_servers.manage`, only its origin, with\n`/…` when it has a path or query.",
                   "example": "https://mcp.example.com/mcp"
                 }
               }
@@ -49619,7 +49619,7 @@
                 },
                 "url": {
                   "type": "string",
-                  "description": "Its Streamable HTTP address."
+                  "description": "Its Streamable HTTP address. Without the organization's `mcp_servers.manage`,\nonly its origin, with `/…` when it has a path or query."
                 }
               }
             },
@@ -53036,7 +53036,7 @@
           },
           "url": {
             "type": "string",
-            "description": "Its Streamable HTTP address.",
+            "description": "Its Streamable HTTP address. Without `mcp_servers.manage`, only its origin, with\n`/…` when it has a path or query.",
             "example": "https://mcp.example.com/mcp"
           }
         }
@@ -56959,7 +56959,7 @@
           },
           "url": {
             "type": "string",
-            "description": "Its Streamable HTTP address."
+            "description": "Its Streamable HTTP address. Without the organization's `mcp_servers.manage`,\nonly its origin, with `/…` when it has a path or query."
           }
         }
       },

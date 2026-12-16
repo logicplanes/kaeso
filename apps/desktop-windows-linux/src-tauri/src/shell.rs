@@ -75,10 +75,30 @@ impl ShellMessage {
         }
     }
 
-    // Only the instance's own pages may steer the app; any page, a sign-in included, may set the window's colors.
+    // Only the instance's own pages reach the bridge (its capability names their origin); coloring the window needs nothing
+    // more, steering the app also needs the main frame.
     pub const fn needs_instance_origin(&self) -> bool {
         !matches!(self, Self::Theme(_))
     }
+}
+
+// The capability that lets the instance's pages use the bridge names them as a URL pattern, where an IPv6 host's colons
+// would start a named group and a `*` in a host would match every subdomain.
+pub fn bridge_pattern(instance: &Url) -> String {
+    let host: String = instance
+        .host_str()
+        .unwrap_or_default()
+        .chars()
+        .flat_map(|c| {
+            let special = matches!(c, ':' | '*' | '?' | '+' | '(' | ')' | '{' | '}' | '\\');
+            special.then_some('\\').into_iter().chain([c])
+        })
+        .collect();
+    let port = instance
+        .port()
+        .map(|port| format!(":{port}"))
+        .unwrap_or_default();
+    format!("{}://{host}{port}/*", instance.scheme())
 }
 
 // Runs before the page's own code, in the main frame only: a frame inside the console never gets the bridge.
@@ -100,16 +120,31 @@ pub fn toggle_sidebar_event() -> String {
     dispatch(&serde_json::json!({ "type": "toggle-sidebar" }))
 }
 
-pub fn updates_event(updates: &ShellUpdates) -> String {
-    dispatch(&serde_json::json!({
-        "type": "updates",
-        "automatic": updates.automatic,
-        "version": updates.version,
-    }))
+// The app checks the page's address before it sends, but a navigation can commit before the script runs, so the page checks
+// its own origin again; the url crate serializes an origin as the browser does.
+fn at_instance(instance: &Url, script: &str) -> String {
+    let origin = Value::from(instance.origin().ascii_serialization());
+    format!("if (window.location.origin === {origin}) {{ {script} }}")
 }
 
-pub fn sign_in_code_event(code: &str, verifier: &str) -> String {
-    dispatch(&serde_json::json!({ "type": "sign-in-code", "code": code, "verifier": verifier }))
+pub fn updates_event(updates: &ShellUpdates, instance: &Url) -> String {
+    at_instance(
+        instance,
+        &dispatch(&serde_json::json!({
+            "type": "updates",
+            "automatic": updates.automatic,
+            "version": updates.version,
+        })),
+    )
+}
+
+pub fn sign_in_code_event(code: &str, verifier: &str, instance: &Url) -> String {
+    at_instance(
+        instance,
+        &dispatch(
+            &serde_json::json!({ "type": "sign-in-code", "code": code, "verifier": verifier }),
+        ),
+    )
 }
 
 pub fn show_path(path: &str) -> String {
@@ -240,9 +275,102 @@ mod tests {
             "{script}"
         );
         assert_eq!(
-            updates_event(&updates),
-            r#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} }));"#
+            updates_event(&updates, &origin),
+            r#"if (window.location.origin === "http://127.0.0.1:8080") { window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"automatic":false,"type":"updates","version":"1.4.2"} })); }"#
         );
+    }
+
+    #[test]
+    fn what_the_app_tells_about_itself_reaches_only_the_instances_own_origin() {
+        let updates = ShellUpdates {
+            automatic: true,
+            version: "1.4.2".into(),
+        };
+        for (address, origin) in [
+            ("https://kaeso.example.com/", "https://kaeso.example.com"),
+            (
+                "HTTPS://Kaeso.Example.com:443/orgs",
+                "https://kaeso.example.com",
+            ),
+            (
+                "https://kaeso.example.com:8443",
+                "https://kaeso.example.com:8443",
+            ),
+            ("http://localhost:80/", "http://localhost"),
+            ("http://192.168.1.20:8080", "http://192.168.1.20:8080"),
+            ("http://[::1]:8080/", "http://[::1]:8080"),
+            (
+                "https://[2001:DB8:0:0:1:0:0:1]:8443",
+                "https://[2001:db8::1:0:0:1]:8443",
+            ),
+            ("https://bücher.example/", "https://xn--bcher-kva.example"),
+        ] {
+            let instance = Url::parse(address).unwrap();
+            let guard = format!("if (window.location.origin === \"{origin}\") {{ ");
+            assert!(
+                updates_event(&updates, &instance).starts_with(&guard),
+                "{address}"
+            );
+            assert!(
+                sign_in_code_event("c", "v", &instance).starts_with(&guard),
+                "{address}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_bridge_takes_every_page_of_the_instance_and_no_other_origin() {
+        use std::str::FromStr;
+        use tauri::utils::url::UrlPattern;
+
+        for address in [
+            "kaeso.example.com",
+            "https://kaeso.example.com:8443",
+            "localhost:8080",
+            "http://192.168.1.20:3000",
+            "[::1]:8080",
+            "http://[fd12:3456::1]",
+            "https://[2001:db8::1:0:0:1]:8443",
+            "https://bücher.example",
+            "kaeso.local",
+            "https://*.example.com",
+        ] {
+            let instance = kaeso_instances::address::normalize(address).unwrap();
+            let pattern = bridge_pattern(&instance);
+            let allowed = UrlPattern::from_str(&pattern)
+                .unwrap_or_else(|e| panic!("{address}: {pattern} is no URL pattern: {e}"));
+            for page in [
+                "/",
+                "/orgs/org_1/projects/proj_2/logs?period=7d#top",
+                "/sign-in",
+            ] {
+                assert!(
+                    allowed.test(&instance.join(page).unwrap()),
+                    "{address}: {page}"
+                );
+            }
+            let mut elsewhere = instance.clone();
+            elsewhere.set_port(Some(9)).unwrap();
+            assert!(
+                !allowed.test(&elsewhere.join("/").unwrap()),
+                "{address}: another port"
+            );
+            let identity_provider = Url::parse("https://login.example.org/authorize").unwrap();
+            assert!(!allowed.test(&identity_provider), "{address}: another site");
+            let sibling = Url::parse("https://kaeso.example.com/").unwrap();
+            assert!(
+                instance.host_str() == sibling.host_str() || !allowed.test(&sibling),
+                "{address}: another host of the same domain"
+            );
+            let mut other_scheme = instance.join("/").unwrap();
+            let scheme = if instance.scheme() == "https" {
+                "http"
+            } else {
+                "https"
+            };
+            other_scheme.set_scheme(scheme).unwrap();
+            assert!(!allowed.test(&other_scheme), "{address}: another scheme");
+        }
     }
 
     #[test]
@@ -251,9 +379,14 @@ mod tests {
             toggle_sidebar_event(),
             r#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: {"type":"toggle-sidebar"} }));"#
         );
-        let event = sign_in_code_event("c\"ode", "verifier");
+        let instance = Url::parse("https://kaeso.example.com/orgs").unwrap();
+        let event = sign_in_code_event("c\"ode", "verifier", &instance);
         assert!(
             event.contains(r#""code":"c\"ode""#) && event.contains(r#""verifier":"verifier""#),
+            "{event}"
+        );
+        assert!(
+            event.starts_with(r#"if (window.location.origin === "https://kaeso.example.com") { window.dispatchEvent("#),
             "{event}"
         );
         assert_eq!(

@@ -133,7 +133,18 @@ export const CommandListHeightContext = createContext<CommandListHeight | null>(
 type Row =
   | { kind: "header"; group: CommandListGroup; gi: number }
   | { kind: "loading"; gi: number }
-  | { kind: "item"; item: CommandListItem; gi: number; option: number; score: number };
+  | { kind: "item"; item: CommandListItem; gi: number; option: number; score: number; key: string };
+
+function rowKeys(items: CommandListItem[]) {
+  const seen = new Map<string, number>();
+  const keys = new Map<CommandListItem, string>();
+  for (const item of items) {
+    const n = seen.get(item.value) ?? 0;
+    seen.set(item.value, n + 1);
+    keys.set(item, n ? `${item.value}\u0000${n}` : item.value);
+  }
+  return keys;
+}
 
 function buildRows(shown: { group: CommandListGroup; items: { item: CommandListItem; score: number }[] }[]) {
   const rows: Row[] = [];
@@ -143,9 +154,10 @@ function buildRows(shown: { group: CommandListGroup; items: { item: CommandListI
     const first = rows.length;
     if (group.label) rows.push({ kind: "header", group, gi });
     if (group.loading && items.length === 0) rows.push({ kind: "loading", gi });
+    const keys = rowKeys(group.items);
     for (const { item, score } of items) {
       options.push({ row: rows.length, item, gi });
-      rows.push({ kind: "item", item, gi, option: options.length - 1, score });
+      rows.push({ kind: "item", item, gi, option: options.length - 1, score, key: keys.get(item) ?? item.value });
     }
     spans.push({ first, last: rows.length - 1 });
   });
@@ -536,9 +548,10 @@ export const CommandList = forwardRef<HTMLInputElement, CommandListProps>(functi
                   {indexes.map((index) => {
                     const row = rows[index];
                     if (row?.kind !== "item" && row?.kind !== "loading") return null;
+                    // Keyed by option, not position: when results arrive above a row, its element must keep choosing the same option.
                     return (
                       <div
-                        key={index}
+                        key={row.kind === "item" ? row.key : "loading"}
                         role="presentation"
                         className="absolute left-0 w-full"
                         style={{ top: (offsets[index] ?? 0) - top, height: sizeOf(row, heights) }}

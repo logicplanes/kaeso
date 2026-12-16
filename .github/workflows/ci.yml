@@ -119,6 +119,8 @@ jobs:
               # The UI library's mark tests read the shipped catalogue and the inference servers.
               - crates/kaeso-core/data/kpmr.json
               - crates/kaeso-core/src/servers.rs
+              # scripts/console-headers.test.mjs pins the console's headers.
+              - deploy/console/Caddyfile
             # The console's, the docs site's, the showcase's and the app for Mac's own suites run only when they or what they build on changed.
             console:
               - package.json
@@ -129,6 +131,8 @@ jobs:
               - packages/**
               - openapi.json
               - apps/console/**
+              # The end-to-end dev server sends the Trusted Types rules of the console's Caddyfile.
+              - deploy/console/Caddyfile
             docs:
               - package.json
               - pnpm-lock.yaml
