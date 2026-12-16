@@ -103,6 +103,10 @@ jobs:
               - openapi.json
               - CHANGELOG.md
               - .github/labeler.yml
+              # scripts/release-caches.test.mjs reads what the release restores.
+              - .github/workflows/release.yml
+              - .github/workflows/cli.yml
+              - .github/actions/node/action.yml
               # scripts/advisories.test.mjs compares the two advisory lists.
               - deny.toml
               - osv-scanner.toml
@@ -301,7 +305,7 @@ jobs:
           curl -fsSL --retry 3 -o "$archive" "https://github.com/zizmorcore/zizmor/releases/download/v$VERSION/zizmor-x86_64-unknown-linux-gnu.tar.gz"
           echo "$SHA256  $archive" | sha256sum -c -
           tar -xzf "$archive" -C "$RUNNER_TEMP" zizmor
-          "$RUNNER_TEMP/zizmor" --format github .github/workflows
+          "$RUNNER_TEMP/zizmor" --format github .github
       - name: The self-hosting package is valid
         if: ${{ !cancelled() && needs.changes.outputs.deploy == 'true' }}
         run: docker compose -f deploy/compose.yaml --env-file deploy/.env.example config -q
