@@ -308,7 +308,7 @@ def upgrade(install, *extra: str) -> None:
 def install(own_stores):
     port = free_port()
     run("kubectl", "create", "namespace", NAMESPACE)
-    values = [*base_values(f"http://localhost:{port}"), "--set", "bundled.enabled=true"]
+    values = [*base_values(f"http://localhost:{port}"), "--set", "bundled.enabled=true", "--set", "networkPolicy.enabled=true"]
     yield from installed("kaeso", NAMESPACE, values)
 
 
@@ -417,6 +417,29 @@ def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     assert int(counts["ok"]) > 20 and counts["failed"] == "0", counts
     jobs = kubectl("get", "jobs", "-o", "name").stdout
     assert "kaeso-migrate" not in jobs, "the migration ran and its Job went away once it succeeded"
+
+
+def connects(name: str, host: str, port: int, labels: str | None = None) -> bool:
+    console, console_tag = tag_of("KAESO_TEST_CONSOLE_IMAGE", "kaeso-console:ci")
+    run_args = ["run", name, f"--image={REGISTRY}/{console}:{console_tag}", "--image-pull-policy=Never", "--restart=Never"]
+    kubectl(*run_args, *([f"--labels={labels}"] if labels else []), "--command", "--", "nc", "-z", "-w", "5", host, str(port))
+    def finished() -> str | None:
+        phase = kubectl("get", f"pod/{name}", "-o", "jsonpath={.status.phase}").stdout.strip()
+        return phase if phase in ("Succeeded", "Failed") else None
+
+    phase = poll(finished, f"{name} to finish")
+    kubectl("delete", f"pod/{name}", "--wait=false")
+    return phase == "Succeeded"
+
+
+def test_only_the_gateway_and_the_migration_reach_the_bundled_stores(install):
+    release = install["release"]
+    for component in ("gateway", "migrate"):
+        labels = f"app.kubernetes.io/name=kaeso,app.kubernetes.io/instance={release},app.kubernetes.io/component={component}"
+        for store, port in (("postgres", 5432), ("clickhouse", 8123), ("valkey", 6379)):
+            assert connects(f"{component}-to-{store}", f"{release}-{store}", port, labels), f"a {component} pod reaches {store}"
+    for store, port in (("postgres", 5432), ("clickhouse", 8123), ("valkey", 6379)):
+        assert not connects(f"other-to-{store}", f"{release}-{store}", port), f"a pod of anything else is kept from {store}"
 
 
 def generated(namespace: str, name: str) -> dict[str, str]:
