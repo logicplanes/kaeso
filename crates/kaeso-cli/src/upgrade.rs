@@ -31,7 +31,7 @@ fn local(url: &Url) -> bool {
 
 // A download never leaves TLS, on the first request or after a redirect; only this machine
 // itself may be asked in clear text.
-fn safe(url: &Url) -> bool {
+pub(crate) fn safe(url: &Url) -> bool {
     url.scheme() == "https" || (url.scheme() == "http" && local(url))
 }
 
@@ -62,15 +62,19 @@ fn client() -> Outcome<reqwest::Client> {
         .user_agent(concat!("kaeso-cli/", env!("CARGO_PKG_VERSION")))
         .connect_timeout(CONNECT)
         .timeout(TIMEOUT)
-        .redirect(redirect::Policy::custom(|attempt| {
-            if attempt.previous().len() > 8 || !safe(attempt.url()) {
-                attempt.stop()
-            } else {
-                attempt.follow()
-            }
-        }))
+        .redirect(redirects())
         .build()
         .map_err(|e| Failure::failed(e.to_string()))
+}
+
+pub(crate) fn redirects() -> redirect::Policy {
+    redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() > 8 || !safe(attempt.url()) {
+            attempt.stop()
+        } else {
+            attempt.follow()
+        }
+    })
 }
 
 fn unreachable(url: &Url) -> Failure {
