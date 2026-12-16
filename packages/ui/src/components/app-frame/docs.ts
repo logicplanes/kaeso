@@ -12,6 +12,8 @@ export const docs = {
       fill: "`screen` fills the viewport (default); `parent` fills its container (previews, embedded tools).",
       phoneActions: "Icon buttons in the phone bar before the navigation toggle, such as search, so it is one tap away; pass `tooltip={false}` to each.",
       sidebar: "The Sidebar.",
+      wordmark:
+        "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.",
     },
   },
 } satisfies ComponentDocs;

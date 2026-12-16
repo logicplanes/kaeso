@@ -392,11 +392,13 @@ export interface SidebarBrandProps {
   lead?: ReactNode | undefined;
   href?: string | undefined;
   label?: string | undefined;
+  /** Without a lead, the wordmark stands first (default); `false` leaves the row to its children, at its end. */
+  wordmark?: boolean | undefined;
   children?: ReactNode | undefined;
   className?: string | undefined;
 }
 
-const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBrand({ lead, href, label = "Kaeso", children, className }, ref) {
+const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBrand({ lead, href, label = "Kaeso", wordmark = true, children, className }, ref) {
   const { rail } = useLayout();
   if (lead) {
     return (
@@ -414,8 +416,8 @@ const Brand = forwardRef<HTMLDivElement, SidebarBrandProps>(function SidebarBran
     );
   }
   return (
-    <Header ref={ref} className={cn("justify-between pr-16 pl-28", className)}>
-      <BrandWordmark href={href} label={label} />
+    <Header ref={ref} className={cn(wordmark ? "justify-between" : "justify-end", "pr-16 pl-28", className)}>
+      {wordmark && <BrandWordmark href={href} label={label} />}
       {children && <span className="flex items-center">{children}</span>}
     </Header>
   );
