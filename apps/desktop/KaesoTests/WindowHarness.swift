@@ -303,6 +303,7 @@ enum FakeConsole {
         @media (max-width: 1023px) {
           .sidebar-motion { display: none; }
           [data-phone-bar] { display: block; position: fixed; top: 0; left: 0; right: 0; }
+          [data-phone-bar] > div { margin-top: 8px; height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
         }
         </style></head><body>
         \(console ? frame(content) : "<main><h1>Sign in</h1><p>Find me on the sign-in page</p></main>")
@@ -327,7 +328,7 @@ enum FakeConsole {
         <div data-app-frame="screen">
           <div class="sidebar-motion"><nav data-sidebar-root><div><span data-picture></span><span data-chevron></span><button data-sidebar-collapse>Collapse</button></div><p>Overview</p></nav></div>
           <main data-sidebar-follows>
-            <div data-phone-bar><div><button aria-haspopup="dialog">Menu</button></div></div>
+            <div data-phone-bar><div><a href="/">KAESO</a><span><button data-search>Search</button><button aria-haspopup="dialog">Menu</button></span></div></div>
             <header><button data-sidebar-expand>Expand</button></header>
             \(content)
           </main>

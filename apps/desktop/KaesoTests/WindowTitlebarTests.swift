@@ -373,6 +373,41 @@ final class WindowTitlebarTests: XCTestCase {
         XCTAssertEqual(harness.fromTop(controlsItem), item)
     }
 
+    func testANarrowWindowsBarLeavesAnOlderConsolesWordmarkOutAndKeepsItsActionsAtItsEndOnTheBandsCentreLine() {
+        harness = WindowHarness(style: .solid, size: NSSize(width: 800, height: 600))
+        harness.show()
+        harness.window.layoutIfNeeded()
+        let width = harness.window.contentView!.bounds.width
+        XCTAssertFalse(ChromeLayout.isWide(width: width, zoom: 1))
+        let display = { (selector: String) in self.harness.string("getComputedStyle(document.querySelector('[data-phone-bar] \(selector)')).display") }
+        XCTAssertEqual(display("a"), "none")
+        XCTAssertEqual(display("button[aria-haspopup]"), "none")
+        XCTAssertNotEqual(display("[data-search]"), "none")
+
+        let box = { (selector: String) -> (right: Double, middle: Double) in
+            let edges = self.harness.string("(() => { const r = document.querySelector('\(selector)').getBoundingClientRect(); return [r.right, (r.top + r.bottom) / 2].join(' '); })()")
+            let numbers = edges.split(separator: " ").compactMap { Double($0) }
+            return numbers.count == 2 ? (numbers[0], numbers[1]) : (-1, -1)
+        }
+        let row = box("[data-phone-bar] > div")
+        let search = box("[data-search]")
+        XCTAssertEqual(row.right, Double(width))
+        XCTAssertEqual(row.middle, Double(harness.titlebar.height / 2))
+        XCTAssertEqual(search.right, row.right - 16)
+        XCTAssertEqual(search.middle, row.middle, accuracy: 0.5)
+    }
+
+    func testTheSidebarsFirstRowLeavesAnOlderConsolesWordmarkOutOutsideEveryOrganization() {
+        harness = WindowHarness(style: .solid)
+        let welcome = """
+        <div data-app-frame="screen"><div class="sidebar-motion"><nav data-sidebar-root><div><a href="/">KAESO</a><span><button>Search</button></span></div></nav></div><main data-sidebar-follows></main></div>
+        """
+        harness.html = { FakeConsole.html(title: $0.name).replacingOccurrences(of: #"<div data-app-frame="screen">[\s\S]*</main>\s*</div>"#, with: welcome, options: .regularExpression) }
+        harness.show()
+        XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-sidebar-root] > div > a')).display"), "none")
+        XCTAssertNotEqual(harness.string("getComputedStyle(document.querySelector('[data-sidebar-root] button')).display"), "none")
+    }
+
     func testTheToolbarShowsKaesosButtonsAsIconsOnly() throws {
         harness = WindowHarness(style: .solid)
         harness.show()

@@ -84,13 +84,21 @@
   display: none !important;
 }
 
-/* Narrow windows show the console's phone bar; the window buttons stand at its start. */
+/* Narrow windows show the console's phone bar; the window buttons stand at its start and its actions at its end, and the
+   window's sidebar button opens the navigation. */
 :root[data-shell] [data-phone-bar] > div {
   margin-top: 0 !important;
   height: var(--k-shell-titlebar, 52px) !important;
   padding-left: var(--k-shell-leading, 194px) !important;
+  justify-content: flex-end !important;
 }
 :root[data-shell] [data-phone-bar] button[aria-haspopup="dialog"] {
+  display: none !important;
+}
+
+/* Older consoles still put the wordmark first in the phone bar and, outside every organization, in the sidebar's first row. */
+:root[data-shell] [data-phone-bar] > div > :is(a, svg),
+:root[data-shell] [data-sidebar-root] > :first-child > :is(a, svg) {
   display: none !important;
 }
 

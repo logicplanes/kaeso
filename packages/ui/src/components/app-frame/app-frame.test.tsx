@@ -72,12 +72,13 @@ describe("AppFrame.Settings", () => {
   });
 });
 
-function Shell({ brandHref, phoneActions }: { brandHref?: string; phoneActions?: ReactNode }) {
+function Shell({ brandHref, wordmark, phoneActions }: { brandHref?: string; wordmark?: boolean; phoneActions?: ReactNode }) {
   return (
     <Sidebar.Provider shortcut={false}>
       <AppFrame
         brandHref={brandHref}
         brandLabel="Kaeso home"
+        wordmark={wordmark}
         phoneActions={phoneActions}
         sidebar={
           <Sidebar aria-label="Console">
@@ -144,6 +145,22 @@ describe("AppFrame's phone bar", () => {
     const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
     expect(within(bar).queryByRole("link")).toBeNull();
     expect(within(bar).getByRole("img", { name: "Kaeso home" })).toBeInTheDocument();
+  });
+  it("leaves the wordmark out when asked, with its actions and the navigation toggle still at its end", () => {
+    render(
+      <Shell brandHref="/" wordmark={false} phoneActions={<Button variant="ghost" size="sm" icon={icons.search} aria-label="Search" tooltip={false} />} />,
+    );
+    const bar = document.querySelector<HTMLElement>("[data-phone-bar]")!;
+    expect(within(bar).queryByRole("link")).not.toBeInTheDocument();
+    expect(within(bar).queryByRole("img")).not.toBeInTheDocument();
+    const row = bar.firstElementChild!;
+    expect(row).toHaveClass("justify-end");
+    expect(row.children).toHaveLength(1);
+    expect(
+      within(bar)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Search", "Open navigation"]);
   });
   it("opens the sidebar sheet, says so, and gives the focus back to the toggle when it closes", async () => {
     render(<Shell brandHref="/" />);
