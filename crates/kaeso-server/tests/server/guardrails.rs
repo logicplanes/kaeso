@@ -1092,10 +1092,35 @@ async fn people_who_cant_change_a_guardrail_and_the_audit_log_see_only_the_origi
         assert!(!r.body.to_string().contains("Gq7GuardKey19"), "{path}");
     }
 
+    let renamed = env
+        .app
+        .call(
+            Method::PATCH,
+            &one,
+            Some(json!({ "name": "Words again" })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(renamed.status, StatusCode::OK, "{:?}", renamed.body);
+    assert_eq!(renamed.body["url"], address);
     env.app
         .call(Method::DELETE, &one, None, Some(&env.owner.cookie))
         .await
         .expect_status(StatusCode::NO_CONTENT);
+    let stored: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT COALESCE(after->>'url', before->>'url') FROM audit_events WHERE target_kind = 'guardrail'",
+    )
+    .fetch_all(&env.app.state.pg)
+    .await
+    .unwrap();
+    assert!(!stored.is_empty());
+    for url in stored.iter().flatten() {
+        assert_eq!(
+            url,
+            &format!("{origin}/…"),
+            "the stored entry keeps only the origin"
+        );
+    }
     let audit = env
         .app
         .get(

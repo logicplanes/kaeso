@@ -1307,5 +1307,54 @@ async fn people_who_cant_change_a_server_and_the_audit_log_see_only_the_origin_o
             }
         }
     }
+
+    let stored: Vec<(Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT before->>'url', after->>'url' FROM audit_events WHERE target_kind = 'mcp_server'",
+    )
+    .fetch_all(&app.state.pg)
+    .await
+    .unwrap();
+    assert!(stored.len() >= 3, "{stored:?}");
+    for (before, after) in &stored {
+        for url in [before, after].into_iter().flatten() {
+            assert_eq!(url, &masked, "the stored entry keeps only the origin");
+        }
+    }
+
+    let earlier = kaeso_core::id::AuditEventId::new();
+    kaeso_store::pg::audit::insert(
+        &app.state.pg,
+        &kaeso_store::pg::audit::NewEvent {
+            id: earlier.uuid(),
+            org_id: Some(uuid(&owner.org_id)),
+            project_id: None,
+            actor_kind: "user",
+            actor_id: Some(uuid(&owner.user_id)),
+            agent_id: None,
+            action: "mcp_server.create",
+            target_kind: Some("mcp_server"),
+            target_id: Some("mcp_earlier"),
+            before: None,
+            after: Some(json!({ "name": "Earlier", "url": first })),
+            ip: None,
+            user_agent: None,
+            request_id: None,
+            at: kaeso_core::clock::Clock::now(&app.clock),
+        },
+    )
+    .await
+    .unwrap();
+    for path in [
+        format!("/orgs/{}/audit-log/{earlier}", owner.org_id),
+        format!("/orgs/{}/audit-log?limit=100", owner.org_id),
+    ] {
+        let r = app
+            .get(&path, &owner.cookie)
+            .await
+            .expect_status(StatusCode::OK);
+        let text = r.body.to_string();
+        assert!(!text.contains("Qy8ServerKey41"), "{path}: {text}");
+        assert!(text.contains(&masked), "{path}: {text}");
+    }
     s.cleanup().await;
 }
