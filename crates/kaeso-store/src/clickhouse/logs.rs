@@ -770,15 +770,54 @@ pub async fn client_groups(
     q.fetch_all::<ClientGroup>().bounded(ch).await
 }
 
+// A request id is a UUIDv7 made as the request starts, so a day either side of its time lets the
+// primary key find the row; the id's bloom filter alone reads every part of the project.
+const AROUND_ID: i64 = 24 * 60 * 60 * 1000;
+
+fn around(id: Uuid) -> Option<(i64, i64)> {
+    if id.get_version_num() != 7 {
+        return None;
+    }
+    let (seconds, nanos) = id.get_timestamp()?.to_unix();
+    let millis = i64::try_from(seconds)
+        .ok()?
+        .checked_mul(1000)?
+        .saturating_add(i64::from(nanos / 1_000_000));
+    Some((
+        millis.saturating_sub(AROUND_ID),
+        millis.saturating_add(AROUND_ID),
+    ))
+}
+
 pub async fn get(
     ch: &ClickHouse,
     org: Uuid,
     project: Uuid,
     id: Uuid,
 ) -> Result<Option<LogRow>, StoreError> {
-    ch
-        .client()
-        .query("SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ? AND request_id = ? LIMIT 1")
+    const BY_ID: &str =
+        "SELECT ?fields FROM request_log WHERE org_id = ? AND project_id = ? AND request_id = ?";
+    if let Some((from, to)) = around(id) {
+        let near = ch
+            .client()
+            .query(&format!(
+                "{BY_ID} AND started_at >= fromUnixTimestamp64Milli(?) AND started_at < fromUnixTimestamp64Milli(?) LIMIT 1"
+            ))
+            .bind(org)
+            .bind(project)
+            .bind(id)
+            .bind(from)
+            .bind(to)
+            .fetch_optional::<LogRow>()
+            .bounded(ch)
+            .await?;
+        if near.is_some() {
+            return Ok(near);
+        }
+    }
+    // A row written far from its id's time, or an id of another version, is found without bounds.
+    ch.client()
+        .query(&format!("{BY_ID} LIMIT 1"))
         .bind(org)
         .bind(project)
         .bind(id)
