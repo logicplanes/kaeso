@@ -157,6 +157,10 @@ TypeSafe 的 `GET /v1/models` 返回 `{"models": [{name, description, release_da
 
 `SystemOneProfile::FIREWORKS`，`https://api.fireworks.ai/inference` 下的 `POST /v1/systemone`，只接受文本，不支持 box 问题。该模型处于私有预览阶段，因此配置文件依据 LiteLLM 的服务商页面，而不是 Fireworks 自己的页面。
 
+### DigitalOcean
+
+`SystemOneProfile::DIGITALOCEAN`，`https://inference.do-ai.run` 下的 `POST /v1/systemone`，DigitalOcean 会把请求转给 TypeSafe。来源：[How to send requests using the System One API](https://docs.digitalocean.com/products/inference/how-to/use-system-one-api/)，2026-12-16 阅读。Jev（`typesafe-jev-1.13.0`）只接受文本，不回答边界框问题；每个请求最多 64K Token，每个问题最多 32K，超出后没有长上下文请求头可用。
+
 ### Cloudflare Workers AI
 
 `SystemOneProfile::CLOUDFLARE_WORKERS_AI`，用于 Cloudflare 的 Clef 模型。来源（阅读于 2026-11-13）：[Clef](https://developers.cloudflare.com/workers-ai/models/clef/)、[Clef-flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/) 和 [Clef-omni](https://developers.cloudflare.com/workers-ai/models/clef-omni/) 的模型页面及其 `schema-input.json` 和 `schema-output.json`，Workers AI 的[错误](https://developers.cloudflare.com/workers-ai/platform/errors/)，以及 AI Gateway 的 [REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/#call-a-workers-ai-model)：它保留路径中带模型的 Workers AI 路径，并经由 `cf-aig-gateway-id` 指定的网关转发。

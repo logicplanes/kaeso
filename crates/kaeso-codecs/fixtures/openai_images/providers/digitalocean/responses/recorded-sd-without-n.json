@@ -1,0 +1,20 @@
+{
+  "background": null,
+  "created": 1797453702,
+  "data": [
+    {
+      "b64_json": "iVBORw0KGgoAAAANSUhEUgAAAQAAAAEACAIAAADTED8xAAEAAElEQVR4AQArgdR+"
+    }
+  ],
+  "output_format": "png",
+  "quality": null,
+  "size": "256x256",
+  "usage": {
+    "input_tokens": 0,
+    "input_tokens_details": {
+      "text_tokens": 0
+    },
+    "output_tokens": 1,
+    "total_tokens": 1
+  }
+}

@@ -115,6 +115,7 @@ Every built-in provider's documentation was read for video generation on 2026-11
 | Replicate | `google/veo-3.1`, `kwaivgi/kling-v2.5-turbo-pro`; each needs `seconds` | First and last frame, uploaded or linked; up to 3 reference images on Veo, for 8 seconds at 16:9 | No | [HTTP API](https://replicate.com/docs/reference/http), each model's schema |
 | OpenAI | No: OpenAI shut Sora down on 24 September 2026, so a `sora-*` model answers 400 | — | — | [Deprecations](https://platform.openai.com/docs/deprecations) |
 | Vercel | No: Vercel documents video only through its AI SDK, not over HTTP | — | — | [Video generation](https://vercel.com/docs/ai-gateway/modalities/video-generation) |
+| DigitalOcean | Not yet: `wan2-2-t2v-a14b` at `/v1/videos`, which Kaeso doesn't map yet | — | — | [Multimodal inference](https://docs.digitalocean.com/products/inference/how-to/use-multimodal-inference/) |
 | QwenCloud | Wan text to video and image to video, such as `wan3.0-video`, `wan2.7-t2v` and `wan2.6-i2v-flash` | First frame, uploaded or linked, on image to video models and Wan 3.0 | No | [Video generation](https://docs.qwencloud.com/api-reference/video-generation/wan-text-to-video/create-task) |
 | Anthropic, DeepSeek, Groq, Mistral, Cohere, Ollama Cloud, Moonshot, Cerebras | Not offered by the provider | — | — | Each provider's API reference |
 | Fireworks AI, Nebius Token Factory, SambaNova, Scaleway, Hugging Face, NVIDIA, Baseten, SiliconFlow | Not through Kaeso | — | — | [Supported providers](../concepts/supported-providers.md) |

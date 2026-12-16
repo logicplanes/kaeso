@@ -45,6 +45,7 @@ Viele Anbieter, deren eigenes Format Chat Completions ist, bedienen auch Message
 | Fireworks AI (`fireworks-ai`) | `/inference/v1/messages` | jedes Modell | — | [Anthropic-Kompatibilität](https://docs.fireworks.ai/tools-sdks/anthropic-compatibility.md) |
 | SambaNova (`sambanova`) | `/v1/messages` | jedes Sprachmodell | `/v1/messages/count_tokens` | [Messages](https://docs.sambanova.ai/docs/en/features/messages) |
 | Vercel (`vercel`) | `/v1/messages` | jedes Modell | — | [Anthropic-Kompatibilität](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-compat.md) |
+| DigitalOcean (`digitalocean`) | `/v1/messages` | `anthropic-*` | — | [Messages API](https://docs.digitalocean.com/products/inference/how-to/use-messages-api/) |
 
 Die Messages-Endpunkte von Baseten und Standard Compute sind nicht nativ: Sie verwerfen Thinking, das ihre Chat Completions behalten. Die Messages-API von SpaceX ist veraltet, und Venice und Perplexity bedienen Messages nur für andere Produkte, daher steht keiner von ihnen hier. Alle Seiten wurden am 2026-11-25 gelesen.
 

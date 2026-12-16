@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "this model is not available for your subscription tier",
+    "type": "forbidden_error"
+  },
+  "message": "this model is not available for your subscription tier",
+  "status_code": 403
+}

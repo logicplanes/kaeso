@@ -3,7 +3,7 @@
 <g font-family="-apple-system, BlinkMacSystemFont, &quot;Segoe UI&quot;, &quot;Noto Sans&quot;, Helvetica, Arial, sans-serif" style="font-variant-numeric: tabular-nums">
 <line x1="0" y1="0.5" x2="880" y2="0.5" stroke="#d1d9e0"/>
 <line x1="0" y1="95.5" x2="880" y2="95.5" stroke="#d1d9e0"/>
-<text x="110.0" y="50" font-size="30" font-weight="600" fill="#1f2328" text-anchor="middle" letter-spacing="-0.5">50</text>
+<text x="110.0" y="50" font-size="30" font-weight="600" fill="#1f2328" text-anchor="middle" letter-spacing="-0.5">51</text>
 <text x="110.0" y="74" font-size="13" fill="#59636e" text-anchor="middle">providers, one API</text>
 <line x1="220.0" y1="20" x2="220.0" y2="76" stroke="#d1d9e0"/>
 <text x="330.0" y="50" font-size="30" font-weight="600" fill="#1f2328" text-anchor="middle" letter-spacing="-0.5">7,037</text>

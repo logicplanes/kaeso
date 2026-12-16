@@ -1410,6 +1410,24 @@ expression: outcomes
     },
     "path": "/v1beta/models/deepseek-v4-pro:generateContent"
   },
+  "providers/digitalocean/recorded-glm": {
+    "body": {
+      "contents": [
+        {
+          "parts": [
+            {
+              "text": "Say hi in one word."
+            }
+          ],
+          "role": "user"
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 16
+      }
+    },
+    "path": "/v1beta/models/glm-5.3-flash:generateContent"
+  },
   "providers/fireworks-ai/invalid-api-key": {
     "body": {
       "contents": [

@@ -538,6 +538,7 @@ Kaeso 的安装方式：`compose`（使用安装脚本或 Docker Compose），�
 | Cartesia | `KAESO_PROVIDERS_CARTESIA_BASE_URL` | `https://api.cartesia.ai` |
 | Baidu Qianfan | `KAESO_PROVIDERS_QIANFAN_BASE_URL` | `https://qianfan.baidubce.com/v2` |
 | AssemblyAI | `KAESO_PROVIDERS_ASSEMBLYAI_BASE_URL` | `https://sync.assemblyai.com` |
+| DigitalOcean | `KAESO_PROVIDERS_DIGITALOCEAN_BASE_URL` | `https://inference.do-ai.run` |
 
 Azure 的基础 URL 用法不同：`KAESO_PROVIDERS_AZURE_BASE_URL` 指定 Kaeso 把每个 Azure 请求发往何处，而不是密钥所属资源的端点，例如 Azure 前面的 API 网关。保持默认值时，Kaeso 不使用它。
 

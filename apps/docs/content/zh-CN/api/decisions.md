@@ -124,6 +124,7 @@ sequenceDiagram
 | Vercel AI Gateway | OpenAI Decisions | `/v1/decisions` | Vercel 列出的决策模型 |
 | Baseten | System One | `/v1/systemone` | 图片放在用户消息中，最多 16 张；不支持边界框问题 |
 | Fireworks AI | System One | `/inference/v1/systemone` | 仅文本；不支持边界框问题 |
+| DigitalOcean | System One | `/v1/systemone` | TypeSafe 的 Jev；仅文本；不支持边界框问题 |
 | Perplexity | System One | `/v1/decisions` | Decider 模型；图片以 data URL 放在 state 中，最多 8 张；不支持边界框问题 |
 | TypeSafe | System One | `/v1/systemone` | Jev；图片作为 assets 或上传的分段；Jev 1.14 支持边界框问题；请求需要时使用长上下文 |
 | Cloudflare AI Gateway | System One | `/client/v4/accounts/{account_id}/ai/run/@cf/cloudflare/{model}` | Clef、Clef-flash 和 Clef-omni，经由密钥的网关；最多 64 个问题和 4 张图片；不支持边界框问题 |

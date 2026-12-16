@@ -11,7 +11,8 @@ pub fn hashes_equal(a: &[u8], b: &[u8]) -> bool {
 
 const TOKEN_PREFIXES: &[&str] = &[
     "sk-", "sk_", "org-", "proj_", "proj-", "key-", "xai-", "gsk_", "nvapi-", "AIza", "tgp_v1_",
-    "vck_", "cohere_", "ak-", "csk-", "AQ.", "ya29.", "fw_", "hf_", "jina_", "r8_",
+    "vck_", "cohere_", "ak-", "csk-", "AQ.", "ya29.", "fw_", "hf_", "jina_", "r8_", "doo_v1_",
+    "dop_v1_",
 ];
 
 const ACCOUNT_LABELS: &[&str] = &[

@@ -538,6 +538,7 @@ Die API-Adresse jedes Anbieters, als Text. Ändern Sie eine, um die Anfragen die
 | Cartesia | `KAESO_PROVIDERS_CARTESIA_BASE_URL` | `https://api.cartesia.ai` |
 | Baidu Qianfan | `KAESO_PROVIDERS_QIANFAN_BASE_URL` | `https://qianfan.baidubce.com/v2` |
 | AssemblyAI | `KAESO_PROVIDERS_ASSEMBLYAI_BASE_URL` | `https://sync.assemblyai.com` |
+| DigitalOcean | `KAESO_PROVIDERS_DIGITALOCEAN_BASE_URL` | `https://inference.do-ai.run` |
 
 Die Basis-URL von Azure wirkt anders: `KAESO_PROVIDERS_AZURE_BASE_URL` legt fest, wohin Kaeso jede Azure-Anfrage statt an den Ressourcen-Endpunkt des Schlüssels schickt, etwa an ein API-Gateway vor Azure. Solange der Standard gilt, ignoriert Kaeso sie.
 

@@ -3442,6 +3442,86 @@ expression: outcomes
     "param": null,
     "unsupported": "thinking"
   },
+  "providers/digitalocean/claude-cache-doc": {
+    "body": {
+      "input": [
+        {
+          "content": "Who may end the agreement?",
+          "role": "user"
+        }
+      ],
+      "instructions": "You are a contracts assistant. Answer from the agreement below.",
+      "max_output_tokens": 100,
+      "model": "anthropic-claude-opus-4.5",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/digitalocean/greeting-stream-doc": {
+    "body": {
+      "input": [
+        {
+          "content": "Hello",
+          "role": "user"
+        }
+      ],
+      "model": "meta-llama/Llama-3.3-70B-Instruct",
+      "store": false,
+      "stream": true
+    },
+    "path": "/v1/responses"
+  },
+  "providers/digitalocean/hosted-cache-doc": {
+    "body": {
+      "input": [
+        {
+          "content": "Summarize our refund policy in one sentence.",
+          "role": "user"
+        }
+      ],
+      "model": "glm-5.3",
+      "prompt_cache_key": "tenant-a",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/digitalocean/invalid-api-key": {
+    "body": {
+      "input": [
+        {
+          "content": "hi",
+          "role": "user"
+        }
+      ],
+      "model": "openai-gpt-oss-20b",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/digitalocean/openai-cache-doc": {
+    "message": "`prompt_cache_retention` comes from an OpenAI Chat Completions request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format.",
+    "param": null,
+    "unsupported": "prompt_cache_retention"
+  },
+  "providers/digitalocean/recorded-reasoning-length": {
+    "body": {
+      "input": [
+        {
+          "content": "Say hi in one word.",
+          "role": "user"
+        }
+      ],
+      "max_output_tokens": 16,
+      "model": "openai-gpt-oss-120b",
+      "store": false
+    },
+    "path": "/v1/responses"
+  },
+  "providers/digitalocean/recorded-stream-include-usage": {
+    "message": "`max_completion_tokens 8` is not supported by OpenAI Responses. OpenAI Responses needs an output limit of at least 16 tokens; raise it or route the request to another model.",
+    "param": "max_completion_tokens",
+    "unsupported": "max_completion_tokens 8"
+  },
   "providers/fireworks-ai/fireworks-fields": {
     "message": "`top_k` comes from an OpenAI Chat Completions request and has no equivalent in OpenAI Responses. Remove it, or send the request to a model served through its original format.",
     "param": null,

@@ -157,6 +157,10 @@ Without `TypeSafe-Danger-Zone-Long-Context: true`, a request gets 64k tokens for
 
 `SystemOneProfile::FIREWORKS`, `POST /v1/systemone` under `https://api.fireworks.ai/inference`, text only and no box questions. The model is in private preview, so the profile follows LiteLLM's provider page rather than Fireworks' own.
 
+### DigitalOcean
+
+`SystemOneProfile::DIGITALOCEAN`, `POST /v1/systemone` under `https://inference.do-ai.run`, which passes the request on to TypeSafe. Source: [How to send requests using the System One API](https://docs.digitalocean.com/products/inference/how-to/use-system-one-api/), read on 2026-12-16. Jev (`typesafe-jev-1.13.0`) takes text only and answers no box questions; a request has 64K tokens and a question 32K, with no long-context header past them.
+
 ### Cloudflare Workers AI
 
 `SystemOneProfile::CLOUDFLARE_WORKERS_AI`, for Cloudflare's Clef models. Sources, read on 2026-11-13: the model pages of [Clef](https://developers.cloudflare.com/workers-ai/models/clef/), [Clef-flash](https://developers.cloudflare.com/workers-ai/models/clef-flash/) and [Clef-omni](https://developers.cloudflare.com/workers-ai/models/clef-omni/) with their `schema-input.json` and `schema-output.json`, Workers AI's [errors](https://developers.cloudflare.com/workers-ai/platform/errors/), and AI Gateway's [REST API](https://developers.cloudflare.com/ai-gateway/usage/rest-api/#call-a-workers-ai-model), which keeps the Workers AI path with the model in it and routes it through the gateway named in `cf-aig-gateway-id`.

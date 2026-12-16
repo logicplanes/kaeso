@@ -4044,6 +4044,70 @@ pub const PROVIDERS: &[Provider] = &[
         regional: None,
         key_endpoint: None,
     },
+    Provider {
+        id: "digitalocean",
+        name: "DigitalOcean",
+        // Model access keys are made only in the control panel, scoped to models and optionally
+        // a VPC (https://docs.digitalocean.com/products/inference/how-to/manage-model-access-keys/),
+        // and start with `doo_v1_`; a full-access personal access token (`dop_v1_`) works too.
+        key_page: KeyPage {
+            url: "https://cloud.digitalocean.com/model-studio/manage-keys",
+            label: "Inference → Model Access Keys",
+        },
+        key_prefix: Some("doo_v1_"),
+        // Serverless inference has one host, apart from the control-plane API, with every API
+        // under `/v1` (https://docs.digitalocean.com/products/inference/how-to/si-endpoints/).
+        default_base_url: "https://inference.do-ai.run",
+        auth: AuthStyle::Bearer,
+        generation: DialectId::OpenAiChat,
+        count_tokens: None,
+        embeddings: Some(DialectId::OpenAiEmbeddings),
+        // "Unknown fields in the request body are rejected": `input`, `model`, `encoding_format`
+        // and `user` only (DigitalOcean's OpenAPI document, `embeddings_request.yml`).
+        embeddings_profile: EmbeddingsProfile::compatible("DigitalOcean").without_dimensions(),
+        rerank: None,
+        images: &[ImagesEgress::openai(ImagesProfile::DIGITALOCEAN)],
+        speech: &[],
+        transcriptions: &[],
+        videos: &[],
+        // TypeSafe's Jev at `/v1/systemone`, passed on to TypeSafe
+        // (https://docs.digitalocean.com/products/inference/how-to/use-system-one-api/).
+        decisions: &[DecisionsEgress::system_one(SystemOneProfile::DIGITALOCEAN)],
+        dialects: &[
+            DialectId::OpenAiChat,
+            DialectId::OpenAiResponses,
+            DialectId::AnthropicMessages,
+            DialectId::OpenAiEmbeddings,
+        ],
+        // The Messages API at `/v1/messages` serves the Claude models, for Claude Code
+        // (https://docs.digitalocean.com/products/inference/how-to/use-messages-api/).
+        native: &[NativeDialect::of(DialectId::AnthropicMessages).for_models(&["anthropic-*"])],
+        refused_key_messages: &[],
+        // vLLM's 400 for a prompt beyond the context window (recorded live).
+        context_window_messages: &["This model's maximum context length is"],
+        // Reasoning tokens count toward `max_completion_tokens`
+        // (https://docs.digitalocean.com/products/inference/how-to/use-reasoning/).
+        reasoning_beyond_output_limit: false,
+        listing: ModelListing::Complete,
+        end_user_limit: None,
+        // The chat schema has `user` and no `safety_identifier`, and answers with
+        // `reasoning_content`; the Claude models' usage leaves cache reads and writes out of
+        // `prompt_tokens` (https://docs.digitalocean.com/products/inference/how-to/use-prompt-caching/).
+        chat: ChatProfile::compatible("DigitalOcean")
+            .end_user_as_user()
+            .reasoning_fields(&["reasoning_content"])
+            .top_level_cache(&["anthropic-"]),
+        responses: ResponsesProfile::compatible("DigitalOcean"),
+        messages: MessagesProfile::compatible("DigitalOcean"),
+        gemini: GeminiProfile::GOOGLE_AI_STUDIO,
+        account: None,
+        routes: &[],
+        service_account: None,
+        account_scope: None,
+        api_root: None,
+        regional: None,
+        key_endpoint: None,
+    },
 ];
 
 const _: () = {
@@ -4454,7 +4518,7 @@ mod tests {
         assert!(provider("gemini").is_none());
         assert_eq!(
             ids(),
-            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai"
+            "openai, anthropic, deepseek, xai, togetherai, groq, openrouter, mistral, vercel, cohere, ollama-cloud, moonshotai, alibaba, cerebras, zai, minimax, elevenlabs, google, gemini-agent-platform, fireworks-ai, nebius, sambanova, scaleway, huggingface, nvidia, baseten, siliconflow, standardcompute, cloudflare-ai-gateway, perplexity, typesafe, deepinfra, upstage, ionos, novita-ai, volcengine, ovhcloud, stepfun-ai, tencent-tokenhub, venice, amazon-bedrock, azure, voyage, jina, fal, replicate, deepgram, cartesia, qianfan, assemblyai, digitalocean"
         );
     }
 
@@ -5527,7 +5591,8 @@ mod tests {
                 "tencent-tokenhub",
                 "voyage",
                 "jina",
-                "qianfan"
+                "qianfan",
+                "digitalocean"
             ]
         );
     }
@@ -6359,6 +6424,7 @@ mod tests {
             "perplexity",
             "typesafe",
             "cloudflare-ai-gateway",
+            "digitalocean",
         ];
         for p in PROVIDERS {
             assert_eq!(!p.decisions.is_empty(), served.contains(&p.id), "{}", p.id);
@@ -6418,6 +6484,78 @@ mod tests {
         let listed = ["jev-latest".to_owned()];
         assert_eq!(p.listing.serves(&listed, "jev-latest"), Some(true));
         assert_eq!(p.listing.serves(&listed, "jev-1.13.0"), None);
+    }
+
+    #[test]
+    fn digitalocean_serves_chat_claude_through_messages_embeddings_images_and_system_one() {
+        let p = provider("digitalocean").unwrap();
+        assert_eq!(
+            (p.name, p.auth, p.generation),
+            ("DigitalOcean", AuthStyle::Bearer, DialectId::OpenAiChat)
+        );
+        assert_eq!(
+            p.dialects,
+            [
+                DialectId::OpenAiChat,
+                DialectId::OpenAiResponses,
+                DialectId::AnthropicMessages,
+                DialectId::OpenAiEmbeddings
+            ]
+        );
+        assert_eq!(p.default_base_url, "https://inference.do-ai.run");
+        assert_eq!(
+            (p.api_root, p.key_prefix, p.count_tokens),
+            (None, Some("doo_v1_"), None)
+        );
+        for key in ["doo_v1_0123456789abcdef", "dop_v1_0123456789abcdef"] {
+            let redacted = crate::secret::redact_tokens(&format!("Key {key} was refused."));
+            assert!(!redacted.contains("0123456789abcdef"), "{redacted}");
+        }
+        assert_eq!(
+            p.key_page.url,
+            "https://cloud.digitalocean.com/model-studio/manage-keys"
+        );
+        assert_eq!(p.listing, ModelListing::Complete);
+        assert!(
+            p.native(DialectId::AnthropicMessages, "anthropic-claude-opus-5.5")
+                .is_some()
+        );
+        assert_eq!(p.native(DialectId::AnthropicMessages, "glm-5.3"), None);
+        assert_eq!(
+            p.native(DialectId::OpenAiResponses, "openai-gpt-6.2-sol"),
+            None
+        );
+        assert_eq!(p.auth_for(DialectId::AnthropicMessages), AuthStyle::Bearer);
+        assert_eq!(p.chat.request.end_user_field, EndUserField::User);
+        assert_eq!(p.chat.reply.reasoning_fields, ["reasoning_content"]);
+        assert_eq!(
+            p.chat.reply.cache_counts,
+            kaeso_codecs::openai_chat::CacheCounts::TopLevel {
+                beside: &["anthropic-"]
+            }
+        );
+        assert!(!p.embeddings_profile.dimensions);
+        let images = p
+            .images
+            .iter()
+            .find(|e| e.serves("openai-gpt-image-2"))
+            .unwrap();
+        assert_eq!(images.profile, ImagesProfile::DIGITALOCEAN);
+        assert_eq!(images.profile.generations_path, "/v1/images/generations");
+        let decisions = p
+            .decisions
+            .iter()
+            .find(|e| e.serves("typesafe-jev-1.13.0"))
+            .unwrap();
+        assert_eq!(decisions.dialect, DialectId::SystemOne);
+        assert_eq!(decisions.system_one.path, "/v1/systemone");
+        assert!(!decisions.box_questions() && decisions.system_one.long_context.is_none());
+        assert!(p.speech.is_empty() && p.transcriptions.is_empty() && p.videos.is_empty());
+        assert!(p.rerank.is_none());
+        assert!(p.exceeds_context(
+            "This model's maximum context length is 262144 tokens. However, you requested 8 output \
+             tokens and your prompt contains 300004 input tokens."
+        ));
     }
 
     #[test]
@@ -6489,7 +6627,8 @@ mod tests {
                 "deepgram",
                 "cartesia",
                 "qianfan",
-                "assemblyai"
+                "assemblyai",
+                "digitalocean"
             ]
         );
         assert_eq!(

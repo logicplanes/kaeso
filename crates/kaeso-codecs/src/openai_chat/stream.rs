@@ -216,7 +216,10 @@ impl ChatStreamDecoder {
             error_detail: ctx.chat_profile.reply.error_detail,
             tools: IndexMap::new(),
             running_usage: None,
-            usage_so_far: UsageSoFar::new(ctx.chat_profile.reply.incremental_usage),
+            usage_so_far: UsageSoFar::new(
+                ctx.chat_profile.reply.incremental_usage,
+                ctx.chat_profile.reply.cache_counts,
+            ),
             summed_usage: None,
             model: String::new(),
             finished: false,

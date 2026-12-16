@@ -100,6 +100,25 @@ v1 API 以 OpenAI 的请求体提供 Responses，回复中另有 `content_filter
 
 DeepInfra 的 Responses API 不存储任何内容，不被使用：Responses 应用通过 Chat Completions 访问 DeepInfra。它的 Anthropic 兼容端点和 Token 计数位于 `/anthropic/v1` 下，在其他格式的 `/v1` 之外，因此 Kaeso 自行估算 Token 计数。在 KPMR 收录这些模型及其价格之前，它以 OpenAI 格式提供的图像、语音合成、转写和视频不被使用。
 
+## DigitalOcean
+
+来源：DigitalOcean 在 `18ce775` 的 [OpenAPI 文档](https://github.com/digitalocean/openapi/tree/18ce77514a9f2b66d65d659de2fb78c07e9f8afc/specification/resources/inference)，以及其 [Chat Completions](https://docs.digitalocean.com/products/inference/how-to/use-chat-completions-api/)、[reasoning](https://docs.digitalocean.com/products/inference/how-to/use-reasoning/)、[prompt caching](https://docs.digitalocean.com/products/inference/how-to/use-prompt-caching/) 和[速率限制](https://docs.digitalocean.com/products/inference/reference/quota-specific-response-headers/)页面，2026-12-16 阅读；`fixtures/openai_chat/providers/digitalocean/` 中有用模型访问密钥实时录制的回复。Kaeso 的基础 URL 为 `https://inference.do-ai.run`，使用 `Authorization: Bearer` 和以 `doo_v1_` 开头的模型访问密钥。
+
+| DigitalOcean 字段 | KPP | 说明 |
+|---|---|---|
+| `message.reasoning_content`、`delta.reasoning_content` | `Block::Reasoning` | 通过配置的 `reasoning_fields` 读取。推理计入 `max_completion_tokens`：推理用完全部 Token 时，`content` 为 `null`（`responses/recorded-reasoning-length`）。 |
+| `user` | `user` | 其 schema 没有 `safety_identifier`，因此终端用户的 ID 以 `user` 发送（`end_user_as_user()`）。 |
+| `max_completion_tokens` | `sampling.max_output_tokens` | schema 写明至少 256；DigitalOcean 也接受更小的值。 |
+| `usage.cache_read_input_tokens`、`cache_created_input_tokens`、`cache_creation` | `Usage.cache_read_tokens`、`cache_write_tokens` | `top_level_cache(["anthropic-"])`：Claude 模型的 `prompt_tokens` 不包含它们（`responses/claude-cache-doc`），其他模型则包含；托管模型还会发送 `prompt_tokens_details.cached_tokens`。`speed` 留在原始 usage 中。 |
+| Anthropic 形式的 `reasoning`、`prompt_cache_retention`、`X-Model-Affinity` | extras | 请求发往其他方言时被拒绝，与其他仅限 Chat 的字段相同。 |
+| 它不认识的字段 | 照常发送 | DigitalOcean 会默默接受；托管模型会处理 `logprobs`、`n` 和 `response_format`。 |
+| 密钥被拒时的 `{"id": "Unauthorized", "message"}`；其他错误为 `error` 对象，旁边还有 `message` 和 `status_code` | `KppError` | 错误类型取决于状态码（`errors/recorded-invalid-api-key`、`errors/recorded-unknown-model`）。超出账户等级的模型返回 403（`errors/recorded-subscription-tier`）。 |
+| 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | 通过 `context_window_messages` 识别（`errors/recorded-context-length`）。 |
+| `x-ratelimit-{limit,remaining,reset}-{requests,tokens-per-minute,tokens-per-day}` | — | `reset` 是 Unix 时间，而不是时长；429 带有 `Retry-After`。 |
+| `GET /v1/models` | `ModelList` | 列出密钥可访问的所有模型，包括嵌入、图像、语音、视频和决策模型，以及 DigitalOcean 的 `router:*` 推理路由器，每个都带有 `owned_by`。没有 `GET /v1/models/{model}`。 |
+
+对于 Claude 模型，Anthropic 应用的请求原样发往 DigitalOcean 位于 `/v1/messages` 的 Messages API（[原生 Messages API](anthropic-messages-providers.md#原生-messages-api)）；它的托管模型也能在那里响应，但 Kaeso 向它们发送 Chat Completions。它的 Responses API 以流式发送 OpenAI 的事件，而不是其 OpenAPI 文档所示的 `response.chunk` 对象；Kaeso 只向 KPMR 标记为只响应 Responses 的模型（例如 `openai-gpt-5.5`）发送 Responses，Responses 应用通过 Chat Completions 访问其余模型。fal 模型只通过 DigitalOcean 自己的 `/v1/async-invoke` 任务响应，Kaeso 不调用它。
+
 ## Fireworks AI
 
 来源：Fireworks 的 [Create Chat Completion](https://docs.fireworks.ai/api-reference/post-chatcompletions) 参考（其 OpenAPI 文档）以及 [OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility) 和 [reasoning](https://docs.fireworks.ai/guides/reasoning) 页面，2026-11-09 阅读。由于没有可用的密钥，`fixtures/openai_chat/providers/fireworks-ai/` 中的回复和流都据此构建；错误是在没有有效密钥的情况下实时返回的。Kaeso 的基础 URL 为 `https://api.fireworks.ai/inference`，使用 `Authorization: Bearer` 和 `fw_` 开头的密钥。

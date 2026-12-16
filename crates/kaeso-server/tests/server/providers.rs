@@ -550,6 +550,28 @@ async fn every_member_reads_each_provider_with_its_name_key_page_and_formats() {
         (&assemblyai["embeddings"], &assemblyai["key_prefix"]),
         (&Value::Null, &Value::Null)
     );
+    let digitalocean = listed.iter().find(|p| p["id"] == "digitalocean").unwrap();
+    assert_eq!(digitalocean["name"], "DigitalOcean");
+    assert_eq!(
+        digitalocean["dialects"],
+        json!([
+            "openai_chat",
+            "openai_responses",
+            "anthropic_messages",
+            "openai_embeddings"
+        ])
+    );
+    assert_eq!(
+        (&digitalocean["embeddings"], &digitalocean["key_prefix"]),
+        (&json!("openai_embeddings"), &json!("doo_v1_"))
+    );
+    assert_eq!(
+        digitalocean["key_page"],
+        json!({
+            "url": "https://cloud.digitalocean.com/model-studio/manage-keys",
+            "label": "Inference → Model Access Keys"
+        })
+    );
     let ovhcloud = listed.iter().find(|p| p["id"] == "ovhcloud").unwrap();
     assert_eq!(ovhcloud["name"], "OVHcloud AI Endpoints");
     assert_eq!(

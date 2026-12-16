@@ -358,6 +358,33 @@ expression: outcomes
       "total_tokens": 168
     }
   },
+  "providers/digitalocean/recorded-glm": {
+    "choices": [
+      {
+        "finish_reason": "stop",
+        "index": 0,
+        "logprobs": null,
+        "message": {
+          "annotations": [],
+          "content": "Hi!",
+          "refusal": null,
+          "role": "assistant"
+        }
+      }
+    ],
+    "created": 1760000000,
+    "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+    "model": "glm-5.3-flash",
+    "object": "chat.completion",
+    "usage": {
+      "completion_tokens": 7,
+      "prompt_tokens": 18,
+      "prompt_tokens_details": {
+        "cached_tokens": 0
+      },
+      "total_tokens": 25
+    }
+  },
   "providers/fireworks-ai/thinking-effort": {
     "choices": [
       {

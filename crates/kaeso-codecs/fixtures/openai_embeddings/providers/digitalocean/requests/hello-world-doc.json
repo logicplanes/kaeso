@@ -1,0 +1,6 @@
+{
+  "encoding_format": "float",
+  "input": "hello world",
+  "model": "qwen3-embedding-0.6b",
+  "user": "user-1234"
+}

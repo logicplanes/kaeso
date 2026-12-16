@@ -45,6 +45,7 @@ nav: Messages 服务商
 | Fireworks AI（`fireworks-ai`） | `/inference/v1/messages` | 所有模型 | — | [Anthropic 兼容性](https://docs.fireworks.ai/tools-sdks/anthropic-compatibility.md) |
 | SambaNova（`sambanova`） | `/v1/messages` | 所有语言模型 | `/v1/messages/count_tokens` | [Messages](https://docs.sambanova.ai/docs/en/features/messages) |
 | Vercel（`vercel`） | `/v1/messages` | 所有模型 | — | [Anthropic 兼容性](https://vercel.com/docs/ai-gateway/sdks-and-apis/anthropic-compat.md) |
+| DigitalOcean（`digitalocean`） | `/v1/messages` | `anthropic-*` | — | [Messages API](https://docs.digitalocean.com/products/inference/how-to/use-messages-api/) |
 
 Baseten 和 Standard Compute 的 Messages 端点不算原生：它们会丢弃思考内容，而它们的 Chat Completions 会保留。SpaceX 的 Messages API 已弃用，Venice 和 Perplexity 只为其他产品提供 Messages，因此它们都未列出。所有页面均于 2026-11-25 阅读。
 

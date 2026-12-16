@@ -1,0 +1,31 @@
+{
+  "choices": [
+    {
+      "finish_reason": "length",
+      "index": 0,
+      "logprobs": null,
+      "message": {
+        "content": null,
+        "reasoning_content": "The user asks: \"Say hi in one word.\" So we",
+        "refusal": null,
+        "role": "assistant"
+      }
+    }
+  ],
+  "created": 1797453614,
+  "id": "chatcmpl-00000000-0000-0000-0000-000000000000",
+  "model": "openai-gpt-oss-120b",
+  "object": "chat.completion",
+  "usage": {
+    "cache_created_input_tokens": 0,
+    "cache_creation": {
+      "ephemeral_1h_input_tokens": 0,
+      "ephemeral_5m_input_tokens": 0
+    },
+    "cache_read_input_tokens": 0,
+    "completion_tokens": 16,
+    "prompt_tokens": 73,
+    "speed": null,
+    "total_tokens": 89
+  }
+}

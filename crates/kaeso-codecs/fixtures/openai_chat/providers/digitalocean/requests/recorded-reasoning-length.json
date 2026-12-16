@@ -1,0 +1,10 @@
+{
+  "model": "openai-gpt-oss-120b",
+  "messages": [
+    {
+      "role": "user",
+      "content": "Say hi in one word."
+    }
+  ],
+  "max_completion_tokens": 16
+}

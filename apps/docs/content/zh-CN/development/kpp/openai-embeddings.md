@@ -106,6 +106,10 @@ order: 8
 
 来源：DeepInfra 的 [OpenAPI document](https://api.deepinfra.com/openapi.json)（`OpenAIEmbeddingsIn`）及其[嵌入指南](https://docs.deepinfra.com/apis/embeddings.md)（2026-11-14 阅读），以及据此构建的 `fixtures/openai_embeddings/providers/deepinfra/`，其中的错误是在没有有效密钥的情况下实时返回的。DeepInfra 的嵌入模型（例如 `BAAI/bge-m3` 和 `Qwen/Qwen3-Embedding-8B`）接受 `encoding_format` 和不小于 32 的 `dimensions`，超出模型维度的部分以零填充。DeepInfra 自己的 `input_type` 和 `task` 保留在 extras 中，其多模态模型的内容部分列表会按 OpenAI Embeddings 应用写入的原样发送。
 
+### DigitalOcean
+
+来源：DigitalOcean 在 `18ce775` 的 [OpenAPI 文档](https://github.com/digitalocean/openapi)（`embeddings_request.yml`）及其[嵌入指南](https://docs.digitalocean.com/products/inference/how-to/generate-vector-embeddings/)，2026-12-16 阅读；以及实时录制的 `fixtures/openai_embeddings/providers/digitalocean/`。模型是知识库所用的嵌入模型，例如 `qwen3-embedding-0.6b`、`bge-m3` 和 `e5-large-v2`，接受 `input`、`encoding_format` 和 `user`。文档称会拒绝未知字段，但 DigitalOcean 实际上默默接受，并对 `dimensions: 256` 返回全部 1,024 个值，因此配置拒绝 `dimensions`（`without_dimensions()`）。
+
 ### Fireworks AI
 
 来源：Fireworks 的 [create embeddings](https://docs.fireworks.ai/api-reference/creates-an-embedding-vector-representing-the-input-text) 参考和[嵌入指南](https://docs.fireworks.ai/guides/querying-embeddings-models)（2026-11-09 阅读），以及据此构建的 `fixtures/openai_embeddings/providers/fireworks-ai/`，其中的错误是在没有有效密钥的情况下实时返回的。无服务器模型为 `qwen3-embedding-8b`（`fireworks/qwen3-embedding-8b`）以及使用 Hugging Face ID 的较旧模型，例如 `nomic-ai/nomic-embed-text-v1.5`；只有可调整大小的模型接受 `dimensions`。Fireworks 自己的 `prompt_template`、`normalize` 和 `return_logits` 保留为请求的 extras。它的 schema 没有 `encoding_format`，因此当应用要求 base64 时，由编解码器把浮点数编码为 base64。

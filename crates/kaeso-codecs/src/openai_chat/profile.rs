@@ -124,6 +124,22 @@ pub struct ReplyProfile {
     /// instead of everything so far, as Cloudflare's Workers AI models (`@cf/`) do. Kaeso adds
     /// their counts up; a count after the finish that is at least the sum is the total.
     pub incremental_usage: &'static [&'static str],
+    /// Where the provider's `usage` reports cache reads and writes.
+    pub cache_counts: CacheCounts,
+}
+
+/// Where a provider's Chat Completions `usage` reports cache reads and writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum CacheCounts {
+    /// OpenAI's `prompt_tokens_details.cached_tokens` (and `cache_write_tokens`), counted inside
+    /// `prompt_tokens`.
+    Details,
+    /// Also the top-level `cache_read_input_tokens` and `cache_created_input_tokens`, with
+    /// `cache_creation`'s 5-minute and 1-hour split, as DigitalOcean reports them. They are inside
+    /// `prompt_tokens`, except for the models whose ids start with one of `beside`, whose
+    /// `prompt_tokens` leaves them out as Anthropic's `input_tokens` does.
+    TopLevel { beside: &'static [&'static str] },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -200,6 +216,7 @@ impl ReplyProfile {
         encrypted_reasoning: None,
         error_detail: &[],
         incremental_usage: &[],
+        cache_counts: CacheCounts::Details,
     };
 }
 
@@ -392,6 +409,14 @@ impl ChatProfile {
     #[must_use]
     pub const fn incremental_usage(mut self, prefixes: &'static [&'static str]) -> Self {
         self.reply.incremental_usage = prefixes;
+        self
+    }
+
+    /// The provider reports cache reads and writes in top-level fields, beside `prompt_tokens`
+    /// for the models whose ids start with one of `beside` ([`CacheCounts::TopLevel`]).
+    #[must_use]
+    pub const fn top_level_cache(mut self, beside: &'static [&'static str]) -> Self {
+        self.reply.cache_counts = CacheCounts::TopLevel { beside };
         self
     }
 

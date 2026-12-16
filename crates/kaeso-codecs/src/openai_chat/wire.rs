@@ -357,9 +357,23 @@ pub(crate) struct UsageWire {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) cached_tokens: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cache_read_input_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cache_created_input_tokens: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) cache_creation: Option<CacheCreationWire>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) prompt_tokens_details: Option<PromptTokensDetails>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) completion_tokens_details: Option<CompletionTokensDetails>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub(crate) struct CacheCreationWire {
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub(crate) ephemeral_5m_input_tokens: u64,
+    #[serde(default, deserialize_with = "null_as_default")]
+    pub(crate) ephemeral_1h_input_tokens: u64,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]

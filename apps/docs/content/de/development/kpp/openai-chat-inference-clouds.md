@@ -100,6 +100,25 @@ Quellen: das [OpenAPI document](https://api.deepinfra.com/openapi.json) von Deep
 
 Die Responses API von DeepInfra speichert nichts und wird nicht genutzt: Responses-Apps erreichen DeepInfra über Chat Completions. Sein Anthropic-kompatibler Endpunkt und die Token-Zählung liegen unter `/anthropic/v1`, außerhalb des `/v1` der anderen Formate, daher schätzt Kaeso Token-Zählungen selbst. Seine Bilder, Sprache, Transkriptionen und Videos in OpenAIs Formaten werden nicht genutzt, bis KPMR die Modelle mit ihren Preisen listet.
 
+## DigitalOcean
+
+Quellen: DigitalOceans [OpenAPI-Dokument](https://github.com/digitalocean/openapi/tree/18ce77514a9f2b66d65d659de2fb78c07e9f8afc/specification/resources/inference) bei `18ce775` und seine Seiten zu [Chat Completions](https://docs.digitalocean.com/products/inference/how-to/use-chat-completions-api/), [Reasoning](https://docs.digitalocean.com/products/inference/how-to/use-reasoning/), [Prompt caching](https://docs.digitalocean.com/products/inference/how-to/use-prompt-caching/) und [Rate Limits](https://docs.digitalocean.com/products/inference/reference/quota-specific-response-headers/), gelesen am 2026-12-16, und live mit einem Model Access Key aufgezeichnete Antworten in `fixtures/openai_chat/providers/digitalocean/`. Kaesos Basis-URL ist `https://inference.do-ai.run`, die `Authorization: Bearer` mit einem Model Access Key `doo_v1_` annimmt.
+
+| DigitalOcean-Feld | KPP | Hinweise |
+|---|---|---|
+| `message.reasoning_content`, `delta.reasoning_content` | `Block::Reasoning` | Über die `reasoning_fields` des Profils. Reasoning zählt zu `max_completion_tokens`: verbraucht es alle, ist `content` `null` (`responses/recorded-reasoning-length`). |
+| `user` | `user` | Das Schema hat kein `safety_identifier`, daher geht die ID des Endnutzers als `user` (`end_user_as_user()`). |
+| `max_completion_tokens` | `sampling.max_output_tokens` | Das Schema verlangt mindestens 256; DigitalOcean nimmt kleinere Werte an. |
+| `usage.cache_read_input_tokens`, `cache_created_input_tokens`, `cache_creation` | `Usage.cache_read_tokens`, `cache_write_tokens` | `top_level_cache(["anthropic-"])`: Die `prompt_tokens` eines Claude-Modells lassen sie heraus (`responses/claude-cache-doc`), die jedes anderen Modells enthalten sie; die gehosteten Modelle senden auch `prompt_tokens_details.cached_tokens`. `speed` bleibt in der Roh-Usage. |
+| `reasoning` in Anthropics Form, `prompt_cache_retention`, `X-Model-Affinity` | Extras | Abgelehnt, wenn die Anfrage an einen anderen Dialekt geht, wie andere reine Chat-Felder. |
+| Felder, die es nicht kennt | gesendet | DigitalOcean nimmt sie wortlos an; die gehosteten Modelle beachten `logprobs`, `n` und `response_format`. |
+| `{"id": "Unauthorized", "message"}` eines abgelehnten Schlüssels; andere Fehler in einem `error`-Objekt neben `message` und `status_code` | `KppError` | Die Art folgt dem Status (`errors/recorded-invalid-api-key`, `errors/recorded-unknown-model`). Ein Modell über der Stufe des Kontos antwortet mit 403 (`errors/recorded-subscription-tier`). |
+| ein 400 `This model's maximum context length is …` | `ErrorKind::ContextTooLong` | Über `context_window_messages` (`errors/recorded-context-length`). |
+| `x-ratelimit-{limit,remaining,reset}-{requests,tokens-per-minute,tokens-per-day}` | — | `reset` ist eine Unix-Zeit, keine Dauer; ein 429 trägt `Retry-After`. |
+| `GET /v1/models` | `ModelList` | Listet jedes Modell, das der Schlüssel erreicht, samt Embedding-, Bild-, Sprach-, Video- und Entscheidungsmodellen und DigitalOceans Inference-Routern `router:*`, jedes mit `owned_by`. Es gibt kein `GET /v1/models/{model}`. |
+
+DigitalOceans Messages-API unter `/v1/messages` erhält die Anfrage einer Anthropic-App für die Claude-Modelle unverändert ([native Messages-APIs](anthropic-messages-providers.md#native-messages-apis)); seine gehosteten Modelle antworten dort auch, aber Kaeso sendet ihnen Chat Completions. Seine Responses-API streamt OpenAIs Events, nicht die `response.chunk`-Objekte, die sein OpenAPI-Dokument zeigt; Kaeso sendet Responses nur an die Modelle, die KPMR als nur darauf antwortend kennzeichnet, etwa `openai-gpt-5.5`, und Responses-Apps erreichen die übrigen über Chat Completions. Die fal-Modelle antworten nur über DigitalOceans eigene `/v1/async-invoke`-Jobs, die Kaeso nicht aufruft.
+
 ## Fireworks AI
 
 Quellen: Fireworks' Referenz [Create Chat Completion](https://docs.fireworks.ai/api-reference/post-chatcompletions) (sein OpenAPI-Dokument) und die Seiten [OpenAI compatibility](https://docs.fireworks.ai/tools-sdks/openai-compatibility) und [Reasoning](https://docs.fireworks.ai/guides/reasoning), gelesen am 2026-11-09. Es gab keinen Schlüssel, daher sind die Antworten und der Stream in `fixtures/openai_chat/providers/fireworks-ai/` daraus gebaut; die Fehler kamen live, ohne gültigen Schlüssel. Kaesos Basis-URL ist `https://api.fireworks.ai/inference`, die `Authorization: Bearer` mit einem `fw_`-Schlüssel annimmt.

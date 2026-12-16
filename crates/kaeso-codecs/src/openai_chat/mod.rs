@@ -16,6 +16,8 @@ mod wire;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests_cache_counts;
+#[cfg(test)]
 mod tests_check;
 #[cfg(test)]
 mod tests_cross;
@@ -56,8 +58,8 @@ use crate::codec::{
 use crate::wire::to_body;
 
 pub use profile::{
-    ChatProfile, EndUserField, OptionDefault, OutputLimit, ReplyProfile, ReplyReasoning,
-    RequestProfile, SeedField,
+    CacheCounts, ChatProfile, EndUserField, OptionDefault, OutputLimit, ReplyProfile,
+    ReplyReasoning, RequestProfile, SeedField,
 };
 
 pub(crate) use convert::{PartContext, cache_control_hint, part_form};

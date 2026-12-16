@@ -9,7 +9,7 @@ Kaeso 内置了以下服务商，按名称排列。如何使用服务商以及�
 ## 各列说明
 
 - **服务商。** 控制台显示的名称（链接到该服务商在 [KPMR](../kpmr/index.md) 中的模型和价格），后跟 ID。ID 用于在模型名称（如 `groq/llama-3.3-70b-versatile`）和[设置](../self-hosting/configuration.md#服务商设置)中指定服务商。
-- **格式。** Kaeso 调用该服务商所用的 API 格式。服务商无法为其计数的聊天模型，由 Kaeso 估算计数，音频和视频除外（[服务商之间的差异](providers.md#服务商之间的差异)）。模型使用第一种格式，除非其**发送格式**指定了另一种（[模型的参数](../console/models-and-aliases.md#更改模型的参数)）。未指定时，Anthropic 应用的请求按原样发往 DeepSeek、Moonshot（K3 模型）、QwenCloud（Qwen 模型）、Baidu Qianfan、DeepInfra、OpenRouter、Hugging Face、Ollama Cloud、Tencent TokenHub、Fireworks AI、SambaNova 和 Vercel 的 Messages API（[原生 Messages API](../development/kpp/anthropic-messages-providers.md#原生-messages-api)）。**Embeddings** 和 **Gemini Embeddings** 表示该服务商提供嵌入模型，可用于 `/v1/embeddings`。**Cohere Rerank**、**Jina Rerank** 和 **Voyage Rerank** 表示它提供重排序模型，可用于 `/v1/rerank`。**Token 计数**表示它可以为 `/v1/messages/count_tokens` 和 `/v1/responses/input_tokens` 计算 Token 数。决策通过每个服务商自己的决策 API 发送，[各服务商的 API](provider-apis.md) 列出了它们。
+- **格式。** Kaeso 调用该服务商所用的 API 格式。服务商无法为其计数的聊天模型，由 Kaeso 估算计数，音频和视频除外（[服务商之间的差异](providers.md#服务商之间的差异)）。模型使用第一种格式，除非其**发送格式**指定了另一种（[模型的参数](../console/models-and-aliases.md#更改模型的参数)）。未指定时，Anthropic 应用的请求按原样发往 DeepSeek、Moonshot（K3 模型）、QwenCloud（Qwen 模型）、Baidu Qianfan、DeepInfra、OpenRouter、Hugging Face、Ollama Cloud、Tencent TokenHub、Fireworks AI、SambaNova、Vercel 和 DigitalOcean（Claude 模型）的 Messages API（[原生 Messages API](../development/kpp/anthropic-messages-providers.md#原生-messages-api)）。**Embeddings** 和 **Gemini Embeddings** 表示该服务商提供嵌入模型，可用于 `/v1/embeddings`。**Cohere Rerank**、**Jina Rerank** 和 **Voyage Rerank** 表示它提供重排序模型，可用于 `/v1/rerank`。**Token 计数**表示它可以为 `/v1/messages/count_tokens` 和 `/v1/responses/input_tokens` 计算 Token 数。决策通过每个服务商自己的决策 API 发送，[各服务商的 API](provider-apis.md) 列出了它们。
 - **主机。** 服务商默认基础 URL 的主机，实例必须能够访问它。如果您[设置了基础 URL](../self-hosting/configuration.md#服务商设置)，则以该地址为准。
 - **密钥。** 在哪里创建密钥，以及密钥的开头（[服务商密钥](../console/provider-keys.md)）。
 
@@ -30,6 +30,7 @@ Kaeso 内置了以下服务商，按名称排列。如何使用服务商以及�
 | [Deepgram](https://kpmr.kaeso.app/zh-CN/providers/deepgram) `deepgram` | Deepgram | `api.deepgram.com` | [console.deepgram.com](https://console.deepgram.com)，无固定前缀 |
 | [DeepInfra](https://kpmr.kaeso.app/zh-CN/providers/deepinfra) `deepinfra` | Chat Completions、Messages、Embeddings | `api.deepinfra.com` | [deepinfra.com](https://deepinfra.com/dash/keys)，无固定前缀 |
 | [DeepSeek](https://kpmr.kaeso.app/zh-CN/providers/deepseek) `deepseek` | Chat Completions、Messages | `api.deepseek.com` | [platform.deepseek.com](https://platform.deepseek.com/api_keys)，`sk-` |
+| [DigitalOcean](https://kpmr.kaeso.app/zh-CN/providers/digitalocean) `digitalocean` | Chat Completions、Responses、Messages、Embeddings | `inference.do-ai.run` | [cloud.digitalocean.com](https://cloud.digitalocean.com/model-studio/manage-keys)，`doo_v1_` |
 | [ElevenLabs](https://kpmr.kaeso.app/zh-CN/providers/elevenlabs) `elevenlabs` | ElevenLabs | `api.elevenlabs.io` | [elevenlabs.io](https://elevenlabs.io/app/settings/api-keys)，`sk_` |
 | [fal](https://kpmr.kaeso.app/zh-CN/providers/fal) `fal` | fal | `queue.fal.run` | [fal.ai](https://fal.ai/dashboard/keys)，无固定前缀 |
 | [Fireworks AI](https://kpmr.kaeso.app/zh-CN/providers/fireworks-ai) `fireworks-ai` | Chat Completions、Messages、Embeddings | `api.fireworks.ai` | [app.fireworks.ai](https://app.fireworks.ai/settings/users/api-keys)，`fw_` |
