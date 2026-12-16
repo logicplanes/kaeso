@@ -108,11 +108,12 @@ local resets = {}
 local function flying(key)
   local f = key .. ':f'
   local r = key .. ':r'
-  local held = tonumber(redis.call('HGET', r, '#held') or '0')
-  local counted = tonumber(redis.call('HGET', r, '#n') or '-1')
-  local summed = tonumber(redis.call('HGET', r, '#at') or '0')
-  local jobs = tonumber(redis.call('HGET', r, '#jobs') or '-1')
-  local by_jobs = tonumber(redis.call('HGET', r, '#jobheld') or '0')
+  local kept = redis.call('HMGET', r, '#held', '#n', '#at', '#jobs', '#jobheld')
+  local held = tonumber(kept[1] or '0')
+  local counted = tonumber(kept[2] or '-1')
+  local summed = tonumber(kept[3] or '0')
+  local jobs = tonumber(kept[4] or '-1')
+  local by_jobs = tonumber(kept[5] or '0')
   local gone = redis.call('ZRANGEBYSCORE', f, '-inf', now)
   for _, id in ipairs(gone) do
     local amount = tonumber(redis.call('HGET', r, id) or '0')
@@ -132,8 +133,10 @@ local function flying(key)
   local stale = n ~= counted or held < 0 or summed + 60 <= now
   if stale then
     held = 0
-    for _, id in ipairs(redis.call('ZRANGE', f, 0, -1)) do
-      held = held + tonumber(redis.call('HGET', r, id) or '0')
+    if n > 0 then
+      for _, id in ipairs(redis.call('ZRANGE', f, 0, -1)) do
+        held = held + tonumber(redis.call('HGET', r, id) or '0')
+      end
     end
     summed = now
   end
@@ -149,9 +152,16 @@ local function flying(key)
     end
   end
   if n > 0 then
-    redis.call('HSET', r, '#held', held, '#n', n, '#at', summed, '#jobs', jobs, '#jobheld', by_jobs)
-    if redis.call('TTL', r) == -1 then redis.call('EXPIRE', r, ttl) end
-  else
+    local now_kept = {held, n, summed, jobs, by_jobs}
+    local same = true
+    for j = 1, 5 do
+      if tonumber(kept[j]) ~= now_kept[j] then same = false end
+    end
+    if not same then
+      redis.call('HSET', r, '#held', held, '#n', n, '#at', summed, '#jobs', jobs, '#jobheld', by_jobs)
+      if redis.call('TTL', r) == -1 then redis.call('EXPIRE', r, ttl) end
+    end
+  elseif kept[1] or kept[2] or kept[3] or kept[4] or kept[5] then
     redis.call('HDEL', r, '#held', '#n', '#at', '#jobs', '#jobheld')
   end
   return n, held, jobs, by_jobs
@@ -174,12 +184,14 @@ end
 -- A rolling budget's fields: `b<hour>` what each UTC hour used, `c<hour>` its requests, `a` the
 -- average a request used when it was built. Hours before the window's first are dropped.
 local function rolling(key, from)
-  local v, count, oldest = 0, 0, nil
+  local v, count, oldest, avg = 0, 0, nil, 0
   local fields = redis.call('HGETALL', key)
   for j = 1, #fields, 2 do
     local f = fields[j]
     local tag = string.sub(f, 1, 1)
-    if tag == 'b' or tag == 'c' then
+    if f == 'a' then
+      avg = tonumber(fields[j + 1])
+    elseif tag == 'b' or tag == 'c' then
       local hour = tonumber(string.sub(f, 2))
       if hour < from then
         redis.call('HDEL', key, f)
@@ -191,7 +203,7 @@ local function rolling(key, from)
       end
     end
   end
-  return v, count, oldest
+  return v, count, oldest, avg
 end
 for i = 1, limits do
   local b = 3 + (i - 1) * 6
@@ -240,14 +252,13 @@ for i = 1, limits do
     if redis.call('HEXISTS', key, 'a') == 0 then
       table.insert(missing, i)
     else
-      local v, count, oldest = rolling(key, from)
+      local v, count, oldest, avg = rolling(key, from)
       -- The oldest hour leaves the window once as many hours have passed as it holds.
       local span = now - now % 3600 + 3600 - from
       if oldest == nil then resets[i] = span else resets[i] = math.max(oldest + span - now, 1) end
       used[i] = v
       if enforced then
         if v >= units then return {1, i, resets[i]} end
-        local avg = tonumber(redis.call('HGET', key, 'a') or '0')
         if count > 0 then avg = math.ceil(v / count) end
         local mine = math.max(avg, reserve)
         -- What doesn't fit now may once older hours leave, unless it exceeds the whole budget.
@@ -269,15 +280,16 @@ for i = 1, limits do
       end
     end
   else
-    local v = redis.call('HGET', key, 'v')
+    local counter = redis.call('HMGET', key, 'v', 'n', 'a')
+    local v = counter[1]
     if not v then
       table.insert(missing, i)
     elseif enforced then
       v = tonumber(v)
       if v >= units then return {1, i, 0} end
       used[i] = v
-      local count = tonumber(redis.call('HGET', key, 'n') or '0')
-      local avg = tonumber(redis.call('HGET', key, 'a') or '0')
+      local count = tonumber(counter[2] or '0')
+      local avg = tonumber(counter[3] or '0')
       if count > 0 then avg = math.ceil(v / count) end
       local mine = math.max(avg, reserve)
       if bounded and v + reserve > units then return {4, i} end
