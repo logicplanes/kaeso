@@ -7,3 +7,4 @@ pub mod decompress;
 pub mod metrics;
 pub mod request_id;
 pub mod robots;
+pub mod secure_headers;

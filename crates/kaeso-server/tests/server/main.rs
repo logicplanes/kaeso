@@ -154,6 +154,7 @@ mod route_rights;
 mod running_requests;
 mod saml;
 mod scim;
+mod secure_headers;
 mod session_routes;
 mod setup_email;
 mod shared_links;
