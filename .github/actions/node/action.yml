@@ -69,8 +69,10 @@ runs:
           if ! BROWSER=$browser pnpm --filter "$PACKAGE" exec node -e 'require("@playwright/test")[process.env.BROWSER].launch().then((browser) => browser.close())'; then
             # apt-get update fails the whole install when one of the runner image's package sources answers with an error for a moment.
             for attempt in 1 2 3; do
-              pnpm --filter "$PACKAGE" exec playwright install-deps "$browser" && break
-              if [ "$attempt" = 3 ]; then exit 1; fi
+              status=0
+              pnpm --filter "$PACKAGE" exec playwright install-deps "$browser" || status=$?
+              if [ "$status" = 0 ]; then break; fi
+              if [ "$attempt" = 3 ]; then exit "$status"; fi
               sleep 20
             done
           fi
