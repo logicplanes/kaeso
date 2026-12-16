@@ -86,6 +86,8 @@ final class WindowUpdatesTests: XCTestCase {
         )
         await fulfillment(of: [themed], timeout: 20)
         XCTAssertEqual(delegate.updates, [])
+        let shown = try? await page.webView.evaluateJavaScript("typeof window.kaesoShell.updates") as? String
+        XCTAssertEqual(shown, "undefined", "another site's page doesn't learn the app's version or choice")
     }
 
     func testTheInstancesPageReachesTheWindow() async {
