@@ -4,6 +4,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::id::{McpConnectionId, McpServerId, OrgId, ProjectId, ToolChangeId, ToolId};
+use kaeso_core::rights::OrgRight;
 use kaeso_mcp::{names, params::ParamError};
 use kaeso_store::pg::mcp_connections::{self as connections, ConnectionRow};
 use kaeso_store::pg::mcp_servers::{self as store, Changes, NewServer, ServerRow, Updated};
@@ -216,7 +217,8 @@ pub struct McpServerView {
     #[doc = "The name people see."]
     #[schema(example = "X")]
     pub name: String,
-    #[doc = "Its Streamable HTTP address."]
+    #[doc = "Its Streamable HTTP address. Without `mcp_servers.manage`, only its origin, with\n\
+        `/…` when it has a path or query."]
     #[schema(example = "https://mcp.example.com/mcp")]
     pub url: String,
     #[doc = "How Kaeso signs in to it."]
@@ -473,18 +475,31 @@ pub async fn list(
     for (server, project) in store::project_links(&state.pg, org).await? {
         links.entry(server).or_default().push(project);
     }
+    let manages = ctx.org()?.rights.contains(OrgRight::McpServersManage);
     Ok(Json(List::complete(
         rows.iter()
             .map(|r| {
-                view(
-                    r,
-                    counts.get(&r.id).copied().unwrap_or_default(),
-                    shared.get(&r.id),
-                    links.get(&r.id).map(Vec::as_slice).unwrap_or_default(),
+                shown(
+                    view(
+                        r,
+                        counts.get(&r.id).copied().unwrap_or_default(),
+                        shared.get(&r.id),
+                        links.get(&r.id).map(Vec::as_slice).unwrap_or_default(),
+                    ),
+                    manages,
                 )
             })
             .collect(),
     )))
+}
+
+// An address can carry the server's key in its path or query, so only people who may change the
+// server see it whole.
+fn shown(mut v: McpServerView, manages: bool) -> McpServerView {
+    if !manages {
+        v.url = super::webhooks::masked_url(&v.url);
+    }
+    v
 }
 
 #[utoipa::path(
@@ -501,7 +516,11 @@ pub async fn get(
     Path((_org, server)): Path<(String, String)>,
 ) -> ApiResult<(Tagged, Json<McpServerView>)> {
     let row = server_row(&state, &ctx, &server).await?;
-    Ok((etag(row.revision), Json(one(&state, &row).await?)))
+    let manages = ctx.org()?.rights.contains(OrgRight::McpServersManage);
+    Ok((
+        etag(row.revision),
+        Json(shown(one(&state, &row).await?, manages)),
+    ))
 }
 
 #[derive(Deserialize, ToSchema)]

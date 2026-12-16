@@ -6,7 +6,7 @@ use axum::http::StatusCode;
 use kaeso_core::id::{
     ApiKeyId, McpServerId, OrgId, PortalGrantId, ProjectId, ServiceAccountId, ToolId, UserId,
 };
-use kaeso_core::rights::ProjectRight;
+use kaeso_core::rights::{OrgRight, ProjectRight};
 use kaeso_mcp::names;
 use kaeso_store::clickhouse::tool_calls::{self as calls, ToolCallCount};
 use kaeso_store::pg::catalogue::Subject;
@@ -45,7 +45,8 @@ pub struct ProjectMcpServerView {
     #[doc = "The name people see."]
     #[schema(example = "X")]
     pub name: String,
-    #[doc = "Its Streamable HTTP address."]
+    #[doc = "Its Streamable HTTP address. Without the organization's `mcp_servers.manage`,\n\
+        only its origin, with `/…` when it has a path or query."]
     pub url: String,
     #[doc = "How Kaeso signs in to it."]
     pub auth_method: McpAuthMethod,
@@ -166,10 +167,17 @@ fn tool_view(r: &ProjectToolRow, recent: Option<&[ToolCallCount]>) -> ProjectToo
     }
 }
 
+// An address can carry the server's key in its path or query, so only people who may change the
+// server see it whole.
+fn manages_servers(ctx: &Ctx) -> ApiResult<bool> {
+    Ok(ctx.org()?.rights.contains(OrgRight::McpServersManage))
+}
+
 async fn server_views(
     state: &AppState,
     org: Uuid,
     project: Uuid,
+    manages: bool,
 ) -> ApiResult<Vec<ProjectMcpServerView>> {
     let recent = recent_calls(state, org, project).await;
     let rows = servers::of_project(&state.pg, project).await?;
@@ -202,7 +210,11 @@ async fn server_views(
             id: McpServerId::from_uuid(s.id),
             handle: s.handle,
             name: s.name,
-            url: s.url,
+            url: if manages {
+                s.url
+            } else {
+                crate::platform::orgs::webhooks::masked_url(&s.url)
+            },
             auth_method: match s.auth_method.as_str() {
                 "header" => McpAuthMethod::Header,
                 "oauth" => McpAuthMethod::Oauth,
@@ -246,7 +258,7 @@ pub async fn list_servers(
 ) -> ApiResult<Json<List<ProjectMcpServerView>>> {
     let p = &ctx.project()?.project;
     Ok(Json(List::complete(
-        server_views(&state, p.org_id, p.id).await?,
+        server_views(&state, p.org_id, p.id, manages_servers(&ctx)?).await?,
     )))
 }
 
@@ -313,7 +325,7 @@ pub async fn set_servers(
     tx.commit().await?;
     crate::portal::snapshot::forget(&state, project).await;
     Ok(Json(List::complete(
-        server_views(&state, org, project).await?,
+        server_views(&state, org, project, manages_servers(&ctx)?).await?,
     )))
 }
 

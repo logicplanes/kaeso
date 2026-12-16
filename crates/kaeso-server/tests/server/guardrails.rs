@@ -1051,3 +1051,60 @@ async fn text_a_responses_app_points_back_to_is_checked_like_any_prompt() {
         "the guardrail saw the text put back: {asked}"
     );
 }
+
+#[tokio::test]
+async fn people_who_cant_change_a_guardrail_and_the_audit_log_see_only_the_origin_of_its_address() {
+    let env = env().await;
+    let g = MockGuardrail::start().await;
+    let address = format!("{}?key=Gq7GuardKey19", g.url("/check"));
+    let origin = url::Url::parse(&address)
+        .unwrap()
+        .origin()
+        .ascii_serialization();
+    let created = add(&env, json!({ "name": "Words", "url": address })).await;
+    let id = created["guardrail"]["id"].as_str().unwrap().to_owned();
+    assert_eq!(created["guardrail"]["url"], address);
+    let one = format!("{}/{id}", guardrails_path(&env));
+    assert_eq!(
+        env.app.get(&one, &env.owner.cookie).await.body["url"],
+        address
+    );
+
+    let (developer, _) = common::join_first_project(
+        &env.app,
+        &env.owner,
+        json!({ "email": "developer@example.com", "role": "developer" }),
+        "Developer",
+    )
+    .await;
+    for (path, at) in [
+        (guardrails_path(&env), "/data/0/url"),
+        (one.clone(), "/url"),
+    ] {
+        let r = env.app.get(&path, &developer).await;
+        assert_eq!(r.status, StatusCode::OK, "{path}: {:?}", r.body);
+        assert_eq!(
+            r.body.pointer(at),
+            Some(&json!(format!("{origin}/…"))),
+            "{path}: {:?}",
+            r.body
+        );
+        assert!(!r.body.to_string().contains("Gq7GuardKey19"), "{path}");
+    }
+
+    env.app
+        .call(Method::DELETE, &one, None, Some(&env.owner.cookie))
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
+    let audit = env
+        .app
+        .get(
+            &format!("/orgs/{}/audit-log?limit=100", env.owner.org_id),
+            &env.owner.cookie,
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let text = audit.body.to_string();
+    assert!(!text.contains("Gq7GuardKey19"), "{text}");
+    assert!(text.contains(&format!("{origin}/…")), "{text}");
+}
