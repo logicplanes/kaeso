@@ -13,9 +13,9 @@ const BASELINE: [(HeaderName, &str); 4] = [
     ),
 ];
 
-pub const HSTS: &str = "max-age=31536000; includeSubDomains";
+const HSTS: &str = "max-age=31536000; includeSubDomains";
 
-pub fn add(headers: &mut HeaderMap, https: bool) {
+fn add(headers: &mut HeaderMap, https: bool) {
     for (name, value) in BASELINE {
         headers
             .entry(name)
