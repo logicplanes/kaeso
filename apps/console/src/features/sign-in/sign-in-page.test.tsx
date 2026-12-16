@@ -26,6 +26,11 @@ afterEach(() => {
 });
 
 describe("the email step", () => {
+  it("shows the wordmark in the page's corner", async () => {
+    await atMethods("/sign-in");
+    expect(screen.getByRole("img", { name: "Kaeso" })).toBeInTheDocument();
+  });
+
   it("labels every field with visible text, not a placeholder", async () => {
     const { user } = await atMethods("/sign-in");
     const password = screen.getByLabelText("Password");

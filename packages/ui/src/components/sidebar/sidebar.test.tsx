@@ -315,6 +315,21 @@ describe("Sidebar", () => {
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Kaeso home" })).toHaveClass("relative", "tap-target");
   });
+  it("leaves the wordmark out when asked, with its buttons still at the row's end", () => {
+    render(
+      <Sidebar.Provider shortcut={false}>
+        <Sidebar aria-label="Console" resizable={false}>
+          <Sidebar.Brand href="/" label="Kaeso home" wordmark={false}>
+            <Sidebar.CollapseToggle />
+          </Sidebar.Brand>
+        </Sidebar>
+      </Sidebar.Provider>,
+    );
+    const collapse = screen.getByRole("button", { name: "Collapse sidebar" });
+    expect(screen.queryByRole("link", { name: "Kaeso home" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("img")).not.toBeInTheDocument();
+    expect(collapse.closest(".justify-end")).toBe(screen.getByRole("navigation", { name: "Console" }).querySelector(".h-52"));
+  });
   it("gives the wordmark's place to the switcher of the place the app is in", () => {
     render(
       <Sidebar.Provider shortcut={false}>

@@ -1355,5 +1355,6 @@
   "A source's client, such as Claude Code, Codex or LiteLLM, as a tile with its mark, or the source icon where Kaeso may not show the mark, and its name beside it.": "来源的客户端（如 Claude Code、Codex 或 LiteLLM），以带其标志的图块显示，Kaeso 不得显示其标志时则显示来源图标，名称显示在旁边。",
   "What the button does for the client, such as Add to Claude; also the tooltip.": "按钮为该客户端执行的操作，例如“Add to Claude”；同时也是提示框。",
   "Which client it is; `cursor` is Grok Build, formerly Cursor.": "对应哪个客户端；`cursor` 指 Grok Build（原 Cursor）。",
-  "The client's name, shown in the pill when Kaeso may not show the client's mark.": "客户端的名称，在 Kaeso 不得显示其标志时显示在胶囊中。"
+  "The client's name, shown in the pill when Kaeso may not show the client's mark.": "客户端的名称，在 Kaeso 不得显示其标志时显示在胶囊中。",
+  "`false` leaves the wordmark out of the phone bar, as the console does, so only the actions and the navigation toggle stand at its end; on by default, as on the documentation sites.": "设为 `false` 时手机顶栏不显示文字标志，与控制台一致，只有操作按钮和导航开关留在其末端；默认开启，与文档网站一致。"
 }

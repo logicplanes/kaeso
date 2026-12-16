@@ -12,7 +12,7 @@ export const meta = {
   a11y: [
     "The sidebar is a nav landmark and the panel is main.",
     "The first Tab stop is Skip to content, shown only while it has focus; it moves the focus to the panel, so the next Tab reaches the page's first control without passing the navigation.",
-    "Below 1024px a bar above the panel shows the wordmark alone at the top left, on the page's gutter and 28px down, and the navigation toggle at the right; the toggle is named Open navigation, says whether the sheet is open (aria-expanded), and takes the focus back when the sheet closes.",
+    "Below 1024px a bar above the panel shows the wordmark alone at the top left, on the page's gutter and 28px down, and the navigation toggle at the right; the toggle is named Open navigation, says whether the sheet is open (aria-expanded), and takes the focus back when the sheet closes. Without the wordmark, as in the console, the toggle keeps its place at the right.",
     "A collapsed sidebar peeks when its expand button is held under the pointer for 750ms; the peek closes when the pointer leaves for the page, never dims it, and stays inside an embedded frame.",
     "Expanding the sidebar with the button or [ gives the focus back to the item that collapsed it, or to its collapse button.",
   ],
@@ -26,15 +26,26 @@ function Collapsed({ peek }: { peek: boolean }) {
   return null;
 }
 
-export function Frame({ settings = false, page, collapsed }: { settings?: boolean; page?: ReactNode; collapsed?: "collapsed" | "peek" }) {
+export function Frame({
+  settings = false,
+  page,
+  collapsed,
+  wordmark = true,
+}: {
+  settings?: boolean;
+  page?: ReactNode;
+  collapsed?: "collapsed" | "peek";
+  wordmark?: boolean;
+}) {
   return (
     <div className="h-560 w-full overflow-hidden rounded-frame shadow-frame">
       <Sidebar.Provider shortcut={false}>
         <AppFrame
           fill="parent"
+          wordmark={wordmark}
           sidebar={
             <Sidebar aria-label="Main">
-              <Sidebar.Brand>
+              <Sidebar.Brand wordmark={wordmark}>
                 <Sidebar.CollapseToggle />
               </Sidebar.Brand>
               <Sidebar.Content>
@@ -167,6 +178,11 @@ export function States() {
         <div className="flex w-640 flex-col gap-24">
           <Frame />
           <Frame settings />
+        </div>
+      </StateSection>
+      <StateSection title="Without the wordmark, as in the console">
+        <div className="flex w-640 flex-col gap-24">
+          <Frame wordmark={false} />
         </div>
       </StateSection>
       <StateSection title="Collapsed, and peeking inside the frame">

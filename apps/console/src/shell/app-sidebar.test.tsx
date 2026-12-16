@@ -201,6 +201,15 @@ describe("the sidebar in an organization", () => {
     expect(await screen.findByPlaceholderText("Search pages, projects and members")).toBeInTheDocument();
   });
 
+  it("leaves its first row to the collapse button on the welcome page, without the wordmark", async () => {
+    signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
+    await renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Console" });
+    expect(await within(nav).findByRole("button", { name: "Search" })).toBeInTheDocument();
+    expect(within(nav).queryByRole("img", { name: "Kaeso" })).not.toBeInTheDocument();
+    expect(within(nav).queryByRole("link", { name: /Kaeso/ })).not.toBeInTheDocument();
+  });
+
   it("opens the command palette from the search row on the welcome page, outside every organization", async () => {
     signedIn({ session: whoAmI({ memberships: [] }), memberships: [] });
     const { user } = await renderApp("/");

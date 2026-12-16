@@ -32,7 +32,7 @@ export function AppSidebar() {
   const gone = isApiError(opened.error) && (opened.error.type === "not_found" || opened.error.type === "permission_denied");
   return (
     <Sidebar aria-label={t("shell.sidebar", "Console")}>
-      <Sidebar.Brand lead={org ? <OrgSwitcher org={org} /> : undefined}>
+      <Sidebar.Brand lead={org ? <OrgSwitcher org={org} /> : undefined} wordmark={false}>
         <Sidebar.CollapseToggle />
       </Sidebar.Brand>
       <Sidebar.Search label={t("common.search", "Search")} shortcut={["mod", "k"]} onClick={openPalette} />

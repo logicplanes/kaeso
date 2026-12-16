@@ -46,12 +46,13 @@ export interface AppFrameProps {
   fill?: keyof typeof KAESO_APP_FRAME_VARIANTS.fill | undefined;
   brandHref?: string | undefined;
   brandLabel?: string | undefined;
+  wordmark?: boolean | undefined;
   phoneActions?: ReactNode | undefined;
   className?: string | undefined;
 }
 
 const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
-  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, phoneActions, className },
+  { sidebar, children, corner, fill = "screen", brandHref, brandLabel, wordmark = true, phoneActions, className },
   ref,
 ) {
   const [navOpen, setNavOpen] = useState(false);
@@ -80,6 +81,7 @@ const Root = forwardRef<HTMLDivElement, AppFrameProps>(function AppFrame(
         <div className="hidden h-full lg:flex">{sidebar}</div>
         <PhoneBar
           banner={fill === "screen"}
+          wordmark={wordmark}
           href={brandHref}
           label={brandLabel}
           actions={phoneActions}
@@ -125,6 +127,7 @@ SkipLink.displayName = "AppFrame.SkipLink";
 
 function PhoneBar({
   banner,
+  wordmark,
   href,
   label,
   actions,
@@ -133,6 +136,7 @@ function PhoneBar({
   toggleRef,
 }: {
   banner: boolean;
+  wordmark: boolean;
   href: string | undefined;
   label: string | undefined;
   actions: ReactNode;
@@ -144,8 +148,8 @@ function PhoneBar({
   const t = useUiText();
   return (
     <Bar data-phone-bar="" className="shrink-0 bg-panel safe-area-bar lg:hidden">
-      <div className="mt-8 flex h-52 items-center justify-between px-gutter">
-        <BrandWordmark href={href} label={label} />
+      <div className={cn("mt-8 flex h-52 items-center px-gutter", wordmark ? "justify-between" : "justify-end")}>
+        {wordmark && <BrandWordmark href={href} label={label} />}
         <span className="flex items-center">
           {actions}
           <Button
