@@ -1,7 +1,8 @@
-"""A fresh install of the chart on a kind cluster with the bundled stores: the setup link, a
-request to the mock provider that the request log records, an upgrade that keeps serving, and one
-that switches a store to one of your own. Then a second install that bundles only Valkey, in a
-namespace that enforces the restricted Pod Security Standard.
+"""A fresh install of the chart on a kind cluster with the bundled stores and their NetworkPolicies:
+the setup link, a request to the mock provider that the request log records, which pods reach the
+stores, an upgrade that keeps serving, and one that switches a store to one of your own. Then a second
+install that bundles only Valkey, with its NetworkPolicy, in a namespace that enforces the restricted
+Pod Security Standard.
 
 Runs against the cluster of kubectl's current context, with the images CI built loaded into it
 (`kind load docker-image`). Set KAESO_TEST_KIND=1 to run it."""
@@ -419,27 +420,34 @@ def test_an_upgrade_migrates_first_and_keeps_serving(install, key):
     assert "kaeso-migrate" not in jobs, "the migration ran and its Job went away once it succeeded"
 
 
-def connects(name: str, host: str, port: int, labels: str | None = None) -> bool:
+def connects(name: str, host: str, port: int, labels: str | None = None, namespace: str = NAMESPACE) -> bool:
     console, console_tag = tag_of("KAESO_TEST_CONSOLE_IMAGE", "kaeso-console:ci")
     run_args = ["run", name, f"--image={REGISTRY}/{console}:{console_tag}", "--image-pull-policy=Never", "--restart=Never"]
-    kubectl(*run_args, *([f"--labels={labels}"] if labels else []), "--command", "--", "nc", "-z", "-w", "5", host, str(port))
+    kubectl(*run_args, *([f"--labels={labels}"] if labels else []), "--command", "--", "nc", "-z", "-w", "5", host, str(port), namespace=namespace)
+
     def finished() -> str | None:
-        phase = kubectl("get", f"pod/{name}", "-o", "jsonpath={.status.phase}").stdout.strip()
+        phase = kubectl("get", f"pod/{name}", "-o", "jsonpath={.status.phase}", namespace=namespace).stdout.strip()
         return phase if phase in ("Succeeded", "Failed") else None
 
     phase = poll(finished, f"{name} to finish")
-    kubectl("delete", f"pod/{name}", "--wait=false")
+    kubectl("delete", f"pod/{name}", "--wait=false", namespace=namespace)
     return phase == "Succeeded"
 
 
 def test_only_the_gateway_and_the_migration_reach_the_bundled_stores(install):
     release = install["release"]
-    for component in ("gateway", "migrate"):
-        labels = f"app.kubernetes.io/name=kaeso,app.kubernetes.io/instance={release},app.kubernetes.io/component={component}"
-        for store, port in (("postgres", 5432), ("clickhouse", 8123), ("valkey", 6379)):
-            assert connects(f"{component}-to-{store}", f"{release}-{store}", port, labels), f"a {component} pod reaches {store}"
+
+    def labels(component: str) -> str:
+        return f"app.kubernetes.io/name=kaeso,app.kubernetes.io/instance={release},app.kubernetes.io/component={component}"
+
     for store, port in (("postgres", 5432), ("clickhouse", 8123), ("valkey", 6379)):
-        assert not connects(f"other-to-{store}", f"{release}-{store}", port), f"a pod of anything else is kept from {store}"
+        host = f"{release}-{store}.{NAMESPACE}"
+        assert connects(f"gateway-to-{store}", host, port, labels("gateway")), f"a gateway pod reaches {store}"
+        migrates = store != "valkey"
+        assert connects(f"migrate-to-{store}", host, port, labels("migrate")) == migrates, f"the migration reaches {store} only if it migrates it"
+        assert not connects(f"other-to-{store}", host, port), f"a pod of anything else is kept from {store}"
+        elsewhere = connects(f"elsewhere-to-{store}", host, port, labels("gateway"), STORES_NAMESPACE)
+        assert not elsewhere, f"the gateway's labels in another namespace don't reach {store}"
 
 
 def generated(namespace: str, name: str) -> dict[str, str]:
@@ -521,6 +529,7 @@ def restricted(own_stores):
         "--set", "clickhouse.existingSecret=own-stores", "--set", "clickhouse.key=clickhouse",
         "--set", "gateway.replicaCount=1",
         "--set", "console.replicaCount=1",
+        "--set", "networkPolicy.enabled=true",
     ]
     yield from installed("kaeso-mixed", RESTRICTED, values)
 

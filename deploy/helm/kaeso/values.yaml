@@ -199,9 +199,11 @@ securityContext:
   capabilities:
     drop: [ALL]
 
-# A NetworkPolicy for each bundled store, for clusters whose network plugin enforces them: the store
-# takes connections only from the gateway and the migration job, on its own port, so no other pod in
-# the cluster can reach it. The gateway and the console are left open to whatever routes to them.
+# A NetworkPolicy for each bundled store, for clusters whose network plugin enforces them: PostgreSQL
+# and ClickHouse take connections only from the gateway and the migration job, Valkey only from the
+# gateway, each on its own port, and no store opens a connection itself. No other pod in the cluster,
+# in this namespace or another, can reach them. The gateway and the console are left open to whatever
+# routes to them.
 networkPolicy:
   enabled: false
   # More NetworkPolicy peers that may reach the bundled stores, such as a backup job:

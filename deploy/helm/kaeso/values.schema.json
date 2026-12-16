@@ -486,7 +486,20 @@
           "type": "array",
           "description": "More NetworkPolicy peers (podSelector, namespaceSelector, ipBlock) that may reach the bundled stores.",
           "items": {
-            "type": "object"
+            "type": "object",
+            "minProperties": 1,
+            "properties": {
+              "podSelector": {
+                "type": "object"
+              },
+              "namespaceSelector": {
+                "type": "object"
+              },
+              "ipBlock": {
+                "type": "object"
+              }
+            },
+            "additionalProperties": false
           }
         }
       },

@@ -427,12 +427,12 @@ def test_network_policies_let_only_the_gateway_and_the_migration_reach_each_bund
     policies = {d["metadata"]["name"]: d["spec"] for d in docs if d["kind"] == "NetworkPolicy"}
     assert set(policies) == {"kaeso-postgres", "kaeso-clickhouse", "kaeso-valkey"}
     pods = lambda component: {"app.kubernetes.io/name": "kaeso", "app.kubernetes.io/instance": "kaeso", "app.kubernetes.io/component": component}
-    for store, port in (("postgres", 5432), ("clickhouse", 8123), ("valkey", 6379)):
+    for store, port, clients in (("postgres", 5432, ["gateway", "migrate"]), ("clickhouse", 8123, ["gateway", "migrate"]), ("valkey", 6379, ["gateway"])):
         spec = policies[f"kaeso-{store}"]
         assert spec["podSelector"]["matchLabels"] == pods(store)
-        assert spec["policyTypes"] == ["Ingress"]
+        assert spec["policyTypes"] == ["Ingress", "Egress"] and "egress" not in spec, "the store opens no connection"
         [rule] = spec["ingress"]
-        assert rule["from"] == [{"podSelector": {"matchLabels": pods("gateway")}}, {"podSelector": {"matchLabels": pods("migrate")}}, backup]
+        assert rule["from"] == [*({"podSelector": {"matchLabels": pods(c)}} for c in clients), backup], "pods of this release alone: no namespaceSelector"
         assert rule["ports"] == [{"port": port, "protocol": "TCP"}]
         selected = one(docs, "StatefulSet", f"kaeso-{store}")["spec"]["template"]["metadata"]["labels"]
         assert selected.items() >= pods(store).items(), "the policy selects the store's pods"
@@ -440,7 +440,8 @@ def test_network_policies_let_only_the_gateway_and_the_migration_reach_each_bund
         assert one(docs, kind, name)["spec"]["template"]["metadata"]["labels"].items() >= pods(component).items()
     only_valkey = render("--set", "bundled.valkey.enabled=true", "--set", "postgres.existingSecret=pg", "--set", "networkPolicy.enabled=true")
     assert [d["metadata"]["name"] for d in only_valkey if d["kind"] == "NetworkPolicy"] == ["kaeso-valkey"], "stores you bring get none"
-    assert "networkPolicy/storeClients" in refused("--set", f"publicUrl={URL}", "--set", "networkPolicy.storeClients=backup")
+    for peers in ("backup", "[{}]", '[{"podSelecter": {"matchLabels": {"app": "backup"}}}]'):
+        assert "networkPolicy/storeClients" in refused("--set", f"publicUrl={URL}", "--set-json", f"networkPolicy.storeClients={json.dumps(peers) if peers == 'backup' else peers}")
 
 
 @pytest.mark.skipif(shutil.which("kubeconform") is None, reason="needs kubeconform")

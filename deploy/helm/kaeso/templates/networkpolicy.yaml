@@ -2,6 +2,8 @@
 {{- $stores := include "kaeso.bundledStores" . | fromJsonArray }}
 {{- range $i, $store := $stores }}
 {{- $port := get (dict "postgres" 5432 "clickhouse" 8123 "valkey" 6379) $store }}
+{{- /* The migration Job reads and writes PostgreSQL and ClickHouse only. */}}
+{{- $clients := ternary (list "gateway") (list "gateway" "migrate") (eq $store "valkey") }}
 {{- if $i }}
 ---
 {{- end }}
@@ -16,11 +18,13 @@ spec:
   podSelector:
     matchLabels:
       {{- include "kaeso.selector" (dict "root" $ "component" $store) | nindent 6 }}
+  # No egress rule: a store never opens a connection, so one holding its password can't make it reach anywhere.
   policyTypes:
     - Ingress
+    - Egress
   ingress:
     - from:
-        {{- range list "gateway" "migrate" }}
+        {{- range $clients }}
         - podSelector:
             matchLabels:
               {{- include "kaeso.selector" (dict "root" $ "component" .) | nindent 14 }}
