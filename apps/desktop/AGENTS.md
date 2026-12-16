@@ -68,22 +68,22 @@ The app and the console talk only through the bridge. Its two halves are `Kaeso/
 
 Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar`, `--k-shell-leading` and `--k-shell-control` (the height of the title bar, which AppKit's unified toolbar sets and full screen keeps, with the window buttons and the app's own on its centre line and the page's content below it; the room the window's controls take on it from the left edge; and the height of every control on it, the app's buttons and the console's tabs alike), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
 
-| Member       | Value                                                                                                                       |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------- |
-| `platform`   | `"macos"`                                                                                                                   |
-| `post(msg)`  | Sends a message to the app; does nothing when the handler is gone                                                           |
-| `appearance` | `{ sidebar, transparency, styles }`: the chosen material, 0 to 1, and the materials this Mac can show                       |
-| `updates`    | `{ automatic, version }`: whether updates install by themselves, and the app's version; only in a build that updates itself |
-| `tabs`       | `{ saved }`: the tabs the window kept for the console, or `null`; only on the instance's own origin                         |
+| Member       | Value                                                                                                                                                             |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `platform`   | `"macos"`                                                                                                                                                         |
+| `post(msg)`  | Sends a message to the app; does nothing when the handler is gone                                                                                                 |
+| `appearance` | `{ sidebar, transparency, styles }`: the chosen material, 0 to 1, and the materials this Mac can show                                                             |
+| `updates`    | `{ automatic, version }`: whether updates install by themselves, and the app's version; only in a build that updates itself, and only on the instance's own pages |
+| `tabs`       | `{ saved }`: the tabs the window kept for the console, or `null`; only on the instance's own origin                                                               |
 
 The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`, its `detail.type` one of:
 
 - `geometry`, with `titlebar`, `leading` and `control`, when the window's chrome changes;
 - `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
-- `updates`, with `automatic` and `version`, when the update choice changes in any instance or in Sparkle's update window;
+- `updates`, with `automatic` and `version`, when the update choice changes in any instance or in Sparkle's update window; only the instance's own pages hear it;
 - `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
 - `measure`, when the window is back from full screen; the script reports `frame` again at once;
-- `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below);
+- `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below); only the instance's own page hears it, which the page itself checks again against the origin the app writes into the script (`ShellScript.atInstance`), since a navigation can commit between the app's check and the script;
 - `tab`, with `action` `new` (and `url`, `inFront`), `close`, `reopen`, `next`, `previous` or `select` (and `number`), from the File and Window menus, their shortcuts and links opened in a new tab;
 - `history`, with `action` `back`, `forward`, `go` (and `delta`) or `open` (and `url`), from the back and forward buttons and their lists, ⌘[ and ⌘], the clock's recent pages and Settings.
 
@@ -106,7 +106,7 @@ The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` 
 
 The console sends `tabs` when the app sets `tabs` and its tabs change: the tab in front, each tab's `id`, `url`, `title` and its language (`locale`), `busy`, `scroll` and own history (`entries` of `url` and `title`, `index`), how many closed tabs it can bring back and the pages visited last. The app keeps them per instance, gives them back as `tabs.saved` when the window opens again, at the tab in front's page, and fills the back and forward lists, the clock's menu and the tab commands' menu items from them. `close-window` comes when the last tab's close button is pressed. A console without tabs, such as an older install's, sends neither, and the app keeps the web view's own history.
 
-The `updates` member, event and message, and the `check-for-updates` message, are the same in every app that updates itself, the app for Windows and Linux included; an app whose updates come from a package manager leaves `updates` out, and the console's Desktop page then shows no version, button or choice. `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in.
+The `updates` member, event and message, and the `check-for-updates` message, are the same in every app that updates itself, the app for Windows and Linux included; an app whose updates come from a package manager leaves `updates` out, and the console's Desktop page then shows no version, button or choice. `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in. The same holds the other way: what the app tells a page about itself (its version, the update choice, a sign-in code) goes only to the instance's own origin: the script at the start of a document compares `window.location.origin` with the instance's (`ShellScript.isOrigin`, before any page code runs), and an event sent later compares it with the origin the app writes into the event (`ShellScript.atInstance`), since the page may have replaced `URL` by then. The user agent names Safari and Kaeso without the app's version, since every site the window shows reads it. Every value in an injected script goes through `ShellScript.literal`.
 
 ### Sign-in through the browser
 

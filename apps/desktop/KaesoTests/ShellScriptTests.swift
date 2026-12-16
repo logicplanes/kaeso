@@ -5,6 +5,7 @@ import XCTest
 final class ShellScriptTests: XCTestCase {
     private let appearance = ShellAppearance(sidebar: "glass", transparency: 0.5, styles: ["translucent", "glass", "solid"])
     private let geometry = ShellGeometry(titlebar: 52, leading: 146)
+    private let instance = URL(string: "https://kaeso.example.com")!
 
     private func object(_ json: String) throws -> [String: Any] {
         try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
@@ -54,7 +55,7 @@ final class ShellScriptTests: XCTestCase {
         try page.run(ShellScript.geometryEvent(ShellGeometry(titlebar: 60, leading: 152.4)))
         try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: "solid", transparency: 0.456, styles: ["translucent", "solid"])))
         try page.run(ShellScript.toggleSidebarEvent)
-        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2")))
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("dispatched.map(function (e) { return e.type; })"), #"["kaeso:shell","kaeso:shell","kaeso:shell","kaeso:shell"]"#)
         XCTAssertEqual(page.json("dispatched[0].detail"), #"{"type":"geometry","titlebar":60,"leading":152,"control":28}"#)
         XCTAssertEqual(page.json("dispatched[1].detail"), #"{"type":"appearance","sidebar":"solid","transparency":0.46,"styles":["translucent","solid"]}"#)
@@ -122,12 +123,12 @@ final class ShellScriptTests: XCTestCase {
     func testTheShellOffersTheUpdateChoiceOnlyWhenTheAppUpdatesItself() throws {
         XCTAssertEqual(ShellUpdates(automatic: true, version: "1.4.2").json, #"{"automatic":true,"version":"1.4.2"}"#)
         let updating = try ShellPage()
-        try updating.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: "1.4.2"), stylesheet: ""))
+        try updating.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: "1.4.2"), instance: instance, stylesheet: ""))
         XCTAssertEqual(updating.json("kaesoShell.updates"), #"{"automatic":true,"version":"1.4.2"}"#)
         XCTAssertEqual(updating.string("String(Object.isFrozen(kaesoShell.updates))"), "true")
 
         let asking = try ShellPage()
-        try asking.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: false, version: "1.4.3-rc.1"), stylesheet: ""))
+        try asking.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: false, version: "1.4.3-rc.1"), instance: instance, stylesheet: ""))
         XCTAssertEqual(asking.json("kaesoShell.updates"), #"{"automatic":false,"version":"1.4.3-rc.1"}"#)
 
         let notUpdating = try ShellPage()
@@ -137,14 +138,14 @@ final class ShellScriptTests: XCTestCase {
 
     func testTheChoiceFollowsTheApp() throws {
         let page = try ShellPage()
-        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: "1.4.2"), stylesheet: ""))
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: "1.4.2"), instance: instance, stylesheet: ""))
         try page.run("var held = kaesoShell.updates;")
-        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2")))
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("kaesoShell.updates"), #"{"automatic":false,"version":"1.4.2"}"#)
         XCTAssertEqual(page.string("String(held !== kaesoShell.updates && held.automatic === true)"), "true", "a new object, so React sees the change")
         try page.run(#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "updates", automatic: "yes", version: "1.4.2" } }));"#)
         XCTAssertEqual(page.json("kaesoShell.updates"), #"{"automatic":false,"version":"1.4.2"}"#, "only true turns it on")
-        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: true, version: "1.4.2")))
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: true, version: "1.4.2"), at: instance))
         XCTAssertEqual(page.json("kaesoShell.updates"), #"{"automatic":true,"version":"1.4.2"}"#)
     }
 
@@ -152,10 +153,74 @@ final class ShellScriptTests: XCTestCase {
         let odd = #"1.4.2"</script><script>alert(1)</script>\"#
         XCTAssertEqual(ShellUpdates(automatic: true, version: odd).json, #"{"automatic":true,"version":"1.4.2\"<\/script><script>alert(1)<\/script>\\"}"#)
         let page = try ShellPage()
-        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: odd), stylesheet: ""))
+        try page.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: ShellUpdates(automatic: true, version: odd), instance: instance, stylesheet: ""))
         XCTAssertEqual(page.string("kaesoShell.updates.version"), odd)
-        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: odd)))
+        try page.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: odd), at: instance))
         XCTAssertEqual(page.string("kaesoShell.updates.version"), odd)
+    }
+
+    func testOnlyTheInstancesOwnPagesLearnTheVersionAndTheUpdateChoice() throws {
+        let updates = ShellUpdates(automatic: true, version: "1.4.2")
+        let identityProvider = try ShellPage(origin: "https://login.example.org")
+        try identityProvider.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance, stylesheet: ""))
+        try identityProvider.run(ShellScript.updatesEvent(ShellUpdates(automatic: false, version: "1.4.2"), at: instance))
+        XCTAssertEqual(identityProvider.string("typeof kaesoShell.updates"), "undefined")
+        XCTAssertEqual(identityProvider.json("dispatched"), "[]", "another site's page never hears the app's version")
+        try identityProvider.run(#"window.dispatchEvent(new CustomEvent("kaeso:shell", { detail: { type: "updates", automatic: true, version: "9" } }));"#)
+        XCTAssertEqual(identityProvider.string("typeof kaesoShell.updates"), "undefined", "nor can it make the shell offer a choice")
+
+        let sameHostOtherPort = try ShellPage(origin: "https://kaeso.example.com:8443")
+        try sameHostOtherPort.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: instance, stylesheet: ""))
+        XCTAssertEqual(sameHostOtherPort.string("typeof kaesoShell.updates"), "undefined")
+
+        let withoutInstance = try ShellPage()
+        try withoutInstance.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, stylesheet: ""))
+        XCTAssertEqual(withoutInstance.string("typeof kaesoShell.updates"), "undefined", "no instance, no page of its own")
+
+        let own = try ShellPage(origin: "https://kaeso.example.com")
+        try own.run(ShellScript.source(geometry: geometry, appearance: appearance, updates: updates, instance: URL(string: "https://KAESO.example.com/")!, stylesheet: ""))
+        XCTAssertEqual(own.json("kaesoShell.updates"), #"{"automatic":true,"version":"1.4.2"}"#)
+    }
+
+    func testTheSignInCodeReachesOnlyTheInstancesOwnPage() throws {
+        let handoff = BrowserSignInHandoff(code: "abc", verifier: "x\"y")
+        let moved = try ShellPage(origin: "https://login.example.org")
+        try moved.run(ShellScript.signInCodeEvent(handoff, at: instance))
+        XCTAssertEqual(moved.json("dispatched"), "[]", "a page the window moved on to never gets the code")
+
+        let replacing = try ShellPage(origin: "https://login.example.org")
+        try replacing.run("URL = function () { this.origin = location.origin; };")
+        try replacing.run(ShellScript.signInCodeEvent(handoff, at: instance))
+        try replacing.run(ShellScript.updatesEvent(ShellUpdates(automatic: true, version: "1.4.2"), at: instance))
+        XCTAssertEqual(replacing.json("dispatched"), "[]", "a page that replaced URL still gets nothing")
+
+        let own = try ShellPage()
+        try own.run(ShellScript.signInCodeEvent(handoff, at: instance))
+        XCTAssertEqual(own.json("dispatched.map(function (e) { return e.detail; })"), #"[{"type":"sign-in-code","code":"abc","verifier":"x\"y"}]"#)
+    }
+
+    func testTheInstancesOriginIsWrittenAsAPageReadsIt() throws {
+        let origins = [
+            "https://kaeso.example.com": "https://kaeso.example.com",
+            "https://KAESO.example.com:443/": "https://kaeso.example.com",
+            "http://kaeso.local:8080": "http://kaeso.local:8080",
+            "http://192.168.1.20:80/": "http://192.168.1.20",
+            "http://[::1]:3000": "http://[::1]:3000",
+            "https://xn--bcher-kva.example": "https://xn--bcher-kva.example",
+        ]
+        for (address, origin) in origins {
+            XCTAssertEqual(ShellScript.origin(of: try XCTUnwrap(URL(string: address))), origin, address)
+        }
+    }
+
+    func testAppearanceValuesReachThePageAsText() throws {
+        let odd = #"solid"});alert(1);({"x":""#
+        let page = try ShellPage()
+        try page.run(ShellScript.source(geometry: geometry, appearance: ShellAppearance(sidebar: odd, transparency: 0.5, styles: [odd]), stylesheet: ""))
+        XCTAssertEqual(page.string("kaesoShell.appearance.sidebar"), odd)
+        XCTAssertEqual(page.string("kaesoShell.appearance.styles[0]"), odd)
+        try page.run(ShellScript.appearanceEvent(ShellAppearance(sidebar: odd, transparency: 0.5, styles: [])))
+        XCTAssertEqual(page.string("kaesoShell.appearance.sidebar"), odd)
     }
 
     func testShellCannotBeReplacedOrInjectedTwice() throws {
@@ -245,6 +310,12 @@ private final class ShellPage {
 
     private static let dom = """
     var window = this;
+    var location = { origin: "https://kaeso.example.com" };
+    function URL(href) {
+      var start = /^([a-z][a-z0-9+.-]*:[/][/][^/?#]+)/i.exec(href);
+      if (!start) throw new TypeError("Invalid URL");
+      this.origin = start[1].toLowerCase();
+    }
     var posted = [], dispatched = [], listeners = {}, documentListeners = {}, observers = [], attributes = {}, properties = {}, selectors = {}, clicks = 0;
     window.webkit = { messageHandlers: { kaesoShell: { postMessage: function (m) { posted.push(JSON.parse(JSON.stringify(m))); } } } };
     window.addEventListener = function (type, fn) { (listeners[type] = listeners[type] || []).push(fn); };
@@ -285,7 +356,7 @@ private final class ShellPage {
     init(origin: String = "https://kaeso.example.com") throws {
         context = try XCTUnwrap(JSContext())
         try run(Self.dom)
-        try run("var location = { origin: \(ShellScript.literal(origin)) };")
+        try run("location.origin = \(ShellScript.literal(origin));")
     }
 
     func run(_ script: String) throws {

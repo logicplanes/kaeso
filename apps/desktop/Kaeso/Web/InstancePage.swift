@@ -104,7 +104,7 @@ final class InstancePage: NSView {
         configuration.applicationNameForUserAgent = UserAgent.applicationName
         configuration.preferences.isElementFullscreenEnabled = true
         configuration.preferences.isTextInteractionEnabled = true
-        configuration.userContentController.addUserScript(Self.shellScript(shell))
+        configuration.userContentController.addUserScript(Self.shellScript(shell, instance: instance.url))
         configuration.userContentController.add(bridge, name: ShellScript.handlerName)
         webView = ShellWebView(frame: .zero, configuration: configuration)
         super.init(frame: .zero)
@@ -218,12 +218,12 @@ final class InstancePage: NSView {
     }
 
     func apply(_ updates: ShellUpdates) {
-        webView.evaluateJavaScript(ShellScript.updatesEvent(updates))
+        webView.evaluateJavaScript(ShellScript.updatesEvent(updates, at: instance.url))
     }
 
-    private static func shellScript(_ shell: (geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates?, tabs: ShellTabs?)) -> WKUserScript {
+    private static func shellScript(_ shell: (geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates?, tabs: ShellTabs?), instance: URL) -> WKUserScript {
         WKUserScript(
-            source: ShellScript.source(geometry: shell.geometry, appearance: shell.appearance, updates: shell.updates, tabs: shell.tabs),
+            source: ShellScript.source(geometry: shell.geometry, appearance: shell.appearance, updates: shell.updates, tabs: shell.tabs, instance: instance),
             injectionTime: .atDocumentStart,
             forMainFrameOnly: true
         )
@@ -242,7 +242,7 @@ final class InstancePage: NSView {
     private func installShellScript() {
         let scripts = webView.configuration.userContentController
         scripts.removeAllUserScripts()
-        scripts.addUserScript(Self.shellScript(shell))
+        scripts.addUserScript(Self.shellScript(shell, instance: instance.url))
     }
 
     private func keep(_ next: WindowTabs) {
@@ -310,7 +310,7 @@ final class InstancePage: NSView {
         case .handoff(let handoff):
             // The code signs in whoever holds it; it goes only to the instance's own page, never to a site the page moved on to.
             guard let shown = webView.url, instance.owns(shown) else { return }
-            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff))
+            webView.evaluateJavaScript(ShellScript.signInCodeEvent(handoff, at: instance.url))
         }
     }
 
@@ -545,11 +545,11 @@ enum Log {
 }
 
 enum UserAgent {
-    // Some identity providers refuse an embedded browser that doesn't name Safari; the app names the Safari on this Mac.
+    // Some identity providers refuse an embedded browser that doesn't name Safari; the app names the Safari on this Mac. Every
+    // site the window shows reads this, so the app's own version stays out of it.
     static let applicationName: String = {
         let safari = Bundle(url: URL(fileURLWithPath: "/Applications/Safari.app"))?.infoDictionary?["CFBundleShortVersionString"] as? String
-        let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
-        return "Version/\(safari ?? "26.0") Safari/605.1.15 Kaeso/\(app)"
+        return "Version/\(safari ?? "26.0") Safari/605.1.15 Kaeso"
     }()
 }
 
