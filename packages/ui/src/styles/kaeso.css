@@ -1711,6 +1711,62 @@
   background-color: var(--k-control-on-fill);
 }
 
+/* A window's tabs and the buttons beside them press in like the window's own buttons; a tab being dragged stays at its size. */
+@utility window-tab-press {
+  &:active:not(:disabled, :where([data-dragging]) *) {
+    @media (prefers-reduced-motion: no-preference) {
+      transform: scale(0.96);
+    }
+  }
+}
+
+/* A hairline between two tabs shows that every tab is as wide as the others. Like the system's tab bars it gives way on
+   both sides of the tab in front and of the one under the pointer, which have a fill of their own, and while a tab is
+   dragged. It stands in the middle of the 4px gap, as tall as 16 of the window buttons' 28 points at any zoom. */
+@utility window-tab-separator {
+  position: absolute;
+  top: 50%;
+  left: -2.5px;
+  width: 1px;
+  height: calc(var(--k-shell-control, 28px) * 4 / 7);
+  translate: 0 -50%;
+  background-color: var(--k-line);
+  pointer-events: none;
+  transition-property: opacity;
+  transition-duration: var(--k-duration-fast);
+  transition-timing-function: var(--k-ease-standard);
+  :where([data-window-tab]:first-child) > &,
+  :where([data-window-tab]:has([aria-selected="true"])) > &,
+  :where([data-window-tab]:has([aria-selected="true"])) + [data-window-tab] > &,
+  :where([data-window-tab]:has([data-force~="hover"])) > &,
+  :where([data-window-tab]:has([data-force~="hover"])) + [data-window-tab] > &,
+  :where([role="tablist"]:has([data-dragging])) & {
+    opacity: 0;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :where([data-window-tab]:hover) > &,
+    :where([data-window-tab]:hover) + [data-window-tab] > & {
+      opacity: 0;
+    }
+  }
+  @media (forced-colors: active) {
+    background-color: GrayText;
+  }
+}
+
+/* A tab takes its share of the row and gives way to a dragged one over 150ms; the dragged one follows the pointer at once. */
+@utility window-tab-motion {
+  transition-property: width, transform;
+  transition-duration: 150ms;
+  transition-timing-function: var(--k-ease-standard);
+  &[data-dragging] {
+    transition-property: width;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition-duration: 0ms;
+  }
+}
+
 /* A panel takes its height at once and its content fades in; closing is immediate. Animating the height would lay
    out everything below the panel again on every frame. */
 @utility collapse-motion {

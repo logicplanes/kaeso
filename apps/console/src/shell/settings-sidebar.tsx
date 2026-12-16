@@ -1,6 +1,6 @@
 import { useState, type ReactNode, type SyntheticEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
+import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Badge, Sidebar, Text } from "@logicplanes/kaeso-ui";
 import { updatesQuery } from "~/api/queries/instance";
 import { prefetchSettingsLink } from "~/api/queries/settings-prefetch";
@@ -10,9 +10,10 @@ import { t } from "~/i18n";
 import { readLast } from "./last";
 import { BackToApp } from "./app-sidebar";
 import { ABOUT_PAGES, INSTANCE_PAGES, ORG_SETTINGS_PAGES, accountPages, type SettingsPage } from "./settings-pages";
+import { useShellParams } from "./params";
 
 export function SettingsSidebar() {
-  const params = useParams({ strict: false });
+  const params = useShellParams();
   const session = useSession();
   const memberships = useMemberships();
   const last = readLast();

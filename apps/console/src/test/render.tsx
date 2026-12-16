@@ -41,7 +41,7 @@ async function providers(children: ReactNode, locale: Locale): Promise<ReactNode
 export async function renderApp(path: string, { locale = "en" }: { locale?: Locale } = {}): Promise<RenderedApp> {
   window.history.replaceState(null, "", path);
   const router = createAppRouter();
-  translateRoutes(router);
+  translateRoutes(() => [router]);
   onTestFinished(() => router.history.destroy());
   const view = render(await providers(<RouterProvider router={router} />, locale));
   await waitFor(() => expect(router.state.resolvedLocation && router.state.status === "idle").toBe(true));
@@ -59,4 +59,11 @@ export async function renderUi(ui: ReactNode, { path = "/", locale = "en" }: { p
   const view = render(await providers(<RouterProvider router={testRouter} />, locale));
   await waitFor(() => expect(toasterIsMounted()).toBe(true));
   return { ...view, user: userEvent.setup() };
+}
+
+/** Renders a view with the providers the app's entry point puts around it, as a window that draws its tabs does. */
+export async function renderView(view: ReactNode, { locale = "en" }: { locale?: Locale } = {}): Promise<Rendered> {
+  const result = render(await providers(view, locale));
+  await waitFor(() => expect(toasterIsMounted()).toBe(true));
+  return { ...result, user: userEvent.setup() };
 }

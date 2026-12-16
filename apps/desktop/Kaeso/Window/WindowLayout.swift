@@ -23,7 +23,7 @@ struct ChromeLayout: Equatable, Sendable {
     }
 
     func geometry(leading: CGFloat) -> ShellGeometry {
-        ShellGeometry(titlebar: (titlebar / zoom).rounded(), leading: (leading / zoom).rounded())
+        ShellGeometry(titlebar: (titlebar / zoom).rounded(), leading: (leading / zoom).rounded(), control: (Titlebar.buttonSize / zoom).rounded())
     }
 
     // The page starts its content at the title bar's height in whole CSS pixels, so a zoomed page may start a fraction of a

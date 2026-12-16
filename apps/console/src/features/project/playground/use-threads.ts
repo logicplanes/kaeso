@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { isApiError } from "~/api/errors";
 import { streamPlayground, type PlaygroundRequest } from "~/api/playground";
 import { locale, t } from "~/i18n";
+import { useUnmount } from "~/shell/tabs/page-hooks";
 import { applyEvent, endResponse, isLive, newResponse, type Mode, type ResponseState, type Turn } from "./responses";
 import type { DecisionQuestion } from "@logicplanes/kaeso-ui/playground";
 import type { TurnFile } from "./attachments";
@@ -84,16 +85,16 @@ export function useThreads(
 
   useEffect(() => {
     mounted.current = true;
-    const open = controllers.current;
-    return () => {
-      mounted.current = false;
-      leave.current?.(settled(latest.current, performance.now()));
-      release(cleared.current);
-      for (const c of open.values()) c.abort();
-      open.clear();
-      if (frame.current !== null) cancelAnimationFrame(frame.current);
-    };
   }, []);
+  // A window's tab behind another keeps its page, and the answers stream on; they stop once the page is gone.
+  useUnmount(() => {
+    mounted.current = false;
+    leave.current?.(settled(latest.current, performance.now()));
+    release(cleared.current);
+    for (const c of controllers.current.values()) c.abort();
+    controllers.current.clear();
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+  });
 
   const settle = useCallback(
     async (turn: Turn, state: ResponseState) => {

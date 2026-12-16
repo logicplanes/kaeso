@@ -21,6 +21,9 @@ final class WindowHarness {
     private(set) var bar: NSMenu!
     private var previousMenu: NSMenu?
     var html: (Instance) -> String = { FakeConsole.html(title: $0.name) }
+    // Where each page the window made started, and the tabs it gave the console.
+    var made: [PageSource.Made] { source.made }
+    private let source: PageSource
 
     var window: NSWindow { controller.window! }
 
@@ -41,16 +44,19 @@ final class WindowHarness {
         appearance = AppearanceSettings(defaults: defaults, reduceTransparency: { false })
         appearance.sidebar = style
         let source = PageSource()
+        self.source = source
         updates = updatesItself ? UpdateChoice(defaults: defaults, version: "9.4.2") : nil
         let commands = AppCommands()
         self.commands = commands
         controller = MainWindowController(
             store: store, appearance: appearance, updates: updates, checkForUpdates: { commands.updateChecks += 1 }, defaults: defaults
-        ) { instance, geometry, shell, choice, defaults, start in
+        ) { instance, geometry, shell, choice, defaults, start, tabs in
             WindowHarness.refuseNetwork(WKWebsiteDataStore(forIdentifier: instance.id))
             let page = InstancePage(
-                instance: instance, geometry: geometry, appearance: shell, updates: choice, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) }, defaults: defaults
+                instance: instance, geometry: geometry, appearance: shell, updates: choice, methods: AuthMethodsReader { _ in throw URLError(.cannotFindHost) },
+                defaults: defaults, tabs: tabs
             )
+            source.made.append(PageSource.Made(start: start, tabs: tabs))
             page.announce = { _ in }
             WindowHarness.refuseNetwork(page.webView.configuration.websiteDataStore)
             page.webView.stopLoading()
@@ -178,11 +184,12 @@ final class WindowHarness {
         while NSApp.nextEvent(matching: .leftMouseUp, until: .now, inMode: .default, dequeue: true) != nil {}
     }
 
-    // An event made in the test carries no keyboard layout, and without one AppKit doesn't tell ⇧⌘R from ⌘R; shortcuts with
-    // Shift are found by their key and modifiers, as a real press would find them, and performed through their menu.
+    // An event made in the test carries no keyboard layout, and without one AppKit doesn't tell ⇧⌘R from ⌘R or ⌃⇧Tab from
+    // ⌃Tab; shortcuts with Shift, and the tab key's, are found by their key and modifiers, as a real press would find them,
+    // and performed through their menu.
     @discardableResult
     func press(_ characters: String, _ modifiers: NSEvent.ModifierFlags = [.command]) -> Bool {
-        guard modifiers.contains(.shift), let item = item(for: characters, modifiers), let menu = item.menu else {
+        guard modifiers.contains(.shift) || characters == "\t", let item = item(for: characters, modifiers), let menu = item.menu else {
             return bar.performKeyEquivalent(with: Keys.event(characters, modifiers, window: window))
         }
         menu.update()
@@ -236,7 +243,7 @@ enum Keys {
         "a": 0, "s": 1, "d": 2, "f": 3, "h": 4, "g": 5, "z": 6, "x": 7, "c": 8, "v": 9, "b": 11, "q": 12, "w": 13, "e": 14,
         "r": 15, "y": 16, "t": 17, "1": 18, "2": 19, "3": 20, "4": 21, "6": 22, "5": 23, "=": 24, "+": 24, "9": 25, "7": 26,
         "-": 27, "8": 28, "0": 29, "]": 30, "o": 31, "u": 32, "[": 33, "i": 34, "p": 35, "\r": 36, "l": 37, "j": 38, "k": 40,
-        ";": 41, ",": 43, "/": 44, "?": 44, "n": 45, "m": 46, ".": 47, "\u{1B}": 53, up: 126, down: 125,
+        ";": 41, ",": 43, "\t": 48, "/": 44, "?": 44, "n": 45, "m": 46, ".": 47, "\u{1B}": 53, up: 126, down: 125,
     ]
 
     @MainActor
@@ -253,7 +260,13 @@ enum Keys {
 
 @MainActor
 final class PageSource {
+    struct Made {
+        var start: URL?
+        var tabs: String?
+    }
+
     var html: (Instance) -> String = { _ in "" }
+    var made: [Made] = []
 }
 
 // Takes a control's action in place of its real target, to see which command a click sends.

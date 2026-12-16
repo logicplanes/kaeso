@@ -558,5 +558,12 @@ const zhCN: Readonly<Record<string, string>> = {
   "userMessage.showAll": "显示全部",
   "userMessage.showLess": "收起",
   "waterfall.span": "在 {offset} 后开始，用时 {duration}",
+  "windowTabs.allTabs": "所有标签页",
+  "windowTabs.closeOtherTabs": "关闭其他标签页",
+  "windowTabs.closeTab": "关闭标签页",
+  "windowTabs.copyLink": "复制链接",
+  "windowTabs.duplicateTab": "复制标签页",
+  "windowTabs.label": "标签页",
+  "windowTabs.newTab": "新建标签页",
 };
 export default zhCN;

@@ -5,17 +5,19 @@ import { usePageTitle } from "./title";
 export function SettingsPage({
   title,
   context,
+  project = false,
   description,
   actions,
   children,
 }: {
   title: string;
   context?: string | undefined;
+  project?: boolean;
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  usePageTitle(title, context);
+  usePageTitle(title, context, { project });
   return (
     <AppFrame.Settings title={title} {...(description ? { description } : {})} {...(actions ? { actions } : {})}>
       {children}

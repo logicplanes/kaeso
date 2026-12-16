@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { useLocation, useParams } from "@tanstack/react-router";
+import { useLocation } from "@tanstack/react-router";
 import { Sidebar, icons } from "@logicplanes/kaeso-ui";
 import { isApiError } from "~/api/errors";
 import { orgProjectsQuery, projectQuery } from "~/api/queries/projects";
@@ -13,6 +13,7 @@ import { ProjectPicture } from "~/kaeso/project-picture";
 import { useProjectPages } from "./project-pages";
 import { readRecent, type RecentIcons } from "./recent";
 import { useViewAs } from "~/auth/view-as";
+import { useShellParams } from "./params";
 
 const RECENT_ICON: RecentIcons = {
   key: icons.key,
@@ -23,7 +24,7 @@ const RECENT_ICON: RecentIcons = {
 };
 
 function useShellOrg(): string | undefined {
-  const params = useParams({ strict: false });
+  const params = useShellParams();
   const memberships = useMemberships();
   return params.org ?? readLast()?.org ?? memberships[0]?.org_id;
 }
@@ -40,7 +41,7 @@ export function PlaceLead({ settings }: { settings: boolean }) {
 }
 
 export function AppSidebar() {
-  const params = useParams({ strict: false });
+  const params = useShellParams();
   const org = useShellOrg();
   const project = params.project;
   const opened = useQuery({ ...projectQuery(org ?? "", project ?? ""), enabled: !!org && !!project });

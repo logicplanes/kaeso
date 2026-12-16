@@ -49,26 +49,23 @@ function follow(router: AnyRouter): void {
   }
 }
 
-async function withRoutes(next: Locale, catalog: Catalog, router: AnyRouter | undefined): Promise<Record<string, string>> {
+async function withRoutes(next: Locale, catalog: Catalog, routers: readonly AnyRouter[]): Promise<Record<string, string>> {
   let language = languages.get(next);
   if (!language) {
     language = { catalog, messages: { ...catalog.shell }, routes: new Map() };
     languages.set(next, language);
   }
-  if (router) {
-    follow(router);
-    const [reached] = router.getMatchedRoutes(router.latestLocation.pathname);
-    await Promise.all(reached.map((route) => routeTexts(next, route.id)));
-  }
+  for (const router of routers) follow(router);
+  await Promise.all(routers.flatMap((router) => router.getMatchedRoutes(router.latestLocation.pathname)[0].map((route) => routeTexts(next, route.id))));
   return language.messages;
 }
 
 // The library's texts load beside the console's: neither waits for the other.
-export async function translate(next: Locale, own: Promise<Catalog | undefined>, router: AnyRouter | undefined): Promise<Loaded> {
+export async function translate(next: Locale, own: Promise<Catalog | undefined>, routers: readonly AnyRouter[]): Promise<Loaded> {
   const [messages, ui] = await Promise.all([
     own.then((catalog) => {
       if (!catalog) throw new Error(`the ${next} catalog couldn't be fetched`);
-      return withRoutes(next, catalog, router);
+      return withRoutes(next, catalog, routers);
     }),
     loadUiMessages(next),
   ]);

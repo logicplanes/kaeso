@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { useRef } from "react";
+import { Activity, useRef } from "react";
 import { useIndicator } from "./use-indicator.js";
 
 function Probe({ layout }: { layout: string }) {
@@ -39,5 +39,37 @@ describe("useIndicator", () => {
       if (fonts) Object.defineProperty(document, "fonts", fonts);
       else Reflect.deleteProperty(document, "fonts");
     }
+  });
+
+  it("stays where it was when a page hidden by Activity is shown again with the same choice, and moves for a new one", () => {
+    const { rerender } = render(
+      <Activity mode="visible">
+        <Probe layout="day" />
+      </Activity>,
+    );
+    act(() =>
+      rerender(
+        <Activity mode="hidden">
+          <Probe layout="day" />
+        </Activity>,
+      ),
+    );
+    const track = screen.getByTestId("track");
+    const query = vi.spyOn(track, "querySelector");
+    act(() =>
+      rerender(
+        <Activity mode="visible">
+          <Probe layout="day" />
+        </Activity>,
+      ),
+    );
+    expect(query).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toHaveTextContent("ready");
+    rerender(
+      <Activity mode="visible">
+        <Probe layout="week" />
+      </Activity>,
+    );
+    expect(query).toHaveBeenCalled();
   });
 });

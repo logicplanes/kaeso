@@ -6,9 +6,9 @@ Rules for the Kaeso app for Mac, `apps/desktop`. The root [`AGENTS.md`](../../AG
 
 The **Kaeso app for Mac**: a native window around the [console](../console) of every Kaeso install a person adds, with the sidebar in a macOS material, menus, keyboard shortcuts, an instance selector and sign-in through the browser. People read about it in [Kaeso app for Mac](https://docs.kaeso.app/console/desktop-app) (`apps/docs/content/<language>/console/desktop-app.md`), which the Help menu opens; keep that page's path.
 
-- **Is:** an AppKit app, with SwiftUI for the instance selector and the page's problem screen, sandboxed and signed with the hardened runtime. Each instance is one `WKWebView` with a website data store of its own (`WKWebsiteDataStore(forIdentifier:)`), so cookies and storage never cross between installs.
+- **Is:** an AppKit app, with SwiftUI for the instance selector and the page's problem screen, sandboxed and signed with the hardened runtime. Each instance is one `WKWebView` with a website data store of its own (`WKWebsiteDataStore(forIdentifier:)`), so cookies and storage never cross between installs. The console draws the window's tabs on the title bar and keeps every tab's page in that one web view; the app's menus, shortcuts and buttons steer them through the bridge.
 - **Is not:** a second console. Every screen of an install is the console's own page; the app adds the window, the selector and what the bridge below carries. A feature people see in the console belongs in `apps/console`, with the app's part in the same pull request.
-- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `appcast.xml` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the last page's look, the sidebar's appearance and the update choice, and across an update's relaunch the page in front and how the window looked.
+- **Is not:** an API client. Besides loading pages, the app calls only `GET /platform/v1/auth/methods`, without cookies, to check that an address is Kaeso and whether it offers browser sign-in, and a release build's updater reads `appcast.xml` from the latest GitHub release. The session lives in the console's cookie; the app never reads or stores a session or a key. `UserDefaults` holds the instances, their zoom, the console's tabs for each (`TabMemory`), the last page's look, the sidebar's appearance and the update choice, and across an update's relaunch the page in front and how the window looked.
 
 ## Setup and commands
 
@@ -63,11 +63,11 @@ The Release workflow's **App for Mac** job runs `scripts/package.sh`: it builds 
 
 ## The bridge with the console
 
-The app and the console talk only through the bridge. Its two halves are `Kaeso/Web/ShellScript.swift` and `apps/console/src/shell/desktop.ts`; change both in the same pull request, with tests on both sides (`ShellMessageTests` here).
+The app and the console talk only through the bridge. Its two halves are `Kaeso/Web/ShellScript.swift` and `apps/console/src/shell/desktop.ts`, with `apps/console/src/shell/tabs/bridge.ts` for the tabs; change both in the same pull request, with tests on both sides (`ShellMessageTests` here).
 
 ### What the app gives the page
 
-Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar` and `--k-shell-leading` (the height of the title bar, which AppKit's unified toolbar sets and full screen keeps, with the window buttons and the app's own on its centre line and the page's content below it, and the room the window's controls take on it from the left edge), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
+Before the page's own code runs, the app injects a script into the main frame of every page it shows. It sets `data-shell="macos"` and `data-shell-sidebar` (`translucent`, `glass` or `solid`) on `<html>`, the CSS variables `--k-shell-titlebar`, `--k-shell-leading` and `--k-shell-control` (the height of the title bar, which AppKit's unified toolbar sets and full screen keeps, with the window buttons and the app's own on its centre line and the page's content below it; the room the window's controls take on it from the left edge; and the height of every control on it, the app's buttons and the console's tabs alike), adopts `shell.css` as a constructed stylesheet, which the console's content security policy allows, and defines a frozen `window.kaesoShell`:
 
 | Member       | Value                                                                                                                                                             |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -75,15 +75,18 @@ Before the page's own code runs, the app injects a script into the main frame of
 | `post(msg)`  | Sends a message to the app; does nothing when the handler is gone                                                                                                 |
 | `appearance` | `{ sidebar, transparency, styles }`: the chosen material, 0 to 1, and the materials this Mac can show                                                             |
 | `updates`    | `{ automatic, version }`: whether updates install by themselves, and the app's version; only in a build that updates itself, and only on the instance's own pages |
+| `tabs`       | `{ saved }`: the tabs the window kept for the console, or `null`; only on the instance's own origin                                                               |
 
 The app tells the page about changes with a `kaeso:shell` `CustomEvent` on `window`, its `detail.type` one of:
 
-- `geometry`, with `titlebar` and `leading`, when the window's chrome changes;
+- `geometry`, with `titlebar`, `leading` and `control`, when the window's chrome changes;
 - `appearance`, with `sidebar`, `transparency` and `styles`, when the choice changes in any instance;
 - `updates`, with `automatic` and `version`, when the update choice changes in any instance or in Sparkle's update window; only the instance's own pages hear it;
 - `toggle-sidebar`, from **View › Show Sidebar**; the script clicks the library's own sidebar button;
 - `measure`, when the window is back from full screen; the script reports `frame` again at once;
-- `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below); only the instance's own page hears it, which the page itself checks again against the origin the app writes into the script (`ShellScript.atInstance`), since a navigation can commit between the app's check and the script.
+- `sign-in-code`, with `code` and `verifier`, when a recent sign-in confirmed in the browser comes back (below); only the instance's own page hears it, which the page itself checks again against the origin the app writes into the script (`ShellScript.atInstance`), since a navigation can commit between the app's check and the script;
+- `tab`, with `action` `new` (and `url`, `inFront`), `close`, `reopen`, `next`, `previous` or `select` (and `number`), from the File and Window menus, their shortcuts and links opened in a new tab;
+- `history`, with `action` `back`, `forward`, `go` (and `delta`) or `open` (and `url`), from the back and forward buttons and their lists, ⌘[ and ⌘], the clock's recent pages and Settings.
 
 ### What the page may send
 
@@ -99,6 +102,10 @@ The page posts `{ type, … }` through `window.kaesoShell.post`; `ShellMessage` 
 | `updates`           | `automatic`: `true` or `false`                      | The instance, main frame |
 | `check-for-updates` |                                                     | The instance, main frame |
 | `browser-sign-in`   | `recent`: `true` for a recent sign-in               | The instance, main frame |
+| `tabs`              | `current`, `tabs`, `closed`, `visited`              | The instance, main frame |
+| `close-window`      |                                                     | The instance, main frame |
+
+The console sends `tabs` when the app sets `tabs` and its tabs change: the tab in front, each tab's `id`, `url`, `title` and its language (`locale`), `busy`, `scroll` and own history (`entries` of `url` and `title`, `index`), how many closed tabs it can bring back and the pages visited last. The app keeps them per instance, gives them back as `tabs.saved` when the window opens again, at the tab in front's page, and fills the back and forward lists, the clock's menu and the tab commands' menu items from them. `close-window` comes when the last tab's close button is pressed. A console without tabs, such as an older install's, sends neither, and the app keeps the web view's own history.
 
 The `updates` member, event and message, and the `check-for-updates` message, are the same in every app that updates itself, the app for Windows and Linux included; an app whose updates come from a package manager leaves `updates` out, and the console's Desktop page then shows no version, button or choice. `drag` and `theme` only move the window and color its chrome, so an identity provider's page may send them too. Everything that steers the app needs the instance's own origin (scheme, host and port) in the main frame (`ShellMessage.needsInstanceOrigin`, checked in `InstancePage.handle`). Never widen that rule for a new message: a page of another site, or a frame inside the console, must not switch instances, change settings or start a sign-in. The same holds the other way: what the app tells a page about itself (its version, the update choice, a sign-in code) goes only to the instance's own origin: the script at the start of a document compares `window.location.origin` with the instance's (`ShellScript.isOrigin`, before any page code runs), and an event sent later compares it with the origin the app writes into the event (`ShellScript.atInstance`), since the page may have replaced `URL` by then. The user agent names Safari and Kaeso without the app's version, since every site the window shows reads it. Every value in an injected script goes through `ShellScript.literal`.
 
@@ -114,11 +121,13 @@ Before a sensitive action the console asks for a recent sign-in. In the app its 
 
 - `[data-app-frame="screen"]`, `[data-sidebar-follows]` and `.sidebar-motion` with `[data-collapsed]`: the frame, the page beside the sidebar and the sidebar's column, whose width and state the script reports as `frame`;
 - `[data-sidebar-root]`, `[data-sidebar-collapse]` and `[data-sidebar-expand]`: the sidebar, which leaves its top band to the window buttons, and its own buttons, hidden where the window's buttons stand;
-- `[data-sidebar-root] > :first-child`: the sidebar's first row, whose content's left and right edges the script reports as `frame`'s `content`, so the sidebar button and back and forward line up with it;
+- `[data-sidebar-root] > :first-child`: the sidebar's first row, whose content's left and right edges the script reports as `frame`'s `content`, so back and forward end where it ends;
 - `[data-nav-sheet]`: the sidebar of a narrow window, opened over the page, which leaves the same band;
 - `[data-phone-bar]` and its `button[aria-haspopup="dialog"]`: the bar of a narrow window, sized to the titlebar with its actions at its end, and its menu button, hidden;
 - `[data-phone-bar] > div > :is(a, svg)` and `[data-sidebar-root] > :first-child > :is(a, svg)`: the wordmark that older consoles put first in the bar of a narrow window and in the sidebar's first row outside every organization, hidden;
 - `.sheet-motion` with `[data-side]`: sheets, which open under the bar of a narrow window;
 - `.dialog-limits` and `.dialog-limits-top`: dialogs, whose centered ones stay below the title band in a short window;
 - `.min-h-dvh > .absolute.top-0.left-0:first-child`: the wordmark on the sign-in screens, hidden because the window's title already names the instance;
-- `[data-theme]` on `<html>`: the console's chosen theme, which the script reports as `theme`.
+- `[data-theme]` on `<html>`: the console's chosen theme, which the script reports as `theme`;
+- `[data-frame-band]`: the title band the console's tabs stand on, whose fills, lines and raised control `shell.css` fits to the window's material;
+- `[data-window-control]`: the tabs, **+** and the tab menu on that band, which `shell.css` makes `--k-shell-control` tall, as tall as the window's own buttons at any zoom.

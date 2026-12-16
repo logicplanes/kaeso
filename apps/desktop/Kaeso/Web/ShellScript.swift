@@ -3,8 +3,17 @@ import Foundation
 struct ShellGeometry: Equatable, Sendable {
     var titlebar: CGFloat
     var leading: CGFloat
+    // How tall every control on the title band is, the window's buttons and the console's tabs alike.
+    var control: CGFloat = Titlebar.buttonSize
 
-    var json: String { "{\"titlebar\":\(Int(titlebar)),\"leading\":\(Int(leading))}" }
+    var json: String { "{\"titlebar\":\(Int(titlebar)),\"leading\":\(Int(leading)),\"control\":\(Int(control))}" }
+}
+
+// The tabs a window kept for the console and the instance's origin, the only one that gets them: the script runs in every
+// page the window shows, an identity provider's sign-in page too, and the tabs name the console's pages.
+struct ShellTabs: Equatable, Sendable {
+    var saved: String
+    var origin: String
 }
 
 struct ShellAppearance: Equatable, Sendable {
@@ -46,6 +55,8 @@ enum ShellMessage: Equatable, Sendable {
     case updates(automatic: Bool)
     case checkForUpdates
     case browserSignIn(recent: Bool)
+    case tabs(WindowTabs)
+    case closeWindow
 
     init?(_ body: Any) {
         guard let body = body as? [String: Any], let type = body["type"] as? String else { return nil }
@@ -78,6 +89,10 @@ enum ShellMessage: Equatable, Sendable {
             self = .updates(automatic: value.boolValue)
         case "check-for-updates": self = .checkForUpdates
         case "browser-sign-in": self = .browserSignIn(recent: body["recent"] as? Bool ?? false)
+        case "tabs":
+            guard let tabs = WindowTabs(body) else { return nil }
+            self = .tabs(tabs)
+        case "close-window": self = .closeWindow
         default: return nil
         }
     }
@@ -86,7 +101,7 @@ enum ShellMessage: Equatable, Sendable {
     var needsInstanceOrigin: Bool {
         switch self {
         case .drag, .theme: false
-        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn: true
+        case .frame, .switchInstance, .appearance, .updates, .checkForUpdates, .browserSignIn, .tabs, .closeWindow: true
         }
     }
 }
@@ -104,7 +119,7 @@ enum ShellScript {
     // The console's policy allows styles only from its own origin; a constructed sheet is outside that rule.
     // The script runs in every page the window shows, a single sign-on's included; only the instance's own pages learn the
     // app's version and update choice. Without an instance no page is its own.
-    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, instance: URL? = nil, stylesheet: String = stylesheet) -> String {
+    static func source(geometry: ShellGeometry, appearance: ShellAppearance, updates: ShellUpdates? = nil, tabs: ShellTabs? = nil, instance: URL? = nil, stylesheet: String = stylesheet) -> String {
         """
         (() => {
           if (window.kaesoShell) return;
@@ -126,6 +141,7 @@ enum ShellScript {
             band = g.titlebar;
             root.style.setProperty("--k-shell-titlebar", g.titlebar + "px");
             root.style.setProperty("--k-shell-leading", g.leading + "px");
+            if (g.control) root.style.setProperty("--k-shell-control", g.control + "px");
           };
           root.setAttribute("data-shell", "macos");
           place(\(geometry.json));
@@ -140,6 +156,7 @@ enum ShellScript {
               post: (message) => post(message),
               get appearance() { return appearance; },
               get updates() { return updates; },
+              \(tabs.map { "...(location.origin === \(literal($0.origin)) ? { tabs: Object.freeze({ saved: JSON.parse(\(literal($0.saved))) }) } : {})," } ?? "")
             }),
             enumerable: false,
             configurable: false,
@@ -261,10 +278,24 @@ enum ShellScript {
     }
 
     static func geometryEvent(_ geometry: ShellGeometry) -> String {
-        dispatch("{\"type\":\"geometry\",\"titlebar\":\(Int(geometry.titlebar)),\"leading\":\(Int(geometry.leading))}")
+        dispatch(geometry.json.replacingOccurrences(of: "{", with: "{\"type\":\"geometry\",", options: [], range: geometry.json.range(of: "{")))
     }
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
+
+    // The window's menus and buttons steer the console's tabs and each tab's own history.
+    static func tabEvent(_ action: String, _ fields: [String: any Sendable] = [:]) -> String {
+        command(fields.merging(["type": "tab", "action": action]) { $1 })
+    }
+
+    static func historyEvent(_ action: String, _ fields: [String: any Sendable] = [:]) -> String {
+        command(fields.merging(["type": "history", "action": action]) { $1 })
+    }
+
+    private static func command(_ detail: [String: any Sendable]) -> String {
+        let data = (try? JSONSerialization.data(withJSONObject: detail, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
+        return dispatch(String(decoding: data, as: UTF8.self))
+    }
 
     // Measured at once, without waiting for the page's next frame, which WebKit holds back while the window moves between spaces.
     static let measureEvent = dispatch("{\"type\":\"measure\"}")

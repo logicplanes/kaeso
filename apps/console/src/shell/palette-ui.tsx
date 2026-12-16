@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { CommandPalette, icons, useTheme, type CommandGroup, type CommandItem } from "@logicplanes/kaeso-ui";
 import { keysPageQuery } from "~/api/queries/keys";
 import { projectMembersQuery, serviceAccountsQuery } from "~/api/queries/members";
@@ -22,6 +22,7 @@ import { openShortcutSheet } from "./shortcuts-store";
 import { useProjectRights } from "~/auth/rights";
 import { portalUrl } from "~/kaeso/mcp-servers";
 import { toast } from "./toast";
+import { useShellParams } from "./params";
 
 const orgKeywords = (id: string): string[] | undefined =>
   id === "overview"
@@ -242,7 +243,7 @@ function samePage(org: string, from: string, to: string, at: { pathname: string;
 
 function usePaletteGroups(close: () => void, open: boolean, query: string): { groups: CommandGroup[]; orgContext: boolean } {
   const navigate = useNavigate();
-  const params = useParams({ strict: false });
+  const params = useShellParams();
   const session = useSession();
   const memberships = useMemberships();
   const last = readLast();

@@ -51,7 +51,7 @@ final class WindowLayoutTests: XCTestCase {
 
     func testTheGeometryThePageGetsIsInCSSPixels() {
         let wide = ChromeLayout.make(zoom: 1.25, width: 1600, showsConsole: true, titlebar: titlebar)
-        XCTAssertEqual(wide.geometry(leading: 200), ShellGeometry(titlebar: 42, leading: 160))
+        XCTAssertEqual(wide.geometry(leading: 200), ShellGeometry(titlebar: 42, leading: 160, control: 22))
         let narrow = ChromeLayout.make(zoom: 1, width: 900, showsConsole: true, titlebar: titlebar)
         XCTAssertEqual(narrow.geometry(leading: 198), ShellGeometry(titlebar: 52, leading: 198))
     }

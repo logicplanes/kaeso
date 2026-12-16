@@ -23,7 +23,8 @@ final class WindowPointerTests: XCTestCase {
     }
 
     // The window's own buttons, and the column of the title bar that holds Kaeso's, in window coordinates: the only places
-    // the page doesn't get the pointer. Around Kaeso's buttons the title bar moves the window, as a toolbar does.
+    // the page doesn't get the pointer. Around Kaeso's buttons the title bar moves the window, as a toolbar does. The column is
+    // the toolbar's cell, which some macOS versions make 4 points wider than its view on each side.
     private func buttonFrames(in harness: WindowHarness) -> [NSRect] {
         let window = harness.window
         let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
@@ -37,9 +38,17 @@ final class WindowPointerTests: XCTestCase {
         collect(window.contentView!.superview!)
         let height = harness.titlebar.height
         let item = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))).superview!.superview!
-        let column = item.convert(item.bounds, to: nil)
+        let cell = item.superview ?? item
+        let column = cell.convert(cell.bounds, to: nil)
         let bar = NSRect(x: column.minX, y: window.frame.height - height, width: column.width, height: height)
         return buttons.map { $0.convert($0.bounds, to: nil) } + [bar]
+    }
+
+    // The window places its controls a turn of the run loop after the page reports its frame, and the toolbar fits its cell to
+    // them in the window's next layout.
+    private func settle(_ harness: WindowHarness, _ page: InstancePage) {
+        harness.settle { page.shellFrame.present && !harness.controller.placementQueued }
+        harness.window.layoutIfNeeded()
     }
 
     // WebKit shows hover and takes clicks only where hit testing finds the web view; anything above it, even a gap between buttons, leaves hover stuck.
@@ -50,6 +59,7 @@ final class WindowPointerTests: XCTestCase {
             for wanted in sizes {
                 harness.resize(to: wanted)
                 let page = harness.show()
+                settle(harness, page)
                 // A small display, like a CI runner's, keeps the window smaller than asked: probe the window it got.
                 let size = harness.window.frame.size
                 let buttons = buttonFrames(in: harness)

@@ -1,11 +1,11 @@
 import { useMemo } from "react";
-import { useParams } from "@tanstack/react-router";
 import { useOrgRights } from "~/auth/session";
 import { t } from "~/i18n";
 import { readLast } from "./last";
 import { orgPath, projectPath } from "./pages";
 import { useProjectPages } from "./project-pages";
 import { ORG_SETTINGS_PAGES } from "./settings-pages";
+import { useShellParams } from "./params";
 
 /** A page `g` and a letter opens from where the person is. */
 export interface GoKey {
@@ -23,7 +23,7 @@ export interface GoKey {
  * the settings. The shortcuts and the shortcut sheet both read this list, so they can't drift apart.
  */
 export function useGoKeys(): GoKey[] {
-  const params = useParams({ strict: false });
+  const params = useShellParams();
   const org = params.org ?? readLast()?.org;
   const project = params.project;
   const pages = useProjectPages(org ?? "", project ?? "");
