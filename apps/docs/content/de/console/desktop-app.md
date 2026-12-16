@@ -111,7 +111,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 
 ## Konsole in der App nutzen
 
-Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben Knöpfen für die Seitenleiste und für Zurück und Vor. Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
+Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben dem Knopf für die Seitenleiste. Zurück und Vor stehen dort, wo die erste Zeile der Seitenleiste endet, oder neben dem Knopf für die Seitenleiste, solange sie ausgeblendet ist, und im Vollbild behalten diese Knöpfe ihren Platz über der Seitenleiste. Halten Sie den Knopf für Zurück oder Vor gedrückt, um eine Seite aus einer Liste zu wählen, oder wischen Sie mit zwei Fingern.
 
 - **Andere Websites.** Ein Link zu einer anderen Website öffnet sich in Ihrem Standardbrowser, ebenso jeder Link, für den Sie bei gedrückter Control-Taste **Link im Browser öffnen** wählen. Eine Seite einer anderen Website im Fenster, etwa die eines Identitätsanbieters, zeigt ihre Adresse in einer Leiste oben. Fenster, die die Konsole selbst öffnet, etwa die Anmeldung bei einem Anbieter, öffnen sich als kleine Fenster der App.
 - **Andere Apps.** Ein E-Mail-Link öffnet Ihre Mail-App. Ein Link zur Adresse einer anderen App, etwa **Zu VS Code hinzufügen**, zu einer Datei oder einer Netzwerkfreigabe, fragt zuerst mit **Diese Adresse in einer anderen App öffnen?** und der Adresse; es öffnet sich nichts, bis Sie **Öffnen** wählen.

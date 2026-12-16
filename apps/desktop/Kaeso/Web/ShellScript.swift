@@ -31,6 +31,10 @@ struct ShellFrame: Equatable, Sendable {
     var collapsed = false
     var sidebarWidth: Double = 0
     var panel: String?
+    // Where the content of the sidebar's first row starts and ends, the organization's picture and the row's last symbol, in
+    // CSS pixels from the page's left edge; nil while the sidebar is hidden.
+    var contentLeft: Double?
+    var contentRight: Double?
 }
 
 enum ShellMessage: Equatable, Sendable {
@@ -52,11 +56,15 @@ enum ShellMessage: Equatable, Sendable {
             self = .theme(value == "light" || value == "dark" ? value : nil)
         case "frame":
             let width = (body["width"] as? NSNumber)?.doubleValue ?? 0
+            let content = (body["content"] as? [NSNumber])?.map(\.doubleValue) ?? []
+            let edges = content.count == 2 && content.allSatisfy(\.isFinite) && content[0] >= 0 && content[0] < content[1] ? content : nil
             self = .frame(ShellFrame(
                 present: body["present"] as? Bool ?? false,
                 collapsed: body["collapsed"] as? Bool ?? false,
                 sidebarWidth: width.isFinite ? max(0, width) : 0,
-                panel: body["panel"] as? String
+                panel: body["panel"] as? String,
+                contentLeft: edges?[0],
+                contentRight: edges?[1]
             ))
         case "switch-instance": self = .switchInstance
         case "appearance":
@@ -147,6 +155,7 @@ enum ShellScript {
             if (e.detail.type === "appearance") style(e.detail);
             if (e.detail.type === "updates") choose(e.detail);
             if (e.detail.type === "toggle-sidebar") toggleSidebar();
+            if (e.detail.type === "measure") sendFrame();
           });
           const INTERACTIVE = 'a[href],button,input,textarea,select,label,summary,video,audio,[contenteditable]:not([contenteditable="false"]),[role="button"],[role="link"],[role="tab"],[role="switch"],[role="checkbox"],[role="radio"],[role="slider"],[role="separator"],[role="combobox"],[role="textbox"],[role="option"],[role^="menuitem"],[tabindex]:not([tabindex="-1"]),[draggable="true"],[data-no-window-drag]';
           const LAYER = '[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[role="tooltip"],[aria-modal="true"]';
@@ -170,6 +179,20 @@ enum ShellScript {
           let queued = false;
           let watched = null;
           const sizes = new ResizeObserver(() => queueFrame());
+          // The visible parts of the sidebar's first row, its picture, name and symbols, from the leftmost to the rightmost.
+          const edges = (row) => {
+            if (!row) return null;
+            let left = Infinity;
+            let right = -Infinity;
+            for (const part of row.querySelectorAll("*")) {
+              if (part.firstElementChild) continue;
+              const box = part.getBoundingClientRect();
+              if (box.width < 4 || box.height < 4) continue;
+              left = Math.min(left, box.left);
+              right = Math.max(right, box.right);
+            }
+            return left < right ? [Math.round(left), Math.round(right)] : null;
+          };
           const sendFrame = () => {
             queued = false;
             const screen = document.querySelector('[data-app-frame="screen"]');
@@ -184,19 +207,24 @@ enum ShellScript {
             const collapsed = !!column && column.hasAttribute("data-collapsed");
             const width = column && wide() ? Math.round(column.getBoundingClientRect().width) : 0;
             const panel = main ? getComputedStyle(main).backgroundColor : "";
-            const next = [present, collapsed, width, panel].join("|");
+            const content = width && !collapsed ? edges(column.querySelector("[data-sidebar-root] > :first-child")) : null;
+            const next = [present, collapsed, width, panel, content].join("|");
             if (next === frame) return;
             frame = next;
-            post({ type: "frame", present, collapsed, width, panel });
+            post({ type: "frame", present, collapsed, width, panel, content });
           };
+          // WebKit holds animation frames back while the window moves between spaces; the timer reports the frame anyway, so
+          // a change then isn't lost and the queue never stays shut.
           const queueFrame = () => {
             if (queued) return;
             queued = true;
-            requestAnimationFrame(sendFrame);
+            requestAnimationFrame(() => queued && sendFrame());
+            setTimeout(() => queued && sendFrame(), 200);
           };
-          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-theme"] });
+          new MutationObserver(queueFrame).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-collapsed", "data-theme", "data-shell-sidebar"] });
           window.addEventListener("resize", queueFrame);
           window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", queueFrame);
+          window.matchMedia("(min-width: 1024px)").addEventListener("change", queueFrame);
           document.addEventListener("DOMContentLoaded", queueFrame);
         })();
         """
@@ -216,6 +244,9 @@ enum ShellScript {
     }
 
     static let toggleSidebarEvent = dispatch("{\"type\":\"toggle-sidebar\"}")
+
+    // Measured at once, without waiting for the page's next frame, which WebKit holds back while the window moves between spaces.
+    static let measureEvent = dispatch("{\"type\":\"measure\"}")
 
     static let busyCheck = """
     (() => {

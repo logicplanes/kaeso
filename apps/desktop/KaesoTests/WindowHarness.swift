@@ -152,8 +152,18 @@ final class WindowHarness {
         window.contentView?.superview?.hitTest(point)
     }
 
+    // Kaeso's buttons are the toolbar's, so they are found from the window's frame view, above the content.
     func titlebarButton(_ action: Selector) -> TitlebarButton {
-        window.contentView!.firstDescendant { ($0 as? TitlebarButton)?.action == action } as! TitlebarButton
+        window.contentView!.superview!.firstDescendant { ($0 as? TitlebarButton)?.action == action } as! TitlebarButton
+    }
+
+    // The title bar as AppKit laid it out for the window buttons.
+    var titlebar: TitlebarMetrics { TitlebarMetrics.read(from: window)! }
+
+    // A frame in points from the window's top-left corner, as the Accessibility frames of other apps are read.
+    func fromTop(_ view: NSView, _ rect: NSRect? = nil) -> NSRect {
+        let frame = view.convert(rect ?? view.bounds, to: nil)
+        return NSRect(x: frame.minX, y: window.frame.height - frame.maxY, width: frame.width, height: frame.height)
     }
 
     func center(of view: NSView) -> NSPoint {
@@ -284,6 +294,10 @@ enum FakeConsole {
         .sidebar-motion { width: 248px; flex: none; }
         .sidebar-motion[data-collapsed] { width: 0; overflow: hidden; }
         [data-sidebar-follows] { flex: 1; background: rgb(255, 255, 255); }
+        [data-sidebar-root] > div:first-child { margin-top: 8px; height: 52px; display: flex; align-items: center; padding-left: 27px; }
+        [data-sidebar-root] > div:first-child > span { display: block; height: 24px; }
+        [data-sidebar-root] > div:first-child > [data-picture] { width: 24px; }
+        [data-sidebar-root] > div:first-child > [data-chevron] { width: 12px; margin-left: auto; }
         header { height: 52px; }
         [data-phone-bar] { display: none; }
         @media (max-width: 1023px) {
@@ -311,7 +325,7 @@ enum FakeConsole {
     private static func frame(_ content: String) -> String {
         """
         <div data-app-frame="screen">
-          <div class="sidebar-motion"><nav data-sidebar-root><div><button data-sidebar-collapse>Collapse</button></div><p>Overview</p></nav></div>
+          <div class="sidebar-motion"><nav data-sidebar-root><div><span data-picture></span><span data-chevron></span><button data-sidebar-collapse>Collapse</button></div><p>Overview</p></nav></div>
           <main data-sidebar-follows>
             <div data-phone-bar><div><button aria-haspopup="dialog">Menu</button></div></div>
             <header><button data-sidebar-expand>Expand</button></header>

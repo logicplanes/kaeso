@@ -56,6 +56,7 @@ final class InstancePage: NSView {
     var panelColor: NSColor? { CSSColor.parse(shellFrame.panel) }
     private(set) var theme: String?
     var revealed = false
+    var titlebarHeight: CGFloat = 0 { didSet { placeWebView() } }
     private var webTop: NSLayoutConstraint!
     private var observations: [NSKeyValueObservation] = []
     private var popups: [PopupWindowController] = []
@@ -167,12 +168,16 @@ final class InstancePage: NSView {
         return InstanceAddress.label(for: url)
     }
 
-    // A sign-in at another site gets the window's own bar above it, so its page never sits under the window buttons.
     private func urlChanged() {
-        let inset: CGFloat = isForeign ? Titlebar.height : 0
-        if webTop.constant != inset { webTop.constant = inset }
+        placeWebView()
         if isForeign { shellFrame = ShellFrame() }
         changed()
+    }
+
+    // A sign-in at another site gets the window's own bar above it, so its page never sits under the window buttons.
+    private func placeWebView() {
+        let inset = isForeign ? titlebarHeight : 0
+        if webTop.constant != inset { webTop.constant = inset }
     }
 
     @discardableResult
@@ -208,6 +213,10 @@ final class InstancePage: NSView {
 
     func toggleSidebar() {
         webView.evaluateJavaScript(ShellScript.toggleSidebarEvent)
+    }
+
+    func measure() {
+        webView.evaluateJavaScript(ShellScript.measureEvent)
     }
 
     func isBusy() async -> Bool {

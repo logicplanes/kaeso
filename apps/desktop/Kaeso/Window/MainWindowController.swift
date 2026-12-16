@@ -3,7 +3,7 @@ import Combine
 import WebKit
 
 @MainActor
-final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation, InstancePageDelegate {
+final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolbarDelegate, NSMenuItemValidation, InstancePageDelegate {
     let store: InstanceStore
     let appearance: AppearanceSettings
     let updates: UpdateChoice?
@@ -31,7 +31,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private let stage = NSView()
     private let progress = LoadProgressBar()
     private let dragBand = TitlebarDragView()
-    private let controls = TitlebarControlStack()
+    private let toolbar = NSToolbar(identifier: "app.kaeso.window")
+    private let controls = NSStackView()
+    private let controlsItem = NSView()
     private let address = AddressLabel()
     private let findBar = FindBar()
     private var findGeneration = 0
@@ -41,9 +43,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private lazy var sidebarButton = TitlebarButton(symbol: "sidebar.left", label: String(localized: "Show Sidebar"), shortcut: "⌃⌘S", target: self, action: #selector(toggleSidebar(_:)))
     private lazy var backButton = TitlebarButton(symbol: "chevron.left", label: String(localized: "Back"), shortcut: "⌘[", target: self, action: #selector(goBack(_:)))
     private lazy var forwardButton = TitlebarButton(symbol: "chevron.right", label: String(localized: "Forward"), shortcut: "⌘]", target: self, action: #selector(goForward(_:)))
-    private var controlsLeading: NSLayoutConstraint!
-    private var controlsCenter: NSLayoutConstraint!
     private var addressCenter: NSLayoutConstraint!
+    private var addressLeading: NSLayoutConstraint!
     private var bandHeight: NSLayoutConstraint!
     private var pages: [UUID: InstancePage] = [:]
     private var sent: [UUID: ShellState] = [:]
@@ -52,11 +53,22 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private(set) var currentPage: InstancePage?
     private var currentSnapshot: PageSnapshot?
     private var loadObservations: [NSKeyValueObservation] = []
-    private var layout = ChromeLayout.make(zoom: 1, width: 0, showsConsole: false)
-    private var fullScreen = false
+    private var titlebar = TitlebarMetrics(center: 0)
+    private var layout = ChromeLayout.make(zoom: 1, width: 0, showsConsole: false, titlebar: 0)
     private var changingFullScreen = false
     private var closesAfterFullScreen = false
-    private var windowedLeading: CGFloat = 92
+    private var fullScreen = false
+    private var controlsStart: CGFloat = 0
+    private var contentLeft: CGFloat?
+    private lazy var controlsItemWidth = controlsItem.widthAnchor.constraint(equalToConstant: Titlebar.controlsWidth)
+    private lazy var inItem = [
+        controls.leadingAnchor.constraint(equalTo: controlsItem.leadingAnchor),
+        controls.trailingAnchor.constraint(equalTo: controlsItem.trailingAnchor),
+        controls.topAnchor.constraint(equalTo: controlsItem.topAnchor),
+        controls.bottomAnchor.constraint(equalTo: controlsItem.bottomAnchor),
+    ]
+    private lazy var onBand = (x: controls.leadingAnchor.constraint(equalTo: root.leadingAnchor), y: controls.centerYAnchor.constraint(equalTo: root.topAnchor))
+    private var displayModeWatch: NSKeyValueObservation?
     private var placementQueued = false
     private var placeholderShown = false
     private var subscriptions: Set<AnyCancellable> = []
@@ -122,6 +134,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     private func configure(_ window: NSWindow) {
         window.title = "Kaeso"
         window.titleVisibility = .hidden
+        // Transparent, so the page under the title bar keeps the pointer wherever no button stands on it.
         window.titlebarAppearsTransparent = true
         window.titlebarSeparatorStyle = .none
         window.isMovableByWindowBackground = false
@@ -148,25 +161,27 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         root.addSubview(placeholder)
         placeholder.isHidden = true
 
-        for view in [stage, dragBand, controls, address] as [NSView] {
+        for view in [stage, dragBand, address] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
         }
         controls.orientation = .horizontal
-        controls.spacing = 2
+        controls.spacing = Titlebar.buttonGap
         controls.alignment = .centerY
         controls.setViews([sidebarButton, backButton, forwardButton], in: .leading)
-        controls.setCustomSpacing(8, after: sidebarButton)
-        controls.detachesHiddenViews = true
+        controls.setCustomSpacing(Titlebar.sidebarGap, after: sidebarButton)
+        controls.translatesAutoresizingMaskIntoConstraints = false
+        controlsItem.addSubview(controls)
+        NSLayoutConstraint.activate(inItem + [controlsItemWidth, controlsItem.heightAnchor.constraint(equalToConstant: Titlebar.buttonSize)])
         root.addSubview(stage)
         root.addSubview(progress)
         root.addSubview(dragBand)
         root.addSubview(address)
-        root.addSubview(controls)
+        // The toolbar lays the window out before the first placement; the find bar's own constraints need its width by then.
+        findBar.setFrameSize(FindBar.size)
         root.addSubview(findBar)
-        controlsLeading = controls.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: windowedLeading)
-        controlsCenter = controls.centerYAnchor.constraint(equalTo: root.topAnchor, constant: layout.center)
-        addressCenter = address.centerYAnchor.constraint(equalTo: root.topAnchor, constant: layout.center)
-        bandHeight = dragBand.heightAnchor.constraint(equalToConstant: layout.band)
+        addressCenter = address.centerYAnchor.constraint(equalTo: root.topAnchor)
+        addressLeading = address.leadingAnchor.constraint(greaterThanOrEqualTo: root.leadingAnchor)
+        bandHeight = dragBand.heightAnchor.constraint(equalToConstant: 0)
         NSLayoutConstraint.activate([
             stage.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             stage.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -176,11 +191,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
             dragBand.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             dragBand.topAnchor.constraint(equalTo: root.topAnchor),
             bandHeight,
-            controlsLeading,
-            controlsCenter,
             addressCenter,
+            addressLeading,
             address.centerXAnchor.constraint(equalTo: root.centerXAnchor),
-            address.leadingAnchor.constraint(greaterThanOrEqualTo: controls.trailingAnchor, constant: 12),
             address.trailingAnchor.constraint(lessThanOrEqualTo: root.trailingAnchor, constant: -16),
         ])
 
@@ -202,9 +215,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         forwardButton.historyMenu = { [weak self] in self?.historyMenu(back: false) }
 
         window.delegate = self
-        // AppKit lays the buttons out again when the window activates or changes appearance; they go back where they belong after it.
-        let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
-        for view in buttons + [buttons.first?.superview, buttons.first?.superview?.superview].compactMap({ $0 }) {
+        addToolbar(to: window)
+        // The window's title bar is read, never set: when AppKit lays it out again, such as for another toolbar display mode,
+        // the page and the views beside the bar follow.
+        for view in [window.standardWindowButton(.closeButton), controlsItem].compactMap({ $0 }) {
             view.postsFrameChangedNotifications = true
             NotificationCenter.default.publisher(for: NSView.frameDidChangeNotification, object: view)
                 .sink { [weak self] _ in self?.schedulePlacement() }
@@ -212,6 +226,37 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
         root.onLayout = { [weak self] in self?.placeAll() }
         refresh()
+    }
+
+    // A unified toolbar, as Safari's and Finder's: AppKit sets the window buttons for its height on each macOS, and Kaeso's
+    // buttons are its first item, on their centre line at AppKit's own distance from them.
+    private func addToolbar(to window: NSWindow) {
+        toolbar.delegate = self
+        toolbar.displayMode = .iconOnly
+        toolbar.allowsUserCustomization = false
+        if #available(macOS 15.0, *) { toolbar.allowsDisplayModeCustomization = false }
+        // macOS 14 still offers the display modes in the toolbar's menu; with text only, Kaeso's buttons would vanish.
+        displayModeWatch = toolbar.observe(\.displayMode) { toolbar, _ in
+            MainActor.assumeIsolated { if toolbar.displayMode != .iconOnly { toolbar.displayMode = .iconOnly } }
+        }
+        window.toolbarStyle = .unified
+        window.toolbar = toolbar
+        window.layoutIfNeeded()
+        readTitlebar()
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.windowControls] }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] { [.windowControls] }
+
+    func toolbar(_ toolbar: NSToolbar, itemForItemIdentifier itemIdentifier: NSToolbarItem.Identifier, willBeInsertedIntoToolbar flag: Bool) -> NSToolbarItem? {
+        guard itemIdentifier == .windowControls else { return nil }
+        let item = NSToolbarItem(itemIdentifier: itemIdentifier)
+        item.view = controlsItem
+        // From macOS 26 an item without this stands on a glass capsule; the buttons show their own hover, as before.
+        item.isBordered = false
+        item.visibilityPriority = .user
+        return item
     }
 
     private static func makeGlass() -> NSView? {
@@ -288,19 +333,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         return PageCard.frame(in: root.bounds, layout: layout, sidebar: wide ? sidebarWidth : 0, wide: wide)
     }
 
-    private var band: CGFloat { currentPage?.mode == .foreign ? Titlebar.height : layout.band }
-
     private func placeAll() {
+        readTitlebar()
         let input = chromeInput
-        let next = ChromeLayout.make(zoom: input.zoom, width: root.bounds.width, showsConsole: input.console)
+        let next = ChromeLayout.make(zoom: input.zoom, width: root.bounds.width, showsConsole: input.console, titlebar: band)
         if next != layout { layout = next }
-        let center = currentPage?.mode == .foreign ? Titlebar.height / 2 : layout.center
-        if controlsCenter.constant != center {
-            controlsCenter.constant = center
-            addressCenter.constant = center
-        }
+        placeControls()
+        if addressCenter.constant != band / 2 { addressCenter.constant = band / 2 }
+        if addressLeading.constant != leading { addressLeading.constant = leading }
         if bandHeight.constant != band { bandHeight.constant = band }
-        placeTrafficLights()
+        for page in pages.values where page.titlebarHeight != band { page.titlebarHeight = band }
         placeGlass()
         placePlaceholder()
         placeOverlays()
@@ -312,26 +354,67 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         placementQueued = true
         DispatchQueue.main.async { [weak self] in
             self?.placementQueued = false
-            self?.placeTrafficLights()
+            self?.placeAll()
         }
     }
 
-    private func placeTrafficLights() {
-        guard let window else { return }
-        let start: CGFloat
-        if fullScreen {
-            start = Titlebar.fullScreenLeading + layout.inset
-        } else if changingFullScreen {
-            start = windowedLeading
-        } else {
-            let center = currentPage?.mode == .foreign ? Titlebar.height / 2 : layout.center
-            TrafficLights.place(in: window, leading: Titlebar.lightsLeading, center: center)
-            start = (TrafficLights.trailingEdge(in: window) + 14).rounded()
-            windowedLeading = start
+    // During the move into or out of full screen the window buttons are on their way between windows; the bar keeps what it was.
+    private func readTitlebar() {
+        guard !changingFullScreen, !fullScreen, let window else { return }
+        if let metrics = TitlebarMetrics.read(from: window) { titlebar = metrics }
+        if controlsItem.window === window, !controlsItem.isHiddenOrHasHiddenAncestor {
+            controlsStart = controlsItem.convert(controlsItem.bounds, to: nil).minX
         }
-        guard controlsLeading.constant != start else { return }
-        controlsLeading.constant = start
-        placePages()
+    }
+
+    // The band keeps its height in full screen, where AppKit shows no window buttons to read it from.
+    private var band: CGFloat { titlebar.center > 0 ? titlebar.height : Titlebar.pageHeader }
+
+    // The room the page leaves on the title bar for the window's controls, all of them, as the console shows them.
+    private var leading: CGFloat { controlsStart + Titlebar.controlsWidth + Titlebar.pageGap }
+
+    // The console's sidebar while it stands beside the page: where its first row's content starts and ends, in points.
+    private var sidebarRow: (left: CGFloat, right: CGFloat)? {
+        guard let page = currentPage, page.mode == .console, isWide, page.sidebarWidth > 0,
+              let left = page.shellFrame.contentLeft, let right = page.shellFrame.contentRight else { return nil }
+        let zoom = page.webView.pageZoom
+        return (CGFloat(left) * zoom, CGFloat(right) * zoom)
+    }
+
+    // Back and forward end where the sidebar's first row ends, their last symbol over its last one; with the sidebar hidden, or
+    // a narrow window, they follow the sidebar button. Full screen shows no window buttons and hides the toolbar with the menu
+    // bar, so the buttons stand on the band itself there, the sidebar button on the sidebar's content edge, where it stays
+    // while the sidebar hides.
+    private func placeControls() {
+        let row = sidebarRow
+        if let row { contentLeft = row.left }
+        if fullScreen {
+            controlsStart = ((contentLeft ?? Titlebar.sidebarContent * layout.zoom) - glyphInset(sidebarButton)).rounded()
+            if onBand.x.constant != controlsStart { onBand.x.constant = controlsStart }
+            if onBand.y.constant != band / 2 { onBand.y.constant = band / 2 }
+        }
+        var gap = Titlebar.sidebarGap
+        if let row {
+            let back = row.right + glyphInset(forwardButton) - 2 * Titlebar.buttonSize - Titlebar.buttonGap
+            gap = max(gap, (back - controlsStart - Titlebar.buttonSize).rounded())
+        }
+        if controls.customSpacing(after: sidebarButton) != gap { controls.setCustomSpacing(gap, after: sidebarButton) }
+        let width = Titlebar.controlsWidth - Titlebar.sidebarGap + gap
+        if controlsItemWidth.constant != width { controlsItemWidth.constant = width }
+    }
+
+    // How far a button's symbol stands in from the button's edge.
+    private func glyphInset(_ button: TitlebarButton) -> CGFloat {
+        ((Titlebar.buttonSize - (button.image?.size.width ?? Titlebar.buttonSize)) / 2).rounded()
+    }
+
+    // The buttons stand in the toolbar in a window, and on the band in full screen, where the toolbar shows only with the menu bar.
+    private func dock(onBand: Bool) {
+        let host: NSView = onBand ? root : controlsItem
+        guard controls.superview !== host else { return }
+        controls.removeFromSuperview()
+        host.addSubview(controls)
+        NSLayoutConstraint.activate(onBand ? [self.onBand.x, self.onBand.y] : inItem)
     }
 
     // The glass floats over the window's own color, inset like the sidebars of the system's apps, and follows the console's sidebar as it resizes or collapses.
@@ -387,9 +470,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         }
     }
 
+    // The loading bar and the find bar sit under the first row of the page: the card's header, or the title bar.
     private func placeOverlays() {
         let card = cardFrame
-        let top = root.bounds.height - band
+        let top = card == root.bounds ? root.bounds.height - layout.titlebar : card.maxY - Titlebar.pageHeader * layout.zoom
         let bar = NSRect(x: card.minX, y: top - 2, width: card.width, height: 2).integral
         if progress.frame != bar { progress.frame = bar }
         let size = FindBar.size
@@ -398,8 +482,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     private func geometry(for page: InstancePage) -> ShellGeometry {
-        let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
-        return ChromeLayout.make(zoom: page.webView.pageZoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
+        ChromeLayout.make(zoom: page.webView.pageZoom, width: root.bounds.width, showsConsole: true, titlebar: band)
+            .geometry(leading: leading)
     }
 
     private func placePages() {
@@ -437,10 +521,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         let page = currentPage
         let mode = page?.mode ?? .loading
         let failed = page?.problem != nil
-        sidebarButton.isHidden = mode != .console
+        // The buttons stay on the title bar whatever the page shows, so it never stands empty; one that has nothing to do is off.
+        sidebarButton.isEnabled = mode == .console && !failed
         sidebarButton.relabel(MenuState(page: page, wide: isWide, findText: false).sidebarTitle)
-        backButton.isHidden = mode == .loading || mode == .publicPage
-        forwardButton.isHidden = backButton.isHidden
         backButton.isEnabled = page?.webView.canGoBack ?? false
         forwardButton.isEnabled = page?.webView.canGoForward ?? false
         address.isHidden = mode != .foreign && mode != .publicPage
@@ -460,35 +543,41 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
         case "light": NSAppearance(named: .aqua)
         default: nil
         }
-        // Setting the same appearance again still makes AppKit lay out the title bar, which moves the window buttons back.
         if window?.appearance?.name != look?.name { window?.appearance = look }
     }
 
     func windowDidResize(_ notification: Notification) { placeAll() }
-    func windowDidBecomeKey(_ notification: Notification) { placeTrafficLights() }
-    func windowDidResignKey(_ notification: Notification) { placeTrafficLights() }
     func windowDidChangeBackingProperties(_ notification: Notification) { placeAll() }
 
-    func windowWillEnterFullScreen(_ notification: Notification) {
-        fullScreen = true
-        changingFullScreen = true
-        placeAll()
+    // The toolbar stays shown and only hides with the menu bar: AppKit keeps a hidden toolbar hidden after full screen, and
+    // the window buttons would then leave the title bar's centre line. In full screen the buttons stand on the band instead.
+    func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposedOptions: NSApplication.PresentationOptions = []) -> NSApplication.PresentationOptions {
+        proposedOptions.union([.autoHideMenuBar, .autoHideToolbar])
     }
 
+    // The band keeps its height and the page its shape either way, so neither animation shows the page moving; only the
+    // buttons change places, before AppKit animates the window.
+    func windowWillEnterFullScreen(_ notification: Notification) {
+        changingFullScreen = true
+        setFullScreen(true)
+    }
+
+    // A screen narrower than the window shows the console's narrow layout, so the page measures its sidebar again either way.
     func windowDidEnterFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
+        measureWhileSettling()
     }
 
     func windowWillExitFullScreen(_ notification: Notification) {
-        fullScreen = false
         changingFullScreen = true
-        placeAll()
+        setFullScreen(false)
     }
 
     func windowDidExitFullScreen(_ notification: Notification) {
         changingFullScreen = false
         placeAll()
+        measureWhileSettling()
         if closesAfterFullScreen {
             closesAfterFullScreen = false
             window?.orderOut(nil)
@@ -496,15 +585,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
     }
 
     func windowDidFailToEnterFullScreen(_ window: NSWindow) {
-        fullScreen = false
         changingFullScreen = false
-        placeAll()
+        setFullScreen(false)
     }
 
     func windowDidFailToExitFullScreen(_ window: NSWindow) {
-        fullScreen = true
         changingFullScreen = false
         closesAfterFullScreen = false
+        setFullScreen(true)
+    }
+
+    // WebKit holds a page's rendering back for a while after its window changes spaces, so the page may take its new width
+    // after the first measure and report nothing of its own until it draws again; the window asks it a few more times.
+    private func measureWhileSettling() {
+        currentPage?.measure()
+        for delay in [0.25, 0.5, 1, 2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.currentPage?.measure() }
+        }
+    }
+
+    private func setFullScreen(_ on: Bool) {
+        fullScreen = on
+        dock(onBand: on)
         placeAll()
     }
 
@@ -534,11 +636,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSMenuIt
 
     private func makePage(_ instance: Instance) -> InstancePage {
         let zoom = Zoom.level(for: instance.id, in: defaults)
-        let leading = controlsLeading.constant + 3 * Titlebar.buttonSize + 2 + 8 + 12
-        let geometry = ChromeLayout.make(zoom: zoom, width: root.bounds.width, showsConsole: true).geometry(leading: leading)
+        let geometry = ChromeLayout.make(zoom: zoom, width: root.bounds.width, showsConsole: true, titlebar: band)
+            .geometry(leading: leading)
         let state = appearance.shellState
         let choice = updates?.shellState
         let page = makeInstancePage(instance, geometry, state, choice, defaults, memory.takeRelaunch(for: instance.id))
+        page.titlebarHeight = band
         page.recovery.expectsConsole = memory[instance.id]?.console ?? false
         page.delegate = self
         pages[instance.id] = page

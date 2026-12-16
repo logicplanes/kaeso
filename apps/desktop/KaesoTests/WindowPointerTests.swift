@@ -22,7 +22,8 @@ final class WindowPointerTests: XCTestCase {
         return view === page.webView || view.isDescendant(of: page.webView)
     }
 
-    // The window's own buttons and the title bar's, in window coordinates: the only places the page doesn't get the pointer.
+    // The window's own buttons, and the column of the title bar that holds Kaeso's, in window coordinates: the only places
+    // the page doesn't get the pointer. Around Kaeso's buttons the title bar moves the window, as a toolbar does.
     private func buttonFrames(in harness: WindowHarness) -> [NSRect] {
         let window = harness.window
         let lights = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap { window.standardWindowButton($0) }
@@ -33,8 +34,12 @@ final class WindowPointerTests: XCTestCase {
                 collect(child)
             }
         }
-        collect(window.contentView!)
-        return buttons.map { $0.convert($0.bounds, to: nil) }
+        collect(window.contentView!.superview!)
+        let height = harness.titlebar.height
+        let item = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:))).superview!.superview!
+        let column = item.convert(item.bounds, to: nil)
+        let bar = NSRect(x: column.minX, y: window.frame.height - height, width: column.width, height: height)
+        return buttons.map { $0.convert($0.bounds, to: nil) } + [bar]
     }
 
     // WebKit shows hover and takes clicks only where hit testing finds the web view; anything above it, even a gap between buttons, leaves hover stuck.
@@ -66,21 +71,27 @@ final class WindowPointerTests: XCTestCase {
         }
     }
 
-    func testTheTitlebarButtonsSitOnTheHeaderOfThePagesCardInEveryMaterial() {
+    // As in the two-tier layout of the system's apps: one title bar row, and below it the sidebar's first row and the page's
+    // header on one line.
+    func testThePagesCardStartsBelowTheTitleBarWithItsHeaderOnTheSidebarsFirstRowInEveryMaterial() {
         for style in SidebarStyle.allCases {
             let harness = WindowHarness(style: style)
             others.append(harness)
             harness.show()
             let size = harness.window.contentView!.bounds.size
             guard ChromeLayout.isWide(width: size.width, zoom: 1) else { continue }
+            let bar = Int(harness.titlebar.height)
             let rect = "(() => { const r = document.querySelector('[data-sidebar-follows]').getBoundingClientRect(); return [r.left, r.top, innerWidth - r.right, innerHeight - r.bottom].join(' '); })()"
-            XCTAssertEqual(harness.string(rect), "248 8 8 8", "\(style)")
-            let header = Double(harness.string("(() => { const r = document.querySelector('header').getBoundingClientRect(); return String((r.top + r.bottom) / 2); })()"))
-            let button = harness.titlebarButton(#selector(MainWindowController.toggleSidebar(_:)))
-            XCTAssertEqual(size.height - harness.center(of: button).y, CGFloat(header ?? 0), accuracy: 1, "\(style)")
+            XCTAssertEqual(harness.string(rect), "248 \(bar) 8 8", "\(style)")
+            let middle = "(s) => { const r = document.querySelector(s).getBoundingClientRect(); return String((r.top + r.bottom) / 2); }"
+            let header = Double(harness.string("(\(middle))('header')")) ?? 0
+            let head = Double(harness.string("(\(middle))('[data-sidebar-root] > div:first-child')")) ?? 0
+            XCTAssertEqual(header, head, "\(style)")
+            XCTAssertEqual(header, Double(bar) + 26, "\(style)")
 
             harness.evaluate("document.querySelector('.sidebar-motion').setAttribute('data-collapsed', '')")
-            XCTAssertEqual(harness.string(rect), "8 8 8 8", "\(style), collapsed")
+            XCTAssertEqual(harness.string(rect), "8 \(bar) 8 8", "\(style), collapsed")
+            XCTAssertEqual(harness.string("getComputedStyle(document.querySelector('[data-sidebar-expand]')).display"), "none", "\(style), collapsed")
             harness.window.orderOut(nil)
         }
     }
@@ -158,7 +169,8 @@ final class WindowPointerTests: XCTestCase {
         harness.window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(page.mode, .foreign)
         XCTAssertTrue(harness.hit(topCenter()) is TitlebarDragView)
-        XCTAssertTrue(isWebView(harness.hit(NSPoint(x: topCenter().x, y: harness.window.frame.height - Titlebar.height - 6)), of: page))
+        XCTAssertTrue(isWebView(harness.hit(NSPoint(x: topCenter().x, y: harness.window.frame.height - harness.titlebar.height - 6)), of: page))
+        XCTAssertEqual(page.webView.frame.maxY, page.bounds.height - harness.titlebar.height)
 
         page.recordFailure(URLError(.cannotFindHost), provisional: true)
         harness.window.contentView?.layoutSubtreeIfNeeded()

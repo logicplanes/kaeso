@@ -1402,6 +1402,10 @@ jobs:
           unzip -q "$archive" -d "$RUNNER_TEMP"
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
       - name: Unit tests, signed ad hoc
+        env:
+          # xcodebuild hands this to the app the tests run in, without its prefix; nobody uses the runner's screen, so the
+          # tests may take it into full screen.
+          TEST_RUNNER_KAESO_FULL_SCREEN_TESTS: "1"
         run: |
           xcodebuild test \
             -project Kaeso.xcodeproj \

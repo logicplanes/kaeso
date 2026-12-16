@@ -54,6 +54,24 @@ final class ShellMessageTests: XCTestCase {
         XCTAssertEqual(message(["type": "frame", "present": "yes", "width": "240", "panel": 3]), .frame(ShellFrame()))
     }
 
+    func testFrameTakesWhereTheSidebarsFirstRowStartsAndEnds() {
+        let body: [String: Any] = ["type": "frame", "present": true, "width": NSNumber(value: 248), "content": [NSNumber(value: 27), NSNumber(value: 224)]]
+        XCTAssertEqual(message(body), .frame(ShellFrame(present: true, sidebarWidth: 248, contentLeft: 27, contentRight: 224)))
+        let refused: [Any] = [
+            [NSNumber(value: 224), NSNumber(value: 27)],
+            [NSNumber(value: 27)],
+            [NSNumber(value: 27), NSNumber(value: 224), NSNumber(value: 240)],
+            [NSNumber(value: -4), NSNumber(value: 224)],
+            [NSNumber(value: 27), NSNumber(value: Double.infinity)],
+            [NSNumber(value: Double.nan), NSNumber(value: 224)],
+            ["27", "224"],
+            "27 224",
+        ]
+        for content in refused {
+            XCTAssertEqual(message(["type": "frame", "present": true, "content": content]), .frame(ShellFrame(present: true)), "\(content)")
+        }
+    }
+
     func testFrameWidthIsNeverNegativeOrNotANumber() {
         for width in [Double.nan, -Double.nan, -12, -Double.infinity, Double.infinity] {
             XCTAssertEqual(message(["type": "frame", "present": true, "width": NSNumber(value: width)]), .frame(ShellFrame(present: true, sidebarWidth: 0)), "\(width)")
