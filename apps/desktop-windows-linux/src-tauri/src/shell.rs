@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn the_bridge_takes_every_page_of_the_instance_and_no_other_origin() {
         use std::str::FromStr;
-        use tauri::utils::acl::RemoteUrlPattern;
+        use tauri::utils::url::UrlPattern;
 
         for address in [
             "kaeso.example.com",
@@ -283,7 +283,7 @@ mod tests {
         ] {
             let instance = kaeso_instances::address::normalize(address).unwrap();
             let pattern = bridge_pattern(&instance);
-            let allowed = RemoteUrlPattern::from_str(&pattern)
+            let allowed = UrlPattern::from_str(&pattern)
                 .unwrap_or_else(|e| panic!("{address}: {pattern} is no URL pattern: {e}"));
             for page in [
                 "/",
