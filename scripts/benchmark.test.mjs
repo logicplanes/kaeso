@@ -5,7 +5,21 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkRelease, compare, compareVersions, format, judge, markdown, median, plain, previousRelease, toolchainChannel, valueAt } from "./benchmark.mjs";
+import {
+  checkRelease,
+  compare,
+  compareVersions,
+  format,
+  judge,
+  markdown,
+  median,
+  plain,
+  previousRelease,
+  runOrder,
+  sideOrder,
+  toolchainChannel,
+  valueAt,
+} from "./benchmark.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "benchmark.mjs");
 const build = join(dirname(fileURLToPath(import.meta.url)), "benchmark", "build.sh");
@@ -339,6 +353,51 @@ test("build.sh installs the tag's toolchain by name and builds with it, without 
       ]);
     }
     assert.throws(() => execFileSync("bash", [build, src, "fast", join(dir, "out")], { env, stdio: "pipe" }), /usage: build\.sh/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("each round starts with the release the round before ended with", () => {
+  assert.deepEqual(sideOrder(1), ["version", "baseline"]);
+  assert.deepEqual(sideOrder(3), ["version", "baseline", "baseline", "version", "version", "baseline"]);
+  assert.equal(cli("order", "--rounds", "2").out.trim(), '["version","baseline","baseline","version"]');
+  assert.match(cli("order", "--rounds", "0").err, /not a number of rounds/);
+  assert.match(cli("order", "--rounds", "x").err, /not a number of rounds/);
+});
+
+test("the runs are read in the order run.sh ran them, A B without an order in the plan", () => {
+  assert.deepEqual(runOrder({ rounds: 3, order: ["version", "baseline", "baseline", "version", "version", "baseline"] }), [
+    "version",
+    "baseline",
+    "baseline",
+    "version",
+    "version",
+    "baseline",
+  ]);
+  assert.deepEqual(runOrder({ rounds: 2 }), ["version", "baseline", "version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 2, order: ["version", "version", "baseline", "baseline", "baseline"] }), ["version", "baseline", "version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 1, order: ["version", "version"] }), ["version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 2, order: ["version", "version", "baseline", "baseline"] }), ["version", "baseline", "version", "baseline"]);
+  const dir = mkdtempSync(join(tmpdir(), "bench-order-"));
+  try {
+    const order = ["version", "baseline", "baseline", "version", "version", "baseline"];
+    writeFileSync(join(dir, "plan.json"), JSON.stringify({ ...plan, order }));
+    writeFileSync(join(dir, "machine.json"), JSON.stringify(machine));
+    for (const run of runs([5200, 5300, 5100], [5000, 5050, 4950])) {
+      const at = join(dir, "runs", `${run.side}-${run.round}`);
+      mkdirSync(at, { recursive: true });
+      writeFileSync(join(at, "report.json"), JSON.stringify(run.report));
+      writeFileSync(join(at, "exit"), "0\n");
+    }
+    assert.equal(cli("report", "--plan", join(dir, "plan.json"), "--machine", join(dir, "machine.json"), "--runs", join(dir, "runs"), "--out", dir).code, 0);
+    const written = JSON.parse(readFileSync(join(dir, "benchmark.json"), "utf8"));
+    assert.deepEqual(written.order, order);
+    assert.deepEqual(
+      written.runs.map((r) => `${r.side}-${r.round}`),
+      ["version-1", "baseline-1", "baseline-2", "version-2", "version-3", "baseline-3"],
+    );
+    assert.match(readFileSync(join(dir, "benchmark.md"), "utf8"), /3 times each in turn \(3\.4\.6, 3\.4\.5, 3\.4\.5, 3\.4\.6, 3\.4\.6, 3\.4\.5\)/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

@@ -47,7 +47,7 @@ Diese Optionen wählen die Szenarien und ihre Größen; ohne sie gelten alle Sze
 | `--mixed-streams` | 1.000 | Streams im gemischten Szenario |
 | `--opening` | 100 | Streams, die die Clients gleichzeitig öffnen |
 | `--agent-requests`, `--agent-paced-requests`, `--agent-every-ms` | 300, 300, 250 | Streams direkt nacheinander und im Takt im Agenten-Szenario und die Millisekunden von einem getakteten Stream zum nächsten |
-| `--agent-paused-requests`, `--agent-pause-ms` | 5, 31.000 | Streams, die das Agenten-Szenario jeweils nach einer Pause sendet, und diese Pause in Millisekunden |
+| `--agent-paused-requests`, `--agent-pause-ms` | 15, 31.000 | Streams, die das Agenten-Szenario jeweils nach einer Pause sendet, und diese Pause in Millisekunden |
 | `--smoke` | Aus | Kleine Größen, wie CI sie ausführt |
 | `--out` | `target/bench` | Wohin die Berichte und das Log kommen |
 
@@ -140,7 +140,7 @@ sequenceDiagram
 ### Was wo läuft
 
 - **Der Controller** läuft auf einem Server des Maintainers, nicht in GitHub Actions, sodass der Release-Lauf nie auf ihn wartet und kein Workflow sein DigitalOcean-Token erreicht. Für jeden Lauf erzeugt er ein SSH-Schlüsselpaar und einen Host-Schlüssel, pinnt diesen Host-Schlüssel und lässt per SSH nur seine eigene Adresse an das Droplet.
-- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut, jeweils mit der Rust-Toolchain, die sein Tag festlegt, und abwechselnd ausführt, je dreimal: A B A B A B. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
+- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut, jeweils mit der Rust-Toolchain, die sein Tag festlegt, und abwechselnd ausführt, je dreimal: A B B A A B, damit nicht immer dasselbe Release zuerst läuft. Releases mit dem Agenten-Szenario senden darin jeweils 15 Anfragen nach einer Pause. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
 - **Aufräumen**: Der Controller löscht das Droplet, wenn der Lauf endet, wie auch immer er endet, und prüft, dass es weg ist. Ein zweiter Durchgang alle 15 Minuten löscht jedes Benchmark-Droplet, das älter als 4 Stunden ist oder zu keinem Lauf gehört.
 
 ### Selbst ausführen

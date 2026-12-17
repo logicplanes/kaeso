@@ -319,25 +319,42 @@ function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
 
+// Each round starts with the release the round before ended with, so whatever the machine does on a
+// schedule or after a run can't always land on the same release.
+export function sideOrder(rounds) {
+  return Array.from({ length: rounds }, (_, i) => (i % 2 ? ["baseline", "version"] : ["version", "baseline"])).flat();
+}
+
+// The order run.sh ran the sides in; a plan without one ran them A B A B.
+export function runOrder(plan) {
+  const rounds = Number.isInteger(plan.rounds) ? plan.rounds : 0;
+  const order = plan.order;
+  const valid =
+    Array.isArray(order) &&
+    order.length === rounds * 2 &&
+    Array.from({ length: rounds }, (_, i) => order.slice(2 * i, 2 * i + 2)).every((pair) => pair.includes("version") && pair.includes("baseline"));
+  return valid ? [...order] : Array.from({ length: rounds }, () => ["version", "baseline"]).flat();
+}
+
 function readRuns(dir, plan) {
   const runs = [];
-  for (let round = 1; round <= plan.rounds; round++) {
-    for (const side of ["version", "baseline"]) {
-      const at = join(dir, `${side}-${round}`);
-      let exit = null;
-      let report = null;
-      try {
-        exit = Number.parseInt(readFileSync(join(at, "exit"), "utf8").trim(), 10);
-      } catch {
-        exit = null;
-      }
-      try {
-        report = readJson(join(at, "report.json"));
-      } catch {
-        report = null;
-      }
-      runs.push({ side, round, exit: Number.isInteger(exit) ? exit : null, report });
+  const ran = { version: 0, baseline: 0 };
+  for (const side of runOrder(plan)) {
+    const round = ++ran[side];
+    const at = join(dir, `${side}-${round}`);
+    let exit = null;
+    let report = null;
+    try {
+      exit = Number.parseInt(readFileSync(join(at, "exit"), "utf8").trim(), 10);
+    } catch {
+      exit = null;
     }
+    try {
+      report = readJson(join(at, "report.json"));
+    } catch {
+      report = null;
+    }
+    runs.push({ side, round, exit: Number.isInteger(exit) ? exit : null, report });
   }
   return runs;
 }
@@ -389,6 +406,12 @@ function main([command, ...rest]) {
       console.log(toolchainChannel(readFileSync(join(o.dir, "rust-toolchain.toml"), "utf8")));
       break;
     }
+    case "order": {
+      const rounds = Number(o.rounds);
+      if (!Number.isInteger(rounds) || rounds < 1 || rounds > 9) throw new Error(`${plain(o.rounds, 10)} is not a number of rounds from 1 to 9`);
+      console.log(JSON.stringify(sideOrder(rounds)));
+      break;
+    }
     case "report": {
       const plan = readJson(o.plan);
       const benchmark = compare({ plan, machine: readJson(o.machine), runs: readRuns(o.runs, plan) });
@@ -398,7 +421,7 @@ function main([command, ...rest]) {
       break;
     }
     default:
-      throw new Error("usage: benchmark.mjs previous|source|toolchain|report --name value …");
+      throw new Error("usage: benchmark.mjs previous|source|toolchain|order|report --name value …");
   }
 }
 
