@@ -3,7 +3,7 @@ import Base from "./Base.astro";
 import DocsSidebar from "~/components/DocsSidebar";
 import LegalLinks from "~/components/LegalLinks";
 import { sections } from "~/lib/nav";
-import { Icon, icons } from "@logicplanes/kaeso-ui";
+import { Icon, icons, Logo } from "@logicplanes/kaeso-ui";
 import { docsText } from "~/lib/locale";
 import { docsLangOf, localizedPath } from "~/lib/languages";
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
   notFound?: boolean;
 }
 const { title, description, path, notFound = false } = Astro.props;
+const NavWordmark = Logo.Wordmark;
 const lang = docsLangOf(Astro.params.lang);
 const t = (s: string) => docsText(lang, s);
 const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(lang, path);
@@ -24,7 +25,7 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
     <header class="shrink-0 bg-panel safe-area-bar lg:hidden">
       <div class="mt-8 flex h-52 items-center justify-between pr-20 pl-28">
         <a href={localizedPath(lang, "/")} aria-label={t("Kaeso UI home")} class="-mx-4 flex h-32 items-center rounded-code px-4 text-fg focus-ring">
-          <svg viewBox="72 69.3 881.9 177.7" width="60" height="12" fill="currentColor" aria-hidden="true" id="mobile-wordmark"></svg>
+          <NavWordmark size="nav" decorative />
         </a>
         <span class="flex items-center">
           <button
@@ -62,12 +63,9 @@ const here = path === undefined ? localizedPath(lang, "/404") : localizedPath(la
   </div>
 </Base>
 <script>
-  import { wordmark } from "../../../../packages/ui/src/components/logo/paths";
   function setup() {
     document.querySelectorAll<HTMLButtonElement>("[data-open-nav]").forEach((b) => (b.onclick = () => window.dispatchEvent(new Event("kaeso:open-nav"))));
     document.querySelectorAll<HTMLButtonElement>("[data-open-search]").forEach((b) => (b.onclick = () => window.dispatchEvent(new Event("kaeso:open-search"))));
-    const w = document.getElementById("mobile-wordmark");
-    if (w && !w.childElementCount) w.innerHTML = wordmark.paths.map((d) => `<path d="${d}"/>`).join("");
   }
   document.addEventListener("astro:page-load", setup);
 </script>

@@ -45,7 +45,7 @@ export function States() {
         </div>
       </StateSection>
       <StateSection title="Mark and wordmark">
-        <div className="flex items-center gap-24">
+        <div className="flex flex-col items-start gap-24 sm:flex-row sm:items-center">
           <Mark />
           <Logo.Wordmark />
         </div>

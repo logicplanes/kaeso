@@ -17,7 +17,7 @@ describe("the navigation wordmark", () => {
     );
     const [plain, named] = screen.getAllByRole("img");
     expect(plain).toHaveAccessibleName("Kaeso");
-    expect(plain).toHaveAttribute("viewBox", "72 69.3 881.9 177.7");
+    expect(plain).toHaveAttribute("viewBox", "0 -1.5 562.5 103");
     expect(plain).toHaveClass("w-60", "h-12");
     expect(plain).not.toHaveAttribute("style");
     expect(ref.current).toBe(plain);
@@ -26,6 +26,24 @@ describe("the navigation wordmark", () => {
     expect(named).toHaveStyle({ opacity: "0.5" });
     expect(named).toHaveClass("w-60");
     expect(document.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+  });
+
+  it("keeps all five letters identical in navigation, on their own and after the compact ribbon", () => {
+    const { container } = render(
+      <>
+        <Logo.Wordmark size="nav" />
+        <Logo.Wordmark />
+        <Logo.Lockup />
+      </>,
+    );
+    const [nav, word, lockup] = container.querySelectorAll("svg");
+    const paths = (svg: Element) => Array.from(svg.querySelectorAll("path"), (path) => path.getAttribute("d"));
+    expect(word).toHaveAttribute("viewBox", "0 -1.5 562.5 103");
+    expect(paths(word!)).toHaveLength(5);
+    expect(paths(nav!)).toEqual(paths(word!));
+    expect(lockup).toHaveAttribute("viewBox", "64.9 64.5 942.975 189.5");
+    expect(lockup!.querySelector("g")).toHaveAttribute("transform", "translate(383.5 101) scale(1.11)");
+    expect(paths(lockup!).slice(3)).toEqual(paths(word!));
   });
 
   it("is the same drawing on the sign-in layout and in the sidebar as Logo.Wordmark at nav size", () => {
