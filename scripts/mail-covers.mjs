@@ -29,9 +29,8 @@ const MARK = { width: 232 };
 
 function wordmark(place, bandTop = 0) {
   const svg = readFileSync(join(assets, "wordmark-light.svg"), "utf8");
-  const [, x, y, w, h] = /viewBox="([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+)"/.exec(svg).map(Number);
-  const fill = svg.slice(svg.lastIndexOf("<g "));
-  const paths = [...fill.matchAll(/<path d="([^"]+)"\/>/g)].map((m) => `<path d="${m[1]}"/>`).join("");
+  const [, x, y, w, h] = /viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"/.exec(svg).map(Number);
+  const paths = [...svg.matchAll(/<path d="([^"]+)"\/>/g)].map((m) => `<path d="${m[1]}"/>`).join("");
   const view = RELEASE_ART_VIEW.wide;
   const width = place === "band" ? BAND.width : MARK.width;
   const scale = width / w;

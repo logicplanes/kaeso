@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { wordmark } from "../packages/ui/src/components/logo/paths.ts";
 import { BANDS, COVERS, band, bandFile, cover, file, glows, glowsFile, samples, samplesFile } from "./mail-covers.mjs";
 
 test("each email cover is its release art drawn with the wordmark, as committed", () => {
@@ -15,6 +16,10 @@ test("each cover is wide, carries the wordmark and draws no text", () => {
     assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg" viewBox="0 0 840 360">/, c.name);
     assert.match(svg, /<g fill="#ffffff" transform="translate\(304\.00 /, c.name);
     assert.doesNotMatch(svg, /<text/, c.name);
+    assert.deepEqual(
+      [...svg.matchAll(/<path d="([^"]+)"\/>/g)].map((match) => match[1]),
+      wordmark.paths,
+    );
   }
 });
 

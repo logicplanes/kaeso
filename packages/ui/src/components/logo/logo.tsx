@@ -11,14 +11,14 @@ export const KAESO_LOGO_VARIANTS = {
     xl: { classes: "h-48", description: "48px: empty and setup screens" },
   },
   lockupSize: {
-    sm: { classes: "h-28", description: "28px high (112px wide): the minimum" },
+    sm: { classes: "h-28", description: "28px high (139px wide)" },
     md: { classes: "h-32", description: "32px: headers" },
     lg: { classes: "h-40", description: "40px: auth and setup screens" },
   },
 } as const;
 export const KAESO_LOGO_DEFAULT_VARIANTS = { markSize: "md", lockupSize: "sm" } as const;
 
-type Geometry = { readonly viewBox: string; readonly paths: readonly string[] };
+type Geometry = { readonly viewBox: string; readonly paths: readonly string[]; readonly wordmarkTransform?: string | undefined };
 interface BaseLogoProps extends Omit<SVGAttributes<SVGSVGElement>, "children"> {
   title?: string | undefined;
   decorative?: boolean | undefined;
@@ -42,6 +42,13 @@ function makeSvg(name: string, g: Geometry, defaultTitle: string, base: string) 
         {g.paths.map((d) => (
           <path key={d} d={d} />
         ))}
+        {g.wordmarkTransform && (
+          <g transform={g.wordmarkTransform}>
+            {geometry.wordmark.paths.map((d) => (
+              <path key={d} d={d} />
+            ))}
+          </g>
+        )}
       </svg>
     );
   });

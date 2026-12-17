@@ -2,8 +2,6 @@ import { forwardRef, type SVGAttributes } from "react";
 import { cn } from "../../utils/cn.js";
 import { wordmark } from "./paths.js";
 
-const WORDMARK_TIGHT = "72 69.3 881.9 177.7";
-
 export interface NavWordmarkProps extends Omit<SVGAttributes<SVGSVGElement>, "children"> {
   title?: string | undefined;
   decorative?: boolean | undefined;
@@ -13,7 +11,7 @@ export const NavWordmark = forwardRef<SVGSVGElement, NavWordmarkProps>(function 
   return (
     <svg
       ref={ref}
-      viewBox={WORDMARK_TIGHT}
+      viewBox={wordmark.viewBox}
       fill="currentColor"
       xmlns="http://www.w3.org/2000/svg"
       className={cn("block h-12 w-60 shrink-0", className)}

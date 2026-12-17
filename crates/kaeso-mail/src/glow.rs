@@ -269,11 +269,7 @@ fn wordmark() -> String {
     let [x, y, w, h] = view.as_slice() else {
         return String::new();
     };
-    let fill = svg
-        .rfind("<g ")
-        .and_then(|at| svg.get(at..))
-        .unwrap_or_default();
-    let paths: String = fill
+    let paths: String = svg
         .split(r#"<path d=""#)
         .skip(1)
         .filter_map(|p| p.split_once(r#""/>"#))
