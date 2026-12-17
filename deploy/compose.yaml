@@ -479,7 +479,7 @@ configs:
       			header Content-Type "text/html; charset=utf-8"
       			header X-Content-Type-Options "nosniff"
       			header Referrer-Policy "no-referrer"
-      			header Content-Security-Policy "default-src 'none'; style-src 'sha256-zTAZLTV1l4GwHyQWyKxSk9xuEFs1PNMQTIZp8Fe7M3s='; script-src 'sha256-quEAqQJHXl4kaAD+haGtPymUvwB46Ry7l7DCue2Cuu8='; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+      			header Content-Security-Policy "default-src 'none'; style-src 'sha256-d4v46ocBy9BrXT3LrQc87+esL/jfakss4FNkFxPe9/Y='; script-src 'sha256-quEAqQJHXl4kaAD+haGtPymUvwB46Ry7l7DCue2Cuu8='; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
       			root * /etc/caddy/updating
       			rewrite * /index.html
       			file_server {

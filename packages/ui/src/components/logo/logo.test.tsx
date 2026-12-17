@@ -42,8 +42,9 @@ describe("the navigation wordmark", () => {
     expect(paths(word!)).toHaveLength(5);
     expect(paths(nav!)).toEqual(paths(word!));
     expect(lockup).toHaveAttribute("viewBox", "64.9 64.5 942.975 189.5");
-    expect(lockup!.querySelector("g")).toHaveAttribute("transform", "translate(383.5 101) scale(1.11)");
-    expect(paths(lockup!).slice(3)).toEqual(paths(word!));
+    const letters = lockup!.querySelector('g[transform="translate(383.5 101) scale(1.11)"]');
+    expect(letters).toBeInTheDocument();
+    expect(paths(letters!)).toEqual(paths(word!));
   });
 
   it("is the same drawing on the sign-in layout and in the sidebar as Logo.Wordmark at nav size", () => {
