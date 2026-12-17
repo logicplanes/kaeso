@@ -68,6 +68,9 @@ ruzstd.workspace = true
 resvg.workspace = true
 prost.workspace = true
 
+[target.'cfg(target_os = "linux")'.dependencies]
+socket2.workspace = true
+
 [lints]
 workspace = true
 

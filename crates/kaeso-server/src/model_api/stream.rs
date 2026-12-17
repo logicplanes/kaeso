@@ -240,18 +240,38 @@ const SHUTDOWN_WRITE: Duration = Duration::from_secs(1);
 // The bytes the response body handed to the connection: what is still queued in the channel
 // when the app leaves never reached it, so `StreamProgress::bytes` can't tell a finished reply.
 #[derive(Clone, Debug, Default)]
-pub(super) struct Taken(Arc<AtomicU64>);
+pub(super) struct Taken(Arc<TakenBytes>);
+
+#[derive(Debug, Default)]
+struct TakenBytes {
+    bytes: AtomicU64,
+    more: tokio::sync::Notify,
+}
 
 impl Taken {
     fn add(&self, n: usize) {
         self.0
+            .bytes
             .fetch_add(u64::try_from(n).unwrap_or(u64::MAX), Ordering::Release);
+        self.0.more.notify_one();
+    }
+
+    fn get(&self) -> u64 {
+        self.0.bytes.load(Ordering::Acquire)
     }
 
     fn reached(&self, bytes: u64) -> bool {
-        self.0.load(Ordering::Acquire) >= bytes
+        self.get() >= bytes
+    }
+
+    async fn more(&self) {
+        self.0.more.notified().await;
     }
 }
+
+// A stream holds what it read for its app until the connection takes it, and the answers' memory
+// for all of it, so it reads its provider only this far ahead of an app that stops reading.
+const READ_AHEAD: u64 = 64 * 1024;
 
 // A binary reply (audio, not events) has no way to carry an error in the body, so a provider that
 // fails after its first bytes ends the response as an error instead of as a clean, short file.
@@ -332,6 +352,7 @@ struct ToApp {
     stopping: bool,
     stalled: bool,
     cut_short: bool,
+    sent: u64,
 }
 
 impl ToApp {
@@ -352,14 +373,23 @@ impl ToApp {
         } else {
             self.patience
         };
+        let n = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
         // Most chunks fit in the channel at once; only a full one needs the timer and the cut.
         let bytes = match tx.try_send(bytes) {
-            Ok(()) => return true,
+            Ok(()) => {
+                self.sent = self.sent.saturating_add(n);
+                return true;
+            }
             Err(TrySendError::Closed(_)) => return false,
             Err(TrySendError::Full(bytes)) => bytes,
         };
         tokio::select! {
-            sent = tx.send(bytes) => sent.is_ok(),
+            sent = tx.send(bytes) => {
+                if sent.is_ok() {
+                    self.sent = self.sent.saturating_add(n);
+                }
+                sent.is_ok()
+            }
             () = tokio::time::sleep(patience) => {
                 tracing::info!(waited = ?patience, "the app stopped reading a stream; ending it");
                 self.stalled = !self.stopping;
@@ -370,6 +400,34 @@ impl ToApp {
                 false
             }
         }
+    }
+
+    fn ahead(&self) -> u64 {
+        self.sent.saturating_sub(self.taken.get())
+    }
+
+    async fn wait_for_app(&mut self) -> bool {
+        let Some(tx) = self.tx.clone() else {
+            return false;
+        };
+        let patience = self.patience;
+        let deadline = Instant::now() + patience;
+        while self.ahead() >= READ_AHEAD {
+            tokio::select! {
+                () = self.taken.more() => {}
+                () = tx.closed() => return false,
+                () = sleep_until(deadline) => {
+                    tracing::info!(waited = ?patience, "the app stopped reading a stream; ending it");
+                    self.stalled = !self.stopping;
+                    return false;
+                }
+                () = self.cut.cancelled(), if !self.stopping => {
+                    self.cut_short = true;
+                    return false;
+                }
+            }
+        }
+        true
     }
 
     // A write that failed because the gateway is shutting down, not because the app left: only a
@@ -1075,6 +1133,7 @@ impl Pump {
             stopping: false,
             stalled: false,
             cut_short: false,
+            sent: 0,
         };
         let limits = &state.config.streams;
         let max_bytes = limits.max_bytes.0;
@@ -1604,6 +1663,16 @@ impl Pump {
             let too_long = tokio::time::sleep(self.max_duration);
             tokio::pin!(too_long);
             'read: loop {
+                if self.app.ahead() >= READ_AHEAD && !self.app.wait_for_app().await {
+                    self.gone = cut_off(
+                        &mut self.app,
+                        &mut self.engine,
+                        &mut self.broken,
+                        self.last_event_at,
+                    )
+                    .await;
+                    break 'read;
+                }
                 let next = tokio::select! {
                     () = &mut closed => { self.gone = true; break 'read; }
                     () = &mut too_long, if !self.max_duration.is_zero() => {
@@ -2129,6 +2198,7 @@ mod tests {
             stopping: false,
             stalled: false,
             cut_short: false,
+            sent: 0,
         };
         (app, rx, cut)
     }
@@ -2162,6 +2232,74 @@ mod tests {
         assert!(app.reply(b"data: one\n\n".to_vec()).await);
         assert!(!app.reply(b"data: two\n\n".to_vec()).await);
         assert!(app.stalled && app.left());
+    }
+
+    fn piece() -> Vec<u8> {
+        vec![b'x'; 16 * 1024]
+    }
+
+    async fn queue_read_ahead(app: &mut ToApp) {
+        while app.ahead() < READ_AHEAD {
+            assert!(app.reply(piece()).await);
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stream_waits_for_an_app_that_takes_nothing_and_ends_it_as_stalled() {
+        let (mut app, _rx, _cut) = writer(32);
+        queue_read_ahead(&mut app).await;
+        let started = Instant::now();
+        assert!(!app.wait_for_app().await);
+        assert_eq!(started.elapsed(), Duration::from_secs(300));
+        assert!(app.stalled && app.left());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_stream_reads_on_once_its_app_takes_what_waits() {
+        use http_body_util::BodyExt;
+        let (mut app, rx, _cut) = writer(32);
+        let mut body = body(rx, app.taken.clone(), Aborted::default());
+        assert!(app.wait_for_app().await, "nothing waits yet");
+        queue_read_ahead(&mut app).await;
+        let (more, frame) = tokio::join!(app.wait_for_app(), body.frame());
+        assert!(frame.unwrap().unwrap().is_data());
+        assert!(more && !app.stalled);
+        assert_eq!(app.ahead(), READ_AHEAD - 16 * 1024);
+    }
+
+    // Ends, error events and shutdowns read nothing more from the provider, so they never wait
+    // for the app beyond room in the channel.
+    #[tokio::test(start_paused = true)]
+    async fn a_write_never_waits_for_the_app_to_catch_up() {
+        let (mut app, _rx, _cut) = writer(32);
+        queue_read_ahead(&mut app).await;
+        let started = Instant::now();
+        assert!(app.reply(piece()).await);
+        assert!(app.reply(vec![b'x'; 128 * 1024]).await);
+        assert_eq!(started.elapsed(), Duration::ZERO);
+        assert_eq!(app.ahead(), READ_AHEAD + 144 * 1024);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn an_app_that_leaves_while_its_stream_waits_for_it_is_gone_not_stalled() {
+        let (mut app, rx, _cut) = writer(32);
+        queue_read_ahead(&mut app).await;
+        let started = Instant::now();
+        let (more, ()) = tokio::join!(app.wait_for_app(), async move {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            drop(rx);
+        });
+        assert!(!more && !app.stalled && app.left());
+        assert_eq!(started.elapsed(), Duration::from_secs(1));
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_shutdown_while_a_stream_waits_for_its_app_ends_it_as_a_shutdown() {
+        let (mut app, _rx, cut) = writer(32);
+        queue_read_ahead(&mut app).await;
+        cut.cancel();
+        assert!(!app.wait_for_app().await);
+        assert!(app.cut_short && !app.stalled && !app.left());
     }
 
     fn responses_stream(name: &str) -> Vec<u8> {
