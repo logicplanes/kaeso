@@ -301,7 +301,7 @@ test("the toolchain is the channel rust-toolchain.toml pins", () => {
 });
 
 // rustup 1.26, as Ubuntu 24.04 ships it in /usr/bin, with two toolchains and none of them the default: a
-// toolchain install needs a name, and after installing it fails looking for itself in ~/.cargo to update
+// toolchain install needs a name, and after installing it tries to update itself in ~/.cargo and fails
 // unless told not to; `rustup show` lists the toolchains and fails.
 const RUSTUP_126 = `#!/usr/bin/env bash
 echo "rustup $*" >> "$LOG"
