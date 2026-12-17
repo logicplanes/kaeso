@@ -140,7 +140,7 @@ sequenceDiagram
 ### Was wo läuft
 
 - **Der Controller** läuft auf einem Server des Maintainers, nicht in GitHub Actions, sodass der Release-Lauf nie auf ihn wartet und kein Workflow sein DigitalOcean-Token erreicht. Für jeden Lauf erzeugt er ein SSH-Schlüsselpaar und einen Host-Schlüssel, pinnt diesen Host-Schlüssel und lässt per SSH nur seine eigene Adresse an das Droplet.
-- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut und abwechselnd ausführt, je dreimal: A B A B A B. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
+- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut, jeden mit der Rust-Toolchain, die sein Tag festlegt, und abwechselnd ausführt, je dreimal: A B A B A B. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
 - **Aufräumen**: Der Controller löscht das Droplet, wenn der Lauf endet, wie auch immer er endet, und prüft, dass es weg ist. Ein zweiter Durchgang alle 15 Minuten löscht jedes Benchmark-Droplet, das älter als 4 Stunden ist oder zu keinem Lauf gehört.
 
 ### Selbst ausführen

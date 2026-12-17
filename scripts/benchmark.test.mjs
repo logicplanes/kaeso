@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkRelease, compare, compareVersions, format, judge, markdown, median, plain, previousRelease, valueAt } from "./benchmark.mjs";
+import { checkRelease, compare, compareVersions, format, judge, markdown, median, plain, previousRelease, toolchainChannel, valueAt } from "./benchmark.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "benchmark.mjs");
+const build = join(dirname(fileURLToPath(import.meta.url)), "benchmark", "build.sh");
 const NEW = "a".repeat(40);
 const OLD = "b".repeat(40);
 const plan = { version: "3.4.6", versionCommit: NEW, baseline: "3.4.5", baselineCommit: OLD, rounds: 3 };
@@ -270,6 +271,73 @@ test("source names the commit a clone of the tag is built from, after checking i
     writeFileSync(manifest, JSON.stringify({ version: "3.4.6", commit: tagged }));
     assert.match(cli("source", "--version", "3.4.6", "--dir", dir, "--manifest", manifest).err, /names \w+, but the tag v3\.4\.6 is built from/);
     assert.match(cli("source", "--version", "3.4.6;x", "--dir", dir, "--manifest", manifest).err, /not a version/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the toolchain is the channel rust-toolchain.toml pins", () => {
+  const file = '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt", "clippy", "llvm-tools"]\nprofile = "minimal"\n';
+  assert.equal(toolchainChannel(file), "1.100.1");
+  assert.equal(toolchainChannel('# pinned\n[toolchain] # the one CI uses\n  channel   =   "1.99.0" # comment\n'), "1.99.0");
+  assert.equal(toolchainChannel('[other]\nchannel = "nightly"\n[toolchain]\nchannel = "stable"\n'), "stable");
+  assert.throws(() => toolchainChannel('[other]\nchannel = "1.100.1"\n'), /pins no channel/);
+  assert.throws(() => toolchainChannel('[toolchain]\nchannel = "1.100.1 --default"\n'), /no toolchain name/);
+  assert.throws(() => toolchainChannel('[toolchain]\nchannel = "-v"\n'), /no toolchain name/);
+});
+
+// rustup 1.26, as Ubuntu 24.04 ships it, with two toolchains and none of them the default: a toolchain
+// install needs a name, and `rustup show` lists the toolchains and fails.
+const RUSTUP_126 = `#!/usr/bin/env bash
+echo "rustup $*" >> "$LOG"
+case "$*" in
+  "toolchain install") echo "error: The following required arguments were not provided: <toolchain>... For more information try --help" >&2; exit 1 ;;
+  show) printf 'installed toolchains\n--------------------\n\n1.100.0-x86_64-unknown-linux-gnu\n1.100.1-x86_64-unknown-linux-gnu\n'; echo "error: no default toolchain configured" >&2; exit 1 ;;
+  "toolchain install "*) exit 0 ;;
+  *) echo "error: unexpected rustup $*" >&2; exit 1 ;;
+esac
+`;
+
+// Without a toolchain named on the command line, cargo needs a default, as the rustup proxy does once the file's channel isn't installed.
+const CARGO = `#!/usr/bin/env bash
+echo "cargo $*" >> "$LOG"
+[[ "$1" == +* ]] || { echo "error: no default toolchain configured" >&2; exit 1; }
+profile=debug
+for arg in "$@"; do [[ "$arg" == --release ]] && profile=release; done
+mkdir -p "$CARGO_TARGET_DIR/$profile" && echo "kaeso-bench of $(pwd)" > "$CARGO_TARGET_DIR/$profile/kaeso-bench"
+`;
+
+test("build.sh installs the tag's toolchain by name and builds with it, without a default toolchain", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-build-"));
+  try {
+    const bin = join(dir, "bin");
+    const src = join(dir, "src");
+    mkdirSync(bin);
+    mkdirSync(src);
+    for (const [name, text] of [
+      ["rustup", RUSTUP_126],
+      ["cargo", CARGO],
+    ]) {
+      writeFileSync(join(bin, name), text);
+      chmodSync(join(bin, name), 0o755);
+    }
+    writeFileSync(join(src, "rust-toolchain.toml"), '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt"]\nprofile = "minimal"\n');
+    const log = join(dir, "log");
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG: log, CARGO_TARGET_DIR: join(dir, "target") };
+    for (const [profile, flags] of [
+      ["release", " --release"],
+      ["debug", ""],
+    ]) {
+      writeFileSync(log, "");
+      const to = join(dir, `kaeso-bench-${profile}`);
+      execFileSync("bash", [build, src, profile, to], { env, stdio: "pipe" });
+      assert.equal(readFileSync(to, "utf8"), `kaeso-bench of ${src}\n`);
+      assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [
+        "rustup toolchain install 1.100.1 --profile minimal",
+        `cargo +1.100.1 build --locked${flags} -p kaeso-bench`,
+      ]);
+    }
+    assert.throws(() => execFileSync("bash", [build, src, "fast", join(dir, "out")], { env, stdio: "pipe" }), /usage: build\.sh/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
