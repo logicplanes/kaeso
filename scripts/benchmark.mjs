@@ -330,7 +330,9 @@ export function runOrder(plan) {
   const rounds = Number.isInteger(plan.rounds) ? plan.rounds : 0;
   const order = plan.order;
   const valid =
-    Array.isArray(order) && order.length === rounds * 2 && ["version", "baseline"].every((side) => order.filter((s) => s === side).length === rounds);
+    Array.isArray(order) &&
+    order.length === rounds * 2 &&
+    Array.from({ length: rounds }, (_, i) => order.slice(2 * i, 2 * i + 2)).every((pair) => pair.includes("version") && pair.includes("baseline"));
   return valid ? [...order] : Array.from({ length: rounds }, () => ["version", "baseline"]).flat();
 }
 

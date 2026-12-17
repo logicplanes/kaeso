@@ -378,6 +378,7 @@ test("the runs are read in the order run.sh ran them, A B without an order in th
   assert.deepEqual(runOrder({ rounds: 2 }), ["version", "baseline", "version", "baseline"]);
   assert.deepEqual(runOrder({ rounds: 2, order: ["version", "version", "baseline", "baseline", "baseline"] }), ["version", "baseline", "version", "baseline"]);
   assert.deepEqual(runOrder({ rounds: 1, order: ["version", "version"] }), ["version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 2, order: ["version", "version", "baseline", "baseline"] }), ["version", "baseline", "version", "baseline"]);
   const dir = mkdtempSync(join(tmpdir(), "bench-order-"));
   try {
     const order = ["version", "baseline", "baseline", "version", "version", "baseline"];
