@@ -4,22 +4,22 @@ description: See how much time, CPU and memory Kaeso adds next to LiteLLM, Bifro
 order: 17
 ---
 
-Kaeso 0.7.5 ran on [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench), the benchmark from BerriAI, the company behind LiteLLM. LiteLLM, Bifrost and Portkey ran beside it on the same machine, and so did every earlier 0.7 version of Kaeso. Use the numbers to size a server and to compare Kaeso with the gateway you run now. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) draws them as charts and keeps every run, each with its scripts and raw results.
+Kaeso 0.10.2 ran on [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench), the benchmark from BerriAI, the company behind LiteLLM. LiteLLM, Bifrost and Portkey ran beside it on the same machine, and so did Kaeso 0.8.0, 0.8.1, 0.9.0, 0.10.0 and 0.10.1. Use the numbers to size a server and to compare Kaeso with the gateway you run now. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) draws them as charts and keeps every run, each with its scripts and raw results.
 
 Every number is the median of three rounds. The benchmark's mock provider stands in for the model provider, so the numbers show the gateway's own cost, not a model's.
 
 ## Capacity
 
-These numbers come from 64 clients against a mock that answers at once, with each gateway on the same two dedicated cores. The same driver reached about 24,700 requests a second straight to the mock, so each gateway ran at its own limit:
+These numbers come from 64 clients against a mock that answers at once, with each gateway on the same two dedicated cores. The same driver reached about 24,100 requests a second straight to the mock, so each gateway ran at its own limit:
 
 | Gateway | Requests/s | Latency p50 / p99 | CPU per request | Peak memory |
 | --- | --- | --- | --- | --- |
-| Kaeso 0.7.5 | 4,631 | 13.6 / 22.4 ms | 430 µs | 124 + 568 MB |
-| Kaeso 0.7.5, request logs on | 3,866 | 16.2 / 29.1 ms | 514 µs | 192 + 1,535 MB |
-| LiteLLM Rust, main at `3ce4332` | 689 | 91.3 / 164.5 ms | 2,885 µs | 118 MB |
-| Bifrost 2.8.0 | 2,125 | 27.4 / 65.8 ms | 935 µs | 443 MB |
-| Portkey 1.15.2 | 648 | 96.4 / 152.6 ms | 1,753 µs | 288 MB |
-| LiteLLM Python 1.112.1 | 45 | 1,415.9 / 1,568.6 ms | 22,411 µs | 1,177 MB |
+| Kaeso 0.10.2 | 5,069 | 12.4 / 19.8 ms | 393 µs | 118 + 577 MB |
+| Kaeso 0.10.2, request logs on | 4,148 | 15.0 / 28.0 ms | 475 µs | 239 + 1,513 MB |
+| LiteLLM Rust, main at `f1b9727` | 698 | 90.4 / 160.8 ms | 2,851 µs | 122 MB |
+| Bifrost 2.9.1 | 2,098 | 28.0 / 66.6 ms | 948 µs | 444 MB |
+| Portkey 1.15.2 | 643 | 96.4 / 151.7 ms | 1,758 µs | 302 MB |
+| LiteLLM Python 1.114.0 | 42 | 1,708.3 / 2,140.6 ms | 24,033 µs | 947 MB |
 
 CPU per request is the gateway's own. Kaeso's memory is the gateway's plus its databases': PostgreSQL and Valkey, and ClickHouse when request logs are on. The other gateways ran without a database. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) shows each round's range.
 
@@ -29,12 +29,12 @@ Added latency is a request's time through the gateway minus the same request's t
 
 | Gateway | 1 client | 4 clients | 16 clients |
 | --- | --- | --- | --- |
-| Kaeso 0.7.5 | +0.81 / +2.15 ms | +0.64 / +1.40 ms | +0.53 / +1.64 ms |
-| Kaeso 0.7.5, request logs on | +0.76 / +2.69 ms | +0.70 / +2.65 ms | +0.52 / +1.77 ms |
-| LiteLLM Rust, main at `3ce4332` | +2.26 / +2.95 ms | +4.08 / +8.13 ms | +6.7 / +19.3 ms |
-| Bifrost 2.8.0 | +1.12 / +1.77 ms | +0.88 / +2.35 ms | +0.70 / +3.57 ms |
-| Portkey 1.15.2 | +2.22 / +5.62 ms | +1.32 / +8.86 ms | +4.7 / +29.1 ms |
-| LiteLLM Python 1.112.1 | +23.1 / +28.5 ms | +70.2 / +91.7 ms | +314 / +355 ms |
+| Kaeso 0.10.2 | +0.89 / +1.49 ms | +0.89 / +1.69 ms | +0.68 / +1.37 ms |
+| Kaeso 0.10.2, request logs on | +0.91 / +2.63 ms | +0.64 / +2.65 ms | +0.54 / +2.02 ms |
+| LiteLLM Rust, main at `f1b9727` | +2.50 / +3.37 ms | +4.58 / +8.58 ms | +6.3 / +17.9 ms |
+| Bifrost 2.9.1 | +1.37 / +1.67 ms | +1.46 / +3.10 ms | +0.85 / +4.63 ms |
+| Portkey 1.15.2 | +2.46 / +5.48 ms | +1.64 / +9.57 ms | +5.1 / +25.3 ms |
+| LiteLLM Python 1.114.0 | +23.4 / +29.2 ms | +71.0 / +90.2 ms | +349 / +435 ms |
 
 There is no row for 64 clients. At that load the mock and the drivers share two cores and top out near 2,900 requests a second. Subtracting the direct run would then understate every gateway's time; the capacity table measures that load instead.
 
@@ -44,40 +44,37 @@ The streaming run sends 200 streamed requests at 16 clients. The session runs re
 
 | Gateway | Added time to first token | Chunk gap p99 | Claude Code session | Codex session |
 | --- | --- | --- | --- | --- |
-| Kaeso 0.7.5 | +1.10 ms | 8.2 ms | +55.2 ms | +51.5 ms |
-| Kaeso 0.7.5, request logs on | +1.29 ms | 9.0 ms | +73.3 ms | +88.2 ms |
-| LiteLLM Rust, main at `3ce4332` | +1.87 ms | 39.9 ms | +86.5 ms | +100.6 ms |
-| Bifrost 2.8.0 | +2.65 ms | 8.7 ms | +163.4 ms | +103.2 ms |
-| Portkey 1.15.2 | +27.79 ms | 9.4 ms | +115.4 ms | +122.2 ms |
-| LiteLLM Python 1.112.1 | +516.24 ms | 62.2 ms | +729.6 ms | +755.0 ms |
+| Kaeso 0.10.2 | +1.14 ms | 8.4 ms | +53.5 ms | +50.8 ms |
+| Kaeso 0.10.2, request logs on | +1.33 ms | 9.0 ms | +62.7 ms | +62.6 ms |
+| LiteLLM Rust, main at `f1b9727` | +2.33 ms | 39.8 ms | +112.7 ms | +105.6 ms |
+| Bifrost 2.9.1 | +2.00 ms | 8.6 ms | +160.2 ms | +115.5 ms |
+| Portkey 1.15.2 | +28.14 ms | 9.3 ms | +130.4 ms | +141.0 ms |
+| LiteLLM Python 1.114.0 | +412.67 ms | 67.8 ms | +742.3 ms | +719.1 ms |
 
-Straight to the mock, the chunk gap is 8.0 ms at p99. In the earlier runs, Bifrost 2.6.0 sent an event before the provider answered, which the benchmark counted as the first token; with 2.8.0, its time to first token is comparable. Every streamed session gave valid tool calls through every gateway.
+Straight to the mock, the chunk gap is 8.1 ms at p99. Every streamed session gave valid tool calls through every gateway.
 
 ## Where other gateways are ahead
 
-- **Memory:** LiteLLM Rust never went above 118 MB and needs no database. Kaeso reached 187 MB, and its PostgreSQL and Valkey took another 568 MB.
-- **Request logs:** with every request logged to ClickHouse, Kaeso served 17% fewer requests a second, and its databases took 1,535 MB.
+- **Memory:** LiteLLM Rust never went above 122 MB and needs no database. Kaeso reached 144 MB, and its PostgreSQL and Valkey took another 577 MB.
+- **Request logs:** with every request logged to ClickHouse, Kaeso served 18% fewer requests a second, and its databases took 1,513 MB.
 
-## Every 0.7 version on one machine
+## Every release since 0.8.0 on one machine
 
-Kaeso 0.7.0, 0.7.1, 0.7.2, 0.7.3, 0.7.4 and 0.7.5 each ran as a gateway of its own in this run, in the same shuffled rounds as the other gateways, so the versions compare number for number, without the machine or the hour in between. A step counts only where two versions' rounds don't overlap, and a value measured once, such as CPU or peak memory, only where it moved by more than a tenth:
+Kaeso 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.10.1 and 0.10.2 each ran as a gateway of its own in this run, in the same shuffled rounds as the other gateways, so the versions compare number for number, without the machine or the hour in between. A step counts only where two versions' rounds don't overlap:
 
 | Version | Requests/s | Request logs on | Added p50, 1 / 4 / 16 clients | Added p99, 16 clients | CPU per request | Peak memory |
 | --- | --- | --- | --- | --- | --- | --- |
-| Kaeso 0.7.5 | 4,631 | 3,866 | +0.81 / +0.64 / +0.53 ms | +1.64 ms | 430 µs | 124 + 568 MB |
-| Kaeso 0.7.4 | 4,839 | 4,176 | +0.68 / +0.47 / +0.42 ms | +1.16 ms | 413 µs | 158 + 589 MB |
-| Kaeso 0.7.3 | 5,471 | 4,511 | +0.72 / +0.47 / +0.49 ms | +1.26 ms | 364 µs | 99 + 560 MB |
-| Kaeso 0.7.2 | 4,997 | 4,191 | +0.68 / +0.50 / +0.53 ms | +1.27 ms | 399 µs | 103 + 564 MB |
-| Kaeso 0.7.1 | 4,895 | 4,100 | +0.77 / +0.57 / +0.51 ms | +1.26 ms | 408 µs | 110 + 584 MB |
-| Kaeso 0.7.0 | 4,950 | 4,050 | +0.68 / +0.48 / +0.48 ms | +1.35 ms | 404 µs | 149 + 287 MB |
+| Kaeso 0.10.2 | 5,069 | 4,148 | +0.89 / +0.89 / +0.68 ms | +1.37 ms | 393 µs | 118 + 577 MB |
+| Kaeso 0.10.1 | 5,189 | 4,180 | +0.89 / +0.94 / +0.51 ms | +1.42 ms | 384 µs | 116 + 573 MB |
+| Kaeso 0.10.0 | 5,115 | 4,171 | +0.92 / +0.82 / +0.67 ms | +1.71 ms | 389 µs | 126 + 584 MB |
+| Kaeso 0.9.0 | 5,069 | 4,057 | +0.96 / +0.87 / +0.72 ms | +2.11 ms | 391 µs | 151 + 588 MB |
+| Kaeso 0.8.1 | 5,201 | 4,133 | +0.95 / +0.88 / +0.72 ms | +1.85 ms | 383 µs | 120 + 555 MB |
+| Kaeso 0.8.0 | 5,215 | 4,186 | +0.91 / +0.87 / +0.79 ms | +1.54 ms | 383 µs | 125 + 545 MB |
 
-- **0.7.4 to 0.7.5:** 4% fewer requests a second, 7% fewer with request logs on, and a higher median at 1 and 4 clients (+0.81 against +0.68 ms and +0.64 against +0.47 ms); peak memory at full load fell from 158 to 124 MB. The cause is known in part: 0.7.5 brings back the wait 0.7.4 dropped ([#1521](https://github.com/logicplanes/kaeso/pull/1521)), but its ninth release candidate added work to every request's path: cost in replies, allowed networks, organization limits and guardrails on every endpoint. A second c-4 with a newer Xeon (Platinum 8358) measured 0.7.4, every 0.7.5 release candidate and 0.7.5 in three shuffled rounds: the candidate with [#1521](https://github.com/logicplanes/kaeso/pull/1521) served about a seventh more than 0.7.4, the ninth gave back about a fifth, and 0.7.5 still served 7% more than 0.7.4 there, with no higher median at one client. Turning cost in replies off didn't change 0.7.5's capacity beyond the rounds; which of the ninth candidate's other changes costs most isn't measured yet. Both checks are in the run's raw results.
-- **0.7.3 to 0.7.4:** 12% fewer requests a second, 7% fewer with request logs on, 13% more CPU per request, and peak memory at full load up from 99 to 158 MB. The cause is known: 0.7.4 dropped a wait at the end of each reply that had kept CPU per request lower under load, and [#1521](https://github.com/logicplanes/kaeso/pull/1521) brought it back in 0.7.5.
-- **0.7.2 to 0.7.3:** more requests a second, with and without request logs, and peak memory with request logs down from 191 to 171 MB.
-- **0.7.1 to 0.7.2:** a shorter gap between chunks at p99 (8.3 against 8.6 ms), and peak memory with request logs down from 485 to 191 MB.
-- **0.7.0 to 0.7.1:** the databases' peak memory doubled, from 287 to 584 MB, and stayed there in every later version. The 7% fewer requests a second the 0.7.4 run measured for this step didn't repeat on this machine.
+- **0.10.0 to 0.10.1:** a lower median at one client, +0.89 against +0.92 ms.
+- **Every other step:** the rounds of each pair of versions overlap in every column, capacity with and without request logs included, so this run shows no other change from 0.8.0 to 0.10.2.
 
-The rounds don't show a change's cause; where it is known, its step says so. The earlier runs, [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0), ran on other machines of the same type and stay published with their scripts and raw results.
+The rounds don't show a change's cause. The earlier runs, [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0), ran on other machines of the same type and stay published with their scripts and raw results. Kaeso's own benchmark measures every release against the one before; its reports are in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
 ## What each gateway did
 
@@ -85,16 +82,16 @@ Every gateway ran as its project ships it, against the mock in the Anthropic Mes
 
 | Gateway | Checked on each request | Kept |
 | --- | --- | --- |
-| Kaeso 0.7.5 | A project's [API key](../console/api-keys.md) and the models the project allows | Usage in PostgreSQL; no request logs |
-| Kaeso 0.7.5, request logs on | The same | Usage in PostgreSQL, and every request in ClickHouse |
-| LiteLLM Rust, `main` at `3ce4332`, unreleased | One master key from its config | Nothing; no database |
-| LiteLLM Python 1.112.1 | One master key from its config | Nothing; no database |
-| Bifrost 2.8.0 | No key | Nothing; its logging and stores off |
+| Kaeso 0.10.2 | A project's [API key](../console/api-keys.md) and the models the project allows | Usage in PostgreSQL; no request logs |
+| Kaeso 0.10.2, request logs on | The same | Usage in PostgreSQL, and every request in ClickHouse |
+| LiteLLM Rust, `main` at `f1b9727`, unreleased | One master key from its config | Nothing; no database |
+| LiteLLM Python 1.114.0 | One master key from its config | Nothing; no database |
+| Bifrost 2.9.1 | No key | Nothing; its logging and stores off |
 | Portkey 1.15.2 | No key | Nothing; its logging off |
 
 ## How it ran
 
-- **Machine:** a DigitalOcean CPU-Optimized c-4 with 4 dedicated vCPUs (Intel Xeon Platinum 8168, 2.7 GHz), 8 GB of memory, Ubuntu 24.04 and Docker, in Amsterdam, on 4 December 2026; c-4 was no longer offered in New York, where the earlier runs ran, that evening. Before the run, its scheduled jobs, package updates, snapd and the provider's agents were turned off, and so were transparent huge pages and swapping. The same driver reached about 24,700 requests a second straight to the mock there, where the machines of the 0.7.0 and 0.7.2 runs reached about 28,000, so every gateway's numbers are lower than in those runs.
+- **Machine:** a DigitalOcean CPU-Optimized c-4 with 4 dedicated vCPUs (Intel Xeon Platinum 8168, 2.7 GHz), 8 GB of memory, Ubuntu 24.04 and Docker, in London, on 17 December 2026. Before the run, its scheduled jobs, package updates, snapd and the provider's agents were turned off, and so were transparent huge pages and swapping. Its Xeon is older than the 0.8.0 run's (Platinum 8358): the same Kaeso 0.8.0 served 5,215 requests a second here against 7,037 there, about a quarter fewer, and the driver reached about 24,100 straight to the mock against about 28,000, so every gateway's numbers are lower than in that run.
 - **Cores:** each gateway ran in Docker on the host network, pinned to two cores. The mock, the load drivers and Kaeso's databases ran on the other two.
 - **Benchmark:** `BerriAI/ai-gateway-bench` at `44365ca`, with its mock provider and drivers unchanged: `load-probe` for requests, `run_http_bench.py` for streams and `session_runner.py` for sessions.
 - **Mock provider:** its first token after 20 ms, then 40 tokens 5 ms apart. In the capacity run, it answers at once.
@@ -105,18 +102,18 @@ Every gateway ran as its project ships it, against the mock in the Anthropic Mes
 The images ran by these digests:
 
 ```text
-ghcr.io/logicplanes/kaeso-gateway:0.7.5@sha256:e20ac3cd48a72f6b127535690a7b2e397f69994ab7ef0166b5f2b29c766c5408
-ghcr.io/logicplanes/kaeso-gateway:0.7.4@sha256:25fa94e10da01773b0823398ba72c2e1faec3521f73ea9725db877b615be83b3
-ghcr.io/logicplanes/kaeso-gateway:0.7.3@sha256:e070906766362fc298babb51d2d0ee9a60deb07cbf30aac2e408f6d193f91553
-ghcr.io/logicplanes/kaeso-gateway:0.7.2@sha256:7db4ee52773bc546746fb5e3d513457929d1782fdb89795f7b9c9f406a94ae79
-ghcr.io/logicplanes/kaeso-gateway:0.7.1@sha256:42f7e818b43e9422a432747a9841df8952819de4c8e557f5dae8216f76409e7e
-ghcr.io/logicplanes/kaeso-gateway:0.7.0@sha256:3d32fd7827417e49475b4ac9ad7d25f7daed28f02fa489ef4077ff501faaae1a
-ghcr.io/berriai/litellm:v1.112.1@sha256:2a7674629d3fe9307c7906a2d72488de6a875e27228fbe0332756753ec4d24b2
-maximhq/bifrost:v2.8.0@sha256:0aabbad1f76822d03071470fc1fdd05957392f5568080b74410f5a852123afc5
+ghcr.io/logicplanes/kaeso-gateway:0.10.2@sha256:accdc5f846221c19ba68ad192e2ed5d73f1d5560b432e861cab9bbddc1933624
+ghcr.io/logicplanes/kaeso-gateway:0.10.1@sha256:050ce2fed8f998bb33da6c65417af70a8217f8d064ee4569c3db9ee63873af5b
+ghcr.io/logicplanes/kaeso-gateway:0.10.0@sha256:ba1fbde483ba1c14cd98ceb225e3476fae2f42b3707e7eb64815544ede1f43b0
+ghcr.io/logicplanes/kaeso-gateway:0.9.0@sha256:5598251721f22ace77fda51b15da87f47725a8e141abc9369772e5df9fa285d7
+ghcr.io/logicplanes/kaeso-gateway:0.8.1@sha256:d7f4d17b8d84c73c1f899f8a9a42468f5cd633cc1c9108259a59eec7ea85584a
+ghcr.io/logicplanes/kaeso-gateway:0.8.0@sha256:978b1dd6444585c09cee954cf700dd596bc0d11bf60a1d2a3407b993b5046709
+ghcr.io/berriai/litellm:v1.114.0@sha256:083269b7619034e75be8fbbd04aa05abadcdd509cc48b786338bd81bf5754ab4
+maximhq/bifrost:v2.9.1@sha256:f258ac001ad64e708be5b477f1648683cc1edc6dbe693aa48195a0526caa7fac
 portkeyai/gateway:1.15.2@sha256:97f094d9c8a764cbfaa2a7138c0017b247ca923bb06db1b4c13b7f8a33b5200d
 ```
 
-LiteLLM Rust has no released image yet. It was built from `BerriAI/litellm` at `3ce4332`, the newest commit of `main`, with `rust:1.98.0`. In a side check on the same machine, `d4e8f96`, the commit the earlier runs used, served about 2,100 requests a second to its 689, so most of its distance to Kaeso in this run comes from LiteLLM's own change; that check is in the raw results.
+LiteLLM Rust has no released image yet. It was built from `BerriAI/litellm` at `f1b9727`, the newest commit of `main` when the run was pinned, with `rust:1.98.0`. It served 698 requests a second here against 1,264 in the 0.8.0 run. In a side check on the same machine, `197ede8`, the commit the 0.8.0 run used, served 705 to `f1b9727`'s 681, so almost all of that drop comes from this machine; that check is in the raw results.
 
 > [!IMPORTANT]
 > Kaeso's author ran this benchmark on one machine. BerriAI calls its own published results single-host and vendor-run, and the same holds here. Run it yourself before you rely on it.
@@ -126,7 +123,7 @@ LiteLLM Rust has no released image yet. It was built from `BerriAI/litellm` at `
 Use a fresh Ubuntu 24.04 machine with four cores, as root. The setup installs Docker, builds the benchmark and LiteLLM Rust at the same commits, and pulls every image by its digest:
 
 ```bash
-curl -fsSLO https://kaeso.app/benchmarks/runs/0.7.5/harness.tar.gz
+curl -fsSLO https://kaeso.app/benchmarks/runs/0.10.2/harness.tar.gz
 tar -xzf harness.tar.gz
 bash kaeso-gateway-bench/setup.sh
 cd /root
@@ -134,7 +131,7 @@ ai-gateway-bench/.venv/bin/python run.py
 ai-gateway-bench/.venv/bin/python run_capacity.py
 ```
 
-Three rounds of every gateway take about two hours and a quarter, and the capacity run another 25 minutes. The results land in `/root/out` and `/root/cap`. Each Kaeso version is a gateway of its own, `kaeso-0.7.5` and `kaeso-logs-0.7.5` and so on; name gateways after `run.py` to run only those. Absolute numbers change from machine to machine, so compare gateways measured in the same run.
+Three rounds of every gateway take about two hours and a quarter, and the capacity run another 25 minutes. The results land in `/root/out` and `/root/cap`. Each Kaeso version is a gateway of its own, `kaeso-0.10.2` and `kaeso-logs-0.10.2` and so on; name gateways after `run.py` to run only those. Absolute numbers change from machine to machine, so compare gateways measured in the same run.
 
 ## Next steps
 
