@@ -296,7 +296,6 @@ export function markdown(b) {
   return `${lines.join("\n")}\n`;
 }
 
-// The channel a checkout's rust-toolchain.toml pins, which rustup and cargo then get by name.
 export function toolchainChannel(text) {
   let section = "";
   for (const line of text.split("\n")) {

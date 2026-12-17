@@ -298,10 +298,11 @@ case "$*" in
 esac
 `;
 
-// Without a toolchain named on the command line, cargo needs a default, as the rustup proxy does once the file's channel isn't installed.
+// Stricter than any rustup: cargo runs only with a toolchain on its command line, so the build never relies on the toolchain file.
 const CARGO = `#!/usr/bin/env bash
-echo "cargo $*" >> "$LOG"
 [[ "$1" == +* ]] || { echo "error: no default toolchain configured" >&2; exit 1; }
+if [[ "$2" == metadata ]]; then printf '{"target_directory":"%s"}\\n' "$CARGO_TARGET_DIR"; exit 0; fi
+echo "cargo $*" >> "$LOG"
 profile=debug
 for arg in "$@"; do [[ "$arg" == --release ]] && profile=release; done
 mkdir -p "$CARGO_TARGET_DIR/$profile" && echo "kaeso-bench of $(pwd)" > "$CARGO_TARGET_DIR/$profile/kaeso-bench"
