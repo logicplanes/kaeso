@@ -300,14 +300,16 @@ test("the toolchain is the channel rust-toolchain.toml pins", () => {
   assert.throws(() => toolchainChannel('[toolchain]\nchannel = "-v"\n'), /no toolchain name/);
 });
 
-// rustup 1.26, as Ubuntu 24.04 ships it, with two toolchains and none of them the default: a toolchain
-// install needs a name, and `rustup show` lists the toolchains and fails.
+// rustup 1.26, as Ubuntu 24.04 ships it in /usr/bin, with two toolchains and none of them the default: a
+// toolchain install needs a name, and after installing it tries to update itself in ~/.cargo and fails
+// unless told not to; `rustup show` lists the toolchains and fails.
 const RUSTUP_126 = `#!/usr/bin/env bash
 echo "rustup $*" >> "$LOG"
 case "$*" in
   "toolchain install") echo "error: The following required arguments were not provided: <toolchain>... For more information try --help" >&2; exit 1 ;;
   show) printf 'installed toolchains\n--------------------\n\n1.100.0-x86_64-unknown-linux-gnu\n1.100.1-x86_64-unknown-linux-gnu\n'; echo "error: no default toolchain configured" >&2; exit 1 ;;
-  "toolchain install "*) exit 0 ;;
+  "toolchain install "*--no-self-update*) exit 0 ;;
+  "toolchain install "*) echo "info: default toolchain set to '1.100.1-x86_64-unknown-linux-gnu'"; echo "error: rustup is not installed at '/root/.cargo'" >&2; exit 1 ;;
   *) echo "error: unexpected rustup $*" >&2; exit 1 ;;
 esac
 `;
@@ -348,7 +350,7 @@ test("build.sh installs the tag's toolchain by name and builds with it, without 
       execFileSync("bash", [build, src, profile, to], { env, stdio: "pipe" });
       assert.equal(readFileSync(to, "utf8"), `kaeso-bench of ${src}\n`);
       assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [
-        "rustup toolchain install 1.100.1 --profile minimal",
+        "rustup toolchain install 1.100.1 --profile minimal --no-self-update",
         `cargo +1.100.1 build --locked${flags} -p kaeso-bench`,
       ]);
     }
