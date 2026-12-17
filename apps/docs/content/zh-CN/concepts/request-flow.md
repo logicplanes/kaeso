@@ -133,6 +133,8 @@ KPP 把回复解码为规范格式，再编码为应用的格式，流式回复�
 
 如果应用在 `KAESO_UPSTREAM_STREAM_IDLE_TIMEOUT` 这么长的时间内没有读取其流的任何内容，就视为已断开：Kaeso 会停止对服务商的请求，并将其记录为 499，错误类型为 `client_stalled`。指标 `kaeso_stream_failures_total` 按该类型计数。
 
+Kaeso 从服务商读取流时，最多只比应用已取走的内容多读约 64 KiB；在 Linux 上，发往应用的连接中最多留下 128 KiB 未发送的数据。因此，读取缓慢或停止读取的应用只占用很少的内存，其他请求仍能使用 `KAESO_BODY_LIMITS_IN_FLIGHT` 为服务商回复留出的空间。
+
 ## 连接断开
 
 应用在流的最后一个事件到达之前关闭连接时，Kaeso 会立即停止对服务商的请求，服务商随之停止生成。Kaeso 将该请求记录为 499，错误类型为 `client_disconnected`。

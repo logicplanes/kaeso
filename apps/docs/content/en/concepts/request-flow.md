@@ -133,6 +133,8 @@ Usage counts such a stream as an error. The request log shows how far it got in 
 
 An app that reads nothing of its stream for as long as `KAESO_UPSTREAM_STREAM_IDLE_TIMEOUT` counts as gone: Kaeso stops the provider request and logs it as 499 with the error kind `client_stalled`. The metric `kaeso_stream_failures_total` counts it under that kind.
 
+Kaeso reads a stream from the provider at most about 64 KiB ahead of what the app has taken, and on Linux leaves at most 128 KiB unsent on the app's connection. An app that reads slowly or stops reading therefore holds little memory, and other requests keep the room `KAESO_BODY_LIMITS_IN_FLIGHT` gives providers' answers.
+
 ## Disconnects
 
 When an app closes the connection before a stream's last event has reached it, Kaeso stops the provider request at once, so the provider stops generating. Kaeso logs the request as 499 with the error kind `client_disconnected`.

@@ -500,6 +500,7 @@ async fn accept_until(
         if let Err(e) = stream.set_nodelay(true) {
             tracing::debug!(error = %e, "cannot turn off Nagle's algorithm on a connection");
         }
+        hold_little_unsent(&stream);
         let served = serve_connection(
             builder.clone(),
             stream,
@@ -521,6 +522,22 @@ async fn accept_until(
     connections.wait().await;
     Ok(())
 }
+
+// Linux grows a connection's send buffer to megabytes, and a stream writes into it until it is
+// full however little the app reads. Past this much unsent, the socket stops taking more, so a
+// stream whose app stopped reading stops reading its provider too (see `READ_AHEAD`).
+#[cfg(target_os = "linux")]
+const UNSENT_LIMIT: u32 = 128 * 1024;
+
+#[cfg(target_os = "linux")]
+fn hold_little_unsent(stream: &tokio::net::TcpStream) {
+    if let Err(e) = socket2::SockRef::from(stream).set_tcp_notsent_lowat(UNSENT_LIMIT) {
+        tracing::debug!(error = %e, "cannot limit the unsent bytes of a connection");
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+fn hold_little_unsent(_: &tokio::net::TcpStream) {}
 
 fn is_connection_error(e: &std::io::Error) -> bool {
     use std::io::ErrorKind::{ConnectionAborted, ConnectionRefused, ConnectionReset};
