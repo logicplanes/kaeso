@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The release benchmark: builds kaeso-bench from two release tags on this machine and runs them in turn,
-# A B A B A B, each run on fresh databases, then writes benchmark.json and benchmark.md into the out directory.
+# A B B A A B, each run on fresh databases, then writes benchmark.json and benchmark.md into the out directory.
 # It needs no GitHub token; it reads the public repository and its releases' release.json.
 set -euo pipefail
 
@@ -81,8 +81,11 @@ for side in version baseline; do
   commit[$side]="$(node "$report" source --version "$v" --dir "$src/$side" --manifest "$work/release-$side.json")"
   say "v$v is ${commit[$side]}"
 done
+order_json="$(node "$report" order --rounds "$rounds")"
+mapfile -t order < <(jq -r '.[]' <<<"$order_json")
 jq -n --arg version "$version" --arg vc "${commit[version]}" --arg baseline "$baseline" --arg bc "${commit[baseline]}" --argjson rounds "$rounds" \
-  '{version: $version, versionCommit: $vc, baseline: $baseline, baselineCommit: $bc, rounds: $rounds}' >"$out/plan.json"
+  --argjson order "$order_json" \
+  '{version: $version, versionCommit: $vc, baseline: $baseline, baselineCommit: $bc, rounds: $rounds, order: $order}' >"$out/plan.json"
 
 compose=(docker compose --project-name kaeso-bench -f "$src/version/deploy/compose.dev.yaml")
 services=(postgres clickhouse valkey)
@@ -101,21 +104,34 @@ for side in baseline version; do
   "$here/build.sh" "$src/$side" "$profile" "$work/bin/$side"
 done
 
+# The first request after a pause varies by milliseconds from one request to the next, and the median
+# of 5 swung by half between runs of one build, so every release that measures it sends 15.
+declare -A paused=()
+for side in baseline version; do
+  paused[$side]=""
+  help="$("$work/bin/$side" --help)"
+  if [[ "$mode" == full && "$help" == *--agent-paused-requests* ]]; then paused[$side]=15; fi
+done
+
 ulimit -n 65536 2>/dev/null || ulimit -n "$(ulimit -Hn)"
-for round in $(seq 1 "$rounds"); do
-  for side in version baseline; do
-    run="$out/runs/$side-$round"
-    mkdir -p "$run"
-    say "round $round, $side"
-    "${compose[@]}" down --volumes --remove-orphans
-    "${compose[@]}" up --detach --wait "${services[@]}"
-    set +e
-    (cd "$src/$side" && "$work/bin/$side" "${bench[@]}" --out "$run") >"$run/stdout.log" 2>&1
-    echo "$?" >"$run/exit"
-    set -e
-    for log in "$run/gateway.log" "$run/stdout.log"; do
-      if [[ -f "$log" ]]; then tail -c 4194304 "$log" >"$log.tail" && mv "$log.tail" "$log"; fi
-    done
+declare -A ran=([version]=0 [baseline]=0)
+for side in "${order[@]}"; do
+  round=$((++ran[$side]))
+  run="$out/runs/$side-$round"
+  mkdir -p "$run"
+  say "round $round, $side"
+  "${compose[@]}" down --volumes --remove-orphans
+  "${compose[@]}" up --detach --wait "${services[@]}"
+  args=("${bench[@]}")
+  if [[ -n "${paused[$side]}" ]]; then args+=(--agent-paused-requests "${paused[$side]}"); fi
+  # Both releases run from one path and one folder, freshly copied, so only the build tells them apart.
+  cp "$work/bin/$side" "$work/bin/kaeso-bench.next" && mv -f "$work/bin/kaeso-bench.next" "$work/bin/kaeso-bench"
+  set +e
+  (cd "$work" && "$work/bin/kaeso-bench" "${args[@]}" --out "$run") >"$run/stdout.log" 2>&1
+  echo "$?" >"$run/exit"
+  set -e
+  for log in "$run/gateway.log" "$run/stdout.log"; do
+    if [[ -f "$log" ]]; then tail -c 4194304 "$log" >"$log.tail" && mv "$log.tail" "$log"; fi
   done
 done
 "${compose[@]}" down --volumes --remove-orphans
