@@ -140,7 +140,7 @@ sequenceDiagram
 ### 各部分在哪里运行
 
 - **控制器**运行在维护者的一台服务器上，而不是 GitHub Actions 中，因此 Release 运行从不需要等待它，任何工作流也接触不到它的 DigitalOcean 令牌。每次运行时，它都会生成一对 SSH 密钥和一个主机密钥，固定这个主机密钥，并且只允许它自己的地址通过 SSH 访问 Droplet。
-- **Droplet** 是 `lon1` 中运行 Ubuntu 24.04（`ubuntu-24-04-x64`）的 `c-4`，有 4 个专用 CPU 和 8 GB 内存，每个版本都相同。它不持有任何机密。它克隆新版本的标签并运行 `scripts/benchmark/run.sh`，后者用 release 配置从两个标签构建 `kaeso-bench`，然后轮流运行，各三次：A B A B A B。每次运行都使用开发栈上全新的数据库。
+- **Droplet** 是 `lon1` 中运行 Ubuntu 24.04（`ubuntu-24-04-x64`）的 `c-4`，有 4 个专用 CPU 和 8 GB 内存，每个版本都相同。它不持有任何机密。它克隆新版本的标签并运行 `scripts/benchmark/run.sh`，后者用 release 配置、以各标签固定的 Rust 工具链从两个标签构建 `kaeso-bench`，然后轮流运行，各三次：A B A B A B。每次运行都使用开发栈上全新的数据库。
 - **清理**：无论运行以何种方式结束，控制器都会在结束时销毁 Droplet 并确认它已不存在。另一轮检查每 15 分钟运行一次，销毁任何超过 4 小时或不属于任何运行的基准测试 Droplet。
 
 ### 自己运行

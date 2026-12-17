@@ -140,7 +140,7 @@ sequenceDiagram
 ### What runs where
 
 - **The controller** runs on a server of the maintainer's, not in GitHub Actions, so the Release run never waits for it and no workflow can reach its DigitalOcean token. For each run it makes an SSH key pair and a host key, pins that host key, and lets only its own address reach the droplet over SSH.
-- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, in `lon1` on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release. It holds no secret. It clones the new release's tag and runs `scripts/benchmark/run.sh`, which builds `kaeso-bench` from both tags with the release profile and runs them in turn, three times each: A B A B A B. Every run gets fresh databases on the development stack.
+- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, in `lon1` on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release. It holds no secret. It clones the new release's tag and runs `scripts/benchmark/run.sh`, which builds `kaeso-bench` from both tags with the release profile, each with the Rust toolchain its tag pins, and runs them in turn, three times each: A B A B A B. Every run gets fresh databases on the development stack.
 - **Cleanup**: the controller destroys the droplet when the run ends, however it ends, and checks that it is gone. A second pass every 15 minutes destroys any benchmark droplet older than 4 hours or that no run owns.
 
 ### Run it yourself

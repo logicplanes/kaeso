@@ -296,6 +296,23 @@ export function markdown(b) {
   return `${lines.join("\n")}\n`;
 }
 
+export function toolchainChannel(text) {
+  let section = "";
+  for (const line of text.split("\n")) {
+    const header = /^\s*\[([^\]]*)\]\s*(?:#.*)?$/.exec(line);
+    if (header) {
+      section = header[1].trim();
+      continue;
+    }
+    const channel = /^\s*channel\s*=\s*"([^"]*)"\s*(?:#.*)?$/.exec(line);
+    if (section === "toolchain" && channel) {
+      if (!/^[0-9A-Za-z][0-9A-Za-z._-]*$/.test(channel[1])) throw new Error(`rust-toolchain.toml pins ${plain(channel[1], 40)}, which is no toolchain name`);
+      return channel[1];
+    }
+  }
+  throw new Error("rust-toolchain.toml pins no channel");
+}
+
 function readJson(path) {
   const size = statSync(path).size;
   if (size > MAX_FILE_BYTES) throw new Error(`${path} is ${size} bytes, more than a benchmark writes`);
@@ -368,6 +385,10 @@ function main([command, ...rest]) {
       console.log(checkRelease({ version: o.version, release: { tagName: `v${o.version}`, isDraft: false }, manifest: readJson(o.manifest), tag }));
       break;
     }
+    case "toolchain": {
+      console.log(toolchainChannel(readFileSync(join(o.dir, "rust-toolchain.toml"), "utf8")));
+      break;
+    }
     case "report": {
       const plan = readJson(o.plan);
       const benchmark = compare({ plan, machine: readJson(o.machine), runs: readRuns(o.runs, plan) });
@@ -377,7 +398,7 @@ function main([command, ...rest]) {
       break;
     }
     default:
-      throw new Error("usage: benchmark.mjs previous|source|report --name value …");
+      throw new Error("usage: benchmark.mjs previous|source|toolchain|report --name value …");
   }
 }
 

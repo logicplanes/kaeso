@@ -90,17 +90,15 @@ services=(postgres clickhouse valkey)
 
 export CARGO_TARGET_DIR="$work/target" CARGO_INCREMENTAL=0 CARGO_TERM_COLOR=never SQLX_OFFLINE=true
 if [[ "$mode" == full ]]; then
-  build=(--release) profile=release bench=()
+  profile=release bench=()
 else
   export CARGO_PROFILE_DEV_DEBUG=0
-  build=() profile=debug bench=(--smoke)
+  profile=debug bench=(--smoke)
 fi
 mkdir -p "$work/bin"
 for side in baseline version; do
   say "building $side"
-  # rustup before 1.28 installs the toolchain file's channel on `rustup show`; later ones on `rustup toolchain install`.
-  (cd "$src/$side" && { rustup toolchain install 2>/dev/null || rustup show >/dev/null; } && cargo build --locked "${build[@]}" -p kaeso-bench)
-  cp "$CARGO_TARGET_DIR/$profile/kaeso-bench" "$work/bin/$side"
+  "$here/build.sh" "$src/$side" "$profile" "$work/bin/$side"
 done
 
 ulimit -n 65536 2>/dev/null || ulimit -n "$(ulimit -Hn)"
