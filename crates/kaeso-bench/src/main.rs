@@ -106,7 +106,10 @@ struct Options {
     agent_paced_requests: Option<usize>,
     #[arg(long, help = "Milliseconds from one paced stream to the next [250]")]
     agent_every_ms: Option<u64>,
-    #[arg(long, help = "Streams the agent scenario sends after a pause each [5]")]
+    #[arg(
+        long,
+        help = "Streams the agent scenario sends after a pause each [15]"
+    )]
     agent_paused_requests: Option<usize>,
     #[arg(long, help = "That pause, in milliseconds [31000]")]
     agent_pause_ms: Option<u64>,
@@ -180,7 +183,7 @@ impl Options {
             agent_requests: self.agent_requests.unwrap_or(pick(smoke, 300, 20)),
             agent_paced_requests: self.agent_paced_requests.unwrap_or(pick(smoke, 300, 10)),
             agent_every_ms: self.agent_every_ms.unwrap_or(pick(smoke, 250, 20)),
-            agent_paused_requests: self.agent_paused_requests.unwrap_or(pick(smoke, 5, 2)),
+            agent_paused_requests: self.agent_paused_requests.unwrap_or(pick(smoke, 15, 2)),
             agent_pause_ms: self.agent_pause_ms.unwrap_or(pick(smoke, 31_000, 100)),
             agent_large_requests: self.agent_large_requests.unwrap_or(pick(smoke, 50, 3)),
         }

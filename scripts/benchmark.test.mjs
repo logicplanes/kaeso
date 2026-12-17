@@ -1,13 +1,28 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { checkRelease, compare, compareVersions, format, judge, markdown, median, plain, previousRelease, valueAt } from "./benchmark.mjs";
+import {
+  checkRelease,
+  compare,
+  compareVersions,
+  format,
+  judge,
+  markdown,
+  median,
+  plain,
+  previousRelease,
+  runOrder,
+  sideOrder,
+  toolchainChannel,
+  valueAt,
+} from "./benchmark.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "benchmark.mjs");
+const build = join(dirname(fileURLToPath(import.meta.url)), "benchmark", "build.sh");
 const NEW = "a".repeat(40);
 const OLD = "b".repeat(40);
 const plan = { version: "3.4.6", versionCommit: NEW, baseline: "3.4.5", baselineCommit: OLD, rounds: 3 };
@@ -270,6 +285,121 @@ test("source names the commit a clone of the tag is built from, after checking i
     writeFileSync(manifest, JSON.stringify({ version: "3.4.6", commit: tagged }));
     assert.match(cli("source", "--version", "3.4.6", "--dir", dir, "--manifest", manifest).err, /names \w+, but the tag v3\.4\.6 is built from/);
     assert.match(cli("source", "--version", "3.4.6;x", "--dir", dir, "--manifest", manifest).err, /not a version/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the toolchain is the channel rust-toolchain.toml pins", () => {
+  const file = '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt", "clippy", "llvm-tools"]\nprofile = "minimal"\n';
+  assert.equal(toolchainChannel(file), "1.100.1");
+  assert.equal(toolchainChannel('# pinned\n[toolchain] # the one CI uses\n  channel   =   "1.99.0" # comment\n'), "1.99.0");
+  assert.equal(toolchainChannel('[other]\nchannel = "nightly"\n[toolchain]\nchannel = "stable"\n'), "stable");
+  assert.throws(() => toolchainChannel('[other]\nchannel = "1.100.1"\n'), /pins no channel/);
+  assert.throws(() => toolchainChannel('[toolchain]\nchannel = "1.100.1 --default"\n'), /no toolchain name/);
+  assert.throws(() => toolchainChannel('[toolchain]\nchannel = "-v"\n'), /no toolchain name/);
+});
+
+// rustup 1.26, as Ubuntu 24.04 ships it in /usr/bin, with two toolchains and none of them the default: a
+// toolchain install needs a name, and after installing it tries to update itself in ~/.cargo and fails
+// unless told not to; `rustup show` lists the toolchains and fails.
+const RUSTUP_126 = `#!/usr/bin/env bash
+echo "rustup $*" >> "$LOG"
+case "$*" in
+  "toolchain install") echo "error: The following required arguments were not provided: <toolchain>... For more information try --help" >&2; exit 1 ;;
+  show) printf 'installed toolchains\n--------------------\n\n1.100.0-x86_64-unknown-linux-gnu\n1.100.1-x86_64-unknown-linux-gnu\n'; echo "error: no default toolchain configured" >&2; exit 1 ;;
+  "toolchain install "*--no-self-update*) exit 0 ;;
+  "toolchain install "*) echo "info: default toolchain set to '1.100.1-x86_64-unknown-linux-gnu'"; echo "error: rustup is not installed at '/root/.cargo'" >&2; exit 1 ;;
+  *) echo "error: unexpected rustup $*" >&2; exit 1 ;;
+esac
+`;
+
+// Stricter than any rustup: cargo runs only with a toolchain on its command line, so the build never relies on the toolchain file.
+const CARGO = `#!/usr/bin/env bash
+[[ "$1" == +* ]] || { echo "error: no default toolchain configured" >&2; exit 1; }
+if [[ "$2" == metadata ]]; then printf '{"target_directory":"%s"}\\n' "$CARGO_TARGET_DIR"; exit 0; fi
+echo "cargo $*" >> "$LOG"
+profile=debug
+for arg in "$@"; do [[ "$arg" == --release ]] && profile=release; done
+mkdir -p "$CARGO_TARGET_DIR/$profile" && echo "kaeso-bench of $(pwd)" > "$CARGO_TARGET_DIR/$profile/kaeso-bench"
+`;
+
+test("build.sh installs the tag's toolchain by name and builds with it, without a default toolchain", () => {
+  const dir = mkdtempSync(join(tmpdir(), "bench-build-"));
+  try {
+    const bin = join(dir, "bin");
+    const src = join(dir, "src");
+    mkdirSync(bin);
+    mkdirSync(src);
+    for (const [name, text] of [
+      ["rustup", RUSTUP_126],
+      ["cargo", CARGO],
+    ]) {
+      writeFileSync(join(bin, name), text);
+      chmodSync(join(bin, name), 0o755);
+    }
+    writeFileSync(join(src, "rust-toolchain.toml"), '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt"]\nprofile = "minimal"\n');
+    const log = join(dir, "log");
+    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG: log, CARGO_TARGET_DIR: join(dir, "target") };
+    for (const [profile, flags] of [
+      ["release", " --release"],
+      ["debug", ""],
+    ]) {
+      writeFileSync(log, "");
+      const to = join(dir, `kaeso-bench-${profile}`);
+      execFileSync("bash", [build, src, profile, to], { env, stdio: "pipe" });
+      assert.equal(readFileSync(to, "utf8"), `kaeso-bench of ${src}\n`);
+      assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [
+        "rustup toolchain install 1.100.1 --profile minimal --no-self-update",
+        `cargo +1.100.1 build --locked${flags} -p kaeso-bench`,
+      ]);
+    }
+    assert.throws(() => execFileSync("bash", [build, src, "fast", join(dir, "out")], { env, stdio: "pipe" }), /usage: build\.sh/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("each round starts with the release the round before ended with", () => {
+  assert.deepEqual(sideOrder(1), ["version", "baseline"]);
+  assert.deepEqual(sideOrder(3), ["version", "baseline", "baseline", "version", "version", "baseline"]);
+  assert.equal(cli("order", "--rounds", "2").out.trim(), '["version","baseline","baseline","version"]');
+  assert.match(cli("order", "--rounds", "0").err, /not a number of rounds/);
+  assert.match(cli("order", "--rounds", "x").err, /not a number of rounds/);
+});
+
+test("the runs are read in the order run.sh ran them, A B without an order in the plan", () => {
+  assert.deepEqual(runOrder({ rounds: 3, order: ["version", "baseline", "baseline", "version", "version", "baseline"] }), [
+    "version",
+    "baseline",
+    "baseline",
+    "version",
+    "version",
+    "baseline",
+  ]);
+  assert.deepEqual(runOrder({ rounds: 2 }), ["version", "baseline", "version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 2, order: ["version", "version", "baseline", "baseline", "baseline"] }), ["version", "baseline", "version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 1, order: ["version", "version"] }), ["version", "baseline"]);
+  assert.deepEqual(runOrder({ rounds: 2, order: ["version", "version", "baseline", "baseline"] }), ["version", "baseline", "version", "baseline"]);
+  const dir = mkdtempSync(join(tmpdir(), "bench-order-"));
+  try {
+    const order = ["version", "baseline", "baseline", "version", "version", "baseline"];
+    writeFileSync(join(dir, "plan.json"), JSON.stringify({ ...plan, order }));
+    writeFileSync(join(dir, "machine.json"), JSON.stringify(machine));
+    for (const run of runs([5200, 5300, 5100], [5000, 5050, 4950])) {
+      const at = join(dir, "runs", `${run.side}-${run.round}`);
+      mkdirSync(at, { recursive: true });
+      writeFileSync(join(at, "report.json"), JSON.stringify(run.report));
+      writeFileSync(join(at, "exit"), "0\n");
+    }
+    assert.equal(cli("report", "--plan", join(dir, "plan.json"), "--machine", join(dir, "machine.json"), "--runs", join(dir, "runs"), "--out", dir).code, 0);
+    const written = JSON.parse(readFileSync(join(dir, "benchmark.json"), "utf8"));
+    assert.deepEqual(written.order, order);
+    assert.deepEqual(
+      written.runs.map((r) => `${r.side}-${r.round}`),
+      ["version-1", "baseline-1", "baseline-2", "version-2", "version-3", "baseline-3"],
+    );
+    assert.match(readFileSync(join(dir, "benchmark.md"), "utf8"), /3 times each in turn \(3\.4\.6, 3\.4\.5, 3\.4\.5, 3\.4\.6, 3\.4\.6, 3\.4\.5\)/);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

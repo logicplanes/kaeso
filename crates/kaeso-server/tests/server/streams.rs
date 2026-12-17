@@ -559,6 +559,99 @@ async fn an_app_that_stops_reading_ends_its_stream() {
     drop(body);
 }
 
+// An app on a real socket that reads the start of its reply and then nothing, on a small receive
+// buffer, while the provider writes 4 KiB of text every millisecond without end.
+#[cfg(target_os = "linux")]
+async fn stall(addr: std::net::SocketAddr, key: &str) -> (tokio::net::TcpStream, String) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let body = serde_json::to_vec(&streaming(chat(
+        "gpt-4o",
+        "Hi [mock:gen=4000] [mock:tps=4000] [mock:endless] [mock:delta=4096]",
+    )))
+    .unwrap();
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(8 * 1024).unwrap();
+    let mut conn = socket.connect(addr).await.unwrap();
+    let head = format!(
+        "POST /v1/chat/completions HTTP/1.1\r\nHost: kaeso.test\r\nAuthorization: Bearer {key}\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    );
+    conn.write_all(head.as_bytes()).await.unwrap();
+    conn.write_all(&body).await.unwrap();
+    let mut start = Vec::new();
+    let mut buf = [0u8; 1024];
+    while !String::from_utf8_lossy(&start).contains("data: ") {
+        let n = conn.read(&mut buf).await.unwrap();
+        assert!(n > 0, "{}", String::from_utf8_lossy(&start));
+        start.extend_from_slice(&buf[..n]);
+    }
+    let start = String::from_utf8_lossy(&start).into_owned();
+    let id = start
+        .lines()
+        .find_map(|l| l.strip_prefix("kaeso-request-id: "))
+        .unwrap_or_else(|| panic!("{start}"))
+        .trim()
+        .to_owned();
+    (conn, id)
+}
+
+// Without a limit on unsent bytes, the system's send buffer still takes megabytes.
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn apps_that_stop_reading_hold_little_and_leave_the_answers_memory_to_others() {
+    // Room for 2 MiB of a provider's bytes. Each socket's send buffer alone grows past that, so
+    // streams that read on until it is full end at the limit instead of as stalled.
+    let env = env(&[
+        ("KAESO_UPSTREAM_STREAM_IDLE_TIMEOUT", "2s"),
+        ("KAESO_BODY_LIMITS_IN_FLIGHT", "8MiB"),
+    ])
+    .await;
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let shutdown = CancellationToken::new();
+    tokio::spawn(kaeso_server::serve::serve_until(
+        listener,
+        env.app.router.clone(),
+        shutdown.clone(),
+        Duration::from_secs(1),
+        kaeso_server::serve::Connections {
+            header_read_timeout: Duration::from_secs(10),
+            max: 64,
+            metered: false,
+        },
+        CancellationToken::new(),
+    ));
+    let mut stalled = Vec::new();
+    for _ in 0..2 {
+        stalled.push(stall(addr, &env.key).await);
+    }
+    let r = send(
+        &env,
+        "/v1/chat/completions",
+        false,
+        streaming(chat("gpt-4o", "Hi [mock:gen=400] [mock:tps=400]")),
+    )
+    .await;
+    assert_eq!(r.status, 200);
+    assert!(r.text().contains("data: [DONE]"), "{}", r.text());
+    for (_, id) in &stalled {
+        common::eventually("the stalled stream to end", || {
+            let ended = env
+                .capture
+                .all()
+                .iter()
+                .any(|o| o.request_id.to_string() == *id);
+            async move { ended }
+        })
+        .await;
+        let o = outcome(&env, |o| o.request_id.to_string() == *id).await;
+        assert_eq!(o.error_kind.as_deref(), Some("client_stalled"), "{o:?}");
+        assert_eq!(o.status, 499);
+    }
+    drop(stalled);
+    shutdown.cancel();
+}
+
 const APPS: [(&str, bool, &str); 3] = [
     ("/v1/chat/completions", false, "data: [DONE]"),
     ("/v1/responses", false, "event: response.completed"),
