@@ -21,7 +21,7 @@ These numbers come from 64 clients against a mock that answers at once, with eac
 | Portkey 1.15.2 | 643 | 96.4 / 151.7 ms | 1,758 µs | 302 MB |
 | LiteLLM Python 1.114.0 | 42 | 1,708.3 / 2,140.6 ms | 24,033 µs | 947 MB |
 
-CPU per request is the gateway's own. Kaeso's memory is the gateway's plus its databases': PostgreSQL and Valkey, and ClickHouse when request logs are on. The other gateways ran without a database. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) shows each round's range.
+CPU per request is the gateway's own. Kaeso's memory is the gateway's plus its databases': PostgreSQL and Valkey, and ClickHouse when request logs are on. The other gateways ran without a database. Peak memory is the highest of the three rounds. [kaeso.app/benchmarks](https://kaeso.app/benchmarks) shows each round's range.
 
 ## Added latency
 
@@ -55,7 +55,7 @@ Straight to the mock, the chunk gap is 8.1 ms at p99. Every streamed session gav
 
 ## Where other gateways are ahead
 
-- **Memory:** LiteLLM Rust never went above 122 MB and needs no database. Kaeso reached 144 MB, and its PostgreSQL and Valkey took another 577 MB.
+- **Memory:** LiteLLM Rust never went above 122 MB and needs no database. Kaeso reached 144 MB over the whole benchmark, and its PostgreSQL and Valkey took another 577 MB.
 - **Request logs:** with every request logged to ClickHouse, Kaeso served 18% fewer requests a second, and its databases took 1,513 MB.
 
 ## Every release since 0.8.0 on one machine
@@ -72,7 +72,7 @@ Kaeso 0.8.0, 0.8.1, 0.9.0, 0.10.0, 0.10.1 and 0.10.2 each ran as a gateway of it
 | Kaeso 0.8.0 | 5,215 | 4,186 | +0.91 / +0.87 / +0.79 ms | +1.54 ms | 383 µs | 125 + 545 MB |
 
 - **0.10.0 to 0.10.1:** a lower median at one client, +0.89 against +0.92 ms.
-- **Every other step:** the rounds of each pair of versions overlap in every column, capacity with and without request logs included, so this run shows no other change from 0.8.0 to 0.10.2.
+- **Every other step:** the rounds of each pair of versions overlap in every column of this table, capacity with and without request logs included.
 
 The rounds don't show a change's cause. The earlier runs, [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0), ran on other machines of the same type and stay published with their scripts and raw results. Kaeso's own benchmark measures every release against the one before; its reports are in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
@@ -91,7 +91,7 @@ Every gateway ran as its project ships it, against the mock in the Anthropic Mes
 
 ## How it ran
 
-- **Machine:** a DigitalOcean CPU-Optimized c-4 with 4 dedicated vCPUs (Intel Xeon Platinum 8168, 2.7 GHz), 8 GB of memory, Ubuntu 24.04 and Docker, in London, on 17 December 2026. Before the run, its scheduled jobs, package updates, snapd and the provider's agents were turned off, and so were transparent huge pages and swapping. Its Xeon is older than the 0.8.0 run's (Platinum 8358): the same Kaeso 0.8.0 served 5,215 requests a second here against 7,037 there, about a quarter fewer, and the driver reached about 24,100 straight to the mock against about 28,000, so every gateway's numbers are lower than in that run.
+- **Machine:** a DigitalOcean CPU-Optimized c-4 with 4 dedicated vCPUs (Intel Xeon Platinum 8168, 2.7 GHz), 8 GB of memory, Ubuntu 24.04 and Docker, in London, on 17 December 2026. Before the run, its scheduled jobs, package updates, snapd and the provider's agents were turned off, and so were transparent huge pages and swapping. Its Xeon is older than the 0.8.0 run's (Platinum 8358): the same Kaeso 0.8.0 served 5,215 requests a second here against 7,037 there, about a quarter fewer. The driver reached about 24,100 straight to the mock against about 28,000, so every gateway's numbers are lower than in that run.
 - **Cores:** each gateway ran in Docker on the host network, pinned to two cores. The mock, the load drivers and Kaeso's databases ran on the other two.
 - **Benchmark:** `BerriAI/ai-gateway-bench` at `44365ca`, with its mock provider and drivers unchanged: `load-probe` for requests, `run_http_bench.py` for streams and `session_runner.py` for sessions.
 - **Mock provider:** its first token after 20 ms, then 40 tokens 5 ms apart. In the capacity run, it answers at once.

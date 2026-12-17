@@ -21,7 +21,7 @@ Kaeso 0.10.2 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 | Portkey 1.15.2 | 643 | 96.4 / 151.7 ms | 1,758 µs | 302 MB |
 | LiteLLM Python 1.114.0 | 42 | 1,708.3 / 2,140.6 ms | 24,033 µs | 947 MB |
 
-每个请求的 CPU 只计网关本身。Kaeso 的内存是网关加上其数据库的内存：PostgreSQL 和 Valkey，开启请求日志时还包括 ClickHouse。其他网关运行时没有数据库。[kaeso.app/benchmarks](https://kaeso.app/benchmarks) 展示每一轮的范围。
+每个请求的 CPU 只计网关本身。Kaeso 的内存是网关加上其数据库的内存：PostgreSQL 和 Valkey，开启请求日志时还包括 ClickHouse。其他网关运行时没有数据库。内存峰值取三轮中的最高值。[kaeso.app/benchmarks](https://kaeso.app/zh-CN/benchmarks) 展示每一轮的范围。
 
 ## 附加延迟
 
@@ -55,7 +55,7 @@ Kaeso 0.10.2 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 
 ## 其他网关领先之处
 
-- **内存：** LiteLLM Rust 从未超过 122 MB，且无需数据库。Kaeso 最高达到 144 MB，其 PostgreSQL 和 Valkey 另占 577 MB。
+- **内存：** LiteLLM Rust 从未超过 122 MB，且无需数据库。Kaeso 在整个基准测试中最高达到 144 MB，其 PostgreSQL 和 Valkey 另占 577 MB。
 - **请求日志：** 将每个请求记录到 ClickHouse 时，Kaeso 每秒处理的请求少了 18%，其数据库占用 1,513 MB。
 
 ## 0.8.0 以来的所有版本，同一台机器
@@ -72,7 +72,7 @@ Kaeso 0.10.2 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 | Kaeso 0.8.0 | 5,215 | 4,186 | +0.91 / +0.87 / +0.79 ms | +1.54 ms | 383 µs | 125 + 545 MB |
 
 - **0.10.0 到 0.10.1：** 1 个客户端时的中位数更低，+0.89 对 +0.92 ms。
-- **其他每一步：** 每对版本的各轮结果在每一列都有重叠，包括开启和不开启请求日志时的容量，因此本次测试显示从 0.8.0 到 0.10.2 没有其他变化。
+- **其他每一步：** 每对版本的各轮结果在这张表的每一列都有重叠，包括开启和不开启请求日志时的容量。
 
 各轮结果无法说明变化的原因。更早的 [0.8.0](https://kaeso.app/zh-CN/benchmarks/0.8.0)、[0.7.9](https://kaeso.app/zh-CN/benchmarks/0.7.9)、[0.7.5](https://kaeso.app/zh-CN/benchmarks/0.7.5)、[0.7.4](https://kaeso.app/zh-CN/benchmarks/0.7.4)、[0.7.3](https://kaeso.app/zh-CN/benchmarks/0.7.3)、[0.7.2](https://kaeso.app/zh-CN/benchmarks/0.7.2) 和 [0.7.0](https://kaeso.app/zh-CN/benchmarks/0.7.0) 测试运行在其他同型号机器上，连同脚本和原始结果仍然公开。Kaeso 自己的基准测试将每个版本与前一个版本对比，其报告位于 [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks)。
 
@@ -91,7 +91,7 @@ Kaeso 0.10.2 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 
 ## 测试方法
 
-- **机器：** 一台 DigitalOcean CPU-Optimized c-4，4 个专用 vCPU（Intel Xeon Platinum 8168，2.7 GHz），8 GB 内存，Ubuntu 24.04 和 Docker，位于伦敦，2026 年 12 月 17 日。测试前关闭了其计划任务、软件包更新、snapd 和服务商的代理程序，也关闭了透明大页和交换。它的 Xeon 比 0.8.0 测试所用的（Platinum 8358）更旧：同样的 Kaeso 0.8.0 在这里每秒处理 5,215 个请求，在那里为 7,037 个，少了约四分之一；驱动程序直连模拟服务商时每秒约 24,100 个请求，那里约为 28,000 个，因此每个网关的数字都低于那次测试。
+- **机器：** 一台 DigitalOcean CPU-Optimized c-4，4 个专用 vCPU（Intel Xeon Platinum 8168，2.7 GHz），8 GB 内存，Ubuntu 24.04 和 Docker，位于伦敦，2026 年 12 月 17 日。测试前关闭了其计划任务、软件包更新、snapd 和服务商的代理程序，也关闭了透明大页和交换。它的 Xeon 比 0.8.0 测试所用的（Platinum 8358）更旧：同样的 Kaeso 0.8.0 在这里每秒处理 5,215 个请求，在那里为 7,037 个，少了约四分之一。驱动程序直连模拟服务商时每秒约 24,100 个请求，那里约为 28,000 个，因此每个网关的数字都低于那次测试。
 - **核心：** 每个网关运行在 Docker 中，使用主机网络，固定在两个核心上。模拟服务商、负载驱动程序和 Kaeso 的数据库运行在另外两个核心上。
 - **基准测试：**`BerriAI/ai-gateway-bench`，提交 `44365ca`，模拟服务商与驱动程序均未改动：`load-probe` 用于请求，`run_http_bench.py` 用于流式输出，`session_runner.py` 用于会话。
 - **模拟服务商：** 20 ms 后发出首个 token，随后以 5 ms 的间隔发出 40 个 token。容量测试中立即应答。
