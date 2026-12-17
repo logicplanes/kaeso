@@ -124,8 +124,9 @@ for side in "${order[@]}"; do
   "${compose[@]}" up --detach --wait "${services[@]}"
   args=("${bench[@]}")
   if [[ -n "${paused[$side]}" ]]; then args+=(--agent-paused-requests "${paused[$side]}"); fi
-  # Both releases run from one path and one folder, freshly copied, so only the build tells them apart.
-  cp "$work/bin/$side" "$work/bin/kaeso-bench.next" && mv -f "$work/bin/kaeso-bench.next" "$work/bin/kaeso-bench"
+  # Both releases run from one path and one folder, freshly copied, so neither tells them apart.
+  cp "$work/bin/$side" "$work/bin/kaeso-bench.next"
+  mv -f "$work/bin/kaeso-bench.next" "$work/bin/kaeso-bench"
   set +e
   (cd "$work" && "$work/bin/kaeso-bench" "${args[@]}" --out "$run") >"$run/stdout.log" 2>&1
   echo "$?" >"$run/exit"
