@@ -133,7 +133,7 @@ Die Nutzung zählt einen solchen Stream als Fehler. Das Anfrageprotokoll zeigt i
 
 Eine App, die so lange wie `KAESO_UPSTREAM_STREAM_IDLE_TIMEOUT` nichts von ihrem Stream liest, gilt als getrennt: Kaeso stoppt die Anfrage beim Anbieter und protokolliert sie als 499 mit der Fehlerart `client_stalled`. Die Metrik `kaeso_stream_failures_total` zählt sie unter dieser Art.
 
-Kaeso liest einen Stream beim Anbieter höchstens etwa 64 KiB weiter, als die App schon abgenommen hat, und lässt unter Linux auf der Verbindung zur App höchstens 128 KiB ungesendet. Eine App, die langsam oder gar nicht mehr liest, belegt deshalb wenig Speicher, und andere Anfragen behalten den Platz, den `KAESO_BODY_LIMITS_IN_FLIGHT` den Antworten der Anbieter gibt.
+Kaeso liest einen Stream beim Anbieter nur etwa 64 KiB weiter, als die Verbindung zur App schon abgenommen hat, und unter Linux hält die Verbindung höchstens 128 KiB ungesendet. Ein Stream, dessen App langsam oder gar nicht mehr liest, belegt deshalb wenig Speicher, meist einige hundert KiB, und andere Anfragen behalten den Platz, den `KAESO_BODY_LIMITS_IN_FLIGHT` den Antworten der Anbieter gibt.
 
 ## Verbindungsabbrüche
 

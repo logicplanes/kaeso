@@ -561,6 +561,7 @@ async fn an_app_that_stops_reading_ends_its_stream() {
 
 // An app on a real socket that reads the start of its reply and then nothing, on a small receive
 // buffer, while the provider writes 4 KiB of text every millisecond without end.
+#[cfg(target_os = "linux")]
 async fn stall(addr: std::net::SocketAddr, key: &str) -> (tokio::net::TcpStream, String) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let body = serde_json::to_vec(&streaming(chat(
@@ -594,6 +595,8 @@ async fn stall(addr: std::net::SocketAddr, key: &str) -> (tokio::net::TcpStream,
     (conn, id)
 }
 
+// Without a limit on unsent bytes, the system's send buffer still takes megabytes.
+#[cfg(target_os = "linux")]
 #[tokio::test]
 async fn apps_that_stop_reading_hold_little_and_leave_the_answers_memory_to_others() {
     // Room for 2 MiB of a provider's bytes. Each socket's send buffer alone grows past that, so
