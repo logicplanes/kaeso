@@ -250,6 +250,32 @@ impl Engine {
         }
     }
 
+    // What `delta` writes for a tool call's argument delta of block `index`: the item id and
+    // output index of its event and the sequence number it gets. `None` where `delta` would
+    // write another event, none, or fail.
+    pub(super) fn arguments_delta(&self, index: u32) -> Option<(&str, u32, i64)> {
+        if self.terminated || self.hidden.contains(&index) {
+            return None;
+        }
+        match self.blocks.get(&index)? {
+            Blk::Call {
+                output_index,
+                id,
+                name,
+                ..
+            } if !self.namespaces.is_freeform(name) => Some((id, *output_index, self.seq)),
+            _ => None,
+        }
+    }
+
+    // What `delta` keeps of an argument delta the provider wrote as `arguments_delta` says.
+    pub(super) fn wrote_arguments_delta(&mut self, index: u32, delta: &str, sequence: Option<i64>) {
+        self.saw_sequence(sequence);
+        if let Some(Blk::Call { args, .. }) = self.blocks.get_mut(&index) {
+            args.push_str(delta);
+        }
+    }
+
     pub(super) fn saw_sequence(&mut self, seq: Option<i64>) {
         self.seq = seq.map_or(self.seq.saturating_add(1), |s| s.saturating_add(1));
     }

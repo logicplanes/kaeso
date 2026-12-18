@@ -1157,7 +1157,12 @@ mod logged_text_deltas {
     use super::*;
     use crate::openai_responses::stream::{FAST_DELTAS, FULL_PATH_ONLY};
 
-    // A text delta event changed the ways a provider's could differ from what the encoder writes.
+    const DELTAS: [&str; 2] = [
+        "response.output_text.delta",
+        "response.function_call_arguments.delta",
+    ];
+
+    // A delta event changed the ways a provider's could differ from what the encoder writes.
     fn changed(data: &str, how: usize) -> Option<String> {
         let close = data.rfind('}')?;
         let (head, tail) = data.split_at(close);
@@ -1194,7 +1199,7 @@ mod logged_text_deltas {
     fn changed_stream(sse: &str, how: usize, event_line: bool, id_line: bool) -> String {
         sse.split("\n\n")
             .map(|frame| {
-                if !frame.contains("\"response.output_text.delta\"") {
+                if !DELTAS.iter().any(|d| frame.contains(&format!("\"{d}\""))) {
                     return frame.to_owned();
                 }
                 let mut out = Vec::new();
@@ -1239,7 +1244,7 @@ mod logged_text_deltas {
         for (name, bytes) in fixtures(DIR, "streams", "sse") {
             let text = String::from_utf8(bytes).unwrap();
             let mut variants = vec![text.clone()];
-            if text.contains("\"response.output_text.delta\"") {
+            if DELTAS.iter().any(|d| text.contains(&format!("\"{d}\""))) {
                 checked += 1;
                 for how in 0..13 {
                     variants.push(changed_stream(&text, how, false, false));
@@ -1261,19 +1266,24 @@ mod logged_text_deltas {
     }
 
     #[test]
-    fn plain_text_deltas_take_the_fast_path() {
-        let bytes = fixtures(DIR, "streams", "sse")
-            .into_iter()
-            .find(|(n, _)| n == "text-basic-stream")
-            .unwrap()
-            .1;
-        FAST_DELTAS.with(|n| n.set(0));
-        read(&bytes, bytes.len(), false);
-        let deltas = String::from_utf8(bytes)
-            .unwrap()
-            .matches("data: {\"type\":\"response.output_text.delta\"")
-            .count();
-        assert!(deltas > 0);
-        assert_eq!(FAST_DELTAS.with(std::cell::Cell::get), deltas);
+    fn plain_text_and_argument_deltas_take_the_fast_path() {
+        for (name, kind) in [
+            ("text-basic-stream", DELTAS[0]),
+            ("function-call-stream", DELTAS[1]),
+        ] {
+            let bytes = fixtures(DIR, "streams", "sse")
+                .into_iter()
+                .find(|(n, _)| n == name)
+                .unwrap()
+                .1;
+            FAST_DELTAS.with(|n| n.set(0));
+            read(&bytes, bytes.len(), false);
+            let deltas = String::from_utf8(bytes)
+                .unwrap()
+                .matches(&format!("data: {{\"type\":\"{kind}\""))
+                .count();
+            assert!(deltas > 0, "{name}");
+            assert_eq!(FAST_DELTAS.with(std::cell::Cell::get), deltas, "{name}");
+        }
     }
 }

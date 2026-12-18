@@ -293,26 +293,24 @@ impl Decoder {
         }
     }
 
-    // Fast path for a text delta of a stream whose wire form is kept (`preserve_wire`): the event
-    // `run` makes of it, with what the diff against the engine's canonical event records, read
-    // from the event's members alone. Anything else, or anything the members can't settle,
-    // takes the full path.
-    fn try_logged_text_delta(&mut self, e: &SseEvent, out: &mut Vec<StreamEvent>) -> bool {
+    // Fast path for a text or tool argument delta of a stream whose wire form is kept
+    // (`preserve_wire`): the event `run` makes of it, with what the diff against the engine's
+    // canonical event records, read from the event's members alone. Anything else, or anything
+    // the members can't settle, takes the full path.
+    fn try_logged_delta(&mut self, e: &SseEvent, out: &mut Vec<StreamEvent>) -> bool {
         #[derive(serde::Deserialize)]
-        struct TextDelta<'a> {
+        struct DeltaEvent<'a> {
             #[serde(rename = "type")]
             ty: &'a str,
             output_index: i64,
-            content_index: i64,
+            #[serde(default)]
+            content_index: Option<i64>,
             #[serde(borrow)]
             delta: std::borrow::Cow<'a, str>,
         }
-        #[cfg(test)]
-        if FULL_PATH_ONLY.with(std::cell::Cell::get) {
-            return false;
-        }
-        const TYPE: &str = "response.output_text.delta";
-        const MEMBERS: [&str; 7] = [
+        const TEXT: &str = "response.output_text.delta";
+        const ARGUMENTS: &str = "response.function_call_arguments.delta";
+        const TEXT_MEMBERS: [&str; 7] = [
             "type",
             "item_id",
             "output_index",
@@ -321,21 +319,48 @@ impl Decoder {
             "logprobs",
             "sequence_number",
         ];
-        if e.event.as_deref() != Some(TYPE) || crate::sse::framing(e).is_some() {
+        const ARGUMENT_MEMBERS: [&str; 5] = [
+            "type",
+            "item_id",
+            "output_index",
+            "delta",
+            "sequence_number",
+        ];
+        #[cfg(test)]
+        if FULL_PATH_ONLY.with(std::cell::Cell::get) {
             return false;
         }
-        let Ok(d) = serde_json::from_str::<TextDelta<'_>>(&e.data) else {
-            return false;
+        let ty = match e.event.as_deref() {
+            Some(t @ (TEXT | ARGUMENTS)) => t,
+            _ => return false,
         };
-        if d.ty != TYPE {
+        if crate::sse::framing(e).is_some() {
             return false;
         }
-        let Some(index) = self.part(Some(d.output_index), Some(d.content_index)) else {
+        let Ok(d) = serde_json::from_str::<DeltaEvent<'_>>(&e.data) else {
             return false;
         };
-        let Some((item_id, oi, ci, seq)) = self.engine.text_delta(index) else {
+        if d.ty != ty {
             return false;
+        }
+        let (index, canon) = if ty == TEXT {
+            let Some(index) = self.part(Some(d.output_index), d.content_index) else {
+                return false;
+            };
+            let Some((item_id, oi, ci, seq)) = self.engine.text_delta(index) else {
+                return false;
+            };
+            (index, (item_id.to_owned(), oi, Some(ci), seq))
+        } else {
+            let Some(&(index, ItemKind::Call)) = self.items.get(&d.output_index) else {
+                return false;
+            };
+            let Some((item_id, oi, seq)) = self.engine.arguments_delta(index) else {
+                return false;
+            };
+            (index, (item_id.to_owned(), oi, None, seq))
         };
+        let (item_id, oi, ci, seq) = canon;
         let Some(entries) = crate::scan::members(&e.data) else {
             return false;
         };
@@ -343,31 +368,45 @@ impl Decoder {
             Ok(a) if a == canon => Key::Same,
             _ => Key::Differs(canon),
         };
-        let Some(overrides) = Overrides::by_members(&entries, &MEMBERS, |k, v| match k {
-            "type" => string_key(v, TYPE),
-            "item_id" => string_key(v, item_id),
-            "output_index" => number(v, Value::from(u64::from(oi))),
-            "content_index" => number(v, Value::from(u64::from(ci))),
-            "delta" => string_key(v, &d.delta),
-            "logprobs" if crate::scan::elements(v).is_some_and(|l| l.is_empty()) => Key::Same,
-            "logprobs" => Key::Differs(Value::Array(Vec::new())),
-            "sequence_number" => number(v, Value::from(seq)),
+        let members: &[&str] = if ty == TEXT {
+            &TEXT_MEMBERS
+        } else {
+            &ARGUMENT_MEMBERS
+        };
+        let Some(overrides) = Overrides::by_members(&entries, members, |k, v| match (k, ci) {
+            ("type", _) => string_key(v, ty),
+            ("item_id", _) => string_key(v, &item_id),
+            ("output_index", _) => number(v, Value::from(u64::from(oi))),
+            ("content_index", Some(ci)) => number(v, Value::from(u64::from(ci))),
+            ("delta", _) => string_key(v, &d.delta),
+            ("logprobs", Some(_)) if crate::scan::elements(v).is_some_and(|l| l.is_empty()) => {
+                Key::Same
+            }
+            ("logprobs", Some(_)) => Key::Differs(Value::Array(Vec::new())),
+            ("sequence_number", _) => number(v, Value::from(seq)),
             _ => Key::Extra,
         }) else {
             return false;
         };
         let mut extras = Extras::new(self.origin.clone());
         overrides.record(&mut extras, "");
-        let logprobs = entries
-            .iter()
-            .find(|(k, _)| k == "logprobs")
-            .and_then(|(_, v)| serde_json::from_str::<Vec<&RawValue>>(v).ok())
-            .map(|l| l.into_iter().map(Node::raw_value).collect())
-            .unwrap_or_default();
-        self.engine
-            .wrote_text_delta(index, &d.delta, logprobs, sequence_of(Some(&entries)));
+        let sequence = sequence_of(Some(&entries));
+        let delta = if ty == TEXT {
+            let logprobs = entries
+                .iter()
+                .find(|(k, _)| k == "logprobs")
+                .and_then(|(_, v)| serde_json::from_str::<Vec<&RawValue>>(v).ok())
+                .map(|l| l.into_iter().map(Node::raw_value).collect())
+                .unwrap_or_default();
+            self.engine
+                .wrote_text_delta(index, &d.delta, logprobs, sequence);
+            Delta::Text(d.delta.into_owned())
+        } else {
+            self.engine.wrote_arguments_delta(index, &d.delta, sequence);
+            Delta::ToolArguments(d.delta.into_owned())
+        };
         self.streamed.insert(index);
-        let mut ev = BlockDelta::new(index, Delta::Text(d.delta.into_owned()));
+        let mut ev = BlockDelta::new(index, delta);
         ev.extras = extras;
         out.push(StreamEvent::BlockDelta(ev));
         #[cfg(test)]
@@ -398,7 +437,7 @@ impl Decoder {
                     && self.pending.is_empty()
                     && self.started
                     && e.has_data
-                    && self.try_logged_text_delta(&e, out)
+                    && self.try_logged_delta(&e, out)
                 {
                     return;
                 }
