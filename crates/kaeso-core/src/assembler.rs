@@ -31,7 +31,9 @@ pub struct Assembler {
     id: String,
     model: String,
     started: bool,
-    slots: BTreeMap<u32, Slot>,
+    // Boxed: a map's first node has room for eleven values, so inline slots would cost an open
+    // stream several kilobytes for the one or two blocks most replies have.
+    slots: BTreeMap<u32, Box<Slot>>,
     unplaced: Vec<RawItem>,
     stop: Option<StopReason>,
     usage: Option<Usage>,
@@ -208,7 +210,7 @@ impl Assembler {
                 if let Some(extras) = slot.body.extras() {
                     merge(extras, &s.extras);
                 }
-                self.slots.insert(s.index, slot);
+                self.slots.insert(s.index, Box::new(slot));
             }
             StreamEvent::BlockDelta(d) => match self.slots.get_mut(&d.index) {
                 Some(slot) => {
@@ -285,6 +287,7 @@ impl Assembler {
         let response = self.started.then(|| {
             let mut blocks = Vec::new();
             for slot in self.slots.into_values() {
+                let slot = *slot;
                 blocks.push(into_block(slot.body, self.origin));
                 blocks.extend(slot.unknown.into_iter().map(Block::Unknown));
             }
