@@ -82,7 +82,7 @@ impl Node {
     pub(crate) fn has(&self, key: &str) -> bool {
         match self {
             Node::Obj(entries) => entries.contains_key(key),
-            Node::Raw(r) => entries_of(r.as_raw()).is_some_and(|e| e.iter().any(|(k, _)| k == key)),
+            Node::Raw(r) => members_of(r.as_raw()).is_some_and(|e| e.iter().any(|(k, _)| k == key)),
             Node::Val(Value::Object(m)) => m.contains_key(key),
             _ => false,
         }
@@ -296,7 +296,7 @@ impl Serialize for Node {
     }
 }
 
-pub(crate) use crate::wire::entries_of;
+pub(crate) use crate::wire::{entries_of, members_of};
 
 #[cfg(test)]
 mod tests {
