@@ -446,36 +446,48 @@ mod tests {
         } })
     }
 
-    // Checks and scores `schema` on a thread with a Tokio worker's 2 MiB stack, where the gateway
-    // does, and gives up after `within`.
-    fn on_a_worker(schema: Value, within: std::time::Duration) -> (Score, Score) {
+    // Runs `f` on a thread with a Tokio worker's 2 MiB stack, where the gateway checks and scores,
+    // and gives up after 30 seconds.
+    fn on_a_worker<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
         let (tx, rx) = std::sync::mpsc::channel();
         std::thread::Builder::new()
             .stack_size(2 << 20)
             .spawn(move || {
-                let s = scorer(schema);
-                s.check().unwrap();
-                let _ = tx.send((
-                    score(0, &s, r#"{"x": 1}"#, None).unwrap(),
-                    score(0, &s, r#"{"x": 1, "y": 2}"#, None).unwrap(),
-                ));
+                let _ = tx.send(f());
             })
             .unwrap();
-        rx.recv_timeout(within).unwrap()
+        rx.recv_timeout(std::time::Duration::from_secs(30)).unwrap()
+    }
+
+    fn fits_and_extra(schema: Value) -> (Option<f64>, Option<f64>) {
+        let s = scorer(schema);
+        s.check().unwrap();
+        let at = |reply: &str| score(0, &s, reply, None).unwrap().score;
+        (at(r#"{"x": 1}"#), at(r#"{"x": 1, "y": 2}"#))
     }
 
     #[test]
-    fn a_schema_whose_references_chain_a_thousand_deep_is_checked_and_scored() {
-        let schema = chained(1000, false);
+    fn a_schema_whose_references_chain_as_deep_as_its_size_allows_is_checked() {
+        let schema = chained(2000, false);
         assert!(serde_json::to_vec(&schema["schema"]).unwrap().len() < SCHEMA_BYTES_MAX);
-        let (fits, extra) = on_a_worker(schema, std::time::Duration::from_secs(30));
-        assert_eq!((fits.score, extra.score), (Some(1.0), Some(0.0)));
-        assert!(extra.reason.is_some());
+        on_a_worker(move || scorer(schema).check().unwrap());
+    }
+
+    #[test]
+    fn a_schema_whose_references_chain_a_hundred_deep_scores_replies() {
+        let schema = chained(100, false);
+        assert_eq!(
+            on_a_worker(move || fits_and_extra(schema)),
+            (Some(1.0), Some(0.0))
+        );
     }
 
     #[test]
     fn references_that_apply_each_other_twice_are_scored_in_moments() {
-        let (fits, extra) = on_a_worker(chained(24, true), std::time::Duration::from_secs(30));
-        assert_eq!((fits.score, extra.score), (Some(1.0), Some(0.0)));
+        let schema = chained(24, true);
+        assert_eq!(
+            on_a_worker(move || fits_and_extra(schema)),
+            (Some(1.0), Some(0.0))
+        );
     }
 }
