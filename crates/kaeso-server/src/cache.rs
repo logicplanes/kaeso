@@ -305,6 +305,14 @@ where
             .map(|h| h.value)
     }
 
+    /// Whether the entry is loaded again before it runs out while callers keep asking for it.
+    pub async fn keeps_warm(&self, key: &str) -> bool {
+        self.memory
+            .get(key)
+            .await
+            .is_some_and(|h| h.warm.reload().is_some())
+    }
+
     pub async fn get_or_load<E, F, Fut>(&self, key: &str, load: F) -> Result<Option<Arc<V>>, E>
     where
         F: FnOnce() -> Fut,
@@ -755,6 +763,14 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             refresh_after: REFRESH_AFTER,
             dropped: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    /// Whether the entry is loaded again before it runs out while callers keep asking for it.
+    pub async fn keeps_warm(&self, group: &str, rest: &str) -> bool {
+        self.memory
+            .get(&format!("{group}:{rest}"))
+            .await
+            .is_some_and(|l| l.warm.reload().is_some())
     }
 
     async fn loaded(&self, key: &str, seen: Seen) -> Option<Loaded<V>> {
