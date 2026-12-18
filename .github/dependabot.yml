@@ -18,6 +18,11 @@ updates:
         update-types:
           - minor
           - patch
+    ignore:
+      # Answers an HTTP/2 preface split across two reads with 400 (the `hyper-util` pin in Cargo.toml).
+      - dependency-name: hyper-util
+        versions:
+          - "0.1.22"
 
   - package-ecosystem: rust-toolchain
     directory: /

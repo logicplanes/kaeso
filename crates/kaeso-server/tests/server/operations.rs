@@ -706,6 +706,31 @@ async fn http2_clients_with_prior_knowledge_are_served() {
 }
 
 #[tokio::test]
+async fn an_http2_preface_that_arrives_in_two_parts_is_served() {
+    let (addr, shutdown) = serving(
+        Router::new().route("/", get(|| async { "hi" })),
+        Duration::from_secs(30),
+    )
+    .await;
+    let mut client = TcpStream::connect(addr).await.unwrap();
+    client.set_nodelay(true).unwrap();
+    client.write_all(b"PRI * HTTP/2.0\r\n\r\nSM").await.unwrap();
+    once_nothing_can_run().await;
+    // The rest of the preface and an empty SETTINGS frame.
+    client
+        .write_all(b"\r\n\r\n\x00\x00\x00\x04\x00\x00\x00\x00\x00")
+        .await
+        .unwrap();
+    let mut head = [0u8; 9];
+    tokio::time::timeout(Duration::from_secs(5), client.read_exact(&mut head))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(head[3], 0x04, "the gateway's own SETTINGS frame: {head:?}");
+    shutdown.cancel();
+}
+
+#[tokio::test]
 async fn the_operator_sends_a_test_email_and_reads_the_mail_servers_answer() {
     let s = TestServices::start().await;
     let config = common::config(&s, &[]);
