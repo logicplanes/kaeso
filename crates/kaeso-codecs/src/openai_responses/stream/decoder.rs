@@ -10,7 +10,7 @@ use serde_json::value::RawValue;
 
 use self::lifecycle::Lifecycle;
 use super::{EVENT_KEY, Emitted, Engine, NEW_ITEM, NEW_PART, PART, SKIP, SSE_KEY};
-use crate::codec::{EgressCtx, StreamDecoder};
+use crate::codec::{EgressCtx, StreamDecoder, ToolNaming};
 use crate::openai_responses::DIALECT;
 use crate::openai_responses::namespaces::Namespaces;
 use crate::openai_responses::node::{Node, entries_of};
@@ -68,7 +68,8 @@ enum Action {
 pub(crate) struct Decoder {
     parser: SseParser,
     origin: Origin,
-    ctx: EgressCtx,
+    preserve_wire: bool,
+    naming: ToolNaming,
     engine: Engine,
     pending: Vec<Frame>,
     held: Option<Frame>,
@@ -91,7 +92,8 @@ impl Decoder {
         Decoder {
             parser: SseParser::new(),
             origin: ctx.origin(DIALECT),
-            ctx: ctx.clone(),
+            preserve_wire: ctx.preserve_wire,
+            naming: ctx.tool_naming(),
             engine: Engine::new(Vec::new(), 0, Namespaces::default()).without_sealing(),
             pending: Vec::new(),
             held: None,
@@ -293,7 +295,7 @@ impl Decoder {
                 self.extra(out, crate::sse::comment_extra(&c), None, false);
             }
             SseItem::Event(e) => {
-                if !self.ctx.preserve_wire
+                if !self.preserve_wire
                     && self.held.is_none()
                     && self.held_error.is_none()
                     && self.started
@@ -383,7 +385,7 @@ impl Decoder {
                 self.held_error = Some((err, f));
             }
             Action::Pre => {
-                if self.ctx.preserve_wire {
+                if self.preserve_wire {
                     self.pending.push(f);
                 }
             }
@@ -399,7 +401,7 @@ impl Decoder {
                 for event in events {
                     self.run(event, Vec::new(), out);
                 }
-                if self.ctx.preserve_wire {
+                if self.preserve_wire {
                     self.pending.push(f);
                 }
             }
@@ -418,7 +420,7 @@ impl Decoder {
                     return;
                 }
                 for ev in events {
-                    if self.ctx.preserve_wire
+                    if self.preserve_wire
                         && let Err(e) = self
                             .engine
                             .step(ev.event(), &mut |_, n, _| Ok(Emitted::Skipped(n)))
@@ -457,7 +459,7 @@ impl Decoder {
             .with_form(NATIVE, true.into())
             .with_form(SKIP, serde_json::json!(["", "@in_progress"]));
         let event = StreamEvent::ResponseStart(start);
-        if self.ctx.preserve_wire {
+        if self.preserve_wire {
             self.engine
                 .step(&event, &mut |_, n, _| Ok(Emitted::Skipped(n)))?;
         }
@@ -887,7 +889,7 @@ impl Decoder {
     }
 
     fn lifecycle(&mut self, event: Lifecycle, main: Frame, out: &mut Vec<StreamEvent>) {
-        if !self.ctx.preserve_wire {
+        if !self.preserve_wire {
             self.run(event, Vec::new(), out);
             return;
         }
@@ -920,7 +922,7 @@ impl Decoder {
     }
 
     fn run(&mut self, mut event: Lifecycle, frames: Vec<Frame>, out: &mut Vec<StreamEvent>) {
-        if !self.ctx.preserve_wire {
+        if !self.preserve_wire {
             match event.event() {
                 StreamEvent::ResponseStart(_) => self.started = true,
                 StreamEvent::ResponseStop(_) | StreamEvent::Error(_) => self.terminated = true,
@@ -934,8 +936,8 @@ impl Decoder {
             if let Some(b) = event.block_start_mut()
                 && let BlockHeader::ToolCall(h) = &mut b.block
             {
-                h.id = self.ctx.original_tool_id(&h.id).to_owned();
-                h.name = self.ctx.original_tool_name(&h.name).to_owned();
+                h.id = self.naming.original_id(&h.id).to_owned();
+                h.name = self.naming.original_name(&h.name).to_owned();
             }
             out.push(event.into_event());
             return;
@@ -1009,8 +1011,8 @@ impl Decoder {
         if let Some(b) = event.block_start_mut()
             && let BlockHeader::ToolCall(h) = &mut b.block
         {
-            h.id = self.ctx.original_tool_id(&h.id).to_owned();
-            h.name = self.ctx.original_tool_name(&h.name).to_owned();
+            h.id = self.naming.original_id(&h.id).to_owned();
+            h.name = self.naming.original_name(&h.name).to_owned();
         }
         out.push(event.into_event());
         for f in frames.iter().skip(qi) {
@@ -1094,7 +1096,7 @@ impl StreamDecoder for Decoder {
         if !self.inert {
             self.release(&mut out);
         }
-        let open = if self.ctx.preserve_wire {
+        let open = if self.preserve_wire {
             self.engine.open()
         } else {
             self.started && !self.terminated

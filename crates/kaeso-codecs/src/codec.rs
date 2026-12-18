@@ -564,6 +564,31 @@ impl EgressCtx {
     pub fn original_tool_name<'a>(&'a self, sent: &'a str) -> &'a str {
         self.tool_names.get(sent).map_or(sent, String::as_str)
     }
+
+    pub(crate) fn tool_naming(&self) -> ToolNaming {
+        ToolNaming {
+            ids: self.tool_ids.clone(),
+            names: self.tool_names.clone(),
+        }
+    }
+}
+
+// What a stream decoder keeps of its request's context, instead of all of it: an open stream holds
+// its decoder until it ends.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ToolNaming {
+    ids: IndexMap<String, String>,
+    names: IndexMap<String, String>,
+}
+
+impl ToolNaming {
+    pub(crate) fn original_id<'a>(&'a self, sent: &'a str) -> &'a str {
+        self.ids.get(sent).map_or(sent, String::as_str)
+    }
+
+    pub(crate) fn original_name<'a>(&'a self, sent: &'a str) -> &'a str {
+        self.names.get(sent).map_or(sent, String::as_str)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
