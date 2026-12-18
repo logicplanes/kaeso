@@ -7,10 +7,10 @@ use http_body_util::Full;
 use hyper_util::rt::TokioIo;
 use kaeso_codecs::{EncodedRequest, HeaderList};
 use kaeso_core::provider::AuthStyle;
-use rustls::NamedGroup;
 use rustls::crypto::SupportedKxGroup;
 use rustls::crypto::aws_lc_rs::{self, kx_group};
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
+use rustls::{HandshakeKind, NamedGroup};
 use secrecy::SecretString;
 use url::Url;
 
@@ -18,10 +18,68 @@ use crate::{Call, ResponseBody, Timeouts, Upstream};
 
 pub(crate) type Seen = Arc<Mutex<Vec<NamedGroup>>>;
 
+// What a client's first ClientHello offers: the groups it sends key shares for, in order, and
+// every group it supports, in its order of preference.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct Offer {
+    shares: Vec<NamedGroup>,
+    groups: Vec<NamedGroup>,
+}
+
+type Offers = Arc<Mutex<Vec<Offer>>>;
+type Handshakes = Arc<Mutex<Vec<(NamedGroup, Option<HandshakeKind>)>>>;
+
+// The key_share (51) and supported_groups (10) extensions of the ClientHello at the start of
+// `hello`, a whole TLS record; `None` while the record isn't complete.
+fn offer(hello: &[u8]) -> Option<Offer> {
+    let at = |i: usize| hello.get(i).copied().map(usize::from);
+    let u16_at = |i: usize| Some(at(i)? << 8 | at(i + 1)?);
+    if hello.len() < 5 + u16_at(3)? {
+        return None;
+    }
+    let mut i = 5 + 4 + 2 + 32;
+    i += 1 + at(i)?;
+    i += 2 + u16_at(i)?;
+    i += 1 + at(i)?;
+    let end = i + 2 + u16_at(i)?;
+    i += 2;
+    let mut offer = Offer::default();
+    while i + 4 <= end {
+        let (kind, len) = (u16_at(i)?, u16_at(i + 2)?);
+        let body = i + 4;
+        match kind {
+            51 => {
+                let mut j = body + 2;
+                while j + 4 <= body + len {
+                    offer.shares.push(NamedGroup::from(u16_at(j)? as u16));
+                    j += 4 + u16_at(j + 2)?;
+                }
+            }
+            10 => {
+                for j in (body + 2..body + len).step_by(2) {
+                    offer.groups.push(NamedGroup::from(u16_at(j)? as u16));
+                }
+            }
+            _ => {}
+        }
+        i = body + len;
+    }
+    Some(offer)
+}
+
 // A provider that speaks TLS with only `groups` and keeps the group of every handshake.
 pub(crate) async fn provider(
     groups: &[&'static dyn SupportedKxGroup],
 ) -> (Url, CertificateDer<'static>, Seen) {
+    let (base, cert, seen, _, _) = listening(groups).await;
+    (base, cert, seen)
+}
+
+// `provider`, which also keeps what every client offered in its first ClientHello and how each
+// handshake went.
+async fn listening(
+    groups: &[&'static dyn SupportedKxGroup],
+) -> (Url, CertificateDer<'static>, Seen, Offers, Handshakes) {
     let issued = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_owned()]).unwrap();
     let cert = issued.cert.der().clone();
     let key = PrivateKeyDer::Pkcs8(issued.signing_key.serialize_der().into());
@@ -40,17 +98,38 @@ pub(crate) async fn provider(
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     let seen = Seen::default();
-    let kept = seen.clone();
+    let offers = Offers::default();
+    let handshakes = Handshakes::default();
+    let (kept, offered, shook) = (seen.clone(), offers.clone(), handshakes.clone());
     tokio::spawn(async move {
         while let Ok((tcp, _)) = listener.accept().await {
             let acceptor = acceptor.clone();
-            let kept = kept.clone();
+            let (kept, offered, shook) = (kept.clone(), offered.clone(), shook.clone());
             tokio::spawn(async move {
+                let mut hello = vec![0; 1 << 14];
+                loop {
+                    let Ok(n) = tcp.peek(&mut hello).await else {
+                        return;
+                    };
+                    if let Some(o) = offer(&hello[..n]) {
+                        offered.lock().unwrap().push(o);
+                        break;
+                    }
+                    if n == 0 || n == hello.len() {
+                        return;
+                    }
+                    tokio::task::yield_now().await;
+                }
                 let Ok(tls) = acceptor.accept(tcp).await else {
                     return;
                 };
-                if let Some(g) = tls.get_ref().1.negotiated_key_exchange_group() {
+                let connection = tls.get_ref().1;
+                if let Some(g) = connection.negotiated_key_exchange_group() {
                     kept.lock().unwrap().push(g.name());
+                    shook
+                        .lock()
+                        .unwrap()
+                        .push((g.name(), connection.handshake_kind()));
                 }
                 let service = hyper::service::service_fn(|_| async {
                     Ok::<_, Infallible>(hyper::Response::new(Full::new(Bytes::from_static(
@@ -63,7 +142,13 @@ pub(crate) async fn provider(
             });
         }
     });
-    (Url::parse(&format!("https://{addr}")).unwrap(), cert, seen)
+    (
+        Url::parse(&format!("https://{addr}")).unwrap(),
+        cert,
+        seen,
+        offers,
+        handshakes,
+    )
 }
 
 async fn call(base: &Url, root: &CertificateDer<'static>) -> u16 {
@@ -100,18 +185,80 @@ async fn call(base: &Url, root: &CertificateDer<'static>) -> u16 {
 #[tokio::test]
 async fn provider_calls_take_the_hybrid_post_quantum_group_and_still_reach_classical_providers() {
     kaeso_crypto::tls::install();
-    let cases: [(&[&'static dyn SupportedKxGroup], NamedGroup); 4] = [
-        (aws_lc_rs::ALL_KX_GROUPS, NamedGroup::X25519MLKEM768),
-        (&[kx_group::X25519MLKEM768], NamedGroup::X25519MLKEM768),
+    // Kaeso's client offers the same groups to every provider: key shares for the hybrid
+    // post-quantum group and X25519, in that order, and its whole order of preference.
+    let offered = Offer {
+        shares: vec![NamedGroup::X25519MLKEM768, NamedGroup::X25519],
+        groups: vec![
+            NamedGroup::X25519MLKEM768,
+            NamedGroup::secp256r1MLKEM768,
+            NamedGroup::X25519,
+            NamedGroup::secp256r1,
+            NamedGroup::secp384r1,
+        ],
+    };
+    // Where each provider settles, and whether it had to ask for another key share first.
+    let full = Some(HandshakeKind::Full);
+    let retried = Some(HandshakeKind::FullWithHelloRetryRequest);
+    let cases: [(&[&'static dyn SupportedKxGroup], &[_]); 5] = [
+        (
+            aws_lc_rs::ALL_KX_GROUPS,
+            &[(NamedGroup::X25519MLKEM768, full)],
+        ),
+        (
+            &[kx_group::X25519MLKEM768],
+            &[(NamedGroup::X25519MLKEM768, full)],
+        ),
         (
             &[kx_group::SECP256R1MLKEM768],
-            NamedGroup::secp256r1MLKEM768,
+            &[(NamedGroup::secp256r1MLKEM768, retried)],
         ),
-        (&[kx_group::X25519, kx_group::SECP384R1], NamedGroup::X25519),
+        (&[kx_group::X25519], &[(NamedGroup::X25519, full)]),
+        // A classical provider that also has P-384 may pick either; rustls servers pick P-384.
+        (
+            &[kx_group::X25519, kx_group::SECP384R1],
+            &[(NamedGroup::X25519, full), (NamedGroup::secp384r1, retried)],
+        ),
     ];
-    for (groups, expected) in cases {
-        let (base, root, seen) = provider(groups).await;
+    for (groups, settles) in cases {
+        let (base, root, _, offers, handshakes) = listening(groups).await;
         assert_eq!(call(&base, &root).await, 200);
-        assert_eq!(*seen.lock().unwrap(), [expected], "{groups:?}");
+        let handshakes = handshakes.lock().unwrap().clone();
+        assert!(
+            handshakes.len() == 1 && settles.contains(&handshakes[0]),
+            "{groups:?}: {handshakes:?}"
+        );
+        assert_eq!(
+            *offers.lock().unwrap(),
+            std::slice::from_ref(&offered),
+            "{groups:?}"
+        );
     }
+}
+
+#[test]
+fn a_client_hello_is_read_whole_or_not_at_all() {
+    // The record header, the handshake header, version and random, no session id, one cipher
+    // suite, null compression, then supported_groups and key_share.
+    let mut hello = vec![0x16, 0x03, 0x01, 0, 0, 0x01, 0, 0, 0, 0x03, 0x03];
+    hello.extend([0; 32]);
+    hello.extend([0, 0, 2, 0x13, 0x01, 1, 0]);
+    let extensions = [
+        &[0, 10, 0, 6, 0, 4, 0x11, 0xec, 0, 0x1d][..],
+        &[0, 51, 0, 10, 0, 8, 0, 0x1d, 0, 4, 1, 2, 3, 4][..],
+    ]
+    .concat();
+    hello.extend((extensions.len() as u16).to_be_bytes());
+    hello.extend(&extensions);
+    let record = (hello.len() - 5) as u16;
+    hello[3..5].copy_from_slice(&record.to_be_bytes());
+    assert_eq!(
+        offer(&hello),
+        Some(Offer {
+            shares: vec![NamedGroup::X25519],
+            groups: vec![NamedGroup::X25519MLKEM768, NamedGroup::X25519],
+        })
+    );
+    assert_eq!(offer(&hello[..hello.len() - 1]), None);
+    assert_eq!(offer(&hello[..3]), None);
 }
