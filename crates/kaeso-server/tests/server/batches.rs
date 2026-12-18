@@ -820,6 +820,8 @@ async fn another_projects_files_and_batches_answer_404_and_a_running_batch_can_b
     let _: Value = r.json();
 }
 
+const TOGETHER_VIDEO: &str = "example/clip-1";
+
 #[tokio::test]
 async fn follow_up_routes_and_jobs_leave_key_fragments_out_of_provider_errors() {
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1051,14 +1053,18 @@ async fn follow_up_routes_and_jobs_leave_key_fragments_out_of_provider_errors() 
             .await
             .expect_status(StatusCode::CREATED);
     }
-    for (provider, model) in [
-        ("togetherai", "ByteDance/Seedance-1.0-lite"),
-        ("elevenlabs", "bytedance-seedream-5-lite"),
+    // KPMR retired every Together AI video model on 2026-12-18, so the test adds its own.
+    for model in [
+        json!({ "provider": "elevenlabs", "model_id": "bytedance-seedream-5-lite" }),
+        json!({
+            "provider": "togetherai", "model_id": TOGETHER_VIDEO, "custom": true,
+            "overrides": { "input_modalities": ["text"], "output_modalities": ["video"] }
+        }),
     ] {
         env.app
             .post(
                 &format!("/orgs/{}/projects/{}/models", env.owner.org_id, env.project),
-                json!({ "provider": provider, "model_id": model }),
+                model,
                 Some(&env.owner.cookie),
             )
             .await
@@ -1192,7 +1198,7 @@ async fn follow_up_routes_and_jobs_leave_key_fragments_out_of_provider_errors() 
         "POST",
         "/v1/videos",
         Some("application/json".into()),
-        json!({ "model": "ByteDance/Seedance-1.0-lite", "prompt": "A calm ocean wave." })
+        json!({ "model": TOGETHER_VIDEO, "prompt": "A calm ocean wave." })
             .to_string()
             .into_bytes(),
     )
