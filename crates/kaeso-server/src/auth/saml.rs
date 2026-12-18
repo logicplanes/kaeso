@@ -8,7 +8,7 @@ use time::format_description::well_known::Rfc3339;
 use time::{Duration, OffsetDateTime};
 use x509_cert::der::{Decode as _, Encode as _};
 use xml_sec::api::Operation;
-use xml_sec::policy::{PolicyCompileContext, PolicyCompiler, PolicyProfile};
+use xml_sec::policy::{CompiledPolicies, PolicyCompileContext, PolicyCompiler, PolicyProfile};
 use xml_sec::provider::RustCryptoProvider;
 use xml_sec::xmldsig::{SignatureAlgorithm, VerificationKey, VerificationRequest};
 use xml_sec::{Node, XmlSecurity};
@@ -254,18 +254,22 @@ pub struct IdpMetadata {
     pub certificates: Vec<Certificate>,
 }
 
+fn policies(provider: &RustCryptoProvider) -> Result<CompiledPolicies, String> {
+    PolicyCompiler::new(PolicyProfile::SecureSaml, provider, None)
+        .map_err(|e| e.to_string())?
+        .compile(&PolicyCompileContext {
+            external_resources: false,
+            target_evidence: true,
+        })
+        .map_err(|e| e.to_string())
+}
+
 fn security<T>(
     run: impl FnOnce(&XmlSecurity<'_>) -> Result<T, SamlError>,
     wrap: fn(String) -> SamlError,
 ) -> Result<T, SamlError> {
     let provider = RustCryptoProvider;
-    let policies = PolicyCompiler::new(PolicyProfile::SecureSaml, &provider, None)
-        .map_err(|e| wrap(e.to_string()))?
-        .compile(&PolicyCompileContext {
-            external_resources: false,
-            target_evidence: true,
-        })
-        .map_err(|e| wrap(e.to_string()))?;
+    let policies = policies(&provider).map_err(wrap)?;
     let security = XmlSecurity::new(&policies, &provider).map_err(|e| wrap(e.to_string()))?;
     run(&security)
 }
