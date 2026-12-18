@@ -426,4 +426,56 @@ mod tests {
         let user = req["messages"][1]["content"].as_str().unwrap();
         assert!(user.contains("<rubric>\nBe kind.\n</rubric>") && user.contains("{\"a\":1}"));
     }
+
+    // `n` definitions, each naming the next, under `unevaluatedProperties`; `twice` names it from
+    // two `allOf` branches, so a naive evaluation doubles its work at every level.
+    fn chained(n: usize, twice: bool) -> Value {
+        let mut defs = serde_json::Map::new();
+        for i in 0..n {
+            let next = json!({ "$ref": format!("#/$defs/d{}", i + 1) });
+            let def = if twice {
+                json!({ "allOf": [next.clone(), next] })
+            } else {
+                next
+            };
+            defs.insert(format!("d{i}"), def);
+        }
+        defs.insert(format!("d{n}"), json!({ "properties": { "x": {} } }));
+        json!({ "type": "json_schema", "schema": {
+            "$defs": defs, "$ref": "#/$defs/d0", "unevaluatedProperties": false
+        } })
+    }
+
+    // Checks and scores `schema` on a thread with a Tokio worker's 2 MiB stack, where the gateway
+    // does, and gives up after `within`.
+    fn on_a_worker(schema: Value, within: std::time::Duration) -> (Score, Score) {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .stack_size(2 << 20)
+            .spawn(move || {
+                let s = scorer(schema);
+                s.check().unwrap();
+                let _ = tx.send((
+                    score(0, &s, r#"{"x": 1}"#, None).unwrap(),
+                    score(0, &s, r#"{"x": 1, "y": 2}"#, None).unwrap(),
+                ));
+            })
+            .unwrap();
+        rx.recv_timeout(within).unwrap()
+    }
+
+    #[test]
+    fn a_schema_whose_references_chain_a_thousand_deep_is_checked_and_scored() {
+        let schema = chained(1000, false);
+        assert!(serde_json::to_vec(&schema["schema"]).unwrap().len() < SCHEMA_BYTES_MAX);
+        let (fits, extra) = on_a_worker(schema, std::time::Duration::from_secs(30));
+        assert_eq!((fits.score, extra.score), (Some(1.0), Some(0.0)));
+        assert!(extra.reason.is_some());
+    }
+
+    #[test]
+    fn references_that_apply_each_other_twice_are_scored_in_moments() {
+        let (fits, extra) = on_a_worker(chained(24, true), std::time::Duration::from_secs(30));
+        assert_eq!((fits.score, extra.score), (Some(1.0), Some(0.0)));
+    }
 }
