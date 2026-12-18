@@ -1068,7 +1068,10 @@ fn observe(
 }
 
 impl Pump {
-    fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Pump {
+    // Boxed: the async fns below take the stream's state by value, and an async fn keeps such an
+    // argument twice in its future (rust-lang/rust#62958), which an open stream's task holds
+    // until the stream ends; twice a pointer is all they keep of it then.
+    fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Box<Pump> {
         let state = rec.state().clone();
         let reserved = Reserved::new(&mut rec);
         let Parts {
@@ -1142,7 +1145,7 @@ impl Pump {
         // with every byte the provider sends, so the stream holds the answers' memory for them.
         let holding = state.upstream.answers().map(AnswerMemory::charge);
         let frame = engine.keepalive();
-        Pump {
+        Box::new(Pump {
             rec,
             reserved,
             chunks: Some(chunks),
@@ -1173,7 +1176,7 @@ impl Pump {
             passthrough_initial,
             observer,
             saw_output: false,
-        }
+        })
     }
 
     // What the consoles watching running requests see of the stream: its output so far, and when
@@ -1633,251 +1636,243 @@ impl Pump {
         None
     }
 
-    // Each of these returns its body as one `async move` block instead of being an `async fn`:
-    // an `async fn` keeps the `Pump` it takes twice in its state (rust-lang/rust#62958), and an
-    // open stream's task holds that state for as long as the stream runs.
-    fn run(mut self, mut pending: Option<PendingOut>) -> impl Future<Output = ()> {
-        async move {
-            if !self.done {
-                if let Some(init) = self.passthrough_initial.take() {
-                    pending = self
-                        .process_batch(BatchStart::PassthroughInitial(init))
-                        .await;
-                } else if let Some(init) = self.initial.take() {
-                    pending = self.process_batch(BatchStart::Initial(init)).await;
-                }
+    async fn run(mut self: Box<Self>, mut pending: Option<PendingOut>) {
+        if !self.done {
+            if let Some(init) = self.passthrough_initial.take() {
+                pending = self
+                    .process_batch(BatchStart::PassthroughInitial(init))
+                    .await;
+            } else if let Some(init) = self.initial.take() {
+                pending = self.process_batch(BatchStart::Initial(init)).await;
             }
-            if !self.done {
-                let Some(watch) = self.app.tx.clone() else {
-                    self.gone = true;
-                    super::in_box(|| self.finalize(pending)).await;
-                    return;
-                };
-                let closed = watch.closed();
-                tokio::pin!(closed);
-                let quiet = sleep_until(
-                    self.keepalive
-                        .deadline(self.last_write)
-                        .unwrap_or(self.last_write),
-                );
-                tokio::pin!(quiet);
-                let cut = self.app.cut.clone();
-                let cut = cut.cancelled();
-                tokio::pin!(cut);
-                let too_long = tokio::time::sleep(self.max_duration);
-                tokio::pin!(too_long);
-                'read: loop {
-                    if self.app.ahead() >= READ_AHEAD && !self.app.wait_for_app().await {
-                        self.gone = cut_off(
-                            &mut self.app,
-                            &mut self.engine,
-                            &mut self.broken,
-                            self.last_event_at,
-                        )
-                        .await;
+        }
+        if !self.done {
+            let Some(watch) = self.app.tx.clone() else {
+                self.gone = true;
+                super::in_box(|| self.finalize(pending)).await;
+                return;
+            };
+            let closed = watch.closed();
+            tokio::pin!(closed);
+            let quiet = sleep_until(
+                self.keepalive
+                    .deadline(self.last_write)
+                    .unwrap_or(self.last_write),
+            );
+            tokio::pin!(quiet);
+            let cut = self.app.cut.clone();
+            let cut = cut.cancelled();
+            tokio::pin!(cut);
+            let too_long = tokio::time::sleep(self.max_duration);
+            tokio::pin!(too_long);
+            'read: loop {
+                if self.app.ahead() >= READ_AHEAD && !self.app.wait_for_app().await {
+                    self.gone = cut_off(
+                        &mut self.app,
+                        &mut self.engine,
+                        &mut self.broken,
+                        self.last_event_at,
+                    )
+                    .await;
+                    break 'read;
+                }
+                let next = tokio::select! {
+                    () = &mut closed => { self.gone = true; break 'read; }
+                    () = &mut too_long, if !self.max_duration.is_zero() => {
+                        if self.last_event_at.is_none()
+                            && !end_capped(&mut self.app, &mut self.engine, &mut self.broken).await
+                        {
+                            self.gone = true;
+                        }
                         break 'read;
                     }
-                    let next = tokio::select! {
-                        () = &mut closed => { self.gone = true; break 'read; }
-                        () = &mut too_long, if !self.max_duration.is_zero() => {
-                            if self.last_event_at.is_none()
-                                && !end_capped(&mut self.app, &mut self.engine, &mut self.broken).await
-                            {
-                                self.gone = true;
-                            }
-                            break 'read;
+                    () = &mut cut => {
+                        if self.last_event_at.is_none() {
+                            end_shutdown(&mut self.app, &mut self.engine, &mut self.broken).await;
                         }
-                        () = &mut cut => {
-                            if self.last_event_at.is_none() {
-                                end_shutdown(&mut self.app, &mut self.engine, &mut self.broken).await;
-                            }
-                            self.gone = self.app.is_closed();
-                            break 'read;
+                        self.gone = self.app.is_closed();
+                        break 'read;
+                    }
+                    next = async {
+                        match self.chunks.as_mut() {
+                            Some(chunks) => chunks.next().await,
+                            None => None,
                         }
-                        next = async {
-                            match self.chunks.as_mut() {
-                                Some(chunks) => chunks.next().await,
-                                None => None,
-                            }
-                        } => {
-                            self.reserved.keep(&self.rec);
-                            next
-                        }
-                        () = &mut quiet, if self.keepalive.interval.is_some() => {
-                            if let Some(due) = self.keepalive.deadline(self.last_write)
-                                && due > Instant::now()
-                            {
-                                quiet.as_mut().reset(due);
-                                continue;
-                            }
-                            self.reserved.keep(&self.rec);
-                            let ka = self.engine.keepalive();
-                            if !self.app.keepalive(ka).await {
-                                self.gone = cut_off(
-                                    &mut self.app,
-                                    &mut self.engine,
-                                    &mut self.broken,
-                                    self.last_event_at,
-                                )
-                                .await;
-                                break 'read;
-                            }
-                            self.last_write = Instant::now();
-                            if let Some(due) = self.keepalive.deadline(self.last_write) {
-                                quiet.as_mut().reset(due);
-                            }
+                    } => {
+                        self.reserved.keep(&self.rec);
+                        next
+                    }
+                    () = &mut quiet, if self.keepalive.interval.is_some() => {
+                        if let Some(due) = self.keepalive.deadline(self.last_write)
+                            && due > Instant::now()
+                        {
+                            quiet.as_mut().reset(due);
                             continue;
                         }
-                    };
-                    pending = self.process_batch(BatchStart::Chunk(next)).await;
-                    if self.done {
-                        break 'read;
+                        self.reserved.keep(&self.rec);
+                        let ka = self.engine.keepalive();
+                        if !self.app.keepalive(ka).await {
+                            self.gone = cut_off(
+                                &mut self.app,
+                                &mut self.engine,
+                                &mut self.broken,
+                                self.last_event_at,
+                            )
+                            .await;
+                            break 'read;
+                        }
+                        self.last_write = Instant::now();
+                        if let Some(due) = self.keepalive.deadline(self.last_write) {
+                            quiet.as_mut().reset(due);
+                        }
+                        continue;
                     }
+                };
+                pending = self.process_batch(BatchStart::Chunk(next)).await;
+                if self.done {
+                    break 'read;
                 }
             }
-            // Boxed so an open stream's task holds a pointer, not the state of the work that ends
-            // it: that state is several times the size of everything the stream needs while open.
-            super::in_box(|| self.finalize(pending)).await;
         }
+        // Boxed so an open stream's task holds a pointer, not the state of the work that ends
+        // it: that state is several times the size of everything the stream needs while open.
+        super::in_box(|| self.finalize(pending)).await;
     }
 
-    fn finalize(mut self, pending: Option<PendingOut>) -> impl Future<Output = ()> {
-        async move {
-            self.chunks = None;
-            let mut assembled = match &mut self.engine {
-                StreamEngine::Codec {
-                    decoder,
-                    asm,
-                    streamed,
-                    ..
-                } => {
-                    // An early exit leaves what the decoder held back: the app's stream is over,
-                    // but the logged reply and the usage estimate still count it.
-                    let held = self.processing.time(|| decoder.flush());
-                    let held = match self.output_cap.as_mut() {
-                        Some(c) => {
-                            count_read(&mut self.tally, &held);
-                            c.apply(held)
-                        }
-                        None => held,
-                    };
-                    self.app.progress.count(&held);
-                    for event in &held {
-                        asm.feed(event);
-                        if self.output_cap.is_none() || !is_output(event) {
-                            self.tally.feed(event);
-                        }
-                        streamed.feed(event);
+    async fn finalize(mut self: Box<Self>, pending: Option<PendingOut>) {
+        self.chunks = None;
+        let mut assembled = match &mut self.engine {
+            StreamEngine::Codec {
+                decoder,
+                asm,
+                streamed,
+                ..
+            } => {
+                // An early exit leaves what the decoder held back: the app's stream is over, but
+                // the logged reply and the usage estimate still count it.
+                let held = self.processing.time(|| decoder.flush());
+                let held = match self.output_cap.as_mut() {
+                    Some(c) => {
+                        count_read(&mut self.tally, &held);
+                        c.apply(held)
                     }
-                    std::mem::replace(asm, Assembler::without_blocks(self.counter.dialect)).finish()
-                }
-                StreamEngine::Passthrough(pass) => {
-                    let summary = pass.summary();
-                    self.tally = Tally::from_counts(
-                        summary.tally.deltas,
-                        summary.tally.bytes,
-                        summary.tally.reasoning_deltas,
-                        summary.tally.reasoning_bytes,
-                        summary.tally.final_usage,
-                    );
-                    let response = summary.started.then(|| {
-                        let mut r = kaeso_kpp::Response::new(summary.id, summary.model, Vec::new());
-                        r.stop = summary.stop;
-                        r.usage = summary.usage;
-                        r
-                    });
-                    kaeso_core::assembler::Assembled {
-                        response,
-                        complete: summary.complete,
-                        error: None,
-                        images: 0,
-                        audio_bytes: 0,
-                        audio_ms: None,
-                        characters: None,
+                    None => held,
+                };
+                self.app.progress.count(&held);
+                for event in &held {
+                    asm.feed(event);
+                    if self.output_cap.is_none() || !is_output(event) {
+                        self.tally.feed(event);
                     }
+                    streamed.feed(event);
                 }
-            };
-            if !assembled.complete
-                && let Some(r) = assembled.response.as_mut()
+                std::mem::replace(asm, Assembler::without_blocks(self.counter.dialect)).finish()
+            }
+            StreamEngine::Passthrough(pass) => {
+                let summary = pass.summary();
+                self.tally = Tally::from_counts(
+                    summary.tally.deltas,
+                    summary.tally.bytes,
+                    summary.tally.reasoning_deltas,
+                    summary.tally.reasoning_bytes,
+                    summary.tally.final_usage,
+                );
+                let response = summary.started.then(|| {
+                    let mut r = kaeso_kpp::Response::new(summary.id, summary.model, Vec::new());
+                    r.stop = summary.stop;
+                    r.usage = summary.usage;
+                    r
+                });
+                kaeso_core::assembler::Assembled {
+                    response,
+                    complete: summary.complete,
+                    error: None,
+                    images: 0,
+                    audio_bytes: 0,
+                    audio_ms: None,
+                    characters: None,
+                }
+            }
+        };
+        if !assembled.complete
+            && let Some(r) = assembled.response.as_mut()
+        {
+            r.stop = StopReason::Other(INCOMPLETE.to_owned());
+        }
+        let mut fused = pending;
+        if !self.gone && self.broken.is_none() && !assembled.complete {
+            let err =
+                KppError::provider("The provider's stream ended before the reply was complete.")
+                    .with_status(502);
+            let bytes = self
+                .processing
+                .time(|| self.engine.encode_error(&err, &mut self.broken));
+            self.broken.get_or_insert_with(|| Broken::ended(err));
+            if let Some(p) = fused.take()
+                && !p.bytes.is_empty()
+                && !self.app.reply(p.bytes).await
             {
-                r.stop = StopReason::Other(INCOMPLETE.to_owned());
+                self.gone = true;
             }
-            let mut fused = pending;
-            if !self.gone && self.broken.is_none() && !assembled.complete {
-                let err = KppError::provider(
-                    "The provider's stream ended before the reply was complete.",
-                )
-                .with_status(502);
-                let bytes = self
-                    .processing
-                    .time(|| self.engine.encode_error(&err, &mut self.broken));
-                self.broken.get_or_insert_with(|| Broken::ended(err));
-                if let Some(p) = fused.take()
-                    && !p.bytes.is_empty()
-                    && !self.app.reply(p.bytes).await
-                {
-                    self.gone = true;
-                }
-                if !self.gone && !self.app.reply(bytes).await {
-                    self.gone = true;
-                }
+            if !self.gone && !self.app.reply(bytes).await {
+                self.gone = true;
             }
-            let tail = if self.gone {
-                Vec::new()
-            } else {
-                self.engine.finish_tail(&mut self.broken)
-            };
-            let mut to_app = Some(tail);
-            if let Some(mut p) = fused {
-                let mut tail_len = 0u64;
-                if self.broken.is_none() {
-                    self.note_for_sources(&assembled).await;
-                }
-                if self.broken.is_none()
-                    && let Some(tail) = to_app.take()
-                {
-                    tail_len = tail.len() as u64;
-                    if p.bytes.is_empty() {
-                        p.bytes = tail;
-                    } else {
-                        p.bytes.extend_from_slice(&tail);
-                    }
-                }
-                if !p.bytes.is_empty() {
-                    if !self.app.reply(p.bytes).await {
-                        self.gone = cut_off(
-                            &mut self.app,
-                            &mut self.engine,
-                            &mut self.broken,
-                            self.last_event_at,
-                        )
-                        .await;
-                    } else if p.ends {
-                        self.last_event_at
-                            .get_or_insert(self.app.progress.bytes.saturating_sub(tail_len));
-                    }
-                }
-                if !self.gone && self.broken.is_none() && to_app.is_none() {
-                    // Close the body channel before background accounting so the HTTP layer can
-                    // flush the terminating chunk immediately.
-                    self.app.close();
-                    self.finish_accounting(assembled, None).await;
-                    return;
+        }
+        let tail = if self.gone {
+            Vec::new()
+        } else {
+            self.engine.finish_tail(&mut self.broken)
+        };
+        let mut to_app = Some(tail);
+        if let Some(mut p) = fused {
+            let mut tail_len = 0u64;
+            if self.broken.is_none() {
+                self.note_for_sources(&assembled).await;
+            }
+            if self.broken.is_none()
+                && let Some(tail) = to_app.take()
+            {
+                tail_len = tail.len() as u64;
+                if p.bytes.is_empty() {
+                    p.bytes = tail;
+                } else {
+                    p.bytes.extend_from_slice(&tail);
                 }
             }
-            if let Some(tail) = &to_app {
-                self.app.progress.bytes += tail.len() as u64;
+            if !p.bytes.is_empty() {
+                if !self.app.reply(p.bytes).await {
+                    self.gone = cut_off(
+                        &mut self.app,
+                        &mut self.engine,
+                        &mut self.broken,
+                        self.last_event_at,
+                    )
+                    .await;
+                } else if p.ends {
+                    self.last_event_at
+                        .get_or_insert(self.app.progress.bytes.saturating_sub(tail_len));
+                }
             }
-            let cancelled = self.gone
-                && !self
-                    .last_event_at
-                    .is_some_and(|at| self.app.taken.reached(at));
-            if cancelled {
-                self.finish_cancelled(assembled).await;
+            if !self.gone && self.broken.is_none() && to_app.is_none() {
+                // Close the body channel before background accounting so the HTTP layer can flush
+                // the terminating chunk immediately.
+                self.app.close();
+                self.finish_accounting(assembled, None).await;
                 return;
             }
-            self.finish_accounting(assembled, to_app).await;
         }
+        if let Some(tail) = &to_app {
+            self.app.progress.bytes += tail.len() as u64;
+        }
+        let cancelled = self.gone
+            && !self
+                .last_event_at
+                .is_some_and(|at| self.app.taken.reached(at));
+        if cancelled {
+            self.finish_cancelled(assembled).await;
+            return;
+        }
+        self.finish_accounting(assembled, to_app).await;
     }
 
     // The reply's end goes out with the bytes before the accounting here, so the request is
@@ -1908,39 +1903,35 @@ impl Pump {
             .await;
     }
 
-    fn finish_cancelled(
-        mut self,
-        assembled: kaeso_core::assembler::Assembled,
-    ) -> impl Future<Output = ()> {
-        async move {
-            let ended = self.app.arrived.elapsed();
-            let (estimate, reported) = self.record_outcome(assembled);
-            if estimate {
-                let count = reported.total_input_tokens() == 0;
-                if count {
-                    self.rec.outcome().duration = ended;
-                }
-                let input = if count {
-                    Some(super::in_box(|| self.counter.count()).await.tokens())
-                } else {
-                    None
-                };
-                let o = self.rec.outcome();
-                o.usage = Some(estimate::complete(&reported, &self.tally, input));
-                o.usage_estimated = true;
-                count_estimate(EstimateReason::Cancelled, o.provider.unwrap_or_default());
-                if count {
-                    self.rec.price_estimate_as_cached();
-                }
+    async fn finish_cancelled(mut self: Box<Self>, assembled: kaeso_core::assembler::Assembled) {
+        let ended = self.app.arrived.elapsed();
+        let (estimate, reported) = self.record_outcome(assembled);
+        if estimate {
+            let count = reported.total_input_tokens() == 0;
+            if count {
+                self.rec.outcome().duration = ended;
             }
-            if self.app.stalled {
-                let provider = self.rec.outcome().provider.unwrap_or_default();
-                metrics::counter!(crate::metrics::STREAM_FAILURES, "kind" => CLIENT_STALLED, "provider" => provider)
-                    .increment(1);
-                self.rec.finish_stalled().await;
+            let input = if count {
+                let counter = self.counter;
+                Some(super::in_box(|| counter.count()).await.tokens())
             } else {
-                self.rec.finish_cancelled().await;
+                None
+            };
+            let o = self.rec.outcome();
+            o.usage = Some(estimate::complete(&reported, &self.tally, input));
+            o.usage_estimated = true;
+            count_estimate(EstimateReason::Cancelled, o.provider.unwrap_or_default());
+            if count {
+                self.rec.price_estimate_as_cached();
             }
+        }
+        if self.app.stalled {
+            let provider = self.rec.outcome().provider.unwrap_or_default();
+            metrics::counter!(crate::metrics::STREAM_FAILURES, "kind" => CLIENT_STALLED, "provider" => provider)
+                .increment(1);
+            self.rec.finish_stalled().await;
+        } else {
+            self.rec.finish_cancelled().await;
         }
     }
 
@@ -2004,71 +1995,69 @@ impl Pump {
         (estimate, reported)
     }
 
-    fn finish_accounting(
-        mut self,
+    async fn finish_accounting(
+        mut self: Box<Self>,
         assembled: kaeso_core::assembler::Assembled,
         mut to_app: Option<Vec<u8>>,
-    ) -> impl Future<Output = ()> {
-        async move {
-            let ended = self.app.arrived.elapsed();
-            let (estimate, reported) = self.record_outcome(assembled);
-            // A stream that ended without a stop still keeps what it had, before the app gets
-            // the end.
-            if let Some(c) = self.carry.take()
-                && self.broken.is_none()
-            {
-                c.keep().await;
-            }
-            let count = estimate && reported.total_input_tokens() == 0;
-            if count {
-                if let Some(tail) = to_app.take()
-                    && !tail.is_empty()
-                {
-                    self.app.deliver(Bytes::from(tail)).await;
-                }
-                self.rec.outcome().duration = ended;
-            }
-            if estimate {
-                let input = if count {
-                    Some(super::in_box(|| self.counter.count()).await.tokens())
-                } else {
-                    None
-                };
-                let reason = if self.broken.is_some() {
-                    EstimateReason::Failed
-                } else {
-                    EstimateReason::Unreported
-                };
-                let o = self.rec.outcome();
-                o.usage = Some(estimate::complete(&reported, &self.tally, input));
-                o.usage_estimated = true;
-                count_estimate(reason, o.provider.unwrap_or_default());
-            }
-            if let (Some(b), Some(aborted)) = (&self.broken, &self.aborted) {
-                match self.first.take() {
-                    Some(f) => {
-                        let _ = f.send(Some(b.err.clone().with_status(b.status)));
-                    }
-                    None => aborted.set(),
-                }
-            }
-            if let Some(f) = self.first.take() {
-                let _ = f.send(None);
-            }
-            match self.broken {
-                Some(b) => {
-                    let provider = self.rec.outcome().provider.unwrap_or_default();
-                    metrics::counter!(crate::metrics::STREAM_FAILURES, "kind" => b.kind.clone(), "provider" => provider)
-                        .increment(1);
-                    self.rec.fail_as(&b.kind, &b.err, b.status).await;
-                }
-                None => self.rec.finish(200).await,
-            }
-            if let Some(tail) = to_app
+    ) {
+        let ended = self.app.arrived.elapsed();
+        let (estimate, reported) = self.record_outcome(assembled);
+        // A stream that ended without a stop still keeps what it had, before the app gets the end.
+        if let Some(c) = self.carry.take()
+            && self.broken.is_none()
+        {
+            c.keep().await;
+        }
+        let count = estimate && reported.total_input_tokens() == 0;
+        if count {
+            if let Some(tail) = to_app.take()
                 && !tail.is_empty()
             {
                 self.app.deliver(Bytes::from(tail)).await;
             }
+            self.rec.outcome().duration = ended;
+        }
+        if estimate {
+            let input = if count {
+                let counter = self.counter;
+                Some(super::in_box(|| counter.count()).await.tokens())
+            } else {
+                None
+            };
+            let reason = if self.broken.is_some() {
+                EstimateReason::Failed
+            } else {
+                EstimateReason::Unreported
+            };
+            let o = self.rec.outcome();
+            o.usage = Some(estimate::complete(&reported, &self.tally, input));
+            o.usage_estimated = true;
+            count_estimate(reason, o.provider.unwrap_or_default());
+        }
+        if let (Some(b), Some(aborted)) = (&self.broken, &self.aborted) {
+            match self.first.take() {
+                Some(f) => {
+                    let _ = f.send(Some(b.err.clone().with_status(b.status)));
+                }
+                None => aborted.set(),
+            }
+        }
+        if let Some(f) = self.first.take() {
+            let _ = f.send(None);
+        }
+        match self.broken {
+            Some(b) => {
+                let provider = self.rec.outcome().provider.unwrap_or_default();
+                metrics::counter!(crate::metrics::STREAM_FAILURES, "kind" => b.kind.clone(), "provider" => provider)
+                    .increment(1);
+                self.rec.fail_as(&b.kind, &b.err, b.status).await;
+            }
+            None => self.rec.finish(200).await,
+        }
+        if let Some(tail) = to_app
+            && !tail.is_empty()
+        {
+            self.app.deliver(Bytes::from(tail)).await;
         }
     }
 }
@@ -2103,6 +2092,7 @@ pub(super) async fn start(parts: Parts, tx: Sender<Bytes>, rec: Recording) {
     }
 }
 
+// Not an async fn, which would keep the stream's parts in its task beside the state made of them.
 pub(super) fn pump(parts: Parts, tx: Sender<Bytes>, rec: Recording) -> impl Future<Output = ()> {
     Pump::new(parts, tx, rec).run(None)
 }
@@ -2552,12 +2542,15 @@ mod tests {
     }
 
     #[test]
-    fn a_stream_keeps_one_copy_of_its_state_while_it_runs_and_ends() {
+    fn a_stream_keeps_its_state_once_while_it_runs_and_ends() {
         let state = std::mem::size_of::<Pump>();
-        assert!(future_of_2(Pump::run) < 2 * state);
-        assert!(future_of_3(pump) < 2 * state);
-        assert!(future_of_2(Pump::finalize) < 4 * state);
-        assert!(future_of_3(Pump::finish_accounting) < 2 * state);
-        assert!(future_of_2(Pump::finish_cancelled) < 2 * state);
+        assert!(future_of_2(Pump::run) < state);
+        assert!(future_of_3(pump) < state);
+        assert!(
+            future_of_2(Pump::finalize) < future_of_3(Pump::finish_accounting) + state,
+            "the end keeps no copy of the state beside its accounting"
+        );
+        assert!(future_of_3(Pump::finish_accounting) < state);
+        assert!(future_of_2(Pump::finish_cancelled) < state);
     }
 }

@@ -575,7 +575,6 @@ impl EgressCtx {
 
 // What a stream decoder keeps of its request's context, instead of all of it: an open stream holds
 // its decoder until it ends.
-#[derive(Clone, Debug, Default)]
 pub(crate) struct ToolNaming {
     ids: IndexMap<String, String>,
     names: IndexMap<String, String>,
