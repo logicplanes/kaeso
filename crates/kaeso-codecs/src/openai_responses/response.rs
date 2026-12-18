@@ -7,7 +7,7 @@ use serde_json::value::RawValue;
 
 use super::DIALECT;
 use super::namespaces::Namespaces;
-use super::node::{Node, entries_of};
+use super::node::{Node, members_of};
 use super::overrides::{Overrides, apply, by_key};
 use super::parts::{
     TextKind, arguments_text, carried_summaries, decode_function_call, decode_part,
@@ -282,9 +282,9 @@ pub(super) fn decode(
             DIALECT.display_name()
         ))
     };
-    let raw: &RawValue = serde_json::from_slice(body).map_err(|e| bad(&e))?;
     match ctx.kind {
         kaeso_kpp::RequestKind::CountTokens => {
+            let raw: &RawValue = serde_json::from_slice(body).map_err(|e| bad(&e))?;
             let w: wire::TokenCounts = serde_json::from_str(raw.get()).map_err(|e| bad(&e))?;
             let mut out = CountTokensResponse::new(w.input_tokens);
             out.extras = Extras::new(origin);
@@ -292,14 +292,17 @@ pub(super) fn decode(
             Ok(Reply::CountTokens(out))
         }
         kaeso_kpp::RequestKind::Generate => {
-            let mut resp = decode_object(raw, &origin).map_err(|e| match e {
+            let mut resp = decode_object(body, &origin).map_err(|e| match e {
                 Decoded::Bad(msg) => bad(&msg),
                 Decoded::Failed(err) => err,
             })?;
             map_names_back(&mut resp, ctx);
             Ok(Reply::Generate(resp))
         }
-        _ => Err(KppError::unsupported_by("embeddings", DIALECT, "")),
+        _ => {
+            let _: &RawValue = serde_json::from_slice(body).map_err(|e| bad(&e))?;
+            Err(KppError::unsupported_by("embeddings", DIALECT, ""))
+        }
     }
 }
 
@@ -323,11 +326,21 @@ pub(super) enum Decoded {
     Failed(KppError),
 }
 
-pub(super) fn decode_object(raw: &RawValue, origin: &Origin) -> Result<Response, Decoded> {
-    let w: wire::ResponseObject =
-        serde_json::from_str(raw.get()).map_err(|e| Decoded::Bad(e.to_string()))?;
+// Reading the response object reads the whole reply, so the reply is read once and its members
+// are split by a scan after; a reply that isn't JSON is refused with the error a whole read gives.
+pub(super) fn decode_object(body: &[u8], origin: &Origin) -> Result<Response, Decoded> {
+    let not_json = |read: serde_json::Error| {
+        Decoded::Bad(match serde_json::from_slice::<&RawValue>(body) {
+            Err(whole) => whole.to_string(),
+            Ok(_) => read.to_string(),
+        })
+    };
+    let raw = std::str::from_utf8(body)
+        .map_err(|_| not_json(serde::de::Error::custom("the reply is not UTF-8")))?
+        .trim_matches([' ', '\t', '\n', '\r']);
+    let w: wire::ResponseObject = serde_json::from_str(raw).map_err(not_json)?;
     if w.status.as_deref() == Some("failed") {
-        let value = serde_json::from_str(raw.get()).unwrap_or(Value::Null);
+        let value = serde_json::from_str(raw).unwrap_or(Value::Null);
         return Err(Decoded::Failed(failed_error(&w, value, origin)));
     }
     let items = w.output.as_deref().unwrap_or_default();
@@ -384,7 +397,7 @@ pub(super) fn decode_object(raw: &RawValue, origin: &Origin) -> Result<Response,
     resp.stop = stop;
     resp.usage = usage;
     resp.extras = extras;
-    let fields = entries_of(raw);
+    let fields = crate::scan::members(raw);
     // The diff leaves an `output` array to the items' own records, so their canonical form
     // matters only where the response's fields can't be read one by one or `output` isn't one.
     let canon = if fields.as_deref().is_some_and(by_key) && w.output.is_some() {
@@ -412,11 +425,8 @@ fn decode_message(
     index: u32,
     stop: &StopReason,
 ) -> Option<(Vec<Block>, Overrides)> {
-    let entries = entries_of(raw)?;
-    let role = entries
-        .iter()
-        .find(|(k, _)| k == "role")
-        .map(|(_, v)| v.get());
+    let entries = members_of(raw)?;
+    let role = entries.iter().find(|(k, _)| k == "role").map(|(_, v)| *v);
     if role != Some("\"assistant\"") {
         return None;
     }
@@ -424,7 +434,7 @@ fn decode_message(
         .iter()
         .find(|(k, _)| k == "content")
         .map(|(_, v)| *v)?;
-    let parts: Vec<&RawValue> = serde_json::from_str(content.get()).ok()?;
+    let parts: Vec<&RawValue> = serde_json::from_str(content).ok()?;
     let blocks: Vec<Block> = parts
         .iter()
         .map(|p| decode_part(p, TextKind::Output, origin))
@@ -436,7 +446,7 @@ fn decode_message(
     );
     Some((
         blocks,
-        Overrides::diff_entries(&canon, raw, Some(entries), &["content"]),
+        Overrides::diff_entries(&canon, raw.get(), Some(entries), &["content"]),
     ))
 }
 
