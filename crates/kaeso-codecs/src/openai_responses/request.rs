@@ -10,7 +10,7 @@ use super::input::{
     DecodedInput, INSTRUCTIONS, SYSTEM_ITEMS, decode_items, encode_messages, encode_system,
     string_input, string_message,
 };
-use super::node::{Node, entries_of};
+use super::node::{Node, entries_of, members_of};
 use super::overrides::{Overrides, apply};
 use super::wire;
 use crate::codec::{EgressCtx, EncodedRequest, HeaderList, is_forwarded_header};
@@ -179,7 +179,7 @@ pub(super) fn decode(
     let origin = Origin::new(DIALECT);
     let raw: &RawValue =
         serde_json::from_slice(body).map_err(|_| invalid("the body is not valid JSON"))?;
-    let Some(entries) = entries_of(raw) else {
+    let Some(entries) = members_of(raw) else {
         return Err(invalid(
             "the body must be a JSON object without duplicate keys",
         ));
@@ -190,7 +190,7 @@ pub(super) fn decode(
     // OpenAI takes a request without `model` when its `prompt` names one.
     let names_prompt = entries
         .iter()
-        .any(|(k, v)| k.as_ref() == "prompt" && v.get() != "null");
+        .any(|(k, v)| k.as_ref() == "prompt" && *v != "null");
     if w.model.is_none() && !count && !names_prompt {
         return Err(invalid("`model` is required").with_param("model"));
     }
@@ -330,7 +330,7 @@ pub(super) fn decode(
     }
     let mut overrides = Overrides::diff_entries_with(
         &canon,
-        raw,
+        raw.get(),
         Some(entries),
         &["input", "tools"],
         &["text", "format", "reasoning", "stream_options"],

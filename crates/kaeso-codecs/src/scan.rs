@@ -249,6 +249,10 @@ mod tests {
             Just(r#""types""#.to_owned()),
             Just(r#""t\"ype""#.to_owned()),
             Just(r#""text""#.to_owned()),
+            Just(r#""\ud800""#.to_owned()),
+            Just(r#""\u0000""#.to_owned()),
+            Just(r#""\/""#.to_owned()),
+            Just(r#""/""#.to_owned()),
             "[a-z]{0,6}".prop_map(|k| format!("\"{k}\"")),
         ]
     }
@@ -288,7 +292,7 @@ mod tests {
     }
 
     fn object() -> impl Strategy<Value = String> {
-        proptest::collection::vec((key(), value(), space(), space()), 0..6).prop_map(|members| {
+        proptest::collection::vec((key(), value(), space(), space()), 0..24).prop_map(|members| {
             let members: Vec<String> = members
                 .into_iter()
                 .map(|(k, v, a, b)| format!("{a}{k}{b}:{a}{v}{b}"))
@@ -303,6 +307,26 @@ mod tests {
                 .map(|(k, v)| (k.into_owned(), v.get().to_owned()))
                 .collect()
         })
+    }
+
+    #[test]
+    fn members_find_a_repeat_past_the_sixteenth_key_however_it_is_written() {
+        let keys: Vec<String> = (0..20).map(|i| format!("\"k{i}\":{i}")).collect();
+        let distinct: Box<RawValue> =
+            serde_json::from_str(&format!("{{{}}}", keys.join(","))).unwrap();
+        let split = members(distinct.get()).map(|m| {
+            m.into_iter()
+                .map(|(k, v)| (k.into_owned(), v.to_owned()))
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(split.as_ref().map(Vec::len), Some(20));
+        assert_eq!(split, serde_members(&distinct));
+        for repeat in [r#""k3":0"#, r#""\u006b3":0"#, r#""k\u0033":0"#] {
+            let json = format!("{{{},{repeat}}}", keys.join(","));
+            let raw: Box<RawValue> = serde_json::from_str(&json).unwrap();
+            assert_eq!(members(raw.get()), None, "{json}");
+            assert_eq!(serde_members(&raw), None, "{json}");
+        }
     }
 
     proptest! {

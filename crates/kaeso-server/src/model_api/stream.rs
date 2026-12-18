@@ -1068,7 +1068,10 @@ fn observe(
 }
 
 impl Pump {
-    fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Pump {
+    // Boxed: the async fns below take the stream's state by value, and an async fn keeps such an
+    // argument twice in its future (rust-lang/rust#62958), which an open stream's task holds
+    // until the stream ends; twice a pointer is all they keep of it then.
+    fn new(parts: Parts, tx: Sender<Bytes>, mut rec: Recording) -> Box<Pump> {
         let state = rec.state().clone();
         let reserved = Reserved::new(&mut rec);
         let Parts {
@@ -1142,7 +1145,7 @@ impl Pump {
         // with every byte the provider sends, so the stream holds the answers' memory for them.
         let holding = state.upstream.answers().map(AnswerMemory::charge);
         let frame = engine.keepalive();
-        Pump {
+        Box::new(Pump {
             rec,
             reserved,
             chunks: Some(chunks),
@@ -1173,7 +1176,7 @@ impl Pump {
             passthrough_initial,
             observer,
             saw_output: false,
-        }
+        })
     }
 
     // What the consoles watching running requests see of the stream: its output so far, and when
@@ -1633,7 +1636,7 @@ impl Pump {
         None
     }
 
-    async fn run(mut self, mut pending: Option<PendingOut>) {
+    async fn run(mut self: Box<Self>, mut pending: Option<PendingOut>) {
         if !self.done {
             if let Some(init) = self.passthrough_initial.take() {
                 pending = self
@@ -1646,7 +1649,7 @@ impl Pump {
         if !self.done {
             let Some(watch) = self.app.tx.clone() else {
                 self.gone = true;
-                Box::pin(self.finalize(pending)).await;
+                super::in_box(|| self.finalize(pending)).await;
                 return;
             };
             let closed = watch.closed();
@@ -1733,10 +1736,10 @@ impl Pump {
         }
         // Boxed so an open stream's task holds a pointer, not the state of the work that ends
         // it: that state is several times the size of everything the stream needs while open.
-        Box::pin(self.finalize(pending)).await;
+        super::in_box(|| self.finalize(pending)).await;
     }
 
-    async fn finalize(mut self, pending: Option<PendingOut>) {
+    async fn finalize(mut self: Box<Self>, pending: Option<PendingOut>) {
         self.chunks = None;
         let mut assembled = match &mut self.engine {
             StreamEngine::Codec {
@@ -1900,7 +1903,7 @@ impl Pump {
             .await;
     }
 
-    async fn finish_cancelled(mut self, assembled: kaeso_core::assembler::Assembled) {
+    async fn finish_cancelled(mut self: Box<Self>, assembled: kaeso_core::assembler::Assembled) {
         let ended = self.app.arrived.elapsed();
         let (estimate, reported) = self.record_outcome(assembled);
         if estimate {
@@ -1909,7 +1912,8 @@ impl Pump {
                 self.rec.outcome().duration = ended;
             }
             let input = if count {
-                Some(self.counter.count().await.tokens())
+                let counter = self.counter;
+                Some(super::in_box(|| counter.count()).await.tokens())
             } else {
                 None
             };
@@ -1992,7 +1996,7 @@ impl Pump {
     }
 
     async fn finish_accounting(
-        mut self,
+        mut self: Box<Self>,
         assembled: kaeso_core::assembler::Assembled,
         mut to_app: Option<Vec<u8>>,
     ) {
@@ -2015,7 +2019,8 @@ impl Pump {
         }
         if estimate {
             let input = if count {
-                Some(self.counter.count().await.tokens())
+                let counter = self.counter;
+                Some(super::in_box(|| counter.count()).await.tokens())
             } else {
                 None
             };
@@ -2081,14 +2086,15 @@ pub(super) async fn start(parts: Parts, tx: Sender<Bytes>, rec: Recording) {
         && !pump.gone
         && pump.engine.has_final_usage(&pump.tally)
     {
-        Box::pin(pump.finalize(pending)).await;
+        super::in_box(|| pump.finalize(pending)).await;
     } else {
         state.in_flight.spawn(pump.run(pending));
     }
 }
 
-pub(super) async fn pump(parts: Parts, tx: Sender<Bytes>, rec: Recording) {
-    Pump::new(parts, tx, rec).run(None).await;
+// Not an async fn, which would keep the stream's parts in its task beside the state made of them.
+pub(super) fn pump(parts: Parts, tx: Sender<Bytes>, rec: Recording) -> impl Future<Output = ()> {
+    Pump::new(parts, tx, rec).run(None)
 }
 
 async fn cut_off<E: ErrorEncoder + ?Sized>(
@@ -2533,5 +2539,18 @@ mod tests {
         assert!(future_of_2(Pump::run) < OPEN_STREAM);
         assert!(future_of_3(pump) < OPEN_STREAM);
         assert!(future_of_3(start) < OPEN_STREAM);
+    }
+
+    #[test]
+    fn a_stream_keeps_its_state_once_while_it_runs_and_ends() {
+        let state = std::mem::size_of::<Pump>();
+        assert!(future_of_2(Pump::run) < state);
+        assert!(future_of_3(pump) < state);
+        assert!(
+            future_of_2(Pump::finalize) < future_of_3(Pump::finish_accounting) + state,
+            "the end keeps no copy of the state beside its accounting"
+        );
+        assert!(future_of_3(Pump::finish_accounting) < state);
+        assert!(future_of_2(Pump::finish_cancelled) < state);
     }
 }

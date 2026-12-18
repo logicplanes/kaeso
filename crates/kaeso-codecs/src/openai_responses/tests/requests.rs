@@ -585,6 +585,27 @@ fn request_errors_name_the_field_without_parser_positions() {
 }
 
 #[test]
+fn a_request_repeating_an_unknown_key_is_refused_however_the_repeat_is_written() {
+    let many: String = (0..20).map(|i| format!(r#","x{i}":{i}"#)).collect();
+    for repeat in [r#","foo":1,"foo":2"#, r#","foo":1,"\u0066oo":2"#] {
+        for extra in ["", many.as_str()] {
+            let body = format!(r#"{{"model":"m","input":"x"{extra}{repeat}}}"#);
+            let err = OpenAiResponses::decode_request(
+                RequestKind::Generate,
+                body.as_bytes(),
+                &HeaderList::new(),
+            )
+            .unwrap_err();
+            assert_eq!(
+                err.message,
+                "The request body is not a valid OpenAI Responses request: the body must be a JSON object without duplicate keys.",
+                "{body}"
+            );
+        }
+    }
+}
+
+#[test]
 fn max_output_tokens_below_the_documented_minimum_is_refused() {
     for low in [0, 15] {
         let body = format!(r#"{{"model":"m","input":"x","max_output_tokens":{low}}}"#);
