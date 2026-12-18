@@ -16,7 +16,7 @@ use super::wire::{
     BlockDeltaW, BlockStartW, BlockStopW, CitationsDeltaW, InputJsonDeltaW, MessageDeltaW,
     MessageStartW, SignatureDeltaW, TextDeltaW, ThinkingDeltaW, TypeOnlyW,
 };
-use crate::codec::{EgressCtx, StreamDecoder};
+use crate::codec::{EgressCtx, StreamDecoder, ToolNaming};
 use crate::sse::{SseEvent, SseItem, SseParser};
 use crate::wire::without_position;
 use crate::wire::{Ext, add_nested_extra, extras_from, type_tag, verbatim_into_form};
@@ -87,7 +87,7 @@ struct Open {
 
 pub(crate) struct Decoder {
     parser: SseParser,
-    ctx: EgressCtx,
+    naming: ToolNaming,
     origin: Origin,
     blocks: HashMap<u32, Open>,
     next: u32,
@@ -105,7 +105,7 @@ impl Decoder {
         Decoder {
             parser: SseParser::new(),
             origin: ctx.origin(D),
-            ctx: ctx.clone(),
+            naming: ctx.tool_naming(),
             blocks: HashMap::new(),
             next: 0,
             start_usage: None,
@@ -417,8 +417,8 @@ impl Decoder {
         }
         let header = match wire_header {
             BlockHeader::ToolCall(h) => BlockHeader::ToolCall(ToolCallHeader::new(
-                self.ctx.original_tool_id(&h.id),
-                self.ctx.original_tool_name(&h.name),
+                self.naming.original_id(&h.id),
+                self.naming.original_name(&h.name),
             )),
             other => other,
         };
