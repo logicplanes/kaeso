@@ -310,22 +310,6 @@ impl Decoder {
         }
         const TEXT: &str = "response.output_text.delta";
         const ARGUMENTS: &str = "response.function_call_arguments.delta";
-        const TEXT_MEMBERS: [&str; 7] = [
-            "type",
-            "item_id",
-            "output_index",
-            "content_index",
-            "delta",
-            "logprobs",
-            "sequence_number",
-        ];
-        const ARGUMENT_MEMBERS: [&str; 5] = [
-            "type",
-            "item_id",
-            "output_index",
-            "delta",
-            "sequence_number",
-        ];
         #[cfg(test)]
         if FULL_PATH_ONLY.with(std::cell::Cell::get) {
             return false;
@@ -368,12 +352,7 @@ impl Decoder {
             Ok(a) if a == canon => Key::Same,
             _ => Key::Differs(canon),
         };
-        let members: &[&str] = if ty == TEXT {
-            &TEXT_MEMBERS
-        } else {
-            &ARGUMENT_MEMBERS
-        };
-        let Some(overrides) = Overrides::by_members(&entries, members, |k, v| match (k, ci) {
+        let Some(mut overrides) = Overrides::by_members(&entries, &[], |k, v| match (k, ci) {
             ("type", _) => string_key(v, ty),
             ("item_id", _) => string_key(v, &item_id),
             ("output_index", _) => number(v, Value::from(u64::from(oi))),
@@ -388,6 +367,21 @@ impl Decoder {
         }) else {
             return false;
         };
+        // The members the engine writes and the provider left out, in the engine's order, as
+        // the comparison records them.
+        let canonical = [
+            ("item_id", Some(Value::String(item_id.clone()))),
+            ("content_index", ci.map(|ci| Value::from(u64::from(ci)))),
+            ("logprobs", ci.map(|_| Value::Array(Vec::new()))),
+            ("sequence_number", Some(Value::from(seq))),
+        ];
+        for (key, canon) in canonical {
+            if let Some(canon) = canon
+                && !entries.iter().any(|(k, _)| k == key)
+            {
+                overrides = overrides.unset(key, canon);
+            }
+        }
         let mut extras = Extras::new(self.origin.clone());
         overrides.record(&mut extras, "");
         let sequence = sequence_of(Some(&entries));

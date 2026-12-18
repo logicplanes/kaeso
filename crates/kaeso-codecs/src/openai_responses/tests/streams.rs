@@ -1192,6 +1192,12 @@ mod logged_text_deltas {
             10 => data.replacen("\"logprobs\":[]", "\"logprobs\":null", 1),
             11 => data.replacen("\"content_index\":", "\"content_index\":1", 1),
             12 => format!("{head},\"meta\":{{\"k\":[1,{{\"x\":\"}}]\"}}]}}{tail}"),
+            13..=15 => {
+                let mut v: Value = serde_json::from_str(data).ok()?;
+                let key = ["sequence_number", "item_id", "logprobs"][how - 13];
+                v.as_object_mut()?.remove(key);
+                v.to_string()
+            }
             _ => return None,
         })
     }
@@ -1246,7 +1252,7 @@ mod logged_text_deltas {
             let mut variants = vec![text.clone()];
             if DELTAS.iter().any(|d| text.contains(&format!("\"{d}\""))) {
                 checked += 1;
-                for how in 0..13 {
+                for how in 0..16 {
                     variants.push(changed_stream(&text, how, false, false));
                 }
                 variants.push(changed_stream(&text, 99, true, false));
