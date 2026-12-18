@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use clickhouse::Row;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
@@ -836,7 +834,6 @@ pub async fn contents(
     project: Uuid,
     logged: &[(Uuid, OffsetDateTime)],
 ) -> Result<Vec<ContentRow>, StoreError> {
-    const BY_IDS: &str = "SELECT ?fields FROM request_content WHERE org_id = ? AND project_id = ? AND request_id IN ?";
     let (Some(from), Some(to)) = (
         logged.iter().map(|(_, at)| *at).min(),
         logged.iter().map(|(_, at)| *at).max(),
@@ -846,9 +843,10 @@ pub async fn contents(
     let ids: Vec<Uuid> = logged.iter().map(|(id, _)| *id).collect();
     let mut rows = ch
         .client()
-        .query(&format!(
-            "{BY_IDS} AND started_at >= fromUnixTimestamp64Milli(?) AND started_at <= fromUnixTimestamp64Milli(?)"
-        ))
+        .query(
+            "SELECT ?fields FROM request_content WHERE org_id = ? AND project_id = ? AND request_id IN ? \
+             AND started_at >= fromUnixTimestamp64Milli(?) AND started_at <= fromUnixTimestamp64Milli(?)",
+        )
         .bind(org)
         .bind(project)
         .bind(&ids)
@@ -857,21 +855,6 @@ pub async fn contents(
         .fetch_all::<ContentRow>()
         .bounded(ch)
         .await?;
-    // A row written at another time than its log row's is found without bounds, as before.
-    let found: HashSet<Uuid> = rows.iter().map(|r| r.request_id).collect();
-    let missing: Vec<Uuid> = ids.into_iter().filter(|id| !found.contains(id)).collect();
-    if !missing.is_empty() {
-        rows.extend(
-            ch.client()
-                .query(BY_IDS)
-                .bind(org)
-                .bind(project)
-                .bind(&missing)
-                .fetch_all::<ContentRow>()
-                .bounded(ch)
-                .await?,
-        );
-    }
     let wanted: Vec<parts::Hash> = rows
         .iter()
         .filter(|r| r.request_parts > 0)

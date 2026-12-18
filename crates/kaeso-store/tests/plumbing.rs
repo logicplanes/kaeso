@@ -281,7 +281,7 @@ async fn a_request_is_read_by_its_id_wherever_its_row_was_logged() {
 }
 
 #[tokio::test]
-async fn a_requests_content_is_read_by_its_log_rows_time_wherever_it_was_written() {
+async fn a_requests_content_is_read_at_its_log_rows_time() {
     use kaeso_store::clickhouse::logs::{ContentRow, contents, insert_contents};
     let s = TestServices::start().await;
     let ch = &s.clickhouse;
@@ -327,19 +327,17 @@ async fn a_requests_content_is_read_by_its_log_rows_time_wherever_it_was_written
         (elsewhere, logged_at),
         (missing, logged_at),
     ];
-    let mut read: Vec<(uuid::Uuid, String)> = contents(ch, org, project, &asked)
+    let read: Vec<(uuid::Uuid, String)> = contents(ch, org, project, &asked)
         .await
         .unwrap()
         .into_iter()
         .map(|r| (r.request_id, r.request_body))
         .collect();
-    read.sort();
-    let mut expected = vec![
-        (at_its_time, "at its time".to_owned()),
-        (elsewhen, "three days later".to_owned()),
-    ];
-    expected.sort();
-    assert_eq!(read, expected);
+    assert_eq!(
+        read,
+        [(at_its_time, "at its time".to_owned())],
+        "only the row at the time asked about, in this project"
+    );
     assert!(contents(ch, org, project, &[]).await.unwrap().is_empty());
     s.cleanup().await;
 }
