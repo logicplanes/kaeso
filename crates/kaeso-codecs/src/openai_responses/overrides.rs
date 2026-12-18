@@ -97,7 +97,7 @@ impl Overrides {
         out
     }
 
-    // `diff` for an object whose entries the caller has already read with `entries_of`.
+    // `diff` for an object whose members the caller has already split with `members_of`.
     pub(crate) fn diff_entries<'a>(
         canon: &Node,
         actual: &'a str,

@@ -519,8 +519,7 @@ fn twelve_hour_cache_writes_keep_their_own_share() {
     );
 }
 
-// What decoding said before the reply was read in one pass: the whole reply read as JSON first,
-// then the response object read from it.
+// The message a whole read of the reply, then a read of the response object from it, gives.
 fn error_of_a_whole_read_then_the_object(body: &[u8]) -> String {
     let read = match serde_json::from_slice::<&serde_json::value::RawValue>(body) {
         Err(e) => e,
@@ -551,6 +550,23 @@ fn a_reply_read_in_one_pass_is_refused_and_decoded_as_a_whole_read_does() {
             "{}",
             String::from_utf8_lossy(body)
         );
+    }
+    let text = String::from_utf8(fixture("responses", "text-input-string", "json")).unwrap();
+    let inner = text.trim().strip_prefix('{').unwrap();
+    let long = format!("{{\"padding\":\"{}\",{inner}", "\\n\\\"".repeat(200_000));
+    let read_alike = [
+        text.replacen("\"id\"", "\"\\u0069d\"", 1),
+        r#"{"id":"r","output":null,"usage":null}"#.to_owned(),
+        format!("{{\"note\":1,\"note\":2,{inner}"),
+        format!("{{\"big\":1e400,{inner}"),
+        long,
+    ];
+    for body in &read_alike {
+        let raw: &serde_json::value::RawValue = serde_json::from_str(body).unwrap();
+        let whole = crate::wire::entries_of(raw)
+            .map(|e| e.into_iter().map(|(k, v)| (k, v.get())).collect::<Vec<_>>());
+        assert_eq!(crate::scan::members(body), whole, "{}", &body[..80]);
+        decode_resp(body.as_bytes());
     }
     let lone = decode_resp(b"{\"id\": \"r\", \"metadata\": \"\\ud800\"}");
     assert_eq!(lone.extras.fields["metadata"].get(), "\"\\ud800\"");

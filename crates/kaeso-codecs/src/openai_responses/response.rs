@@ -299,6 +299,7 @@ pub(super) fn decode(
             map_names_back(&mut resp, ctx);
             Ok(Reply::Generate(resp))
         }
+        // A reply that isn't JSON is refused as one before the kind it answers.
         _ => {
             let _: &RawValue = serde_json::from_slice(body).map_err(|e| bad(&e))?;
             Err(KppError::unsupported_by("embeddings", DIALECT, ""))
