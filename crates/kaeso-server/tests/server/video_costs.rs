@@ -16,10 +16,11 @@ const OPENROUTER: (&str, &str, &str) = (
     "sk-or-v1-test-openrouter-credential-0004",
     "alibaba/wan-2.7",
 );
+// KPMR retired every Together AI video model on 2026-12-18, so the test adds its own.
 const TOGETHER: (&str, &str, &str) = (
     "togetherai",
     "tgp_v1_test-credential-0003",
-    "Wan-AI/wan2.7-t2v",
+    "example/clip-1",
 );
 const XAI: (&str, &str, &str) = (
     "xai",
@@ -36,7 +37,23 @@ fn only_1080p() -> Value {
     json!({ "unit_prices": [{ "per": "second", "of": "output", "usd": "0.5", "resolution": "1080p" }] })
 }
 
-async fn env((provider, secret, model): (&str, &str, &str), overrides: Option<Value>) -> Env {
+async fn env(model: (&str, &str, &str), overrides: Option<Value>) -> Env {
+    adding(model, overrides.map(|o| json!({ "overrides": o }))).await
+}
+
+// A model added as custom, with only the values a video model needs.
+async fn custom(model: (&str, &str, &str)) -> Env {
+    adding(
+        model,
+        Some(json!({
+            "custom": true,
+            "overrides": { "input_modalities": ["text"], "output_modalities": ["video"] }
+        })),
+    )
+    .await
+}
+
+async fn adding((provider, secret, model): (&str, &str, &str), extra: Option<Value>) -> Env {
     let env = common::v1::env(Some(Arc::new(Capture::default())), None).await;
     let org = &env.owner.org_id;
     let r = env
@@ -49,8 +66,13 @@ async fn env((provider, secret, model): (&str, &str, &str), overrides: Option<Va
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{provider}: {:?}", r.body);
     let mut added = json!({ "provider": provider, "model_id": model });
-    if let Some(o) = overrides {
-        added["overrides"] = o;
+    for (k, v) in extra
+        .as_ref()
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        added[k] = v.clone();
     }
     let r = env
         .app
@@ -109,7 +131,7 @@ async fn openrouter_bills_its_usage_cost_when_no_catalogue_price_matches() {
 
 #[tokio::test]
 async fn together_bills_its_outputs_cost_when_the_catalogue_has_no_price() {
-    let env = env(TOGETHER, None).await;
+    let env = custom(TOGETHER).await;
     let o = finished(&env, TOGETHER.2, "8").await;
     assert_eq!(
         billed(&o),
