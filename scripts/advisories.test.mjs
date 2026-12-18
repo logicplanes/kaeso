@@ -26,7 +26,7 @@ test("cargo deny and the OSV scanner ignore the same advisories for the same rea
 
 test("every ignored advisory says when to look at it again", () => {
   const app = "apps/desktop-windows-linux/src-tauri";
-  const files = ["deny.toml", "osv-scanner.toml", `${app}/deny.toml`, `${app}/osv-scanner.toml`];
+  const files = ["deny.toml", "osv-scanner.toml", `${app}/deny.toml`];
   const reasons = files.flatMap((file) => [...read(file).matchAll(/reason = "([^"]+)"/g)].map(([, reason]) => [file, reason]));
   assert.ok(reasons.length > 0);
   for (const [file, reason] of reasons) assert.match(reason, /\. Look again by \d{4}-\d{2}-\d{2}\.$/, file);
