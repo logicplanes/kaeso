@@ -426,4 +426,68 @@ mod tests {
         let user = req["messages"][1]["content"].as_str().unwrap();
         assert!(user.contains("<rubric>\nBe kind.\n</rubric>") && user.contains("{\"a\":1}"));
     }
+
+    // `n` definitions, each naming the next, under `unevaluatedProperties`; `twice` names it from
+    // two `allOf` branches, so a naive evaluation doubles its work at every level.
+    fn chained(n: usize, twice: bool) -> Value {
+        let mut defs = serde_json::Map::new();
+        for i in 0..n {
+            let next = json!({ "$ref": format!("#/$defs/d{}", i + 1) });
+            let def = if twice {
+                json!({ "allOf": [next.clone(), next] })
+            } else {
+                next
+            };
+            defs.insert(format!("d{i}"), def);
+        }
+        defs.insert(format!("d{n}"), json!({ "properties": { "x": {} } }));
+        json!({ "type": "json_schema", "schema": {
+            "$defs": defs, "$ref": "#/$defs/d0", "unevaluatedProperties": false
+        } })
+    }
+
+    // Runs `f` on a thread with a Tokio worker's 2 MiB stack, where the gateway checks and scores,
+    // and gives up after 30 seconds.
+    fn on_a_worker<T: Send + 'static>(f: impl FnOnce() -> T + Send + 'static) -> T {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .stack_size(2 << 20)
+            .spawn(move || {
+                let _ = tx.send(f());
+            })
+            .unwrap();
+        rx.recv_timeout(std::time::Duration::from_secs(30)).unwrap()
+    }
+
+    fn fits_and_extra(schema: Value) -> (Option<f64>, Option<f64>) {
+        let s = scorer(schema);
+        s.check().unwrap();
+        let at = |reply: &str| score(0, &s, reply, None).unwrap().score;
+        (at(r#"{"x": 1}"#), at(r#"{"x": 1, "y": 2}"#))
+    }
+
+    #[test]
+    fn a_schema_whose_references_chain_as_deep_as_its_size_allows_is_checked() {
+        let schema = chained(2000, false);
+        assert!(serde_json::to_vec(&schema["schema"]).unwrap().len() < SCHEMA_BYTES_MAX);
+        on_a_worker(move || scorer(schema).check().unwrap());
+    }
+
+    #[test]
+    fn a_schema_whose_references_chain_a_hundred_deep_scores_replies() {
+        let schema = chained(100, false);
+        assert_eq!(
+            on_a_worker(move || fits_and_extra(schema)),
+            (Some(1.0), Some(0.0))
+        );
+    }
+
+    #[test]
+    fn references_that_apply_each_other_twice_are_scored_in_moments() {
+        let schema = chained(24, true);
+        assert_eq!(
+            on_a_worker(move || fits_and_extra(schema)),
+            (Some(1.0), Some(0.0))
+        );
+    }
 }
