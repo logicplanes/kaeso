@@ -518,3 +518,64 @@ fn twelve_hour_cache_writes_keep_their_own_share() {
         Some(kaeso_kpp::CacheWriteBreakdown::twelve_hours(4000))
     );
 }
+
+// The message a whole read of the reply, then a read of the response object from it, gives.
+fn error_of_a_whole_read_then_the_object(body: &[u8]) -> String {
+    let read = match serde_json::from_slice::<&serde_json::value::RawValue>(body) {
+        Err(e) => e,
+        Ok(raw) => serde_json::from_str::<wire::ResponseObject<'_>>(raw.get()).unwrap_err(),
+    };
+    format!("The provider sent a response that is not a valid OpenAI Responses response: {read}.")
+}
+
+#[test]
+fn a_reply_read_in_one_pass_is_refused_and_decoded_as_a_whole_read_does() {
+    let refused: [&[u8]; 8] = [
+        b"{\"id\": 5, ",
+        b"\n\n  {\"id\": 5, \"output\": []}",
+        b"{\"id\": \"r\", \"output\": [}",
+        b"{\"id\": \"r\"} trailing",
+        b"{\"id\": \"r\", \"id\": \"s\"}",
+        b"{\"id\": \"r\", \"model\": \"\xff\"}",
+        b"\xef\xbb\xbf{\"id\": \"r\"}",
+        b"",
+    ];
+    for body in refused {
+        let err = OpenAiResponses::decode_response(200, &HeaderList::new(), body, &gen_ctx())
+            .unwrap_err();
+        assert_eq!(err.kind, ErrorKind::ProviderError);
+        assert_eq!(
+            err.message,
+            error_of_a_whole_read_then_the_object(body),
+            "{}",
+            String::from_utf8_lossy(body)
+        );
+    }
+    let text = String::from_utf8(fixture("responses", "text-input-string", "json")).unwrap();
+    let inner = text.trim().strip_prefix('{').unwrap();
+    let long = format!("{{\"padding\":\"{}\",{inner}", "\\n\\\"".repeat(200_000));
+    let read_alike = [
+        text.replacen("\"id\"", "\"\\u0069d\"", 1),
+        r#"{"id":"r","output":null,"usage":null}"#.to_owned(),
+        format!("{{\"note\":1,\"note\":2,{inner}"),
+        format!("{{\"big\":1e400,{inner}"),
+        long,
+    ];
+    for body in &read_alike {
+        let raw: &serde_json::value::RawValue = serde_json::from_str(body).unwrap();
+        let whole = crate::wire::entries_of(raw)
+            .map(|e| e.into_iter().map(|(k, v)| (k, v.get())).collect::<Vec<_>>());
+        assert_eq!(crate::scan::members(body), whole, "{}", &body[..80]);
+        decode_resp(body.as_bytes());
+    }
+    let lone = decode_resp(b"{\"id\": \"r\", \"metadata\": \"\\ud800\"}");
+    assert_eq!(lone.extras.fields["metadata"].get(), "\"\\ud800\"");
+    let body = fixture("responses", "text-input-string", "json");
+    let text = String::from_utf8(body.clone()).unwrap();
+    let spaced = format!(" \r\n\t{text}\n \t");
+    let plain = serde_json::to_value(decode_resp(&body)).unwrap();
+    assert_eq!(
+        serde_json::to_value(decode_resp(spaced.as_bytes())).unwrap(),
+        plain
+    );
+}

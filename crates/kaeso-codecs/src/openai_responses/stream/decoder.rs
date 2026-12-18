@@ -13,7 +13,7 @@ use super::{EVENT_KEY, Emitted, Engine, NEW_ITEM, NEW_PART, PART, SKIP, SSE_KEY}
 use crate::codec::{EgressCtx, StreamDecoder, ToolNaming};
 use crate::openai_responses::DIALECT;
 use crate::openai_responses::namespaces::Namespaces;
-use crate::openai_responses::node::{Node, entries_of};
+use crate::openai_responses::node::{Node, entries_of, members_of};
 use crate::openai_responses::overrides::{Overrides, form_set_insert};
 use crate::openai_responses::parts::{TextKind, decode_part};
 use crate::openai_responses::response::{NATIVE, decode_usage, failed_error, stop_for};
@@ -503,9 +503,9 @@ impl Decoder {
     }
 
     fn unstreamed_parts(&mut self, item: &RawValue) -> Vec<Lifecycle> {
-        let Some(content) = entries_of(item)
+        let Some(content) = members_of(item)
             .and_then(|entries| entries.into_iter().find(|(k, _)| k == "content"))
-            .and_then(|(_, v)| serde_json::from_str::<Vec<&RawValue>>(v.get()).ok())
+            .and_then(|(_, v)| serde_json::from_str::<Vec<&RawValue>>(v).ok())
         else {
             return Vec::new();
         };
@@ -954,9 +954,9 @@ impl Decoder {
                         if !canon.has("sequence_number") {
                             canon.insert("sequence_number", Node::Val(Value::from(seq)));
                         }
-                        let entries = entries_of(&f.data);
+                        let entries = members_of(&f.data);
                         let sequence = sequence_of(entries.as_deref());
-                        Overrides::diff_entries(&canon, &f.data, entries, &[])
+                        Overrides::diff_entries(&canon, f.data.get(), entries, &[])
                             .record(&mut rec, scope);
                         if f.event.as_deref() != Some(f.ty.as_str()) {
                             let key = if scope.is_empty() {
@@ -1023,11 +1023,11 @@ impl Decoder {
 
 // `sequence_number` from a frame's entries, as `Node::get_i64` reads it from the raw frame:
 // none for a frame whose entries can't be read one by one.
-fn sequence_of(entries: Option<&[(std::borrow::Cow<'_, str>, &RawValue)]>) -> Option<i64> {
+fn sequence_of(entries: Option<&[(std::borrow::Cow<'_, str>, &str)]>) -> Option<i64> {
     entries?
         .iter()
         .find(|(k, _)| k == "sequence_number")
-        .and_then(|(_, v)| v.get().parse::<Value>().ok())
+        .and_then(|(_, v)| v.parse::<Value>().ok())
         .and_then(|v| v.as_i64())
 }
 

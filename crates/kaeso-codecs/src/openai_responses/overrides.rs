@@ -97,10 +97,10 @@ impl Overrides {
         out
     }
 
-    // `diff` for an object whose entries the caller has already read with `entries_of`.
+    // `diff` for an object whose members the caller has already split with `members_of`.
     pub(crate) fn diff_entries<'a>(
         canon: &Node,
-        actual: &'a RawValue,
+        actual: &'a str,
         entries: Option<Entries<'a>>,
         managed: &[&str],
     ) -> Overrides {
@@ -109,7 +109,7 @@ impl Overrides {
 
     pub(crate) fn diff_entries_with<'a>(
         canon: &Node,
-        actual: &'a RawValue,
+        actual: &'a str,
         entries: Option<Entries<'a>>,
         managed: &[&str],
         recurse: &[&str],
@@ -117,15 +117,7 @@ impl Overrides {
         let mut out = Overrides::default();
         let mut path = Vec::new();
         let keys = Keys { managed, recurse };
-        let entries = entries.map(|e| e.into_iter().map(|(k, v)| (k, v.get())).collect());
-        diff_children_of(
-            Some(canon),
-            actual.get(),
-            entries,
-            &mut path,
-            &keys,
-            &mut out,
-        );
+        diff_children_of(Some(canon), actual, entries, &mut path, &keys, &mut out);
         out
     }
 
@@ -303,14 +295,12 @@ fn diff_at<'a>(
     diff_whole(canon, actual, path, out);
 }
 
-pub(crate) type Entries<'a> = Vec<(Cow<'a, str>, &'a RawValue)>;
+pub(crate) type Entries<'a> = Vec<(Cow<'a, str>, &'a str)>;
 
 // Whether `diff` compares this object key by key rather than as one value.
-pub(crate) fn by_key(entries: &[(Cow<'_, str>, &RawValue)]) -> bool {
+pub(crate) fn by_key(entries: &[(Cow<'_, str>, &str)]) -> bool {
     entries.iter().all(|(k, _)| plain_key(k))
 }
-
-type TextEntries<'a> = Vec<(Cow<'a, str>, &'a str)>;
 
 fn diff_children<'a>(
     canon: Option<&Node>,
@@ -325,7 +315,7 @@ fn diff_children<'a>(
 fn diff_children_of<'a>(
     canon: Option<&Node>,
     actual: &'a str,
-    entries: Option<TextEntries<'a>>,
+    entries: Option<Entries<'a>>,
     path: &mut Vec<Cow<'a, str>>,
     keys: &Keys<'_>,
     out: &mut Overrides,
