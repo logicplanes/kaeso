@@ -76,7 +76,7 @@ fn decode_item(raw: &RawValue, origin: &Origin) -> Item {
         )
     };
     let has_role =
-        || super::node::entries_of(raw).is_some_and(|e| e.iter().any(|(k, _)| k == "role"));
+        || super::node::members_of(raw).is_some_and(|e| e.iter().any(|(k, _)| k == "role"));
     match ty.as_deref() {
         Some("message") => decode_message(raw, origin).unwrap_or_else(raw_item),
         None if has_role() => decode_message(raw, origin).unwrap_or_else(raw_item),
@@ -147,7 +147,7 @@ fn decode_message(raw: &RawValue, origin: &Origin) -> Option<Item> {
         let mut desc = json!({
             "n": blocks.len(),
             "role": m.role,
-            "type": super::node::entries_of(raw).is_some_and(|e| e.iter().any(|(k, _)| k == "type")),
+            "type": super::node::members_of(raw).is_some_and(|e| e.iter().any(|(k, _)| k == "type")),
             "parts": is_list,
         });
         if let (Some(id), Value::Object(d)) = (id, &mut desc) {
