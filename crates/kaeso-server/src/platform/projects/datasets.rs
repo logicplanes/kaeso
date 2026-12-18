@@ -890,13 +890,13 @@ pub async fn from_logs(
             rows
         }
     };
-    let ids: Vec<Uuid> = rows
+    let logged: Vec<(Uuid, OffsetDateTime)> = rows
         .iter()
         .filter(|r| r.has_content)
-        .map(|r| r.request_id)
+        .map(|r| (r.request_id, r.started_at))
         .collect();
     let mut contents = Vec::new();
-    for chunk in ids.chunks(100) {
+    for chunk in logged.chunks(100) {
         contents.extend(
             ch::contents(clickhouse, org, project, chunk)
                 .await

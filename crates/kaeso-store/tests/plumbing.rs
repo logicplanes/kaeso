@@ -281,6 +281,70 @@ async fn a_request_is_read_by_its_id_wherever_its_row_was_logged() {
 }
 
 #[tokio::test]
+async fn a_requests_content_is_read_by_its_log_rows_time_wherever_it_was_written() {
+    use kaeso_store::clickhouse::logs::{ContentRow, contents, insert_contents};
+    let s = TestServices::start().await;
+    let ch = &s.clickhouse;
+    ch.migrate(&s.pg).await.unwrap();
+    let (org, project) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    let logged_at = time::OffsetDateTime::from_unix_timestamp(1_765_000_000).unwrap();
+    let row = |id, project, started_at, body: &str| ContentRow {
+        request_id: id,
+        org_id: org,
+        project_id: project,
+        started_at,
+        request_body: body.to_owned(),
+        reply: String::new(),
+        expires_at: time::OffsetDateTime::now_utc() + time::Duration::days(7),
+        request_parts: 0,
+        prompt_variables: String::new(),
+    };
+    let (at_its_time, elsewhen, elsewhere, missing) = (
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+    );
+    let rows = [
+        row(at_its_time, project, logged_at, "at its time"),
+        row(
+            elsewhen,
+            project,
+            logged_at + time::Duration::days(3),
+            "three days later",
+        ),
+        row(
+            elsewhere,
+            uuid::Uuid::now_v7(),
+            logged_at,
+            "another project",
+        ),
+    ];
+    insert_contents(ch, &rows).await.unwrap();
+    let asked = [
+        (at_its_time, logged_at),
+        (elsewhen, logged_at),
+        (elsewhere, logged_at),
+        (missing, logged_at),
+    ];
+    let mut read: Vec<(uuid::Uuid, String)> = contents(ch, org, project, &asked)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (r.request_id, r.request_body))
+        .collect();
+    read.sort();
+    let mut expected = vec![
+        (at_its_time, "at its time".to_owned()),
+        (elsewhen, "three days later".to_owned()),
+    ];
+    expected.sort();
+    assert_eq!(read, expected);
+    assert!(contents(ch, org, project, &[]).await.unwrap().is_empty());
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn an_abandoned_lock_holder_releases_the_lock() {
     let s = TestServices::start().await;
     let pool = kaeso_store::pg::connect(&s.pg_url, 1, TCP).unwrap();
