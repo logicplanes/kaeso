@@ -11,7 +11,7 @@ use super::D;
 use super::error::in_stream;
 use super::eventstream::{Framer, Message};
 use super::response::{bad, stop_reason, usage};
-use crate::codec::{EgressCtx, StreamDecoder};
+use crate::codec::{EgressCtx, StreamDecoder, ToolNaming};
 
 /// Reads `ConverseStream`'s events (<https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ConverseStream.html>):
 /// `messageStart`, then per block an optional `contentBlockStart` (tool calls only), its
@@ -19,7 +19,7 @@ use crate::codec::{EgressCtx, StreamDecoder};
 /// `metadata` with the usage.
 pub(crate) struct Decoder {
     framer: Framer,
-    ctx: EgressCtx,
+    naming: ToolNaming,
     origin: Origin,
     blocks: HashMap<u64, (u32, bool)>,
     next: u32,
@@ -35,7 +35,7 @@ impl Decoder {
         Decoder {
             framer: Framer::new(),
             origin: ctx.origin(D),
-            ctx: ctx.clone(),
+            naming: ctx.tool_naming(),
             blocks: HashMap::new(),
             next: 0,
             started: false,
@@ -108,8 +108,8 @@ impl Decoder {
                         .unwrap_or_default();
                     let name = t.get("name").and_then(Value::as_str).unwrap_or_default();
                     let header = ToolCallHeader::new(
-                        self.ctx.original_tool_id(id),
-                        self.ctx.original_tool_name(name),
+                        self.naming.original_id(id),
+                        self.naming.original_name(name),
                     );
                     self.open(index(), BlockHeader::ToolCall(header), out);
                 }

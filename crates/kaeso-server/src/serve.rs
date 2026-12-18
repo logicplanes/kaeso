@@ -6,6 +6,7 @@ use std::time::Duration;
 use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
+use futures::FutureExt as _;
 use hyper::body::Incoming;
 use hyper::service::service_fn;
 use hyper_util::rt::{TokioExecutor, TokioIo, TokioTimer};
@@ -511,16 +512,22 @@ async fn accept_until(
             kill.clone(),
         );
         let open = limits.metered.then(OpenConnection::start);
-        connections.spawn(async move {
-            served.await;
-            drop(open);
-            drop(slot);
-        });
+        connections.spawn(connection_task(served, open, slot));
     }
     drop(listener);
     connections.close();
     connections.wait().await;
     Ok(())
+}
+
+// Not awaited inside an `async` block, which would keep a second copy of the connection's state in
+// the task that every open connection holds.
+fn connection_task(
+    served: impl Future<Output = ()>,
+    open: Option<OpenConnection>,
+    slot: tokio::sync::OwnedSemaphorePermit,
+) -> impl Future<Output = ()> {
+    served.map(move |()| drop((open, slot)))
 }
 
 // Linux grows a connection's send buffer to megabytes, and a stream writes into it until it is
@@ -599,5 +606,23 @@ async fn serve_connection(
                 return;
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_open_connection_keeps_its_state_once() {
+        let state = [0u8; 4096];
+        let served = async move {
+            tokio::task::yield_now().await;
+            std::hint::black_box(&state);
+        };
+        let held = std::mem::size_of_val(&served);
+        let slot = Arc::new(Semaphore::new(1)).try_acquire_owned().unwrap();
+        let task = connection_task(served, None, slot);
+        assert!(std::mem::size_of_val(&task) < held + 64);
     }
 }
