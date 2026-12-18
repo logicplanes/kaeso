@@ -715,7 +715,7 @@ async fn an_http2_preface_that_arrives_in_two_parts_is_served() {
     let mut client = TcpStream::connect(addr).await.unwrap();
     client.set_nodelay(true).unwrap();
     client.write_all(b"PRI * HTTP/2.0\r\n\r\nSM").await.unwrap();
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    once_nothing_can_run().await;
     // The rest of the preface and an empty SETTINGS frame.
     client
         .write_all(b"\r\n\r\n\x00\x00\x00\x04\x00\x00\x00\x00\x00")
