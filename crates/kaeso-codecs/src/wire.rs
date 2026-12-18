@@ -146,6 +146,12 @@ pub(crate) fn entries_of(raw: &RawValue) -> Option<Vec<(Cow<'_, str>, &RawValue)
     Some(fields)
 }
 
+// The pairs `entries_of` gives, with each value as text: a `RawValue` has been read whole
+// already, so its members are split by a scan instead of being checked again.
+pub(crate) fn members_of(raw: &RawValue) -> Option<Vec<(Cow<'_, str>, &str)>> {
+    crate::scan::members(raw.get())
+}
+
 // The parses read `T` from the text they are given, so a `T` that borrows from it, such as one
 // with `&RawValue` fields, leaves a large value such as an image's base64 where it is.
 impl<T: Serialize> Ext<T> {
