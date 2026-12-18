@@ -136,7 +136,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read # the run's artifacts, by name
+      actions: read # lists the run's artifacts
     outputs:
       artifact-id: ${{ steps.upload.outputs.artifact-id }}
     steps:

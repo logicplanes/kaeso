@@ -435,7 +435,7 @@ jobs:
     if: needs.changes.outputs.cli == 'true'
     permissions:
       contents: read
-      actions: read # the run's artifacts, by name
+      actions: read # lists the run's artifacts
     uses: ./.github/workflows/cli.yml
 
   msrv:

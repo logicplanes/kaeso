@@ -31,7 +31,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      issues: read # the issues the merged pull requests close
+      issues: read # the issues and issue events the release notes read
       pull-requests: read # the pull requests merged since the last release
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -284,7 +284,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # asked by CI's Changes job
-      actions: read # CI's archive downloads list the run's artifacts
+      actions: read # lists the run's artifacts, for CI's archive downloads
     uses: ./.github/workflows/ci.yml
     with:
       all: true
@@ -568,7 +568,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      packages: write # pushes the manifests
+      packages: write # pushes the manifests and their provenance
       id-token: write # signs the provenance
       attestations: write # stores the provenance
     env:
@@ -669,7 +669,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      packages: write # pushes the chart
+      packages: write # pushes the chart and its provenance
       id-token: write # signs the provenance
       attestations: write # stores the provenance
     env:
@@ -1533,7 +1533,7 @@ jobs:
     needs: [validate, tag]
     permissions:
       contents: read
-      actions: read # the run's artifacts, by name
+      actions: read # lists the run's artifacts
     uses: ./.github/workflows/cli.yml
     with:
       version: ${{ needs.validate.outputs.version }}
