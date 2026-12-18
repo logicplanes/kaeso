@@ -160,6 +160,13 @@ fn describe(raw: &RawValue, err: &serde_json::Error) -> KppError {
     invalid(text)
 }
 
+fn read_once(body: &[u8]) -> Option<(&str, wire::CreateResponse<'_>)> {
+    let text = std::str::from_utf8(body)
+        .ok()?
+        .trim_matches([' ', '\t', '\n', '\r']);
+    Some((text, serde_json::from_str(text).ok()?))
+}
+
 fn stateful(feature: &str, hint: &str) -> KppError {
     KppError::unsupported_by(feature, DIALECT, hint).with_param(feature)
 }
@@ -177,15 +184,25 @@ pub(super) fn decode(
         ));
     }
     let origin = Origin::new(DIALECT);
-    let raw: &RawValue =
-        serde_json::from_slice(body).map_err(|_| invalid("the body is not valid JSON"))?;
-    let Some(entries) = members_of(raw) else {
-        return Err(invalid(
-            "the body must be a JSON object without duplicate keys",
-        ));
+    let repeated = || invalid("the body must be a JSON object without duplicate keys");
+    // Reading the request object reads the whole body, so a body is read once; one it refuses is
+    // read again the way it always was, so that the error is the one a whole read finds first.
+    let (raw, w) = match read_once(body) {
+        Some(read) => read,
+        None => {
+            let raw: &RawValue =
+                serde_json::from_slice(body).map_err(|_| invalid("the body is not valid JSON"))?;
+            if members_of(raw).is_none() {
+                return Err(repeated());
+            }
+            let w: wire::CreateResponse<'_> =
+                serde_json::from_str(raw.get()).map_err(|e| describe(raw, &e))?;
+            (raw.get(), w)
+        }
     };
-    let w: wire::CreateResponse<'_> =
-        serde_json::from_str(raw.get()).map_err(|e| describe(raw, &e))?;
+    let Some(entries) = crate::scan::members(raw) else {
+        return Err(repeated());
+    };
     let count = kind == RequestKind::CountTokens;
     // OpenAI takes a request without `model` when its `prompt` names one.
     let names_prompt = entries
@@ -330,7 +347,7 @@ pub(super) fn decode(
     }
     let mut overrides = Overrides::diff_entries_with(
         &canon,
-        raw.get(),
+        raw,
         Some(entries),
         &["input", "tools"],
         &["text", "format", "reasoning", "stream_options"],

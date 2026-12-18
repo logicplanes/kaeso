@@ -24,9 +24,7 @@ const HEX_LEN: usize = 32;
 pub fn placeholder(hash: &Hash) -> String {
     let mut out = String::with_capacity(OPEN.len() + HEX_LEN + CLOSE.len());
     out.push_str(OPEN);
-    for b in hash {
-        out.push_str(&format!("{b:02x}"));
-    }
+    out.push_str(&hex_of(hash));
     out.push_str(CLOSE);
     out
 }
@@ -147,7 +145,13 @@ pub async fn bodies(
 }
 
 fn hex_of(hash: &Hash) -> String {
-    hash.iter().map(|b| format!("{b:02x}")).collect()
+    let mut out = String::with_capacity(HEX_LEN);
+    for b in hash {
+        for nibble in [b >> 4, b & 0x0f] {
+            out.push(char::from_digit(u32::from(nibble), 16).unwrap_or('0'));
+        }
+    }
+    out
 }
 
 #[cfg(test)]

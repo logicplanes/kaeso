@@ -972,3 +972,80 @@ fn openrouter_reasoning_fields_work_on_responses_requests_and_exclude_hides_reas
         "{encoded_excl_false}"
     );
 }
+
+// Each body with what decoding said when it read the body whole before the request object.
+const REFUSED_BODIES: [(&[u8], &str, Option<&str>); 12] = [
+    (b"{\"model\": \"m\", ", "the body is not valid JSON", None),
+    (
+        b"{\"model\": \"m\", \"input\": \"\xff\"}",
+        "the body is not valid JSON",
+        None,
+    ),
+    (
+        b"[\"m\", \"x\"]",
+        "the body must be a JSON object without duplicate keys",
+        None,
+    ),
+    (
+        b"\"m\"",
+        "the body must be a JSON object without duplicate keys",
+        None,
+    ),
+    (
+        b"{\"model\": \"m\", \"model\": \"n\", \"input\": \"x\"}",
+        "the body must be a JSON object without duplicate keys",
+        None,
+    ),
+    (
+        b"{\"model\": \"m\", \"input\": \"x\", \"foo\": 1, \"foo\": 2}",
+        "the body must be a JSON object without duplicate keys",
+        None,
+    ),
+    (
+        b"\n  {\"model\": 5, \"input\": \"x\"}",
+        "`model` must be a string",
+        Some("model"),
+    ),
+    (
+        b"{\"model\": \"m\", \"input\": 5}",
+        "`input` must be a string or an array of items",
+        Some("input"),
+    ),
+    (
+        b"{\"model\": \"m\", \"input\": \"x\", \"reasoning\": {\"effort\": 3}}",
+        "`reasoning.effort` must be a string",
+        Some("reasoning.effort"),
+    ),
+    (
+        b"{\"model\": \"m\", \"input\": \"x\"} trailing",
+        "the body is not valid JSON",
+        None,
+    ),
+    (
+        b"\xef\xbb\xbf{\"model\": \"m\", \"input\": \"x\"}",
+        "the body is not valid JSON",
+        None,
+    ),
+    (b"", "the body is not valid JSON", None),
+];
+
+#[test]
+fn a_body_read_in_one_pass_is_refused_as_a_whole_read_refuses_it() {
+    for (body, message, param) in REFUSED_BODIES {
+        let err = OpenAiResponses::decode_request(RequestKind::Generate, body, &HeaderList::new())
+            .unwrap_err();
+        assert_eq!(
+            err.message,
+            format!("The request body is not a valid OpenAI Responses request: {message}."),
+            "{}",
+            String::from_utf8_lossy(body)
+        );
+        assert_eq!(err.param.as_deref(), param);
+    }
+    let body = fixture("requests", "codex-model-switch", "json");
+    let spaced = [b" \r\n\t".as_slice(), &body, b"\n "].concat();
+    assert_eq!(
+        serde_json::to_value(decode_req(RequestKind::Generate, &spaced)).unwrap(),
+        serde_json::to_value(decode_req(RequestKind::Generate, &body)).unwrap()
+    );
+}
