@@ -59,6 +59,10 @@ updates:
       - dependency-name: knip
         versions:
           - "6.44.1"
+      # 4.6.1's JavaScript regex engine leaves C++ namespace names uncoloured (`shiki@4.6.1` in pnpm-workspace.yaml).
+      - dependency-name: shiki
+        versions:
+          - "4.6.1"
 
   - package-ecosystem: pip
     directory: /e2e
