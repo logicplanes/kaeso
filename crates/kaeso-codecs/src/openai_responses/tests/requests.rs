@@ -973,7 +973,7 @@ fn openrouter_reasoning_fields_work_on_responses_requests_and_exclude_hides_reas
     );
 }
 
-// Each body with what decoding said when it read the body whole before the request object.
+// Each refused body with its message and `param`.
 const REFUSED_BODIES: [(&[u8], &str, Option<&str>); 12] = [
     (b"{\"model\": \"m\", ", "the body is not valid JSON", None),
     (
@@ -1048,4 +1048,55 @@ fn a_body_read_in_one_pass_is_refused_as_a_whole_read_refuses_it() {
         serde_json::to_value(decode_req(RequestKind::Generate, &spaced)).unwrap(),
         serde_json::to_value(decode_req(RequestKind::Generate, &body)).unwrap()
     );
+}
+
+#[test]
+fn a_body_read_once_reads_as_a_whole_read_does() {
+    let mut bodies: Vec<Vec<u8>> = fixtures(DIR, "requests", "json")
+        .into_iter()
+        .map(|(_, body)| body)
+        .collect();
+    let base = String::from_utf8(fixture("requests", "codex-model-switch", "json")).unwrap();
+    let inner = base.trim().strip_prefix('{').unwrap();
+    for extra in [
+        r#""\u006dodel":"x","#,
+        r#""foo":1,"f\u006fo":2,"#,
+        r#""\ud800":1,"#,
+        r#""temperature":1e400,"#,
+        r#""metadata":null,"#,
+        r#""user":"\ud83d","#,
+        r#""safety_identifier":null,"user":"u","#,
+    ] {
+        bodies.push(format!("{{{extra}{inner}").into_bytes());
+    }
+    bodies.extend([b"null".to_vec(), b"5".to_vec(), b"[]".to_vec(), Vec::new()]);
+    bodies.push(
+        format!(
+            r#"{{"model":"m","input":"{}"}}"#,
+            "x\\n\\\"".repeat(200_000)
+        )
+        .into_bytes(),
+    );
+    let mut accepted = 0;
+    for body in &bodies {
+        let whole = super::request::read_whole(body);
+        match (super::request::read_once(body), &whole) {
+            (Some((text, read)), Ok((whole_text, whole_read))) => {
+                accepted += 1;
+                assert_eq!(text, *whole_text);
+                assert_eq!(format!("{read:?}"), format!("{whole_read:?}"));
+            }
+            (Some((text, _)), Err(_)) => assert!(
+                crate::scan::members(text).is_none(),
+                "read once took a body a whole read refuses for more than its keys"
+            ),
+            (None, _) => {}
+        }
+        let decoded =
+            OpenAiResponses::decode_request(RequestKind::Generate, body, &HeaderList::new());
+        if let Err(e) = &whole {
+            assert_eq!(decoded.unwrap_err().message, e.message);
+        }
+    }
+    assert!(accepted > 50, "{accepted}");
 }
