@@ -1152,3 +1152,128 @@ mod kept_reasoning_props {
         }
     }
 }
+
+mod logged_text_deltas {
+    use super::*;
+    use crate::openai_responses::stream::{FAST_DELTAS, FULL_PATH_ONLY};
+
+    // A text delta event changed the ways a provider's could differ from what the encoder writes.
+    fn changed(data: &str, how: usize) -> Option<String> {
+        let close = data.rfind('}')?;
+        let (head, tail) = data.split_at(close);
+        Some(match how {
+            0 => format!("{head},\"obfuscation\":\"x1\"{tail}"),
+            1 => data.replacen(
+                "\"logprobs\":[]",
+                "\"logprobs\":[{\"token\":\"a\",\"logprob\":-0.5,\"top_logprobs\":[]}]",
+                1,
+            ),
+            2 => data.replacen("\"item_id\":\"", "\"item_id\":\"other_", 1),
+            3 => data.replacen("\"sequence_number\":", "\"sequence_number\":10", 1),
+            4 => data
+                .replacen("\"logprobs\":[],", "", 1)
+                .replacen(",\"logprobs\":[]", "", 1),
+            5 => data.replacen("\"delta\":\"", "\"delta\":\"\\u00e9\\n\\\"", 1),
+            6 => data.replacen("\"output_index\":", "\"output_index\":0.0,\"x\":", 1),
+            7 => data.replacen("\"delta\":\"", "\"delta\":\"\\ud800", 1),
+            8 => format!("{head},\"delta\":\"again\"{tail}"),
+            9 => data
+                .replacen("\"type\":\"response.output_text.delta\",", "", 1)
+                .replacen(
+                    '{',
+                    "{\"type\":\"response.output_text.delta\",\"a.b\":1,",
+                    1,
+                ),
+            10 => data.replacen("\"logprobs\":[]", "\"logprobs\":null", 1),
+            11 => data.replacen("\"content_index\":", "\"content_index\":1", 1),
+            12 => format!("{head},\"meta\":{{\"k\":[1,{{\"x\":\"}}]\"}}]}}{tail}"),
+            _ => return None,
+        })
+    }
+
+    fn changed_stream(sse: &str, how: usize, event_line: bool, id_line: bool) -> String {
+        sse.split("\n\n")
+            .map(|frame| {
+                if !frame.contains("\"response.output_text.delta\"") {
+                    return frame.to_owned();
+                }
+                let mut out = Vec::new();
+                for line in frame.lines() {
+                    if let Some(data) = line.strip_prefix("data: ") {
+                        if id_line {
+                            out.push("id: 7".to_owned());
+                        }
+                        out.push(format!(
+                            "data: {}",
+                            changed(data, how).unwrap_or_else(|| data.to_owned())
+                        ));
+                    } else if event_line && line.starts_with("event: ") {
+                        out.push("event: delta".to_owned());
+                    } else {
+                        out.push(line.to_owned());
+                    }
+                }
+                out.join("\n")
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
+    }
+
+    fn read(bytes: &[u8], size: usize, full_path_only: bool) -> String {
+        FULL_PATH_ONLY.with(|f| f.set(full_path_only));
+        let mut ctx = gen_ctx();
+        ctx.preserve_wire = true;
+        let mut dec = OpenAiResponses::stream_decoder(&ctx);
+        let mut events = Vec::new();
+        for chunk in bytes.chunks(size) {
+            events.extend(dec.feed(chunk));
+        }
+        events.extend(dec.finish());
+        FULL_PATH_ONLY.with(|f| f.set(false));
+        serde_json::to_string(&events).unwrap()
+    }
+
+    #[test]
+    fn a_logged_streams_text_deltas_decode_alike_with_or_without_their_fast_path() {
+        let mut checked = 0;
+        for (name, bytes) in fixtures(DIR, "streams", "sse") {
+            let text = String::from_utf8(bytes).unwrap();
+            let mut variants = vec![text.clone()];
+            if text.contains("\"response.output_text.delta\"") {
+                checked += 1;
+                for how in 0..13 {
+                    variants.push(changed_stream(&text, how, false, false));
+                }
+                variants.push(changed_stream(&text, 99, true, false));
+                variants.push(changed_stream(&text, 99, false, true));
+            }
+            for (i, v) in variants.iter().enumerate() {
+                for size in [1, 7, 64, v.len().max(1)] {
+                    assert_eq!(
+                        read(v.as_bytes(), size, false),
+                        read(v.as_bytes(), size, true),
+                        "{name}, variant {i}, chunks of {size}"
+                    );
+                }
+            }
+        }
+        assert!(checked >= 5, "{checked} fixtures with text deltas");
+    }
+
+    #[test]
+    fn plain_text_deltas_take_the_fast_path() {
+        let bytes = fixtures(DIR, "streams", "sse")
+            .into_iter()
+            .find(|(n, _)| n == "text-basic-stream")
+            .unwrap()
+            .1;
+        FAST_DELTAS.with(|n| n.set(0));
+        read(&bytes, bytes.len(), false);
+        let deltas = String::from_utf8(bytes)
+            .unwrap()
+            .matches("data: {\"type\":\"response.output_text.delta\"")
+            .count();
+        assert!(deltas > 0);
+        assert_eq!(FAST_DELTAS.with(std::cell::Cell::get), deltas);
+    }
+}

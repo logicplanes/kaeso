@@ -1,4 +1,6 @@
 mod decoder;
+#[cfg(test)]
+pub(crate) use decoder::{FAST_DELTAS, FULL_PATH_ONLY};
 mod deltas;
 mod encoder;
 
@@ -207,6 +209,45 @@ impl Engine {
 
     pub(super) fn message_open(&self) -> bool {
         self.msg.is_some()
+    }
+
+    // What `delta` writes for a text delta of block `index`: the item id, output index and part
+    // index of its event and the sequence number it gets. `None` where `delta` would write
+    // another event, none, or fail.
+    pub(super) fn text_delta(&self, index: u32) -> Option<(&str, u32, u32, i64)> {
+        if self.terminated || self.hidden.contains(&index) {
+            return None;
+        }
+        match self.blocks.get(&index)? {
+            Blk::Part {
+                kind: PartKind::Text,
+                output_index,
+                item_id,
+                content_index,
+                ..
+            } => Some((item_id, *output_index, *content_index, self.seq)),
+            _ => None,
+        }
+    }
+
+    // What `delta` keeps of a text delta the provider wrote as `text_delta` says.
+    pub(super) fn wrote_text_delta(
+        &mut self,
+        index: u32,
+        delta: &str,
+        logprobs: Vec<Node>,
+        sequence: Option<i64>,
+    ) {
+        self.saw_sequence(sequence);
+        if let Some(Blk::Part {
+            text,
+            logprobs: kept,
+            ..
+        }) = self.blocks.get_mut(&index)
+        {
+            text.push_str(delta);
+            kept.extend(logprobs);
+        }
     }
 
     pub(super) fn saw_sequence(&mut self, seq: Option<i64>) {
