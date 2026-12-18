@@ -2983,9 +2983,9 @@ dependencies = [
 
 [[package]]
 name = "jsonschema"
-version = "0.64.1"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6721332ada72b7f5856796590e1b2f99983663135c59dd8e151989f4d7ecdb3"
+checksum = "d9bcaf4377b58ea1100d926fb8eb86426bd6ec2e2dba8fe6fd2ffcbebdbf4049"
 dependencies = [
  "ahash",
  "bytecount",
@@ -2994,10 +2994,10 @@ dependencies = [
  "fancy-regex",
  "getrandom 0.3.4",
  "itoa",
+ "jsonschema-graph",
  "jsonschema-regex",
  "jsonschema-value",
  "num-bigint",
- "num-cmp",
  "num-integer",
  "num-traits",
  "percent-encoding",
@@ -3011,25 +3011,36 @@ dependencies = [
 ]
 
 [[package]]
-name = "jsonschema-regex"
-version = "0.64.1"
+name = "jsonschema-graph"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8d513bd86526493cd60c1ff718e3d648289fb4f95e47f897bbecb1cae42d4ff2"
+checksum = "1b933a381d46fa64864c0f9ed8655bb9d57def0cd41345002e03364fca17f731"
+dependencies = [
+ "ahash",
+ "jsonschema-value",
+ "referencing",
+ "serde_json",
+]
+
+[[package]]
+name = "jsonschema-regex"
+version = "0.65.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "723d58cb08051f479662f756ae2ed535afd0314bcc0381631f5a863c7d4268ed"
 dependencies = [
  "regex-syntax",
 ]
 
 [[package]]
 name = "jsonschema-value"
-version = "0.64.1"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "74afb691bf8e8dbd9b4aba7734be50012862ac330497c0d77df58509d48963db"
+checksum = "3bf0874ee12e88106e6ff7e09563af209e45a16deca387eac7cd54e30345cbe5"
 dependencies = [
  "ahash",
  "bytecount",
  "getrandom 0.3.4",
  "memchr",
- "num-cmp",
  "num-traits",
  "serde_json",
  "zmij",
@@ -3955,12 +3966,6 @@ dependencies = [
  "num-integer",
  "num-traits",
 ]
-
-[[package]]
-name = "num-cmp"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63335b2e2c34fae2fb0aa2cecfd9f0832a1e24b3b32ecec612c3426d46dc8aaa"
 
 [[package]]
 name = "num-complex"
@@ -5045,9 +5050,9 @@ dependencies = [
 
 [[package]]
 name = "referencing"
-version = "0.64.1"
+version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eaa17476671ba3b2a03813bd53e8bc71bfa749a617abf5ab6f7fbdbbd6bbae63"
+checksum = "78ac21c72f1472ef75c8e9dda4102edc47b74103543e22244bacd186f1e117a2"
 dependencies = [
  "ahash",
  "fluent-uri",
@@ -5794,6 +5799,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha3"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759"
+dependencies = [
+ "digest 0.11.3",
+ "keccak",
+ "sponge-cursor",
+]
+
+[[package]]
 name = "shake"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6252,9 +6268,9 @@ checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
 name = "structured-asn1"
-version = "0.30.4"
+version = "0.34.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "02faf98df27ac09b733290f48b76661afc1265e65727b8da7f236495c02afe06"
+checksum = "cd6d91bd7076ac4c1184bab923ef24f6e3666b52a3e439be522c39aed58953f9"
 dependencies = [
  "allocator-api2 0.2.21",
  "allocator-api2 0.4.0",
@@ -6270,15 +6286,15 @@ dependencies = [
 
 [[package]]
 name = "structured-base64"
-version = "0.30.4"
+version = "0.34.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "70a887c6e8b27d627e5bbbe9838f3c0be31d6bb1463bd857ab37ed3e4277a8f0"
+checksum = "136cfcf6d9546e0e140fd38bb51cc0f229645fd46d23e930d4e8ffe8b4ecb82c"
 
 [[package]]
 name = "structured-cms"
-version = "0.30.4"
+version = "0.34.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "39b521e3d58fc2df1d9b81edc9b583fce8b812723d243cdca7d34bd35fa1006b"
+checksum = "31816d555e17066a222766c6bcf257818fb8789acced45d73b0c7c16d40d10e8"
 dependencies = [
  "aes 0.9.3",
  "cbc 0.2.1",
@@ -6313,12 +6329,18 @@ dependencies = [
 
 [[package]]
 name = "structured-pkix"
-version = "0.30.4"
+version = "0.34.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da160cf0d4e8966f76040effd456fbd63f5c48316383917fa62d2ab24bfc1c2b"
+checksum = "23e4f02e9c6f53b990d124b7d0eaf8462b7221c22fb340c80721a8879acc930d"
 dependencies = [
+ "crypto-bigint",
+ "hmac 0.13.0",
+ "sha1 0.11.0",
+ "sha2 0.11.3",
+ "sha3",
  "structured-asn1",
  "structured-email-address",
+ "subtle",
  "unicode-bidi",
  "unicode-normalization",
  "zeroize",
@@ -7678,9 +7700,9 @@ dependencies = [
 
 [[package]]
 name = "xml-sec"
-version = "0.7.0"
+version = "0.9.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "325e4ef25743b11d6302b425886e3791a625e9ea7b64a36237252aa488512a3e"
+checksum = "15f3bcb7a5b9d292bf7aeed7377eb288c0cec2b2aef5ba96c160d53317a76ba7"
 dependencies = [
  "aes 0.9.3",
  "cbc 0.2.1",

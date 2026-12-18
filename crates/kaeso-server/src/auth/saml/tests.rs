@@ -494,6 +494,28 @@ fn the_library_refuses_a_doctype_on_its_own_too() {
     assert!(parsed.is_err());
 }
 
+// Newer xml-sec releases can be told to accept RSA signatures without the DigestInfo's NULL
+// parameters, references into external resources, an InclusiveNamespaces without a PrefixList and
+// empty X509Data values; the profile Kaeso verifies with keeps refusing every one of them.
+#[test]
+fn the_verification_policy_keeps_refusing_what_the_library_can_be_told_to_accept() {
+    use xml_sec::policy::{
+        AbsentPrefixList, EmptyX509Values, ExternalResourceFragments, RsaPkcs1DigestInfo,
+    };
+    let compiled = policies(&RustCryptoProvider).unwrap();
+    let v = compiled.verification().unwrap();
+    assert_eq!(v.rsa_pkcs1_digest_info, RsaPkcs1DigestInfo::NullParameters);
+    assert!(v.request_selections.rsa_pkcs1_digest_infos.is_empty());
+    assert_eq!(
+        v.transforms.external_resource_fragments,
+        ExternalResourceFragments::Refuse
+    );
+    assert!(v.transforms.denied_algorithms.is_empty());
+    assert_eq!(v.xml.absent_prefix_list, AbsentPrefixList::Refuse);
+    assert_eq!(v.xml.empty_x509_values, EmptyX509Values::Refuse);
+    assert!(!v.xml.allow_internal_dtd);
+}
+
 #[test]
 fn sha1_and_hmac_signatures_are_refused() {
     let answer = answer();
