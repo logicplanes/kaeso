@@ -841,6 +841,33 @@ async fn a_project_runs_two_evals_at_once_and_the_next_waits() {
 }
 
 #[tokio::test]
+async fn an_eval_whose_schema_scorer_chains_a_thousand_references_starts() {
+    let env = env().await;
+    let set = dataset(&env, &[item("One", None)]).await;
+    let mut defs = serde_json::Map::new();
+    for i in 0..1000 {
+        defs.insert(
+            format!("d{i}"),
+            json!({ "$ref": format!("#/$defs/d{}", i + 1) }),
+        );
+    }
+    defs.insert("d1000".into(), json!({ "type": "object" }));
+    let created = start(
+        &env,
+        json!({
+            "name": "Deep schema",
+            "dataset_id": set,
+            "candidates": [{ "model": "gpt-4o" }],
+            "scorers": [{ "type": "json_schema", "schema": {
+                "$defs": defs, "$ref": "#/$defs/d0", "unevaluatedProperties": false
+            } }]
+        }),
+    )
+    .await;
+    assert_eq!(created["state"], "queued", "{created}");
+}
+
+#[tokio::test]
 async fn an_eval_that_names_what_the_project_lacks_is_refused_with_its_field() {
     let env = env().await;
     let set = dataset(&env, &[item("One", None)]).await;
