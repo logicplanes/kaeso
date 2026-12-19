@@ -1367,7 +1367,7 @@ async fn tool_calls_are_logged_and_deleted_with_the_request_log() {
         None
     );
     assert_eq!(
-        tool_calls::content(&s.clickhouse, org, project, first)
+        tool_calls::content(&s.clickhouse, org, project, (first, at(0)))
             .await
             .unwrap(),
         Some(content)
@@ -1414,7 +1414,7 @@ async fn tool_calls_are_logged_and_deleted_with_the_request_log() {
         .await
         .unwrap();
     gone(|| async {
-        tool_calls::content(ch, org, project, first)
+        tool_calls::content(ch, org, project, (first, at(0)))
             .await
             .unwrap()
             .is_none()
