@@ -280,14 +280,15 @@ pub async fn reachability(
 
 /// The guardrails of a project, from the cache.
 pub async fn of_project(state: &AppState, project: Uuid) -> Result<Arc<Armed>, LoadError> {
+    let st = state.clone();
     let found = state
         .caches
         .guardrails
-        .get_or_load(&project.to_string(), "all", || async {
-            let rows = store::armed_for_project(&state.pg, project).await?;
+        .get_or_refresh(&project.to_string(), "all", move || async move {
+            let rows = store::armed_for_project(&st.pg, project).await?;
             let armed = rows
                 .into_iter()
-                .map(|a| opened(state, &a.row, a.secret))
+                .map(|a| opened(&st, &a.row, a.secret))
                 .collect::<Result<Vec<_>, LoadError>>()?;
             Ok::<_, LoadError>(Some(Armed(armed)))
         })
