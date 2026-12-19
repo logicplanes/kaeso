@@ -212,6 +212,30 @@ async fn warm_requests_do_not_touch_postgres() {
 }
 
 #[tokio::test]
+async fn a_projects_guardrails_are_loaded_again_before_they_run_out() {
+    let env = common::v1::env(None, None).await;
+    let r = call(
+        &env,
+        "/v1/messages",
+        Some(&env.key),
+        true,
+        Some(messages("claude-haiku-4-5", "warm")),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let project = common::uuid(&env.project).to_string();
+    assert!(
+        env.app
+            .state
+            .caches
+            .guardrails
+            .keeps_warm(&project, "all")
+            .await,
+        "a request after a pause would wait for PostgreSQL"
+    );
+}
+
+#[tokio::test]
 async fn a_busy_key_records_its_use_once_a_minute() {
     let env = common::v1::env(None, None).await;
     let pg = env.app.state.pg.clone();
