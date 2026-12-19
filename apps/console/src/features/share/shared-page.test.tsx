@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import type { SharedRow, SharedView } from "~/api/generated/types";
 import { signedOut } from "~/test/fixtures";
 import { apiError, on, requests } from "~/test/network";
+import { atFixtureTime } from "~/test/clock";
 import { renderApp } from "~/test/render";
 import { forecast, rowLabel } from "./shared-page";
 
@@ -24,9 +25,6 @@ const row = (overrides: Partial<SharedRow> = {}): SharedRow => ({
   ...overrides,
   converted_cost: overrides.converted_cost !== undefined ? overrides.converted_cost : (overrides.cost ?? null),
 });
-
-// The end of today's day budget, UTC, so the day is under way whenever the test runs.
-const tomorrow = () => `${new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}T00:00:00Z`;
 
 const view = (overrides: Partial<SharedView> = {}): SharedView => ({
   kind: "analytics",
@@ -190,86 +188,90 @@ describe("a shared link's page", () => {
     expect(await screen.findByText("€12.10 of €40.00")).toBeInTheDocument();
   });
 
-  it("shows a project's budgets with what they used and where they're heading", async () => {
-    signedOut();
-    on(
-      "GET",
-      "share/:token",
-      view({
-        kind: "budget",
-        title: "Checkout budgets",
-        breakdowns: [],
-        days: [],
-        previous_days: [],
-        limits: [
-          {
-            level: "project",
-            name: null,
-            number: null,
-            kind: "spend_budget",
-            model: null,
-            period: "month",
-            amount: "50",
-            currency: "USD",
-            used: "12.5",
-            hard: true,
-            resets_at: "2026-11-01T00:00:00Z",
-          },
-          {
-            level: "member",
-            name: null,
-            number: 1,
-            kind: "request_rate",
-            model: "openai/gpt-5.4-mini",
-            period: "minute",
-            amount: "60",
-            currency: null,
-            used: "6",
-            hard: true,
-            resets_at: null,
-          },
-          {
-            level: "key",
-            name: "checkout-web",
-            number: null,
-            kind: "token_budget",
-            model: null,
-            period: "total",
-            amount: "1000",
-            currency: null,
-            used: null,
-            hard: false,
-            resets_at: null,
-          },
-          {
-            level: "key",
-            name: null,
-            number: 2,
-            kind: "token_budget",
-            model: null,
-            period: "day",
-            amount: "100000000",
-            currency: null,
-            used: "10624184",
-            hard: true,
-            resets_at: tomorrow(),
-          },
-        ],
-      }),
-    );
-    await renderApp(`/share/${TOKEN}`);
+  describe("at noon of the fixtures' day", () => {
+    atFixtureTime();
 
-    expect(await screen.findByText("The project · Spend budget")).toBeInTheDocument();
-    expect(screen.getByText("$12.50 of $50.00")).toBeInTheDocument();
-    expect(screen.getByText("Member 1 · Request rate")).toBeInTheDocument();
-    expect(screen.getByText("6 of 60")).toBeInTheDocument();
-    expect(screen.getByText("checkout-web · Token budget")).toBeInTheDocument();
-    expect(screen.getByText("Only alerts once it's used up")).toBeInTheDocument();
-    expect(screen.getByText("Key 2 · Token budget")).toBeInTheDocument();
-    expect(screen.getByText("10.6M of 100M")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("10,624,184 of 100,000,000")).toBeInTheDocument();
-    expect(screen.getAllByRole("meter").map((m) => m.getAttribute("aria-valuetext"))).toContain("10,624,184 of 100,000,000");
-    expect(screen.getByText(/^Heading for \d+(\.\d+)?[MB] at this pace$/)).toBeInTheDocument();
+    it("shows a project's budgets with what they used and where they're heading", async () => {
+      signedOut();
+      on(
+        "GET",
+        "share/:token",
+        view({
+          kind: "budget",
+          title: "Checkout budgets",
+          breakdowns: [],
+          days: [],
+          previous_days: [],
+          limits: [
+            {
+              level: "project",
+              name: null,
+              number: null,
+              kind: "spend_budget",
+              model: null,
+              period: "month",
+              amount: "50",
+              currency: "USD",
+              used: "12.5",
+              hard: true,
+              resets_at: "2026-11-01T00:00:00Z",
+            },
+            {
+              level: "member",
+              name: null,
+              number: 1,
+              kind: "request_rate",
+              model: "openai/gpt-5.4-mini",
+              period: "minute",
+              amount: "60",
+              currency: null,
+              used: "6",
+              hard: true,
+              resets_at: null,
+            },
+            {
+              level: "key",
+              name: "checkout-web",
+              number: null,
+              kind: "token_budget",
+              model: null,
+              period: "total",
+              amount: "1000",
+              currency: null,
+              used: null,
+              hard: false,
+              resets_at: null,
+            },
+            {
+              level: "key",
+              name: null,
+              number: 2,
+              kind: "token_budget",
+              model: null,
+              period: "day",
+              amount: "100000000",
+              currency: null,
+              used: "10624184",
+              hard: true,
+              resets_at: "2026-10-16T00:00:00Z",
+            },
+          ],
+        }),
+      );
+      await renderApp(`/share/${TOKEN}`);
+
+      expect(await screen.findByText("The project · Spend budget")).toBeInTheDocument();
+      expect(screen.getByText("$12.50 of $50.00")).toBeInTheDocument();
+      expect(screen.getByText("Member 1 · Request rate")).toBeInTheDocument();
+      expect(screen.getByText("6 of 60")).toBeInTheDocument();
+      expect(screen.getByText("checkout-web · Token budget")).toBeInTheDocument();
+      expect(screen.getByText("Only alerts once it's used up")).toBeInTheDocument();
+      expect(screen.getByText("Key 2 · Token budget")).toBeInTheDocument();
+      expect(screen.getByText("10.6M of 100M")).toHaveAttribute("aria-hidden", "true");
+      expect(screen.getByText("10,624,184 of 100,000,000")).toBeInTheDocument();
+      expect(screen.getAllByRole("meter").map((m) => m.getAttribute("aria-valuetext"))).toContain("10,624,184 of 100,000,000");
+      expect(screen.getByText("Heading for 21.2M at this pace")).toBeInTheDocument();
+    });
   });
 
   it("says when the project has nothing to show", async () => {
