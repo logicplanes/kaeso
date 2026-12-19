@@ -369,6 +369,7 @@ pub async fn run(
     {
         tracing::error!(wait = ?MAIL_FLUSH_WAIT, "queued emails could not all be sent at shutdown");
     }
+    kaeso_store::pg::close_lock_connections().await;
     state.pg.close().await;
     tracing::info!("Kaeso gateway stopped");
     Ok(())

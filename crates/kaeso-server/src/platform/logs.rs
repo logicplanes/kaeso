@@ -2172,11 +2172,16 @@ pub async fn get(
         .map_err(unavailable)?
         .ok_or_else(|| ApiError::not_found("log entry"))?;
     let content = if row.has_content && scope.rights.contains(ProjectRight::LogsContentView) {
-        ch::contents(clickhouse, p.org_id, p.id, &[row.request_id])
-            .await
-            .map_err(unavailable)?
-            .first()
-            .map(content_view)
+        ch::contents(
+            clickhouse,
+            p.org_id,
+            p.id,
+            &[(row.request_id, row.started_at)],
+        )
+        .await
+        .map_err(unavailable)?
+        .first()
+        .map(content_view)
     } else {
         None
     };
@@ -2469,12 +2474,12 @@ async fn next_chunk(s: &mut ExportState) -> Option<Result<Bytes, std::io::Error>
     }
     let rows = take_chunk(&mut s.pending, s.content);
     let contents = if s.content {
-        let ids: Vec<Uuid> = rows
+        let logged: Vec<(Uuid, OffsetDateTime)> = rows
             .iter()
             .filter(|r| r.has_content)
-            .map(|r| r.request_id)
+            .map(|r| (r.request_id, r.started_at))
             .collect();
-        match ch::contents(&s.clickhouse, s.org, s.project, &ids).await {
+        match ch::contents(&s.clickhouse, s.org, s.project, &logged).await {
             Ok(c) => c,
             Err(e) => return Some(Err(export_failed(s, &e))),
         }

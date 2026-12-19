@@ -305,6 +305,13 @@ where
             .map(|h| h.value)
     }
 
+    pub async fn keeps_warm(&self, key: &str) -> bool {
+        self.memory
+            .get(key)
+            .await
+            .is_some_and(|h| h.warm.reload().is_some())
+    }
+
     pub async fn get_or_load<E, F, Fut>(&self, key: &str, load: F) -> Result<Option<Arc<V>>, E>
     where
         F: FnOnce() -> Fut,
@@ -480,7 +487,8 @@ where
             Some(v) if self.subscription.still(seen) => self.valkey_fill(key, &value, v).await,
             _ => true,
         };
-        if kept {
+        // An invalidation that came during the fill's round trip wins, as one during the load does.
+        if kept && self.dropped.load(Ordering::Acquire) == dropped {
             self.remember(key, value.clone(), seen, TTL).await;
         }
         drop(flight);
@@ -524,7 +532,7 @@ where
                     Some(v) => self.valkey_fill(&key, &value, &v).await,
                     None => true,
                 };
-                if kept {
+                if kept && self.dropped.load(Ordering::Acquire) == dropped {
                     self.keep(&key, value, seen, TTL, warm).await;
                 }
             }
@@ -755,6 +763,13 @@ impl<V: Send + Sync + 'static> MemoryCache<V> {
             refresh_after: REFRESH_AFTER,
             dropped: Arc::new(AtomicU64::new(0)),
         }
+    }
+
+    pub async fn keeps_warm(&self, group: &str, rest: &str) -> bool {
+        self.memory
+            .get(&format!("{group}:{rest}"))
+            .await
+            .is_some_and(|l| l.warm.reload().is_some())
     }
 
     async fn loaded(&self, key: &str, seen: Seen) -> Option<Loaded<V>> {
@@ -1728,6 +1743,27 @@ mod tests {
         );
         assert_eq!(cache.cached("k").await.as_deref(), Some(&"v3".to_owned()));
         assert_eq!(loads.load(Ordering::SeqCst), 3);
+    }
+
+    #[tokio::test]
+    async fn an_entry_whose_reload_finds_nothing_is_dropped() {
+        let subscription = Arc::new(Subscription::default());
+        subscription.set(true);
+        let mut cache = cache(&subscription);
+        cache.refresh_after = Duration::ZERO;
+        let loads = Arc::new(AtomicUsize::new(0));
+        let load = {
+            let loads = loads.clone();
+            move || {
+                let n = loads.fetch_add(1, Ordering::SeqCst);
+                futures::future::ready(Ok::<_, String>((n == 0).then(|| "v1".to_owned())))
+            }
+        };
+        let first = cache.get_or_refresh("k", load).await;
+        assert_eq!(first, Ok(Some(Arc::new("v1".to_owned()))));
+        assert_eq!(cache.keep_warm().await, 1);
+        assert_eq!(cache.cached("k").await, None);
+        assert!(!cache.keeps_warm("k").await);
     }
 
     #[tokio::test]
