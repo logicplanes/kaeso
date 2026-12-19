@@ -13,7 +13,12 @@ const GATEWAY: &str = env!("CARGO_BIN_EXE_kaeso-instance");
 
 // A server that speaks TLS with only `groups`; returns its port and its certificate's PEM file.
 async fn server(groups: &[&'static dyn SupportedKxGroup], name: &str) -> (u16, std::path::PathBuf) {
-    let issued = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_owned()]).unwrap();
+    let signing_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+    let cert = rcgen::CertificateParams::new(vec!["127.0.0.1".to_owned()])
+        .unwrap()
+        .self_signed(&signing_key)
+        .unwrap();
+    let issued = rcgen::CertifiedKey { cert, signing_key };
     let pem =
         std::env::temp_dir().join(format!("kaeso-tls-check-{name}-{}.pem", std::process::id()));
     let der = STANDARD.encode(issued.cert.der());
