@@ -30,7 +30,6 @@ Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stre
 - The gateway builds with hyper 1.13.1, redis 1.8.5 and chrono 0.4.46, plus patch releases of rand and memchr. `hyper-util` stays at 0.1.21 because 0.1.22 answers `400 Bad Request` to a client whose HTTP/2 preface arrives split across two TCP reads. Nothing people see changes. ([#2014](https://github.com/logicplanes/kaeso/pull/2014))
 - SAML sign-in verifies answers with xml-sec 0.9.0, which accepts and refuses exactly what 0.7.0 did. Kaeso's verification policy keeps the refusing defaults for every new option, and a new test keeps those values. ([#2015](https://github.com/logicplanes/kaeso/pull/2015))
 - The gateway builds with rustls 0.23.49 and socket2 0.6.7, and provider calls offer the same TLS key exchange groups as before. On a later connection to a provider it has a TLS session for, the client sends only the key share of the group that session used. ([#2021](https://github.com/logicplanes/kaeso/pull/2021))
-- A credential revoked while a gateway is loading it into its cache stops working at once. Before, that gateway could keep accepting the revoked API key, console session or MCP portal sign-in for up to 30 seconds. The first request after a pause of half a minute or more also no longer waits for the database to load the project's guardrails. ([#2023](https://github.com/logicplanes/kaeso/pull/2023), [GHSA-7jp3-mmg7-q4v4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7jp3-mmg7-q4v4))
 - Opening a request or a tool call in the logs, exporting logs or tool calls with their content, and adding logged requests to a dataset read content rows by their start time instead of searching every part of the project, so they stay fast as a project logs more. What people get back is unchanged. ([#2026](https://github.com/logicplanes/kaeso/pull/2026))
 - The workspace `regex` dependency now names `std`, `perf` and `unicode` itself, so rule patterns keep the regex crate's fast engines even if another dependency stops enabling them. The gateway builds with the same features as before, and a test fails if `perf` goes missing. ([#2033](https://github.com/logicplanes/kaeso/pull/2033))
 
@@ -48,8 +47,6 @@ Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stre
 
 ### Fixed
 
-- A stream whose app stops reading no longer takes the memory that providers' answers share. Before, such streams could fill it, so streams beside them ended at the stream limit and other requests got 503 until the stalled streams timed out. A stream now reads its provider only about 64 KiB ahead of what the app's connection has taken. ([#2007](https://github.com/logicplanes/kaeso/pull/2007), [GHSA-pvv5-6f8w-xq49](https://github.com/logicplanes/kaeso/security/advisories/GHSA-pvv5-6f8w-xq49))
-
 #### Console
 
 - On a phone, the request logs page no longer jumps while its font loads: Export and Add to dataset are icon buttons named by their labels, with the label as tooltip, so the header stays one row. Desktop and tablet widths are unchanged. ([#2037](https://github.com/logicplanes/kaeso/pull/2037))
@@ -63,6 +60,8 @@ Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stre
 #### Gateway
 
 - Eval runs check JSON Schema scorers with jsonschema 0.65.0, so a scorer schema with long or repeated `$ref` chains can no longer overflow the gateway's stack or take exponential time. ([#2016](https://github.com/logicplanes/kaeso/pull/2016), [GHSA-xgf4-mp88-pgx4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-xgf4-mp88-pgx4))
+- A credential revoked while a gateway is loading it into its cache stops working at once. Before, that gateway could keep accepting the revoked API key, console session or MCP portal sign-in for up to 30 seconds. The first request after a pause of half a minute or more also no longer waits for the database to load the project's guardrails. ([#2023](https://github.com/logicplanes/kaeso/pull/2023), [GHSA-7jp3-mmg7-q4v4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7jp3-mmg7-q4v4))
+- A stream whose app stops reading no longer takes the memory that providers' answers share. Before, such streams could fill it, so streams beside them ended at the stream limit and other requests got 503 until the stalled streams timed out. A stream now reads its provider only about 64 KiB ahead of what the app's connection has taken. ([#2007](https://github.com/logicplanes/kaeso/pull/2007), [GHSA-pvv5-6f8w-xq49](https://github.com/logicplanes/kaeso/security/advisories/GHSA-pvv5-6f8w-xq49))
 
 #### Desktop
 
@@ -71,7 +70,6 @@ Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stre
 #### Self-hosting
 
 - The Compose package and every deploy template that bundles Valkey run Valkey 9.2.2, which fixes eight security issues. ([#2012](https://github.com/logicplanes/kaeso/pull/2012))
-
 ## [0.10.2] - 2026-12-16
 
 Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle PostgreSQL, ClickHouse and Valkey one at a time, with optional NetworkPolicies for bundled stores. The gateway now sends security headers on every answer, masks MCP server and guardrail addresses for people who can't change them, and opens members-only shared links only for a member's console session that meets the organization's sign-in rules. The console opens pages you have seen without a skeleton, and several lookups and formatters are faster. No change is labelled breaking.
