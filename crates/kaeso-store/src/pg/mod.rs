@@ -95,14 +95,27 @@ pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
 
 // A new connection signs in with SCRAM (4,096 rounds of HMAC-SHA-256 here, a new backend
 // there), which costs more than the jobs that take a lock every few seconds. A connection that let
-// go of its lock cleanly waits this long for the next lock, and never holds one while it waits.
+// go of its lock cleanly waits this long for the next lock, and never holds one while it waits; it
+// is retired at the pool's own age limit, so a moved address reaches the locks as it does the pool.
 const SPARE_FOR: Duration = Duration::from_secs(30);
 const SPARES: usize = 2;
 
 struct Spare {
     server: String,
     connection: PgConnection,
+    opened: Instant,
     since: Instant,
+}
+
+impl Spare {
+    fn usable(&self) -> bool {
+        self.since.elapsed() < SPARE_FOR && self.opened.elapsed() < pool::MAX_LIFETIME
+    }
+}
+
+pub(crate) struct LockConnection {
+    connection: PgConnection,
+    opened: Instant,
 }
 
 static SPARES_KEPT: LazyLock<Mutex<Vec<Spare>>> = LazyLock::new(|| Mutex::new(Vec::new()));
@@ -110,53 +123,112 @@ static SPARES_KEPT: LazyLock<Mutex<Vec<Spare>>> = LazyLock::new(|| Mutex::new(Ve
 fn server_of(pool: &PgPool) -> String {
     let o = pool.connect_options();
     format!(
-        "{}:{}/{}@{}",
+        "{}:{}/{}@{}?{:?}&{:?}",
         o.get_host(),
         o.get_port(),
         o.get_database().unwrap_or_default(),
-        o.get_username()
+        o.get_username(),
+        o.get_socket(),
+        o.get_ssl_mode(),
     )
 }
 
-fn take_spare(server: &str) -> Option<PgConnection> {
-    let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
-    kept.retain(|s| s.since.elapsed() < SPARE_FOR);
-    let at = kept.iter().position(|s| s.server == server)?;
-    Some(kept.swap_remove(at).connection)
+fn expired(kept: &mut Vec<Spare>) -> Vec<PgConnection> {
+    let (usable, old): (Vec<Spare>, Vec<Spare>) =
+        std::mem::take(kept).into_iter().partition(Spare::usable);
+    *kept = usable;
+    old.into_iter().map(|s| s.connection).collect()
 }
 
-async fn keep_spare(server: String, connection: PgConnection) -> Result<(), StoreError> {
-    let refused = {
+async fn close_all(connections: Vec<PgConnection>) {
+    for c in connections {
+        c.close().await.ok();
+    }
+}
+
+async fn take_spare(server: &str) -> Option<LockConnection> {
+    let (old, found) = {
         let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
-        kept.retain(|s| s.since.elapsed() < SPARE_FOR);
-        if kept.iter().filter(|s| s.server == server).count() < SPARES {
-            kept.push(Spare {
-                server,
-                connection,
-                since: Instant::now(),
-            });
-            None
+        let old = expired(&mut kept);
+        let found = kept
+            .iter()
+            .position(|s| s.server == server)
+            .map(|at| kept.swap_remove(at));
+        (old, found)
+    };
+    close_all(old).await;
+    found.map(|s| LockConnection {
+        connection: s.connection,
+        opened: s.opened,
+    })
+}
+
+// A spare that failed its check says the server went away or changed; the others it left behind
+// would only make the next lock wait for their checks too.
+async fn drop_spares(server: &str) {
+    let gone: Vec<PgConnection> = {
+        let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+        let (theirs, others): (Vec<Spare>, Vec<Spare>) = std::mem::take(&mut *kept)
+            .into_iter()
+            .partition(|s| s.server == server);
+        *kept = others;
+        theirs.into_iter().map(|s| s.connection).collect()
+    };
+    for c in gone {
+        c.close_hard().await.ok();
+    }
+}
+
+async fn keep_spare(server: String, held: LockConnection) -> Result<(), StoreError> {
+    let (old, refused) = {
+        let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+        let old = expired(&mut kept);
+        let spare = Spare {
+            server,
+            connection: held.connection,
+            opened: held.opened,
+            since: Instant::now(),
+        };
+        let room = kept.iter().filter(|s| s.server == spare.server).count() < SPARES;
+        if room && spare.usable() {
+            kept.push(spare);
+            (old, None)
         } else {
-            Some(connection)
+            (old, Some(spare.connection))
         }
     };
+    close_all(old).await;
     match refused {
         Some(connection) => Ok(connection.close().await?),
         None => Ok(()),
     }
 }
 
+// The lock connections waiting for a next lock end with a proper goodbye when a gateway stops.
+pub async fn close_lock_connections() {
+    let all: Vec<PgConnection> = {
+        let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::take(&mut *kept)
+            .into_iter()
+            .map(|s| s.connection)
+            .collect()
+    };
+    close_all(all).await;
+}
+
 // A lock held on a standby keeps no other gateway out: they take theirs on the new primary.
-async fn lock_connection(pool: &PgPool) -> Result<PgConnection, StoreError> {
+async fn lock_connection(pool: &PgPool) -> Result<LockConnection, StoreError> {
     let server = server_of(pool);
-    while let Some(mut spare) = take_spare(&server) {
-        match pool::refuse_read_only(&mut spare).await {
+    if let Some(mut spare) = take_spare(&server).await {
+        match pool::refuse_read_only(&mut spare.connection).await {
             Ok(()) => return Ok(spare),
             Err(_) => {
-                spare.close_hard().await.ok();
+                spare.connection.close_hard().await.ok();
+                drop_spares(&server).await;
             }
         }
     }
+    let opened = Instant::now();
     let options = pool.connect_options();
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, options.connect()).await {
         Ok(connection) => connection?,
@@ -170,22 +242,22 @@ async fn lock_connection(pool: &PgPool) -> Result<PgConnection, StoreError> {
         connection.close_hard().await.ok();
         return Err(e.into());
     }
-    Ok(connection)
+    Ok(LockConnection { connection, opened })
 }
 
 async fn unlock<T>(
     pool: &PgPool,
-    mut held: PgConnection,
+    mut held: LockConnection,
     id: i64,
     value: Result<T, StoreError>,
 ) -> Result<T, StoreError> {
     let unlocked: Result<(bool,), _> = sqlx::query_as("SELECT pg_advisory_unlock($1)")
         .bind(id)
-        .fetch_one(&mut held)
+        .fetch_one(&mut held.connection)
         .await;
     let closed = match &unlocked {
         Ok((true,)) => keep_spare(server_of(pool), held).await,
-        _ => held.close().await.map_err(StoreError::from),
+        _ => held.connection.close().await.map_err(StoreError::from),
     };
     let value = value?;
     unlocked?;
@@ -201,7 +273,7 @@ where
     let mut held = lock_connection(pool).await?;
     sqlx::query("SELECT pg_advisory_lock($1)")
         .bind(id)
-        .execute(&mut held)
+        .execute(&mut held.connection)
         .await?;
     let value = f().await;
     unlock(pool, held, id, value).await
@@ -219,7 +291,7 @@ where
     let mut held = lock_connection(pool).await?;
     let (locked,): (bool,) = sqlx::query_as("SELECT pg_try_advisory_lock($1)")
         .bind(id)
-        .fetch_one(&mut held)
+        .fetch_one(&mut held.connection)
         .await?;
     if !locked {
         keep_spare(server_of(pool), held).await?;

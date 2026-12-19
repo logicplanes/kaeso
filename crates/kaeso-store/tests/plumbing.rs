@@ -328,15 +328,27 @@ async fn an_abandoned_lock_holder_releases_the_lock() {
 async fn locks_taken_one_after_another_sign_in_once() {
     let s = TestServices::start().await;
     let id = kaeso_store::pg::locks::JOBS_BASE + 96;
+    let held_by = |granted: &'static str| {
+        let pg = s.pg.clone();
+        async move {
+            sqlx::query_as::<_, (i32,)>(sqlx::AssertSqlSafe(format!(
+                "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND {granted} \
+                 AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) \
+                 AND ((classid::bigint << 32) | objid::bigint) = $1"
+            )))
+            .bind(id)
+            .fetch_all(&pg)
+            .await
+            .map(|rows| rows.into_iter().map(|(pid,)| pid).collect::<Vec<_>>())
+            .map_err(StoreError::from)
+        }
+    };
     let holder = || async {
-        let (pid,): (i32,) = sqlx::query_as(
-            "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND granted \
-             AND ((classid::bigint << 32) | objid::bigint) = $1",
-        )
-        .bind(id)
-        .fetch_one(&s.pg)
-        .await?;
-        Ok(pid)
+        Ok(held_by("granted")
+            .await?
+            .first()
+            .copied()
+            .unwrap_or_default())
     };
     let first = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
         .await
@@ -354,17 +366,23 @@ async fn locks_taken_one_after_another_sign_in_once() {
         (third, third),
         "one connection held each lock"
     );
-    let (left,): (i64,) = sqlx::query_as(
-        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' \
-         AND ((classid::bigint << 32) | objid::bigint) = $1",
-    )
-    .bind(id)
-    .fetch_one(&s.pg)
-    .await
-    .unwrap();
     assert_eq!(
-        left, 0,
+        held_by("true").await.unwrap(),
+        Vec::<i32>::new(),
         "the connection that waits for the next lock holds none"
+    );
+    sqlx::query("SELECT pg_terminate_backend($1)")
+        .bind(third)
+        .execute(&s.pg)
+        .await
+        .unwrap();
+    let after = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        after != 0 && after != third,
+        "a new connection took the lock"
     );
     s.cleanup().await;
 }
