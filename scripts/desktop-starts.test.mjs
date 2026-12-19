@@ -47,12 +47,12 @@ function check(script) {
       env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: temp, SHOWN: join(root, "shown"), HELPER_PID: helper },
     });
     const pid = existsSync(helper) ? Number(readFileSync(helper, "utf8")) : undefined;
+    // A helper that ended but wasn't reaped yet is a zombie: still a pid, no longer running.
     let helperAlive = false;
     if (pid) {
       try {
-        process.kill(pid, 0);
-        helperAlive = true;
-        process.kill(pid, "SIGKILL");
+        helperAlive = !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
+        if (helperAlive) process.kill(pid, "SIGKILL");
       } catch {}
     }
     return { status: run.status, stdout: run.stdout, stderr: run.stderr, left: readdirSync(temp), helperAlive, seconds: (Date.now() - started) / 1000 };
