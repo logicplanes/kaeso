@@ -4,6 +4,13 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+### Security
+
+- A stream whose app stops reading no longer takes the memory that providers' answers share. Before, such streams could fill it, so streams beside them ended at the stream limit and other requests got 503 until the stalled streams timed out. ([#2007](https://github.com/logicplanes/kaeso/pull/2007), [GHSA-pvv5-6f8w-xq49](https://github.com/logicplanes/kaeso/security/advisories/GHSA-pvv5-6f8w-xq49))
+- Eval runs check JSON Schema scorers with jsonschema 0.65.0, so a scorer schema with long or repeated `$ref` chains can no longer overflow the gateway's stack or take exponential time. ([#2016](https://github.com/logicplanes/kaeso/pull/2016), [GHSA-xgf4-mp88-pgx4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-xgf4-mp88-pgx4))
+- A credential revoked while a gateway is loading it into its cache stops working at once. Before, that gateway could keep accepting the revoked API key, console session or MCP portal sign-in for up to 30 seconds. ([#2023](https://github.com/logicplanes/kaeso/pull/2023), [GHSA-7jp3-mmg7-q4v4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7jp3-mmg7-q4v4))
+- The Compose package and every deploy template that bundles Valkey run Valkey 9.2.2, which fixes eight security issues. ([#2012](https://github.com/logicplanes/kaeso/pull/2012))
+
 ## [0.10.2] - 2026-12-16
 
 Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle PostgreSQL, ClickHouse and Valkey one at a time, with optional NetworkPolicies for bundled stores. The gateway now sends security headers on every answer, masks MCP server and guardrail addresses for people who can't change them, and opens members-only shared links only for a member's console session that meets the organization's sign-in rules. The console opens pages you have seen without a skeleton, and several lookups and formatters are faster. No change is labelled breaking.
