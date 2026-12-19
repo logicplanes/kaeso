@@ -280,7 +280,7 @@ Alle übrigen Eigenschaften der abgedeckten Schemas, nach Namen:
 | Dekodieren: Status / `type` / `code` | `ErrorKind` |
 | --- | --- |
 | `code` `context_length_exceeded` | `ContextTooLong` |
-| `type`/`code` `insufficient_quota`, `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `organization_usage_limit_exceeded`, `billing_hard_limit_reached`, `billing_not_active`, `subscription_sharing_usage_limit_exceeded` | `Billing` |
+| `type`/`code` `insufficient_quota`, `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `organization_usage_limit_exceeded`, `billing_hard_limit_reached`, `billing_not_active`, `subscription_sharing_usage_limit_exceeded`, `spend_limit_reached` | `Billing` |
 | 503, `service_unavailable_error`, `server_is_overloaded` | `Overloaded` |
 | `content_policy_violation`, `content_filter`, `image_content_policy_violation`, `bio_policy`, `cyber_policy`, `misalignment_policy_violation` | `ContentFiltered` |
 | `code` `400003`, `400004`, `451001` (Tencent TokenHub) | `ContextTooLong`, `NotFound`, `ContentFiltered` |
@@ -315,6 +315,8 @@ Beim Kodieren werden Body und Status von Fehlern, die aus einem OpenAI-Dialekt (
 | `Overloaded` | 503 | `service_unavailable_error` | `server_is_overloaded` |
 | `Timeout` | 504 | `server_error` | `timeout` |
 | `ProviderError` | sein 5xx-Status außer 503, sonst 500 | `server_error` | `null` |
+
+Für Codex, das sich in `originator` oder seinem User-Agent nennt, ist eine Budget-Ablehnung von Kaeso selbst (`RateLimited` mit `retry: after_reset` oder `futile`, ohne Herkunft bei einem Anbieter) stattdessen 429 `usage_limit_reached` mit dem Code `spend_limit_reached` (`dispatch::encode_error_for_reader`, `ErrorReader::Codex`). Codex zeigt die Meldung dieses Fehlers wie gesendet und wiederholt ihn nicht; für `insufficient_quota` zeigt es eigenen Text und `rate_limit_exceeded` wiederholt es ([openai/codex `codex-api/src/api_bridge.rs`](https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/api_bridge.rs)). Beim Dekodieren ist `spend_limit_reached` `Billing`.
 
 `retry_after` wird als `retry-after` geschrieben (ganze Sekunden, aufgerundet), dazu `retry-after-ms`, wenn es keine ganze Zahl von Sekunden ist. In Streams ist ein fremder Fehler `{"type": "error", "code": <code, or type when null>, "message", "param"}`; `code` ist dort der Code oder, wenn er `null` ist, der `type`.
 

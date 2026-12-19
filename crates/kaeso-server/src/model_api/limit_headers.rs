@@ -9,7 +9,7 @@ use super::hooks::{Counts, Left};
 /// reports, so apps and coding tools that read their provider's headers see Kaeso's limits.
 /// Each counter comes from its binding limit: the one with the fewest left, of those that count
 /// it. Formats without such headers, such as Gemini, get none.
-pub fn for_format(
+pub(super) fn for_format(
     dialect: DialectId,
     left: &[Left],
     with_spend: bool,
