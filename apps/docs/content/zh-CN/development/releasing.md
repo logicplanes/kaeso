@@ -138,7 +138,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 | npm | `@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens` |
 | Amazon S3 | `deploy/aws/quick-server.yaml` 和 `managed.yaml`，位于 `https://kaeso-cloudformation.s3.amazonaws.com/vX.Y.Z/`，稳定版本还会放到 `latest/`，"在 AWS 上启动"按钮打开的就是它（[AWS](../self-hosting/platforms/aws.md)） |
 
-稳定版本发布后，CI 之外的一个控制器会把它与前一个版本进行基准测试对比，并把结果发布到 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库（[版本基准测试](benchmark.md#版本基准测试)）。
+稳定版本发布后，会与前一个版本进行基准测试对比，结果发布到 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库（[版本基准测试](benchmark.md#版本基准测试)）。
 
 镜像以版本号作为标签；稳定版本还会打上 `MAJOR.MINOR` 和 `latest`，从 1.0.0 起还有 `MAJOR`。
 

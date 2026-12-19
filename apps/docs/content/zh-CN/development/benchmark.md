@@ -120,28 +120,28 @@ ulimit -n 65536
 
 ## 版本基准测试
 
-CI 之外的一个控制器会把每个稳定版本与它之前的稳定版本进行基准测试对比。版本发布几分钟后，它会为本次运行创建一台 DigitalOcean Droplet，在上面运行基准测试，结束后销毁这台 Droplet。结果位于 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库：每个版本的 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`，以及其 README 中列出所有版本的表格。
+每个稳定版本都会与它之前的稳定版本进行基准测试对比，运行在一台为本次运行创建、结束后销毁的 DigitalOcean Droplet 上。结果位于 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库：每个版本的 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`，以及其 README 中列出所有版本的表格。
 
 ```mermaid
 sequenceDiagram
   accTitle: 版本基准测试
-  accDescr: 控制器发现新的稳定版本，通过 DigitalOcean API 创建一台 Droplet，并通过 SSH 在上面运行基准测试。它取回结果，销毁 Droplet，并把结果提交到 kaeso-benchmarks 仓库。
-  participant controller as 控制器
+  accDescr: 维护者通过 DigitalOcean API 创建一台 Droplet，通过 SSH 在上面运行基准测试，取回结果，销毁 Droplet，并把结果提交到 kaeso-benchmarks 仓库。
+  participant maintainer as 维护者
   participant api as DigitalOcean API
   participant droplet as Droplet
   participant results as kaeso-benchmarks
-  controller->>api: 用本次运行的公钥创建 Droplet
-  controller->>droplet: SSH：克隆版本的标签，运行 scripts/benchmark/run.sh
-  droplet-->>controller: benchmark.json 和 benchmark.md
-  controller->>api: 销毁 Droplet 并确认它已不存在
-  controller->>results: 提交结果和索引
+  maintainer->>api: 用本次运行的公钥创建 Droplet
+  maintainer->>droplet: SSH：克隆版本的标签，运行 scripts/benchmark/run.sh
+  droplet-->>maintainer: benchmark.json 和 benchmark.md
+  maintainer->>api: 销毁 Droplet 并确认它已不存在
+  maintainer->>results: 提交结果和索引
 ```
 
 ### 各部分在哪里运行
 
-- **控制器**运行在维护者的一台服务器上，而不是 GitHub Actions 中，因此 Release 运行从不需要等待它，任何工作流也接触不到它的 DigitalOcean 令牌。每次运行时，它都会生成一对 SSH 密钥和一个主机密钥，固定这个主机密钥，并且只允许它自己的地址通过 SSH 访问 Droplet。
-- **Droplet** 是 `lon1` 中运行 Ubuntu 24.04（`ubuntu-24-04-x64`）的 `c-4`，有 4 个专用 CPU 和 8 GB 内存，每个版本都相同。它不持有任何机密。它克隆新版本的标签并运行 `scripts/benchmark/run.sh`，后者用 release 配置、以各标签固定的 Rust 工具链从两个标签构建 `kaeso-bench`，然后轮流运行，各三次：A B B A A B，这样不会总是同一个版本先运行。带有智能体场景的版本在停顿之后各发送 15 个请求。每次运行都使用开发栈上全新的数据库。
-- **清理**：无论运行以何种方式结束，控制器都会在结束时销毁 Droplet 并确认它已不存在。另一轮检查每 15 分钟运行一次，销毁任何超过 4 小时或不属于任何运行的基准测试 Droplet。
+- **运行**由维护者的一台服务器驱动，而不是 GitHub Actions，因此 Release 运行从不需要等待它，任何工作流也接触不到 DigitalOcean 令牌。每次运行都有自己的 SSH 密钥对和主机密钥；主机密钥是固定的，并且只有这台服务器的地址可以通过 SSH 访问 Droplet。
+- **Droplet** 是运行 Ubuntu 24.04（`ubuntu-24-04-x64`）的 `c-4`，有 4 个专用 CPU 和 8 GB 内存，每个版本都相同；`benchmark.json` 记录了它所在的区域。它不持有任何机密。它克隆新版本的标签并运行 `scripts/benchmark/run.sh`，后者用 release 配置、以各标签固定的 Rust 工具链从两个标签构建 `kaeso-bench`，然后轮流运行，各三次：A B B A A B，这样不会总是同一个版本先运行。带有智能体场景的版本在停顿之后各发送 15 个请求。每次运行都使用开发栈上全新的数据库。
+- **清理**：无论运行以何种方式结束，Droplet 都会在结束时被销毁，并确认它已不存在。运行结束后仍然存在的 Droplet 会在 12 小时后自行关机。
 
 ### 自己运行
 

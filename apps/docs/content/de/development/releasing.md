@@ -138,7 +138,7 @@ Ein Release veröffentlicht:
 | npm | `@logicplanes/kaeso-ui` und `@logicplanes/kaeso-tokens` |
 | Amazon S3 | `deploy/aws/quick-server.yaml` und `managed.yaml` unter `https://kaeso-cloudformation.s3.amazonaws.com/vX.Y.Z/` und, bei stabilen Releases, `latest/`, das der Knopf „Auf AWS starten“ öffnet ([AWS](../self-hosting/platforms/aws.md)) |
 
-Nach der Veröffentlichung eines stabilen Releases misst ein Controller außerhalb von CI es gegen das Release davor und veröffentlicht die Ergebnisse im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) ([Release-Benchmark](benchmark.md#release-benchmark)).
+Nach der Veröffentlichung wird ein stabiles Release gegen das Release davor gemessen, und die Ergebnisse erscheinen im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) ([Release-Benchmark](benchmark.md#release-benchmark)).
 
 Images bekommen die Version als Tag und bei stabilen Releases außerdem `MAJOR.MINOR`, `latest` und ab 1.0.0 `MAJOR`.
 
