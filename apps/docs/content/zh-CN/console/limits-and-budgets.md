@@ -103,7 +103,7 @@ Kaeso 会以应用自身的 API 格式对被拒绝的请求返回状态码 429�
 
 应用不必等到 429。每个模型 API 响应都带有 `kaeso-limits`，说明每项速率限制和硬性预算还剩多少、何时释放，例如 `"key.requests.minute";limit=60;remaining=41;reset=17`（组织限额的层级为 `org`，例如 `"org.spend.month"`；请求预算为 `requests` 加其周期，例如 `"project.requests.day"`；只统计部分 Token 的限额为 `input_tokens`、`output_tokens` 或 `cached_tokens`；滚动窗口写其长度，例如 `"key.tokens.24h"` 或 `"org.spend.7d"`；指定模型的限额带 `model`，指定服务商的带 `provider`），这样批处理任务可在接近 Token 速率时放慢，智能体可在预算用尽前停下。Kaeso 返回的 429 带有拒绝它的限额，`remaining=0`。仅当密钥所有者有权查看项目限额时才会发送，花费还需有查看费用的权限（[响应头](../api/model-api.md)）。
 
-读取服务商限额响应头的编程工具会在其中看到相同的数字：Codex 在预算用到 75%、90% 和 95% 时提醒，预算拒绝请求时显示 Kaeso 的消息（[速率限制响应头](../api/replies.md#速率限制响应头)）。
+读取服务商限额响应头的编程工具会在其中看到相同的数字：Codex 在预算或速率用到 75%、90% 和 95% 时提醒，从 0.178 起在预算拒绝请求时显示 Kaeso 的消息（[速率限制响应头](../api/replies.md#速率限制响应头)）。
 
 [限额如何运作](../concepts/limits.md)说明进行中的请求会占用预算中的多少，让您知道 Kaeso 何时会在请求开始之前就拒绝它，以及支出预算会拒绝哪些功能。
 

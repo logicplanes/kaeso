@@ -765,9 +765,10 @@ pub const SHOULD_RETRY_HEADER: &str = "x-should-retry";
 pub enum ErrorReader {
     #[default]
     App,
-    /// Codex, which shows a gateway's message for a budget refusal only when the error is
-    /// `usage_limit_reached` with the code `spend_limit_reached`; it says its own "Quota
-    /// exceeded" for OpenAI's `insufficient_quota` and retries a `rate_limit_exceeded`.
+    /// Codex 0.178 or later, which shows a gateway's message for a limit a retry can't pass only
+    /// when the error is `usage_limit_reached` with the code `spend_limit_reached`; it says its
+    /// own "Quota exceeded" for OpenAI's `insufficient_quota` and retries a
+    /// `rate_limit_exceeded`.
     Codex,
 }
 

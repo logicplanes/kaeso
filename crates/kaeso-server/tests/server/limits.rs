@@ -3347,10 +3347,10 @@ async fn each_api_format_hears_the_binding_limits_in_its_own_rate_limit_headers(
         limit_headers(&r, "anthropic-ratelimit-"),
         [
             "anthropic-ratelimit-requests-limit: 10".to_owned(),
-            "anthropic-ratelimit-requests-remaining: 10".to_owned(),
+            "anthropic-ratelimit-requests-remaining: 9".to_owned(),
             format!("anthropic-ratelimit-requests-reset: {at}"),
         ],
-        "the day's budget binds before the minute's rate, which has 59 left"
+        "what is left after this request: the day's budget binds before the minute's rate, which has 59"
     );
     assert!(limit_headers(&r, "x-ratelimit-").is_empty());
     assert!(limit_headers(&r, "x-codex-").is_empty());
@@ -3380,7 +3380,7 @@ async fn each_api_format_hears_the_binding_limits_in_its_own_rate_limit_headers(
         limit_headers(&r, "x-ratelimit-"),
         [
             "x-ratelimit-limit-requests: 10".to_owned(),
-            "x-ratelimit-remaining-requests: 9".to_owned(),
+            "x-ratelimit-remaining-requests: 8".to_owned(),
             format!("x-ratelimit-reset-requests: {reset}"),
         ]
     );
@@ -3399,7 +3399,7 @@ async fn each_api_format_hears_the_binding_limits_in_its_own_rate_limit_headers(
         limit_headers(&r, "x-codex-"),
         [
             "x-codex-primary-reset-at: ".to_owned() + &midnight.unix_timestamp().to_string(),
-            "x-codex-primary-used-percent: 20".to_owned(),
+            "x-codex-primary-used-percent: 30".to_owned(),
             "x-codex-primary-window-minutes: 1440".to_owned(),
             "x-codex-secondary-reset-at: ".to_owned() + &(now.unix_timestamp() + 60).to_string(),
             "x-codex-secondary-used-percent: 5".to_owned(),
@@ -3407,7 +3407,7 @@ async fn each_api_format_hears_the_binding_limits_in_its_own_rate_limit_headers(
         ],
         "the most used budget first, then the most used rate"
     );
-    assert_eq!(r.header("x-ratelimit-remaining-requests"), Some("8"));
+    assert_eq!(r.header("x-ratelimit-remaining-requests"), Some("7"));
 }
 
 #[tokio::test]
@@ -3452,6 +3452,16 @@ async fn codex_hears_a_used_up_budget_as_a_gateway_spend_limit_and_other_apps_as
     let r = ask(&[("user-agent", "my-app/1.0")]).await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
     assert_eq!(r.json()["error"]["code"], "insufficient_quota");
+    let r = ask(&[
+        ("originator", "codex_exec"),
+        ("user-agent", "codex_exec/0.177.2 (Debian 13.0.0; x86_64)"),
+    ])
+    .await;
+    assert_eq!(
+        r.json()["error"]["code"],
+        "insufficient_quota",
+        "Codex before 0.178 reads the gateway's shape as a ChatGPT plan's"
+    );
     assert_eq!(r.header("x-codex-primary-used-percent"), Some("100"));
 
     let r = call_as(
@@ -3483,7 +3493,10 @@ async fn codex_hears_a_request_that_could_cross_a_budget_as_a_gateway_spend_limi
         "/v1/responses",
         &env.key,
         json!({ "model": "gpt-4o", "input": "Hi", "max_output_tokens": 1000 }),
-        &[("originator", "codex_cli_rs")],
+        &[
+            ("originator", "codex_cli_rs"),
+            ("user-agent", "codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64)"),
+        ],
     )
     .await;
     assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());

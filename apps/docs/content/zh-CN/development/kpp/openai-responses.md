@@ -316,7 +316,7 @@ order: 7
 | `Timeout` | 504 | `server_error` | `timeout` |
 | `ProviderError` | 503 以外的 5xx 状态码，否则为 500 | `server_error` | `null` |
 
-对于在 `originator` 或 User-Agent 中自报为 Codex 的客户端，Kaeso 自己的预算拒绝（`RateLimited`，`retry` 为 `after_reset` 或 `futile`，且并非来自服务商）改为 429 `usage_limit_reached`，代码 `spend_limit_reached`（`dispatch::encode_error_for_reader`、`ErrorReader::Codex`）。Codex 会按原样显示该错误的消息且不重试；对 `insufficient_quota` 它显示自己的文字，对 `rate_limit_exceeded` 则重试（[openai/codex `codex-api/src/api_bridge.rs`](https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/api_bridge.rs)）。解码时 `spend_limit_reached` 读作 `Billing`。
+对于 User-Agent 带版本号表明为 Codex 0.178 及更高版本的客户端，Kaeso 自己发出、重试也无法通过的拒绝（`RateLimited`，`retry` 为 `after_reset` 或 `futile`，且并非来自服务商，例如预算已用完或已登录套餐的限额）改为 429 `usage_limit_reached`，代码 `spend_limit_reached`（`dispatch::encode_error_for_reader`、`ErrorReader::Codex`）。Codex 会按原样显示该错误的消息且不重试；对 `insufficient_quota` 它显示自己的文字，对 `rate_limit_exceeded` 则重试（[openai/codex `codex-api/src/api_bridge.rs`](https://github.com/openai/codex/blob/main/codex-rs/codex-api/src/api_bridge.rs)）。解码时 `spend_limit_reached` 读作 `Billing`。
 
 `retry_after` 写为 `retry-after`（整秒，向上取整）；不是整秒时另加 `retry-after-ms`。在流中，外来错误为 `{"type": "error", "code": <code, or type when null>, "message", "param"}`，其中 `code` 是错误码，错误码为 `null` 时用 `type`。
 

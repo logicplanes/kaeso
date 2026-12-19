@@ -151,16 +151,18 @@ impl Recording {
         }
     }
 
-    fn found_limits(&mut self, left: &[super::hooks::Left]) {
-        let now = self.state.clock.now();
+    // `admitted`: the request passed, so a request budget's count already holds it for the
+    // formats' headers, which say what is left after the request.
+    fn found_limits(&mut self, left: &[super::hooks::Left], admitted: bool) {
         let o = self.outcome();
         let (sees_limits, with_spend, ingress) = (o.sees_limits, o.sees_cost, o.ingress);
         self.limits.clear();
         if sees_limits && let Some(v) = super::errors::limits_header(left, with_spend) {
             self.limits
                 .push((HeaderName::from_static(super::errors::LIMITS_HEADER), v));
+            let now = self.state.clock.now();
             self.limits.extend(super::limit_headers::for_format(
-                ingress, left, with_spend, now,
+                ingress, left, with_spend, admitted, now,
             ));
         }
     }
@@ -3058,14 +3060,14 @@ async fn attempt(
             rec.reservation = match state.limits.admit(state, &admission).await {
                 Ok(held) => held,
                 Err(refusal) => {
-                    rec.found_limits(refusal.left.as_slice());
+                    rec.found_limits(refusal.left.as_slice(), false);
                     return Err(fail(Stage::Limits)(limited(refusal)));
                 }
             };
         }
         rec.admitted = true;
         let left = std::mem::take(&mut rec.reservation.left);
-        rec.found_limits(&left);
+        rec.found_limits(&left, true);
     }
 
     if plan.estimates_count

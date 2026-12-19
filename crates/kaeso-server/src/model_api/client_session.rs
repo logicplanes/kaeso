@@ -79,19 +79,26 @@ impl ClientSession {
     }
 }
 
-/// The shape the client that sent a request shows Kaeso's refusals best in. Codex names itself
-/// in `originator`, such as `codex_cli_rs` or `codex_exec`, and in its user agent.
+// Codex shows a gateway's own refusal from 0.178 on (openai/codex#66999); earlier ones read the
+// same error as a ChatGPT plan's limit. Its user agent names it and its version, as in
+// `codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64)` or `codex_exec/0.178.0 (…)`.
+const CODEX_SHOWS_GATEWAY_REFUSALS: (u64, u64) = (0, 178);
+
 pub fn error_reader(headers: &HeaderMap) -> kaeso_codecs::ErrorReader {
-    let named_codex = |name| {
-        headers
-            .get(name)
-            .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.get(..5).is_some_and(|p| p.eq_ignore_ascii_case("codex")))
-    };
-    if named_codex("originator") || named_codex(axum::http::header::USER_AGENT.as_str()) {
-        kaeso_codecs::ErrorReader::Codex
-    } else {
-        kaeso_codecs::ErrorReader::App
+    let version = headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .filter(|ua| ua.starts_with("codex_"))
+        .and_then(|ua| ua.split_once('/'))
+        .and_then(|(_, rest)| {
+            let mut parts = rest
+                .split(|c: char| !c.is_ascii_digit())
+                .map(str::parse::<u64>);
+            Some((parts.next()?.ok()?, parts.next()?.ok()?))
+        });
+    match version {
+        Some(v) if v >= CODEX_SHOWS_GATEWAY_REFUSALS => kaeso_codecs::ErrorReader::Codex,
+        _ => kaeso_codecs::ErrorReader::App,
     }
 }
 
@@ -140,19 +147,29 @@ mod tests {
     }
 
     #[test]
-    fn codex_is_known_by_its_originator_or_user_agent_and_others_read_errors_as_apps() {
+    fn codex_from_0_178_reads_errors_its_own_way_and_everyone_else_as_apps() {
         use kaeso_codecs::ErrorReader;
+        let ua = "codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64) Ghostty/1.2.3";
         for codex in [
-            headers(&[("originator", b"codex_exec")]),
-            headers(&[("originator", b"Codex Desktop")]),
-            headers(&[("user-agent", b"codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64)")]),
+            headers(&[
+                ("originator", b"codex_exec"),
+                ("user-agent", b"codex_exec/0.178.0 (Debian 13.0.0; x86_64)"),
+            ]),
+            headers(&[("user-agent", ua.as_bytes())]),
+            headers(&[("user-agent", b"codex_desktop/1.2.0")]),
         ] {
             assert_eq!(error_reader(&codex), ErrorReader::Codex);
         }
         for app in [
             headers(&[]),
+            headers(&[
+                ("originator", b"codex_exec"),
+                ("user-agent", b"codex_exec/0.177.2 (Debian 13.0.0; x86_64)"),
+            ]),
+            headers(&[("originator", b"codex_exec")]),
+            headers(&[("user-agent", b"codex-proxy/1.0")]),
+            headers(&[("user-agent", b"CodexBar/3.1")]),
             headers(&[("user-agent", b"claude-cli/2.1.353 (external, cli)")]),
-            headers(&[("originator", b"code")]),
             headers(&[("user-agent", b"OpenAI/Python 2.8.1")]),
             headers(&[("originator", b"\xff\xfe")]),
         ] {

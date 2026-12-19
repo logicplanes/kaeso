@@ -5,6 +5,16 @@ use time::OffsetDateTime;
 
 use super::hooks::{Counts, Left};
 
+// A limit as the formats' headers say it: what is left after the request. `kaeso-limits` says
+// what was left before it, except for rates, which already count it; for an admitted request a
+// request budget holds one less, while token and spend budgets learn the request's share only
+// once it ends.
+#[derive(Clone, Copy)]
+struct View<'a> {
+    limit: &'a Left,
+    remaining: i64,
+}
+
 /// The headers an API format has for its rate limits, written from the limits `kaeso-limits`
 /// reports, so apps and coding tools that read their provider's headers see Kaeso's limits.
 /// Each counter comes from its binding limit: the one with the fewest left, of those that count
@@ -13,18 +23,30 @@ pub(super) fn for_format(
     dialect: DialectId,
     left: &[Left],
     with_spend: bool,
+    admitted: bool,
     now: OffsetDateTime,
 ) -> Vec<(HeaderName, HeaderValue)> {
-    let left: Vec<&Left> = left.iter().filter(|l| with_spend || !l.spend).collect();
+    let views: Vec<View<'_>> = left
+        .iter()
+        .filter(|l| with_spend || !l.spend)
+        .map(|l| View {
+            limit: l,
+            remaining: if admitted && l.budget && l.counts == Counts::Requests {
+                l.remaining.saturating_sub(1).max(0)
+            } else {
+                l.remaining
+            },
+        })
+        .collect();
     let mut out = Vec::new();
-    if left.is_empty() {
+    if views.is_empty() {
         return out;
     }
     match dialect {
-        DialectId::AnthropicMessages => anthropic(&left, now, &mut out),
+        DialectId::AnthropicMessages => anthropic(&views, now, &mut out),
         DialectId::OpenAiResponses => {
-            openai(&left, &mut out);
-            codex(&left, now, &mut out);
+            openai(&views, now, &mut out);
+            codex(&views, now, &mut out);
         }
         DialectId::OpenAiChat
         | DialectId::OpenAiEmbeddings
@@ -32,18 +54,24 @@ pub(super) fn for_format(
         | DialectId::OpenAiSpeech
         | DialectId::OpenAiTranscriptions
         | DialectId::OpenAiVideos
-        | DialectId::OpenAiDecisions => openai(&left, &mut out),
+        | DialectId::OpenAiDecisions => openai(&views, now, &mut out),
         _ => {}
     }
     out
 }
 
+// A limit with no reset frees up last.
+fn free_at(v: &View<'_>) -> i64 {
+    v.limit.reset.unwrap_or(i64::MAX)
+}
+
 // The limit that refuses first: the fewest left, and of those the one free last.
-fn binding<'a>(left: &[&'a Left], counts: Counts) -> Option<&'a Left> {
-    left.iter()
+fn binding<'a>(views: &[View<'a>], counts: Counts) -> Option<View<'a>> {
+    views
+        .iter()
         .copied()
-        .filter(|l| l.counts == counts)
-        .min_by_key(|l| (l.remaining, std::cmp::Reverse(l.reset.unwrap_or(i64::MAX))))
+        .filter(|v| v.limit.counts == counts)
+        .min_by_key(|v| (v.remaining, std::cmp::Reverse(free_at(v))))
 }
 
 fn push(out: &mut Vec<(HeaderName, HeaderValue)>, name: &'static str, value: String) {
@@ -52,8 +80,20 @@ fn push(out: &mut Vec<(HeaderName, HeaderValue)>, name: &'static str, value: Str
     }
 }
 
+// When the limit frees up, in whole seconds rounded up: admission counts the seconds to the
+// reset from a moment inside a second, so rounding down would name a time a retry is refused at.
+fn reset_at(now: OffsetDateTime, secs: i64) -> Option<OffsetDateTime> {
+    let at = now.checked_add(time::Duration::seconds(secs.max(0)))?;
+    let whole = at.replace_nanosecond(0).ok()?;
+    if whole == at {
+        Some(whole)
+    } else {
+        whole.checked_add(time::Duration::SECOND)
+    }
+}
+
 // https://platform.claude.com/docs/en/api/rate-limits#response-headers: resets in RFC 3339.
-fn anthropic(left: &[&Left], now: OffsetDateTime, out: &mut Vec<(HeaderName, HeaderValue)>) {
+fn anthropic(views: &[View<'_>], now: OffsetDateTime, out: &mut Vec<(HeaderName, HeaderValue)>) {
     let rows: [(Counts, [&'static str; 3]); 4] = [
         (
             Counts::Requests,
@@ -89,12 +129,12 @@ fn anthropic(left: &[&Left], now: OffsetDateTime, out: &mut Vec<(HeaderName, Hea
         ),
     ];
     for (counts, [limit, remaining, reset]) in rows {
-        let Some(l) = binding(left, counts) else {
+        let Some(v) = binding(views, counts) else {
             continue;
         };
-        push(out, limit, l.limit.to_string());
-        push(out, remaining, l.remaining.to_string());
-        if let Some(at) = l.reset.and_then(|secs| at(now, secs)) {
+        push(out, limit, v.limit.limit.to_string());
+        push(out, remaining, v.remaining.to_string());
+        if let Some(at) = v.limit.reset.and_then(|secs| reset_at(now, secs)) {
             push(
                 out,
                 reset,
@@ -107,7 +147,7 @@ fn anthropic(left: &[&Left], now: OffsetDateTime, out: &mut Vec<(HeaderName, Hea
 
 // https://developers.openai.com/api/docs/guides/rate-limits#rate-limits-in-headers: resets as
 // durations such as `1s` and `6m0s`.
-fn openai(left: &[&Left], out: &mut Vec<(HeaderName, HeaderValue)>) {
+fn openai(views: &[View<'_>], now: OffsetDateTime, out: &mut Vec<(HeaderName, HeaderValue)>) {
     let rows: [(Counts, [&'static str; 3]); 2] = [
         (
             Counts::Requests,
@@ -127,13 +167,18 @@ fn openai(left: &[&Left], out: &mut Vec<(HeaderName, HeaderValue)>) {
         ),
     ];
     for (counts, [limit, remaining, reset]) in rows {
-        let Some(l) = binding(left, counts) else {
+        let Some(v) = binding(views, counts) else {
             continue;
         };
-        push(out, limit, l.limit.to_string());
-        push(out, remaining, l.remaining.to_string());
-        if let Some(secs) = l.reset {
-            push(out, reset, duration(secs));
+        push(out, limit, v.limit.limit.to_string());
+        push(out, remaining, v.remaining.to_string());
+        if let Some(at) = v.limit.reset.and_then(|secs| reset_at(now, secs)) {
+            let wait = at - now;
+            push(
+                out,
+                reset,
+                duration(wait.whole_seconds() + i64::from(wait.subsec_nanoseconds() > 0)),
+            );
         }
     }
 }
@@ -142,12 +187,13 @@ fn openai(left: &[&Left], out: &mut Vec<(HeaderName, HeaderValue)>) {
 // names a window by its length in minutes (openai/codex `codex-rs/codex-api/src/rate_limits.rs`,
 // `codex-rs/tui/src/chatwidget/rate_limits.rs`). The primary is the most used budget, so the
 // warning is about what lasts; the secondary the most used rate.
-fn codex(left: &[&Left], now: OffsetDateTime, out: &mut Vec<(HeaderName, HeaderValue)>) {
+fn codex(views: &[View<'_>], now: OffsetDateTime, out: &mut Vec<(HeaderName, HeaderValue)>) {
     let most_used = |budget: bool| {
-        left.iter()
+        views
+            .iter()
             .copied()
-            .filter(|l| l.budget == budget)
-            .max_by_key(|l| used_basis_points(l))
+            .filter(|v| v.limit.budget == budget)
+            .max_by_key(|v| (used_basis_points(v), free_at(v)))
     };
     let (primary, secondary) = match (most_used(true), most_used(false)) {
         (Some(b), rate) => (b, rate),
@@ -172,36 +218,32 @@ fn codex(left: &[&Left], now: OffsetDateTime, out: &mut Vec<(HeaderName, HeaderV
             ],
         ),
     ];
-    for (l, [used, window, reset_at]) in headers {
-        let Some(l) = l else { continue };
-        push(out, used, used_percent(l).to_string());
-        if let Some(minutes) = l.window_minutes {
+    for (v, [used, window, reset]) in headers {
+        let Some(v) = v else { continue };
+        push(out, used, used_percent(&v).to_string());
+        if let Some(minutes) = v.limit.window_minutes {
             push(out, window, minutes.to_string());
         }
-        if let Some(at) = l.reset.and_then(|secs| at(now, secs)) {
-            push(out, reset_at, at.unix_timestamp().to_string());
+        if let Some(at) = v.limit.reset.and_then(|secs| reset_at(now, secs)) {
+            push(out, reset, at.unix_timestamp().to_string());
         }
     }
 }
 
-fn used_basis_points(l: &Left) -> i128 {
-    if l.limit <= 0 {
+fn used_basis_points(v: &View<'_>) -> i128 {
+    let limit = v.limit.limit;
+    if limit <= 0 {
         return 10_000;
     }
-    let used = i128::from(l.limit.saturating_sub(l.remaining).max(0));
-    used * 10_000 / i128::from(l.limit)
+    let used = i128::from(limit.saturating_sub(v.remaining).max(0));
+    used * 10_000 / i128::from(limit)
 }
 
 // Whole percent, rounded down; 100 only once nothing is left, since a client takes 100 to mean
 // its next request is refused.
-fn used_percent(l: &Left) -> i128 {
-    let pct = used_basis_points(l) / 100;
-    if l.remaining > 0 { pct.min(99) } else { 100 }
-}
-
-fn at(now: OffsetDateTime, secs: i64) -> Option<OffsetDateTime> {
-    now.checked_add(time::Duration::seconds(secs.max(0)))
-        .map(|t| t.replace_nanosecond(0).unwrap_or(t))
+fn used_percent(v: &View<'_>) -> i128 {
+    let pct = used_basis_points(v) / 100;
+    if v.remaining > 0 { pct.min(99) } else { 100 }
 }
 
 fn duration(secs: i64) -> String {
@@ -247,7 +289,7 @@ mod tests {
     }
 
     fn names(dialect: DialectId, left: &[Left], with_spend: bool) -> Vec<String> {
-        for_format(dialect, left, with_spend, now())
+        for_format(dialect, left, with_spend, true, now())
             .into_iter()
             .map(|(n, v)| format!("{n}: {}", v.to_str().unwrap()))
             .collect()
@@ -294,10 +336,10 @@ mod tests {
             [
                 "x-ratelimit-limit-requests: 60",
                 "x-ratelimit-remaining-requests: 41",
-                "x-ratelimit-reset-requests: 17s",
+                "x-ratelimit-reset-requests: 18s",
                 "x-ratelimit-limit-tokens: 100000",
                 "x-ratelimit-remaining-tokens: 64000",
-                "x-ratelimit-reset-tokens: 42s",
+                "x-ratelimit-reset-tokens: 43s",
             ]
         );
         assert_eq!(duration(360), "6m0s");
@@ -317,7 +359,7 @@ mod tests {
             names(DialectId::OpenAiEmbeddings, &tied, true),
             [
                 "x-ratelimit-limit-requests: 100",
-                "x-ratelimit-remaining-requests: 5",
+                "x-ratelimit-remaining-requests: 4",
             ]
         );
     }
@@ -329,13 +371,13 @@ mod tests {
             [
                 "anthropic-ratelimit-requests-limit: 60",
                 "anthropic-ratelimit-requests-remaining: 41",
-                "anthropic-ratelimit-requests-reset: 2026-12-19T21:00:17Z",
+                "anthropic-ratelimit-requests-reset: 2026-12-19T21:00:18Z",
                 "anthropic-ratelimit-tokens-limit: 100000",
                 "anthropic-ratelimit-tokens-remaining: 64000",
-                "anthropic-ratelimit-tokens-reset: 2026-12-19T21:00:42Z",
+                "anthropic-ratelimit-tokens-reset: 2026-12-19T21:00:43Z",
                 "anthropic-ratelimit-input-tokens-limit: 500000",
                 "anthropic-ratelimit-input-tokens-remaining: 12",
-                "anthropic-ratelimit-input-tokens-reset: 2026-12-19T22:02:03Z",
+                "anthropic-ratelimit-input-tokens-reset: 2026-12-19T22:02:04Z",
             ]
         );
     }
@@ -349,10 +391,10 @@ mod tests {
             [
                 "x-codex-primary-used-percent: 82",
                 "x-codex-primary-window-minutes: 43200",
-                "x-codex-primary-reset-at: 1798747200",
+                "x-codex-primary-reset-at: 1798747201",
                 "x-codex-secondary-used-percent: 99",
                 "x-codex-secondary-window-minutes: 60",
-                "x-codex-secondary-reset-at: 1797717723",
+                "x-codex-secondary-reset-at: 1797717724",
             ]
         );
         assert!(
@@ -372,10 +414,10 @@ mod tests {
             [
                 "x-codex-primary-used-percent: 10",
                 "x-codex-primary-window-minutes: 1440",
-                "x-codex-primary-reset-at: 1797724800",
+                "x-codex-primary-reset-at: 1797724801",
                 "x-codex-secondary-used-percent: 99",
                 "x-codex-secondary-window-minutes: 60",
-                "x-codex-secondary-reset-at: 1797717723",
+                "x-codex-secondary-reset-at: 1797717724",
             ]
         );
         let only_spend = [left("key.spend.month", Counts::Spend, 10, 1, Some(5))];
@@ -404,6 +446,48 @@ mod tests {
         assert!(
             names(DialectId::OpenAiResponses, &zero, true)
                 .contains(&"x-codex-primary-used-percent: 100".to_owned())
+        );
+    }
+
+    #[test]
+    fn an_admitted_request_counts_in_its_request_budget_and_a_refused_one_finds_it_as_it_was() {
+        let budget = [left("key.requests.day", Counts::Requests, 10, 3, Some(60))];
+        let headers = |admitted| {
+            for_format(DialectId::OpenAiChat, &budget, true, admitted, now())
+                .into_iter()
+                .find(|(n, _)| n == "x-ratelimit-remaining-requests")
+                .map(|(_, v)| v.to_str().unwrap().to_owned())
+        };
+        assert_eq!(headers(true).as_deref(), Some("2"));
+        assert_eq!(headers(false).as_deref(), Some("3"));
+        let tokens = [left(
+            "key.tokens.day",
+            Counts::Tokens(Measure::All),
+            100,
+            40,
+            Some(60),
+        )];
+        let after = for_format(DialectId::OpenAiChat, &tokens, true, true, now());
+        assert!(
+            after
+                .iter()
+                .any(|(n, v)| n == "x-ratelimit-remaining-tokens" && v == "40"),
+            "a token budget learns the request's share only once it ends"
+        );
+    }
+
+    #[test]
+    fn a_reset_is_never_named_before_the_limit_frees_up() {
+        let at = |now: OffsetDateTime, secs| reset_at(now, secs).unwrap();
+        let whole = time::macros::datetime!(2026-12-19 23:00:00 UTC);
+        assert_eq!(
+            at(whole, 3600),
+            time::macros::datetime!(2026-12-20 00:00:00 UTC)
+        );
+        let inside = time::macros::datetime!(2026-12-19 23:59:59.250 UTC);
+        assert_eq!(
+            at(inside, 0),
+            time::macros::datetime!(2026-12-20 00:00:00 UTC)
         );
     }
 

@@ -213,7 +213,8 @@ fn error_kinds_of_the_fixtures() {
 }
 
 #[test]
-fn codex_reads_a_budget_refusal_in_its_gateway_shape_and_other_apps_as_openai_sends_it() {
+fn codex_reads_a_final_refusal_of_kaesos_own_in_its_gateway_shape_and_other_apps_as_openai_sends_it()
+ {
     use crate::{ErrorReader, dispatch};
     let used_up = KppError::new(
         ErrorKind::RateLimited,
@@ -224,7 +225,7 @@ fn codex_reads_a_budget_refusal_in_its_gateway_shape_and_other_apps_as_openai_se
     .with_retry_after(std::time::Duration::from_secs(1_033_200));
     let d = DialectId::OpenAiResponses;
 
-    let codex = dispatch::encode_error_for_reader(d, &used_up, "req_1", ErrorReader::Codex);
+    let codex = dispatch::encode_error_for_reader(d, &used_up, Some("req_1"), ErrorReader::Codex);
     assert_eq!(codex.status, 429);
     let body: Value = serde_json::from_slice(&codex.body).unwrap();
     let fixture: Value =
@@ -234,7 +235,7 @@ fn codex_reads_a_budget_refusal_in_its_gateway_shape_and_other_apps_as_openai_se
     assert_eq!(codex.headers.get("retry-after"), Some("1033200"));
     assert_eq!(codex.headers.get("x-should-retry"), Some("false"));
 
-    let app = dispatch::encode_error_for_reader(d, &used_up, "req_1", ErrorReader::App);
+    let app = dispatch::encode_error_for_reader(d, &used_up, Some("req_1"), ErrorReader::App);
     let body: Value = serde_json::from_slice(&app.body).unwrap();
     assert_eq!(body["error"]["code"], "insufficient_quota");
     assert_eq!(
@@ -245,7 +246,7 @@ fn codex_reads_a_budget_refusal_in_its_gateway_shape_and_other_apps_as_openai_se
     let in_chat = dispatch::encode_error_for_reader(
         DialectId::OpenAiChat,
         &used_up,
-        "req_1",
+        Some("req_1"),
         ErrorReader::Codex,
     );
     let body: Value = serde_json::from_slice(&in_chat.body).unwrap();
@@ -257,7 +258,7 @@ fn codex_reads_a_budget_refusal_in_its_gateway_shape_and_other_apps_as_openai_se
     )
     .with_status(429)
     .with_retry(kaeso_kpp::Retry::Futile);
-    let encoded = dispatch::encode_error_for_reader(d, &could_cross, "req_1", ErrorReader::Codex);
+    let encoded = dispatch::encode_error_for_reader(d, &could_cross, None, ErrorReader::Codex);
     let body: Value = serde_json::from_slice(&encoded.body).unwrap();
     assert_eq!(
         (&body["error"]["type"], &body["error"]["code"]),
@@ -266,16 +267,29 @@ fn codex_reads_a_budget_refusal_in_its_gateway_shape_and_other_apps_as_openai_se
     assert_eq!(body["error"]["message"], could_cross.message);
     assert!(encoded.headers.get("retry-after").is_none());
 
+    let plan = KppError::new(
+        ErrorKind::RateLimited,
+        "Your ChatGPT plan's usage limit is reached. Review it at https://chatgpt.com/codex/settings/usage.",
+    )
+    .with_status(429)
+    .with_retry(kaeso_kpp::Retry::AfterReset);
+    let body: Value = serde_json::from_slice(
+        &dispatch::encode_error_for_reader(d, &plan, None, ErrorReader::Codex).body,
+    )
+    .unwrap();
+    assert_eq!(body["error"]["code"], "spend_limit_reached");
+    assert_eq!(body["error"]["message"], plan.message);
+
     let rate = KppError::new(ErrorKind::RateLimited, "Slow down.").with_status(429);
     let body: Value = serde_json::from_slice(
-        &dispatch::encode_error_for_reader(d, &rate, "req_1", ErrorReader::Codex).body,
+        &dispatch::encode_error_for_reader(d, &rate, Some("req_1"), ErrorReader::Codex).body,
     )
     .unwrap();
     assert_eq!(body["error"]["code"], "rate_limit_exceeded");
 
     let providers = used_up.clone().with_origin(DialectId::OpenAiResponses);
     let body: Value = serde_json::from_slice(
-        &dispatch::encode_error_for_reader(d, &providers, "req_1", ErrorReader::Codex).body,
+        &dispatch::encode_error_for_reader(d, &providers, Some("req_1"), ErrorReader::Codex).body,
     )
     .unwrap();
     assert_eq!(body["error"]["code"], "insufficient_quota");

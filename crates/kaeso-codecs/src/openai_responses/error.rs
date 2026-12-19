@@ -295,9 +295,9 @@ pub(crate) fn encode(err: &KppError) -> EncodedError {
     EncodedError::new(status, headers, body)
 }
 
-/// A gateway's own budget refusal, which no provider sent: a budget used up, or a request that
-/// could cross one, which a retry can't change.
-pub(crate) fn is_own_budget_refusal(err: &KppError) -> bool {
+/// A limit's refusal of the gateway's own, which no provider sent, that a retry can't pass: a
+/// budget or a plan's limit used up until it resets, or a request too large for what is left.
+pub(crate) fn is_final_own_refusal(err: &KppError) -> bool {
     err.kind == ErrorKind::RateLimited
         && matches!(
             err.retry,
@@ -306,7 +306,7 @@ pub(crate) fn is_own_budget_refusal(err: &KppError) -> bool {
         && err.origin.is_none()
 }
 
-/// A budget refusal as Codex reads a gateway's: `usage_limit_reached` with the code
+/// Such a refusal as Codex reads a gateway's: `usage_limit_reached` with the code
 /// `spend_limit_reached`, whose message it shows as sent and doesn't retry
 /// (openai/codex `codex-rs/codex-api/src/api_bridge.rs`, `GatewaySpendLimitExceeded`).
 pub(crate) fn encode_spend_limit(err: &KppError) -> EncodedError {

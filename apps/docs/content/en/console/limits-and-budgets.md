@@ -103,7 +103,7 @@ Kaeso answers a refused request with status 429, in the app's own API format, wi
 
 Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. An organization's limit reads `org`, such as `"org.spend.month"`. A request budget reads `requests` with its period, such as `"project.requests.day"`, a token limit that counts only some tokens `input_tokens`, `output_tokens` or `cached_tokens`, and a rolling window its length, such as `"key.tokens.24h"` or `"org.spend.7d"`. A limit that names models carries `model`, and one that names providers `provider`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).
 
-Coding tools that read their provider's limit headers see the same numbers in them: Codex warns at 75, 90 and 95 % of a budget and shows Kaeso's message when one refuses ([rate limit headers](../api/replies.md#rate-limit-headers)).
+Coding tools that read their provider's limit headers see the same numbers in them: Codex warns at 75, 90 and 95 % of a budget or rate and, from 0.178, shows Kaeso's message when a budget refuses ([rate limit headers](../api/replies.md#rate-limit-headers)).
 
 [How limits work](../concepts/limits.md) explains what a running request holds against a budget, so you can tell when Kaeso refuses one before it starts, and which features a spend budget refuses.
 

@@ -144,16 +144,13 @@ pub struct Left {
     pub remaining: i64,
     /// Seconds until the rate window or the budget's period frees it; none for a total.
     pub reset: Option<i64>,
-    /// What it counts, for the headers each API format has for its limits.
     pub counts: Counts,
-    /// A budget rather than a rate.
     pub budget: bool,
     /// Its window in minutes, a month as 30 days and a rolling window as its length; none for a
     /// total budget.
     pub window_minutes: Option<i64>,
 }
 
-/// What a limit counts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Counts {
     Requests,

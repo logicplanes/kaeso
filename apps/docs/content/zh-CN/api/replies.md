@@ -78,13 +78,13 @@ Kaeso 因模型没有对应项而省略的内容，按请求中的名称列出�
 
 #### 速率限制响应头
 
-与 `kaeso-limits` 相同的数字，写在各 API 格式自己的限额响应头里，供读取它们的应用和编程工具使用。每个值都来自统计该项的限额中剩余最少的那个：
+与 `kaeso-limits` 相同的限额，写在各 API 格式自己的限额响应头里，供读取它们的应用和编程工具使用。每个值都来自统计该项的限额中剩余最少的那个，并与服务商的响应头一样，给出本次请求之后的剩余量：
 
 - Anthropic Messages：`anthropic-ratelimit-requests-limit`、`-remaining` 和 `-reset`，`tokens`、`input-tokens` 和 `output-tokens` 同理，重置时间为 RFC 3339 时间。
 - OpenAI 格式：`x-ratelimit-limit-requests`、`x-ratelimit-remaining-requests` 和 `x-ratelimit-reset-requests`，`tokens` 同理，重置时间为时长，例如 `17s` 或 `6m0s`。
 - OpenAI Responses 另有：最常用预算的 `x-codex-primary-used-percent`、`-window-minutes` 和 `-reset-at`，以及最常用速率的 `x-codex-secondary-*`。Codex 在输入框下方显示它们，并在 75%、90% 和 95% 时提醒。窗口以分钟计，一个月按 30 天计。
 
-预算拒绝以 `usage_limit_reached`（代码 `spend_limit_reached`）发给 Codex，这样 Codex 显示 Kaeso 的消息，而不是它自己的。其他应用收到 OpenAI 的 `insufficient_quota`。Gemini 没有这类响应头。发送条件与 `kaeso-limits` 相同。
+重试也无法通过的拒绝（例如预算已用完）以 `usage_limit_reached`（代码 `spend_limit_reached`）发给 Codex 0.178 及更高版本，这样 Codex 显示 Kaeso 的消息，而不是它自己的。Kaeso 通过 User-Agent 识别 Codex。其他应用收到 OpenAI 的 `insufficient_quota`。Gemini 没有这类响应头。发送条件与 `kaeso-limits` 相同。
 
 #### `kaeso-cache`
 

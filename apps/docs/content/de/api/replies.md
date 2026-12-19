@@ -80,13 +80,13 @@ Nur wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf (`limits
 
 #### Rate-Limit-Header
 
-Dieselben Zahlen wie `kaeso-limits`, in den Headern, die jedes API-Format für seine eigenen Limits hat, für Apps und Coding-Tools, die sie lesen. Jeder kommt vom Limit mit dem wenigsten Rest unter denen, die das zählen:
+Dieselben Limits wie `kaeso-limits`, in den Headern, die jedes API-Format für seine eigenen Limits hat, für Apps und Coding-Tools, die sie lesen. Jeder kommt vom Limit mit dem wenigsten Rest unter denen, die das zählen, und nennt, was nach dieser Anfrage übrig ist, wie die Header der Anbieter:
 
 - Anthropic Messages: `anthropic-ratelimit-requests-limit`, `-remaining` und `-reset`, ebenso für `tokens`, `input-tokens` und `output-tokens`, den Reset als RFC-3339-Zeit.
 - OpenAI-Formate: `x-ratelimit-limit-requests`, `x-ratelimit-remaining-requests` und `x-ratelimit-reset-requests`, ebenso für `tokens`, den Reset als Dauer wie `17s` oder `6m0s`.
 - OpenAI Responses zusätzlich: `x-codex-primary-used-percent`, `-window-minutes` und `-reset-at` für das am stärksten genutzte Budget und `x-codex-secondary-*` für die am stärksten genutzte Rate. Codex zeigt sie unter seiner Eingabe und warnt bei 75, 90 und 95 %. Ein Fenster steht in Minuten, ein Monat als 30 Tage.
 
-Eine Budget-Ablehnung erreicht Codex als `usage_limit_reached` mit dem Code `spend_limit_reached`, damit Codex Kaesos Meldung statt seiner eigenen zeigt. Andere Apps bekommen OpenAIs `insufficient_quota`. Gemini hat solche Header nicht. Gesendet mit denselben Rechten wie `kaeso-limits`.
+Eine Ablehnung, die eine Wiederholung nicht übersteht, etwa ein aufgebrauchtes Budget, erreicht Codex ab 0.178 als `usage_limit_reached` mit dem Code `spend_limit_reached`, damit Codex Kaesos Meldung statt seiner eigenen zeigt. Kaeso erkennt Codex an seinem User-Agent. Andere Apps bekommen OpenAIs `insufficient_quota`. Gemini hat solche Header nicht. Gesendet mit denselben Rechten wie `kaeso-limits`.
 
 #### `kaeso-cache`
 
