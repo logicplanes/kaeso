@@ -1214,6 +1214,12 @@ mod logged_deltas {
             20 => format!("{head},\"zz\":{}{}{tail}", "[".repeat(127), "]".repeat(127)),
             21 => format!("{head},\"zz\":{}{}{tail}", "[".repeat(126), "]".repeat(126)),
             24 => format!("{head},\"zz\":{}{}{tail}", "[".repeat(128), "]".repeat(128)),
+            25 => format!("{head},\"meta\":{{\"$serde_json::private::RawValue\":1}}{tail}"),
+            26 => format!("{head},\"meta\":[{{\"$serde_json::private::RawValue\":\"1\"}}]{tail}"),
+            27 => format!(
+                "{{\"$serde_json::private::RawValue\":\"x\",{}",
+                data.strip_prefix('{')?
+            ),
             22 | 23 => {
                 let mut v: Value = serde_json::from_str(data).ok()?;
                 let delta = if how == 22 {
@@ -1302,7 +1308,7 @@ mod logged_deltas {
             let mut variants = vec![text.clone()];
             if DELTAS.iter().any(|d| text.contains(&format!("\"{d}\""))) {
                 checked += 1;
-                for how in 0..25 {
+                for how in 0..28 {
                     variants.push(changed_stream(&text, how, false, false));
                 }
                 variants.push(renumbered(&text, 3));
@@ -1379,7 +1385,7 @@ mod logged_deltas {
             deepest >= 1,
             "nesting past serde_json's limit stays off the fast path"
         );
-        for how in [7, 16, 17, 18, 19] {
+        for how in [7, 16, 17, 18, 19, 25, 26, 27] {
             let v = changed_stream(&text, how, false, false);
             assert_eq!(fast_deltas(&v), 0, "change {how}");
         }

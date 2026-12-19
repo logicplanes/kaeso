@@ -8,7 +8,8 @@ use serde::de::{Deserialize, Deserializer, Error, MapAccess, SeqAccess, Visitor}
 /// A delta event, read in one pass. Every member it doesn't keep is still read whole the way
 /// `serde_json::Value` reads it (lone surrogates, numbers out of range, nesting depth), so an
 /// event this accepts is one the full path reads as JSON too; one the full path can't read goes
-/// there and is kept as it came.
+/// there and is kept as it came. That includes serde_json's own private keys, which its
+/// `RawValue` refuses as the first key of an object: any key of theirs sends the event there.
 pub(super) struct DeltaEvent<'a> {
     pub(super) ty: &'a str,
     pub(super) output_index: i64,
@@ -40,6 +41,7 @@ impl Visitor<'_> for FieldVisitor {
     }
 
     fn visit_str<E: Error>(self, v: &str) -> Result<Field, E> {
+        private(v)?;
         Ok(match v {
             "type" => Field::Type,
             "output_index" => Field::OutputIndex,
@@ -71,6 +73,35 @@ impl<'de> Deserialize<'de> for Text<'de> {
             }
         }
         d.deserialize_str(V)
+    }
+}
+
+fn private<E: Error>(key: &str) -> Result<(), E> {
+    if key.starts_with("$serde_json::private::") {
+        return Err(E::custom("a key serde_json keeps for itself"));
+    }
+    Ok(())
+}
+
+/// An object key, refused where it is one of serde_json's own.
+struct Key;
+
+impl<'de> Deserialize<'de> for Key {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_str(Key)
+    }
+}
+
+impl Visitor<'_> for Key {
+    type Value = Key;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("a member name")
+    }
+
+    fn visit_str<E: Error>(self, v: &str) -> Result<Key, E> {
+        private(v)?;
+        Ok(Key)
     }
 }
 
@@ -120,7 +151,7 @@ impl<'de> Visitor<'de> for Checked {
     }
 
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Checked, A::Error> {
-        while map.next_entry::<Checked, Checked>()?.is_some() {}
+        while map.next_entry::<Key, Checked>()?.is_some() {}
         Ok(Checked)
     }
 }
