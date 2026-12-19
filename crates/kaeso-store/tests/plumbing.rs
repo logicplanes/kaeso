@@ -281,6 +281,68 @@ async fn a_request_is_read_by_its_id_wherever_its_row_was_logged() {
 }
 
 #[tokio::test]
+async fn a_requests_content_is_read_at_its_log_rows_time() {
+    use kaeso_store::clickhouse::logs::{ContentRow, contents, insert_contents};
+    let s = TestServices::start().await;
+    let ch = &s.clickhouse;
+    ch.migrate(&s.pg).await.unwrap();
+    let (org, project) = (uuid::Uuid::now_v7(), uuid::Uuid::now_v7());
+    let logged_at = time::OffsetDateTime::from_unix_timestamp(1_765_000_000).unwrap();
+    let row = |id, project, started_at, body: &str| ContentRow {
+        request_id: id,
+        org_id: org,
+        project_id: project,
+        started_at,
+        request_body: body.to_owned(),
+        reply: String::new(),
+        expires_at: time::OffsetDateTime::now_utc() + time::Duration::days(7),
+        request_parts: 0,
+        prompt_variables: String::new(),
+    };
+    let (at_its_time, elsewhen, elsewhere, missing) = (
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+        uuid::Uuid::now_v7(),
+    );
+    let rows = [
+        row(at_its_time, project, logged_at, "at its time"),
+        row(
+            elsewhen,
+            project,
+            logged_at + time::Duration::days(3),
+            "three days later",
+        ),
+        row(
+            elsewhere,
+            uuid::Uuid::now_v7(),
+            logged_at,
+            "another project",
+        ),
+    ];
+    insert_contents(ch, &rows).await.unwrap();
+    let asked = [
+        (at_its_time, logged_at),
+        (elsewhen, logged_at),
+        (elsewhere, logged_at),
+        (missing, logged_at),
+    ];
+    let read: Vec<(uuid::Uuid, String)> = contents(ch, org, project, &asked)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|r| (r.request_id, r.request_body))
+        .collect();
+    assert_eq!(
+        read,
+        [(at_its_time, "at its time".to_owned())],
+        "only the row at the time asked about, in this project"
+    );
+    assert!(contents(ch, org, project, &[]).await.unwrap().is_empty());
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn an_abandoned_lock_holder_releases_the_lock() {
     let s = TestServices::start().await;
     let pool = kaeso_store::pg::connect(&s.pg_url, 1, TCP).unwrap();
@@ -321,6 +383,69 @@ async fn an_abandoned_lock_holder_releases_the_lock() {
         .unwrap();
     assert_eq!(after_failure, Some(()));
     pool.close().await;
+    s.cleanup().await;
+}
+
+#[tokio::test]
+async fn locks_taken_one_after_another_sign_in_once() {
+    let s = TestServices::start().await;
+    let id = kaeso_store::pg::locks::JOBS_BASE + 96;
+    let held_by = |granted: &'static str| {
+        let pg = s.pg.clone();
+        async move {
+            sqlx::query_as::<_, (i32,)>(sqlx::AssertSqlSafe(format!(
+                "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND {granted} \
+                 AND database = (SELECT oid FROM pg_database WHERE datname = current_database()) \
+                 AND ((classid::bigint << 32) | objid::bigint) = $1"
+            )))
+            .bind(id)
+            .fetch_all(&pg)
+            .await
+            .map(|rows| rows.into_iter().map(|(pid,)| pid).collect::<Vec<_>>())
+            .map_err(StoreError::from)
+        }
+    };
+    let holder = || async {
+        Ok(held_by("granted")
+            .await?
+            .first()
+            .copied()
+            .unwrap_or_default())
+    };
+    let first = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap()
+        .unwrap();
+    let second = kaeso_store::pg::with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap();
+    let third = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (first, second),
+        (third, third),
+        "one connection held each lock"
+    );
+    assert_eq!(
+        held_by("true").await.unwrap(),
+        Vec::<i32>::new(),
+        "the connection that waits for the next lock holds none"
+    );
+    sqlx::query("SELECT pg_terminate_backend($1)")
+        .bind(third)
+        .execute(&s.pg)
+        .await
+        .unwrap();
+    let after = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(
+        after != 0 && after != third,
+        "a new connection took the lock"
+    );
     s.cleanup().await;
 }
 
