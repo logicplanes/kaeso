@@ -103,9 +103,11 @@ jobs:
               - openapi.json
               - CHANGELOG.md
               - .github/labeler.yml
-              # scripts/advisories.test.mjs compares the two advisory lists.
+              # scripts/advisories.test.mjs compares the advisory lists.
               - deny.toml
               - osv-scanner.toml
+              - .cargo/audit.toml
+              - apps/desktop-windows-linux/src-tauri/deny.toml
               # scripts/locked-builds.test.mjs reads every command that installs or builds.
               - .github/workflows/**
               - .github/actions/**
