@@ -120,28 +120,28 @@ A run fails, and the command exits with an error, when a check fails. The checks
 
 ## Release benchmark
 
-A controller outside CI benchmarks every stable release against the stable release before it. Minutes after a release is published, it creates a DigitalOcean droplet for the run, runs the benchmark on it and destroys the droplet afterwards. The results are in the [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) repository: `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` for each version, and a table of every version in its README.
+Every stable release is benchmarked against the stable release before it, on a DigitalOcean droplet made for the run and destroyed afterwards. The results are in the [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) repository: `X.Y.Z/benchmark.json` and `X.Y.Z/benchmark.md` for each version, and a table of every version in its README.
 
 ```mermaid
 sequenceDiagram
   accTitle: The release benchmark
-  accDescr: The controller sees a new stable release, creates a droplet through the DigitalOcean API and runs the benchmark on it over SSH. It fetches the results, destroys the droplet and commits the results to the kaeso-benchmarks repository.
-  participant controller as Controller
+  accDescr: The maintainer creates a droplet through the DigitalOcean API and runs the benchmark on it over SSH, fetches the results, destroys the droplet and commits the results to the kaeso-benchmarks repository.
+  participant maintainer as Maintainer
   participant api as DigitalOcean API
   participant droplet as Droplet
   participant results as kaeso-benchmarks
-  controller->>api: Create a droplet with the run's public keys
-  controller->>droplet: SSH: clone the release's tag, run scripts/benchmark/run.sh
-  droplet-->>controller: benchmark.json and benchmark.md
-  controller->>api: Destroy the droplet and check it is gone
-  controller->>results: Commit the results and the index
+  maintainer->>api: Create a droplet with the run's public keys
+  maintainer->>droplet: SSH: clone the release's tag, run scripts/benchmark/run.sh
+  droplet-->>maintainer: benchmark.json and benchmark.md
+  maintainer->>api: Destroy the droplet and check it is gone
+  maintainer->>results: Commit the results and the index
 ```
 
 ### What runs where
 
-- **The controller** runs on a server of the maintainer's, not in GitHub Actions, so the Release run never waits for it and no workflow can reach its DigitalOcean token. For each run it makes an SSH key pair and a host key, pins that host key, and lets only its own address reach the droplet over SSH.
-- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, in `lon1` on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release. It holds no secret. It clones the new release's tag and runs `scripts/benchmark/run.sh`, which builds `kaeso-bench` from both tags with the release profile, each with the Rust toolchain its tag pins, and runs them in turn, three times each: A B B A A B, so neither release always runs first. Releases that have the agent scenario each send 15 requests after a pause. Every run gets fresh databases on the development stack.
-- **Cleanup**: the controller destroys the droplet when the run ends, however it ends, and checks that it is gone. A second pass every 15 minutes destroys any benchmark droplet older than 4 hours or that no run owns.
+- **The run is driven** from a server of the maintainer's, not from GitHub Actions, so the Release run never waits for it and no workflow can reach a DigitalOcean token. Each run gets its own SSH key pair and host key; the host key is pinned, and only that server's address can reach the droplet over SSH.
+- **The droplet** is a `c-4`, 4 dedicated CPUs and 8 GB, on Ubuntu 24.04 (`ubuntu-24-04-x64`), the same for every release; `benchmark.json` records the region it ran in. It holds no secret. It clones the new release's tag and runs `scripts/benchmark/run.sh`, which builds `kaeso-bench` from both tags with the release profile, each with the Rust toolchain its tag pins, and runs them in turn, three times each: A B B A A B, so neither release always runs first. Releases that have the agent scenario each send 15 requests after a pause. Every run gets fresh databases on the development stack.
+- **Cleanup**: the droplet is destroyed when the run ends, however it ends, and checked to be gone. A droplet that outlives its run powers itself off after 12 hours.
 
 ### Run it yourself
 

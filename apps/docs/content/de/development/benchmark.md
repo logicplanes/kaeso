@@ -120,28 +120,28 @@ Ein Lauf schlägt fehl, und der Befehl endet mit einem Fehler, wenn eine Prüfun
 
 ## Release-Benchmark
 
-Ein Controller außerhalb von CI misst jedes stabile Release gegen das stabile Release davor. Minuten nach der Veröffentlichung legt er für den Lauf ein DigitalOcean-Droplet an, führt den Benchmark darauf aus und löscht das Droplet danach. Die Ergebnisse stehen im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks): `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md` für jede Version und eine Tabelle aller Versionen in seinem README.
+Jedes stabile Release wird gegen das stabile Release davor gemessen, auf einem DigitalOcean-Droplet, das für den Lauf angelegt und danach gelöscht wird. Die Ergebnisse stehen im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks): `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md` für jede Version und eine Tabelle aller Versionen in seinem README.
 
 ```mermaid
 sequenceDiagram
   accTitle: Der Release-Benchmark
-  accDescr: Der Controller sieht ein neues stabiles Release, legt über die DigitalOcean-API ein Droplet an und führt den Benchmark darauf über SSH aus. Er holt die Ergebnisse, löscht das Droplet und committet die Ergebnisse ins Repository kaeso-benchmarks.
-  participant controller as Controller
+  accDescr: Der Maintainer legt über die DigitalOcean-API ein Droplet an und führt den Benchmark darauf über SSH aus, holt die Ergebnisse, löscht das Droplet und committet die Ergebnisse ins Repository kaeso-benchmarks.
+  participant maintainer as Maintainer
   participant api as DigitalOcean-API
   participant droplet as Droplet
   participant results as kaeso-benchmarks
-  controller->>api: Droplet mit den öffentlichen Schlüsseln des Laufs anlegen
-  controller->>droplet: SSH: Tag des Releases klonen, scripts/benchmark/run.sh ausführen
-  droplet-->>controller: benchmark.json und benchmark.md
-  controller->>api: Droplet löschen und prüfen, dass es weg ist
-  controller->>results: Ergebnisse und Übersicht committen
+  maintainer->>api: Droplet mit den öffentlichen Schlüsseln des Laufs anlegen
+  maintainer->>droplet: SSH: Tag des Releases klonen, scripts/benchmark/run.sh ausführen
+  droplet-->>maintainer: benchmark.json und benchmark.md
+  maintainer->>api: Droplet löschen und prüfen, dass es weg ist
+  maintainer->>results: Ergebnisse und Übersicht committen
 ```
 
 ### Was wo läuft
 
-- **Der Controller** läuft auf einem Server des Maintainers, nicht in GitHub Actions, sodass der Release-Lauf nie auf ihn wartet und kein Workflow sein DigitalOcean-Token erreicht. Für jeden Lauf erzeugt er ein SSH-Schlüsselpaar und einen Host-Schlüssel, pinnt diesen Host-Schlüssel und lässt per SSH nur seine eigene Adresse an das Droplet.
-- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB in `lon1` unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut, jeweils mit der Rust-Toolchain, die sein Tag festlegt, und abwechselnd ausführt, je dreimal: A B B A A B, damit nicht immer dasselbe Release zuerst läuft. Releases mit dem Agenten-Szenario senden darin jeweils 15 Anfragen nach einer Pause. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
-- **Aufräumen**: Der Controller löscht das Droplet, wenn der Lauf endet, wie auch immer er endet, und prüft, dass es weg ist. Ein zweiter Durchgang alle 15 Minuten löscht jedes Benchmark-Droplet, das älter als 4 Stunden ist oder zu keinem Lauf gehört.
+- **Der Lauf wird** von einem Server des Maintainers gesteuert, nicht aus GitHub Actions, sodass der Release-Lauf nie auf ihn wartet und kein Workflow ein DigitalOcean-Token erreicht. Jeder Lauf bekommt ein eigenes SSH-Schlüsselpaar und einen eigenen Host-Schlüssel; der Host-Schlüssel ist gepinnt, und per SSH kommt nur die Adresse dieses Servers an das Droplet.
+- **Das Droplet** ist ein `c-4` mit 4 dedizierten CPUs und 8 GB unter Ubuntu 24.04 (`ubuntu-24-04-x64`), für jedes Release dasselbe; `benchmark.json` hält die Region fest, in der es lief. Es hält kein Secret. Es klont den Tag des neuen Releases und führt `scripts/benchmark/run.sh` aus, das `kaeso-bench` aus beiden Tags mit dem Release-Profil baut, jeweils mit der Rust-Toolchain, die sein Tag festlegt, und abwechselnd ausführt, je dreimal: A B B A A B, damit nicht immer dasselbe Release zuerst läuft. Releases mit dem Agenten-Szenario senden darin jeweils 15 Anfragen nach einer Pause. Jeder Lauf bekommt frische Datenbanken auf dem Entwicklungs-Stack.
+- **Aufräumen**: Das Droplet wird gelöscht, wenn der Lauf endet, wie auch immer er endet, und es wird geprüft, dass es weg ist. Ein Droplet, das seinen Lauf überdauert, schaltet sich nach 12 Stunden selbst aus.
 
 ### Selbst ausführen
 
