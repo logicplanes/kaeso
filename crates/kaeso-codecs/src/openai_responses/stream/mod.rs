@@ -1,6 +1,7 @@
 mod decoder;
 #[cfg(test)]
 pub(crate) use decoder::{FAST_DELTAS, FULL_PATH_ONLY};
+mod delta_event;
 mod deltas;
 mod encoder;
 
@@ -211,9 +212,9 @@ impl Engine {
         self.msg.is_some()
     }
 
-    // What `delta` writes for a text delta of block `index`: the item id, output index and part
-    // index of its event and the sequence number it gets. `None` where `delta` would write
-    // another event, none, or fail.
+    // The decoder's one-pass read of a logged text delta stands in for `delta`, so this and
+    // `wrote_text_delta` change with `deltas.rs::delta` and with `run`'s pairing (`matches`):
+    // `None` wherever `delta` would write another event, none, or fail.
     pub(super) fn text_delta(&self, index: u32) -> Option<(&str, u32, u32, i64)> {
         if self.terminated || self.hidden.contains(&index) {
             return None;
@@ -230,7 +231,7 @@ impl Engine {
         }
     }
 
-    // What `delta` keeps of a text delta the provider wrote as `text_delta` says.
+    // Kept in step with what `delta` keeps of a text delta, for the decoder's one-pass read.
     pub(super) fn wrote_text_delta(
         &mut self,
         index: u32,
@@ -250,9 +251,8 @@ impl Engine {
         }
     }
 
-    // What `delta` writes for a tool call's argument delta of block `index`: the item id and
-    // output index of its event and the sequence number it gets. `None` where `delta` would
-    // write another event, none, or fail.
+    // As `text_delta`, for a tool call's argument delta: changes with `deltas.rs::delta` and
+    // `matches`, `None` wherever `delta` would write another event, none, or fail.
     pub(super) fn arguments_delta(&self, index: u32) -> Option<(&str, u32, i64)> {
         if self.terminated || self.hidden.contains(&index) {
             return None;
@@ -268,7 +268,7 @@ impl Engine {
         }
     }
 
-    // What `delta` keeps of an argument delta the provider wrote as `arguments_delta` says.
+    // Kept in step with what `delta` keeps of an argument delta, for the decoder's one-pass read.
     pub(super) fn wrote_arguments_delta(&mut self, index: u32, delta: &str, sequence: Option<i64>) {
         self.saw_sequence(sequence);
         if let Some(Blk::Call { args, .. }) = self.blocks.get_mut(&index) {

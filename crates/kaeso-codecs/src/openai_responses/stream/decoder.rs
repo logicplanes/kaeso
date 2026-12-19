@@ -298,16 +298,6 @@ impl Decoder {
     // canonical event records, read from the event's members alone. Anything else, or anything
     // the members can't settle, takes the full path.
     fn try_logged_delta(&mut self, e: &SseEvent, out: &mut Vec<StreamEvent>) -> bool {
-        #[derive(serde::Deserialize)]
-        struct DeltaEvent<'a> {
-            #[serde(rename = "type")]
-            ty: &'a str,
-            output_index: i64,
-            #[serde(default)]
-            content_index: Option<i64>,
-            #[serde(borrow)]
-            delta: std::borrow::Cow<'a, str>,
-        }
         const TEXT: &str = "response.output_text.delta";
         const ARGUMENTS: &str = "response.function_call_arguments.delta";
         #[cfg(test)]
@@ -321,7 +311,7 @@ impl Decoder {
         if crate::sse::framing(e).is_some() {
             return false;
         }
-        let Ok(d) = serde_json::from_str::<DeltaEvent<'_>>(&e.data) else {
+        let Ok(d) = serde_json::from_str::<super::delta_event::DeltaEvent<'_>>(&e.data) else {
             return false;
         };
         if d.ty != ty {
@@ -334,6 +324,11 @@ impl Decoder {
             let Some((item_id, oi, ci, seq)) = self.engine.text_delta(index) else {
                 return false;
             };
+            // `run` pairs a frame with the engine's event only under the engine's own numbering
+            // (`matches`); a provider numbering differently is skipped and kept whole there.
+            if d.output_index != i64::from(oi) || d.content_index != Some(i64::from(ci)) {
+                return false;
+            }
             (index, (item_id.to_owned(), oi, Some(ci), seq))
         } else {
             let Some(&(index, ItemKind::Call)) = self.items.get(&d.output_index) else {
@@ -342,6 +337,9 @@ impl Decoder {
             let Some((item_id, oi, seq)) = self.engine.arguments_delta(index) else {
                 return false;
             };
+            if d.output_index != i64::from(oi) {
+                return false;
+            }
             (index, (item_id.to_owned(), oi, None, seq))
         };
         let (item_id, oi, ci, seq) = canon;
@@ -425,7 +423,7 @@ impl Decoder {
                 {
                     return;
                 }
-                if self.ctx.preserve_wire
+                if self.preserve_wire
                     && self.held.is_none()
                     && self.held_error.is_none()
                     && self.pending.is_empty()

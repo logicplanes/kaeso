@@ -1153,7 +1153,7 @@ mod kept_reasoning_props {
     }
 }
 
-mod logged_text_deltas {
+mod logged_deltas {
     use super::*;
     use crate::openai_responses::stream::{FAST_DELTAS, FULL_PATH_ONLY};
 
@@ -1162,7 +1162,8 @@ mod logged_text_deltas {
         "response.function_call_arguments.delta",
     ];
 
-    // A delta event changed the ways a provider's could differ from what the encoder writes.
+    // A delta event changed in one of the ways a provider's event can differ from the one the
+    // engine would write, or in a way only a full read of its JSON refuses.
     fn changed(data: &str, how: usize) -> Option<String> {
         let close = data.rfind('}')?;
         let (head, tail) = data.split_at(close);
@@ -1198,6 +1199,32 @@ mod logged_text_deltas {
                 v.as_object_mut()?.remove(key);
                 v.to_string()
             }
+            16 => format!("{head},\"zz\":\"\\ud800\"{tail}"),
+            17 => format!("{head},\"zz\":1e999{tail}"),
+            18 => data.replacen(
+                "\"sequence_number\":",
+                "\"sequence_number\":1e999,\"sn\":",
+                1,
+            ),
+            19 => data.replacen(
+                "\"logprobs\":[]",
+                "\"logprobs\":[{\"token\":\"\\udc00\",\"logprob\":-0.5,\"top_logprobs\":[]}]",
+                1,
+            ),
+            20 => format!("{head},\"zz\":{}{}{tail}", "[".repeat(127), "]".repeat(127)),
+            21 => format!("{head},\"zz\":{}{}{tail}", "[".repeat(126), "]".repeat(126)),
+            24 => format!("{head},\"zz\":{}{}{tail}", "[".repeat(128), "]".repeat(128)),
+            22 | 23 => {
+                let mut v: Value = serde_json::from_str(data).ok()?;
+                let delta = if how == 22 {
+                    String::new()
+                } else {
+                    "x\u{e9}\"".repeat(3_000)
+                };
+                v.as_object_mut()?
+                    .insert("delta".into(), Value::String(delta));
+                v.to_string()
+            }
             _ => return None,
         })
     }
@@ -1230,6 +1257,29 @@ mod logged_text_deltas {
             .join("\n\n")
     }
 
+    // The whole stream numbered from other output and part indexes than the engine's.
+    fn renumbered(sse: &str, by: i64) -> String {
+        sse.lines()
+            .map(|line| {
+                let Some(mut v) = line
+                    .strip_prefix("data: ")
+                    .and_then(|d| serde_json::from_str::<Value>(d).ok())
+                else {
+                    return line.to_owned();
+                };
+                if let Some(o) = v.as_object_mut() {
+                    for (key, by) in [("output_index", by), ("content_index", by - 1)] {
+                        if let Some(n) = o.get(key).and_then(Value::as_i64) {
+                            o.insert(key.into(), Value::from(n + by));
+                        }
+                    }
+                }
+                format!("data: {v}")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    }
+
     fn read(bytes: &[u8], size: usize, full_path_only: bool) -> String {
         FULL_PATH_ONLY.with(|f| f.set(full_path_only));
         let mut ctx = gen_ctx();
@@ -1245,16 +1295,18 @@ mod logged_text_deltas {
     }
 
     #[test]
-    fn a_logged_streams_text_deltas_decode_alike_with_or_without_their_fast_path() {
+    fn a_logged_streams_deltas_decode_alike_with_or_without_their_fast_path() {
         let mut checked = 0;
         for (name, bytes) in fixtures(DIR, "streams", "sse") {
             let text = String::from_utf8(bytes).unwrap();
             let mut variants = vec![text.clone()];
             if DELTAS.iter().any(|d| text.contains(&format!("\"{d}\""))) {
                 checked += 1;
-                for how in 0..16 {
+                for how in 0..25 {
                     variants.push(changed_stream(&text, how, false, false));
                 }
+                variants.push(renumbered(&text, 3));
+                variants.push(renumbered(&text, 1));
                 variants.push(changed_stream(&text, 99, true, false));
                 variants.push(changed_stream(&text, 99, false, true));
             }
@@ -1291,5 +1343,46 @@ mod logged_text_deltas {
             assert!(deltas > 0, "{name}");
             assert_eq!(FAST_DELTAS.with(std::cell::Cell::get), deltas, "{name}");
         }
+    }
+
+    fn fast_deltas(sse: &str) -> usize {
+        FAST_DELTAS.with(|n| n.set(0));
+        read(sse.as_bytes(), sse.len(), false);
+        FAST_DELTAS.with(std::cell::Cell::get)
+    }
+
+    // The changes the differential test relies on reach the fast path where a full read of the
+    // event takes it, and stay off it where a full read refuses it or the numbering differs.
+    #[test]
+    fn deltas_a_full_read_refuses_or_numbers_otherwise_take_the_full_path() {
+        let text = String::from_utf8(
+            fixtures(DIR, "streams", "sse")
+                .into_iter()
+                .find(|(n, _)| n == "text-basic-stream")
+                .unwrap()
+                .1,
+        )
+        .unwrap();
+        let deltas = text
+            .matches(&format!("data: {{\"type\":\"{}\"", DELTAS[0]))
+            .count();
+        assert!(deltas > 0);
+        for how in [0, 1, 2, 3, 5, 21, 22, 23] {
+            let v = changed_stream(&text, how, false, false);
+            assert_eq!(fast_deltas(&v), deltas, "change {how}");
+        }
+        let deepest = (20..=24)
+            .filter(|how| [20, 21, 24].contains(how))
+            .filter(|&how| fast_deltas(&changed_stream(&text, how, false, false)) == 0)
+            .count();
+        assert!(
+            deepest >= 1,
+            "nesting past serde_json's limit stays off the fast path"
+        );
+        for how in [7, 16, 17, 18, 19] {
+            let v = changed_stream(&text, how, false, false);
+            assert_eq!(fast_deltas(&v), 0, "change {how}");
+        }
+        assert_eq!(fast_deltas(&renumbered(&text, 3)), 0);
     }
 }
