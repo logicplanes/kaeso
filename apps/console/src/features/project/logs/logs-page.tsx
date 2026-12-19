@@ -526,9 +526,6 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         path="logs"
         actions={
           <>
-            {/* On a phone the title and both labels come within a few pixels of the width, so whether the actions fit beside
-                the title would depend on the font that is loaded; as icons they always fit, and the header doesn't jump when the
-                interface font arrives. */}
             {canExport && (
               <HeaderAction
                 phone={phone}
@@ -670,14 +667,6 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   );
 }
 
-type LogColumn = ReturnType<typeof logColumns>[ColumnId];
-type TableProps = Pick<
-  DataTableProps<LiveRow>,
-  "density" | "loading" | "onRetry" | "empty" | "hasMore" | "loadingMore" | "onLoadMore" | "onHiddenColumnsChange"
-> & { error: string | undefined };
-
-// The requests that run come and go several times a second; they live here, below the page, so only the table and its sheet
-// draw again for them, not the header, the filters and the dialogs.
 function HeaderAction({
   phone,
   icon,
@@ -694,6 +683,8 @@ function HeaderAction({
   onClick: () => void;
 }) {
   const reason = disabledReason ? { disabledReason } : {};
+  // Beside a phone's title the two labels fit in Inter but not in the fallback font drawn before it, so the header would jump
+  // when Inter arrives; as icons they fit in any font and language.
   return phone ? (
     <Button size="sm" icon={icon} aria-label={label} disabled={disabled} {...reason} onClick={onClick} />
   ) : (
@@ -703,6 +694,14 @@ function HeaderAction({
   );
 }
 
+type LogColumn = ReturnType<typeof logColumns>[ColumnId];
+type TableProps = Pick<
+  DataTableProps<LiveRow>,
+  "density" | "loading" | "onRetry" | "empty" | "hasMore" | "loadingMore" | "onLoadMore" | "onHiddenColumnsChange"
+> & { error: string | undefined };
+
+// The requests that run come and go several times a second; they live here, below the page, so only the table and its sheet
+// draw again for them, not the header, the filters and the dialogs.
 function LogsBody({
   org,
   project,
