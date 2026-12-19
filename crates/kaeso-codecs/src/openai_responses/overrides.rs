@@ -127,20 +127,28 @@ impl Overrides {
     pub(crate) fn by_keys<'a>(
         actual: &'a RawValue,
         required: &[&str],
+        key: impl FnMut(&str, &'a str) -> Key,
+    ) -> Option<Overrides> {
+        Overrides::by_members(&crate::scan::members(actual.get())?, required, key)
+    }
+
+    // `by_keys` for an object whose members the caller has already split.
+    pub(crate) fn by_members<'a>(
+        entries: &[(Cow<'a, str>, &'a str)],
+        required: &[&str],
         mut key: impl FnMut(&str, &'a str) -> Key,
     ) -> Option<Overrides> {
         #[cfg(test)]
         if ONLY_DIFF.with(std::cell::Cell::get) {
             return None;
         }
-        let entries = crate::scan::members(actual.get())?;
         if !entries.iter().all(|(k, _)| plain_key(k))
             || !required.iter().all(|r| entries.iter().any(|(k, _)| k == r))
         {
             return None;
         }
         let mut out = Overrides::default();
-        for (k, v) in &entries {
+        for (k, v) in entries {
             match key(k, v) {
                 Key::Same => {}
                 Key::Extra => out.set.push((k.as_ref().to_owned(), raw_json(v), None)),

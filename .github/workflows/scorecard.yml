@@ -8,7 +8,7 @@ on:
     - cron: "17 4 * * 2"
   workflow_dispatch:
 
-permissions: read-all
+permissions: {}
 
 jobs:
   analysis:
@@ -16,10 +16,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
-      security-events: write
-      id-token: write
+      security-events: write # uploads the results to code scanning
+      id-token: write # publishes the results
       contents: read
-      actions: read
+      actions: read # workflow runs, for its checks
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -34,6 +34,6 @@ jobs:
           name: scorecard
           path: results.sarif
           retention-days: 5
-      - uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
         with:
           sarif_file: results.sarif

@@ -826,21 +826,32 @@ pub async fn get(
         .await
 }
 
+// A content row is written with its log row's start time, so the primary key finds it within the
+// times of the log rows asked about; the ids' bloom filter alone reads every part of the project.
 pub async fn contents(
     ch: &ClickHouse,
     org: Uuid,
     project: Uuid,
-    ids: &[Uuid],
+    logged: &[(Uuid, OffsetDateTime)],
 ) -> Result<Vec<ContentRow>, StoreError> {
-    if ids.is_empty() {
+    let (Some(from), Some(to)) = (
+        logged.iter().map(|(_, at)| *at).min(),
+        logged.iter().map(|(_, at)| *at).max(),
+    ) else {
         return Ok(Vec::new());
-    }
+    };
+    let ids: Vec<Uuid> = logged.iter().map(|(id, _)| *id).collect();
     let mut rows = ch
         .client()
-        .query("SELECT ?fields FROM request_content WHERE org_id = ? AND project_id = ? AND request_id IN ?")
+        .query(
+            "SELECT ?fields FROM request_content WHERE org_id = ? AND project_id = ? AND request_id IN ? \
+             AND started_at >= fromUnixTimestamp64Milli(?) AND started_at <= fromUnixTimestamp64Milli(?)",
+        )
         .bind(org)
         .bind(project)
-        .bind(ids)
+        .bind(&ids)
+        .bind(millis(from))
+        .bind(millis(to))
         .fetch_all::<ContentRow>()
         .bounded(ch)
         .await?;

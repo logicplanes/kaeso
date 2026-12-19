@@ -12,7 +12,7 @@ pub const KEY_EXCHANGES: &str = "kaeso_tls_key_exchanges_total";
 
 // The hybrid ML-KEM groups (RFC 10024) come first, so a peer that has them uses them and what
 // is recorded today can't be decrypted later with a quantum computer; the classical groups
-// after them keep every peer without ML-KEM reachable. rustls has no SecP384r1MLKEM1024 yet.
+// after them keep every peer without ML-KEM reachable.
 static GROUPS: [Counted; 5] = [
     Counted(kx_group::X25519MLKEM768),
     Counted(kx_group::SECP256R1MLKEM768),

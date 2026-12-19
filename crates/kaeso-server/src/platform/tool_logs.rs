@@ -264,7 +264,7 @@ pub async fn get(
         .map_err(unavailable)?
         .ok_or_else(|| ApiError::not_found("tool call"))?;
     let content = if row.has_content && scope.rights.contains(ProjectRight::LogsContentView) {
-        store::content(clickhouse, p.org_id, p.id, row.id)
+        store::content(clickhouse, p.org_id, p.id, (row.id, row.started_at))
             .await
             .map_err(unavailable)?
             .map(|c| ToolCallContentView {
@@ -353,12 +353,12 @@ async fn next_chunk(s: &mut ExportState) -> Option<Result<Bytes, std::io::Error>
     s.done = rows.len() < EXPORT_PAGE as usize;
     s.after = rows.last().map(|r| (r.started_at, r.id));
     let contents = if s.content {
-        let ids: Vec<Uuid> = rows
+        let called: Vec<(Uuid, OffsetDateTime)> = rows
             .iter()
             .filter(|r| r.has_content)
-            .map(|r| r.id)
+            .map(|r| (r.id, r.started_at))
             .collect();
-        match store::contents(&s.clickhouse, s.org, s.project, &ids).await {
+        match store::contents(&s.clickhouse, s.org, s.project, &called).await {
             Ok(c) => c,
             Err(e) => return Some(Err(export_failed(s, &e))),
         }

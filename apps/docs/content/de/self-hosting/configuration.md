@@ -168,7 +168,7 @@ Verbindungs-URL für PostgreSQL.
 
 `postgres.pool_size` · Ganzzahl · Standard `20`
 
-Größe des PostgreSQL-Verbindungspools jeder Gateway-Instanz, mindestens 1. Hintergrundjobs öffnen außerhalb davon bis zu 11 eigene Verbindungen, solange sie laufen, und jede Release-Prüfung, die ein Instanz-Admin startet, eine weitere. `max_connections` von PostgreSQL muss beides für jede Instanz abdecken.
+Größe des PostgreSQL-Verbindungspools jeder Gateway-Instanz, mindestens 1. Hintergrundjobs öffnen außerhalb davon bis zu 11 eigene Verbindungen, solange sie laufen, und halten zwischen den Läufen bis zu zwei davon offen; jede Release-Prüfung, die ein Instanz-Admin startet, öffnet eine weitere. `max_connections` von PostgreSQL muss beides für jede Instanz abdecken.
 
 #### `KAESO_POSTGRES_TCP_KEEPALIVE`
 

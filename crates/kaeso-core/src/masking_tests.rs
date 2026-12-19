@@ -556,3 +556,44 @@ fn of_two_scans_with_one_placeholder_the_first_restores() {
     );
     assert_eq!(merged.restore("[PRICE_1]"), "99");
 }
+
+// Without `perf` the regex crate runs every pattern on its slowest engine: the built-in rules
+// scan ran about 30 times slower in a measurement (2 MiB/s instead of 63). The gateway's other
+// dependencies happen to enable regex's defaults today; this crate names its engines itself so
+// that a change there can't take them away.
+#[test]
+fn the_rules_regexes_are_built_with_their_fast_engines() {
+    let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let output = std::process::Command::new(env!("CARGO"))
+        .args(["metadata", "--format-version", "1", "--locked", "--no-deps"])
+        .current_dir(&root)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let metadata: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    let regex = metadata["packages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["name"] == env!("CARGO_PKG_NAME"))
+        .and_then(|p| p["dependencies"].as_array())
+        .and_then(|deps| deps.iter().find(|d| d["name"] == "regex"))
+        .expect("kaeso-core depends on regex");
+    let features: Vec<&str> = regex["features"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    let defaults = regex["uses_default_features"] == true;
+    for feature in ["std", "perf", "unicode"] {
+        assert!(
+            defaults || features.contains(&feature),
+            "regex is built without `{feature}`: {features:?}"
+        );
+    }
+}

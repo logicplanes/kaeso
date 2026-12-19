@@ -12,8 +12,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 # A newer push to a pull request or to dev replaces the run before it: each pull request passed CI before
 # it merged, and the Release workflow runs every job again, so only dev's latest commit needs a full run.
@@ -34,7 +33,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      pull-requests: read
+      pull-requests: read # the pull request's changed files
     outputs:
       rust: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.rust == 'true' || steps.filter.outputs.workflows == 'true' }}
       advisories: ${{ steps.filter.outcome != 'success' || steps.filter.outputs.advisories == 'true' || steps.filter.outputs.workflows == 'true' }}
@@ -254,6 +253,8 @@ jobs:
     needs: changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -337,6 +338,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -355,7 +358,7 @@ jobs:
             fuzz
           save-if: ${{ github.ref == 'refs/heads/dev' }}
       - if: ${{ !cancelled() }}
-        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
+        uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: sqlx-cli
       - if: ${{ !cancelled() }}
@@ -381,6 +384,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -389,7 +394,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: cargo-llvm-cov
       - run: cargo coverage-kpp --locked
@@ -410,6 +415,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -431,7 +438,7 @@ jobs:
     if: needs.changes.outputs.cli == 'true'
     permissions:
       contents: read
-      actions: read
+      actions: read # lists the run's artifacts
     uses: ./.github/workflows/cli.yml
 
   msrv:
@@ -440,6 +447,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -474,6 +483,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       CRATES: -p kaeso-kpp -p kaeso-codecs
       BASE: ${{ github.event.pull_request.base.sha }}
@@ -488,7 +499,7 @@ jobs:
         with:
           key: published-crates
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: cargo-semver-checks
       - name: Both crates package and would publish
@@ -536,6 +547,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -553,7 +566,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' && matrix.shard == 1 }}
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: cargo-llvm-cov,cargo-nextest
       - run: docker compose -f deploy/compose.dev.yaml up -d --wait
@@ -573,6 +586,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -605,6 +620,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.node == 'true' || needs.changes.outputs.deploy == 'true' || needs.changes.outputs.repository == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -626,6 +643,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -644,11 +663,13 @@ jobs:
     if: needs.changes.outputs.advisories == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: osv-scanner@2.7.1
       - run: osv-scanner scan source --recursive .
@@ -659,6 +680,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -676,6 +699,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -705,6 +730,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
       PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
@@ -747,6 +774,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
       PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
@@ -784,6 +813,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
       PROFILE: ${{ github.event_name == 'pull_request' && 'pr' || 'release' }}
@@ -825,6 +856,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
     steps:
@@ -871,6 +904,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    permissions:
+      contents: read
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 3
     steps:
@@ -916,6 +951,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       KAESO_TEST_GATEWAY_IMAGE: kaeso-gateway:ci
       KAESO_TEST_MOCK_IMAGE: kaeso-mock:ci
@@ -956,6 +993,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       KAESO_TEST_GATEWAY_IMAGE: kaeso-gateway:ci
       KAESO_TEST_MOCK_IMAGE: kaeso-mock:ci
@@ -1007,6 +1046,8 @@ jobs:
     if: needs.changes.outputs.node == 'true' || needs.changes.outputs.repository == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1029,6 +1070,8 @@ jobs:
     if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1067,6 +1110,8 @@ jobs:
     if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1094,6 +1139,8 @@ jobs:
     if: needs.changes.outputs.console == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -1123,6 +1170,8 @@ jobs:
     if: needs.changes.outputs.console == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1154,6 +1203,8 @@ jobs:
     if: needs.changes.outputs.node == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1184,6 +1235,8 @@ jobs:
     if: needs.changes.outputs.rust == 'true' || needs.changes.outputs.console == 'true' || needs.changes.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -1257,6 +1310,8 @@ jobs:
     if: always() && needs.e2e-console.result == 'failure'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1286,6 +1341,8 @@ jobs:
     if: needs.changes.outputs.docs == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1311,6 +1368,8 @@ jobs:
     runs-on: ubuntu-24.04
     # Installing WebKit's system packages from the runner's Ubuntu mirror alone has taken over 20 minutes.
     timeout-minutes: 45
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -1361,6 +1420,8 @@ jobs:
     if: always() && needs.e2e-showcase.result == 'failure'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1391,6 +1452,8 @@ jobs:
     # The newest macOS image. The app needs the macOS 26 SDK or later, for Liquid Glass and its Icon Composer icon.
     runs-on: xcode-27
     timeout-minutes: 30
+    permissions:
+      contents: read
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       XCODEGEN_VERSION: 2.46.0
@@ -1447,6 +1510,8 @@ jobs:
     # The image the Release workflow builds the packages on.
     runs-on: ubuntu-22.04
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1464,7 +1529,7 @@ jobs:
         with:
           workspaces: apps/desktop-windows-linux/src-tauri
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df
         with:
           tool: cargo-deny
       - name: Every dependency has an allowed licence and no known advisory
@@ -1511,6 +1576,8 @@ jobs:
     if: needs.changes.outputs.desktop-windows-linux == 'true'
     runs-on: windows-2025
     timeout-minutes: 60
+    permissions:
+      contents: read
     defaults:
       run:
         shell: bash
@@ -1596,6 +1663,7 @@ jobs:
       - desktop-windows
     runs-on: ubuntu-24.04
     timeout-minutes: 2
+    permissions: {}
     steps:
       - name: Every needed job passed or was skipped for an unchanged area
         env:

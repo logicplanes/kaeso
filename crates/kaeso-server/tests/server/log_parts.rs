@@ -347,7 +347,10 @@ async fn every_named_format_stores_long_history_once_and_reads_it_back_byte_for_
         clickhouse(&env),
         uuid_of(&env.owner.org_id),
         uuid_of(&env.project),
-        &logged.iter().map(|l| l.request_id).collect::<Vec<_>>(),
+        &logged
+            .iter()
+            .map(|l| (l.request_id, l.started_at))
+            .collect::<Vec<_>>(),
     )
     .await
     .unwrap();
@@ -709,9 +712,14 @@ async fn bodies_stored_whole_read_as_they_were() {
     ch::insert_contents(clickhouse(&env), [&content])
         .await
         .unwrap();
-    let read = ch::contents(clickhouse(&env), org, project, &[log.request_id])
-        .await
-        .unwrap();
+    let read = ch::contents(
+        clickhouse(&env),
+        org,
+        project,
+        &[(log.request_id, log.started_at)],
+    )
+    .await
+    .unwrap();
     assert_eq!(
         read[0].request_body, lookalike,
         "a whole body is never spliced"
