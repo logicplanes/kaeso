@@ -14,6 +14,7 @@ import {
   type DataTableProps,
   type FilterChipChoice,
   type FilterChipProps,
+  type IconData,
 } from "@logicplanes/kaeso-ui";
 import { useModelGroups } from "@logicplanes/kaeso-ui/playground";
 import { isApiError } from "~/api/errors";
@@ -525,27 +526,28 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
         path="logs"
         actions={
           <>
+            {/* On a phone the title and both labels come within a few pixels of the width, so whether the actions fit beside
+                the title would depend on the font that is loaded; as icons they always fit, and the header doesn't jump when the
+                interface font arrives. */}
             {canExport && (
-              <Button
-                size="sm"
-                leadingIcon={icons.download}
+              <HeaderAction
+                phone={phone}
+                icon={icons.download}
+                label={common.export()}
                 disabled={nothingToExport}
                 disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
                 onClick={() => showExportProgress() || setExporting(true)}
-              >
-                {common.export()}
-              </Button>
+              />
             )}
             {rights.has("datasets.logs.add") && (
-              <Button
-                size="sm"
-                leadingIcon={icons.list}
+              <HeaderAction
+                phone={phone}
+                icon={icons.list}
+                label={t("logs.addToDataset", "Add to dataset")}
                 disabled={nothingToExport}
-                {...(nothingToExport ? { disabledReason: t("logs.noMatch", "No requests match these filters") } : {})}
+                disabledReason={nothingToExport ? t("logs.noMatch", "No requests match these filters") : undefined}
                 onClick={() => setCopying(true)}
-              >
-                {t("logs.addToDataset", "Add to dataset")}
-              </Button>
+              />
             )}
           </>
         }
@@ -676,6 +678,31 @@ type TableProps = Pick<
 
 // The requests that run come and go several times a second; they live here, below the page, so only the table and its sheet
 // draw again for them, not the header, the filters and the dialogs.
+function HeaderAction({
+  phone,
+  icon,
+  label,
+  disabled,
+  disabledReason,
+  onClick,
+}: {
+  phone: boolean;
+  icon: IconData;
+  label: string;
+  disabled: boolean;
+  disabledReason: string | undefined;
+  onClick: () => void;
+}) {
+  const reason = disabledReason ? { disabledReason } : {};
+  return phone ? (
+    <Button size="sm" icon={icon} aria-label={label} disabled={disabled} {...reason} onClick={onClick} />
+  ) : (
+    <Button size="sm" leadingIcon={icon} disabled={disabled} {...reason} onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+
 function LogsBody({
   org,
   project,

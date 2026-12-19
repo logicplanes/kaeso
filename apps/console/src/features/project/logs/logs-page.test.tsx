@@ -162,6 +162,29 @@ describe("LogsPage", () => {
     vi.unstubAllGlobals();
   });
 
+  it("on a phone, shows Export and Add to dataset as icons named by their labels, and still says why they're blocked", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 639px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    signedIn();
+    projectData();
+    logsData();
+    const { user } = await renderApp(projectPath("logs"));
+
+    expect(await screen.findByText("No requests in this range")).toBeInTheDocument();
+    const header = screen.getByRole("heading", { level: 1, name: "Request logs" }).closest("header") as HTMLElement;
+    for (const name of ["Export", "Add to dataset"]) {
+      const action = within(header).getByRole("button", { name });
+      expect(action).not.toHaveTextContent(name);
+      expect(action).toHaveAttribute("aria-disabled", "true");
+    }
+    await hoverReason(user, within(header).getByRole("button", { name: "Add to dataset" }), "No requests match these filters");
+    vi.unstubAllGlobals();
+  });
+
   it("on a phone, keeps the seconds when the range is a single hour", async () => {
     vi.stubGlobal("matchMedia", (query: string) => ({
       matches: query === "(max-width: 639px)",
