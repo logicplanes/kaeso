@@ -29,12 +29,20 @@ pub(crate) struct Offer {
 type Offers = Arc<Mutex<Vec<Offer>>>;
 type Handshakes = Arc<Mutex<Vec<(NamedGroup, Option<HandshakeKind>)>>>;
 
+// Whether `hello` holds a whole TLS record.
+fn whole_record(hello: &[u8]) -> bool {
+    match hello.get(3..5) {
+        Some(&[high, low]) => hello.len() >= 5 + (usize::from(high) << 8 | usize::from(low)),
+        _ => false,
+    }
+}
+
 // The key_share (51) and supported_groups (10) extensions of the ClientHello at the start of
-// `hello`, a whole TLS record; `None` while the record isn't complete.
+// `hello`, a whole TLS record; `None` for a record that isn't one.
 fn offer(hello: &[u8]) -> Option<Offer> {
     let at = |i: usize| hello.get(i).copied().map(usize::from);
     let u16_at = |i: usize| Some(at(i)? << 8 | at(i + 1)?);
-    if hello.len() < 5 + u16_at(3)? {
+    if !whole_record(hello) || at(0)? != 0x16 || at(5)? != 0x01 {
         return None;
     }
     let mut i = 5 + 4 + 2 + 32;
@@ -111,8 +119,13 @@ async fn listening(
                     let Ok(n) = tcp.peek(&mut hello).await else {
                         return;
                     };
-                    if let Some(o) = offer(&hello[..n]) {
-                        offered.lock().unwrap().push(o);
+                    // A whole record that isn't a ClientHello this reads is kept as an empty
+                    // offer, so the test fails on the offer instead of the call's timeout.
+                    if whole_record(&hello[..n]) {
+                        offered
+                            .lock()
+                            .unwrap()
+                            .push(offer(&hello[..n]).unwrap_or_default());
                         break;
                     }
                     if n == 0 || n == hello.len() {
@@ -259,6 +272,12 @@ fn a_client_hello_is_read_whole_or_not_at_all() {
             groups: vec![NamedGroup::X25519MLKEM768, NamedGroup::X25519],
         })
     );
+    assert!(whole_record(&hello));
     assert_eq!(offer(&hello[..hello.len() - 1]), None);
+    assert!(!whole_record(&hello[..hello.len() - 1]));
     assert_eq!(offer(&hello[..3]), None);
+    let mut alert = hello.clone();
+    alert[0] = 0x15;
+    assert!(whole_record(&alert));
+    assert_eq!(offer(&alert), None);
 }
