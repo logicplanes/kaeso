@@ -1,4 +1,5 @@
-use std::time::Duration;
+use std::sync::{LazyLock, Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use sqlx::migrate::{MigrateError, Migrator};
 use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Postgres, Transaction};
@@ -92,8 +93,70 @@ pub async fn migrate(pool: &PgPool) -> Result<(), StoreError> {
     })
 }
 
+// A new connection signs in with SCRAM (4,096 rounds of HMAC-SHA-256 here, a new backend
+// there), which costs more than the jobs that take a lock every few seconds. A connection that let
+// go of its lock cleanly waits this long for the next lock, and never holds one while it waits.
+const SPARE_FOR: Duration = Duration::from_secs(30);
+const SPARES: usize = 2;
+
+struct Spare {
+    server: String,
+    connection: PgConnection,
+    since: Instant,
+}
+
+static SPARES_KEPT: LazyLock<Mutex<Vec<Spare>>> = LazyLock::new(|| Mutex::new(Vec::new()));
+
+fn server_of(pool: &PgPool) -> String {
+    let o = pool.connect_options();
+    format!(
+        "{}:{}/{}@{}",
+        o.get_host(),
+        o.get_port(),
+        o.get_database().unwrap_or_default(),
+        o.get_username()
+    )
+}
+
+fn take_spare(server: &str) -> Option<PgConnection> {
+    let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    kept.retain(|s| s.since.elapsed() < SPARE_FOR);
+    let at = kept.iter().position(|s| s.server == server)?;
+    Some(kept.swap_remove(at).connection)
+}
+
+async fn keep_spare(server: String, connection: PgConnection) -> Result<(), StoreError> {
+    let refused = {
+        let mut kept = SPARES_KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+        kept.retain(|s| s.since.elapsed() < SPARE_FOR);
+        if kept.iter().filter(|s| s.server == server).count() < SPARES {
+            kept.push(Spare {
+                server,
+                connection,
+                since: Instant::now(),
+            });
+            None
+        } else {
+            Some(connection)
+        }
+    };
+    match refused {
+        Some(connection) => Ok(connection.close().await?),
+        None => Ok(()),
+    }
+}
+
 // A lock held on a standby keeps no other gateway out: they take theirs on the new primary.
 async fn lock_connection(pool: &PgPool) -> Result<PgConnection, StoreError> {
+    let server = server_of(pool);
+    while let Some(mut spare) = take_spare(&server) {
+        match pool::refuse_read_only(&mut spare).await {
+            Ok(()) => return Ok(spare),
+            Err(_) => {
+                spare.close_hard().await.ok();
+            }
+        }
+    }
     let options = pool.connect_options();
     let mut connection = match tokio::time::timeout(CONNECT_TIMEOUT, options.connect()).await {
         Ok(connection) => connection?,
@@ -111,15 +174,19 @@ async fn lock_connection(pool: &PgPool) -> Result<PgConnection, StoreError> {
 }
 
 async fn unlock<T>(
+    pool: &PgPool,
     mut held: PgConnection,
     id: i64,
     value: Result<T, StoreError>,
 ) -> Result<T, StoreError> {
-    let unlocked = sqlx::query("SELECT pg_advisory_unlock($1)")
+    let unlocked: Result<(bool,), _> = sqlx::query_as("SELECT pg_advisory_unlock($1)")
         .bind(id)
-        .execute(&mut held)
+        .fetch_one(&mut held)
         .await;
-    let closed = held.close().await;
+    let closed = match &unlocked {
+        Ok((true,)) => keep_spare(server_of(pool), held).await,
+        _ => held.close().await.map_err(StoreError::from),
+    };
     let value = value?;
     unlocked?;
     closed?;
@@ -137,7 +204,7 @@ where
         .execute(&mut held)
         .await?;
     let value = f().await;
-    unlock(held, id, value).await
+    unlock(pool, held, id, value).await
 }
 
 pub async fn try_with_advisory_lock<T, F, Fut>(
@@ -155,11 +222,11 @@ where
         .fetch_one(&mut held)
         .await?;
     if !locked {
-        held.close().await?;
+        keep_spare(server_of(pool), held).await?;
         return Ok(None);
     }
     let value = f().await.map(Some);
-    unlock(held, id, value).await
+    unlock(pool, held, id, value).await
 }
 
 pub async fn database_size(pool: &PgPool) -> Result<i64, StoreError> {

@@ -325,6 +325,51 @@ async fn an_abandoned_lock_holder_releases_the_lock() {
 }
 
 #[tokio::test]
+async fn locks_taken_one_after_another_sign_in_once() {
+    let s = TestServices::start().await;
+    let id = kaeso_store::pg::locks::JOBS_BASE + 96;
+    let holder = || async {
+        let (pid,): (i32,) = sqlx::query_as(
+            "SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND granted \
+             AND ((classid::bigint << 32) | objid::bigint) = $1",
+        )
+        .bind(id)
+        .fetch_one(&s.pg)
+        .await?;
+        Ok(pid)
+    };
+    let first = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap()
+        .unwrap();
+    let second = kaeso_store::pg::with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap();
+    let third = kaeso_store::pg::try_with_advisory_lock(&s.pg, id, holder)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        (first, second),
+        (third, third),
+        "one connection held each lock"
+    );
+    let (left,): (i64,) = sqlx::query_as(
+        "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' \
+         AND ((classid::bigint << 32) | objid::bigint) = $1",
+    )
+    .bind(id)
+    .fetch_one(&s.pg)
+    .await
+    .unwrap();
+    assert_eq!(
+        left, 0,
+        "the connection that waits for the next lock holds none"
+    );
+    s.cleanup().await;
+}
+
+#[tokio::test]
 async fn work_under_a_lock_can_use_the_whole_pool() {
     let s = TestServices::start().await;
     let pool = kaeso_store::pg::connect(&s.pg_url, 1, TCP).unwrap();
