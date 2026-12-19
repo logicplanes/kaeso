@@ -233,10 +233,10 @@
   "/de/components/visually-hidden": { "hash": "Teyiv-nAlmW2aTUBVCfNoi", "date": "2026-11-05", "since": "0.6.0-rc.3" },
   "/de/components/waterfall": { "hash": "_vR8LyGTNKbutaJ5EQG6Fx", "date": "2026-12-06", "since": "0.7.7" },
   "/de/components/window-tabs": { "hash": "lUS2rjTi5lNSM4bCAWarZS", "date": "2026-12-16", "since": "0.10.1" },
-  "/de/for-agents": { "hash": "hWL75S2IXwZ0ErR2Z24BG-", "date": "2026-12-07", "since": "0.7.8" },
+  "/de/for-agents": { "hash": "UcBY8bjVOaLa5L1EzvHEDp", "date": "2026-12-19", "since": "0.10.3" },
   "/de/installation": { "hash": "b9pmNMleJ6NRV-ZZrj6XCs", "date": "2026-11-28", "since": "0.7.5-rc.4" },
   "/de/theming": { "hash": "xMLZl5N4kmSg1_YjQ88MZx", "date": "2026-10-17", "since": "0.1.0" },
-  "/for-agents": { "hash": "IERutwU-PNc4-LasCZbuel", "date": "2026-12-07", "since": "0.7.8" },
+  "/for-agents": { "hash": "9Rf5QJSHP6IprJDfrwFqpK", "date": "2026-12-19", "since": "0.10.3" },
   "/installation": { "hash": "74lot-dG_t7eTIh56_YuFE", "date": "2026-11-28", "since": "0.7.5-rc.4" },
   "/theming": { "hash": "FSJoFTU8i7DoOzQwWWKuP-", "date": "2026-10-17", "since": "0.1.0" },
   "/zh-CN": { "hash": "QVtFAOXGyk_NEsSP8qC378", "date": "2026-12-16", "since": "0.10.1" },
@@ -356,7 +356,7 @@
   "/zh-CN/components/visually-hidden": { "hash": "nLWkQJDGFnli7yxPrSnyqr", "date": "2026-11-05", "since": "0.6.0-rc.3" },
   "/zh-CN/components/waterfall": { "hash": "YFyw4REpPK9c-gQNXIpG4D", "date": "2026-12-06", "since": "0.7.7" },
   "/zh-CN/components/window-tabs": { "hash": "VNjum4tQIZDcp1ReXaL8Mm", "date": "2026-12-16", "since": "0.10.1" },
-  "/zh-CN/for-agents": { "hash": "zSzca1CeWUmg2ueRex9MyL", "date": "2026-12-07", "since": "0.7.8" },
+  "/zh-CN/for-agents": { "hash": "Z6r0yQBv7JsvMCezsMxowh", "date": "2026-12-19", "since": "0.10.3" },
   "/zh-CN/installation": { "hash": "hrNF0OXx4J4Vg4LLqa0yjq", "date": "2026-11-28", "since": "0.7.5-rc.4" },
   "/zh-CN/theming": { "hash": "bsE97UsyIGNteBDzhRUHNW", "date": "2026-10-17", "since": "0.1.0" }
 }
