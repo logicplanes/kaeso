@@ -116,39 +116,43 @@ pub async fn get(
         .await
 }
 
+// A content row is written with its call's start time, so the primary key finds it within the
+// times of the calls asked about; the ids' bloom filter alone reads every part of the project.
 pub async fn content(
     ch: &ClickHouse,
     org: Uuid,
     project: Uuid,
-    id: Uuid,
+    (id, started_at): (Uuid, OffsetDateTime),
 ) -> Result<Option<ToolCallContentRow>, StoreError> {
-    ch
-        .client()
-        .query("SELECT ?fields FROM tool_call_content WHERE org_id = ? AND project_id = ? AND id = ? LIMIT 1")
-        .bind(org)
-        .bind(project)
-        .bind(id)
-        .fetch_optional::<ToolCallContentRow>()
-        .bounded(ch)
-        .await
+    Ok(contents(ch, org, project, &[(id, started_at)])
+        .await?
+        .into_iter()
+        .next())
 }
 
 pub async fn contents(
     ch: &ClickHouse,
     org: Uuid,
     project: Uuid,
-    ids: &[Uuid],
+    called: &[(Uuid, OffsetDateTime)],
 ) -> Result<Vec<ToolCallContentRow>, StoreError> {
-    if ids.is_empty() {
+    let (Some(from), Some(to)) = (
+        called.iter().map(|(_, at)| *at).min(),
+        called.iter().map(|(_, at)| *at).max(),
+    ) else {
         return Ok(Vec::new());
-    }
+    };
+    let ids: Vec<Uuid> = called.iter().map(|(id, _)| *id).collect();
     ch.client()
         .query(
-            "SELECT ?fields FROM tool_call_content WHERE org_id = ? AND project_id = ? AND id IN ?",
+            "SELECT ?fields FROM tool_call_content WHERE org_id = ? AND project_id = ? AND id IN ? \
+             AND started_at >= fromUnixTimestamp64Milli(?) AND started_at <= fromUnixTimestamp64Milli(?)",
         )
         .bind(org)
         .bind(project)
-        .bind(ids)
+        .bind(&ids)
+        .bind(millis(from))
+        .bind(millis(to))
         .fetch_all::<ToolCallContentRow>()
         .bounded(ch)
         .await

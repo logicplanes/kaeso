@@ -12,7 +12,7 @@ const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(5);
 const IDLE_TIMEOUT: Duration = Duration::from_secs(300);
 // Bounds how long a pool keeps talking to one server: after a failover that left the old primary
 // up as a standby, or a DNS change, healthy connections to the old address end within this.
-const MAX_LIFETIME: Duration = Duration::from_secs(30 * 60);
+pub(crate) const MAX_LIFETIME: Duration = Duration::from_secs(30 * 60);
 // A server answers a ping within milliseconds, even a busy one; one silent this long vanished
 // without closing its connections, as after a failover, and the acquire must not wait for it.
 pub const PING_WAIT: Duration = Duration::from_secs(2);

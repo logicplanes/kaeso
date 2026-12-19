@@ -168,7 +168,7 @@ PostgreSQL connection URL.
 
 `postgres.pool_size` · integer · default `20`
 
-Size of each gateway instance's PostgreSQL connection pool, at least 1. Background jobs open up to 11 connections of their own outside it while they run, and each release check an instance admin starts one more. PostgreSQL's `max_connections` must cover both, for every instance.
+Size of each gateway instance's PostgreSQL connection pool, at least 1. Background jobs open up to 11 connections of their own outside it while they run and keep up to two of them open between runs, and each release check an instance admin starts opens one more. PostgreSQL's `max_connections` must cover both, for every instance.
 
 #### `KAESO_POSTGRES_TCP_KEEPALIVE`
 

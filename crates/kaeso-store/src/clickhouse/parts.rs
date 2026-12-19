@@ -24,9 +24,7 @@ const HEX_LEN: usize = 32;
 pub fn placeholder(hash: &Hash) -> String {
     let mut out = String::with_capacity(OPEN.len() + HEX_LEN + CLOSE.len());
     out.push_str(OPEN);
-    for b in hash {
-        out.push_str(&format!("{b:02x}"));
-    }
+    push_hex(&mut out, hash);
     out.push_str(CLOSE);
     out
 }
@@ -147,7 +145,17 @@ pub async fn bodies(
 }
 
 fn hex_of(hash: &Hash) -> String {
-    hash.iter().map(|b| format!("{b:02x}")).collect()
+    let mut out = String::with_capacity(HEX_LEN);
+    push_hex(&mut out, hash);
+    out
+}
+
+fn push_hex(out: &mut String, hash: &Hash) {
+    for b in hash {
+        for nibble in [b >> 4, b & 0x0f] {
+            out.push(char::from_digit(u32::from(nibble), 16).unwrap_or('0'));
+        }
+    }
 }
 
 #[cfg(test)]
@@ -179,6 +187,11 @@ mod tests {
         assert_eq!(splice("plain", &parts), "plain");
         assert_eq!(placeholder(&a).len(), 50);
         assert_eq!(hex_of(&b), "01".repeat(16));
+        assert_eq!(
+            placeholder(&[0xab; 16]),
+            format!(r#"{{"$kaeso_part":"{}"}}"#, "ab".repeat(16)),
+            "lowercase, as every stored skeleton has it"
+        );
     }
 
     #[test]

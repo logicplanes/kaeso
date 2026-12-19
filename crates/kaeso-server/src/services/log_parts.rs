@@ -80,11 +80,9 @@ pub(crate) fn split(body: &str, keys: &[&str]) -> Option<Split> {
             continue;
         }
         if value.get().starts_with('[') {
-            let elements: Vec<&RawValue> = serde_json::from_str(value.get()).ok()?;
             cuts.extend(
-                elements
-                    .iter()
-                    .map(|e| e.get())
+                elements(value.get())?
+                    .into_iter()
                     .filter(|e| e.len() >= MIN_PART_BYTES),
             );
         } else if value.get().len() >= MIN_PART_BYTES {
@@ -118,6 +116,93 @@ pub(crate) fn split(body: &str, keys: &[&str]) -> Option<Split> {
         placeholders: u32::try_from(placed.len()).unwrap_or(u32::MAX),
         parts: out,
     })
+}
+
+// The elements of a JSON array serde_json has already read whole, as `Vec<&RawValue>` holds them,
+// found by where each one ends instead of being read again.
+fn elements(array: &str) -> Option<Vec<&str>> {
+    let text = array.as_bytes();
+    let mut at = after_whitespace(text, 0);
+    if text.get(at) != Some(&b'[') {
+        return None;
+    }
+    at = after_whitespace(text, at + 1);
+    let mut out = Vec::new();
+    if text.get(at) == Some(&b']') {
+        return Some(out);
+    }
+    loop {
+        let end = value_end(text, at);
+        out.push(array.get(at..end)?);
+        at = after_whitespace(text, end);
+        match text.get(at) {
+            Some(b',') => at = after_whitespace(text, at + 1),
+            Some(b']') => return Some(out),
+            _ => return None,
+        }
+    }
+}
+
+fn after_whitespace(text: &[u8], mut at: usize) -> usize {
+    while text
+        .get(at)
+        .is_some_and(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r'))
+    {
+        at += 1;
+    }
+    at
+}
+
+// Just past the closing quote of the string whose text starts at `from`.
+fn string_end(text: &[u8], mut from: usize) -> usize {
+    while let Some(found) = text
+        .get(from..)
+        .and_then(|rest| memchr::memchr2(b'"', b'\\', rest))
+    {
+        if text.get(from + found) == Some(&b'"') {
+            return from + found + 1;
+        }
+        from += found + 2;
+    }
+    text.len()
+}
+
+fn value_end(text: &[u8], at: usize) -> usize {
+    match text.get(at) {
+        Some(b'"') => string_end(text, at + 1),
+        Some(b'{' | b'[') => {
+            let mut depth = 0usize;
+            let mut i = at;
+            while let Some(&byte) = text.get(i) {
+                match byte {
+                    b'"' => {
+                        i = string_end(text, i + 1);
+                        continue;
+                    }
+                    b'{' | b'[' => depth += 1,
+                    b'}' | b']' => {
+                        depth = depth.saturating_sub(1);
+                        if depth == 0 {
+                            return i + 1;
+                        }
+                    }
+                    _ => {}
+                }
+                i += 1;
+            }
+            text.len()
+        }
+        _ => {
+            let mut i = at;
+            while text
+                .get(i)
+                .is_some_and(|&b| !matches!(b, b',' | b']' | b'}' | b' ' | b'\t' | b'\n' | b'\r'))
+            {
+                i += 1;
+            }
+            i
+        }
+    }
 }
 
 /// What a gateway last wrote of one part: a request that started within its span, or up to
@@ -246,6 +331,85 @@ mod tests {
             round_trip(&string_input, DialectId::OpenAiResponses).placeholders,
             1
         );
+    }
+
+    fn serde_elements(json: &str) -> Option<Vec<String>> {
+        let raw: Box<RawValue> = serde_json::from_str(json).ok()?;
+        let elements: Vec<&RawValue> = serde_json::from_str(raw.get()).ok()?;
+        Some(elements.iter().map(|e| e.get().to_owned()).collect())
+    }
+
+    #[test]
+    fn elements_end_where_serde_json_ends_them() {
+        for json in [
+            "[]",
+            " [ ] ",
+            r#"["a\\","b\"]","c\\\""]"#,
+            r#"[ {"k" : [1, {"x": "]"}]} , -1.5e3 ,true,null, "\u00e9\ud800" ]"#,
+            "[\n[\n]\n,\t{}\r]",
+        ] {
+            let ours = elements(json).map(|e| e.into_iter().map(str::to_owned).collect());
+            assert_eq!(ours, serde_elements(json), "{json}");
+        }
+    }
+
+    mod split_like_serde_json {
+        use proptest::prelude::*;
+
+        use super::{elements, serde_elements};
+
+        fn scalar() -> impl Strategy<Value = String> {
+            prop_oneof![
+                Just("null".to_owned()),
+                Just("true".to_owned()),
+                Just("-12.5e3".to_owned()),
+                Just("0".to_owned()),
+                Just(r#""a \"quoted\" \\ text""#.to_owned()),
+                Just(r#""\\""#.to_owned()),
+                Just(r#""\u00e9t\ud800""#.to_owned()),
+                Just(r#""}],{[""#.to_owned()),
+                "[a-z_ ]{0,24}".prop_map(|s| format!("\"{s}\"")),
+            ]
+        }
+
+        fn space() -> impl Strategy<Value = &'static str> {
+            prop_oneof![Just(""), Just(" "), Just("\n  "), Just("\t"), Just("\r\n")]
+        }
+
+        fn value() -> impl Strategy<Value = String> {
+            scalar().prop_recursive(3, 24, 4, |inner| {
+                prop_oneof![
+                    proptest::collection::vec((inner.clone(), space()), 0..4).prop_map(|v| {
+                        let items: Vec<String> =
+                            v.into_iter().map(|(x, s)| format!("{s}{x}{s}")).collect();
+                        format!("[{}]", items.join(","))
+                    }),
+                    proptest::collection::vec(("[a-z]{0,4}", inner, space()), 0..4).prop_map(|m| {
+                        let members: Vec<String> = m
+                            .into_iter()
+                            .map(|(k, v, s)| format!("{s}\"{k}\"{s}:{s}{v}{s}"))
+                            .collect();
+                        format!("{{{}}}", members.join(","))
+                    }),
+                ]
+            })
+        }
+
+        proptest! {
+            #[test]
+            fn elements_split_an_array_as_serde_json_does(
+                items in proptest::collection::vec((value(), space(), space()), 0..12),
+                outer in space(),
+            ) {
+                let inner: Vec<String> = items.into_iter().map(|(v, a, b)| format!("{a}{v}{b}")).collect();
+                let json = format!("{outer}[{}]{outer}", inner.join(","));
+                let Some(theirs) = serde_elements(&json) else {
+                    return Ok(());
+                };
+                let ours = elements(json.trim()).map(|e| e.into_iter().map(str::to_owned).collect::<Vec<_>>());
+                prop_assert_eq!(ours, Some(theirs), "{}", json);
+            }
+        }
     }
 
     #[test]
