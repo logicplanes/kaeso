@@ -160,6 +160,27 @@ fn describe(raw: &RawValue, err: &serde_json::Error) -> KppError {
     invalid(text)
 }
 
+fn not_one_object() -> KppError {
+    invalid("the body must be a JSON object without duplicate keys")
+}
+
+pub(super) fn read_whole(body: &[u8]) -> Result<(&str, wire::CreateResponse<'_>), KppError> {
+    let raw: &RawValue =
+        serde_json::from_slice(body).map_err(|_| invalid("the body is not valid JSON"))?;
+    if members_of(raw).is_none() {
+        return Err(not_one_object());
+    }
+    let w = serde_json::from_str(raw.get()).map_err(|e| describe(raw, &e))?;
+    Ok((raw.get(), w))
+}
+
+pub(super) fn read_once(body: &[u8]) -> Option<(&str, wire::CreateResponse<'_>)> {
+    let text = std::str::from_utf8(body)
+        .ok()?
+        .trim_matches([' ', '\t', '\n', '\r']);
+    Some((text, serde_json::from_str(text).ok()?))
+}
+
 fn stateful(feature: &str, hint: &str) -> KppError {
     KppError::unsupported_by(feature, DIALECT, hint).with_param(feature)
 }
@@ -177,15 +198,16 @@ pub(super) fn decode(
         ));
     }
     let origin = Origin::new(DIALECT);
-    let raw: &RawValue =
-        serde_json::from_slice(body).map_err(|_| invalid("the body is not valid JSON"))?;
-    let Some(entries) = members_of(raw) else {
-        return Err(invalid(
-            "the body must be a JSON object without duplicate keys",
-        ));
+    // Reading the request object reads the whole body, so a body is read once. A body that read
+    // refuses is read whole first, so its error is the first a whole read finds: invalid JSON,
+    // then a repeated key or a value that isn't an object, then a field.
+    let (raw, w) = match read_once(body) {
+        Some(read) => read,
+        None => read_whole(body)?,
     };
-    let w: wire::CreateResponse<'_> =
-        serde_json::from_str(raw.get()).map_err(|e| describe(raw, &e))?;
+    let Some(entries) = crate::scan::members(raw) else {
+        return Err(not_one_object());
+    };
     let count = kind == RequestKind::CountTokens;
     // OpenAI takes a request without `model` when its `prompt` names one.
     let names_prompt = entries
@@ -330,7 +352,7 @@ pub(super) fn decode(
     }
     let mut overrides = Overrides::diff_entries_with(
         &canon,
-        raw.get(),
+        raw,
         Some(entries),
         &["input", "tools"],
         &["text", "format", "reasoning", "stream_options"],
