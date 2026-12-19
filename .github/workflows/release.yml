@@ -13,8 +13,7 @@ on:
         type: boolean
         default: false
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release
@@ -32,8 +31,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      issues: read
-      pull-requests: read
+      issues: read # the issues and issue events the release notes read
+      pull-requests: read # the pull requests merged since the last release
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
@@ -284,8 +283,8 @@ jobs:
     needs: [validate, prepare]
     permissions:
       contents: read
-      pull-requests: read
-      actions: read
+      pull-requests: read # asked by CI's Changes job
+      actions: read # lists the run's artifacts, for CI's archive downloads
     uses: ./.github/workflows/ci.yml
     with:
       all: true
@@ -297,11 +296,12 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      contents: write
+      contents: write # pushes the tag, prod and claude-plugin
     env:
       VERSION: ${{ needs.validate.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # Keeps the token: this job pushes the tag, prod and claude-plugin with it, and uploads no artifact.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # zizmor: ignore[artipacked]
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -407,11 +407,12 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      contents: write
+      contents: write # pushes dev
     env:
       VERSION: ${{ needs.validate.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # Keeps the token: this job pushes dev with it, and uploads no artifact.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # zizmor: ignore[artipacked]
         with:
           ref: dev
           fetch-depth: 0
@@ -515,7 +516,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      packages: write
+      packages: write # pushes the images
     env:
       DOCKER_BUILD_RECORD_RETENTION_DAYS: 7
     steps:
@@ -567,9 +568,9 @@ jobs:
     environment: release
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+      packages: write # pushes the manifests and their provenance
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
@@ -668,9 +669,9 @@ jobs:
     environment: release
     permissions:
       contents: read
-      packages: write
-      id-token: write
-      attestations: write
+      packages: write # pushes the chart and its provenance
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       CHART: ghcr.io/logicplanes/charts/kaeso
@@ -778,7 +779,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
+      id-token: write # assumes the AWS role for the templates
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
@@ -822,7 +823,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      id-token: write
+      id-token: write # npm's trusted publishing and provenance
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
@@ -905,7 +906,7 @@ jobs:
     environment: release
     permissions:
       contents: read
-      id-token: write
+      id-token: write # crates.io's trusted publishing
     env:
       VERSION: ${{ needs.validate.outputs.version }}
     steps:
@@ -1003,8 +1004,8 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      id-token: write
-      attestations: write
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1035,8 +1036,8 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      contents: write
-      attestations: read
+      contents: write # creates the release
+      attestations: read # verifies the provenance
     env:
       VERSION: ${{ needs.validate.outputs.version }}
       PRERELEASE: ${{ needs.validate.outputs.prerelease }}
@@ -1375,8 +1376,8 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      id-token: write
-      attestations: write
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
     steps:
       - if: needs.app-for-mac.outputs.built == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -1509,8 +1510,8 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      id-token: write
-      attestations: write
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
     steps:
       - if: needs.app-for-windows-and-linux.outputs.built == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
@@ -1532,7 +1533,7 @@ jobs:
     needs: [validate, tag]
     permissions:
       contents: read
-      actions: read
+      actions: read # lists the run's artifacts
     uses: ./.github/workflows/cli.yml
     with:
       version: ${{ needs.validate.outputs.version }}
@@ -1546,8 +1547,8 @@ jobs:
     timeout-minutes: 10
     environment: release
     permissions:
-      id-token: write
-      attestations: write
+      id-token: write # signs the provenance
+      attestations: write # stores the provenance
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:

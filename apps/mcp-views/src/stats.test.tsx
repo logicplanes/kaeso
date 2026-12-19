@@ -1,12 +1,12 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { App } from "@modelcontextprotocol/ext-apps";
 import { AppBridge } from "@modelcontextprotocol/ext-apps/app-bridge";
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { InMemoryTransport } from "@modelcontextprotocol/client";
 import type { CallToolRequest, CallToolResult } from "@modelcontextprotocol/client";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatDuration } from "@logicplanes/kaeso-ui/format";
+import { createApp } from "./app";
 import { createStore } from "./store";
 import { StatsView, formatValue, money } from "./stats";
 import { setLocale } from "./i18n";
@@ -43,7 +43,7 @@ async function host(context: McpUiHostContext = {}, answer: (p: CallToolRequest[
   bridge.onupdatemodelcontext = async () => ({});
   const initialized = new Promise<void>((resolve) => (bridge.oninitialized = () => resolve()));
   await bridge.connect(hostSide);
-  const app = new App({ name: "Kaeso usage stats", version: "test" }, { availableDisplayModes: ["inline", "fullscreen"] }, { autoResize: false });
+  const app = createApp({ autoResize: false });
   const store = createStore(app);
   render(<StatsView store={store} />);
   await act(async () => {
@@ -57,6 +57,16 @@ async function host(context: McpUiHostContext = {}, answer: (p: CallToolRequest[
 afterEach(() => setLocale("en"));
 
 describe("the usage view", () => {
+  it("offers the host no tools, also when the page registered some for WebMCP", async () => {
+    const tool = { name: "delete_project", description: "Deletes a project.", inputSchema: {}, execute: vi.fn() };
+    const modelContext = { getTools: async () => [tool], executeTool: vi.fn(), registerTool: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() };
+    Object.defineProperty(document, "modelContext", { value: modelContext, configurable: true });
+    onTestFinished(() => void Reflect.deleteProperty(document, "modelContext"));
+    const { bridge } = await host();
+    expect(bridge.getAppCapabilities()).toEqual({ availableDisplayModes: ["inline", "fullscreen"] });
+    expect(modelContext.addEventListener).not.toHaveBeenCalled();
+  });
+
   it("shows its shape while the tool runs, then the totals, the chart and the breakdown", async () => {
     const { bridge } = await host();
     expect(screen.getByRole("heading", { name: "Usage" })).toBeVisible();

@@ -11,6 +11,12 @@ def job(name: str) -> str:
     return match.group(1)
 
 
+# A job's whole permissions block: exactly these lines, in this order, each with or without the reason written beside it.
+def grants(*permissions: str, then: str) -> str:
+    lines = "".join(rf"      {re.escape(p)}(?: +#[^\n]*)?\n" for p in permissions)
+    return rf"^    permissions:\n{lines}    {then}:"
+
+
 def test_a_release_pulls_every_image_for_both_platforms_without_signing_in():
     pull = job("public-images")
     assert re.search(r"^    needs: \[validate, manifest\]$", pull, re.M)
@@ -56,12 +62,12 @@ def test_release_json_names_the_commit_the_attestations_name():
     assert "--migrations crates/kaeso-store/migrations" in manifest
     assert "--previous-manifest" in manifest
     assert '--previous-tag "$previous"' in manifest
-    assert re.search(r"^    permissions:\n      contents: read\n    env:", manifest, re.M)
+    assert re.search(grants("contents: read", then="env"), manifest, re.M)
 
 
 def test_only_the_attest_job_can_sign_and_it_sees_nothing_but_release_json():
     attest = job("attest-manifest")
-    assert re.search(r"^    permissions:\n      id-token: write\n      attestations: write\n    steps:", attest, re.M)
+    assert re.search(grants("id-token: write", "attestations: write", then="steps"), attest, re.M)
     assert "actions/checkout" not in attest
     assert "name: release-manifest" in attest
     assert "subject-path: ${{ runner.temp }}/manifest/release.json" in attest
@@ -71,7 +77,7 @@ def test_only_the_attest_job_can_sign_and_it_sees_nothing_but_release_json():
 
 def test_only_the_app_attest_job_signs_the_disk_image_and_it_sees_nothing_but_the_app():
     attest = job("attest-app-for-mac")
-    assert re.search(r"^    permissions:\n      id-token: write\n      attestations: write\n    steps:", attest, re.M)
+    assert re.search(grants("id-token: write", "attestations: write", then="steps"), attest, re.M)
     assert "actions/checkout" not in attest
     assert "secrets." not in attest
     assert "name: app-for-mac" in attest
@@ -124,7 +130,7 @@ def test_the_tag_job_commits_only_what_version_set_writes_on_its_own():
     versions = job("versions")
     assert 'node scripts/version.mjs set "$VERSION"' in versions
     assert "git diff --full-index -- . ':(exclude)CHANGELOG.md'" in versions
-    assert re.search(r"^    permissions:\n      contents: read\n    env:", versions, re.M)
+    assert re.search(grants("contents: read", then="env"), versions, re.M)
     tag = job("tag")
     assert re.search(r"^    needs: \[[^\]]*\bversions\b[^\]]*\]$", tag, re.M)
     assert "name: release-versions" in tag
