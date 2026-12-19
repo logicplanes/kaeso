@@ -91,7 +91,12 @@ fn sse(open: Open, pace: Pace) -> Chunks {
 }
 
 async fn provider(counters: Arc<Counters>, pace: Pace) -> (Url, reqwest::Certificate) {
-    let issued = rcgen::generate_simple_self_signed(vec!["127.0.0.1".to_owned()]).unwrap();
+    let signing_key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+    let cert = rcgen::CertificateParams::new(vec!["127.0.0.1".to_owned()])
+        .unwrap()
+        .self_signed(&signing_key)
+        .unwrap();
+    let issued = rcgen::CertifiedKey { cert, signing_key };
     let cert = issued.cert.der().clone();
     let key = rustls::pki_types::PrivateKeyDer::Pkcs8(issued.signing_key.serialize_der().into());
     let mut tls = rustls::ServerConfig::builder_with_provider(Arc::new(
