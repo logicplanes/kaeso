@@ -304,9 +304,19 @@ pub fn server_timing(
 }
 
 pub fn respond(dialect: DialectId, err: &KppError, served: &Served) -> Response {
+    respond_for(dialect, kaeso_codecs::ErrorReader::App, err, served)
+}
+
+/// [`respond`] in the shape the client that sent the request shows best.
+pub fn respond_for(
+    dialect: DialectId,
+    reader: kaeso_codecs::ErrorReader,
+    err: &KppError,
+    served: &Served,
+) -> Response {
     let clean = super::pipeline::without_key_fragments(err.clone());
     let encoded = match request_id::current() {
-        Some(id) => dispatch::encode_error_for_request(dialect, &clean, &id.to_string()),
+        Some(id) => dispatch::encode_error_for_reader(dialect, &clean, &id.to_string(), reader),
         None => dispatch::encode_error(dialect, &clean),
     };
     let mut resp = Response::new(Body::from(encoded.body));

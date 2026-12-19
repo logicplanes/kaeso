@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use axum::body::Body;
-use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use bytes::Bytes;
 use futures::StreamExt;
@@ -128,8 +128,9 @@ pub(super) struct Recording {
     serving: Option<crate::metrics::Serving>,
     // How long the current step may take, from its first try: its retries share it.
     step_wait: Option<Duration>,
-    // `kaeso-limits` for the attempt that answered, or for the limit that refused it.
-    limits: Option<HeaderValue>,
+    // `kaeso-limits` and the app format's own limit headers for the attempt that answered, or
+    // for the limit that refused it.
+    limits: Vec<(HeaderName, HeaderValue)>,
     // The attempt's request counts as one its model is serving until the request ends.
     busy: Option<super::in_flight::Busy>,
     // A route compares the attempt's model by its measurements, so its answer adds to them.
@@ -145,17 +146,22 @@ pub(super) struct Recording {
 
 impl Recording {
     fn stamp_limits(&self, resp: &mut Response) {
-        if let Some(v) = &self.limits {
-            resp.headers_mut()
-                .insert(super::errors::LIMITS_HEADER, v.clone());
+        for (name, value) in &self.limits {
+            resp.headers_mut().insert(name.clone(), value.clone());
         }
     }
 
     fn found_limits(&mut self, left: &[super::hooks::Left]) {
+        let now = self.state.clock.now();
         let o = self.outcome();
-        if o.sees_limits {
-            let with_spend = o.sees_cost;
-            self.limits = super::errors::limits_header(left, with_spend);
+        let (sees_limits, with_spend, ingress) = (o.sees_limits, o.sees_cost, o.ingress);
+        self.limits.clear();
+        if sees_limits && let Some(v) = super::errors::limits_header(left, with_spend) {
+            self.limits
+                .push((HeaderName::from_static(super::errors::LIMITS_HEADER), v));
+            self.limits.extend(super::limit_headers::for_format(
+                ingress, left, with_spend, now,
+            ));
         }
     }
 
@@ -558,8 +564,9 @@ impl Failure {
 
 pub async fn serve(state: AppState, inc: Incoming) -> Response {
     let ingress = inc.ingress;
+    let reader = super::client_session::error_reader(&inc.headers);
     serve_with(state, inc, move |f: &Failure| {
-        respond(ingress, &f.err, &f.served)
+        super::errors::respond_for(ingress, reader, &f.err, &f.served)
     })
     .await
 }
@@ -650,7 +657,7 @@ async fn serve_attached(
         logging: None,
         serving: Some(crate::metrics::Serving::start()),
         step_wait: None,
-        limits: None,
+        limits: Vec::new(),
         busy: None,
         measuring: None,
         first_output: None,
@@ -3786,7 +3793,7 @@ async fn attempt(
                 logging: rec.logging.take(),
                 serving: rec.serving.take(),
                 step_wait: None,
-                limits: None,
+                limits: Vec::new(),
                 busy: rec.busy.take(),
                 measuring: rec.measuring.take(),
                 first_output: rec.first_output,

@@ -329,6 +329,25 @@ pub fn encode_error_for_request(
     encoded
 }
 
+/// [`encode_error_for_request`] in the shape `reader` shows best, where it has one of its own.
+pub fn encode_error_for_reader(
+    dialect: DialectId,
+    err: &KppError,
+    request_id: &str,
+    reader: crate::ErrorReader,
+) -> EncodedError {
+    match (reader, dialect) {
+        (crate::ErrorReader::Codex, DialectId::OpenAiResponses)
+            if crate::openai_responses::error::is_own_budget_refusal(err) =>
+        {
+            let mut encoded = crate::openai_responses::error::encode_spend_limit(err);
+            crate::codec::push_should_retry(&mut encoded, err);
+            encoded
+        }
+        _ => encode_error_for_request(dialect, err, request_id),
+    }
+}
+
 fn no_codec_error(err: &KppError) -> EncodedError {
     let body = serde_json::json!({ "error": { "message": err.message } });
     EncodedError::new(

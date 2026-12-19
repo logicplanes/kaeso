@@ -38,6 +38,9 @@ const BILLING: &[&str] = &[
     // credit: https://platform.stepfun.com/docs/zh/api-reference/error-codes
     "project_credit_limit_exceeded",
     "member_project_credit_limit_exceeded",
+    // A gateway's used-up budget as Codex reads it, such as another Kaeso's
+    // (openai/codex `codex-rs/codex-api/src/api_bridge.rs`).
+    "spend_limit_reached",
 ];
 
 pub(crate) fn kind_for_code(code: &str) -> Option<ErrorKind> {
@@ -290,6 +293,37 @@ pub(crate) fn encode(err: &KppError) -> EncodedError {
     }
     let body = serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec());
     EncodedError::new(status, headers, body)
+}
+
+/// A gateway's own budget refusal, which no provider sent: a budget used up, or a request that
+/// could cross one, which a retry can't change.
+pub(crate) fn is_own_budget_refusal(err: &KppError) -> bool {
+    err.kind == ErrorKind::RateLimited
+        && matches!(
+            err.retry,
+            Some(kaeso_kpp::Retry::AfterReset | kaeso_kpp::Retry::Futile)
+        )
+        && err.origin.is_none()
+}
+
+/// A budget refusal as Codex reads a gateway's: `usage_limit_reached` with the code
+/// `spend_limit_reached`, whose message it shows as sent and doesn't retry
+/// (openai/codex `codex-rs/codex-api/src/api_bridge.rs`, `GatewaySpendLimitExceeded`).
+pub(crate) fn encode_spend_limit(err: &KppError) -> EncodedError {
+    let body = json!({
+        "error": {
+            "message": err.message,
+            "type": "usage_limit_reached",
+            "param": app_param(err),
+            "code": "spend_limit_reached",
+        }
+    });
+    let mut headers = HeaderList::new().with("content-type", "application/json");
+    if let Some(retry) = err.retry_after {
+        crate::codec::push_retry_headers(&mut headers, retry, true);
+    }
+    let body = serde_json::to_vec(&body).unwrap_or_else(|_| b"{}".to_vec());
+    EncodedError::new(429, headers, body)
 }
 
 pub(crate) fn stream_error_event(err: &KppError) -> Value {

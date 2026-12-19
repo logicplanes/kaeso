@@ -3274,6 +3274,228 @@ async fn replies_say_what_is_left_of_hard_budgets_and_a_refusal_says_nothing_is(
     );
 }
 
+async fn call_as(
+    env: &Env,
+    path: &str,
+    key: &str,
+    body: Value,
+    headers: &[(&str, &str)],
+) -> Answer {
+    use axum::body::Body;
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let mut req = axum::http::Request::builder()
+        .uri(path)
+        .method("POST")
+        .header("authorization", format!("Bearer {key}"))
+        .header("content-type", "application/json");
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    let req = req
+        .body(Body::from(serde_json::to_vec(&body).unwrap()))
+        .unwrap();
+    let resp = env.app.router.clone().oneshot(req).await.unwrap();
+    let status = resp.status();
+    let headers = resp.headers().clone();
+    let body = resp
+        .into_body()
+        .collect()
+        .await
+        .unwrap()
+        .to_bytes()
+        .to_vec();
+    Answer {
+        status,
+        headers,
+        body,
+    }
+}
+
+fn limit_headers(r: &Answer, prefix: &str) -> Vec<String> {
+    let mut found: Vec<String> = r
+        .headers
+        .iter()
+        .filter(|(n, _)| n.as_str().starts_with(prefix))
+        .map(|(n, v)| format!("{n}: {}", v.to_str().unwrap()))
+        .collect();
+    found.sort();
+    found
+}
+
+#[tokio::test]
+async fn each_api_format_hears_the_binding_limits_in_its_own_rate_limit_headers() {
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "formats", json!({})).await;
+    use kaeso_core::clock::Clock;
+    let now = env.app.clock.now();
+    let midnight = now.date().next_day().unwrap().midnight().assume_utc();
+    let to_midnight = (midnight - now).whole_seconds();
+    limit(&env, json!({ "level": "key", "key": id, "kind": "request_rate", "period": "minute", "amount": 60 })).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "day", "amount": 10 }),
+    )
+    .await;
+
+    let r = ask(&env, &secret).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let at = midnight
+        .format(&time::format_description::well_known::Rfc3339)
+        .unwrap();
+    assert_eq!(
+        limit_headers(&r, "anthropic-ratelimit-"),
+        [
+            "anthropic-ratelimit-requests-limit: 10".to_owned(),
+            "anthropic-ratelimit-requests-remaining: 10".to_owned(),
+            format!("anthropic-ratelimit-requests-reset: {at}"),
+        ],
+        "the day's budget binds before the minute's rate, which has 59 left"
+    );
+    assert!(limit_headers(&r, "x-ratelimit-").is_empty());
+    assert!(limit_headers(&r, "x-codex-").is_empty());
+
+    let r = call_as(
+        &env,
+        "/v1/chat/completions",
+        &secret,
+        chat("gpt-4o", "Hi"),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let (h, m, s) = (
+        to_midnight / 3600,
+        to_midnight % 3600 / 60,
+        to_midnight % 60,
+    );
+    let reset = if h > 0 {
+        format!("{h}h{m}m{s}s")
+    } else if m > 0 {
+        format!("{m}m{s}s")
+    } else {
+        format!("{s}s")
+    };
+    assert_eq!(
+        limit_headers(&r, "x-ratelimit-"),
+        [
+            "x-ratelimit-limit-requests: 10".to_owned(),
+            "x-ratelimit-remaining-requests: 9".to_owned(),
+            format!("x-ratelimit-reset-requests: {reset}"),
+        ]
+    );
+    assert!(limit_headers(&r, "anthropic-ratelimit-").is_empty());
+
+    let r = call_as(
+        &env,
+        "/v1/responses",
+        &secret,
+        json!({ "model": "gpt-4o", "input": "Hi" }),
+        &[],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(
+        limit_headers(&r, "x-codex-"),
+        [
+            "x-codex-primary-reset-at: ".to_owned() + &midnight.unix_timestamp().to_string(),
+            "x-codex-primary-used-percent: 20".to_owned(),
+            "x-codex-primary-window-minutes: 1440".to_owned(),
+            "x-codex-secondary-reset-at: ".to_owned() + &(now.unix_timestamp() + 60).to_string(),
+            "x-codex-secondary-used-percent: 5".to_owned(),
+            "x-codex-secondary-window-minutes: 1".to_owned(),
+        ],
+        "the most used budget first, then the most used rate"
+    );
+    assert_eq!(r.header("x-ratelimit-remaining-requests"), Some("8"));
+}
+
+#[tokio::test]
+async fn codex_hears_a_used_up_budget_as_a_gateway_spend_limit_and_other_apps_as_openai_says_it() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "day", "amount": 1 }),
+    )
+    .await;
+    let ask = |headers: &'static [(&'static str, &'static str)]| {
+        call_as(
+            &env,
+            "/v1/responses",
+            &env.key,
+            json!({ "model": "gpt-4o", "input": "Hi" }),
+            headers,
+        )
+    };
+    let codex: &[(&str, &str)] = &[
+        ("originator", "codex_exec"),
+        ("user-agent", "codex_exec/0.179.0 (Debian 13.0.0; x86_64)"),
+    ];
+    assert_eq!(ask(codex).await.status, StatusCode::OK);
+
+    let r = ask(codex).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    let error = &r.json()["error"];
+    assert_eq!(error["type"], "usage_limit_reached");
+    assert_eq!(error["code"], "spend_limit_reached");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .starts_with("Budget used up: the project's daily request budget"),
+        "{error}"
+    );
+    assert_eq!(r.header("x-should-retry"), Some("false"));
+    assert!(r.header("retry-after").is_some());
+    assert_eq!(r.header("x-codex-primary-used-percent"), Some("100"));
+
+    let r = ask(&[("user-agent", "my-app/1.0")]).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(r.json()["error"]["code"], "insufficient_quota");
+    assert_eq!(r.header("x-codex-primary-used-percent"), Some("100"));
+
+    let r = call_as(
+        &env,
+        "/v1/chat/completions",
+        &env.key,
+        chat("gpt-4o", "Hi"),
+        codex,
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        r.json()["error"]["code"],
+        "insufficient_quota",
+        "Codex speaks Responses; Chat keeps OpenAI's shape"
+    );
+}
+
+#[tokio::test]
+async fn codex_hears_a_request_that_could_cross_a_budget_as_a_gateway_spend_limit_too() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "token_budget", "period": "day", "amount": 50 }),
+    )
+    .await;
+    let r = call_as(
+        &env,
+        "/v1/responses",
+        &env.key,
+        json!({ "model": "gpt-4o", "input": "Hi", "max_output_tokens": 1000 }),
+        &[("originator", "codex_cli_rs")],
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    let error = &r.json()["error"];
+    assert_eq!(error["code"], "spend_limit_reached");
+    assert_eq!(
+        error["message"],
+        "This request could exceed the project's daily token budget of 50 tokens; ask for fewer output tokens."
+    );
+    assert_eq!(r.header("x-should-retry"), Some("false"));
+}
+
 #[tokio::test]
 async fn only_someone_who_may_see_limits_is_told_and_spend_only_with_costs() {
     let env = common::v1::env(None, None).await;
@@ -3326,4 +3548,5 @@ async fn only_someone_who_may_see_limits_is_told_and_spend_only_with_costs() {
     let r = ask(&env, &no_limits).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.header("kaeso-limits"), None);
+    assert!(limit_headers(&r, "anthropic-ratelimit-").is_empty());
 }

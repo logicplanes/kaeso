@@ -78,6 +78,16 @@ Wie viel von jeder geltenden Rate und jedem harten Budget übrig ist, als Struct
 
 Nur wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf (`limits.view`), Ausgaben nur mit `costs.view`; eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0` ([Limits und Budgets](../console/limits-and-budgets.md#was-eine-app-sieht)).
 
+#### Rate-Limit-Header
+
+Dieselben Zahlen wie `kaeso-limits`, in den Headern, die jedes API-Format für seine eigenen Limits hat, für Apps und Coding-Tools, die sie lesen. Jeder kommt vom Limit mit dem wenigsten Rest unter denen, die das zählen:
+
+- Anthropic Messages: `anthropic-ratelimit-requests-limit`, `-remaining` und `-reset`, ebenso für `tokens`, `input-tokens` und `output-tokens`, den Reset als RFC-3339-Zeit.
+- OpenAI-Formate: `x-ratelimit-limit-requests`, `x-ratelimit-remaining-requests` und `x-ratelimit-reset-requests`, ebenso für `tokens`, den Reset als Dauer wie `17s` oder `6m0s`.
+- OpenAI Responses zusätzlich: `x-codex-primary-used-percent`, `-window-minutes` und `-reset-at` für das am stärksten genutzte Budget und `x-codex-secondary-*` für die am stärksten genutzte Rate. Codex zeigt sie unter seiner Eingabe und warnt bei 75, 90 und 95 %. Ein Fenster steht in Minuten, ein Monat als 30 Tage.
+
+Eine Budget-Ablehnung erreicht Codex als `usage_limit_reached` mit dem Code `spend_limit_reached`, damit Codex Kaesos Meldung statt seiner eigenen zeigt. Andere Apps bekommen OpenAIs `insufficient_quota`. Gemini hat solche Header nicht. Gesendet mit denselben Rechten wie `kaeso-limits`.
+
 #### `kaeso-cache`
 
 `hit`, wenn der [Antwort-Cache](../console/response-cache.md) geantwortet hat, `miss`, wenn die Anfrage zum Anbieter ging, `bypass`, wenn sie nicht cachebar war oder die App `Cache-Control: no-store` gesendet hat. Nur in Projekten mit eingeschaltetem Cache.
