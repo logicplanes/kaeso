@@ -220,7 +220,7 @@ async fn token(
     let looked = state
         .caches
         .portal_tokens
-        .get_or_load(&token_key(&hash), || async move {
+        .get_or_refresh(&token_key(&hash), move || async move {
             let Some(a) = portal_grants::authenticate(&st.pg, &hash, st.clock.now()).await? else {
                 return Ok(None);
             };

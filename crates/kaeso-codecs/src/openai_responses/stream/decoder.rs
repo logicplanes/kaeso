@@ -14,12 +14,18 @@ use crate::codec::{EgressCtx, StreamDecoder, ToolNaming};
 use crate::openai_responses::DIALECT;
 use crate::openai_responses::namespaces::Namespaces;
 use crate::openai_responses::node::{Node, entries_of, members_of};
-use crate::openai_responses::overrides::{Overrides, form_set_insert};
+use crate::openai_responses::overrides::{Key, Overrides, form_set_insert, string_key};
 use crate::openai_responses::parts::{TextKind, decode_part};
 use crate::openai_responses::response::{NATIVE, decode_usage, failed_error, stop_for};
 use crate::openai_responses::wire;
 use crate::sse::{SseEvent, SseItem, SseParser};
 use crate::wire::type_tag;
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static FULL_PATH_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    pub(crate) static FAST_DELTAS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
 
 #[derive(Clone, Debug)]
 struct Frame {
@@ -287,6 +293,119 @@ impl Decoder {
         }
     }
 
+    // Fast path for a text or tool argument delta of a stream whose wire form is kept
+    // (`preserve_wire`): the event `run` makes of it, with what the diff against the engine's
+    // canonical event records, read from the event's members alone. Anything else, or anything
+    // the members can't settle, takes the full path.
+    fn try_logged_delta(&mut self, e: &SseEvent, out: &mut Vec<StreamEvent>) -> bool {
+        const TEXT: &str = "response.output_text.delta";
+        const ARGUMENTS: &str = "response.function_call_arguments.delta";
+        #[cfg(test)]
+        if FULL_PATH_ONLY.with(std::cell::Cell::get) {
+            return false;
+        }
+        let ty = match e.event.as_deref() {
+            Some(t @ (TEXT | ARGUMENTS)) => t,
+            _ => return false,
+        };
+        if crate::sse::framing(e).is_some() {
+            return false;
+        }
+        let Ok(d) = serde_json::from_str::<super::delta_event::DeltaEvent<'_>>(&e.data) else {
+            return false;
+        };
+        if d.ty != ty {
+            return false;
+        }
+        let (index, canon) = if ty == TEXT {
+            let Some(index) = self.part(Some(d.output_index), d.content_index) else {
+                return false;
+            };
+            let Some((item_id, oi, ci, seq)) = self.engine.text_delta(index) else {
+                return false;
+            };
+            // `run` pairs a frame with the engine's event only under the engine's own numbering
+            // (`matches`); a provider numbering differently is skipped and kept whole there.
+            if d.output_index != i64::from(oi) || d.content_index != Some(i64::from(ci)) {
+                return false;
+            }
+            (index, (item_id.to_owned(), oi, Some(ci), seq))
+        } else {
+            let Some(&(index, ItemKind::Call)) = self.items.get(&d.output_index) else {
+                return false;
+            };
+            let Some((item_id, oi, seq)) = self.engine.arguments_delta(index) else {
+                return false;
+            };
+            if d.output_index != i64::from(oi) {
+                return false;
+            }
+            (index, (item_id.to_owned(), oi, None, seq))
+        };
+        let (item_id, oi, ci, seq) = canon;
+        let Some(entries) = crate::scan::members(&e.data) else {
+            return false;
+        };
+        let number = |actual: &str, canon: Value| match serde_json::from_str::<Value>(actual) {
+            Ok(a) if a == canon => Key::Same,
+            _ => Key::Differs(canon),
+        };
+        let Some(mut overrides) = Overrides::by_members(&entries, &[], |k, v| match (k, ci) {
+            ("type", _) => string_key(v, ty),
+            ("item_id", _) => string_key(v, &item_id),
+            ("output_index", _) => number(v, Value::from(u64::from(oi))),
+            ("content_index", Some(ci)) => number(v, Value::from(u64::from(ci))),
+            ("delta", _) => string_key(v, &d.delta),
+            ("logprobs", Some(_)) if crate::scan::elements(v).is_some_and(|l| l.is_empty()) => {
+                Key::Same
+            }
+            ("logprobs", Some(_)) => Key::Differs(Value::Array(Vec::new())),
+            ("sequence_number", _) => number(v, Value::from(seq)),
+            _ => Key::Extra,
+        }) else {
+            return false;
+        };
+        // The members the engine writes and the provider left out, in the engine's order, as
+        // the comparison records them.
+        let canonical = [
+            ("item_id", Some(Value::String(item_id.clone()))),
+            ("content_index", ci.map(|ci| Value::from(u64::from(ci)))),
+            ("logprobs", ci.map(|_| Value::Array(Vec::new()))),
+            ("sequence_number", Some(Value::from(seq))),
+        ];
+        for (key, canon) in canonical {
+            if let Some(canon) = canon
+                && !entries.iter().any(|(k, _)| k == key)
+            {
+                overrides = overrides.unset(key, canon);
+            }
+        }
+        let mut extras = Extras::new(self.origin.clone());
+        overrides.record(&mut extras, "");
+        let sequence = sequence_of(Some(&entries));
+        let delta = if ty == TEXT {
+            let logprobs = entries
+                .iter()
+                .find(|(k, _)| k == "logprobs")
+                .and_then(|(_, v)| serde_json::from_str::<Vec<&RawValue>>(v).ok())
+                .map(|l| l.into_iter().map(Node::raw_value).collect())
+                .unwrap_or_default();
+            self.engine
+                .wrote_text_delta(index, &d.delta, logprobs, sequence);
+            Delta::Text(d.delta.into_owned())
+        } else {
+            self.engine.wrote_arguments_delta(index, &d.delta, sequence);
+            Delta::ToolArguments(d.delta.into_owned())
+        };
+        self.streamed.insert(index);
+        let mut ev = BlockDelta::new(index, delta);
+        ev.extras = extras;
+        out.push(StreamEvent::BlockDelta(ev));
+        #[cfg(test)]
+        FAST_DELTAS.with(|n| n.set(n.get() + 1));
+        true
+    }
+
     fn sse_item(&mut self, item: SseItem, out: &mut Vec<StreamEvent>) {
         match item {
             SseItem::Comment(c) => {
@@ -301,6 +420,16 @@ impl Decoder {
                     && self.started
                     && e.has_data
                     && self.try_fast_event(&e.data, out)
+                {
+                    return;
+                }
+                if self.preserve_wire
+                    && self.held.is_none()
+                    && self.held_error.is_none()
+                    && self.pending.is_empty()
+                    && self.started
+                    && e.has_data
+                    && self.try_logged_delta(&e, out)
                 {
                     return;
                 }
