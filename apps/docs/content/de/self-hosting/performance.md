@@ -55,7 +55,7 @@ Direkt zum Mock liegt der Chunk-Abstand bei 7,9 ms im p99. Jede gestreamte Sitzu
 
 ## Wo andere Gateways vorn liegen
 
-- **Speicher:** LiteLLM Rust kam nie über 127 MB und braucht keine Datenbank. Kaeso erreichte über den ganzen Benchmark 164 MB, und seine PostgreSQL und Valkey belegten weitere 622 MB.
+- **Speicher:** LiteLLM Rust kam über den ganzen Benchmark nie über 127 MB und braucht keine Datenbank. Kaeso erreichte über den ganzen Benchmark 164 MB, und seine PostgreSQL und Valkey belegten weitere 622 MB.
 - **Anfrageprotokolle:** Mit jeder Anfrage in ClickHouse schaffte Kaeso 18 % weniger Anfragen pro Sekunde, und seine Datenbanken belegten 1.496 MB.
 
 ## 0.10.3 neben 0.10.2 und 0.8.0 auf einer Maschine
@@ -68,9 +68,9 @@ Kaeso 0.8.0, 0.10.2 und 0.10.3 liefen in diesem Lauf jeweils als eigenes Gateway
 | Kaeso 0.10.2 | 5.290 | 4.403 | +0,75 / +0,57 / +0,57 ms | +1,62 ms | 376 µs | 146 + 570 MB |
 | Kaeso 0.8.0 | 5.519 | 4.457 | +0,76 / +0,56 / +0,59 ms | +1,59 ms | 361 µs | 136 + 617 MB |
 
-- **0.10.2 zu 0.10.3:** Der höchste Speicher seiner Datenbanken unter Volllast lag in jeder Runde höher, im Median 588 gegen 569 MB.
-- **0.8.0 zu 0.10.2:** 4 % weniger Anfragen pro Sekunde, 5.290 gegen 5.519, mit 4 % mehr CPU pro Anfrage, 376 gegen 361 µs.
-- **Alles andere:** Die Runden überschneiden sich in jeder Spalte dieser Tabelle, auch bei der Kapazität mit und ohne Anfrageprotokolle; die Runden zeigen also keine Kapazitätsänderung von 0.10.3 gegenüber beiden.
+- **0.10.2 zu 0.10.3:** Der höchste Speicher der Datenbanken von 0.10.3 unter Volllast lag in jeder Runde höher, im Median 588 gegen 569 MB. Mit Anfrageprotokollen galt das auch für das Gateway selbst, 240 gegen 146 MB; 0.10.2 erreichte in seinem eigenen Lauf 239 MB.
+- **0.8.0 zu 0.10.2:** 4 % weniger Anfragen pro Sekunde, 5.290 gegen 5.519, mit 4 % mehr CPU pro Anfrage, 376 gegen 361 µs. Mit Anfrageprotokollen lag der höchste Speicher des Gateways niedriger, 146 gegen 225 MB.
+- **Überall sonst** in dieser Tabelle überschneiden sich die Runden, auch bei den Anfragen pro Sekunde mit und ohne Anfrageprotokolle; die Runden zeigen also keine Änderung der Anfragen pro Sekunde von 0.10.3 gegenüber beiden.
 
 Die Runden zeigen nicht die Ursache einer Änderung. Die früheren Läufe, [0.10.2](https://kaeso.app/de/benchmarks/0.10.2), [0.8.0](https://kaeso.app/de/benchmarks/0.8.0), [0.7.9](https://kaeso.app/de/benchmarks/0.7.9), [0.7.5](https://kaeso.app/de/benchmarks/0.7.5), [0.7.4](https://kaeso.app/de/benchmarks/0.7.4), [0.7.3](https://kaeso.app/de/benchmarks/0.7.3), [0.7.2](https://kaeso.app/de/benchmarks/0.7.2) und [0.7.0](https://kaeso.app/de/benchmarks/0.7.0), liefen auf anderen Maschinen desselben Typs und bleiben mit ihren Skripten und Rohdaten veröffentlicht. Kaesos eigener Benchmark misst jedes Release gegen das vorige; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 

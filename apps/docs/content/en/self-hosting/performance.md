@@ -55,7 +55,7 @@ Straight to the mock, the chunk gap is 7.9 ms at p99. Every streamed session gav
 
 ## Where other gateways are ahead
 
-- **Memory:** LiteLLM Rust never went above 127 MB and needs no database. Kaeso reached 164 MB over the whole benchmark, and its PostgreSQL and Valkey took another 622 MB.
+- **Memory:** LiteLLM Rust never went above 127 MB over the whole benchmark and needs no database. Kaeso reached 164 MB over the whole benchmark, and its PostgreSQL and Valkey took another 622 MB.
 - **Request logs:** with every request logged to ClickHouse, Kaeso served 18% fewer requests a second, and its databases took 1,496 MB.
 
 ## 0.10.3 beside 0.10.2 and 0.8.0 on one machine
@@ -68,9 +68,9 @@ Kaeso 0.8.0, 0.10.2 and 0.10.3 each ran as a gateway of its own in this run, in 
 | Kaeso 0.10.2 | 5,290 | 4,403 | +0.75 / +0.57 / +0.57 ms | +1.62 ms | 376 µs | 146 + 570 MB |
 | Kaeso 0.8.0 | 5,519 | 4,457 | +0.76 / +0.56 / +0.59 ms | +1.59 ms | 361 µs | 136 + 617 MB |
 
-- **0.10.2 to 0.10.3:** its databases' peak memory at full load was higher in every round, 588 against 569 MB at the median.
-- **0.8.0 to 0.10.2:** 4% fewer requests a second, 5,290 against 5,519, with 4% more CPU per request, 376 against 361 µs.
-- **Everything else:** the rounds overlap in every column of this table, capacity with and without request logs included, so the rounds show no capacity change for 0.10.3 against either.
+- **0.10.2 to 0.10.3:** 0.10.3's databases' peak memory at full load was higher in every round, 588 against 569 MB at the median. With request logs on, so was the gateway's own, 240 against 146 MB; 0.10.2 reached 239 MB in its own run.
+- **0.8.0 to 0.10.2:** 4% fewer requests a second, 5,290 against 5,519, with 4% more CPU per request, 376 against 361 µs. With request logs on, the gateway's peak memory was lower, 146 against 225 MB.
+- **Everywhere else** in this table the rounds overlap, requests a second with and without request logs included, so the rounds show no change in requests a second for 0.10.3 against either.
 
 The rounds don't show a change's cause. The earlier runs, [0.10.2](https://kaeso.app/benchmarks/0.10.2), [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0), ran on other machines of the same type and stay published with their scripts and raw results. Kaeso's own benchmark measures every release against the one before; its reports are in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 

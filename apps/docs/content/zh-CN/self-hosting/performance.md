@@ -55,10 +55,10 @@ Kaeso 0.10.3 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 
 ## 其他网关领先之处
 
-- **内存：** LiteLLM Rust 从未超过 127 MB，且无需数据库。Kaeso 在整个基准测试中最高达到 164 MB，其 PostgreSQL 和 Valkey 另占 622 MB。
+- **内存：** LiteLLM Rust 在整个基准测试中从未超过 127 MB，且无需数据库。Kaeso 在整个基准测试中最高达到 164 MB，其 PostgreSQL 和 Valkey 另占 622 MB。
 - **请求日志：** 将每个请求记录到 ClickHouse 时，Kaeso 每秒处理的请求少了 18%，其数据库占用 1,496 MB。
 
-## 0.10.3 与 0.10.2 和 0.8.0，同一台机器
+## 0.10.3、0.10.2 和 0.8.0，同一台机器
 
 在本次测试中，Kaeso 0.8.0、0.10.2 和 0.10.3 各自作为独立网关，与其他网关在相同的随机顺序轮次中运行，因此各版本可以逐项对比，不受机器或时间先后的影响。只有两个版本的各轮结果互不重叠时，一步变化才算数：
 
@@ -68,9 +68,9 @@ Kaeso 0.10.3 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 | Kaeso 0.10.2 | 5,290 | 4,403 | +0.75 / +0.57 / +0.57 ms | +1.62 ms | 376 µs | 146 + 570 MB |
 | Kaeso 0.8.0 | 5,519 | 4,457 | +0.76 / +0.56 / +0.59 ms | +1.59 ms | 361 µs | 136 + 617 MB |
 
-- **0.10.2 到 0.10.3：** 满载时其数据库的内存峰值每一轮都更高，中位数 588 对 569 MB。
-- **0.8.0 到 0.10.2：** 每秒请求数少 4%，5,290 对 5,519；每个请求的 CPU 多 4%，376 对 361 µs。
-- **其他各项：** 各轮结果在这张表的每一列都有重叠，包括开启和不开启请求日志时的容量，因此各轮结果没有显示出 0.10.3 相对两者的容量变化。
+- **0.10.2 到 0.10.3：** 满载时 0.10.3 的数据库内存峰值每一轮都更高，中位数 588 对 569 MB。开启请求日志时，网关自身也是如此，240 对 146 MB；0.10.2 在它自己的测试中达到过 239 MB。
+- **0.8.0 到 0.10.2：** 每秒请求数少 4%，5,290 对 5,519；每个请求的 CPU 多 4%，376 对 361 µs。开启请求日志时，网关的内存峰值更低，146 对 225 MB。
+- **这张表的其余各处**，各轮结果都有重叠，包括开启和不开启请求日志时的每秒请求数，因此各轮结果没有显示出 0.10.3 相对两者的每秒请求数变化。
 
 各轮结果无法说明变化的原因。更早的 [0.10.2](https://kaeso.app/zh-CN/benchmarks/0.10.2)、[0.8.0](https://kaeso.app/zh-CN/benchmarks/0.8.0)、[0.7.9](https://kaeso.app/zh-CN/benchmarks/0.7.9)、[0.7.5](https://kaeso.app/zh-CN/benchmarks/0.7.5)、[0.7.4](https://kaeso.app/zh-CN/benchmarks/0.7.4)、[0.7.3](https://kaeso.app/zh-CN/benchmarks/0.7.3)、[0.7.2](https://kaeso.app/zh-CN/benchmarks/0.7.2) 和 [0.7.0](https://kaeso.app/zh-CN/benchmarks/0.7.0) 测试运行在其他同型号机器上，连同脚本和原始结果仍然公开。Kaeso 自己的基准测试将每个版本与前一个版本对比，其报告位于 [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks)。
 
