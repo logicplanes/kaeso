@@ -1,0 +1,9 @@
+# cargo audit reads this; deny.toml and osv-scanner.toml give each advisory's reason and when to look again.
+[advisories]
+ignore = [
+  "RUSTSEC-2026-0543",
+  "RUSTSEC-2026-0459",
+  "RUSTSEC-2026-0370",
+  "RUSTSEC-2026-0371",
+  "RUSTSEC-2026-0372",
+]

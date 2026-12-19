@@ -2214,7 +2214,7 @@ dependencies = [
 
 [[package]]
 name = "kaeso-instances"
-version = "0.10.2"
+version = "0.10.3"
 dependencies = [
  "keyring",
  "serde",

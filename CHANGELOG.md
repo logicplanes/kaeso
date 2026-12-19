@@ -4,6 +4,72 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-19
+
+Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stream whose app stops reading from taking the memory other requests share, a credential revoked while a gateway loaded it that could keep working for up to 30 seconds, and eval JSON Schema scorers that could overflow the gateway's stack. The gateway also uses less CPU and memory: an idle gateway, Responses API traffic and open streams all cost less. No change is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.2...v0.10.3](https://github.com/logicplanes/kaeso/compare/v0.10.2...v0.10.3)
+
+### Added
+
+- DigitalOcean Inference is a built-in provider (`digitalocean`). Add a DigitalOcean model access key under Providers and call its serverless models by DigitalOcean's ids, such as `digitalocean/glm-5.3`. Chat models work from any app format, and an Anthropic app's request goes as it came to DigitalOcean's Messages API for its Claude models. Embeddings, image generations (generations only) and Jev's decisions through System One (text only) are also supported. `dimensions` on embeddings and fal's image models are refused before sending, and speech and video are listed as not yet supported. Cache reads and writes in DigitalOcean's Chat usage are billed at their own prices. ([#2005](https://github.com/logicplanes/kaeso/pull/2005))
+
+### Changed
+
+- The same Kaeso wordmark outlines now appear on sign-in screens, the sidebar, the startup page, shared previews and email. The navigation slot stays 60 by 12 pixels with the same accessible name, and the app icon, body type and user-facing copy stay as they were. ([#2006](https://github.com/logicplanes/kaeso/pull/2006))
+- The console, docs, showcase, UI library, MCP view and the app for Windows and Linux build with the newest patch and minor releases of 20 packages. `shiki` stays at 4.6.0 because 4.6.1 no longer colours C++ namespace names in the UI library's code blocks, and the MCP usage view still offers no tools. Nothing people see changes. ([#2018](https://github.com/logicplanes/kaeso/pull/2018))
+- An open stream takes about 15 % less of the gateway's memory: about 72 KiB instead of 84 KiB with 1,000 or 5,000 streams open, and the peak with 5,000 streams falls from 570 MiB to 508 MiB. Events, log rows, usage, costs, limits and errors are unchanged. ([#2022](https://github.com/logicplanes/kaeso/pull/2022))
+- Late turns of coding agents cost the gateway less CPU: a Codex-format request (OpenAI Responses) is read in one pass less, and with request logs on, an agent turn's history is split for the log with one read of the body instead of two. Replies, errors, logged requests and their parts stay as they were. ([#2024](https://github.com/logicplanes/kaeso/pull/2024))
+- Every `Cargo.lock` takes the newest releases its declared ranges allow, among them tokio 1.54.2, aws-lc-rs 1.20.0 and, for the app for Windows and Linux, Tauri 2.13.1. `hyper-util` stays pinned in the workspace lockfile. Nothing people see changes. ([#2027](https://github.com/logicplanes/kaeso/pull/2027))
+- An idle gateway uses about 30 % less CPU in the benchmark's mostly idle agent session (1.46 to 1.02 s over two minutes). Background jobs reuse their database lock connection instead of opening and signing in a new one for every lock, so PostgreSQL sees far fewer new connections. A lock still has a connection of its own while it is held, and jobs keep up to two of their connections open between runs. ([#2035](https://github.com/logicplanes/kaeso/pull/2035))
+
+#### Gateway
+
+- The gateway builds with hyper 1.13.1, redis 1.8.5 and chrono 0.4.46, plus patch releases of rand and memchr. `hyper-util` stays at 0.1.21 because 0.1.22 answers `400 Bad Request` to a client whose HTTP/2 preface arrives split across two TCP reads. Nothing people see changes. ([#2014](https://github.com/logicplanes/kaeso/pull/2014))
+- SAML sign-in verifies answers with xml-sec 0.9.0, which accepts and refuses exactly what 0.7.0 did. Kaeso's verification policy keeps the refusing defaults for every new option, and a new test keeps those values. ([#2015](https://github.com/logicplanes/kaeso/pull/2015))
+- The gateway builds with rustls 0.23.49 and socket2 0.6.7, and provider calls offer the same TLS key exchange groups as before. On a later connection to a provider it has a TLS session for, the client sends only the key share of the group that session used. ([#2021](https://github.com/logicplanes/kaeso/pull/2021))
+- Opening a request or a tool call in the logs, exporting logs or tool calls with their content, and adding logged requests to a dataset read content rows by their start time instead of searching every part of the project, so they stay fast as a project logs more. What people get back is unchanged. ([#2026](https://github.com/logicplanes/kaeso/pull/2026))
+- The workspace `regex` dependency now names `std`, `perf` and `unicode` itself, so rule patterns keep the regex crate's fast engines even if another dependency stops enabling them. The gateway builds with the same features as before, and a test fails if `perf` goes missing. ([#2033](https://github.com/logicplanes/kaeso/pull/2033))
+
+#### KPP
+
+- Requests that reach OpenAI through its Responses API cost the gateway less CPU because their JSON is read in fewer passes. Streams to it whose request is logged cost far less CPU per token because text and tool-argument deltas are read in one pass. Replies, events, errors, logged rows, usage and cost stay as they were. ([#2020](https://github.com/logicplanes/kaeso/pull/2020), [#2032](https://github.com/logicplanes/kaeso/pull/2032))
+
+#### Documentation
+
+- The Performance page shows the Kaeso 0.10.2 run of ai-gateway-bench instead of the 0.7.5 run, in English, German and Simplified Chinese. It also compares every release since 0.8.0, measured on one machine. ([#2010](https://github.com/logicplanes/kaeso/pull/2010))
+
+#### Self-hosting
+
+- Installs run the newest patch of ClickHouse on the same 26.3 LTS line and the newest PostgreSQL 18.7 build, both still pinned by digest, and Kaeso's images build on the newest patch of their base images. ([#2028](https://github.com/logicplanes/kaeso/pull/2028))
+
+### Fixed
+
+#### Console
+
+- On a phone, the request logs page no longer jumps while its font loads: Export and Add to dataset are icon buttons named by their labels, with the label as tooltip, so the header stays one row. Desktop and tablet widths are unchanged. ([#2037](https://github.com/logicplanes/kaeso/pull/2037))
+
+#### Desktop
+
+- CI's App for Linux start check no longer fails after the window shows: the script starts the app in a session of its own and stops that whole session before removing its temporary home. This is a CI change only; the app is unchanged. ([#2036](https://github.com/logicplanes/kaeso/pull/2036))
+
+### Security
+
+#### Gateway
+
+- Eval runs check JSON Schema scorers with jsonschema 0.65.0, so a scorer schema with long or repeated `$ref` chains can no longer overflow the gateway's stack or take exponential time. ([#2016](https://github.com/logicplanes/kaeso/pull/2016), [GHSA-xgf4-mp88-pgx4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-xgf4-mp88-pgx4))
+- A credential revoked while a gateway is loading it into its cache stops working at once. Before, that gateway could keep accepting the revoked API key, console session or MCP portal sign-in for up to 30 seconds. The first request after a pause of half a minute or more also no longer waits for the database to load the project's guardrails. ([#2023](https://github.com/logicplanes/kaeso/pull/2023), [GHSA-7jp3-mmg7-q4v4](https://github.com/logicplanes/kaeso/security/advisories/GHSA-7jp3-mmg7-q4v4))
+- A stream whose app stops reading no longer takes the memory that providers' answers share. Before, such streams could fill it, so streams beside them ended at the stream limit and other requests got 503 until the stalled streams timed out. A stream now reads its provider only about 64 KiB ahead of what the app's connection has taken. ([#2007](https://github.com/logicplanes/kaeso/pull/2007), [GHSA-pvv5-6f8w-xq49](https://github.com/logicplanes/kaeso/security/advisories/GHSA-pvv5-6f8w-xq49))
+
+#### Desktop
+
+- Every ignored advisory in the repository's scanner configuration now says when to look at it again, and `cargo audit` ignores the same five advisories as `cargo deny`. No dependency or code changes, and nothing people see changes. ([#2030](https://github.com/logicplanes/kaeso/pull/2030))
+
+#### Self-hosting
+
+- The Compose package and every deploy template that bundles Valkey run Valkey 9.2.2, which fixes eight security issues. ([#2012](https://github.com/logicplanes/kaeso/pull/2012))
 ## [0.10.2] - 2026-12-16
 
 Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle PostgreSQL, ClickHouse and Valkey one at a time, with optional NetworkPolicies for bundled stores. The gateway now sends security headers on every answer, masks MCP server and guardrail addresses for people who can't change them, and opens members-only shared links only for a member's console session that meets the organization's sign-in rules. The console opens pages you have seen without a skeleton, and several lookups and formatters are faster. No change is labelled breaking.
@@ -2539,7 +2605,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.2...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.3...HEAD
+[0.10.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.3
 [0.10.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.2
 [0.10.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.1
 [0.10.0]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.0
