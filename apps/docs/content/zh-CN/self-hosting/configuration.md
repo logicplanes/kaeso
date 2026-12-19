@@ -168,7 +168,7 @@ PostgreSQL 连接 URL。
 
 `postgres.pool_size` · 整数 · 默认值 `20`
 
-每个网关实例的 PostgreSQL 连接池大小，至少为 1。后台任务运行时会在连接池之外另开最多 11 条连接，实例管理员每发起一次版本检查再多开一条。PostgreSQL 的 `max_connections` 须为每个实例同时容纳这两部分。
+每个网关实例的 PostgreSQL 连接池大小，至少为 1。后台任务运行时会在连接池之外另开最多 11 条连接，并在两次运行之间保留其中最多 2 条；实例管理员每发起一次版本检查再多开一条。PostgreSQL 的 `max_connections` 须为每个实例同时容纳这两部分。
 
 #### `KAESO_POSTGRES_TCP_KEEPALIVE`
 
