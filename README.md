@@ -21,7 +21,7 @@
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-dark.svg">
-    <img alt="51 providers behind one API, 7,037 requests per second on two cores, 1.8 ms added at p99, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
+    <img alt="51 providers behind one API, 5,487 requests per second on two cores, 1.6 ms added at p99, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
   </picture>
 </a>
 
@@ -95,11 +95,11 @@ Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Pr
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-dark.svg">
-    <img alt="Requests per second on two cores: Kaeso 7,037; Kaeso with request logs on 5,737; Bifrost 2,668; LiteLLM Rust 1,264; Portkey 776; LiteLLM Python 62" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
+    <img alt="Requests per second on two cores: Kaeso 5,487; Kaeso with request logs on 4,482; Bifrost 2,215; LiteLLM Rust 695; Portkey 666; LiteLLM Python 48" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
   </picture>
 </a>
 
-<sub>Requests per second on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds, run by Kaeso's author. <a href="https://kaeso.app/benchmarks">Image digests, raw data and how to rerun it</a>.</sub>
+<sub>Requests per second on BerriAI's <a href="https://github.com/BerriAI/ai-gateway-bench">ai-gateway-bench</a> with 64 clients, each gateway on two dedicated cores, median of three rounds, run by Kaeso's author. <a href="https://kaeso.app/benchmarks">Image digests, raw data and how to rerun it</a>. Every release is also measured against the one before it: <a href="https://github.com/logicplanes/kaeso-benchmarks">release benchmarks</a>.</sub>
 
 ## Trust
 
