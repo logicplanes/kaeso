@@ -4,6 +4,7 @@ import { Badge, Collapsible, Segmented, Stat, StatGroup, Text, Waterfall, type F
 import { formatDate, formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ClientGroupView, LogView } from "~/api/generated/types";
 import { logSessionsQuery, type LogFilters } from "~/api/queries/logs";
+import { clientLabel } from "~/format/clients";
 import { shownCost } from "~/format/currency";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
@@ -161,7 +162,12 @@ export function agentRows(groups: readonly ClientGroupView[], whole: number): Wa
     if (seen.has(g)) return;
     seen.add(g);
     const label = g.id ? (g.agent_type ?? shortId(g.id)) : t("logs.session.mainAgent", "Main agent");
-    const facts = [totals(g), ...(g.models.length > 0 ? [g.models.join(", ")] : []), ...(g.id && g.agent_type ? [shortId(g.id)] : [])];
+    const facts = [
+      totals(g),
+      ...(g.models.length > 0 ? [g.models.join(", ")] : []),
+      ...(g.id && g.agent_type ? [shortId(g.id)] : []),
+      ...(g.clients.length > 0 ? [g.clients.map(clientLabel).join(", ")] : []),
+    ];
     rows.push({
       id: g.id ?? NONE,
       label,
@@ -260,7 +266,10 @@ export function SessionSummary({
   const groups = by === "agent" ? agents : prompts;
   const rows = groups.data ? (by === "agent" ? agentRows(groups.data, sum) : promptRows(groups.data, sum)) : [];
   const chosen = by === "agent" ? filters.client_agent : filters.client_prompt;
-  const label = t("logs.session.title", "Session {id}", { id: shortId(id) });
+  const tools = all?.clients.map(clientLabel).join(", ");
+  const label = tools
+    ? t("logs.session.titleOfTool", "{tool} session {id}", { tool: tools, id: shortId(id) })
+    : t("logs.session.title", "Session {id}", { id: shortId(id) });
   const from = all ? Date.parse(all.first_at) : undefined;
   const to = all ? Date.parse(all.ended_at) : undefined;
   const pick = (row: string) => {

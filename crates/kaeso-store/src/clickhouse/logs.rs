@@ -293,12 +293,14 @@ pub struct ScoreFilter {
 }
 
 /// User-agent prefixes and the client app each names, compared without case. An entry's
-/// version follows its prefix after a `/` or a space, such as `codex_cli_rs/0.59.0` or
-/// `OpenAI/Python 2.9.0`. Matched in SQL as in Rust, so entries logged before a client was
+/// version is the first part after its prefix that starts with a digit, such as in
+/// `codex_cli_rs/0.59.0`, `codex_exec/0.179.0`, `OpenAI/Python 2.9.0` or OpenCode's
+/// `opencode/latest/2.4.6/cli`. Matched in SQL as in Rust, so entries logged before a client was
 /// added get it too.
 pub const CLIENTS: &[(&str, &str)] = &[
-    ("codex_cli_rs/", "codex"),
+    ("codex_", "codex"),
     ("claude-cli/", "claude-code"),
+    ("opencode/", "opencode"),
     ("openai/python", "openai-python"),
     ("openai-python/", "openai-python"),
     ("openai/js", "openai-js"),
@@ -346,8 +348,10 @@ pub fn client_of(ua: &str) -> &'static str {
 pub fn client_version(ua: &str) -> Option<&str> {
     let (prefix, _) = client_prefix(ua)?;
     let rest = ua.get(prefix.len()..)?.trim_start_matches(['/', ' ']);
-    let version = rest.split([' ', ';', '(']).next().unwrap_or_default();
-    (!version.is_empty()).then_some(version)
+    let product = rest.split([' ', ';', '(']).next().unwrap_or_default();
+    product
+        .split('/')
+        .find(|part| part.starts_with(|c: char| c.is_ascii_digit()))
 }
 
 // The prefixes are this file's own text, so they are written into the SQL; a `'` could never
@@ -709,6 +713,9 @@ pub struct ClientGroup {
     pub request_classes: Vec<String>,
     /// Up to five models that answered, in alphabetical order.
     pub models: Vec<String>,
+    /// The client apps that sent its requests, such as `opencode`, named as [`client_of`] names
+    /// them, in alphabetical order.
+    pub clients: Vec<String>,
 }
 
 /// The requests the filter keeps that a client app put into sessions, grouped by session,
@@ -747,8 +754,10 @@ pub async fn client_groups(
          max(started_at) AS last_at, max(started_at + toIntervalMillisecond(duration_ms)) AS ended_at, \
          {agent_type} AS agent_type, {parent} AS parent_agent_id, \
          arraySort(groupUniqArrayIf(client_request_class, client_request_class != '')) AS request_classes, \
-         arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models \
-         FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''"
+         arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models, \
+         arraySort(groupUniqArrayIf(3)({client}, user_agent != '')) AS clients \
+         FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''",
+        client = CLIENT_SQL.as_str()
     );
     let mut binds: Vec<Bind> = vec![Bind::Uuid(org), Bind::Uuid(project)];
     filter_sql(f, org, project, &mut sql, &mut binds);
@@ -1309,6 +1318,22 @@ mod client_tests {
             ("Anthropic/JS 0.60.0", "anthropic-js", Some("0.60.0")),
             ("ai-sdk/5.0.1 runtime/node", "ai-sdk", Some("5.0.1")),
             ("curl/8.7.1", "curl", Some("8.7.1")),
+            (
+                "codex_exec/0.179.0 (Debian 13.0.0; x86_64) xterm-256color (codex_exec; 0.179.0)",
+                "codex",
+                Some("0.179.0"),
+            ),
+            (
+                "opencode/1.19.6 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4",
+                "opencode",
+                Some("1.19.6"),
+            ),
+            ("opencode/latest/2.4.6/cli", "opencode", Some("2.4.6")),
+            (
+                "GeminiCLI-tui/0.70.0/gemini-2.5-pro (linux; x64; terminal)",
+                "gemini-cli",
+                Some("0.70.0"),
+            ),
             ("curl/", "curl", None),
             ("Mozilla/5.0 (Macintosh)", "other", None),
             ("", "", None),
@@ -1325,6 +1350,7 @@ mod client_tests {
             [
                 "codex",
                 "claude-code",
+                "opencode",
                 "openai-python",
                 "openai-js",
                 "anthropic-python",

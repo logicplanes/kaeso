@@ -37920,6 +37920,7 @@
         "enum": [
           "codex",
           "claude-code",
+          "opencode",
           "openai-python",
           "openai-js",
           "anthropic-python",
@@ -37954,7 +37955,8 @@
           "last_at",
           "ended_at",
           "request_classes",
-          "models"
+          "models",
+          "clients"
         ],
         "properties": {
           "agent_type": {
@@ -37976,6 +37978,13 @@
             "format": "int64",
             "description": "Cache writes.",
             "minimum": 0
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientApp"
+            },
+            "description": "The client apps that sent its requests, as the `client` filter names them, such\nas `opencode`, in alphabetical order; up to three."
           },
           "converted_cost": {
             "type": [
@@ -45527,7 +45536,8 @@
                 "last_at",
                 "ended_at",
                 "request_classes",
-                "models"
+                "models",
+                "clients"
               ],
               "properties": {
                 "agent_type": {
@@ -45549,6 +45559,13 @@
                   "format": "int64",
                   "description": "Cache writes.",
                   "minimum": 0
+                },
+                "clients": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientApp"
+                  },
+                  "description": "The client apps that sent its requests, as the `client` filter names them, such\nas `opencode`, in alphabetical order; up to three."
                 },
                 "converted_cost": {
                   "type": [

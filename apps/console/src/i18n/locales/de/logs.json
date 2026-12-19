@@ -458,5 +458,6 @@
   "logs.routeLabel.else": "Sonst",
   "logs.inspector.openDecision": "Entscheidungsanfrage öffnen",
   "logs.inspector.labelledFor": "Eine Route, die eine andere Anfrage einordnet",
+  "logs.session.titleOfTool": "{tool}-Sitzung {id}",
   "logs.source.route": "Route"
 }
