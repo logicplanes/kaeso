@@ -242,9 +242,11 @@ mod tests {
         let url = SecretString::from("rediss://:secret@valkey.example:6379");
         assert!(super::Valkey::new(&url, "kaeso:", None).is_ok());
         use base64::Engine;
-        let der = rcgen::generate_simple_self_signed(vec!["valkey.example".to_owned()])
+        let key = rcgen::KeyPair::generate_for(&rcgen::PKCS_ECDSA_P256_SHA256).unwrap();
+        let der = rcgen::CertificateParams::new(vec!["valkey.example".to_owned()])
             .unwrap()
-            .cert
+            .self_signed(&key)
+            .unwrap()
             .der()
             .to_vec();
         let ca = format!(

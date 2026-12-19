@@ -9,7 +9,7 @@ ADD --checksum=sha256:58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b04
 ADD --checksum=sha256:b7dca0a6b01fa7365e4892877a6321179ee343d72ee87a96cfc222141b99a1e6 \
     https://raw.githubusercontent.com/docker/compose/v5.6.1/NOTICE /licenses/docker-compose/NOTICE
 
-FROM rust:1.100.1-slim-trixie@sha256:391b75c3f92c9be38199a8c5b93a4e05394f1b33e288aac99f327706f918a578 AS chef
+FROM rust:1.100.1-slim-trixie@sha256:996ea1f6b13cbc7c6af06cca5e109a178aadc9717bfcd58ca64240f9bbc15e7c AS chef
 RUN cargo install cargo-chef --version 0.1.78 --locked \
  && rm -rf /usr/local/cargo/registry
 WORKDIR /src

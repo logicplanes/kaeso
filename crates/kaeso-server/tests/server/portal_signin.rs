@@ -594,6 +594,28 @@ async fn disconnecting_a_client_ends_its_tokens_at_once() {
 }
 
 #[tokio::test]
+async fn a_signed_in_client_is_kept_warm_until_it_is_disconnected() {
+    let s = TestServices::start().await;
+    let mock = MockMcp::start(Options::default()).await;
+    let e = env(&s, &mock).await;
+    let (access, _, _) = signed_in(&e).await;
+    let portal = format!("/mcp/{}", e.project);
+    assert_eq!(mcp(&e.app, &portal, &access).await.status, StatusCode::OK);
+    let held = kaeso_server::cache::hex(&kaeso_core::secret::hash(&access));
+    assert!(
+        e.app.state.caches.portal_tokens.keeps_warm(&held).await,
+        "a call after a pause would wait for PostgreSQL"
+    );
+    let revoked = oauth_post(&e.app, "/oauth/revoke", form(&[("token", &access)])).await;
+    assert_eq!(revoked.status, StatusCode::OK);
+    assert_eq!(
+        mcp(&e.app, &portal, &access).await.status,
+        StatusCode::UNAUTHORIZED
+    );
+    assert!(!e.app.state.caches.portal_tokens.keeps_warm(&held).await);
+}
+
+#[tokio::test]
 async fn a_person_without_tool_access_cannot_connect_a_client() {
     let s = TestServices::start().await;
     let mock = MockMcp::start(Options::default()).await;
