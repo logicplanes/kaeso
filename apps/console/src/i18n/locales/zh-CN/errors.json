@@ -1242,8 +1242,6 @@
   "errors.limits.durationScope": "时长上限统计整个会话；请勿指定模型或服务商。",
   "errors.limits.durationMax": "会话时长最多 10,080 分钟（7 天）。",
   "errors.modelTokenAmbiguous": "多个项目接受此令牌；请在 `x-kaeso-project` 中指定一个。",
-  "errors.modelTokenElsewhere": "身份提供商令牌只能调用模型列表、聊天、嵌入、图像和 Responses API；请向此端点发送 Kaeso API 密钥。",
-  "errors.modelTokenStateless": "使用身份提供商令牌的请求不会在提供商处保存响应；请省略 `store` 或将其设为 false，并在 `input` 中发送完整对话。",
   "errors.protection.inARow": "`{field}` 为连续 3 到 1000 个请求。",
   "errors.protection.perMinute": "`bursts.per_minute` 为 10 到 100000。",
   "errors.protection.factor": "`bursts.factor` 为 2 到 100。",

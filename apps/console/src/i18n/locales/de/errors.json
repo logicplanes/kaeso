@@ -1242,8 +1242,6 @@
   "errors.limits.durationScope": "Ein Zeitlimit gilt für die ganze Sitzung; nennen Sie keine Modelle oder Anbieter.",
   "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).",
   "errors.modelTokenAmbiguous": "Mehrere Projekte nehmen dieses Token; nennen Sie eines in `x-kaeso-project`.",
-  "errors.modelTokenElsewhere": "Identitätsanbieter-Token rufen nur Modelllisten, Chats, Embeddings, Bilder und die Responses API auf; senden Sie an diesen Endpunkt einen Kaeso-API-Schlüssel.",
-  "errors.modelTokenStateless": "Anfragen mit einem Identitätsanbieter-Token speichern keine Antworten beim Anbieter; lassen Sie `store` weg oder setzen Sie es auf false, und senden Sie die ganze Unterhaltung in `input`.",
   "errors.protection.inARow": "`{field}` beträgt 3 bis 1000 Anfragen hintereinander.",
   "errors.protection.perMinute": "`bursts.per_minute` beträgt 10 bis 100000.",
   "errors.protection.factor": "`bursts.factor` beträgt 2 bis 100.",
