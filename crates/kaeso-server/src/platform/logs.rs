@@ -1040,7 +1040,7 @@ fn branch_filter(b: &str) -> ApiResult<String> {
     } else {
         Err(ApiError::invalid(
             "branch",
-            "`branch` must be 1 to 200 characters without line breaks.",
+            "`branch` must be 1 to 200 characters without line breaks or `:`.",
         ))
     }
 }

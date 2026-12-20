@@ -464,7 +464,7 @@
   "errors.lines.nothingWaits": "No move waits for this line.",
   "errors.lines.unknown": "KPMR has no line `{line}` for `{provider}`.",
   "errors.listModelIds": "List 1 to 200 model ids.",
-  "errors.logBranch": "`branch` must be 1 to 200 characters without line breaks.",
+  "errors.logBranch": "`branch` must be 1 to 200 characters without line breaks or `:`.",
   "errors.logClient": "`client` must be a client app, such as `codex` or `other`.",
   "errors.logClientId": "`{field}` must be 1 to 128 printable ASCII characters.",
   "errors.logClientRequestClass": "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`.",

@@ -18,7 +18,7 @@ use uuid::Uuid;
 use super::access::Ctx;
 use super::error::{ApiError, ApiResult};
 use super::logs::LogFilter;
-use crate::model_api::client_session::ClientSession;
+use crate::model_api::client_session::{ClientSession, Workspace};
 use crate::platform::params::{Path, Query};
 use crate::services::exchange_rates::Money;
 use crate::services::running::{Phase, Snap, Watcher, publish};
@@ -227,10 +227,17 @@ pub(crate) fn matches(f: &Filter, s: &Snap) -> bool {
         && f.tag.as_ref().is_none_or(|t| s.tags.contains(t))
         && f.client.as_ref().is_none_or(|c| *c == s.client)
         && client_session_matches(f, s.client_session.as_ref())
-        && same(&f.repository, &s.workspace.as_ref().and_then(|w| w.repository.clone()))
-        && same(&f.branch, &s.workspace.as_ref().and_then(|w| w.branch.clone()))
+        && workspace_matches(f, s.workspace.as_ref())
         // Requests a source reported are logged after they ran; the gateway's own have no source.
         && f.source_id.is_none_or(|id| id.is_nil())
+}
+
+fn workspace_matches(f: &Filter, w: Option<&Workspace>) -> bool {
+    let named = |want: &Option<String>, have: Option<&String>| {
+        want.as_ref().is_none_or(|w| have == Some(w))
+    };
+    named(&f.repository, w.and_then(|w| w.repository.as_ref()))
+        && named(&f.branch, w.and_then(|w| w.branch.as_ref()))
 }
 
 fn client_session_matches(f: &Filter, c: Option<&ClientSession>) -> bool {

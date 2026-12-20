@@ -67,10 +67,9 @@ Die Seite liest sie aus `logs/sessions`, das die Filter des Anfrageprotokolls an
 
 Kaeso speichert zu jeder Anfrage eines Coding-Tools das Repository und den Branch, in denen es arbeitet, damit Protokoll, Sitzung und Analysen zeigen, für welche Arbeit die Anfragen waren.
 
-- `kaeso setup` richtet Claude Code und OpenCode so ein, dass sie beide in den Headern `kaeso-repository` und `kaeso-branch` senden, die der Befehl `kaeso` aus dem Git-Checkout liest, in dem das Tool läuft. Der Branch folgt `git checkout` innerhalb von fünf Minuten ([Coding-Tools einrichten](../get-started/coding-tools.md)).
 - Codex nennt das Repository in seinen Zug-Metadaten über sein Remote `origin`, aber keinen Branch.
-- Jedes andere Tool und jeder Agent kann die beiden Header selbst senden. Kaeso gibt sie nie an den Anbieter weiter.
-- Kaeso speichert ein Repository als Host und Pfad seines Remotes, etwa `git.example.com/acme/shop`, ohne Nutzernamen, Passwort, Token, Port, Query oder `.git`. Von einem lokalen Pfad behält es nur den Namen des letzten Ordners, sodass kein Pfad auf dem Rechner eines Entwicklers gespeichert wird. Einen Branch mit mehr als 200 Zeichen oder einem Zeilenumbruch lässt es aus, und die Anfrage geht trotzdem durch.
+- Jedes Tool und jeder Agent kann sie in den Headern `kaeso-repository` und `kaeso-branch` senden, die Vorrang vor den Angaben von Codex haben. Kaeso gibt sie nie an den Anbieter weiter.
+- Kaeso speichert ein Repository als Host und Pfad seines Remotes, etwa `git.example.com/acme/shop`, ohne Nutzernamen, Passwort, Token, Port, Query oder `.git`. Von einem lokalen Pfad behält es nur den Namen des letzten Ordners, sodass kein Pfad auf dem Rechner eines Entwicklers gespeichert wird. Es lässt ein Repository mit einem `@` außerhalb seiner Zugangsdaten aus, wo es ein Token enthalten könnte, einen Branch mit mehr als 200 Zeichen oder einem `:`, und beides mit einem Zeilenumbruch oder mit Zeichen, die Text verbergen oder umordnen; die Anfrage geht trotzdem durch.
 - **Repository** und **Branch** unter **Filter hinzufügen** behalten die Anfragen eines Repositorys oder Branches. Der Abschnitt **Gesendet von** einer Anfrage nennt beide, und die Zusammenfassung einer Sitzung nennt, wo sie gearbeitet hat.
 - In den Analysen teilen **Nach Repository** und **Nach Branch** die Nutzung eines Projekts für Zeiträume bis 62 Tage auf, und eine Zeile öffnet ihre Anfragen.
 

@@ -906,7 +906,7 @@
   "errors.logClientId": "`{field}` muss aus 1 bis 128 druckbaren ASCII-Zeichen bestehen.",
   "errors.logClientRequestClass": "`client_request_class` muss aus 1 bis 32 Kleinbuchstaben, Ziffern, `_` oder `-` bestehen.",
   "errors.logRepository": "`repository` muss ein Host mit Pfad sein, etwa `git.example.com/acme/shop`.",
-  "errors.logBranch": "`branch` muss 1 bis 200 Zeichen ohne Zeilenumbrüche lang sein.",
+  "errors.logBranch": "`branch` muss 1 bis 200 Zeichen ohne Zeilenumbrüche und ohne `:` lang sein.",
   "errors.sessionsByValues": "`session`, `prompt` oder `agent` verwenden.",
   "errors.sessionsSortValues": "`recent`, `started` oder `cost` verwenden.",
   "errors.modelApi.tagsHeader": "Der Header `kaeso-tags` nimmt bis zu 10 kommagetrennte Tags aus je 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` oder `-`.",

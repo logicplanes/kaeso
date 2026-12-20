@@ -1,8 +1,10 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use axum::http::header::USER_AGENT;
 use axum::http::{HeaderMap, HeaderName};
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 
 /// The session, prompt and agent a client app says a request belongs to, such as the ones Claude
 /// Code sends in its `x-claude-code-*` headers.
@@ -63,6 +65,13 @@ fn header<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a str> {
     headers.get(name).and_then(|v| v.to_str().ok())
 }
 
+// A repository's folder or a branch can be named in any language; the tools send UTF-8.
+fn text_header<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a str> {
+    headers
+        .get(name)
+        .and_then(|v| std::str::from_utf8(v.as_bytes()).ok())
+}
+
 const MAX_ID: usize = 128;
 const MAX_NAME: usize = 64;
 const MAX_CLASS: usize = 32;
@@ -70,19 +79,21 @@ const MAX_CLASS: usize = 32;
 const MAX_CODEX_METADATA: usize = 16 * 1024;
 
 #[derive(Deserialize)]
-struct CodexTurn {
+struct CodexTurn<'a> {
     turn_id: Option<String>,
     root_turn_id: Option<String>,
     agent_name: Option<String>,
     request_kind: Option<String>,
-    /// By the workspace's local path, which is never kept.
-    workspaces: Option<BTreeMap<String, CodexWorkspace>>,
+    // Read only when Kaeso's own header names no repository.
+    #[serde(borrow)]
+    workspaces: Option<&'a RawValue>,
 }
 
+// Codex lists one workspace, its repository's root, by its local path, which is never kept.
 #[derive(Deserialize)]
-struct CodexWorkspace {
-    /// By the remote's name, such as `origin`.
-    associated_remote_urls: Option<BTreeMap<String, String>>,
+struct CodexWorkspace<'a> {
+    #[serde(borrow)]
+    associated_remote_urls: Option<BTreeMap<Cow<'a, str>, Cow<'a, str>>>,
 }
 
 /// The repository and branch a coding tool says it works in.
@@ -101,12 +112,12 @@ pub fn from_headers(headers: &HeaderMap) -> (Option<ClientSession>, Option<Works
             .as_ref()
             .and_then(|(session, turn)| ClientSession::codex(headers, session, turn.as_ref()))
     });
-    let get = |name: &HeaderName| header(headers, name);
+    let get = |name: &HeaderName| text_header(headers, name);
     let workspace = Workspace {
         repository: get(&REPOSITORY).and_then(repository_name).or_else(|| {
             codex
                 .as_ref()
-                .and_then(|(_, turn)| turn.as_ref()?.workspaces.as_ref())
+                .and_then(|(_, turn)| turn.as_ref()?.workspaces)
                 .and_then(codex_repository)
         }),
         branch: get(&BRANCH).and_then(branch_name),
@@ -116,7 +127,7 @@ pub fn from_headers(headers: &HeaderMap) -> (Option<ClientSession>, Option<Works
 }
 
 // `session-id` is a common name, so it counts only from Codex's own user agent.
-fn codex_turn(headers: &HeaderMap) -> Option<(&str, Option<CodexTurn>)> {
+fn codex_turn(headers: &HeaderMap) -> Option<(&str, Option<CodexTurn<'_>>)> {
     let get = |name: &HeaderName| header(headers, name);
     get(&USER_AGENT).filter(|ua| ua.starts_with("codex_"))?;
     let session = get(&CODEX_SESSION)?;
@@ -126,8 +137,10 @@ fn codex_turn(headers: &HeaderMap) -> Option<(&str, Option<CodexTurn>)> {
     Some((session, turn))
 }
 
-// Codex names each workspace by its local path and lists its remotes; `origin` comes first.
-fn codex_repository(workspaces: &BTreeMap<String, CodexWorkspace>) -> Option<String> {
+// `origin` comes first, then any remote, then the folder's name.
+fn codex_repository(workspaces: &RawValue) -> Option<String> {
+    let workspaces: BTreeMap<Cow<'_, str>, CodexWorkspace<'_>> =
+        serde_json::from_str(workspaces.get()).ok()?;
     let (path, workspace) = workspaces.iter().next()?;
     let remotes = workspace.associated_remote_urls.as_ref();
     remotes
@@ -143,31 +156,35 @@ const MAX_BRANCH: usize = 200;
 /// credentials, port, query or `.git`, or only the last folder of a local path.
 pub fn repository_name(raw: &str) -> Option<String> {
     let raw = raw.trim();
-    if raw.is_empty() || raw.chars().any(char::is_control) {
+    if raw.is_empty() || raw.chars().any(unprintable) {
         return None;
     }
+    let raw = raw.split(['?', '#']).next().unwrap_or_default();
     let (host, path) = if let Some((scheme, rest)) = raw.split_once("://") {
-        let rest = rest.split(['?', '#']).next().unwrap_or_default();
-        let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
         if scheme.eq_ignore_ascii_case("file") {
-            return folder(path);
+            return folder(rest);
         }
-        (host_of(authority), path)
+        let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+        (host_of(authority)?, path)
+    } else if let Some(path) = strip_prefix_ignoring_case(raw, "file:") {
+        return folder(path);
     } else if let Some((authority, path)) = scp_like(raw) {
-        (host_of(authority), path)
+        (host_of(authority)?, path)
     } else if is_local(raw) {
         return folder(raw);
     } else {
-        ("", raw.split(['?', '#']).next().unwrap_or_default())
+        ("", raw)
     };
     let path = path.trim_matches('/');
     let path = path
         .strip_suffix(".git")
         .unwrap_or(path)
         .trim_end_matches('/');
-    if path
-        .split('/')
-        .any(|part| part.is_empty() || part == "." || part == "..")
+    // Credentials end where the host begins; an `@` anywhere else may be a token.
+    if path.contains('@')
+        || path
+            .split('/')
+            .any(|part| part.is_empty() || part == "." || part == "..")
     {
         return None;
     }
@@ -176,7 +193,7 @@ pub fn repository_name(raw: &str) -> Option<String> {
     } else {
         format!("{host}/{path}")
     };
-    (name.len() <= MAX_REPOSITORY).then_some(name)
+    (name.chars().count() <= MAX_REPOSITORY).then_some(name)
 }
 
 /// Whether a repository could have been kept, so a filter by one can match.
@@ -184,12 +201,14 @@ pub fn valid_repository(value: &str) -> bool {
     repository_name(value).is_some_and(|v| v == value)
 }
 
-/// A branch as Kaeso keeps it, without `refs/heads/`.
+/// A branch as Kaeso keeps it, without `refs/heads/`. Git refuses `:` in a branch's name, which
+/// the breakdown by branch uses to join it to its repository.
 pub fn branch_name(raw: &str) -> Option<String> {
     let raw = raw.trim();
     let raw = raw.strip_prefix("refs/heads/").unwrap_or(raw);
-    ((1..=MAX_BRANCH).contains(&raw.len()) && !raw.chars().any(char::is_control))
-        .then(|| raw.to_owned())
+    ((1..=MAX_BRANCH).contains(&raw.chars().count())
+        && !raw.chars().any(|c| c == ':' || unprintable(c)))
+    .then(|| raw.to_owned())
 }
 
 /// Whether a branch could have been kept.
@@ -197,20 +216,50 @@ pub fn valid_branch(value: &str) -> bool {
     branch_name(value).is_some_and(|v| v == value)
 }
 
-fn host_of(authority: &str) -> &str {
-    let host = authority.rsplit('@').next().unwrap_or_default();
-    match host.strip_prefix('[') {
-        Some(v6) => v6.split(']').next().unwrap_or_default(),
-        None => host.split(':').next().unwrap_or_default(),
-    }
+// Control characters, and format characters that reorder or hide text, such as U+202E.
+fn unprintable(c: char) -> bool {
+    c.is_control()
+        || matches!(c,
+            '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+            | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}')
 }
 
-// `git@host:owner/repo.git`: a colon before any slash, after more than one letter (`C:\` is a
-// Windows path).
+fn strip_prefix_ignoring_case<'a>(raw: &'a str, prefix: &str) -> Option<&'a str> {
+    let head = raw.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| raw.get(prefix.len()..))
+        .flatten()
+}
+
+// The host of `user:password@host:port`, an IPv6 address in its brackets.
+fn host_of(authority: &str) -> Option<&str> {
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    let host = if host.starts_with('[') {
+        let end = host.find(']')?;
+        host.get(..=end)?
+    } else {
+        host.split(':').next().unwrap_or_default()
+    };
+    (!host.is_empty()
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._[]:".contains(c)))
+    .then_some(host)
+}
+
+// `git@host:owner/repo.git`: `[user@]host`, a colon, then the path. One letter before the colon
+// is a Windows drive.
 fn scp_like(raw: &str) -> Option<(&str, &str)> {
     let (authority, path) = raw.split_once(':')?;
-    (authority.len() > 1 && !authority.contains(['/', '\\']) && !path.starts_with('\\'))
-        .then_some((authority, path))
+    let host = authority.rsplit('@').next().unwrap_or_default();
+    (host.len() > 1
+        && !host.starts_with('[')
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-._".contains(c))
+        && !authority.contains(['/', '\\'])
+        && !path.starts_with('\\'))
+    .then_some((authority, path))
 }
 
 fn is_local(raw: &str) -> bool {
@@ -220,13 +269,12 @@ fn is_local(raw: &str) -> bool {
 fn folder(path: &str) -> Option<String> {
     let last = path.rsplit(['/', '\\']).find(|p| !p.is_empty())?;
     let last = last.strip_suffix(".git").unwrap_or(last);
-    (!last.is_empty() && last != "." && last != ".." && last.len() <= MAX_REPOSITORY)
+    (!last.is_empty() && last != "." && last != ".." && last.chars().count() <= MAX_REPOSITORY)
         .then(|| last.to_owned())
 }
 
 impl ClientSession {
-    /// The client session the request's headers name, if any. A value that isn't one is left out
-    /// and never refuses the request: the headers belong to the client, which the app can't change.
+    #[cfg(test)]
     pub fn from_headers(headers: &HeaderMap) -> Option<ClientSession> {
         from_headers(headers).0
     }
@@ -710,9 +758,19 @@ mod tests {
             ),
             ("acme/shop", Some("acme/shop")),
             (
-                "https://[2001:db8::1]/acme/shop",
-                Some("2001:db8::1/acme/shop"),
+                "https://[2001:db8::1]:8443/acme/shop",
+                Some("[2001:db8::1]/acme/shop"),
             ),
+            ("ghp_example@git.example.com/acme/shop", None),
+            ("ada:ghp_example@git.example.com/acme/shop", None),
+            ("git@git.example.com:acme/shop@ghp_example", None),
+            (
+                "git@git.example.com:acme/shop.git?token=x#readme",
+                Some("git.example.com/acme/shop"),
+            ),
+            ("file:/home/ada/src/shop", Some("shop")),
+            ("FILE:C:/Users/ada/src/shop", Some("shop")),
+            ("git.example.com/acme/\u{202E}pohs", None),
             ("/home/ada/src/shop", Some("shop")),
             ("/home/ada/src/shop.git/", Some("shop")),
             ("~/src/shop", Some("shop")),
@@ -731,6 +789,15 @@ mod tests {
             assert_eq!(repository_name(raw).as_deref(), kept, "{raw:?}");
         }
         assert!(repository_name(&format!("acme/{}", "x".repeat(MAX_REPOSITORY))).is_none());
+        for kept in [
+            "git.example.com/acme/shop",
+            "[2001:db8::1]/acme/shop",
+            "acme/shop",
+            "shop",
+            "größe/shop",
+        ] {
+            assert!(valid_repository(kept), "{kept:?} is kept as it is");
+        }
         assert!(valid_repository("git.example.com/acme/shop"));
         assert!(!valid_repository("/home/ada/src/shop"));
         assert!(!valid_repository("https://git.example.com/acme/shop"));
@@ -744,6 +811,13 @@ mod tests {
         assert_eq!(branch_name(""), None);
         assert_eq!(branch_name("a\tb"), None);
         assert_eq!(branch_name(&"b".repeat(MAX_BRANCH + 1)), None);
+        assert_eq!(
+            branch_name(&"ö".repeat(MAX_BRANCH)).map(|b| b.chars().count()),
+            Some(MAX_BRANCH)
+        );
+        assert_eq!(branch_name("feat:totals"), None);
+        assert_eq!(branch_name("feat/\u{202E}slatot"), None);
+        assert_eq!(branch_name("feat/\u{200B}totals"), None);
         assert!(valid_branch("main"));
         assert!(!valid_branch("refs/heads/main"));
     }
@@ -755,7 +829,7 @@ mod tests {
                 "kaeso-repository",
                 b"https://ada:ghp_example@git.example.com/acme/shop.git",
             ),
-            ("kaeso-branch", b"feat/totals"),
+            ("kaeso-branch", "feat/größe".as_bytes()),
         ]);
         let (session, workspace) = from_headers(&h);
         assert_eq!(session, None);
@@ -763,7 +837,7 @@ mod tests {
             workspace,
             Some(Workspace {
                 repository: Some("git.example.com/acme/shop".to_owned()),
-                branch: Some("feat/totals".to_owned()),
+                branch: Some("feat/größe".to_owned()),
             })
         );
         assert_eq!(

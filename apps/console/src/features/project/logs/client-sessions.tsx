@@ -294,7 +294,7 @@ export function SessionSummary({
   return (
     <Collapsible defaultOpen title={label} hint={all ? cost(all) : undefined}>
       <div className="flex flex-col gap-16">
-        {all && all.repositories.length > 0 ? (
+        {all && (all.repositories.length > 0 || all.branches.length > 0) ? (
           <Text as="p" variant="small" tone="secondary" className="break-words">
             {workspaceLabel(all)}
           </Text>

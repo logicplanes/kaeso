@@ -66,10 +66,9 @@ The page reads them from `logs/sessions`, which takes the request log's filters.
 
 Kaeso records the repository and branch a coding tool works in with each of its requests, so the log, a session and Analytics show which work the requests were for.
 
-- `kaeso setup` sets up Claude Code and OpenCode to send them in the `kaeso-repository` and `kaeso-branch` headers, which the `kaeso` command reads from the git checkout the tool runs in. The branch follows `git checkout` within five minutes ([set up coding tools](../get-started/coding-tools.md)).
 - Codex names the repository in its turn metadata, by its `origin` remote, and no branch.
-- Any other tool or agent can send the two headers itself. Kaeso never sends them on to the provider.
-- Kaeso keeps a repository as the host and path of its remote, such as `git.example.com/acme/shop`, without user name, password, token, port, query or `.git`. Of a local path it keeps only the last folder's name, so no path on a developer's machine is stored. It leaves out a branch of more than 200 characters or with a line break, and the request still goes through.
+- Any tool or agent can send them in the `kaeso-repository` and `kaeso-branch` headers, which win over what Codex names. Kaeso never sends them on to the provider.
+- Kaeso keeps a repository as the host and path of its remote, such as `git.example.com/acme/shop`, without user name, password, token, port, query or `.git`. Of a local path it keeps only the last folder's name, so no path on a developer's machine is stored. It leaves out a repository with an `@` outside its credentials, where it could hold a token, a branch of more than 200 characters or with a `:`, and either with a line break or characters that hide or reorder text; the request still goes through.
 - **Repository** and **Branch** in **Add filter** keep one repository's or branch's requests. A request's **Sent by** section names both, and a session's summary names where it worked.
 - In Analytics, **By repository** and **By branch** split a project's usage for periods of up to 62 days, and a row opens its requests.
 
