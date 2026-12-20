@@ -243,7 +243,15 @@ When a request sends several, `x-api-key` wins, then `x-goog-api-key`, then `xi-
 
 Kaeso refuses keys with platform access only, and organization platform keys (`sk-kso-org-…`), with 403: they never call models. [API keys](../console/api-keys.md) explains how to create and limit keys.
 
-A project can also take access tokens from its organization's OIDC provider, so each person's requests count as theirs. Send the token in `Authorization: Bearer <token>` and the project ID in `x-kaeso-project`. Tokens call model lists, Chat Completions, embeddings, images and the Responses API, which keeps nothing at the provider for them: leave `store` out or set it to false. [Count each person's chats as theirs](../get-started/coding-tools.md#count-each-persons-chats-as-theirs) sets this up for Open WebUI.
+A project can also take access tokens from its organization's OIDC provider, so each person's requests count as theirs. Send the token where a key goes: in `Authorization: Bearer <token>`, `x-api-key` or `x-goog-api-key`. When a request carries it in several of them, each must carry the same token, as Claude Code's key helper sends it in `x-api-key` and `Authorization` both. Name the project in `x-kaeso-project`; a token whose issuer and audience only one project's entry takes needs no header.
+
+A token works wherever a key works, with the same checks: the member's rights and model access in the project, the entry's and the member's limits, networks, expiry, client apps and guardrails. Anthropic Messages and token counts, Message Batches, Gemini, the Responses API with `store`, files, batches, Realtime, audio, images, embeddings and rerank all take it. Stored responses, files and batches belong to the project, as they do for keys. Without `store`, the Responses API keeps nothing at the provider for a token, as Open WebUI expects; `store: true` keeps the response for the project. When several projects take the same token, name one in `x-kaeso-project`. Three calls stay with keys:
+
+- ElevenLabs' sockets, which send the key in their first message rather than a header, so a token there has no project to name.
+- The Platform API, which takes console sessions and keys only.
+- The MCP portal, which has its own sign-in.
+
+[Count each person's chats as theirs](../get-started/coding-tools.md#count-each-persons-chats-as-theirs) sets this up for Open WebUI.
 
 ## Model names
 

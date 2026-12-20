@@ -294,7 +294,7 @@ BYPASS_MODEL_ACCESS_CONTROL=true
 
 Open WebUI shows a connection's models only to its admins until they share them. Kaeso checks every request with the person's own rights, so `BYPASS_MODEL_ACCESS_CONTROL=true` leaves that to Kaeso. Everyone then sees the models, and Kaeso answers only what the project, their membership and the entry allow. Titles, tags and follow-up suggestions use the same token and count towards that person; a cheaper **Task Model** in Open WebUI keeps them inexpensive.
 
-A token calls model lists, Chat Completions, embeddings, images and the Responses API. Kaeso keeps no responses at the provider for it: leave `store` out or set it to false, as Open WebUI does. The Platform API, the MCP portal and stored jobs such as batches take Kaeso API keys only.
+A token calls every model API a key calls, with the same checks ([Model API](../api/model-api.md)). Without `store`, as Open WebUI sends it, the Responses API keeps nothing at the provider. The Platform API and the MCP portal take Kaeso API keys only.
 
 Ask for `offline_access` where your provider needs it for refresh tokens; without one, people sign in again when their token expires. Open WebUI renews a token within five minutes of its expiry, so a token lifetime of 15 minutes or more avoids a renewal on every request. When your provider can't be reached, Kaeso still accepts tokens signed with keys it fetched in the past hour.
 
