@@ -119,6 +119,7 @@ Die Fensterknöpfe sitzen im Kopf der Seitenleiste, neben dem Knopf für die Sei
 - **Zoomen** Sie mit ⌘+, ⌘- und ⌘0. Jede Instanz merkt sich ihren Zoom.
 - **Suchen** Sie Text auf der Seite mit ⌘F, und **drucken** Sie die Seite mit ⌘P.
 - **Im Browser öffnen** öffnet die Seite, auf der Sie sind, in Ihrem Standardbrowser, und **Adresse kopieren** kopiert ihre Adresse. Beides steht im Menü **Instanz**.
+- **Coding-Tools.** **Coding-Tool anbinden** auf der Seite **API-Schlüssel** eines Projekts zeigt den Befehl `kaeso setup`, den Sie in einem Terminal ausführen; die App ändert die Einstellungen Ihrer Coding-Tools nicht selbst ([Coding-Tools anbinden](../cli/setup.md)).
 
 ## Seiten in Tabs öffnen
 

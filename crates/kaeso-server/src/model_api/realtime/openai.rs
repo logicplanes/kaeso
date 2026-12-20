@@ -501,7 +501,7 @@ impl Opening {
                 spend_bounded: worst.bounded,
                 unpriced: kaeso_core::cost::unpriced_model(
                     &eff.fields,
-                    &entry.overrides,
+                    &eff.by_hand,
                     KIND,
                     &eff.model_id,
                 ),
@@ -570,6 +570,7 @@ impl Opening {
         out.model_id = Some(eff.model_id.clone());
         out.response_model = Some(eff.model_id.clone());
         out.prices = Some(eff.fields.clone());
+        out.price_origin = Some(eff.price.clone());
         out.stream = true;
         out.status = 101;
         out.started_at = self.started_at;

@@ -270,9 +270,10 @@ pub async fn check(
     service::forget(&state, project_id).await;
     let rows = catalogue::list(&state.pg, project_id).await?;
     let aliases = catalogue::list_aliases(&state.pg, project_id).await?;
+    let prices = super::models::schedules(&state, project_id).await?;
     let models = rows
         .iter()
-        .map(|r| view(&state, &providers, r, &aliases))
+        .map(|r| view(&state, &providers, r, &aliases, &prices))
         .collect::<ApiResult<Vec<_>>>()?;
     Ok(Json(CheckResult { models, failed }))
 }

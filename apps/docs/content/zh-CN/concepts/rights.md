@@ -239,6 +239,7 @@ order: 4
 | --- | --- | --- | --- |
 | `models.view` | 查看模型 | 查看项目的模型、别名和路由。 |  |
 | `models.manage` | 管理模型 | 添加、更改和移除模型及别名。 | 需要 `models.view` |
+| `prices.manage` | 管理价格 | 设置、安排和移除项目为其模型支付的价格。 | 需要 `models.view` |
 
 ### 工具
 

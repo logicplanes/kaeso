@@ -165,6 +165,8 @@
   "rights.platformKeysView.name": "View platform keys",
   "rights.playgroundUse.description": "Call the project's models from the console Playground.",
   "rights.playgroundUse.name": "Use the Playground",
+  "rights.pricesManage.description": "Set, schedule and remove the prices the project pays for its models.",
+  "rights.pricesManage.name": "Manage prices",
   "rights.projectArchive.description": "Archive this project and all its keys.",
   "rights.projectArchive.name": "Archive project",
   "rights.projectAuditLogView.description": "Read the audit log of changes in this project.",

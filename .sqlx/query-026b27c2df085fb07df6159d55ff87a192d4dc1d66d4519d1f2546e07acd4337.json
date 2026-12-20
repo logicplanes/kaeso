@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, status, progress, error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, tags, user_agent, alias, line, playground FROM videos WHERE accounted_at IS NULL AND created_at <= $1 ORDER BY created_at, id LIMIT $2",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, content_url, content_mime_type, failure_reason, error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, alias, line FROM image_generations WHERE accounted_at IS NULL AND created_at > $1 AND created_at <= $2 AND (checked_at IS NULL OR checked_at <= $2) ORDER BY checked_at NULLS FIRST, created_at, id LIMIT $3",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "org_id"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "project_id"
           }
         }
@@ -42,7 +42,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "api_key_id"
           }
         }
@@ -53,7 +53,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "user_id"
           }
         }
@@ -64,7 +64,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "service_account_id"
           }
         }
@@ -75,7 +75,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "provider"
           }
         }
@@ -86,7 +86,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "credential_id"
           }
         }
@@ -97,7 +97,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "catalogue_model_id"
           }
         }
@@ -108,7 +108,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "model"
           }
         }
@@ -119,7 +119,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "upstream_model"
           }
         }
@@ -130,7 +130,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "dialect"
           }
         }
@@ -141,7 +141,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "upstream_id"
           }
         }
@@ -152,7 +152,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "request_id"
           }
         }
@@ -163,7 +163,7 @@
         "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "params"
           }
         }
@@ -174,179 +174,180 @@
         "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "videos",
+            "table": "image_generations",
             "name": "prices"
           }
         }
       },
       {
         "ordinal": 16,
-        "name": "status",
-        "type_info": "Text",
+        "name": "price_origin",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "status"
+            "table": "image_generations",
+            "name": "price_origin"
           }
         }
       },
       {
         "ordinal": 17,
-        "name": "progress",
-        "type_info": "Int2",
+        "name": "status",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "progress"
+            "table": "image_generations",
+            "name": "status"
           }
         }
       },
       {
         "ordinal": 18,
-        "name": "error",
-        "type_info": "Jsonb",
+        "name": "content_url",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "error"
+            "table": "image_generations",
+            "name": "content_url"
           }
         }
       },
       {
         "ordinal": 19,
-        "name": "remixed_from",
-        "type_info": "Uuid",
+        "name": "content_mime_type",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "remixed_from"
+            "table": "image_generations",
+            "name": "content_mime_type"
           }
         }
       },
       {
         "ordinal": 20,
-        "name": "units",
-        "type_info": "Jsonb",
+        "name": "failure_reason",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "units"
+            "table": "image_generations",
+            "name": "failure_reason"
           }
         }
       },
       {
         "ordinal": 21,
-        "name": "cost",
-        "type_info": "Numeric",
+        "name": "error_message",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "cost"
+            "table": "image_generations",
+            "name": "error_message"
           }
         }
       },
       {
         "ordinal": 22,
-        "name": "created_at",
-        "type_info": "Timestamptz",
+        "name": "units",
+        "type_info": "Jsonb",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "created_at"
+            "table": "image_generations",
+            "name": "units"
           }
         }
       },
       {
         "ordinal": 23,
-        "name": "completed_at",
-        "type_info": "Timestamptz",
+        "name": "cost",
+        "type_info": "Numeric",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "completed_at"
+            "table": "image_generations",
+            "name": "cost"
           }
         }
       },
       {
         "ordinal": 24,
-        "name": "expires_at",
+        "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "expires_at"
+            "table": "image_generations",
+            "name": "created_at"
           }
         }
       },
       {
         "ordinal": 25,
-        "name": "accounted_at",
+        "name": "completed_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "accounted_at"
+            "table": "image_generations",
+            "name": "completed_at"
           }
         }
       },
       {
         "ordinal": 26,
-        "name": "tags",
-        "type_info": "TextArray",
+        "name": "accounted_at",
+        "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "tags"
+            "table": "image_generations",
+            "name": "accounted_at"
           }
         }
       },
       {
         "ordinal": 27,
-        "name": "user_agent",
-        "type_info": "Text",
+        "name": "tags",
+        "type_info": "TextArray",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "user_agent"
+            "table": "image_generations",
+            "name": "tags"
           }
         }
       },
       {
         "ordinal": 28,
-        "name": "alias",
+        "name": "user_agent",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "alias"
+            "table": "image_generations",
+            "name": "user_agent"
           }
         }
       },
       {
         "ordinal": 29,
-        "name": "line",
+        "name": "alias",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "line"
+            "table": "image_generations",
+            "name": "alias"
           }
         }
       },
       {
         "ordinal": 30,
-        "name": "playground",
-        "type_info": "Bool",
+        "name": "line",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "videos",
-            "name": "playground"
+            "table": "image_generations",
+            "name": "line"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
+        "Timestamptz",
         "Timestamptz",
         "Int8"
       ]
@@ -368,22 +369,22 @@
       false,
       false,
       true,
-      false,
-      false,
-      true,
-      true,
-      true,
       true,
       false,
+      true,
+      true,
+      true,
       true,
       true,
       true,
       false,
       true,
       true,
+      false,
       true,
-      false
+      true,
+      true
     ]
   },
-  "hash": "84d5f1850a389ff1ddb44c02599727bf285559990a146eda22f08e19a5acf3b0"
+  "hash": "026b27c2df085fb07df6159d55ff87a192d4dc1d66d4519d1f2546e07acd4337"
 }

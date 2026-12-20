@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, status, content_url, content_mime_type, failure_reason, error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, alias, line FROM image_generations WHERE org_id = $1 AND project_id = $2 AND id = $3",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, content_url, content_mime_type, failure_reason, error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, alias, line FROM image_generations WHERE accounted_at IS NULL AND created_at <= $1 ORDER BY created_at, id LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -181,6 +181,17 @@
       },
       {
         "ordinal": 16,
+        "name": "price_origin",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "image_generations",
+            "name": "price_origin"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
         "name": "status",
         "type_info": "Text",
         "origin": {
@@ -191,7 +202,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "content_url",
         "type_info": "Text",
         "origin": {
@@ -202,7 +213,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "content_mime_type",
         "type_info": "Text",
         "origin": {
@@ -213,7 +224,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "failure_reason",
         "type_info": "Text",
         "origin": {
@@ -224,7 +235,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "error_message",
         "type_info": "Text",
         "origin": {
@@ -235,7 +246,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "units",
         "type_info": "Jsonb",
         "origin": {
@@ -246,7 +257,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "cost",
         "type_info": "Numeric",
         "origin": {
@@ -257,7 +268,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -268,7 +279,7 @@
         }
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "completed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -279,7 +290,7 @@
         }
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "accounted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -290,7 +301,7 @@
         }
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "tags",
         "type_info": "TextArray",
         "origin": {
@@ -301,7 +312,7 @@
         }
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "user_agent",
         "type_info": "Text",
         "origin": {
@@ -312,7 +323,7 @@
         }
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "alias",
         "type_info": "Text",
         "origin": {
@@ -323,7 +334,7 @@
         }
       },
       {
-        "ordinal": 29,
+        "ordinal": 30,
         "name": "line",
         "type_info": "Text",
         "origin": {
@@ -336,9 +347,8 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Uuid"
+        "Timestamptz",
+        "Int8"
       ]
     },
     "nullable": [
@@ -358,6 +368,7 @@
       false,
       false,
       true,
+      true,
       false,
       true,
       true,
@@ -374,5 +385,5 @@
       true
     ]
   },
-  "hash": "bf31869bce7674505191abafc3ee814cecd8b1999aece4ec417c8f046cf7e394"
+  "hash": "beaf6d46f1a0304e0b3ec857d8c406a56c3406c4bead41eb411a8784c28df98c"
 }
