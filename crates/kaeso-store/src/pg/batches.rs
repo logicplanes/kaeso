@@ -55,6 +55,8 @@ pub struct BatchRow {
     /// See [`FileRow::called_model`].
     pub called_model: Option<String>,
     pub prices: Option<Value>,
+    /// Where `prices` come from, the project's own price or the catalogue's.
+    pub price_origin: Option<Value>,
     pub metadata: Option<Value>,
     pub status: String,
     pub view: Value,
@@ -157,9 +159,9 @@ pub async fn insert(db: impl PgExecutor<'_>, b: &BatchRow) -> Result<(), StoreEr
         "INSERT INTO batches (id, org_id, project_id, api_key_id, user_id, service_account_id, \
          credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, \
          endpoint, catalogue_model_id, model, upstream_model, prices, metadata, status, view, \
-         created_at, called_model) \
+         created_at, called_model, price_origin) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, \
-         $19, $20, $21, $22)",
+         $19, $20, $21, $22, $23)",
         b.id,
         b.org_id,
         b.project_id,
@@ -181,7 +183,8 @@ pub async fn insert(db: impl PgExecutor<'_>, b: &BatchRow) -> Result<(), StoreEr
         b.status,
         b.view,
         b.created_at,
-        b.called_model
+        b.called_model,
+        b.price_origin
     )
     .execute(db)
     .await?;
@@ -198,7 +201,7 @@ pub async fn get(
         BatchRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, \
-         catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, \
+         catalogue_model_id, model, upstream_model, called_model, prices, price_origin, metadata, status, view, \
          created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at \
          FROM batches WHERE org_id = $1 AND project_id = $2 AND id = $3",
         org_id,
@@ -244,7 +247,7 @@ pub async fn list(
             "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
              b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
              b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
-             b.prices, b.metadata, b.status, b.view, b.created_at, \
+             b.prices, b.price_origin, b.metadata, b.status, b.view, b.created_at, \
              CASE WHEN b.settling_until IS NULL THEN b.accounted_at END AS accounted_at FROM batches b \
              WHERE b.org_id = $1 AND b.project_id = $2 \
              AND (b.endpoint = '/v1/messages') = $5 AND ($3::uuid IS NULL OR COALESCE((b.created_at, b.id) < ( \
@@ -264,7 +267,7 @@ pub async fn list(
         "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, \
          b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, \
          b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, \
-         b.prices, b.metadata, b.status, b.view, b.created_at, \
+         b.prices, b.price_origin, b.metadata, b.status, b.view, b.created_at, \
              CASE WHEN b.settling_until IS NULL THEN b.accounted_at END AS accounted_at FROM batches b \
          WHERE b.org_id = $1 AND b.project_id = $2 \
          AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( \
@@ -307,7 +310,7 @@ pub async fn open(db: impl PgExecutor<'_>, limit: i64) -> Result<Vec<BatchRow>, 
         BatchRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, \
          provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, \
-         catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, \
+         catalogue_model_id, model, upstream_model, called_model, prices, price_origin, metadata, status, view, \
          created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at \
          FROM batches WHERE accounted_at IS NULL OR settling_until IS NOT NULL ORDER BY created_at LIMIT $1",
         limit

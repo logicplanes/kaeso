@@ -928,6 +928,8 @@ mod tests {
             transcribes_only: false,
             family: None,
             input_limit: None,
+            price: Default::default(),
+            by_hand: Fields::default(),
         }
     }
 

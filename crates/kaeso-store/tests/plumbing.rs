@@ -63,6 +63,7 @@ async fn provider_columns_accept_exactly_the_provider_id_rule() {
             "custom_providers",
             "image_generations",
             "limit_scopes",
+            "project_prices",
             "provider_credentials",
             "usage_daily",
             "videos"

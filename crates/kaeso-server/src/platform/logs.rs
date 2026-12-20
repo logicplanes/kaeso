@@ -792,6 +792,38 @@ pub enum CostBasis {
     Source,
 }
 
+// Whose prices costed a request; the API document types it as a string, so the MCP tools that
+// answer with log entries stay small.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoggedPriceSource {
+    Kpmr,
+    Project,
+    Provider,
+    Source,
+}
+
+impl LoggedPriceSource {
+    fn of(stored: &str) -> Option<LoggedPriceSource> {
+        match stored {
+            "kpmr" => Some(LoggedPriceSource::Kpmr),
+            "project" => Some(LoggedPriceSource::Project),
+            "provider" => Some(LoggedPriceSource::Provider),
+            "source" => Some(LoggedPriceSource::Source),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            LoggedPriceSource::Kpmr => "kpmr",
+            LoggedPriceSource::Project => "project",
+            LoggedPriceSource::Provider => "provider",
+            LoggedPriceSource::Source => "source",
+        }
+    }
+}
+
 impl CostBasis {
     // Entries logged before `none` and `estimated` existed read as `reported`.
     fn of(stored: &str) -> CostBasis {
@@ -1336,6 +1368,17 @@ pub struct LogView {
         or `reported` by the provider. Entries logged before `none` and `estimated`\n\
         existed say `reported`."]
     pub cost_basis: CostBasis,
+    #[doc = "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n\
+        `provider` (a charge it reported) or `source`; `null` when nothing was charged."]
+    #[schema(value_type = Option<String>)]
+    pub price_source: Option<LoggedPriceSource>,
+    #[doc = "The project price version that costed it."]
+    #[schema(value_type = Option<String>)]
+    pub price_id: Option<kaeso_core::id::ProjectPriceId>,
+    #[doc = "The token prices that costed it, in USD per million tokens, for its prompt's\n\
+        length."]
+    #[schema(value_type = Option<Object>)]
+    pub prices: Option<kaeso_core::catalogue::Fields>,
     #[doc = "User agent."]
     pub user_agent: String,
     #[doc = "Client address."]
@@ -1798,6 +1841,12 @@ fn view(r: &LogRow) -> LogView {
         converted_cost: None,
         currency: kaeso_core::currency::USD.to_owned(),
         cost_basis: CostBasis::of(&r.cost_basis),
+        price_source: LoggedPriceSource::of(&r.price_source),
+        price_id: (!r.price_id.is_nil())
+            .then(|| kaeso_core::id::ProjectPriceId::from_uuid(r.price_id)),
+        prices: (!r.prices.is_empty())
+            .then(|| serde_json::from_str(&r.prices).ok())
+            .flatten(),
         user_agent: r.user_agent.clone(),
         client_ip: r.client_ip.clone(),
         upstream_request_id: r.upstream_request_id.clone(),
@@ -2293,7 +2342,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -2470,6 +2519,12 @@ fn csv_line(v: &LogView, money: &Money) -> String {
     .chain([
         Text(v.repository.clone().unwrap_or_default()),
         Text(v.branch.clone().unwrap_or_default()),
+        Text(
+            v.price_source
+                .map(|p| p.as_str().to_owned())
+                .unwrap_or_default(),
+        ),
+        Text(v.price_id.map(|p| p.to_string()).unwrap_or_default()),
     ])
     .collect::<Vec<_>>();
     let mut line = cells

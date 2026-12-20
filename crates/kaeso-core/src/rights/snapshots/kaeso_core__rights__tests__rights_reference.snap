@@ -81,6 +81,7 @@ expression: rights_reference()
 | `security.allowed_networks.project.manage` | Keys | Set allowed networks | Set the networks the project's API keys may be used from. |  | ✓ |  |
 | `models.view` | Models | View models | See the project's models, aliases and routing. |  |  |  |
 | `models.manage` | Models | Manage models | Add, change and remove models and aliases. | `models.view` |  |  |
+| `prices.manage` | Models | Manage prices | Set, schedule and remove the prices the project pays for its models. | `models.view` |  |  |
 | `tools.view` | Tools | View tools | See the project's MCP servers and tools, and the clients connected to its portal. |  |  |  |
 | `tools.manage` | Tools | Manage tools | Choose the project's servers and tools, who may use them, and disconnect clients. | `tools.view` |  |  |
 | `tools.use` | Tools | Use tools | Call the project's tools through its MCP portal. | `tools.view` |  |  |
@@ -202,6 +203,7 @@ expression: rights_reference()
 | `security.allowed_networks.project.manage` | ✓ | ✓ |  |  |  |  |
 | `models.view` | ✓ | ✓ |  |  | ✓ |  |
 | `models.manage` | ✓ | ✓ |  |  |  |  |
+| `prices.manage` | ✓ | ✓ |  |  |  |  |
 | `tools.view` | ✓ | ✓ |  |  | ✓ |  |
 | `tools.manage` | ✓ | ✓ |  |  |  |  |
 | `tools.use` | ✓ | ✓ |  |  |  |  |
@@ -253,6 +255,7 @@ expression: rights_reference()
 | `security.allowed_networks.project.manage` | ✓ |  |  |
 | `models.view` | ✓ | ✓ | ✓ |
 | `models.manage` | ✓ |  |  |
+| `prices.manage` | ✓ |  |  |
 | `tools.view` | ✓ | ✓ | ✓ |
 | `tools.manage` | ✓ | ✓ |  |
 | `tools.use` | ✓ | ✓ | ✓ |
@@ -390,6 +393,7 @@ expression: rights_reference()
 | `security.allowed_networks.project.manage` |  |  | ✓ | ✓ |
 | `models.view` | ✓ | ✓ | ✓ | ✓ |
 | `models.manage` |  | ✓ | ✓ | ✓ |
+| `prices.manage` |  |  | ✓ | ✓ |
 | `tools.view` | ✓ | ✓ | ✓ | ✓ |
 | `tools.manage` |  | ✓ | ✓ | ✓ |
 | `tools.use` |  |  |  |  |

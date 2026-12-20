@@ -42,6 +42,7 @@ pub mod oidc;
 pub mod orgs;
 pub(crate) mod pool;
 pub mod portal_grants;
+pub mod prices;
 pub mod projects;
 pub mod prompts;
 pub mod response_cache;

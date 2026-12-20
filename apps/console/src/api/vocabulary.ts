@@ -249,6 +249,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
   ],
   "models.view": () => [t("rights.modelsView.name", "View models"), t("rights.modelsView.description", "See the project's models, aliases and routing.")],
   "models.manage": () => [t("rights.modelsManage.name", "Manage models"), t("rights.modelsManage.description", "Add, change and remove models and aliases.")],
+  "prices.manage": () => [
+    t("rights.pricesManage.name", "Manage prices"),
+    t("rights.pricesManage.description", "Set, schedule and remove the prices the project pays for its models."),
+  ],
   "tools.view": () => [
     t("rights.toolsView.name", "View tools"),
     t("rights.toolsView.description", "See the project's MCP servers and tools, and the clients connected to its portal."),

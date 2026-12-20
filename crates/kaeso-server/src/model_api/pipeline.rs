@@ -438,6 +438,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         model_id: None,
         response_model: None,
         prices: None,
+        price_origin: None,
         observed_cost: None,
         stream: false,
         status: 0,
@@ -2204,6 +2205,7 @@ fn begin_attempt(rec: &mut Recording) {
     o.catalogue_model_id = None;
     o.model_id = None;
     o.prices = None;
+    o.price_origin = None;
     o.ttfb = None;
     o.overhead = None;
     o.upstream_request_id = None;
@@ -2797,6 +2799,7 @@ async fn attempt(
         } else {
             eff.fields.clone()
         });
+        o.price_origin = Some(eff.price.clone());
     }
     let mut plan = capability::prepare(&mut req, ingress, &eff)
         .map_err(|u| fail(Stage::Capability)(refused(u)))?;
@@ -3102,7 +3105,7 @@ async fn attempt(
                 spend_bounded,
                 unpriced: kaeso_core::cost::unpriced_model(
                     &eff.fields,
-                    &entry.overrides,
+                    &eff.by_hand,
                     if heard {
                         RequestKind::Transcription
                     } else {

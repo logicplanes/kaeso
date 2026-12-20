@@ -1255,5 +1255,21 @@
   "errors.sessionStopped.repeats": "Sitzung gestoppt: Sie hat dieselben Tool-Aufrufe {count}-mal wiederholt; eine neue Sitzung starten.",
   "errors.sessionStopped.errors": "Sitzung gestoppt: Sie hat {count}-mal hintereinander denselben Fehler erhalten; eine neue Sitzung starten.",
   "errors.sessionStopped.stalls": "Sitzung gestoppt: {count} Antworten hintereinander brachten nichts Neues; eine neue Sitzung starten.",
-  "errors.sessionStopped.bursts": "Sitzung gestoppt: Sie hat {count} Anfragen in einer Minute gesendet; eine neue Sitzung starten."
+  "errors.sessionStopped.bursts": "Sitzung gestoppt: Sie hat {count} Anfragen in einer Minute gesendet; eine neue Sitzung starten.",
+  "errors.prices.notAPrice": "`{name}` ist kein Preis; ändern Sie es in den Überschreibungen des Modells.",
+  "errors.prices.percentRange": "`percent` muss 0 bis 1.000 betragen, höchstens 4 Nachkommastellen.",
+  "errors.prices.nothingSet": "Legen Sie mindestens einen Preis oder `percent` fest.",
+  "errors.prices.removeTakesNothing": "Das Entfernen eines Preises nimmt weder `prices` noch `percent`.",
+  "errors.prices.providerPercentOnly": "Ein Anbieter nimmt nur `percent`; legen Sie Preise für seine Modelle fest.",
+  "errors.prices.startInPast": "`starts_at` darf nicht in der Vergangenheit liegen; ein Preis gilt ab jetzt.",
+  "errors.prices.startTooLate": "`starts_at` darf höchstens fünf Jahre in der Zukunft liegen.",
+  "errors.prices.noteLength": "Eine Notiz hat höchstens 200 Zeichen in einer Zeile.",
+  "errors.prices.notInCatalogue": "`{provider}/{model}` ist nicht im Katalog des Projekts; fügen Sie das Modell zuerst hinzu.",
+  "errors.prices.nothingToRemove": "Dieses Modell oder dieser Anbieter hat zu dieser Zeit keinen eigenen Preis des Projekts.",
+  "errors.prices.tooManyScheduled": "Ein Preis hat höchstens 20 geplante Änderungen; ziehen Sie zuerst eine zurück.",
+  "errors.prices.tooManyPriced": "Ein Projekt hat Preise für höchstens 2.000 Modelle und Anbieter.",
+  "errors.prices.batchSize": "Senden Sie 1 bis 500 Preise.",
+  "errors.prices.started": "Dieser Preis gilt bereits; legen Sie stattdessen einen neuen Preis fest oder entfernen Sie ihn.",
+  "errors.notFound.projectPrice": "Projektpreis nicht gefunden oder nicht sichtbar.",
+  "errors.prices.needsRight": "Das Ändern der Preise eines Modells erfordert das Recht `prices.manage` in diesem Projekt."
 }

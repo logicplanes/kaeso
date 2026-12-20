@@ -162,6 +162,9 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::CatalogueModelLineUpdate
         | A::CatalogueModelMove
         | A::CatalogueModelUpdate
+        | A::ProjectPriceCancel
+        | A::ProjectPriceRemove
+        | A::ProjectPriceSet
         | A::CredentialAssign
         | A::CredentialCreate
         | A::CredentialDefault

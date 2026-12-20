@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
+use kaeso_core::catalogue::prices::PriceSource;
 use kaeso_core::catalogue::{self as core, Availability, Fields};
 use kaeso_core::decimal_input::FieldsInput;
 use kaeso_core::id::{CatalogueModelId, OrgId, ProjectId};
@@ -10,6 +11,7 @@ use kaeso_core::provider::ProviderId;
 use kaeso_core::providers::{OrgProviders, ProviderRef};
 use kaeso_kpp::{ErrorKind, ModelInfo};
 use kaeso_store::pg::catalogue::{self, EntryRow, NewEntry};
+use kaeso_store::pg::prices::Schedules;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
@@ -61,10 +63,14 @@ pub struct CatalogueModelView {
         `unchecked`."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub availability_checked_at: Option<OffsetDateTime>,
-    #[doc = "The overridden fields."]
+    #[doc = "The overridden fields. Its prices are the project's own price for the model in\n\
+        force now (`/prices` holds them, with start times, percentages and history)."]
     pub overrides: Fields,
-    #[doc = "The values in use: override, else KPMR's."]
+    #[doc = "The values in use: override, else KPMR's; prices the project's own, else\n\
+        KPMR's."]
     pub effective: Fields,
+    #[doc = "Where the prices in `effective` come from."]
+    pub price_source: PriceSource,
     #[doc = "The dialect Kaeso sends to the provider; a decision-only model's is its decisions dialect, and an\n\
         image, video, speech or transcription model's the dialect of the provider's API for it."]
     #[schema(example = "anthropic_messages")]
@@ -114,18 +120,38 @@ impl From<Option<Availability>> for AvailabilityState {
 
 type Tagged = [(axum::http::HeaderName, axum::http::HeaderValue); 1];
 
+/// The project's price versions in force and to come, read afresh for views of its models.
+pub(super) async fn schedules(state: &AppState, project: uuid::Uuid) -> ApiResult<Schedules> {
+    let rows = kaeso_store::pg::prices::of_project(&state.pg, project, state.clock.now()).await?;
+    Ok(Schedules::new(&rows)?)
+}
+
 pub(super) fn view(
     state: &AppState,
     providers: &OrgProviders,
     row: &EntryRow,
     aliases: &[catalogue::AliasRow],
+    prices: &Schedules,
 ) -> ApiResult<CatalogueModelView> {
     let names = aliases
         .iter()
         .filter(|a| a.route.uses(CatalogueModelId::from_uuid(row.id)))
         .map(|a| a.name.clone())
         .collect();
-    named_view(state, providers, row, names)
+    named_view(state, providers, row, names, prices)
+}
+
+/// A model's overrides with the project's own prices in force now, as entered.
+fn with_own_prices(state: &AppState, entry: &core::Entry) -> Fields {
+    let own = entry
+        .prices
+        .as_ref()
+        .and_then(|s| s.at(state.clock.now()).model)
+        .and_then(|v| v.prices.clone());
+    match own {
+        Some(p) => p.over(&entry.overrides),
+        None => entry.overrides.clone(),
+    }
 }
 
 fn named_view(
@@ -133,8 +159,12 @@ fn named_view(
     providers: &OrgProviders,
     row: &EntryRow,
     aliases: Vec<String>,
+    prices: &Schedules,
 ) -> ApiResult<CatalogueModelView> {
-    let entry = row.entry()?;
+    let mut entry = row.entry()?;
+    entry.prices = prices.of(&entry.provider, &entry.model_id);
+    let overrides = with_own_prices(state, &entry);
+    let mut price_source = PriceSource::Kpmr;
     let (effective, egress_dialect, labels_requests) =
         match service::effective(state, &entry, providers) {
             Some(eff) => {
@@ -145,11 +175,12 @@ fn named_view(
                     .map_or(eff.dialect, |d| d.dialect);
                 let dialect = media_dialect(state, &entry, &eff).unwrap_or(dialect);
                 let labels = eff.labels_requests();
+                price_source = eff.price.source;
                 (eff.fields, dialect.as_str(), labels)
             }
             None if row.custom => (
-                entry.overrides.clone(),
-                entry.overrides.egress_dialect.map_or("", |d| d.as_str()),
+                overrides.clone(),
+                overrides.egress_dialect.map_or("", |d| d.as_str()),
                 false,
             ),
             None => {
@@ -170,8 +201,9 @@ fn named_view(
         line_target: entry.target.clone(),
         availability: entry.availability.into(),
         availability_checked_at: row.availability_checked_at,
-        overrides: entry.overrides,
+        overrides,
         effective,
+        price_source,
         egress_dialect: egress_dialect.to_owned(),
         labels_requests,
         aliases,
@@ -205,7 +237,7 @@ fn media_dialect(
     }
 }
 
-pub(super) async fn org_providers(state: &AppState, ctx: &Ctx) -> ApiResult<OrgProviders> {
+pub(crate) async fn org_providers(state: &AppState, ctx: &Ctx) -> ApiResult<OrgProviders> {
     let org = ctx.project()?.project.org_id;
     Ok(crate::services::custom_providers::of_org(state, &state.pg, org).await?)
 }
@@ -773,6 +805,9 @@ pub async fn create(
         overrides.egress_dialect = prov.route(&req.model_id);
     }
     check_fields(&state, &overrides, &prov, req.custom)?;
+    if overrides.sets_a_price() && !req.custom {
+        super::prices::may_set_prices(&ctx)?;
+    }
     let mut tx = state.pg.begin().await?;
     let row = insert_entry(&ctx, &mut tx, &prov, &req.model_id, &overrides, req.custom)
         .await?
@@ -782,13 +817,29 @@ pub async fn create(
                 req.provider, req.model_id
             ))
         })?;
+    if overrides.sets_a_price() {
+        super::prices::set_from_overrides(
+            &state,
+            &ctx,
+            &mut tx,
+            &providers,
+            (prov.id(), &req.model_id),
+            super::prices::Patched {
+                prices: Some(overrides.prices_only()),
+                percent: None,
+                removed: false,
+            },
+        )
+        .await?;
+    }
     tx.commit().await?;
     let project = ctx.project()?.project.id;
     service::forget(&state, project).await;
+    let prices = schedules(&state, project).await?;
     Ok((
         StatusCode::CREATED,
         etag(row.revision),
-        Json(view(&state, &providers, &row, &[])?),
+        Json(view(&state, &providers, &row, &[], &prices)?),
     ))
 }
 
@@ -925,10 +976,12 @@ pub async fn batch(
         }
     }
     tx.commit().await?;
-    service::forget(&state, ctx.project()?.project.id).await;
+    let project = ctx.project()?.project.id;
+    service::forget(&state, project).await;
+    let prices = schedules(&state, project).await?;
     let added = added_rows
         .iter()
-        .map(|r| view(&state, &providers, r, &[]))
+        .map(|r| view(&state, &providers, r, &[], &prices))
         .collect::<ApiResult<Vec<_>>>()?;
     Ok((StatusCode::CREATED, Json(BatchResult { added, skipped })))
 }
@@ -949,6 +1002,7 @@ pub async fn list(
     let project = ctx.project()?.project.id;
     let providers = org_providers(&state, &ctx).await?;
     let rows = catalogue::list(&state.pg, project).await?;
+    let prices = schedules(&state, project).await?;
     let mut aliases: HashMap<uuid::Uuid, Vec<String>> = HashMap::new();
     for a in catalogue::list_aliases(&state.pg, project).await? {
         for model in a.route.models() {
@@ -966,6 +1020,7 @@ pub async fn list(
                     &providers,
                     r,
                     aliases.remove(&r.id).unwrap_or_default(),
+                    &prices,
                 )
             })
             .collect::<ApiResult<Vec<_>>>()?,
@@ -997,9 +1052,10 @@ pub async fn get(
     let row = entry_row(&state, &ctx, &id).await?;
     let providers = org_providers(&state, &ctx).await?;
     let aliases = catalogue::list_aliases(&state.pg, row.project_id).await?;
+    let prices = schedules(&state, row.project_id).await?;
     Ok((
         etag(row.revision),
-        Json(view(&state, &providers, &row, &aliases)?),
+        Json(view(&state, &providers, &row, &aliases, &prices)?),
     ))
 }
 
@@ -1049,14 +1105,47 @@ pub async fn update(
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let providers = org_providers(&state, &ctx).await?;
     let mut tx = state.pg.begin().await?;
+    // A price change takes the project's price lock and then the model's row, as `/prices` does.
+    kaeso_store::pg::prices::lock_project(&mut *tx, ctx.project()?.project.id).await?;
     let row = locked_entry(&ctx, &mut tx, &id, &if_match).await?;
     let prov = provider_of(&providers, &row.provider)?;
-    let before = row.entry()?.overrides;
+    let own = super::prices::own_prices(
+        &mut *tx,
+        row.project_id,
+        &row.provider,
+        &row.model_id,
+        state.clock.now(),
+    )
+    .await?;
+    let own_prices = own.as_ref().map(|o| o.prices()).transpose()?.flatten();
+    let rest = row.entry()?.overrides;
+    let before = match &own_prices {
+        Some(p) => p.clone().over(&rest),
+        None => rest,
+    };
     let after = overrides_from(Some(&req.overrides), before.clone())?;
     check_fields(&state, &after, &prov, row.custom)?;
     let json = serde_json::to_value(&after).map_err(ApiError::internal)?;
     if !catalogue::set_overrides(&mut *tx, row.project_id, row.id, &json).await? {
         return Err(ApiError::not_found("catalogue model"));
+    }
+    if after.prices_only() != before.prices_only() {
+        super::prices::may_set_prices(&ctx)?;
+        let percent = own.as_ref().and_then(|o| o.percent);
+        let prices = Some(after.prices_only()).filter(Fields::sets_a_price);
+        super::prices::set_from_overrides(
+            &state,
+            &ctx,
+            &mut tx,
+            &providers,
+            (&row.provider, &row.model_id),
+            super::prices::Patched {
+                removed: prices.is_none() && percent.is_none(),
+                prices,
+                percent,
+            },
+        )
+        .await?;
     }
     ctx.audit(Some(ctx.org()?.id()), Action::CatalogueModelUpdate)
         .target("catalogue_model", CatalogueModelId::from_uuid(row.id))
@@ -1070,9 +1159,10 @@ pub async fn update(
     tx.commit().await?;
     service::forget(&state, row.project_id).await;
     let aliases = catalogue::list_aliases(&state.pg, row.project_id).await?;
+    let prices = schedules(&state, row.project_id).await?;
     Ok((
         etag(row.revision),
-        Json(view(&state, &providers, &row, &aliases)?),
+        Json(view(&state, &providers, &row, &aliases, &prices)?),
     ))
 }
 
@@ -1097,9 +1187,10 @@ pub async fn delete(
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let providers = org_providers(&state, &ctx).await?;
     let mut tx = state.pg.begin().await?;
-    // The model leaves the scopes of the project's limits: their lock comes before the model's
-    // row, in the order a limit change takes them.
+    // The model leaves the scopes of the project's limits and ends its price: their locks come
+    // before the model's row, in the order a limit or price change takes them.
     kaeso_store::pg::limits::lock_project(&mut *tx, ctx.project()?.project.id).await?;
+    kaeso_store::pg::prices::lock_project(&mut *tx, ctx.project()?.project.id).await?;
     let row = locked_entry(&ctx, &mut tx, &id, &if_match).await?;
     let aliases = catalogue::list_aliases(&mut *tx, row.project_id).await?;
     let model = CatalogueModelId::from_uuid(row.id);
@@ -1108,13 +1199,23 @@ pub async fn delete(
         .filter(|a| a.route.models() == std::collections::BTreeSet::from([model]))
         .map(|a| a.id)
         .collect();
+    let prices = schedules(&state, row.project_id).await?;
+    let before = view(&state, &providers, &row, &aliases, &prices)?;
     catalogue::delete_aliases(&mut *tx, row.project_id, &only_this).await?;
+    super::prices::end_for_model(
+        &state,
+        &ctx,
+        &mut tx,
+        &providers,
+        (&row.provider, &row.model_id),
+    )
+    .await?;
     if !catalogue::delete(&mut *tx, row.project_id, row.id).await? {
         return Err(ApiError::not_found("catalogue model"));
     }
     ctx.audit(Some(ctx.org()?.id()), Action::CatalogueModelDelete)
         .target("catalogue_model", CatalogueModelId::from_uuid(row.id))
-        .before(view(&state, &providers, &row, &aliases)?)
+        .before(before)
         .write(&mut tx)
         .await?;
     tx.commit().await?;

@@ -6,6 +6,7 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use kaeso_core::catalogue::Fields;
+use kaeso_core::catalogue::prices::PriceOrigin;
 use kaeso_core::id::RequestId;
 use kaeso_core::kpmr::IdSetting;
 use kaeso_core::rights::{ProjectRight, effective_project_rights};
@@ -877,6 +878,7 @@ pub struct Priced {
     pub provider: Option<String>,
     pub catalogue_model_id: Option<Uuid>,
     pub prices: Option<Fields>,
+    pub price_origin: Option<PriceOrigin>,
 }
 
 /// An effort level as the log keeps it: a short lowercase word, such as `high`; anything else a
@@ -921,7 +923,7 @@ pub async fn price(state: &AppState, project: Uuid, provider: Option<&str>, mode
             tracing::warn!(error = %e, "cannot read the project's models; an observed request is priced with KPMR's prices");
         })
         .ok();
-    if let Some(models) = models
+    if let Some(models) = &models
         && let Some(entry) = models
             .catalogue
             .entries()
@@ -934,6 +936,7 @@ pub async fn price(state: &AppState, project: Uuid, provider: Option<&str>, mode
             provider: Some(entry.provider.clone()),
             catalogue_model_id: Some(entry.id),
             prices: Some(effective.fields),
+            price_origin: Some(effective.price),
         };
     }
     let loaded = state.kpmr.current();
@@ -959,15 +962,32 @@ pub async fn price(state: &AppState, project: Uuid, provider: Option<&str>, mode
         }
     };
     match found {
-        Some((p, m)) => Priced {
-            provider: Some(p),
-            catalogue_model_id: None,
-            prices: Some(Fields::from_kpmr(m)),
-        },
+        Some((p, m)) => {
+            let percentage = models
+                .as_ref()
+                .and_then(|ms| ms.provider_prices.get(&p))
+                .map(|v| kaeso_core::catalogue::prices::PriceSchedule {
+                    model: Vec::new(),
+                    provider: v.clone(),
+                });
+            let in_force = percentage
+                .as_ref()
+                .map(|s| s.at(state.clock.now()))
+                .unwrap_or_default();
+            let (prices, origin) =
+                kaeso_core::catalogue::prices::apply(Fields::from_kpmr(m), in_force, |f| f);
+            Priced {
+                provider: Some(p),
+                catalogue_model_id: None,
+                prices: Some(prices),
+                price_origin: Some(origin),
+            }
+        }
         None => Priced {
             provider: provider.map(str::to_owned),
             catalogue_model_id: None,
             prices: None,
+            price_origin: None,
         },
     }
 }
@@ -1292,6 +1312,7 @@ async fn record_request(
                     provider: None,
                     catalogue_model_id: None,
                     prices: None,
+                    price_origin: None,
                 },
                 None => {
                     let guess = kind.and_then(SourceKind::provider);
@@ -1356,6 +1377,7 @@ async fn record_request(
     o.reasoning_effort = effort;
     o.catalogue_model_id = priced.catalogue_model_id;
     o.prices = priced.prices;
+    o.price_origin = priced.price_origin;
     o.observed_cost = r.reported_cost.filter(|c| !c.is_sign_negative());
     o.stream = r.stream;
     o.status = r.status;

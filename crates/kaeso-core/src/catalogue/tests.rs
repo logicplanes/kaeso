@@ -33,6 +33,7 @@ fn entry(provider: &str, model: &str) -> Entry {
         availability: None,
         availability_checked_at: None,
         target: None,
+        prices: None,
     }
 }
 

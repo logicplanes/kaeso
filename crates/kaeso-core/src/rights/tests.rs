@@ -1033,3 +1033,98 @@ proptest! {
         prop_assert!(agent_instance_rights(true, InstanceRights::all(), InstancePreset::Read) == InstancePreset::Read.rights());
     }
 }
+
+// Built-in roles keep the rights they had: `prices.manage` reaches only the roles that hold every
+// project right, and anyone else through a custom role or a grant an admin chooses.
+#[test]
+fn built_in_roles_keep_their_rights_and_only_full_project_roles_manage_prices() {
+    let viewer = [
+        "project.view",
+        "project.members.view",
+        "service_accounts.view",
+        "keys.all.view",
+        "models.view",
+        "tools.view",
+        "tools.use",
+        "limits.view",
+        "logs.metadata.view",
+        "sources.view",
+        "prompts.view",
+        "usage.view",
+        "costs.view",
+    ];
+    assert_eq!(ProjectPreset::Viewer.rights().names(), viewer);
+    assert_eq!(
+        ProjectPreset::Developer.rights().names(),
+        [
+            "project.view",
+            "project.members.view",
+            "service_accounts.view",
+            "api.request",
+            "playground.use",
+            "keys.own.create",
+            "keys.own.manage",
+            "keys.all.view",
+            "models.view",
+            "tools.view",
+            "tools.manage",
+            "tools.use",
+            "limits.view",
+            "logs.metadata.view",
+            "logs.content.view",
+            "logs.feedback.manage",
+            "sources.view",
+            "sources.manage",
+            "prompts.view",
+            "prompts.manage",
+            "datasets.view",
+            "datasets.manage",
+            "datasets.logs.add",
+            "evals.view",
+            "evals.run",
+            "usage.view",
+            "costs.view",
+        ]
+    );
+    assert_eq!(
+        OrgPreset::Auditor.project_rights().names(),
+        [
+            "project.view",
+            "project.members.view",
+            "service_accounts.view",
+            "keys.all.view",
+            "models.view",
+            "tools.view",
+            "limits.view",
+            "logs.metadata.view",
+            "sources.view",
+            "prompts.view",
+            "usage.view",
+            "costs.view",
+            "project.audit_log.view",
+        ]
+    );
+    for preset in [OrgPreset::Billing, OrgPreset::Developer, OrgPreset::Member] {
+        assert!(preset.project_rights().is_empty(), "{preset}");
+    }
+    for preset in ProjectPreset::ALL {
+        assert_eq!(
+            preset.rights().contains(ProjectRight::PricesManage),
+            preset.rights() == ProjectRights::all(),
+            "{preset}"
+        );
+    }
+    for preset in OrgPreset::ALL {
+        let rights = preset.project_rights();
+        assert_eq!(
+            rights.contains(ProjectRight::PricesManage),
+            rights == ProjectRights::all(),
+            "{preset}"
+        );
+    }
+    assert!(
+        !AgentPreset::Builder
+            .project_rights()
+            .contains(ProjectRight::PricesManage)
+    );
+}

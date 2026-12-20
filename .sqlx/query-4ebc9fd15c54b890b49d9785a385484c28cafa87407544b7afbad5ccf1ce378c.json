@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE catalogue_models SET overrides = (overrides - $4::text[]) || COALESCE($5, '{}'::jsonb), revision = revision + 1, updated_at = now() WHERE project_id = $1 AND provider = $2 AND model_id = $3 AND overrides IS DISTINCT FROM (overrides - $4::text[]) || COALESCE($5, '{}'::jsonb)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "TextArray",
+        "Jsonb"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "4ebc9fd15c54b890b49d9785a385484c28cafa87407544b7afbad5ccf1ce378c"
+}
