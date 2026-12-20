@@ -11309,6 +11309,94 @@
         "x-kaeso-access": "right:members.rights.update"
       }
     },
+    "/platform/v1/orgs/{org}/groups/{group}/grants": {
+      "put": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Sets what a group gives its members: an organization role and roles in\nprojects. It applies at once to everyone in the group; you give only roles whose\nrights you hold, and never Owner.",
+        "description": "**Right:** `members.rights.update` on the organization in the path.",
+        "operationId": "putOrgsOrgGroupsGroupGrants",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupGrants"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.rights.update"
+      }
+    },
     "/platform/v1/orgs/{org}/groups/{group}/members/{user}": {
       "put": {
         "tags": [
@@ -26407,7 +26495,7 @@
         "tags": [
           "projects"
         ],
-        "summary": "Removes a member from the project and archives their keys in it. Their\nmodel access and limits in the project go with the membership.",
+        "summary": "Removes a member from the project and archives their keys in it. Their\nmodel access and limits in the project go with the membership. While a group still\ngives them a role here, only their own role goes and they stay a member.",
         "description": "**Right:** `project.members.remove` on the project in the path.",
         "operationId": "deleteOrgsOrgProjectsProjectMembersUser",
         "parameters": [
@@ -43832,9 +43920,17 @@
           "role",
           "rights_added",
           "rights_removed",
-          "rights"
+          "rights",
+          "group_rights"
         ],
         "properties": {
+          "group_rights": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The rights the member's groups give, beside their role; for org grants,\nin the org (what groups give in every project is in `project_rights`)."
+          },
           "preset": {
             "type": [
               "string",
@@ -43859,7 +43955,7 @@
             "items": {
               "type": "string"
             },
-            "description": "The effective rights: the role's, plus added, minus removed."
+            "description": "The effective rights: the role's, plus added, minus removed, plus what\nthe member's groups give."
           },
           "rights_added": {
             "type": "array",
@@ -44064,9 +44160,14 @@
             "type": "object",
             "required": [
               "people",
+              "grants",
               "rules"
             ],
             "properties": {
+              "grants": {
+                "$ref": "#/components/schemas/GroupGrants",
+                "description": "What it gives its members, beside their own roles."
+              },
               "people": {
                 "type": "array",
                 "items": {
@@ -44085,6 +44186,28 @@
           }
         ],
         "description": "A group with its members and what it gives them."
+      },
+      "GroupGrants": {
+        "type": "object",
+        "description": "What a group gives its members: an organization role and a role in\nprojects. Members hold what their groups and their own roles give together.",
+        "properties": {
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GroupRuleProject"
+            },
+            "description": "Open projects with the role the group's members get there, at most 500."
+          },
+          "role": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The organization role: a built-in role other than `owner`, or a custom\nrole's id; `null` for none.",
+            "example": "developer"
+          }
+        },
+        "additionalProperties": false
       },
       "GroupId": {
         "type": "string",
@@ -44133,6 +44256,25 @@
           "user": {
             "$ref": "#/components/schemas/UserId",
             "description": "The user."
+          }
+        }
+      },
+      "GroupRefView": {
+        "type": "object",
+        "description": "A group as other resources name it.",
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "$ref": "#/components/schemas/GroupId",
+            "description": "The group."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name.",
+            "example": "Platform-Team"
           }
         }
       },
@@ -52293,6 +52435,7 @@
                 "id",
                 "user",
                 "grant",
+                "own_role",
                 "joined_at"
               ],
               "properties": {
@@ -52308,6 +52451,10 @@
                   "type": "string",
                   "format": "date-time",
                   "description": "When they joined the project."
+                },
+                "own_role": {
+                  "type": "boolean",
+                  "description": "Whether they have a role of their own here; `false` when only their\ngroups make them a member."
                 },
                 "user": {
                   "$ref": "#/components/schemas/MemberUser",
@@ -53120,7 +53267,7 @@
                 "holders": {
                   "type": "integer",
                   "format": "int64",
-                  "description": "Members, project members and active service accounts with it, and\npending invitations naming it."
+                  "description": "Members, project members and active service accounts with it, pending\ninvitations naming it, and what groups give it."
                 },
                 "id": {
                   "type": "string",
@@ -59973,6 +60120,7 @@
           "id",
           "user",
           "grant",
+          "own_role",
           "joined_at"
         ],
         "properties": {
@@ -59988,6 +60136,10 @@
             "type": "string",
             "format": "date-time",
             "description": "When they joined the project."
+          },
+          "own_role": {
+            "type": "boolean",
+            "description": "Whether they have a role of their own here; `false` when only their\ngroups make them a member."
           },
           "user": {
             "$ref": "#/components/schemas/MemberUser",
@@ -62148,7 +62300,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`builtin` or `custom`.",
+            "description": "`builtin`, `custom`, or `groups` for a project membership only the\nmember's groups give (`id` is `groups` then).",
             "example": "builtin"
           },
           "name": {
@@ -62229,7 +62381,7 @@
           "holders": {
             "type": "integer",
             "format": "int64",
-            "description": "Members, project members and active service accounts with it, and\npending invitations naming it."
+            "description": "Members, project members and active service accounts with it, pending\ninvitations naming it, and what groups give it."
           },
           "id": {
             "type": "string",
@@ -65712,9 +65864,20 @@
           "kind"
         ],
         "properties": {
+          "group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GroupRefView",
+                "description": "The group, for `group` where the answer names it; `role` is then the\nrole the group gives."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "kind": {
             "type": "string",
-            "description": "`owner` (owners hold every right), `role` (the org role, for org\nrights), `project_role` (the project role), `added` (added to this\nmember individually), `org_role` (the org role's rights in every\nproject), `org_right` (an org right that reaches into every\nproject) or `key` (an API key acting in the project).",
+            "description": "`owner` (owners hold every right), `role` (the org role, for org\nrights), `project_role` (the project role), `added` (added to this\nmember individually), `org_role` (the org role's rights in every\nproject), `org_right` (an org right that reaches into every\nproject), `group` (a group the member is in) or `key` (an API key\nacting in the project).",
             "example": "role"
           },
           "right": {

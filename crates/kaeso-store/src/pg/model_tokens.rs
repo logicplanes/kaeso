@@ -201,6 +201,9 @@ pub async fn member(
          om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", \
          pm.preset AS \"project_preset?\", pm.role_id AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", \
          COALESCE(pm.rights_added, '{}') AS \"project_rights_added!\", COALESCE(pm.rights_removed, '{}') AS \"project_rights_removed!\", \
+         om.group_presets AS org_group_presets, om.group_rights AS org_group_rights, \
+         om.group_project_rights AS org_group_project_rights, \
+         COALESCE(pm.group_presets, '{}') AS \"project_group_presets!\", COALESCE(pm.group_rights, '{}') AS \"project_group_rights!\", \
          o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks \
          FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          JOIN org_oidc c ON c.org_id = k.org_id \

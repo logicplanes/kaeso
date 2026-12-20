@@ -1,0 +1,18 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_memberships SET group_presets = $3, group_rights = $4, group_project_rights = $5, updated_at = now() WHERE org_id = $1 AND user_id = $2 AND (group_presets, group_rights, group_project_rights) IS DISTINCT FROM ($3, $4, $5)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "30e50e66b08cf2de4e0db256cc6be7015835f4917d2b5d3da56a9f094a5bc55e"
+}

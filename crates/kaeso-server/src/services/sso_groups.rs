@@ -30,6 +30,7 @@ pub struct Applied {
     keys: Vec<Uuid>,
     projects: Vec<Uuid>,
     org: Option<(Uuid, Uuid)>,
+    groups: crate::services::groups::Regranted,
 }
 
 impl Applied {
@@ -42,6 +43,7 @@ impl Applied {
         if let Some((org, user)) = self.org {
             crate::services::keys::forget_user_in_org(state, org, user).await;
         }
+        self.groups.forget(state).await;
     }
 }
 
@@ -116,8 +118,25 @@ async fn from_graph(state: &AppState, issuer: &str, identity: &Identity) -> Opti
     }
 }
 
-/// Applies the organization's rules to a member who signed in through its provider.
+/// Applies the organization's rules to a member who signed in through its provider, then what
+/// their groups give them.
 pub async fn apply(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    user: Uuid,
+    read: Option<&SignInGroups>,
+    default: Option<Grant>,
+    now: OffsetDateTime,
+) -> ApiResult<Applied> {
+    // Groups first: what groups give changes under this lock, and taking it before the rules
+    // touch any membership keeps the two from waiting on each other.
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
+    let mut applied = apply_rules(tx, org, user, read, default, now).await?;
+    applied.groups = crate::services::groups::regrant(tx, org, &[user], now).await?;
+    Ok(applied)
+}
+
+async fn apply_rules(
     tx: &mut sqlx::PgConnection,
     org: Uuid,
     user: Uuid,
@@ -206,7 +225,9 @@ pub async fn apply(
     }
     let current = store::project_memberships(&mut *tx, org, user).await?;
     for (project, (preset, role_id, value)) in &wanted {
-        let had = current.iter().find(|m| m.project_id == *project);
+        let had = current
+            .iter()
+            .find(|m| m.project_id == *project && !(m.preset == "custom" && m.role_id.is_none()));
         let after = grant(preset, *role_id);
         let action = match had {
             None => Action::ProjectMemberAdd,
@@ -239,6 +260,26 @@ pub async fn apply(
             .iter()
             .filter(|m| m.from_sso_group && !wanted.contains_key(&m.project_id))
         {
+            if m.from_groups {
+                members::keep_project_from_groups(&mut *tx, m.project_id, user).await?;
+                system_event(
+                    tx,
+                    Some(org_id),
+                    Action::ProjectMemberRightsUpdate,
+                    Some(target.clone()),
+                    Some(project_role_of(&grant(&m.preset, m.role_id))),
+                    Some(json!({
+                        "project": ProjectId::from_uuid(m.project_id).to_string(),
+                        "own_role": null,
+                        "kept": "groups",
+                        "via": "sso_groups",
+                    })),
+                    now,
+                )
+                .await?;
+                applied.projects.push(m.project_id);
+                continue;
+            }
             members::delete_project(&mut *tx, m.project_id, user).await?;
             limits::delete_of_user(&mut *tx, org, Some(m.project_id), user).await?;
             let keys =

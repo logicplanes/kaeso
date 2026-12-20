@@ -6,6 +6,7 @@ import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { isApiError } from "~/api/errors";
 import type { MemberView } from "~/api/generated/types";
+import { memberGroupsQuery } from "~/api/queries/groups";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { memberRightsQuery } from "~/api/queries/rights";
 import { useApiMutation } from "~/auth/mutation";
@@ -27,6 +28,7 @@ import { holdsAll, rolesOfScope, useRoles } from "~/kaeso/roles";
 import { projectPath } from "~/shell/pages";
 import { toast } from "~/shell/toast";
 import { useStartViewAs } from "~/shell/view-as-host";
+import { groupSourceLabel } from "./groups-panel";
 
 const memberQuery = (org: string, user: string) => ({
   queryKey: ["orgs", org, "members", "one", user],
@@ -56,6 +58,7 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
   const member = useQuery(memberQuery(org, userId));
   const access = useQuery({ ...memberRightsQuery(org, userId), enabled: rights.has("members.view") });
   const members = useQuery({ ...orgMembersQuery(org), enabled: rights.has("members.view") });
+  const groups = useQuery({ ...memberGroupsQuery(org, userId), enabled: rights.has("members.view") });
   const [grant, setGrant] = useState<Grant | null>(null);
   const roleBox = useRef<HTMLDivElement | null>(null);
   const refocus = useRef(false);
@@ -173,6 +176,27 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
         </Section>
       )}
       {rights.has("members.view") && (
+        <Section
+          title={t("org.member.groups", "Groups")}
+          description={t("org.member.groupsHint", "Groups they're in; each gives what its page says.")}
+          spacing="none"
+        >
+          <List
+            aria-label={t("org.member.groupsOf", "{name}'s groups", { name: m.user.name })}
+            density="compact"
+            loading={groups.isPending}
+            items={(groups.data ?? []).map((g) => ({
+              id: g.id,
+              textValue: g.name,
+              title: g.name,
+              meta: <Badge>{groupSourceLabel(g.source)}</Badge>,
+            }))}
+            onOpen={(item) => void navigate({ to: "/settings/orgs/$org/members", params: { org }, search: { tab: "groups", group: item.id } })}
+            empty={<Empty size="compact" title={t("org.member.noGroups", "In no groups")} />}
+          />
+        </Section>
+      )}
+      {rights.has("members.view") && (
         <Section title={common.projects()} description={t("org.member.projectsHint", "The projects they're in, with their role in each.")} spacing="none">
           <List
             aria-label={t("org.member.projects", "{name}'s projects", { name: m.user.name })}
@@ -185,7 +209,11 @@ function MemberBody({ org, userId, onClose }: { org: string; userId: string; onC
               leading: <ProjectPicture org={org} project={p.project} />,
               meta: (
                 <>
-                  <Badge>{p.role?.name ?? t("org.member.throughOrgRole", "Through their organization role")}</Badge>
+                  <Badge>
+                    {p.role?.kind === "groups"
+                      ? t("kaeso.rights.fromGroups", "From groups")
+                      : (p.role?.name ?? t("org.member.throughOrgRole", "Through their organization role"))}
+                  </Badge>
                 </>
               ),
             }))}

@@ -292,6 +292,35 @@ describe("MemberSheet", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({}));
   });
 
+  it("shows a member only groups give as such, with no role to change or remove", async () => {
+    signedIn();
+    const viaGroups = projectMember({
+      own_role: false,
+      grant: grant("developer", { role: { id: "groups", kind: "groups", name: "From groups" }, group_rights: ["project.view"] }),
+    });
+    projectData({ members: [viaGroups] });
+    oneMember(viaGroups);
+    const { user } = await renderApp(projectPath("members?member=usr_grace"));
+    const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
+    expect(await within(sheet).findByText("Only their groups make them a member here; see Members › Groups.")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Save role" })).not.toBeInTheDocument();
+    const remove = within(sheet).getByRole("button", { name: "Remove from project" });
+    await hoverReason(user, remove, "Their groups make them a member here; change the groups instead");
+    const grid = screen.getByRole("grid", { name: "Members" });
+    expect(within(grid).getByText("From groups")).toBeInTheDocument();
+  });
+
+  it("says when groups add to a member's own role", async () => {
+    signedIn();
+    const both = projectMember({ grant: grant("viewer", { group_rights: ["logs.export"] }) });
+    projectData({ members: [both] });
+    oneMember(both);
+    await renderApp(projectPath("members?member=usr_grace"));
+    const sheet = await screen.findByRole("dialog", { name: "Grace Hopper" });
+    expect(await within(sheet).findByText("Their groups add to this role here; see Members › Groups.")).toBeInTheDocument();
+    expect(within(sheet).getByRole("button", { name: "Save role" })).toBeInTheDocument();
+  });
+
   it("leaves the project from your own sheet and goes to the organization", async () => {
     signedIn();
     projectData({ members: [me()] });

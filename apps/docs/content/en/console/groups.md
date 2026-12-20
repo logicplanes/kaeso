@@ -1,10 +1,10 @@
 ---
 title: Groups
-description: Keep your identity provider's groups in Kaeso, from SCIM or sign-ins, or make groups of your own.
+description: Give your identity provider's groups roles in the organization and its projects, from SCIM, sign-ins or by hand.
 order: 23
 ---
 
-Groups bring your identity provider's structure into Kaeso, so you don't rebuild teams by hand. A group arrives through SCIM, through the group claim of a sign-in, or you make it in the console. Each group is one object, however it arrives.
+Groups bring your identity provider's structure into Kaeso, so you don't rebuild teams by hand. A group arrives through SCIM, through the group claim of a sign-in, or you make it in the console, and it gives its members an organization role and roles in projects. Each group is one object, however it arrives.
 
 ## Where groups come from
 
@@ -27,6 +27,22 @@ The same group often arrives both ways: SCIM pushes it, and the person's token n
 - From then on, SCIM alone sets the group's members. The group takes SCIM's `externalId` and the name your provider gives it, so the claim still finds it after a rename at the provider.
 
 Groups of one organization never match anything in another: every lookup is within the organization, and SCIM puts only the organization's members and the people it provisioned into a group.
+
+## What a group gives
+
+Open a group and set **What it gives**: an **Organization role** and a role in each of some projects. Choose **Save**; it applies at once to everyone in the group.
+
+- A member holds what their own roles and all their groups give together. A group adds rights; it never takes away what a member's own role or another group gives.
+- A group never makes anyone an owner. You give only roles whose rights you hold, and you change a group's members or what it gives only while you hold every right it gives.
+- Your identity provider decides who is in SCIM groups and sign-in groups, so **Manage SSO**, which sets up SCIM and the provider, reaches every role your groups give. Give it only to people you'd trust with those roles.
+- A project only a group gives shows the member with the role **From groups**. **Access** on the member's page names the group behind each right.
+- Removing someone from a project keeps what their groups give there; to take the project away, change their groups or what the groups give.
+
+When someone leaves a group, the group is deleted, or what it gives changes, Kaeso applies it in the same moment. A project membership only groups gave ends, and the person's keys in that project are archived, as **Remove from project** does. That holds however the change arrives: a SCIM push, a sign-in whose claim no longer names the group, or a change in the console.
+
+A custom role a group gives stays in use: changing its rights changes them for the group's members, and it can't be deleted while a group gives it.
+
+The group rules under **Security** › **Single sign-on** › **Groups** keep working as before: they set roles at each sign-in. A group's own roles apply at once, also to groups from SCIM, so prefer them for new setups.
 
 ## Make a group
 

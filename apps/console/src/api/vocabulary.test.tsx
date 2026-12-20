@@ -22,7 +22,14 @@ const camel = (id: string) => id.replace(/[._]([a-z0-9])/g, (_, c: string) => c.
 const deleted = () =>
   member({
     user: { id: "usr_gone", name: "Deleted user", email: null },
-    grant: { role: { id: "deleted", kind: "custom", name: "Deleted role" }, rights: [], project_rights: [], rights_added: [], rights_removed: [] },
+    grant: {
+      role: { id: "deleted", kind: "custom", name: "Deleted role" },
+      rights: [],
+      project_rights: [],
+      rights_added: [],
+      rights_removed: [],
+      group_rights: [],
+    },
   });
 
 describe("the gateway's words in a German session", () => {

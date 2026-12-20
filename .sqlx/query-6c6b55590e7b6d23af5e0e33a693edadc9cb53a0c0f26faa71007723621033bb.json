@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.project_id, p.archived_at AS project_archived_at, k.user_id, u.state AS \"user_state?\", k.service_account_id, s.archived_at AS \"service_account_archived_at?\", k.inference, k.platform, k.tools, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, om.preset AS \"org_preset?\", COALESCE(om.rights_added, '{}') AS \"org_rights_added!\", COALESCE(om.rights_removed, '{}') AS \"org_rights_removed!\", om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", COALESCE(pm.preset, s.preset) AS \"project_preset?\", COALESCE(pm.role_id, s.role_id) AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", COALESCE(pm.rights_added, s.rights_added, '{}') AS \"project_rights_added!\", COALESCE(pm.rights_removed, s.rights_removed, '{}') AS \"project_rights_removed!\", o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id LEFT JOIN users u ON u.id = k.user_id LEFT JOIN service_accounts s ON s.id = k.service_account_id LEFT JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = k.user_id LEFT JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = k.user_id LEFT JOIN org_roles orr ON orr.id = om.role_id LEFT JOIN org_roles prr ON prr.id = COALESCE(pm.role_id, s.role_id) WHERE k.secret_hash = $1 AND k.oidc_audience IS NULL",
+  "query": "SELECT k.id, k.secret_hash, k.org_id, o.state AS org_state, k.project_id, p.archived_at AS project_archived_at, k.user_id, u.state AS \"user_state?\", k.service_account_id, s.archived_at AS \"service_account_archived_at?\", k.inference, k.platform, k.tools, k.expires_at, k.disabled_at, k.archived_at, k.last_used_at, om.preset AS \"org_preset?\", COALESCE(om.rights_added, '{}') AS \"org_rights_added!\", COALESCE(om.rights_removed, '{}') AS \"org_rights_removed!\", om.role_id AS \"org_role_id?\", orr.rights AS \"org_role_rights?\", orr.project_rights AS \"org_role_project_rights?\", COALESCE(pm.preset, s.preset) AS \"project_preset?\", COALESCE(pm.role_id, s.role_id) AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", COALESCE(pm.rights_added, s.rights_added, '{}') AS \"project_rights_added!\", COALESCE(pm.rights_removed, s.rights_removed, '{}') AS \"project_rights_removed!\", COALESCE(om.group_presets, '{}') AS \"org_group_presets!\", COALESCE(om.group_rights, '{}') AS \"org_group_rights!\", COALESCE(om.group_project_rights, '{}') AS \"org_group_project_rights!\", COALESCE(pm.group_presets, '{}') AS \"project_group_presets!\", COALESCE(pm.group_rights, '{}') AS \"project_group_rights!\", o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id LEFT JOIN users u ON u.id = k.user_id LEFT JOIN service_accounts s ON s.id = k.service_account_id LEFT JOIN org_memberships om ON om.org_id = k.org_id AND om.user_id = k.user_id LEFT JOIN project_memberships pm ON pm.project_id = k.project_id AND pm.user_id = k.user_id LEFT JOIN org_roles orr ON orr.id = om.role_id LEFT JOIN org_roles prr ON prr.id = COALESCE(pm.role_id, s.role_id) WHERE k.secret_hash = $1 AND k.oidc_audience IS NULL",
   "describe": {
     "columns": [
       {
@@ -283,6 +283,36 @@
       },
       {
         "ordinal": 28,
+        "name": "org_group_presets!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 29,
+        "name": "org_group_rights!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 30,
+        "name": "org_group_project_rights!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 31,
+        "name": "project_group_presets!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 32,
+        "name": "project_group_rights!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 33,
         "name": "org_allowed_networks",
         "type_info": "CidrArray",
         "origin": {
@@ -293,7 +323,7 @@
         }
       },
       {
-        "ordinal": 29,
+        "ordinal": 34,
         "name": "project_allowed_networks",
         "type_info": "CidrArray",
         "origin": {
@@ -304,7 +334,7 @@
         }
       },
       {
-        "ordinal": 30,
+        "ordinal": 35,
         "name": "allowed_networks",
         "type_info": "CidrArray",
         "origin": {
@@ -338,15 +368,20 @@
       true,
       true,
       true,
-      false,
+      true,
       null,
       null,
       true,
-      false,
-      false,
+      true,
+      true,
       null,
       null,
       true,
+      null,
+      null,
+      null,
+      null,
+      null,
       null,
       null,
       false,
@@ -354,5 +389,5 @@
       false
     ]
   },
-  "hash": "bdc445ddca5c98caf62af6da7254b06ba5f3c99f0e6352e24319f333a1b1fe33"
+  "hash": "6c6b55590e7b6d23af5e0e33a693edadc9cb53a0c0f26faa71007723621033bb"
 }

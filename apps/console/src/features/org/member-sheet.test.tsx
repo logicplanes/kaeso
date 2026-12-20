@@ -58,6 +58,58 @@ describe("a member's sheet", () => {
     expect(requests("GET", `orgs/:org/members/${OTHER_USER}/rights`)).toHaveLength(1);
   });
 
+  it("lists the member's groups and says which group gives a right", async () => {
+    signedIn();
+    membersData([ada, grace], (user) =>
+      memberRights({
+        user_id: user,
+        org: {
+          role: { id: "developer", kind: "builtin", name: "Developer" },
+          rights: [
+            {
+              right: "billing.manage",
+              sources: [{ kind: "group", role: { id: "billing", kind: "builtin", name: "Billing" }, group: { id: "grp_finance", name: "Finance" } }],
+            },
+          ],
+          removed: [],
+        },
+        projects: [
+          {
+            project: { id: PROJECT, name: "Checkout assistant", avatar_url: null },
+            role: { id: "groups", kind: "groups", name: "From groups" },
+            rights: [],
+            removed: [],
+          },
+        ],
+      }),
+    );
+    on("GET", "orgs/:org/groups", {
+      data: [
+        {
+          id: "grp_finance",
+          name: "Finance",
+          external_id: null,
+          source: "manual",
+          members: 1,
+          synced_at: null,
+          created_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      has_more: false,
+      next_cursor: null,
+    });
+    const { sheet, user, router } = await openSheet(OTHER_USER, "Grace Hopper");
+    expect(await within(sheet).findByText("Via group Finance")).toBeInTheDocument();
+    const projects = within(sheet).getByRole("grid", { name: "Grace Hopper's projects" });
+    expect(within(projects).getByText("From groups")).toBeInTheDocument();
+    const groups = within(sheet).getByRole("grid", { name: "Grace Hopper's groups" });
+    expect(within(groups).getByText("Made in Kaeso")).toBeInTheDocument();
+    expect(requests("GET", "orgs/:org/groups").map((r) => r.query.get("member"))).toContain(OTHER_USER);
+    await user.click(within(groups).getByText("Finance"));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups", group: "grp_finance" }));
+  });
+
   it("opens the member in a project from their projects", async () => {
     signedIn();
     membersData([ada, grace], (user) =>

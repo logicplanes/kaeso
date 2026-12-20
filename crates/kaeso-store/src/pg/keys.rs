@@ -43,6 +43,11 @@ pub struct KeyAuth {
     pub project_role_rights: Option<Vec<String>>,
     pub project_rights_added: Vec<String>,
     pub project_rights_removed: Vec<String>,
+    pub org_group_presets: Vec<String>,
+    pub org_group_rights: Vec<String>,
+    pub org_group_project_rights: Vec<String>,
+    pub project_group_presets: Vec<String>,
+    pub project_group_rights: Vec<String>,
     // No serde default on the lists: a shared cache entry an earlier release wrote lacks them, and
     // reading it as "no list" would let a refused address in; it fails to parse and is reloaded.
     pub org_allowed_networks: Vec<IpNet>,
@@ -66,6 +71,9 @@ pub async fn auth_by_hash(
          COALESCE(pm.role_id, s.role_id) AS \"project_role_id?\", prr.rights AS \"project_role_rights?\", \
          COALESCE(pm.rights_added, s.rights_added, '{}') AS \"project_rights_added!\", \
          COALESCE(pm.rights_removed, s.rights_removed, '{}') AS \"project_rights_removed!\", \
+         COALESCE(om.group_presets, '{}') AS \"org_group_presets!\", COALESCE(om.group_rights, '{}') AS \"org_group_rights!\", \
+         COALESCE(om.group_project_rights, '{}') AS \"org_group_project_rights!\", \
+         COALESCE(pm.group_presets, '{}') AS \"project_group_presets!\", COALESCE(pm.group_rights, '{}') AS \"project_group_rights!\", \
          o.allowed_networks AS org_allowed_networks, p.allowed_networks AS project_allowed_networks, k.allowed_networks \
          FROM api_keys k JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          LEFT JOIN users u ON u.id = k.user_id LEFT JOIN service_accounts s ON s.id = k.service_account_id \

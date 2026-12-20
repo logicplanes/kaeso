@@ -86,7 +86,7 @@ describe("an organization scheduled for deletion", () => {
       member(),
       member({
         user: { id: "usr_grace", name: "Grace Hopper" },
-        grant: { role: { id: "developer", kind: "builtin", name: "Developer" }, rights: [], rights_added: [], rights_removed: [] },
+        grant: { role: { id: "developer", kind: "builtin", name: "Developer" }, rights: [], rights_added: [], rights_removed: [], group_rights: [] },
       }),
     ];
     on("GET", "orgs/:org/members", ({ query }: { query: URLSearchParams }) =>

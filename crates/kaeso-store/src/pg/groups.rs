@@ -500,3 +500,117 @@ pub async fn set_members(
     let joined = add_members(&mut *db, org_id, group_id, users, now).await?;
     Ok((joined, left))
 }
+
+/// A role a group gives: in the organization (`project_id` none) or in a project.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Role {
+    pub project_id: Option<Uuid>,
+    pub preset: String,
+    pub role_id: Option<Uuid>,
+}
+
+pub async fn roles(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    group_id: Uuid,
+) -> Result<Vec<Role>, StoreError> {
+    Ok(sqlx::query_as!(
+        Role,
+        "SELECT gr.project_id, gr.preset, gr.role_id FROM org_group_roles gr \
+         LEFT JOIN projects p ON p.id = gr.project_id \
+         WHERE gr.org_id = $1 AND gr.group_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL) \
+         ORDER BY gr.project_id NULLS FIRST",
+        org_id,
+        group_id
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// Replaces what the group gives in the organization and its open projects; what it gives in
+/// archived projects stays with them.
+pub async fn set_roles(
+    db: &mut sqlx::PgConnection,
+    org_id: Uuid,
+    group_id: Uuid,
+    roles: &[Role],
+    now: OffsetDateTime,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "DELETE FROM org_group_roles WHERE org_id = $1 AND group_id = $2 AND (project_id IS NULL \
+         OR project_id NOT IN (SELECT id FROM projects WHERE org_id = $1 AND archived_at IS NOT NULL))",
+        org_id,
+        group_id
+    )
+    .execute(&mut *db)
+    .await?;
+    for r in roles {
+        sqlx::query!(
+            "INSERT INTO org_group_roles (org_id, group_id, project_id, preset, role_id, created_at) \
+             VALUES ($1, $2, $3, $4, $5, $6)",
+            org_id,
+            group_id,
+            r.project_id,
+            r.preset,
+            r.role_id,
+            now
+        )
+        .execute(&mut *db)
+        .await?;
+    }
+    Ok(())
+}
+
+/// A role one of a person's groups gives them, with the custom role's rights.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Given {
+    pub group_id: Uuid,
+    pub group_name: String,
+    pub project_id: Option<Uuid>,
+    pub preset: String,
+    pub role_id: Option<Uuid>,
+    pub role_name: Option<String>,
+    pub role_rights: Option<Vec<String>>,
+    pub role_project_rights: Option<Vec<String>>,
+}
+
+/// What a person's groups give them in the organization and its open projects.
+pub async fn given_to(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<Given>, StoreError> {
+    Ok(sqlx::query_as!(
+        Given,
+        r#"SELECT g.id AS group_id, g.display_name AS group_name, gr.project_id, gr.preset, gr.role_id,
+           r.name AS "role_name?", r.rights AS "role_rights?", r.project_rights AS "role_project_rights?"
+           FROM org_group_members gm
+           JOIN org_groups g ON g.id = gm.group_id
+           JOIN org_group_roles gr ON gr.group_id = g.id
+           LEFT JOIN org_roles r ON r.id = gr.role_id
+           LEFT JOIN projects p ON p.id = gr.project_id
+           WHERE gm.org_id = $1 AND gm.user_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL)
+           ORDER BY lower(g.display_name), g.id, gr.project_id NULLS FIRST"#,
+        org_id,
+        user_id
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// The people in the groups that give `role_id`, whose rights follow the role's.
+pub async fn members_given_role(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    role_id: Uuid,
+) -> Result<Vec<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        r#"SELECT DISTINCT gm.user_id AS "user_id!" FROM org_group_roles gr
+           JOIN org_group_members gm ON gm.group_id = gr.group_id
+           WHERE gr.org_id = $1 AND gr.role_id = $2"#,
+        org_id,
+        role_id
+    )
+    .fetch_all(db)
+    .await?)
+}

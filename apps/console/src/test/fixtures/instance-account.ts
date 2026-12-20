@@ -137,7 +137,13 @@ export function member(overrides: { id?: string; name?: string; email?: string |
       state: overrides.state ?? "active",
       avatar_url: null,
     },
-    grant: { role: { id: role, kind: "builtin", name: role === "owner" ? "Owner" : "Member" }, rights: [], rights_added: [], rights_removed: [] },
+    grant: {
+      role: { id: role, kind: "builtin", name: role === "owner" ? "Owner" : "Member" },
+      rights: [],
+      rights_added: [],
+      rights_removed: [],
+      group_rights: [],
+    },
   };
 }
 
