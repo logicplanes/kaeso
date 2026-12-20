@@ -29576,12 +29576,23 @@
           {
             "name": "limit",
             "in": "query",
-            "description": "How many, 1 to 1000 (default 100), newest start first.",
+            "description": "How many, 1 to 100 (default 20), newest start first.",
             "required": false,
             "schema": {
               "type": "integer",
               "format": "int32",
-              "minimum": 0
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           }
         ],

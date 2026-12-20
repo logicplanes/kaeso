@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, provider, model_id, starts_at, prices, percent, removed, note, catalogue, created_by_kind, created_by_id, created_at FROM project_prices WHERE project_id = $1 AND ($2::text IS NULL OR provider = $2) AND ($3::text IS NULL OR COALESCE(model_id, '') = $3) ORDER BY starts_at DESC, created_at DESC LIMIT $4",
+  "query": "SELECT id, org_id, project_id, provider, model_id, starts_at, prices, percent, removed, note, catalogue, created_by_kind, created_by_id, created_at FROM project_prices WHERE project_id = $1 AND ($2::text IS NULL OR provider = $2) AND ($3::text IS NULL OR COALESCE(model_id, '') = $3) AND ($4::timestamptz IS NULL OR (starts_at, id) < ($4, $5)) ORDER BY starts_at DESC, id DESC LIMIT $6",
   "describe": {
     "columns": [
       {
@@ -163,6 +163,8 @@
         "Uuid",
         "Text",
         "Text",
+        "Timestamptz",
+        "Uuid",
         "Int8"
       ]
     },
@@ -183,5 +185,5 @@
       false
     ]
   },
-  "hash": "ee83e802acfb80954e0e816817372ab8a5475d2c11a04e85ef571129e602fc92"
+  "hash": "41a06a3778494ab4daab07e091a1ed4dc299afec624eb33d0c4f48c5e007e9a0"
 }
