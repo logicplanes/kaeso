@@ -249,6 +249,8 @@
   "account.notify.providerKeysHint": "When a provider keeps refusing a key or an account.",
   "account.notify.signInRequired": "A sign-in rule affects you",
   "account.notify.signInRequiredHint": "When an organization starts requiring two-factor or single sign-on of you.",
+  "account.notify.spikes": "Usage spikes",
+  "account.notify.spikesHint": "When an organization, project, member or key uses far more in an hour than it usually does.",
   "account.notify.webhooks": "Webhooks need attention",
   "account.notify.webhooksHint": "When a webhook fails 20 times in a row and is turned off.",
   "account.notify.weeklySummary": "Weekly summary",

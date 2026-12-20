@@ -1,0 +1,58 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT 'org' AS \"kind!\", id AS \"org!\", id AS \"project!\", id AS \"id!\", created_at AS \"at!\", NULL::uuid AS \"owner?\" FROM organizations WHERE id = ANY($1) UNION ALL SELECT 'project', org_id, id, id, created_at, NULL FROM projects WHERE org_id = ANY($1) UNION ALL SELECT 'key', p.org_id, k.project_id, k.id, k.created_at, coalesce(k.user_id, k.service_account_id) FROM api_keys k JOIN projects p ON p.id = k.project_id WHERE p.org_id = ANY($1) UNION ALL SELECT 'service_account', p.org_id, a.project_id, a.id, a.created_at, NULL FROM service_accounts a JOIN projects p ON p.id = a.project_id WHERE p.org_id = ANY($1)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "kind!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "org!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "project!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "id!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "at!",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "owner?",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "1125dc11f1e1de8ca53248600406d499f0d668ec10d83774c626a2f502ebd8f8"
+}

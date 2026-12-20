@@ -34,10 +34,11 @@ use crate::services::notifications::dispatch::{Send, deliver, org_holders, setti
 use crate::state::AppState;
 
 /// The notices a webhook can take: those about an organization, never one person's.
-pub const KINDS: [Kind; 13] = [
+pub const KINDS: [Kind; 14] = [
     Kind::BudgetAlerts,
     Kind::LimitReached,
     Kind::AgentSessions,
+    Kind::Spikes,
     Kind::KeyExpiry,
     Kind::ModelDeprecated,
     Kind::ModelShutdownSoon,
@@ -349,6 +350,7 @@ fn typed(fact: &Fact<'_>) -> Option<(&'static str, Value)> {
             );
             ("limit.reached", data)
         }
+        Fact::Spike { scope, .. } => ("usage.spike", json!({ "applies_to": applies_to(*scope) })),
         Fact::AgentSession {
             session,
             rule,

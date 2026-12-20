@@ -67,6 +67,7 @@ Each metric, and what to watch for in it:
 - `kaeso_usage_estimates_total{reason, provider}`: Usage Kaeso had to estimate. `unreported`: a provider finished a reply without usage. `cancelled` and `failed`: apps that disconnected and streams that broke off.
 - `kaeso_limit_refusals_total{kind, level}`: Budgets running out.
 - `kaeso_agent_rules_tripped_total{rule, action}`: Agent sessions that tripped a rule of [agent protection](../console/limits-and-budgets.md#agent-protection), by rule and what it did. A rise in one project's `stop`: an agent is stuck in a loop.
+- `kaeso_spikes_total{metric}`: [Usage spikes](../console/limits-and-budgets.md#usage-spikes) alerted, by what spiked.
 - `kaeso_reasoning_continuity_total{outcome}`: `unavailable`: Valkey trouble. Many `missing`: conversations outlive `KAESO_CONTINUITY_REASONING_TTL`.
 - `kaeso_response_cache_lookups_total{result}`, `kaeso_response_cache_writes_total{outcome}`: The [response cache](../console/response-cache.md)'s hit rate, `hit` against `miss`. Writes with `outcome="full"`: Valkey passed `KAESO_RESPONSE_CACHE_MEMORY_SHARE`. `failed`: Valkey trouble.
 - `kaeso_tokens_total{provider, kind}`, `kaeso_cost_microusd_total{provider}`: Spend trends.
