@@ -189,8 +189,10 @@ function Editor({
               {ruleHint("bursts")}
             </Text>
           </div>
-          <div className="grid grid-cols-1 gap-8 sm:grid-cols-3">
+          {/* Two numbers with their units need a row of their own, beside each other; three in a row cut "60" short. */}
+          <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
             <Select
+              className="sm:col-span-2"
               label={t("limits.protection.action", "Action")}
               fullWidth
               value={draft.bursts.action}
