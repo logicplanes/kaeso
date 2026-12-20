@@ -905,13 +905,18 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         }
 
         let name = format!("{} · {host}", tool.name());
-        let mut body = json!({ "name": name });
-        if let (Some(b), Some(e)) = (body.as_object_mut(), expires.0.as_object()) {
-            b.extend(e.clone());
+        let mut fields = serde_json::Map::new();
+        fields.insert("name".to_owned(), json!(name));
+        if let Some(e) = expires.0.as_object() {
+            fields.extend(e.clone());
         }
         if narrowed {
-            body["models"] = json!(models.iter().map(|m| m.id.clone()).collect::<Vec<_>>());
+            fields.insert(
+                "models".to_owned(),
+                json!(models.iter().map(|m| m.id.clone()).collect::<Vec<_>>()),
+            );
         }
+        let body = Value::Object(fields);
         let keys = format!("orgs/{org}/projects/{project}/keys");
         let created: Value = api.send(Method::POST, &keys, &[], Some(&body)).await?;
         let key_id = text(&created, "/id");
