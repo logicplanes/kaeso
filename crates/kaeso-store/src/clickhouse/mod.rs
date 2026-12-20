@@ -195,6 +195,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_labels",
         sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
     },
+    // The repository and branch a coding tool worked in, such as `git.example.com/acme/shop`
+    // and `main`; empty for other requests and those logged before.
+    Migration {
+        version: 30,
+        name: "request_repository",
+        sql: include_str!("../../migrations/clickhouse/0030_request_repository.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing

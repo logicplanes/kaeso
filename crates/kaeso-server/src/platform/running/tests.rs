@@ -27,6 +27,7 @@ fn snap(n: i64) -> Snap {
         stream: true,
         tags: vec!["eval-42".into()],
         client_session: None,
+        workspace: None,
         first_output_ms: None,
         input_tokens: Some(1200),
         output_tokens: 0,
@@ -413,6 +414,37 @@ fn a_client_sessions_filters_keep_only_its_running_requests() {
         assert!(!matches(&drops, &s), "{drops:?}");
     }
     assert!(!matches(&keeps, &snap(10)), "a request without a session");
+}
+
+#[test]
+fn a_repository_and_branch_keep_only_their_running_requests() {
+    let mut s = snap(10);
+    s.workspace = Some(crate::model_api::client_session::Workspace {
+        repository: Some("git.example.com/acme/shop".into()),
+        branch: Some("main".into()),
+    });
+    let keeps = Filter {
+        repository: Some("git.example.com/acme/shop".into()),
+        branch: Some("main".into()),
+        ..Filter::default()
+    };
+    assert!(matches(&keeps, &s));
+    for drops in [
+        Filter {
+            repository: Some("git.example.com/acme/site".into()),
+            ..Filter::default()
+        },
+        Filter {
+            branch: Some("feat/totals".into()),
+            ..Filter::default()
+        },
+    ] {
+        assert!(!matches(&drops, &s), "{drops:?}");
+    }
+    assert!(
+        !matches(&keeps, &snap(10)),
+        "a request without a repository"
+    );
 }
 
 #[test]

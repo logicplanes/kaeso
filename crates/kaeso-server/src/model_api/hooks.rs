@@ -353,6 +353,8 @@ pub struct Outcome {
     pub tool_calls: u32,
     /// The session whose limits admitted the request; its charge counts there.
     pub limit_session: Option<kaeso_core::limits::SessionKey>,
+    /// The repository and branch the client app works in.
+    pub workspace: Option<Box<super::client_session::Workspace>>,
 }
 
 /// The socket a realtime session ran on.

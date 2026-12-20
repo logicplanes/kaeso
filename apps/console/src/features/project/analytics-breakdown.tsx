@@ -33,10 +33,25 @@ const byOptions = (g: Granularity, clients: boolean, sources: boolean): { value:
   { value: "key", label: t("project.overview.byKey", "By key") },
   { value: "member", label: t("project.overview.byMember", "By member") },
   { value: "route", label: t("project.overview.byRoute", "By route") },
-  ...(clients ? [{ value: "client" as const, label: t("project.overview.byClient", "By client") }] : []),
+  ...(clients
+    ? [
+        { value: "client" as const, label: t("project.overview.byClient", "By client") },
+        { value: "repository" as const, label: t("project.overview.byRepository", "By repository") },
+        { value: "branch" as const, label: t("project.overview.byBranch", "By branch") },
+      ]
+    : []),
   ...(sources ? [{ value: "source" as const, label: t("project.overview.bySource", "By source") }] : []),
 ];
 const timeHeader = (g: Granularity) => t("project.overview.time", "{granularity, select, week {Week} month {Month} other {Day}}", { granularity: g });
+
+// The timeline names a branch as `repository:branch` (git refuses `:` in a branch's name), and
+// requests without one with an empty key.
+const workspaceKey = (key: string, by: "repository" | "branch") =>
+  !key ? t("project.overview.noRepository", "None named") : by === "branch" ? key.replace(/:(?=[^:]*$)/, " · ") : key;
+function branchFilter(key: string, period: { from: string; to: string }): Record<string, string> | undefined {
+  const at = key.lastIndexOf(":");
+  return at > 0 ? { ...period, repository: key.slice(0, at), branch: key.slice(at + 1) } : undefined;
+}
 
 const LABEL_WIDTH = 200;
 const LABEL_MIN_WIDTH = 120;
@@ -119,6 +134,7 @@ export function Breakdown({
     if (by === "key") return keyName(r.key);
     if (by === "route") return routeText(r.key, providers.name);
     if (by === "client") return clientLabel(r.key);
+    if (by === "repository" || by === "branch") return workspaceKey(r.key, by);
     if (by === "source") return r.key === "gateway" ? t("project.overview.gateway", "Gateway") : sources.name(r.key);
     const m = memberOf(r.key);
     const name = partyName({ kind: m.sa ? "service_account" : "user", id: m.id });
@@ -143,6 +159,8 @@ export function Breakdown({
       }
       // Requests without a user agent name no client to filter by.
       if (by === "client") return r.key ? { ...period, client: r.key } : undefined;
+      if (by === "repository") return r.key ? { ...period, repository: r.key } : undefined;
+      if (by === "branch") return branchFilter(r.key, period);
       const m = memberOf(r.key);
       return { ...period, member: `${m.sa ? "sa" : "user"}:${m.id}` };
     })();
@@ -170,6 +188,12 @@ export function Breakdown({
     if (by === "source")
       return r.key === "gateway" ? <Text truncate>{t("project.overview.gateway", "Gateway")}</Text> : <ReportedBy source={sources.source(r.key)} />;
     if (by === "route") return <RouteLabel route={r.key} providerName={providers.name} />;
+    if (by === "repository" || by === "branch")
+      return (
+        <Text truncate tone={r.key ? undefined : "secondary"}>
+          {workspaceKey(r.key, by)}
+        </Text>
+      );
     if (by === "client")
       return (
         <Text truncate tone={r.key ? undefined : "secondary"}>
@@ -192,9 +216,13 @@ export function Breakdown({
             ? t("project.overview.route", "Route")
             : by === "client"
               ? t("project.overview.client", "Client")
-              : by === "source"
-                ? t("project.overview.source", "Source")
-                : t("project.overview.member", "Member");
+              : by === "repository"
+                ? t("project.overview.repository", "Repository")
+                : by === "branch"
+                  ? t("project.overview.branch", "Branch")
+                  : by === "source"
+                    ? t("project.overview.source", "Source")
+                    : t("project.overview.member", "Member");
   const cacheHeader = t("project.overview.cacheHit", "Cache hit");
   const errorsHeader = t("project.overview.errors", "Errors");
   const cache = col.custom(

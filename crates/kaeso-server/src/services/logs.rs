@@ -1319,6 +1319,8 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             serde_json::to_string(&o.classified).unwrap_or_default()
         },
         routed_for: o.routed_for.map_or(Uuid::nil(), |r| r.uuid()),
+        repository: workspace(o, |w| w.repository.as_ref()),
+        branch: workspace(o, |w| w.branch.as_ref()),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1520,6 +1522,17 @@ async fn split_history(
         }
     }
     (split.skeleton, split.placeholders, rows)
+}
+
+fn workspace(
+    o: &Outcome,
+    field: impl Fn(&crate::model_api::client_session::Workspace) -> Option<&String>,
+) -> String {
+    o.workspace
+        .as_deref()
+        .and_then(field)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn client(

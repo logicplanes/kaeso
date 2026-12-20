@@ -63,6 +63,8 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
     ...text("client_prompt", s.client_prompt),
     ...text("client_agent", s.client_agent),
     ...text("client_request_class", s.client_request_class),
+    ...text("repository", s.repository),
+    ...text("branch", s.branch),
     ...text("error_message", s.error_message),
     ...text("client", s.client),
     ...(s.guardrail_action === "allow" || s.guardrail_action === "block" || s.guardrail_action === "replace" ? { guardrail_action: s.guardrail_action } : {}),

@@ -743,6 +743,13 @@ pub struct LogFilter {
         `main`, `subagent`, `workflow`, `compaction` or `auxiliary`."]
     #[param(example = "compaction")]
     pub client_request_class: Option<String>,
+    #[doc = "Only requests a coding tool sent from this repository, as the request log\n\
+        names it, such as `git.example.com/acme/shop`."]
+    #[param(example = "git.example.com/acme/shop")]
+    pub repository: Option<String>,
+    #[doc = "Only requests a coding tool sent from this branch, such as `main`."]
+    #[param(example = "main")]
+    pub branch: Option<String>,
     #[doc = "Only requests a `classify` step gave this label, or `else`."]
     #[param(example = "complex")]
     pub route_label: Option<String>,
@@ -933,6 +940,12 @@ impl LogFilter {
                 .as_deref()
                 .map(class_filter)
                 .transpose()?,
+            repository: self
+                .repository
+                .as_deref()
+                .map(repository_filter)
+                .transpose()?,
+            branch: self.branch.as_deref().map(branch_filter).transpose()?,
             route_label: self.route_label.as_deref().map(label_filter).transpose()?,
         })
     }
@@ -1006,6 +1019,28 @@ fn class_filter(c: &str) -> ApiResult<String> {
         Err(ApiError::invalid(
             "client_request_class",
             "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`.",
+        ))
+    }
+}
+
+fn repository_filter(r: &str) -> ApiResult<String> {
+    if client_session::valid_repository(r) {
+        Ok(r.to_owned())
+    } else {
+        Err(ApiError::invalid(
+            "repository",
+            "`repository` must be a host and path such as `git.example.com/acme/shop`.",
+        ))
+    }
+}
+
+fn branch_filter(b: &str) -> ApiResult<String> {
+    if client_session::valid_branch(b) {
+        Ok(b.to_owned())
+    } else {
+        Err(ApiError::invalid(
+            "branch",
+            "`branch` must be 1 to 200 characters without line breaks.",
         ))
     }
 }
@@ -1328,6 +1363,14 @@ pub struct LogView {
     #[doc = "The version the user agent gives after a known client's name, such as `0.59.0`."]
     #[schema(example = "0.59.0")]
     pub client_version: Option<String>,
+    #[doc = "The repository a coding tool worked in, as host and path without credentials,\n\
+        such as `git.example.com/acme/shop`, or a local repository's folder name; from\n\
+        the `kaeso-repository` header or Codex's turn metadata, `null` without one."]
+    #[schema(example = "git.example.com/acme/shop")]
+    pub repository: Option<String>,
+    #[doc = "The branch it worked on, from the `kaeso-branch` header; `null` without one."]
+    #[schema(example = "main")]
+    pub branch: Option<String>,
     #[doc = "The guardrails that checked the request and its reply, in the order they ran."]
     pub guardrails: Vec<GuardrailRunView>,
     #[doc = "The provider key that paid for the request, the last one it was sent with.\n\
@@ -1768,6 +1811,8 @@ fn view(r: &LogRow) -> LogView {
         tags: r.tags.clone(),
         client: none(ch::client_of(&r.user_agent)),
         client_version: ch::client_version(&r.user_agent).map(str::to_owned),
+        repository: none(&r.repository),
+        branch: none(&r.branch),
         guardrails: guardrail_runs(&r.guardrails),
         billed_to: (!r.credential_id.is_nil())
             .then(|| kaeso_core::id::CredentialId::from_uuid(r.credential_id)),
@@ -2050,6 +2095,10 @@ pub struct ClientGroupView {
         `client` filter names them, such as `opencode`, in alphabetical order."]
     #[schema(value_type = Vec<super::ClientApp>)]
     pub clients: Vec<String>,
+    #[doc = "The repositories its requests came from, in alphabetical order; up to three."]
+    pub repositories: Vec<String>,
+    #[doc = "The branches its requests came from, in alphabetical order; up to three."]
+    pub branches: Vec<String>,
 }
 
 #[utoipa::path(
@@ -2147,6 +2196,8 @@ pub async fn sessions(
                     request_classes: g.request_classes,
                     models: g.models,
                     clients: g.clients,
+                    repositories: g.repositories,
+                    branches: g.branches,
                 }
             })
             .collect(),
@@ -2211,7 +2262,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -2385,6 +2436,10 @@ fn csv_line(v: &LogView, money: &Money) -> String {
             text(|c| c.request_class.as_ref()),
         ]
     })
+    .chain([
+        Text(v.repository.clone().unwrap_or_default()),
+        Text(v.branch.clone().unwrap_or_default()),
+    ])
     .collect::<Vec<_>>();
     let mut line = cells
         .iter()

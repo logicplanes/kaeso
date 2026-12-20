@@ -227,6 +227,8 @@ pub(crate) fn matches(f: &Filter, s: &Snap) -> bool {
         && f.tag.as_ref().is_none_or(|t| s.tags.contains(t))
         && f.client.as_ref().is_none_or(|c| *c == s.client)
         && client_session_matches(f, s.client_session.as_ref())
+        && same(&f.repository, &s.workspace.as_ref().and_then(|w| w.repository.clone()))
+        && same(&f.branch, &s.workspace.as_ref().and_then(|w| w.branch.clone()))
         // Requests a source reported are logged after they ran; the gateway's own have no source.
         && f.source_id.is_none_or(|id| id.is_nil())
 }

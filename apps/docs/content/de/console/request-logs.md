@@ -63,6 +63,19 @@ Ein Coding-Tool wie Claude Code sendet in einer Sitzung Dutzende Anfragen: Züge
 
 Die Seite liest sie aus `logs/sessions`, das die Filter des Anfrageprotokolls annimmt. `group_by=client_session` in der Nutzungszeitleiste teilt die Ausgaben eines Projekts nach Sitzung auf ([Platform API](../api/platform-api.md#routen)). Der CSV-Export hat die Spalten `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` und `client_request_class`.
 
+## Repository und Branch sehen
+
+Kaeso speichert zu jeder Anfrage eines Coding-Tools das Repository und den Branch, in denen es arbeitet, damit Protokoll, Sitzung und Analysen zeigen, für welche Arbeit die Anfragen waren.
+
+- `kaeso setup` richtet Claude Code und OpenCode so ein, dass sie beide in den Headern `kaeso-repository` und `kaeso-branch` senden, die der Befehl `kaeso` aus dem Git-Checkout liest, in dem das Tool läuft. Der Branch folgt `git checkout` innerhalb von fünf Minuten ([Coding-Tools einrichten](../get-started/coding-tools.md)).
+- Codex nennt das Repository in seinen Zug-Metadaten über sein Remote `origin`, aber keinen Branch.
+- Jedes andere Tool und jeder Agent kann die beiden Header selbst senden. Kaeso gibt sie nie an den Anbieter weiter.
+- Kaeso speichert ein Repository als Host und Pfad seines Remotes, etwa `git.example.com/acme/shop`, ohne Nutzernamen, Passwort, Token, Port, Query oder `.git`. Von einem lokalen Pfad behält es nur den Namen des letzten Ordners, sodass kein Pfad auf dem Rechner eines Entwicklers gespeichert wird. Einen Branch mit mehr als 200 Zeichen oder einem Zeilenumbruch lässt es aus, und die Anfrage geht trotzdem durch.
+- **Repository** und **Branch** unter **Filter hinzufügen** behalten die Anfragen eines Repositorys oder Branches. Der Abschnitt **Gesendet von** einer Anfrage nennt beide, und die Zusammenfassung einer Sitzung nennt, wo sie gearbeitet hat.
+- In den Analysen teilen **Nach Repository** und **Nach Branch** die Nutzung eines Projekts für Zeiträume bis 62 Tage auf, und eine Zeile öffnet ihre Anfragen.
+
+Die Nutzungszeitleiste nimmt `group_by=repository` und `group_by=branch`, das Anfrageprotokoll die Filter `repository` und `branch`, und der CSV-Export hat die Spalten `repository` und `branch`.
+
 ## Tool-Aufruf finden
 
 **Tools** oben auf der Seite listet stattdessen die Aufrufe, die MCP-Clients über das MCP-Portal des Projekts gemacht haben: das Tool, ob es aufgerufen wurde, fehlschlug oder abgelehnt wurde, den Aufrufer, den Client und wie lange der Server brauchte. Ein abgelehnter Aufruf nennt den Grund, etwa ein ausgeschaltetes Tool, eines, das auf Prüfung wartet oder außerhalb des Zugriffs des Aufrufers liegt, oder eine Tool-Aufrufrate. Mit eingeschalteter Inhaltsprotokollierung behält ein Aufruf auch seine Argumente und seine Antwort, sichtbar nur mit dem Recht **Prompts und Ausgaben ansehen**.

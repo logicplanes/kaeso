@@ -1321,6 +1321,7 @@ mod tests {
             client_session: None,
             tool_calls: 0,
             limit_session: None,
+            workspace: None,
         };
         let trace = request_trace(&outcome, [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();

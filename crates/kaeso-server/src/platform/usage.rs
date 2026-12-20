@@ -690,7 +690,9 @@ pub struct TimelineQuery {
         (empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n\
         `response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n\
         `source` (`gateway` for the gateway's own requests), `client_session` (the\n\
-        session a client app such as Claude Code named, empty without one), or for orgs\n\
+        session a client app such as Claude Code named, empty without one),\n\
+        `repository` (the repository a coding tool worked in, empty without one),\n\
+        `branch` (as `repository:branch`, empty without a branch), or for orgs\n\
         `project`; default one bucket per step. The request log filters\n\
         `status` and `response_cache` narrow a bucket down to its requests."]
     pub group_by: Option<String>,
@@ -830,6 +832,8 @@ async fn timeline(
         Some("response_cache") => Some(TimelineGroup::ResponseCache),
         Some("source") => Some(TimelineGroup::Source),
         Some("client_session") => Some(TimelineGroup::ClientSession),
+        Some("repository") => Some(TimelineGroup::Repository),
+        Some("branch") => Some(TimelineGroup::Branch),
         Some("project") if scope.org_wide => Some(TimelineGroup::Project),
         Some(_) => {
             return Err(ApiError::invalid(

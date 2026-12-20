@@ -462,7 +462,7 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
         lines
             .next()
             .unwrap()
-            .ends_with(",reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class")
+            .ends_with(",reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch")
     );
     let of = |id: &str| csv.lines().find(|l| l.contains(id)).unwrap().to_owned();
     assert!(

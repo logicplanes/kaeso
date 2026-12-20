@@ -244,6 +244,12 @@ function SessionStats({ all, prompts, agents }: { all: ClientGroupView | undefin
   );
 }
 
+/** Where a session worked, such as "git.example.com/acme/shop on feat/totals". */
+export function workspaceLabel(g: Pick<ClientGroupView, "repositories" | "branches">): string {
+  const repository = g.repositories.join(", ");
+  return g.branches.length > 0 ? t("logs.session.workspace", "{repository} on {branch}", { repository, branch: g.branches.join(", ") }) : repository;
+}
+
 /**
  * One session of a client app such as Claude Code: what it took in all, and its prompts or its agents on one time axis, each a
  * click away from its requests.
@@ -285,6 +291,11 @@ export function SessionSummary({
   return (
     <Collapsible defaultOpen title={label} hint={all ? cost(all) : undefined}>
       <div className="flex flex-col gap-16">
+        {all && all.repositories.length > 0 ? (
+          <Text as="p" variant="small" tone="secondary" className="break-words">
+            {workspaceLabel(all)}
+          </Text>
+        ) : null}
         <SessionStats all={all} prompts={prompts.data?.filter((g) => g.id).length} agents={agents.data?.length} />
         <div className="flex flex-col gap-8">
           <Segmented

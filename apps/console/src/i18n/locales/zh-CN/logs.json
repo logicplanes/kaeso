@@ -459,5 +459,12 @@
   "logs.inspector.openDecision": "打开决策请求",
   "logs.inspector.labelledFor": "路由为另一个请求归类",
   "logs.session.titleOfTool": "{tool} 会话 {id}",
-  "logs.source.route": "路由"
+  "logs.source.route": "路由",
+  "logs.filter.repository": "仓库",
+  "logs.filter.branch": "分支",
+  "logs.inspector.repository": "仓库",
+  "logs.inspector.onlyRepository": "仅显示来自此仓库的请求",
+  "logs.inspector.branch": "分支",
+  "logs.inspector.onlyBranch": "仅显示来自此分支的请求",
+  "logs.session.workspace": "{repository} 的 {branch} 分支"
 }

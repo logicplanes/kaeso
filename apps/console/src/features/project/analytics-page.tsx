@@ -8,7 +8,7 @@ import { presetDays } from "~/format/presets";
 import { ControlRoom } from "~/kaeso/overview/control-room";
 import { useOverview } from "~/kaeso/overview/data";
 import type { Dimension } from "~/kaeso/overview/metrics";
-import { PROJECT_VIEWS, type AnalyticsSearch, type ProjectView } from "~/kaeso/overview/views";
+import { isTimelineBy, PROJECT_VIEWS, type AnalyticsSearch, type ProjectView } from "~/kaeso/overview/views";
 import { DimensionView } from "~/kaeso/overview/dimension";
 import { Efficiency, Reliability } from "~/kaeso/overview/sections";
 import { viewTitle } from "~/kaeso/overview/view-title";
@@ -30,15 +30,15 @@ const DIM: Partial<Record<ProjectView, Dimension>> = { models: "model", keys: "k
 export function AnalyticsPage({ org, project, search, view }: { org: string; project: string; search: AnalyticsSearch; view?: ProjectView | undefined }) {
   const navigate = useNavigate();
   const o = useOverview({ org, project }, search);
-  // By client reads the hourly timeline, which covers at most 62 days of the request log.
   const rights = useProjectRights(org, project);
-  const by = (search.by === "client" && !o.hourly) || (search.by === "source" && !rights.has("sources.view")) ? "day" : (search.by ?? "day");
+  const by = (isTimelineBy(search.by) && !o.hourly) || (search.by === "source" && !rights.has("sources.view")) ? "day" : (search.by ?? "day");
   const span = useQuery(usageSpanQuery(org, project));
   const routes = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "route"), enabled: by === "route" });
   const sources = useQuery({ ...projectUsageQuery(org, project, o.from, o.to, "source"), enabled: by === "source" });
-  const clients = useQuery({
-    ...timelineQuery(org, project, `${o.from}T00:00:00Z`, `${shiftDay(o.to, 1)}T00:00:00Z`, "hour", { group_by: "client" }),
-    enabled: by === "client",
+  const timelineBy = isTimelineBy(by) ? by : "client";
+  const hourly = useQuery({
+    ...timelineQuery(org, project, `${o.from}T00:00:00Z`, `${shiftDay(o.to, 1)}T00:00:00Z`, "hour", { group_by: timelineBy }),
+    enabled: isTimelineBy(by),
     select: clientUsage,
   });
   const setSearch = (next: AnalyticsSearch) => void navigate({ to: ".", search: { ...search, ...next }, replace: true });
@@ -67,7 +67,7 @@ export function AnalyticsPage({ org, project, search, view }: { org: string; pro
     </Tabs>
   );
   const table =
-    by === "day" ? o.daily : by === "route" ? routes : by === "client" ? clients : by === "source" ? sources : (o.grouped[by as Dimension] ?? o.daily);
+    by === "day" ? o.daily : by === "route" ? routes : isTimelineBy(by) ? hourly : by === "source" ? sources : (o.grouped[by as Dimension] ?? o.daily);
 
   return (
     <>

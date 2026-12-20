@@ -10,10 +10,17 @@ export const ORG_DIMENSIONS = ["projects", "models", "members"] as const;
 export const ORG_VIEWS = ["reliability", "efficiency", ...ORG_DIMENSIONS, "breakdown"] as const;
 export type OrgView = (typeof ORG_VIEWS)[number];
 
-export type AnalyticsSearch = PeriodSearch & { by?: Exclude<GroupBy, "project" | "week" | "month" | "billed_to"> | "client"; metric?: MetricId };
+export type AnalyticsSearch = PeriodSearch & {
+  by?: Exclude<GroupBy, "project" | "week" | "month" | "billed_to"> | TimelineBy;
+  metric?: MetricId;
+};
+/** The breakdowns read from the hourly timeline, which covers at most 62 days of the request log. */
+export const TIMELINE_BY = ["client", "repository", "branch"] as const;
+export type TimelineBy = (typeof TIMELINE_BY)[number];
+export const isTimelineBy = (by: string | undefined): by is TimelineBy => TIMELINE_BY.some((b) => b === by);
 export type OrgAnalyticsSearch = PeriodSearch & { by?: OrgBreakdown; metric?: MetricId };
 
-const PROJECT_BY = ["day", "model", "key", "member", "route", "client", "source"] as const;
+const PROJECT_BY = ["day", "model", "key", "member", "route", ...TIMELINE_BY, "source"] as const;
 const ORG_BY = ["project", "model", "member", "billed_to"] as const;
 const SEARCHED = ["requests", "tokens", "cost", "errors", "tools"] as const;
 
