@@ -442,13 +442,21 @@ pub fn build() -> Command {
             "Ein Befehl für alle Ihre Kaeso-Instanzen",
             "用一个命令管理您使用的所有 Kaeso 实例"
         ),
-        [instance_commands(), login, logout, whoami, org, project]
-            .into_iter()
-            .chain(crate::resources::commands())
-            .chain(crate::local::commands())
-            .chain(crate::release::commands())
-            .chain([completions])
-            .collect(),
+        [
+            instance_commands(),
+            login,
+            logout,
+            whoami,
+            crate::setup::command_tree(),
+            org,
+            project,
+        ]
+        .into_iter()
+        .chain(crate::resources::commands())
+        .chain(crate::local::commands())
+        .chain(crate::release::commands())
+        .chain([completions])
+        .collect(),
     )
     .version(env!("CARGO_PKG_VERSION"))
     .styles(styles())

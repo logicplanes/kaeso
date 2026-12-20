@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NOW, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
+import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -218,6 +218,32 @@ describe("KeysPage", () => {
     expect(screen.getByRole("gridcell", { name: /checkout-web/ })).toBeInTheDocument();
   });
 
+  it("shows the one command that connects coding tools to this project, from the header and the empty page", async () => {
+    signedIn();
+    projectData({ keys: [apiKey()] });
+    const { user } = await renderApp(projectPath("keys"));
+
+    await screen.findByRole("gridcell", { name: /checkout-web/ });
+    await user.click(screen.getByRole("button", { name: "Connect a coding tool" }));
+    const dialog = await screen.findByRole("dialog", { name: "Connect a coding tool" });
+    const command = `kaeso setup --instance ${window.location.origin} --org ${ORG} --project ${PROJECT}`;
+    expect(dialog).toHaveTextContent(command);
+    expect(within(dialog).getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
+    expect(within(dialog).getByRole("link", { name: /^Install the kaeso command/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/install");
+    expect(within(dialog).getByRole("link", { name: /^Read about kaeso setup/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/setup");
+    await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+  });
+
+  it("offers the setup command on the empty page and never without the right to create one's own keys", async () => {
+    signedIn();
+    projectData();
+    const { user } = await renderApp(projectPath("keys"));
+    expect(await screen.findByText("No keys yet")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Connect a coding tool" }));
+    expect(await screen.findByRole("dialog", { name: "Connect a coding tool" })).toBeInTheDocument();
+  });
+
   it("offers no creating without the right", async () => {
     signedIn({ projectRights: without("keys.own.create", "keys.all.create") });
     projectData();
@@ -225,6 +251,7 @@ describe("KeysPage", () => {
 
     expect(await screen.findByText("No keys yet")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create key" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect a coding tool" })).not.toBeInTheDocument();
   });
 
   it("holds the owner picker's place while the members load, so the sort and the search never move", async () => {

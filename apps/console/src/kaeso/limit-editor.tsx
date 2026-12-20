@@ -15,8 +15,8 @@ import { limitKindLabel, limitUnit } from "~/format/labels";
 import { t } from "~/i18n";
 import { useOrgCurrency } from "./org-money";
 
-export type LimitKind = "request_rate" | "token_rate" | "token_budget" | "spend_budget" | "tool_call_rate" | "request_budget";
-type BudgetPeriod = "hour" | "day" | "week" | "month" | "total";
+export type LimitKind = "request_rate" | "token_rate" | "token_budget" | "spend_budget" | "tool_call_rate" | "request_budget" | "tool_call_budget" | "duration";
+type BudgetPeriod = "hour" | "day" | "week" | "month" | "total" | "session";
 export type Measure = "all" | "input" | "output" | "cached";
 export const WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
@@ -70,12 +70,23 @@ export const newLimit = (): LimitDraft => ({
 
 export const isRate = (k: LimitKind) => k === "request_rate" || k === "token_rate" || k === "tool_call_rate";
 export const countsTokens = (k: LimitKind) => k === "token_budget" || k === "token_rate";
+/** Counts what one agent session does, so it is only a session's limit. */
+export const onlyPerSession = (k: LimitKind) => k === "tool_call_budget" || k === "duration";
+/** Counts no models or providers: every tool, or the whole session. */
+const countsEverything = (k: LimitKind) => k === "tool_call_rate" || k === "duration";
+const SESSION_MINUTES_MAX = 43_200;
+
+const periodFor = (kind: LimitKind, period: LimitDraft["period"]): LimitDraft["period"] => {
+  if (isRate(kind)) return "minute";
+  if (onlyPerSession(kind)) return "session";
+  return period === "minute" ? "month" : period;
+};
 export const canRoll = (d: Pick<LimitDraft, "kind" | "period">) => !isRate(d.kind) && (d.period === "hour" || d.period === "day");
 const ROLLING_MAX = { hour: 720, day: 90 } as const;
 
 export const alertThresholds = (d: LimitDraft): number[] => (isRate(d.kind) ? [] : d.alert_thresholds);
 
-const KINDS: LimitKind[] = ["spend_budget", "token_budget", "request_budget", "request_rate", "token_rate", "tool_call_rate"];
+const KINDS: LimitKind[] = ["spend_budget", "token_budget", "request_budget", "request_rate", "token_rate", "tool_call_rate", "tool_call_budget", "duration"];
 const kindHelp = (k: LimitKind, currency: string): string => {
   switch (k) {
     case "spend_budget":
@@ -90,6 +101,10 @@ const kindHelp = (k: LimitKind, currency: string): string => {
       return t("kaeso.limitEditor.requestRateHelp", "Requests per minute");
     case "tool_call_rate":
       return t("kaeso.limitEditor.toolCallRateHelp", "Tool calls through the MCP portal per minute");
+    case "tool_call_budget":
+      return t("kaeso.limitEditor.toolCallBudgetHelp", "Tool calls the models make in one agent session");
+    case "duration":
+      return t("kaeso.limitEditor.durationHelp", "Minutes one agent session may run");
     default:
       return t("kaeso.limitEditor.tokenRateHelp", "Tokens per minute");
   }
@@ -111,7 +126,10 @@ export function limitProblem(d: LimitDraft, currency: string = USD): string | nu
   if (!d.amount || !Number.isFinite(amount) || amount <= 0) return t("kaeso.limitEditor.amountAboveZero", "Enter an amount above zero.");
   if (d.kind === "spend_budget" && currency === USD && exceedsSpendCap(d.amount))
     return t("kaeso.limitEditor.spendRange", "Enter an amount up to 1,000,000,000 USD.");
+  if (onlyPerSession(d.kind) && !Number.isInteger(amount)) return t("kaeso.limitEditor.wholeSessionNumbers", "Tool calls and minutes are whole numbers.");
   if (d.kind !== "spend_budget" && !Number.isInteger(amount)) return t("kaeso.limitEditor.wholeNumbers", "Requests and tokens are whole numbers.");
+  if (d.kind === "duration" && amount > SESSION_MINUTES_MAX)
+    return t("kaeso.limitEditor.durationRange", "A session's duration is at most 43,200 minutes (30 days).");
   if (alertThresholds(d).some((p) => p < 1 || p > 100)) return t("kaeso.limitEditor.thresholdRange", "Alert thresholds are between 1 and 100 percent.");
   if (alertThresholds(d).length > 10) return t("kaeso.limitEditor.thresholdCount", "Set up to 10 alert thresholds.");
   if (!isRate(d.kind) && d.period === "month" && (!Number.isInteger(d.reset_day) || d.reset_day < 1 || d.reset_day > 28))
@@ -147,7 +165,7 @@ export const sameWindow = (l: { kind: string; period: string; rolling?: number |
   (l.rolling ?? null) === (canRoll(d) ? d.rolling : null) &&
   (l.measure ?? "all") === (countsTokens(d.kind) ? d.measure : "all");
 
-export const scopeOf = (d: LimitDraft) => (d.kind === "tool_call_rate" ? { models: [], providers: [] } : { models: d.models, providers: d.providers });
+export const scopeOf = (d: LimitDraft) => (countsEverything(d.kind) ? { models: [], providers: [] } : { models: d.models, providers: d.providers });
 
 export function limitBody(d: LimitDraft) {
   const scope = scopeOf(d);
@@ -176,7 +194,9 @@ export function countText(kind: LimitKind, count: number, measure: Measure): str
       "{count, plural, one {# {measure, select, input {input token} output {output token} cached {cached token} other {token}}} other {# {measure, select, input {input tokens} output {output tokens} cached {cached tokens} other {tokens}}}}",
       { count, measure },
     );
-  if (kind === "tool_call_rate") return t("kaeso.limitSentence.toolCalls", "{count, plural, one {# tool call} other {# tool calls}}", { count });
+  if (kind === "tool_call_rate" || kind === "tool_call_budget")
+    return t("kaeso.limitSentence.toolCalls", "{count, plural, one {# tool call} other {# tool calls}}", { count });
+  if (kind === "duration") return t("kaeso.limitSentence.minutes", "{count, plural, one {# minute} other {# minutes}}", { count });
   return t("kaeso.limitSentence.requests", "{count, plural, one {# request} other {# requests}}", { count });
 }
 
@@ -185,12 +205,12 @@ export function limitSentence(d: LimitDraft, models: readonly ScopeModel[], prov
   const length = rollingLength(d);
   const window = t(
     "kaeso.limitSentence.window",
-    "{period, select, minute {a minute} hour {an hour} day {a day} week {a week} month {a month} rolling {in any {length}} other {in total}}",
+    "{period, select, minute {a minute} hour {an hour} day {a day} week {a week} month {a month} rolling {in any {length}} session {in each agent session} other {in total}}",
     { period: isRate(d.kind) ? "minute" : length !== null ? "rolling" : d.period, length: length ?? "" },
   );
   // A count of requests or tool calls says where they go; money and tokens say whose requests they count.
-  const counts = d.kind === "request_rate" || d.kind === "request_budget" || d.kind === "tool_call_rate";
-  if (d.kind === "tool_call_rate" || everyRequest(d))
+  const counts = d.kind === "request_rate" || d.kind === "request_budget" || d.kind === "tool_call_rate" || onlyPerSession(d.kind);
+  if (countsEverything(d.kind) || everyRequest(d))
     return counts
       ? t("kaeso.limitSentence.countEvery", "Up to {amount} {window}.", { amount, window })
       : t("kaeso.limitSentence.every", "Up to {amount} {window} for every request.", { amount, window });
@@ -252,14 +272,15 @@ export function LimitEditor({
           onValueChange={(k) =>
             set({
               kind: k as LimitKind,
-              period: isRate(k as LimitKind) ? "minute" : value.period === "minute" ? "month" : value.period,
-              ...(k === "tool_call_rate" ? { models: [], providers: [] } : {}),
+              period: periodFor(k as LimitKind, value.period),
+              ...(countsEverything(k as LimitKind) ? { models: [], providers: [] } : {}),
+              ...(onlyPerSession(k as LimitKind) && value.period !== "session" ? { rolling: null, alert_thresholds: [] } : {}),
             })
           }
           options={KINDS.map((k) => ({ value: k, label: limitKindLabel(k), description: kindHelp(k, currency) }))}
         />
       )}
-      {value.kind !== "tool_call_rate" && (
+      {!countsEverything(value.kind) && (
         <div className="flex flex-col gap-8">
           <ScopePicker
             label={t("kaeso.limitEditor.scope", "Counts requests to")}
@@ -293,115 +314,128 @@ export function LimitEditor({
         </Text>
       ) : (
         !fixedKind && (
-          <Field
-            label={t("kaeso.limitEditor.period", "Period")}
-            description={
-              rolling
-                ? t("kaeso.limitEditor.rollingHint", "The last {length}, freeing up hour by hour.", { length })
-                : zone
-                  ? t("kaeso.limitEditor.periodHint", "Calendar periods in {zone}; Total never resets.", { zone })
-                  : t("kaeso.limitEditor.periodHintInstance", "Calendar periods in the instance's time zone; Total never resets.")
-            }
-          >
-            <Segmented
-              aria-label={t("kaeso.limitEditor.period", "Period")}
-              value={value.period}
-              onValueChange={(p) => set({ period: p as BudgetPeriod, rolling: null })}
-              options={[
-                { value: "hour", label: t("kaeso.limitEditor.hour", "Hour") },
-                { value: "day", label: t("kaeso.limitEditor.day", "Day") },
-                { value: "week", label: t("kaeso.limitEditor.week", "Week") },
-                { value: "month", label: t("kaeso.limitEditor.month", "Month") },
-                { value: "total", label: t("common.total", "Total") },
-              ]}
-              fullWidth
+          <>
+            <Switch
+              label={t("kaeso.limitEditor.perSession", "Each agent session on its own")}
+              description={t("kaeso.limitEditor.perSessionHint", "Counts each session a coding tool names, from its first request.")}
+              checked={value.period === "session"}
+              disabled={onlyPerSession(value.kind)}
+              disabledReason={t("kaeso.limitEditor.perSessionOnly", "Tool call budgets and durations count one session at a time.")}
+              onCheckedChange={(on) => set({ period: on ? "session" : "month", rolling: null, alert_thresholds: on ? [] : [50, 80, 100] })}
             />
-          </Field>
-        )
-      )}
-      {!fixedKind && (canRoll(value) || (calendar && value.period !== "hour" && value.period !== "total") || countsTokens(value.kind)) && (
-        <Collapsible
-          title={t("kaeso.limitEditor.more", "More options")}
-          defaultOpen={rolling || value.reset_hour !== 0 || value.week_starts_on !== "monday" || value.reset_day !== 1 || value.measure !== "all"}
-        >
-          <div className="flex flex-col gap-16">
-            {canRoll(value) && (
+            {value.period !== "session" && (
               <Field
-                label={t("kaeso.limitEditor.window", "Window")}
-                description={t("kaeso.limitEditor.windowHint", "A calendar period starts afresh; a rolling one counts the last hours or days.")}
+                label={t("kaeso.limitEditor.period", "Period")}
+                description={
+                  rolling
+                    ? t("kaeso.limitEditor.rollingHint", "The last {length}, freeing up hour by hour.", { length })
+                    : zone
+                      ? t("kaeso.limitEditor.periodHint", "Calendar periods in {zone}; Total never resets.", { zone })
+                      : t("kaeso.limitEditor.periodHintInstance", "Calendar periods in the instance's time zone; Total never resets.")
+                }
               >
                 <Segmented
-                  aria-label={t("kaeso.limitEditor.window", "Window")}
-                  value={rolling ? "rolling" : "calendar"}
-                  onValueChange={(w) => set({ rolling: w === "rolling" ? (value.period === "hour" ? 24 : 7) : null })}
+                  aria-label={t("kaeso.limitEditor.period", "Period")}
+                  value={value.period}
+                  onValueChange={(p) => set({ period: p as BudgetPeriod, rolling: null })}
                   options={[
-                    { value: "calendar", label: t("kaeso.limitEditor.calendar", "Calendar") },
-                    { value: "rolling", label: t("kaeso.limitEditor.rolling", "Rolling") },
+                    { value: "hour", label: t("kaeso.limitEditor.hour", "Hour") },
+                    { value: "day", label: t("kaeso.limitEditor.day", "Day") },
+                    { value: "week", label: t("kaeso.limitEditor.week", "Week") },
+                    { value: "month", label: t("kaeso.limitEditor.month", "Month") },
+                    { value: "total", label: t("common.total", "Total") },
                   ]}
                   fullWidth
                 />
               </Field>
             )}
-            {rolling && (
-              <NumberInput
-                label={value.period === "hour" ? t("kaeso.limitEditor.lastHours", "Last hours") : t("kaeso.limitEditor.lastDays", "Last days")}
-                value={value.rolling ? String(value.rolling) : ""}
-                onValueChange={(n) => set({ rolling: n === "" ? 0 : Number(n) })}
-                min="1"
-                max={value.period === "hour" ? "720" : "90"}
-                step="1"
-              />
-            )}
-            {calendar && (value.period === "day" || value.period === "week" || value.period === "month") && (
-              <Select
-                label={t("kaeso.limitEditor.startsAt", "Starts at")}
-                fullWidth
-                value={String(value.reset_hour)}
-                onValueChange={(h) => set({ reset_hour: Number(h) })}
-                options={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hourLabel(h) }))}
-              />
-            )}
-            {calendar && value.period === "week" && (
-              <Select
-                label={t("kaeso.limitEditor.weekStartsOn", "Week starts on")}
-                fullWidth
-                value={value.week_starts_on}
-                onValueChange={(w) => set({ week_starts_on: w as Weekday })}
-                options={WEEKDAYS.map((w, i) => ({ value: w, label: weekdayName(i) }))}
-              />
-            )}
-            {calendar && value.period === "month" && (
-              <NumberInput
-                label={t("kaeso.limitEditor.startsOnDay", "Starts on day")}
-                description={t("kaeso.limitEditor.startsOnDayHint", "1 to 28, so every month has it.")}
-                value={value.reset_day ? String(value.reset_day) : ""}
-                onValueChange={(n) => set({ reset_day: n === "" ? 0 : Number(n) })}
-                min="1"
-                max="28"
-                step="1"
-              />
-            )}
-            {countsTokens(value.kind) && (
-              <Select
-                label={t("kaeso.limitEditor.measure", "Counts")}
-                fullWidth
-                value={value.measure}
-                onValueChange={(m) => set({ measure: m as Measure })}
-                options={[
-                  { value: "all", label: t("kaeso.limitEditor.allTokens", "All tokens") },
-                  { value: "input", label: t("kaeso.limitEditor.inputTokens", "Input tokens") },
-                  { value: "output", label: t("kaeso.limitEditor.outputTokens", "Output tokens") },
-                  {
-                    value: "cached",
-                    label: t("kaeso.limitEditor.cachedTokens", "Cached tokens"),
-                    description: t("kaeso.limitEditor.cachedTokensHint", "Read from and written to the provider's cache"),
-                  },
-                ]}
-              />
-            )}
-          </div>
-        </Collapsible>
+          </>
+        )
       )}
+      {!fixedKind &&
+        (canRoll(value) || (calendar && value.period !== "hour" && value.period !== "total" && value.period !== "session") || countsTokens(value.kind)) && (
+          <Collapsible
+            title={t("kaeso.limitEditor.more", "More options")}
+            defaultOpen={rolling || value.reset_hour !== 0 || value.week_starts_on !== "monday" || value.reset_day !== 1 || value.measure !== "all"}
+          >
+            <div className="flex flex-col gap-16">
+              {canRoll(value) && (
+                <Field
+                  label={t("kaeso.limitEditor.window", "Window")}
+                  description={t("kaeso.limitEditor.windowHint", "A calendar period starts afresh; a rolling one counts the last hours or days.")}
+                >
+                  <Segmented
+                    aria-label={t("kaeso.limitEditor.window", "Window")}
+                    value={rolling ? "rolling" : "calendar"}
+                    onValueChange={(w) => set({ rolling: w === "rolling" ? (value.period === "hour" ? 24 : 7) : null })}
+                    options={[
+                      { value: "calendar", label: t("kaeso.limitEditor.calendar", "Calendar") },
+                      { value: "rolling", label: t("kaeso.limitEditor.rolling", "Rolling") },
+                    ]}
+                    fullWidth
+                  />
+                </Field>
+              )}
+              {rolling && (
+                <NumberInput
+                  label={value.period === "hour" ? t("kaeso.limitEditor.lastHours", "Last hours") : t("kaeso.limitEditor.lastDays", "Last days")}
+                  value={value.rolling ? String(value.rolling) : ""}
+                  onValueChange={(n) => set({ rolling: n === "" ? 0 : Number(n) })}
+                  min="1"
+                  max={value.period === "hour" ? "720" : "90"}
+                  step="1"
+                />
+              )}
+              {calendar && (value.period === "day" || value.period === "week" || value.period === "month") && (
+                <Select
+                  label={t("kaeso.limitEditor.startsAt", "Starts at")}
+                  fullWidth
+                  value={String(value.reset_hour)}
+                  onValueChange={(h) => set({ reset_hour: Number(h) })}
+                  options={Array.from({ length: 24 }, (_, h) => ({ value: String(h), label: hourLabel(h) }))}
+                />
+              )}
+              {calendar && value.period === "week" && (
+                <Select
+                  label={t("kaeso.limitEditor.weekStartsOn", "Week starts on")}
+                  fullWidth
+                  value={value.week_starts_on}
+                  onValueChange={(w) => set({ week_starts_on: w as Weekday })}
+                  options={WEEKDAYS.map((w, i) => ({ value: w, label: weekdayName(i) }))}
+                />
+              )}
+              {calendar && value.period === "month" && (
+                <NumberInput
+                  label={t("kaeso.limitEditor.startsOnDay", "Starts on day")}
+                  description={t("kaeso.limitEditor.startsOnDayHint", "1 to 28, so every month has it.")}
+                  value={value.reset_day ? String(value.reset_day) : ""}
+                  onValueChange={(n) => set({ reset_day: n === "" ? 0 : Number(n) })}
+                  min="1"
+                  max="28"
+                  step="1"
+                />
+              )}
+              {countsTokens(value.kind) && (
+                <Select
+                  label={t("kaeso.limitEditor.measure", "Counts")}
+                  fullWidth
+                  value={value.measure}
+                  onValueChange={(m) => set({ measure: m as Measure })}
+                  options={[
+                    { value: "all", label: t("kaeso.limitEditor.allTokens", "All tokens") },
+                    { value: "input", label: t("kaeso.limitEditor.inputTokens", "Input tokens") },
+                    { value: "output", label: t("kaeso.limitEditor.outputTokens", "Output tokens") },
+                    {
+                      value: "cached",
+                      label: t("kaeso.limitEditor.cachedTokens", "Cached tokens"),
+                      description: t("kaeso.limitEditor.cachedTokensHint", "Read from and written to the provider's cache"),
+                    },
+                  ]}
+                />
+              )}
+            </div>
+          </Collapsible>
+        )}
       {!rate && (
         <Switch
           label={t("kaeso.limitEditor.hard", "Refuse requests when used up")}
@@ -417,7 +451,11 @@ export function LimitEditor({
       {!rate && (
         <TagInput
           label={t("kaeso.limitEditor.alertAt", "Alert at")}
-          description={alertHint ?? t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each.")}
+          description={
+            value.period === "session"
+              ? t("kaeso.limitEditor.sessionAlertHint", "Percent of the amount; at most one alert an hour, whichever session crosses it.")
+              : (alertHint ?? t("kaeso.limitEditor.alertAtHint", "Percent of the amount; owners, admins and key owners get an email at each."))
+          }
           value={value.alert_thresholds.map(String)}
           onValueChange={(tags) =>
             set({
