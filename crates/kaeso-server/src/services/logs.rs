@@ -1331,6 +1331,13 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         } else {
             serde_json::to_string(&o.agent_tripped).unwrap_or_default()
         },
+        price_source: crate::services::usage::price_source(o).to_owned(),
+        price_id: o
+            .price_origin
+            .as_ref()
+            .and_then(|p| p.version)
+            .unwrap_or_default(),
+        prices: crate::services::usage::logged_prices(o),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {

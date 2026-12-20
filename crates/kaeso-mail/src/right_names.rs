@@ -364,6 +364,12 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "使用试验场",
     ),
     (
+        "prices.manage",
+        "Manage prices",
+        "Preise verwalten",
+        "管理价格",
+    ),
+    (
         "project.archive",
         "Archive project",
         "Projekt archivieren",

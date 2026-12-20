@@ -270,6 +270,8 @@ pub struct Outcome {
     pub model_id: Option<String>,
     pub response_model: Option<String>,
     pub prices: Option<Fields>,
+    /// Where `prices` come from: the project's own price or the catalogue's.
+    pub price_origin: Option<kaeso_core::catalogue::prices::PriceOrigin>,
     /// What a source said an observed request cost, used when Kaeso has no prices for its model.
     pub observed_cost: Option<rust_decimal::Decimal>,
     pub stream: bool,

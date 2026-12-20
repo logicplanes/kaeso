@@ -411,8 +411,9 @@ mod tests {
         }
         let bytes = serde_json::to_string(&listed).unwrap().len();
         // 0.4 kB of it are the request log's agent protection rule, as a filter and in each entry, and 0.6 kB its
-        // repository and branch filters.
-        assert!(bytes < 93_500, "the default list is {bytes} bytes");
+        // repository and branch filters. 0.45 kB are each entry's price source, price version and prices,
+        // and a model's price source.
+        assert!(bytes < 94_000, "the default list is {bytes} bytes");
         for meta in listings() {
             let schema = &meta["inputSchema"];
             assert_eq!(

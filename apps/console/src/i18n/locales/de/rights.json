@@ -96,6 +96,8 @@
   "rights.platformKeysView.name": "Plattform-Schlüssel ansehen",
   "rights.playgroundUse.description": "Die Modelle des Projekts im Playground der Konsole aufrufen.",
   "rights.playgroundUse.name": "Playground nutzen",
+  "rights.pricesManage.description": "Die Preise festlegen, planen und entfernen, die das Projekt für seine Modelle zahlt.",
+  "rights.pricesManage.name": "Preise verwalten",
   "rights.projectArchive.description": "Dieses Projekt samt allen Schlüsseln archivieren.",
   "rights.projectArchive.name": "Projekt archivieren",
   "rights.projectAuditLogView.description": "Das Audit-Log der Änderungen in diesem Projekt lesen.",

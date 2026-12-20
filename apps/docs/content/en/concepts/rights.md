@@ -239,6 +239,7 @@ Every change of roles and rights follows these rules:
 | --- | --- | --- | --- |
 | `models.view` | View models | See the project's models, aliases and routing. |  |
 | `models.manage` | Manage models | Add, change and remove models and aliases. | needs `models.view` |
+| `prices.manage` | Manage prices | Set, schedule and remove the prices the project pays for its models. | needs `models.view` |
 
 ### Tools
 
