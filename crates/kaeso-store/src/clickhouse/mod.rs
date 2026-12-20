@@ -195,6 +195,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_labels",
         sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
     },
+    // The repository and branch a coding tool worked in, such as `git.example.com/acme/shop`
+    // and `main`; empty for other requests and those logged before.
+    Migration {
+        version: 30,
+        name: "request_repository",
+        sql: include_str!("../../migrations/clickhouse/0030_request_repository.sql"),
+    },
     // The rules of its project's agent protection a request's session tripped with it, by name
     // for filters and with their counts and actions as JSON; empty for every other request.
     Migration {
@@ -394,7 +401,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 61);
+        assert_eq!(all.len(), 63);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

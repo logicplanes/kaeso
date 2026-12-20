@@ -747,5 +747,10 @@
   "project.members.createKey": "创建密钥",
   "project.members.onlyGroups": "此人是通过其所在的组成为这里的成员的；请更改这些组",
   "project.members.alsoGroups": "其所在的组在此角色之外还授予了更多权限；请查看成员 › 组。",
-  "project.members.groupsOnly": "此人仅通过其所在的组成为这里的成员；请查看成员 › 组。"
+  "project.members.groupsOnly": "此人仅通过其所在的组成为这里的成员；请查看成员 › 组。",
+  "project.overview.byRepository": "按仓库",
+  "project.overview.byBranch": "按分支",
+  "project.overview.repository": "仓库",
+  "project.overview.branch": "分支",
+  "project.overview.noRepository": "未指明"
 }
