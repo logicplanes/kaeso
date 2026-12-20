@@ -325,9 +325,13 @@ async fn listed(env: &Env, key: &str) -> [Vec<String>; 3] {
     use http_body_util::BodyExt;
     use tower::ServiceExt;
     let ids = |v: &Value, list: &str, field: &str| -> Vec<String> {
-        v[list]
-            .as_array()
-            .unwrap_or_else(|| panic!("a list: {v}"))
+        // Gemini's format leaves out an empty list, as Google's API answers `{}`.
+        let empty = Vec::new();
+        let items = match v.get(list) {
+            None if *v == serde_json::json!({}) => &empty,
+            _ => v[list].as_array().unwrap_or_else(|| panic!("a list: {v}")),
+        };
+        items
             .iter()
             .map(|m| {
                 m[field]
