@@ -721,11 +721,11 @@ async fn left_key(api: &Api, key_path: &str, why: &Failure) -> String {
         .ok()
         .and_then(|k| k.get("name").and_then(Value::as_str).map(str::to_owned))
         .unwrap_or_else(|| id.to_owned());
-    let reason = why.message.trim_end_matches('.');
+    let reason = &why.message;
     tr!(
-        "archive its key \"{name}\" in the console ({reason}).",
-        "archivieren Sie seinen Schlüssel \"{name}\" in der Konsole ({reason}).",
-        "请在控制台中归档其密钥“{name}”（{reason}）。"
+        "archive its key \"{name}\" in the console. {reason}",
+        "archivieren Sie seinen Schlüssel \"{name}\" in der Konsole. {reason}",
+        "请在控制台中归档其密钥“{name}”。{reason}"
     )
 }
 
