@@ -1,8 +1,4 @@
 #![forbid(unsafe_code)]
-//! Connects coding tools to a Kaeso instance by writing each tool's own settings, the way the
-//! tool documents them, and undoes that byte for byte. No network and no words for people: the
-//! `kaeso` command and the app for Windows and Linux ask the instance for a key, keep it, and
-//! say what happened.
 
 mod claude_code;
 mod codex;
@@ -20,7 +16,6 @@ use std::path::{Path, PathBuf};
 pub use layout::{Layout, Os};
 pub use record::{Applied, Record, Undone};
 
-/// A coding tool `kaeso setup` connects.
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
@@ -40,7 +35,6 @@ impl Tool {
         Tool::GeminiCli,
     ];
 
-    /// The name commands take, such as `claude-code`.
     pub fn id(self) -> &'static str {
         match self {
             Tool::ClaudeCode => "claude-code",
@@ -54,7 +48,6 @@ impl Tool {
         Tool::ALL.into_iter().find(|t| t.id() == s)
     }
 
-    /// The tool's own name, which is the same in every language.
     pub fn name(self) -> &'static str {
         match self {
             Tool::ClaudeCode => "Claude Code",
@@ -64,7 +57,6 @@ impl Tool {
         }
     }
 
-    /// The command that starts it.
     pub fn command(self) -> &'static str {
         match self {
             Tool::ClaudeCode => "claude",
@@ -74,61 +66,47 @@ impl Tool {
         }
     }
 
-    /// Whether the tool runs a command for its key, so the key stays in the system's credential
-    /// store; the others read it from a file only the person can read.
+    // Whether the tool runs a command for its key, so the key stays in the system's credential
+    // store; the others read it from a file only the person can read.
     pub fn runs_a_key_command(self) -> bool {
         matches!(self, Tool::ClaudeCode | Tool::Codex)
     }
 
-    /// Whether the tool reads settings from a repository's own folder.
     pub fn has_repository_settings(self) -> bool {
         !matches!(self, Tool::GeminiCli)
     }
 }
 
-/// Where the settings go: the person's own, or a repository's.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case", tag = "kind", content = "path")]
 pub enum Scope {
     User,
     Repository(PathBuf),
-    /// The administrator's settings, which apply to every account on the machine.
     Managed,
 }
 
-/// The instance a tool is connected to, and how the tool gets its key.
 #[derive(Clone, Debug)]
 pub struct Target {
-    /// The instance's address without a trailing slash, such as `https://kaeso.example.com`.
     pub origin: String,
-    /// The command a tool runs for its key, as program and arguments: `kaeso setup key …`.
     pub key_command: Vec<String>,
-    /// The program a tool runs for the repository and branch it works in, which prints them as
-    /// the headers `kaeso-repository` and `kaeso-branch`: `kaeso`, given `setup headers …`.
-    /// Empty for none.
     pub headers_program: String,
-    /// For a tool that can't run a command: the key itself, which goes into a file only the
-    /// person can read.
+    // The command Claude Code runs for its status line, as program and arguments; empty for
+    // none. A status line the person has stays, run first, only when `chain_status_line`.
+    pub status_line: Vec<String>,
+    pub chain_status_line: bool,
     pub key: Option<Secret>,
-    /// The file such a key goes into.
     pub key_file: PathBuf,
-    /// The models the key may call, as the instance names them, for tools that list them in
-    /// their settings.
     pub models: Vec<Model>,
-    /// Make one of `models` the tool's model when the person has chosen none.
     pub default_model: Option<String>,
-    /// Leave the tool's web search on; off writes Codex's `web_search = "disabled"`.
     pub web_search: bool,
 }
 
-/// A model a tool may offer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Model {
     pub id: String,
     pub name: String,
 }
 
-/// A key, kept out of `Debug` output.
 #[derive(Clone)]
 pub struct Secret(String);
 
@@ -148,14 +126,27 @@ impl std::fmt::Debug for Secret {
     }
 }
 
-/// One file a setup writes: its content before (none when it didn't exist) and after.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct Change {
     pub path: PathBuf,
     pub before: Option<Vec<u8>>,
     pub after: Vec<u8>,
-    /// The file holds a key, so only the person may read it.
     pub private: bool,
+}
+
+// Settings files can hold the person's other credentials, and a key file a key: only sizes.
+impl std::fmt::Debug for Change {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Change")
+            .field("path", &self.path)
+            .field(
+                "before",
+                &self.before.as_ref().map(|b| format!("{} bytes", b.len())),
+            )
+            .field("after", &format!("{} bytes", self.after.len()))
+            .field("private", &self.private)
+            .finish()
+    }
 }
 
 impl Change {
@@ -164,14 +155,13 @@ impl Change {
     }
 }
 
-/// What a setup would write for one tool.
 #[derive(Clone, Debug)]
 pub struct Plan {
     pub tool: Tool,
     pub scope: Scope,
     pub changes: Vec<Change>,
-    /// Settings it takes out because they would send another credential, such as
-    /// `ANTHROPIC_API_KEY` in Claude Code's `env`.
+    // Settings it takes out because they would send another credential, such as
+    // `ANTHROPIC_API_KEY` in Claude Code's `env`.
     pub removed: Vec<String>,
 }
 
@@ -182,21 +172,17 @@ pub enum Error {
         path: PathBuf,
         source: std::io::Error,
     },
-    /// The file isn't in the format the tool reads, so it can't be changed safely.
     #[error("{} can't be read as {format}", path.display())]
     Unreadable { path: PathBuf, format: &'static str },
-    /// The tool keeps its settings in a form Kaeso doesn't write, such as JSON with comments.
     #[error("{} is written in a form Kaeso doesn't change", path.display())]
     Unsupported { path: PathBuf },
-    /// The tool has no settings of this scope.
     #[error("{} has no settings for a repository", tool.name())]
     NoRepositorySettings { tool: Tool },
     #[error("{} has no administrator's settings", tool.name())]
     NoManagedSettings { tool: Tool },
-    /// The account has no home folder to find the tool's settings in.
     #[error("no home folder")]
     NoHome,
-    /// A file changed after the setup wrote it, so undoing it would lose those changes.
+    // A file changed after the setup wrote it, so undoing it would lose those changes.
     #[error("{} changed after the setup wrote it", path.display())]
     ChangedSince { path: PathBuf },
     #[error(transparent)]
@@ -214,7 +200,6 @@ impl Error {
     }
 }
 
-/// What a setup of `tool` would write, from the files as they are now.
 pub fn plan(tool: Tool, scope: &Scope, layout: &Layout, target: &Target) -> Result<Plan, Error> {
     if matches!(scope, Scope::Repository(_)) && !tool.has_repository_settings() {
         return Err(Error::NoRepositorySettings { tool });
@@ -230,6 +215,80 @@ pub fn plan(tool: Tool, scope: &Scope, layout: &Layout, target: &Target) -> Resu
     }
 }
 
+// Only what a change sets, for the person to read or copy: the JSON members that differ, or
+// the TOML and `.env` lines that are new, each under its table's header. Never the file's
+// other settings, which may hold the person's own credentials.
+pub fn snippet(change: &Change) -> String {
+    if change.private {
+        return String::new();
+    }
+    let after = String::from_utf8_lossy(&change.after);
+    let before = change
+        .before
+        .as_deref()
+        .map(String::from_utf8_lossy)
+        .unwrap_or_default();
+    let parsed = (
+        serde_json::from_str::<serde_json::Value>(if before.trim().is_empty() {
+            "{}"
+        } else {
+            &before
+        }),
+        serde_json::from_str::<serde_json::Value>(&after),
+    );
+    if let (Ok(old), Ok(new)) = parsed {
+        let set = json_set(&old, &new).unwrap_or(serde_json::Value::Null);
+        return serde_json::to_string_pretty(&set).unwrap_or_default();
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut header = "";
+    for line in before.lines() {
+        if line.trim_start().starts_with('[') {
+            header = line.trim();
+        }
+        seen.insert((header, line.trim()));
+    }
+    let (mut out, mut header, mut shown) = (Vec::new(), "", "");
+    for line in after.lines() {
+        if line.trim_start().starts_with('[') {
+            header = line.trim();
+            continue;
+        }
+        if line.trim().is_empty() || seen.contains(&(header, line.trim())) {
+            continue;
+        }
+        if header != shown {
+            if !out.is_empty() {
+                out.push(String::new());
+            }
+            out.push(header.to_owned());
+            shown = header;
+        }
+        out.push(line.to_owned());
+    }
+    out.join("\n")
+}
+
+fn json_set(old: &serde_json::Value, new: &serde_json::Value) -> Option<serde_json::Value> {
+    match (old, new) {
+        (serde_json::Value::Object(o), serde_json::Value::Object(n)) => {
+            let set: serde_json::Map<String, serde_json::Value> = n
+                .iter()
+                .filter_map(|(k, v)| match o.get(k) {
+                    Some(was) => json_set(was, v).map(|d| (k.clone(), d)),
+                    None => Some((k.clone(), v.clone())),
+                })
+                .collect();
+            (!set.is_empty()).then_some(serde_json::Value::Object(set))
+        }
+        _ => (old != new).then(|| new.clone()),
+    }
+}
+
+pub fn claude_status_line(scope: &Scope, layout: &Layout) -> Result<Option<String>, Error> {
+    claude_code::status_line(scope, layout)
+}
+
 pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
     match std::fs::read(path) {
         Ok(bytes) => Ok(Some(bytes)),
@@ -238,7 +297,6 @@ pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
     }
 }
 
-/// A command line as one string for a shell: POSIX quoting, or Windows' for `cmd.exe`.
 pub fn shell_line(argv: &[String], os: Os) -> String {
     argv.iter()
         .map(|a| quote(a, os))
@@ -299,5 +357,52 @@ mod tests {
     #[test]
     fn a_secret_stays_out_of_debug_output() {
         assert_eq!(format!("{:?}", Secret::new("sk-kso-abc")), "Secret(…)");
+        let change = Change {
+            path: "/home/ada/.gemini/.env".into(),
+            before: Some(b"GEMINI_API_KEY=AIza-old".to_vec()),
+            after: b"GEMINI_API_KEY=sk-kso-new".to_vec(),
+            private: true,
+        };
+        let shown = format!("{change:?}");
+        assert!(
+            !shown.contains("AIza-old") && !shown.contains("sk-kso-new"),
+            "{shown}"
+        );
+    }
+
+    #[test]
+    fn a_snippet_shows_only_what_the_setup_sets_never_the_files_other_settings() {
+        let json = Change {
+            path: "settings.json".into(),
+            before: Some(br#"{"env": {"GITHUB_TOKEN": "ghp_mine", "DEBUG": "1"}, "model": "opus"}"#.to_vec()),
+            after: br#"{"env": {"GITHUB_TOKEN": "ghp_mine", "DEBUG": "1", "ANTHROPIC_BASE_URL": "https://kaeso.example.com"}, "model": "opus", "apiKeyHelper": "kaeso setup key claude-code"}"#.to_vec(),
+            private: false,
+        };
+        let shown = snippet(&json);
+        assert!(
+            !shown.contains("ghp_mine") && !shown.contains("opus"),
+            "{shown}"
+        );
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&shown).unwrap(),
+            serde_json::json!({"env": {"ANTHROPIC_BASE_URL": "https://kaeso.example.com"}, "apiKeyHelper": "kaeso setup key claude-code"})
+        );
+        let toml = Change {
+            path: "config.toml".into(),
+            before: Some(b"model = \"o4-mini\"\n\n[mcp_servers.github]\nenv = { TOKEN = \"ghp_mine\" }\n".to_vec()),
+            after: b"model = \"o4-mini\"\nmodel_provider = \"kaeso\"\n\n[mcp_servers.github]\nenv = { TOKEN = \"ghp_mine\" }\n\n[model_providers.kaeso]\nname = \"Kaeso\"\n".to_vec(),
+            private: false,
+        };
+        assert_eq!(
+            snippet(&toml),
+            "model_provider = \"kaeso\"\n\n[model_providers.kaeso]\nname = \"Kaeso\""
+        );
+        let key = Change {
+            path: "k".into(),
+            before: None,
+            after: b"sk-kso-x".to_vec(),
+            private: true,
+        };
+        assert_eq!(snippet(&key), "");
     }
 }

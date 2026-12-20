@@ -8,9 +8,9 @@ use serde_json::{Map, Value};
 use crate::error::{Failure, Outcome};
 use crate::output::Reply;
 
-/// Prints the repository and branch of a git checkout as the JSON object of headers Claude
-/// Code's `customHeadersHelper` and the OpenCode plugin `kaeso setup` writes read. Outside a
-/// checkout, or when git isn't there, it prints `{}`: a tool's request never fails for it.
+// Prints the repository and branch of a git checkout as the JSON object of headers Claude
+// Code's `customHeadersHelper` and the OpenCode plugin `kaeso setup` writes read. Outside a
+// checkout, or when git isn't there, it prints `{}`: a tool's request never fails for it.
 pub(crate) fn print(m: &ArgMatches) -> Outcome<Reply> {
     let dir = match m.get_one::<String>("dir") {
         Some(d) => Some(PathBuf::from(d)),
@@ -53,17 +53,19 @@ fn headers(dir: &Path) -> Map<String, Value> {
             .map(|f| f.to_string_lossy().into_owned())
             .unwrap_or_default(),
     };
-    if !repository.is_empty() {
+    // A header carries visible ASCII only; a tool would fail its request on anything else.
+    let carried = |v: &String| !v.is_empty() && v.bytes().all(|b| (0x20..0x7f).contains(&b));
+    if carried(&repository) {
         headers.insert("kaeso-repository".into(), Value::String(repository));
     }
-    if let Some(branch) = git(&["symbolic-ref", "--short", "-q", "HEAD"]) {
+    if let Some(branch) = git(&["symbolic-ref", "--short", "-q", "HEAD"]).filter(carried) {
         headers.insert("kaeso-branch".into(), Value::String(branch));
     }
     headers
 }
 
-/// A remote's address without user name, password or token, and without query or fragment;
-/// the instance keeps only its host and path.
+// A remote's address without user name, password or token, and without query or fragment;
+// the instance keeps only its host and path.
 pub(crate) fn without_credentials(url: &str) -> String {
     let url = url.split(['?', '#']).next().unwrap_or_default();
     match url.split_once("://") {
@@ -72,8 +74,14 @@ pub(crate) fn without_credentials(url: &str) -> String {
             let host = authority.rsplit('@').next().unwrap_or_default();
             format!("{scheme}://{host}/{path}")
         }
-        // `git@host:owner/repo.git`: ssh never puts a password there.
-        None => url.to_owned(),
+        // `git@host:owner/repo.git`: ssh never puts a password there, only the user.
+        None => match url.split_once(':') {
+            Some((authority, path)) if !authority.contains('/') => {
+                let host = authority.rsplit('@').next().unwrap_or_default();
+                format!("{host}:{path}")
+            }
+            _ => url.to_owned(),
+        },
     }
 }
 
@@ -120,7 +128,7 @@ mod tests {
         );
         assert_eq!(
             without_credentials("git@git.example.com:acme/shop.git"),
-            "git@git.example.com:acme/shop.git"
+            "git.example.com:acme/shop.git"
         );
     }
 
@@ -146,6 +154,13 @@ mod tests {
             Value::Object(headers(&repo)),
             serde_json::json!({"kaeso-repository": "shop", "kaeso-branch": "feat/totals"})
         );
+        git(&["checkout", "-q", "-b", "größe"]);
+        assert_eq!(
+            Value::Object(headers(&repo)),
+            serde_json::json!({"kaeso-repository": "shop"}),
+            "a branch a header can't carry is left out"
+        );
+        git(&["checkout", "-q", "-b", "feat/totals"]);
         git(&[
             "remote",
             "add",

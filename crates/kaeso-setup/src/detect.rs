@@ -3,7 +3,6 @@ use std::path::{Path, PathBuf};
 
 use crate::{Layout, Os, Tool};
 
-/// A tool found on this machine: its command on `PATH`, or the settings folder it made.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Found {
     pub tool: Tool,
@@ -11,8 +10,6 @@ pub struct Found {
     pub settings: Option<PathBuf>,
 }
 
-/// The tools on this machine, from `path` (the `PATH` variable) and the folders they keep their
-/// settings in.
 pub fn tools(layout: &Layout, path: Option<&OsStr>) -> Vec<Found> {
     Tool::ALL
         .into_iter()
@@ -34,7 +31,6 @@ pub fn tools(layout: &Layout, path: Option<&OsStr>) -> Vec<Found> {
         .collect()
 }
 
-/// The first `name` on `path` that is a file, with Windows' program extensions.
 pub fn find_command(name: &str, path: &OsStr, os: Os) -> Option<PathBuf> {
     let names: Vec<String> = match os {
         Os::Windows => ["exe", "cmd", "bat", "ps1"]

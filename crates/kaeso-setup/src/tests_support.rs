@@ -23,6 +23,8 @@ pub(crate) fn target() -> Target {
         .map(|s| (*s).to_owned())
         .collect(),
         headers_program: String::new(),
+        status_line: Vec::new(),
+        chain_status_line: false,
         key: None,
         key_file: PathBuf::from("/home/ada/.config/kaeso/keys/tool.key"),
         models: Vec::new(),

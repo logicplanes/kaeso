@@ -5,8 +5,8 @@ use serde_json::value::RawValue;
 
 use crate::Error;
 
-/// A JSON value as a settings file holds it: objects keep their keys' order, and every other
-/// value its exact text, so a setup changes nothing but what it sets.
+// A JSON value as a settings file holds it: objects keep their keys' order, and every other
+// value its exact text, so a setup changes nothing but what it sets.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Json {
     Object(IndexMap<String, Json>),
@@ -23,7 +23,6 @@ impl Json {
         Json::Scalar(serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_owned()))
     }
 
-    /// The file's top-level object; an empty or missing file is an empty object.
     pub(crate) fn parse_file(bytes: Option<&[u8]>, path: &Path) -> Result<Json, Error> {
         let unreadable = || Error::Unreadable {
             path: path.to_owned(),
@@ -89,7 +88,6 @@ impl Json {
         }
     }
 
-    /// The object at `key`, made an empty one first when it is missing or not an object.
     pub(crate) fn entry(&mut self, key: &str) -> &mut Json {
         if !matches!(self, Json::Object(_)) {
             *self = Json::object();
@@ -112,7 +110,6 @@ impl Json {
         }
     }
 
-    /// Takes `key` out, keeping the other keys' order.
     pub(crate) fn remove(&mut self, key: &str) -> bool {
         match self {
             Json::Object(map) => map.shift_remove(key).is_some(),
@@ -124,7 +121,6 @@ impl Json {
         matches!(self, Json::Object(map) if map.is_empty())
     }
 
-    /// As `JSON.stringify(value, null, 2)` writes it, with a final newline.
     pub(crate) fn to_bytes(&self) -> Vec<u8> {
         let mut out = String::new();
         self.write(&mut out, 0);

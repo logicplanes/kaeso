@@ -6,6 +6,7 @@ use crate::{Change, Error, Layout, Plan, Scope, Target, Tool, shell_line};
 // A static `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` beside it would be sent instead.
 const OTHER_CREDENTIALS: [&str; 2] = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"];
 const HEADERS_HELPER: &str = "customHeadersHelper";
+const STATUS_LINE: &str = "statusLine";
 
 pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Plan, Error> {
     let path = layout.settings_file(Tool::ClaudeCode, scope)?;
@@ -48,6 +49,29 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             Json::string(&shell_line(&command, layout.os)),
         );
     }
+    // https://code.claude.com/docs/en/statusline: a command whose first line of output shows
+    // under the prompt. One the person set up stays; chained, it runs before Kaeso's part.
+    if !target.status_line.is_empty() {
+        let theirs = settings
+            .get(STATUS_LINE)
+            .and_then(|s| s.get("command"))
+            .and_then(Json::as_str);
+        let command = match (settings.get(STATUS_LINE), theirs) {
+            (None, _) => Some(target.status_line.clone()),
+            (Some(_), Some(theirs)) if target.chain_status_line => {
+                let mut argv = target.status_line.clone();
+                argv.extend(["--then".to_owned(), theirs]);
+                Some(argv)
+            }
+            _ => None,
+        };
+        if let Some(argv) = command {
+            let mut line = Json::object();
+            line.set("type", Json::string("command"));
+            line.set("command", Json::string(&shell_line(&argv, layout.os)));
+            settings.set(STATUS_LINE, line);
+        }
+    }
     Ok(Plan {
         tool: Tool::ClaudeCode,
         scope: scope.clone(),
@@ -61,11 +85,58 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     })
 }
 
+pub(crate) fn status_line(scope: &Scope, layout: &Layout) -> Result<Option<String>, Error> {
+    let path = layout.settings_file(Tool::ClaudeCode, scope)?;
+    let before = crate::read(&path)?;
+    let settings = Json::parse_file(before.as_deref(), &path)?;
+    Ok(settings
+        .get(STATUS_LINE)
+        .and_then(|s| s.get("command"))
+        .and_then(Json::as_str))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::tests_support::{target, temp_home};
     use crate::{Os, Scope};
+
+    #[test]
+    fn claude_code_gets_kaesos_status_line_and_keeps_one_the_person_has_unless_chained() {
+        let home = temp_home();
+        let layout = Layout::plain(Os::Linux, &home);
+        let mut t = target();
+        t.status_line = vec![
+            "/usr/local/bin/kaeso".into(),
+            "status".into(),
+            "--line".into(),
+            "claude-code".into(),
+        ];
+        let planned = plan(&Scope::User, &layout, &t).unwrap();
+        let after: serde_json::Value = serde_json::from_slice(&planned.changes[0].after).unwrap();
+        assert_eq!(
+            after["statusLine"],
+            serde_json::json!({"type": "command", "command": "/usr/local/bin/kaeso status --line claude-code"})
+        );
+
+        let file = home.join(".claude/settings.json");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "{\"statusLine\": {\"type\": \"command\", \"command\": \"~/bin/my line.sh\", \"padding\": 1}}").unwrap();
+        assert_eq!(
+            status_line(&Scope::User, &layout).unwrap().as_deref(),
+            Some("~/bin/my line.sh")
+        );
+        let kept = plan(&Scope::User, &layout, &t).unwrap();
+        let after: serde_json::Value = serde_json::from_slice(&kept.changes[0].after).unwrap();
+        assert_eq!(after["statusLine"]["command"], "~/bin/my line.sh");
+        t.chain_status_line = true;
+        let chained = plan(&Scope::User, &layout, &t).unwrap();
+        let after: serde_json::Value = serde_json::from_slice(&chained.changes[0].after).unwrap();
+        assert_eq!(
+            after["statusLine"]["command"],
+            "/usr/local/bin/kaeso status --line claude-code --then '~/bin/my line.sh'"
+        );
+    }
 
     #[test]
     fn claude_code_asks_kaeso_for_the_repository_and_branch_unless_it_has_a_helper() {

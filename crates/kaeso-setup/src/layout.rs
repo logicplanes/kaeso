@@ -21,18 +21,13 @@ impl Os {
     }
 }
 
-/// Where the tools keep their settings on one machine, from the variables they read.
 #[derive(Clone, Debug)]
 pub struct Layout {
     pub os: Os,
     pub home: PathBuf,
-    /// `CLAUDE_CONFIG_DIR`, which moves Claude Code's `~/.claude`.
     pub claude_config_dir: Option<PathBuf>,
-    /// `CODEX_HOME`, which moves Codex's `~/.codex`.
     pub codex_home: Option<PathBuf>,
-    /// `XDG_CONFIG_HOME`, under which OpenCode keeps `opencode/`.
     pub xdg_config_home: Option<PathBuf>,
-    /// `GEMINI_CLI_HOME`, which moves the home folder Gemini CLI keeps `.gemini` in.
     pub gemini_cli_home: Option<PathBuf>,
 }
 
@@ -44,7 +39,6 @@ fn var(name: &str) -> Option<PathBuf> {
 }
 
 impl Layout {
-    /// This machine's, from the environment.
     pub fn from_env() -> Result<Layout, Error> {
         let os = Os::current();
         let home = match os {
@@ -62,7 +56,6 @@ impl Layout {
         })
     }
 
-    /// A layout under `home` with no variables set, as on a fresh account.
     pub fn plain(os: Os, home: impl Into<PathBuf>) -> Layout {
         Layout {
             os,
@@ -104,7 +97,6 @@ impl Layout {
             .join(".gemini")
     }
 
-    /// The settings file a tool reads for `scope`, the one `kaeso setup` changes.
     pub fn settings_file(&self, tool: Tool, scope: &Scope) -> Result<PathBuf, Error> {
         Ok(match (tool, scope) {
             (Tool::ClaudeCode, Scope::User) => self.claude_dir().join("settings.json"),
@@ -126,8 +118,6 @@ impl Layout {
         })
     }
 
-    /// Where an administrator's settings for `tool` go, which apply to every account on the
-    /// machine and win over the person's own; none for a tool without such settings.
     pub fn managed_file(&self, tool: Tool) -> Option<PathBuf> {
         match (tool, self.os) {
             // https://code.claude.com/docs/en/managed-settings#delivery-mechanisms
@@ -145,7 +135,6 @@ impl Layout {
     }
 }
 
-/// `path` written for people, with the home folder as `~`.
 pub fn display(path: &Path, layout: &Layout) -> String {
     match path.strip_prefix(&layout.home) {
         Ok(rest) if layout.os == Os::Windows => format!("%USERPROFILE%\\{}", rest.display()),

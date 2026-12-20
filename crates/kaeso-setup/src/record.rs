@@ -13,7 +13,6 @@ const LOCK_FILE: &str = "setup.lock";
 const BACKUPS: &str = "backups";
 const VERSION: u32 = 1;
 
-/// Every setup this machine's account made and hasn't undone, with what each file held before.
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Record {
     pub version: u32,
@@ -26,9 +25,7 @@ pub struct Setup {
     pub id: Uuid,
     pub tool: Tool,
     pub scope: Scope,
-    /// The instance in the `kaeso` command's list.
     pub instance: Uuid,
-    /// The key the setup created, so undoing it can archive the key too.
     #[serde(default)]
     pub key: Option<String>,
     #[serde(with = "time::serde::rfc3339")]
@@ -39,27 +36,21 @@ pub struct Setup {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Written {
     pub path: PathBuf,
-    /// The backup of what it held before, under `backups/`; none when it didn't exist.
     pub backup: Option<String>,
-    /// The SHA-256 of what the setup wrote, to see whether someone changed it since.
+    // The SHA-256 of what the setup wrote, to see whether someone changed it since.
     pub written: String,
-    /// Its permission bits before, restored with its content.
     #[serde(default)]
     pub mode: Option<u32>,
-    /// Folders the setup made for it, deepest first, removed again when they are empty.
     #[serde(default)]
     pub made: Vec<PathBuf>,
 }
 
-/// What `apply` wrote.
 #[derive(Debug)]
 pub struct Applied {
     pub setup: Setup,
-    /// Files whose content didn't change.
     pub unchanged: Vec<PathBuf>,
 }
 
-/// What `undo` put back.
 #[derive(Debug)]
 pub struct Undone {
     pub setup: Setup,
@@ -91,7 +82,6 @@ fn save(dir: &Path, record: &Record) -> Result<(), Error> {
     Ok(())
 }
 
-/// The setups made and not undone.
 pub fn setups(dir: &Path) -> Result<Vec<Setup>, Error> {
     Ok(load(dir)?.setups)
 }
@@ -118,12 +108,14 @@ fn write_atomically(
     mode: Option<u32>,
     private: bool,
 ) -> Result<(), Error> {
-    let mut name = path.file_name().unwrap_or_default().to_owned();
-    name.push(format!(".kaeso-{}.tmp", std::process::id()));
+    let mut name = std::ffi::OsString::from(".");
+    name.push(path.file_name().unwrap_or_default());
+    name.push(format!(".kaeso-{}.tmp", Uuid::new_v4().simple()));
     let temporary = path.with_file_name(name);
     let result = (|| {
         let mut options = std::fs::OpenOptions::new();
-        options.create(true).truncate(true).write(true);
+        // A new name every time, so nothing already there, such as a link, takes the write.
+        options.create_new(true).write(true);
         #[cfg(unix)]
         {
             use std::os::unix::fs::OpenOptionsExt;
@@ -169,13 +161,15 @@ fn missing_dirs(file: &Path) -> Vec<PathBuf> {
     missing
 }
 
-/// Writes `plan`, keeping a backup of what each file held before the first setup of this tool
-/// and scope, so undoing it restores that. `key` is the key the setup created.
+// Writes `plan`, keeping a backup of what each file held before the first setup of this tool
+// and scope, so undoing it restores that. `key` is the key the setup created. A file the person
+// changed since an earlier setup wrote it is left alone unless `force`, as undo would lose it.
 pub fn apply(
     dir: &Path,
     plan: &Plan,
     instance: Uuid,
     key: Option<String>,
+    force: bool,
 ) -> Result<Applied, Error> {
     let _locked = kaeso_instances::files::lock(dir, LOCK_FILE)?;
     let mut record = load(dir)?;
@@ -201,6 +195,16 @@ pub fn apply(
         setup.key = key;
     }
     let backups = dir.join(BACKUPS).join(setup.id.to_string());
+    if !force {
+        for change in &plan.changes {
+            let path = resolved(&change.path);
+            if let Some(w) = setup.files.iter().find(|w| w.path == path)
+                && change.before.as_deref().map(digest).as_deref() != Some(w.written.as_str())
+            {
+                return Err(Error::ChangedSince { path });
+            }
+        }
+    }
     let mut unchanged = Vec::new();
     for change in &plan.changes {
         // The file must still be what the plan read, or the plan is out of date.
@@ -213,9 +217,12 @@ pub fn apply(
             unchanged.push(change.path.clone());
             continue;
         }
-        let known = setup.files.iter().position(|w| w.path == change.path);
-        let mode = mode_of(&change.path);
-        let made = missing_dirs(&change.path);
+        // A settings file that links elsewhere, as dotfile managers keep them, stays a link:
+        // its target takes the content, and undo puts the target back.
+        let path = resolved(&change.path);
+        let known = setup.files.iter().position(|w| w.path == path);
+        let mode = mode_of(&path);
+        let made = missing_dirs(&path);
         let mut written = match known {
             Some(i) => setup.files.remove(i),
             None => {
@@ -229,7 +236,7 @@ pub fn apply(
                     None => None,
                 };
                 Written {
-                    path: change.path.clone(),
+                    path: path.clone(),
                     backup,
                     written: String::new(),
                     mode,
@@ -241,14 +248,30 @@ pub fn apply(
             std::fs::create_dir(d).map_err(|e| Error::file(d, e))?;
         }
         written.made.extend(made);
-        write_atomically(&change.path, &change.after, mode, change.private)?;
         written.written = digest(&change.after);
+        // Recorded before the write, so undo knows the file whatever happens next.
         setup.files.push(written);
+        save_with(dir, &mut record, &setup)?;
+        write_atomically(&path, &change.after, mode, change.private)?;
     }
-    record.version = VERSION;
-    record.setups.push(setup.clone());
-    save(dir, &record)?;
+    save_with(dir, &mut record, &setup)?;
     Ok(Applied { setup, unchanged })
+}
+
+fn save_with(dir: &Path, record: &mut Record, setup: &Setup) -> Result<(), Error> {
+    record.version = VERSION;
+    record.setups.retain(|s| s.id != setup.id);
+    record.setups.push(setup.clone());
+    save(dir, record)
+}
+
+fn resolved(path: &Path) -> PathBuf {
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.file_type().is_symlink() => {
+            std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned())
+        }
+        _ => path.to_owned(),
+    }
 }
 
 fn next_backup(backups: &Path) -> Result<usize, Error> {
@@ -259,8 +282,8 @@ fn next_backup(backups: &Path) -> Result<usize, Error> {
     }
 }
 
-/// Puts back what the files of the setup of `tool` and `scope` held before, byte for byte, and
-/// forgets the setup. A file someone changed since is left alone unless `force`.
+// Puts back what the files of the setup of `tool` and `scope` held before, byte for byte, and
+// forgets the setup. A file someone changed since is left alone unless `force`.
 pub fn undo(dir: &Path, tool: Tool, scope: &Scope, force: bool) -> Result<Option<Undone>, Error> {
     let _locked = kaeso_instances::files::lock(dir, LOCK_FILE)?;
     let mut record = load(dir)?;
@@ -356,11 +379,11 @@ mod tests {
                 t.key = Some(Secret::new("sk-kso-secret"));
                 t.key_file = home.join(".config/kaeso/keys/tool.key");
                 let plan = crate::plan(tool, &Scope::User, &layout, &t).unwrap();
-                apply(&state, &plan, Uuid::nil(), Some("key_1".into())).unwrap();
+                apply(&state, &plan, Uuid::nil(), Some("key_1".into()), false).unwrap();
                 assert_ne!(std::fs::read(&file).unwrap(), original, "{tool:?} {os:?}");
                 // A second setup keeps the first backup: undo goes back to before Kaeso.
                 let again = crate::plan(tool, &Scope::User, &layout, &t).unwrap();
-                apply(&state, &again, Uuid::nil(), None).unwrap();
+                apply(&state, &again, Uuid::nil(), None, false).unwrap();
                 let undone = undo(&state, tool, &Scope::User, false).unwrap().unwrap();
                 assert_eq!(undone.setup.key.as_deref(), Some("key_1"));
                 std::fs::remove_dir_all(&state).unwrap();
@@ -375,7 +398,7 @@ mod tests {
         let state = home.join("state");
         let layout = Layout::plain(Os::Linux, &home);
         let plan = crate::plan(Tool::Codex, &Scope::User, &layout, &target()).unwrap();
-        apply(&state, &plan, Uuid::nil(), None).unwrap();
+        apply(&state, &plan, Uuid::nil(), None, false).unwrap();
         assert!(home.join(".codex/config.toml").exists());
         undo(&state, Tool::Codex, &Scope::User, false).unwrap();
         assert!(!home.join(".codex").exists());
@@ -392,7 +415,7 @@ mod tests {
         let state = home.join("state");
         let layout = Layout::plain(Os::Linux, &home);
         let plan = crate::plan(Tool::ClaudeCode, &Scope::User, &layout, &target()).unwrap();
-        apply(&state, &plan, Uuid::nil(), None).unwrap();
+        apply(&state, &plan, Uuid::nil(), None, false).unwrap();
         let file = home.join(".claude/settings.json");
         std::fs::write(&file, "{\"edited\": true}").unwrap();
         assert!(matches!(
@@ -405,6 +428,95 @@ mod tests {
     }
 
     #[test]
+    fn a_second_setup_leaves_a_file_the_person_edited_since_unless_forced() {
+        let home = temp_home();
+        let state = home.join("state");
+        let layout = Layout::plain(Os::Linux, &home);
+        let plan = crate::plan(Tool::ClaudeCode, &Scope::User, &layout, &target()).unwrap();
+        apply(&state, &plan, Uuid::nil(), None, false).unwrap();
+        let file = home.join(".claude/settings.json");
+        let mut edited = std::fs::read_to_string(&file).unwrap();
+        edited = edited.replacen('{', "{\n  \"theme\": \"dark\",", 1);
+        std::fs::write(&file, &edited).unwrap();
+        let again = crate::plan(Tool::ClaudeCode, &Scope::User, &layout, &target()).unwrap();
+        assert!(matches!(
+            apply(&state, &again, Uuid::nil(), None, false),
+            Err(Error::ChangedSince { .. })
+        ));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), edited);
+        apply(&state, &again, Uuid::nil(), None, true).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_settings_file_stays_a_link_and_its_target_comes_back() {
+        let home = temp_home();
+        let state = home.join("state");
+        let layout = Layout::plain(Os::Linux, &home);
+        let dotfiles = home.join("dotfiles/claude.json");
+        std::fs::create_dir_all(dotfiles.parent().unwrap()).unwrap();
+        std::fs::write(&dotfiles, "{\"model\": \"opus\"}\n").unwrap();
+        let link = home.join(".claude/settings.json");
+        std::fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&dotfiles, &link).unwrap();
+        let plan = crate::plan(Tool::ClaudeCode, &Scope::User, &layout, &target()).unwrap();
+        apply(&state, &plan, Uuid::nil(), None, false).unwrap();
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert!(
+            std::fs::read_to_string(&dotfiles)
+                .unwrap()
+                .contains("ANTHROPIC_BASE_URL")
+        );
+        undo(&state, Tool::ClaudeCode, &Scope::User, false).unwrap();
+        assert!(
+            std::fs::symlink_metadata(&link)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(
+            std::fs::read_to_string(&dotfiles).unwrap(),
+            "{\"model\": \"opus\"}\n"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_setup_that_fails_half_way_can_still_be_undone() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = temp_home();
+        let state = home.join("state");
+        let layout = Layout::plain(Os::Linux, &home);
+        let settings = home.join(".config/opencode/opencode.json");
+        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+        std::fs::write(&settings, "{}\n").unwrap();
+        let keys = home.join(".config/kaeso/keys");
+        std::fs::create_dir_all(&keys).unwrap();
+        let mut t = target();
+        t.key = Some(Secret::new("sk-kso-secret"));
+        t.key_file = keys.join("opencode.key");
+        let plan = crate::plan(Tool::OpenCode, &Scope::User, &layout, &t).unwrap();
+        // The key's folder takes no new files, so its write fails after the settings'.
+        std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o500)).unwrap();
+        assert!(apply(&state, &plan, Uuid::nil(), None, false).is_err());
+        std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o700)).unwrap();
+        assert_ne!(std::fs::read_to_string(&settings).unwrap(), "{}\n");
+        assert_eq!(
+            setups(&state).unwrap().len(),
+            1,
+            "the record names what was written"
+        );
+        undo(&state, Tool::OpenCode, &Scope::User, true).unwrap();
+        assert_eq!(std::fs::read_to_string(&settings).unwrap(), "{}\n");
+        assert!(!t.key_file.exists());
+    }
+
+    #[test]
     fn apply_refuses_a_plan_whose_file_changed_after_it_was_read() {
         let home = temp_home();
         let layout = Layout::plain(Os::Linux, &home);
@@ -413,7 +525,7 @@ mod tests {
         std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(&file, "{}").unwrap();
         assert!(matches!(
-            apply(&home.join("state"), &plan, Uuid::nil(), None),
+            apply(&home.join("state"), &plan, Uuid::nil(), None, false),
             Err(Error::ChangedSince { .. })
         ));
     }
@@ -430,7 +542,7 @@ mod tests {
         let mut t = target();
         t.key = Some(Secret::new("sk-kso-secret"));
         let plan = crate::plan(Tool::GeminiCli, &Scope::User, &layout, &t).unwrap();
-        let applied = apply(&state, &plan, Uuid::nil(), None).unwrap();
+        let applied = apply(&state, &plan, Uuid::nil(), None, false).unwrap();
         assert_eq!(mode_of(&gemini.join(".env")), Some(0o600));
         let backup = applied
             .setup

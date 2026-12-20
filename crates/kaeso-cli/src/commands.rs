@@ -920,6 +920,7 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         Some(("logout", _)) => logout(ctx).await,
         Some(("whoami", _)) => whoami(ctx).await,
         Some(("setup", m)) => crate::setup::run(ctx, m).await,
+        Some(("status", m)) => crate::status::run(ctx, m).await,
         Some(("org", sub)) if sub.subcommand_name() == Some("list") => org_list(ctx).await,
         Some(("project", sub)) => match sub.subcommand() {
             Some(("list", m)) => project_list(ctx, m).await,

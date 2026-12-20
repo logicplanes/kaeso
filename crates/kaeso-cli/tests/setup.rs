@@ -110,7 +110,24 @@ async fn answer(
                 "redacted": format!("sk-kso-…000{n}"),
             })
         }
-        ("POST", p) if p.starts_with(&keys) && p.ends_with("/archive") => json!({}),
+        // Archiving a key of one's own needs no project right.
+        ("POST", p) if p.starts_with("/platform/v1/me/keys/") && p.ends_with("/archive") => {
+            json!({})
+        }
+        ("POST", p) if p.starts_with(&keys) && p.ends_with("/archive") => {
+            return (StatusCode::FORBIDDEN, "{}").into_response();
+        }
+        ("GET", "/platform/v1/me") => {
+            json!({ "id": "user_ada", "email": "ada@example.com", "name": "Ada" })
+        }
+        ("GET", p) if p == format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}/limits") => {
+            page(json!([
+                { "kind": "request_budget", "period": "day", "subject": { "type": "key", "id": "key_1" }, "used": "16", "amount": "20",
+                  "currency": null, "models": [], "providers": [], "resets_at": "2099-01-01T00:00:00Z" },
+                { "kind": "spend_budget", "period": "month", "subject": { "type": "project", "id": PROJECT }, "used": "5", "amount": "50",
+                  "currency": "USD", "models": [], "providers": [], "resets_at": "2099-01-01T00:00:00Z" },
+            ]))
+        }
         _ => return (StatusCode::NOT_FOUND, "{}").into_response(),
     };
     axum::Json(reply).into_response()
@@ -192,6 +209,14 @@ fn kaeso(dir: &Path, home: &Path, args: &[&str]) -> Command {
 impl Stand {
     async fn run(&self, args: &[&str]) -> Ran {
         Ran::of(kaeso(&self.dir, &self.home, args).output().await.unwrap())
+    }
+
+    async fn run_in(&self, cwd: &Path, args: &[&str]) -> Ran {
+        let mut command = kaeso(&self.dir, &self.home, args);
+        command
+            .current_dir(cwd)
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default());
+        Ran::of(command.output().await.unwrap())
     }
 
     fn read(&self, rest: &str) -> Option<String> {
@@ -311,6 +336,10 @@ async fn setup_gives_each_tool_a_key_of_its_own_writes_its_settings_and_undo_put
         .filter(|c| c.ends_with("/archive"))
         .collect();
     assert_eq!(archived.len(), 4, "{archived:?}");
+    assert!(
+        archived.iter().all(|c| c.starts_with("POST me/keys/")),
+        "{archived:?}"
+    );
     let after_undo = s.run(&["setup", "key", "codex"]).await;
     assert_eq!(
         after_undo.code, 6,
@@ -398,4 +427,178 @@ async fn a_settings_file_kaeso_cant_read_stops_the_setup_before_a_key_exists() {
         ran.err
     );
     assert!(s.mock.bodies("/keys").is_empty());
+}
+
+#[tokio::test]
+async fn a_dry_run_shows_only_what_kaeso_sets_never_the_files_other_secrets() {
+    let s = stand("masked").await;
+    std::fs::create_dir_all(s.home.join(".claude")).unwrap();
+    std::fs::write(
+        s.home.join(".claude/settings.json"),
+        "{\"env\": {\"GITHUB_TOKEN\": \"ghp_mine0000\"}, \"model\": \"opus\"}",
+    )
+    .unwrap();
+    let ran = s.run(&["setup", "claude-code", "--dry-run"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("ANTHROPIC_BASE_URL"), "{}", ran.out);
+    assert!(
+        !ran.out.contains("ghp_mine0000") && !ran.out.contains("opus"),
+        "{}",
+        ran.out
+    );
+
+    std::fs::create_dir_all(s.home.join(".config/opencode")).unwrap();
+    std::fs::write(
+        s.home.join(".config/opencode/opencode.jsonc"),
+        "{ // mine\n}",
+    )
+    .unwrap();
+    let by_hand = s.run(&["setup", "opencode", "--dry-run"]).await;
+    assert_eq!(by_hand.code, 0, "{}", by_hand.err);
+    assert!(
+        by_hand.out.contains("add this to it yourself"),
+        "{}",
+        by_hand.out
+    );
+    assert!(by_hand.out.contains("\"baseURL\""), "{}", by_hand.out);
+    assert!(s.mock.bodies("/keys").is_empty());
+}
+
+#[tokio::test]
+async fn a_repositorys_setup_keeps_its_own_key_beside_yours() {
+    let s = stand("repo").await;
+    let repo = s.home.join("src/shop");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["init", "-q"])
+        .status();
+    assert!(git.unwrap().success());
+    let mine = s.run(&["setup", "codex"]).await;
+    assert_eq!(mine.code, 0, "{}", mine.err);
+    let ran = s.run_in(&repo, &["setup", "codex", "--repo"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("git doesn't ignore"), "{}", ran.out);
+    let config = std::fs::read_to_string(repo.join(".codex/config.toml")).unwrap();
+    let slot = config
+        .split("--slot")
+        .nth(1)
+        .and_then(|r| r.split('"').nth(1))
+        .unwrap()
+        .to_owned();
+    assert!(slot.starts_with("codex@"), "{config}");
+
+    let theirs = s.run(&["setup", "key", "codex", "--slot", &slot]).await;
+    assert_eq!(theirs.out, "sk-kso-secret-2\n", "{}", theirs.err);
+    let yours = s.run(&["setup", "key", "codex"]).await;
+    assert_eq!(yours.out, "sk-kso-secret-1\n", "{}", yours.err);
+
+    let undone = s.run_in(&repo, &["setup", "--undo", "--repo"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    assert_eq!(
+        s.run(&["setup", "key", "codex", "--slot", &slot])
+            .await
+            .code,
+        6
+    );
+    assert_eq!(
+        s.run(&["setup", "key", "codex"]).await.out,
+        "sk-kso-secret-1\n"
+    );
+}
+
+#[tokio::test]
+async fn the_administrators_settings_need_no_sign_in_or_project() {
+    let s = stand("managed").await;
+    let ran = s.run(&["setup", "--managed", "--dry-run"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("ANTHROPIC_BASE_URL"), "{}", ran.out);
+    assert!(
+        s.mock.seen.lock().unwrap().is_empty(),
+        "no call to the instance"
+    );
+}
+
+#[tokio::test]
+async fn claude_codes_status_line_shows_the_binding_budget_and_keeps_one_the_person_has() {
+    let s = stand("status").await;
+    let ran = s.run(&["setup", "claude-code"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let claude: Value = serde_json::from_str(&s.read(".claude/settings.json").unwrap()).unwrap();
+    let command = claude["statusLine"]["command"].as_str().unwrap();
+    assert!(command.ends_with("status --line claude-code"), "{command}");
+
+    let line = s.run(&["status", "--line", "claude-code"]).await;
+    assert_eq!(line.code, 0, "{}", line.err);
+    assert!(
+        line.out.contains("Kaeso · 80 % of today's 20 requests"),
+        "{:?}",
+        line.out
+    );
+    assert!(
+        line.out.starts_with("\u{1b}[33m"),
+        "a warning at 80 %: {:?}",
+        line.out
+    );
+    let asked = |s: &Stand| {
+        s.mock
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| c.path.ends_with("/limits"))
+            .count()
+    };
+    let before = asked(&s);
+    s.run(&["status", "--line", "claude-code"]).await;
+    assert_eq!(
+        asked(&s),
+        before,
+        "the last answer is reused for 30 seconds"
+    );
+
+    let overview = s.run(&["status"]).await;
+    assert!(
+        overview
+            .out
+            .contains("Claude Code: Kaeso · 80 % of today's 20 requests"),
+        "{}",
+        overview.out
+    );
+
+    let other = stand("status-kept").await;
+    std::fs::create_dir_all(other.home.join(".claude")).unwrap();
+    std::fs::write(
+        other.home.join(".claude/settings.json"),
+        "{\"statusLine\": {\"type\": \"command\", \"command\": \"echo mine\"}}",
+    )
+    .unwrap();
+    let kept = other.run(&["setup", "claude-code"]).await;
+    assert!(
+        kept.out.contains("Your status line stays as it was"),
+        "{}",
+        kept.out
+    );
+    let claude: Value =
+        serde_json::from_str(&other.read(".claude/settings.json").unwrap()).unwrap();
+    assert_eq!(claude["statusLine"]["command"], "echo mine");
+    let chained = other
+        .run(&["setup", "claude-code", "--chain-status-line"])
+        .await;
+    assert_eq!(chained.code, 0, "{}", chained.err);
+    let claude: Value =
+        serde_json::from_str(&other.read(".claude/settings.json").unwrap()).unwrap();
+    assert!(
+        claude["statusLine"]["command"]
+            .as_str()
+            .unwrap()
+            .ends_with("--then 'echo mine'")
+    );
+    let undone = other.run(&["setup", "--undo"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    assert_eq!(
+        other.read(".claude/settings.json").unwrap(),
+        "{\"statusLine\": {\"type\": \"command\", \"command\": \"echo mine\"}}"
+    );
 }

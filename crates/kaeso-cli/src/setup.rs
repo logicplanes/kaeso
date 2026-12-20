@@ -6,6 +6,7 @@ use kaeso_setup::{Layout, Model, Scope, Secret, Target, Tool, detect, layout, re
 use reqwest::Method;
 use secrecy::{ExposeSecret, SecretString};
 use serde_json::{Value, json};
+use sha2::Digest;
 use uuid::Uuid;
 
 use crate::api::Api;
@@ -22,6 +23,18 @@ const TOOLS: [&str; 4] = ["claude-code", "codex", "opencode", "gemini-cli"];
 const SETUP_DIR: &str = "setup";
 const KEYS_DIR: &str = "keys";
 const DEFAULT_EXPIRY_DAYS: u32 = 90;
+
+pub(crate) fn slot_arg() -> Arg {
+    Arg::new("slot")
+        .long("slot")
+        .value_name(tr!("NAME", "NAME", "名称"))
+        .help_heading(options())
+        .help(tr!(
+            "The setup the key belongs to, as kaeso setup wrote it into the tool's settings",
+            "Die Einrichtung, zu der der Schlüssel gehört, wie kaeso setup sie in die Einstellungen des Tools schrieb",
+            "密钥所属的设置，与 kaeso setup 写入工具设置的一致"
+        ))
+}
 
 pub(crate) fn command_tree() -> Command {
     let key = command(
@@ -44,7 +57,8 @@ pub(crate) fn command_tree() -> Command {
         )
         .required(true)
         .value_parser(["claude-code", "codex"]),
-    );
+    )
+    .arg(slot_arg());
     let headers = command(
         "headers",
         tr!(
@@ -179,9 +193,25 @@ pub(crate) fn command_tree() -> Command {
     .arg(flag(
         "force",
         tr!(
-            "With --undo, also put back a file that changed after the setup",
-            "Mit --undo auch eine Datei wiederherstellen, die sich nach der Einrichtung geändert hat",
-            "与 --undo 一起使用时，也恢复设置之后被修改过的文件"
+            "Change or put back a file even when it changed after kaeso wrote it",
+            "Eine Datei auch dann ändern oder wiederherstellen, wenn sie sich geändert hat, nachdem kaeso sie geschrieben hat",
+            "即使文件在 kaeso 写入后被修改过，也照样修改或恢复它"
+        ),
+    ))
+    .arg(flag(
+        "no-status-line",
+        tr!(
+            "Don't show Kaeso's budget in Claude Code's status line",
+            "Das Budget von Kaeso nicht in der Statuszeile von Claude Code zeigen",
+            "不在 Claude Code 的状态栏中显示 Kaeso 预算"
+        ),
+    ))
+    .arg(flag(
+        "chain-status-line",
+        tr!(
+            "Show Kaeso's budget after a status line Claude Code already has",
+            "Das Budget von Kaeso hinter einer Statuszeile zeigen, die Claude Code schon hat",
+            "在 Claude Code 已有的状态栏之后显示 Kaeso 预算"
         ),
     ))
     .arg(flag(
@@ -284,13 +314,15 @@ fn state_dir() -> Outcome<PathBuf> {
     Ok(crate::paths::config_dir()?.join(SETUP_DIR))
 }
 
-// The tools run this command for their key, so it must still find the program when the shell
-// they use has another PATH: the bare name only when it is this program.
+// The tools run this command for their key, often from an app with another PATH than this
+// terminal's, so the settings name the program by its absolute path: the PATH entry when it is
+// this program, as it survives upgrades, else this program's own.
 fn program() -> String {
     let me = std::env::current_exe().ok();
     let on_path = std::env::var_os("PATH").and_then(|p| {
         let name = if cfg!(windows) { "kaeso.exe" } else { "kaeso" };
         std::env::split_paths(&p)
+            .filter(|d| d.is_absolute())
             .map(|d| d.join(name))
             .find(|c| c.is_file())
     });
@@ -300,9 +332,10 @@ fn program() -> String {
         }
         _ => false,
     };
-    match me {
-        Some(me) if !same => me.display().to_string(),
-        _ => "kaeso".to_owned(),
+    match (me, on_path) {
+        (_, Some(found)) if same => found.display().to_string(),
+        (Some(me), _) => me.display().to_string(),
+        (None, _) => "kaeso".to_owned(),
     }
 }
 
@@ -459,7 +492,6 @@ async fn chosen_org(api: &Api) -> Outcome<String> {
     Ok(text(org, "/org_id"))
 }
 
-/// Asks on the terminal for one of several names and returns its index.
 fn choose(question: &str, names: &[String]) -> Outcome<usize> {
     let mut stderr = std::io::stderr();
     for (i, name) in names.iter().enumerate() {
@@ -553,31 +585,209 @@ async fn project_models(
     Ok((chosen, true))
 }
 
-fn key_file(tool: Tool, instance: Uuid) -> Outcome<PathBuf> {
-    Ok(crate::paths::config_dir()?
-        .join(KEYS_DIR)
-        .join(format!("{instance}-{}.key", tool.id())))
+// One key per tool and scope: a repository's setup never replaces the key of your own, and
+// undoing one leaves the others.
+pub(crate) fn slot(tool: Tool, scope: &Scope) -> String {
+    match scope {
+        Scope::Repository(root) => {
+            let digest = sha2::Sha256::digest(root.to_string_lossy().as_bytes());
+            let short: String = digest.iter().take(6).map(|b| format!("{b:02x}")).collect();
+            format!("{}@{short}", tool.id())
+        }
+        _ => tool.id().to_owned(),
+    }
 }
 
-fn shown_changes(plan: &kaeso_setup::Plan, layout: &Layout, key: Option<&str>) -> String {
+fn key_file(slot: &str, instance: Uuid) -> Outcome<PathBuf> {
+    Ok(crate::paths::config_dir()?
+        .join(KEYS_DIR)
+        .join(format!("{instance}-{slot}.key")))
+}
+
+fn shown_changes(plan: &kaeso_setup::Plan, layout: &Layout) -> String {
     plan.changes
         .iter()
         .filter(|c| c.changes_anything())
         .map(|c| {
             let path = layout::display(&c.path, layout);
-            let mut body = String::from_utf8_lossy(&c.after).into_owned();
-            if let Some(key) = key.filter(|k| !k.is_empty()) {
-                body = body.replace(key, "sk-kso-…");
+            if c.private {
+                return tr!(
+                    "{path}: the key, in a file only you can read",
+                    "{path}: der Schlüssel, in einer Datei, die nur Sie lesen können",
+                    "{path}：密钥，存放在仅您可读的文件中"
+                );
             }
             let action = if c.before.is_some() {
-                tr!("would change", "würde ändern", "将修改")
+                tr!("would add", "würde ergänzen", "将添加")
             } else {
                 tr!("would create", "würde anlegen", "将创建")
             };
-            format!("{path} ({action}):\n{body}")
+            format!("{path} ({action}):\n{}", kaeso_setup::snippet(c))
         })
         .collect::<Vec<_>>()
-        .join("\n")
+        .join("\n\n")
+}
+
+// A file kaeso won't rewrite, such as one with comments: the setup planned for an empty home
+// shows what to add to it by hand.
+fn shown_by_hand(
+    tool: Tool,
+    layout: &Layout,
+    target: &Target,
+    path: &std::path::Path,
+) -> Outcome<String> {
+    let empty = std::env::temp_dir().join(format!("kaeso-setup-{}", Uuid::now_v7()));
+    let blank = Layout::plain(layout.os, &empty);
+    let planned = kaeso_setup::plan(tool, &Scope::User, &blank, target);
+    let _ = std::fs::remove_dir_all(&empty);
+    let planned = planned.map_err(|e| setup_failure(e, layout))?;
+    let shown = layout::display(path, layout);
+    let name = path.file_name().unwrap_or_default();
+    let snippet = planned
+        .changes
+        .iter()
+        .find(|c| c.path.file_name() == Some(name) || c.path.extension() == path.extension())
+        .map(kaeso_setup::snippet)
+        .unwrap_or_default();
+    Ok(format!(
+        "{}\n{snippet}",
+        tr!(
+            "{shown} has comments, so kaeso leaves it alone; add this to it yourself:",
+            "{shown} enthält Kommentare, darum lässt kaeso die Datei unverändert; ergänzen Sie dies selbst:",
+            "{shown} 含有注释，kaeso 不会修改它；请自行添加以下内容："
+        )
+    ))
+}
+
+// Settings a shell exports win over the files kaeso writes, and some send another credential.
+fn shadowing_env(tool: Tool) -> Vec<&'static str> {
+    let names: &[&'static str] = match tool {
+        Tool::ClaudeCode => &[
+            "ANTHROPIC_API_KEY",
+            "ANTHROPIC_AUTH_TOKEN",
+            "ANTHROPIC_BASE_URL",
+        ],
+        Tool::GeminiCli => &["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL"],
+        Tool::Codex | Tool::OpenCode => &[],
+    };
+    names
+        .iter()
+        .copied()
+        .filter(|n| std::env::var_os(n).is_some_and(|v| !v.is_empty()))
+        .collect()
+}
+
+// Files of a repository's setup that git would commit: they name paths on this machine.
+fn committed(root: &std::path::Path, files: &[PathBuf]) -> Vec<PathBuf> {
+    files
+        .iter()
+        .filter(|f| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(root)
+                .args(["check-ignore", "-q"])
+                .arg(f)
+                .stdin(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.code() == Some(1))
+        })
+        .cloned()
+        .collect()
+}
+
+async fn archive(api: &Api, key_path: &str) -> bool {
+    let Some(id) = key_path.rsplit('/').next().filter(|id| !id.is_empty()) else {
+        return false;
+    };
+    api.send::<Value>(Method::POST, &format!("me/keys/{id}/archive"), &[], None)
+        .await
+        .is_ok()
+}
+
+fn status_line_choice(
+    ctx: &Ctx,
+    m: &ArgMatches,
+    scope: &Scope,
+    layout: &Layout,
+) -> Outcome<StatusLine> {
+    if m.get_flag("no-status-line") || *scope == Scope::Managed {
+        return Ok(StatusLine::Off);
+    }
+    let theirs =
+        kaeso_setup::claude_status_line(scope, layout).map_err(|e| setup_failure(e, layout))?;
+    let Some(theirs) = theirs else {
+        return Ok(StatusLine::Add);
+    };
+    if m.get_flag("chain-status-line") {
+        return Ok(StatusLine::Chain);
+    }
+    if ctx.out.interactive
+        && crate::commands::confirmed(&tr!(
+            "Claude Code already shows a status line ({theirs}). Show Kaeso's budget after it?",
+            "Claude Code zeigt schon eine Statuszeile ({theirs}). Das Budget von Kaeso dahinter zeigen?",
+            "Claude Code 已有状态栏（{theirs}）。要在其后显示 Kaeso 预算吗？"
+        ))?
+    {
+        return Ok(StatusLine::Chain);
+    }
+    Ok(StatusLine::Kept)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum StatusLine {
+    Off,
+    Add,
+    Chain,
+    Kept,
+}
+
+struct Common {
+    program: String,
+    instance_ref: String,
+    instance: Uuid,
+    origin: String,
+}
+
+fn target_for(tool: Tool, scope: &Scope, c: &Common, status: StatusLine) -> Outcome<Target> {
+    let slot = slot(tool, scope);
+    let mut extra = Vec::new();
+    if matches!(scope, Scope::Repository(_)) {
+        extra = vec!["--slot".to_owned(), slot.clone()];
+    }
+    let mut key_command = vec![
+        c.program.clone(),
+        "--instance".to_owned(),
+        c.instance_ref.clone(),
+        "setup".to_owned(),
+        "key".to_owned(),
+        tool.id().to_owned(),
+    ];
+    key_command.extend(extra.clone());
+    let mut status_line = Vec::new();
+    if tool == Tool::ClaudeCode && matches!(status, StatusLine::Add | StatusLine::Chain) {
+        status_line = vec![
+            c.program.clone(),
+            "--instance".to_owned(),
+            c.instance_ref.clone(),
+            "status".to_owned(),
+            "--line".to_owned(),
+            tool.id().to_owned(),
+        ];
+        status_line.extend(extra);
+    }
+    Ok(Target {
+        origin: c.origin.clone(),
+        key_command,
+        headers_program: c.program.clone(),
+        status_line,
+        chain_status_line: status == StatusLine::Chain,
+        key: None,
+        key_file: key_file(&slot, c.instance)?,
+        models: Vec::new(),
+        default_model: None,
+        web_search: true,
+    })
 }
 
 pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
@@ -600,13 +810,15 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         .map(|v| v.filter_map(|t| Tool::parse(t)).collect())
         .unwrap_or_default();
     let state = state_dir()?;
+    let force = m.get_flag("force");
     if m.get_flag("undo") {
-        return undo(ctx, &layout, &state, &scope, &wanted, m.get_flag("force")).await;
+        return undo(ctx, &layout, &state, &scope, &wanted, force).await;
+    }
+    if scope == Scope::Managed {
+        return managed(ctx, m, &layout, &state, force);
     }
     let tools: Vec<Tool> = if !wanted.is_empty() {
         wanted
-    } else if scope == Scope::Managed {
-        vec![Tool::ClaudeCode]
     } else {
         detect::tools(&layout, std::env::var_os("PATH").as_deref())
             .into_iter()
@@ -649,61 +861,43 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     let (models, narrowed) = project_models(&api, &org, &project, wanted_models).await?;
     let expires = expiry(m.get_one::<String>("expires"))?;
     let dry_run = m.get_flag("dry-run");
-    let program = program();
+    let common = Common {
+        program: program(),
+        instance_ref: instance.id.to_string(),
+        instance: instance.id,
+        origin: instance.origin(),
+    };
     let host = hostname();
     let earlier = record::setups(&state).map_err(|e| setup_failure(e, &layout))?;
 
     let mut texts = Vec::new();
     let mut data = Vec::new();
     for tool in tools {
-        let instance_ref = match scope {
-            // Every account on the machine finds the instance by its address in its own list.
-            Scope::Managed => instance.origin(),
-            _ => instance.id.to_string(),
+        let status = if tool == Tool::ClaudeCode {
+            status_line_choice(ctx, m, &scope, &layout)?
+        } else {
+            StatusLine::Off
         };
-        let mut target = Target {
-            origin: instance.origin(),
-            key_command: vec![
-                program.clone(),
-                "--instance".to_owned(),
-                instance_ref,
-                "setup".to_owned(),
-                "key".to_owned(),
-                tool.id().to_owned(),
-            ],
-            headers_program: program.clone(),
-            key: None,
-            key_file: key_file(tool, instance.id)?,
-            models: models.iter().map(|m| m.model.clone()).collect(),
-            default_model: models.first().map(|m| m.model.id.clone()),
-            web_search: !m.get_flag("no-web-search"),
-        };
-        if scope == Scope::Managed {
-            target.models.clear();
-        }
-        if !tool.runs_a_key_command() && scope != Scope::Managed {
+        let mut target = target_for(tool, &scope, &common, status)?;
+        target.models = models.iter().map(|m| m.model.clone()).collect();
+        target.default_model = models.first().map(|m| m.model.id.clone());
+        target.web_search = !m.get_flag("no-web-search");
+        if !tool.runs_a_key_command() {
             target.key = Some(Secret::new("sk-kso-…"));
         }
         // A file kaeso can't change stops here, before a key exists.
-        let preview = kaeso_setup::plan(tool, &scope, &layout, &target)
-            .map_err(|e| setup_failure(e, &layout))?;
+        let preview = match kaeso_setup::plan(tool, &scope, &layout, &target) {
+            Ok(p) => p,
+            Err(kaeso_setup::Error::Unsupported { path }) if dry_run => {
+                texts.push(shown_by_hand(tool, &layout, &target, &path)?);
+                data.push(json!({ "tool": tool.id(), "dry_run": true }));
+                continue;
+            }
+            Err(e) => return Err(setup_failure(e, &layout)),
+        };
         if dry_run {
-            texts.push(shown_changes(&preview, &layout, None));
+            texts.push(shown_changes(&preview, &layout));
             data.push(json!({ "tool": tool.id(), "dry_run": true }));
-            continue;
-        }
-        if scope == Scope::Managed {
-            let applied = record::apply(&state, &preview, instance.id, None)
-                .map_err(|e| setup_failure(e, &layout))?;
-            texts.push(done_text(
-                tool,
-                &applied,
-                &layout,
-                &instance,
-                &project_name,
-                None,
-            ));
-            data.push(json!({ "tool": tool.id(), "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }));
             continue;
         }
 
@@ -721,52 +915,63 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         let redacted = text(&created, "/redacted");
         let secret: SecretString = text(&created, "/secret").into();
         let key_path = format!("{keys}/{key_id}");
+        let before = earlier.iter().find(|s| s.tool == tool && s.scope == scope);
 
-        let stored = (|| -> Outcome<kaeso_setup::Plan> {
-            if tool.runs_a_key_command() {
-                let _lock = ctx.vault.lock()?;
-                ctx.vault.put_key(instance.id, tool.id(), &secret)?;
-            } else {
-                target.key = Some(Secret::new(secret.expose_secret()));
-            }
-            kaeso_setup::plan(tool, &scope, &layout, &target).map_err(|e| setup_failure(e, &layout))
-        })();
-        let applied = stored.and_then(|plan| {
-            record::apply(&state, &plan, instance.id, Some(key_path.clone()))
-                .map_err(|e| setup_failure(e, &layout))
-        });
-        let applied = match applied {
+        if !tool.runs_a_key_command() {
+            target.key = Some(Secret::new(secret.expose_secret()));
+        }
+        let written = kaeso_setup::plan(tool, &scope, &layout, &target)
+            .map_err(|e| setup_failure(e, &layout))
+            .and_then(|plan| {
+                record::apply(&state, &plan, instance.id, Some(key_path.clone()), force)
+                    .map_err(|e| setup_failure(e, &layout))
+            })
+            .and_then(|applied| {
+                // Kept only once the settings that run the helper are written.
+                if tool.runs_a_key_command() {
+                    let _lock = ctx.vault.lock()?;
+                    ctx.vault
+                        .put_key(instance.id, &slot(tool, &scope), &secret)?;
+                }
+                Ok(applied)
+            });
+        let applied = match written {
             Ok(applied) => applied,
             Err(e) => {
-                let _ = api
-                    .send::<Value>(Method::POST, &format!("{key_path}/archive"), &[], None)
-                    .await;
+                if before.is_none() {
+                    let _ = record::undo(&state, tool, &scope, true);
+                }
+                archive(&api, &key_path).await;
                 return Err(e);
             }
         };
         // The key of an earlier setup of this tool has nothing left that uses it.
-        if let Some(old) = earlier
-            .iter()
-            .find(|s| s.tool == tool && s.scope == scope)
+        if let Some(old) = before
             .and_then(|s| s.key.clone())
             .filter(|old| *old != key_path)
         {
-            let _ = api
-                .send::<Value>(Method::POST, &format!("{old}/archive"), &[], None)
-                .await;
+            archive(&api, &old).await;
         }
-        texts.push(done_text(
+        let mut lines = vec![done_text(
             tool,
             &applied,
             &layout,
             &instance,
             &project_name,
             Some((&name, &redacted)),
-        ));
+        )];
+        lines.extend(notes(tool, &scope, &applied, &layout, status));
+        texts.push(lines.join("\n"));
         data.push(json!({
             "tool": tool.id(),
             "key": { "id": key_id, "name": name, "redacted": redacted },
             "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>(),
+            "status_line": match status {
+                StatusLine::Add => "added",
+                StatusLine::Chain => "chained",
+                StatusLine::Kept => "kept",
+                StatusLine::Off => "off",
+            },
         }));
     }
     let mut text = texts.join("\n\n");
@@ -781,6 +986,78 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     Ok(Reply {
         data: json!({ "instance": instance.origin(), "project": project, "tools": data }),
         text,
+    })
+}
+
+fn notes(
+    tool: Tool,
+    scope: &Scope,
+    applied: &record::Applied,
+    layout: &Layout,
+    status: StatusLine,
+) -> Vec<String> {
+    let name = tool.name();
+    let mut out = Vec::new();
+    let shadowing = shadowing_env(tool);
+    if !shadowing.is_empty() {
+        let vars = shadowing.join(", ");
+        out.push(tr!(
+            "Note: your shell sets {vars}, which {name} uses instead of these settings; remove it from your shell profile.",
+            "Hinweis: Ihre Shell setzt {vars}, das {name} statt dieser Einstellungen nutzt; entfernen Sie es aus Ihrem Shell-Profil.",
+            "注意：您的 shell 设置了 {vars}，{name} 会优先使用它而不是这些设置；请将其从 shell 配置文件中删除。"
+        ));
+    }
+    if let Scope::Repository(root) = scope {
+        let files: Vec<PathBuf> = applied.setup.files.iter().map(|w| w.path.clone()).collect();
+        for f in committed(root, &files) {
+            let path = layout::display(&f, layout);
+            out.push(tr!(
+                "Note: git doesn't ignore {path}, which names paths on this machine; add it to .gitignore before you commit.",
+                "Hinweis: Git ignoriert {path} nicht, und die Datei nennt Pfade dieses Rechners; tragen Sie sie vor dem Commit in .gitignore ein.",
+                "注意：git 未忽略 {path}，该文件包含本机路径；提交前请将其加入 .gitignore。"
+            ));
+        }
+    }
+    if status == StatusLine::Kept {
+        out.push(tr!(
+            "Your status line stays as it was; add --chain-status-line to show Kaeso's budget after it.",
+            "Ihre Statuszeile bleibt, wie sie war; mit --chain-status-line erscheint das Budget von Kaeso dahinter.",
+            "您的状态栏保持不变；加 --chain-status-line 可在其后显示 Kaeso 预算。"
+        ));
+    }
+    out
+}
+
+// The administrator's settings name the instance by its address, which every account on the
+// machine finds in its own list; nobody signs in and no key is made.
+fn managed(
+    ctx: &Ctx,
+    m: &ArgMatches,
+    layout: &Layout,
+    state: &std::path::Path,
+    force: bool,
+) -> Outcome<Reply> {
+    let instance = ctx.target(&ctx.store.load()?)?;
+    let common = Common {
+        program: program(),
+        instance_ref: instance.origin(),
+        instance: instance.id,
+        origin: instance.origin(),
+    };
+    let target = target_for(Tool::ClaudeCode, &Scope::Managed, &common, StatusLine::Off)?;
+    let plan = kaeso_setup::plan(Tool::ClaudeCode, &Scope::Managed, layout, &target)
+        .map_err(|e| setup_failure(e, layout))?;
+    if m.get_flag("dry-run") {
+        return Ok(Reply {
+            data: json!({ "tools": [{ "tool": "claude-code", "dry_run": true }] }),
+            text: shown_changes(&plan, layout),
+        });
+    }
+    let applied = record::apply(state, &plan, instance.id, None, force)
+        .map_err(|e| setup_failure(e, layout))?;
+    Ok(Reply {
+        data: json!({ "tools": [{ "tool": "claude-code", "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }] }),
+        text: done_text(Tool::ClaudeCode, &applied, layout, &instance, "", None),
     })
 }
 
@@ -864,14 +1141,12 @@ async fn undo(
         }
         if s.tool.runs_a_key_command() {
             let _lock = ctx.vault.lock()?;
-            ctx.vault.remove_key(s.instance, s.tool.id())?;
+            ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope))?;
         }
         let archived = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
             (Some(key), Some(instance)) => {
                 let api = Api::new(ctx.http.clone(), instance.clone(), ctx.vault.clone());
-                api.send::<Value>(Method::POST, &format!("{key}/archive"), &[], None)
-                    .await
-                    .is_ok()
+                archive(&api, key).await
             }
             _ => false,
         };
@@ -911,8 +1186,12 @@ fn print_key(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         .get_one::<String>("tool")
         .and_then(|t| Tool::parse(t))
         .ok_or_else(|| Failure::usage(String::new()))?;
+    let slot = m
+        .get_one::<String>("slot")
+        .cloned()
+        .unwrap_or_else(|| tool.id().to_owned());
     let instance = ctx.target(&ctx.store.load()?)?;
-    let Some(key) = ctx.vault.get_key(instance.id, tool.id())? else {
+    let Some(key) = ctx.vault.get_key(instance.id, &slot)? else {
         let id = tool.id();
         return Err(Failure::new(
             Code::NotFound,
