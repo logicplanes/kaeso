@@ -101,7 +101,7 @@ function Editor({
   const save = useApiMutation({
     mutationFn: async (d: AgentProtectionUpdate): Promise<AgentProtectionView> =>
       data(
-        await api.PUT("/platform/v1/orgs/{org}/projects/{project}/agent-protection", {
+        await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/agent-protection", {
           params: { path: { org, project }, header: ifMatch(view) },
           body: d,
         }),

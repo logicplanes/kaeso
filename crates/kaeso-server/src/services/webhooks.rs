@@ -350,13 +350,14 @@ fn typed(fact: &Fact<'_>) -> Option<(&'static str, Value)> {
             ("limit.reached", data)
         }
         Fact::AgentSession {
+            session,
             rule,
             count,
             action,
-            ..
         } => (
             "agent_session.tripped",
             json!({
+                "session_id": session,
                 "rule": match rule {
                     AgentRule::Repeats => "repeats",
                     AgentRule::Errors => "errors",

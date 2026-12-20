@@ -36,7 +36,12 @@ fn base(env: &Env) -> String {
 
 async fn protect(env: &Env, body: Value) -> common::Resp {
     env.app
-        .call(Method::PUT, &base(env), Some(body), Some(&env.owner.cookie))
+        .call(
+            Method::PATCH,
+            &base(env),
+            Some(body),
+            Some(&env.owner.cookie),
+        )
         .await
 }
 
@@ -179,7 +184,7 @@ async fn protection_is_off_until_set_and_checks_what_it_is_sent() {
         .app
         .raw(
             Request::builder()
-                .method(Method::PUT)
+                .method(Method::PATCH)
                 .uri(format!("/platform/v1{}", base(&env)))
                 .header(
                     "cookie",
@@ -213,6 +218,28 @@ async fn protection_is_off_until_set_and_checks_what_it_is_sent() {
     let entries = audit.body["data"].as_array().unwrap();
     assert_eq!(entries.len(), 1, "{audit:?}");
     assert_eq!(entries[0]["after"]["repeats"]["action"], "stop");
+
+    // A change names only what changes; `recommended` starts from Kaeso's settings.
+    let r = protect(&env, json!({ "stalls": { "action": "slow" } })).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["repeats"], json!({ "action": "stop", "after": 8 }));
+    assert_eq!(r.body["errors"], json!({ "action": "alert", "after": 6 }));
+    assert_eq!(r.body["stalls"], json!({ "action": "slow", "after": 8 }));
+    let r = protect(
+        &env,
+        json!({ "recommended": true, "bursts": { "action": "off" } }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let mut want = r.body["recommended"].clone();
+    want["bursts"]["action"] = json!("off");
+    for field in ["repeats", "errors", "stalls", "bursts", "slow_seconds"] {
+        assert_eq!(r.body[field], want[field], "{field}");
+    }
+    let r = protect(&env, json!({ "errors": { "after": 2 } })).await;
+    assert_eq!(r.body["error"]["param"], "errors.after");
+    let r = protect(&env, json!({ "errors": { "times": 2 } })).await;
+    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{:?}", r.body);
 }
 
 #[tokio::test]

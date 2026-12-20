@@ -72,7 +72,7 @@ pub struct AgentProtectionView {
     pub on: bool,
     #[doc = "The settings Kaeso recommends, measured against long sessions of coding\n\
         agents."]
-    pub recommended: AgentProtectionUpdate,
+    pub recommended: AgentProtectionSettings,
     #[doc = "Last changed; `null` while it was never set."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub updated_at: Option<OffsetDateTime>,
@@ -83,8 +83,8 @@ pub struct AgentProtectionView {
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
-#[schema(description = "A project's protection of its agent sessions, set as a whole.")]
-pub struct AgentProtectionUpdate {
+#[schema(description = "A project's protection of its agent sessions, rule by rule.")]
+pub struct AgentProtectionSettings {
     #[doc = "The same tool calls with the same results, request after request."]
     pub repeats: InARowView,
     #[doc = "The same error, request after request."]
@@ -97,18 +97,108 @@ pub struct AgentProtectionUpdate {
     pub slow_seconds: u16,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "A change to a rule that trips after a run of requests in a row.")]
+pub struct InARowPatch {
+    #[doc = "`off`, `alert`, `slow` or `stop`; unchanged if left out."]
+    #[schema(example = "stop")]
+    pub action: Option<String>,
+    #[doc = "The requests in a row that trip it, 3 to 1000; unchanged if left out."]
+    #[schema(example = 8)]
+    pub after: Option<u16>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "A change to the rule for a burst of requests.")]
+pub struct BurstPatch {
+    #[doc = "`off`, `alert`, `slow` or `stop`; unchanged if left out."]
+    pub action: Option<String>,
+    #[doc = "The requests in one minute that trip it, 10 to 100000; unchanged if left out."]
+    pub per_minute: Option<u32>,
+    #[doc = "How many times the session's own median minute a burst is, 2 to 100; unchanged if\n\
+        left out."]
+    pub factor: Option<u16>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(
+    description = "A change to a project's protection of its agent sessions: only what it \
+    names changes."
+)]
+pub struct AgentProtectionPatch {
+    #[doc = "The same tool calls with the same results, request after request."]
+    pub repeats: Option<InARowPatch>,
+    #[doc = "The same error, request after request."]
+    pub errors: Option<InARowPatch>,
+    #[doc = "Replies that add nothing."]
+    pub stalls: Option<InARowPatch>,
+    #[doc = "A burst of requests."]
+    pub bursts: Option<BurstPatch>,
+    #[doc = "How many seconds a slowed session's requests wait, 1 to 60."]
+    pub slow_seconds: Option<u16>,
+    #[doc = "`true` sets every rule to the recommended settings first; the other fields then\n\
+        change those."]
+    #[serde(default)]
+    pub recommended: bool,
+}
+
+impl AgentProtectionPatch {
+    fn applied(&self, old: &Protection) -> ApiResult<Protection> {
+        let mut p = if self.recommended {
+            Protection::RECOMMENDED
+        } else {
+            *old
+        };
+        let in_a_row = |rule: &mut InARow, patch: &Option<InARowPatch>, field: &'static str| {
+            if let Some(patch) = patch {
+                if let Some(a) = &patch.action {
+                    rule.action = action_of(field, a)?;
+                }
+                if let Some(after) = patch.after {
+                    rule.after = after;
+                }
+            }
+            Ok::<_, ApiError>(())
+        };
+        in_a_row(&mut p.repeats, &self.repeats, "repeats.action")?;
+        in_a_row(&mut p.errors, &self.errors, "errors.action")?;
+        in_a_row(&mut p.stalls, &self.stalls, "stalls.action")?;
+        if let Some(b) = &self.bursts {
+            if let Some(a) = &b.action {
+                p.bursts.action = action_of("bursts.action", a)?;
+            }
+            if let Some(n) = b.per_minute {
+                p.bursts.per_minute = n;
+            }
+            if let Some(f) = b.factor {
+                p.bursts.factor = f;
+            }
+        }
+        if let Some(s) = self.slow_seconds {
+            p.slow_seconds = s;
+        }
+        match p.problem() {
+            Some((field, message)) => Err(ApiError::invalid(field, message)),
+            None => Ok(p),
+        }
+    }
+}
+
 fn action_of(field: &'static str, s: &str) -> ApiResult<Action> {
     Action::parse(s)
         .ok_or_else(|| ApiError::invalid(field, "Use `off`, `alert`, `slow` or `stop`."))
 }
 
-impl AgentProtectionUpdate {
-    fn of(p: &Protection) -> AgentProtectionUpdate {
+impl AgentProtectionSettings {
+    fn of(p: &Protection) -> AgentProtectionSettings {
         let rule = |r: InARow| InARowView {
             action: r.action.as_str().to_owned(),
             after: r.after,
         };
-        AgentProtectionUpdate {
+        AgentProtectionSettings {
             repeats: rule(p.repeats),
             errors: rule(p.errors),
             stalls: rule(p.stalls),
@@ -120,37 +210,10 @@ impl AgentProtectionUpdate {
             slow_seconds: p.slow_seconds,
         }
     }
-
-    fn protection(&self) -> ApiResult<Protection> {
-        let p = Protection {
-            repeats: InARow {
-                action: action_of("repeats.action", &self.repeats.action)?,
-                after: self.repeats.after,
-            },
-            errors: InARow {
-                action: action_of("errors.action", &self.errors.action)?,
-                after: self.errors.after,
-            },
-            stalls: InARow {
-                action: action_of("stalls.action", &self.stalls.action)?,
-                after: self.stalls.after,
-            },
-            bursts: Burst {
-                action: action_of("bursts.action", &self.bursts.action)?,
-                per_minute: self.bursts.per_minute,
-                factor: self.bursts.factor,
-            },
-            slow_seconds: self.slow_seconds,
-        };
-        match p.problem() {
-            Some((field, message)) => Err(ApiError::invalid(field, message)),
-            None => Ok(p),
-        }
-    }
 }
 
 fn view(p: &Protection, row: Option<&store::Row>) -> AgentProtectionView {
-    let u = AgentProtectionUpdate::of(p);
+    let u = AgentProtectionSettings::of(p);
     AgentProtectionView {
         repeats: u.repeats,
         errors: u.errors,
@@ -158,7 +221,7 @@ fn view(p: &Protection, row: Option<&store::Row>) -> AgentProtectionView {
         bursts: u.bursts,
         slow_seconds: u.slow_seconds,
         on: p.is_on(),
-        recommended: AgentProtectionUpdate::of(&Protection::RECOMMENDED),
+        recommended: AgentProtectionSettings::of(&Protection::RECOMMENDED),
         updated_at: row.map(|r| r.updated_at),
         revision: row.map_or(0, |r| r.revision),
     }
@@ -193,33 +256,33 @@ pub async fn get(
 }
 
 #[utoipa::path(
-    put,
+    patch,
     path = "/orgs/{org}/projects/{project}/agent-protection",
-    summary = "Sets the project's protection of its agent sessions.",
+    summary = "Changes the project's protection of its agent sessions.",
     description = "Each rule alerts those who manage the project's limits, slows the session down\n\
     or stops it, once per run of requests that trips it; a stopped session is refused until\n\
     someone resumes it.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
-    request_body = AgentProtectionUpdate,
+    request_body = AgentProtectionPatch,
     responses((status = 200, body = AgentProtectionView))
 )]
-pub async fn put(
+pub async fn patch(
     State(state): State<AppState>,
     ctx: Ctx,
     Path(_p): Path<(String, String)>,
     if_match: IfMatch,
-    Body(req): Body<AgentProtectionUpdate>,
+    Body(req): Body<AgentProtectionPatch>,
 ) -> ApiResult<(
     [(axum::http::HeaderName, axum::http::HeaderValue); 1],
     Json<AgentProtectionView>,
 )> {
     let project = crate::platform::projects::ensure_active(&ctx, ARCHIVED)?;
     let org = ctx.org()?.org.id;
-    let p = req.protection()?;
     let mut tx = state.pg.begin().await?;
     let before = store::get(&mut *tx, org, project).await?;
     let old = read(before.as_ref());
+    let p = req.applied(&old)?;
     if_match.check(
         before.as_ref().map_or(0, |r| r.revision),
         "agent protection",
@@ -241,8 +304,8 @@ pub async fn put(
     if old != p {
         ctx.audit(Some(OrgId::from_uuid(org)), Audit::AgentProtectionUpdate)
             .target("project", ProjectId::from_uuid(project))
-            .before(serde_json::to_value(AgentProtectionUpdate::of(&old)).unwrap_or_default())
-            .after(serde_json::to_value(AgentProtectionUpdate::of(&p)).unwrap_or_default())
+            .before(serde_json::to_value(AgentProtectionSettings::of(&old)).unwrap_or_default())
+            .after(serde_json::to_value(AgentProtectionSettings::of(&p)).unwrap_or_default())
             .write(&mut tx)
             .await?;
     }
