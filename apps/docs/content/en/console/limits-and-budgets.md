@@ -35,11 +35,7 @@ Seeing the organization's limits needs **View organization limits**, and changin
 
 | Kind | Counts | Period |
 | --- | --- | --- |
-<<<<<<< HEAD
-| Spend budget | The organization's currency, at the prices the project pays ([project prices](../concepts/currencies.md#project-prices)); checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, or the last hours or days |
-=======
-| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
->>>>>>> origin/dev
+| Spend budget | The organization's currency, at the prices the project pays ([project prices](../concepts/currencies.md#project-prices)); checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
 | Token budget | Tokens: all of them, or only input, output or cached tokens | The same |
 | Request budget | Requests that succeed | The same |
 | Request rate | Requests | A sliding minute |

@@ -35,11 +35,7 @@ Die Limits der Organisation zu sehen erfordert **Organisationslimits ansehen**, 
 
 | Art | Zählt | Zeitraum |
 | --- | --- | --- |
-<<<<<<< HEAD
-| Ausgabenbudget | Die Währung der Organisation, zu den Preisen, die das Projekt zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)); geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Eine Stunde, ein Tag, eine Woche, ein Monat, insgesamt oder die letzten Stunden oder Tage |
-=======
-| Ausgabenbudget | Die Währung der Organisation, zu den Preisen des Modells; geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Eine Stunde, ein Tag, eine Woche, ein Monat, insgesamt, die letzten Stunden oder Tage oder jede Agent-Sitzung |
->>>>>>> origin/dev
+| Ausgabenbudget | Die Währung der Organisation, zu den Preisen, die das Projekt zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)); geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Eine Stunde, ein Tag, eine Woche, ein Monat, insgesamt, die letzten Stunden oder Tage oder jede Agent-Sitzung |
 | Token-Budget | Token: alle oder nur Input-, Output- oder Cache-Token | Ebenso |
 | Anfragebudget | Erfolgreiche Anfragen | Ebenso |
 | Anfragerate | Anfragen | Eine gleitende Minute |
