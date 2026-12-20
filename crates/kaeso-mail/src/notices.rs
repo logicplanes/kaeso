@@ -51,6 +51,19 @@ pub enum Requirement {
     SingleSignOn { linked: bool },
 }
 
+// A session's id as the console shows it: a UUID by its first eight characters, anything longer
+// than 24 cut short, so it never runs wider than a line.
+fn short_id(id: &str) -> String {
+    let uuid = id.len() == 36 && id.chars().filter(|c| *c == '-').count() == 4;
+    if uuid {
+        id.chars().take(8).collect()
+    } else if id.chars().count() > 24 {
+        format!("{}…", id.chars().take(23).collect::<String>())
+    } else {
+        id.to_owned()
+    }
+}
+
 /// The rule of agent protection a session tripped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentRule {
@@ -940,7 +953,7 @@ impl Fact<'_> {
                 scope,
                 resets,
             } => budget_details(lang, organization, project, *scope, budget, None, *resets),
-            Fact::AgentSession { session, .. } => vec![Label::Session.of(lang, *session)],
+            Fact::AgentSession { session, .. } => vec![Label::Session.of(lang, short_id(session))],
             Fact::ProviderKey { key, change } => key.details(lang, change),
             Fact::WeeklySummary { top_models, .. } if !top_models.is_empty() => {
                 let list = top_models.join(match lang {
@@ -1166,21 +1179,17 @@ impl Fact<'_> {
                 ..
             } => {
                 let what = match rule {
-                    AgentRule::Repeats => format!("repeated the same tool calls {count} times"),
-                    AgentRule::Errors => format!("got the same error {count} times in a row"),
-                    AgentRule::Stalls => format!("sent {count} replies in a row that added nothing"),
-                    AgentRule::Bursts => format!("sent {count} requests in a minute"),
+                    AgentRule::Repeats => format!("It repeated the same tool calls {count} times"),
+                    AgentRule::Errors => format!("It got the same error {count} times in a row"),
+                    AgentRule::Stalls => format!("It sent {count} replies in a row that added nothing"),
+                    AgentRule::Bursts => format!("It sent {count} requests in a minute"),
                 };
                 let (heading, then) = match action {
                     AgentAction::Alert => ("An agent session looks stuck", "Kaeso let it go on"),
-                    AgentAction::Slow => ("An agent session was slowed down", "Kaeso slows its requests down for 10 minutes"),
-                    AgentAction::Stop => ("An agent session was stopped", "Kaeso refuses its requests until someone resumes it"),
+                    AgentAction::Slow => ("An agent session was slowed down", "its requests wait for 10 minutes"),
+                    AgentAction::Stop => ("An agent session was stopped", "its requests are refused until it is resumed"),
                 };
-                w(
-                    heading.to_owned(),
-                    format!("An agent session {what}; {then}."),
-                    "Open the session",
-                )
+                w(heading.to_owned(), format!("{what}; {then}."), "Open the session")
             }
             Fact::KeyChanged { key, change, by } => {
                 let verb = match change {
@@ -1659,21 +1668,17 @@ impl Fact<'_> {
                 ..
             } => {
                 let what = match rule {
-                    AgentRule::Repeats => format!("hat dieselben Tool-Aufrufe {count}-mal wiederholt"),
-                    AgentRule::Errors => format!("hat {count}-mal hintereinander denselben Fehler erhalten"),
-                    AgentRule::Stalls => format!("hat {count} Antworten hintereinander ohne Neues gesendet"),
-                    AgentRule::Bursts => format!("hat {count} Anfragen in einer Minute gesendet"),
+                    AgentRule::Repeats => format!("Sie wiederholte dieselben Tool-Aufrufe {count}-mal"),
+                    AgentRule::Errors => format!("Sie bekam {count}-mal in Folge denselben Fehler"),
+                    AgentRule::Stalls => format!("Sie sendete {count} Antworten in Folge ohne Neues"),
+                    AgentRule::Bursts => format!("Sie sendete {count} Anfragen in einer Minute"),
                 };
                 let (heading, then) = match action {
                     AgentAction::Alert => ("Eine Agent-Sitzung scheint festzustecken", "Kaeso lässt sie weiterlaufen"),
-                    AgentAction::Slow => ("Eine Agent-Sitzung wurde gebremst", "Kaeso verzögert ihre Anfragen 10 Minuten lang"),
-                    AgentAction::Stop => ("Eine Agent-Sitzung wurde gestoppt", "Kaeso lehnt ihre Anfragen ab, bis jemand sie fortsetzt"),
+                    AgentAction::Slow => ("Eine Agent-Sitzung wurde gebremst", "ihre Anfragen warten 10 Minuten lang"),
+                    AgentAction::Stop => ("Eine Agent-Sitzung wurde gestoppt", "ihre Anfragen werden bis zur Fortsetzung abgelehnt"),
                 };
-                w(
-                    heading.to_owned(),
-                    format!("Eine Agent-Sitzung {what}; {then}."),
-                    "Sitzung öffnen",
-                )
+                w(heading.to_owned(), format!("{what}; {then}."), "Sitzung öffnen")
             }
             Fact::KeyChanged { key, change, by } => {
                 let verb = match change {

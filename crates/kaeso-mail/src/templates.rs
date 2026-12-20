@@ -3123,17 +3123,6 @@ mod tests {
                 ["[Acme] 请设置双重验证", "请设置双重验证"],
             ),
             (
-                EmailKind::AgentSessions,
-                [
-                    "[Checkout] Eine Agent-Sitzung wurde gestoppt",
-                    "Eine Agent-Sitzung wurde gestoppt",
-                ],
-                [
-                    "[Checkout] 一个智能体会话已被停止",
-                    "一个智能体会话已被停止",
-                ],
-            ),
-            (
                 EmailKind::LimitReached,
                 [
                     "[Checkout] Checkout hat das Monatsbudget erreicht",
@@ -3142,6 +3131,17 @@ mod tests {
                 [
                     "[Checkout] Checkout 已达到每月支出预算",
                     "Checkout 已达到每月支出预算",
+                ],
+            ),
+            (
+                EmailKind::AgentSessions,
+                [
+                    "[Checkout] Eine Agent-Sitzung wurde gestoppt",
+                    "Eine Agent-Sitzung wurde gestoppt",
+                ],
+                [
+                    "[Checkout] 一个智能体会话已被停止",
+                    "一个智能体会话已被停止",
                 ],
             ),
             (
