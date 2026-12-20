@@ -50,7 +50,7 @@ This documentation describes Kaeso {{version}}.
 ## Choose your path
 
 - [Quick start](get-started/quick-start.md): Install Kaeso on a server and send your first request through it.
-- [Coding tools](get-started/coding-tools.md): Point Claude Code, Codex, Grok Build (formerly Cursor) or OpenCode at Kaeso.
+- [Coding agents](coding-agents/index.md): Point Claude Code, Codex, Grok Build (formerly Cursor) or OpenCode at Kaeso.
 - [Calling models](get-started/calling-models.md): Call any model from your code with the OpenAI, Anthropic or Google Gen AI SDK.
 - [Operations](self-hosting/index.md): Run Kaeso in production, with sign-in, backups, upgrades and monitoring.
 

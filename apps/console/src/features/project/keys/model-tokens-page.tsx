@@ -44,7 +44,7 @@ import { toast } from "~/shell/toast";
 type Project = { org: string; project: string };
 const path = "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens";
 const tokenPath = "/platform/v1/orgs/{org}/projects/{project}/identity-provider-tokens/{token}";
-const help = () => docsPage("/get-started/coding-tools#open-webui");
+const help = () => docsPage("/coding-agents/open-webui");
 const PROJECT_HEADER = "x-kaeso-project";
 const ENV_FILE = ".env";
 

@@ -278,7 +278,7 @@ for await (const event of stream) {
 
 ## 下一步
 
-- [编程工具](coding-tools.md)：让 Claude Code、Codex 和其他工具使用您的实例。
+- [编程智能体](../coding-agents/index.md)：让 Claude Code、Codex 和其他工具使用您的实例。
 - [模型 API](../api/model-api.md)：查阅每个端点、请求头和模型名称。
 - [错误](../api/errors.md)：了解错误的含义，以及应用该如何处理。
 - [格式转换](../concepts/format-translation.md)：了解 SDK 调用其他服务商的模型时，哪些内容能够保留。
