@@ -1242,5 +1242,7 @@
   "errors.limit.sessionDuration": "Zeitlimit von {amount} Minuten pro Sitzung",
   "errors.limits.sessionOnlyKinds": "Tool-Aufruf-Budgets und Zeitlimits gelten pro `session`.",
   "errors.limits.durationScope": "Ein Zeitlimit gilt für die ganze Sitzung; nennen Sie keine Modelle oder Anbieter.",
-  "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage)."
+  "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).",
+  "errors.searchCapArchived": "Das Projekt ist archiviert; sein Suchlimit lässt sich nicht ändern.",
+  "errors.searchCapRange": "`searches` beträgt 0 bis 50."
 }

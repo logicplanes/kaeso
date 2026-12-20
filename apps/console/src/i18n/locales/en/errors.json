@@ -1043,6 +1043,8 @@
   "errors.scoreRange": "`{param}` must be a number from 0 to 1.",
   "errors.scoreUser": "`user` must be a string of at most 256 characters.",
   "errors.scoreValue": "`score` must be a number from 0 to 1, `true` or `false`.",
+  "errors.searchCapArchived": "The project is archived; its search cap cannot change.",
+  "errors.searchCapRange": "`searches` is 0 to 50.",
   "errors.secretCharacters": "The secret must not contain spaces or control characters.",
   "errors.secretLength": "The secret must be {min} to {max} characters.",
   "errors.sendAllOrModels": "Send either `all: true` or a `models` list.",

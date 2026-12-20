@@ -1319,6 +1319,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             serde_json::to_string(&o.classified).unwrap_or_default()
         },
         routed_for: o.routed_for.map_or(Uuid::nil(), |r| r.uuid()),
+        search_cap: u16::try_from(o.search_cap).unwrap_or(u16::MAX),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {

@@ -1316,6 +1316,11 @@ pub struct LogView {
     pub route_labels: Vec<RouteLabelView>,
     #[doc = "For a request a `classify` step sent, the request it labelled."]
     pub routed_for: Option<kaeso_core::id::RequestId>,
+    #[doc = "The searches Kaeso capped a web search at because a spend budget applied and the\n\
+        app sent no cap, setting `max_uses` or `max_tool_calls` on the request; `null` when it\n\
+        set none."]
+    #[schema(example = 5)]
+    pub search_cap: Option<u16>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1745,6 +1750,7 @@ fn view(r: &LogRow) -> LogView {
         route_labels: route_labels(&r.route_classified),
         routed_for: (!r.routed_for.is_nil())
             .then(|| kaeso_core::id::RequestId::from_uuid(r.routed_for)),
+        search_cap: (r.search_cap > 0).then_some(r.search_cap),
         prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
             id: PromptId::from_uuid(r.prompt_id),
             name: r.prompt_name.clone(),

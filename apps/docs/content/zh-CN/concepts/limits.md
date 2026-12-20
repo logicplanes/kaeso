@@ -29,7 +29,7 @@ SpaceX 的上限不包括推理，因此发往 SpaceX 推理模型的请求占�
 Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按服务商报告的网页搜索次数计价。有些功能按次计费或按更高费率计费，而 Kaeso 没有对应的价格或计数。因此，只要请求适用任何支出预算（无论硬性还是软性），当请求使用以下功能时，Kaeso 都会在请求到达服务商之前以状态码 403 拒绝它：
 
 - 由服务商运行的工具，[Kaeso 能计价的网页搜索](#网页搜索和长上下文)除外：Anthropic 的 `code_execution` 或 `web_fetch`，或 OpenAI 的 `file_search`、`image_generation`、`code_interpreter` 或 `mcp`；
-- 没有限制搜索次数的网页搜索，或发给没有每次搜索价格或没有上下文窗口的模型的网页搜索；
+- 发给没有每次搜索价格或没有上下文窗口的模型的网页搜索，以及项目[未设置上限](#没有次数上限的网页搜索)时没有限制搜索次数的网页搜索；
 - Kaeso 发给 Claude 的 OpenAI `web_search`、发给不具备推理能力的模型的 OpenAI `web_search_preview`（OpenAI 按另一种每次搜索价格计费）、由 xAI 运行的网页搜索，以及批处理中的任何网页搜索；
 - `mcp_servers`、`web_search_options`、OpenRouter 的 `plugins` 或 xAI 的 `search_parameters`；
 - `auto`、`default`、`flex`、`on_demand` 或 `standard_only` 以外的 `service_tier`，例如 `priority`；
@@ -38,7 +38,7 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 
 由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer` 和 `memory`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
 
-要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 如果网页搜索只缺少次数上限，错误消息会改为指出应用需要发送的字段，例如“This key has a spend budget, so a web search needs `max_uses`.”
+要使用此类功能，请使用不受任何支出预算约束的密钥调用：密钥本身、其所有者和项目都没有支出预算。错误消息会指出该功能和预算所在的层级，例如“This key has a spend budget that can't price `code_execution_20250825`; ask an admin.” 如果网页搜索只缺少次数上限，且项目未设置上限，错误消息会改为指出应用需要发送的字段，例如“This key has a spend budget, so a web search needs `max_uses`.”
 
 ### 网页搜索和长上下文
 
@@ -51,6 +51,16 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 | 发给 OpenAI Responses 的 Anthropic `web_search` 工具 | `max_uses`，以 `max_tool_calls` 发送 |
 
 ChatGPT 账号无法发送次数上限，因此通过它进行的网页搜索仍会被拒绝。如果回复在服务商报告用量之前结束，例如应用中止了流式响应，则按上限允许的全部搜索次数统计。
+
+#### 没有次数上限的网页搜索
+
+有些应用发送的网页搜索没有次数上限，例如使用 OpenAI Responses `web_search` 的 Codex。适用支出预算时，Kaeso 会在发给服务商的请求上自行设置上限，并预留这么多次搜索可能产生的费用，而不是拒绝该请求。应用自己设置的上限始终保持其发送时的样子。
+
+- **次数。** 默认每个请求 5 次搜索，与 Anthropic 示例中的相同：足以让智能体查找并核实信息，同时发给 OpenAI 的请求预留不超过六个上下文窗口。可在**项目设置** › **支出预算下的网络搜索**中更改（1 到 50 次），也可通过 Platform API 的 `…/projects/{project}/search-cap` 更改；或选择**拒绝请求**（0），像以前一样拒绝此类请求。更改它需要**管理限额**（`limits.manage`）权限。
+- **位置。** Anthropic `web_search` 工具上的 `max_uses`（Kaeso 将其发给 OpenAI Responses 时也是如此），以及 OpenAI Responses 请求上的 `max_tool_calls`，它限制 OpenAI 为该请求运行的所有工具的调用次数。没有此类字段的格式，例如 Chat Completions 的 `web_search_options`、ChatGPT 账号和批处理，仍会被拒绝。
+- **如何显示。** 回复的 [`kaeso-adapted`](../api/replies.md#kaeso-adapted) 头会指出 Kaeso 设置的字段，请求的日志条目会显示**网络搜索：因支出预算，Kaeso 将其限制为 5 次搜索**（Platform API 中的 `search_cap`）。
+
+没有支出预算时，Kaeso 按应用发送的原样发送请求。
 
 请求运行期间，会为上限允许的每次搜索预留每次搜索的价格。每次搜索后，服务商会再次调用模型，而每次调用都可能读取整个上下文窗口并计费；如果请求链接了文档，第一次调用也是如此。Claude 的服务端循环每个请求最多调用模型 10 次，即使超出 `max_uses` 的搜索失败后也会继续调用，因此发给 Claude 的请求会预留十个上下文窗口。OpenAI Responses 会忽略超出 `max_tool_calls` 的工具调用，并在每次搜索后多调用一次模型，因此发给 OpenAI 的请求会为每次搜索预留一个窗口，另加一个窗口。每个窗口都按模型最高的输入价格计算，包括其自身价格和长上下文价格。使用 `max_uses: 5` 时，发给 Claude Haiku 4.5（窗口为 200,000 个 token，写入缓存每百万 token 1.25 美元）的请求除输出外，会为十个窗口预留 2.50 美元，为五次搜索预留 0.05 美元。对于窗口为 1,000,000 个 token 的模型（例如 Claude Opus 5.5），仅十个窗口就会预留 50 美元。
 

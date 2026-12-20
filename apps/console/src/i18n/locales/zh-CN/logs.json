@@ -459,5 +459,7 @@
   "logs.inspector.openDecision": "打开决策请求",
   "logs.inspector.labelledFor": "路由为另一个请求归类",
   "logs.session.titleOfTool": "{tool} 会话 {id}",
-  "logs.source.route": "路由"
+  "logs.source.route": "路由",
+  "logs.inspector.searchCap": "网络搜索",
+  "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}"
 }

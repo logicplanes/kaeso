@@ -829,6 +829,16 @@ function Overview({
                 </span>
               ),
             })),
+            ...(e.search_cap
+              ? [
+                  {
+                    label: t("logs.inspector.searchCap", "Web searches"),
+                    value: t("logs.inspector.searchCapSet", "Capped by Kaeso at {count, plural, one {# search} other {# searches}} for the spend budget", {
+                      count: e.search_cap,
+                    }),
+                  },
+                ]
+              : []),
             {
               label: t("logs.inspector.upstreamRequest", "Upstream request"),
               value: e.upstream_request_id ? <Long mono>{e.upstream_request_id}</Long> : "—",

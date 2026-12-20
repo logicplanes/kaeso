@@ -118,6 +118,9 @@ pub struct LogRow {
     /// every other request.
     #[serde(with = "clickhouse::serde::uuid")]
     pub routed_for: Uuid,
+    /// The searches Kaeso capped a web search the app left uncapped at, because a spend budget
+    /// applied; 0 when it set no cap.
+    pub search_cap: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]

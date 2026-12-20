@@ -2807,20 +2807,148 @@ async fn a_spend_budget_lets_a_capped_web_search_through_and_counts_its_searches
     assert_eq!(env.mock.received().len(), 1);
     // 6,039 input tokens at $1 and 931 output tokens at $5 a million, and one search at $0.01.
     used(&env, lim["id"].as_str().unwrap(), "0.020694").await;
+}
 
-    env.mock.clear();
-    let uncapped = send_billed(&env, &secret, &claude_search("claude-haiku-4-5", None)).await;
-    assert_eq!(
-        uncapped.status,
-        StatusCode::FORBIDDEN,
-        "{}",
-        uncapped.text()
+async fn search_cap(env: &Env, searches: u64) {
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/search-cap", base(env)),
+            Some(json!({ "searches": searches })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_spend_budget_caps_claudes_uncapped_web_search_at_the_projects_setting() {
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    let uncapped = claude_search("claude-haiku-4-5", None);
+    let r = send_billed(&env, &secret, &uncapped).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert!(
+        env.mock.received()[0].json()["tools"][0]
+            .get("max_uses")
+            .is_none(),
+        "without a spend budget the request goes as the app sent it"
     );
+    assert_eq!(r.header("kaeso-adapted"), None);
+
+    limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    env.mock.clear();
+    let r = send_billed(&env, &secret, &uncapped).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(env.mock.received()[0].json()["tools"][0]["max_uses"], 5);
+    assert_eq!(r.header("kaeso-adapted"), Some("max_uses"));
+    let o = env.outcomes().await.pop().unwrap();
+    assert_eq!((o.search_cap, o.searches_held), (5, 5));
+
+    search_cap(&env, 2).await;
+    env.mock.clear();
+    let r = send_billed(&env, &secret, &uncapped).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(env.mock.received()[0].json()["tools"][0]["max_uses"], 2);
+    env.mock.clear();
+    let r = send_billed(&env, &secret, &claude_search("claude-haiku-4-5", Some(7))).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(
-        uncapped.json()["error"]["message"],
+        env.mock.received()[0].json()["tools"][0]["max_uses"],
+        7,
+        "the app's own cap stays"
+    );
+    assert_eq!(env.outcomes().await.pop().unwrap().search_cap, 0);
+
+    search_cap(&env, 0).await;
+    env.mock.clear();
+    let r = send_billed(&env, &secret, &uncapped).await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    assert_eq!(
+        r.json()["error"]["message"],
         "This key has a spend budget, so a web search needs `max_uses`."
     );
     assert!(env.mock.received().is_empty());
+}
+
+#[tokio::test]
+async fn a_spend_budget_caps_an_uncapped_responses_web_search_and_chat_completions_still_refuses() {
+    let env = common::v1::env(None, None).await;
+    let (secret, id) = key_of(&env, "k", json!({})).await;
+    limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    // Codex sends its web search without `max_tool_calls`.
+    let body = json!({
+        "model": "gpt-4o",
+        "input": "Hi [mock:fixture=web-search]",
+        "tools": [{ "type": "web_search", "external_web_access": true }],
+    });
+    let r = call(&env, "/v1/responses", Some(&secret), false, Some(body)).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(env.mock.received()[0].json()["max_tool_calls"], 5);
+    assert_eq!(r.header("kaeso-adapted"), Some("max_tool_calls"));
+    let o = env.outcomes().await.pop().unwrap();
+    assert_eq!((o.search_cap, o.searches_held), (5, 5));
+
+    env.mock.clear();
+    let chat = json!({
+        "model": "gpt-4o",
+        "messages": [{ "role": "user", "content": "Hi" }],
+        "web_search_options": {},
+    });
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&secret),
+        false,
+        Some(chat),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    assert!(
+        r.json()["error"]["message"]
+            .as_str()
+            .unwrap()
+            .contains("can't price"),
+        "{}",
+        r.text()
+    );
+    assert!(env.mock.received().is_empty());
+}
+
+#[tokio::test]
+async fn the_search_cap_is_a_project_setting_for_who_manages_limits() {
+    let env = common::v1::env(None, None).await;
+    let path = format!("{}/search-cap", base(&env));
+    let r = env.app.get(&path, &env.owner.cookie).await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.body, json!({ "searches": 5 }));
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &path,
+            Some(json!({ "searches": 51 })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    search_cap(&env, 3).await;
+    let r = env.app.get(&path, &env.owner.cookie).await;
+    assert_eq!(r.body, json!({ "searches": 3 }));
+    let audit = env
+        .app
+        .get(
+            &format!(
+                "/orgs/{}/audit-log?action=search_cap.project_update",
+                env.owner.org_id
+            ),
+            &env.owner.cookie,
+        )
+        .await;
+    let entry = &audit.body["data"][0];
+    assert_eq!(entry["before"], json!({ "searches": 5 }));
+    assert_eq!(entry["after"], json!({ "searches": 3 }));
 }
 
 #[tokio::test]
@@ -2828,6 +2956,7 @@ async fn a_spend_budget_counts_the_searches_openai_responses_ran() {
     let env = common::v1::env(None, None).await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let lim = limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
+    search_cap(&env, 0).await;
     let mut body = json!({
         "model": "gpt-4o",
         "input": "Hi [mock:fixture=web-search]",

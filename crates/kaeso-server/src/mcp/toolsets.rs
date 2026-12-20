@@ -125,7 +125,13 @@ const ROUTES: &[(&str, &[&str])] = &[
     ("aliases", &["project_aliases", "project_alias"]),
     (
         "limits",
-        &["project_limits", "project_limit", "org_limits", "org_limit"],
+        &[
+            "project_limits",
+            "project_limit",
+            "project_search_cap",
+            "org_limits",
+            "org_limit",
+        ],
     ),
     (
         "guardrails",
@@ -308,6 +314,7 @@ mod tests {
             ("get_org_right_grantors", "members"),
             ("post_org_custom_provider_detection", "providers"),
             ("get_project_usage_cost", "settings"),
+            ("patch_project_search_cap", "limits"),
             ("delete_org", "settings"),
             ("get_me", "settings"),
             ("post_instance_kpmr_sync", "instance"),

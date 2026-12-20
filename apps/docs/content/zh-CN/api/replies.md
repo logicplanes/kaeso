@@ -52,7 +52,7 @@ Kaeso 因模型没有对应项而省略的内容，按请求中的名称列出�
 
 #### `kaeso-adapted`
 
-因模型不接受参数 schema 根部的联合、Kaeso 把参数 schema 合并为一个对象的工具，按它们在请求中的路径列出，例如 `tools[0].tools[3]`。模型会在工具描述中看到各个变体，它的调用原样到达应用。还包括对话中 Kaeso 为只接受对象的模型把参数变为对象的工具调用，以 `tool call` 加调用 ID 列出，例如 `tool call call_abc`。
+因模型不接受参数 schema 根部的联合、Kaeso 把参数 schema 合并为一个对象的工具，按它们在请求中的路径列出，例如 `tools[0].tools[3]`。模型会在工具描述中看到各个变体，它的调用原样到达应用。还包括对话中 Kaeso 为只接受对象的模型把参数变为对象的工具调用，以 `tool call` 加调用 ID 列出，例如 `tool call call_abc`。还包括 Kaeso 因适用支出预算而为应用未设上限的网页搜索设置上限时的 `max_uses` 或 `max_tool_calls`（[没有次数上限的网页搜索](../concepts/limits.md#没有次数上限的网页搜索)）。
 
 还包括 Kaeso 为 Chat Completions 模型把图像和文件移到下一条用户消息中的工具结果，以 `tool result` 加调用 ID 列出，例如 `tool result call_abc`。还包括 Kaeso 以 SHA-256 哈希发送的 Anthropic 应用的 `metadata.user_id`，因为服务商接受的最终用户 ID 更短，例如 OpenAI 的 128 个字符。还包括来自其他格式的请求中高于模型自身上限、被 Kaeso 降到模型最大值的输出上限，以应用中的字段名列出，例如 `max_tokens`。
 

@@ -16,6 +16,9 @@ pub struct CacheSettings {
     /// counts in, read here for the same reason.
     pub usage_cost: bool,
     pub currency: String,
+    /// The searches Kaeso caps a web search the app left uncapped at under a spend budget; 0
+    /// for none.
+    pub search_cap: i16,
 }
 
 impl CacheSettings {
@@ -40,7 +43,7 @@ pub async fn settings(
         "SELECT o.response_cache AS org_allows, p.response_cache AS enabled, \
          p.response_cache_ttl_seconds AS ttl_seconds, p.response_cache_generation AS generation, \
          (o.stored_responses AND p.stored_responses) AS \"stores_responses!\", \
-         p.usage_cost, o.currency \
+         p.usage_cost, o.currency, p.search_cap \
          FROM projects p JOIN organizations o ON o.id = p.org_id WHERE p.id = $1",
         project_id
     )

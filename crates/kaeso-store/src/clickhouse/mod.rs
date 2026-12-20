@@ -195,6 +195,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_labels",
         sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
     },
+    // The searches Kaeso capped a web search the app left uncapped at because a spend budget
+    // applied; 0 for every other request and those logged before.
+    Migration {
+        version: 33,
+        name: "search_cap",
+        sql: include_str!("../../migrations/clickhouse/0033_search_cap.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing
@@ -387,7 +394,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 59);
+        assert_eq!(all.len(), 60);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

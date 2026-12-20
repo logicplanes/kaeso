@@ -825,6 +825,23 @@ impl Applying {
         })
     }
 
+    /// Whether a spend budget counts this request, its session's included.
+    pub fn budgets_spend(
+        &self,
+        caller: &Caller,
+        target: Target<'_>,
+        timeout: Duration,
+        session: Option<&SessionKey>,
+    ) -> bool {
+        self.admitting(caller, target, timeout)
+            .iter()
+            .any(|l| l.kind == Kind::SpendBudget)
+            || self
+                .of_session(caller, target, session)
+                .iter()
+                .any(|l| l.kind == Kind::SpendBudget)
+    }
+
     /// Whether a session's tool call budget counts this request, so its reply's tool calls must
     /// be counted.
     pub fn counts_session_tool_calls(&self, caller: &Caller, target: Target<'_>) -> bool {

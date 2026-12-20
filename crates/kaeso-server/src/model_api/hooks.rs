@@ -298,6 +298,9 @@ pub struct Outcome {
     /// The web searches the request's reservation held, which it is charged when the provider's
     /// own count never came.
     pub searches_held: u64,
+    /// The searches Kaeso capped a web search the app left uncapped at, because a spend budget
+    /// applied; 0 when it set no cap.
+    pub search_cap: u64,
     pub content_kept: bool,
     pub media_kept: bool,
     /// A whole reply that isn't a chat reply, such as images or speech, for the request log.

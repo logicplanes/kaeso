@@ -99,6 +99,7 @@ Die Seite **Einstellungen** eines Projekts enthält diese Einstellungen:
 | Guardrails | Die Guardrails der Organisation, die die Anfragen dieses Projekts der Reihe nach durchlaufen ([Guardrails](guardrails.md#die-projekte-wählen)) |
 | Beim Anbieter gespeicherte Antworten erlauben | Ob Responses-Apps den Anbieter ihre Antworten aufbewahren lassen und fortsetzen dürfen ([Gespeicherte Antworten](#gespeicherte-antworten)). Lässt sich nicht einschalten, solange die Organisation es nicht erlaubt |
 | Kosten in Antworten | Ob das Nutzungsobjekt einer Antwort die Kosten der Anfrage nennt ([Kosten in Antworten](../api/replies.md#kosten-in-antworten)). Standardmäßig an; aus für Apps, die Felder ablehnen, die die API ihres Anbieters nicht definiert |
+| Websuchen unter einem Ausgabenbudget | Auf wie viele Suchen, standardmäßig 5, Kaeso eine Websuche begrenzt, die die App ohne Obergrenze gesendet hat, solange ein Ausgabenbudget gilt, oder **Anfrage ablehnen** ([eine Websuche ohne Obergrenze](../concepts/limits.md#eine-websuche-ohne-obergrenze)). Sichtbar für alle, die Limits sehen; ändern braucht **Limits verwalten** |
 | Modellabschaltung | Ob Aliasse am Abschalttag eines Modells zu seinem Ersatz wechseln und ob Anfragen an ein abgeschaltetes Modell den Ersatz bekommen ([Modell-Lebenszyklus](../concepts/model-lifecycle.md)) |
 | Projekt archivieren | Archiviert das Projekt mit seinen Schlüsseln und Dienstkonten endgültig. Seine Schlüssel hören sofort auf zu funktionieren |
 

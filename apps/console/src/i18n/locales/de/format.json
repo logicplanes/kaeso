@@ -381,5 +381,7 @@
   "format.limitKind.duration": "Zeitlimit",
   "format.limitUnit.toolCalls": "Tool-Aufrufe",
   "format.limitUnit.minutes": "Minuten",
-  "format.limitPeriod.session": "Pro Sitzung"
+  "format.limitPeriod.session": "Pro Sitzung",
+  "format.audit.kind.searchCap": "Suchlimit",
+  "format.audit.action.searchCapProjectUpdate": "Suchlimit eines Projekts geändert"
 }

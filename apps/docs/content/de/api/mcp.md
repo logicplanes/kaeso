@@ -261,7 +261,7 @@ Clients senden die Beschreibung jedes gelisteten Tools mit jedem Modellaufruf, d
 | `models` | Die Modelle und Modelllinien eines Projekts, der Modellkatalog, Abkündigungen und Lebenszyklus |
 | `aliases` | Alias-Routen: anlegen, ändern, löschen und nachverfolgen |
 | `keys` | API-Schlüssel, Dienstkonten, Quellen, Schlüsselrichtlinien und Plattform-Schlüssel |
-| `limits` | Limits und Budgets von Organisationen und Projekten |
+| `limits` | Limits und Budgets von Organisationen und Projekten sowie die Suchen, auf die Kaeso eine Websuche ohne Obergrenze begrenzt |
 | `guardrails` | Guardrails und die Projekte, die sie prüfen |
 | `caching` | Der Antwort-Cache und gespeicherte Antworten |
 | `prompts` | Die Prompt-Bibliothek: Prompts, Versionen, Labels und Nutzung |

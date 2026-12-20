@@ -138,6 +138,13 @@ pub struct Cached {
     stores_responses: bool,
     usage_cost: bool,
     currency: String,
+    #[serde(default = "default_search_cap")]
+    search_cap: i16,
+}
+
+// What a project's searches are capped at until its settings are read again after an upgrade.
+const fn default_search_cap() -> i16 {
+    5
 }
 
 impl From<CacheSettings> for Cached {
@@ -150,6 +157,7 @@ impl From<CacheSettings> for Cached {
             stores_responses: s.stores_responses,
             usage_cost: s.usage_cost,
             currency: s.currency,
+            search_cap: s.search_cap,
         }
     }
 }
@@ -183,6 +191,15 @@ impl Settings {
 
     pub fn stores_responses(&self) -> bool {
         self.0.as_ref().is_some_and(|c| c.stores_responses)
+    }
+
+    /// The searches Kaeso caps a web search the app left uncapped at when a spend budget applies;
+    /// `None` when the project sets no cap, so such a search is refused.
+    pub fn search_cap(&self) -> Option<u64> {
+        self.0
+            .as_ref()
+            .and_then(|c| u64::try_from(c.search_cap).ok())
+            .filter(|n| *n > 0)
     }
 
     /// The currency the project's organization counts in, when the project's replies say their

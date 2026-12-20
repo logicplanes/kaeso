@@ -744,5 +744,12 @@
   "project.members.noTokenRequests": "过去 24 小时内没有令牌请求。",
   "project.members.tokenRequests": "最近的身份提供商请求",
   "project.members.tokenRequestsFailed": "无法加载令牌请求",
-  "project.members.createKey": "创建密钥"
+  "project.members.createKey": "创建密钥",
+  "project.searchCap.refuse": "拒绝请求",
+  "project.searchCap.count": "{count, plural, other {# 次搜索}}",
+  "project.searchCap.saved": "无上限的网络搜索：{cap}",
+  "project.searchCap.title": "支出预算下的网络搜索",
+  "project.searchCap.hint": "支出预算会预留请求可能产生的费用。Codex 等应用发送的网络搜索没有上限，因此由 Kaeso 设置上限。",
+  "project.searchCap.cap": "每个请求的搜索次数",
+  "project.searchCap.capHint": "应用未发送时，设置为 max_uses 或 max_tool_calls；预算按此次数预留。"
 }

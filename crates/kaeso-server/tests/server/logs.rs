@@ -1374,6 +1374,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             route_labels: Vec::new(),
             route_classified: String::new(),
             routed_for: Uuid::nil(),
+            search_cap: 0,
         },
         ContentRow {
             request_id: id,
