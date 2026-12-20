@@ -51343,7 +51343,7 @@
                 "holders": {
                   "type": "integer",
                   "format": "int64",
-                  "description": "Members, project members and active service accounts with it, and\npending invitations naming it."
+                  "description": "Members, project members and active service accounts with it, pending\ninvitations naming it, and what groups give it."
                 },
                 "id": {
                   "type": "string",
@@ -60109,7 +60109,7 @@
           "holders": {
             "type": "integer",
             "format": "int64",
-            "description": "Members, project members and active service accounts with it, and\npending invitations naming it."
+            "description": "Members, project members and active service accounts with it, pending\ninvitations naming it, and what groups give it."
           },
           "id": {
             "type": "string",
