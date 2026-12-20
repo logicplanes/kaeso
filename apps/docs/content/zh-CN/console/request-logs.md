@@ -53,8 +53,11 @@ Claude Code 这样的编程工具在一个会话中会发送数十个请求：�
 
 - Claude Code 在每个请求的 `x-claude-code-session-id` 和 `x-claude-code-agent-id` 请求头中指明会话和子智能体。把 `CLAUDE_CODE_GATEWAY_HINT_HEADERS` 设为 `1` 后，它还会指明用户提示词和每个请求的类型（见[设置 Claude Code](../get-started/coding-tools.md#设置-claude-code)）。
 - [来源](../sources/index.md)会报告 Claude Code、Codex、Gemini CLI 和 Grok Build 的会话，以及除 Codex 外各工具的用户提示词。
+- Codex 在 `session-id` 中指明会话，在 `thread-id` 中指明每个子智能体的线程，并在 `x-codex-turn-metadata` 中指明用户的轮次、智能体名称和请求类型，因此它的轮次会显示为用户提示词。
+- OpenCode 在 `x-opencode-session-id` 中指明会话；子智能体的会话还会在 `x-opencode-parent-session-id` 中指明启动它的会话，因此子智能体的请求会显示为该会话中的一个智能体。OpenCode 只指明上一级会话，因此子智能体再启动的子智能体，其请求会单独构成一个会话。
+- 任何其他工具或智能体都可以发送 `kaeso-session-id`，并可按需附带 `kaeso-prompt-id`、`kaeso-agent-id`、`kaeso-parent-agent-id`、`kaeso-agent-type` 和 `kaeso-request-class`。Kaeso 从不把这些请求头转发给服务商。
 - **会话**只保留一个会话的请求。它提供当前显示的请求所属的会话，请求的**会话**部分也可以设置它。选定会话后，**用户提示词**和**智能体**可进一步缩小范围。**请求类型**只保留主对话、子智能体轮次、工作流、压缩或标题之类的附带请求。
-- 选定会话后，列表上方的摘要会显示它在该时间范围内的费用、请求数（以及这些请求来自多少个提示词和智能体）、token 数（以及从缓存读取的输入占比）和运行时长。**按提示词**按输入顺序把它的用户提示词排在同一条时间轴上，不属于任何提示词的压缩和附带请求排在最后，合成一行浅色显示；**按智能体**列出主智能体，并把每个子智能体放在启动它的智能体下面，每个智能体只计算它自己的请求。每一行都显示请求数、token 数、一条从第一个请求到最后一个请求结束的横条、时长、费用占比和费用，耗时长或费用高的提示词和子智能体一眼就能看出。选择其中一项会列出它的请求；再次选择则重新列出整个会话。
+- 选定会话后，列表上方的摘要会注明发送它的编程工具，并显示它在该时间范围内的费用、请求数（以及这些请求来自多少个提示词和智能体）、token 数（以及从缓存读取的输入占比）和运行时长。**按提示词**按输入顺序把它的用户提示词排在同一条时间轴上，不属于任何提示词的压缩和附带请求排在最后，合成一行浅色显示；**按智能体**列出主智能体，并把每个子智能体放在启动它的智能体下面，每个智能体只计算它自己的请求。每一行都显示请求数、token 数、一条从第一个请求到最后一个请求结束的横条、时长、费用占比和费用，耗时长或费用高的提示词和子智能体一眼就能看出。选择其中一项会列出它的请求；再次选择则重新列出整个会话。
 - Kaeso 按客户端发送的原样保存这些 ID。超过 128 个字符或含有可打印 ASCII 以外字符的值会被略去，请求仍会正常处理。
 
 页面从 `logs/sessions` 读取这些数据，它接受请求日志的筛选条件。用量时间线的 `group_by=client_session` 可按会话拆分项目的花费（见 [Platform API](../api/platform-api.md#路由)）。CSV 导出包含 `client_session`、`client_prompt`、`client_agent`、`client_parent_agent`、`client_agent_type` 和 `client_request_class` 列。

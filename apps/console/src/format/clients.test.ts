@@ -31,6 +31,7 @@ describe("client apps", () => {
     expect(CLIENT_IDS.map(clientLabel)).toEqual([
       "Codex",
       "Claude Code",
+      "OpenCode",
       "OpenAI Python SDK",
       "OpenAI Node.js SDK",
       "Anthropic Python SDK",

@@ -76,6 +76,16 @@ Kaeso 因模型没有对应项而省略的内容，按请求中的名称列出�
 
 每项适用的速率限制和硬性预算还剩多少，采用结构化字段列表：限额的层级（`org`、`project`、`member` 或 `key`）、统计的内容（`requests`、`tokens`、`input_tokens`、`output_tokens`、`cached_tokens`、`spend` 或 `tool_calls`）和窗口（`minute`、`hour`、`day`、`week`、`month`、`total`，或滚动窗口的长度，例如 `24h` 或 `7d`），例如 `"key.requests.minute"`，指定模型的限额带 `model`，指定服务商的限额带 `provider`，另有 `limit`、`remaining` 和以秒计的 `reset`：距离窗口重置的时间，滚动窗口则为距离其最早用量离开的时间（总预算没有）。花费为美元字符串。`remaining` 为本次请求之前的值，只有请求速率已计入本次请求。仅当密钥所有者有权查看项目限额（`limits.view`）时返回，花费还需 `costs.view`；Kaeso 返回的 429 带有拒绝它的限额，`remaining=0`（[限额和预算](../console/limits-and-budgets.md#应用看到的内容)）。
 
+#### 速率限制响应头
+
+与 `kaeso-limits` 相同的限额，写在各 API 格式自己的限额响应头里，供读取它们的应用和编程工具使用。每个值都来自统计该项的限额中剩余最少的那个，并与服务商的响应头一样，给出本次请求之后的剩余量：
+
+- Anthropic Messages：`anthropic-ratelimit-requests-limit`、`-remaining` 和 `-reset`，`tokens`、`input-tokens` 和 `output-tokens` 同理，重置时间为 RFC 3339 时间。
+- OpenAI 格式：`x-ratelimit-limit-requests`、`x-ratelimit-remaining-requests` 和 `x-ratelimit-reset-requests`，`tokens` 同理，重置时间为时长，例如 `17s` 或 `6m0s`。
+- OpenAI Responses 另有：最常用预算的 `x-codex-primary-used-percent`、`-window-minutes` 和 `-reset-at`，以及最常用速率的 `x-codex-secondary-*`。Codex 在输入框下方显示它们，并在 75%、90% 和 95% 时提醒。窗口以分钟计，一个月按 30 天计。
+
+重试也无法通过的拒绝（例如预算已用完）以 `usage_limit_reached`（代码 `spend_limit_reached`）发给 Codex 0.178 及更高版本，这样 Codex 显示 Kaeso 的消息，而不是它自己的。Kaeso 通过 User-Agent 识别 Codex。其他应用收到 OpenAI 的 `insufficient_quota`。Gemini 没有这类响应头。发送条件与 `kaeso-limits` 相同。
+
 #### `kaeso-cache`
 
 [响应缓存](../console/response-cache.md)应答时为 `hit`，请求发往服务商时为 `miss`，请求无法缓存或应用发送了 `Cache-Control: no-store` 时为 `bypass`。只出现在开启缓存的项目中。

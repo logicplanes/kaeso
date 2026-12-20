@@ -138,6 +138,7 @@ export function clientGroup(overrides: Partial<ClientGroupView> = {}): ClientGro
     parent_agent_id: null,
     request_classes: ["auxiliary", "main", "subagent"],
     models: ["claude-opus-4-1"],
+    clients: ["claude-code"],
     ...overrides,
   };
 }

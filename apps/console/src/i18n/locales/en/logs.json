@@ -389,6 +389,7 @@
   "logs.session.stats": "The session in numbers",
   "logs.session.time": "Time",
   "logs.session.title": "Session {id}",
+  "logs.session.titleOfTool": "{tool} session {id}",
   "logs.session.totals": "{requests, plural, one {# request} other {# requests}} · {tokens} tokens",
   "logs.session.unpriced": "{count, plural, one {# request has no price} other {# requests have no price}}",
   "logs.session.withKinds": "{totals} · {kinds}",

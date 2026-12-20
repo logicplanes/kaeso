@@ -4,8 +4,9 @@ import { Badge, Collapsible, Segmented, Stat, StatGroup, Text, Waterfall, type F
 import { formatDate, formatDuration, formatNumber, formatPercent, formatTokens } from "@logicplanes/kaeso-ui/format";
 import type { ClientGroupView, LogView } from "~/api/generated/types";
 import { logSessionsQuery, type LogFilters } from "~/api/queries/logs";
+import { clientLabel } from "~/format/clients";
 import { shownCost } from "~/format/currency";
-import { t } from "~/i18n";
+import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
 import type { SearchPatch } from "~/search";
 
@@ -43,6 +44,11 @@ const HEX = /^[0-9a-f]{12,}$/i;
 const LONGEST = 24;
 
 /** A client's id as short as it stays recognizable: the first 8 characters of a UUID or a long hex id, any other id cut at 24. */
+/** The coding tools of a session or agent, such as "Claude Code and Codex". */
+export function toolsLabel(clients: readonly string[]): string {
+  return new Intl.ListFormat(locale(), { type: "conjunction" }).format(clients.map(clientLabel));
+}
+
 export function shortId(id: string): string {
   if (UUID.test(id) || HEX.test(id)) return id.slice(0, 8);
   return id.length > LONGEST ? `${id.slice(0, LONGEST - 1)}…` : id;
@@ -161,7 +167,12 @@ export function agentRows(groups: readonly ClientGroupView[], whole: number): Wa
     if (seen.has(g)) return;
     seen.add(g);
     const label = g.id ? (g.agent_type ?? shortId(g.id)) : t("logs.session.mainAgent", "Main agent");
-    const facts = [totals(g), ...(g.models.length > 0 ? [g.models.join(", ")] : []), ...(g.id && g.agent_type ? [shortId(g.id)] : [])];
+    const facts = [
+      totals(g),
+      ...(g.models.length > 0 ? [g.models.join(", ")] : []),
+      ...(g.id && g.agent_type ? [shortId(g.id)] : []),
+      ...(g.clients.length > 0 ? [toolsLabel(g.clients)] : []),
+    ];
     rows.push({
       id: g.id ?? NONE,
       label,
@@ -260,7 +271,11 @@ export function SessionSummary({
   const groups = by === "agent" ? agents : prompts;
   const rows = groups.data ? (by === "agent" ? agentRows(groups.data, sum) : promptRows(groups.data, sum)) : [];
   const chosen = by === "agent" ? filters.client_agent : filters.client_prompt;
-  const label = t("logs.session.title", "Session {id}", { id: shortId(id) });
+  const [only, ...more] = all?.clients ?? [];
+  const tools = only && more.length === 0 ? clientLabel(only) : undefined;
+  const label = tools
+    ? t("logs.session.titleOfTool", "{tool} session {id}", { tool: tools, id: shortId(id) })
+    : t("logs.session.title", "Session {id}", { id: shortId(id) });
   const from = all ? Date.parse(all.first_at) : undefined;
   const to = all ? Date.parse(all.ended_at) : undefined;
   const pick = (row: string) => {

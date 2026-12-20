@@ -304,11 +304,19 @@ pub fn server_timing(
 }
 
 pub fn respond(dialect: DialectId, err: &KppError, served: &Served) -> Response {
+    respond_for(dialect, kaeso_codecs::ErrorReader::App, err, served)
+}
+
+/// [`respond`] in the shape the client that sent the request shows best.
+pub fn respond_for(
+    dialect: DialectId,
+    reader: kaeso_codecs::ErrorReader,
+    err: &KppError,
+    served: &Served,
+) -> Response {
     let clean = super::pipeline::without_key_fragments(err.clone());
-    let encoded = match request_id::current() {
-        Some(id) => dispatch::encode_error_for_request(dialect, &clean, &id.to_string()),
-        None => dispatch::encode_error(dialect, &clean),
-    };
+    let id = request_id::current().map(|id| id.to_string());
+    let encoded = dispatch::encode_error_for_reader(dialect, &clean, id.as_deref(), reader);
     let mut resp = Response::new(Body::from(encoded.body));
     // The codecs choose a status by the error's kind, and no kind means 415: the gateway's own
     // refusal of a content encoding keeps it, as a refused method keeps 405, and its refusal of
