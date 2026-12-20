@@ -44,13 +44,15 @@ const byOptions = (g: Granularity, clients: boolean, sources: boolean): { value:
 ];
 const timeHeader = (g: Granularity) => t("project.overview.time", "{granularity, select, week {Week} month {Month} other {Day}}", { granularity: g });
 
-// The timeline names a branch as `repository:branch` (git refuses `:` in a branch's name), and
-// requests without one with an empty key.
+// The timeline names a branch as `repository:branch` (git refuses `:` in a branch's name), a branch
+// sent without its repository as `:branch`, and requests without one with an empty key.
 const workspaceKey = (key: string, by: "repository" | "branch") =>
-  !key ? t("project.overview.noRepository", "None named") : by === "branch" ? key.replace(/:(?=[^:]*$)/, " · ") : key;
+  !key ? t("project.overview.noRepository", "None named") : by === "branch" ? key.replace(/^:/, "").replace(/:(?=[^:]*$)/, " · ") : key;
 function branchFilter(key: string, period: { from: string; to: string }): Record<string, string> | undefined {
   const at = key.lastIndexOf(":");
-  return at > 0 ? { ...period, repository: key.slice(0, at), branch: key.slice(at + 1) } : undefined;
+  if (at < 0) return undefined;
+  const branch = key.slice(at + 1);
+  return at > 0 ? { ...period, repository: key.slice(0, at), branch } : { ...period, branch };
 }
 
 const LABEL_WIDTH = 200;

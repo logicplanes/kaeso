@@ -248,7 +248,9 @@ function SessionStats({ all, prompts, agents }: { all: ClientGroupView | undefin
 export function workspaceLabel(g: Pick<ClientGroupView, "repositories" | "branches">): string {
   const list = new Intl.ListFormat(locale(), { type: "conjunction" });
   const repository = list.format(g.repositories);
-  return g.branches.length > 0 ? t("logs.session.workspace", "{repository} on {branch}", { repository, branch: list.format(g.branches) }) : repository;
+  const branch = list.format(g.branches);
+  if (!repository) return branch;
+  return branch ? t("logs.session.workspace", "{repository} on {branch}", { repository, branch }) : repository;
 }
 
 /**

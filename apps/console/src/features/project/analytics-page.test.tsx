@@ -397,7 +397,7 @@ describe("AnalyticsPage", () => {
         query.get("group_by") === "repository"
           ? [bucket("git.example.com/acme/shop", 5), bucket("", 2)]
           : query.get("group_by") === "branch"
-            ? [bucket("git.example.com/acme/shop:feat/totals", 4)]
+            ? [bucket("git.example.com/acme/shop:feat/totals", 4), bucket(":main", 1)]
             : [],
     }));
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}`));
@@ -409,8 +409,19 @@ describe("AnalyticsPage", () => {
     );
     expect(within(table).getByRole("columnheader", { name: "Repository" })).toBeInTheDocument();
     await user.click(screen.getByRole("radio", { name: "By branch" }));
-    await waitFor(() => expect(bodyRows(table).map((r) => r.textContent)).toEqual([expect.stringContaining("git.example.com/acme/shop · feat/totals")]));
-    await user.click(bodyRows(table)[0] as HTMLElement);
+    await waitFor(() =>
+      expect(bodyRows(table).map((r) => r.textContent)).toEqual([
+        expect.stringContaining("git.example.com/acme/shop · feat/totals"),
+        expect.stringMatching(/^main/),
+      ]),
+    );
+    await user.click(bodyRows(table)[1] as HTMLElement);
+    await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
+    expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", branch: "main" });
+    router.history.back();
+    const again = await breakdown();
+    await waitFor(() => expect(bodyRows(again)).toHaveLength(2));
+    await user.click(bodyRows(again)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", repository: "git.example.com/acme/shop", branch: "feat/totals" });
   });

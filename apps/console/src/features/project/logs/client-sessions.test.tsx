@@ -168,6 +168,7 @@ describe("client sessions", () => {
 
   it("names where a session worked: its repositories and branches", () => {
     expect(workspaceLabel({ repositories: ["git.example.com/acme/shop"], branches: ["feat/totals"] })).toBe("git.example.com/acme/shop on feat/totals");
+    expect(workspaceLabel({ repositories: [], branches: ["main"] })).toBe("main");
     expect(workspaceLabel({ repositories: ["git.example.com/acme/shop", "git.example.com/acme/site"], branches: [] })).toBe(
       "git.example.com/acme/shop and git.example.com/acme/site",
     );
