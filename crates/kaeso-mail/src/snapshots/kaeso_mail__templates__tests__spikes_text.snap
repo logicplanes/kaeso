@@ -1,0 +1,24 @@
+---
+source: crates/kaeso-mail/src/templates.rs
+expression: "format!(\"Subject: {}\\n\\n{}\", r.subject, r.text)"
+---
+Subject: [Checkout] Key ci-deploy spiked: 6× the usual spend
+
+Key ci-deploy spiked: 6× the usual spend
+
+Acme / Checkout
+
+The API key ci-deploy used 42.1 USD in the last hour, 6 times its usual 7 USD.
+
+Applies to: The API key ci-deploy
+Last hour: 42.1 USD
+Usually in this hour: 7 USD
+
+Open the request log:
+https://kaeso.example.com/orgs/org_1
+
+-- 
+Sent by Kaeso at kaeso.example.com.
+You get this email because you hold the right “Manage limits”.
+Choose your emails: https://kaeso.example.com/settings/account/notifications
+Unsubscribe: https://kaeso.example.com/unsubscribe#token=usr_1.org_members.tag

@@ -355,5 +355,7 @@
   "account.about.nextWindow": "下一个更新窗口",
   "account.about.openUpdates": "打开更新",
   "account.notify.agentSessions": "智能体会话",
-  "account.notify.agentSessionsHint": "当编程智能体的会话重复自身、持续失败、停滞或请求激增时。"
+  "account.notify.agentSessionsHint": "当编程智能体的会话重复自身、持续失败、停滞或请求激增时。",
+  "account.notify.spikes": "用量激增",
+  "account.notify.spikesHint": "当组织、项目、成员或密钥在一小时内的用量远超平时。"
 }

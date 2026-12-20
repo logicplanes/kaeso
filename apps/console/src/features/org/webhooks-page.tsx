@@ -44,6 +44,7 @@ export const WEBHOOK_KINDS = [
   "budget_alerts",
   "limit_reached",
   "agent_sessions",
+  "spikes",
   "key_expiry",
   "content_logging",
   "mcp_servers",
