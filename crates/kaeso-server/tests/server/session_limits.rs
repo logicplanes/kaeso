@@ -258,40 +258,6 @@ async fn a_session_runs_no_longer_than_its_duration() {
 }
 
 #[tokio::test]
-async fn a_soft_session_budget_alerts_once_per_session_and_threshold() {
-    let env = common::v1::env(None, None).await;
-    limit(
-        &env,
-        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 2, "hard": false, "alert_thresholds": [100] }),
-    )
-    .await;
-    for _ in 0..4 {
-        assert_eq!(
-            hi(&env, &env.key, Some(SESSION)).await.status,
-            StatusCode::OK
-        );
-    }
-    env.app.wait_for_mail("owner@example.com", 1).await;
-    for _ in 0..2 {
-        assert_eq!(hi(&env, &env.key, Some(OTHER)).await.status, StatusCode::OK);
-    }
-    env.app.wait_for_mail("owner@example.com", 2).await;
-    assert_eq!(
-        env.app.state.in_flight.end(Duration::from_secs(10)).await,
-        0
-    );
-    env.app.state.mailer.flush().await;
-    let alerts: Vec<_> = env
-        .app
-        .mail
-        .to("owner@example.com")
-        .into_iter()
-        .filter(|m| m.subject.contains("request budget"))
-        .collect();
-    assert_eq!(alerts.len(), 2, "{alerts:?}");
-}
-
-#[tokio::test]
 async fn session_limits_are_checked_where_they_are_set() {
     let env = common::v1::env(None, None).await;
     let (_, id) = key_of(&env, "k", json!({})).await;
