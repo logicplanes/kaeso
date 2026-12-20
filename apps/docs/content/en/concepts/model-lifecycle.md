@@ -57,6 +57,8 @@ Two project settings, under **Settings → Model retirement**, act on the shutdo
 
 The replacement answers only when the caller may use it. Kaeso adds it to the catalogue on the shutdown day when the project doesn't have it.
 
+Model lists, such as `GET /v1/models`, leave out a retired model unless the replacement answers for it, so coding tools don't offer a model that fails ([listing models](../api/model-api.md#listing-models)).
+
 ## Warnings
 
 Two notices in the **Project** area of [your emails](../console/account.md#choose-your-emails) go to the members of a project who can see its models, and only for models in that project's catalogue:

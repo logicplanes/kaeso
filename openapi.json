@@ -24199,7 +24199,7 @@
           "logs"
         ],
         "summary": "The sessions of client apps such as Claude Code, or one session by prompt or agent.",
-        "description": "The requests the filters keep that a client app tied to a session, with\ntheir tokens and cost: one entry per session, or with `by=prompt` or `by=agent` per user\nprompt or agent within its session. Claude Code names its session and agents in the\n`x-claude-code-*` headers of every request, and its prompts and request kinds with\n`CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; sources report the sessions and prompts of\nClaude Code, Codex, Gemini CLI and Grok Build. To split one session, pass its id as\n`client_session`; to list its requests, pass the same filters to the request log. The\nfilters are the request log's.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "description": "The requests the filters keep that a client app tied to a session, with\ntheir tokens and cost: one entry per session, or with `by=prompt` or `by=agent` per user\nprompt or agent within its session. Claude Code names its session and agents in the\n`x-claude-code-*` headers of every request, and its prompts and request kinds with\n`CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; Codex its session, turns and agents in `session-id`,\n`thread-id` and `x-codex-turn-metadata`; OpenCode its session in `x-opencode-session-id`;\nany other app in `kaeso-session-id`, `kaeso-prompt-id` and `kaeso-agent-id`. Sources\nreport the sessions and prompts of Claude Code, Codex, Gemini CLI and Grok Build. To\nsplit one session, pass its id as `client_session`; to list its requests, pass the same\nfilters to the request log. The filters are the request log's.\n\n**Right:** `logs.metadata.view` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectLogsSessions",
         "parameters": [
           {
@@ -38464,6 +38464,7 @@
         "enum": [
           "codex",
           "claude-code",
+          "opencode",
           "openai-python",
           "openai-js",
           "anthropic-python",
@@ -38498,7 +38499,8 @@
           "last_at",
           "ended_at",
           "request_classes",
-          "models"
+          "models",
+          "clients"
         ],
         "properties": {
           "agent_type": {
@@ -38520,6 +38522,13 @@
             "format": "int64",
             "description": "Cache writes.",
             "minimum": 0
+          },
+          "clients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ClientApp"
+            },
+            "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
           },
           "converted_cost": {
             "type": [
@@ -46254,7 +46263,8 @@
                 "last_at",
                 "ended_at",
                 "request_classes",
-                "models"
+                "models",
+                "clients"
               ],
               "properties": {
                 "agent_type": {
@@ -46276,6 +46286,13 @@
                   "format": "int64",
                   "description": "Cache writes.",
                   "minimum": 0
+                },
+                "clients": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ClientApp"
+                  },
+                  "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
                 },
                 "converted_cost": {
                   "type": [

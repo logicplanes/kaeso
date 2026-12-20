@@ -588,14 +588,14 @@ async fn deprecated_models_say_so_in_the_catalogue_and_the_anthropic_listing() {
         .app
         .post(
             &format!("{}/models", base(&env)),
-            json!({ "provider": "openai", "model_id": "gpt-4" }),
+            json!({ "provider": "openai", "model_id": "gpt-5.1" }),
             Some(&env.owner.cookie),
         )
         .await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     assert_eq!(r.body["deprecated"], true);
     assert_eq!(entry(&env, "claude-haiku-4-5").await["deprecated"], false);
-    let r = call(&env, "/v1/models/gpt-4", Some(&env.key), true, None).await;
+    let r = call(&env, "/v1/models/gpt-5.1", Some(&env.key), true, None).await;
     assert_eq!(r.status, StatusCode::OK, "{}", r.text());
     assert_eq!(r.json()["lifecycle"], "deprecated");
     let r = call(
@@ -616,7 +616,7 @@ async fn deprecated_models_say_so_in_the_catalogue_and_the_anthropic_listing() {
     )
     .await;
     let ids = r.json()["data"].to_string();
-    assert!(!ids.contains("\"gpt-4\""), "{ids}");
+    assert!(!ids.contains("\"gpt-5.1\""), "{ids}");
 }
 
 #[tokio::test]
