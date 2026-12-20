@@ -1,0 +1,8 @@
+{
+  "error": {
+    "message": "Budget used up: this key's monthly spend budget; it resets at 2027-01-01T00:00:00Z.",
+    "type": "usage_limit_reached",
+    "param": null,
+    "code": "spend_limit_reached"
+  }
+}

@@ -71,8 +71,8 @@ describe("client sessions", () => {
     const { user, router } = await renderApp(projectPath(`logs?client_session=${SESSION}`));
 
     await waitFor(() => expect(lastQuery(LOGS)).toMatchObject({ client_session: SESSION }));
-    expect(await screen.findByText("Session 1f0c6a44")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Session 1f0c6a44.*\$1\.28/ })).toBeInTheDocument();
+    expect(await screen.findByText("Claude Code session 1f0c6a44")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Claude Code session 1f0c6a44.*\$1\.28/ })).toBeInTheDocument();
     const stats = await screen.findByRole("list", { name: "The session in numbers" });
     await waitFor(() => expect(within(stats).getAllByRole("listitem")[0]).toHaveTextContent("$1.28"));
     const [spent, requests, tokens, time] = within(stats).getAllByRole("listitem") as [HTMLElement, HTMLElement, HTMLElement, HTMLElement];
@@ -101,7 +101,7 @@ describe("client sessions", () => {
     const agents = await screen.findByRole("group", { name: "By agent" });
     await waitFor(() => expect(within(agents).getAllByRole("listitem")).toHaveLength(3));
     const [main, explore, nested] = within(agents).getAllByRole("button") as [HTMLElement, HTMLElement, HTMLElement];
-    expect(main).toHaveTextContent(/Main agent.*8 requests.*claude-opus-4-1/);
+    expect(main).toHaveTextContent(/Main agent.*8 requests.*claude-opus-4-1 · Claude Code/);
     expect(explore).toHaveTextContent(
       /Explore.*4 requests · 272\.6K tokens · claude-haiku-4-5 · agent-7c2e.*Started after 1 min.*took 9 min.*At least \$0\.384/,
     );
@@ -164,6 +164,21 @@ describe("client sessions", () => {
     ]);
     expect(rows[0]?.start).toBe(Date.parse("2026-10-15T11:20:00Z"));
     expect(rows[0]?.end).toBe(Date.parse("2026-10-15T11:58:42Z"));
+  });
+
+  it("names the coding tool of a session's agents, such as OpenCode or Codex", () => {
+    const rows = agentRows(
+      [clientGroup({ id: null, clients: ["opencode"] }), clientGroup({ id: "thread-2", agent_type: "explorer", clients: ["codex"] })],
+      1.284,
+    );
+    expect(rows.map((r) => r.detail)).toEqual([
+      "12 requests · 272.6K tokens · claude-opus-4-1 · OpenCode",
+      "12 requests · 272.6K tokens · claude-opus-4-1 · thread-2 · Codex",
+    ]);
+    const two = agentRows([clientGroup({ id: null, clients: ["claude-code", "codex"] })], 1.284);
+    expect(two[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1 · Claude Code and Codex");
+    const unknown = agentRows([clientGroup({ id: null, clients: [] })], 1.284);
+    expect(unknown[0]?.detail).toBe("12 requests · 272.6K tokens · claude-opus-4-1");
   });
 
   it("says when a session's breakdown couldn't load, and keeps the list of its requests", async () => {

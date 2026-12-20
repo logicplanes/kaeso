@@ -103,6 +103,8 @@ Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App,
 
 Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Ein Limit der Organisation lautet `org`, etwa `"org.spend.month"`. Ein Anfragebudget lautet `requests` mit seinem Zeitraum, etwa `"project.requests.day"`, ein Token-Limit, das nur manche Token zählt, `input_tokens`, `output_tokens` oder `cached_tokens`, und ein rollierendes Fenster nennt seine Länge, etwa `"key.tokens.24h"` oder `"org.spend.7d"`. Ein Limit, das Modelle nennt, trägt `model`, und eines, das Anbieter nennt, `provider`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
 
+Coding-Tools, die die Limit-Header ihres Anbieters lesen, sehen dieselben Zahlen darin: Codex warnt bei 75, 90 und 95 % eines Budgets oder einer Rate und zeigt ab 0.178 Kaesos Meldung, wenn ein Budget ablehnt ([Rate-Limit-Header](../api/replies.md#rate-limit-header)).
+
 [Wie Limits arbeiten](../concepts/limits.md) erklärt, was eine laufende Anfrage von einem Budget belegt, sodass Sie erkennen, wann Kaeso eine Anfrage schon vor dem Start ablehnt, und welche Funktionen ein Ausgabenbudget ablehnt.
 
 > [!NOTE]

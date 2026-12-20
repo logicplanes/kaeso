@@ -78,6 +78,16 @@ How much of each rate and hard budget that applies is left, as a structured-fiel
 
 Only when the key's owner may see the project's limits (`limits.view`), spend only with `costs.view`; a 429 from Kaeso carries the limit that refused it with `remaining=0` ([limits and budgets](../console/limits-and-budgets.md#what-an-app-sees)).
 
+#### Rate limit headers
+
+The same limits as `kaeso-limits`, in the headers each API format has for its own limits, for apps and coding tools that read them. Each comes from the limit with the fewest left of those that count it, and says what is left after this request, as the providers' headers do:
+
+- Anthropic Messages: `anthropic-ratelimit-requests-limit`, `-remaining` and `-reset`, and the same for `tokens`, `input-tokens` and `output-tokens`, with the reset as an RFC 3339 time.
+- OpenAI formats: `x-ratelimit-limit-requests`, `x-ratelimit-remaining-requests` and `x-ratelimit-reset-requests`, and the same for `tokens`, with the reset as a duration such as `17s` or `6m0s`.
+- OpenAI Responses also: `x-codex-primary-used-percent`, `-window-minutes` and `-reset-at` for the most used budget, and `x-codex-secondary-*` for the most used rate, which Codex shows below its prompt and warns about at 75, 90 and 95 %. A window is in minutes, a month as 30 days.
+
+A refusal that a retry can't pass, such as a used-up budget, reaches Codex 0.178 and later as `usage_limit_reached` with the code `spend_limit_reached`, so Codex shows Kaeso's message instead of its own. Kaeso knows Codex by its user agent. Other apps get OpenAI's `insufficient_quota`. Gemini has no such headers. Sent with the same rights as `kaeso-limits`.
+
 #### `kaeso-cache`
 
 `hit` when the [response cache](../console/response-cache.md) answered, `miss` when the request went to the provider, `bypass` when it couldn't be cached or the app sent `Cache-Control: no-store`. Only in projects with the cache on.

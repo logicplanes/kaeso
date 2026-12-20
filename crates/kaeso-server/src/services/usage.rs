@@ -1582,19 +1582,20 @@ async fn mark_alert(
     at: OffsetDateTime,
     threshold: u8,
 ) -> Result<bool, StoreError> {
-    // A limit of each session alerts at most once an hour per threshold, whichever session
-    // crosses it, so a fleet of agents doesn't send one alert per session.
+    // A limit of each session alerts at most once per clock hour and threshold, whichever
+    // session crosses it, so a fleet of agents doesn't send one alert per session.
     if limit.period == limits::Period::Session {
+        let hour = at.unix_timestamp().div_euclid(3600);
         let key = state
             .valkey
-            .key(&format!("limalert:{}:{threshold}", limit.id));
+            .key(&format!("limalert:{}:{threshold}:{hour}", limit.id));
         let mut conn = state.valkey.conn();
         let set: Option<String> = redis::cmd("SET")
             .arg(key)
             .arg(1)
             .arg("NX")
             .arg("EX")
-            .arg(SESSION_ALERT_EVERY.as_secs())
+            .arg(2 * SESSION_ALERT_EVERY.as_secs())
             .query_async(&mut conn)
             .await
             .map_err(StoreError::Valkey)?;

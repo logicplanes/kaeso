@@ -6,6 +6,7 @@ import { t } from "~/i18n";
 export const CLIENT_IDS: readonly ClientApp[] = [
   "codex",
   "claude-code",
+  "opencode",
   "openai-python",
   "openai-js",
   "anthropic-python",
@@ -21,6 +22,7 @@ export const CLIENT_IDS: readonly ClientApp[] = [
 const NAMES: Record<string, string> = {
   codex: "Codex",
   "claude-code": "Claude Code",
+  opencode: "OpenCode",
   "openai-python": "OpenAI Python SDK",
   "openai-js": "OpenAI Node.js SDK",
   "anthropic-python": "Anthropic Python SDK",

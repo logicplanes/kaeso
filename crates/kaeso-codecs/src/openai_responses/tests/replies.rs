@@ -187,6 +187,10 @@ fn error_kinds_of_the_fixtures() {
         kind("subscription-sharing-usage-limit-429", 429),
         ErrorKind::Billing
     );
+    assert_eq!(
+        kind("codex-spend-limit-reached-429", 429),
+        ErrorKind::Billing
+    );
     assert_eq!(kind("invalid-api-key-401", 401), ErrorKind::Authentication);
     assert_eq!(kind("model-not-found-404", 404), ErrorKind::NotFound);
     assert_eq!(kind("overloaded-503", 503), ErrorKind::Overloaded);
@@ -206,6 +210,89 @@ fn error_kinds_of_the_fixtures() {
         &fixture("errors", "unsupported-parameter-400", "json"),
     );
     assert_eq!(e.param.as_deref(), Some("temperature"));
+}
+
+#[test]
+fn codex_reads_a_final_refusal_of_kaesos_own_in_its_gateway_shape_and_other_apps_as_openai_sends_it()
+ {
+    use crate::{ErrorReader, dispatch};
+    let used_up = KppError::new(
+        ErrorKind::RateLimited,
+        "Budget used up: this key's monthly spend budget; it resets at 2027-01-01T00:00:00Z.",
+    )
+    .with_status(429)
+    .with_retry(kaeso_kpp::Retry::AfterReset)
+    .with_retry_after(std::time::Duration::from_secs(1_033_200));
+    let d = DialectId::OpenAiResponses;
+
+    let codex = dispatch::encode_error_for_reader(d, &used_up, Some("req_1"), ErrorReader::Codex);
+    assert_eq!(codex.status, 429);
+    let body: Value = serde_json::from_slice(&codex.body).unwrap();
+    let fixture: Value =
+        serde_json::from_slice(&fixture("errors", "codex-spend-limit-reached-429", "json"))
+            .unwrap();
+    assert_eq!(body, fixture);
+    assert_eq!(codex.headers.get("retry-after"), Some("1033200"));
+    assert_eq!(codex.headers.get("x-should-retry"), Some("false"));
+
+    let app = dispatch::encode_error_for_reader(d, &used_up, Some("req_1"), ErrorReader::App);
+    let body: Value = serde_json::from_slice(&app.body).unwrap();
+    assert_eq!(body["error"]["code"], "insufficient_quota");
+    assert_eq!(
+        app.body,
+        dispatch::encode_error_for_request(d, &used_up, "req_1").body
+    );
+
+    let in_chat = dispatch::encode_error_for_reader(
+        DialectId::OpenAiChat,
+        &used_up,
+        Some("req_1"),
+        ErrorReader::Codex,
+    );
+    let body: Value = serde_json::from_slice(&in_chat.body).unwrap();
+    assert_eq!(body["error"]["code"], "insufficient_quota");
+
+    let could_cross = KppError::new(
+        ErrorKind::RateLimited,
+        "This request could exceed this key's monthly spend budget of 50 USD; ask for fewer output tokens.",
+    )
+    .with_status(429)
+    .with_retry(kaeso_kpp::Retry::Futile);
+    let encoded = dispatch::encode_error_for_reader(d, &could_cross, None, ErrorReader::Codex);
+    let body: Value = serde_json::from_slice(&encoded.body).unwrap();
+    assert_eq!(
+        (&body["error"]["type"], &body["error"]["code"]),
+        (&json!("usage_limit_reached"), &json!("spend_limit_reached"))
+    );
+    assert_eq!(body["error"]["message"], could_cross.message);
+    assert!(encoded.headers.get("retry-after").is_none());
+
+    let plan = KppError::new(
+        ErrorKind::RateLimited,
+        "Your ChatGPT plan's usage limit is reached. Review it at https://chatgpt.com/codex/settings/usage.",
+    )
+    .with_status(429)
+    .with_retry(kaeso_kpp::Retry::AfterReset);
+    let body: Value = serde_json::from_slice(
+        &dispatch::encode_error_for_reader(d, &plan, None, ErrorReader::Codex).body,
+    )
+    .unwrap();
+    assert_eq!(body["error"]["code"], "spend_limit_reached");
+    assert_eq!(body["error"]["message"], plan.message);
+
+    let rate = KppError::new(ErrorKind::RateLimited, "Slow down.").with_status(429);
+    let body: Value = serde_json::from_slice(
+        &dispatch::encode_error_for_reader(d, &rate, Some("req_1"), ErrorReader::Codex).body,
+    )
+    .unwrap();
+    assert_eq!(body["error"]["code"], "rate_limit_exceeded");
+
+    let providers = used_up.clone().with_origin(DialectId::OpenAiResponses);
+    let body: Value = serde_json::from_slice(
+        &dispatch::encode_error_for_reader(d, &providers, Some("req_1"), ErrorReader::Codex).body,
+    )
+    .unwrap();
+    assert_eq!(body["error"]["code"], "insufficient_quota");
 }
 
 #[test]

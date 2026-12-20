@@ -458,6 +458,7 @@
   "logs.routeLabel.else": "否则",
   "logs.inspector.openDecision": "打开决策请求",
   "logs.inspector.labelledFor": "路由为另一个请求归类",
+  "logs.session.titleOfTool": "{tool} 会话 {id}",
   "logs.source.route": "路由",
   "logs.tripped.stopped": "Kaeso 已停止该会话",
   "logs.tripped.slowed": "Kaeso 已为该会话减速",
