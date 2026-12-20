@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, display_name, external_id, members, created_at, updated_at FROM scim_groups WHERE org_id = $1 AND id = $2",
+  "query": "SELECT id, org_id, display_name, external_id, source, synced_at, created_at, updated_at FROM org_groups WHERE org_id = $1 AND (external_id = ANY($2) OR (source = 'scim' AND external_id IS NULL AND display_name = ANY($2)))",
   "describe": {
     "columns": [
       {
@@ -9,7 +9,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "scim_groups",
+            "table": "org_groups",
             "name": "id"
           }
         }
@@ -20,7 +20,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "scim_groups",
+            "table": "org_groups",
             "name": "org_id"
           }
         }
@@ -31,7 +31,7 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "scim_groups",
+            "table": "org_groups",
             "name": "display_name"
           }
         }
@@ -42,40 +42,51 @@
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "scim_groups",
+            "table": "org_groups",
             "name": "external_id"
           }
         }
       },
       {
         "ordinal": 4,
-        "name": "members",
-        "type_info": "UuidArray",
+        "name": "source",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "scim_groups",
-            "name": "members"
+            "table": "org_groups",
+            "name": "source"
           }
         }
       },
       {
         "ordinal": 5,
-        "name": "created_at",
+        "name": "synced_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "scim_groups",
-            "name": "created_at"
+            "table": "org_groups",
+            "name": "synced_at"
           }
         }
       },
       {
         "ordinal": 6,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "org_groups",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
         "name": "updated_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "scim_groups",
+            "table": "org_groups",
             "name": "updated_at"
           }
         }
@@ -84,7 +95,7 @@
     "parameters": {
       "Left": [
         "Uuid",
-        "Uuid"
+        "TextArray"
       ]
     },
     "nullable": [
@@ -93,9 +104,10 @@
       false,
       true,
       false,
+      true,
       false,
       false
     ]
   },
-  "hash": "9f771e44f3db1a4fabd83f6b3c04eb9626ba2c6613eb3e7efd84977f82c17bfa"
+  "hash": "dffccc9d0937ea52eb15b11c2fbd7d5b12a6241b68ddbb203233028b9f0d1250"
 }

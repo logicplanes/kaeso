@@ -191,6 +191,7 @@ pub async fn delete_org(
     )
     .execute(&mut *db)
     .await?;
+    super::groups::leave(&mut *db, org_id, user_id).await?;
     Ok(())
 }
 
@@ -558,6 +559,13 @@ pub async fn delete_all_of_user(
         .await?;
     sqlx::query!(
         "DELETE FROM project_memberships WHERE user_id = $1",
+        user_id
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query!(
+        "DELETE FROM org_group_members gm USING org_groups g \
+         WHERE g.id = gm.group_id AND gm.user_id = $1 AND g.source <> 'scim'",
         user_id
     )
     .execute(&mut *db)

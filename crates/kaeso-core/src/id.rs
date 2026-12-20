@@ -166,6 +166,7 @@ public_id!(RequestId, "req_");
 public_id!(AuditEventId, "evt_");
 public_id!(ExportId, "exp_");
 public_id!(RoleId, "role_");
+public_id!(GroupId, "grp_");
 public_id!(UpdateId, "upd_");
 public_id!(AgentId, "agt_");
 public_id!(AgentClientId, "cli_");

@@ -1224,5 +1224,11 @@
   "errors.memberDeactivated": "Das Konto dieses Mitglieds ist deaktiviert; es kann keinen Schlüssel erhalten.",
   "errors.memberCallsNoModels": "Diesem Mitglied fehlt `api.request` in diesem Projekt, ein Schlüssel von ihm könnte also nichts aufrufen.",
   "errors.issuerLostRight": "Wer diesen Schlüssel bereitgestellt hat, darf keine Schlüssel für Mitglieder mehr erstellen; um einen neuen bitten.",
-  "errors.provisionGone": "Dieser Schlüssel wartet nicht mehr: Er wurde übernommen, widerrufen oder ist abgelaufen."
+  "errors.provisionGone": "Dieser Schlüssel wartet nicht mehr: Er wurde übernommen, widerrufen oder ist abgelaufen.",
+  "errors.maxGroups": "Eine Organisation kann höchstens {max} Gruppen haben.",
+  "errors.groupScimManaged": "Ihr Identitätsanbieter verwaltet diese Gruppe über SCIM; ändern Sie sie dort.",
+  "errors.groupFromSignIns": "Die Anmeldungen bestimmen die Mitglieder dieser Gruppe; fügen Sie Personen in Ihrem Identitätsanbieter hinzu.",
+  "errors.groupExternalIdTaken": "Eine andere Gruppe hat diese ID des Identitätsanbieters.",
+  "errors.groupNameTaken": "Eine andere Gruppe hat diesen Namen.",
+  "errors.groupManualNoExternalId": "Eine in Kaeso angelegte Gruppe nimmt keine ID des Identitätsanbieters."
 }

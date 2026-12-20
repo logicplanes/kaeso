@@ -29,7 +29,7 @@ SCIM manages only accounts at the organization's verified domains. A guest, whos
 | Sets `active` to false | Removes the member from the organization and its projects and archives their keys in it, as **Remove from organization** does, and ends the sessions the organization's provider signed in, with the agents and portal clients approved in them. In no organization any more, all their sessions end |
 | Sets `active` to true again | Adds a new membership with the default role. Archived keys stay archived |
 | Deletes a user | Removes the member as above, and forgets that the provider manages them |
-| Pushes groups | Keeps the groups and their members. They grant no access yet |
+| Pushes a group | Keeps it as one of the organization's [groups](../console/groups.md), with its members. A group a sign-in's claim already named, by `externalId` or by name, becomes this group |
 
 The organization's last owner is never removed: the provider gets `409` with a `detail` that says so. The audit log records `member.provision` and `member.deprovision` with the user's `externalId`, and the **Member changes** email goes out as for other members.
 
@@ -47,6 +47,8 @@ Every request carries the organization's token as `Authorization: Bearer …`. A
 | `GET`, `PUT`, `PATCH`, `DELETE /Users/{id}` | Reads, replaces, changes or deletes a user. The id is the Kaeso user id, such as `usr_…` |
 | `GET /Groups`, `POST /Groups` | Lists or creates groups; filters `displayName eq` and `externalId eq` |
 | `GET`, `PUT`, `PATCH`, `DELETE /Groups/{id}` | Reads, replaces, changes or deletes a group |
+
+A group's members are the Kaeso user ids, such as `usr_…`, that `/Users` gave the provider. Kaeso keeps only the organization's members and the people its provider provisioned, and leaves other values out. `GET /Groups` lists only the groups SCIM manages.
 
 `PATCH` takes operations as the providers send them: `op` in any case, with or without a `path`, and `active` as a boolean or the string `"True"` or `"False"`. Attributes Kaeso keeps nothing of, such as a title or the enterprise extension, are accepted and left out.
 

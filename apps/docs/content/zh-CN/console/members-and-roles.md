@@ -93,6 +93,7 @@ order: 22
 
 ## 下一步
 
+- [组](groups.md)：在 Kaeso 中保留身份提供方的组。
 - [API 密钥](api-keys.md)：为成员和服务账号创建密钥。
 - [限额和预算](limits-and-budgets.md)：限制成员、服务账号或密钥的花费。
 - [权限](../concepts/rights.md)：查阅每项权限以及包含它的角色。

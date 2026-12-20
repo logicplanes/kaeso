@@ -10929,6 +10929,550 @@
         "x-kaeso-access": "right:org.view"
       }
     },
+    "/platform/v1/orgs/{org}/groups": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "The organization's groups, by name: from SCIM, from sign-ins' group claim\nand made in Kaeso.",
+        "description": "**Right:** `members.view` on the organization in the path.",
+        "operationId": "getOrgsOrgGroups",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "member",
+            "in": "query",
+            "description": "Only the groups this user is in.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_GroupView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.view"
+      },
+      "post": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Makes a group: one whose members you choose, or, with `external_id`, one\nfor an identity provider group before anyone in it signs in.",
+        "description": "**Right:** `members.rights.update` on the organization in the path.",
+        "operationId": "postOrgsOrgGroups",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.rights.update"
+      }
+    },
+    "/platform/v1/orgs/{org}/groups/{group}": {
+      "get": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "One group, with the people in it and the single sign-on rules that name it.",
+        "description": "**Right:** `members.view` on the organization in the path.",
+        "operationId": "getOrgsOrgGroupsGroup",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.view"
+      },
+      "delete": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Deletes a group made in Kaeso or named by sign-ins; a sign-in whose claim\nnames it again brings it back with no members but that person.",
+        "description": "**Right:** `members.rights.update` on the organization in the path.",
+        "operationId": "deleteOrgsOrgGroupsGroup",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.rights.update"
+      },
+      "patch": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Renames a group, or changes the identity provider id of one sign-ins name.\nSCIM's groups change only in the identity provider.",
+        "description": "**Right:** `members.rights.update` on the organization in the path.",
+        "operationId": "patchOrgsOrgGroupsGroup",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.rights.update"
+      }
+    },
+    "/platform/v1/orgs/{org}/groups/{group}/members/{user}": {
+      "put": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Adds a member of the organization to a group made in Kaeso.",
+        "description": "**Right:** `members.rights.update` on the organization in the path.",
+        "operationId": "putOrgsOrgGroupsGroupMembersUser",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupId"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.rights.update"
+      },
+      "delete": {
+        "tags": [
+          "orgs"
+        ],
+        "summary": "Takes a person out of a group made in Kaeso.",
+        "description": "**Right:** `members.rights.update` on the organization in the path.",
+        "operationId": "deleteOrgsOrgGroupsGroupMembersUser",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "group",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GroupId"
+            }
+          },
+          {
+            "name": "user",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/UserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GroupDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:members.rights.update"
+      }
+    },
     "/platform/v1/orgs/{org}/guardrails": {
       "get": {
         "tags": [
@@ -42066,6 +42610,109 @@
           }
         }
       },
+      "GroupCreate": {
+        "type": "object",
+        "description": "A group to make in Kaeso.",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The identity provider's id for the group, as sign-ins' group claim\ncarries it. With one, sign-ins set its members and SCIM can take it over;\nwithout, you add its members here."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, 1 to 256 characters.",
+            "example": "Platform-Team"
+          }
+        },
+        "additionalProperties": false
+      },
+      "GroupDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/GroupView"
+          },
+          {
+            "type": "object",
+            "required": [
+              "people",
+              "rules"
+            ],
+            "properties": {
+              "people": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GroupMemberView"
+                },
+                "description": "The people in it."
+              },
+              "rules": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/GroupRule"
+                },
+                "description": "The single sign-on group rules whose value names this group: they set\nroles and project memberships at each sign-in of its members."
+              }
+            }
+          }
+        ],
+        "description": "A group with its members and what it gives them."
+      },
+      "GroupId": {
+        "type": "string",
+        "examples": [
+          "grp_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^grp_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "GroupMemberView": {
+        "type": "object",
+        "description": "A person in a group.",
+        "required": [
+          "user",
+          "name",
+          "member",
+          "added_at"
+        ],
+        "properties": {
+          "added_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When they joined the group."
+          },
+          "avatar_url": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The picture's address, under `me/avatars`; `null` without one."
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Their address; `null` for a deleted user."
+          },
+          "member": {
+            "type": "boolean",
+            "description": "Whether they are a member of the organization. SCIM keeps the people\nits provider puts into a group while they are deprovisioned; a group\ngives them nothing until they are members again."
+          },
+          "name": {
+            "type": "string",
+            "description": "Their name."
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserId",
+            "description": "The user."
+          }
+        }
+      },
       "GroupRule": {
         "type": "object",
         "description": "A rule: people in a group get an organization role and project memberships.",
@@ -42111,6 +42758,86 @@
             "type": "string",
             "description": "The project role: `admin`, `developer`, `viewer` or a custom project role's id.",
             "example": "developer"
+          }
+        }
+      },
+      "GroupUpdate": {
+        "type": "object",
+        "description": "Changes to a group made in Kaeso or named by sign-ins.",
+        "properties": {
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The identity provider's id for a group sign-ins name; a group made in\nKaeso can't take one."
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Its new name."
+          }
+        },
+        "additionalProperties": false
+      },
+      "GroupView": {
+        "type": "object",
+        "description": "A group of the organization's members.",
+        "required": [
+          "id",
+          "name",
+          "source",
+          "members",
+          "created_at",
+          "updated_at"
+        ],
+        "properties": {
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was created."
+          },
+          "external_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The identity provider's id for the group, which a sign-in's group claim\ncarries; `null` for a group made in Kaeso.",
+            "example": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
+          },
+          "id": {
+            "$ref": "#/components/schemas/GroupId",
+            "description": "The group."
+          },
+          "members": {
+            "type": "integer",
+            "format": "int64",
+            "description": "How many people are in it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name; SCIM keeps it as the identity provider names the group.",
+            "example": "Platform-Team"
+          },
+          "source": {
+            "type": "string",
+            "description": "How it arrived: `scim` (pushed by the identity provider), `sso` (named\nby sign-ins' group claim) or `manual` (made in Kaeso).",
+            "example": "scim"
+          },
+          "synced_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The last SCIM change to it, or the last sign-in whose claim named it;\n`null` for a group made in Kaeso."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When its name, identity provider id or source last changed."
           }
         }
       },
@@ -46752,6 +47479,90 @@
                   ],
                   "description": "The app's own name for the person who gave the score; `null` without one.",
                   "example": "user-4821"
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_GroupView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A group of the organization's members.",
+              "required": [
+                "id",
+                "name",
+                "source",
+                "members",
+                "created_at",
+                "updated_at"
+              ],
+              "properties": {
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When it was created."
+                },
+                "external_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The identity provider's id for the group, which a sign-in's group claim\ncarries; `null` for a group made in Kaeso.",
+                  "example": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
+                },
+                "id": {
+                  "$ref": "#/components/schemas/GroupId",
+                  "description": "The group."
+                },
+                "members": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "How many people are in it."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Its name; SCIM keeps it as the identity provider names the group.",
+                  "example": "Platform-Team"
+                },
+                "source": {
+                  "type": "string",
+                  "description": "How it arrived: `scim` (pushed by the identity provider), `sso` (named\nby sign-ins' group claim) or `manual` (made in Kaeso).",
+                  "example": "scim"
+                },
+                "synced_at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "The last SCIM change to it, or the last sign-in whose claim named it;\n`null` for a group made in Kaeso."
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When its name, identity provider id or source last changed."
                 }
               }
             },

@@ -136,6 +136,7 @@ pub async fn apply(
         return Ok(applied);
     };
     store::set_last_groups(&mut *tx, org, user, groups).await?;
+    crate::services::groups::sign_in(&mut *tx, org, user, groups, now).await?;
     let rules = store::rules(&mut *tx, org).await?;
     if rules.is_empty() {
         return Ok(applied);

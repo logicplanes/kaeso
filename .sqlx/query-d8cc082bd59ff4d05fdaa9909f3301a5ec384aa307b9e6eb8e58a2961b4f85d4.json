@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_groups SET synced_at = $3 WHERE org_id = $1 AND id = ANY($2) AND source = 'sso'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "d8cc082bd59ff4d05fdaa9909f3301a5ec384aa307b9e6eb8e58a2961b4f85d4"
+}

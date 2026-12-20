@@ -1,9 +1,12 @@
-//! `/Groups`: the identity provider's groups, kept as it pushes them. They grant nothing yet.
+//! `/Groups`: the identity provider's groups, which become the organization's groups. A group a
+//! sign-in's claim already named, by the same `externalId` or, when the provider sends none, by
+//! the same `displayName`, is taken over rather than made twice; from then on SCIM alone sets its
+//! members.
 
 use axum::http::StatusCode;
 use axum::response::Response;
-use kaeso_core::id::UserId;
-use kaeso_store::pg::scim::{self as store, Group};
+use kaeso_core::id::{GroupId, OrgId, UserId};
+use kaeso_store::pg::groups::{self as store, Group, Taken};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -11,16 +14,21 @@ use super::{
     Asked, GROUP_SCHEMA, ScimError, ScimResult, Scope, body_json, filter, operations, page,
     rfc3339, scim_json,
 };
+use crate::platform::audit::{Action, system_event};
+use crate::services::groups::MAX_NAME;
 use crate::state::AppState;
 
-fn view(scope: &Scope, g: &Group) -> Value {
+/// The most user ids one audit event lists; it counts the rest.
+const LISTED_IN_AUDIT: usize = 100;
+
+fn view(scope: &Scope, g: &Group, members: &[Uuid]) -> Value {
     let id = g.id.to_string();
     json!({
         "schemas": [GROUP_SCHEMA],
         "id": id,
         "externalId": g.external_id,
         "displayName": g.display_name,
-        "members": g.members.iter().map(|m| json!({ "value": UserId::from_uuid(*m).to_string() })).collect::<Vec<_>>(),
+        "members": members.iter().map(|m| json!({ "value": UserId::from_uuid(*m).to_string() })).collect::<Vec<_>>(),
         "meta": {
             "resourceType": "Group",
             "created": rfc3339(g.created_at),
@@ -34,10 +42,11 @@ fn unknown(id: &str) -> ScimError {
     ScimError::not_found(format!("No group found with id '{id}'."))
 }
 
-async fn find(state: &AppState, scope: &Scope, id: &str) -> ScimResult<Group> {
+async fn find(db: &mut sqlx::PgConnection, scope: &Scope, id: &str) -> ScimResult<Group> {
     let parsed: Uuid = id.parse().map_err(|_| unknown(id))?;
-    store::group(&state.pg, scope.org, parsed)
+    store::lock(db, scope.org, parsed)
         .await?
+        .filter(|g| g.source == store::SCIM)
         .ok_or_else(|| unknown(id))
 }
 
@@ -67,34 +76,115 @@ fn add(members: &mut Vec<Uuid>, more: Vec<Uuid>) {
 fn display_name(v: &Value) -> ScimResult<String> {
     v.as_str()
         .map(str::trim)
-        .filter(|n| !n.is_empty() && n.chars().count() <= 200)
+        .filter(|n| !n.is_empty() && n.chars().count() <= MAX_NAME)
         .map(str::to_owned)
         .ok_or_else(|| {
             ScimError::bad(
                 "invalidValue",
-                "`displayName` must be a name of 1 to 200 characters.",
+                "`displayName` must be a name of 1 to 256 characters.",
             )
         })
 }
 
+fn external_id(v: &Value) -> ScimResult<Option<String>> {
+    match v {
+        Value::Null => Ok(None),
+        Value::String(s) if s.trim().is_empty() => Ok(None),
+        Value::String(s) if s.trim().chars().count() <= MAX_NAME => Ok(Some(s.trim().to_owned())),
+        _ => Err(ScimError::bad(
+            "invalidValue",
+            "`externalId` must be a string of up to 256 characters.",
+        )),
+    }
+}
+
+fn conflict(t: Taken) -> ScimError {
+    ScimError::conflict(
+        Some("uniqueness"),
+        match t {
+            Taken::Name => "Another group has this displayName.",
+            Taken::ExternalId => "Another group has this externalId.",
+        },
+    )
+}
+
+fn listed(users: &[Uuid]) -> Value {
+    json!({
+        "users": users.iter().take(LISTED_IN_AUDIT).map(|u| UserId::from_uuid(*u).to_string()).collect::<Vec<_>>(),
+        "count": users.len(),
+        "via": "scim",
+    })
+}
+
+/// Writes the group with exactly `members`, of the people the organization knows, and records
+/// what changed in its audit log.
 async fn save(
-    state: &AppState,
     scope: &Scope,
+    mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     g: &Group,
+    before: Option<&Group>,
+    members: &[Uuid],
     status: StatusCode,
 ) -> ScimResult<Response> {
-    if !store::put_group(&state.pg, g).await? {
-        return Err(ScimError::conflict(
-            Some("uniqueness"),
-            "Another group has this displayName.",
-        ));
+    let written = match before {
+        None => store::insert(&mut *tx, g).await?,
+        Some(_) => store::update(&mut *tx, g).await?,
+    };
+    written.map_err(conflict)?;
+    let members = store::known(&mut *tx, scope.org, members).await?;
+    let (joined, left) =
+        store::set_members(&mut tx, scope.org, g.id, &members, g.updated_at).await?;
+    let org = Some(OrgId::from_uuid(scope.org));
+    let target = ("group", GroupId::from_uuid(g.id).to_string());
+    let shown = |g: &Group| json!({ "name": g.display_name, "external_id": g.external_id, "source": g.source });
+    let changed = before.is_none_or(|b| {
+        b.display_name != g.display_name || b.external_id != g.external_id || b.source != g.source
+    });
+    if changed {
+        let mut after = shown(g);
+        if let Some(o) = after.as_object_mut() {
+            o.insert("via".into(), "scim".into());
+        }
+        let action = if before.is_none() {
+            Action::GroupCreate
+        } else {
+            Action::GroupUpdate
+        };
+        system_event(
+            &mut tx,
+            org,
+            action,
+            Some(target.clone()),
+            before.map(shown),
+            Some(after),
+            g.updated_at,
+        )
+        .await?;
     }
-    Ok(scim_json(status, &view(scope, g)))
+    for (action, users) in [
+        (Action::GroupMemberAdd, &joined),
+        (Action::GroupMemberRemove, &left),
+    ] {
+        if !users.is_empty() {
+            system_event(
+                &mut tx,
+                org,
+                action,
+                Some(target.clone()),
+                None,
+                Some(listed(users)),
+                g.updated_at,
+            )
+            .await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(scim_json(status, &view(scope, g, &members)))
 }
 
 pub(super) async fn list(state: &AppState, scope: &Scope, asked: &Asked) -> ScimResult<Response> {
     let wanted = filter(asked.query.as_deref(), &["displayName", "externalId"])?;
-    let all = store::groups(&state.pg, scope.org)
+    let groups: Vec<Group> = store::of_scim(&state.pg, scope.org)
         .await?
         .into_iter()
         .filter(|g| match &wanted {
@@ -102,32 +192,63 @@ pub(super) async fn list(state: &AppState, scope: &Scope, asked: &Asked) -> Scim
             Some((_, v)) => g.external_id.as_deref() == Some(v.as_str()),
             None => true,
         })
-        .map(|g| view(scope, &g))
+        .collect();
+    let ids: Vec<Uuid> = groups.iter().map(|g| g.id).collect();
+    let pairs = store::members_of_groups(&state.pg, scope.org, &ids).await?;
+    let all = groups
+        .iter()
+        .map(|g| {
+            let members: Vec<Uuid> = pairs
+                .iter()
+                .filter(|(group, _)| *group == g.id)
+                .map(|(_, user)| *user)
+                .collect();
+            view(scope, g, &members)
+        })
         .collect();
     Ok(page(asked.query.as_deref(), all))
 }
 
 pub(super) async fn get(state: &AppState, scope: &Scope, id: &str) -> ScimResult<Response> {
-    let g = find(state, scope, id).await?;
-    Ok(scim_json(StatusCode::OK, &view(scope, &g)))
+    let mut db = state.pg.acquire().await?;
+    let g = find(&mut db, scope, id).await?;
+    let members = store::member_ids(&mut *db, scope.org, g.id).await?;
+    Ok(scim_json(StatusCode::OK, &view(scope, &g, &members)))
 }
 
 pub(super) async fn create(state: &AppState, scope: &Scope, asked: &Asked) -> ScimResult<Response> {
     let body = body_json(asked)?;
     let now = state.clock.now();
-    let g = Group {
-        id: Uuid::now_v7(),
-        org_id: scope.org,
-        display_name: display_name(body.get("displayName").unwrap_or(&Value::Null))?,
-        external_id: body
-            .get("externalId")
-            .and_then(Value::as_str)
-            .map(str::to_owned),
-        members: members_of(body.get("members").unwrap_or(&Value::Null)),
-        created_at: now,
-        updated_at: now,
-    };
-    save(state, scope, &g, StatusCode::CREATED).await
+    let name = display_name(body.get("displayName").unwrap_or(&Value::Null))?;
+    let external = external_id(body.get("externalId").unwrap_or(&Value::Null))?;
+    let members = members_of(body.get("members").unwrap_or(&Value::Null));
+    let mut tx = state.pg.begin().await?;
+    match store::sso_match(&mut *tx, scope.org, external.as_deref(), &name).await? {
+        Some(before) => {
+            let g = Group {
+                display_name: name,
+                external_id: external.or_else(|| before.external_id.clone()),
+                source: store::SCIM.to_owned(),
+                synced_at: Some(now),
+                updated_at: now,
+                ..before.clone()
+            };
+            save(scope, tx, &g, Some(&before), &members, StatusCode::CREATED).await
+        }
+        None => {
+            let g = Group {
+                id: Uuid::now_v7(),
+                org_id: scope.org,
+                display_name: name,
+                external_id: external,
+                source: store::SCIM.to_owned(),
+                synced_at: Some(now),
+                created_at: now,
+                updated_at: now,
+            };
+            save(scope, tx, &g, None, &members, StatusCode::CREATED).await
+        }
+    }
 }
 
 pub(super) async fn replace(
@@ -136,17 +257,22 @@ pub(super) async fn replace(
     id: &str,
     asked: &Asked,
 ) -> ScimResult<Response> {
-    let mut g = find(state, scope, id).await?;
     let body = body_json(asked)?;
-    g.display_name = display_name(body.get("displayName").unwrap_or(&Value::Null))?;
-    g.external_id = body
-        .get("externalId")
-        .and_then(Value::as_str)
-        .map(str::to_owned)
-        .or(g.external_id);
-    g.members = members_of(body.get("members").unwrap_or(&Value::Null));
-    g.updated_at = state.clock.now();
-    save(state, scope, &g, StatusCode::OK).await
+    let mut tx = state.pg.begin().await?;
+    let before = find(&mut tx, scope, id).await?;
+    let now = state.clock.now();
+    let g = Group {
+        display_name: display_name(body.get("displayName").unwrap_or(&Value::Null))?,
+        external_id: match body.get("externalId") {
+            Some(v) => external_id(v)?.or_else(|| before.external_id.clone()),
+            None => before.external_id.clone(),
+        },
+        synced_at: Some(now),
+        updated_at: now,
+        ..before.clone()
+    };
+    let members = members_of(body.get("members").unwrap_or(&Value::Null));
+    save(scope, tx, &g, Some(&before), &members, StatusCode::OK).await
 }
 
 /// `members[value eq "usr_…"]`, as Okta and Entra ID name one member to remove.
@@ -167,52 +293,76 @@ pub(super) async fn patch(
     id: &str,
     asked: &Asked,
 ) -> ScimResult<Response> {
-    let mut g = find(state, scope, id).await?;
-    for (op, path, value) in operations(asked)? {
+    let ops = operations(asked)?;
+    let mut tx = state.pg.begin().await?;
+    let before = find(&mut tx, scope, id).await?;
+    let mut g = before.clone();
+    let mut members = store::member_ids(&mut *tx, scope.org, g.id).await?;
+    for (op, path, value) in ops {
         let lower = path.as_deref().map(str::to_ascii_lowercase);
         match (op.as_str(), lower.as_deref()) {
-            ("add", Some("members")) => add(&mut g.members, members_of(&value)),
-            ("replace", Some("members")) => g.members = members_of(&value),
+            ("add", Some("members")) => add(&mut members, members_of(&value)),
+            ("replace", Some("members")) => members = members_of(&value),
             ("remove", Some("members")) => {
                 let gone = members_of(&value);
                 if gone.is_empty() {
-                    g.members.clear();
+                    members.clear();
                 } else {
-                    g.members.retain(|m| !gone.contains(m));
+                    members.retain(|m| !gone.contains(m));
                 }
             }
             ("remove", Some(p)) if p.starts_with("members[") => {
                 if let Some(gone) = path.as_deref().and_then(member_in_path) {
-                    g.members.retain(|m| *m != gone);
+                    members.retain(|m| *m != gone);
                 }
             }
             (_, Some("displayname")) => g.display_name = display_name(&value)?,
-            (_, Some("externalid")) => g.external_id = value.as_str().map(str::to_owned),
+            (_, Some("externalid")) => g.external_id = external_id(&value)?,
             ("add" | "replace", None) => {
                 if let Some(name) = value.get("displayName") {
                     g.display_name = display_name(name)?;
                 }
                 if let Some(external) = value.get("externalId") {
-                    g.external_id = external.as_str().map(str::to_owned);
+                    g.external_id = external_id(external)?;
                 }
-                if let Some(members) = value.get("members") {
+                if let Some(more) = value.get("members") {
                     if op == "add" {
-                        add(&mut g.members, members_of(members));
+                        add(&mut members, members_of(more));
                     } else {
-                        g.members = members_of(members);
+                        members = members_of(more);
                     }
                 }
             }
             _ => {}
         }
     }
-    g.updated_at = state.clock.now();
-    save(state, scope, &g, StatusCode::OK).await
+    let now = state.clock.now();
+    g.synced_at = Some(now);
+    g.updated_at = now;
+    save(scope, tx, &g, Some(&before), &members, StatusCode::OK).await
 }
 
 pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimResult<Response> {
-    let g = find(state, scope, id).await?;
-    store::delete_group(&state.pg, scope.org, g.id).await?;
+    let mut tx = state.pg.begin().await?;
+    let g = find(&mut tx, scope, id).await?;
+    let members = store::member_ids(&mut *tx, scope.org, g.id).await?;
+    store::delete(&mut *tx, scope.org, g.id).await?;
+    let mut before = listed(&members);
+    if let Some(o) = before.as_object_mut() {
+        o.insert("name".into(), g.display_name.clone().into());
+        o.insert("external_id".into(), g.external_id.clone().into());
+    }
+    system_event(
+        &mut tx,
+        Some(OrgId::from_uuid(scope.org)),
+        Action::GroupDelete,
+        Some(("group", GroupId::from_uuid(g.id).to_string())),
+        Some(before),
+        None,
+        state.clock.now(),
+    )
+    .await?;
+    tx.commit().await?;
     let mut resp = Response::new(axum::body::Body::empty());
     *resp.status_mut() = StatusCode::NO_CONTENT;
     Ok(resp)
