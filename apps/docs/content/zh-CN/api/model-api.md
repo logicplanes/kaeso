@@ -243,7 +243,14 @@ xi-api-key: sk-kso-…
 
 仅具有平台访问权限的密钥和组织平台密钥（`sk-kso-org-…`），Kaeso 以 403 拒绝：它们从不调用模型。如何创建和限制密钥，见 [API 密钥](../console/api-keys.md)。
 
-项目也可以接受其组织 OIDC 提供商签发的访问令牌，让每个人的请求计入其本人。在 `Authorization: Bearer <token>` 中发送令牌，并在 `x-kaeso-project` 中发送项目 ID。令牌可以调用模型列表、Chat Completions、嵌入、图像和 Responses API，Responses API 不会为其在提供商处保存任何内容：请省略 `store` 或将其设为 false。[按成员归属聊天](../get-started/coding-tools.md#按成员归属聊天)介绍了 Open WebUI 的设置。
+项目也可以接受其组织 OIDC 提供商签发的访问令牌，让每个人的请求计入其本人。在放置密钥的位置发送令牌：`Authorization: Bearer <token>`、`x-api-key` 或 `x-goog-api-key`。如果请求在其中多个位置携带令牌，每处都必须是同一个令牌，就像 Claude Code 的密钥助手同时在 `x-api-key` 和 `Authorization` 中发送那样。在 `x-kaeso-project` 中指定项目；如果只有一个项目的条目接受该令牌的签发方和受众，则无需此请求头。
+
+凡是密钥可用之处，令牌都可用，并经过相同的检查：成员在项目中的权限和模型访问、条目和成员的限额、网络、过期时间、客户端应用以及防护规则。Anthropic Messages 和令牌计数、Message Batches、Gemini、带 `store` 的 Responses API、文件、批处理、Realtime、音频、图像、嵌入和重排序都接受令牌。存储的响应、文件和批处理属于项目，与密钥相同。有两类调用仍只接受密钥：
+
+- ElevenLabs 的套接字，它在第一条消息而不是请求头中发送密钥，因此令牌在那里无法指定项目。
+- Platform API，它只接受控制台会话和密钥。
+
+[按成员归属聊天](../get-started/coding-tools.md#按成员归属聊天)介绍了 Open WebUI 的设置。
 
 ## 模型名称
 

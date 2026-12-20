@@ -41,43 +41,46 @@ pub async fn authenticate(
     headers: &HeaderMap,
     client: Option<IpAddr>,
 ) -> Result<Arc<KeyAuth>, KppError> {
-    identify(state, headers, client).await.map_err(|r| r.err)
+    identify(state, headers, client)
+        .await
+        .map(|(key, _)| key)
+        .map_err(|r| r.err)
 }
-
-pub async fn identify(
-    state: &AppState,
-    headers: &HeaderMap,
-    client: Option<IpAddr>,
-) -> Result<Arc<KeyAuth>, Refused> {
-    let Some(secret) = presented(headers).filter(|s| !s.is_empty()) else {
-        return Err(missing_key().into());
-    };
-    identify_secret(state, secret, client).await
-}
-
-const TOKEN_ELSEWHERE: &str = "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.";
 
 fn looks_like_token(value: &str) -> bool {
     !value.starts_with("sk-kso-") && value.matches('.').count() == 2
 }
 
-pub async fn identify_model(
+/// The identity provider token a request carries in place of a key: in `authorization` as a
+/// bearer token, or in `x-api-key` or `x-goog-api-key`, as coding tools send a key. Claude Code's
+/// key helper sends its value in both `x-api-key` and `authorization`; every header that carries
+/// one must carry the same token.
+fn token_in(headers: &HeaderMap) -> Option<&str> {
+    let bearer = headers
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(keys::bearer);
+    let mut values = ["x-api-key", "x-goog-api-key", "xi-api-key"]
+        .iter()
+        .filter_map(|name| headers.get(*name))
+        .map(|v| v.to_str().ok().map(str::trim))
+        .chain(headers.get("authorization").map(|_| bearer));
+    let first = values.next()??;
+    (looks_like_token(first) && values.all(|v| v == Some(first))).then_some(first)
+}
+
+/// The caller of a model request: a Kaeso API key, or a member's identity provider token, and
+/// whether it was a token.
+pub async fn identify(
     state: &AppState,
     headers: &HeaderMap,
     client: Option<IpAddr>,
 ) -> Result<(Arc<KeyAuth>, bool), Refused> {
-    let token = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(keys::bearer)
-        .filter(|value| {
-            !["x-api-key", "x-goog-api-key", "xi-api-key"]
-                .iter()
-                .any(|name| headers.contains_key(*name))
-                && looks_like_token(value)
-        });
-    let Some(token) = token else {
-        return identify(state, headers, client)
+    let Some(token) = token_in(headers) else {
+        let Some(secret) = presented(headers).filter(|s| !s.is_empty()) else {
+            return Err(missing_key().into());
+        };
+        return identify_secret(state, secret, client)
             .await
             .map(|key| (key, false));
     };
@@ -98,9 +101,13 @@ pub async fn identify_model(
         return Err(refusal(model_tokens::Refused::Invalid));
     }
     let mut projects = headers.get_all("x-kaeso-project").iter();
-    let project = projects.next().and_then(|v| v.to_str().ok());
-    let Some(project) = project.filter(|_| projects.next().is_none()) else {
-        return Err(refusal(model_tokens::Refused::Invalid));
+    let project = match (projects.next(), projects.next()) {
+        (None, _) => None,
+        (Some(one), None) => Some(
+            one.to_str()
+                .map_err(|_| refusal(model_tokens::Refused::Invalid))?,
+        ),
+        (Some(_), Some(_)) => return Err(refusal(model_tokens::Refused::Invalid)),
     };
     let gate = Gate::new(state, client);
     if let Some(gate) = &gate
@@ -180,6 +187,24 @@ pub fn missing_key() -> KppError {
     )
 }
 
+/// Checks what an OpenAI Realtime socket was opened with, a key or a member's token for
+/// `project`, when it opens and again while it runs: a token that expires ends the session as a
+/// disabled key does.
+pub async fn authenticate_socket(
+    state: &AppState,
+    secret: &str,
+    project: Option<&str>,
+    client: Option<IpAddr>,
+) -> Result<Arc<KeyAuth>, KppError> {
+    if !looks_like_token(secret) {
+        return authenticate_secret(state, secret, client).await;
+    }
+    model_tokens::authenticate(state, project, secret, client)
+        .await
+        .map(Arc::new)
+        .map_err(|reason| refused_token(reason).err)
+}
+
 /// Checks a key an app sent some other way than in a header, such as in the first message of
 /// an ElevenLabs socket.
 pub async fn authenticate_secret(
@@ -233,11 +258,7 @@ async fn identify_secret(
         }
         Err(refusal) => {
             metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "api_key", "reason" => "refused").increment(1);
-            let message = match refusal {
-                Refusal::Invalid if looks_like_token(secret) => TOKEN_ELSEWHERE.into(),
-                refusal => refusal.message(),
-            };
-            return Err(error(ErrorKind::Authentication, 401, message).into());
+            return Err(error(ErrorKind::Authentication, 401, refusal.message()).into());
         }
     };
     if !key.inference {

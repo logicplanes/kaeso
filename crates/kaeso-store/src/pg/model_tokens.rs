@@ -121,11 +121,12 @@ pub struct Candidate {
     pub clients: Vec<String>,
 }
 
-/// The enabled entry of the project that trusts this issuer and one of these audiences, while the
-/// organization's OIDC connection still has that issuer.
+/// The one enabled entry that trusts this issuer and one of these audiences, while the
+/// organization's OIDC connection still has that issuer: in `project`, or, without one, in any
+/// project. `None` when no entry or more than one fits.
 pub async fn candidate(
     db: impl PgExecutor<'_>,
-    project: Uuid,
+    project: Option<Uuid>,
     issuer: &str,
     audiences: &[String],
 ) -> Result<Option<Candidate>, StoreError> {
@@ -133,7 +134,7 @@ pub async fn candidate(
         Candidate,
         "SELECT k.id, k.oidc_clients AS clients FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id \
          JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
-         WHERE k.project_id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) \
+         WHERE ($1::uuid IS NULL OR k.project_id = $1) AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) \
          AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL \
          AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 2",
         project,

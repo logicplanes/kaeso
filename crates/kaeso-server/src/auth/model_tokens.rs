@@ -369,17 +369,22 @@ fn verify(keys: &CoreJsonWebKeySet, token: &Token<'_>) -> Result<(), Refused> {
         .map_err(|_| Refused::Invalid)
 }
 
+/// Checks a member's token for `project`, or, without one, for the one project whose entry takes
+/// tokens from its issuer for its audience.
 pub async fn authenticate(
     state: &AppState,
-    project: &str,
+    project: Option<&str>,
     bearer: &str,
     client: Option<IpAddr>,
 ) -> Result<KeyAuth, Refused> {
     let project = project
-        .parse::<ProjectId>()
-        .map(|id| id.uuid())
-        .or_else(|_| uuid::Uuid::parse_str(project))
-        .map_err(|_| Refused::Invalid)?;
+        .map(|p| {
+            p.parse::<ProjectId>()
+                .map(|id| id.uuid())
+                .or_else(|_| uuid::Uuid::parse_str(p))
+                .map_err(|_| Refused::Invalid)
+        })
+        .transpose()?;
     let token = Token::parse(bearer, state.clock.now())?;
     let claims = &token.claims;
     let entry = model_tokens::candidate(&state.pg, project, &claims.iss, claims.aud.as_slice())
