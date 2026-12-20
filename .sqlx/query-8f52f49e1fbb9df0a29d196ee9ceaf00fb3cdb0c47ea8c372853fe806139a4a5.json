@@ -1,0 +1,16 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_groups SET synced_at = $3 WHERE org_id = $1 AND id = ANY($2) AND source = 'sso' AND (synced_at IS NULL OR synced_at < $3::timestamptz - interval '10 minutes')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8f52f49e1fbb9df0a29d196ee9ceaf00fb3cdb0c47ea8c372853fe806139a4a5"
+}

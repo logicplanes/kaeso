@@ -42804,7 +42804,7 @@
               "string",
               "null"
             ],
-            "description": "The identity provider's id for the group, which a sign-in's group claim\ncarries; `null` for a group made in Kaeso.",
+            "description": "The identity provider's id for the group: the value a sign-in's group\nclaim carries, or SCIM's `externalId`; `null` when it has none.",
             "example": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
           },
           "id": {
@@ -42832,7 +42832,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "The last SCIM change to it, or the last sign-in whose claim named it;\n`null` for a group made in Kaeso."
+            "description": "The last SCIM change to it, or the last sign-in whose claim named it,\nto ten minutes; `null` when neither has happened."
           },
           "updated_at": {
             "type": "string",
@@ -47529,7 +47529,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The identity provider's id for the group, which a sign-in's group claim\ncarries; `null` for a group made in Kaeso.",
+                  "description": "The identity provider's id for the group: the value a sign-in's group\nclaim carries, or SCIM's `externalId`; `null` when it has none.",
                   "example": "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b"
                 },
                 "id": {
@@ -47557,7 +47557,7 @@
                     "null"
                   ],
                   "format": "date-time",
-                  "description": "The last SCIM change to it, or the last sign-in whose claim named it;\n`null` for a group made in Kaeso."
+                  "description": "The last SCIM change to it, or the last sign-in whose claim named it,\nto ten minutes; `null` when neither has happened."
                 },
                 "updated_at": {
                   "type": "string",
