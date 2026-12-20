@@ -32,7 +32,9 @@ const RULES: Record<string, () => string> = {
 export function heldLabel(h: HeldSessionView): string {
   const by =
     h.by === "person"
-      ? t("logs.stop.byPerson", "{name} stopped it", { name: h.stopped_by ?? "" })
+      ? h.stopped_by
+        ? t("logs.stop.byPerson", "{name} stopped it", { name: h.stopped_by })
+        : t("logs.stop.bySomeone", "Someone stopped it")
       : t("logs.stop.byRule", "{rule} tripped", { rule: (RULES[h.rule ?? ""] ?? (() => h.rule ?? ""))() });
   return h.until && h.timed ? t("logs.stop.until", "{by}, until {time}", { by, time: formatDate(h.until, { time: true }) }) : by;
 }

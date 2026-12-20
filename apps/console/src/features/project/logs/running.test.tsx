@@ -36,6 +36,11 @@ describe("a running request's row", () => {
     expect(row.usage).toMatchObject({ input_tokens: 0, output_tokens: 40, estimated: true });
   });
 
+  it("names the agent session it belongs to, so the session can be stopped from its row", () => {
+    expect(view(runningView({ client_session_id: "sess-42" })).client_session).toMatchObject({ id: "sess-42", prompt_id: null, agent_id: null });
+    expect(view(runningView({ client_session_id: null })).client_session).toBeNull();
+  });
+
   it("sits among the logged rows by when it started, and a logged row wins over it", () => {
     const logged = [logRow({ id: "req_3", started_at: "2026-10-15T11:59:30Z" }), logRow({ id: "req_1", started_at: "2026-10-15T11:58:00Z" })];
     const live = (id: string, at: string): LiveRow => ({ ...view(runningView({ id, started_at: at })) });

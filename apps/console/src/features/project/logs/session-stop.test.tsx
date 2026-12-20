@@ -37,6 +37,7 @@ function aSession(): void {
 describe("stopping a session", () => {
   it("says who or what holds a session and until when", () => {
     expect(heldLabel(held())).toBe("Ada Lovelace stopped it");
+    expect(heldLabel(held({ stopped_by: null }))).toBe("Someone stopped it");
     expect(heldLabel(held({ by: "rule", stopped_by: null, rule: "repeats", count: 8 }))).toBe("Repeated steps tripped");
     expect(heldLabel(held({ by: "rule", stopped_by: null, rule: "errors", count: 6 }))).toBe("Repeated errors tripped");
     expect(heldLabel(held({ by: "rule", stopped_by: null, rule: "stalls", count: 8 }))).toBe("Replies that add nothing tripped");

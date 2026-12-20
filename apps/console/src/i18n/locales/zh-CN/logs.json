@@ -493,5 +493,6 @@
   "logs.stop.for": "停止多久",
   "logs.stop.badgeStopped": "已停止",
   "logs.stop.badgeSlowed": "已减速",
-  "logs.stop.resume": "恢复"
+  "logs.stop.resume": "恢复",
+  "logs.stop.bySomeone": "有人停止了它"
 }
