@@ -23,6 +23,7 @@ const ERROR_KINDS: Record<string, () => string> = {
   client_disconnected: () => t("format.errorKind.clientDisconnected", "Client disconnected"),
   client_stalled: () => t("format.errorKind.clientStalled", "Client stalled"),
   shutdown: () => t("format.errorKind.shutdown", "Gateway shutdown"),
+  session_stopped: () => t("format.errorKind.sessionStopped", "Session stopped"),
 };
 export const ERROR_KIND_IDS = Object.keys(ERROR_KINDS);
 export const errorKindLabel = (kind: string) => ERROR_KINDS[kind]?.() ?? titled(kind);

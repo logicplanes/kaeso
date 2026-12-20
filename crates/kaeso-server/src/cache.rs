@@ -1236,7 +1236,12 @@ impl Caches {
                 self.clear_subscribed();
                 self.subscription.set(true);
                 self.kpmr_changed.notify_one();
-                self.stops.reload_all(&self.stops_valkey).await;
+                self.stops
+                    .reload_all(
+                        &self.stops_valkey,
+                        time::OffsetDateTime::now_utc().unix_timestamp(),
+                    )
+                    .await;
             }
             Invalidation::Disconnected => {
                 self.subscription.set(false);
@@ -1253,7 +1258,15 @@ impl Caches {
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg2", key)) => self.response_cache.drop_local(key).await,
                 Some(("apro", key)) => self.agent_protection.drop_local(key).await,
-                Some(("astop", key)) => self.stops.reload(&self.stops_valkey, key).await,
+                Some(("astop", key)) => {
+                    self.stops
+                        .reload(
+                            &self.stops_valkey,
+                            key,
+                            time::OffsetDateTime::now_utc().unix_timestamp(),
+                        )
+                        .await;
+                }
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),

@@ -106,6 +106,10 @@ Each rule is off, or **Alert** (tells those who receive the **Agent sessions** n
 
 The request log marks a request that tripped a rule, and filters by it. Changing the rules needs the right to manage the project's limits, and the audit log keeps each change.
 
+### Stop a session
+
+**Stop session** in the session view, or on a running request of a session, stops it at once: its running requests end, a waiting reply with status 429 and a stream with the format's error event, and every later request of the session is refused with "Session stopped: Ada stopped it; start a new session." Choose how long: until someone resumes it (at most 7 days), or for some minutes, hours or a day. **Resume** lets it go on, and lifts a rule's stop or slow-down too. Every key and member that sends the session's id in this project is stopped; other sessions and projects go on. Stopping needs the right `sessions.stop`, which a project's admins have, and the audit log keeps each stop and resume. The API, the management MCP server and `kaeso session stop|resume` do the same.
+
 ## What an app sees
 
 Kaeso answers a refused request with status 429, in the app's own API format, with a message that names the limit. A limit on a provider names the provider, such as "Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …":

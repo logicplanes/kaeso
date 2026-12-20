@@ -30,6 +30,7 @@ pub fn groups() -> Vec<Group> {
         routing::alias(),
         routing::limit(),
         routing::agent_protection(),
+        routing::session(),
         routing::price(),
         observe::usage(),
         observe::request(),

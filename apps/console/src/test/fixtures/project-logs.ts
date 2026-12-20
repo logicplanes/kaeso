@@ -113,6 +113,7 @@ export function logsData({
   on("GET", "orgs/:org/projects/:project/logs/sessions", ({ query }: { query: URLSearchParams }) =>
     page(sessions[(query.get("by") ?? "session") as "session" | "prompt" | "agent"] ?? []),
   );
+  on("GET", "orgs/:org/projects/:project/sessions/held", page([]));
 }
 
 export const SESSION = "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1";

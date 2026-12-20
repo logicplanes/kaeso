@@ -1271,5 +1271,10 @@
   "errors.prices.batchSize": "请发送 1 到 500 个价格。",
   "errors.prices.started": "该价格已生效；请改为设置新价格或将其移除。",
   "errors.notFound.projectPrice": "项目价格不存在，或您无权查看。",
-  "errors.prices.needsRight": "更改模型的价格需要此项目中的 `prices.manage` 权限。"
+  "errors.prices.needsRight": "更改模型的价格需要此项目中的 `prices.manage` 权限。",
+  "errors.sessions.archived": "该项目已归档，无法停止其会话。",
+  "errors.sessions.id": "会话 id 为 1 到 128 个可打印 ASCII 字符，与其客户端发送的一致。",
+  "errors.sessions.minutes": "`minutes` 为 1 到 10080（7 天）。",
+  "errors.sessions.most": "此项目已停止 {count} 个会话；请先恢复部分会话。",
+  "errors.sessions.notHeld": "此会话未被停止或减速。"
 }

@@ -106,6 +106,10 @@ Jede Regel ist aus, oder **Warnen** (meldet es allen, die die Benachrichtigung *
 
 Das Anfrageprotokoll markiert eine Anfrage, die eine Regel auslöste, und filtert danach. Die Regeln ändern darf, wer die Limits des Projekts verwalten darf; das Audit-Log hält jede Änderung fest.
 
+### Sitzung stoppen
+
+**Sitzung stoppen** in der Sitzungsansicht oder bei einer laufenden Anfrage einer Sitzung stoppt sie sofort: Ihre laufenden Anfragen enden, eine wartende Antwort mit Status 429 und ein Stream mit dem Fehlerereignis seines Formats, und jede spätere Anfrage der Sitzung wird mit „Session stopped: Ada stopped it; start a new session." abgelehnt. Wählen Sie, wie lange: bis jemand sie fortsetzt (höchstens 7 Tage), oder für einige Minuten, Stunden oder einen Tag. **Fortsetzen** lässt sie weiterlaufen und hebt auch den Stopp oder die Bremse einer Regel auf. Gestoppt wird jeder Schlüssel und jedes Mitglied, das die Kennung der Sitzung in diesem Projekt sendet; andere Sitzungen und Projekte laufen weiter. Stoppen braucht das Recht `sessions.stop`, das die Admins eines Projekts haben, und das Audit-Log hält jeden Stopp und jede Fortsetzung fest. Die API, der MCP-Server zur Verwaltung und `kaeso session stop|resume` tun dasselbe.
+
 ## Was eine App sieht
 
 Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App, mit einer Meldung, die das Limit nennt. Ein Limit für einen Anbieter nennt den Anbieter, etwa „Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …“:

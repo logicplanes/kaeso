@@ -477,5 +477,22 @@
   "logs.tripped.stop": "Sitzung gestoppt",
   "logs.tripped.slow": "Sitzung gebremst",
   "logs.tripped.alert": "Sitzung gemeldet",
-  "logs.inspector.agentProtection": "Agent-Schutz"
+  "logs.inspector.agentProtection": "Agent-Schutz",
+  "logs.stop.byPerson": "{name} hat sie gestoppt",
+  "logs.stop.byRule": "{rule} hat ausgelöst",
+  "logs.stop.until": "{by}, bis {time}",
+  "logs.stop.untilResumed": "Bis jemand sie fortsetzt, höchstens 7 Tage",
+  "logs.stop.minutes": "Für {count, plural, one {# Minute} other {# Minuten}}",
+  "logs.stop.hours": "Für {count, plural, one {# Stunde} other {# Stunden}}",
+  "logs.stop.days": "Für {count, plural, one {# Tag} other {# Tage}}",
+  "logs.stop.stopped": "Sitzung gestoppt",
+  "logs.stop.resumed": "Sitzung läuft weiter",
+  "logs.stop.title": "Diese Sitzung stoppen?",
+  "logs.stop.description": "Laufende Anfragen enden sofort, spätere werden mit Ihrem Namen abgelehnt. Andere Sitzungen laufen weiter.",
+  "logs.stop.stop": "Sitzung stoppen",
+  "logs.stop.for": "Wie lange",
+  "logs.stop.badgeStopped": "Gestoppt",
+  "logs.stop.badgeSlowed": "Gebremst",
+  "logs.stop.resume": "Fortsetzen",
+  "logs.stop.bySomeone": "Jemand hat sie gestoppt"
 }
