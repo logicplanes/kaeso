@@ -991,7 +991,7 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
             &project_name,
             Some((&name, &redacted)),
         )];
-        lines.extend(notes(tool, &scope, &applied, &layout, status));
+        lines.extend(notes(tool, &scope, &preview, &applied, &layout, status));
         texts.push(lines.join("\n"));
         data.push(json!({
             "tool": tool.id(),
@@ -1023,12 +1023,27 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
 fn notes(
     tool: Tool,
     scope: &Scope,
+    plan: &kaeso_setup::Plan,
     applied: &record::Applied,
     layout: &Layout,
     status: StatusLine,
 ) -> Vec<String> {
     let name = tool.name();
     let mut out = Vec::new();
+    for setting in &plan.removed {
+        out.push(tr!(
+            "Note: kaeso took out {setting}, which sent another credential; --undo puts it back.",
+            "Hinweis: kaeso hat {setting} entfernt, das einen anderen Zugang sendete; --undo stellt es wieder her.",
+            "注意：kaeso 移除了 {setting}，它会发送另一个凭据；--undo 会将其恢复。"
+        ));
+    }
+    if let Some((old, new)) = &plan.replaced_model {
+        out.push(tr!(
+            "Note: {name} used the model {old}, which this key can't call; it now uses {new}.",
+            "Hinweis: {name} nutzte das Modell {old}, das dieser Schlüssel nicht aufrufen kann; jetzt nutzt es {new}.",
+            "注意：{name} 之前使用的模型 {old} 无法通过此密钥调用；现在改用 {new}。"
+        ));
+    }
     let shadowing = shadowing_env(tool);
     if !shadowing.is_empty() {
         let vars = shadowing.join(", ");

@@ -24,6 +24,16 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     };
     let mut doc: DocumentMut = text.parse().map_err(|_| unreadable())?;
     doc.insert("model_provider", value(PROVIDER));
+    // Codex otherwise asks for its own default model, which the project may not offer.
+    let current = doc.get("model").and_then(Item::as_str).map(str::to_owned);
+    let offered = |m: &str| target.models.iter().any(|o| o.id == m);
+    let mut replaced_model = None;
+    if let Some(default) = &target.default_model
+        && current.as_deref().is_none_or(|m| !offered(m))
+    {
+        doc["model"] = value(default.as_str());
+        replaced_model = current.map(|old| (old, default.clone()));
+    }
     if !target.web_search {
         doc.insert("web_search", value("disabled"));
     }
@@ -74,6 +84,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             private: false,
         }],
         removed,
+        replaced_model,
     })
 }
 
@@ -105,6 +116,45 @@ mod tests {
             String::from_utf8(plan.changes[0].after.clone()).unwrap(),
             "# my settings\nmodel = \"gpt-5.6\"   # the default\nmodel_provider = \"kaeso\"\n\n[model_providers.kaeso]\nstream_idle_timeout_ms = 600000\nname = \"Kaeso\"\nbase_url = \"https://kaeso.example.com/v1\"\nwire_api = \"responses\"\nauth = { command = \"kaeso\", args = [\"setup\", \"key\", \"codex\", \"--instance\", \"0190c3b8-0000-7000-8000-000000000001\"] }\n\n[profiles.fast]\nmodel = \"gpt-5.4-mini\"\n"
         );
+    }
+
+    #[test]
+    fn a_model_the_key_cant_call_gives_way_to_one_it_can() {
+        let home = temp_home();
+        let file = home.join(".codex/config.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let mut t = target();
+        t.models = ["gpt-5.6", "gpt-5.4-mini"]
+            .map(|id| crate::Model {
+                id: id.into(),
+                name: id.into(),
+            })
+            .to_vec();
+        t.default_model = Some("gpt-5.6".into());
+        let layout = Layout::plain(Os::Linux, &home);
+        for (had, has, replaced) in [
+            (
+                Some("o4-mini"),
+                "gpt-5.6",
+                Some(("o4-mini".to_owned(), "gpt-5.6".to_owned())),
+            ),
+            (Some("gpt-5.4-mini"), "gpt-5.4-mini", None),
+            (None, "gpt-5.6", None),
+        ] {
+            match had {
+                Some(m) => std::fs::write(&file, format!("model = \"{m}\"\n")).unwrap(),
+                None => {
+                    let _ = std::fs::remove_file(&file);
+                }
+            }
+            let plan = plan(&Scope::User, &layout, &t).unwrap();
+            let after: toml_edit::DocumentMut = String::from_utf8(plan.changes[0].after.clone())
+                .unwrap()
+                .parse()
+                .unwrap();
+            assert_eq!(after["model"].as_str(), Some(has), "{had:?}");
+            assert_eq!(plan.replaced_model, replaced, "{had:?}");
+        }
     }
 
     #[test]

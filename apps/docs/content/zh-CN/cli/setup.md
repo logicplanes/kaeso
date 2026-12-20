@@ -33,7 +33,7 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 | 工具 | 文件 | 写入内容 | 密钥保存位置 |
 | --- | --- | --- | --- |
 | Claude Code | `~/.claude/settings.json` | `env` 中的 `ANTHROPIC_BASE_URL` 和 `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY`，以及 `apiKeyHelper`、`customHeadersHelper` 和 `statusLine` | 与 `kaeso` 保存登录信息的位置相同 |
-| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"`，以及带 `auth.command` 的服务商 `[model_providers.kaeso]` | 与 `kaeso` 保存登录信息的位置相同 |
+| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"`、带 `auth.command` 的服务商 `[model_providers.kaeso]`，以及在您的模型无法通过该密钥调用时改用的 `model` | 与 `kaeso` 保存登录信息的位置相同 |
 | OpenCode | `~/.config/opencode/opencode.json` 及其旁边的 `plugin/kaeso-repository.js` | 包含您可用模型的服务商 `kaeso`，以及一个指明您所在仓库的插件 | 仅您可读的文件，通过 `{file:…}` 引用 |
 | Gemini CLI | `~/.gemini/.env` 和 `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`、`GEMINI_API_KEY` 和 API 密钥登录方式 | `~/.gemini/.env`，仅您可读 |
 

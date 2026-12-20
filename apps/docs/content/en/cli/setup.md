@@ -33,7 +33,7 @@ Each key is called after the tool and the machine, such as "Claude Code · ada-m
 | Tool | File | What it gets | Where the key stays |
 | --- | --- | --- | --- |
 | Claude Code | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` and `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` in `env`, `apiKeyHelper`, `customHeadersHelper` and `statusLine` | Where `kaeso` keeps your sign-ins |
-| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"` and a `[model_providers.kaeso]` provider with `auth.command` | Where `kaeso` keeps your sign-ins |
+| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"`, a `[model_providers.kaeso]` provider with `auth.command`, and a `model` the key can call when yours isn't one | Where `kaeso` keeps your sign-ins |
 | OpenCode | `~/.config/opencode/opencode.json` and `plugin/kaeso-repository.js` beside it | A `kaeso` provider with your models, and a plugin that names your repository | A file only you can read, through `{file:…}` |
 | Gemini CLI | `~/.gemini/.env` and `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_KEY` and the API key sign-in | `~/.gemini/.env`, readable only by you |
 

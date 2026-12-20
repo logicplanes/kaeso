@@ -82,6 +82,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             private: false,
         }],
         removed,
+        replaced_model: None,
     })
 }
 

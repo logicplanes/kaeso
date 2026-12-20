@@ -33,7 +33,7 @@ Jeder Schlüssel heißt nach Tool und Rechner, etwa „Claude Code · ada-mbp“
 | Tool | Datei | Was es bekommt | Wo der Schlüssel liegt |
 | --- | --- | --- | --- |
 | Claude Code | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` und `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` in `env`, `apiKeyHelper`, `customHeadersHelper` und `statusLine` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
-| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"` und einen Anbieter `[model_providers.kaeso]` mit `auth.command` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
+| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"`, einen Anbieter `[model_providers.kaeso]` mit `auth.command` und ein `model`, das der Schlüssel aufrufen kann, wenn Ihres keines ist | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
 | OpenCode | `~/.config/opencode/opencode.json` und daneben `plugin/kaeso-repository.js` | Einen Anbieter `kaeso` mit Ihren Modellen und ein Plugin, das Ihr Repository nennt | Eine Datei, die nur Sie lesen können, über `{file:…}` |
 | Gemini CLI | `~/.gemini/.env` und `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_KEY` und die Anmeldung per API-Schlüssel | `~/.gemini/.env`, nur für Sie lesbar |
 

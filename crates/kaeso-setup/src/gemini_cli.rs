@@ -44,6 +44,7 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
         scope: Scope::User,
         changes,
         removed: Vec::new(),
+        replaced_model: None,
     })
 }
 

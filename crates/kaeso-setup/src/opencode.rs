@@ -81,6 +81,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         scope: scope.clone(),
         changes,
         removed: Vec::new(),
+        replaced_model: None,
     })
 }
 

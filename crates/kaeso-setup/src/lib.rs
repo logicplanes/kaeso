@@ -163,6 +163,8 @@ pub struct Plan {
     // Settings it takes out because they would send another credential, such as
     // `ANTHROPIC_API_KEY` in Claude Code's `env`.
     pub removed: Vec<String>,
+    // A model the person had set that the key can't call, and the one set instead.
+    pub replaced_model: Option<(String, String)>,
 }
 
 #[derive(Debug, thiserror::Error)]
