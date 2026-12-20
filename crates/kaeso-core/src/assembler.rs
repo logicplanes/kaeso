@@ -7,6 +7,8 @@ use kaeso_kpp::{
     ToolCallBlock, Usage,
 };
 
+use crate::agent_protection::Said;
+
 enum Body {
     Text(TextBlock),
     Tool {
@@ -47,14 +49,6 @@ pub struct Assembler {
     characters: Option<u64>,
     tool_calls: u32,
     said: Option<Said>,
-}
-
-// What a reply has said so far, text and tool calls alike, as an agent session's protection
-// compares one reply with the one before.
-#[derive(Clone, Copy, Debug, Default)]
-struct Said {
-    hash: crate::agent_protection::Fnv,
-    any: bool,
 }
 
 impl std::fmt::Debug for Assembler {
@@ -216,20 +210,13 @@ impl Assembler {
         {
             self.tool_calls = self.tool_calls.saturating_add(1);
             if let Some(said) = self.said.as_mut() {
-                said.any = true;
-                said.hash.add(&[1]);
-                said.hash.add(c.name.as_bytes());
+                said.call(s.index, &c.name);
             }
         }
         if let (StreamEvent::BlockDelta(d), Some(said)) = (event, self.said.as_mut()) {
             match &d.delta {
-                Delta::Text(t) => {
-                    said.any |= !t.trim().is_empty();
-                    said.hash.add(t.as_bytes());
-                }
-                // As `reply_fingerprint` reads a call without input.
-                Delta::ToolArguments(a) if a.as_str() == "{}" => {}
-                Delta::ToolArguments(a) => said.hash.add(a.as_bytes()),
+                Delta::Text(t) => said.text(d.index, t),
+                Delta::ToolArguments(a) => said.arguments(d.index, a),
                 _ => {}
             }
         }
@@ -357,7 +344,7 @@ impl Assembler {
             audio_ms: self.audio_ms,
             characters: self.characters,
             tool_calls: self.tool_calls,
-            said: self.said.map(|s| s.any.then(|| s.hash.finish())),
+            said: self.said.map(Said::finish),
         }
     }
 }

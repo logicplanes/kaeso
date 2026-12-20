@@ -319,29 +319,75 @@ fn part_text(b: &Block) -> std::borrow::Cow<'_, str> {
 /// What a whole reply said, for telling a reply that adds nothing from one that does: `None`
 /// when it has no text and no tool call.
 pub fn reply_fingerprint(blocks: &[Block]) -> Option<u64> {
-    let mut h = Fnv::default();
-    let mut any = false;
-    // As the stream assembler works it out, delta by delta.
-    for b in blocks {
+    let mut said = Said::default();
+    // Block by block, as the stream assembler works it out from deltas that may interleave.
+    for (i, b) in (0u32..).zip(blocks) {
         match b {
-            Block::Text(t) => {
-                any |= !t.text.trim().is_empty();
-                h.add(t.text.as_bytes());
-            }
+            Block::Text(t) => said.text(i, &t.text),
             Block::ToolCall(c) => {
-                any = true;
-                h.add(&[1]);
-                h.add(c.name.as_bytes());
-                // A call without input streams no arguments; the whole reply writes `{}`.
-                let args = c.arguments.get();
-                if args != "{}" {
-                    h.add(args.as_bytes());
-                }
+                said.call(i, &c.name);
+                said.arguments(i, c.arguments.get());
             }
             _ => {}
         }
     }
-    any.then(|| h.finish())
+    said.finish()
+}
+
+/// What a reply says, worked out block by block: each text and tool call is hashed on its own
+/// and the reply hashes them in their order, so a stream whose parallel tool calls interleave
+/// says the same as the whole reply.
+#[derive(Clone, Debug, Default)]
+pub struct Said {
+    blocks: Vec<(u32, Fnv, bool)>,
+    any: bool,
+}
+
+impl Said {
+    fn block(&mut self, index: u32) -> Option<&mut (u32, Fnv, bool)> {
+        if !self.blocks.iter().any(|b| b.0 == index) {
+            self.blocks.push((index, Fnv::default(), false));
+        }
+        self.blocks.iter_mut().find(|b| b.0 == index)
+    }
+
+    pub fn text(&mut self, index: u32, text: &str) {
+        self.any |= !text.trim().is_empty();
+        if let Some(b) = self.block(index) {
+            b.1.add(text.as_bytes());
+            b.2 |= !text.is_empty();
+        }
+    }
+
+    pub fn call(&mut self, index: u32, name: &str) {
+        self.any = true;
+        if let Some(b) = self.block(index) {
+            b.1.add(&[1]);
+            b.1.add(name.as_bytes());
+            b.2 = true;
+        }
+    }
+
+    /// A call without input streams no arguments, while the whole reply writes `{}`.
+    pub fn arguments(&mut self, index: u32, arguments: &str) {
+        if arguments != "{}"
+            && let Some(b) = self.block(index)
+        {
+            b.1.add(arguments.as_bytes());
+        }
+    }
+
+    /// `None` for a reply without text or tool calls.
+    pub fn finish(mut self) -> Option<u64> {
+        self.blocks.sort_by_key(|b| b.0);
+        let mut h = Fnv::default();
+        for (_, b, said) in &self.blocks {
+            if *said {
+                h.add(&b.finish().to_le_bytes());
+            }
+        }
+        self.any.then(|| h.finish())
+    }
 }
 
 /// An error a client gets again by sending the same request: refused input, a missing model, a
