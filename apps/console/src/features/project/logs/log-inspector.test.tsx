@@ -755,6 +755,18 @@ describe("LogInspector", () => {
     await waitFor(async () => expect(section(await sheet(), "Sent by")).toHaveTextContent("ClientOther client"));
   });
 
+  it("names the repository and branch a coding tool worked in, and narrows the list to them", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry({ repository: "git.example.com/acme/shop", branch: "feat/totals" })] });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const dialog = await sheet();
+    expect(section(dialog, "Sent by")).toHaveTextContent("Repositorygit.example.com/acme/shop");
+    expect(section(dialog, "Sent by")).toHaveTextContent("Branchfeat/totals");
+    await user.click(within(dialog).getByRole("button", { name: "Show only requests from this branch" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ log: "req_0001", branch: "feat/totals" }));
+  });
+
   it("shows the request's tags, and narrows the list to the requests with one", async () => {
     signedIn();
     projectData();

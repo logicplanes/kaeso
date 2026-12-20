@@ -20,7 +20,7 @@ A project's **Overview** shows its activity over the last days, its latest reque
 
 A route is the app's format, the format Kaeso sent to the provider, and the provider. Its breakdown has a **Cache hit** column: the share of the input read from the prompt cache. The same model can hit the cache through one route and never through another, so **By route** shows where caching fails. Requests from before Kaeso recorded routes show as **Route not recorded**.
 
-**By client** splits a project's usage by the client app that sent it, named from the start of its user agent: Codex, Claude Code, the OpenAI and Anthropic SDKs for Python and Node.js, the AI SDK and curl, any other as **Other client**, and requests without a user agent apart. It reads the request logs, so it's offered for periods of up to 62 days, and a client's row opens its requests.
+**By client** splits a project's usage by the client app that sent it, named from the start of its user agent: Codex, Claude Code, the OpenAI and Anthropic SDKs for Python and Node.js, the AI SDK and curl, any other as **Other client**, and requests without a user agent apart. It reads the request logs, so it's offered for periods of up to 62 days, and a client's row opens its requests. **By repository** and **By branch** split usage by the repository and branch a coding tool worked in, the same way ([repository and branch](request-logs.md#see-the-repository-and-branch)).
 
 A breakdown with media requests has a **Media** column: the images made, the characters spoken, the length of audio made or transcribed, and the videos made with their length. A group whose requests had no known price shows its cost as **Unknown**; one where only some had none shows its cost with how many requests are unknown.
 

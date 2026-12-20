@@ -62,6 +62,18 @@ A coding tool such as Claude Code sends dozens of requests in one session: main 
 
 The page reads them from `logs/sessions`, which takes the request log's filters. The usage timeline's `group_by=client_session` splits a project's spend by session ([Platform API](../api/platform-api.md#routes)). The CSV export has the columns `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` and `client_request_class`.
 
+## See the repository and branch
+
+Kaeso records the repository and branch a coding tool works in with each of its requests, so the log, a session and Analytics show which work the requests were for.
+
+- Codex names the repository in its turn metadata, by its `origin` remote, and no branch.
+- Any tool or agent can send them in the `kaeso-repository` and `kaeso-branch` headers, which win over what Codex names. Kaeso never sends them on to the provider.
+- Kaeso keeps a repository as the host and path of its remote, such as `git.example.com/acme/shop`, without user name, password, token, port, query or `.git`. Of a local path it keeps only the last folder's name, so no path on a developer's machine is stored. It leaves out a repository with an `@` outside its credentials, where it could hold a token, a branch of more than 200 characters or with a `:`, and either with a line break or characters that hide or reorder text; the request still goes through.
+- **Repository** and **Branch** in **Add filter** keep one repository's or branch's requests. A request's **Sent by** section names both, and a session's summary names where it worked.
+- In Analytics, **By repository** and **By branch** split a project's usage for periods of up to 62 days, and a row opens its requests.
+
+The usage timeline takes `group_by=repository` and `group_by=branch`, the request log the filters `repository` and `branch`, and the CSV export has the columns `repository` and `branch`.
+
 ## Find a tool call
 
 **Tools** at the top of the page lists the calls MCP clients made through the project's MCP portal instead: the tool, whether it was called, failed or was refused, the caller, the client and how long the server took. A refused call says why, such as a tool that is off, waits for review or is beyond the caller's access, or a tool call rate. With content logging on, a call also keeps its arguments and its answer, shown only with the right **View prompts and outputs**.

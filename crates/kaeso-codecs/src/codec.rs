@@ -926,6 +926,8 @@ mod tests {
                 "kaeso-parent-agent-id",
                 "kaeso-agent-type",
                 "kaeso-request-class",
+                "kaeso-repository",
+                "kaeso-branch",
             ] {
                 assert!(!is_forwarded_header(*dialect, name), "{dialect:?} {name}");
             }

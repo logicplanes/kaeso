@@ -111,6 +111,8 @@ type FilterId =
   | "client_prompt"
   | "client_agent"
   | "client_request_class"
+  | "repository"
+  | "branch"
   | FlagFilterId;
 type ChoiceFilterId = Exclude<FilterId, FlagFilterId>;
 const isChoice = (id: string): id is ChoiceFilterId => id !== "fell_back";
@@ -138,6 +140,8 @@ const FILTER_IDS: FilterId[] = [
   "client_prompt",
   "client_agent",
   "client_request_class",
+  "repository",
+  "branch",
   "response_cache",
   "min_duration_ms",
   "min_cost",
@@ -191,6 +195,8 @@ const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPa
   client_prompt: (client_prompt) => ({ client_prompt }),
   client_agent: (client_agent) => ({ client_agent }),
   client_request_class: (client_request_class) => ({ client_request_class }),
+  repository: (repository) => ({ repository }),
+  branch: (branch) => ({ branch }),
 };
 const filterLabel = (id: FilterId): string =>
   ({
@@ -227,6 +233,8 @@ const filterLabel = (id: FilterId): string =>
     client_prompt: t("logs.filter.userPrompt", "User prompt"),
     client_agent: t("logs.filter.agent", "Agent"),
     client_request_class: t("logs.filter.requestKind", "Request kind"),
+    repository: t("logs.filter.repository", "Repository"),
+    branch: t("logs.filter.branch", "Branch"),
   })[id];
 
 // The names an app may send: each alias, and each model's id with and without its provider. A
@@ -245,6 +253,13 @@ function labelChoices(rows: readonly { route_labels: { label: string }[] }[], cu
   const labels = new Set(rows.flatMap((r) => r.route_labels.map((l) => l.label)).filter((l) => l !== ELSE));
   if (current && current !== ELSE) labels.add(current);
   return [...[...labels].sort().map((label) => ({ value: label, label })), { value: ELSE, label: t("logs.routeLabel.else", "Else") }];
+}
+
+// As with tags: the repositories and branches of the requests loaded, and the one in the address.
+function valueChoices(values: readonly (string | null | undefined)[], current: string | undefined): FilterChipChoice[] {
+  const seen = new Set(values.flatMap((v) => (v ? [v] : [])));
+  if (current) seen.add(current);
+  return [...seen].sort().map((v) => ({ value: v, label: v }));
 }
 
 function tagChoices(rows: readonly { tags: string[] }[], current: string | undefined): FilterChipChoice[] {
@@ -419,29 +434,39 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                                         ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
                                         : id === "client_request_class"
                                           ? requestClassChoices(filters.client_request_class)
-                                          : id === "guardrail_action"
-                                            ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                                            : id === "endpoint"
-                                              ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                                              : id === "min_cost"
-                                                ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                                                : id === "failed"
-                                                  ? [
-                                                      { value: "true", label: outcomeLabel(true) },
-                                                      { value: "false", label: outcomeLabel(false) },
-                                                    ]
-                                                  : id === "response_cache"
-                                                    ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                                    : id === "min_duration_ms"
-                                                      ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                                      : id === "stream"
-                                                        ? [
-                                                            { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                                            { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                                          ]
-                                                        : id === "source_id"
-                                                          ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                                          : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
+                                          : id === "repository"
+                                            ? valueChoices(
+                                                logged.map((r) => r.repository),
+                                                filters.repository,
+                                              )
+                                            : id === "branch"
+                                              ? valueChoices(
+                                                  logged.map((r) => r.branch),
+                                                  filters.branch,
+                                                )
+                                              : id === "guardrail_action"
+                                                ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                                : id === "endpoint"
+                                                  ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                                  : id === "min_cost"
+                                                    ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                                    : id === "failed"
+                                                      ? [
+                                                          { value: "true", label: outcomeLabel(true) },
+                                                          { value: "false", label: outcomeLabel(false) },
+                                                        ]
+                                                      : id === "response_cache"
+                                                        ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                                        : id === "min_duration_ms"
+                                                          ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                                          : id === "stream"
+                                                            ? [
+                                                                { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                                { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                              ]
+                                                            : id === "source_id"
+                                                              ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                              : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
