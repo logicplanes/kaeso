@@ -18241,6 +18241,26 @@
             "example": "compaction"
           },
           {
+            "name": "repository",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "git.example.com/acme/shop"
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "main"
+          },
+          {
             "name": "route_label",
             "in": "query",
             "description": "Only requests a `classify` step gave this label, or `else`.",
@@ -22803,6 +22823,26 @@
             "example": "compaction"
           },
           {
+            "name": "repository",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "git.example.com/acme/shop"
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "main"
+          },
+          {
             "name": "route_label",
             "in": "query",
             "description": "Only requests a `classify` step gave this label, or `else`.",
@@ -23242,6 +23282,26 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "git.example.com/acme/shop"
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "main"
           },
           {
             "name": "route_label",
@@ -23692,6 +23752,26 @@
             "example": "compaction"
           },
           {
+            "name": "repository",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "git.example.com/acme/shop"
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "main"
+          },
+          {
             "name": "route_label",
             "in": "query",
             "description": "Only requests a `classify` step gave this label, or `else`.",
@@ -24117,6 +24197,26 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "git.example.com/acme/shop"
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "main"
           },
           {
             "name": "route_label",
@@ -24594,6 +24694,26 @@
               "type": "string"
             },
             "example": "compaction"
+          },
+          {
+            "name": "repository",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "git.example.com/acme/shop"
+          },
+          {
+            "name": "branch",
+            "in": "query",
+            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "main"
           },
           {
             "name": "route_label",
@@ -33047,7 +33167,7 @@
           {
             "name": "group_by",
             "in": "query",
-            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
+            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one),\n`repository` (the repository a coding tool worked in, empty without one),\n`branch` (as `repository:branch`, empty without a branch), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -35883,7 +36003,7 @@
           {
             "name": "group_by",
             "in": "query",
-            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
+            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one),\n`repository` (the repository a coding tool worked in, empty without one),\n`branch` (as `repository:branch`, empty without a branch), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -38500,7 +38620,9 @@
           "ended_at",
           "request_classes",
           "models",
-          "clients"
+          "clients",
+          "repositories",
+          "branches"
         ],
         "properties": {
           "agent_type": {
@@ -38510,6 +38632,13 @@
             ],
             "description": "With `by=agent`, the agent's type, such as `Explore`; `null` otherwise, for the\nmain agent, and when the client named none.",
             "example": "Explore"
+          },
+          "branches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The branches its requests came from, in alphabetical order; up to three."
           },
           "cache_read_tokens": {
             "type": "integer",
@@ -38610,6 +38739,13 @@
             "format": "int64",
             "description": "Reasoning tokens.",
             "minimum": 0
+          },
+          "repositories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The repositories its requests came from, in alphabetical order; up to three."
           },
           "request_classes": {
             "type": "array",
@@ -46264,7 +46400,9 @@
                 "ended_at",
                 "request_classes",
                 "models",
-                "clients"
+                "clients",
+                "repositories",
+                "branches"
               ],
               "properties": {
                 "agent_type": {
@@ -46274,6 +46412,13 @@
                   ],
                   "description": "With `by=agent`, the agent's type, such as `Explore`; `null` otherwise, for the\nmain agent, and when the client named none.",
                   "example": "Explore"
+                },
+                "branches": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The branches its requests came from, in alphabetical order; up to three."
                 },
                 "cache_read_tokens": {
                   "type": "integer",
@@ -46374,6 +46519,13 @@
                   "format": "int64",
                   "description": "Reasoning tokens.",
                   "minimum": 0
+                },
+                "repositories": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The repositories its requests came from, in alphabetical order; up to three."
                 },
                 "request_classes": {
                   "type": "array",
@@ -48637,6 +48789,14 @@
                     }
                   ]
                 },
+                "branch": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The branch it worked on, from the `kaeso-branch` header; `null` without one.",
+                  "example": "main"
+                },
                 "cache_breakpoints": {
                   "type": [
                     "integer",
@@ -48853,6 +49013,14 @@
                   ],
                   "description": "The reasoning effort the request asked the model for, such as `high`: as Kaeso\nsent it to the provider, once adapted to the model, or as a source reported it,\nsuch as from a model named with its effort level (`gemini-3.8-flash-low`). `null`\nwhen the request named none, and for requests logged before Kaeso recorded it.",
                   "example": "high"
+                },
+                "repository": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The repository a coding tool worked in, as host and path without credentials,\nsuch as `git.example.com/acme/shop`, or a local repository's folder name; from\nthe `kaeso-repository` header or Codex's turn metadata, `null` without one.",
+                  "example": "git.example.com/acme/shop"
                 },
                 "request_upload_us": {
                   "type": [
@@ -52635,6 +52803,14 @@
               }
             ]
           },
+          "branch": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The branch it worked on, from the `kaeso-branch` header; `null` without one.",
+            "example": "main"
+          },
           "cache_breakpoints": {
             "type": [
               "integer",
@@ -52851,6 +53027,14 @@
             ],
             "description": "The reasoning effort the request asked the model for, such as `high`: as Kaeso\nsent it to the provider, once adapted to the model, or as a source reported it,\nsuch as from a model named with its effort level (`gemini-3.8-flash-low`). `null`\nwhen the request named none, and for requests logged before Kaeso recorded it.",
             "example": "high"
+          },
+          "repository": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The repository a coding tool worked in, as host and path without credentials,\nsuch as `git.example.com/acme/shop`, or a local repository's folder name; from\nthe `kaeso-repository` header or Codex's turn metadata, `null` without one.",
+            "example": "git.example.com/acme/shop"
           },
           "request_upload_us": {
             "type": [
