@@ -1,0 +1,88 @@
+---
+title: Connect coding tools
+nav: Coding tools
+description: Point Claude Code, Codex, OpenCode and Gemini CLI at Kaeso with one command, each with a key of its own, and undo it again.
+order: 2
+---
+
+`kaeso setup` connects the coding tools on your machine to a project in Kaeso. It signs you in, gives each tool a key of its own and writes the tool's settings the way the tool documents them. The console's **API keys** page shows the command for its project under **Connect a coding tool**.
+
+```bash
+kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --project proj_01jx7n4w8q2c9v5d3h6k1m0r7t
+```
+
+## Before you begin
+
+- The `kaeso` command ([install the command](install.md)).
+- The rights to create your own keys and to send requests in the project (`keys.own.create` and `api.request`), also in the sign-in you approve for `kaeso login`.
+- One of the tools: Claude Code, Codex, OpenCode or Gemini CLI.
+
+## Connect your tools
+
+1. Run `kaeso setup` with the instance and the project. Leave out `--org` and `--project` to choose them from a list in the terminal; with one organization or one project, it takes that one.
+2. If this machine isn't signed in yet, your browser opens to sign in.
+3. The command finds the tools on your machine, makes a key for each, writes their settings and names the files it changed.
+4. Start the tool. Its requests now go through Kaeso.
+
+To connect only some tools, name them: `kaeso setup claude-code codex`. The command takes `claude-code`, `codex`, `opencode` and `gemini-cli`.
+
+## What it writes
+
+Each key is called after the tool and the machine, such as "Claude Code · ada-mbp", expires after 90 days, and may call every model you may use in the project. `--expires` takes 1, 7, 30 or 90 days, a date or `never`, and `--models` narrows the key to some models. Archive a key on the **API keys** page to cut a tool off.
+
+| Tool | File | What it gets | Where the key stays |
+| --- | --- | --- | --- |
+| Claude Code | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` and `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` in `env`, `apiKeyHelper`, `customHeadersHelper` and `statusLine` | Where `kaeso` keeps your sign-ins |
+| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"`, a `[model_providers.kaeso]` provider with `auth.command`, and a `model` the key can call when yours isn't one | Where `kaeso` keeps your sign-ins |
+| OpenCode | `~/.config/opencode/opencode.json` and `plugin/kaeso-repository.js` beside it | A `kaeso` provider with your models, and a plugin that names your repository | A file only you can read, through `{file:…}` |
+| Gemini CLI | `~/.gemini/.env` and `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_KEY` and the API key sign-in | `~/.gemini/.env`, readable only by you |
+
+Claude Code then lists the project's models that the key may call in its `/model` picker. Claude Code and Codex ask `kaeso setup key <tool>` for their key whenever they need it. The command prints the key only to a tool, never to a terminal. The tools' other settings stay as they are; a credential Claude Code or Codex would send instead, such as `ANTHROPIC_API_KEY` in Claude Code's `env`, is taken out. A variable your shell exports wins over these files, so the command names any it finds, such as `ANTHROPIC_API_KEY` or `GEMINI_API_KEY`; remove them from your shell profile. Gemini CLI also reads a `.env` in the folder it starts in before `~/.gemini/.env`.
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` and `GEMINI_CLI_HOME` move these files as they move them for the tools. On Windows, `~` is your user folder.
+
+`--dry-run` shows only the settings it would add, never the files' other settings, and makes no key. For a file it won't rewrite, such as OpenCode's `opencode.jsonc` with comments, it shows what to add by hand. With `--json` it lists each tool's files for an app or a script: `shown` (the path), `creates`, and `sets`, the settings it adds (`null` for a key file); `takes_out` names settings it removes and `by_hand` a file to change yourself. Codex's web search under a project's spend budget needs a cap on searches; `--no-web-search` turns it off in Codex's settings.
+
+## Budget in Claude Code's status line
+
+Claude Code shows Kaeso's budget under its prompt, such as `Kaeso · 78 % of today's $50 · resets 00:00`: the budget closest to used up of those that count the tool's key: its own, yours, the project's, or one of the organization's that counts the project, when you may see the organization's limits. The line turns yellow at 75 % and red at 95 %, and shows nothing when no budget applies or the instance can't be reached. It needs the right to see the project's limits.
+
+Claude Code runs `kaeso setup status --line claude-code` for it, which asks the instance at most every 30 seconds. A status line you already have stays: in a terminal the command asks whether to show Kaeso's part after it, and `--chain-status-line` does so without asking. `--no-status-line` leaves the status line out. `kaeso setup status` lists the budget of every tool set up on this machine.
+
+## Repository and branch
+
+Claude Code and OpenCode also tell Kaeso the repository and branch they work in, so the [request logs](../console/request-logs.md) show which work each request was for. Both run `kaeso setup headers`, which reads the git checkout and prints the address of its `origin` remote without user name, password or token, and the branch; outside a checkout it prints no headers, and the tool's requests go through as before. A branch or address with characters a header can't carry is left out.
+
+- Claude Code runs it through `customHeadersHelper` every five minutes, so the branch follows `git checkout`. Claude Code reads that setting only from your own and the administrator's settings, and a helper you already set up for another gateway stays.
+- OpenCode 1 loads the plugin beside its settings, which runs the command at most once a minute and adds the headers only to requests for the `kaeso` provider. OpenCode 2 doesn't load it.
+- Codex names its repository itself. Gemini CLI sends neither.
+
+## Settings of a repository
+
+`--repo` writes the settings of the repository you are in instead of your own: `.claude/settings.local.json`, `.codex/config.toml` and `opencode.json`. Gemini CLI has no settings of a repository. The repository's setup gets a key of its own, kept where your own keys are, so it never replaces the key of your settings. The command names any file it writes that git doesn't ignore: those files name paths on your machine, so add them to `.gitignore` before you commit.
+
+## Settings for every account on a machine
+
+`--managed` writes Claude Code's administrator's settings, which every account on the machine reads and can't change. Run it as an administrator, for example with `sudo`:
+
+```bash
+sudo kaeso setup --managed --instance kaeso.example.com
+```
+
+The file is `/Library/Application Support/ClaudeCode/managed-settings.json` on macOS, `/etc/claude-code/managed-settings.json` on Linux and `C:\Program Files\ClaudeCode\managed-settings.json` on Windows. It names the instance by its address; the command needs no sign-in for it and makes no key. Each person then runs `kaeso setup claude-code` once for a key of their own.
+
+## Undo it
+
+```bash
+kaeso setup --undo
+```
+
+`--undo` puts every file back as it was before the first setup, byte for byte, and archives the tools' keys. Archiving needs `account.keys.manage` in kaeso's sign-in, which **Full access** has; without it, undo names each key to archive in the console. Name tools to undo only those. A file that changed after the setup stays as it is; `--force` puts it back anyway. Running `kaeso setup` again makes a new key and archives the old one; it too leaves a file you changed since alone unless you add `--force`. Add `--repo` or `--managed` to undo those settings.
+
+The command keeps its backups beside your [instance list](instance-list.md), in `setup`.
+
+## Next steps
+
+- [API keys](../console/api-keys.md): See, disable and archive the tools' keys.
+- [Limits and budgets](../console/limits-and-budgets.md): Give the project or your keys a budget.
+- [Commands](reference.md): Every option of `kaeso setup`.

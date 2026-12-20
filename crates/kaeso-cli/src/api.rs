@@ -167,6 +167,9 @@ fn sign_in_ended(instance: &Instance) -> Failure {
 enum Bearer {
     Environment(SecretString),
     Stored,
+    // The stored access token while it's valid, never renewed: a caller that may be stopped at
+    // any moment, such as a status line, must not spend the refresh token it can't save.
+    StoredUnrenewed,
 }
 
 pub struct Api {
@@ -198,6 +201,14 @@ impl Api {
             vault,
             bearer,
         }
+    }
+
+    pub fn unrenewed(http: reqwest::Client, instance: Instance, vault: Vault) -> Api {
+        let mut api = Api::new(http, instance, vault);
+        if matches!(api.bearer, Bearer::Stored) {
+            api.bearer = Bearer::StoredUnrenewed;
+        }
+        api
     }
 
     pub fn instance(&self) -> &Instance {
@@ -241,6 +252,12 @@ impl Api {
         match &self.bearer {
             Bearer::Environment(token) => Ok(token.clone()),
             Bearer::Stored => Ok(self.renewed(None).await?.access_token),
+            Bearer::StoredUnrenewed => match self.vault.get(self.instance.id)? {
+                Some((stored, _)) if stored.expires_at > OffsetDateTime::now_utc() => {
+                    Ok(stored.access_token)
+                }
+                _ => Err(not_signed_in(&self.instance)),
+            },
         }
     }
 
