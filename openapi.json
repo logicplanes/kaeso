@@ -44587,7 +44587,7 @@
               "string",
               "null"
             ],
-            "description": "What its subject and scope used in the current window (same unit as `amount`);\n`null` for rates, which count only the last minute.",
+            "description": "What its subject and scope used in the current window (same unit as `amount`);\n`null` for rates, which count only the last minute, and for `session`, which each\nsession counts on its own.",
             "example": "45.2"
           },
           "window_start": {
@@ -44831,7 +44831,7 @@
               "string",
               "null"
             ],
-            "description": "Used in the current period (same unit as `amount`), when known."
+            "description": "Used in the current period (same unit as `amount`), when known; `null` for\n`session`, which each session counts on its own."
           },
           "week_starts_on": {
             "type": "string",
@@ -47622,7 +47622,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Used in the current period (same unit as `amount`), when known."
+                  "description": "Used in the current period (same unit as `amount`), when known; `null` for\n`session`, which each session counts on its own."
                 },
                 "week_starts_on": {
                   "type": "string",
@@ -49068,7 +49068,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+                  "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known; `null` for `session`, which each session counts on its own."
                 },
                 "week_starts_on": {
                   "type": "string",
@@ -55284,7 +55284,7 @@
               "string",
               "null"
             ],
-            "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+            "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known; `null` for `session`, which each session counts on its own."
           },
           "week_starts_on": {
             "type": "string",
