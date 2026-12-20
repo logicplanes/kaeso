@@ -37,13 +37,12 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         provider.set("models", models);
     }
 
-    if let Some(Json::Array(enabled)) = config_array(&mut config, "enabled_providers") {
-        if !enabled
+    if let Some(Json::Array(enabled)) = config_array(&mut config, "enabled_providers")
+        && !enabled
             .iter()
             .any(|p| p.as_str().as_deref() == Some(PROVIDER))
-        {
-            enabled.push(Json::string(PROVIDER));
-        }
+    {
+        enabled.push(Json::string(PROVIDER));
     }
     if let Some(Json::Array(disabled)) = config_array(&mut config, "disabled_providers") {
         disabled.retain(|p| p.as_str().as_deref() != Some(PROVIDER));
@@ -186,8 +185,8 @@ mod tests {
         let layout = Layout::plain(Os::Linux, &home);
         let mut t = target();
         t.headers_program = "/usr/local/bin/kaeso".into();
-        let plan = plan(&Scope::User, &layout, &t).unwrap();
-        let plugin = &plan.changes[1];
+        let planned = plan(&Scope::User, &layout, &t).unwrap();
+        let plugin = &planned.changes[1];
         assert_eq!(
             plugin.path,
             home.join(".config/opencode/plugin/kaeso-repository.js")
@@ -208,15 +207,15 @@ mod tests {
         assert!(!plugin.private);
 
         let repo = home.join("src/checkout-api");
-        let plan = plan(&Scope::Repository(repo.clone()), &layout, &t).unwrap();
+        let planned = plan(&Scope::Repository(repo.clone()), &layout, &t).unwrap();
         assert_eq!(
-            plan.changes[1].path,
+            planned.changes[1].path,
             repo.join(".opencode/plugin/kaeso-repository.js")
         );
 
         t.headers_program = "C:\\Program Files\\Kaeso\\kaeso.exe".into();
-        let plan = plan(&Scope::User, &layout, &t).unwrap();
-        let text = String::from_utf8(plan.changes[1].after.clone()).unwrap();
+        let planned = plan(&Scope::User, &layout, &t).unwrap();
+        let text = String::from_utf8(planned.changes[1].after.clone()).unwrap();
         assert!(
             text.contains(r#"const KAESO = "C:\\Program Files\\Kaeso\\kaeso.exe";"#),
             "{text}"

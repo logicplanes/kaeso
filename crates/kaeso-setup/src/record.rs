@@ -264,14 +264,14 @@ fn next_backup(backups: &Path) -> Result<usize, Error> {
 pub fn undo(dir: &Path, tool: Tool, scope: &Scope, force: bool) -> Result<Option<Undone>, Error> {
     let _locked = kaeso_instances::files::lock(dir, LOCK_FILE)?;
     let mut record = load(dir)?;
-    let Some(i) = record
+    let Some(setup) = record
         .setups
         .iter()
-        .position(|s| s.tool == tool && &s.scope == scope)
+        .find(|s| s.tool == tool && &s.scope == scope)
+        .cloned()
     else {
         return Ok(None);
     };
-    let setup = record.setups[i].clone();
     let backups = dir.join(BACKUPS).join(setup.id.to_string());
     if !force {
         for w in &setup.files {
@@ -301,7 +301,7 @@ pub fn undo(dir: &Path, tool: Tool, scope: &Scope, force: bool) -> Result<Option
             let _ = std::fs::remove_dir(d);
         }
     }
-    record.setups.remove(i);
+    record.setups.retain(|s| s.id != setup.id);
     save(dir, &record)?;
     let _ = std::fs::remove_dir_all(&backups);
     Ok(Some(Undone { setup }))

@@ -73,16 +73,16 @@ mod tests {
         let layout = Layout::plain(Os::Linux, &home);
         let mut t = target();
         t.headers_program = "/usr/local/bin/kaeso".into();
-        let plan = plan(&Scope::User, &layout, &t).unwrap();
-        let after: serde_json::Value = serde_json::from_slice(&plan.changes[0].after).unwrap();
+        let planned = plan(&Scope::User, &layout, &t).unwrap();
+        let after: serde_json::Value = serde_json::from_slice(&planned.changes[0].after).unwrap();
         assert_eq!(
             after["customHeadersHelper"],
             "/usr/local/bin/kaeso setup headers --parent"
         );
 
         let repo = Scope::Repository(home.join("src/checkout-api"));
-        let plan = plan(&repo, &layout, &t).unwrap();
-        let after: serde_json::Value = serde_json::from_slice(&plan.changes[0].after).unwrap();
+        let planned = plan(&repo, &layout, &t).unwrap();
+        let after: serde_json::Value = serde_json::from_slice(&planned.changes[0].after).unwrap();
         assert!(
             after.get("customHeadersHelper").is_none(),
             "only user and managed settings"
@@ -95,8 +95,8 @@ mod tests {
             "{\"customHeadersHelper\": \"/opt/gateway-token.sh\"}",
         )
         .unwrap();
-        let plan = plan(&Scope::User, &layout, &t).unwrap();
-        let after: serde_json::Value = serde_json::from_slice(&plan.changes[0].after).unwrap();
+        let planned = plan(&Scope::User, &layout, &t).unwrap();
+        let after: serde_json::Value = serde_json::from_slice(&planned.changes[0].after).unwrap();
         assert_eq!(after["customHeadersHelper"], "/opt/gateway-token.sh");
     }
 
