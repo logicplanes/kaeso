@@ -105,6 +105,24 @@ fn role_string(preset: &str, role_id: Option<uuid::Uuid>) -> String {
     }
 }
 
+pub(crate) fn rule_view(r: &Rule) -> GroupRule {
+    GroupRule {
+        group: r.group_value.clone(),
+        role: r
+            .org_preset
+            .as_deref()
+            .map(|p| role_string(p, r.org_role_id)),
+        projects: r
+            .projects
+            .iter()
+            .map(|p| GroupRuleProject {
+                project: ProjectId::from_uuid(p.project_id),
+                role: role_string(&p.preset, p.role_id),
+            })
+            .collect(),
+    }
+}
+
 async fn view(state: &AppState, ctx: &Ctx, org: uuid::Uuid) -> ApiResult<SsoGroups> {
     let settings = store::settings(&state.pg, org).await?;
     let rules = store::rules(&state.pg, org).await?;
@@ -124,24 +142,7 @@ async fn view(state: &AppState, ctx: &Ctx, org: uuid::Uuid) -> ApiResult<SsoGrou
             .as_ref()
             .map_or_else(default_mode, |s| s.mode.clone()),
         claim_missing_at: settings.as_ref().and_then(|s| s.claim_missing_at),
-        rules: rules
-            .iter()
-            .map(|r| GroupRule {
-                group: r.group_value.clone(),
-                role: r
-                    .org_preset
-                    .as_deref()
-                    .map(|p| role_string(p, r.org_role_id)),
-                projects: r
-                    .projects
-                    .iter()
-                    .map(|p| GroupRuleProject {
-                        project: ProjectId::from_uuid(p.project_id),
-                        role: role_string(&p.preset, p.role_id),
-                    })
-                    .collect(),
-            })
-            .collect(),
+        rules: rules.iter().map(rule_view).collect(),
         your_last_groups: mine,
     })
 }

@@ -11,6 +11,7 @@ import { common } from "~/i18n/common";
 import { userStateLabel } from "~/format/labels";
 import { grantLabel } from "~/kaeso/grant";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
+import { GroupsPanel } from "./groups-panel";
 import { InviteDialog } from "./invite-dialog";
 import { InvitesPanel } from "./invites-panel";
 import { emptyDraft, type RoleDraft } from "./role-dialog";
@@ -21,22 +22,27 @@ import { LoadFailed } from "./load-failed";
 import { OrgPage } from "./org-page";
 import { patchSearch, type SearchPatch } from "~/search";
 
-type OrgMembersTab = "members" | "invites" | "roles";
-export type OrgMembersSearch = { tab?: "invites" | "roles"; member?: string; role?: string; invite?: boolean; create?: boolean };
+type OrgMembersTab = "members" | "groups" | "invites" | "roles";
+export type OrgMembersSearch = { tab?: "groups" | "invites" | "roles"; member?: string; group?: string; role?: string; invite?: boolean; create?: boolean };
 
 export function OrgMembersPage({ org, search }: { org: string; search: OrgMembersSearch }) {
   const navigate = useNavigate();
   const rights = useOrgRights(org);
   const [inviting, setInviting] = useState(!!search.invite);
-  const [draft, setDraft] = useState<RoleDraft | null>(search.create ? emptyDraft : null);
   const tab: OrgMembersTab = search.tab ?? "members";
   const roles = tab === "roles";
-  const right = roles ? "roles.manage" : "members.invite";
+  const groups = tab === "groups";
+  const [draft, setDraft] = useState<RoleDraft | null>(search.create && roles ? emptyDraft : null);
+  const [creatingGroup, setCreatingGroup] = useState(!!search.create && groups);
+  const right = roles ? "roles.manage" : groups ? "members.rights.update" : "members.invite";
   const can = rights.has(right);
-  const run = () => (roles ? setDraft(emptyDraft) : setInviting(true));
-  const createRole = t("org.roles.create", "Create role");
-  const inviteMember = t("org.members.invite", "Invite members");
-  usePageCreateAction(can ? { label: roles ? createRole : inviteMember, run } : null);
+  const run = () => (roles ? setDraft(emptyDraft) : groups ? setCreatingGroup(true) : setInviting(true));
+  const createLabel = roles
+    ? t("org.roles.create", "Create role")
+    : groups
+      ? t("org.groups.create", "Create group")
+      : t("org.members.invite", "Invite members");
+  usePageCreateAction(can ? { label: createLabel, run } : null);
 
   const setSearch = (patch: SearchPatch<OrgMembersSearch>) => {
     void navigate({ to: "/settings/orgs/$org/members", params: { org }, search: patchSearch(search, patch, ["invite", "create"]), replace: true });
@@ -52,7 +58,7 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
       actions={
         can ? (
           <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={run}>
-            {roles ? createRole : inviteMember}
+            {createLabel}
           </Button>
         ) : null
       }
@@ -63,18 +69,31 @@ export function OrgMembersPage({ org, search }: { org: string; search: OrgMember
           void navigate({
             to: "/settings/orgs/$org/members",
             params: { org },
-            search: next === "invites" || next === "roles" ? { tab: next } : {},
+            search: next === "groups" || next === "invites" || next === "roles" ? { tab: next } : {},
             replace: true,
           })
         }
       >
         <Tabs.List aria-label={t("org.members.people", "People")}>
           <Tabs.Tab value="members">{common.members()}</Tabs.Tab>
+          <Tabs.Tab value="groups">{t("org.groups.title", "Groups")}</Tabs.Tab>
           <Tabs.Tab value="invites">{t("org.members.invites", "Invites")}</Tabs.Tab>
           <Tabs.Tab value="roles">{t("org.members.roles", "Roles")}</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="members">
           <MembersPanel org={org} role={search.role} onRole={(role) => setSearch({ role })} onOpen={(member) => setSearch({ member })} />
+        </Tabs.Panel>
+        <Tabs.Panel value="groups">
+          <GroupsPanel
+            org={org}
+            group={groups ? search.group : undefined}
+            onGroup={(group) => setSearch({ group })}
+            creating={creatingGroup}
+            onCreating={(next) => {
+              setCreatingGroup(next);
+              if (!next && search.create) setSearch({});
+            }}
+          />
         </Tabs.Panel>
         <Tabs.Panel value="invites">
           <InvitesPanel org={org} />

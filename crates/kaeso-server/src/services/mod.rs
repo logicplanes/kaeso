@@ -17,6 +17,7 @@ pub mod evals;
 pub mod exchange_rates;
 pub mod feedback;
 pub mod google_auth;
+pub mod groups;
 pub mod guardrails;
 pub mod invites;
 pub mod kaeso_feedback;

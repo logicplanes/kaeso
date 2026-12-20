@@ -2,8 +2,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { OrgMembersPage, type OrgMembersSearch } from "~/features/org/members-page";
 
 const membersSearch = (s: Record<string, unknown>): OrgMembersSearch => ({
-  ...(s.tab === "invites" || s.tab === "roles" ? { tab: s.tab } : {}),
+  ...(s.tab === "groups" || s.tab === "invites" || s.tab === "roles" ? { tab: s.tab } : {}),
   ...(typeof s.member === "string" ? { member: s.member } : {}),
+  ...(typeof s.group === "string" ? { group: s.group } : {}),
   ...(typeof s.role === "string" ? { role: s.role } : typeof s.preset === "string" ? { role: s.preset } : {}),
   ...(s.invite === true || s.invite === "true" ? { invite: true } : {}),
   ...(s.create === true || s.create === "true" ? { create: true } : {}),
