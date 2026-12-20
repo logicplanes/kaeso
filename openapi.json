@@ -18445,7 +18445,7 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests that tripped this agent protection rule.",
+            "description": "Only requests that tripped this rule.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23016,7 +23016,7 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests that tripped this agent protection rule.",
+            "description": "Only requests that tripped this rule.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23466,7 +23466,7 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests that tripped this agent protection rule.",
+            "description": "Only requests that tripped this rule.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23923,7 +23923,7 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests that tripped this agent protection rule.",
+            "description": "Only requests that tripped this rule.",
             "required": false,
             "schema": {
               "type": "string"
@@ -24359,7 +24359,7 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests that tripped this agent protection rule.",
+            "description": "Only requests that tripped this rule.",
             "required": false,
             "schema": {
               "type": "string"
@@ -24845,7 +24845,7 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests that tripped this agent protection rule.",
+            "description": "Only requests that tripped this rule.",
             "required": false,
             "schema": {
               "type": "string"
@@ -37898,7 +37898,7 @@
       },
       "AgentTrippedView": {
         "type": "object",
-        "description": "A tripped agent protection rule.",
+        "description": "A tripped rule.",
         "required": [
           "rule",
           "count",
@@ -37907,19 +37907,19 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "`alert`, `slow` or `stop`.",
+            "description": "What Kaeso did.",
             "example": "stop"
           },
           "count": {
             "type": "integer",
             "format": "int32",
-            "description": "The run's length; for `bursts`, the minute's requests.",
+            "description": "How many in a row, or in the minute.",
             "example": 8,
             "minimum": 0
           },
           "rule": {
             "type": "string",
-            "description": "`repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Which rule.",
             "example": "repeats"
           }
         }
@@ -49169,7 +49169,7 @@
                   "items": {
                     "$ref": "#/components/schemas/AgentTrippedView"
                   },
-                  "description": "The agent protection rules this request tripped."
+                  "description": "Agent protection rules it tripped."
                 },
                 "alias": {
                   "type": [
@@ -53175,7 +53175,7 @@
             "items": {
               "$ref": "#/components/schemas/AgentTrippedView"
             },
-            "description": "The agent protection rules this request tripped."
+            "description": "Agent protection rules it tripped."
           },
           "alias": {
             "type": [

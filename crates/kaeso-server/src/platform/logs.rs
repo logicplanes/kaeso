@@ -370,15 +370,15 @@ pub async fn update_project_settings(
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
-#[schema(description = "A tripped agent protection rule.")]
+#[schema(description = "A tripped rule.")]
 pub struct AgentTrippedView {
-    #[doc = "`repeats`, `errors`, `stalls` or `bursts`."]
+    #[doc = "Which rule."]
     #[schema(example = "repeats")]
     pub rule: String,
-    #[doc = "The run's length; for `bursts`, the minute's requests."]
+    #[doc = "How many in a row, or in the minute."]
     #[schema(example = 8)]
     pub count: u32,
-    #[doc = "`alert`, `slow` or `stop`."]
+    #[doc = "What Kaeso did."]
     #[schema(example = "stop")]
     pub action: String,
 }
@@ -760,7 +760,7 @@ pub struct LogFilter {
     #[doc = "Only requests a `classify` step gave this label, or `else`."]
     #[param(example = "complex")]
     pub route_label: Option<String>,
-    #[doc = "Only requests that tripped this agent protection rule."]
+    #[doc = "Only requests that tripped this rule."]
     pub agent_rule: Option<String>,
 }
 
@@ -1346,7 +1346,7 @@ pub struct LogView {
     pub route_labels: Vec<RouteLabelView>,
     #[doc = "For a request a `classify` step sent, the request it labelled."]
     pub routed_for: Option<kaeso_core::id::RequestId>,
-    #[doc = "The agent protection rules this request tripped."]
+    #[doc = "Agent protection rules it tripped."]
     pub agent_tripped: Vec<AgentTrippedView>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
