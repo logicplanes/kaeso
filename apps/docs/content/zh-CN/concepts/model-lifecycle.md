@@ -57,6 +57,8 @@ The model `azure/mai-image-2` was retired on 2026-10-01; its provider names no r
 
 只有调用方有权使用替代模型时，替代模型才会应答。如果项目中没有替代模型，Kaeso 会在停用日将其添加到目录。
 
+`GET /v1/models` 等模型列表会省略已停用的模型，除非由替代模型代为应答，这样编程工具不会列出会失败的模型（[列出模型](../api/model-api.md#列出模型)）。
+
 ## 提醒
 
 [您的邮件](../console/account.md#选择接收的邮件)**项目**分类下的两项通知会发送给能查看项目模型的成员，并且只针对该项目目录中的模型：
