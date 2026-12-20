@@ -91,6 +91,15 @@ describe("LimitsSection", () => {
     expect(requests("GET", LIMITS).map((r) => Object.fromEntries(r.query))).toEqual(expect.arrayContaining([{ user: "usr_grace" }, { level: "project" }]));
   });
 
+  it("shows a session's limit by its amount per session, with no meter of use", async () => {
+    const perSession = limit({ id: "lim_session", level: "member", subject: grace, kind: "tool_call_budget", period: "session", amount: "300", used: null, resets_at: null });
+    const { section } = await memberLimits([memberBudget, perSession]);
+
+    expect(await within(section).findByText("Tool call budget")).toBeInTheDocument();
+    expect(within(section).getAllByRole("meter")).toHaveLength(1);
+    expect(section).toHaveTextContent("Per session · All models · 300 per session");
+  });
+
   it("says how much of a budget sources reported, which Kaeso can't stop", async () => {
     const { section } = await memberLimits([limit({ id: "lim_member", level: "member", amount: "20", used: "5", observed: "2", subject: grace }), memberRate]);
     expect(await within(section).findByText("$2.00 of it reported by sources; Kaeso counts it but can't stop those requests.")).toBeInTheDocument();

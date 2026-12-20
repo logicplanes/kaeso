@@ -433,7 +433,7 @@ describe("LimitsPage", () => {
     await user.clear(within(dialog).getByRole("spinbutton", { name: "Amount" }));
     await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5000");
     expect(within(dialog).getByText("A hard budget: requests are refused once it is used up.")).toBeInTheDocument();
-    const hard = within(dialog).getByRole("switch");
+    const hard = within(dialog).getByRole("switch", { name: "Refuse requests when used up" });
     await user.click(hard);
     expect(within(dialog).getByText("Alerts only: requests continue past it.")).toBeInTheDocument();
     await user.type(within(dialog).getByRole("textbox", { name: "Alert at" }), "25{Enter}");
@@ -443,6 +443,75 @@ describe("LimitsPage", () => {
     expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
       { level: "member", service_account: "sa_deploy", kind: "token_budget", amount: "5000", period: "day", hard: false, alert_thresholds: [25, 50, 80, 100] },
     ]);
+  });
+
+  it("adds a tool call budget and a spend budget for each agent session", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...body, id: "lim_new" } as never));
+    const { user } = await renderApp(projectPath("limits?add=true"));
+
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await within(dialog).findByText("What's the limit?");
+    await user.click(within(dialog).getByRole("combobox", { name: "What it limits" }));
+    await user.click(await screen.findByRole("option", { name: /Tool call budget/ }));
+    const perSession = within(dialog).getByRole("switch", { name: "Each agent session on its own" });
+    expect(perSession).toBeChecked();
+    expect(perSession).toHaveAttribute("aria-disabled", "true");
+    expect(within(dialog).queryByRole("radio", { name: "Month" })).not.toBeInTheDocument();
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "300");
+    expect(within(dialog).getByText("Up to 300 tool calls in each agent session.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Percent of the amount; at most one alert an hour, whichever session crosses it.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+
+    expect(await notifications().findByText("Added the tool call budget of 300 tool calls per session")).toBeInTheDocument();
+    expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
+      { level: "project", kind: "tool_call_budget", amount: "300", period: "session", hard: true, alert_thresholds: [] },
+    ]);
+  });
+
+  it("counts a spend budget per agent session once the switch is on, and back per month once it is off", async () => {
+    signedIn();
+    stubProject({ limits: [] });
+    on("POST", LIMITS, ({ body }: { body: Record<string, unknown> }) => limit({ ...body, id: "lim_new" } as never));
+    const { user } = await renderApp(projectPath("limits?add=true"));
+
+    const dialog = await screen.findByRole("dialog", { name: /Add limit/ });
+    await user.click(within(dialog).getByRole("button", { name: "Continue" }));
+    await within(dialog).findByText("What's the limit?");
+    const perSession = within(dialog).getByRole("switch", { name: "Each agent session on its own" });
+    await user.click(perSession);
+    expect(within(dialog).queryByRole("radio", { name: "Month" })).not.toBeInTheDocument();
+    await user.click(perSession);
+    expect(within(dialog).getByRole("radio", { name: "Month" })).toHaveAttribute("aria-checked", "true");
+    await user.click(perSession);
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "5");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+
+    expect(await notifications().findByText("Added the spend budget of 5 USD per session")).toBeInTheDocument();
+    expect(requests("POST", LIMITS).map((r) => r.body)).toEqual([
+      { level: "project", kind: "spend_budget", amount: "5", period: "session", hard: true, alert_thresholds: [] },
+    ]);
+  });
+
+  it("lists a session's limit by its amount per session, without a meter of use", async () => {
+    signedIn();
+    stubProject({
+      limits: [
+        limit({ id: "lim_session", period: "session", amount: "5", used: null, resets_at: null, window_start: null, description: "spend budget of 5 USD per session" }),
+        limit({ id: "lim_minutes", kind: "duration", period: "session", amount: "120", used: null, resets_at: null, window_start: null, currency: null }),
+      ],
+    });
+    await renderApp(projectPath("limits"));
+
+    expect(await screen.findByText("Duration")).toBeInTheDocument();
+    expect(cells()).toEqual([
+      "Project2",
+      "Spend budgetHardPer session · All models$5.00 per sessionEach session on its own",
+      "DurationHardPer session · All models120 min per sessionEach session on its own",
+    ]);
+    expect(screen.queryAllByRole("meter")).toEqual([]);
   });
 
   it("adds a key limit checked against the key owner's limits", async () => {

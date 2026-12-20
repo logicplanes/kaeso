@@ -84,6 +84,28 @@ describe("the organization's limits", () => {
     expect(opus).toHaveTextContent("Per month · Support triage");
   });
 
+  it("lists a session's limit by its amount per session, without a meter of use", async () => {
+    signedIn();
+    stub([
+      orgLimit({
+        id: "lim_session",
+        providers: [],
+        period: "session",
+        amount: "5",
+        used: null,
+        window_start: null,
+        resets_at: null,
+        description: "spend budget of 5 USD per session",
+      }),
+    ]);
+    await renderApp(PATH);
+    const session = await cell(/^Spend budget/);
+    expect(session).toHaveTextContent("Per session · All projects");
+    expect(session).toHaveTextContent("$5.00 per session");
+    expect(session).toHaveTextContent("Each session on its own");
+    expect(screen.queryAllByRole("meter")).toEqual([]);
+  });
+
   it("adds a limit on chosen projects, naming models by provider and id", async () => {
     signedIn();
     stub([]);
