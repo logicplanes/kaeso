@@ -348,13 +348,22 @@ async fn setup_gives_each_tool_a_key_of_its_own_writes_its_settings_and_undo_put
     );
 }
 
+fn shown(rest: &str) -> String {
+    if cfg!(windows) {
+        format!("%USERPROFILE%\\{}", rest.replace('/', "\\"))
+    } else {
+        format!("~/{rest}")
+    }
+}
+
 #[tokio::test]
 async fn a_dry_run_shows_the_settings_and_makes_no_key() {
     let s = stand("dry").await;
     let ran = s.run(&["setup", "codex", "--dry-run"]).await;
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(
-        ran.out.contains("~/.codex/config.toml (would create):"),
+        ran.out
+            .contains(&format!("{} (would create):", shown(".codex/config.toml"))),
         "{}",
         ran.out
     );
@@ -368,7 +377,7 @@ async fn a_dry_run_shows_the_settings_and_makes_no_key() {
     assert_eq!(planned["tool"], "codex");
     assert_eq!(planned["dry_run"], true);
     let change = &planned["changes"][0];
-    assert_eq!(change["shown"], "~/.codex/config.toml");
+    assert_eq!(change["shown"], shown(".codex/config.toml"));
     assert_eq!(change["creates"], true);
     assert!(
         change["sets"]
@@ -438,7 +447,10 @@ async fn a_settings_file_kaeso_cant_read_stops_the_setup_before_a_key_exists() {
     let ran = s.run(&["setup", "claude-code"]).await;
     assert_eq!(ran.code, 1, "{}", ran.err);
     assert!(
-        ran.err.contains("~/.claude/settings.json isn't valid JSON"),
+        ran.err.contains(&format!(
+            "{} isn't valid JSON",
+            shown(".claude/settings.json")
+        )),
         "{}",
         ran.err
     );
