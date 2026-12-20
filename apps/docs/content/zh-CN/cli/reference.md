@@ -259,6 +259,12 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 加上 `--project`，查看和更改项目如何保护其智能体会话免受循环、重复错误、停滞和请求激增的影响。`update` 只更改所指定的内容：`--repeats`、`--errors`、`--stalls` 和 `--bursts` 接受 `off`、`alert`、`slow` 或 `stop`，`--repeats-after` 等选项设置连续多少次触发规则，`--recommended` 以 Kaeso 的推荐设置为起点（[智能体防护](../console/limits-and-budgets.md#智能体防护)）。
 
+#### `kaeso session`
+
+动词：`list`、`stop`、`resume`
+
+加上 `--project`，`list` 列出当前被停止或减速的智能体会话。`stop <session>` 按客户端发送的会话 id（例如 Claude Code 的）停止会话：其正在运行的请求会结束，之后的请求会被拒绝，直到 `--minutes` 过去或 `resume <session>` 让它继续。需要 `sessions.stop` 权限。
+
 ### 用量和日志
 
 #### `kaeso usage`

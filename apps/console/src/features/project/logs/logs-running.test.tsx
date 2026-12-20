@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { signedIn } from "~/test/fixtures";
 import { projectData, projectPath } from "~/test/fixtures/project";
 import { listPage, liveStream, logRow, runningView } from "~/test/fixtures/project-logs";
-import { on, requests, type ApiRequest } from "~/test/network";
+import { on, page, requests, type ApiRequest } from "~/test/network";
 import { renderApp } from "~/test/render";
 
 const filterBar = vi.hoisted(() => ({ drawn: 0 }));
@@ -96,6 +96,24 @@ describe("Running requests in the request log", () => {
     expect(sheet).toHaveTextContent("Waiting for the provider. Its details appear here when it ends.");
     expect(sheet).toHaveTextContent("Running");
     expect(requests("GET", ENTRY).filter((r) => r.params.log === "req_live")).toHaveLength(0);
+    s.end();
+  });
+
+  it("offers to stop the agent session of a running request from its inspector", async () => {
+    signedIn();
+    projectData();
+    on("GET", LOGS, listPage([logRow()]));
+    on("GET", "orgs/:org/projects/:project/sessions/held", page([]));
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const { user } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await goLive(user);
+    s.send("snapshot", { running: [runningView({ stream: false, client_session_id: "sess-42" })], total: 1 });
+    await user.click(await screen.findByRole("row", { name: /claude-sonnet-4-5/ }));
+
+    const sheet = await screen.findByRole("dialog");
+    expect(await within(sheet).findByRole("button", { name: "Stop session" })).toBeInTheDocument();
     s.end();
   });
 

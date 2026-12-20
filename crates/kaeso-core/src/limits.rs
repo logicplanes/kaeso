@@ -467,6 +467,22 @@ impl SessionKey {
         k
     }
 
+    /// A session as the people of its project see it, whichever key and member sent it: the one a
+    /// person stops. Only someone who may stop the project's sessions names it, so a client's id
+    /// still can't reach past its project.
+    pub fn in_project(project: Uuid, session: &str) -> SessionKey {
+        use sha2::Digest;
+        let mut h = sha2::Sha256::new();
+        h.update(b"p");
+        h.update(project.as_bytes());
+        h.update(b":");
+        h.update(session.as_bytes());
+        let digest = h.finalize();
+        let mut k: String = digest.iter().take(16).map(|b| format!("{b:02x}")).collect();
+        k.replace_range(..1, "p");
+        SessionKey(k)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -3839,6 +3855,18 @@ mod tests {
         assert_ne!(k, SessionKey::of("s-1", Some(key), None));
         assert_ne!(k, SessionKey::of("s-1", None, ada));
         assert!(!k.as_str().contains("s-1"));
+    }
+
+    #[test]
+    fn a_session_in_its_project_is_apart_from_every_key_and_other_project() {
+        let (p, q) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let k = SessionKey::in_project(p, "s-1");
+        assert_eq!(k, SessionKey::in_project(p, "s-1"));
+        assert_ne!(k, SessionKey::in_project(q, "s-1"));
+        assert_ne!(k, SessionKey::in_project(p, "s-2"));
+        assert!(k.as_str().starts_with('p'));
+        assert_eq!(k.as_str().len(), 32);
+        assert_ne!(k, SessionKey::of("s-1", None, None));
     }
 
     #[test]

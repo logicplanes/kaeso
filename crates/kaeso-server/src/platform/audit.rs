@@ -190,6 +190,8 @@ actions! {
         ServiceAccountArchive = "service_account.archive",
         ServiceAccountCreate = "service_account.create",
         ServiceAccountUpdate = "service_account.update",
+        SessionResume = "session.resume",
+        SessionStop = "session.stop",
         SharedLinkCreate = "shared_link.create",
         SharedLinkOpen = "shared_link.open",
         SharedLinkRevoke = "shared_link.revoke",

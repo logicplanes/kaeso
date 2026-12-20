@@ -915,6 +915,122 @@ pub fn agent_protection() -> Group {
     )
 }
 
+fn held_by(item: &Value) -> String {
+    let text = |at: &str| item.pointer(at).and_then(Value::as_str);
+    match (text("/by"), text("/stopped_by"), text("/rule")) {
+        (Some("person"), Some(name), _) => name.to_owned(),
+        (Some("rule"), _, Some(rule)) => {
+            let count = item
+                .pointer("/count")
+                .and_then(Value::as_u64)
+                .unwrap_or_default();
+            format!("{rule} ({count})")
+        }
+        _ => String::new(),
+    }
+}
+
+fn held_fields() -> Vec<Col> {
+    vec![
+        col(t("SESSION", "SITZUNG", "会话"), "/session_id"),
+        col(t("ACTION", "AKTION", "操作"), "/action"),
+        col(t("BY", "DURCH", "来源"), "").with(held_by),
+        col(t("SINCE", "SEIT", "开始于"), "/at"),
+        col(t("UNTIL", "BIS", "直到"), "/until"),
+    ]
+}
+
+pub fn session() -> Group {
+    const HELD: &str = "orgs/{org}/projects/{project}/sessions/held";
+    const STOP: &str = "orgs/{org}/projects/{project}/sessions/{session}/stop";
+    const RESUME: &str = "orgs/{org}/projects/{project}/sessions/{session}/resume";
+    let id = || {
+        Param::arg(
+            "session",
+            t("SESSION", "SITZUNG", "会话"),
+            t(
+                "The session's id, as its client names it and the request log shows it",
+                "Die Kennung der Sitzung, wie ihr Client sie nennt und das Anfrageprotokoll sie zeigt",
+                "会话的 id，即其客户端给出、请求日志中显示的 id",
+            ),
+        )
+    };
+    Group::new(
+        "session",
+        t(
+            "Stop the agent sessions of a project and let them go on",
+            "Agent-Sitzungen eines Projekts stoppen und weiterlaufen lassen",
+            "停止项目的智能体会话并让其继续",
+        ),
+    )
+    .alias("sessions")
+    .cmd(Cmd::new(
+        "list",
+        Method::GET,
+        HELD,
+        t(
+            "List the sessions that are stopped or slowed down now",
+            "Die Sitzungen auflisten, die gerade gestoppt oder gebremst sind",
+            "列出当前被停止或减速的会话",
+        ),
+        View::List {
+            key: "sessions",
+            columns: held_fields(),
+            empty: t(
+                "No session is stopped or slowed down.",
+                "Keine Sitzung ist gestoppt oder gebremst.",
+                "没有被停止或减速的会话。",
+            ),
+            paged: false,
+            page: None,
+        },
+    )
+    .alias("ls"))
+    .cmd(
+        act(
+            "stop",
+            Method::POST,
+            STOP,
+            t(
+                "Stop a session: its running requests end, and later ones are refused until it is resumed",
+                "Eine Sitzung stoppen: Ihre laufenden Anfragen enden, spätere werden abgelehnt, bis sie fortgesetzt wird",
+                "停止会话：其正在运行的请求会结束，之后的请求在恢复前都会被拒绝",
+            ),
+            held_fields(),
+            t("Stopped.", "Gestoppt.", "已停止。"),
+        )
+        .param(id())
+        .param(
+            text(
+                "minutes",
+                "minutes",
+                t("MINUTES", "MINUTEN", "分钟"),
+                t(
+                    "Let it go on by itself after this many minutes, 1 to 10080; without it, it waits until resumed",
+                    "Nach so vielen Minuten von selbst weiterlaufen lassen, 1 bis 10080; ohne Angabe wartet sie, bis sie fortgesetzt wird",
+                    "在这么多分钟后自动继续，1 到 10080；不指定则等到被恢复",
+                ),
+            )
+            .int(),
+        ),
+    )
+    .cmd(
+        act(
+            "resume",
+            Method::POST,
+            RESUME,
+            t(
+                "Let a stopped or slowed session go on",
+                "Eine gestoppte oder gebremste Sitzung weiterlaufen lassen",
+                "让被停止或减速的会话继续",
+            ),
+            vec![col(t("SESSION", "SITZUNG", "会话"), "/session_id")],
+            t("Resumed.", "Fortgesetzt.", "已恢复。"),
+        )
+        .param(id()),
+    )
+}
+
 fn subject(item: &Value) -> String {
     let field = |key: &str| {
         item.pointer(key)

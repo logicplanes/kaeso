@@ -162,6 +162,7 @@ mod scim;
 mod secure_headers;
 mod session_limits;
 mod session_routes;
+mod session_stop;
 mod setup_email;
 mod shared_links;
 mod sources;
