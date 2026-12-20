@@ -451,12 +451,14 @@ function LimitUse({ org, project, limit }: { org: string; project: string; limit
       <Text variant="small" tone="secondary" tabular className="md:text-right md:whitespace-nowrap">
         <LimitFigure figure={text.value} />
       </Text>
-      <Meter
-        className="w-64 sm:w-120"
-        value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
-        thresholds={alertMarks(limit)}
-        aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
-      />
+      {limit.period !== "session" && (
+        <Meter
+          className="w-64 sm:w-120"
+          value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
+          thresholds={alertMarks(limit)}
+          aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
+        />
+      )}
     </span>
   );
 }
