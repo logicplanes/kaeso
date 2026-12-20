@@ -1,0 +1,164 @@
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use clap::ArgMatches;
+use serde_json::{Map, Value};
+
+use crate::error::{Failure, Outcome};
+use crate::output::Reply;
+
+/// Prints the repository and branch of a git checkout as the JSON object of headers Claude
+/// Code's `customHeadersHelper` and the OpenCode plugin `kaeso setup` writes read. Outside a
+/// checkout, or when git isn't there, it prints `{}`: a tool's request never fails for it.
+pub(crate) fn print(m: &ArgMatches) -> Outcome<Reply> {
+    let dir = match m.get_one::<String>("dir") {
+        Some(d) => Some(PathBuf::from(d)),
+        None if m.get_flag("parent") => parent_dir(),
+        None => std::env::current_dir().ok(),
+    };
+    let headers = dir.as_deref().map(headers).unwrap_or_default();
+    let mut out = std::io::stdout().lock();
+    out.write_all(Value::Object(headers).to_string().as_bytes())
+        .and_then(|()| out.write_all(b"\n"))
+        .map_err(|e| Failure::failed(e.to_string()))?;
+    Ok(Reply::nothing())
+}
+
+fn headers(dir: &Path) -> Map<String, Value> {
+    let git = |args: &[&str]| -> Option<String> {
+        let out = Command::new("git")
+            .arg("-C")
+            .arg(dir)
+            .args(args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        let text = String::from_utf8(out.stdout).ok()?.trim().to_owned();
+        (out.status.success() && !text.is_empty()).then_some(text)
+    };
+    let mut headers = Map::new();
+    let Some(top) = git(&["rev-parse", "--show-toplevel"]) else {
+        return headers;
+    };
+    let remote = git(&["config", "--get", "remote.origin.url"]).or_else(|| {
+        let first = git(&["remote"])?.lines().next()?.to_owned();
+        git(&["remote", "get-url", &first])
+    });
+    let repository = match remote {
+        Some(url) => without_credentials(&url),
+        None => Path::new(&top)
+            .file_name()
+            .map(|f| f.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    };
+    if !repository.is_empty() {
+        headers.insert("kaeso-repository".into(), Value::String(repository));
+    }
+    if let Some(branch) = git(&["symbolic-ref", "--short", "-q", "HEAD"]) {
+        headers.insert("kaeso-branch".into(), Value::String(branch));
+    }
+    headers
+}
+
+/// A remote's address without user name, password or token, and without query or fragment;
+/// the instance keeps only its host and path.
+pub(crate) fn without_credentials(url: &str) -> String {
+    let url = url.split(['?', '#']).next().unwrap_or_default();
+    match url.split_once("://") {
+        Some((scheme, rest)) => {
+            let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
+            let host = authority.rsplit('@').next().unwrap_or_default();
+            format!("{scheme}://{host}/{path}")
+        }
+        // `git@host:owner/repo.git`: ssh never puts a password there.
+        None => url.to_owned(),
+    }
+}
+
+// Claude Code runs its helper in `~/.claude`; the folder it works in is its own.
+#[cfg(target_os = "linux")]
+fn parent_dir() -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{}/cwd", std::os::unix::process::parent_id())).ok()
+}
+
+#[cfg(target_os = "macos")]
+fn parent_dir() -> Option<PathBuf> {
+    let pid = std::os::unix::process::parent_id().to_string();
+    let out = Command::new("/usr/sbin/lsof")
+        .args(["-a", "-p", &pid, "-d", "cwd", "-Fn"])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    String::from_utf8(out.stdout)
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix('n'))
+        .map(PathBuf::from)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn parent_dir() -> Option<PathBuf> {
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn credentials_query_and_fragment_never_leave_the_machine() {
+        assert_eq!(
+            without_credentials("https://ada:ghp_example@git.example.com/acme/shop.git?x=1#y"),
+            "https://git.example.com/acme/shop.git"
+        );
+        assert_eq!(
+            without_credentials("ssh://git@git.example.com:2222/acme/shop.git"),
+            "ssh://git.example.com:2222/acme/shop.git"
+        );
+        assert_eq!(
+            without_credentials("git@git.example.com:acme/shop.git"),
+            "git@git.example.com:acme/shop.git"
+        );
+    }
+
+    #[test]
+    fn a_checkout_names_its_origin_and_branch_and_other_folders_nothing() {
+        let dir = std::env::temp_dir().join(format!("kaeso-headers-{}", uuid::Uuid::now_v7()));
+        let repo = dir.join("shop");
+        std::fs::create_dir_all(&repo).unwrap();
+        assert!(headers(&dir).is_empty());
+        let git = |args: &[&str]| {
+            assert!(
+                Command::new("git")
+                    .arg("-C")
+                    .arg(&repo)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        };
+        git(&["init", "-q", "-b", "feat/totals"]);
+        assert_eq!(
+            Value::Object(headers(&repo)),
+            serde_json::json!({"kaeso-repository": "shop", "kaeso-branch": "feat/totals"})
+        );
+        git(&[
+            "remote",
+            "add",
+            "origin",
+            "https://ada:ghp_example@git.example.com/acme/shop.git",
+        ]);
+        assert_eq!(
+            Value::Object(headers(&repo.join("."))),
+            serde_json::json!({
+                "kaeso-repository": "https://git.example.com/acme/shop.git",
+                "kaeso-branch": "feat/totals",
+            })
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

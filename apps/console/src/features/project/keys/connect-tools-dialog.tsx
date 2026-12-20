@@ -1,0 +1,52 @@
+import { Button, Code, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
+import { docsPage } from "~/format/docs";
+import { t } from "~/i18n";
+
+// The project goes by its id, which needs no quoting in any shell.
+export function setupCommand(origin: string, project: string): string {
+  return `kaeso setup --instance ${origin} --project ${project}`;
+}
+
+export function ConnectToolsDialog({ project, open, onClose }: { project: string; open: boolean; onClose: () => void }) {
+  const command = setupCommand(window.location.origin, project);
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => !next && onClose()}
+      size="md"
+      title={t("keys.connectTools", "Connect a coding tool")}
+      footer={
+        <Dialog.Close>
+          <Button>{t("common.close", "Close")}</Button>
+        </Dialog.Close>
+      }
+    >
+      <div className="flex flex-col gap-12">
+        <Text>
+          {t(
+            "keys.connectToolsHint",
+            "Run this in a terminal on your computer. It signs you in, gives each coding tool it finds a key of its own for this project, and points the tool at Kaeso.",
+          )}
+        </Text>
+        <span className="flex min-w-0 items-center gap-8">
+          <Code>{command}</Code>
+          <CopyButton value={command} label={t("keys.copySetup", "Copy the setup command")} size="xs" />
+        </span>
+        <Text tone="muted">
+          {t(
+            "keys.connectToolsWhich",
+            "It sets up Claude Code, Codex, OpenCode and Gemini CLI, keeps a backup of their settings, and puts them back with kaeso setup --undo.",
+          )}
+        </Text>
+        <span className="flex flex-wrap gap-16">
+          <Link variant="action" href={docsPage("/cli/install")} external>
+            {t("keys.installCli", "Install the kaeso command")}
+          </Link>
+          <Link variant="action" href={docsPage("/cli/setup")} external>
+            {t("keys.readSetup", "Read about kaeso setup")}
+          </Link>
+        </span>
+      </div>
+    </Dialog>
+  );
+}

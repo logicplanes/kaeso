@@ -439,8 +439,62 @@ fn place_name(place: Place) -> String {
 }
 
 async fn login(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
+    let (instance, place) = sign_in(
+        ctx,
+        matches.get_one::<String>("target").map(String::as_str),
+        matches.get_flag("device"),
+        matches.get_flag("no-browser"),
+    )
+    .await?;
+    let named = matches.contains_id("target");
+    let instance = ctx.store.change(|list| {
+        let Some(found) = list.instances.iter_mut().find(|i| i.id == instance.id) else {
+            return Ok(instance.clone());
+        };
+        found.last_opened_at = OffsetDateTime::now_utc().replace_nanosecond(0).ok();
+        let found = found.clone();
+        if named {
+            list.current = Some(found.id);
+        }
+        Ok(found)
+    })?;
+    let api = Api::stored(ctx.http.clone(), instance.clone(), ctx.vault.clone());
+    let me: Value = api.get("me").await?;
+    let who = person(&me);
+    let it = titled(&instance);
+    let kept = place_name(place);
+    Ok(Reply {
+        data: json!({
+            "instance": instance_json(&instance, ctx.store.load()?.current, true),
+            "user": user_json(&me),
+            "credential_store": place.name(),
+        }),
+        text: format!(
+            "{}\n{}",
+            ctx.out.done(&tr!(
+                "Signed in to {it} as {who}.",
+                "Bei {it} als {who} angemeldet.",
+                "已以 {who} 的身份登录 {it}。"
+            )),
+            ctx.out.dim(&tr!(
+                "The sign-in is kept in {kept}.",
+                "Die Anmeldung liegt in {kept}.",
+                "登录信息保存在{kept}中。"
+            ))
+        ),
+    })
+}
+
+// Signs in to `wanted`, an instance of the list or the address of a new one that is added
+// first, or to the current one, and keeps the sign-in.
+pub(crate) async fn sign_in(
+    ctx: &Ctx,
+    wanted: Option<&str>,
+    device: bool,
+    no_browser: bool,
+) -> Outcome<(Instance, Place)> {
     let list = ctx.store.load()?;
-    let instance = match matches.get_one::<String>("target") {
+    let instance = match wanted {
         Some(wanted) => match list.find(wanted) {
             Ok(found) => found.clone(),
             Err(unknown) => match address::normalize(wanted) {
@@ -459,8 +513,8 @@ async fn login(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         },
         None => ctx.target(&list)?,
     };
-    let (name, it) = (instance.name.clone(), titled(&instance));
-    let credential = if matches.get_flag("device") {
+    let name = instance.name.clone();
+    let credential = if device {
         let device = oauth::device(&ctx.http, &instance.url).await?;
         let (address, code) = (&device.verification_uri, &device.user_code);
         ctx.out.progress(&tr!(
@@ -479,9 +533,7 @@ async fn login(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     } else {
         let browser = oauth::browser(&ctx.http, &instance.url).await?;
         let address = browser.authorize_url.to_string();
-        let opened = !matches.get_flag("no-browser")
-            && ctx.out.interactive
-            && crate::browser::open(&address);
+        let opened = !no_browser && ctx.out.interactive && crate::browser::open(&address);
         if opened {
             ctx.out.progress(&tr!(
                 "Your browser opens to sign in to {name}. If it doesn't, open this address:\n\n    {address}\n\nWaiting for you to confirm there…",
@@ -508,42 +560,7 @@ async fn login(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         }
         place
     };
-    let named = matches.contains_id("target");
-    let instance = ctx.store.change(|list| {
-        let Some(found) = list.instances.iter_mut().find(|i| i.id == instance.id) else {
-            return Ok(instance.clone());
-        };
-        found.last_opened_at = OffsetDateTime::now_utc().replace_nanosecond(0).ok();
-        let found = found.clone();
-        if named {
-            list.current = Some(found.id);
-        }
-        Ok(found)
-    })?;
-    let api = Api::stored(ctx.http.clone(), instance.clone(), ctx.vault.clone());
-    let me: Value = api.get("me").await?;
-    let who = person(&me);
-    let kept = place_name(place);
-    Ok(Reply {
-        data: json!({
-            "instance": instance_json(&instance, ctx.store.load()?.current, true),
-            "user": user_json(&me),
-            "credential_store": place.name(),
-        }),
-        text: format!(
-            "{}\n{}",
-            ctx.out.done(&tr!(
-                "Signed in to {it} as {who}.",
-                "Bei {it} als {who} angemeldet.",
-                "已以 {who} 的身份登录 {it}。"
-            )),
-            ctx.out.dim(&tr!(
-                "The sign-in is kept in {kept}.",
-                "Die Anmeldung liegt in {kept}.",
-                "登录信息保存在{kept}中。"
-            ))
-        ),
-    })
+    Ok((instance, place))
 }
 
 async fn logout(ctx: &Ctx) -> Outcome<Reply> {
@@ -902,6 +919,7 @@ pub async fn run(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
         Some(("login", m)) => login(ctx, m).await,
         Some(("logout", _)) => logout(ctx).await,
         Some(("whoami", _)) => whoami(ctx).await,
+        Some(("setup", m)) => crate::setup::run(ctx, m).await,
         Some(("org", sub)) if sub.subcommand_name() == Some("list") => org_list(ctx).await,
         Some(("project", sub)) => match sub.subcommand() {
             Some(("list", m)) => project_list(ctx, m).await,

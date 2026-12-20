@@ -16,6 +16,7 @@ pub mod output;
 pub mod paths;
 pub mod release;
 pub mod resources;
+pub mod setup;
 pub mod upgrade;
 
 use std::io::{IsTerminal, Write};

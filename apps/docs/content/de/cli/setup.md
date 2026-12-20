@@ -1,0 +1,82 @@
+---
+title: Coding-Tools anbinden
+nav: Coding-Tools
+description: Claude Code, Codex, OpenCode und Gemini CLI mit einem Befehl auf Kaeso ausrichten, jedes mit eigenem Schlüssel, und wieder zurücksetzen.
+order: 2
+---
+
+`kaeso setup` bindet die Coding-Tools auf Ihrem Rechner an ein Projekt in Kaeso an. Der Befehl meldet Sie an, gibt jedem Tool einen eigenen Schlüssel und schreibt die Einstellungen des Tools so, wie das Tool sie dokumentiert. Die Seite **API-Schlüssel** der Konsole zeigt den Befehl für ihr Projekt unter **Coding-Tool anbinden**.
+
+```bash
+kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r7t
+```
+
+## Voraussetzungen
+
+- Der Befehl `kaeso` ([Befehl installieren](install.md)).
+- Das Recht, im Projekt eigene Schlüssel anzulegen.
+- Eines der Tools: Claude Code, Codex, OpenCode oder Gemini CLI.
+
+## Tools anbinden
+
+1. Rufen Sie `kaeso setup` mit der Instanz und dem Projekt auf. `--project` entfällt, wenn die Organisation nur ein Projekt hat.
+2. Ist dieser Rechner noch nicht angemeldet, öffnet sich Ihr Browser zur Anmeldung.
+3. Der Befehl findet die Tools auf Ihrem Rechner, legt für jedes einen Schlüssel an, schreibt ihre Einstellungen und nennt die geänderten Dateien.
+4. Starten Sie das Tool. Seine Anfragen laufen jetzt über Kaeso.
+
+Um nur einige Tools anzubinden, nennen Sie sie: `kaeso setup claude-code codex`. Der Befehl nimmt `claude-code`, `codex`, `opencode` und `gemini-cli`.
+
+## Was er schreibt
+
+Jeder Schlüssel heißt nach Tool und Rechner, etwa „Claude Code · ada-mbp“, läuft nach 90 Tagen ab und darf jedes Modell aufrufen, das Sie im Projekt nutzen dürfen. `--expires` nimmt 1, 7, 30 oder 90 Tage, ein Datum oder `never`, und `--models` beschränkt den Schlüssel auf einige Modelle. Archivieren Sie einen Schlüssel auf der Seite **API-Schlüssel**, um ein Tool abzuschneiden.
+
+| Tool | Datei | Was es bekommt | Wo der Schlüssel liegt |
+| --- | --- | --- | --- |
+| Claude Code | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` und `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` in `env`, `apiKeyHelper` und `customHeadersHelper` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
+| Codex | `~/.codex/config.toml` | `model_provider = "kaeso"` und einen Anbieter `[model_providers.kaeso]` mit `auth.command` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
+| OpenCode | `~/.config/opencode/opencode.json` und daneben `plugin/kaeso-repository.js` | Einen Anbieter `kaeso` mit Ihren Modellen und ein Plugin, das Ihr Repository nennt | Eine Datei, die nur Sie lesen können, über `{file:…}` |
+| Gemini CLI | `~/.gemini/.env` und `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_KEY` und die Anmeldung per API-Schlüssel | `~/.gemini/.env`, nur für Sie lesbar |
+
+Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die der Schlüssel aufrufen darf. Claude Code und Codex fragen `kaeso setup key <tool>` nach ihrem Schlüssel, wann immer sie ihn brauchen. Der Befehl gibt den Schlüssel nur an ein Tool aus, nie in ein Terminal. Die übrigen Einstellungen der Tools bleiben, wie sie sind; eine Zugangsdaten-Einstellung, die Claude Code oder Codex stattdessen senden würde, etwa `ANTHROPIC_API_KEY` in `env` von Claude Code, wird entfernt.
+
+`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` und `GEMINI_CLI_HOME` verschieben diese Dateien so, wie sie sie für die Tools verschieben. Unter Windows ist `~` Ihr Benutzerordner.
+
+`--dry-run` zeigt, was sich ändern würde, und legt keinen Schlüssel an. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
+
+## Repository und Branch
+
+Claude Code und OpenCode teilen Kaeso außerdem das Repository und den Branch mit, in denen sie arbeiten, damit die [Anfrageprotokolle](../console/request-logs.md) zeigen, für welche Arbeit jede Anfrage war. Beide rufen `kaeso setup headers` auf. Der Befehl liest den Git-Checkout und gibt die Adresse seines Remotes `origin` ohne Nutzernamen, Passwort oder Token aus, dazu den Branch; außerhalb eines Checkouts gibt er nichts aus, und die Anfragen des Tools gehen wie bisher durch.
+
+- Claude Code ruft ihn über `customHeadersHelper` alle fünf Minuten auf, sodass der Branch `git checkout` folgt. Claude Code liest diese Einstellung nur aus Ihren eigenen und den Administratoreinstellungen, und ein Helper, den Sie schon für ein anderes Gateway eingerichtet haben, bleibt.
+- OpenCode 1 lädt das Plugin neben seinen Einstellungen. Es ruft den Befehl höchstens einmal pro Minute auf und fügt die Header nur Anfragen an den Anbieter `kaeso` hinzu. OpenCode 2 lädt es nicht.
+- Codex nennt sein Repository selbst. Gemini CLI sendet keins von beiden.
+
+## Einstellungen eines Repositorys
+
+`--repo` schreibt die Einstellungen des Repositorys, in dem Sie sind, statt Ihrer eigenen: `.claude/settings.local.json`, `.codex/config.toml` und `opencode.json`. Gemini CLI hat keine Einstellungen pro Repository. Der Schlüssel liegt dort, wo er auch für Ihre eigenen Einstellungen läge.
+
+## Einstellungen für jedes Konto eines Rechners
+
+`--managed` schreibt die Administratoreinstellungen von Claude Code, die jedes Konto des Rechners liest und nicht ändern kann. Rufen Sie den Befehl als Administrator auf, etwa mit `sudo`:
+
+```bash
+sudo kaeso setup --managed --instance kaeso.example.com
+```
+
+Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` unter macOS, `/etc/claude-code/managed-settings.json` unter Linux und `C:\Program Files\ClaudeCode\managed-settings.json` unter Windows. Sie nennt die Instanz über ihre Adresse. Danach ruft jede Person einmal `kaeso setup claude-code` für einen eigenen Schlüssel auf.
+
+## Rückgängig machen
+
+```bash
+kaeso setup --undo
+```
+
+`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen.
+
+Der Befehl bewahrt seine Sicherungen neben Ihrer [Instanzliste](instance-list.md) auf, in `setup`.
+
+## Nächste Schritte
+
+- [API-Schlüssel](../console/api-keys.md): Die Schlüssel der Tools sehen, deaktivieren und archivieren.
+- [Limits und Budgets](../console/limits-and-budgets.md): Dem Projekt oder Ihren Schlüsseln ein Budget geben.
+- [Befehle](reference.md): Jede Option von `kaeso setup`.

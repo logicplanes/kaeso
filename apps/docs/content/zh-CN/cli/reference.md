@@ -88,6 +88,24 @@ kaeso instance list --json
 
 显示谁登录了该实例、登录信息保存在哪里，以及您的组织。
 
+## 编程工具
+
+#### `kaeso setup [tool…]`
+
+选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--no-web-search`
+
+将 `claude-code`、`codex`、`opencode` 和 `gemini-cli`（默认为本机找到的全部工具）连接到一个项目，为每个工具创建专属密钥并写入其设置。本机尚未登录实例时，会先登录。`--undo` 会恢复设置并归档密钥（[连接编程工具](setup.md)）。
+
+#### `kaeso setup key <tool>`
+
+为调用此命令的工具输出 `claude-code` 或 `codex` 的密钥。不会输出到终端。
+
+#### `kaeso setup headers`
+
+选项：`--parent`、`--dir`
+
+以 JSON 请求头 `kaeso-repository` 和 `kaeso-branch` 输出当前文件夹、`--dir` 指定的文件夹，或（使用 `--parent` 时）运行此命令的程序所在文件夹中 Git 检出的仓库和分支；在检出之外输出 `{}`。Claude Code 和 `kaeso setup` 写入的 OpenCode 插件会运行它（[仓库和分支](setup.md#仓库和分支)）。
+
 ## 资源
 
 管理实例内容的命令对每种资源的写法都相同：`kaeso <资源> <动词>`。大多数资源也接受复数形式，例如 `kaeso keys list`。`kaeso <资源> <动词> --help` 列出一个命令的全部选项。

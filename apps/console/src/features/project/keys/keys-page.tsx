@@ -33,6 +33,7 @@ import { t } from "~/i18n";
 import { patchSearch, type SearchPatch } from "~/search";
 import { LastUsed } from "~/kaeso/last-used";
 import { ProvisionedKeys, WaitingKeys } from "~/kaeso/key-provisions";
+import { ConnectToolsDialog } from "~/features/project/keys/connect-tools-dialog";
 import { docsPage } from "~/format/docs";
 import { findKeys, isKeySort, keySortOptions, type KeySort } from "~/kaeso/key-list";
 
@@ -44,6 +45,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const [creating, setCreating] = useState(!!search.create);
+  const [connecting, setConnecting] = useState(false);
   const owner = search.owner;
   const scope = search.scope ?? "active";
   const keys = useQuery(allKeysQuery(org, project, keyFilter({ owner, archived: scope !== "active" })));
@@ -127,6 +129,11 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
             {rights.has("keys.all.view") && (
               <Button size="sm" onClick={() => setSearch({ tokenEntry: "all" })}>
                 {t("keys.identityProviderTokens", "Identity provider tokens")}
+              </Button>
+            )}
+            {!bare && rights.has("keys.own.create") && (
+              <Button size="sm" onClick={() => setConnecting(true)}>
+                {t("keys.connectTools", "Connect a coding tool")}
               </Button>
             )}
             {!bare &&
@@ -225,6 +232,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
                           {t("keys.create", "Create key")}
                         </Button>
                       )}
+                      {rights.has("keys.own.create") && <Button onClick={() => setConnecting(true)}>{t("keys.connectTools", "Connect a coding tool")}</Button>}
                       <Link variant="action" href={docsPage("/console/api-keys")} external>
                         {t("keys.readAbout", "Read about keys")}
                       </Link>
@@ -237,6 +245,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         )}
       </AppFrame.Body>
       <KeySheet org={org} project={project} keyId={search.key} onClose={() => setSearch({ key: undefined })} />
+      <ConnectToolsDialog project={project} open={connecting} onClose={() => setConnecting(false)} />
       <CreateKeyDialog
         org={org}
         project={project}

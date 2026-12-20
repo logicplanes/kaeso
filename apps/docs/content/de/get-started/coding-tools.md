@@ -6,6 +6,8 @@ order: 2
 
 Richten Sie Ihr Coding-Tool mit zwei Einstellungen auf Kaeso aus: der Basis-URL und einem Kaeso-API-Schlüssel. Seine Anfragen erscheinen dann in den Anfrageprotokollen und zählen gegen die Limits und Budgets des Schlüssels.
 
+Für Claude Code, Codex, OpenCode und Gemini CLI erledigt das ein Befehl: `kaeso setup` gibt jedem Tool einen eigenen Schlüssel und schreibt seine Einstellungen, und `kaeso setup --undo` stellt sie wieder her ([Coding-Tools anbinden](../cli/setup.md)).
+
 Jedes Tool spricht ein API-Format, und Kaeso übersetzt es für das Modell, das Sie wählen:
 
 | Tool | Spricht | Basis-URL |
