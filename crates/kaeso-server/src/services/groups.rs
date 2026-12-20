@@ -24,6 +24,8 @@ pub const MAX_GROUPS: i64 = 5_000;
 pub const MAX_CLAIMED: usize = 1_000;
 /// The longest group name or identity provider id Kaeso keeps.
 pub const MAX_NAME: usize = 256;
+/// The most groups or people one audit event lists; it counts the rest.
+pub const LISTED_IN_AUDIT: usize = 100;
 
 /// The values of a group claim Kaeso reads: trimmed, without empty or overlong ones, each once.
 pub fn claim_values(groups: &[String]) -> Vec<String> {
@@ -40,23 +42,23 @@ pub fn claim_values(groups: &[String]) -> Vec<String> {
 
 /// Brings a member's groups in line with a sign-in whose claim listed `groups`: creates the
 /// groups no group has yet, and sets the member's membership of the groups sign-ins manage.
-/// Returns whether the member joined or left a group.
 pub async fn sign_in(
     tx: &mut sqlx::PgConnection,
     org: Uuid,
     user: Uuid,
     groups: &[String],
     now: OffsetDateTime,
-) -> ApiResult<bool> {
+) -> ApiResult<()> {
+    store::lock_org(&mut *tx, org).await?;
     let values = claim_values(groups);
     let mut found = if values.is_empty() {
         Vec::new()
     } else {
         store::claimed(&mut *tx, org, &values).await?
     };
-    let missing: Vec<String> = values
+    let mut missing: Vec<String> = values
         .iter()
-        .filter(|v| !found.iter().any(|g| names(g, v)))
+        .filter(|v| named(&found, v).is_none())
         .cloned()
         .collect();
     if !missing.is_empty() {
@@ -67,17 +69,36 @@ pub async fn sign_in(
                 "a sign-in named more new groups than the organization has room for"
             );
         }
-        let created: Vec<String> = missing.into_iter().take(room).collect();
-        if !created.is_empty() {
-            store::create_claimed(&mut *tx, org, &created, now).await?;
+        missing.truncate(room);
+        if !missing.is_empty() {
+            let made = store::create_claimed(&mut *tx, org, &missing, now).await?;
             found = store::claimed(&mut *tx, org, &values).await?;
+            let listed: Vec<serde_json::Value> = found
+                .iter()
+                .filter(|g| made.contains(&g.id))
+                .take(LISTED_IN_AUDIT)
+                .map(|g| json!({ "group": GroupId::from_uuid(g.id).to_string(), "name": g.display_name }))
+                .collect();
+            system_event(
+                tx,
+                Some(OrgId::from_uuid(org)),
+                Action::GroupCreate,
+                None,
+                None,
+                Some(json!({ "groups": listed, "count": made.len(), "via": "sso" })),
+                now,
+            )
+            .await?;
         }
     }
-    let sso: Vec<Uuid> = found
+    let mut sso: Vec<Uuid> = values
         .iter()
+        .filter_map(|v| named(&found, v))
         .filter(|g| g.source == store::SSO)
         .map(|g| g.id)
         .collect();
+    sso.sort_unstable();
+    sso.dedup();
     store::synced(&mut *tx, org, &sso, now).await?;
     let (joined, left) = store::set_sso_groups(&mut *tx, org, user, &sso, now).await?;
     let target = ("user", UserId::from_uuid(user).to_string());
@@ -103,14 +124,20 @@ pub async fn sign_in(
         )
         .await?;
     }
-    Ok(!joined.is_empty() || !left.is_empty())
+    Ok(())
 }
 
-fn names(g: &store::Group, value: &str) -> bool {
-    match g.external_id.as_deref() {
-        Some(id) => id == value,
-        None => g.display_name == value,
-    }
+/// The group a claim value names: the one with that identity provider id, else SCIM's group of
+/// that name, for providers that push no `externalId` or another one than their tokens carry.
+fn named<'a>(found: &'a [store::Group], value: &str) -> Option<&'a store::Group> {
+    found
+        .iter()
+        .find(|g| g.external_id.as_deref() == Some(value))
+        .or_else(|| {
+            found
+                .iter()
+                .find(|g| g.source == store::SCIM && g.display_name == value)
+        })
 }
 
 #[cfg(test)]

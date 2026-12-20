@@ -22,9 +22,9 @@ Eine Anmeldung liest Gruppen, sobald **Sicherheit** › **Single Sign-on** › *
 
 Dieselbe Gruppe kommt oft auf beiden Wegen: SCIM überträgt sie, und das Token der Person nennt sie bei der Anmeldung. Kaeso behält eine Gruppe, indem es die ID des Identitätsanbieters für sie abgleicht.
 
-- Ein Wert im Claim passt zur Gruppe mit dieser **ID beim Identitätsanbieter**. Bei einer Gruppe, die SCIM ohne `externalId` übertragen hat, passt er zum Namen der Gruppe.
+- Ein Wert im Claim passt zur Gruppe mit dieser **ID beim Identitätsanbieter**, sonst zur Gruppe, die SCIM unter diesem Namen übertragen hat.
 - Überträgt SCIM eine Gruppe, die Anmeldungen schon genannt haben, übernimmt Kaeso diese Gruppe, statt eine zweite anzulegen. Es gleicht zuerst über `externalId` ab, dann über `displayName`. Entra ID sendet die Objekt-ID der Gruppe als `externalId`, und Okta benennt Gruppen in Übertragungen und Claim gleich.
-- Ab dann bestimmt allein SCIM die Mitglieder der Gruppe, und die Gruppe behält den Namen, den Ihr Anbieter ihr gibt.
+- Ab dann bestimmt allein SCIM die Mitglieder der Gruppe. Die Gruppe übernimmt die `externalId` von SCIM und den Namen, den Ihr Anbieter ihr gibt, sodass der Claim sie auch nach einer Umbenennung beim Anbieter findet.
 
 Gruppen einer Organisation passen nie zu etwas in einer anderen: Jede Suche bleibt in der Organisation, und SCIM nimmt nur Mitglieder der Organisation und die von ihr provisionierten Personen in eine Gruppe auf.
 
@@ -39,7 +39,7 @@ Dafür brauchen Sie das Recht **Rollen zuweisen**. Gruppen zu sehen braucht **Mi
 
 ## Wenn Personen gehen
 
-- Wer aus der Organisation entfernt wird, verlässt ihre in Kaeso erstellten Gruppen und die aus Anmeldungen. SCIM behält die Person in seinen Gruppen, wie der Anbieter sie überträgt, markiert als **Kein Mitglied**, und eine Gruppe gibt ihr nichts, bis sie wieder Mitglied ist.
+- Wer aus der Organisation entfernt wird, verlässt ihre in Kaeso erstellten Gruppen und die aus Anmeldungen. SCIM behält die Person in seinen Gruppen, wie der Anbieter sie überträgt, markiert als **Kein Mitglied**.
 - Eine gelöschte Gruppe verschwindet mit ihren Mitgliedern. Eine Gruppe aus Anmeldungen kommt mit der nächsten Anmeldung zurück, deren Claim sie nennt. Gruppen von SCIM löscht nur der Anbieter.
 
 Das Audit-Log zeichnet `group.create`, `group.update`, `group.delete`, `group.member_add` und `group.member_remove` auf, mit `via` gleich `scim` oder `sso`, wenn der Identitätsanbieter die Änderung vorgenommen hat.

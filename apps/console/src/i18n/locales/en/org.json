@@ -92,7 +92,7 @@
   "org.group.rules": "Sign-in rules",
   "org.group.rulesHint": "Single sign-on rules naming this group set roles at each sign-in.",
   "org.group.saved": "Group saved",
-  "org.group.scimManaged": "Your identity provider manages this group through SCIM",
+  "org.group.scimManaged": "Your identity provider manages this group through SCIM; change its name and members there.",
   "org.group.source": "Source",
   "org.group.title": "Group",
   "org.group.unavailable": "This group can't be shown right now.",

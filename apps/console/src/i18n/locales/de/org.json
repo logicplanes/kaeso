@@ -907,7 +907,7 @@
   "org.group.gone": "Diese Gruppe gibt es nicht oder sie wurde gelöscht.",
   "org.group.unavailable": "Diese Gruppe kann gerade nicht angezeigt werden.",
   "org.group.back": "Zurück zu den Gruppen",
-  "org.group.scimManaged": "Ihr Identitätsanbieter verwaltet diese Gruppe über SCIM",
+  "org.group.scimManaged": "Ihr Identitätsanbieter verwaltet diese Gruppe über SCIM; ändern Sie Namen und Mitglieder dort.",
   "org.group.source": "Herkunft",
   "org.group.lastSync": "Letzter Abgleich",
   "org.group.created": "Erstellt",

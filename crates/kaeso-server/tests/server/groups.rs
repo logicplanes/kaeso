@@ -437,3 +437,96 @@ async fn groups_made_in_kaeso_take_members_by_hand_and_lose_them_with_the_member
     }
     t.s.cleanup().await;
 }
+
+#[tokio::test]
+async fn a_scim_group_renamed_at_the_provider_is_still_the_group_its_claim_names() {
+    let t = setup("add").await;
+    let (app, owner, idp) = (&t.app, &t.owner, &t.idp);
+    idp.set_groups("ada@acme.example", Some(&["Engineering"]));
+    let (_, ada) = sign_in(app, idp, "ada@acme.example").await;
+    let actions = audit_actions(app, owner).await;
+    assert!(actions.contains(&"group.create".to_owned()), "{actions:?}");
+    let scim = Scim {
+        app,
+        token: token(app, owner).await,
+        org: owner.org_id.clone(),
+    };
+    // Okta pushes the group by name with an `externalId` of its own, then renames it.
+    let r = scim
+        .call(
+            Method::POST,
+            "/Groups",
+            Some(json!({ "displayName": "Engineering", "externalId": "00g1okta", "members": [{ "value": ada }] })),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let id = r.body["id"].as_str().unwrap().to_owned();
+    let r = scim
+        .call(
+            Method::PATCH,
+            &format!("/Groups/{id}"),
+            Some(json!({ "Operations": [{ "op": "replace", "path": "displayName", "value": "Platform" }] })),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    idp.set_groups("ada@acme.example", Some(&["Platform"]));
+    sign_in(app, idp, "ada@acme.example").await;
+    let list = groups(app, owner).await;
+    assert_eq!(list.len(), 1, "no second group for the new name: {list:?}");
+    assert_eq!(list[0]["external_id"], "00g1okta");
+    assert_eq!(list[0]["source"], "scim");
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn scim_takes_a_deleted_user_out_of_its_groups_and_ignores_values_it_cant_read() {
+    let t = setup("add").await;
+    let (app, owner) = (&t.app, &t.owner);
+    let scim = Scim {
+        app,
+        token: token(app, owner).await,
+        org: owner.org_id.clone(),
+    };
+    let mut ids = Vec::new();
+    for (email, external) in [("bob@acme.example", "b"), ("cy@acme.example", "c")] {
+        let r = scim
+            .call(
+                Method::POST,
+                "/Users",
+                Some(json!({ "userName": email, "externalId": external })),
+            )
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+        ids.push(r.body["id"].as_str().unwrap().to_owned());
+    }
+    let r = scim
+        .call(
+            Method::POST,
+            "/Groups",
+            Some(json!({ "displayName": "Support", "members": [{ "value": ids[0] }, { "value": ids[1] }] })),
+        )
+        .await;
+    let group = r.body["id"].as_str().unwrap().to_owned();
+    let r = scim
+        .call(
+            Method::PATCH,
+            &format!("/Groups/{group}"),
+            Some(json!({ "Operations": [{ "op": "remove", "path": "members", "value": [{ "value": "not-a-user" }] }] })),
+        )
+        .await;
+    assert_eq!(
+        r.body["members"].as_array().unwrap().len(),
+        2,
+        "{:?}",
+        r.body
+    );
+    let r = scim
+        .call(Method::DELETE, &format!("/Users/{}", ids[0]), None)
+        .await;
+    assert_eq!(r.status, StatusCode::NO_CONTENT);
+    let r = scim
+        .call(Method::GET, &format!("/Groups/{group}"), None)
+        .await;
+    assert_eq!(r.body["members"], json!([{ "value": ids[1] }]));
+    t.s.cleanup().await;
+}

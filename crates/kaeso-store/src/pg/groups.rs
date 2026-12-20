@@ -52,6 +52,19 @@ pub struct Listed {
     pub members: i64,
 }
 
+/// Holds the organization's groups for the rest of the transaction. Sign-ins, SCIM and admins
+/// change groups one at a time this way, so a group SCIM takes over isn't changed by a sign-in that
+/// still read it as one of its own, and concurrent first sign-ins can't deadlock making groups.
+pub async fn lock_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<(), StoreError> {
+    sqlx::query!(
+        "SELECT pg_advisory_xact_lock(hashtextextended('kaeso:org_groups:' || $1::text, 0))",
+        org_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
 pub async fn list(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<Listed>, StoreError> {
     Ok(sqlx::query_as!(
         Listed,
@@ -140,7 +153,6 @@ pub async fn sso_match(
     .await?)
 }
 
-/// Writes a new group.
 pub async fn insert(db: impl PgExecutor<'_>, g: &Group) -> Result<Result<(), Taken>, StoreError> {
     let done = sqlx::query!(
         "INSERT INTO org_groups (id, org_id, display_name, external_id, source, synced_at, \
@@ -165,7 +177,6 @@ pub async fn insert(db: impl PgExecutor<'_>, g: &Group) -> Result<Result<(), Tak
     }
 }
 
-/// Writes a group's name, identity provider id, source and last sync.
 pub async fn update(db: impl PgExecutor<'_>, g: &Group) -> Result<Result<(), Taken>, StoreError> {
     let done = sqlx::query!(
         "UPDATE org_groups SET display_name = $3, external_id = $4, source = $5, synced_at = $6, \
@@ -328,8 +339,8 @@ pub async fn of_user(
     .await?)
 }
 
-/// The groups a sign-in's claim names: by their identity provider id, or, for a group SCIM pushed
-/// without one, by its name.
+/// The groups a sign-in's claim may name: those with one of the values as their identity provider
+/// id, and SCIM's groups with one of them as their name.
 pub async fn claimed(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -339,7 +350,7 @@ pub async fn claimed(
         Group,
         "SELECT id, org_id, display_name, external_id, source, synced_at, created_at, updated_at \
          FROM org_groups WHERE org_id = $1 AND (external_id = ANY($2) \
-         OR (source = 'scim' AND external_id IS NULL AND display_name = ANY($2)))",
+         OR (source = 'scim' AND display_name = ANY($2)))",
         org_id,
         values
     )
@@ -347,28 +358,27 @@ pub async fn claimed(
     .await?)
 }
 
-/// Creates a group for each value no group has yet, named as the claim names it; concurrent
-/// sign-ins that create the same group leave one.
+/// Creates a group for each value, named as the claim names it; returns the ids of the ones made.
 pub async fn create_claimed(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
     values: &[String],
     now: OffsetDateTime,
-) -> Result<(), StoreError> {
-    sqlx::query!(
+) -> Result<Vec<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar!(
         "INSERT INTO org_groups (id, org_id, display_name, external_id, source, synced_at, \
          created_at, updated_at) SELECT gen_random_uuid(), $1, v, v, 'sso', $3, $3, $3 \
-         FROM unnest($2::text[]) AS v ON CONFLICT DO NOTHING",
+         FROM unnest($2::text[]) AS v ON CONFLICT DO NOTHING RETURNING id",
         org_id,
         values,
         now
     )
-    .execute(db)
-    .await?;
-    Ok(())
+    .fetch_all(db)
+    .await?)
 }
 
-/// Marks the groups a sign-in's claim named as synced at `now`.
+/// Marks the groups a sign-in's claim named as synced at `now`, unless one did in the last ten
+/// minutes: a busy organization's sign-ins then rarely write the same rows.
 pub async fn synced(
     db: impl PgExecutor<'_>,
     org_id: Uuid,
@@ -376,7 +386,8 @@ pub async fn synced(
     now: OffsetDateTime,
 ) -> Result<(), StoreError> {
     sqlx::query!(
-        "UPDATE org_groups SET synced_at = $3 WHERE org_id = $1 AND id = ANY($2) AND source = 'sso'",
+        "UPDATE org_groups SET synced_at = $3 WHERE org_id = $1 AND id = ANY($2) AND source = 'sso' \
+         AND (synced_at IS NULL OR synced_at < $3 - interval '10 minutes')",
         org_id,
         ids,
         now
@@ -419,18 +430,37 @@ pub async fn set_sso_groups(
     Ok((joined, left))
 }
 
-/// Takes a person who leaves the organization out of its groups, except those SCIM manages,
-/// whose members its identity provider sets.
-pub async fn leave(db: impl PgExecutor<'_>, org_id: Uuid, user_id: Uuid) -> Result<(), StoreError> {
+/// Takes a person who leaves the organization (or, without one, every organization) out of its
+/// groups, except those SCIM manages, whose members its identity provider sets.
+pub async fn leave(
+    db: impl PgExecutor<'_>,
+    org_id: Option<Uuid>,
+    user_id: Uuid,
+) -> Result<(), StoreError> {
     sqlx::query!(
-        "DELETE FROM org_group_members gm USING org_groups g \
-         WHERE g.id = gm.group_id AND gm.org_id = $1 AND gm.user_id = $2 AND g.source <> 'scim'",
+        "DELETE FROM org_group_members gm USING org_groups g WHERE g.id = gm.group_id \
+         AND ($1::uuid IS NULL OR gm.org_id = $1) AND gm.user_id = $2 AND g.source <> 'scim'",
         org_id,
         user_id
     )
     .execute(db)
     .await?;
     Ok(())
+}
+
+/// Takes a person SCIM deletes out of every group of the organization.
+pub async fn forget_user(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "DELETE FROM org_group_members WHERE org_id = $1 AND user_id = $2 RETURNING group_id",
+        org_id,
+        user_id
+    )
+    .fetch_all(db)
+    .await?)
 }
 
 /// The members of several groups, as (group, user) pairs.

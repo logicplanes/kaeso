@@ -33,8 +33,8 @@ pub struct GroupView {
     #[doc = "Its name; SCIM keeps it as the identity provider names the group."]
     #[schema(example = "Platform-Team")]
     pub name: String,
-    #[doc = "The identity provider's id for the group, which a sign-in's group claim\n\
-        carries; `null` for a group made in Kaeso."]
+    #[doc = "The identity provider's id for the group: the value a sign-in's group\n\
+        claim carries, or SCIM's `externalId`; `null` when it has none."]
     #[schema(example = "6f1c2a8e-3b4d-4e5f-8a9b-0c1d2e3f4a5b")]
     pub external_id: Option<String>,
     #[doc = "How it arrived: `scim` (pushed by the identity provider), `sso` (named\n\
@@ -43,8 +43,8 @@ pub struct GroupView {
     pub source: String,
     #[doc = "How many people are in it."]
     pub members: i64,
-    #[doc = "The last SCIM change to it, or the last sign-in whose claim named it;\n\
-        `null` for a group made in Kaeso."]
+    #[doc = "The last SCIM change to it, or the last sign-in whose claim named it,\n\
+        to ten minutes; `null` when neither has happened."]
     #[serde(with = "time::serde::rfc3339::option")]
     pub synced_at: Option<OffsetDateTime>,
     #[doc = "When it was created."]
@@ -275,6 +275,7 @@ pub async fn create(
         updated_at: ctx.now,
     };
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org.id).await?;
     if store::count(&mut *tx, scope.org.id).await? >= MAX_GROUPS {
         return Err(ApiError::Conflict(format!(
             "An organization can have at most {MAX_GROUPS} groups."
@@ -319,6 +320,7 @@ pub async fn update(
 ) -> ApiResult<Json<GroupDetail>> {
     let scope = ctx.org()?;
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org.id).await?;
     let before = group_of(&mut tx, scope.org.id, &group).await?;
     if before.source == store::SCIM {
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
@@ -366,6 +368,7 @@ pub async fn delete(
 ) -> ApiResult<StatusCode> {
     let scope = ctx.org()?;
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org.id).await?;
     let g = group_of(&mut tx, scope.org.id, &group).await?;
     if g.source == store::SCIM {
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
@@ -410,6 +413,7 @@ pub async fn add_member(
     let scope = ctx.org()?;
     let user: UserId = user.parse().map_err(|_| ApiError::not_found("member"))?;
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org.id).await?;
     let g = manual_group(&mut tx, scope.org.id, &group).await?;
     if members::get_org(&mut *tx, scope.org.id, user.uuid())
         .await?
@@ -445,6 +449,7 @@ pub async fn remove_member(
     let scope = ctx.org()?;
     let user: UserId = user.parse().map_err(|_| ApiError::not_found("member"))?;
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org.id).await?;
     let g = manual_group(&mut tx, scope.org.id, &group).await?;
     let removed = store::remove_members(&mut *tx, scope.org.id, g.id, &[user.uuid()]).await?;
     if removed.is_empty() {

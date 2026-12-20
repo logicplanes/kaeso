@@ -69,8 +69,7 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
   const g = group.data;
   const scim = g.source === "scim";
   const manual = g.source === "manual";
-  const change = rights.has("members.rights.update") ? undefined : needs("members.rights.update");
-  const locked = change ?? (scim ? t("org.group.scimManaged", "Your identity provider manages this group through SCIM") : undefined);
+  const locked = rights.has("members.rights.update") ? undefined : needs("members.rights.update");
 
   return (
     <div className="flex flex-col gap-32">
@@ -83,7 +82,13 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
           { label: t("org.group.id", "Group id"), value: g.id, copy: g.id, mono: true },
         ]}
       />
-      {!scim && <Details org={org} group={g} locked={locked} />}
+      {scim ? (
+        <Text variant="small" tone="secondary">
+          {t("org.group.scimManaged", "Your identity provider manages this group through SCIM; change its name and members there.")}
+        </Text>
+      ) : (
+        <Details org={org} group={g} locked={locked} />
+      )}
       <People org={org} group={g} manual={manual} locked={locked} />
       {g.rules.length > 0 && (
         <Section
@@ -146,6 +151,7 @@ function Details({ org, group, locked }: { org: string; group: GroupDetail; lock
           value={name}
           onChange={(e) => setName(e.target.value)}
           error={fieldError(save.error, "name")}
+          {...(locked ? { description: locked } : {})}
           maxLength={256}
           disabled={!!locked}
         />

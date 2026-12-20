@@ -907,7 +907,7 @@
   "org.group.gone": "此组不存在或已被删除。",
   "org.group.unavailable": "暂时无法显示此组。",
   "org.group.back": "返回组列表",
-  "org.group.scimManaged": "您的身份提供商通过 SCIM 管理此组",
+  "org.group.scimManaged": "您的身份提供商通过 SCIM 管理此组；请在那里更改名称和成员。",
   "org.group.source": "来源",
   "org.group.lastSync": "上次同步",
   "org.group.created": "创建时间",

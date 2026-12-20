@@ -337,7 +337,11 @@ pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimRes
     if u.member {
         deprovision(state, scope.org, u.user_id, u.external_id.as_deref()).await?;
     }
-    store::delete_user(&state.pg, scope.org, u.user_id).await?;
+    let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, scope.org).await?;
+    kaeso_store::pg::groups::forget_user(&mut *tx, scope.org, u.user_id).await?;
+    store::delete_user(&mut *tx, scope.org, u.user_id).await?;
+    tx.commit().await?;
     let mut resp = Response::new(axum::body::Body::empty());
     *resp.status_mut() = StatusCode::NO_CONTENT;
     Ok(resp)

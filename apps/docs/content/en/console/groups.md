@@ -22,9 +22,9 @@ A sign-in reads groups once **Security** › **Single sign-on** › **Groups** n
 
 The same group often arrives both ways: SCIM pushes it, and the person's token names it at sign-in. Kaeso keeps one group by matching the identity provider's id for it.
 
-- A value in the claim matches the group with that **identity provider id**. For a group SCIM pushed without an `externalId`, it matches the group's name.
+- A value in the claim matches the group with that **identity provider id**, or else the group SCIM pushed under that name.
 - When SCIM pushes a group that sign-ins already named, Kaeso takes that group over instead of making a second one. It matches by `externalId` first, then by `displayName`. Entra ID sends the group's object id as `externalId`, and Okta names groups the same way in its pushes and its claim.
-- From then on, SCIM alone sets the group's members, and the group keeps the name your provider gives it.
+- From then on, SCIM alone sets the group's members. The group takes SCIM's `externalId` and the name your provider gives it, so the claim still finds it after a rename at the provider.
 
 Groups of one organization never match anything in another: every lookup is within the organization, and SCIM puts only the organization's members and the people it provisioned into a group.
 
@@ -39,7 +39,7 @@ This needs the **Change member roles** right. Seeing groups needs **View members
 
 ## When people leave
 
-- Someone removed from the organization leaves its groups made in Kaeso and from sign-ins. SCIM keeps them in its groups as the provider pushes them, marked **Not a member**, and a group gives them nothing until they are members again.
+- Someone removed from the organization leaves its groups made in Kaeso and from sign-ins. SCIM keeps them in its groups as the provider pushes them, marked **Not a member**.
 - Deleting a group removes it with its members. A group from sign-ins comes back at the next sign-in whose claim names it. SCIM's groups are deleted only by the provider.
 
 The audit log records `group.create`, `group.update`, `group.delete`, `group.member_add` and `group.member_remove`, with `via` set to `scim` or `sso` when the identity provider made the change.

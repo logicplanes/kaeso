@@ -3,6 +3,8 @@
 //! the same `displayName`, is taken over rather than made twice; from then on SCIM alone sets its
 //! members.
 
+use std::collections::HashMap;
+
 use axum::http::StatusCode;
 use axum::response::Response;
 use kaeso_core::id::{GroupId, OrgId, UserId};
@@ -15,11 +17,8 @@ use super::{
     rfc3339, scim_json,
 };
 use crate::platform::audit::{Action, system_event};
-use crate::services::groups::MAX_NAME;
+use crate::services::groups::{LISTED_IN_AUDIT, MAX_NAME};
 use crate::state::AppState;
-
-/// The most user ids one audit event lists; it counts the rest.
-const LISTED_IN_AUDIT: usize = 100;
 
 fn view(scope: &Scope, g: &Group, members: &[Uuid]) -> Value {
     let id = g.id.to_string();
@@ -194,17 +193,13 @@ pub(super) async fn list(state: &AppState, scope: &Scope, asked: &Asked) -> Scim
         })
         .collect();
     let ids: Vec<Uuid> = groups.iter().map(|g| g.id).collect();
-    let pairs = store::members_of_groups(&state.pg, scope.org, &ids).await?;
+    let mut members: HashMap<Uuid, Vec<Uuid>> = HashMap::new();
+    for (group, user) in store::members_of_groups(&state.pg, scope.org, &ids).await? {
+        members.entry(group).or_default().push(user);
+    }
     let all = groups
         .iter()
-        .map(|g| {
-            let members: Vec<Uuid> = pairs
-                .iter()
-                .filter(|(group, _)| *group == g.id)
-                .map(|(_, user)| *user)
-                .collect();
-            view(scope, g, &members)
-        })
+        .map(|g| view(scope, g, members.get(&g.id).map_or(&[][..], Vec::as_slice)))
         .collect();
     Ok(page(asked.query.as_deref(), all))
 }
@@ -223,11 +218,12 @@ pub(super) async fn create(state: &AppState, scope: &Scope, asked: &Asked) -> Sc
     let external = external_id(body.get("externalId").unwrap_or(&Value::Null))?;
     let members = members_of(body.get("members").unwrap_or(&Value::Null));
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org).await?;
     match store::sso_match(&mut *tx, scope.org, external.as_deref(), &name).await? {
         Some(before) => {
             let g = Group {
                 display_name: name,
-                external_id: external.or_else(|| before.external_id.clone()),
+                external_id: external,
                 source: store::SCIM.to_owned(),
                 synced_at: Some(now),
                 updated_at: now,
@@ -259,6 +255,7 @@ pub(super) async fn replace(
 ) -> ScimResult<Response> {
     let body = body_json(asked)?;
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org).await?;
     let before = find(&mut tx, scope, id).await?;
     let now = state.clock.now();
     let g = Group {
@@ -295,6 +292,7 @@ pub(super) async fn patch(
 ) -> ScimResult<Response> {
     let ops = operations(asked)?;
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org).await?;
     let before = find(&mut tx, scope, id).await?;
     let mut g = before.clone();
     let mut members = store::member_ids(&mut *tx, scope.org, g.id).await?;
@@ -303,13 +301,10 @@ pub(super) async fn patch(
         match (op.as_str(), lower.as_deref()) {
             ("add", Some("members")) => add(&mut members, members_of(&value)),
             ("replace", Some("members")) => members = members_of(&value),
+            ("remove", Some("members")) if value.is_null() => members.clear(),
             ("remove", Some("members")) => {
                 let gone = members_of(&value);
-                if gone.is_empty() {
-                    members.clear();
-                } else {
-                    members.retain(|m| !gone.contains(m));
-                }
+                members.retain(|m| !gone.contains(m));
             }
             ("remove", Some(p)) if p.starts_with("members[") => {
                 if let Some(gone) = path.as_deref().and_then(member_in_path) {
@@ -344,6 +339,7 @@ pub(super) async fn patch(
 
 pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimResult<Response> {
     let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, scope.org).await?;
     let g = find(&mut tx, scope, id).await?;
     let members = store::member_ids(&mut *tx, scope.org, g.id).await?;
     store::delete(&mut *tx, scope.org, g.id).await?;
