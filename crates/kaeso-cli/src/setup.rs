@@ -106,6 +106,7 @@ pub(crate) fn command_tree() -> Command {
     .subcommand_help_heading(tr!("Commands", "Befehle", "命令"))
     .subcommand(key)
     .subcommand(headers)
+    .subcommand(crate::status::command_tree())
     .arg(
         positional(
             "tools",
@@ -770,6 +771,7 @@ fn target_for(tool: Tool, scope: &Scope, c: &Common, status: StatusLine) -> Outc
             c.program.clone(),
             "--instance".to_owned(),
             c.instance_ref.clone(),
+            "setup".to_owned(),
             "status".to_owned(),
             "--line".to_owned(),
             tool.id().to_owned(),
@@ -794,6 +796,7 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     match m.subcommand() {
         Some(("key", k)) => return print_key(ctx, k),
         Some(("headers", h)) => return headers::print(h),
+        Some(("status", s)) => return crate::status::run(ctx, s).await,
         _ => {}
     }
     let layout = Layout::from_env()

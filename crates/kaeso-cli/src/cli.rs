@@ -448,7 +448,6 @@ pub fn build() -> Command {
             logout,
             whoami,
             crate::setup::command_tree(),
-            crate::status::command_tree(),
             org,
             project,
         ]

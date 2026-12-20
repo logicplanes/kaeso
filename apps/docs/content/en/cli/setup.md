@@ -47,7 +47,7 @@ Claude Code then lists the project's models that the key may call in its `/model
 
 Claude Code shows Kaeso's budget under its prompt, such as `Kaeso · 78 % of today's $50 · resets 00:00`: the budget closest to used up of those that count the tool's key, its own, yours or the project's. The line turns yellow at 75 % and red at 95 %, and shows nothing when no budget applies or the instance can't be reached. It needs the right to see the project's limits.
 
-Claude Code runs `kaeso status --line claude-code` for it, which asks the instance at most every 30 seconds. A status line you already have stays: in a terminal the command asks whether to show Kaeso's part after it, and `--chain-status-line` does so without asking. `--no-status-line` leaves the status line out. `kaeso status` lists the budget of every tool set up on this machine.
+Claude Code runs `kaeso setup status --line claude-code` for it, which asks the instance at most every 30 seconds. A status line you already have stays: in a terminal the command asks whether to show Kaeso's part after it, and `--chain-status-line` does so without asking. `--no-status-line` leaves the status line out. `kaeso setup status` lists the budget of every tool set up on this machine.
 
 ## Repository and branch
 

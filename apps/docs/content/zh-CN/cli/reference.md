@@ -108,7 +108,7 @@ kaeso instance list --json
 
 以 JSON 请求头 `kaeso-repository` 和 `kaeso-branch` 输出当前文件夹、`--dir` 指定的文件夹，或（使用 `--parent` 时）运行此命令的程序所在文件夹中 Git 检出的仓库和分支；在检出之外输出 `{}`。Claude Code 和 `kaeso setup` 写入的 OpenCode 插件会运行它（[仓库和分支](setup.md#仓库和分支)）。
 
-#### `kaeso status`
+#### `kaeso setup status`
 
 选项：`--line`、`--slot`、`--then`
 

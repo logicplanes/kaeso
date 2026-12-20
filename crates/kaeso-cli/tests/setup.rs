@@ -529,7 +529,7 @@ async fn claude_codes_status_line_shows_the_binding_budget_and_keeps_one_the_per
     let command = claude["statusLine"]["command"].as_str().unwrap();
     assert!(command.ends_with("status --line claude-code"), "{command}");
 
-    let line = s.run(&["status", "--line", "claude-code"]).await;
+    let line = s.run(&["setup", "status", "--line", "claude-code"]).await;
     assert_eq!(line.code, 0, "{}", line.err);
     assert!(
         line.out.contains("Kaeso · 80 % of today's 20 requests"),
@@ -551,14 +551,14 @@ async fn claude_codes_status_line_shows_the_binding_budget_and_keeps_one_the_per
             .count()
     };
     let before = asked(&s);
-    s.run(&["status", "--line", "claude-code"]).await;
+    s.run(&["setup", "status", "--line", "claude-code"]).await;
     assert_eq!(
         asked(&s),
         before,
         "the last answer is reused for 30 seconds"
     );
 
-    let overview = s.run(&["status"]).await;
+    let overview = s.run(&["setup", "status"]).await;
     assert!(
         overview
             .out

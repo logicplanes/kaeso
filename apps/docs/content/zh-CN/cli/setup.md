@@ -47,7 +47,7 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 
 Claude Code 会在提示符下方显示 Kaeso 预算，例如 `Kaeso · 今日 $50 已用 78% · 00:00 重置`：即计入该工具密钥的预算（密钥自身的、您的或项目的）中最接近用完的那个。用量达到 75% 时该行变为黄色，达到 95% 时变为红色；没有适用的预算或无法连接实例时不显示任何内容。它需要有查看项目限额的权限。
 
-Claude Code 为此运行 `kaeso status --line claude-code`，该命令最多每 30 秒询问一次实例。您已有的状态栏会保留：在终端中，命令会询问是否在其后显示 Kaeso 的部分，`--chain-status-line` 则直接这样做。`--no-status-line` 不添加状态栏。`kaeso status` 会列出本机已设置的每个工具的预算。
+Claude Code 为此运行 `kaeso setup status --line claude-code`，该命令最多每 30 秒询问一次实例。您已有的状态栏会保留：在终端中，命令会询问是否在其后显示 Kaeso 的部分，`--chain-status-line` 则直接这样做。`--no-status-line` 不添加状态栏。`kaeso setup status` 会列出本机已设置的每个工具的预算。
 
 ## 仓库和分支
 

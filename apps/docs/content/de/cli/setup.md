@@ -47,7 +47,7 @@ Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die
 
 Claude Code zeigt das Budget von Kaeso unter seinem Prompt, etwa `Kaeso · 78 % von $50 heute · neu ab 00:00`: das Budget, das dem Verbrauch am nächsten ist, unter denen, die den Schlüssel des Tools zählen, sein eigenes, Ihres oder das des Projekts. Die Zeile wird bei 75 % gelb und bei 95 % rot und zeigt nichts, wenn kein Budget gilt oder die Instanz nicht erreichbar ist. Sie braucht das Recht, die Limits des Projekts zu sehen.
 
-Claude Code ruft dafür `kaeso status --line claude-code` auf, der die Instanz höchstens alle 30 Sekunden fragt. Eine Statuszeile, die Sie schon haben, bleibt: Im Terminal fragt der Befehl, ob der Teil von Kaeso dahinter erscheinen soll, und `--chain-status-line` tut das ohne Frage. `--no-status-line` lässt die Statuszeile weg. `kaeso status` listet das Budget jedes Tools, das auf diesem Rechner eingerichtet ist.
+Claude Code ruft dafür `kaeso setup status --line claude-code` auf, der die Instanz höchstens alle 30 Sekunden fragt. Eine Statuszeile, die Sie schon haben, bleibt: Im Terminal fragt der Befehl, ob der Teil von Kaeso dahinter erscheinen soll, und `--chain-status-line` tut das ohne Frage. `--no-status-line` lässt die Statuszeile weg. `kaeso setup status` listet das Budget jedes Tools, das auf diesem Rechner eingerichtet ist.
 
 ## Repository und Branch
 

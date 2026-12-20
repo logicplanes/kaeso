@@ -108,7 +108,7 @@ Optionen: `--parent`, `--dir`
 
 Gibt Repository und Branch des Git-Checkouts im aktuellen Ordner, in `--dir` oder mit `--parent` im Ordner des Programms, das den Befehl aufruft, als JSON-Header `kaeso-repository` und `kaeso-branch` aus; außerhalb eines Checkouts `{}`. Claude Code und das OpenCode-Plugin, das `kaeso setup` schreibt, rufen ihn auf ([Repository und Branch](setup.md#repository-und-branch)).
 
-#### `kaeso status`
+#### `kaeso setup status`
 
 Optionen: `--line`, `--slot`, `--then`
 
