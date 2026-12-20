@@ -2046,6 +2046,10 @@ pub struct ClientGroupView {
     pub request_classes: Vec<String>,
     #[doc = "Up to five of the models that answered, in alphabetical order."]
     pub models: Vec<String>,
+    #[doc = "Up to three of the client apps Kaeso knows that sent its requests, as the\n\
+        `client` filter names them, such as `opencode`, in alphabetical order."]
+    #[schema(value_type = Vec<super::ClientApp>)]
+    pub clients: Vec<String>,
 }
 
 #[utoipa::path(
@@ -2056,10 +2060,12 @@ pub struct ClientGroupView {
     their tokens and cost: one entry per session, or with `by=prompt` or `by=agent` per user\n\
     prompt or agent within its session. Claude Code names its session and agents in the\n\
     `x-claude-code-*` headers of every request, and its prompts and request kinds with\n\
-    `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; sources report the sessions and prompts of\n\
-    Claude Code, Codex, Gemini CLI and Grok Build. To split one session, pass its id as\n\
-    `client_session`; to list its requests, pass the same filters to the request log. The\n\
-    filters are the request log's.",
+    `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; Codex its session, turns and agents in `session-id`,\n\
+    `thread-id` and `x-codex-turn-metadata`; OpenCode its session in `x-opencode-session-id`;\n\
+    any other app in `kaeso-session-id`, `kaeso-prompt-id` and `kaeso-agent-id`. Sources\n\
+    report the sessions and prompts of Claude Code, Codex, Gemini CLI and Grok Build. To\n\
+    split one session, pass its id as `client_session`; to list its requests, pass the same\n\
+    filters to the request log. The filters are the request log's.",
     tag = "logs",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), SessionsParams, LogFilter),
     responses((status = 200, body = List<ClientGroupView>))
@@ -2140,6 +2146,7 @@ pub async fn sessions(
                     parent_agent_id: none(g.parent_agent_id),
                     request_classes: g.request_classes,
                     models: g.models,
+                    clients: g.clients,
                 }
             })
             .collect(),
