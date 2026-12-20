@@ -1208,7 +1208,6 @@
   "errors.deviceCodeUnknown": "没有与此验证码对应的待处理登录；请检查验证码或重新开始登录。",
   "errors.deviceCodesThrottled": "尝试的验证码过多，请 {wait}后重试。",
   "errors.modelTokenAudienceTaken": "项目中已经存在使用此受众的令牌条目。",
-  "errors.modelTokenElsewhere": "身份提供商令牌只能调用模型列表、聊天、嵌入、图像和 Responses API；请向此端点发送 Kaeso API 密钥。",
   "errors.modelTokenInvalid": "身份提供商令牌或项目无效。",
   "errors.modelTokenMember": "请通过 SSO 登录 Kaeso，并向项目管理员申请模型访问权限。",
   "errors.modelTokenClient": "此应用不能在这里使用身份提供商令牌；请让项目管理员添加它的客户端 ID。",
@@ -1216,7 +1215,6 @@
   "errors.modelTokenClientsInvalid": "`clients` 的每一项都必须是 1 到 255 个可见字符的客户端 ID。",
   "errors.modelTokenAudienceShared": "每个应用的令牌都带有此受众；请使用 Kaeso 专用的受众，或列出客户端应用。",
   "errors.modelTokenUnavailable": "Kaeso 暂时无法检查身份提供商令牌。请稍后重试。",
-  "errors.modelTokenStateless": "使用身份提供商令牌的请求不会在提供商处保存响应；请省略 `store` 或将其设为 false，并在 `input` 中发送完整对话。",
   "errors.modelTokenNeedsOidc": "请先连接组织的 OIDC 身份提供商；令牌条目使用它的颁发者。",
   "errors.notInSharedModels": "`{model}` 不在您和密钥所属成员都可使用的模型中。",
   "errors.memberKeysCallModels": "为其他成员创建的密钥只能调用模型；请勿发送 `access` 和 `tools`。",
@@ -1242,5 +1240,6 @@
   "errors.limit.sessionDuration": "每个会话 {amount} 分钟的时长上限",
   "errors.limits.sessionOnlyKinds": "工具调用预算和时长上限仅适用于 `session`。",
   "errors.limits.durationScope": "时长上限统计整个会话；请勿指定模型或服务商。",
-  "errors.limits.durationMax": "会话时长最多 10,080 分钟（7 天）。"
+  "errors.limits.durationMax": "会话时长最多 10,080 分钟（7 天）。",
+  "errors.modelTokenAmbiguous": "多个项目接受此令牌；请在 `x-kaeso-project` 中指定一个。"
 }

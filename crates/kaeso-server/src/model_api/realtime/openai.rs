@@ -108,9 +108,18 @@ pub(in crate::model_api) async fn socket(
             "Open `/v1/realtime` as a WebSocket.",
         ));
     };
-    let secret = crate::model_api::auth::presented(&headers)
-        .filter(|s| !s.is_empty())
-        .or(offered.key.as_deref());
+    let secret = match crate::model_api::auth::token_in(&headers) {
+        crate::model_api::auth::Carried::Token(token) => Some(token),
+        crate::model_api::auth::Carried::Repeated => {
+            return refuse(&crate::model_api::auth::invalid_token());
+        }
+        crate::model_api::auth::Carried::None => crate::model_api::auth::presented(&headers)
+            .filter(|s| !s.is_empty())
+            .or(offered.key.as_deref()),
+    };
+    if headers.get_all("x-kaeso-project").iter().count() > 1 {
+        return refuse(&crate::model_api::auth::invalid_token());
+    }
     let Some(secret) = secret else {
         return refuse(&crate::model_api::auth::missing_key());
     };
@@ -395,7 +404,9 @@ impl Opening {
             request_id: self.request_id,
             ip: self.ip,
             secret,
-            project: self.project,
+            // Pinned to the project the session opened in, so a token checked again can't settle
+            // on another project's entry.
+            project: Some(kaeso_core::id::ProjectId::from_uuid(key.project_id).to_string()),
             caller,
             catalogue_model_id: entry.id,
             eff,

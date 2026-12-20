@@ -30,6 +30,8 @@ const MAX_STALE_AGE: time::Duration = time::Duration::hours(1);
 #[derive(Debug)]
 pub enum Refused {
     Invalid,
+    /// Several projects take the token and the request named none.
+    Ambiguous,
     Expired,
     Member,
     Client,
@@ -387,9 +389,20 @@ pub async fn authenticate(
         .transpose()?;
     let token = Token::parse(bearer, state.clock.now())?;
     let claims = &token.claims;
-    let entry = model_tokens::candidate(&state.pg, project, &claims.iss, claims.aud.as_slice())
-        .await?
-        .ok_or(Refused::Invalid)?;
+    let found = match project {
+        Some(project) => {
+            model_tokens::candidate(&state.pg, project, &claims.iss, claims.aud.as_slice()).await?
+        }
+        None => {
+            model_tokens::inferred(&state.pg, &claims.iss, &claims.sub, claims.aud.as_slice())
+                .await?
+        }
+    };
+    let entry = match found {
+        model_tokens::Found::One(entry) => entry,
+        model_tokens::Found::None => return Err(Refused::Invalid),
+        model_tokens::Found::Several => return Err(Refused::Ambiguous),
+    };
     let jwks = state
         .model_token_jwks
         .get(state, &claims.iss, &token.header.kid)

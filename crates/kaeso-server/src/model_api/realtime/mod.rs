@@ -335,6 +335,8 @@ impl Running {
             {
                 Err(e)
             }
+            // The token now reaches another entry than the one the session opened with.
+            Ok(key) if Some(key.id) != o.caller.key_id => Err(super::auth::invalid_token()),
             _ => Ok(()),
         }
     }

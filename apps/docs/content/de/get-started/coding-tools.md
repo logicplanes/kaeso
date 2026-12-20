@@ -292,7 +292,7 @@ BYPASS_MODEL_ACCESS_CONTROL=true
 
 Open WebUI zeigt die Modelle einer Verbindung nur seinen Admins, bis sie sie freigeben. Kaeso prüft jede Anfrage mit den Rechten der Person selbst, also überlässt `BYPASS_MODEL_ACCESS_CONTROL=true` das Kaeso. Alle sehen dann die Modelle, und Kaeso beantwortet nur, was Projekt, Mitgliedschaft und Eintrag erlauben. Titel, Tags und Folgevorschläge nutzen dasselbe Token und zählen für diese Person; ein günstigeres **Task Model** in Open WebUI hält sie preiswert.
 
-Ein Token ruft Modelllisten, Chat Completions, Embeddings, Bilder und die Responses API auf. Kaeso speichert dafür keine Antworten beim Anbieter: Lassen Sie `store` weg oder setzen Sie es auf false, wie Open WebUI es tut. Die Platform API, das MCP-Portal und gespeicherte Aufträge wie Batches nehmen nur Kaeso-API-Schlüssel.
+Ein Token ruft jede Modell-API auf, die ein Schlüssel aufruft, mit denselben Prüfungen ([Model API](../api/model-api.md)). Ohne `store`, wie Open WebUI es sendet, speichert die Responses API nichts beim Anbieter. Die Platform API und das MCP-Portal nehmen nur Kaeso-API-Schlüssel.
 
 Fordern Sie `offline_access` an, wo Ihr Anbieter es für Aktualisierungstoken braucht; ohne eines melden sich Personen nach Ablauf ihres Tokens erneut an. Open WebUI erneuert ein Token fünf Minuten vor Ablauf, also vermeidet eine Gültigkeit von 15 Minuten oder mehr eine Erneuerung bei jeder Anfrage. Ist Ihr Anbieter nicht erreichbar, nimmt Kaeso weiter Token an, die mit Schlüsseln aus der letzten Stunde signiert sind.
 

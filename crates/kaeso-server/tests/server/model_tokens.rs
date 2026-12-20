@@ -1,5 +1,7 @@
 #![allow(clippy::unwrap_used, clippy::indexing_slicing)]
 
+use crate::common;
+
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
 
@@ -631,6 +633,46 @@ async fn a_token_calls_every_format_a_key_calls_from_every_header_coding_tools_u
         )
         .await;
     assert_eq!(mixed.status, StatusCode::UNAUTHORIZED, "{:?}", mixed.body);
+
+    let models_with = async |headers: &[(&str, String)]| {
+        let mut req = Request::get("/v1/models").header("x-kaeso-project", &env.project);
+        for (name, value) in headers {
+            req = req.header(*name, value);
+        }
+        env.app.raw(req.body(Body::empty()).unwrap()).await.status
+    };
+    // A token alone in `x-api-key` or `x-goog-api-key`, as the Anthropic SDK and Gemini CLI send it.
+    assert_eq!(
+        models_with(&[("x-api-key", token.clone())]).await,
+        StatusCode::OK
+    );
+    assert_eq!(
+        models_with(&[("x-goog-api-key", token.clone())]).await,
+        StatusCode::OK
+    );
+    // A project key in `x-api-key` beside a token is the key, as `x-api-key` wins for keys.
+    assert_eq!(
+        models_with(&[
+            ("x-api-key", env.key.clone()),
+            ("authorization", format!("Bearer {token}"))
+        ])
+        .await,
+        StatusCode::OK
+    );
+    // The same header twice, or two different tokens, is refused.
+    let other = idp.signed_access_token(&claims(&env, &idp, "bob"), "test");
+    assert_eq!(
+        models_with(&[
+            ("x-api-key", token.clone()),
+            ("authorization", format!("Bearer {other}"))
+        ])
+        .await,
+        StatusCode::UNAUTHORIZED
+    );
+    assert_eq!(
+        models_with(&[("x-api-key", token.clone()), ("x-api-key", token.clone())]).await,
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[tokio::test]
@@ -1263,5 +1305,57 @@ async fn a_token_two_projects_take_needs_the_project_named() {
             .await
             .status,
         StatusCode::OK
+    );
+}
+
+#[tokio::test]
+async fn a_token_without_a_project_header_uses_the_one_project_that_takes_it() {
+    let (env, idp, path) = setup(None).await;
+    add_entry(&env, &path).await;
+    let ada = member(&env, &idp, "ada", "developer").await;
+    let token = idp.signed_access_token(&claims(&env, &idp, "ada"), "test");
+    let reply = call(&env, "/v1/models", None, &token, None).await;
+    assert_eq!(reply.status, StatusCode::OK, "{:?}", reply.body);
+
+    // A second project takes the same tokens: the request has to name one.
+    let second =
+        common::create_project(&env.app, &env.owner.org_id, &env.owner.cookie, "Second").await;
+    members::insert_project(
+        &env.app.state.pg,
+        uuid(&second),
+        ada.uuid(),
+        &members::Grant {
+            preset: "developer".to_owned(),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    add_entry(
+        &env,
+        &format!(
+            "/orgs/{}/projects/{second}/identity-provider-tokens",
+            env.owner.org_id
+        ),
+    )
+    .await;
+    let reply = call(&env, "/v1/models", None, &token, None).await;
+    assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{:?}", reply.body);
+    assert_eq!(
+        reply.body["error"]["message"],
+        "Several projects take this token; name one in `x-kaeso-project`."
+    );
+    for project in [&env.project, &second] {
+        let reply = call(&env, "/v1/models", Some(project), &token, None).await;
+        assert_eq!(reply.status, StatusCode::OK, "{project}: {:?}", reply.body);
+    }
+
+    // Someone the organization doesn't know through that issuer infers nothing.
+    let stranger = idp.signed_access_token(&claims(&env, &idp, "mallory"), "test");
+    let reply = call(&env, "/v1/models", None, &stranger, None).await;
+    assert_eq!(reply.status, StatusCode::UNAUTHORIZED, "{:?}", reply.body);
+    assert_eq!(
+        reply.body["error"]["message"],
+        "The identity provider token or project is invalid."
     );
 }

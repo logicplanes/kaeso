@@ -1641,6 +1641,14 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         let user = kaeso_core::id::UserId::from_uuid(user);
         match &mut req {
             Request::Generate(generate) | Request::CountTokens(generate) => {
+                // A response kept at the provider belongs to the project, so a token keeps one
+                // only when it asks: `store` left out means false, as Open WebUI leaves it out.
+                if ingress == DialectId::OpenAiResponses {
+                    let asked = kaeso_codecs::openai_responses::stored_state(generate);
+                    if asked.store.is_none() && asked.previous.is_none() {
+                        kaeso_codecs::openai_responses::without_store(generate);
+                    }
+                }
                 generate.user.get_or_insert_with(|| user.to_string());
             }
             Request::Embed(embed) => {

@@ -292,7 +292,7 @@ BYPASS_MODEL_ACCESS_CONTROL=true
 
 Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享这些模型。Kaeso 会按每个人自己的权限检查每个请求，因此设置 `BYPASS_MODEL_ACCESS_CONTROL=true` 可以把这项检查交给 Kaeso。这样所有人都能看到模型，而 Kaeso 只响应项目、其成员身份和条目允许的请求。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
 
-令牌可以调用模型列表、Chat Completions、嵌入、图像和 Responses API。Kaeso 不会为其在提供商处保存响应：请省略 `store` 或将其设为 false，Open WebUI 就是这样做的。Platform API、MCP 门户以及批处理等存储型任务只接受 Kaeso API 密钥。
+令牌可以调用密钥能调用的所有模型 API，并经过相同的检查（[Model API](../api/model-api.md)）。如 Open WebUI 那样不发送 `store` 时，Responses API 不会在提供商处保存任何内容。Platform API 和 MCP 门户只接受 Kaeso API 密钥。
 
 如果提供商需要 `offline_access` 才签发刷新令牌，请请求该范围；否则令牌过期后需要重新登录。Open WebUI 会在令牌过期前五分钟内续期，因此 15 分钟或更长的有效期可以避免每个请求都续期。提供商无法访问时，Kaeso 仍会接受由过去一小时内获取的密钥签名的令牌。
 
