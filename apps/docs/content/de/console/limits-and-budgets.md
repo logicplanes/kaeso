@@ -109,6 +109,17 @@ Hat jemand anderes das Limit geändert, nachdem die Seite geladen wurde, meldet 
 
 Der [Agent-Schutz](agent-protection.md) bremst einen Coding-Agenten, der in einer Schleife hängt, immer wieder scheitert oder stillsteht, stoppt eine Sitzung von Hand und meldet, wenn eine Organisation, ein Projekt, ein Mitglied oder ein Schlüssel in einer Stunde weit mehr verbraucht als sonst.
 
+## Nutzungsspitzen
+
+Jede Viertelstunde vergleicht Kaeso die eben vergangene Stunde jeder Organisation, jedes Projekts, Mitglieds und Schlüssels mit dem, was sie in dieser Stunde sonst tun, und die Benachrichtigung **Nutzungsspitzen** und das Webhook-Ereignis `usage.spike` melden es allen, die dort die Limits verwalten, und dem Inhaber des Schlüssels, wenn sie weit darüber liegt:
+
+- **Die übliche Stunde** ist der größere von zwei Medianen: derselben Stunde an jedem der sieben Tage davor, der einen Arbeitstag von einer Nacht unterscheidet, und der 24 Stunden davor, der diese Woche von den vorigen unterscheidet, oder derselben Stunde eine Woche davor, für Arbeit, die an einem Tag der Woche läuft. Ein einzelner voller Tag oder eine volle Stunde verschiebt keinen Median.
+- **Eine Spitze** ist mindestens das Dreifache des Üblichen und über einer Untergrenze, um mindestens diese: 10 USD Ausgaben, 2 Millionen Token, 1.000 Anfragen oder 100 fehlgeschlagene Anfragen in einer Stunde. Ein Projekt, das von 2 auf 9 Anfragen ging, hat keine Spitze.
+- **Eine Meldung pro Spitze.** Ausgaben, Token und Anfragen steigen gemeinsam und melden sich einmal, Ausgaben zuerst; fehlgeschlagene Anfragen melden sich getrennt. Solange ein Schlüssel oder Mitglied eine Spitze hat, melden sein Projekt und seine Organisation denselben Anstieg nicht. Eine Spitze, die anhält, meldet sich erst nach zwei ruhigen Stunden wieder.
+- Ein Projekt oder Schlüssel, der vor weniger als einem Tag angelegt wurde, hat noch kein Übliches; sein erster voller Tag ist keine Spitze. Einer, der früher angelegt wurde und die ganze Woche ruhig war, hat eine Spitze aus dem Nichts.
+
+Die Benachrichtigung nennt, um wie viel es mehr als üblich war, und öffnet das Anfrageprotokoll der letzten Stunde, eingegrenzt auf den Schlüssel oder das Mitglied und bei Fehlern auf fehlgeschlagene Anfragen, bei einer Spitze der Organisation ihre Nutzung. Spitzen lesen die Nutzung, die Kaeso ohnehin je Viertelstunde führt; Anfragen kostet das nichts.
+
 ## Was eine App sieht
 
 Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App, mit einer Meldung, die das Limit nennt. Ein Limit für einen Anbieter nennt den Anbieter, etwa „Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …“:
