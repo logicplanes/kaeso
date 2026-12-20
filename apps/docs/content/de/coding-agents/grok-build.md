@@ -1,5 +1,6 @@
 ---
-title: Grok Build
+title: Grok Build (früher Cursor) anbinden
+nav: Grok Build
 description: Binden Sie die Desktop-App von Grok Build (früher Cursor) und die Grok Build TUI an Ihre Installation an.
 order: 3
 ---

@@ -60,7 +60,7 @@ Claude Code shows a refusal by a Kaeso limit as it comes, with the limit and whe
 API Error: Request rejected (429) · Budget used up: this key's daily request budget of 20 requests; it resets at …
 ```
 
-Claude Code reads usage headers only for its own subscription and gateway sign-ins, never with an API key or `apiKeyHelper`. Kaeso's budget shows in its status line instead: `kaeso setup` adds one that reads `Kaeso · 78 % of today's $50 · resets 00:00`, turns yellow at 75 % and red at 95 %, and keeps a status line you already have ([budget in Claude Code's status line](../cli/setup.md#budget-in-claude-codes-status-line)).
+Claude Code reads usage headers only for its own subscription and gateway sign-ins, never with an API key or `apiKeyHelper`. Kaeso's budget shows in its status line instead: `kaeso setup` adds one that reads `Kaeso · 78 % of today's $50 · resets 00:00`, turns yellow at 75 % and red at 95 %, and keeps a status line you already have, showing Kaeso's budget after it when you agree in the terminal or pass `--chain-status-line` ([budget in Claude Code's status line](../cli/setup.md#budget-in-claude-codes-status-line)).
 
 ## Model list
 

@@ -1,5 +1,6 @@
 ---
-title: Grok Build
+title: Connect Grok Build (formerly Cursor)
+nav: Grok Build
 description: Connect the Grok Build (formerly Cursor) desktop app and the Grok Build TUI to your install.
 order: 3
 ---

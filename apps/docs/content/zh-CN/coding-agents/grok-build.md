@@ -1,5 +1,6 @@
 ---
-title: Grok Build
+title: 连接 Grok Build（原 Cursor）
+nav: Grok Build
 description: 将 Grok Build（原 Cursor）桌面应用和 Grok Build TUI 连接到您的实例。
 order: 3
 ---

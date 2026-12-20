@@ -4,11 +4,11 @@ description: Verbinden Sie Claude Code, Codex, Grok Build (früher Cursor), Open
 order: 2
 ---
 
-`kaeso setup` verbindet jedes Coding-Tool, das es auf Ihrem Rechner findet, mit einem Befehl: Es meldet Sie an, gibt jedem Tool einen eigenen Schlüssel und richtet es auf Ihre Installation aus ([`kaeso setup`](../cli/setup.md)). Jedes Tool hat eine eigene Seite unter [Coding-Agents](../coding-agents/index.md), mit den Einstellungen von Hand, dem, was Kaeso speichert, und wie das Tool Budgetwarnungen zeigt.
+`kaeso setup` verbindet Claude Code, Codex, OpenCode und Gemini CLI auf Ihrem Rechner: Es meldet Sie an, gibt jedem Tool einen eigenen Schlüssel und richtet es auf Ihre Installation aus ([Coding-Tools anbinden](../cli/setup.md)). Jedes Tool hat eine eigene Seite unter [Coding-Agents](../coding-agents/index.md), mit den Einstellungen von Hand, dem, was Kaeso speichert, und wie das Tool Budgetwarnungen zeigt; diese Seite führt dorthin.
 
 ## Einen Schlüssel pro Tool erstellen
 
-Ein Schlüssel pro Tool hält Anfragen, Limits und Budgets der Tools auseinander ([einen Schlüssel pro Tool erstellen](../coding-agents/index.md#einen-schlüssel-pro-tool-erstellen)).
+Ein Schlüssel pro Tool hält Anfragen, Limits und Budgets der Tools auseinander: [einen Schlüssel pro Tool erstellen](../coding-agents/index.md#einen-schlüssel-pro-tool-erstellen).
 
 ## Claude Code einrichten
 
@@ -16,11 +16,19 @@ Siehe [Claude Code](../coding-agents/claude-code.md).
 
 ## Codex einrichten
 
-Siehe [Codex](../coding-agents/codex.md), samt der Katalogdatei, die anderen Modellen das Bearbeitungs-Tool von Codex gibt.
+Siehe [Codex](../coding-agents/codex.md).
+
+### Anderen Modellen das Bearbeitungstool geben
+
+Siehe [Anderen Modellen das Bearbeitungstool geben](../coding-agents/codex.md#anderen-modellen-das-bearbeitungstool-geben).
+
+### Websuche in Codex
+
+Siehe [Websuche in Codex](../coding-agents/codex.md#websuche-in-codex).
 
 ## Grok Build Desktop-App einrichten
 
-Siehe [Grok Build (früher Cursor)](../coding-agents/grok-build.md#desktop-app-einrichten).
+Siehe [Grok Build](../coding-agents/grok-build.md#desktop-app-einrichten).
 
 ## Grok Build TUI einrichten
 
@@ -40,4 +48,44 @@ Siehe [Qwen Code](../coding-agents/other-tools.md#qwen-code).
 
 ## Andere Tools einrichten
 
-Siehe [Andere Tools](../coding-agents/other-tools.md) für Aider, Cline, Continue, Crush, GitHub Copilot CLI, Goose, Kilo Code und jedes Tool mit einer Basis-URL für OpenAI oder Anthropic, sowie [Open WebUI](../coding-agents/open-webui.md).
+Siehe [Andere Tools](../coding-agents/other-tools.md).
+
+### Aider
+
+Siehe [Aider](../coding-agents/other-tools.md#aider).
+
+### Cline
+
+Siehe [Cline](../coding-agents/other-tools.md#cline).
+
+### Continue
+
+Siehe [Continue](../coding-agents/other-tools.md#continue).
+
+### Crush
+
+Siehe [Crush](../coding-agents/other-tools.md#crush).
+
+### GitHub Copilot CLI
+
+Siehe [GitHub Copilot CLI](../coding-agents/other-tools.md#github-copilot-cli).
+
+### Goose
+
+Siehe [Goose](../coding-agents/other-tools.md#goose).
+
+### Kilo Code
+
+Siehe [Kilo Code](../coding-agents/other-tools.md#kilo-code).
+
+### Open WebUI
+
+Siehe [Open WebUI](../coding-agents/open-webui.md).
+
+#### Chats jeder Person zuordnen
+
+Siehe [Chats jeder Person zuordnen](../coding-agents/open-webui.md#chats-jeder-person-zuordnen).
+
+## Nächste Schritte
+
+[Coding-Agents](../coding-agents/index.md) enthält jedes Tool und was Kaeso dafür speichert.

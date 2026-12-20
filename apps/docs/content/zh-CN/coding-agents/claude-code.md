@@ -60,7 +60,7 @@ Claude Code 会原样显示 Kaeso 限额的拒绝信息，其中注明限额及�
 API Error: Request rejected (429) · Budget used up: this key's daily request budget of 20 requests; it resets at …
 ```
 
-Claude Code 只在使用自己的订阅或网关登录时读取用量请求头，使用 API 密钥或 `apiKeyHelper` 时从不读取。Kaeso 预算改为显示在其状态栏中：`kaeso setup` 会添加一个状态栏，显示类似 `Kaeso · 今日 $50 已用 78% · 00:00 重置` 的内容，用量达到 75% 时变黄、达到 95% 时变红，并保留您已有的状态栏（[Claude Code 状态栏中的预算](../cli/setup.md#claude-code-状态栏中的预算)）。
+Claude Code 只在使用自己的订阅或网关登录时读取用量请求头，使用 API 密钥或 `apiKeyHelper` 时从不读取。Kaeso 预算改为显示在其状态栏中：`kaeso setup` 会添加一个状态栏，显示类似 `Kaeso · 今日 $50 已用 78% · 00:00 重置` 的内容，用量达到 75% 时变黄、达到 95% 时变红，并保留您已有的状态栏；当您在终端中同意或传入 `--chain-status-line` 时，Kaeso 预算会显示在其后（[Claude Code 状态栏中的预算](../cli/setup.md#claude-code-状态栏中的预算)）。
 
 ## 模型列表
 

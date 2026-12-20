@@ -19,7 +19,7 @@ Each tool speaks one API format, and Kaeso translates it for whichever model you
 | --- | --- | --- |
 | [Claude Code](claude-code.md) | Anthropic Messages | `https://kaeso.example.com` |
 | [Codex](codex.md) | OpenAI Responses | `https://kaeso.example.com/v1` |
-| [Grok Build desktop app](grok-build.md#set-up-the-desktop-app) | Chat Completions | `https://kaeso.example.com/v1` |
+| [Grok Build (formerly Cursor) desktop app](grok-build.md#set-up-the-desktop-app) | Chat Completions | `https://kaeso.example.com/v1` |
 | [Grok Build TUI](grok-build.md#set-up-the-tui) | Messages, Responses or Chat Completions | `https://kaeso.example.com/v1` |
 | [OpenCode](opencode.md) | Chat Completions | `https://kaeso.example.com/v1` |
 | [Gemini CLI](gemini-cli.md) | Gemini API | `https://kaeso.example.com` |

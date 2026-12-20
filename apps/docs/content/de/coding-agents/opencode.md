@@ -13,11 +13,11 @@ kaeso setup opencode --instance kaeso.example.com
 
 ## Mit einem Befehl einrichten
 
-`kaeso setup opencode` legt einen Schlüssel für OpenCode an und schreibt `~/.config/opencode/opencode.json`: einen Anbieter `kaeso` mit den Chat-Modellen des Projekts und den Schlüssel, über `{file:…}` aus einer Datei gelesen, die nur Sie lesen können ([Coding-Tools anbinden](../cli/setup.md)). Daneben schreibt es das Plugin `plugin/kaeso-repository.js`, das Ihr Repository und Ihren Branch nennt. `kaeso setup --undo` stellt die Dateien wieder her.
+`kaeso setup opencode` legt einen Schlüssel für OpenCode an und schreibt `~/.config/opencode/opencode.json`: einen Anbieter `kaeso` mit den Chat-Modellen des Projekts und den Schlüssel, über `{file:…}` aus einer Datei gelesen, die nur Sie lesen können ([Coding-Tools anbinden](../cli/setup.md)). Es nutzt die Form `provider` mit `npm` und `options`, die OpenCode 1 und 2 beide lesen. Daneben schreibt es das Plugin `plugin/kaeso-repository.js`, das Ihr Repository und Ihren Branch nennt. `kaeso setup --undo` stellt die Dateien wieder her.
 
 ## Von Hand einrichten
 
-[OpenCode](https://opencode.ai/docs/providers/) nimmt Kaeso als Anbieter. Führen Sie Chat-Modelle mit einem leeren Eintrag auf. Entscheidungsmodelle ruft OpenCode im System-One-Format auf, das Kaeso unter `/v1/systemone` bedient, daher kennzeichnen Sie jedes [Entscheidungsmodell](../api/decisions.md) mit `type: "decision"`:
+[OpenCode](https://opencode.ai/docs/providers/) nimmt Kaeso als Anbieter. Das Beispiel nutzt die eigene Form von OpenCode 2, `providers` mit `package` und `settings`, die auch Entscheidungsmodelle kennzeichnet. Führen Sie Chat-Modelle mit einem leeren Eintrag auf. Entscheidungsmodelle ruft OpenCode im System-One-Format auf, das Kaeso unter `/v1/systemone` bedient, daher kennzeichnen Sie jedes [Entscheidungsmodell](../api/decisions.md) mit `type: "decision"`:
 
 ```jsonc
 {

@@ -13,11 +13,11 @@ kaeso setup opencode --instance kaeso.example.com
 
 ## 用一条命令设置
 
-`kaeso setup opencode` 会为 OpenCode 创建密钥并写入 `~/.config/opencode/opencode.json`：一个包含项目聊天模型的 `kaeso` 服务商，以及通过 `{file:…}` 从仅您可读的文件中读取的密钥（[连接编程工具](../cli/setup.md)）。它还会在旁边写入插件 `plugin/kaeso-repository.js`，用于指明您所在的仓库和分支。`kaeso setup --undo` 会将这些文件恢复原样。
+`kaeso setup opencode` 会为 OpenCode 创建密钥并写入 `~/.config/opencode/opencode.json`：一个包含项目聊天模型的 `kaeso` 服务商，以及通过 `{file:…}` 从仅您可读的文件中读取的密钥（[连接编程工具](../cli/setup.md)）。它使用带 `npm` 和 `options` 的 `provider` 形式，OpenCode 1 和 2 都能读取。它还会在旁边写入插件 `plugin/kaeso-repository.js`，用于指明您所在的仓库和分支。`kaeso setup --undo` 会将这些文件恢复原样。
 
 ## 手动设置
 
-[OpenCode](https://opencode.ai/docs/providers/) 可以把 Kaeso 作为服务商。用空条目列出聊天模型。OpenCode 以 System One 格式调用决策模型，Kaeso 在 `/v1/systemone` 提供该格式，因此请用 `type: "decision"` 标记每个[决策模型](../api/decisions.md)：
+[OpenCode](https://opencode.ai/docs/providers/) 可以把 Kaeso 作为服务商。下面的示例使用 OpenCode 2 自己的形式，即带 `package` 和 `settings` 的 `providers`，它还能标记决策模型。用空条目列出聊天模型。OpenCode 以 System One 格式调用决策模型，Kaeso 在 `/v1/systemone` 提供该格式，因此请用 `type: "decision"` 标记每个[决策模型](../api/decisions.md)：
 
 ```jsonc
 {

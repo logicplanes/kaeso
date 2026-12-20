@@ -14,7 +14,7 @@ Open WebUI 把 Kaeso 当作 OpenAI 端点访问，可以所有人共用一个密
 
 ## 按成员归属聊天
 
-使用一个密钥时，Open WebUI 中的每次聊天都计入密钥所有者。Open WebUI 也可以改为发送每个人登录时获得的访问令牌，Kaeso 随后把每个请求作为该成员的请求来记录、限制和计费。Kaeso 自行检查令牌的签名、签发方、受众和有效期，不会为每个请求调用你的提供商。两个应用都必须通过组织的 OIDC 提供商登录。
+使用一个密钥时，Open WebUI 中的每次聊天都计入密钥所有者。Open WebUI 也可以改为发送每个人登录时获得的访问令牌，Kaeso 随后把每个请求作为该成员的请求来记录、限制和计费。Kaeso 自行检查令牌的签名、签发方、受众和有效期，不会为每个请求调用您的提供商。两个应用都必须通过组织的 OIDC 提供商登录。
 
 1. 在 Kaeso 中打开项目的 **API 密钥**，选择 **身份提供商令牌**，然后选择 **添加令牌条目**。输入名称（如 `open-webui`）以及提供商为 Kaeso 写入访问令牌的受众。条目上的限额和模型限制作用于整个 Open WebUI，并叠加在每个成员自己的限制之上。
 2. 在 Open WebUI 中，将连接的身份验证设为 **OAuth**，并添加 `x-kaeso-project` 请求头，值为条目显示的项目 ID。可以在[连接设置](https://docs.openwebui.com/getting-started/quick-start/connect-a-provider/starting-with-openai-compatible/)中设置，也可以在环境变量中设置：
@@ -31,7 +31,7 @@ BYPASS_MODEL_ACCESS_CONTROL=true
 
 Open WebUI 默认只向管理员显示连接中的模型，直到管理员共享这些模型。Kaeso 会按每个人自己的权限检查每个请求，因此设置 `BYPASS_MODEL_ACCESS_CONTROL=true` 可以把这项检查交给 Kaeso。这样所有人都能看到模型，而 Kaeso 只响应项目、其成员身份和条目允许的请求。标题、标签和后续建议使用同一令牌，并计入该成员；在 Open WebUI 中设置较便宜的 **Task Model** 可以降低这部分成本。
 
-令牌可以调用模型列表、Chat Completions、嵌入、图像和 Responses API。Kaeso 不会为其在提供商处保存响应：请省略 `store` 或将其设为 false，Open WebUI 就是这样做的。Platform API、MCP 门户以及批处理等存储型任务只接受 Kaeso API 密钥。
+令牌可以调用密钥能调用的所有模型 API，并经过相同的检查（[Model API](../api/model-api.md)）。如 Open WebUI 那样不发送 `store` 时，Responses API 不会在提供商处保存任何内容。Platform API 和 MCP 门户只接受 Kaeso API 密钥。
 
 如果提供商需要 `offline_access` 才签发刷新令牌，请请求该范围；否则令牌过期后需要重新登录。Open WebUI 会在令牌过期前五分钟内续期，因此 15 分钟或更长的有效期可以避免每个请求都续期。提供商无法访问时，Kaeso 仍会接受由过去一小时内获取的密钥签名的令牌。
 

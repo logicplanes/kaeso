@@ -19,7 +19,7 @@ kaeso setup --instance kaeso.example.com
 | --- | --- | --- |
 | [Claude Code](claude-code.md) | Anthropic Messages | `https://kaeso.example.com` |
 | [Codex](codex.md) | OpenAI Responses | `https://kaeso.example.com/v1` |
-| [Grok Build 桌面应用](grok-build.md#设置桌面应用) | Chat Completions | `https://kaeso.example.com/v1` |
+| [Grok Build（原 Cursor）桌面应用](grok-build.md#设置桌面应用) | Chat Completions | `https://kaeso.example.com/v1` |
 | [Grok Build TUI](grok-build.md#设置-tui) | Messages、Responses 或 Chat Completions | `https://kaeso.example.com/v1` |
 | [OpenCode](opencode.md) | Chat Completions | `https://kaeso.example.com/v1` |
 | [Gemini CLI](gemini-cli.md) | Gemini API | `https://kaeso.example.com` |

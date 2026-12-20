@@ -13,11 +13,11 @@ kaeso setup opencode --instance kaeso.example.com
 
 ## Set up in one command
 
-`kaeso setup opencode` makes a key for OpenCode and writes `~/.config/opencode/opencode.json`: a `kaeso` provider with the project's chat models, and the key read through `{file:…}` from a file only you can read ([connect coding tools](../cli/setup.md)). It also writes the plugin `plugin/kaeso-repository.js` beside it, which names your repository and branch. `kaeso setup --undo` puts the files back.
+`kaeso setup opencode` makes a key for OpenCode and writes `~/.config/opencode/opencode.json`: a `kaeso` provider with the project's chat models, and the key read through `{file:…}` from a file only you can read ([connect coding tools](../cli/setup.md)). It uses the `provider` form, with `npm` and `options`, which OpenCode 1 and 2 both read. It also writes the plugin `plugin/kaeso-repository.js` beside it, which names your repository and branch. `kaeso setup --undo` puts the files back.
 
 ## Set up by hand
 
-[OpenCode](https://opencode.ai/docs/providers/) takes Kaeso as a provider. List chat models with an empty entry. OpenCode calls decision models in the System One format, which Kaeso serves at `/v1/systemone`, so mark each [decision model](../api/decisions.md) with `type: "decision"`:
+[OpenCode](https://opencode.ai/docs/providers/) takes Kaeso as a provider. The example uses OpenCode 2's own form, `providers` with `package` and `settings`, which also marks decision models. List chat models with an empty entry. OpenCode calls decision models in the System One format, which Kaeso serves at `/v1/systemone`, so mark each [decision model](../api/decisions.md) with `type: "decision"`:
 
 ```jsonc
 {
