@@ -110,7 +110,7 @@ fn write_atomically(
 ) -> Result<(), Error> {
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name().unwrap_or_default());
-    name.push(format!(".kaeso-{}.tmp", Uuid::new_v4().simple()));
+    name.push(format!(".kaeso-{}.tmp", Uuid::now_v7().simple()));
     let temporary = path.with_file_name(name);
     let result = (|| {
         let mut options = std::fs::OpenOptions::new();
