@@ -552,7 +552,7 @@ async fn the_log_names_the_prompt_and_version_and_filters_and_exports_by_them() 
     let csv = export(&env).await;
     let header = csv.lines().next().unwrap();
     assert!(
-        header.ends_with(",feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,price_source,price_id"),
+        header.ends_with(",feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id"),
         "{header}"
     );
     // Lines that end so before their price source and price version.
@@ -562,12 +562,12 @@ async fn the_log_names_the_prompt_and_version_and_filters_and_exports_by_them() 
             .count()
     };
     assert_eq!(
-        ending(",\"support-reply\",2,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        ending(",\"support-reply\",2,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
         2,
         "{csv}"
     );
     assert_eq!(
-        ending(",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        ending(",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
         1,
         "{csv}"
     );

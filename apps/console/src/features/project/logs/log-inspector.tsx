@@ -124,6 +124,8 @@ export type InspectorFilter = SearchPatch<
     | "client_session"
     | "client_prompt"
     | "client_agent"
+    | "repository"
+    | "branch"
   >
 >;
 
@@ -907,6 +909,35 @@ function Overview({
                   {
                     label: t("logs.inspector.client", "Client"),
                     value: e.client_version ? `${clientLabel(e.client)} ${e.client_version}` : clientLabel(e.client),
+                  },
+                ]
+              : []),
+            ...(e.repository
+              ? [
+                  {
+                    label: t("logs.inspector.repository", "Repository"),
+                    value: (
+                      <Filtered
+                        label={t("logs.inspector.onlyRepository", "Show only requests from this repository")}
+                        onFilter={only({ repository: e.repository })}
+                      >
+                        <Long mono>{e.repository}</Long>
+                      </Filtered>
+                    ),
+                    copy: e.repository,
+                  },
+                ]
+              : []),
+            ...(e.branch
+              ? [
+                  {
+                    label: t("logs.inspector.branch", "Branch"),
+                    value: (
+                      <Filtered label={t("logs.inspector.onlyBranch", "Show only requests from this branch")} onFilter={only({ branch: e.branch })}>
+                        <Long mono>{e.branch}</Long>
+                      </Filtered>
+                    ),
+                    copy: e.branch,
                   },
                 ]
               : []),

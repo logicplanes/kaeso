@@ -1322,6 +1322,7 @@ mod tests {
             client_session: None,
             tool_calls: 0,
             limit_session: None,
+            workspace: None,
             watch_session: false,
             agent_signals: crate::services::agent_protection::Signals::default(),
             agent_tripped: Vec::new(),

@@ -462,7 +462,7 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
         lines
             .next()
             .unwrap()
-            .ends_with(",reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,price_source,price_id")
+            .ends_with(",reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id")
     );
     // A request's line without its price source and price version.
     let of = |id: &str| {
@@ -471,16 +471,19 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
     };
     assert!(
         of(&good).ends_with(
-            ",\"accuracy=0.9, helpful=1\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+            ",\"accuracy=0.9, helpful=1\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
         ),
         "{csv}"
     );
     assert!(
-        of(&bad).ends_with(",\"helpful=0\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        of(&bad).ends_with(
+            ",\"helpful=0\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+        ),
         "{csv}"
     );
     assert!(
-        of(&unscored).ends_with(",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        of(&unscored)
+            .ends_with(",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
         "{csv}"
     );
 
