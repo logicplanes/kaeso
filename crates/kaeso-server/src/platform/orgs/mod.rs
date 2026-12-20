@@ -55,6 +55,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::delete)))
         .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::add_member)))
         .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::remove_member)))
+        .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::set_grants)))
         .routes(s.route(Access::Org(R::MembersInvite), routes!(invites::create)))
         .routes(s.route(Access::Org(R::MembersView), routes!(invites::list)))
         .routes(s.route(Access::Org(R::MembersInvite), routes!(invites::resend)))

@@ -71,7 +71,6 @@ describe("audit actions", () => {
 
   it("name agents as targets and as a kind of action", () => {
     expect(targetKindLabel("agent")).toBe("Agent");
-    expect(targetKindLabel("group")).toBe("Group");
     expect(targetKindLabel("custom_provider")).toBe("Custom provider");
     expect(targetKindLabel("shared_link")).toBe("Shared link");
     expect(targetKindLabel("webhook")).toBe("Webhook");

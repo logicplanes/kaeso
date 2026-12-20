@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.project_id, m.preset, m.role_id, m.from_sso_group FROM project_memberships m JOIN projects p ON p.id = m.project_id WHERE p.org_id = $1 AND m.user_id = $2",
+  "query": "SELECT m.project_id, m.preset, m.role_id, m.from_sso_group,\n           (cardinality(m.group_presets) + cardinality(m.group_rights) > 0) AS \"from_groups!\"\n           FROM project_memberships m JOIN projects p ON p.id = m.project_id\n           WHERE p.org_id = $1 AND m.user_id = $2",
   "describe": {
     "columns": [
       {
@@ -46,6 +46,12 @@
             "name": "from_sso_group"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "from_groups!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -58,8 +64,9 @@
       false,
       false,
       true,
-      false
+      false,
+      null
     ]
   },
-  "hash": "cb8f31f2f3d12f1e5fdd79cf9b9fb788d934c3b80bab9144d810f110ec1241a1"
+  "hash": "8627aa241b40b9bda86d773771294cb20d1100f4dfb182757e11db27ffe09b58"
 }

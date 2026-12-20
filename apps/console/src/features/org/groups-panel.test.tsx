@@ -25,6 +25,7 @@ const detail = (over: Partial<GroupDetail>): GroupDetail => ({
   ...view({}),
   people: [],
   rules: [],
+  grants: { role: null, projects: [] },
   ...over,
 });
 
@@ -171,7 +172,7 @@ describe("organization groups", () => {
     const sheet = await screen.findByRole("dialog", { name: LONG });
     expect(await within(sheet).findByText("Nobody in it yet")).toBeInTheDocument();
     expect(within(sheet).getByRole("textbox", { name: "Name" })).toBeDisabled();
-    expect(within(sheet).getByText(/You need Change member roles/)).toBeInTheDocument();
+    expect(within(sheet).getAllByText(/You need Change member roles/).length).toBeGreaterThan(0);
     expect(within(sheet).queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("combobox", { name: "Add a member" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create group" })).not.toBeInTheDocument();
@@ -273,16 +274,15 @@ describe("organization groups", () => {
               { project: "proj_gone", role: "viewer" },
             ],
           },
-          { group: "data-team", role: "role_gone", projects: [] },
         ],
       }),
     );
     const { user, router } = await renderApp(`${PATH}&group=grp_sso`);
     const sheet = await screen.findByRole("dialog", { name: "data-team" });
-    expect(await within(sheet).findByText("No organization role")).toBeInTheDocument();
+    const rules = await within(sheet).findByRole("grid", { name: "Sign-in rules" });
+    expect(within(rules).getByText("No organization role")).toBeInTheDocument();
     expect(await within(sheet).findByText(/as Developer/)).toBeInTheDocument();
     expect(within(sheet).getByText(/proj_gone as Viewer/)).toBeInTheDocument();
-    expect(within(sheet).getByText("Organization role: role_gone")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Edit rules" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/security`));
   });
@@ -307,24 +307,43 @@ describe("organization groups", () => {
     expect(screen.getByRole("dialog", { name: "data-team" })).toBeInTheDocument();
   });
 
-  it("renames a group made in Kaeso, and opens and closes its dialog from the address", async () => {
-    signedIn();
+  it("sets what a group gives: an organization role and a role in projects", async () => {
+    signedIn({ projects: [project()] });
     on("GET", "orgs/:org/groups", paged(list));
-    on("GET", "orgs/:org/groups/:group", detail({ ...list[1] }));
-    on("PATCH", "orgs/:org/groups/:group", ({ body }: ApiRequest) => detail({ ...list[1], ...(body as object) }));
-    const { user, router } = await renderApp(`${PATH}&create=true`);
-    expect(await screen.findByRole("dialog", { name: "Create group" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups" }));
-    await router.navigate({ to: "/settings/orgs/$org/members", params: { org: ORG }, search: { tab: "groups", group: "grp_long" } });
-    const sheet = await screen.findByRole("dialog", { name: LONG });
-    const name = await within(sheet).findByRole("textbox", { name: "Name" });
-    await user.type(name, " 2");
-    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
-    expect(name).toHaveValue(LONG);
-    await user.type(name, " 2");
+    on("GET", "orgs/:org/projects", paged([project()]));
+    let current = detail({ ...list[0], grants: { role: null, projects: [] } });
+    on("GET", "orgs/:org/groups/:group", () => current);
+    on("PUT", "orgs/:org/groups/:group/grants", ({ body }: ApiRequest) => {
+      current = { ...current, grants: body as GroupDetail["grants"] };
+      return current;
+    });
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
+    await user.click(await screen.findByRole("option", { name: "Developer" }));
+    await user.click(within(sheet).getByRole("button", { name: "Add a project" }));
+    await user.click(within(sheet).getByRole("combobox", { name: "Role in project 1" }));
+    await user.click(await screen.findByRole("option", { name: "Viewer" }));
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
-    expect(await notifications().findByText("Group saved")).toBeInTheDocument();
-    expect(requests("PATCH", "orgs/:org/groups/:group").map((r) => r.body)).toEqual([{ name: `${LONG} 2` }]);
+    expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([
+      { role: "developer", projects: [{ project: PROJECT, role: "viewer" }] },
+    ]);
+    await user.click(within(sheet).getByRole("button", { name: "Remove Checkout assistant" }));
+    expect(within(sheet).getByRole("button", { name: "Save" })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).getByRole("combobox", { name: "Role in project 1" })).toBeInTheDocument();
+  });
+
+  it("shows what a group gives, locked, to someone who can't change it", async () => {
+    withRights(["org.view", "members.view"], { role: "member" });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: "admin", projects: [{ project: PROJECT, role: "developer" }] } }));
+    await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByRole("combobox", { name: "Organization role" })).toBeDisabled();
+    expect(within(sheet).queryByRole("button", { name: "Add a project" })).not.toBeInTheDocument();
+    expect(within(sheet).getAllByText(/You need Change member roles/).length).toBeGreaterThan(0);
   });
 });

@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::State;
-use kaeso_core::id::{OrgId, ProjectId, UserId};
+use kaeso_core::id::{GroupId, OrgId, ProjectId, UserId};
 use kaeso_core::rights::{
     Category, OrgGrant, OrgRight, ProjectGrant, ProjectRight, Source, effective_project_rights,
     every_project_sources, org_sources, project_sources,
@@ -137,7 +137,8 @@ pub struct SourceView {
         rights), `project_role` (the project role), `added` (added to this\n\
         member individually), `org_role` (the org role's rights in every\n\
         project), `org_right` (an org right that reaches into every\n\
-        project) or `key` (an API key acting in the project)."]
+        project), `group` (a group the member is in) or `key` (an API key\n\
+        acting in the project)."]
     #[schema(example = "role")]
     pub kind: &'static str,
     #[doc = "The role, for `role`, `project_role` and `org_role`."]
@@ -147,6 +148,20 @@ pub struct SourceView {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[schema(example = "projects.view.all")]
     pub right: Option<&'static str>,
+    #[doc = "The group, for `group` where the answer names it; `role` is then the\n\
+        role the group gives."]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<GroupRefView>,
+}
+
+#[derive(Clone, Debug, Serialize, ToSchema)]
+#[schema(description = "A group as other resources name it.")]
+pub struct GroupRefView {
+    #[doc = "The group."]
+    pub id: GroupId,
+    #[doc = "Its name."]
+    #[schema(example = "Platform-Team")]
+    pub name: String,
 }
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
@@ -241,8 +256,14 @@ fn source(s: Source, own: Option<&RoleRef>, org_role: &RoleRef, project: bool) -
         Source::Added => ("added", None, None),
         Source::OrgRole => ("org_role", Some(org_role.clone()), None),
         Source::OrgRight(r) => ("org_right", None, Some(r.as_str())),
+        Source::Groups => ("group", None, None),
     };
-    SourceView { kind, role, right }
+    SourceView {
+        kind,
+        role,
+        right,
+        group: None,
+    }
 }
 
 fn org_detail(grant: &OrgGrant, role: &RoleRef) -> (OrgRightsDetail, Vec<HeldRight>) {
@@ -314,6 +335,85 @@ fn project_detail(
     (rights, removed)
 }
 
+/// What one of the member's groups gives, by right name: in the organization and in every project
+/// (`project` none), or in one project.
+struct GivenRights {
+    group: GroupRefView,
+    role: RoleRef,
+    project: Option<uuid::Uuid>,
+    rights: Vec<&'static str>,
+    every_project: Vec<&'static str>,
+}
+
+fn given_rights(g: &kaeso_store::pg::groups::Given) -> ApiResult<GivenRights> {
+    use super::grants::{parse_org, parse_project};
+    use kaeso_core::rights::{OrgPreset, ProjectPreset};
+    let stored = members::Grant {
+        preset: g.preset.clone(),
+        role_id: g.role_id,
+        role_name: g.role_name.clone(),
+        ..Default::default()
+    };
+    let custom = |names: &Option<Vec<String>>| names.clone().unwrap_or_default();
+    let (role, rights, every_project) = match g.project_id {
+        None => {
+            let (rights, every) = match g.preset.parse::<OrgPreset>() {
+                Ok(p) => (p.rights(), p.project_rights()),
+                Err(_) => (
+                    parse_org(&custom(&g.role_rights))?,
+                    parse_project(&custom(&g.role_project_rights))?,
+                ),
+            };
+            (RoleRef::of_org(&stored), rights.names(), every.names())
+        }
+        Some(_) => {
+            let rights = match g.preset.parse::<ProjectPreset>() {
+                Ok(p) => p.rights(),
+                Err(_) => parse_project(&custom(&g.role_rights))?,
+            };
+            (RoleRef::of_project(&stored), rights.names(), Vec::new())
+        }
+    };
+    Ok(GivenRights {
+        group: GroupRefView {
+            id: GroupId::from_uuid(g.group_id),
+            name: g.group_name.clone(),
+        },
+        role,
+        project: g.project_id,
+        rights,
+        every_project,
+    })
+}
+
+/// Replaces each right's unnamed group source with the groups that give it, and the role each
+/// gives.
+fn name_groups(
+    rights: &mut [HeldRight],
+    given: &[GivenRights],
+    gives: impl Fn(&GivenRights, &str) -> bool,
+) {
+    for held in rights {
+        if !held.sources.iter().any(|s| s.kind == "group") {
+            continue;
+        }
+        let named: Vec<SourceView> = given
+            .iter()
+            .filter(|g| gives(g, held.right))
+            .map(|g| SourceView {
+                kind: "group",
+                role: Some(g.role.clone()),
+                right: None,
+                group: Some(g.group.clone()),
+            })
+            .collect();
+        if !named.is_empty() {
+            held.sources.retain(|s| s.kind != "group");
+            held.sources.extend(named);
+        }
+    }
+}
+
 fn sees_every_project(ctx: &Ctx) -> ApiResult<bool> {
     let scope = ctx.org()?;
     Ok(scope.rights.contains(OrgRight::ProjectsViewAll)
@@ -342,7 +442,18 @@ pub async fn member(
     let stored = m.grant();
     let grant = org_from_store(&stored)?;
     let org_role = RoleRef::of_org(&stored);
-    let (org, every_project) = org_detail(&grant, &org_role);
+    let (mut org, mut every_project) = org_detail(&grant, &org_role);
+    let given = kaeso_store::pg::groups::given_to(&state.pg, scope.org.id, user.uuid())
+        .await?
+        .iter()
+        .map(given_rights)
+        .collect::<ApiResult<Vec<_>>>()?;
+    name_groups(&mut org.rights, &given, |g, r| {
+        g.project.is_none() && g.rights.contains(&r)
+    });
+    name_groups(&mut every_project, &given, |g, r| {
+        g.project.is_none() && g.every_project.contains(&r)
+    });
     let visible = if sees_every_project(&ctx)? {
         None
     } else {
@@ -370,7 +481,11 @@ pub async fn member(
         let stored = p.grant();
         let pg = project_from_store(&stored)?;
         let role = RoleRef::of_project(&stored);
-        let (rights, removed) = project_detail(Some((&grant, &org_role)), Some((&pg, &role)));
+        let (mut rights, removed) = project_detail(Some((&grant, &org_role)), Some((&pg, &role)));
+        name_groups(&mut rights, &given, |g, r| match g.project {
+            Some(id) => id == p.project_id && g.rights.contains(&r),
+            None => g.every_project.contains(&r),
+        });
         projects.push(ProjectRightsDetail {
             project: ProjectRefView {
                 id: ProjectId::from_uuid(p.project_id),
@@ -481,6 +596,7 @@ pub async fn mine(
                     kind: "key",
                     role: None,
                     right: None,
+                    group: None,
                 }],
             })
             .collect(),

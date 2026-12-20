@@ -13,6 +13,9 @@ pub struct Grant {
     pub role_name: Option<String>,
     pub role_rights: Option<Vec<String>>,
     pub role_project_rights: Option<Vec<String>>,
+    pub group_presets: Vec<String>,
+    pub group_rights: Vec<String>,
+    pub group_project_rights: Vec<String>,
 }
 
 macro_rules! impl_grant {
@@ -27,6 +30,25 @@ macro_rules! impl_grant {
                     role_name: self.role_name.clone(),
                     role_rights: self.role_rights.clone(),
                     role_project_rights: self.role_project_rights.clone(),
+                    ..Grant::default()
+                }
+            }
+        }
+    };
+    ($t:ty, groups) => {
+        impl $t {
+            pub fn grant(&self) -> Grant {
+                Grant {
+                    preset: self.preset.clone(),
+                    role_id: self.role_id,
+                    rights_added: self.rights_added.clone(),
+                    rights_removed: self.rights_removed.clone(),
+                    role_name: self.role_name.clone(),
+                    role_rights: self.role_rights.clone(),
+                    role_project_rights: self.role_project_rights.clone(),
+                    group_presets: self.group_presets.clone(),
+                    group_rights: self.group_rights.clone(),
+                    group_project_rights: self.group_project_rights.clone(),
                 }
             }
         }
@@ -49,11 +71,14 @@ pub struct OrgMember {
     pub role_name: Option<String>,
     pub role_rights: Option<Vec<String>>,
     pub role_project_rights: Option<Vec<String>>,
+    pub group_presets: Vec<String>,
+    pub group_rights: Vec<String>,
+    pub group_project_rights: Vec<String>,
     pub created_at: OffsetDateTime,
     pub avatar: Option<String>,
 }
 
-impl_grant!(OrgMember);
+impl_grant!(OrgMember, groups);
 
 pub async fn insert_org(
     db: impl PgExecutor<'_>,
@@ -84,7 +109,7 @@ pub async fn get_org(
 ) -> Result<Option<OrgMember>, StoreError> {
     Ok(sqlx::query_as!(
         OrgMember,
-        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
+        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
          m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id \
          LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 AND m.user_id = $2",
         org_id,
@@ -101,7 +126,7 @@ pub async fn lock_org(
 ) -> Result<Option<OrgMember>, StoreError> {
     Ok(sqlx::query_as!(
         OrgMember,
-        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
+        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
          m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id \
          LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 AND m.user_id = $2 \
          FOR NO KEY UPDATE OF m",
@@ -122,7 +147,7 @@ pub async fn list_org(
 ) -> Result<Vec<OrgMember>, StoreError> {
     Ok(sqlx::query_as!(
         OrgMember,
-        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
+        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
          m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id \
          LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.org_id = $1 AND ($2::uuid IS NULL OR m.id > $2) AND ($4::text IS NULL OR m.preset = $4) \
@@ -140,7 +165,7 @@ pub async fn list_org(
 pub async fn all_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<OrgMember>, StoreError> {
     Ok(sqlx::query_as!(
         OrgMember,
-        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
+        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
          m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id \
          LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 ORDER BY m.id",
         org_id
@@ -202,7 +227,7 @@ pub async fn hold_org(
 ) -> Result<Option<OrgMember>, StoreError> {
     Ok(sqlx::query_as!(
         OrgMember,
-        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
+        "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
          m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id \
          LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 AND m.user_id = $2 FOR SHARE OF m",
         org_id,
@@ -219,7 +244,7 @@ pub async fn hold_project(
 ) -> Result<Option<ProjectMember>, StoreError> {
     Ok(sqlx::query_as!(
         ProjectMember,
-        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
+        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
          FROM project_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.project_id = $1 AND m.user_id = $2 FOR SHARE OF m",
         project_id,
@@ -299,11 +324,14 @@ pub struct UserOrg {
     pub role_name: Option<String>,
     pub role_rights: Option<Vec<String>>,
     pub role_project_rights: Option<Vec<String>>,
+    pub group_presets: Vec<String>,
+    pub group_rights: Vec<String>,
+    pub group_project_rights: Vec<String>,
     pub org_avatar: Option<String>,
     pub org_currency: String,
 }
 
-impl_grant!(UserOrg);
+impl_grant!(UserOrg, groups);
 
 pub async fn orgs_of_user(
     db: impl PgExecutor<'_>,
@@ -312,7 +340,7 @@ pub async fn orgs_of_user(
     Ok(sqlx::query_as!(
         UserOrg,
         "SELECT o.id AS org_id, o.name AS org_name, o.state AS org_state, o.deletion_due_at AS org_deletion_due_at, \
-         o.require_2fa, o.require_sso, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", o.avatar AS org_avatar, \
+         o.require_2fa, o.require_sso, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", o.avatar AS org_avatar, \
          o.currency AS org_currency \
          FROM org_memberships m JOIN organizations o ON o.id = m.org_id LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.user_id = $1 ORDER BY o.id",
@@ -336,12 +364,17 @@ pub struct ProjectMember {
     pub role_name: Option<String>,
     pub role_rights: Option<Vec<String>>,
     pub role_project_rights: Option<Vec<String>>,
+    pub group_presets: Vec<String>,
+    pub group_rights: Vec<String>,
+    pub group_project_rights: Vec<String>,
     pub created_at: OffsetDateTime,
     pub avatar: Option<String>,
 }
 
-impl_grant!(ProjectMember);
+impl_grant!(ProjectMember, groups);
 
+/// Adds a project membership; one only groups give takes the role, and an existing one with a role
+/// of its own stays as it is (`false`).
 pub async fn insert_project(
     db: impl PgExecutor<'_>,
     project_id: Uuid,
@@ -350,7 +383,10 @@ pub async fn insert_project(
 ) -> Result<bool, StoreError> {
     let done = sqlx::query!(
         "INSERT INTO project_memberships (id, project_id, user_id, preset, role_id, rights_added, rights_removed) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (project_id, user_id) DO NOTHING",
+         VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (project_id, user_id) DO UPDATE SET \
+         preset = EXCLUDED.preset, role_id = EXCLUDED.role_id, rights_added = EXCLUDED.rights_added, \
+         rights_removed = EXCLUDED.rights_removed, updated_at = now() \
+         WHERE project_memberships.preset = 'custom' AND project_memberships.role_id IS NULL",
         Uuid::now_v7(),
         project_id,
         user_id,
@@ -371,7 +407,7 @@ pub async fn get_project(
 ) -> Result<Option<ProjectMember>, StoreError> {
     Ok(sqlx::query_as!(
         ProjectMember,
-        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
+        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
          FROM project_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.project_id = $1 AND m.user_id = $2",
         project_id,
@@ -389,7 +425,7 @@ pub async fn list_project(
 ) -> Result<Vec<ProjectMember>, StoreError> {
     Ok(sqlx::query_as!(
         ProjectMember,
-        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
+        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
          FROM project_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.project_id = $1 AND ($2::uuid IS NULL OR m.id > $2) ORDER BY m.id LIMIT $3",
         project_id,
@@ -406,7 +442,7 @@ pub async fn all_project(
 ) -> Result<Vec<ProjectMember>, StoreError> {
     Ok(sqlx::query_as!(
         ProjectMember,
-        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
+        "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar \
          FROM project_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.project_id = $1 ORDER BY m.id",
         project_id
@@ -491,7 +527,7 @@ async fn access_context_on(
     let org_grant = match user_id {
         Some(user) => sqlx::query_as!(
             Grant,
-            "SELECT m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM org_memberships m LEFT JOIN org_roles r ON r.id = m.role_id \
+            "SELECT m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM org_memberships m LEFT JOIN org_roles r ON r.id = m.role_id \
              WHERE m.org_id = $1 AND m.user_id = $2",
             org_id,
             user
@@ -507,7 +543,7 @@ async fn access_context_on(
     let project_grant = match (&project, user_id) {
         (Some(p), Some(user)) => sqlx::query_as!(
             Grant,
-            "SELECT m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m LEFT JOIN org_roles r ON r.id = m.role_id \
+            "SELECT m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m LEFT JOIN org_roles r ON r.id = m.role_id \
              WHERE m.project_id = $1 AND m.user_id = $2",
             p.id,
             user
@@ -617,10 +653,12 @@ pub async fn project_grants(
 ) -> Result<Vec<ProjectGrants>, StoreError> {
     let rows = sqlx::query!(
         "SELECT m.user_id, m.preset, m.role_id, m.rights_added, m.rights_removed, \
+         m.group_presets, m.group_rights, m.group_project_rights, \
          r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", \
          pm.preset AS \"p_preset?\", pm.role_id AS \"p_role_id?\", pm.rights_added AS \"p_rights_added?\", \
          pm.rights_removed AS \"p_rights_removed?\", pr.name AS \"p_role_name?\", pr.rights AS \"p_role_rights?\", \
-         pr.project_rights AS \"p_role_project_rights?\" \
+         pr.project_rights AS \"p_role_project_rights?\", pm.group_presets AS \"p_group_presets?\", \
+         pm.group_rights AS \"p_group_rights?\" \
          FROM org_memberships m LEFT JOIN org_roles r ON r.id = m.role_id \
          LEFT JOIN project_memberships pm ON pm.user_id = m.user_id AND pm.project_id = $2 \
          LEFT JOIN org_roles pr ON pr.id = pm.role_id \
@@ -642,6 +680,9 @@ pub async fn project_grants(
                 role_name: r.role_name,
                 role_rights: r.role_rights,
                 role_project_rights: r.role_project_rights,
+                group_presets: r.group_presets,
+                group_rights: r.group_rights,
+                group_project_rights: r.group_project_rights,
             },
             project_grant: r.p_preset.map(|preset| Grant {
                 preset,
@@ -651,6 +692,9 @@ pub async fn project_grants(
                 role_name: r.p_role_name,
                 role_rights: r.p_role_rights,
                 role_project_rights: r.p_role_project_rights,
+                group_presets: r.p_group_presets.unwrap_or_default(),
+                group_rights: r.p_group_rights.unwrap_or_default(),
+                group_project_rights: Vec::new(),
             }),
         })
         .collect())
@@ -669,9 +713,12 @@ pub struct UserProject {
     pub role_name: Option<String>,
     pub role_rights: Option<Vec<String>>,
     pub role_project_rights: Option<Vec<String>>,
+    pub group_presets: Vec<String>,
+    pub group_rights: Vec<String>,
+    pub group_project_rights: Vec<String>,
 }
 
-impl_grant!(UserProject);
+impl_grant!(UserProject, groups);
 
 /// A member's projects in one organization, archived ones too, whose catalogues stay readable.
 pub async fn projects_in_org(
@@ -682,7 +729,7 @@ pub async fn projects_in_org(
     Ok(sqlx::query_as!(
         UserProject,
         "SELECT p.org_id, p.id AS project_id, p.name AS project_name, p.avatar AS project_avatar, \
-         m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m JOIN projects p ON p.id = m.project_id \
+         m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m JOIN projects p ON p.id = m.project_id \
          LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.user_id = $1 AND p.org_id = $2 ORDER BY p.id",
         user_id,
@@ -699,11 +746,107 @@ pub async fn projects_of_user(
     Ok(sqlx::query_as!(
         UserProject,
         "SELECT p.org_id, p.id AS project_id, p.name AS project_name, p.avatar AS project_avatar, \
-         m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m JOIN projects p ON p.id = m.project_id \
+         m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\" FROM project_memberships m JOIN projects p ON p.id = m.project_id \
          LEFT JOIN org_roles r ON r.id = m.role_id \
          WHERE m.user_id = $1 AND p.archived_at IS NULL ORDER BY p.org_id, p.id",
         user_id
     )
     .fetch_all(db)
     .await?)
+}
+
+/// What a member's groups give them in the organization.
+pub async fn set_org_from_groups(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+    presets: &[String],
+    rights: &[String],
+    project_rights: &[String],
+) -> Result<bool, StoreError> {
+    Ok(sqlx::query!(
+        "UPDATE org_memberships SET group_presets = $3, group_rights = $4, group_project_rights = $5, \
+         updated_at = now() WHERE org_id = $1 AND user_id = $2 \
+         AND (group_presets, group_rights, group_project_rights) IS DISTINCT FROM ($3, $4, $5)",
+        org_id,
+        user_id,
+        presets,
+        rights,
+        project_rights
+    )
+    .execute(db)
+    .await?
+    .rows_affected()
+        == 1)
+}
+
+/// A person's memberships in the organization's projects, with what their groups give there.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FromGroups {
+    pub project_id: Uuid,
+    /// Whether the membership has a role of its own, beside what groups give.
+    pub own: bool,
+    pub group_presets: Vec<String>,
+    pub group_rights: Vec<String>,
+}
+
+pub async fn projects_from_groups(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<FromGroups>, StoreError> {
+    Ok(sqlx::query_as!(
+        FromGroups,
+        r#"SELECT m.project_id, NOT (m.preset = 'custom' AND m.role_id IS NULL) AS "own!",
+           m.group_presets, m.group_rights
+           FROM project_memberships m JOIN projects p ON p.id = m.project_id
+           WHERE p.org_id = $1 AND m.user_id = $2 ORDER BY m.project_id"#,
+        org_id,
+        user_id
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+/// Sets what a person's groups give them in a project, making a membership with no role of its
+/// own when they have none there.
+pub async fn set_project_from_groups(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    user_id: Uuid,
+    presets: &[String],
+    rights: &[String],
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "INSERT INTO project_memberships (id, project_id, user_id, preset, role_id, group_presets, group_rights) \
+         VALUES ($1, $2, $3, 'custom', NULL, $4, $5) ON CONFLICT (project_id, user_id) DO UPDATE SET \
+         group_presets = EXCLUDED.group_presets, group_rights = EXCLUDED.group_rights, updated_at = now()",
+        Uuid::now_v7(),
+        project_id,
+        user_id,
+        presets,
+        rights
+    )
+    .execute(db)
+    .await?;
+    Ok(())
+}
+
+/// Takes away the membership's own role, keeping what groups give: what removing a member from a
+/// project does while a group still gives them a role there.
+pub async fn keep_project_from_groups(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    user_id: Uuid,
+) -> Result<(), StoreError> {
+    sqlx::query!(
+        "UPDATE project_memberships SET preset = 'custom', role_id = NULL, rights_added = '{}', \
+         rights_removed = '{}', from_sso_group = false, updated_at = now() \
+         WHERE project_id = $1 AND user_id = $2",
+        project_id,
+        user_id
+    )
+    .execute(db)
+    .await?;
+    Ok(())
 }

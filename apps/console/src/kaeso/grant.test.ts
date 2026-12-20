@@ -65,6 +65,9 @@ describe("grants", () => {
     expect(g.rights_removed).toEqual(["logs.metadata.view"]);
     expect(applyChanges(viewer, g, [{ code: "logs.metadata.view", granted: true }], cat.order.project)).toEqual(plain);
   });
+  it("says a membership only groups give", () => {
+    expect(grantLabel({ role: { id: "groups", kind: "groups", name: "From groups" }, rights_added: [], rights_removed: [] })).toBe("From groups");
+  });
   it("says a customized role", () => {
     expect(grantLabel({ role: { id: "viewer", kind: "builtin", name: "Viewer" }, rights_added: ["logs.export"], rights_removed: [] })).toBe(
       "Viewer · customized",

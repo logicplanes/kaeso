@@ -219,6 +219,11 @@ pub async fn update(
     let (after, role) = RoleBook::load(&mut *tx, scope.org.id)
         .await?
         .org_grant(&req)?;
+    let after = OrgGrant {
+        group: before.group,
+        group_every_project: before.group_every_project,
+        ..after
+    };
     if (before.is_owner() || after.is_owner()) && !scope.is_owner() {
         return Err(ApiError::PermissionDenied(
             "Only owners can make someone an owner or change an owner's role.".into(),

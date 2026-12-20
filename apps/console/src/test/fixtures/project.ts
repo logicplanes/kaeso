@@ -34,6 +34,7 @@ export function grant(roleId = "developer", overrides: Partial<GrantView> = {}):
     rights: role?.rights ?? [],
     rights_added: [],
     rights_removed: [],
+    group_rights: [],
     ...overrides,
   };
 }
@@ -44,7 +45,7 @@ export function memberUser(overrides: Partial<MemberUser> = {}): MemberUser {
 
 export function projectMember(overrides: Partial<Omit<ProjectMemberView, "user">> & { user?: Partial<MemberUser> } = {}): ProjectMemberView {
   const { user, ...rest } = overrides;
-  return { id: `pm_${user?.id ?? "usr_grace"}`, joined_at: NOW, grant: grant(), user: memberUser(user), ...rest };
+  return { id: `pm_${user?.id ?? "usr_grace"}`, joined_at: NOW, grant: grant(), own_role: true, user: memberUser(user), ...rest };
 }
 
 export function me(overrides: Partial<Omit<ProjectMemberView, "user">> & { user?: Partial<MemberUser> } = {}): ProjectMemberView {

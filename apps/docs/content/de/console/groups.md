@@ -1,10 +1,10 @@
 ---
 title: Gruppen
-description: Übernehmen Sie die Gruppen Ihres Identitätsanbieters über SCIM oder Anmeldungen, oder erstellen Sie eigene.
+description: Geben Sie den Gruppen Ihres Identitätsanbieters Rollen in der Organisation und ihren Projekten, aus SCIM, Anmeldungen oder von Hand.
 order: 23
 ---
 
-Gruppen bringen die Struktur Ihres Identitätsanbieters nach Kaeso, damit Sie Teams nicht von Hand nachbauen. Eine Gruppe kommt über SCIM, über den Gruppen-Claim einer Anmeldung, oder Sie erstellen sie in der Konsole. Jede Gruppe ist ein einziges Objekt, egal auf welchem Weg sie kommt.
+Gruppen bringen die Struktur Ihres Identitätsanbieters nach Kaeso, damit Sie Teams nicht von Hand nachbauen. Eine Gruppe kommt über SCIM, über den Gruppen-Claim einer Anmeldung, oder Sie erstellen sie in der Konsole, und sie gibt ihren Mitgliedern eine Organisationsrolle und Rollen in Projekten. Jede Gruppe ist ein einziges Objekt, egal auf welchem Weg sie kommt.
 
 ## Woher Gruppen kommen
 
@@ -27,6 +27,21 @@ Dieselbe Gruppe kommt oft auf beiden Wegen: SCIM überträgt sie, und das Token 
 - Ab dann bestimmt allein SCIM die Mitglieder der Gruppe. Die Gruppe übernimmt die `externalId` von SCIM und den Namen, den Ihr Anbieter ihr gibt, sodass der Claim sie auch nach einer Umbenennung beim Anbieter findet.
 
 Gruppen einer Organisation passen nie zu etwas in einer anderen: Jede Suche bleibt in der Organisation, und SCIM nimmt nur Mitglieder der Organisation und die von ihr provisionierten Personen in eine Gruppe auf.
+
+## Was eine Gruppe gibt
+
+Öffnen Sie eine Gruppe und legen Sie **Was sie gibt** fest: eine **Organisationsrolle** und eine Rolle in einzelnen Projekten. Wählen Sie **Speichern**; es gilt sofort für alle in der Gruppe.
+
+- Ein Mitglied hat, was seine eigenen Rollen und alle seine Gruppen zusammen geben. Eine Gruppe fügt Rechte hinzu; sie nimmt nie, was die eigene Rolle oder eine andere Gruppe gibt.
+- Eine Gruppe macht niemanden zum Inhaber. Sie geben nur Rollen, deren Rechte Sie selbst haben, und ändern die Mitglieder einer Gruppe oder was sie gibt nur, solange Sie jedes Recht haben, das sie gibt.
+- Ein Projekt, das nur eine Gruppe gibt, zeigt das Mitglied mit der Rolle **Aus Gruppen**. **Zugriff** auf der Seite des Mitglieds nennt die Gruppe hinter jedem Recht.
+- Wer aus einem Projekt entfernt wird, behält, was seine Gruppen dort geben; um das Projekt zu nehmen, ändern Sie die Gruppen oder was sie geben.
+
+Verlässt jemand eine Gruppe, wird die Gruppe gelöscht oder ändert sich, was sie gibt, setzt Kaeso das im selben Moment um. Eine Projektmitgliedschaft, die nur Gruppen gaben, endet, und die Schlüssel der Person in diesem Projekt werden archiviert, wie bei **Aus Projekt entfernen**. Das gilt, egal woher die Änderung kommt: eine SCIM-Übertragung, eine Anmeldung, deren Claim die Gruppe nicht mehr nennt, oder eine Änderung in der Konsole.
+
+Eine eigene Rolle, die eine Gruppe gibt, bleibt in Gebrauch: Ändern Sie ihre Rechte, ändern sie sich für die Mitglieder der Gruppe, und sie lässt sich nicht löschen, solange eine Gruppe sie gibt.
+
+Die Gruppenregeln unter **Sicherheit** › **Single Sign-on** › **Gruppen** wirken weiter wie bisher: Sie setzen Rollen bei jeder Anmeldung. Die eigenen Rollen einer Gruppe gelten sofort, auch für Gruppen aus SCIM; nehmen Sie sie für neue Einrichtungen.
 
 ## Eine Gruppe erstellen
 

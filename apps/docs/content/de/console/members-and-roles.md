@@ -4,7 +4,7 @@ description: Laden Sie Personen ein, geben Sie ihnen Rollen und Rechte, und erst
 order: 22
 ---
 
-Jede Person in einer Organisation hat eine Organisationsrolle und in jedem Projekt, dem sie angehört, eine Projektrolle. Eine Rolle ist eine Menge von Rechten, und Sie können einem Mitglied zusätzlich einzelne Rechte geben oder nehmen. [Rechte](../concepts/rights.md) listet jedes Recht und die Rollen, die es enthalten.
+Jede Person in einer Organisation hat eine Organisationsrolle und in jedem Projekt, dem sie angehört, eine Projektrolle. Eine Rolle ist eine Menge von Rechten, und Sie können einem Mitglied zusätzlich einzelne Rechte geben oder nehmen. [Gruppen](groups.md) fügen Rollen hinzu, in der Organisation und in Projekten. [Rechte](../concepts/rights.md) listet jedes Recht und die Rollen, die es enthalten.
 
 Was Sie in der Konsole sehen, hängt von Ihren Rechten ab. Eine Seite, für die Ihnen das Recht fehlt, erscheint nicht in der Seitenleiste. Eine Aktion, die Sie nicht ausführen dürfen, ist deaktiviert, und ihr Tooltip nennt das nötige Recht und wer es Ihnen geben kann.
 

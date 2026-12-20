@@ -15,7 +15,7 @@ use crate::platform::grants::RoleRef;
 use crate::state::AppState;
 
 /// Makes `user` a member with the role single sign-on gives new members, and records that SCIM
-/// manages them. A member already is one, with their role kept.
+/// manages them. A member already is one, with their role kept. Their groups give what they give.
 pub(super) async fn provision(
     state: &AppState,
     org: Uuid,
@@ -25,6 +25,7 @@ pub(super) async fn provision(
 ) -> ScimResult<()> {
     let now = state.clock.now();
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     let account = users::get(&mut *tx, user)
         .await?
         .ok_or_else(|| ScimError::not_found("No such user."))?;
@@ -75,7 +76,9 @@ pub(super) async fn provision(
         .await?;
     }
     store::put_user(&mut *tx, org, user, external_id, true, now).await?;
+    let regranted = crate::services::groups::regrant(&mut tx, org, &[user], now).await?;
     tx.commit().await?;
+    regranted.forget(state).await;
     Ok(())
 }
 

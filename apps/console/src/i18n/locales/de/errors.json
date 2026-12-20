@@ -386,7 +386,7 @@
   "errors.roleHoldersNeed": "Für {count} Träger dieser Rolle setzt `{right}` das Recht `{needs}` voraus; es in der Rolle behalten.",
   "errors.roleHoldersLack": "`{right}` setzt `{needs}` voraus, das {count} Trägern dieser Rolle entzogen wurde; es wiederherstellen.",
   "errors.roleDescriptionLength": "`description` darf höchstens 200 Zeichen lang sein.",
-  "errors.roleHasHolders": "Diese Rolle ist {holders}-mal vergeben (Mitglieder, Dienstkonten, Einladungen); zuerst neu zuweisen.",
+  "errors.roleHasHolders": "Diese Rolle ist {holders}-mal vergeben (Mitglieder, Dienstkonten, Einladungen, Gruppen); zuerst neu zuweisen.",
   "errors.roleHoldsMoreRights": "Rollen mit Rechten, die Sie nicht haben, können Sie nicht ändern.",
   "errors.roleIsSsoDefault": "Diese Rolle ist die Standardrolle für SSO-Anmeldungen; zuerst eine andere wählen.",
   "errors.roleNameLength": "`name` muss 1 bis 50 Zeichen lang sein.",
@@ -1242,5 +1242,8 @@
   "errors.limit.sessionDuration": "Zeitlimit von {amount} Minuten pro Sitzung",
   "errors.limits.sessionOnlyKinds": "Tool-Aufruf-Budgets und Zeitlimits gelten pro `session`.",
   "errors.limits.durationScope": "Ein Zeitlimit gilt für die ganze Sitzung; nennen Sie keine Modelle oder Anbieter.",
-  "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage)."
+  "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).",
+  "errors.groupNoOwners": "Eine Gruppe kann niemanden zum Inhaber machen; wählen Sie eine andere Rolle.",
+  "errors.groupMaxProjects": "Eine Gruppe gibt höchstens in {max} Projekten eine Rolle.",
+  "errors.projectMemberOnlyGroups": "Nur ihre Gruppen machen die Person hier zum Mitglied; ändern Sie die Gruppen."
 }

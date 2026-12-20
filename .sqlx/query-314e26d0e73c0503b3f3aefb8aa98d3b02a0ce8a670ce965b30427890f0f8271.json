@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT gm.user_id AS \"user_id!\" FROM org_group_roles gr\n           JOIN org_group_members gm ON gm.group_id = gr.group_id\n           WHERE gr.org_id = $1 AND gr.role_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "org_group_members",
+            "name": "user_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "314e26d0e73c0503b3f3aefb8aa98d3b02a0ce8a670ce965b30427890f0f8271"
+}

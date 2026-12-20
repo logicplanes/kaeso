@@ -744,5 +744,8 @@
   "project.members.noTokenRequests": "Keine Tokenanfragen in den letzten 24 Stunden.",
   "project.members.tokenRequests": "Letzte Anfragen per Identitätsanbieter",
   "project.members.tokenRequestsFailed": "Die Tokenanfragen konnten nicht geladen werden",
-  "project.members.createKey": "Schlüssel erstellen"
+  "project.members.createKey": "Schlüssel erstellen",
+  "project.members.onlyGroups": "Ihre Gruppen machen die Person hier zum Mitglied; ändern Sie die Gruppen",
+  "project.members.alsoGroups": "Ihre Gruppen geben hier mehr als diese Rolle; siehe Mitglieder › Gruppen.",
+  "project.members.groupsOnly": "Nur ihre Gruppen machen die Person hier zum Mitglied; siehe Mitglieder › Gruppen."
 }

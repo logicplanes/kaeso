@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.user_id, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", pm.preset AS \"p_preset?\", pm.role_id AS \"p_role_id?\", pm.rights_added AS \"p_rights_added?\", pm.rights_removed AS \"p_rights_removed?\", pr.name AS \"p_role_name?\", pr.rights AS \"p_role_rights?\", pr.project_rights AS \"p_role_project_rights?\" FROM org_memberships m LEFT JOIN org_roles r ON r.id = m.role_id LEFT JOIN project_memberships pm ON pm.user_id = m.user_id AND pm.project_id = $2 LEFT JOIN org_roles pr ON pr.id = pm.role_id WHERE m.org_id = $1 ORDER BY m.id",
+  "query": "SELECT m.user_id, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", pm.preset AS \"p_preset?\", pm.role_id AS \"p_role_id?\", pm.rights_added AS \"p_rights_added?\", pm.rights_removed AS \"p_rights_removed?\", pr.name AS \"p_role_name?\", pr.rights AS \"p_role_rights?\", pr.project_rights AS \"p_role_project_rights?\", pm.group_presets AS \"p_group_presets?\", pm.group_rights AS \"p_group_rights?\" FROM org_memberships m LEFT JOIN org_roles r ON r.id = m.role_id LEFT JOIN project_memberships pm ON pm.user_id = m.user_id AND pm.project_id = $2 LEFT JOIN org_roles pr ON pr.id = pm.role_id WHERE m.org_id = $1 ORDER BY m.id",
   "describe": {
     "columns": [
       {
@@ -60,6 +60,39 @@
       },
       {
         "ordinal": 5,
+        "name": "group_presets",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "group_presets"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "group_rights",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "group_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "group_project_rights",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "group_project_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
         "name": "role_name?",
         "type_info": "Text",
         "origin": {
@@ -70,7 +103,7 @@
         }
       },
       {
-        "ordinal": 6,
+        "ordinal": 9,
         "name": "role_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -81,7 +114,7 @@
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 10,
         "name": "role_project_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -92,7 +125,7 @@
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 11,
         "name": "p_preset?",
         "type_info": "Text",
         "origin": {
@@ -103,7 +136,7 @@
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 12,
         "name": "p_role_id?",
         "type_info": "Uuid",
         "origin": {
@@ -114,7 +147,7 @@
         }
       },
       {
-        "ordinal": 10,
+        "ordinal": 13,
         "name": "p_rights_added?",
         "type_info": "TextArray",
         "origin": {
@@ -125,7 +158,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 14,
         "name": "p_rights_removed?",
         "type_info": "TextArray",
         "origin": {
@@ -136,7 +169,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 15,
         "name": "p_role_name?",
         "type_info": "Text",
         "origin": {
@@ -147,7 +180,7 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 16,
         "name": "p_role_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -158,13 +191,35 @@
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 17,
         "name": "p_role_project_rights?",
         "type_info": "TextArray",
         "origin": {
           "Table": {
             "table": "org_roles",
             "name": "project_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 18,
+        "name": "p_group_presets?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_presets"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
+        "name": "p_group_rights?",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_rights"
           }
         }
       }
@@ -185,7 +240,12 @@
       false,
       false,
       false,
+      false,
+      false,
+      false,
       true,
+      false,
+      false,
       false,
       false,
       false,
@@ -193,5 +253,5 @@
       false
     ]
   },
-  "hash": "f54cc00c02894af3ea56762c2f274ac08036ea62929bf2e1dd3937da869e8259"
+  "hash": "cadd51bc574cd4001493ab3a2e2f47327bed241dc67f795009f6177d05ca742b"
 }

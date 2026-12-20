@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 AND ($2::uuid IS NULL OR m.id > $2) AND ($4::text IS NULL OR m.preset = $4) AND ($5::uuid IS NULL OR m.role_id = $5) ORDER BY m.id LIMIT $3",
+  "query": "SELECT m.id, m.project_id, m.user_id, u.email, u.name, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, '{}'::text[] AS \"group_project_rights!\", r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar FROM project_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.project_id = $1 ORDER BY m.id",
   "describe": {
     "columns": [
       {
@@ -9,19 +9,19 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "org_id",
+        "name": "project_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "org_memberships",
-            "name": "org_id"
+            "table": "project_memberships",
+            "name": "project_id"
           }
         }
       },
@@ -31,7 +31,7 @@
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "user_id"
           }
         }
@@ -60,61 +60,78 @@
       },
       {
         "ordinal": 5,
-        "name": "user_state",
-        "type_info": "Text",
-        "origin": {
-          "Table": {
-            "table": "users",
-            "name": "state"
-          }
-        }
-      },
-      {
-        "ordinal": 6,
         "name": "preset",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "preset"
           }
         }
       },
       {
-        "ordinal": 7,
+        "ordinal": 6,
         "name": "role_id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "role_id"
           }
         }
       },
       {
-        "ordinal": 8,
+        "ordinal": 7,
         "name": "rights_added",
         "type_info": "TextArray",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "rights_added"
           }
         }
       },
       {
-        "ordinal": 9,
+        "ordinal": 8,
         "name": "rights_removed",
         "type_info": "TextArray",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "rights_removed"
           }
         }
       },
       {
+        "ordinal": 9,
+        "name": "group_presets",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_presets"
+          }
+        }
+      },
+      {
         "ordinal": 10,
+        "name": "group_rights",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "group_project_rights!",
+        "type_info": "TextArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 12,
         "name": "role_name?",
         "type_info": "Text",
         "origin": {
@@ -125,7 +142,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 13,
         "name": "role_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -136,7 +153,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 14,
         "name": "role_project_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -147,18 +164,18 @@
         }
       },
       {
-        "ordinal": 13,
+        "ordinal": 15,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "org_memberships",
+            "table": "project_memberships",
             "name": "created_at"
           }
         }
       },
       {
-        "ordinal": 14,
+        "ordinal": 16,
         "name": "avatar",
         "type_info": "Text",
         "origin": {
@@ -171,10 +188,6 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Uuid",
-        "Int8",
-        "Text",
         "Uuid"
       ]
     },
@@ -185,10 +198,12 @@
       true,
       true,
       false,
-      false,
       true,
       false,
       false,
+      false,
+      false,
+      null,
       false,
       false,
       false,
@@ -196,5 +211,5 @@
       true
     ]
   },
-  "hash": "a685cecb08963d0e518f6fa6ec74bfefca1fca6d181287bd8e8af8727c794374"
+  "hash": "aaafcd011637a5f74fb75f75f6a00b6a05a926313b4fccbea12a00d0ec61f1c1"
 }

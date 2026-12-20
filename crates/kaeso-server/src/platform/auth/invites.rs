@@ -258,5 +258,8 @@ async fn finish(
         .after(serde_json::json!({ "revoked_invites": revoked_others }))
         .write(tx)
         .await?;
+    if let Some(org) = org {
+        crate::services::groups::regrant(tx, org.uuid(), &[user.uuid()], ctx.now).await?;
+    }
     Ok(org)
 }

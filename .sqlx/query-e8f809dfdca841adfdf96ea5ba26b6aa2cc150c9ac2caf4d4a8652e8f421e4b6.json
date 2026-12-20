@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO project_memberships (id, project_id, user_id, preset, role_id, rights_added, rights_removed) VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (project_id, user_id) DO UPDATE SET preset = EXCLUDED.preset, role_id = EXCLUDED.role_id, rights_added = EXCLUDED.rights_added, rights_removed = EXCLUDED.rights_removed, updated_at = now() WHERE project_memberships.preset = 'custom' AND project_memberships.role_id IS NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Uuid",
+        "TextArray",
+        "TextArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "e8f809dfdca841adfdf96ea5ba26b6aa2cc150c9ac2caf4d4a8652e8f421e4b6"
+}

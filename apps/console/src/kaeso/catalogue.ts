@@ -82,6 +82,13 @@ export function sourceChip(cat: Catalogue | undefined, s: SourceView, where: "or
       };
     case "org_right":
       return { label: rightName(cat, s.right ?? ""), detail: t("kaeso.rights.orgRightSource", "An organization right that reaches every project") };
+    case "group":
+      return {
+        label: s.group ? t("kaeso.rights.groupSource", "Via group {group}", { group: s.group.name }) : t("kaeso.rights.groups", "Groups"),
+        detail: s.role
+          ? t("kaeso.rights.groupSourceHint", "The group gives the {role} role", { role: s.role.name })
+          : t("kaeso.rights.groupsHint", "A group they're in gives this"),
+      };
     case "project_role":
       return {
         label: s.role?.name ?? t("kaeso.rights.projectRole", "Project role"),

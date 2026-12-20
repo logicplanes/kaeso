@@ -744,5 +744,8 @@
   "project.members.noTokenRequests": "过去 24 小时内没有令牌请求。",
   "project.members.tokenRequests": "最近的身份提供商请求",
   "project.members.tokenRequestsFailed": "无法加载令牌请求",
-  "project.members.createKey": "创建密钥"
+  "project.members.createKey": "创建密钥",
+  "project.members.onlyGroups": "此人是通过其所在的组成为这里的成员的；请更改这些组",
+  "project.members.alsoGroups": "其所在的组在此角色之外还授予了更多权限；请查看成员 › 组。",
+  "project.members.groupsOnly": "此人仅通过其所在的组成为这里的成员；请查看成员 › 组。"
 }

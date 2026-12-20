@@ -13,6 +13,7 @@ import {
   KeyValue,
   List,
   Section,
+  Select,
   Sheet,
   Skeleton,
   Text,
@@ -22,7 +23,7 @@ import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { isApiError } from "~/api/errors";
-import type { GroupDetail, GroupRule } from "~/api/generated/types";
+import type { GroupDetail, GroupGrants, GroupRule, GroupRuleProject } from "~/api/generated/types";
 import { groupQuery, groupsKey } from "~/api/queries/groups";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -32,7 +33,7 @@ import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
-import { useRoles } from "~/kaeso/roles";
+import { rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { groupMembersLabel, groupSourceLabel } from "./groups-panel";
 
@@ -89,6 +90,7 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
       ) : (
         <Details org={org} group={g} locked={locked} />
       )}
+      <Grants key={JSON.stringify(g.grants)} org={org} group={g} locked={locked} />
       <People org={org} group={g} manual={manual} locked={locked} />
       {g.rules.length > 0 && (
         <Section
@@ -109,8 +111,8 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
           title={t("org.group.delete", "Delete group")}
           description={
             manual
-              ? t("org.group.deleteHint", "Its members leave it; nothing else changes for them.")
-              : t("org.group.deleteSsoHint", "A sign-in whose claim names it makes it again.")
+              ? t("org.group.deleteHint", "Its members leave it and lose what it gives them.")
+              : t("org.group.deleteSsoHint", "Its members lose what it gives; a sign-in naming it makes it again.")
           }
           spacing="none"
         >
@@ -131,7 +133,7 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
 function Details({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
   const [name, setName] = useState(group.name);
   const [external, setExternal] = useState(group.external_id ?? "");
-  const changed = name.trim() !== group.name || external.trim() !== (group.external_id ?? "");
+  const changed = name.trim() !== group.name || (group.source === "sso" && external.trim() !== (group.external_id ?? ""));
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -180,6 +182,103 @@ function Details({ org, group, locked }: { org: string; group: GroupDetail; lock
             >
               {common.cancel()}
             </Button>
+          </div>
+        )}
+      </div>
+    </Section>
+  );
+}
+
+const NO_ROLE = "none";
+
+function Grants({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
+  const roles = useRoles(org);
+  const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
+  const projectRoles = rolesOfScope(roles, "project");
+  const projects = useQuery(orgProjectsQuery(org)).data ?? [];
+  const [draft, setDraft] = useState<GroupGrants>({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
+  const changed = JSON.stringify(draft) !== JSON.stringify({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
+  const save = useApiMutation({
+    mutationFn: async () => data(await api.PUT("/platform/v1/orgs/{org}/groups/{group}/grants", { params: { path: { org, group: group.id } }, body: draft })),
+    invalidates: [...invalidations(org), ["orgs", org, "members"], ["orgs", org, "projects"], ["session"]],
+    onSuccess: () => toast.success(t("org.group.grantsSaved", "What {name} gives is saved", { name: group.name })),
+  });
+  const rows: GroupRuleProject[] = draft.projects ?? [];
+  const used = new Set(rows.map((p) => p.project));
+  const free = projects.filter((p) => !used.has(p.id));
+  const setRow = (i: number, change: Partial<GroupRuleProject>) => setDraft({ ...draft, projects: rows.map((p, j) => (j === i ? { ...p, ...change } : p)) });
+  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? id;
+  return (
+    <Section
+      title={t("org.group.gives", "What it gives")}
+      description={t("org.group.givesHint", "Its members hold this beside their own roles; changes apply at once.")}
+      spacing="none"
+    >
+      <div className="flex flex-col gap-12">
+        {locked && (
+          <Text variant="small" tone="secondary">
+            {locked}
+          </Text>
+        )}
+        <Select
+          label={t("org.group.orgRole", "Organization role")}
+          disabled={!!locked}
+          value={draft.role ?? NO_ROLE}
+          onValueChange={(v) => setDraft({ ...draft, role: v === NO_ROLE ? null : v })}
+          options={[{ value: NO_ROLE, label: t("org.ssoGroups.noRole", "No organization role") }, ...orgRoles.map((r) => ({ value: r.id, label: r.name }))]}
+        />
+        {rows.map((p, i) => (
+          <div key={p.project} className="flex flex-wrap items-end gap-8">
+            <div className="min-w-0 flex-1">
+              <Select
+                aria-label={t("org.group.projectN", "Project {n}", { n: i + 1 })}
+                disabled={!!locked}
+                value={p.project}
+                onValueChange={(v) => setRow(i, { project: v })}
+                options={[{ value: p.project, label: nameOf(p.project) }, ...free.map((x) => ({ value: x.id, label: x.name }))]}
+              />
+            </div>
+            <Select
+              aria-label={t("org.group.projectRoleN", "Role in project {n}", { n: i + 1 })}
+              disabled={!!locked}
+              value={p.role}
+              onValueChange={(v) => setRow(i, { role: v })}
+              options={projectRoles.map((r) => ({ value: r.id, label: r.name }))}
+            />
+            {!locked && (
+              <Button
+                size="md"
+                variant="ghost"
+                icon={icons.close}
+                aria-label={t("org.group.removeProject", "Remove {project}", { project: nameOf(p.project) })}
+                onClick={() => setDraft({ ...draft, projects: rows.filter((_, j) => j !== i) })}
+              />
+            )}
+          </div>
+        ))}
+        {!locked && (
+          <div className="flex flex-wrap gap-8">
+            <Button
+              size="sm"
+              disabled={!free.length}
+              {...(free.length ? {} : { disabledReason: t("org.group.everyProject", "It gives a role in every open project already") })}
+              onClick={() => {
+                const next = free.at(0);
+                if (next) setDraft({ ...draft, projects: [...rows, { project: next.id, role: "developer" }] });
+              }}
+            >
+              {t("org.group.addProject", "Add a project")}
+            </Button>
+            {changed && (
+              <>
+                <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
+                  {common.save()}
+                </Button>
+                <Button size="sm" onClick={() => setDraft({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] })}>
+                  {common.cancel()}
+                </Button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -265,7 +364,7 @@ function People({ org, group, manual, locked }: { org: string; group: GroupDetai
                 variant="ghost"
                 icon={icons.close}
                 aria-label={t("org.group.removePerson", "Remove {name} from the group", { name: p.name })}
-                disabled={remove.isPending}
+                loading={remove.isPending && remove.variables === p.user}
                 onClick={() => remove.mutate(p.user)}
               />
             ) : undefined,
