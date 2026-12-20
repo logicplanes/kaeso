@@ -32,7 +32,7 @@ use url::Url;
 use uuid::Uuid;
 
 use super::auth;
-use super::client_session::ClientSession;
+use super::client_session;
 use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
 };
@@ -495,6 +495,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         client_session: None,
         tool_calls: 0,
         limit_session: None,
+        workspace: None,
         watch_session: false,
         agent_signals: crate::services::agent_protection::Signals::default(),
         agent_tripped: Vec::new(),
@@ -1449,7 +1450,9 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         caller.key_id
     };
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
-    rec.outcome().client_session = ClientSession::from_headers(&headers).map(Box::new);
+    let (client_session, workspace) = client_session::from_headers(&headers);
+    rec.outcome().client_session = client_session.map(Box::new);
+    rec.outcome().workspace = workspace.map(Box::new);
     rec.start_live();
     // A held session is refused, or waits, once, before any step of a route: a stopped session
     // never falls back to another model, and a slowed request waits only once.
