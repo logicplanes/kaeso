@@ -65,6 +65,11 @@ describe("exportFilters", () => {
     ]);
   });
 
+  it("names a group, or gives its id", () => {
+    expect(exportFilters({ group: "grp_platform" }, { group: "Platform" })).toEqual([{ label: "Group", value: "Platform" }]);
+    expect(exportFilters({ group: "grp_platform" })).toEqual([{ label: "Group", value: "grp_platform" }]);
+  });
+
   it("falls back to the ids when it has no names", () => {
     expect(exportFilters({ key: "key_1", member: "sa:sa_deploy", provider: "openai", stream: false, source: "playground" })).toEqual([
       { label: "Key", value: "key_1" },

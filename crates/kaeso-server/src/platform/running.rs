@@ -206,7 +206,9 @@ pub(crate) fn matches(f: &Filter, s: &Snap) -> bool {
         || f.min_cost.is_some()
         || f.error_message.is_some()
         || f.guardrail_action.is_some()
-        || f.score.is_some();
+        || f.score.is_some()
+        // A request's groups are read once it is logged.
+        || f.group.is_some();
     let same = |want: &Option<String>, have: &Option<String>| {
         want.as_ref().is_none_or(|w| have.as_ref() == Some(w))
     };
@@ -453,7 +455,7 @@ impl Watching {
     summary = "The project's requests that are running now, as a stream of server-sent events.",
     description = "The live view of the requests in flight: those the gateways of the install serve\n\
     now, with the request log's filters; filters on how a request ended (`status`, `failed`, cost, duration, cache,\n\
-    feedback, guardrails, `fell_back`) keep none. The first event, `snapshot`, names\n\
+    feedback, guardrails, `fell_back`) and `group` keep none. The first event, `snapshot`, names\n\
     them all; then an `update` event comes at most four times a second, and only when\n\
     something changed: requests that started or changed, the output of streams, and\n\
     requests that ended with their status. Events name the 100 newest requests. No\n\

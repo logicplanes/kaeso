@@ -31,6 +31,8 @@ export function exportSummary(f: LogFilters): string {
 export type ExportNames = {
   key?: string | undefined;
   member?: string | undefined;
+  /** The name of the group. */
+  group?: string | undefined;
   model?: string | undefined;
   provider?: string | undefined;
   /** The name of the source that reported the requests. */
@@ -52,6 +54,7 @@ export function exportFilters(f: LogFilters, names: ExportNames = {}): { label: 
   const filters: { label: string; value: string | false | undefined }[] = [
     { label: t("logs.filter.key", "Key"), value: f.key && (names.key ?? f.key) },
     { label: t("logs.filter.member", "Member"), value: f.member && (names.member ?? f.member.replace(/^(user|sa):/, "")) },
+    { label: t("logs.filter.group", "Group"), value: f.group && (names.group ?? f.group) },
     { label: common.model(), value: f.model && (names.model ?? f.model) },
     { label: t("logs.filter.requestedModel", "Requested model"), value: f.requested_model },
     { label: t("logs.filter.tag", "Tag"), value: f.tag },

@@ -43,6 +43,8 @@ const ON_OUTCOME = [
   "max_score",
   "guardrail_action",
   "source_id",
+  // A running request's groups are read once it is logged.
+  "group",
 ] as const satisfies readonly (keyof LogFilters)[];
 
 /** Whether requests that still run can match the filters: none ended yet, and the range reaches now. */
@@ -71,6 +73,7 @@ export function view(r: RunningView): LogView {
     key_id: r.key_id ?? null,
     source: r.source,
     route_labels: [],
+    groups: [],
     source_id: null,
     principal_kind: r.principal_kind,
     principal_id: r.principal_id,

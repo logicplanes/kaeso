@@ -29,6 +29,10 @@ const ROLE: Noun = Noun {
     a: ["a role", "eine Rolle", "角色"],
     many: ["roles", "Rollen", "角色"],
 };
+const GROUP: Noun = Noun {
+    a: ["a group", "eine Gruppe", "组"],
+    many: ["groups", "Gruppen", "组"],
+};
 const KEY: Noun = Noun {
     a: ["an API key", "einen API-Schlüssel", "API 密钥"],
     many: ["API keys", "API-Schlüssel", "API 密钥"],
@@ -80,6 +84,14 @@ const INVITE_LOOKUP: Lookup = Lookup {
     id: "/id",
     prefix: "inv_",
     command: "invite list",
+};
+const GROUP_LOOKUP: Lookup = Lookup {
+    list: "orgs/{org}/groups",
+    paged: false,
+    by: &["/name", "/external_id"],
+    id: "/id",
+    prefix: "grp_",
+    command: "group list",
 };
 const ROLE_LOOKUP: Lookup = Lookup {
     list: "orgs/{org}/roles",
@@ -531,6 +543,181 @@ pub fn invite() -> Group {
         .param(one()),
     )
     .cmd(delete(INVITE, "orgs/{org}/invites/{invite}").param(one()))
+}
+
+fn group_columns() -> Vec<Col> {
+    vec![
+        name(),
+        col(t("SOURCE", "QUELLE", "来源"), "/source"),
+        col(t("MEMBERS", "MITGLIEDER", "成员"), "/members").count(),
+        id(),
+    ]
+}
+
+fn group_fields() -> Vec<Col> {
+    let mut fields = group_columns();
+    fields.push(col(
+        t("PROVIDER ID", "ANBIETER-ID", "身份提供方 ID"),
+        "/external_id",
+    ));
+    fields.push(col(t("SYNCED", "ABGEGLICHEN", "同步于"), "/synced_at").ago());
+    fields.push(col(role_head(), "/grants/role"));
+    fields.push(col(t("PROJECTS", "PROJEKTE", "项目"), "/grants/projects").with(project_grants));
+    fields.push(col(t("PEOPLE", "PERSONEN", "人员"), "/people").with(people));
+    fields
+}
+
+fn project_grants(item: &serde_json::Value) -> String {
+    item.as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            let models = match p["models"].as_array() {
+                Some(m) => format!(" ({} models)", m.len()),
+                None => String::new(),
+            };
+            format!(
+                "{}={}{models}",
+                p["project"].as_str().unwrap_or_default(),
+                p["role"].as_str().unwrap_or_default()
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn people(item: &serde_json::Value) -> String {
+    item.as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| {
+            p["email"]
+                .as_str()
+                .or(p["name"].as_str())
+                .or(p["user"].as_str())
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+pub fn group() -> Group {
+    const ONE: &str = "orgs/{org}/groups/{group}";
+    const PERSON: &str = "orgs/{org}/groups/{group}/members/{user}";
+    let one = || named("group", GROUP_LOOKUP);
+    let external = |help: String| text("external-id", "external_id", t("ID", "ID", "ID"), help);
+    Group::new(
+        "group",
+        t(
+            "Work with an organization's groups: from SCIM, sign-ins or made in Kaeso",
+            "Mit den Gruppen einer Organisation arbeiten: aus SCIM, Anmeldungen oder in Kaeso erstellt",
+            "管理组织的组：来自 SCIM、登录或在 Kaeso 中创建",
+        ),
+    )
+    .alias("groups")
+    .cmd(
+        list(GROUP, "orgs/{org}/groups", "groups", group_columns()).param(
+            filter(
+                "member",
+                "member",
+                t("MEMBER", "MITGLIED", "成员"),
+                t(
+                    "Only the groups this member is in, by id",
+                    "Nur die Gruppen dieses Mitglieds, per ID",
+                    "仅列出此成员所在的组（按 ID）",
+                ),
+            )
+            .lookup(USER),
+        ),
+    )
+    .cmd(show(GROUP, ONE, group_fields()).param(one()))
+    .cmd(
+        create(GROUP, "orgs/{org}/groups", group_fields())
+            .param(new_name())
+            .param(external(t(
+                "For a group sign-ins name: the value of their group claim",
+                "Für eine Gruppe, die Anmeldungen nennen: der Wert ihres Gruppen-Claims",
+                "对于登录所指定的组：其组声明的值",
+            ))),
+    )
+    .cmd(
+        update(GROUP, ONE, group_fields())
+            .param(one())
+            .param(rename())
+            .param(external(t(
+                "A new identity provider id, for a group sign-ins name",
+                "Eine neue Anbieter-ID, für eine Gruppe, die Anmeldungen nennen",
+                "新的身份提供方 ID（适用于登录所指定的组）",
+            ))),
+    )
+    .cmd(
+        act(
+            "grants",
+            Method::PUT,
+            "orgs/{org}/groups/{group}/grants",
+            t(
+                "Set what a group gives its members; what you leave out it no longer gives",
+                "Festlegen, was eine Gruppe ihren Mitgliedern gibt; was fehlt, gibt sie nicht mehr",
+                "设置组授予其成员的内容；未列出的将不再授予",
+            ),
+            group_fields(),
+            saved_done(),
+        )
+        .param(one())
+        .param(role_option(t(
+            "The organization role, such as developer; never owner. Left out, the group gives none",
+            "Die Organisationsrolle, etwa developer; nie owner. Ohne Angabe gibt die Gruppe keine",
+            "组织角色，如 developer；不能是 owner。省略时该组不授予组织角色",
+        )))
+        .param(
+            text(
+                "projects",
+                "projects",
+                "JSON".to_owned(),
+                t(
+                    r#"Roles in projects, as [{"project":"prj_…","role":"developer","models":["model_…"]}]. Left out, the group gives none"#,
+                    r#"Rollen in Projekten, als [{"project":"prj_…","role":"developer","models":["model_…"]}]. Ohne Angabe gibt die Gruppe keine"#,
+                    r#"项目中的角色，格式如 [{"project":"prj_…","role":"developer","models":["model_…"]}]。省略时该组不授予项目角色"#,
+                ),
+            )
+            .json(),
+        ),
+    )
+    .cmd(
+        act(
+            "add",
+            Method::PUT,
+            PERSON,
+            t(
+                "Add a member of the organization to a group made in Kaeso",
+                "Ein Mitglied der Organisation in eine in Kaeso erstellte Gruppe aufnehmen",
+                "将组织成员加入在 Kaeso 中创建的组",
+            ),
+            group_fields(),
+            t("Added.", "Aufgenommen.", "已加入。"),
+        )
+        .param(one())
+        .param(person("user")),
+    )
+    .cmd(
+        act(
+            "remove",
+            Method::DELETE,
+            PERSON,
+            t(
+                "Take someone out of a group made in Kaeso",
+                "Jemanden aus einer in Kaeso erstellten Gruppe nehmen",
+                "将某人移出在 Kaeso 中创建的组",
+            ),
+            group_fields(),
+            t("Removed.", "Entfernt.", "已移除。"),
+        )
+        .alias("rm-member")
+        .param(one())
+        .param(person("user")),
+    )
+    .cmd(delete(GROUP, ONE).param(one()))
 }
 
 fn role_fields() -> Vec<Col> {

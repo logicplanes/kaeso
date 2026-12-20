@@ -136,6 +136,8 @@ pub struct LogRow {
     pub price_id: Uuid,
     /// The token prices it was costed at, in USD per million tokens, as JSON; empty without.
     pub prices: String,
+    /// The groups the member who sent it was in, by their public ids (`grp_…`), sorted.
+    pub groups: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -306,6 +308,8 @@ pub struct Filter {
     pub route_label: Option<String>,
     /// Only requests whose session tripped this rule of agent protection with them.
     pub agent_rule: Option<String>,
+    /// Only requests from people who were in this group, by its public id.
+    pub group: Option<String>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -556,6 +560,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(r) = &f.agent_rule {
         sql.push_str(" AND has(agent_rules, ?)");
         binds.push(Bind::Str(r.clone()));
+    }
+    if let Some(g) = &f.group {
+        sql.push_str(" AND has(groups, ?)");
+        binds.push(Bind::Str(g.clone()));
     }
     if let Some(m) = &f.error_message {
         sql.push_str(" AND positionCaseInsensitiveUTF8(error_message, ?) > 0");
@@ -1165,6 +1173,9 @@ pub enum TimelineGroup {
     Repository,
     /// The branch, as `repository:branch`; empty for requests without a branch.
     Branch,
+    /// The groups the member who sent it was in: a request counts toward each of them, and
+    /// toward the empty key when there were none.
+    Group,
 }
 
 impl TimelineGroup {
@@ -1189,6 +1200,7 @@ impl TimelineGroup {
             TimelineGroup::ClientSession => "client_session_id",
             TimelineGroup::Repository => "repository",
             TimelineGroup::Branch => "if(branch = '', '', concat(repository, ':', branch))",
+            TimelineGroup::Group => "arrayJoin(if(empty(groups), [''], groups))",
         }
     }
 }
@@ -1317,14 +1329,26 @@ pub async fn timeline(
     );
     let mut binds: Vec<Bind> = vec![Bind::I64(i64::from(step_seconds))];
     timeline_where(org, from, to, t, &mut sql, &mut binds);
-    if let (Some(group), Some(top)) = (t.group, t.top) {
+    // A request counts toward several groups, so the busiest groups are picked after grouping.
+    let busiest_groups = matches!(t.group, Some(TimelineGroup::Group)) && t.top.is_some();
+    if let (Some(group), Some(top)) = (t.group, t.top)
+        && !busiest_groups
+    {
         let key = group.key();
         sql.push_str(&format!(" AND {key} IN (SELECT {key} AS top_key"));
         timeline_where(org, from, to, t, &mut sql, &mut binds);
         sql.push_str(" GROUP BY top_key ORDER BY count() DESC, top_key LIMIT ?)");
         binds.push(Bind::I64(i64::from(top)));
     }
-    sql.push_str(" GROUP BY start_unix, key ORDER BY start_unix, key");
+    sql.push_str(" GROUP BY start_unix, key");
+    if let (true, Some(top)) = (busiest_groups, t.top) {
+        let key = TimelineGroup::Group.key();
+        sql.push_str(&format!(" HAVING key IN (SELECT {key} AS top_key"));
+        timeline_where(org, from, to, t, &mut sql, &mut binds);
+        sql.push_str(" GROUP BY top_key ORDER BY count() DESC, top_key LIMIT ?)");
+        binds.push(Bind::I64(i64::from(top)));
+    }
+    sql.push_str(" ORDER BY start_unix, key");
     let mut q = ch.client().query(&sql);
     for b in binds {
         q = b.bind(q);

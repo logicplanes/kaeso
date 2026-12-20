@@ -305,6 +305,7 @@
   "errors.grantExceedsOne": "You can't grant `{right}`: you don't hold it yourself.",
   "errors.grantExceedsTwo": "You can't grant `{right}` and 1 more right: you don't hold them yourself.",
   "errors.groupExternalIdTaken": "Another group has this identity provider id.",
+  "errors.groupFilter": "`group` must be a group id.",
   "errors.groupFromSignIns": "Sign-ins set this group's members; add people to the group in your identity provider.",
   "errors.groupManualNoExternalId": "A group made in Kaeso takes no identity provider id.",
   "errors.groupMaxProjects": "A group gives a role in at most {max} projects.",

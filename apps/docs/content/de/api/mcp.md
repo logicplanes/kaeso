@@ -267,7 +267,7 @@ Clients senden die Beschreibung jedes gelisteten Tools mit jedem Modellaufruf, d
 | `prompts` | Die Prompt-Bibliothek: Prompts, Versionen, Labels und Nutzung |
 | `evals` | Datensätze und Evals |
 | `mcp` | MCP-Server, ihre Tools sowie das MCP-Portal und der Tool-Zugriff eines Projekts |
-| `members` | Mitglieder, Einladungen, Rollen, Rechte und Agenten von Organisationen und Projekten |
+| `members` | Mitglieder, Einladungen, Gruppen, Rollen, Rechte und Agenten von Organisationen und Projekten |
 | `providers` | Anbieterschlüssel und eigene Anbieter |
 | `settings` | Einstellungen von Organisation, Projekt und Konto: Sicherheit, Webhooks, geteilte Links, Audit-Logs, Avatare, Archivieren |
 | `instance` | Die Instanz, für Instanz-Admins: Benutzer, Organisationen, Einstellungen, Audit-Log und Updates |

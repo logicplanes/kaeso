@@ -553,6 +553,34 @@ describe("LogInspector", () => {
     await waitFor(() => expect(router.state.location.search).toMatchObject({ route_label: "simple" }));
   });
 
+  it("names the groups of the person who sent a request and filters by one", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/groups", {
+      data: [
+        {
+          id: "grp_platform",
+          name: "Platform",
+          external_id: null,
+          source: "manual",
+          members: 3,
+          synced_at: null,
+          created_at: "2026-10-01T10:00:00Z",
+          updated_at: "2026-10-01T10:00:00Z",
+        },
+      ],
+      has_more: false,
+      next_cursor: null,
+    });
+    logsData({ rows: [logRow()], entries: [logEntry({ groups: ["grp_platform", "grp_gone"] })] });
+    const { user, router } = await renderApp(projectPath("logs?log=req_0001"));
+    const sent = section(await sheet(), "Sent by");
+    expect(await within(sent).findByText("Platform")).toBeInTheDocument();
+    expect(within(sent).getByText("grp_gone")).toBeInTheDocument();
+    await user.click(within(sent).getAllByRole("button", { name: "Show only requests from this group" })[0] as HTMLElement);
+    await waitFor(() => expect(router.state.location.search).toMatchObject({ group: "grp_platform" }));
+  });
+
   it("links a decision request to the request it labelled", async () => {
     signedIn();
     projectData();

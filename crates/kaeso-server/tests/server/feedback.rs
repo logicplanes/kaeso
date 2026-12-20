@@ -462,12 +462,12 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
         lines
             .next()
             .unwrap()
-            .ends_with(",reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id")
+            .ends_with(",reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id,groups")
     );
-    // A request's line without its price source and price version.
+    // A request's line without its price source, price version and groups.
     let of = |id: &str| {
         let line = csv.lines().find(|l| l.contains(id)).unwrap();
-        line.rsplitn(3, ',').last().unwrap().to_owned()
+        line.rsplitn(4, ',').last().unwrap().to_owned()
     };
     assert!(
         of(&good).ends_with(
