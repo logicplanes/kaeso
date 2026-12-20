@@ -743,11 +743,10 @@ pub struct LogFilter {
         `main`, `subagent`, `workflow`, `compaction` or `auxiliary`."]
     #[param(example = "compaction")]
     pub client_request_class: Option<String>,
-    #[doc = "Only requests a coding tool sent from this repository, as the request log\n\
-        names it, such as `git.example.com/acme/shop`."]
+    #[doc = "Only requests from this repository, as the log names it."]
     #[param(example = "git.example.com/acme/shop")]
     pub repository: Option<String>,
-    #[doc = "Only requests a coding tool sent from this branch, such as `main`."]
+    #[doc = "Only requests from this branch."]
     #[param(example = "main")]
     pub branch: Option<String>,
     #[doc = "Only requests a `classify` step gave this label, or `else`."]
@@ -1363,12 +1362,11 @@ pub struct LogView {
     #[doc = "The version the user agent gives after a known client's name, such as `0.59.0`."]
     #[schema(example = "0.59.0")]
     pub client_version: Option<String>,
-    #[doc = "The repository a coding tool worked in, as host and path without credentials,\n\
-        such as `git.example.com/acme/shop`, or a local repository's folder name; from\n\
-        the `kaeso-repository` header or Codex's turn metadata, `null` without one."]
+    #[doc = "The repository a coding tool worked in: host and path, or a local folder's\n\
+        name; `null` without one."]
     #[schema(example = "git.example.com/acme/shop")]
     pub repository: Option<String>,
-    #[doc = "The branch it worked on, from the `kaeso-branch` header; `null` without one."]
+    #[doc = "The branch it worked on; `null` without one."]
     #[schema(example = "main")]
     pub branch: Option<String>,
     #[doc = "The guardrails that checked the request and its reply, in the order they ran."]
