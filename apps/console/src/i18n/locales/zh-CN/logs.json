@@ -466,5 +466,16 @@
   "logs.inspector.onlyRepository": "仅显示来自此仓库的请求",
   "logs.inspector.branch": "分支",
   "logs.inspector.onlyBranch": "仅显示来自此分支的请求",
-  "logs.session.workspace": "{repository} 的 {branch} 分支"
+  "logs.session.workspace": "{repository} 的 {branch} 分支",
+  "logs.tripped.stopped": "Kaeso 已停止该会话",
+  "logs.tripped.slowed": "Kaeso 已为该会话减速",
+  "logs.tripped.alerted": "Kaeso 已发送提醒",
+  "logs.tripped.repeats": "重复了相同的工具调用 {count} 次；{done}。",
+  "logs.tripped.errors": "连续 {count} 次收到相同的错误；{done}。",
+  "logs.tripped.stalls": "连续 {count} 条回复没有新内容；{done}。",
+  "logs.tripped.bursts": "一分钟内发送了 {count} 个请求；{done}。",
+  "logs.tripped.stop": "会话已停止",
+  "logs.tripped.slow": "会话已减速",
+  "logs.tripped.alert": "会话已标记",
+  "logs.inspector.agentProtection": "智能体防护"
 }

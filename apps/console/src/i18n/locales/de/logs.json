@@ -466,5 +466,16 @@
   "logs.inspector.onlyRepository": "Nur Anfragen aus diesem Repository zeigen",
   "logs.inspector.branch": "Branch",
   "logs.inspector.onlyBranch": "Nur Anfragen aus diesem Branch zeigen",
-  "logs.session.workspace": "{repository} auf {branch}"
+  "logs.session.workspace": "{repository} auf {branch}",
+  "logs.tripped.stopped": "Kaeso hat die Sitzung gestoppt",
+  "logs.tripped.slowed": "Kaeso hat die Sitzung gebremst",
+  "logs.tripped.alerted": "Kaeso hat gewarnt",
+  "logs.tripped.repeats": "Dieselben Tool-Aufrufe {count}-mal wiederholt; {done}.",
+  "logs.tripped.errors": "{count}-mal hintereinander derselbe Fehler; {done}.",
+  "logs.tripped.stalls": "{count} Antworten hintereinander ohne Neues; {done}.",
+  "logs.tripped.bursts": "{count} Anfragen in einer Minute gesendet; {done}.",
+  "logs.tripped.stop": "Sitzung gestoppt",
+  "logs.tripped.slow": "Sitzung gebremst",
+  "logs.tripped.alert": "Sitzung gemeldet",
+  "logs.inspector.agentProtection": "Agent-Schutz"
 }

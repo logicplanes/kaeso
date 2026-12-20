@@ -381,5 +381,7 @@
   "format.limitKind.duration": "时长上限",
   "format.limitUnit.toolCalls": "次工具调用",
   "format.limitUnit.minutes": "分钟",
-  "format.limitPeriod.session": "每个会话"
+  "format.limitPeriod.session": "每个会话",
+  "format.audit.action.agentProtectionUpdate": "项目的智能体防护已更改",
+  "format.audit.kind.agentProtection": "智能体防护"
 }

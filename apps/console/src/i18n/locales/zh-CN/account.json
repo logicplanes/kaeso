@@ -353,5 +353,7 @@
   "account.about.installsNext": "Kaeso {version} 将在下一个更新窗口安装",
   "account.about.updatedAt": "上次更新",
   "account.about.nextWindow": "下一个更新窗口",
-  "account.about.openUpdates": "打开更新"
+  "account.about.openUpdates": "打开更新",
+  "account.notify.agentSessions": "智能体会话",
+  "account.notify.agentSessionsHint": "当编程智能体的会话重复自身、持续失败、停滞或请求激增时。"
 }

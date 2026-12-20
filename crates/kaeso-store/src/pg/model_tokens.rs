@@ -121,29 +121,65 @@ pub struct Candidate {
     pub clients: Vec<String>,
 }
 
-/// The enabled entry of the project that trusts this issuer and one of these audiences, while the
+/// The entries a token may use.
+pub enum Found {
+    None,
+    One(Candidate),
+    /// More than one project takes it, and the request named none.
+    Several,
+}
+
+/// The enabled entry of `project` that trusts this issuer and one of these audiences, while the
 /// organization's OIDC connection still has that issuer.
 pub async fn candidate(
     db: impl PgExecutor<'_>,
     project: Uuid,
     issuer: &str,
     audiences: &[String],
-) -> Result<Option<Candidate>, StoreError> {
-    let mut rows = sqlx::query_as!(
+) -> Result<Found, StoreError> {
+    let found = sqlx::query_as!(
         Candidate,
         "SELECT k.id, k.oidc_clients AS clients FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id \
          JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
          WHERE k.project_id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) \
          AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL \
-         AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 2",
+         AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 1",
         project,
         issuer,
         audiences
     )
+    .fetch_optional(db)
+    .await?;
+    Ok(found.map_or(Found::None, Found::One))
+}
+
+/// The entry a token that names no project may use: the one, among the organizations where its
+/// subject signs in through that issuer, that trusts the issuer for one of its audiences.
+pub async fn inferred(
+    db: impl PgExecutor<'_>,
+    issuer: &str,
+    subject: &str,
+    audiences: &[String],
+) -> Result<Found, StoreError> {
+    let mut rows = sqlx::query_as!(
+        Candidate,
+        "SELECT k.id, k.oidc_clients AS clients FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id \
+         JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id \
+         JOIN sso_identities i ON i.org_id = k.org_id AND i.issuer = c.issuer AND i.subject = $2 \
+         WHERE k.oidc_issuer = $1 AND k.oidc_audience = ANY($3) \
+         AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL \
+         AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 2",
+        issuer,
+        subject,
+        audiences
+    )
     .fetch_all(db)
     .await?;
-    let found = rows.pop();
-    Ok(found.filter(|_| rows.is_empty()))
+    Ok(match (rows.pop(), rows.is_empty()) {
+        (None, _) => Found::None,
+        (Some(one), true) => Found::One(one),
+        (Some(_), false) => Found::Several,
+    })
 }
 
 /// The caller behind a verified token: the account linked to `(issuer, subject)` through SSO, with

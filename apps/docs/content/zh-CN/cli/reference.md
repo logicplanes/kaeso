@@ -88,6 +88,32 @@ kaeso instance list --json
 
 显示谁登录了该实例、登录信息保存在哪里，以及您的组织。
 
+## 编程工具
+
+#### `kaeso setup [tool…]`
+
+选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--no-status-line`、`--chain-status-line`、`--no-web-search`
+
+将 `claude-code`、`codex`、`opencode` 和 `gemini-cli`（默认为本机找到的全部工具）连接到一个项目，为每个工具创建专属密钥并写入其设置。本机尚未登录实例时，会先登录。`--undo` 会恢复设置并归档密钥（[连接编程工具](setup.md)）。
+
+#### `kaeso setup key <tool>`
+
+选项：`--slot`
+
+为调用此命令的工具输出 `claude-code` 或 `codex` 的密钥；`--slot` 指定仓库的设置。不会输出到终端。
+
+#### `kaeso setup headers`
+
+选项：`--parent`、`--dir`
+
+以 JSON 请求头 `kaeso-repository` 和 `kaeso-branch` 输出当前文件夹、`--dir` 指定的文件夹，或（使用 `--parent` 时）运行此命令的程序所在文件夹中 Git 检出的仓库和分支；在检出之外输出 `{}`。Claude Code 和 `kaeso setup` 写入的 OpenCode 插件会运行它（[仓库和分支](setup.md#仓库和分支)）。
+
+#### `kaeso setup status`
+
+选项：`--line`、`--slot`、`--then`
+
+列出 `kaeso setup` 在本机设置的每个工具最接近用完的预算。`--line <tool>` 为工具状态栏输出一行简短信息，没有适用的预算时不输出；`--then` 先运行另一个状态栏命令，并在其输出之后显示 Kaeso 的部分（[Claude Code 状态栏中的预算](setup.md#claude-code-状态栏中的预算)）。
+
 ## 资源
 
 管理实例内容的命令对每种资源的写法都相同：`kaeso <资源> <动词>`。大多数资源也接受复数形式，例如 `kaeso keys list`。`kaeso <资源> <动词> --help` 列出一个命令的全部选项。
@@ -226,6 +252,12 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 动词：`list`、`show`、`create`、`update`、`delete`
 
 组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。
+
+#### `kaeso agent-protection`
+
+动词：`show`、`update`
+
+加上 `--project`，查看和更改项目如何保护其智能体会话免受循环、重复错误、停滞和请求激增的影响。`update` 只更改所指定的内容：`--repeats`、`--errors`、`--stalls` 和 `--bursts` 接受 `off`、`alert`、`slow` 或 `stop`，`--repeats-after` 等选项设置连续多少次触发规则，`--recommended` 以 Kaeso 的推荐设置为起点（[智能体防护](../console/limits-and-budgets.md#智能体防护)）。
 
 ### 用量和日志
 

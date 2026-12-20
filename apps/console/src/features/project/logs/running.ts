@@ -115,6 +115,7 @@ export function view(r: RunningView): LogView {
     client: r.client ?? null,
     client_version: null,
     guardrails: [],
+    agent_tripped: [],
     billed_to: null,
   };
 }

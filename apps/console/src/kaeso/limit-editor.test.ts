@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countText, limitProblem, limitSentence, newLimit, sameWindow, windowBody, type LimitDraft } from "./limit-editor";
+import { countText, limitBody, limitProblem, limitSentence, newLimit, sameWindow, windowBody, type LimitDraft } from "./limit-editor";
 
 const draft = (patch: Partial<LimitDraft>): LimitDraft => ({ ...newLimit(), amount: "10", ...patch });
 
@@ -38,5 +38,39 @@ describe("windows in the editor", () => {
     expect(countText("request_budget", 3, "all")).toBe("3 requests");
     expect(countText("token_rate", 2000, "input")).toBe("2,000 input tokens");
     expect(limitSentence(draft({ kind: "tool_call_rate", amount: "10" }), [], (id) => id, "USD")).toBe("Up to 10 tool calls a minute.");
+  });
+});
+
+describe("limits of each agent session", () => {
+  it("sends a session's limit without window fields or, for a duration, a scope", () => {
+    expect(limitBody(draft({ period: "session", amount: "5", reset_day: 15 }))).toEqual({
+      kind: "spend_budget",
+      amount: "5",
+      period: "session",
+      hard: true,
+      alert_thresholds: [50, 80, 100],
+    });
+    expect(limitBody(draft({ kind: "duration", period: "session", amount: "120", providers: ["anthropic"] }))).toMatchObject({
+      kind: "duration",
+      period: "session",
+    });
+    expect(limitBody(draft({ kind: "duration", period: "session", providers: ["anthropic"] }))).not.toHaveProperty("providers");
+    expect(limitBody(draft({ kind: "tool_call_budget", period: "session", providers: ["anthropic"] }))).toMatchObject({ providers: ["anthropic"] });
+  });
+
+  it("checks tool calls and minutes as the gateway does", () => {
+    expect(limitProblem(draft({ kind: "tool_call_budget", period: "session", amount: "1.5" }))).toBe("Tool calls and minutes are whole numbers.");
+    expect(limitProblem(draft({ kind: "duration", period: "session", amount: "43201" }))).toBe("A session's duration is at most 43,200 minutes (30 days).");
+    expect(limitProblem(draft({ kind: "duration", period: "session", amount: "43200" }))).toBeNull();
+  });
+
+  it("says what each session may do", () => {
+    const say = (patch: Partial<LimitDraft>) => limitSentence(draft(patch), [], (id) => id, "USD");
+    expect(say({ period: "session", amount: "5" })).toBe("Up to $5.00 in each agent session for every request.");
+    expect(say({ kind: "tool_call_budget", period: "session", amount: "300" })).toBe("Up to 300 tool calls in each agent session.");
+    expect(say({ kind: "duration", period: "session", amount: "120" })).toBe("Up to 120 minutes in each agent session.");
+    expect(countText("duration", 1, "all")).toBe("1 minute");
+    expect(sameWindow({ kind: "spend_budget", period: "session" }, draft({ period: "session" }))).toBe(true);
+    expect(sameWindow({ kind: "spend_budget", period: "total" }, draft({ period: "session" }))).toBe(false);
   });
 });

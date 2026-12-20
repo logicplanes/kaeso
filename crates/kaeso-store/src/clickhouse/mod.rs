@@ -202,6 +202,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "request_repository",
         sql: include_str!("../../migrations/clickhouse/0030_request_repository.sql"),
     },
+    // The rules of its project's agent protection a request's session tripped with it, by name
+    // for filters and with their counts and actions as JSON; empty for every other request.
+    Migration {
+        version: 31,
+        name: "agent_tripped",
+        sql: include_str!("../../migrations/clickhouse/0031_agent_tripped.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing
@@ -394,7 +401,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 61);
+        assert_eq!(all.len(), 63);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

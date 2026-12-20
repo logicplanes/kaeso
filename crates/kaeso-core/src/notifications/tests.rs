@@ -4,8 +4,8 @@ use super::*;
 use crate::rights::Right;
 
 #[test]
-fn there_are_29_kinds_grouped_by_area_in_page_order() {
-    assert_eq!(Kind::ALL.len(), 29);
+fn there_are_30_kinds_grouped_by_area_in_page_order() {
+    assert_eq!(Kind::ALL.len(), 30);
     let areas: Vec<Area> = Kind::ALL.iter().map(|k| k.area()).collect();
     let mut sorted = areas.clone();
     sorted.sort();

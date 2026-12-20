@@ -1321,6 +1321,16 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         routed_for: o.routed_for.map_or(Uuid::nil(), |r| r.uuid()),
         repository: workspace(o, |w| w.repository.as_ref()),
         branch: workspace(o, |w| w.branch.as_ref()),
+        agent_rules: o
+            .agent_tripped
+            .iter()
+            .map(|t| t.rule.as_str().to_owned())
+            .collect(),
+        agent_tripped: if o.agent_tripped.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&o.agent_tripped).unwrap_or_default()
+        },
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {
@@ -1610,6 +1620,7 @@ async fn finished(
     if let Some(charged) = charged {
         let _ = charged.send(());
     }
+    crate::services::agent_protection::observe(state, &mut outcome).await;
     crate::services::otel::record(state, &outcome).await;
     let body = outcome.request_body.take();
     record_with(state, &outcome, body).await;

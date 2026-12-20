@@ -7,6 +7,7 @@ export function logRow(overrides: Partial<LogView> = {}): LogView {
     id: "req_0001",
     client_ip: "203.0.113.7",
     route_labels: [],
+    agent_tripped: [],
     feedback: [],
     cost: "0.000420",
     cost_known: true,

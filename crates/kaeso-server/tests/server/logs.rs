@@ -1376,6 +1376,8 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             routed_for: Uuid::nil(),
             repository: String::new(),
             branch: String::new(),
+            agent_rules: Vec::new(),
+            agent_tripped: String::new(),
         },
         ContentRow {
             request_id: id,

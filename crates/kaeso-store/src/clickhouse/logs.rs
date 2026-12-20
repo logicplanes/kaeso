@@ -123,6 +123,10 @@ pub struct LogRow {
     pub repository: String,
     /// The branch it worked on, such as `main`; empty when it named none.
     pub branch: String,
+    /// The rules of agent protection the request's session tripped with it.
+    pub agent_rules: Vec<String>,
+    /// Those rules with their counts and actions, as JSON; empty without one.
+    pub agent_tripped: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]
@@ -291,6 +295,8 @@ pub struct Filter {
     pub branch: Option<String>,
     /// Only requests a `classify` step gave this label, or `else`.
     pub route_label: Option<String>,
+    /// Only requests whose session tripped this rule of agent protection with them.
+    pub agent_rule: Option<String>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -537,6 +543,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(l) = &f.route_label {
         sql.push_str(" AND has(route_labels, ?)");
         binds.push(Bind::Str(l.clone()));
+    }
+    if let Some(r) = &f.agent_rule {
+        sql.push_str(" AND has(agent_rules, ?)");
+        binds.push(Bind::Str(r.clone()));
     }
     if let Some(m) = &f.error_message {
         sql.push_str(" AND positionCaseInsensitiveUTF8(error_message, ?) > 0");

@@ -67,6 +67,7 @@ import { agentLabel, requestClassLabel } from "./client-sessions";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
+import { trippedText } from "./agent-tripped";
 import { toast } from "~/shell/toast";
 import { readDraft, writeDraft } from "../playground/draft";
 import { playgroundStart } from "./playground-start";
@@ -741,6 +742,10 @@ function Overview({
                   },
                 ]
               : []),
+            ...e.agent_tripped.map((x) => ({
+              label: t("logs.inspector.agentProtection", "Agent protection"),
+              value: <Text variant="small">{trippedText(x)}</Text>,
+            })),
             ...e.route_labels.map((l) => ({
               label: t("logs.inspector.routeLabel", "Route label"),
               value: (

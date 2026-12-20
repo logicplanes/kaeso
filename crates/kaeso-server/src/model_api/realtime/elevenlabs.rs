@@ -359,6 +359,7 @@ impl Opening {
                 request_id: self.request_id,
                 ip: self.ip,
                 secret,
+                project: None,
                 caller,
                 catalogue_model_id: entry_id,
                 eff,
