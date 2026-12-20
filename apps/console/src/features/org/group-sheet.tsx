@@ -23,7 +23,7 @@ import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { isApiError } from "~/api/errors";
-import type { GroupDetail, GroupGrants, GroupRule, GroupRuleProject } from "~/api/generated/types";
+import type { GroupDetail, GroupRule, GroupRuleProject } from "~/api/generated/types";
 import { groupQuery, groupsKey } from "~/api/queries/groups";
 import { orgMembersQuery } from "~/api/queries/orgs";
 import { orgProjectsQuery } from "~/api/queries/projects";
@@ -191,19 +191,22 @@ function Details({ org, group, locked }: { org: string; group: GroupDetail; lock
 
 const NO_ROLE = "none";
 
+type Draft = { role: string | null; projects: GroupRuleProject[] };
+const savedGrants = (group: GroupDetail): Draft => ({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
+
 function Grants({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
   const roles = useRoles(org);
   const orgRoles = rolesOfScope(roles, "org").filter((r) => r.id !== "owner");
   const projectRoles = rolesOfScope(roles, "project");
   const projects = useQuery(orgProjectsQuery(org)).data ?? [];
-  const [draft, setDraft] = useState<GroupGrants>({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
-  const changed = JSON.stringify(draft) !== JSON.stringify({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
+  const [draft, setDraft] = useState<Draft>(() => savedGrants(group));
+  const changed = JSON.stringify(draft) !== JSON.stringify(savedGrants(group));
   const save = useApiMutation({
     mutationFn: async () => data(await api.PUT("/platform/v1/orgs/{org}/groups/{group}/grants", { params: { path: { org, group: group.id } }, body: draft })),
     invalidates: [...invalidations(org), ["orgs", org, "members"], ["orgs", org, "projects"], ["session"]],
     onSuccess: () => toast.success(t("org.group.grantsSaved", "What {name} gives is saved", { name: group.name })),
   });
-  const rows: GroupRuleProject[] = draft.projects ?? [];
+  const rows = draft.projects;
   const used = new Set(rows.map((p) => p.project));
   const free = projects.filter((p) => !used.has(p.id));
   const setRow = (i: number, change: Partial<GroupRuleProject>) => setDraft({ ...draft, projects: rows.map((p, j) => (j === i ? { ...p, ...change } : p)) });
@@ -274,7 +277,7 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
                 <Button size="sm" variant="primary" loading={save.isPending} onClick={() => save.mutate()}>
                   {common.save()}
                 </Button>
-                <Button size="sm" onClick={() => setDraft({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] })}>
+                <Button size="sm" onClick={() => setDraft(savedGrants(group))}>
                   {common.cancel()}
                 </Button>
               </>
