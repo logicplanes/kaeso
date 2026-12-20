@@ -19,9 +19,24 @@ pub enum Kind {
     SpendBudget,
     ToolCallRate,
     RequestBudget,
+    /// The tool calls the models of one session make in their replies.
+    ToolCallBudget,
+    /// How long one session may run, in minutes from its first request.
+    Duration,
 }
 
 impl Kind {
+    pub const ALL: [Kind; 8] = [
+        Kind::RequestRate,
+        Kind::TokenRate,
+        Kind::TokenBudget,
+        Kind::SpendBudget,
+        Kind::ToolCallRate,
+        Kind::RequestBudget,
+        Kind::ToolCallBudget,
+        Kind::Duration,
+    ];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::RequestRate => "request_rate",
@@ -30,20 +45,18 @@ impl Kind {
             Kind::SpendBudget => "spend_budget",
             Kind::ToolCallRate => "tool_call_rate",
             Kind::RequestBudget => "request_budget",
+            Kind::ToolCallBudget => "tool_call_budget",
+            Kind::Duration => "duration",
         }
     }
 
     pub fn parse(s: &str) -> Option<Kind> {
-        [
-            Kind::RequestRate,
-            Kind::TokenRate,
-            Kind::TokenBudget,
-            Kind::SpendBudget,
-            Kind::ToolCallRate,
-            Kind::RequestBudget,
-        ]
-        .into_iter()
-        .find(|k| k.as_str() == s)
+        Kind::ALL.into_iter().find(|k| k.as_str() == s)
+    }
+
+    /// Counts what one session does, so it is only a session's limit.
+    pub fn only_per_session(self) -> bool {
+        matches!(self, Kind::ToolCallBudget | Kind::Duration)
     }
 
     pub fn is_rate(self) -> bool {
@@ -69,6 +82,8 @@ impl Kind {
             Kind::SpendBudget => "spend budget",
             Kind::ToolCallRate => "tool call rate",
             Kind::RequestBudget => "request budget",
+            Kind::ToolCallBudget => "tool call budget",
+            Kind::Duration => "duration",
         }
     }
 
@@ -136,16 +151,19 @@ pub enum Period {
     Week,
     Month,
     Total,
+    /// Each agent session on its own, from its first request to its last.
+    Session,
 }
 
 impl Period {
-    pub const ALL: [Period; 6] = [
+    pub const ALL: [Period; 7] = [
         Period::Minute,
         Period::Hour,
         Period::Day,
         Period::Week,
         Period::Month,
         Period::Total,
+        Period::Session,
     ];
 
     pub fn as_str(self) -> &'static str {
@@ -156,6 +174,7 @@ impl Period {
             Period::Week => "week",
             Period::Month => "month",
             Period::Total => "total",
+            Period::Session => "session",
         }
     }
 
@@ -395,6 +414,42 @@ pub struct Limit {
     // An organization's limit counts these projects, every one when empty.
     #[serde(default)]
     pub projects: Vec<Uuid>,
+    /// The session a session's limit counts for one request, as [`SessionKey`] names it; set
+    /// only while the request is admitted and charged, never stored or shared.
+    #[serde(skip)]
+    pub session: Option<SessionKey>,
+}
+
+/// One agent session of one key and member: a hash of the client's session id with the key and
+/// the member that sent it, so another key or member naming the same id counts apart, and the
+/// id itself never becomes part of a counter's name.
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SessionKey(String);
+
+impl SessionKey {
+    pub fn of(session: &str, key: Option<Uuid>, member: Option<Subject>) -> SessionKey {
+        use sha2::Digest;
+        let mut h = sha2::Sha256::new();
+        h.update(key.map_or([0; 16], |k| *k.as_bytes()));
+        match member {
+            Some(Subject::User(u)) => {
+                h.update([b'u']);
+                h.update(u.as_bytes());
+            }
+            Some(Subject::ServiceAccount(s)) => {
+                h.update([b's']);
+                h.update(s.as_bytes());
+            }
+            _ => h.update([b'-']),
+        }
+        h.update(session.as_bytes());
+        let digest = h.finalize();
+        SessionKey(digest.iter().take(16).map(|b| format!("{b:02x}")).collect())
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 // FNV-1a per entry, summed by the callers: order-free without sorting, and stable across processes
@@ -472,6 +527,12 @@ impl Limit {
     /// The window `now` falls in. Days and months in UTC from midnight and the 1st keep the keys
     /// they had before zones and resets.
     pub fn window(&self, now: OffsetDateTime) -> String {
+        if self.period == Period::Session {
+            return self
+                .session
+                .as_ref()
+                .map_or_else(|| "session".to_owned(), |s| format!("x{}", s.as_str()));
+        }
         if let Some(hours) = self.rolling_hours() {
             return format!("r{hours}");
         }
@@ -542,6 +603,12 @@ impl Limit {
             Kind::SpendBudget => rates
                 .to_usd(self.amount, self.currency())
                 .map_or(0, crate::cost::nano_usd),
+            // Counted in seconds, so a session is stopped within a second of its last minute.
+            Kind::Duration => self
+                .amount
+                .trunc()
+                .to_i64()
+                .map_or(i64::MAX, |m| m.saturating_mul(60)),
             _ => self.amount.trunc().to_i64().unwrap_or(i64::MAX),
         }
     }
@@ -556,6 +623,7 @@ impl Limit {
     pub fn describe(&self) -> String {
         let period = match self.period {
             _ if self.kind.is_rate() || self.rolling.is_some() => "",
+            Period::Session => "",
             Period::Minute => "per-minute ",
             Period::Hour => "hourly ",
             Period::Day => "daily ",
@@ -571,6 +639,8 @@ impl Limit {
             Kind::SpendBudget => format!("{n} {}", self.currency()),
             Kind::ToolCallRate => format!("{n} tool calls per minute"),
             Kind::RequestBudget => format!("{n} requests"),
+            Kind::ToolCallBudget => format!("{n} tool calls"),
+            Kind::Duration => format!("{n} minutes"),
         };
         let measure = match self.measure {
             Measure::All => "",
@@ -583,6 +653,7 @@ impl Limit {
             (Some(d), Period::Day) => format!(" over {d} days"),
             (Some(1), _) => " over 1 hour".to_owned(),
             (Some(h), _) => format!(" over {h} hours"),
+            (None, Period::Session) => " per session".to_owned(),
             (None, _) => String::new(),
         };
         format!("{period}{measure}{} of {amount}{over}", self.kind.label())
@@ -604,17 +675,33 @@ fn invalid(field: &'static str, message: impl Into<String>) -> LimitError {
 }
 
 pub const MAX_COUNT: i64 = 1_000_000_000_000;
+/// A session's counters live 30 days past its last request, so a longer duration couldn't hold.
+pub const MAX_SESSION_MINUTES: i64 = 30 * 24 * 60;
 pub const MAX_SPEND_USD: i64 = 1_000_000_000;
 
 pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
     match (l.kind.is_rate(), l.period) {
+        _ if l.kind.only_per_session() && l.period != Period::Session => {
+            return Err(invalid(
+                "period",
+                "Tool call budgets and durations are per `session`.",
+            ));
+        }
         (true, Period::Minute)
-        | (false, Period::Hour | Period::Day | Period::Week | Period::Month | Period::Total) => {}
+        | (
+            false,
+            Period::Hour
+            | Period::Day
+            | Period::Week
+            | Period::Month
+            | Period::Total
+            | Period::Session,
+        ) => {}
         (true, _) => return Err(invalid("period", "Rates are per `minute`.")),
         (false, _) => {
             return Err(invalid(
                 "period",
-                "Budgets are per `hour`, `day`, `week`, `month` or `total`.",
+                "Budgets are per `hour`, `day`, `week`, `month`, `total` or `session`.",
             ));
         }
     }
@@ -646,6 +733,8 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
         | Kind::TokenBudget
         | Kind::ToolCallRate
         | Kind::RequestBudget
+        | Kind::ToolCallBudget
+        | Kind::Duration
             if !l.amount.fract().is_zero() =>
         {
             return Err(invalid("amount", "The amount must be a whole number."));
@@ -656,6 +745,18 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
         return Err(invalid(
             scope_field(&l.scope),
             "A tool call rate counts every tool; name no models or providers.",
+        ));
+    }
+    if l.kind == Kind::Duration && !l.scope.is_every() {
+        return Err(invalid(
+            scope_field(&l.scope),
+            "A duration counts the whole session; name no models or providers.",
+        ));
+    }
+    if l.kind == Kind::Duration && l.amount > Decimal::from(MAX_SESSION_MINUTES) {
+        return Err(invalid(
+            "amount",
+            "A session's duration is at most 43,200 minutes (30 days).",
         ));
     }
     // A catalogue model belongs to one project, so an organization's limit names a provider's
@@ -780,7 +881,30 @@ pub fn applicable<'l>(
         .filter(|l| {
             l.counts(project, member, key)
                 && l.kind != Kind::ToolCallRate
+                && l.period != Period::Session
                 && l.scope.matches(target)
+        })
+        .collect()
+}
+
+/// The limits of each session that count a request of `session`, bound to it: only requests a
+/// client names a session for count in this scope, and only those the gateway itself makes.
+pub fn applicable_to_session<'l>(
+    limits: impl IntoIterator<Item = &'l Limit>,
+    project: Uuid,
+    member: Option<Subject>,
+    key: Option<Uuid>,
+    target: Target<'_>,
+    session: &SessionKey,
+) -> Vec<Limit> {
+    limits
+        .into_iter()
+        .filter(|l| {
+            l.period == Period::Session && l.counts(project, member, key) && l.scope.matches(target)
+        })
+        .map(|l| Limit {
+            session: Some(session.clone()),
+            ..l.clone()
         })
         .collect()
 }
@@ -794,7 +918,11 @@ pub fn applicable_to_tools<'l>(
 ) -> Vec<&'l Limit> {
     limits
         .into_iter()
-        .filter(|l| l.kind == Kind::ToolCallRate && l.counts(project, member, key))
+        .filter(|l| {
+            l.kind == Kind::ToolCallRate
+                && l.period != Period::Session
+                && l.counts(project, member, key)
+        })
         .collect()
 }
 
@@ -812,6 +940,7 @@ pub fn applicable_to_follow_ups<'l>(
         .into_iter()
         .filter(|l| {
             l.kind == Kind::RequestRate
+                && l.period != Period::Session
                 && l.counts(project, member, key)
                 && target.map_or(l.scope.is_every(), |t| l.scope.matches(t))
         })
@@ -1343,7 +1472,9 @@ impl WorstCase {
     /// What a request may add to a limit: the tokens it measures at most, its spend, or itself.
     pub fn units(&self, kind: Kind, measure: Measure) -> i64 {
         match (kind, measure) {
-            (Kind::RequestRate | Kind::ToolCallRate, _) => 0,
+            (Kind::RequestRate | Kind::ToolCallRate | Kind::ToolCallBudget | Kind::Duration, _) => {
+                0
+            }
             (Kind::RequestBudget, _) => self.requests,
             (Kind::TokenRate | Kind::TokenBudget, Measure::All) => self.tokens,
             (Kind::TokenRate | Kind::TokenBudget, Measure::Output) => self.output,
@@ -1433,6 +1564,7 @@ mod tests {
             hard: true,
             thresholds: kind.default_thresholds(),
             projects: Vec::new(),
+            session: None,
         }
     }
 
@@ -3667,5 +3799,166 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    #[test]
+    fn a_session_key_belongs_to_one_key_and_member() {
+        let (key, other) = (Uuid::from_u128(1), Uuid::from_u128(2));
+        let ada = Some(Subject::User(Uuid::from_u128(3)));
+        let bot = Some(Subject::ServiceAccount(Uuid::from_u128(3)));
+        let k = SessionKey::of("s-1", Some(key), ada);
+        assert_eq!(k, SessionKey::of("s-1", Some(key), ada));
+        assert_eq!(k.as_str().len(), 32);
+        assert!(k.as_str().bytes().all(|b| b.is_ascii_hexdigit()));
+        assert_ne!(k, SessionKey::of("s-2", Some(key), ada));
+        assert_ne!(k, SessionKey::of("s-1", Some(other), ada));
+        assert_ne!(k, SessionKey::of("s-1", Some(key), bot));
+        assert_ne!(k, SessionKey::of("s-1", Some(key), None));
+        assert_ne!(k, SessionKey::of("s-1", None, ada));
+        assert!(!k.as_str().contains("s-1"));
+    }
+
+    #[test]
+    fn a_session_limit_counts_each_session_apart_and_never_resets() {
+        let project = Uuid::from_u128(9);
+        let now = datetime!(2026-12-20 10:00 UTC);
+        let mut l = limit(
+            Subject::Project(project),
+            Kind::SpendBudget,
+            Period::Session,
+            dec!(5),
+        );
+        assert_eq!(validate_usd(&l), Ok(()));
+        assert_eq!(l.window(now), "session");
+        let a = SessionKey::of("a", None, None);
+        let b = SessionKey::of("b", None, None);
+        l.session = Some(a.clone());
+        let in_a = l.counter(now);
+        assert_eq!(in_a, format!("lim:{}:x{}", l.id, a.as_str()));
+        assert_eq!(l.holds(now), in_a);
+        assert_eq!(l.counter(now + time::Duration::days(40)), in_a);
+        l.session = Some(b);
+        assert_ne!(l.counter(now), in_a);
+        assert_eq!(l.start(now), None);
+        assert_eq!(l.resets_at(now), None);
+        assert_eq!(l.describe(), "spend budget of 5 USD per session");
+        let scoped = Limit {
+            scope: providers(&["anthropic"]),
+            ..l.clone()
+        };
+        assert!(scoped.counter(now).ends_with(
+            &format!(":x{}", l.session.as_ref().map(SessionKey::as_str).unwrap_or_default())
+        ));
+    }
+
+    #[test]
+    fn session_limits_are_left_to_the_session_scope() {
+        let project = Uuid::from_u128(9);
+        let key = Uuid::from_u128(4);
+        let ada = Subject::User(Uuid::from_u128(3));
+        let target = Target::new(Uuid::from_u128(1), "claude", "anthropic");
+        let every = limit(
+            Subject::Project(project),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(50),
+        );
+        let per_session = limit(
+            Subject::Project(project),
+            Kind::SpendBudget,
+            Period::Session,
+            dec!(5),
+        );
+        let of_key = limit(
+            Subject::Key(key),
+            Kind::ToolCallBudget,
+            Period::Session,
+            dec!(300),
+        );
+        let of_other_key = limit(
+            Subject::Key(Uuid::from_u128(5)),
+            Kind::Duration,
+            Period::Session,
+            dec!(60),
+        );
+        let all = [
+            every.clone(),
+            per_session.clone(),
+            of_key.clone(),
+            of_other_key,
+        ];
+        let plain = applicable(&all, project, Some(ada), Some(key), target);
+        assert_eq!(
+            plain.iter().map(|l| l.id).collect::<Vec<_>>(),
+            vec![every.id]
+        );
+        assert!(applicable_to_follow_ups(&all, project, Some(ada), Some(key), None).is_empty());
+        let session = SessionKey::of("s", Some(key), Some(ada));
+        let bound = applicable_to_session(&all, project, Some(ada), Some(key), target, &session);
+        assert_eq!(
+            bound.iter().map(|l| l.id).collect::<Vec<_>>(),
+            vec![per_session.id, of_key.id]
+        );
+        assert!(bound.iter().all(|l| l.session.as_ref() == Some(&session)));
+    }
+
+    #[test]
+    fn tool_call_budgets_and_durations_are_only_per_session() {
+        let p = Subject::Project(Uuid::from_u128(9));
+        for kind in [Kind::ToolCallBudget, Kind::Duration] {
+            let monthly = limit(p, kind, Period::Month, dec!(10));
+            assert_eq!(validate_usd(&monthly).map_err(|e| e.field), Err("period"));
+            let per_session = limit(p, kind, Period::Session, dec!(10));
+            assert_eq!(validate_usd(&per_session), Ok(()));
+            let half = limit(p, kind, Period::Session, dec!(1.5));
+            assert_eq!(validate_usd(&half).map_err(|e| e.field), Err("amount"));
+        }
+        let rate = limit(p, Kind::RequestRate, Period::Session, dec!(10));
+        assert_eq!(validate_usd(&rate).map_err(|e| e.field), Err("period"));
+        let rolling = Limit {
+            rolling: Some(2),
+            ..limit(p, Kind::SpendBudget, Period::Session, dec!(5))
+        };
+        assert_eq!(validate_usd(&rolling).map_err(|e| e.field), Err("rolling"));
+        let scoped = Limit {
+            scope: providers(&["openai"]),
+            ..limit(p, Kind::Duration, Period::Session, dec!(60))
+        };
+        assert_eq!(validate_usd(&scoped).map_err(|e| e.field), Err("providers"));
+        let long = limit(p, Kind::Duration, Period::Session, dec!(43201));
+        assert_eq!(validate_usd(&long).map_err(|e| e.field), Err("amount"));
+        assert_eq!(
+            limit(p, Kind::Duration, Period::Session, dec!(120)).describe(),
+            "duration of 120 minutes per session"
+        );
+        assert_eq!(
+            limit(p, Kind::ToolCallBudget, Period::Session, dec!(300)).describe(),
+            "tool call budget of 300 tool calls per session"
+        );
+    }
+
+    #[test]
+    fn a_member_session_limit_is_checked_against_the_projects_session_limit_only() {
+        let project = limit(
+            Subject::Project(Uuid::from_u128(9)),
+            Kind::SpendBudget,
+            Period::Session,
+            dec!(5),
+        );
+        let member = limit(
+            Subject::User(Uuid::from_u128(3)),
+            Kind::SpendBudget,
+            Period::Session,
+            dec!(8),
+        );
+        let monthly = limit(
+            Subject::Project(Uuid::from_u128(9)),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(1),
+        );
+        let rates = RateBook::default();
+        assert!(exceeds(&member, &project, &rates));
+        assert!(!exceeds(&member, &monthly, &rates));
     }
 }

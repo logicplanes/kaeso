@@ -101,6 +101,8 @@ pub struct Admission {
     pub sends_audio: bool,
     // A web search the provider runs sets most of what a request may spend.
     pub runs_searches: bool,
+    /// The agent session the request counts in for limits of each session.
+    pub session: Option<kaeso_core::limits::SessionKey>,
 }
 
 /// The provider an attempt goes to: its id, which limits name, and its name, which a refusal
@@ -330,6 +332,8 @@ pub struct Outcome {
     pub eval_run_id: Option<Uuid>,
     /// The session of the client app that sent the request, such as Claude Code's.
     pub client_session: Option<Box<super::client_session::ClientSession>>,
+    /// The tool calls the reply made, when they were counted for a session's tool call budget.
+    pub tool_calls: u32,
 }
 
 /// The socket a realtime session ran on.

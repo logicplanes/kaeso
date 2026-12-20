@@ -1206,6 +1206,7 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
         nano_usd: cost::nano_usd(part.cost),
         succeeded: false,
         requests: 0,
+        tool_calls: 0,
     };
     let charged = engine::charge(
         state,
@@ -1220,7 +1221,7 @@ pub async fn settle(state: &AppState, session: &Outcome, part: Settled, at: Offs
     if let Ok(moved) = &charged {
         engine::build_skipped(state, &caller, target, at, moved).await;
     }
-    after_charge(state, caller, at, charged);
+    after_charge(state, caller, at, charged, None);
 }
 
 pub async fn account(state: &AppState, outcome: &Outcome) {
@@ -1274,7 +1275,7 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
                 .increment(1);
             tracing::warn!(error = %e, "cannot keep a started job's reservation under its budgets; it expires with its request's timeout");
         }
-        after_charge(state, caller, at, counted);
+        after_charge(state, caller, at, counted, None);
         return;
     }
     let charge = Charge {
@@ -1288,15 +1289,27 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         ),
         succeeded: !outcome.is_error(),
         requests: i64::from(!outcome.is_error() && !completes_job(outcome)),
+        tool_calls: i64::from(outcome.tool_calls),
     };
     let target = limits::Target::new(
         entry,
         outcome.model_id.as_deref().unwrap_or_default(),
         outcome.provider_id(),
     );
-    let charged = engine::charge(state, &caller, target, &request_id, at, charge).await;
+    let client = outcome.client_session.as_deref();
+    let session = engine::session_of(&caller, outcome.kind, outcome.source, client);
+    let charged = engine::charge_session(
+        state,
+        &caller,
+        (target, session.as_ref()),
+        &request_id,
+        at,
+        charge,
+    )
+    .await;
     drop(finishing);
-    after_charge(state, caller, at, charged);
+    let session_id = session.and(client.map(|c| c.session.clone()));
+    after_charge(state, caller, at, charged, session_id);
 }
 
 // Notices of what a charge moved: limits it used up and alert thresholds it crossed.
@@ -1305,6 +1318,7 @@ fn after_charge(
     caller: Caller,
     at: OffsetDateTime,
     charged: Result<Vec<(Limit, i64, i64)>, engine::LimitsError>,
+    session_id: Option<String>,
 ) {
     match charged {
         Ok(moved) => {
@@ -1321,16 +1335,18 @@ fn after_charge(
                 .collect();
             if !used_up.is_empty() {
                 let task = state.clone();
+                let session_id = session_id.clone();
                 state.in_flight.spawn(async move {
                     for limit in used_up {
                         let budget = budget_of(&limit);
+                        let session = limit.session.as_ref().and(session_id.as_deref());
                         crate::services::notifications::system::limit_reached(
                             &task,
-                            caller.org_id,
-                            caller.project_id,
+                            (caller.org_id, caller.project_id),
                             &limit,
                             &budget,
                             at,
+                            session,
                         )
                         .await;
                     }
@@ -1348,14 +1364,14 @@ fn after_charge(
                 let task = state.clone();
                 state.in_flight.spawn(async move {
                     for (limit, crossed, after) in alerts {
+                        let session = limit.session.as_ref().and(session_id.as_deref());
                         alert(
                             &task,
-                            caller.org_id,
-                            caller.project_id,
+                            (caller.org_id, caller.project_id),
                             &limit,
                             &crossed,
-                            at,
-                            after,
+                            (at, after),
+                            session,
                         )
                         .await;
                     }
@@ -1405,12 +1421,11 @@ fn provider_metrics(
 
 async fn alert(
     state: &AppState,
-    org: Uuid,
-    project: Uuid,
+    (org, project): (Uuid, Uuid),
     limit: &Limit,
     thresholds: &[u8],
-    at: OffsetDateTime,
-    used: i64,
+    (at, used): (OffsetDateTime, i64),
+    session: Option<&str>,
 ) {
     for t in thresholds {
         match mark_alert(state, limit, at, *t).await {
@@ -1500,6 +1515,12 @@ async fn alert(
                 "resets_at": resets_at,
             }),
         );
+        let data = match session {
+            Some(id) => {
+                crate::services::webhooks::with(data, serde_json::json!({ "session_id": id }))
+            }
+            None => data,
+        };
         let event = crate::services::webhooks::Event {
             kind: Kind::BudgetAlerts,
             org,
@@ -1563,6 +1584,25 @@ async fn mark_alert(
     at: OffsetDateTime,
     threshold: u8,
 ) -> Result<bool, StoreError> {
+    // Each session alerts once per threshold; its counters live in Valkey, and so does that.
+    if limit.period == limits::Period::Session {
+        let key = state.valkey.key(&format!(
+            "limalert:{}:{}:{threshold}",
+            limit.id,
+            limit.window(at)
+        ));
+        let mut conn = state.valkey.conn();
+        let set: Option<String> = redis::cmd("SET")
+            .arg(key)
+            .arg(1)
+            .arg("NX")
+            .arg("EX")
+            .arg(engine::SESSION_TTL.as_secs())
+            .query_async(&mut conn)
+            .await
+            .map_err(StoreError::Valkey)?;
+        return Ok(set.is_some());
+    }
     if limit.has_classic_window() {
         let date = match limit.since(at) {
             Since::Days(day) => day,
@@ -1590,6 +1630,8 @@ fn budget_of(limit: &Limit) -> Budget {
             limits::Kind::SpendBudget => LimitKind::SpendBudget,
             limits::Kind::ToolCallRate => LimitKind::ToolCallRate,
             limits::Kind::RequestBudget => LimitKind::RequestBudget,
+            limits::Kind::ToolCallBudget => LimitKind::ToolCallBudget,
+            limits::Kind::Duration => LimitKind::Duration,
         },
         period: match limit.period {
             limits::Period::Minute => LimitPeriod::Minute,
@@ -1598,6 +1640,7 @@ fn budget_of(limit: &Limit) -> Budget {
             limits::Period::Week => LimitPeriod::Week,
             limits::Period::Month => LimitPeriod::Month,
             limits::Period::Total => LimitPeriod::Total,
+            limits::Period::Session => LimitPeriod::Session,
         },
         amount: limit.amount.normalize().to_string(),
         currency: limit.currency().to_owned(),
@@ -1850,6 +1893,7 @@ mod tests {
             hard: true,
             thresholds: Vec::new(),
             projects: Vec::new(),
+            session: None,
         }
     }
 
@@ -2117,6 +2161,8 @@ mod tests {
             limits::Kind::TokenBudget,
             limits::Kind::SpendBudget,
             limits::Kind::RequestBudget,
+            limits::Kind::ToolCallBudget,
+            limits::Kind::Duration,
         ] {
             for period in limits::Period::ALL {
                 for (rolling, measure) in [
@@ -2124,6 +2170,11 @@ mod tests {
                     (Some(7), limits::Measure::All),
                     (None, limits::Measure::Output),
                 ] {
+                    if (kind.only_per_session() && period != limits::Period::Session)
+                        || (period == limits::Period::Session && rolling.is_some())
+                    {
+                        continue;
+                    }
                     let measure = if kind.counts_tokens() {
                         measure
                     } else {
@@ -2146,6 +2197,7 @@ mod tests {
                             hard: false,
                             thresholds: vec![80],
                             projects: Vec::new(),
+                            session: None,
                         };
                         assert_eq!(budget_of(&limit).english(), limit.describe());
                     }

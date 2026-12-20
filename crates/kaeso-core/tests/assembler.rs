@@ -280,3 +280,37 @@ fn streamed_reasoning_of_chat_providers_is_logged_as_one_reasoning_block() {
         assert_eq!(reasoning, 1, "{id}/{name}");
     }
 }
+
+#[test]
+fn tool_calls_are_counted_whether_or_not_blocks_are_kept() {
+    let root = fixtures();
+    let mut with_calls = 0;
+    for d in [
+        DialectId::AnthropicMessages,
+        DialectId::OpenAiChat,
+        DialectId::OpenAiResponses,
+    ] {
+        let Ok(entries) = std::fs::read_dir(root.join(d.as_str()).join("streams")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("sse") {
+                continue;
+            }
+            let sse = std::fs::read(&path).unwrap();
+            let kept = assemble(d, &sse);
+            let blocks = kept.response.as_ref().map_or(0, |r| {
+                r.blocks
+                    .iter()
+                    .filter(|b| matches!(b, Block::ToolCall(_)))
+                    .count()
+            });
+            let counted = assemble_with(Assembler::without_blocks(d), d, &sse);
+            assert_eq!(kept.tool_calls as usize, blocks, "{}", path.display());
+            assert_eq!(counted.tool_calls, kept.tool_calls, "{}", path.display());
+            with_calls += usize::from(blocks > 0);
+        }
+    }
+    assert!(with_calls >= 3, "only {with_calls} streams with tool calls");
+}

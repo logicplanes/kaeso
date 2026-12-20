@@ -66,6 +66,26 @@ describe("limitDescription", () => {
     await speak("en");
   });
 
+  it("says a session's limits as the gateway does, in each language", async () => {
+    expect(limitDescription({ kind: "spend_budget", period: "session", amount: "5" })).toBe("spend budget of 5 USD per session");
+    expect(limitDescription({ kind: "token_budget", period: "session", amount: "1000" })).toBe("token budget of 1000 tokens per session");
+    expect(limitDescription({ kind: "request_budget", period: "session", amount: "300" })).toBe("request budget of 300 requests per session");
+    expect(limitDescription({ kind: "tool_call_budget", period: "session", amount: "300" })).toBe("tool call budget of 300 tool calls per session");
+    expect(limitDescription({ kind: "duration", period: "session", amount: "120" })).toBe("duration of 120 minutes per session");
+    expect(periodLabel("session")).toBe("Per session");
+    expect(limitKindLabel("tool_call_budget")).toBe("Tool call budget");
+    expect(limitUnit("duration")).toBe("minutes");
+    await speak("de");
+    expect(limitDescription({ kind: "spend_budget", period: "session", amount: "5" })).toBe("Ausgabenbudget von 5 USD pro Sitzung");
+    expect(limitDescription({ kind: "duration", period: "session", amount: "120" })).toBe("Zeitlimit von 120 Minuten pro Sitzung");
+    expect(periodLabel("session")).toBe("Pro Sitzung");
+    await speak("zh-CN");
+    expect(limitDescription({ kind: "spend_budget", period: "session", amount: "5" })).toBe("每个会话的支出预算（5 USD）");
+    expect(limitDescription({ kind: "token_budget", period: "session", amount: "10" })).toBe("每个会话的 Token 预算（10 个 Token）");
+    expect(limitDescription({ kind: "tool_call_budget", period: "session", amount: "300" })).toBe("每个会话的工具调用预算（300 次工具调用）");
+    await speak("en");
+  });
+
   it("says every kind and period of limit", () => {
     expect(limitDescription({ kind: "token_rate", period: "minute", amount: "40000" })).toBe("token rate of 40000 tokens per minute");
     expect(limitDescription({ kind: "token_budget", period: "day", amount: "5000" })).toBe("daily token budget of 5000 tokens");

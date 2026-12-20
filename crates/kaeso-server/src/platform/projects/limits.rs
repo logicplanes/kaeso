@@ -47,7 +47,7 @@ pub struct LimitView {
     #[doc = "Whom it applies to."]
     pub subject: SubjectView,
     #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
-        `request_budget`."]
+        `request_budget`; for `period` `session` also `tool_call_budget` and `duration`."]
     pub kind: &'static str,
     #[doc = "The one catalogue model of a limit whose scope names exactly one model and no\n\
         provider; else `null`. `models` and `providers` hold the whole scope."]
@@ -59,7 +59,8 @@ pub struct LimitView {
         provider that serves it is in `providers`; with both empty, every request counts."]
     #[schema(example = json!(["anthropic"]))]
     pub providers: Vec<String>,
-    #[doc = "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."]
+    #[doc = "`minute` (rates), `hour`, `day`, `week`, `month`, `total` or `session` (budgets; each\n\
+        agent session counts on its own)."]
     pub period: &'static str,
     #[doc = "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\n\
         calendar window; `null` for a calendar window."]
@@ -91,7 +92,8 @@ pub struct LimitView {
     pub hard: bool,
     #[doc = "Alert thresholds in percent."]
     pub alert_thresholds: Vec<u8>,
-    #[doc = "Used in the current period (same unit as `amount`), when known."]
+    #[doc = "Used in the current period (same unit as `amount`), when known; `null` for\n\
+        `session`, which each session counts on its own."]
     #[schema(value_type = Option<String>)]
     pub used: Option<String>,
     #[doc = "The part of `used` that sources reported (same unit), as of the last daily\n\
@@ -161,7 +163,7 @@ pub(crate) fn period_of(period: &str) -> ApiResult<Period> {
     Period::parse(period).ok_or_else(|| {
         ApiError::invalid(
             "period",
-            "Use `minute`, `hour`, `day`, `week`, `month` or `total`.",
+            "Use `minute`, `hour`, `day`, `week`, `month`, `total` or `session`.",
         )
     })
 }
@@ -227,7 +229,8 @@ pub(crate) async fn view(
     // The part of `used` that sources reported, in the same units and never more than `used`
     // (their daily rows can be written a moment after the counter moved). A figure Kaeso can't
     // read is left out, as `used` is.
-    let observed = if l.kind.is_rate() {
+    // Sources report no session Kaeso could count in, and each session's use is its own.
+    let observed = if l.kind.is_rate() || l.period == Period::Session {
         None
     } else {
         match kaeso_store::pg::limits::used_observed(
@@ -306,8 +309,10 @@ pub struct LimitCreate {
     #[doc = "The key, for `key`."]
     pub key: Option<ApiKeyId>,
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
-        through the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n\
-        `request_budget` (requests over a window)."]
+        through the project's MCP portal, for every tool), `token_budget`, `spend_budget`,\n\
+        `request_budget` (requests over a window), and for `period` `session` only\n\
+        `tool_call_budget` (tool calls the models make in their replies) and `duration` (minutes\n\
+        from a session's first request)."]
     #[schema(example = "spend_budget")]
     pub kind: String,
     #[doc = "One catalogue model, as `models` with one; send `model` or `models`, not both."]
@@ -318,7 +323,10 @@ pub struct LimitCreate {
         `providers` it counts every request; at most 100 models and providers together."]
     #[schema(example = json!(["anthropic"]))]
     pub providers: Option<Vec<String>>,
-    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n\
+        `session` counts each agent session on its own: the chat requests a client names a\n\
+        session for, such as Claude Code's `x-claude-code-session-id`, by the key and member\n\
+        that sent them."]
     #[schema(example = "month")]
     pub period: String,
     #[doc = "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n\
@@ -466,6 +474,7 @@ pub(crate) async fn limit_from(
             .clone()
             .unwrap_or_else(|| kind.default_thresholds()),
         projects: Vec::new(),
+        session: None,
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)
@@ -806,7 +815,8 @@ pub async fn create(
 #[schema(description = "What a limit would show if it were set now.")]
 pub struct LimitPreview {
     #[doc = "What its subject and scope used in the current window (same unit as `amount`);\n\
-        `null` for rates, which count only the last minute."]
+        `null` for rates, which count only the last minute, and for `session`, which each\n\
+        session counts on its own."]
     #[schema(value_type = Option<String>, example = "45.2")]
     pub used: Option<String>,
     #[doc = "The amount it was sent with."]
@@ -832,7 +842,7 @@ pub(crate) async fn preview_of(
     l: &Limit,
     now: OffsetDateTime,
 ) -> ApiResult<LimitPreview> {
-    let used = if l.kind.is_rate() {
+    let used = if l.kind.is_rate() || l.period == Period::Session {
         None
     } else {
         let since = l.since(now);
@@ -1140,8 +1150,10 @@ pub async fn delete(
     the member's and the project's.")]
 pub struct KeyLimit {
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
-        through the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n\
-        `request_budget` (requests over a window)."]
+        through the project's MCP portal, for every tool), `token_budget`, `spend_budget`,\n\
+        `request_budget` (requests over a window), and for `period` `session` only\n\
+        `tool_call_budget` (tool calls the models make in their replies) and `duration` (minutes\n\
+        from a session's first request)."]
     #[schema(example = "spend_budget")]
     pub kind: String,
     #[doc = "One catalogue model, as `models` with one; send `model` or `models`, not both."]
@@ -1151,7 +1163,10 @@ pub struct KeyLimit {
     #[doc = "Providers whose requests it counts, by id; without `model`, `models` and\n\
         `providers` it counts every request."]
     pub providers: Option<Vec<String>>,
-    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n\
+        `session` counts each agent session on its own: the chat requests a client names a\n\
+        session for, such as Claude Code's `x-claude-code-session-id`, by the key and member\n\
+        that sent them."]
     #[schema(example = "day")]
     pub period: String,
     #[doc = "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n\

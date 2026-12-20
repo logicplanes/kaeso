@@ -119,7 +119,7 @@ pub fn calendar(
     let hour = i8::try_from(resets.hour).ok()?;
     let at = |date: civil::Date| date.at(hour, 0, 0, 0).to_zoned_datetime(zone.clone()).ok();
     let (start, end) = match period {
-        Period::Minute | Period::Total => return None,
+        Period::Minute | Period::Total | Period::Session => return None,
         Period::Hour => {
             let start = here
                 .round(

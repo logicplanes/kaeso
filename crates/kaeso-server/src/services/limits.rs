@@ -5,7 +5,9 @@ use std::time::Duration;
 use futures::future::BoxFuture;
 use kaeso_core::cost::Unpriced;
 use kaeso_core::currency::RateBook;
-use kaeso_core::limits::{self, Kind, Level, Limit, Measure, Period, Since, Subject, Target};
+use kaeso_core::limits::{
+    self, Kind, Level, Limit, Measure, Period, SessionKey, Since, Subject, Target,
+};
 use kaeso_store::StoreError;
 use kaeso_store::pg::limits as store;
 use redis::Script;
@@ -279,9 +281,20 @@ for i = 1, limits do
         own[i] = mine
       end
     end
+  elseif t == 6 then
+    local started = redis.call('HGET', key, 's')
+    if started then
+      used[i] = now - tonumber(started)
+      if enforced and used[i] >= units then return {1, i, 0} end
+    else
+      used[i] = 0
+      own[i] = 0
+    end
   else
     local counter = redis.call('HMGET', key, 'v', 'n', 'a')
     local v = counter[1]
+    -- A session's counter starts empty: it has no past to rebuild.
+    if not v and t == 5 then v = '0' end
     if not v then
       table.insert(missing, i)
     elseif enforced then
@@ -315,6 +328,9 @@ for i = 1, limits do
   if t == 1 then
     redis.call('HINCRBY', KEYS[i], tostring(now), 1)
     redis.call('EXPIRE', KEYS[i], 120)
+  elseif t == 6 then
+    if own[i] ~= nil then redis.call('HSETNX', KEYS[i], 's', now) end
+    redis.call('EXPIRE', KEYS[i], tonumber(ARGV[3 + (i - 1) * 6 + 5]))
   elseif own[i] ~= nil then
     local f = KEYS[limits + i] .. ':f'
     local r = KEYS[limits + i] .. ':r'
@@ -383,9 +399,23 @@ for i = 1, limits do
     end
     table.insert(out, -1)
     table.insert(out, -1)
-  elseif t == 3 then
+  elseif t == 6 then
+    local started = redis.call('HGET', key, 's')
+    if started then
+      local before = tonumber(redis.call('HGET', key, 'e') or '0')
+      local after = math.max(now - tonumber(started), before)
+      redis.call('HSET', key, 'e', after)
+      redis.call('EXPIRE', key, ttl)
+      table.insert(out, before)
+      table.insert(out, after)
+    else
+      table.insert(out, -1)
+      table.insert(out, -1)
+    end
+  elseif t == 3 or t == 5 then
     release(holds, req)
     local v = redis.call('HGET', key, 'v')
+    if not v and t == 5 then v = '0' end
     if v then
       local after = tonumber(v)
       if add > 0 then
@@ -622,12 +652,18 @@ impl Distrusted {
 
 fn script_type(l: &Limit) -> i64 {
     match l.kind {
+        Kind::Duration => 6,
+        _ if l.period == Period::Session => 5,
         Kind::RequestRate | Kind::ToolCallRate => 1,
         Kind::TokenRate => 2,
         Kind::TokenBudget | Kind::SpendBudget | Kind::RequestBudget if l.rolling.is_some() => 4,
-        Kind::TokenBudget | Kind::SpendBudget | Kind::RequestBudget => 3,
+        Kind::TokenBudget | Kind::SpendBudget | Kind::RequestBudget | Kind::ToolCallBudget => 3,
     }
 }
+
+/// How long a session's counters outlive its last request: a session resumed within it counts
+/// on, one resumed later counts afresh.
+pub const SESSION_TTL: Duration = Duration::from_secs(30 * 86_400);
 
 // How long a counter outlives its window: a rolling one by an hour, a calendar one by days to spare.
 fn ttl(l: &Limit) -> i64 {
@@ -640,11 +676,15 @@ fn ttl(l: &Limit) -> i64 {
         Period::Day => 3 * 86_400,
         Period::Week => 10 * 86_400,
         Period::Month | Period::Total => 40 * 86_400,
+        Period::Session => i64::try_from(SESSION_TTL.as_secs()).unwrap_or(i64::MAX),
     }
 }
 
 /// The first hour a rolling window counts, `0` for every other limit.
 fn first_hour(l: &Limit, at: OffsetDateTime) -> i64 {
+    if l.period == Period::Session {
+        return ttl(l);
+    }
     if l.rolling.is_some() {
         l.start(at).map_or(0, OffsetDateTime::unix_timestamp)
     } else {
@@ -657,6 +697,7 @@ pub fn units_used(l: &Limit, u: &store::Used) -> i64 {
     match l.kind {
         Kind::SpendBudget => kaeso_core::cost::nano_usd(u.cost),
         Kind::RequestBudget | Kind::RequestRate => u.succeeded,
+        Kind::ToolCallBudget | Kind::Duration => 0,
         _ => l.measure.of(u.input, u.output, u.cache_read, u.cache_write),
     }
 }
@@ -666,6 +707,8 @@ pub fn units_of(l: &Limit, c: &Charge) -> i64 {
     match l.kind {
         Kind::SpendBudget => c.nano_usd,
         Kind::RequestBudget => c.requests,
+        Kind::ToolCallBudget => c.tool_calls,
+        Kind::Duration => 0,
         _ if l.measure == kaeso_core::limits::Measure::All => c.tokens,
         _ => l.measure.of(c.input, c.output, c.cache_read, c.cache_write),
     }
@@ -736,6 +779,59 @@ impl Applying {
         .filter(|l| l.kind != Kind::TokenRate || timeout <= Duration::from_secs(24 * 60 * 60))
         .collect()
     }
+
+    /// The limits each session has that count this request of `session`, bound to it.
+    pub fn of_session(
+        &self,
+        caller: &Caller,
+        target: Target<'_>,
+        session: Option<&SessionKey>,
+    ) -> Vec<Limit> {
+        session.map_or_else(Vec::new, |s| {
+            limits::applicable_to_session(
+                self.iter(),
+                caller.project_id,
+                member_of(caller),
+                caller.key_id,
+                target,
+                s,
+            )
+        })
+    }
+
+    /// Whether a limit of each session counts this request: admission then has work to do.
+    pub fn limits_session(&self, caller: &Caller, target: Target<'_>) -> bool {
+        self.iter().any(|l| {
+            l.period == Period::Session
+                && l.counts(caller.project_id, member_of(caller), caller.key_id)
+                && l.scope.matches(target)
+        })
+    }
+
+    /// Whether a session's tool call budget counts this request, so its reply's tool calls must
+    /// be counted.
+    pub fn counts_session_tool_calls(&self, caller: &Caller, target: Target<'_>) -> bool {
+        self.iter().any(|l| {
+            l.kind == Kind::ToolCallBudget
+                && l.counts(caller.project_id, member_of(caller), caller.key_id)
+                && l.scope.matches(target)
+        })
+    }
+}
+
+/// The session a request counts in for limits: the one its client names, as the key and member
+/// that sent it. Only chat requests the gateway makes count; other requests, those the console
+/// makes and those a source reports belong to no session here.
+pub fn session_of(
+    caller: &Caller,
+    kind: kaeso_kpp::RequestKind,
+    source: crate::model_api::hooks::Source,
+    client: Option<&crate::model_api::client_session::ClientSession>,
+) -> Option<SessionKey> {
+    if kind != kaeso_kpp::RequestKind::Generate || source != crate::model_api::hooks::Source::Api {
+        return None;
+    }
+    client.map(|c| SessionKey::of(&c.session, caller.key_id, member_of(caller)))
 }
 
 pub async fn limits_for(
@@ -1144,6 +1240,19 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Re
                 left: None,
             }
         }
+        Why::Over(_) if l.period == Period::Session => Refusal {
+            status: 429,
+            message: format!(
+                "Session limit reached: {} {}{scope}; start a new session or ask an admin.",
+                noun(l.subject),
+                l.describe()
+            ),
+            // The session never frees it up; a new session, or a raised limit, can pass.
+            retry_after: None,
+            retry: Some(kaeso_kpp::Retry::AfterReset),
+            param: None,
+            left: None,
+        },
         Why::Over(retry) => {
             // A rolling window frees up as its oldest hour leaves it, which admission works out in
             // whole seconds from the second `now` falls in, so that hour ends exactly.
@@ -1389,11 +1498,10 @@ impl Limits for ValkeyLimits {
                     });
                 }
             };
-            let applicable = all.admitting(
-                &a.caller,
-                Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id),
-                a.timeout,
-            );
+            let target = Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id);
+            let sessions = all.of_session(&a.caller, target, a.session.as_ref());
+            let mut applicable = all.admitting(&a.caller, target, a.timeout);
+            applicable.extend(sessions.iter());
             if applicable.is_empty() {
                 return Ok(Reservation::default());
             }
@@ -1511,10 +1619,13 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
         (Kind::TokenRate | Kind::TokenBudget, Measure::Output) => "output_tokens",
         (Kind::TokenRate | Kind::TokenBudget, Measure::Cached) => "cached_tokens",
         (Kind::SpendBudget, _) => "spend",
-        (Kind::ToolCallRate, _) => "tool_calls",
+        (Kind::ToolCallRate | Kind::ToolCallBudget, _) => "tool_calls",
+        (Kind::Duration, _) => "seconds",
     };
     // A rolling window frees its oldest hour next, which admission works out.
-    let reset = if l.kind.is_rate() || l.rolling.is_some() {
+    let reset = if l.period == Period::Session {
+        None
+    } else if l.kind.is_rate() || l.rolling.is_some() {
         Some(reset.max(0))
     } else {
         l.resets_at(at).map(|t| (t - at).whole_seconds().max(0))
@@ -1683,6 +1794,8 @@ pub struct Charge {
     /// What it adds to request budgets: one for a request that succeeded, none for the end of a
     /// job, whose request counted when it was started.
     pub requests: i64,
+    /// The tool calls its reply made, which a session's tool call budget counts.
+    pub tool_calls: i64,
 }
 
 /// Builds the counters of the limits an observed request is charged to, as admission does for
@@ -1723,10 +1836,42 @@ pub async fn charge(
     at: OffsetDateTime,
     usage: Charge,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    charge_where(state, caller, target, (request_id, at), usage, |l| {
-        l.kind != Kind::RequestRate
-    })
-    .await
+    charge_session(state, caller, (target, None), request_id, at, usage).await
+}
+
+/// Charges a request as [`charge`] does, and the limits of its session too.
+pub async fn charge_session(
+    state: &AppState,
+    caller: &Caller,
+    (target, session): (Target<'_>, Option<&SessionKey>),
+    request_id: &str,
+    at: OffsetDateTime,
+    usage: Charge,
+) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
+    let all = limits_for(state, caller.org_id, caller.project_id).await?;
+    let sessions = all.of_session(caller, target, session);
+    let applicable = limits::applicable(
+        all.iter(),
+        caller.project_id,
+        member_of(caller),
+        caller.key_id,
+        target,
+    );
+    let charged: Vec<&Limit> = applicable
+        .into_iter()
+        .filter(|l| l.kind != Kind::RequestRate)
+        .chain(sessions.iter())
+        .collect();
+    if charged.is_empty() {
+        return Ok(Vec::new());
+    }
+    match run_charge(state, &charged, request_id, at, usage).await {
+        Ok(moved) => Ok(moved),
+        Err(e) => {
+            distrust(state, &charged, request_id, at).await;
+            Err(e)
+        }
+    }
 }
 
 /// Builds the missing counters of the budgets a charge to `target` at `at` will count in, as
@@ -1821,6 +1966,7 @@ pub async fn charge_started_job(
         nano_usd: 0,
         succeeded: true,
         requests: 1,
+        tool_calls: 0,
     };
     charge_where(state, caller, target, (request_id, at), usage, |l| {
         l.kind == Kind::RequestBudget
@@ -2001,9 +2147,10 @@ pub async fn release_job(state: &AppState, request_id: &str) -> Result<(), Limit
 
 async fn distrust(state: &AppState, charged: &[&Limit], request_id: &str, at: OffsetDateTime) {
     let now = state.clock.now().unix_timestamp();
+    // A session's counter has no past to be rebuilt from, so dropping it would forget the session.
     let doubts: Vec<(String, Doubt)> = charged
         .iter()
-        .filter(|l| !l.kind.is_rate())
+        .filter(|l| !l.kind.is_rate() && l.period != Period::Session)
         .map(|l| {
             (
                 state.valkey.key(&l.counter(at)),
@@ -2034,7 +2181,7 @@ async fn settle(
     }
     let keys: Vec<String> = applicable
         .iter()
-        .filter(|l| !l.kind.is_rate())
+        .filter(|l| !l.kind.is_rate() && l.period != Period::Session)
         .map(|l| state.valkey.key(&l.counter(at)))
         .collect();
     let doubts = state.distrusted.take(&keys);
@@ -2071,6 +2218,10 @@ pub async fn current(
     l: &Limit,
     now: OffsetDateTime,
 ) -> Option<i64> {
+    // Each session has a use of its own, so the limit has none to show.
+    if l.period == Period::Session {
+        return None;
+    }
     if l.kind.is_rate() {
         let mut conn = state.valkey.conn();
         let fields: std::collections::HashMap<String, i64> = redis::cmd("HGETALL")

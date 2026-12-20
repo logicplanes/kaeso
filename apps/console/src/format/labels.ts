@@ -99,6 +99,8 @@ const LIMIT_KINDS: Record<string, { label: () => string; unit: (currency: string
     label: () => t("format.limitKind.toolCallRate", "Tool call rate"),
     unit: () => t("format.limitUnit.toolCallsPerMinute", "tool calls / min"),
   },
+  tool_call_budget: { label: () => t("format.limitKind.toolCallBudget", "Tool call budget"), unit: () => t("format.limitUnit.toolCalls", "tool calls") },
+  duration: { label: () => t("format.limitKind.duration", "Duration"), unit: () => t("format.limitUnit.minutes", "minutes") },
 };
 const MEASURED_KINDS: Record<string, Record<string, () => string>> = {
   token_budget: {
@@ -152,22 +154,26 @@ export function limitDescription(l: {
       );
     case "tool_call_rate":
       return t("format.limit.toolCallRate", "tool call rate of {amount} tool calls per minute", { amount });
+    case "tool_call_budget":
+      return t("format.limit.toolCallBudget", "tool call budget of {amount} tool calls per session", { amount });
+    case "duration":
+      return t("format.limit.duration", "duration of {amount} minutes per session", { amount });
     case "token_budget":
       return t(
         "format.limit.tokenBudget",
-        "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} other {total }}{measure, select, input {input } output {output } cached {cached } other {}}token budget of {amount} tokens{period, select, rolling { over {window}} other {}}",
+        "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} session {} other {total }}{measure, select, input {input } output {output } cached {cached } other {}}token budget of {amount} tokens{period, select, rolling { over {window}} session { per session} other {}}",
         { period, amount, measure, window },
       );
     case "request_budget":
       return t(
         "format.limit.requestBudget",
-        "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} other {total }}request budget of {amount} requests{period, select, rolling { over {window}} other {}}",
+        "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} session {} other {total }}request budget of {amount} requests{period, select, rolling { over {window}} session { per session} other {}}",
         { period, amount, window },
       );
     default:
       return t(
         "format.limit.spendBudget",
-        "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} other {total }}spend budget of {amount} {currency}{period, select, rolling { over {window}} other {}}",
+        "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} session {} other {total }}spend budget of {amount} {currency}{period, select, rolling { over {window}} session { per session} other {}}",
         { period, amount, currency: l.currency ?? "USD", window },
       );
   }
@@ -180,6 +186,7 @@ const PERIODS: Record<string, () => string> = {
   week: () => t("format.limitPeriod.week", "Per week"),
   month: () => t("format.limitPeriod.month", "Per month"),
   total: () => t("format.limitPeriod.total", "In total"),
+  session: () => t("format.limitPeriod.session", "Per session"),
 };
 export const periodLabel = (p: string) => PERIODS[p]?.() ?? titled(p);
 

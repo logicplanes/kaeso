@@ -161,8 +161,8 @@
   "format.inviteState.pending": "待接受",
   "format.keyState.disabled": "已停用",
   "format.limit.requestRate": "请求速率（每分钟 {amount} 个请求）",
-  "format.limit.spendBudget": "{period, select, hour {每小时} day {每日} week {每周} month {每月} rolling {} other {总}}支出预算（{amount} {currency}{period, select, rolling {，最近 {window}} other {}}）",
-  "format.limit.tokenBudget": "{period, select, hour {每小时} day {每日} week {每周} month {每月} rolling {} other {总}}{measure, select, input {输入 } output {输出 } cached {缓存 } other {{period, select, rolling {} other { }}}}Token 预算（{amount} 个 Token{period, select, rolling {，最近 {window}} other {}}）",
+  "format.limit.spendBudget": "{period, select, hour {每小时} day {每日} week {每周} month {每月} rolling {} session {每个会话的} other {总}}支出预算（{amount} {currency}{period, select, rolling {，最近 {window}} other {}}）",
+  "format.limit.tokenBudget": "{period, select, hour {每小时} day {每日} week {每周} month {每月} rolling {} session {每个会话的} other {总}}{measure, select, input {输入 } output {输出 } cached {缓存 } other {{period, select, rolling {} other { }}}}Token 预算（{amount} 个 Token{period, select, rolling {，最近 {window}} other {}}）",
   "format.limit.tokenRate": "{measure, select, input {输入 } output {输出 } cached {缓存 } other {}}Token 速率（每分钟 {amount} 个 Token）",
   "format.limitKind.requestRate": "请求速率",
   "format.limitKind.spendBudget": "支出预算",
@@ -303,7 +303,7 @@
   "format.audit.kind.source": "来源",
   "format.targetKind.sharedLink": "共享链接",
   "format.targetKind.source": "来源",
-  "format.limit.requestBudget": "{period, select, hour {每小时} day {每日} week {每周} month {每月} rolling {} other {总}}请求预算（{amount} 次请求{period, select, rolling {，最近 {window}} other {}}）",
+  "format.limit.requestBudget": "{period, select, hour {每小时} day {每日} week {每周} month {每月} rolling {} session {每个会话的} other {总}}请求预算（{amount} 次请求{period, select, rolling {，最近 {window}} other {}}）",
   "format.limit.window": "{unit, select, day {{count, plural, other {# 天}}} other {{count, plural, other {# 小时}}}}",
   "format.limitPeriod.hour": "每小时",
   "format.limitPeriod.week": "每周",
@@ -367,5 +367,12 @@
   "format.audit.action.keyProvisionCreate": "已为成员预置密钥",
   "format.audit.action.keyProvisionClaim": "已领取预置的密钥",
   "format.audit.action.keyProvisionRevoke": "已撤销预置的密钥",
-  "format.targetKind.keyProvision": "预置的密钥"
+  "format.targetKind.keyProvision": "预置的密钥",
+  "format.limit.toolCallBudget": "每个会话的工具调用预算（{amount} 次工具调用）",
+  "format.limit.duration": "每个会话的时长上限（{amount} 分钟）",
+  "format.limitKind.toolCallBudget": "工具调用预算",
+  "format.limitKind.duration": "时长上限",
+  "format.limitUnit.toolCalls": "次工具调用",
+  "format.limitUnit.minutes": "分钟",
+  "format.limitPeriod.session": "每个会话"
 }

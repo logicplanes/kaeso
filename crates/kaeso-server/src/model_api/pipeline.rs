@@ -485,6 +485,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         prompt: None,
         eval_run_id: None,
         client_session: None,
+        tool_calls: 0,
     }
 }
 
@@ -2986,17 +2987,29 @@ async fn attempt(
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
     let searches = provider_run.as_ref().map_or(0, |run| run.searches);
     rec.outcome().searches_held = searches;
+    let session = crate::services::limits::session_of(
+        caller,
+        kind,
+        rec.outcome().source,
+        rec.outcome().client_session.as_deref(),
+    );
+    // A session's tool call budget counts its replies' tool calls, which a passthrough doesn't read.
+    let counts_tool_calls = session.is_some()
+        && sh.limits.is_some_and(|all| {
+            all.counts_session_tool_calls(
+                caller,
+                kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id()),
+            )
+        });
     if !rec.admitted {
         // Admission has nothing to check when none of the project's limits counts the request, so
         // the worst case it would hold is not worked out.
         let unlimited = !state.limits.admits_unlimited()
             && sh.limits.is_some_and(|all| {
-                all.admitting(
-                    caller,
-                    kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id()),
-                    timeouts.request,
-                )
-                .is_empty()
+                let target =
+                    kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id());
+                all.admitting(caller, target, timeouts.request).is_empty()
+                    && (session.is_none() || !all.limits_session(caller, target))
             });
         if !unlimited {
             let worst = WorstCase::running(
@@ -3047,6 +3060,7 @@ async fn attempt(
                     _ => false,
                 },
                 runs_searches: searches > 0,
+                session,
             };
             rec.reservation = match state.limits.admit(state, &admission).await {
                 Ok(held) => held,
@@ -3632,6 +3646,7 @@ async fn attempt(
                 && !checks_replies
                 && restoring.is_none()
                 && output_cap.is_none()
+                && !counts_tool_calls
             {
                 kaeso_codecs::passthrough::for_stream(ingress, &ectx, &encode_ctx)
             } else {
@@ -4701,7 +4716,10 @@ async fn answer_with(
     // media type of what it wrote.
     let media_type = rec.outcome().content_type.take();
     match reply {
-        Reply::Generate(r) => rec.outcome().reply = Some(r),
+        Reply::Generate(r) => {
+            rec.outcome().tool_calls = tool_calls_in(&r);
+            rec.outcome().reply = Some(r);
+        }
         Reply::Image(_)
         | Reply::Speech(_)
         | Reply::Transcription(_)
@@ -5356,4 +5374,13 @@ mod tests {
         assert_eq!(after(5), Some(Duration::from_secs(5)));
         assert_eq!(after(6), None, "a longer wait ends the tries");
     }
+}
+
+fn tool_calls_in(r: &kaeso_kpp::Response) -> u32 {
+    let n = r
+        .blocks
+        .iter()
+        .filter(|b| matches!(b, kaeso_kpp::Block::ToolCall(_)))
+        .count();
+    u32::try_from(n).unwrap_or(u32::MAX)
 }

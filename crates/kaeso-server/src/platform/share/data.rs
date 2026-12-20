@@ -74,7 +74,7 @@ pub struct SharedLimit {
     #[doc = "The place of a hidden member or key, as in a breakdown."]
     pub number: Option<u32>,
     #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
-        `request_budget`."]
+        `request_budget`; for `period` `session` also `tool_call_budget` and `duration`."]
     pub kind: String,
     #[doc = "The one model of a limit that names exactly one model and no provider, as\n\
         `provider/model`; else `null`."]
@@ -86,7 +86,10 @@ pub struct SharedLimit {
         every request."]
     #[serde(default)]
     pub providers: Vec<String>,
-    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n\
+        `session` counts each agent session on its own: the chat requests a client names a\n\
+        session for, such as Claude Code's `x-claude-code-session-id`, by the key and member\n\
+        that sent them."]
     pub period: String,
     #[doc = "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\n\
         calendar window; `null` for a calendar window."]

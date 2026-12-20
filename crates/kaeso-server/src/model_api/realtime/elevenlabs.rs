@@ -327,6 +327,7 @@ impl Opening {
             ),
             sends_audio: kind == RequestKind::Transcription,
             runs_searches: false,
+            session: None,
         };
         let reservation = state
             .limits

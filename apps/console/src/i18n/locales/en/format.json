@@ -293,10 +293,10 @@
   "format.inviteState.accepted": "Accepted",
   "format.inviteState.pending": "Pending",
   "format.keyState.disabled": "Disabled",
-  "format.limit.requestBudget": "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} other {total }}request budget of {amount} requests{period, select, rolling { over {window}} other {}}",
+  "format.limit.requestBudget": "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} session {} other {total }}request budget of {amount} requests{period, select, rolling { over {window}} session { per session} other {}}",
   "format.limit.requestRate": "request rate of {amount} requests per minute",
-  "format.limit.spendBudget": "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} other {total }}spend budget of {amount} {currency}{period, select, rolling { over {window}} other {}}",
-  "format.limit.tokenBudget": "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} other {total }}{measure, select, input {input } output {output } cached {cached } other {}}token budget of {amount} tokens{period, select, rolling { over {window}} other {}}",
+  "format.limit.spendBudget": "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} session {} other {total }}spend budget of {amount} {currency}{period, select, rolling { over {window}} session { per session} other {}}",
+  "format.limit.tokenBudget": "{period, select, hour {hourly } day {daily } week {weekly } month {monthly } rolling {} session {} other {total }}{measure, select, input {input } output {output } cached {cached } other {}}token budget of {amount} tokens{period, select, rolling { over {window}} session { per session} other {}}",
   "format.limit.tokenRate": "{measure, select, input {input } output {output } cached {cached } other {}}token rate of {amount} tokens per minute",
   "format.limit.toolCallRate": "tool call rate of {amount} tool calls per minute",
   "format.limit.window": "{unit, select, day {{count, plural, one {# day} other {# days}}} other {{count, plural, one {# hour} other {# hours}}}}",
@@ -367,5 +367,12 @@
   "format.userAgent.browserOnOs": "{browser} on {os}",
   "format.userAgent.unknown": "Unknown device",
   "format.userState.deactivated": "Deactivated",
-  "format.userState.deleted": "Deleted"
+  "format.userState.deleted": "Deleted",
+  "format.limit.toolCallBudget": "tool call budget of {amount} tool calls per session",
+  "format.limit.duration": "duration of {amount} minutes per session",
+  "format.limitKind.toolCallBudget": "Tool call budget",
+  "format.limitKind.duration": "Duration",
+  "format.limitUnit.toolCalls": "tool calls",
+  "format.limitUnit.minutes": "minutes",
+  "format.limitPeriod.session": "Per session"
 }

@@ -38,7 +38,7 @@ pub struct OrgLimitView {
     #[doc = "Id."]
     pub id: LimitId,
     #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
-        `request_budget`."]
+        `request_budget`; for `period` `session` also `tool_call_budget` and `duration`."]
     pub kind: &'static str,
     #[doc = "The providers' models whose requests it counts, as `provider/model`: the model a\n\
         catalogue entry calls, whatever each project names it."]
@@ -51,7 +51,8 @@ pub struct OrgLimitView {
     pub providers: Vec<String>,
     #[doc = "The projects it counts; `[]` counts every project, also those added later."]
     pub projects: Vec<ProjectId>,
-    #[doc = "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."]
+    #[doc = "`minute` (rates), `hour`, `day`, `week`, `month`, `total` or `session` (budgets; each\n\
+        agent session counts on its own)."]
     pub period: &'static str,
     #[doc = "Counts the last this many hours (`period` `hour`) or days (`day`) instead of the\n\
         calendar window; `null` for a calendar window."]
@@ -84,7 +85,7 @@ pub struct OrgLimitView {
     #[doc = "Alert thresholds in percent."]
     pub alert_thresholds: Vec<u8>,
     #[doc = "Used in the current period across the projects it counts (same unit as\n\
-        `amount`), when known."]
+        `amount`), when known; `null` for `session`, which each session counts on its own."]
     #[schema(value_type = Option<String>)]
     pub used: Option<String>,
     #[doc = "The part of `used` that sources reported (same unit), as of the last daily\n\
@@ -119,7 +120,8 @@ pub(crate) async fn view(
     };
     let money = Money::of(state, l.currency());
     let units = engine::current(state, Uuid::nil(), &l, now).await;
-    let observed = if l.kind.is_rate() {
+    // Sources report no session Kaeso could count in, and each session's use is its own.
+    let observed = if l.kind.is_rate() || l.period == Period::Session {
         None
     } else {
         match store::used_of_org(&state.pg, org, &l, l.since(now), true).await {
@@ -174,8 +176,10 @@ pub(crate) async fn view(
 #[schema(description = "An organization's limit to set.")]
 pub struct OrgLimitCreate {
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
-        through the projects' MCP portals, for every tool), `token_budget`, `spend_budget` or\n\
-        `request_budget` (requests over a window)."]
+        through the projects' MCP portals, for every tool), `token_budget`, `spend_budget`,\n\
+        `request_budget` (requests over a window), and for `period` `session` only\n\
+        `tool_call_budget` (tool calls the models make in their replies) and `duration` (minutes\n\
+        from a session's first request)."]
     #[schema(example = "spend_budget")]
     pub kind: String,
     #[doc = "Providers' models whose requests it counts, as `provider/model`, such as\n\
@@ -188,7 +192,10 @@ pub struct OrgLimitCreate {
     #[doc = "The projects it counts; leave out or `[]` for every project, also those added\n\
         later."]
     pub projects: Option<Vec<ProjectId>>,
-    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."]
+    #[doc = "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n\
+        `session` counts each agent session on its own: the chat requests a client names a\n\
+        session for, such as Claude Code's `x-claude-code-session-id`, by the key and member\n\
+        that sent them."]
     #[schema(example = "month")]
     pub period: String,
     #[doc = "Count the last this many hours (`period` `hour`, up to 720) or days (`day`, up to\n\
@@ -367,6 +374,7 @@ async fn limit_from(
             &[],
         )
         .await?,
+        session: None,
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)

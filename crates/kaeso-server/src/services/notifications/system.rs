@@ -381,11 +381,11 @@ pub fn resets(limit: &Limit, at: OffsetDateTime) -> Option<PrimitiveDateTime> {
 
 pub async fn limit_reached(
     state: &AppState,
-    org: Uuid,
-    project: Uuid,
+    (org, project): (Uuid, Uuid),
     limit: &Limit,
     budget: &kaeso_mail::Budget,
     at: OffsetDateTime,
+    session: Option<&str>,
 ) {
     let result = async {
         let organization = org_name(state, org).await?;
@@ -449,7 +449,13 @@ pub async fn limit_reached(
             scope: scope(limit.subject, name.as_deref()),
             resets: resets(limit, at),
         };
-        let ids = serde_json::json!({ "limit_id": LimitId::from_uuid(limit.id).to_string() });
+        let ids = match session {
+            Some(id) => serde_json::json!({
+                "limit_id": LimitId::from_uuid(limit.id).to_string(),
+                "session_id": id,
+            }),
+            None => serde_json::json!({ "limit_id": LimitId::from_uuid(limit.id).to_string() }),
+        };
         deliver_with(state, &send, &fact, to, Some(ids)).await
     }
     .await;
