@@ -132,14 +132,23 @@ export function windowLength(period: string, count: number): string {
   });
 }
 
-export function limitDescription(l: {
+type Described = {
   kind: string;
   period: string;
   amount: string;
   currency?: string | null | undefined;
   rolling?: number | null | undefined;
   measure?: string | undefined;
-}): string {
+  /** A group's limit that each member has for themselves. */
+  each_member?: boolean | undefined;
+};
+
+export function limitDescription(l: Described): string {
+  const limit = kindDescription(l);
+  return l.each_member ? t("format.limit.perMember", "{limit} per member", { limit }) : limit;
+}
+
+function kindDescription(l: Described): string {
   const amount = formatNumber(Number(l.amount), { maximumFractionDigits: 6, useGrouping: locale() !== "en" });
   const period = l.rolling ? "rolling" : l.period;
   const window = l.rolling ? windowLength(l.period, l.rolling) : "";

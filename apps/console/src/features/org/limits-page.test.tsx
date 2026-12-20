@@ -14,6 +14,8 @@ const MODELS = "orgs/:org/limits/models";
 function orgLimit(over: Partial<OrgLimitView> = {}): OrgLimitView {
   return {
     id: "lim_org",
+    group: null,
+    each_member: false,
     kind: "spend_budget",
     models: [],
     providers: ["anthropic"],
@@ -48,6 +50,10 @@ const offered: OrgLimitModel[] = [
 function stub(limits: OrgLimitView[]) {
   on("GET", LIST, paged(limits));
   on("GET", MODELS, paged(offered));
+}
+
+function group(id: string, name: string) {
+  return { id, name, external_id: null, source: "manual", members: 2, synced_at: null, created_at: "2026-10-01T10:00:00Z", updated_at: "2026-10-01T10:00:00Z" };
 }
 
 const cell = async (text: RegExp) => {
@@ -138,6 +144,46 @@ describe("the organization's limits", () => {
       ]),
     );
     expect(await notifications().findByText("Added the monthly spend budget of 200 USD")).toBeInTheDocument();
+  });
+
+  it("adds a limit for each member of a group, and names the group in its row", async () => {
+    signedIn();
+    stub([orgLimit({ id: "lim_team", group: "grp_contractors", each_member: false, description: "monthly spend budget of 200 USD" })]);
+    on("GET", "orgs/:org/groups", paged([group("grp_contractors", "Contractors")]));
+    on("POST", LIST, ({ body }: { body: Record<string, unknown> }) =>
+      orgLimit({ ...(body as Partial<OrgLimitView>), id: "lim_each", description: "monthly spend budget of 10 USD per member" }),
+    );
+    const { user } = await renderApp(PATH);
+    expect(await cell(/^Spend budget/)).toHaveTextContent("Per month · Group Contractors · All projects");
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("combobox", { name: "Applies to" }));
+    await user.click(await screen.findByRole("option", { name: "A group" }));
+    expect(within(dialog).getByRole("combobox", { name: "Group" })).toHaveTextContent("Contractors");
+    expect(within(dialog).getByText("The group's members count together against the amount.")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("switch", { name: "Each member on their own" }));
+    expect(within(dialog).getByText("Each member of the group has the amount for themselves.")).toBeInTheDocument();
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "10");
+    await user.click(within(dialog).getByRole("button", { name: "Add limit" }));
+    await waitFor(() =>
+      expect(requests("POST", LIST).map((r) => r.body)).toEqual([expect.objectContaining({ group: "grp_contractors", each_member: true, amount: "10" })]),
+    );
+    expect(await notifications().findByText("Added the monthly spend budget of 10 USD per member")).toBeInTheDocument();
+  });
+
+  it("names a group's limit by its id when the groups can't be read, and goes back to the organization", async () => {
+    signedIn();
+    stub([orgLimit({ id: "lim_each", group: "grp_gone", each_member: true })]);
+    on("GET", "orgs/:org/groups", paged([group("grp_contractors", "Contractors")]));
+    const { user } = await renderApp(PATH);
+    expect(await cell(/^Spend budget/)).toHaveTextContent("Per month · Each member of grp_gone · All projects");
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("combobox", { name: "Applies to" }));
+    await user.click(await screen.findByRole("option", { name: "A group" }));
+    await user.click(within(dialog).getByRole("combobox", { name: "Applies to" }));
+    await user.click(await screen.findByRole("option", { name: "The organization" }));
+    expect(within(dialog).queryByRole("combobox", { name: "Group" })).not.toBeInTheDocument();
   });
 
   it("refuses a second limit with the same kind, period, scope and projects before sending it", async () => {

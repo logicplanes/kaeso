@@ -18,6 +18,10 @@ pub struct LimitRow {
     pub user_id: Option<Uuid>,
     pub service_account_id: Option<Uuid>,
     pub api_key_id: Option<Uuid>,
+    /// The group a group's limit counts.
+    pub group_id: Option<Uuid>,
+    /// Whether a group's limit counts each member on their own.
+    pub each_member: bool,
     pub kind: String,
     pub scoped: bool,
     /// The catalogue models its scope names, and beside each the provider that serves it and
@@ -59,6 +63,9 @@ impl LimitRow {
             self.service_account_id,
             self.api_key_id,
         ) {
+            ("group", None, None, None, None) => {
+                Subject::Group(self.group_id.ok_or_else(|| corrupt("group"))?)
+            }
             ("org", None, None, None, None) => Subject::Org(self.org_id),
             ("project", Some(p), None, None, None) => Subject::Project(p),
             ("member", Some(_), Some(u), None, None) => Subject::User(u),
@@ -127,6 +134,9 @@ impl LimitRow {
                 .collect(),
             projects: self.projects.clone(),
             session: None,
+            each: self.each_member,
+            bound: None,
+            bound_org: None,
         })
     }
 }
@@ -134,10 +144,18 @@ impl LimitRow {
 fn subject_columns(s: Subject) -> (&'static str, Option<Uuid>, Option<Uuid>, Option<Uuid>) {
     match s {
         Subject::Org(_) => ("org", None, None, None),
+        Subject::Group(_) => ("group", None, None, None),
         Subject::Project(_) => ("project", None, None, None),
         Subject::User(u) => ("member", Some(u), None, None),
         Subject::ServiceAccount(a) => ("member", None, Some(a), None),
         Subject::Key(k) => ("key", None, None, Some(k)),
+    }
+}
+
+fn group_of(s: Subject) -> Option<Uuid> {
+    match s {
+        Subject::Group(g) => Some(g),
+        _ => None,
     }
 }
 
@@ -157,8 +175,8 @@ pub async fn insert(
     let r = sqlx::query!(
         "INSERT INTO limits (id, org_id, project_id, level, user_id, service_account_id, api_key_id, kind, \
          scoped, period, amount, currency, hard, alert_thresholds, projects_named, rolling, reset_hour, \
-         week_starts_on, reset_day, measure) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) \
+         week_starts_on, reset_day, measure, group_id, each_member) \
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) \
          ON CONFLICT DO NOTHING",
         l.id,
         org_id,
@@ -179,7 +197,9 @@ pub async fn insert(
         i16::from(l.resets.hour),
         l.resets.weekday.as_str(),
         i16::from(l.resets.day),
-        l.measure.as_str()
+        l.measure.as_str(),
+        group_of(l.subject),
+        l.each
     )
     .execute(&mut *db)
     .await?;
@@ -340,7 +360,7 @@ pub async fn delete_of_org(
     id: Uuid,
 ) -> Result<bool, StoreError> {
     Ok(sqlx::query!(
-        "DELETE FROM limits WHERE org_id = $1 AND level = 'org' AND id = $2",
+        "DELETE FROM limits WHERE org_id = $1 AND level IN ('org', 'group') AND id = $2",
         org_id,
         id
     )
@@ -384,7 +404,8 @@ struct Which {
 async fn select(db: impl PgExecutor<'_>, w: Which) -> Result<Vec<LimitRow>, StoreError> {
     Ok(sqlx::query_as!(
         LimitRow,
-        "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, l.kind, l.scoped, \
+        "SELECT l.id, l.org_id, l.project_id, l.level, l.user_id, l.service_account_id, l.api_key_id, \
+         l.group_id, l.each_member, l.kind, l.scoped, \
          coalesce(s.models, '{}') AS \"models!\", coalesce(s.model_providers, '{}') AS \"model_providers!\", \
          coalesce(s.models_called, '{}') AS \"models_called!\", \
          coalesce(s.named_providers, '{}') AS \"named_providers!\", coalesce(s.named_models, '{}') AS \"named_models!\", \
@@ -406,7 +427,7 @@ async fn select(db: impl PgExecutor<'_>, w: Which) -> Result<Vec<LimitRow>, Stor
          LEFT JOIN LATERAL (SELECT array_agg(p.project_id ORDER BY p.project_id) AS projects \
            FROM limit_projects p WHERE p.limit_id = l.id) lp ON true \
          WHERE ($1::uuid IS NULL OR l.org_id = $1) AND ($2::uuid IS NULL OR l.project_id = $2) \
-         AND ($3::uuid IS NULL OR l.id = $3) AND (NOT $4 OR l.level = 'org') \
+         AND ($3::uuid IS NULL OR l.id = $3) AND (NOT $4 OR l.level IN ('org', 'group')) \
          AND NOT (l.scoped AND s.models IS NULL AND s.providers IS NULL AND s.named_models IS NULL) \
          AND NOT (l.projects_named AND lp.projects IS NULL) ORDER BY l.level, l.id",
         w.org,
@@ -880,6 +901,8 @@ struct Counted<'a> {
     org: Option<Uuid>,
     projects: Vec<Uuid>,
     subject: Subject,
+    /// For a group's limit: the group, whose members' usage in its organization counts.
+    group: Option<Uuid>,
     scope: &'a Scope,
     named: Vec<String>,
     observed: bool,
@@ -896,6 +919,7 @@ impl<'a> Counted<'a> {
             org: None,
             projects: vec![project],
             subject,
+            group: None,
             scope,
             named: Vec::new(),
             observed,
@@ -905,8 +929,23 @@ impl<'a> Counted<'a> {
     fn of_org(org: Uuid, l: &'a Limit, observed: bool) -> Counted<'a> {
         Counted {
             org: Some(org),
+            ..Counted::of_group(l, observed)
+        }
+    }
+
+    /// A group's limit counts its members' use in the group's organization: together, or for
+    /// `each` the use of the member it is bound to.
+    fn of_group(l: &'a Limit, observed: bool) -> Counted<'a> {
+        let (subject, group) = match (l.subject, l.each, l.bound) {
+            (Subject::Group(g), true, Some(member)) => (Subject::User(member), Some(g)),
+            (Subject::Group(g), _, _) => (l.subject, Some(g)),
+            (s, _, _) => (s, None),
+        };
+        Counted {
+            org: l.bound_org,
             projects: l.projects.clone(),
-            subject: l.subject,
+            subject,
+            group,
             scope: &l.scope,
             named: named(l),
             observed,
@@ -928,6 +967,7 @@ async fn used_daily(
            AND (NOT $3 OR source_id IS NOT NULL) \
            AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) \
            AND ($7::uuid IS NULL OR api_key_id = $7) \
+           AND ($13::uuid IS NULL OR (org_id, user_id) IN (SELECT gm.org_id, gm.user_id FROM org_group_members gm WHERE gm.group_id = $13)) \
            AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) \
              OR provider || '/' || model_id = ANY($11::text[])) \
            AND ($12::date IS NULL OR day >= $12)",
@@ -942,7 +982,8 @@ async fn used_daily(
         &c.scope.model_ids(),
         &c.scope.providers,
         &c.named,
-        since
+        since,
+        c.group
     )
     .fetch_one(db)
     .await?;
@@ -982,6 +1023,7 @@ async fn used_by_quarter(
            AND (NOT $3 OR source_id IS NOT NULL) \
            AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) \
            AND ($7::uuid IS NULL OR api_key_id = $7) \
+           AND ($13::uuid IS NULL OR (org_id, user_id) IN (SELECT gm.org_id, gm.user_id FROM org_group_members gm WHERE gm.group_id = $13)) \
            AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) \
              OR provider || '/' || model_id = ANY($11::text[])) \
          GROUP BY quarter ORDER BY quarter",
@@ -996,7 +1038,8 @@ async fn used_by_quarter(
         &c.scope.model_ids(),
         &c.scope.providers,
         &c.named,
-        from
+        from,
+        c.group
     )
     .fetch_all(db)
     .await?;
@@ -1082,6 +1125,17 @@ pub async fn used_of_org(
     used_since(db, &Counted::of_org(org_id, l, observed), since).await
 }
 
+/// What a group's limit has used since its window began, as [`used_of_org`] does for an
+/// organization's.
+pub async fn used_of_group(
+    db: impl PgExecutor<'_>,
+    l: &Limit,
+    since: Since,
+    observed: bool,
+) -> Result<Used, StoreError> {
+    used_since(db, &Counted::of_group(l, observed), since).await
+}
+
 /// What a limit used in each hour from `from` on, for a rolling window's hourly counts. `project`
 /// is the project of a project's limit; an organization's limit names its own.
 pub async fn used_by_hour(
@@ -1092,6 +1146,7 @@ pub async fn used_by_hour(
 ) -> Result<Vec<HourUsed>, StoreError> {
     let counted = match (l.subject, project) {
         (Subject::Org(org), _) => Counted::of_org(org, l, false),
+        (Subject::Group(_), _) => Counted::of_group(l, false),
         (subject, Some(p)) => Counted::of_project(p, subject, &l.scope, false),
         (_, None) => return Ok(Vec::new()),
     };

@@ -251,7 +251,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`create`、`update`、`delete`
 
-组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。
+组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。不带 `--project` 时，`--group` 统计某个组的成员，合并统计，或加上 `--each-member true` 每人单独计算。
 
 #### `kaeso agent-protection`
 

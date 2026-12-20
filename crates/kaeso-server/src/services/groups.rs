@@ -161,11 +161,29 @@ mod tests {
     }
 }
 
+/// The limits a group's deletion takes with it, by their descriptions, for its audit event.
+pub async fn limits_of(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    group: Uuid,
+) -> ApiResult<Vec<String>> {
+    let mut out = Vec::new();
+    for row in kaeso_store::pg::limits::list_of_org(&mut *tx, org).await? {
+        let l = row.limit()?;
+        if l.subject == kaeso_core::limits::Subject::Group(group) {
+            out.push(l.describe());
+        }
+    }
+    Ok(out)
+}
+
 /// What applying groups' grants changed that caches hold, to drop once the transaction committed.
 #[derive(Debug, Default)]
 pub struct Regranted {
     org: Option<Uuid>,
     users: Vec<Uuid>,
+    /// Everyone whose groups may have changed, whose groups group limits read again.
+    members: Vec<Uuid>,
     projects: Vec<Uuid>,
     keys: Vec<Uuid>,
 }
@@ -181,6 +199,7 @@ impl Regranted {
             for user in &self.users {
                 crate::services::keys::forget_user_in_org(state, org, *user).await;
             }
+            crate::services::limits::forget_member_groups(state, org, &self.members).await;
         }
     }
 }
@@ -248,6 +267,7 @@ pub async fn regrant(
         ..Default::default()
     };
     let users: BTreeSet<Uuid> = users.iter().copied().collect();
+    out.members = users.iter().copied().collect();
     let org_id = OrgId::from_uuid(org);
     for user in users {
         // Held until commit: a removal that committed while this waited is seen, and none can

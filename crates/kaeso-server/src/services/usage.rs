@@ -548,6 +548,13 @@ impl Batch {
                     r.project_id == project && r.service_account_id == Some(s)
                 }
                 Subject::Key(k) => r.project_id == project && r.api_key_id == Some(k),
+                // Only the member a group's limit is bound to is known here: a counter rebuilt
+                // for the whole group reads what is stored and leaves out what isn't written yet.
+                Subject::Group(_) => {
+                    l.bound.is_some_and(|u| r.user_id == Some(u))
+                        && l.bound_org == Some(r.org_id)
+                        && (l.projects.is_empty() || l.projects.contains(&r.project_id))
+                }
             })
             .filter(|r| {
                 l.scope.matches(limits::Target {
@@ -1488,6 +1495,10 @@ async fn alert(
     (at, used): (OffsetDateTime, i64),
     session: Option<&str>,
 ) {
+    // A limit each member of a group has for themselves alerts nobody; see `limit_reached`.
+    if limit.each {
+        return;
+    }
     for t in thresholds {
         match mark_alert(state, limit, at, *t).await {
             Ok(true) => {}
@@ -1497,8 +1508,9 @@ async fn alert(
                 continue;
             }
         }
-        // An organization's limit alerts its owners and admins, and reads as the organization's.
-        let of_org = matches!(limit.subject, Subject::Org(_));
+        // An organization's limit, or one of its groups', alerts its owners and admins, and reads
+        // as the organization's.
+        let of_org = matches!(limit.subject, Subject::Org(_) | Subject::Group(_));
         let found = if of_org {
             store::org_alert_recipients(&state.pg, org).await
         } else {
@@ -1632,8 +1644,9 @@ async fn names(
 ) -> crate::platform::error::ApiResult<(String, String, Option<String>)> {
     use crate::services::notifications::triggers::{org_name, project_name};
     let organization = org_name(state, org).await?;
-    if matches!(limit.subject, Subject::Org(_)) {
-        return Ok((organization.clone(), organization, None));
+    if matches!(limit.subject, Subject::Org(_) | Subject::Group(_)) {
+        let group = system::group_name(state, limit.subject).await?;
+        return Ok((organization.clone(), organization, group));
     }
     let (name, _) = system::scope_of(state, project, limit.subject).await?;
     Ok((organization, project_name(state, org, project).await?, name))
@@ -1959,6 +1972,9 @@ mod tests {
             thresholds: Vec::new(),
             projects: Vec::new(),
             session: None,
+            each: false,
+            bound: None,
+            bound_org: None,
         }
     }
 
@@ -2263,6 +2279,9 @@ mod tests {
                             thresholds: vec![80],
                             projects: Vec::new(),
                             session: None,
+                            each: false,
+                            bound: None,
+                            bound_org: None,
                         };
                         assert_eq!(budget_of(&limit).english(), limit.describe());
                     }

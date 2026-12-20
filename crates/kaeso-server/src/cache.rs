@@ -1023,6 +1023,9 @@ pub struct Caches {
     pub project_models: TieredCache<kaeso_store::pg::catalogue::ProjectModels>,
     pub project_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
+    /// The groups a member is in, per organization and person, for the limits of groups; not kept
+    /// warm, since an entry costs a query per member and changes drop it anyway.
+    pub member_groups: TieredCache<Vec<uuid::Uuid>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
     pub agent_protection: TieredCache<kaeso_core::agent_protection::Protection>,
@@ -1081,8 +1084,16 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
+            // Renamed when limits could count a group: an older release reads one as no limit at
+            // all and would store the organization's limits without it.
             org_limits: TieredCache::new(
-                "olim2",
+                "olim3",
+                valkey.clone(),
+                subscription.clone(),
+                mac.clone(),
+            ),
+            member_groups: TieredCache::new(
+                "mgrp",
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),
@@ -1254,7 +1265,8 @@ impl Caches {
                 Some(("cred", group)) => self.credentials.drop_group(group),
                 Some(("pmod2", key)) => self.project_models.drop_local(key).await,
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
-                Some(("olim2", key)) => self.org_limits.drop_local(key).await,
+                Some(("olim3", key)) => self.org_limits.drop_local(key).await,
+                Some(("mgrp", key)) => self.member_groups.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg2", key)) => self.response_cache.drop_local(key).await,
                 Some(("apro", key)) => self.agent_protection.drop_local(key).await,
@@ -1290,6 +1302,7 @@ impl Caches {
         self.project_models.clear_subscribed();
         self.project_limits.clear_subscribed();
         self.org_limits.clear_subscribed();
+        self.member_groups.clear_subscribed();
         self.log_settings.clear_subscribed();
         self.response_cache.clear_subscribed();
         self.agent_protection.clear_subscribed();
@@ -1308,6 +1321,7 @@ impl Caches {
         self.project_models.clear_local();
         self.project_limits.clear_local();
         self.org_limits.clear_local();
+        self.member_groups.clear_local();
         self.log_settings.clear_local();
         self.response_cache.clear_local();
         self.agent_protection.clear_local();

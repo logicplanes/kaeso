@@ -251,7 +251,7 @@ Die Aliasse eines Projekts. `--model` sendet jede Anfrage an ein Modell; `--rout
 
 Verben: `list`, `show`, `create`, `update`, `delete`
 
-Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird.
+Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird. Ohne `--project` zählt `--group` die Mitglieder einer Gruppe, zusammen oder mit `--each-member true` jedes für sich.
 
 #### `kaeso agent-protection`
 

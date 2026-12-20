@@ -399,11 +399,16 @@ pub async fn delete(
     }
     check_group(&state, scope, &g).await?;
     let people = store::member_ids(&mut *tx, scope.org.id, g.id).await?;
+    let limits = crate::services::groups::limits_of(&mut tx, scope.org.id, g.id).await?;
     store::delete(&mut *tx, scope.org.id, g.id).await?;
     let regranted = regrant(&mut tx, scope.org.id, &people, ctx.now).await?;
     let mut before = shown(&g);
     if let Some(o) = before.as_object_mut() {
         o.insert("members".into(), people.len().into());
+        // Its limits go with it.
+        if !limits.is_empty() {
+            o.insert("limits".into(), limits.clone().into());
+        }
     }
     ctx.audit(Some(scope.id()), Action::GroupDelete)
         .target("group", GroupId::from_uuid(g.id))
@@ -412,6 +417,9 @@ pub async fn delete(
         .await?;
     tx.commit().await?;
     regranted.forget(&state).await;
+    if !limits.is_empty() {
+        crate::services::limits::forget_org(&state, scope.org.id).await;
+    }
     Ok(StatusCode::NO_CONTENT)
 }
 

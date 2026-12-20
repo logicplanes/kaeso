@@ -533,7 +533,7 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
             Subject::User(u) => users.push(u),
             Subject::ServiceAccount(s) => accounts.push(s),
             Subject::Key(k) => keys.push(k),
-            Subject::Org(_) | Subject::Project(_) => {}
+            Subject::Org(_) | Subject::Project(_) | Subject::Group(_) => {}
         }
         models.extend(l.scope.model_ids());
         found.push((l, view));
@@ -555,7 +555,7 @@ async fn limits(state: &AppState, link: &SharedLink, names: Names) -> ApiResult<
     let mut out = Vec::new();
     for (l, view) in found {
         let (name, number) = match l.subject {
-            Subject::Org(_) | Subject::Project(_) => (None, None),
+            Subject::Org(_) | Subject::Project(_) | Subject::Group(_) => (None, None),
             Subject::User(id) | Subject::ServiceAccount(id) => {
                 let next =
                     u32::try_from(places.iter().filter(|((k, _), _)| *k == "member").count() + 1)
