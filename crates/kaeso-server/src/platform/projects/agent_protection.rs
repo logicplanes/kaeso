@@ -1,6 +1,6 @@
 use axum::Json;
 use axum::extract::State;
-use kaeso_core::agent_protection::{Action, Burst, InARow, Protection};
+use kaeso_core::agent_protection::{Action, InARow, Protection};
 use kaeso_core::id::{OrgId, ProjectId};
 use kaeso_store::pg::agent_protection as store;
 use serde::{Deserialize, Serialize};
