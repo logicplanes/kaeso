@@ -18,7 +18,7 @@ Kaeso 运行在服务器上，应用和编程工具使用 Kaeso API 密钥调用
 - 您项目的 API 密钥，`sk-kso-…`。
 - 该项目中某个模型的名称，例如 `claude-haiku-4-5`。
 
-把密钥放入 shell，然后按照[编程工具](coding-tools.md)或[调用模型](calling-models.md)操作：
+把密钥放入 shell，然后按照[编程智能体](../coding-agents/index.md)或[调用模型](calling-models.md)操作：
 
 ```bash
 export KAESO_API_KEY=sk-kso-…
@@ -31,7 +31,7 @@ export KAESO_API_KEY=sk-kso-…
 ## 下一步
 
 - [快速开始](quick-start.md)：安装 Kaeso，连接服务商，并从代码或编程工具发送第一个请求。
-- [编程工具](coding-tools.md)：让 Claude Code、Codex、Grok Build（原 Cursor）、OpenCode 等工具使用 Kaeso。
+- [编程智能体](../coding-agents/index.md)：让 Claude Code、Codex、Grok Build（原 Cursor）、OpenCode 等工具使用 Kaeso。
 - [调用模型](calling-models.md)：用 OpenAI、Anthropic 或 Google Gen AI 的 SDK 或 curl 调用项目中的任意模型。
 - [从 LiteLLM 迁移](from-litellm.md)：把 LiteLLM 代理的模型、密钥、预算和路由对应到 Kaeso。
 - [从 Helicone 迁移](from-helicone.md)：把应用从 Helicone 的网关迁移过来，并找到每个请求头的对应项。

@@ -421,6 +421,10 @@ async fn objects(app: &App, cookie: &str, org: &str, project: &str) -> BTreeMap<
             format!("{p}/models"),
             json!({ "provider": "openai", "model_id": "gpt-4o" }),
         ),
+        (
+            format!("{p}/prices"),
+            json!({ "provider": "openai", "model_id": "gpt-4o", "percent": 80 }),
+        ),
         (format!("{p}/keys"), json!({ "name": "theirs" })),
         (
             format!("{p}/service-accounts"),

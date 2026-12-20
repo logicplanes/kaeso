@@ -181,11 +181,11 @@ session_summary = "haiku"
 }
 ```
 
-用 `claude`、`codex`、`grok` 或 `opencode` 启动工具，问它一个问题。它的请求会像其他请求一样出现在 **请求日志** 中。对于自身目录之外的模型，Codex 会提示缺少元数据，但仍能正常工作（[Codex](coding-tools.md#设置-codex)）。Grok Build 桌面应用则在其设置中填写密钥和基础 URL（[Grok Build 桌面应用](coding-tools.md#设置-grok-build-桌面应用)）。
+用 `claude`、`codex`、`grok` 或 `opencode` 启动工具，问它一个问题。它的请求会像其他请求一样出现在 **请求日志** 中。对于自身目录之外的模型，Codex 会提示缺少元数据，但仍能正常工作（[Codex](../coding-agents/codex.md)）。Grok Build 桌面应用则在其设置中填写密钥和基础 URL（[Grok Build 桌面应用](../coding-agents/grok-build.md#设置桌面应用)）。
 
 ## 下一步
 
-- [编程工具](coding-tools.md)：为每个工具选择模型，并设置 Gemini CLI、Grok Build 桌面应用等工具。
+- [编程智能体](../coding-agents/index.md)：为每个工具选择模型，并设置 Gemini CLI、Grok Build 桌面应用等工具。
 - [调用模型](calling-models.md)：使用 Anthropic 或 Google Gen AI SDK，流式接收回复，并在日志中找到请求。
 - [限额和预算](../console/limits-and-budgets.md)：限制一个密钥或项目可以花费多少。
 - [运维](../self-hosting/index.md)：规划登录、备份、升级和监控。

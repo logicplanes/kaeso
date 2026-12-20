@@ -39,6 +39,7 @@ export function model(overrides: Partial<CatalogueModelView> = {}): CatalogueMod
     labels_requests: false,
     effective: { display_name: "GPT-5 mini" },
     overrides: {},
+    price_source: "kpmr",
     revision: 1,
     created_at: NOW,
     updated_at: NOW,

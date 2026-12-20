@@ -161,6 +161,7 @@ public_id!(CredentialId, "cred_");
 public_id!(CatalogueModelId, "model_");
 public_id!(AliasId, "alias_");
 public_id!(LimitId, "lim_");
+public_id!(ProjectPriceId, "price_");
 public_id!(SessionId, "ses_");
 public_id!(RequestId, "req_");
 public_id!(AuditEventId, "evt_");

@@ -20,7 +20,7 @@ pub const TOOLSETS: &[Toolset] = &[
     },
     Toolset {
         name: "models",
-        summary: "A project's models and model lines, the model catalogue, deprecations and lifecycle",
+        summary: "A project's models and model lines, the prices it pays for them, the model catalogue, deprecations and lifecycle",
     },
     Toolset {
         name: "aliases",
@@ -120,6 +120,8 @@ const ROUTES: &[(&str, &[&str])] = &[
             "project_deprecation",
             "org_deprecations",
             "org_limits_models",
+            "project_prices",
+            "project_price",
         ],
     ),
     ("aliases", &["project_aliases", "project_alias"]),

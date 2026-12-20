@@ -251,7 +251,7 @@ A token works wherever a key works, with the same checks: the member's rights an
 - The Platform API, which takes console sessions and keys only.
 - The MCP portal, which has its own sign-in.
 
-[Count each person's chats as theirs](../get-started/coding-tools.md#count-each-persons-chats-as-theirs) sets this up for Open WebUI.
+[Count each person's chats as theirs](../coding-agents/open-webui.md#count-each-persons-chats-as-theirs) sets this up for Open WebUI.
 
 ## Model names
 

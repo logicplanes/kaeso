@@ -278,7 +278,7 @@ Der Eintrag zeigt Status, Modell, Token, Kosten und Zeiten. Eine fehlgeschlagene
 
 ## Nächste Schritte
 
-- [Coding-Tools](coding-tools.md): Richten Sie Claude Code, Codex und andere Tools auf Ihre Installation aus.
+- [Coding-Agents](../coding-agents/index.md): Richten Sie Claude Code, Codex und andere Tools auf Ihre Installation aus.
 - [Modell-API](../api/model-api.md): Schlagen Sie jeden Endpunkt, jeden Header und jeden Modellnamen nach.
 - [Fehler](../api/errors.md): Erfahren Sie, was ein Fehler bedeutet und wie Ihre App damit umgeht.
 - [Formatübersetzung](../concepts/format-translation.md): Sehen Sie, was erhalten bleibt, wenn ein SDK das Modell eines anderen Anbieters aufruft.

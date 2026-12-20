@@ -49,6 +49,22 @@ impl PartialSchema for LimitAmount {
 
 impl ToSchema for LimitAmount {}
 
+pub struct Percent;
+
+impl PartialSchema for Percent {
+    fn schema() -> RefOr<Schema> {
+        decimal_or_whole(
+            1000,
+            "A percentage from 0 to 1,000 with at most 4 decimals, sent as a decimal string, such\n\
+            as `\"80\"` or `\"92.5\"`, or as a whole JSON number; a fraction sent as a JSON number\n\
+            is refused.",
+            "80",
+        )
+    }
+}
+
+impl ToSchema for Percent {}
+
 pub struct TokenPrice;
 
 impl PartialSchema for TokenPrice {
