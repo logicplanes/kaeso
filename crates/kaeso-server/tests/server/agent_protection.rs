@@ -239,7 +239,8 @@ async fn protection_is_off_until_set_and_checks_what_it_is_sent() {
     let r = protect(&env, json!({ "errors": { "after": 2 } })).await;
     assert_eq!(r.body["error"]["param"], "errors.after");
     let r = protect(&env, json!({ "errors": { "times": 2 } })).await;
-    assert_eq!(r.status, StatusCode::UNPROCESSABLE_ENTITY, "{:?}", r.body);
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "errors.times");
 }
 
 #[tokio::test]
