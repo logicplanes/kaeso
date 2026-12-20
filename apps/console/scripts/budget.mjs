@@ -29,7 +29,8 @@ export const BUDGETS = [
   // keep their numbers while a tab behind another hides its page.
   // 0.1 kB in German and Chinese are each message rule's words around its placeholders, checked before its pattern.
   // 0.1 kB in German and Chinese is the formatters' cache, which keeps one Intl formatter per language and options.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 205.8, "zh-CN": 204.65 } },
+  // 0.05 kB in German and Chinese are the gateway's messages about the search cap and the audit log's names for its change.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 205.85, "zh-CN": 204.7 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -60,13 +61,14 @@ export const BUDGETS = [
   // left, beside the tabs' band. 0.15 kB are the formatters' cache. 0.25 kB in German and Chinese are the gateway's messages
   // about groups and the audit log's names of group events. 0.3 kB in German and 0.25 kB in Chinese are the gateway's messages
   // about limits of each agent session, as on sign-in, and the names of their period and kinds.
+  // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 224.8,
-    languages: { de: 284.65, "zh-CN": 283.6 },
+    languages: { de: 284.7, "zh-CN": 283.65 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -88,7 +90,8 @@ export const BUDGETS = [
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs, their title band and the frame, as on the project overview.
   // 0.1 kB are the phone bar's lead and 0.15 kB the formatters' cache, as on the project overview. 0.25 kB in German and
   // Chinese are the gateway's messages about groups and the audit log's names of group events, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 286.2, "zh-CN": 285.15 } },
+  // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 286.25, "zh-CN": 285.2 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
