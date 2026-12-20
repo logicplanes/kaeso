@@ -257,7 +257,7 @@ Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create
 
 Verben: `show`, `update`
 
-Mit `--project`, wie das Projekt seine Agent-Sitzungen vor Schleifen, wiederholten Fehlern, Stillstand und Ausbrüchen schützt. `update` ändert nur, was es nennt: `--repeats`, `--errors`, `--stalls` und `--bursts` nehmen `off`, `alert`, `slow` oder `stop`, `--repeats-after` und ähnliche, nach wie vielen in Folge eine Regel auslöst, und `--recommended` geht von Kaesos Empfehlung aus ([Agent-Schutz](../console/limits-and-budgets.md#agent-schutz)).
+Mit `--project`, wie das Projekt seine Agent-Sitzungen vor Schleifen, wiederholten Fehlern, Stillstand und Ausbrüchen schützt. `update` ändert nur, was es nennt: `--repeats`, `--errors`, `--stalls` und `--bursts` nehmen `off`, `alert`, `slow` oder `stop`, `--repeats-after` und ähnliche, nach wie vielen in Folge eine Regel auslöst, und `--recommended` geht von Kaesos Empfehlung aus ([Agent-Schutz](../console/agent-protection.md)).
 
 #### `kaeso session`
 
