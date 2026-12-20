@@ -85,17 +85,43 @@ pub(crate) fn without_credentials(url: &str) -> String {
     }
 }
 
-// Claude Code runs its helper in `~/.claude`; the folder it works in is its own.
-#[cfg(target_os = "linux")]
+// Claude Code runs its helper through a shell in `~/.claude`; the folder it works in is its own,
+// the first program up the line that runs elsewhere.
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn parent_dir() -> Option<PathBuf> {
-    std::fs::read_link(format!("/proc/{}/cwd", std::os::unix::process::parent_id())).ok()
+    let own = std::env::current_dir().ok();
+    let mut pid = std::os::unix::process::parent_id();
+    for _ in 0..4 {
+        let cwd = cwd_of(pid)?;
+        if Some(&cwd) != own.as_ref() {
+            return Some(cwd);
+        }
+        pid = parent_of(pid)?;
+    }
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn cwd_of(pid: u32) -> Option<PathBuf> {
+    std::fs::read_link(format!("/proc/{pid}/cwd")).ok()
+}
+
+#[cfg(target_os = "linux")]
+fn parent_of(pid: u32) -> Option<u32> {
+    // The fields after the command's closing parenthesis: state, then the parent's id.
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    stat.rsplit_once(')')?
+        .1
+        .split_whitespace()
+        .nth(1)?
+        .parse()
+        .ok()
 }
 
 #[cfg(target_os = "macos")]
-fn parent_dir() -> Option<PathBuf> {
-    let pid = std::os::unix::process::parent_id().to_string();
+fn cwd_of(pid: u32) -> Option<PathBuf> {
     let out = Command::new("/usr/sbin/lsof")
-        .args(["-a", "-p", &pid, "-d", "cwd", "-Fn"])
+        .args(["-a", "-p", &pid.to_string(), "-d", "cwd", "-Fn"])
         .stdin(Stdio::null())
         .stderr(Stdio::null())
         .output()
@@ -105,6 +131,17 @@ fn parent_dir() -> Option<PathBuf> {
         .lines()
         .find_map(|l| l.strip_prefix('n'))
         .map(PathBuf::from)
+}
+
+#[cfg(target_os = "macos")]
+fn parent_of(pid: u32) -> Option<u32> {
+    let out = Command::new("/bin/ps")
+        .args(["-o", "ppid=", "-p", &pid.to_string()])
+        .stdin(Stdio::null())
+        .stderr(Stdio::null())
+        .output()
+        .ok()?;
+    String::from_utf8(out.stdout).ok()?.trim().parse().ok()
 }
 
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
