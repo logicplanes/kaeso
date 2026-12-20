@@ -108,6 +108,9 @@ fn write_atomically(
     mode: Option<u32>,
     private: bool,
 ) -> Result<(), Error> {
+    // Windows keeps a file in the person's profile to them by its folder's access list.
+    #[cfg(not(unix))]
+    let _ = (mode, private);
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name().unwrap_or_default());
     name.push(format!(".kaeso-{}.tmp", Uuid::now_v7().simple()));
