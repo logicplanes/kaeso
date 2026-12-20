@@ -1245,5 +1245,6 @@
   "errors.prices.tooManyPriced": "Ein Projekt hat Preise für höchstens 2.000 Modelle und Anbieter.",
   "errors.prices.batchSize": "Senden Sie 1 bis 500 Preise.",
   "errors.prices.started": "Dieser Preis gilt bereits; legen Sie stattdessen einen neuen Preis fest oder entfernen Sie ihn.",
-  "errors.notFound.projectPrice": "Projektpreis nicht gefunden oder nicht sichtbar."
+  "errors.notFound.projectPrice": "Projektpreis nicht gefunden oder nicht sichtbar.",
+  "errors.prices.needsRight": "Das Ändern der Preise eines Modells erfordert das Recht `prices.manage` in diesem Projekt."
 }

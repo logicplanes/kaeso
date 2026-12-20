@@ -215,9 +215,6 @@ pub struct PriceOrigin {
     /// The share of the catalogue price the project pays for what its own prices leave out,
     /// such as `0.8`; also applied to a cost the provider reports itself.
     pub share: Option<Decimal>,
-    /// Whether the project set token prices of its own, which then replace a cost the provider
-    /// reports.
-    pub sets_prices: bool,
 }
 
 /// `catalogue`, the model's prices in US dollars, with the project's versions in force applied:
@@ -263,7 +260,6 @@ pub fn apply(
             source: PriceSource::Project,
             version: version.map(|v| v.id),
             share,
-            sets_prices: own.is_some(),
         },
     )
 }

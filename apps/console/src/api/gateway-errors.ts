@@ -1018,6 +1018,7 @@ const messages = (): Rule[] => [
   rule("errors.modalityNeeded", (v) => t("errors.modalityNeeded", "`{name}` must list at least one modality.", v)),
   rule("errors.priceRange", (v) => t("errors.priceRange", "`{name}` must be 0 to 1,000,000 USD per million tokens, at most 9 decimals.", v)),
   rule("errors.priceTiers", () => t("errors.priceTiers", "`price_tiers` takes up to 16 tiers, their `context_above` positive and rising.")),
+  rule("errors.prices.needsRight", () => t("errors.prices.needsRight", "Changing a model's prices needs the right `prices.manage` in this project.")),
   rule("errors.prices.notAPrice", (v) => t("errors.prices.notAPrice", "`{name}` is not a price; change it in the model's overrides.", v)),
   rule("errors.prices.percentRange", () => t("errors.prices.percentRange", "`percent` must be 0 to 1,000, at most 4 decimals.")),
   rule("errors.prices.nothingSet", () => t("errors.prices.nothingSet", "Set at least one price or a `percent`.")),

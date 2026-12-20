@@ -139,24 +139,28 @@ pub async fn of_project(
 }
 
 /// Every version of the project, newest start first, of one provider and, given, one model
-/// (`""` for the provider's own versions).
+/// (`""` for the provider's own versions), after the version `after` names.
 pub async fn history(
     db: impl PgExecutor<'_>,
     project: Uuid,
-    provider: Option<&str>,
-    model: Option<&str>,
+    (provider, model): (Option<&str>, Option<&str>),
+    after: Option<(OffsetDateTime, Uuid)>,
     limit: i64,
 ) -> Result<Vec<PriceRow>, StoreError> {
+    let (at, id) = after.unzip();
     Ok(sqlx::query_as!(
         PriceRow,
         "SELECT id, org_id, project_id, provider, model_id, starts_at, prices, percent, removed, note, \
          catalogue, created_by_kind, created_by_id, created_at \
          FROM project_prices WHERE project_id = $1 AND ($2::text IS NULL OR provider = $2) \
          AND ($3::text IS NULL OR COALESCE(model_id, '') = $3) \
-         ORDER BY starts_at DESC, created_at DESC LIMIT $4",
+         AND ($4::timestamptz IS NULL OR (starts_at, id) < ($4, $5)) \
+         ORDER BY starts_at DESC, id DESC LIMIT $6",
         project,
         provider,
         model,
+        at,
+        id,
         limit
     )
     .fetch_all(db)
@@ -233,14 +237,15 @@ pub async fn priced(
     project: Uuid,
     now: OffsetDateTime,
 ) -> Result<i64, StoreError> {
-    let rows = of_project(db, project, now).await?;
-    let mut keys = std::collections::BTreeSet::new();
-    for r in &rows {
-        if !r.removed || r.starts_at > now {
-            keys.insert((r.provider.as_str(), r.model_id.as_deref()));
-        }
-    }
-    Ok(i64::try_from(keys.len()).unwrap_or(i64::MAX))
+    Ok(sqlx::query_scalar!(
+        "SELECT count(*) AS \"n!\" FROM (SELECT provider, model_id FROM project_prices WHERE project_id = $1 \
+         GROUP BY provider, model_id HAVING bool_or(starts_at > $2) \
+         OR NOT coalesce((array_agg(removed ORDER BY starts_at DESC) FILTER (WHERE starts_at <= $2))[1], true)) k",
+        project,
+        now
+    )
+    .fetch_one(db)
+    .await?)
 }
 
 /// Removes a version that hasn't started at `now`; one in force or past stays as history.
@@ -286,8 +291,10 @@ pub async fn mirror(
 ) -> Result<(), StoreError> {
     let keys: Vec<String> = PRICE_FIELDS.iter().map(|k| (*k).to_owned()).collect();
     sqlx::query!(
-        "UPDATE catalogue_models SET overrides = (overrides - $4::text[]) || COALESCE($5, '{}'::jsonb) \
-         WHERE project_id = $1 AND provider = $2 AND model_id = $3",
+        "UPDATE catalogue_models SET overrides = (overrides - $4::text[]) || COALESCE($5, '{}'::jsonb), \
+         revision = revision + 1, updated_at = now() \
+         WHERE project_id = $1 AND provider = $2 AND model_id = $3 \
+         AND overrides IS DISTINCT FROM (overrides - $4::text[]) || COALESCE($5, '{}'::jsonb)",
         project,
         provider,
         model,

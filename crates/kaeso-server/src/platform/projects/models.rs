@@ -805,6 +805,9 @@ pub async fn create(
         overrides.egress_dialect = prov.route(&req.model_id);
     }
     check_fields(&state, &overrides, &prov, req.custom)?;
+    if overrides.sets_a_price() && !req.custom {
+        super::prices::may_set_prices(&ctx)?;
+    }
     let mut tx = state.pg.begin().await?;
     let row = insert_entry(&ctx, &mut tx, &prov, &req.model_id, &overrides, req.custom)
         .await?
@@ -1102,6 +1105,8 @@ pub async fn update(
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let providers = org_providers(&state, &ctx).await?;
     let mut tx = state.pg.begin().await?;
+    // A price change takes the project's price lock and then the model's row, as `/prices` does.
+    kaeso_store::pg::prices::lock_project(&mut *tx, ctx.project()?.project.id).await?;
     let row = locked_entry(&ctx, &mut tx, &id, &if_match).await?;
     let prov = provider_of(&providers, &row.provider)?;
     let own = super::prices::own_prices(
@@ -1125,6 +1130,7 @@ pub async fn update(
         return Err(ApiError::not_found("catalogue model"));
     }
     if after.prices_only() != before.prices_only() {
+        super::prices::may_set_prices(&ctx)?;
         let percent = own.as_ref().and_then(|o| o.percent);
         let prices = Some(after.prices_only()).filter(Fields::sets_a_price);
         super::prices::set_from_overrides(
@@ -1181,9 +1187,10 @@ pub async fn delete(
     ensure_active(&ctx, MODELS_ARCHIVED)?;
     let providers = org_providers(&state, &ctx).await?;
     let mut tx = state.pg.begin().await?;
-    // The model leaves the scopes of the project's limits: their lock comes before the model's
-    // row, in the order a limit change takes them.
+    // The model leaves the scopes of the project's limits and ends its price: their locks come
+    // before the model's row, in the order a limit or price change takes them.
     kaeso_store::pg::limits::lock_project(&mut *tx, ctx.project()?.project.id).await?;
+    kaeso_store::pg::prices::lock_project(&mut *tx, ctx.project()?.project.id).await?;
     let row = locked_entry(&ctx, &mut tx, &id, &if_match).await?;
     let aliases = catalogue::list_aliases(&mut *tx, row.project_id).await?;
     let model = CatalogueModelId::from_uuid(row.id);

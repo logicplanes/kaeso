@@ -886,6 +886,7 @@
   "errors.priceRange": "`{name}` must be 0 to 1,000,000 USD per million tokens, at most 9 decimals.",
   "errors.priceTiers": "`price_tiers` takes up to 16 tiers, their `context_above` positive and rising.",
   "errors.prices.batchSize": "Send 1 to 500 prices.",
+  "errors.prices.needsRight": "Changing a model's prices needs the right `prices.manage` in this project.",
   "errors.prices.notAPrice": "`{name}` is not a price; change it in the model's overrides.",
   "errors.prices.notInCatalogue": "`{provider}/{model}` isn't in the project's catalogue; add the model first.",
   "errors.prices.noteLength": "A note is up to 200 characters on one line.",

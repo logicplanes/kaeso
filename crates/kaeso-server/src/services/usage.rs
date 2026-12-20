@@ -927,13 +927,10 @@ fn charged_by_provider(outcome: &Outcome, usage: &Usage) -> Option<Decimal> {
 }
 
 // What a provider that reports its charge, such as OpenRouter, says a request cost, as the
-// project pays it: at the project's share of it, or not at all when the project set token prices
-// of its own, which then price the request.
+// project pays it: the reported charge is the catalogue's price for the request, so the project's
+// percentage applies to it and its own token prices don't replace it, as overrides never did.
 fn charged(provider: Option<&str>, origin: Option<&PriceOrigin>, usage: &Usage) -> Option<Decimal> {
     provider.filter(|p| kaeso_core::provider::reports_charge(p))?;
-    if origin.is_some_and(|o| o.sets_prices) {
-        return None;
-    }
     let reported: Decimal = kaeso_codecs::charged(usage)?.as_str().parse().ok()?;
     Some(at_share(reported, origin))
 }

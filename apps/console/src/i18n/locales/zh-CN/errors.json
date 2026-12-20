@@ -1245,5 +1245,6 @@
   "errors.prices.tooManyPriced": "一个项目最多可为 2,000 个模型和服务商设置价格。",
   "errors.prices.batchSize": "请发送 1 到 500 个价格。",
   "errors.prices.started": "该价格已生效；请改为设置新价格或将其移除。",
-  "errors.notFound.projectPrice": "项目价格不存在，或您无权查看。"
+  "errors.notFound.projectPrice": "项目价格不存在，或您无权查看。",
+  "errors.prices.needsRight": "更改模型的价格需要此项目中的 `prices.manage` 权限。"
 }

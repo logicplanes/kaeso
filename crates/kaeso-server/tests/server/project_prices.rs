@@ -692,6 +692,16 @@ async fn removing_a_model_ends_its_price() {
         json!({ "provider": "openai", "model_id": "gpt-4o", "percent": 60 }),
     )
     .await;
+    let later = {
+        use kaeso_core::clock::Clock;
+        env.app.clock.now() + time::Duration::days(3)
+    };
+    priced(
+        &env,
+        json!({ "provider": "openai", "model_id": "gpt-4o", "percent": 50,
+                "starts_at": later.format(&time::format_description::well_known::Rfc3339).unwrap() }),
+    )
+    .await;
     let model = model_entry(&env, "gpt-4o").await;
     let r = env
         .app
@@ -713,6 +723,24 @@ async fn removing_a_model_ends_its_price() {
         .await;
     assert_eq!(r.status, StatusCode::CREATED);
     assert_eq!(r.body["price_source"], "kpmr");
+    let events: Vec<String> = sqlx::query_scalar(
+        "SELECT action FROM audit_events WHERE target_kind = 'project_price' ORDER BY at, action",
+    )
+    .fetch_all(&env.app.state.pg)
+    .await
+    .unwrap();
+    assert_eq!(
+        events
+            .iter()
+            .filter(|a| *a == "project_price.cancel")
+            .count(),
+        1,
+        "the scheduled price's end is audited: {events:?}"
+    );
+    assert!(
+        events.contains(&"project_price.remove".to_owned()),
+        "{events:?}"
+    );
 }
 
 #[tokio::test]
@@ -768,4 +796,172 @@ async fn the_request_log_keeps_the_price_a_request_was_costed_at_and_where_it_ca
     assert_eq!(entry["price_source"], "kpmr", "{entry}");
     assert_eq!(entry["price_id"], Value::Null);
     assert_eq!(entry["prices"]["input_price"], "0.15");
+}
+
+#[tokio::test]
+async fn managing_models_alone_changes_no_prices_and_a_price_change_moves_the_models_etag() {
+    let env = env().await;
+    let (manager, manager_id) = common::join(
+        &env.app,
+        &env.owner,
+        json!({ "email": "models@example.com", "preset": "member",
+                "project_roles": [{ "project_id": env.project.clone(), "role": "viewer" }] }),
+        "Models",
+    )
+    .await;
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/members/{manager_id}", base(&env)),
+            Some(json!({ "role": "viewer", "rights_added": ["models.manage"] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let model = model_entry(&env, "gpt-4o").await;
+    let path = format!("{}/models/{}", base(&env), model["id"].as_str().unwrap());
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &path,
+            Some(json!({ "overrides": { "input_price": "1" } })),
+            Some(&manager),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &path,
+            Some(json!({ "overrides": { "display_name": "Four" } })),
+            Some(&manager),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::OK,
+        "other values stay open: {:?}",
+        r.body
+    );
+    let revision = r.body["revision"].as_i64().unwrap();
+
+    priced(
+        &env,
+        json!({ "provider": "openai", "model_id": "gpt-4o", "prices": { "input_price": "1" } }),
+    )
+    .await;
+    let after = model_entry(&env, "gpt-4o").await;
+    assert!(after["revision"].as_i64().unwrap() > revision, "{after}");
+    let req = axum::http::Request::builder()
+        .method(Method::PATCH)
+        .uri(format!("/platform/v1{path}"))
+        .header(
+            axum::http::header::COOKIE,
+            format!("__Host-kaeso_session={}", env.owner.cookie),
+        )
+        .header(axum::http::header::ORIGIN, common::ORIGIN)
+        .header(axum::http::header::IF_MATCH, format!("\"{revision}\""))
+        .header(axum::http::header::CONTENT_TYPE, "application/json")
+        .body(axum::body::Body::from(
+            serde_json::to_vec(&json!({ "overrides": { "display_name": "Five" } })).unwrap(),
+        ))
+        .unwrap();
+    let r = env.app.raw(req).await;
+    assert_eq!(r.status, StatusCode::PRECONDITION_FAILED, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn a_providers_reported_charge_follows_the_percentage_and_stays_what_overrides_charged() {
+    let env = env().await;
+    let org = env.owner.org_id.clone();
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{org}/credentials"),
+            json!({ "provider": "openrouter", "name": "openrouter",
+                    "secret": "sk-or-v1-test-openrouter-credential-0004" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let r = env
+        .app
+        .post(
+            &format!("{}/models", base(&env)),
+            json!({ "provider": "openrouter", "model_id": "z-ai/glm-5.2",
+                    "overrides": { "input_price": "100", "output_price": "100" } }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let ask_glm = || async {
+        let r = call(
+            &env,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(chat(
+                "openrouter/z-ai/glm-5.2",
+                "What is the capital of France? [mock:fixture=providers/openrouter/doc-usage-cost]",
+            )),
+        )
+        .await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+        charged(&last(&env).await)
+    };
+    assert_eq!(
+        ask_glm().await,
+        d("0.95"),
+        "OpenRouter's charge, as with overrides"
+    );
+    priced(&env, json!({ "provider": "openrouter", "percent": 50 })).await;
+    priced(
+        &env,
+        json!({ "provider": "openrouter", "model_id": "z-ai/glm-5.2", "removed": true }),
+    )
+    .await;
+    assert_eq!(ask_glm().await, d("0.475"), "half of the charge");
+}
+
+#[tokio::test]
+async fn the_history_pages_newest_first() {
+    let env = env().await;
+    for percent in [90, 80, 70] {
+        priced(
+            &env,
+            json!({ "provider": "openai", "model_id": "gpt-4o", "percent": percent }),
+        )
+        .await;
+        env.app.clock.advance(time::Duration::seconds(1));
+    }
+    let page = |after: Option<String>| {
+        let env = &env;
+        async move {
+            let q = after.map(|a| format!("&after={a}")).unwrap_or_default();
+            env.app
+                .get(
+                    &format!("{}/prices/history?limit=2{q}", base(env)),
+                    &env.owner.cookie,
+                )
+                .await
+                .body
+        }
+    };
+    let first = page(None).await;
+    let percents = |b: &Value| -> Vec<String> {
+        b["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["percent"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(percents(&first), ["70", "80"]);
+    assert_eq!(first["has_more"], true);
+    let second = page(first["next_cursor"].as_str().map(str::to_owned)).await;
+    assert_eq!(percents(&second), ["90"]);
+    assert_eq!(second["has_more"], false);
 }

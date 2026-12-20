@@ -98,7 +98,6 @@ fn a_model_price_replaces_the_prices_it_names_and_turns_the_lists_long_prompt_pr
             source: PriceSource::Project,
             version: Some(v.id),
             share: None,
-            sets_prices: true,
         }
     );
 }
@@ -133,7 +132,6 @@ fn a_provider_percentage_scales_every_price_of_the_list() {
     assert_eq!(fields.unit_prices.as_ref().unwrap()[0].usd, dec!(0.008));
     assert_eq!(origin.share, Some(dec!(0.8)));
     assert_eq!(origin.version, Some(v.id));
-    assert!(!origin.sets_prices);
 }
 
 #[test]

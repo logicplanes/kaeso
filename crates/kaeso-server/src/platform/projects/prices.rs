@@ -23,7 +23,7 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::json::Body;
 use crate::platform::keys::{Party, creator, creator_of};
-use crate::platform::pagination::List;
+use crate::platform::pagination::{List, PageParams};
 use crate::platform::params::{Path, Query, id_param};
 use crate::services::catalogue as service;
 use crate::state::AppState;
@@ -36,8 +36,6 @@ const MAX_NOTE: usize = 200;
 const LATEST_START: time::Duration = time::Duration::days(5 * 366);
 // A start the client meant as "now" arrives a moment late; it starts now.
 const LATE_START: time::Duration = time::Duration::minutes(1);
-const HISTORY: u32 = 100;
-const HISTORY_MAX: u32 = 1000;
 
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(
@@ -175,8 +173,11 @@ pub struct HistoryParams {
     #[doc = "Only this model's versions; an empty value for the provider's own percentage."]
     #[serde(default, deserialize_with = "crate::platform::params::text")]
     pub model_id: Option<String>,
-    #[doc = "How many, 1 to 1000 (default 100), newest start first."]
+    #[doc = "How many, 1 to 100 (default 20), newest start first."]
+    #[param(minimum = 1, maximum = 100, example = 20)]
     pub limit: Option<u32>,
+    #[doc = "The `next_cursor` of the previous page."]
+    pub after: Option<String>,
 }
 
 fn catalogue_prices(state: &AppState, entry: &Entry, providers: &OrgProviders) -> Option<Fields> {
@@ -268,32 +269,40 @@ pub async fn history(
     Query(q): Query<HistoryParams>,
 ) -> ApiResult<Json<List<PriceVersionView>>> {
     let project = ctx.project()?.project.id;
-    let limit = q.limit.unwrap_or(HISTORY);
-    if !(1..=HISTORY_MAX).contains(&limit) {
-        return Err(ApiError::invalid(
-            "limit",
-            "`limit` must be between 1 and 1000.",
-        ));
+    let page = PageParams {
+        limit: q.limit,
+        after: q.after.clone(),
     }
+    .page()?;
+    let after = match page.after {
+        Some(id) => Some(
+            store::get(&state.pg, project, id)
+                .await?
+                .map(|r| (r.starts_at, r.id))
+                .ok_or_else(|| {
+                    ApiError::invalid("after", "`after` is not a cursor from a previous page.")
+                })?,
+        ),
+        None => None,
+    };
     let rows = store::history(
         &state.pg,
         project,
-        q.provider.as_deref(),
-        q.model_id.as_deref(),
-        i64::from(limit) + 1,
+        (q.provider.as_deref(), q.model_id.as_deref()),
+        after,
+        page.fetch(),
     )
     .await?;
-    let has_more = rows.len() > limit as usize;
-    let data = rows
-        .iter()
-        .take(limit as usize)
-        .map(PriceVersionView::of)
+    let rows = rows
+        .into_iter()
+        .map(|r| PriceVersionView::of(&r).map(|v| (r.id, v)))
         .collect::<ApiResult<Vec<_>>>()?;
-    Ok(Json(List {
-        data,
-        has_more,
-        next_cursor: None,
-    }))
+    Ok(Json(List::from_rows(
+        &page,
+        rows,
+        |(id, _)| *id,
+        |(_, v)| v,
+    )))
 }
 
 /// A price set through the overrides of a model: the patched prices of the version in force,
@@ -677,6 +686,21 @@ pub async fn cancel(
     Ok(StatusCode::NO_CONTENT)
 }
 
+/// Refuses a price change through a model's overrides to a caller without `prices.manage`: the
+/// models routes check only `models.manage`.
+pub(crate) fn may_set_prices(ctx: &Ctx) -> ApiResult<()> {
+    if ctx
+        .project()?
+        .rights
+        .contains(kaeso_core::rights::ProjectRight::PricesManage)
+    {
+        return Ok(());
+    }
+    Err(ApiError::PermissionDenied(
+        "Changing a model's prices needs the right `prices.manage` in this project.".into(),
+    ))
+}
+
 /// The project's own prices for a model now, as entered, for its overrides.
 pub(crate) async fn own_prices(
     db: impl sqlx::PgExecutor<'_>,
@@ -733,10 +757,19 @@ pub(crate) async fn end_for_model(
     (provider, model): (&str, &str),
 ) -> ApiResult<()> {
     let now = state.clock.now();
-    let project = ctx.project()?.project.id;
-    store::lock_project(&mut *tx, project).await?;
-    for pending in store::scheduled(&mut *tx, project, provider, Some(model), now).await? {
-        store::delete_pending(&mut *tx, project, pending.id, now).await?;
+    let project = &ctx.project()?.project;
+    store::lock_project(&mut *tx, project.id).await?;
+    for pending in store::scheduled(&mut *tx, project.id, provider, Some(model), now).await? {
+        if store::delete_pending(&mut *tx, project.id, pending.id, now).await? {
+            ctx.audit(
+                Some(OrgId::from_uuid(project.org_id)),
+                Action::ProjectPriceCancel,
+            )
+            .target("project_price", ProjectPriceId::from_uuid(pending.id))
+            .before(PriceVersionView::of(&pending)?)
+            .write(&mut *tx)
+            .await?;
+        }
     }
     set_from_overrides(
         state,
