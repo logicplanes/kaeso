@@ -361,6 +361,22 @@ async fn a_dry_run_shows_the_settings_and_makes_no_key() {
     assert!(ran.out.contains("[model_providers.kaeso]"));
     assert!(s.mock.bodies("/keys").is_empty());
     assert!(!s.home.join(".codex").exists());
+
+    let json = s.run(&["setup", "codex", "--dry-run", "--json"]).await;
+    assert_eq!(json.code, 0, "{}", json.err);
+    let planned = &json.json()["tools"][0];
+    assert_eq!(planned["tool"], "codex");
+    assert_eq!(planned["dry_run"], true);
+    let change = &planned["changes"][0];
+    assert_eq!(change["shown"], "~/.codex/config.toml");
+    assert_eq!(change["creates"], true);
+    assert!(
+        change["sets"]
+            .as_str()
+            .is_some_and(|s| s.contains("[model_providers.kaeso]")),
+        "{planned}"
+    );
+    assert!(!s.home.join(".codex").exists());
 }
 
 #[tokio::test]

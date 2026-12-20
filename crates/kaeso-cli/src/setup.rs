@@ -605,6 +605,32 @@ fn key_file(slot: &str, instance: Uuid) -> Outcome<PathBuf> {
         .join(format!("{instance}-{slot}.key")))
 }
 
+// For an app that shows the plan before it runs it: each file, whether it is new, and what kaeso
+// sets in it; a key file's content never.
+fn planned_json(plan: &kaeso_setup::Plan, layout: &Layout) -> Value {
+    let changes: Vec<Value> = plan
+        .changes
+        .iter()
+        .filter(|c| c.changes_anything())
+        .map(|c| {
+            json!({
+                "path": c.path.display().to_string(),
+                "shown": layout::display(&c.path, layout),
+                "creates": c.before.is_none(),
+                "private": c.private,
+                "sets": (!c.private).then(|| kaeso_setup::snippet(c)),
+            })
+        })
+        .collect();
+    json!({
+        "tool": plan.tool.id(),
+        "dry_run": true,
+        "changes": changes,
+        "takes_out": plan.removed,
+        "replaces_model": plan.replaced_model.as_ref().map(|(old, new)| json!({ "from": old, "to": new })),
+    })
+}
+
 fn shown_changes(plan: &kaeso_setup::Plan, layout: &Layout) -> String {
     plan.changes
         .iter()
@@ -921,14 +947,18 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
             Ok(p) => p,
             Err(kaeso_setup::Error::Unsupported { path }) if dry_run => {
                 texts.push(shown_by_hand(tool, &layout, &target, &path)?);
-                data.push(json!({ "tool": tool.id(), "dry_run": true }));
+                data.push(json!({
+                    "tool": tool.id(),
+                    "dry_run": true,
+                    "by_hand": path.display().to_string(),
+                }));
                 continue;
             }
             Err(e) => return Err(setup_failure(e, &layout)),
         };
         if dry_run {
             texts.push(shown_changes(&preview, &layout));
-            data.push(json!({ "tool": tool.id(), "dry_run": true }));
+            data.push(planned_json(&preview, &layout));
             continue;
         }
 
@@ -1100,7 +1130,7 @@ fn managed(
         .map_err(|e| setup_failure(e, layout))?;
     if m.get_flag("dry-run") {
         return Ok(Reply {
-            data: json!({ "tools": [{ "tool": "claude-code", "dry_run": true }] }),
+            data: json!({ "tools": [planned_json(&plan, layout)] }),
             text: shown_changes(&plan, layout),
         });
     }
