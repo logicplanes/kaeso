@@ -1041,6 +1041,9 @@ pub struct Caches {
     /// Agents whose MCP tool list changed, on any gateway, for the streams that tell clients.
     pub agent_tools: tokio::sync::broadcast::Sender<uuid::Uuid>,
     pub touched: Cache<uuid::Uuid, ()>,
+    /// The groups a member is in, per organization and person, as the request log records them:
+    /// read once a minute at most, after the reply.
+    pub member_groups: Cache<(uuid::Uuid, uuid::Uuid), Arc<Vec<String>>>,
     pub unknown_keys: Cache<String, ()>,
     pub key_blocks: Cache<String, time::OffsetDateTime>,
     pub time_zone: Cache<(), Arc<str>>,
@@ -1143,6 +1146,10 @@ impl Caches {
             touched: Cache::builder()
                 .max_capacity(1_000_000)
                 .time_to_live(TOUCH_EVERY)
+                .build(),
+            member_groups: Cache::builder()
+                .max_capacity(100_000)
+                .time_to_live(std::time::Duration::from_secs(60))
                 .build(),
             unknown_keys: Cache::builder()
                 .max_capacity(100_000)

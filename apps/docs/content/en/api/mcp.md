@@ -267,7 +267,7 @@ Clients send the description of every listed tool with each model call, so an ag
 | `prompts` | The prompt library: prompts, versions, labels and usage |
 | `evals` | Datasets and evals |
 | `mcp` | MCP servers, their tools, and a project's MCP portal and tool access |
-| `members` | Members, invites, roles, rights and agents of organizations and projects |
+| `members` | Members, invites, groups, roles, rights and agents of organizations and projects |
 | `providers` | Provider keys and custom providers |
 | `settings` | Organization, project and account settings: security, webhooks, shared links, audit logs, avatars, archiving |
 | `instance` | The instance, for instance admins: users, organizations, settings, audit log and updates |

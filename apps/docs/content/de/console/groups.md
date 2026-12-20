@@ -61,6 +61,10 @@ Dafür brauchen Sie das Recht **Rollen zuweisen**. Gruppen zu sehen braucht **Mi
 
 Das Audit-Log zeichnet `group.create`, `group.update`, `group.delete`, `group.member_add` und `group.member_remove` auf, mit `via` gleich `scim` oder `sso`, wenn der Identitätsanbieter die Änderung vorgenommen hat.
 
+## Im Anfrageprotokoll
+
+Jede Anfrage hält die Gruppen fest, in denen die sendende Person zu dem Zeitpunkt war; eine Änderung an den Gruppen einer Person zeigt sich innerhalb einer Minute. Öffnen Sie eine Anfrage, um sie zu sehen, filtern Sie das Protokoll nach **Gruppe**, oder fragen Sie den Nutzungsverlauf mit `group_by=group` ab, wo eine Anfrage für jede ihrer Gruppen zählt. Exporte haben eine Spalte `groups`. Anfragen von Dienstkonten und früher protokollierte haben keine.
+
 ## Grenzen
 
 Eine Organisation hat bis zu 5.000 Gruppen. Eine Anmeldung wird für bis zu 1.000 Werte ihres Claims gelesen; Werte über 256 Zeichen bleiben außen vor. Hat die Organisation 5.000 Gruppen, legen Anmeldungen keine neuen mehr an.

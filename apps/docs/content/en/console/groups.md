@@ -61,6 +61,10 @@ This needs the **Change member roles** right. Seeing groups needs **View members
 
 The audit log records `group.create`, `group.update`, `group.delete`, `group.member_add` and `group.member_remove`, with `via` set to `scim` or `sso` when the identity provider made the change.
 
+## In the request log
+
+Each request records the groups the person who sent it was in at the time; a change to someone's groups shows within a minute. Open a request to see them, filter the log by **Group**, or ask the usage timeline for `group_by=group`, where a request counts toward each of its groups. Exports carry a `groups` column. Requests from service accounts and those logged before have none.
+
 ## Limits
 
 An organization keeps up to 5,000 groups. A sign-in is read for up to 1,000 values of its claim; values beyond 256 characters are left out. Once the organization has 5,000 groups, sign-ins make no new ones.
