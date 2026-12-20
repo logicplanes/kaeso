@@ -228,6 +228,7 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::ResponseCacheClear
         | A::ResponseCacheOrgUpdate
         | A::ResponseCacheProjectUpdate
+        | A::AgentProtectionUpdate
         | A::RoleCreate
         | A::RoleDelete
         | A::RoleUpdate

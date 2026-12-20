@@ -15,7 +15,9 @@ use kaeso_core::id::{OrgId, ProjectId, WebhookId, WebhookMessageId};
 use kaeso_core::notifications::Kind;
 use kaeso_core::rights::OrgRight;
 use kaeso_mail::Locale;
-use kaeso_mail::notices::{self, Fact, Membership, ModelChange, Price, ProviderKey, Security};
+use kaeso_mail::notices::{
+    self, AgentAction, AgentRule, Fact, Membership, ModelChange, Price, ProviderKey, Security,
+};
 use kaeso_mail::{Actor, Budget, BudgetScope, LimitKind, LimitMeasure, LimitPeriod};
 use kaeso_store::pg::webhooks as store;
 use kaeso_upstream::guard::{self, GuardedResolver, Lookup, Reach};
@@ -32,9 +34,10 @@ use crate::services::notifications::dispatch::{Send, deliver, org_holders, setti
 use crate::state::AppState;
 
 /// The notices a webhook can take: those about an organization, never one person's.
-pub const KINDS: [Kind; 12] = [
+pub const KINDS: [Kind; 13] = [
     Kind::BudgetAlerts,
     Kind::LimitReached,
+    Kind::AgentSessions,
     Kind::KeyExpiry,
     Kind::ModelDeprecated,
     Kind::ModelShutdownSoon,
@@ -346,6 +349,28 @@ fn typed(fact: &Fact<'_>) -> Option<(&'static str, Value)> {
             );
             ("limit.reached", data)
         }
+        Fact::AgentSession {
+            rule,
+            count,
+            action,
+            ..
+        } => (
+            "agent_session.tripped",
+            json!({
+                "rule": match rule {
+                    AgentRule::Repeats => "repeats",
+                    AgentRule::Errors => "errors",
+                    AgentRule::Stalls => "stalls",
+                    AgentRule::Bursts => "bursts",
+                },
+                "count": count,
+                "action": match action {
+                    AgentAction::Alert => "alert",
+                    AgentAction::Slow => "slow",
+                    AgentAction::Stop => "stop",
+                },
+            }),
+        ),
         Fact::ProviderKey { key, change } => {
             let base = json!({
                 "provider": key.provider,

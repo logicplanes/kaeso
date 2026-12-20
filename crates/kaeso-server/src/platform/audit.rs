@@ -31,6 +31,7 @@ actions! {
     pub const ACTIONS = [
         AgentAuthorize = "agent.authorize",
         AgentOrgAccessRevoke = "agent.org_access_revoke",
+        AgentProtectionUpdate = "agent_protection.update",
         AgentRevoke = "agent.revoke",
         AgentRightsUpdate = "agent.rights_update",
         AgentUpdate = "agent.update",

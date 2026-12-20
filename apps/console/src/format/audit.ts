@@ -153,6 +153,7 @@ const ACTION_LABELS: Record<string, () => string> = {
   "project.key_policy": () => t("format.audit.action.projectKeyPolicy", "Project's key lifetime changed"),
   "response_cache.org_update": () => t("format.audit.action.responseCacheOrgUpdate", "Response cache allowed or forbidden"),
   "response_cache.project_update": () => t("format.audit.action.responseCacheProjectUpdate", "A project's response cache changed"),
+  "agent_protection.update": () => t("format.audit.action.agentProtectionUpdate", "A project's agent protection changed"),
   "stored_responses.org_update": () => t("format.audit.action.storedResponsesOrgUpdate", "Stored responses allowed or forbidden"),
   "usage_cost.project_update": () => t("format.audit.action.usageCostProjectUpdate", "A project's cost in replies turned on or off"),
   "stored_responses.project_update": () => t("format.audit.action.storedResponsesProjectUpdate", "A project's stored responses changed"),

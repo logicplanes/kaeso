@@ -314,3 +314,35 @@ fn tool_calls_are_counted_whether_or_not_blocks_are_kept() {
     }
     assert!(with_calls >= 3, "only {with_calls} streams with tool calls");
 }
+
+#[test]
+fn a_streamed_reply_says_what_the_whole_reply_says() {
+    let root = fixtures();
+    let mut compared = 0;
+    for d in [
+        DialectId::AnthropicMessages,
+        DialectId::OpenAiChat,
+        DialectId::OpenAiResponses,
+    ] {
+        let Ok(entries) = std::fs::read_dir(root.join(d.as_str()).join("streams")) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("sse") {
+                continue;
+            }
+            let sse = std::fs::read(&path).unwrap();
+            let kept = assemble(d, &sse);
+            let Some(response) = kept.response.as_ref() else {
+                continue;
+            };
+            let blocks = kaeso_core::agent_protection::reply_fingerprint(&response.blocks);
+            let streamed = assemble_with(Assembler::without_blocks(d).fingerprinting(), d, &sse);
+            assert_eq!(streamed.said, Some(blocks), "{}", path.display());
+            compared += usize::from(blocks.is_some());
+        }
+    }
+    assert!(compared >= 10, "only {compared} streams compared");
+    assert_eq!(assemble(DialectId::AnthropicMessages, b"").said, None);
+}

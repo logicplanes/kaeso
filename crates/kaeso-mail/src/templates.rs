@@ -32,6 +32,7 @@ pub enum EmailKind {
     AccessChanged,
     SignInRequired,
     LimitReached,
+    AgentSessions,
     KeyChanged,
     ContentLogging,
     McpServers,
@@ -84,6 +85,7 @@ impl EmailKind {
             EmailKind::AccessChanged => "access_changed",
             EmailKind::SignInRequired => "sign_in_required",
             EmailKind::LimitReached => "limit_reached",
+            EmailKind::AgentSessions => "agent_sessions",
             EmailKind::KeyChanged => "key_changed",
             EmailKind::ContentLogging => "content_logging",
             EmailKind::McpServers => "mcp_servers",
@@ -1832,6 +1834,16 @@ mod tests {
             ),
             one(
                 Some("Checkout"),
+                Fact::AgentSession {
+                    session: "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1",
+                    rule: crate::notices::AgentRule::Repeats,
+                    count: 8,
+                    action: crate::notices::AgentAction::Stop,
+                },
+                Because::Right("limits.manage"),
+            ),
+            one(
+                Some("Checkout"),
                 Fact::KeyChanged {
                     key: "ci-deploy",
                     change: KeyChange::Rotated,
@@ -2204,6 +2216,7 @@ mod tests {
             EmailKind::AccessChanged,
             EmailKind::SignInRequired,
             EmailKind::LimitReached,
+            EmailKind::AgentSessions,
             EmailKind::KeyChanged,
             EmailKind::ContentLogging,
             EmailKind::McpServers,
@@ -2894,7 +2907,7 @@ mod tests {
 
     #[test]
     fn every_email_speaks_each_language() {
-        let expected: [(EmailKind, [&str; 2], [&str; 2]); 51] = [
+        let expected: [(EmailKind, [&str; 2], [&str; 2]); 52] = [
             (
                 EmailKind::Invitation,
                 [
@@ -3108,6 +3121,17 @@ mod tests {
                     "Richten Sie Zwei-Faktor-Authentifizierung ein",
                 ],
                 ["[Acme] 请设置双重验证", "请设置双重验证"],
+            ),
+            (
+                EmailKind::AgentSessions,
+                [
+                    "[Checkout] Eine Agent-Sitzung wurde gestoppt",
+                    "Eine Agent-Sitzung wurde gestoppt",
+                ],
+                [
+                    "[Checkout] 一个智能体会话已被停止",
+                    "一个智能体会话已被停止",
+                ],
             ),
             (
                 EmailKind::LimitReached,

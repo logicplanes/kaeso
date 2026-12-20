@@ -195,6 +195,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_labels",
         sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
     },
+    // The rules of its project's agent protection a request's session tripped with it, by name
+    // for filters and with their counts and actions as JSON; empty for every other request.
+    Migration {
+        version: 31,
+        name: "agent_tripped",
+        sql: include_str!("../../migrations/clickhouse/0031_agent_tripped.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing

@@ -150,6 +150,40 @@ const messages = (): Rule[] => [
   rule("errors.notFound.limit", () => t("errors.notFound.limit", "No such limit, or you cannot see it.")),
   rule("errors.stale.catalogueModel", () => t("errors.stale.catalogueModel", "This catalogue model was changed since you loaded it; reload it and try again.")),
   rule("errors.stale.limit", () => t("errors.stale.limit", "This limit was changed since you loaded it; reload it and try again.")),
+  rule("errors.stale.agentProtection", () =>
+    t("errors.stale.agentProtection", "This agent protection was changed since you loaded it; reload it and try again."),
+  ),
+  rule("errors.protection.inARow", (v) => t("errors.protection.inARow", "`{field}` is 3 to 1000 requests in a row.", v)),
+  rule("errors.protection.perMinute", () => t("errors.protection.perMinute", "`bursts.per_minute` is 10 to 100000.")),
+  rule("errors.protection.factor", () => t("errors.protection.factor", "`bursts.factor` is 2 to 100.")),
+  rule("errors.protection.slowSeconds", () => t("errors.protection.slowSeconds", "`slow_seconds` is 1 to 60.")),
+  rule("errors.protection.actions", () => t("errors.protection.actions", "Use `off`, `alert`, `slow` or `stop`.")),
+  rule("errors.protection.rules", () => t("errors.protection.rules", "Use `repeats`, `errors`, `stalls` or `bursts`.")),
+  rule("errors.protection.archived", () => t("errors.protection.archived", "The project is archived; its agent protection cannot change.")),
+  rule(
+    "errors.sessionStopped.repeats",
+    (v) => t("errors.sessionStopped.repeats", "Session stopped: it repeated the same tool calls {count} times; start a new session.", v),
+    { count: "number" },
+  ),
+  rule(
+    "errors.sessionStopped.errors",
+    (v) => t("errors.sessionStopped.errors", "Session stopped: it got the same error {count} times in a row; start a new session.", v),
+    { count: "number" },
+  ),
+  rule(
+    "errors.sessionStopped.stalls",
+    (v) => t("errors.sessionStopped.stalls", "Session stopped: {count} replies in a row added nothing; start a new session.", v),
+    {
+      count: "number",
+    },
+  ),
+  rule(
+    "errors.sessionStopped.bursts",
+    (v) => t("errors.sessionStopped.bursts", "Session stopped: it sent {count} requests in a minute; start a new session.", v),
+    {
+      count: "number",
+    },
+  ),
   rule("errors.stale.customProvider", () => t("errors.stale.customProvider", "This custom provider was changed since you loaded it; reload it and try again.")),
   rule("errors.notFound.logEntry", () => t("errors.notFound.logEntry", "No such log entry, or you cannot see it.")),
   rule("errors.notFound.auditEvent", () => t("errors.notFound.auditEvent", "No such audit event, or you cannot see it.")),

@@ -4,6 +4,7 @@
   "format.access.platform": "Platform",
   "format.audit.action.agentAuthorize": "Agent authorized",
   "format.audit.action.agentOrgAccessRevoke": "Organization closed to an agent",
+  "format.audit.action.agentProtectionUpdate": "A project's agent protection changed",
   "format.audit.action.agentRevoke": "Agent revoked",
   "format.audit.action.agentRightsUpdate": "Agent rights changed",
   "format.audit.action.agentUpdate": "Agent renamed or renewed",

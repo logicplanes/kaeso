@@ -50,6 +50,7 @@ import {
 } from "~/kaeso/limits-section";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
+import { AgentProtectionDialog } from "./agent-protection";
 import { serviceAccountName, usePartyName } from "../keys/party";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
@@ -125,6 +126,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const subjectName = useSubjectName(org, project);
   const archivedKey = useArchivedKey(org, project);
   const [adding, setAdding] = useState(!!search.add);
+  const [protecting, setProtecting] = useState(false);
   const [editing, setEditing] = useState<LimitView>();
   const [removing, setRemoving] = useState<LimitView | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -261,6 +263,9 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         actions={
           <span className="flex items-center gap-8">
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
+            <Button size="sm" leadingIcon={icons.agent} onClick={() => setProtecting(true)}>
+              {t("limits.protection.title", "Agent protection")}
+            </Button>
             {!bare &&
               (canManage ? (
                 <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
@@ -352,6 +357,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       )}
       {removing && <RemoveLimitDialog org={org} project={project} limit={removing} open={removeOpen} onOpenChange={setRemoveOpen} />}
       {adding && <AddLimitDialog org={org} project={project} initialLevel={search.level ?? "project"} onClose={() => setAdding(false)} />}
+      {protecting && <AgentProtectionDialog org={org} project={project} canManage={canManage} onClose={() => setProtecting(false)} />}
       {copying && (
         <AddLimitDialog
           org={org}

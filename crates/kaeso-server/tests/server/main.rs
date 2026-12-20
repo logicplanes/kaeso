@@ -1,6 +1,7 @@
 mod account_hardening;
 mod account_security;
 mod accounts;
+mod agent_protection;
 mod agents;
 mod alias_routes;
 mod alias_spellings;

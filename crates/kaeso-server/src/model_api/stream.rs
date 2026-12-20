@@ -1104,6 +1104,11 @@ impl Pump {
                 } else {
                     Assembler::without_blocks(counter.dialect)
                 };
+                let asm = if rec.outcome().watch_session {
+                    asm.fingerprinting()
+                } else {
+                    asm
+                };
                 let streamed =
                     StreamedMedia::new(rec.outcome().content_kept, rec.outcome().media_kept);
                 (
@@ -1792,6 +1797,7 @@ impl Pump {
                     audio_ms: None,
                     characters: None,
                     tool_calls: 0,
+                    said: None,
                 }
             }
         };
@@ -1982,6 +1988,7 @@ impl Pump {
             r.clone_from(&o.requested_model.clone().unwrap_or_default());
         }
         o.tool_calls = assembled.tool_calls;
+        o.agent_signals.said = assembled.said;
         o.reply = if media { None } else { assembled.response };
         if media
             && assembled.complete

@@ -51,6 +51,23 @@ pub enum Requirement {
     SingleSignOn { linked: bool },
 }
 
+/// The rule of agent protection a session tripped.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AgentRule {
+    Repeats,
+    Errors,
+    Stalls,
+    Bursts,
+}
+
+/// What Kaeso did about it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum AgentAction {
+    Alert,
+    Slow,
+    Stop,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyChange {
     Disabled,
@@ -680,6 +697,13 @@ pub enum Fact<'a> {
         change: KeyChange,
         by: Actor<'a>,
     },
+    /// A coding agent's session tripped a rule of its project's agent protection.
+    AgentSession {
+        session: &'a str,
+        rule: AgentRule,
+        count: u32,
+        action: AgentAction,
+    },
     ContentLogging {
         on: bool,
         by: Actor<'a>,
@@ -764,6 +788,7 @@ impl Fact<'_> {
             Fact::AccessChanged { .. } => EmailKind::AccessChanged,
             Fact::SignInRequired { .. } => EmailKind::SignInRequired,
             Fact::LimitReached { .. } => EmailKind::LimitReached,
+            Fact::AgentSession { .. } => EmailKind::AgentSessions,
             Fact::KeyChanged { .. } => EmailKind::KeyChanged,
             Fact::ContentLogging { .. } => EmailKind::ContentLogging,
             Fact::ServerSignedOut { .. } | Fact::ToolHeld { .. } => EmailKind::McpServers,
@@ -915,6 +940,7 @@ impl Fact<'_> {
                 scope,
                 resets,
             } => budget_details(lang, organization, project, *scope, budget, None, *resets),
+            Fact::AgentSession { session, .. } => vec![Label::Session.of(lang, *session)],
             Fact::ProviderKey { key, change } => key.details(lang, change),
             Fact::WeeklySummary { top_models, .. } if !top_models.is_empty() => {
                 let list = top_models.join(match lang {
@@ -1131,6 +1157,29 @@ impl Fact<'_> {
                         budget.english_grouped()
                     ),
                     "Open limits",
+                )
+            }
+            Fact::AgentSession {
+                rule,
+                count,
+                action,
+                ..
+            } => {
+                let what = match rule {
+                    AgentRule::Repeats => format!("repeated the same tool calls {count} times"),
+                    AgentRule::Errors => format!("got the same error {count} times in a row"),
+                    AgentRule::Stalls => format!("sent {count} replies in a row that added nothing"),
+                    AgentRule::Bursts => format!("sent {count} requests in a minute"),
+                };
+                let (heading, then) = match action {
+                    AgentAction::Alert => ("An agent session looks stuck", "Kaeso let it go on"),
+                    AgentAction::Slow => ("An agent session was slowed down", "Kaeso slows its requests down for 10 minutes"),
+                    AgentAction::Stop => ("An agent session was stopped", "Kaeso refuses its requests until someone resumes it"),
+                };
+                w(
+                    heading.to_owned(),
+                    format!("An agent session {what}; {then}."),
+                    "Open the session",
                 )
             }
             Fact::KeyChanged { key, change, by } => {
@@ -1603,6 +1652,29 @@ impl Fact<'_> {
                 ),
                 "Limits öffnen",
             ),
+            Fact::AgentSession {
+                rule,
+                count,
+                action,
+                ..
+            } => {
+                let what = match rule {
+                    AgentRule::Repeats => format!("hat dieselben Tool-Aufrufe {count}-mal wiederholt"),
+                    AgentRule::Errors => format!("hat {count}-mal hintereinander denselben Fehler erhalten"),
+                    AgentRule::Stalls => format!("hat {count} Antworten hintereinander ohne Neues gesendet"),
+                    AgentRule::Bursts => format!("hat {count} Anfragen in einer Minute gesendet"),
+                };
+                let (heading, then) = match action {
+                    AgentAction::Alert => ("Eine Agent-Sitzung scheint festzustecken", "Kaeso lässt sie weiterlaufen"),
+                    AgentAction::Slow => ("Eine Agent-Sitzung wurde gebremst", "Kaeso verzögert ihre Anfragen 10 Minuten lang"),
+                    AgentAction::Stop => ("Eine Agent-Sitzung wurde gestoppt", "Kaeso lehnt ihre Anfragen ab, bis jemand sie fortsetzt"),
+                };
+                w(
+                    heading.to_owned(),
+                    format!("Eine Agent-Sitzung {what}; {then}."),
+                    "Sitzung öffnen",
+                )
+            }
             Fact::KeyChanged { key, change, by } => {
                 let verb = match change {
                     KeyChange::Disabled => "deaktiviert",
@@ -2085,6 +2157,34 @@ impl Fact<'_> {
                 ]),
                 "打开限额",
             ),
+            Fact::AgentSession {
+                rule,
+                count,
+                action,
+                ..
+            } => {
+                let n = count.to_string();
+                let what = match rule {
+                    AgentRule::Repeats => zh(&["一个智能体会话重复了相同的工具调用 ", &n, " 次"]),
+                    AgentRule::Errors => zh(&["一个智能体会话连续 ", &n, " 次收到相同的错误"]),
+                    AgentRule::Stalls => {
+                        zh(&["一个智能体会话连续发送了 ", &n, " 条没有新内容的回复"])
+                    }
+                    AgentRule::Bursts => zh(&["一个智能体会话在一分钟内发送了 ", &n, " 个请求"]),
+                };
+                let (heading, then) = match action {
+                    AgentAction::Alert => ("一个智能体会话似乎卡住了", "Kaeso 让它继续运行。"),
+                    AgentAction::Slow => (
+                        "一个智能体会话已被减速",
+                        "Kaeso 会在 10 分钟内延迟它的请求。",
+                    ),
+                    AgentAction::Stop => (
+                        "一个智能体会话已被停止",
+                        "Kaeso 会拒绝它的请求，直到有人恢复它。",
+                    ),
+                };
+                w(heading.to_owned(), format!("{what}；{then}"), "打开会话")
+            }
             Fact::KeyChanged { key, change, by } => {
                 let (done, verb) = match change {
                     KeyChange::Disabled => ("已停用", "停用了"),

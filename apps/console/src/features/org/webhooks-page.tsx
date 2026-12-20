@@ -43,6 +43,7 @@ import { OrgPage } from "./org-page";
 export const WEBHOOK_KINDS = [
   "budget_alerts",
   "limit_reached",
+  "agent_sessions",
   "key_expiry",
   "content_logging",
   "mcp_servers",
