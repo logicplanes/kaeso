@@ -1,0 +1,631 @@
+#![allow(clippy::unwrap_used, clippy::panic, clippy::indexing_slicing)]
+
+use std::path::{Path, PathBuf};
+use std::process::{Output, Stdio};
+use std::sync::{Arc, Mutex};
+
+use axum::Router;
+use axum::body::Bytes;
+use axum::extract::State;
+use axum::http::{HeaderMap, Method, StatusCode, Uri, header};
+use axum::response::{IntoResponse, Response};
+use serde_json::{Value, json};
+use tokio::process::Command;
+
+const TOKEN: &str = "kso_at_test";
+const ORG: &str = "org_northwind";
+const PROJECT: &str = "proj_checkout";
+
+#[derive(Clone, Debug)]
+struct Seen {
+    method: String,
+    path: String,
+    body: Value,
+}
+
+#[derive(Clone, Default)]
+struct Mock {
+    seen: Arc<Mutex<Vec<Seen>>>,
+    keys: Arc<Mutex<u32>>,
+}
+
+impl Mock {
+    fn calls(&self) -> Vec<String> {
+        self.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.method != "GET")
+            .map(|s| {
+                format!(
+                    "{} {}",
+                    s.method,
+                    s.path.trim_start_matches("/platform/v1/")
+                )
+            })
+            .collect()
+    }
+
+    fn bodies(&self, path_end: &str) -> Vec<Value> {
+        self.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.method == "POST" && s.path.ends_with(path_end))
+            .map(|s| s.body.clone())
+            .collect()
+    }
+}
+
+fn page(items: Value) -> Value {
+    json!({ "data": items, "has_more": false, "next_cursor": null })
+}
+
+async fn answer(
+    State(mock): State<Mock>,
+    method: Method,
+    uri: Uri,
+    headers: HeaderMap,
+    body: Bytes,
+) -> Response {
+    let seen = Seen {
+        method: method.to_string(),
+        path: uri.path().to_owned(),
+        body: serde_json::from_slice(&body).unwrap_or(Value::Null),
+    };
+    let path = seen.path.clone();
+    if path == "/platform/v1/auth/methods" {
+        return axum::Json(json!({ "password": true, "setup_required": false })).into_response();
+    }
+    let bearer = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or_default();
+    if bearer != format!("Bearer {TOKEN}") {
+        return (StatusCode::UNAUTHORIZED, "{}").into_response();
+    }
+    mock.seen.lock().unwrap().push(seen.clone());
+    let keys = format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}/keys");
+    let reply = match (method.as_str(), path.as_str()) {
+        ("GET", "/platform/v1/me/memberships") => page(json!([
+            { "org_id": ORG, "org_name": "Northwind Labs", "org_state": "active", "role": { "kind": "builtin", "id": "developer", "name": "Developer" } }
+        ])),
+        ("GET", p) if p == format!("/platform/v1/orgs/{ORG}/projects") => page(json!([
+            { "id": PROJECT, "name": "Checkout assistant", "created_at": "2026-01-15T09:00:00Z", "archived_at": null }
+        ])),
+        ("GET", p) if p == format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}/models") => {
+            page(json!([
+                { "id": "mod_sonnet", "model_id": "claude-sonnet-5-5", "delisted_at": null, "effective": { "display_name": "Claude Sonnet 5.5", "output_modalities": ["text"] } },
+                { "id": "mod_gpt", "model_id": "gpt-5.6", "delisted_at": null, "effective": { "display_name": "GPT-5.6", "output_modalities": ["text"] } },
+                { "id": "mod_embed", "model_id": "text-embedding-3-small", "delisted_at": null, "effective": { "display_name": "Embeddings", "output_modalities": ["embedding"] } },
+            ]))
+        }
+        ("POST", p) if p == keys => {
+            let mut n = mock.keys.lock().unwrap();
+            *n += 1;
+            json!({
+                "id": format!("key_{n}"),
+                "name": seen.body["name"],
+                "secret": format!("sk-kso-secret-{n}"),
+                "redacted": format!("sk-kso-…000{n}"),
+            })
+        }
+        // Archiving a key of one's own needs no project right.
+        ("POST", p) if p.starts_with("/platform/v1/me/keys/") && p.ends_with("/archive") => {
+            json!({})
+        }
+        ("POST", p) if p.starts_with(&keys) && p.ends_with("/archive") => {
+            return (StatusCode::FORBIDDEN, "{}").into_response();
+        }
+        ("GET", "/platform/v1/me") => {
+            json!({ "id": "user_ada", "email": "ada@example.com", "name": "Ada" })
+        }
+        ("GET", p) if p == format!("/platform/v1/orgs/{ORG}/projects/{PROJECT}/limits") => {
+            page(json!([
+                { "kind": "request_budget", "period": "day", "subject": { "type": "key", "id": "key_1" }, "used": "16", "amount": "20",
+                  "currency": null, "models": [], "providers": [], "resets_at": "2099-01-01T00:00:00Z" },
+                { "kind": "spend_budget", "period": "month", "subject": { "type": "project", "id": PROJECT }, "used": "5", "amount": "50",
+                  "currency": "USD", "models": [], "providers": [], "resets_at": "2099-01-01T00:00:00Z" },
+            ]))
+        }
+        _ => return (StatusCode::NOT_FOUND, "{}").into_response(),
+    };
+    axum::Json(reply).into_response()
+}
+
+struct Stand {
+    dir: PathBuf,
+    home: PathBuf,
+    mock: Mock,
+    origin: String,
+}
+
+async fn stand(name: &str) -> Stand {
+    let mock = Mock::default();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = Router::new().fallback(answer).with_state(mock.clone());
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let dir = std::env::temp_dir().join(format!("kaeso-cli-setup-{name}-{}", uuid::Uuid::now_v7()));
+    let home = dir.join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    let stand = Stand {
+        dir,
+        home,
+        mock,
+        origin,
+    };
+    let added = stand.run(&["instance", "add", &stand.origin.clone()]).await;
+    assert_eq!(added.code, 0, "{}", added.err);
+    stand
+}
+
+struct Ran {
+    code: i32,
+    out: String,
+    err: String,
+}
+
+impl Ran {
+    fn of(output: Output) -> Ran {
+        Ran {
+            code: output.status.code().unwrap(),
+            out: String::from_utf8(output.stdout).unwrap(),
+            err: String::from_utf8(output.stderr).unwrap(),
+        }
+    }
+
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.out)
+            .unwrap_or_else(|_| panic!("not JSON: {}\n{}", self.out, self.err))
+    }
+}
+
+fn kaeso(dir: &Path, home: &Path, args: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_kaeso"));
+    command
+        .args(args)
+        .env_clear()
+        .env("KAESO_CONFIG_DIR", dir.join("config"))
+        .env("KAESO_CREDENTIAL_STORE", "file")
+        .env("KAESO_TOKEN", TOKEN)
+        .env("KAESO_LANG", "en")
+        .env("HOME", home)
+        .env("USERPROFILE", home)
+        .env("HOSTNAME", "ada-laptop.example.com")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
+        command.env("LLVM_PROFILE_FILE", profile);
+    }
+    if let Some(root) = std::env::var_os("SystemRoot") {
+        command.env("SystemRoot", root);
+    }
+    command
+}
+
+impl Stand {
+    async fn run(&self, args: &[&str]) -> Ran {
+        Ran::of(kaeso(&self.dir, &self.home, args).output().await.unwrap())
+    }
+
+    async fn run_in(&self, cwd: &Path, args: &[&str]) -> Ran {
+        let mut command = kaeso(&self.dir, &self.home, args);
+        command
+            .current_dir(cwd)
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default());
+        Ran::of(command.output().await.unwrap())
+    }
+
+    fn read(&self, rest: &str) -> Option<String> {
+        std::fs::read_to_string(self.home.join(rest)).ok()
+    }
+}
+
+#[tokio::test]
+async fn setup_gives_each_tool_a_key_of_its_own_writes_its_settings_and_undo_puts_everything_back()
+{
+    let s = stand("all").await;
+    std::fs::create_dir_all(s.home.join(".claude")).unwrap();
+    let before = "{\n  \"theme\": \"dark\"\n}\n";
+    std::fs::write(s.home.join(".claude/settings.json"), before).unwrap();
+
+    let ran = s
+        .run(&[
+            "setup",
+            "claude-code",
+            "codex",
+            "opencode",
+            "gemini-cli",
+            "--json",
+        ])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let out = ran.json();
+    assert_eq!(out["project"], PROJECT);
+    assert_eq!(out["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(out["tools"][0]["key"]["name"], "Claude Code · ada-laptop");
+    assert!(
+        !ran.out.contains("sk-kso-secret"),
+        "the reply shows only the redacted key"
+    );
+
+    let made = s.mock.bodies("/keys");
+    assert_eq!(made.len(), 4);
+    assert_eq!(
+        made[1],
+        json!({ "name": "Codex · ada-laptop", "expires_in_days": 90 })
+    );
+
+    let claude: Value = serde_json::from_str(&s.read(".claude/settings.json").unwrap()).unwrap();
+    assert_eq!(claude["theme"], "dark");
+    assert_eq!(claude["env"]["ANTHROPIC_BASE_URL"], s.origin.as_str());
+    let helper = claude["apiKeyHelper"].as_str().unwrap();
+    assert!(helper.ends_with("setup key claude-code"), "{helper}");
+    assert!(!s.read(".claude/settings.json").unwrap().contains("sk-kso"));
+
+    let codex = s.read(".codex/config.toml").unwrap();
+    assert!(codex.contains("model_provider = \"kaeso\""), "{codex}");
+    assert!(
+        codex.contains(&format!("base_url = \"{}/v1\"", s.origin)),
+        "{codex}"
+    );
+    assert!(!codex.contains("sk-kso"));
+    assert!(
+        !codex.contains("web_search"),
+        "web search stays as Codex has it"
+    );
+
+    let opencode: Value =
+        serde_json::from_str(&s.read(".config/opencode/opencode.json").unwrap()).unwrap();
+    let provider = &opencode["provider"]["kaeso"];
+    assert_eq!(provider["options"]["baseURL"], format!("{}/v1", s.origin));
+    assert_eq!(
+        provider["models"],
+        json!({ "claude-sonnet-5-5": { "name": "Claude Sonnet 5.5" }, "gpt-5.6": { "name": "GPT-5.6" } }),
+        "chat models only"
+    );
+    assert_eq!(opencode["model"], "kaeso/claude-sonnet-5-5");
+    let key_file = provider["options"]["apiKey"].as_str().unwrap();
+    let key_file = key_file.trim_start_matches("{file:").trim_end_matches('}');
+    assert_eq!(
+        std::fs::read_to_string(key_file).unwrap(),
+        "sk-kso-secret-3"
+    );
+
+    let env = s.read(".gemini/.env").unwrap();
+    assert!(env.contains("GEMINI_API_KEY=sk-kso-secret-4"));
+    assert!(env.contains(&format!("GOOGLE_GEMINI_BASE_URL={}", s.origin)));
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&s.home.join(".gemini/.env")), 0o600);
+        assert_eq!(mode(Path::new(key_file)), 0o600);
+    }
+
+    // The tool gets its key through a pipe, as Claude Code and Codex call the helper.
+    let key = s.run(&["setup", "key", "codex"]).await;
+    assert_eq!(
+        (key.code, key.out.as_str()),
+        (0, "sk-kso-secret-2\n"),
+        "{}",
+        key.err
+    );
+    let none = s
+        .run(&["setup", "key", "claude-code", "--instance", "elsewhere"])
+        .await;
+    assert_ne!(none.code, 0);
+
+    let undone = s.run(&["setup", "--undo", "--json"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    assert_eq!(
+        std::fs::read_to_string(s.home.join(".claude/settings.json")).unwrap(),
+        before
+    );
+    for gone in [".codex", ".config/opencode", ".gemini"] {
+        assert!(!s.home.join(gone).exists(), "{gone}");
+    }
+    assert!(!Path::new(key_file).exists());
+    let archived: Vec<String> = s
+        .mock
+        .calls()
+        .into_iter()
+        .filter(|c| c.ends_with("/archive"))
+        .collect();
+    assert_eq!(archived.len(), 4, "{archived:?}");
+    assert!(
+        archived.iter().all(|c| c.starts_with("POST me/keys/")),
+        "{archived:?}"
+    );
+    let after_undo = s.run(&["setup", "key", "codex"]).await;
+    assert_eq!(
+        after_undo.code, 6,
+        "the key is gone with the setup: {}",
+        after_undo.err
+    );
+}
+
+fn shown(rest: &str) -> String {
+    if cfg!(windows) {
+        format!("%USERPROFILE%\\{}", rest.replace('/', "\\"))
+    } else {
+        format!("~/{rest}")
+    }
+}
+
+#[tokio::test]
+async fn a_dry_run_shows_the_settings_and_makes_no_key() {
+    let s = stand("dry").await;
+    let ran = s.run(&["setup", "codex", "--dry-run"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(
+        ran.out
+            .contains(&format!("{} (would create):", shown(".codex/config.toml"))),
+        "{}",
+        ran.out
+    );
+    assert!(ran.out.contains("[model_providers.kaeso]"));
+    assert!(s.mock.bodies("/keys").is_empty());
+    assert!(!s.home.join(".codex").exists());
+
+    let json = s.run(&["setup", "codex", "--dry-run", "--json"]).await;
+    assert_eq!(json.code, 0, "{}", json.err);
+    let planned = &json.json()["tools"][0];
+    assert_eq!(planned["tool"], "codex");
+    assert_eq!(planned["dry_run"], true);
+    let change = &planned["changes"][0];
+    assert_eq!(change["shown"], shown(".codex/config.toml"));
+    assert_eq!(change["creates"], true);
+    assert!(
+        change["sets"]
+            .as_str()
+            .is_some_and(|s| s.contains("[model_providers.kaeso]")),
+        "{planned}"
+    );
+    assert!(!s.home.join(".codex").exists());
+}
+
+#[tokio::test]
+async fn a_key_for_some_models_and_a_set_expiry_go_to_the_instance_as_asked() {
+    let s = stand("narrow").await;
+    let ran = s
+        .run(&[
+            "setup",
+            "codex",
+            "--models",
+            "gpt-5.6",
+            "--expires",
+            "2027-03-31",
+            "--no-web-search",
+        ])
+        .await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert_eq!(
+        s.mock.bodies("/keys")[0],
+        json!({ "name": "Codex · ada-laptop", "expires_on": "2027-03-31", "models": ["mod_gpt"] })
+    );
+    assert!(
+        s.read(".codex/config.toml")
+            .unwrap()
+            .contains("web_search = \"disabled\"")
+    );
+
+    let unknown = s.run(&["setup", "codex", "--models", "gpt-9"]).await;
+    assert_eq!(unknown.code, 6, "{}", unknown.err);
+    assert!(
+        unknown
+            .err
+            .contains("The project has no model called \"gpt-9\"."),
+        "{}",
+        unknown.err
+    );
+    let bad = s.run(&["setup", "codex", "--expires", "45"]).await;
+    assert_eq!(bad.code, 2);
+}
+
+#[tokio::test]
+async fn without_a_tool_on_the_machine_it_says_how_to_name_one() {
+    let s = stand("none").await;
+    let ran = s.run(&["setup"]).await;
+    assert_eq!(ran.code, 6, "{}", ran.err);
+    assert!(
+        ran.err.contains("Found no coding tool on this machine."),
+        "{}",
+        ran.err
+    );
+    assert!(s.mock.bodies("/keys").is_empty());
+}
+
+#[tokio::test]
+async fn a_settings_file_kaeso_cant_read_stops_the_setup_before_a_key_exists() {
+    let s = stand("broken").await;
+    std::fs::create_dir_all(s.home.join(".claude")).unwrap();
+    std::fs::write(s.home.join(".claude/settings.json"), "{ \"theme\": ").unwrap();
+    let ran = s.run(&["setup", "claude-code"]).await;
+    assert_eq!(ran.code, 1, "{}", ran.err);
+    assert!(
+        ran.err.contains(&format!(
+            "{} isn't valid JSON",
+            shown(".claude/settings.json")
+        )),
+        "{}",
+        ran.err
+    );
+    assert!(s.mock.bodies("/keys").is_empty());
+}
+
+#[tokio::test]
+async fn a_dry_run_shows_only_what_kaeso_sets_never_the_files_other_secrets() {
+    let s = stand("masked").await;
+    std::fs::create_dir_all(s.home.join(".claude")).unwrap();
+    std::fs::write(
+        s.home.join(".claude/settings.json"),
+        "{\"env\": {\"GITHUB_TOKEN\": \"ghp_mine0000\"}, \"model\": \"opus\"}",
+    )
+    .unwrap();
+    let ran = s.run(&["setup", "claude-code", "--dry-run"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("ANTHROPIC_BASE_URL"), "{}", ran.out);
+    assert!(
+        !ran.out.contains("ghp_mine0000") && !ran.out.contains("opus"),
+        "{}",
+        ran.out
+    );
+
+    std::fs::create_dir_all(s.home.join(".config/opencode")).unwrap();
+    std::fs::write(
+        s.home.join(".config/opencode/opencode.jsonc"),
+        "{ // mine\n}",
+    )
+    .unwrap();
+    let by_hand = s.run(&["setup", "opencode", "--dry-run"]).await;
+    assert_eq!(by_hand.code, 0, "{}", by_hand.err);
+    assert!(
+        by_hand.out.contains("add this to it yourself"),
+        "{}",
+        by_hand.out
+    );
+    assert!(by_hand.out.contains("\"baseURL\""), "{}", by_hand.out);
+    assert!(s.mock.bodies("/keys").is_empty());
+}
+
+#[tokio::test]
+async fn a_repositorys_setup_keeps_its_own_key_beside_yours() {
+    let s = stand("repo").await;
+    let repo = s.home.join("src/shop");
+    std::fs::create_dir_all(&repo).unwrap();
+    let git = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["init", "-q"])
+        .status();
+    assert!(git.unwrap().success());
+    let mine = s.run(&["setup", "codex"]).await;
+    assert_eq!(mine.code, 0, "{}", mine.err);
+    let ran = s.run_in(&repo, &["setup", "codex", "--repo"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("git doesn't ignore"), "{}", ran.out);
+    let config = std::fs::read_to_string(repo.join(".codex/config.toml")).unwrap();
+    assert!(config.contains("\"--slot\""), "{config}");
+    let slot = config
+        .split('"')
+        .find(|part| part.starts_with("codex@"))
+        .unwrap_or_else(|| panic!("{config}"))
+        .to_owned();
+
+    let theirs = s.run(&["setup", "key", "codex", "--slot", &slot]).await;
+    assert_eq!(theirs.out, "sk-kso-secret-2\n", "{}", theirs.err);
+    let yours = s.run(&["setup", "key", "codex"]).await;
+    assert_eq!(yours.out, "sk-kso-secret-1\n", "{}", yours.err);
+
+    let undone = s.run_in(&repo, &["setup", "--undo", "--repo"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    assert_eq!(
+        s.run(&["setup", "key", "codex", "--slot", &slot])
+            .await
+            .code,
+        6
+    );
+    assert_eq!(
+        s.run(&["setup", "key", "codex"]).await.out,
+        "sk-kso-secret-1\n"
+    );
+}
+
+#[tokio::test]
+async fn the_administrators_settings_need_no_sign_in_or_project() {
+    let s = stand("managed").await;
+    let ran = s.run(&["setup", "--managed", "--dry-run"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(ran.out.contains("ANTHROPIC_BASE_URL"), "{}", ran.out);
+    assert!(
+        s.mock.seen.lock().unwrap().is_empty(),
+        "no call to the instance"
+    );
+}
+
+#[tokio::test]
+async fn claude_codes_status_line_shows_the_binding_budget_and_keeps_one_the_person_has() {
+    let s = stand("status").await;
+    let ran = s.run(&["setup", "claude-code"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    let claude: Value = serde_json::from_str(&s.read(".claude/settings.json").unwrap()).unwrap();
+    let command = claude["statusLine"]["command"].as_str().unwrap();
+    assert!(command.ends_with("status --line claude-code"), "{command}");
+
+    let line = s.run(&["setup", "status", "--line", "claude-code"]).await;
+    assert_eq!(line.code, 0, "{}", line.err);
+    assert!(
+        line.out.contains("Kaeso · 80 % of today's 20 requests"),
+        "{:?}",
+        line.out
+    );
+    assert!(
+        line.out.starts_with("\u{1b}[33m"),
+        "a warning at 80 %: {:?}",
+        line.out
+    );
+    let asked = |s: &Stand| {
+        s.mock
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|c| c.path.ends_with("/limits"))
+            .count()
+    };
+    let before = asked(&s);
+    s.run(&["setup", "status", "--line", "claude-code"]).await;
+    assert_eq!(
+        asked(&s),
+        before,
+        "the last answer is reused for 30 seconds"
+    );
+
+    let overview = s.run(&["setup", "status"]).await;
+    assert!(
+        overview
+            .out
+            .contains("Claude Code: Kaeso · 80 % of today's 20 requests"),
+        "{}",
+        overview.out
+    );
+
+    let other = stand("status-kept").await;
+    std::fs::create_dir_all(other.home.join(".claude")).unwrap();
+    std::fs::write(
+        other.home.join(".claude/settings.json"),
+        "{\"statusLine\": {\"type\": \"command\", \"command\": \"echo mine\"}}",
+    )
+    .unwrap();
+    let kept = other.run(&["setup", "claude-code"]).await;
+    assert!(
+        kept.out.contains("Your status line stays as it was"),
+        "{}",
+        kept.out
+    );
+    let claude: Value =
+        serde_json::from_str(&other.read(".claude/settings.json").unwrap()).unwrap();
+    assert_eq!(claude["statusLine"]["command"], "echo mine");
+    let chained = other
+        .run(&["setup", "claude-code", "--chain-status-line"])
+        .await;
+    assert_eq!(chained.code, 0, "{}", chained.err);
+    let claude: Value =
+        serde_json::from_str(&other.read(".claude/settings.json").unwrap()).unwrap();
+    assert!(
+        claude["statusLine"]["command"]
+            .as_str()
+            .unwrap()
+            .ends_with("--then 'echo mine'")
+    );
+    let undone = other.run(&["setup", "--undo"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    assert_eq!(
+        other.read(".claude/settings.json").unwrap(),
+        "{\"statusLine\": {\"type\": \"command\", \"command\": \"echo mine\"}}"
+    );
+}
