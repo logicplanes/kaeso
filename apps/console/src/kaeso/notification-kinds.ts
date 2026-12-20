@@ -36,6 +36,10 @@ const kinds: Readonly<Record<string, Words>> = {
     name: t("account.notify.agentSessions", "Agent sessions"),
     description: t("account.notify.agentSessionsHint", "When a coding agent's session repeats itself, keeps failing, stalls or bursts."),
   }),
+  spikes: () => ({
+    name: t("account.notify.spikes", "Usage spikes"),
+    description: t("account.notify.spikesHint", "When an organization, project, member or key uses far more in an hour than it usually does."),
+  }),
   limit_reached: () => ({
     name: t("account.notify.limitReached", "Limit reached"),
     description: t("account.notify.limitReachedHint", "When a limit starts blocking requests."),

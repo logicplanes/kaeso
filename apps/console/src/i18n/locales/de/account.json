@@ -355,5 +355,7 @@
   "account.about.nextWindow": "Nächstes Update-Fenster",
   "account.about.openUpdates": "Updates öffnen",
   "account.notify.agentSessions": "Agent-Sitzungen",
-  "account.notify.agentSessionsHint": "Wenn sich die Sitzung eines Coding-Agents wiederholt, ständig scheitert, stockt oder ausbricht."
+  "account.notify.agentSessionsHint": "Wenn sich die Sitzung eines Coding-Agents wiederholt, ständig scheitert, stockt oder ausbricht.",
+  "account.notify.spikes": "Nutzungsspitzen",
+  "account.notify.spikesHint": "Wenn eine Organisation, ein Projekt, ein Mitglied oder ein Schlüssel in einer Stunde weit mehr verbraucht als sonst."
 }

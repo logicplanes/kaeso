@@ -150,6 +150,13 @@ pub fn all() -> Vec<Job> {
             lock: 6,
             run: |s| Box::pin(update_check::run(s)),
         },
+        // Each quarter hour, the hour that just ended against its usual.
+        Job {
+            name: "spikes",
+            every: Duration::from_secs(900),
+            lock: 23,
+            run: |s| Box::pin(async move { crate::services::spikes::run(&s).await }),
+        },
         Job {
             name: "notifications",
             every: Duration::from_secs(60),

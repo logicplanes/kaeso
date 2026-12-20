@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO spike_incidents AS s (org_id, scope, metric, started_at, last_at) VALUES ($1, $2, $3, $4, $4) ON CONFLICT (org_id, scope, metric) DO UPDATE SET started_at = CASE WHEN s.last_at < $4 - make_interval(mins => $5::int) THEN $4 ELSE s.started_at END, last_at = $4 WHERE s.last_at < $4 RETURNING started_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "started_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "spike_incidents",
+            "name": "started_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "737b8053917a89ea00bc3412875bb766d7ab56311a76a0370f1b2025d121a370"
+}
