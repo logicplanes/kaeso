@@ -203,6 +203,7 @@
   "format.audit.everyActionOf": "{kind}: every action",
   "format.audit.everyProject": "in every project {changes}",
   "format.audit.kind.agent": "Agents",
+  "format.audit.kind.agentProtection": "Agent protection",
   "format.audit.kind.alias": "Aliases",
   "format.audit.kind.auditLog": "Audit log",
   "format.audit.kind.catalogueModel": "Models",

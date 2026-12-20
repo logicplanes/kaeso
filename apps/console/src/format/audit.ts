@@ -3,6 +3,7 @@ import { joinList } from "./labels";
 
 const KIND_LABELS: Record<string, () => string> = {
   agent: () => t("format.audit.kind.agent", "Agents"),
+  agent_protection: () => t("format.audit.kind.agentProtection", "Agent protection"),
   alias: () => t("format.audit.kind.alias", "Aliases"),
   audit_log: () => t("format.audit.kind.auditLog", "Audit log"),
   catalogue_model: () => t("format.audit.kind.catalogueModel", "Models"),

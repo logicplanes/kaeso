@@ -17901,12 +17901,11 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests whose session tripped this rule of agent protection with them:\n        `repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Only requests that tripped this agent protection rule.",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "example": "repeats"
+            }
           }
         ],
         "requestBody": {
@@ -22473,12 +22472,11 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests whose session tripped this rule of agent protection with them:\n        `repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Only requests that tripped this agent protection rule.",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "example": "repeats"
+            }
           }
         ],
         "responses": {
@@ -22924,12 +22922,11 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests whose session tripped this rule of agent protection with them:\n        `repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Only requests that tripped this agent protection rule.",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "example": "repeats"
+            }
           }
         ],
         "responses": {
@@ -23382,12 +23379,11 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests whose session tripped this rule of agent protection with them:\n        `repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Only requests that tripped this agent protection rule.",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "example": "repeats"
+            }
           }
         ],
         "responses": {
@@ -23819,12 +23815,11 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests whose session tripped this rule of agent protection with them:\n        `repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Only requests that tripped this agent protection rule.",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "example": "repeats"
+            }
           }
         ],
         "responses": {
@@ -24306,12 +24301,11 @@
           {
             "name": "agent_rule",
             "in": "query",
-            "description": "Only requests whose session tripped this rule of agent protection with them:\n        `repeats`, `errors`, `stalls` or `bursts`.",
+            "description": "Only requests that tripped this agent protection rule.",
             "required": false,
             "schema": {
               "type": "string"
-            },
-            "example": "repeats"
+            }
           }
         ],
         "responses": {
@@ -37360,7 +37354,7 @@
       },
       "AgentTrippedView": {
         "type": "object",
-        "description": "A rule of agent protection a request's session tripped.",
+        "description": "A tripped agent protection rule.",
         "required": [
           "rule",
           "count",
@@ -37369,13 +37363,13 @@
         "properties": {
           "action": {
             "type": "string",
-            "description": "What Kaeso did: `alert`, `slow` or `stop`.",
+            "description": "`alert`, `slow` or `stop`.",
             "example": "stop"
           },
           "count": {
             "type": "integer",
             "format": "int32",
-            "description": "The requests in a row, or in the minute for `bursts`, that tripped it.",
+            "description": "The run's length; for `bursts`, the minute's requests.",
             "example": 8,
             "minimum": 0
           },
@@ -48364,7 +48358,7 @@
                   "items": {
                     "$ref": "#/components/schemas/AgentTrippedView"
                   },
-                  "description": "The rules of the project's agent protection the request's session tripped with\n        this request, and what Kaeso did; empty for every other request."
+                  "description": "The agent protection rules this request tripped."
                 },
                 "alias": {
                   "type": [
@@ -52370,7 +52364,7 @@
             "items": {
               "$ref": "#/components/schemas/AgentTrippedView"
             },
-            "description": "The rules of the project's agent protection the request's session tripped with\n        this request, and what Kaeso did; empty for every other request."
+            "description": "The agent protection rules this request tripped."
           },
           "alias": {
             "type": [

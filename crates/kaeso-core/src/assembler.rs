@@ -227,6 +227,8 @@ impl Assembler {
                     said.any |= !t.trim().is_empty();
                     said.hash.add(t.as_bytes());
                 }
+                // As `reply_fingerprint` reads a call without input.
+                Delta::ToolArguments(a) if a.as_str() == "{}" => {}
                 Delta::ToolArguments(a) => said.hash.add(a.as_bytes()),
                 _ => {}
             }

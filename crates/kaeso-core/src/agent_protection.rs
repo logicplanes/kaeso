@@ -332,7 +332,11 @@ pub fn reply_fingerprint(blocks: &[Block]) -> Option<u64> {
                 any = true;
                 h.add(&[1]);
                 h.add(c.name.as_bytes());
-                h.add(c.arguments.get().as_bytes());
+                // A call without input streams no arguments; the whole reply writes `{}`.
+                let args = c.arguments.get();
+                if args != "{}" {
+                    h.add(args.as_bytes());
+                }
             }
             _ => {}
         }

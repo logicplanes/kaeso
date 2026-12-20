@@ -132,6 +132,11 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const [removeOpen, setRemoveOpen] = useState(false);
   const [copying, setCopying] = useState<LimitView>();
   const canManage = rights.has("limits.manage");
+  const protectionButton = (
+    <Button size="sm" leadingIcon={icons.agent} onClick={() => setProtecting(true)}>
+      {t("limits.protection.title", "Agent protection")}
+    </Button>
+  );
   usePageCreateAction(canManage ? { label: t("limits.add", "Add limit"), run: () => setAdding(true) } : null);
 
   const go = (next: { level?: Level | undefined; sort?: "used" | undefined; provider?: string | undefined }) =>
@@ -263,9 +268,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         actions={
           <span className="flex items-center gap-8">
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
-            <Button size="sm" leadingIcon={icons.agent} onClick={() => setProtecting(true)}>
-              {t("limits.protection.title", "Agent protection")}
-            </Button>
+            {/* The header keeps two buttons, so a phone fits them beside the title: with limits, agent protection waits in the toolbar. */}
+            {bare && protectionButton}
             {!bare &&
               (canManage ? (
                 <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
@@ -288,6 +292,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
               onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
             />
           )}
+          {protectionButton}
           <Toolbar.Spacer />
           <Select
             aria-label={t("limits.sort", "Sort")}

@@ -67,7 +67,7 @@ export const BUDGETS = [
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 224.8,
-    languages: { de: 284.4, "zh-CN": 283.35 },
+    languages: { de: 284.4, "zh-CN": 283.7 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -89,7 +89,7 @@ export const BUDGETS = [
   // 1.35 kB (1.45 kB in German and Chinese) are the app for Mac's tabs, their title band and the frame, as on the project overview.
   // 0.1 kB are the phone bar's lead and 0.15 kB the formatters' cache, as on the project overview.
   // 0.3 kB in German and 0.25 kB in Chinese are the limits of each agent session, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 285.95, "zh-CN": 284.9 } },
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 286.45, "zh-CN": 285.25 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
