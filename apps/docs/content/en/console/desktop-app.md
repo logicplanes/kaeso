@@ -119,6 +119,7 @@ The window buttons sit in the head of the sidebar, beside the button for the sid
 - **Zoom** with ⌘+, ⌘- and ⌘0. Each instance remembers its zoom.
 - **Find** text in the page with ⌘F, and **print** the page with ⌘P.
 - **Open in Browser** and **Copy Address**, in the **Instance** menu, open the page in your default browser or copy its address.
+- **Coding tools.** **Connect a coding tool** on a project's **API keys** page shows the `kaeso setup` command to run in a terminal; the app doesn't change your coding tools' settings itself ([connect coding tools](../cli/setup.md)).
 
 ## Open pages in tabs
 

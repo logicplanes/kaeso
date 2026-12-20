@@ -251,7 +251,7 @@ Ein Token wirkt überall, wo ein Schlüssel wirkt, mit denselben Prüfungen: Rec
 - Die Platform API, die nur Konsolensitzungen und Schlüssel annimmt.
 - Das MCP-Portal, das eine eigene Anmeldung hat.
 
-[Chats jeder Person zuordnen](../get-started/coding-tools.md#chats-jeder-person-zuordnen) richtet das für Open WebUI ein.
+[Chats jeder Person zuordnen](../coding-agents/open-webui.md#chats-jeder-person-zuordnen) richtet das für Open WebUI ein.
 
 ## Modellnamen
 

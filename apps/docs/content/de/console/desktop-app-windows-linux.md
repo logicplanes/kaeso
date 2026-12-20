@@ -106,6 +106,7 @@ Vor einer heiklen Aktion, etwa dem Rotieren eines Schlüssels, bittet die Konsol
 - **Zoomen** Sie mit Strg+=, Strg+- und Strg+0. Jede Instanz merkt sich ihren Zoom.
 - **Drucken** Sie die Seite mit Strg+P.
 - **Im Browser öffnen** und **Adresse kopieren** im Menü **Instanz** öffnen die Seite in Ihrem Standardbrowser oder kopieren ihre Adresse.
+- **Coding-Tools.** **Coding-Tool anbinden** auf der Seite **API-Schlüssel** eines Projekts zeigt den Befehl `kaeso setup`, den Sie in einem Terminal ausführen; die App ändert die Einstellungen Ihrer Coding-Tools nicht selbst ([Coding-Tools anbinden](../cli/setup.md)).
 - **Einstellungen …** im Menü **Datei** öffnet **Konto** › **Darstellung**. Das Fenster folgt dem **Design** der Konsole, und **System** folgt Ihrem Desktop. Die Zeilen für die Seitenleiste der App für den Mac gibt es hier nicht.
 
 Die App spricht Englisch, Deutsch oder vereinfachtes Chinesisch und folgt dabei der Sprache Ihres Systems.

@@ -106,6 +106,7 @@ Older installs show no **Continue in browser**. Sign in on the page in the app w
 - **Zoom** with Ctrl+=, Ctrl+- and Ctrl+0. Each instance remembers its zoom.
 - **Print** the page with Ctrl+P.
 - **Open in Browser** and **Copy Address**, in the **Instance** menu, open the page in your default browser or copy its address.
+- **Coding tools.** **Connect a coding tool** on a project's **API keys** page shows the `kaeso setup` command to run in a terminal; the app doesn't change your coding tools' settings itself ([connect coding tools](../cli/setup.md)).
 - **Settings…**, in the **File** menu, opens **Account** › **Appearance**. The window follows the console's **Theme**, and **System** follows your desktop. The sidebar rows of the app for Mac don't exist here.
 
 The app speaks English, German or Simplified Chinese, following your system's language.
