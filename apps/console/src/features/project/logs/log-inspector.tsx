@@ -185,10 +185,10 @@ export function LogInspector({
         }
         subtitle={head?.model ? `${head.endpoint} · ${logId}` : logId}
         actions={
-          head?.stream || playground || toDataset || stoppable ? (
+          stoppable || head?.stream || playground || toDataset ? (
             <span className="flex items-center gap-8">
               {head?.stream && <Badge>{t("logs.inspector.streamed", "Streamed")}</Badge>}
-              {stoppable && running && <SessionStop org={org} project={project} session={stoppable} />}
+              {stoppable && <SessionStop org={org} project={project} session={stoppable} />}
               {toDataset && (
                 <Button
                   size="sm"
