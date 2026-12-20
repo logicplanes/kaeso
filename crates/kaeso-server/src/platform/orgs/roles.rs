@@ -45,8 +45,8 @@ pub struct RoleView {
     #[doc = "Org roles: the project rights it holds in every project; empty for\n\
         project roles."]
     pub project_rights: Vec<&'static str>,
-    #[doc = "Members, project members and active service accounts with it, and\n\
-        pending invitations naming it."]
+    #[doc = "Members, project members and active service accounts with it, pending\n\
+        invitations naming it, and what groups give it."]
     pub holders: i64,
     #[doc = "When a custom role was created; `null` for built-in roles."]
     #[serde(with = "time::serde::rfc3339::option")]
@@ -525,6 +525,8 @@ pub async fn update(
     let scope = ctx.org()?;
     let id: RoleId = role.parse().map_err(|_| ApiError::not_found("role"))?;
     let mut tx = state.pg.begin().await?;
+    // Before the role's row: changing what groups give takes this lock first, then the role's.
+    kaeso_store::pg::groups::lock_org(&mut *tx, scope.org.id).await?;
     if !roles::lock(&mut *tx, scope.org.id, id.uuid()).await? {
         return Err(ApiError::not_found("role"));
     }
@@ -586,8 +588,13 @@ pub async fn update(
         }))
         .write(&mut tx)
         .await?;
+    let given =
+        kaeso_store::pg::groups::members_given_role(&mut *tx, scope.org.id, before.id).await?;
+    let regranted =
+        crate::services::groups::regrant(&mut tx, scope.org.id, &given, ctx.now).await?;
     tx.commit().await?;
     crate::services::keys::forget_org(&state, scope.org.id).await;
+    regranted.forget(&state).await;
     let row = roles::get(&state.pg, scope.org.id, before.id)
         .await?
         .ok_or_else(|| ApiError::not_found("role"))?;
@@ -620,6 +627,7 @@ pub async fn delete(
         &holding_of(role_scope, &before.rights, &before.project_rights)?,
     )?;
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, scope.org.id).await?;
     if !roles::lock(&mut *tx, scope.org.id, before.id).await? {
         return Err(ApiError::not_found("role"));
     }
@@ -635,7 +643,7 @@ pub async fn delete(
         .await?;
     if holders > 0 {
         return Err(ApiError::Conflict(format!(
-            "{holders} members, service accounts or invites hold this role; reassign them first."
+            "{holders} members, service accounts, invites or groups hold this role; reassign first."
         )));
     }
     if scope.org.sso_default_role_id == Some(before.id) {

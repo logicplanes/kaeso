@@ -4,7 +4,7 @@ description: Invite people, give them roles and rights, and create service accou
 order: 22
 ---
 
-Everyone in an organization has an organization role, and a project role in each project they belong to. A role is a set of rights, and you can also add or remove single rights for a member. [Rights](../concepts/rights.md) lists every right and the roles that hold it.
+Everyone in an organization has an organization role, and a project role in each project they belong to. A role is a set of rights, and you can also add or remove single rights for a member. [Groups](groups.md) add roles on top, in the organization and in projects. [Rights](../concepts/rights.md) lists every right and the roles that hold it.
 
 What you see in the console depends on your rights. A page you have no right to is left out of the sidebar. An action you can't take is disabled, and its tooltip names the right it needs and who can give it to you.
 

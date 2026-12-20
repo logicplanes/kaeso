@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use kaeso_core::id::{GroupId, OrgId, UserId};
+use kaeso_core::id::{GroupId, OrgId, ProjectId, RoleId, UserId};
 use kaeso_store::pg::groups::{self as store, Group, Taken};
 use kaeso_store::pg::{members, sso_groups};
 use serde::{Deserialize, Serialize};
@@ -9,15 +9,16 @@ use time::OffsetDateTime;
 use utoipa::{IntoParams, ToSchema};
 use uuid::Uuid;
 
-use crate::platform::access::Ctx;
+use crate::platform::access::{Ctx, OrgScope};
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
+use crate::platform::grants::{RoleBook, check_org, check_project, org_to_store, project_to_store};
 use crate::platform::json::Body;
-use crate::platform::orgs::sso_groups::{GroupRule, rule_view};
+use crate::platform::orgs::sso_groups::{GroupRule, GroupRuleProject, rule_view};
 use crate::platform::pagination::List;
 use crate::platform::params::{Path, Query};
 use crate::platform::validate::validate_label;
-use crate::services::groups::{MAX_GROUPS, MAX_NAME};
+use crate::services::groups::{MAX_GROUPS, MAX_NAME, regrant};
 use crate::state::AppState;
 
 const SCIM_MANAGED: &str =
@@ -110,9 +111,28 @@ pub struct GroupDetail {
     pub group: GroupView,
     #[doc = "The people in it."]
     pub people: Vec<GroupMemberView>,
+    #[doc = "What it gives its members, beside their own roles."]
+    pub grants: GroupGrants,
     #[doc = "The single sign-on group rules whose value names this group: they set\n\
         roles and project memberships at each sign-in of its members."]
     pub rules: Vec<GroupRule>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(
+    description = "What a group gives its members: an organization role and a role in\n\
+    projects. Members hold what their groups and their own roles give together."
+)]
+pub struct GroupGrants {
+    #[doc = "The organization role: a built-in role other than `owner`, or a custom\n\
+        role's id; `null` for none."]
+    #[schema(example = "developer")]
+    #[serde(default)]
+    pub role: Option<String>,
+    #[doc = "Open projects with the role the group's members get there, at most 500."]
+    #[serde(default)]
+    pub projects: Vec<GroupRuleProject>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -188,7 +208,9 @@ async fn detail(state: &AppState, g: &Group) -> ApiResult<GroupDetail> {
             .map(rule_view)
             .collect()
     };
+    let grants = grants_view(&store::roles(&state.pg, g.org_id, g.id).await?);
     Ok(GroupDetail {
+        grants,
         group: GroupView::of(g, i64::try_from(people.len()).unwrap_or(i64::MAX)),
         people: people
             .into_iter()
@@ -325,6 +347,8 @@ pub async fn update(
     if before.source == store::SCIM {
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
     }
+    // A new identity provider id hands what the group gives to whoever carries that claim value.
+    check_group(&state, scope, &before).await?;
     let mut g = before.clone();
     if let Some(name) = &req.name {
         g.display_name = validate_label("name", name, MAX_NAME)?;
@@ -373,8 +397,10 @@ pub async fn delete(
     if g.source == store::SCIM {
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
     }
+    check_group(&state, scope, &g).await?;
     let people = store::member_ids(&mut *tx, scope.org.id, g.id).await?;
     store::delete(&mut *tx, scope.org.id, g.id).await?;
+    let regranted = regrant(&mut tx, scope.org.id, &people, ctx.now).await?;
     let mut before = shown(&g);
     if let Some(o) = before.as_object_mut() {
         o.insert("members".into(), people.len().into());
@@ -385,6 +411,7 @@ pub async fn delete(
         .write(&mut tx)
         .await?;
     tx.commit().await?;
+    regranted.forget(&state).await;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -415,6 +442,7 @@ pub async fn add_member(
     let mut tx = state.pg.begin().await?;
     store::lock_org(&mut *tx, scope.org.id).await?;
     let g = manual_group(&mut tx, scope.org.id, &group).await?;
+    check_group(&state, scope, &g).await?;
     if members::get_org(&mut *tx, scope.org.id, user.uuid())
         .await?
         .is_none()
@@ -422,6 +450,7 @@ pub async fn add_member(
         return Err(ApiError::not_found("member"));
     }
     let added = store::add_members(&mut *tx, scope.org.id, g.id, &[user.uuid()], ctx.now).await?;
+    let regranted = regrant(&mut tx, scope.org.id, &added, ctx.now).await?;
     if !added.is_empty() {
         ctx.audit(Some(scope.id()), Action::GroupMemberAdd)
             .target("user", user)
@@ -430,6 +459,7 @@ pub async fn add_member(
             .await?;
     }
     tx.commit().await?;
+    regranted.forget(&state).await;
     Ok(Json(detail(&state, &g).await?))
 }
 
@@ -451,15 +481,162 @@ pub async fn remove_member(
     let mut tx = state.pg.begin().await?;
     store::lock_org(&mut *tx, scope.org.id).await?;
     let g = manual_group(&mut tx, scope.org.id, &group).await?;
+    check_group(&state, scope, &g).await?;
     let removed = store::remove_members(&mut *tx, scope.org.id, g.id, &[user.uuid()]).await?;
     if removed.is_empty() {
         return Err(ApiError::not_found("member"));
     }
+    let regranted = regrant(&mut tx, scope.org.id, &removed, ctx.now).await?;
     ctx.audit(Some(scope.id()), Action::GroupMemberRemove)
         .target("user", user)
         .before(serde_json::json!({ "group": GroupId::from_uuid(g.id).to_string(), "name": g.display_name }))
         .write(&mut tx)
         .await?;
     tx.commit().await?;
+    regranted.forget(&state).await;
+    Ok(Json(detail(&state, &g).await?))
+}
+
+/// The most projects one group gives a role in.
+const MAX_GROUP_PROJECTS: usize = 500;
+
+fn role_string(preset: &str, role_id: Option<Uuid>) -> String {
+    match role_id {
+        Some(id) => RoleId::from_uuid(id).to_string(),
+        None => preset.to_owned(),
+    }
+}
+
+fn grants_view(roles: &[store::Role]) -> GroupGrants {
+    GroupGrants {
+        role: roles
+            .iter()
+            .find(|r| r.project_id.is_none())
+            .map(|r| role_string(&r.preset, r.role_id)),
+        projects: roles
+            .iter()
+            .filter_map(|r| {
+                r.project_id.map(|p| GroupRuleProject {
+                    project: ProjectId::from_uuid(p),
+                    role: role_string(&r.preset, r.role_id),
+                })
+            })
+            .collect(),
+    }
+}
+
+/// Refuses a caller who doesn't hold every right `roles` give, in the organization and in every
+/// project: what a group gives is changed, and its members are changed, only by someone who could
+/// give it themselves.
+fn check_gives(scope: &OrgScope, book: &RoleBook, roles: &[store::Role]) -> ApiResult<()> {
+    for r in roles {
+        let role = role_string(&r.preset, r.role_id);
+        match r.project_id {
+            None => {
+                let (grant, _) = book.org_role(&role, "role")?;
+                check_org(scope, None, &grant)?;
+            }
+            Some(_) => {
+                let (grant, _) = book.project_role(&role, "projects")?;
+                check_project(scope.every_project, None, &grant)?;
+            }
+        }
+    }
+    Ok(())
+}
+
+async fn check_group(state: &AppState, scope: &OrgScope, g: &Group) -> ApiResult<()> {
+    let roles = store::roles(&state.pg, g.org_id, g.id).await?;
+    if roles.is_empty() {
+        return Ok(());
+    }
+    let book = RoleBook::load(&state.pg, g.org_id).await?;
+    check_gives(scope, &book, &roles)
+}
+
+#[utoipa::path(
+    put,
+    path = "/orgs/{org}/groups/{group}/grants",
+    summary = "Sets what a group gives its members: an organization role and roles in\n\
+    projects. It applies at once to everyone in the group; you give only roles whose\n\
+    rights you hold, and never Owner.",
+    tag = "orgs",
+    params(("org" = OrgId, Path), ("group" = GroupId, Path)),
+    request_body = GroupGrants,
+    responses((status = 200, body = GroupDetail))
+)]
+pub async fn set_grants(
+    State(state): State<AppState>,
+    ctx: Ctx,
+    Path((_org, group)): Path<(String, String)>,
+    Body(req): Body<GroupGrants>,
+) -> ApiResult<Json<GroupDetail>> {
+    let scope = ctx.org()?;
+    let org = scope.org.id;
+    if req.projects.len() > MAX_GROUP_PROJECTS {
+        return Err(ApiError::invalid(
+            "projects",
+            format!("A group gives a role in at most {MAX_GROUP_PROJECTS} projects."),
+        ));
+    }
+    let book = RoleBook::load(&state.pg, org).await?;
+    let open = sso_groups::active_projects(&state.pg, org).await?;
+    let mut roles = Vec::with_capacity(req.projects.len() + 1);
+    if let Some(role) = req.role.as_deref() {
+        let (grant, _) = book.org_role(role, "role")?;
+        if grant.is_owner() {
+            return Err(ApiError::invalid(
+                "role",
+                "A group can't make owners; choose another role.",
+            ));
+        }
+        check_org(scope, None, &grant)?;
+        let stored = org_to_store(&grant);
+        roles.push(store::Role {
+            project_id: None,
+            preset: stored.preset,
+            role_id: stored.role_id,
+        });
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    for p in &req.projects {
+        let id = p.project.uuid();
+        if !open.contains(&id) || !seen.insert(id) {
+            return Err(ApiError::invalid(
+                "projects",
+                format!(
+                    "`{project}` isn't an open project of the organization, or is named twice.",
+                    project = p.project
+                ),
+            ));
+        }
+        let (grant, _) = book.project_role(&p.role, "projects")?;
+        check_project(scope.every_project, None, &grant)?;
+        let stored = project_to_store(&grant);
+        roles.push(store::Role {
+            project_id: Some(id),
+            preset: stored.preset,
+            role_id: stored.role_id,
+        });
+    }
+    roles.sort_by_key(|r| r.project_id);
+    let mut tx = state.pg.begin().await?;
+    store::lock_org(&mut *tx, org).await?;
+    let g = group_of(&mut tx, org, &group).await?;
+    let before = store::roles(&mut *tx, org, g.id).await?;
+    check_gives(scope, &book, &before)?;
+    if before != roles {
+        store::set_roles(&mut tx, org, g.id, &roles, ctx.now).await?;
+        ctx.audit(Some(scope.id()), Action::GroupUpdate)
+            .target("group", GroupId::from_uuid(g.id))
+            .before(serde_json::json!({ "name": g.display_name, "grants": grants_view(&before) }))
+            .after(serde_json::json!({ "name": g.display_name, "grants": grants_view(&roles) }))
+            .write(&mut tx)
+            .await?;
+    }
+    let people = store::member_ids(&mut *tx, org, g.id).await?;
+    let regranted = regrant(&mut tx, org, &people, ctx.now).await?;
+    tx.commit().await?;
+    regranted.forget(&state).await;
     Ok(Json(detail(&state, &g).await?))
 }

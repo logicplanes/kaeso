@@ -34,6 +34,7 @@ export function member(overrides: Partial<Omit<MemberView, "user">> & { user?: P
       project_rights: ALL_PROJECT_RIGHTS,
       rights_added: [],
       rights_removed: [],
+      group_rights: [],
     },
     ...rest,
     user: { id: USER, name: "Ada Okafor", email: "owner@example.com", state: "active", avatar_url: null, ...user },
@@ -41,7 +42,7 @@ export function member(overrides: Partial<Omit<MemberView, "user">> & { user?: P
 }
 
 export function roleGrant(id: string, name: string, rights: string[] = ["org.view"], projectRights: string[] = []): MemberView["grant"] {
-  return { role: { id, kind: "builtin", name }, preset: id, rights, project_rights: projectRights, rights_added: [], rights_removed: [] };
+  return { role: { id, kind: "builtin", name }, preset: id, rights, project_rights: projectRights, rights_added: [], rights_removed: [], group_rights: [] };
 }
 
 export function invite(overrides: Partial<InviteView> = {}): InviteView {
@@ -259,7 +260,14 @@ export function serviceAccount(overrides: Partial<ServiceAccountView> = {}): Ser
     created_at: NOW,
     created_by: USER,
     archived_at: null,
-    grant: { role: { id: "developer", kind: "builtin", name: "Developer" }, preset: "developer", rights: [], rights_added: [], rights_removed: [] },
+    grant: {
+      role: { id: "developer", kind: "builtin", name: "Developer" },
+      preset: "developer",
+      rights: [],
+      rights_added: [],
+      rights_removed: [],
+      group_rights: [],
+    },
     ...overrides,
   };
 }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { AlertDialog, Button, DialogScope, Empty, KeyValue, Section, Sheet, Skeleton, icons } from "@logicplanes/kaeso-ui";
+import { AlertDialog, Button, DialogScope, Empty, KeyValue, Section, Sheet, Skeleton, Text, icons } from "@logicplanes/kaeso-ui";
 import { LoadFailed } from "~/features/org/load-failed";
 import { toast } from "~/shell/toast";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
@@ -108,7 +108,8 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
   const editing = grant ?? current;
   const changed = !!grant && !sameGrant(grant, current);
   const readOnly = why("project.members.rights.update");
-  const removeReason = why("project.members.remove");
+  const fromGroups = !m.own_role ? t("project.members.onlyGroups", "Their groups make them a member here; change the groups instead") : undefined;
+  const removeReason = why("project.members.remove") ?? fromGroups;
 
   return (
     <div className="flex flex-col gap-32">
@@ -147,22 +148,41 @@ function MemberBody({ org, project, userId, onClose }: { org: string; project: s
       <MemberTokenRequests org={org} project={project} user={userId} />
       <Section title={common.role()} description={t("project.members.roleHint", "What they can do in this project.")} spacing="none">
         <div className="flex flex-col gap-12">
-          <GrantEditor cat={cat} scope="project" roles={rolesOfScope(roles, "project")} value={editing} onChange={setGrant} giver={giver} readOnly={readOnly} />
-          <div className="flex gap-8">
-            <Button
-              size="sm"
-              variant="primary"
-              disabled={!changed}
-              {...(changed ? {} : { disabledReason: readOnly ?? grantUnchanged() })}
-              loading={save.isPending}
-              onClick={() => grant && save.mutate(grant)}
-            >
-              {t("project.members.saveRole", "Save role")}
-            </Button>
-            <Button size="sm" disabled={!changed} {...(changed ? {} : { disabledReason: readOnly ?? grantUnchanged() })} onClick={() => setGrant(null)}>
-              {common.cancel()}
-            </Button>
-          </div>
+          {m.grant.group_rights.length > 0 && (
+            <Text variant="small" tone="secondary">
+              {m.own_role
+                ? t("project.members.alsoGroups", "Their groups add to this role here; see Members › Groups.")
+                : t("project.members.groupsOnly", "Only their groups make them a member here; see Members › Groups.")}
+            </Text>
+          )}
+          {m.own_role && (
+            <GrantEditor
+              cat={cat}
+              scope="project"
+              roles={rolesOfScope(roles, "project")}
+              value={editing}
+              onChange={setGrant}
+              giver={giver}
+              readOnly={readOnly}
+            />
+          )}
+          {m.own_role && (
+            <div className="flex gap-8">
+              <Button
+                size="sm"
+                variant="primary"
+                disabled={!changed}
+                {...(changed ? {} : { disabledReason: readOnly ?? grantUnchanged() })}
+                loading={save.isPending}
+                onClick={() => grant && save.mutate(grant)}
+              >
+                {t("project.members.saveRole", "Save role")}
+              </Button>
+              <Button size="sm" disabled={!changed} {...(changed ? {} : { disabledReason: readOnly ?? grantUnchanged() })} onClick={() => setGrant(null)}>
+                {common.cancel()}
+              </Button>
+            </div>
+          )}
         </div>
       </Section>
       <Section

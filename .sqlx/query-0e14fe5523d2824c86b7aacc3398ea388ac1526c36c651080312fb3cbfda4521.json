@@ -1,71 +1,71 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT o.id AS org_id, o.name AS org_name, o.state AS org_state, o.deletion_due_at AS org_deletion_due_at, o.require_2fa, o.require_sso, m.preset, m.role_id, m.rights_added, m.rights_removed, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", o.avatar AS org_avatar, o.currency AS org_currency FROM org_memberships m JOIN organizations o ON o.id = m.org_id LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.user_id = $1 ORDER BY o.id",
+  "query": "SELECT m.id, m.org_id, m.user_id, u.email, u.name, u.state AS user_state, m.preset, m.role_id, m.rights_added, m.rights_removed, m.group_presets, m.group_rights, m.group_project_rights, r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\", m.created_at, u.avatar FROM org_memberships m JOIN users u ON u.id = m.user_id LEFT JOIN org_roles r ON r.id = m.role_id WHERE m.org_id = $1 AND m.user_id = $2 FOR SHARE OF m",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "org_id",
+        "name": "id",
         "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "organizations",
+            "table": "org_memberships",
             "name": "id"
           }
         }
       },
       {
         "ordinal": 1,
-        "name": "org_name",
-        "type_info": "Text",
+        "name": "org_id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "name"
+            "table": "org_memberships",
+            "name": "org_id"
           }
         }
       },
       {
         "ordinal": 2,
-        "name": "org_state",
-        "type_info": "Text",
+        "name": "user_id",
+        "type_info": "Uuid",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "state"
+            "table": "org_memberships",
+            "name": "user_id"
           }
         }
       },
       {
         "ordinal": 3,
-        "name": "org_deletion_due_at",
-        "type_info": "Timestamptz",
+        "name": "email",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "deletion_due_at"
+            "table": "users",
+            "name": "email"
           }
         }
       },
       {
         "ordinal": 4,
-        "name": "require_2fa",
-        "type_info": "Bool",
+        "name": "name",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "require_2fa"
+            "table": "users",
+            "name": "name"
           }
         }
       },
       {
         "ordinal": 5,
-        "name": "require_sso",
-        "type_info": "Bool",
+        "name": "user_state",
+        "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "require_sso"
+            "table": "users",
+            "name": "state"
           }
         }
       },
@@ -115,6 +115,39 @@
       },
       {
         "ordinal": 10,
+        "name": "group_presets",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "group_presets"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "group_rights",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "group_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "group_project_rights",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "org_memberships",
+            "name": "group_project_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
         "name": "role_name?",
         "type_info": "Text",
         "origin": {
@@ -125,7 +158,7 @@
         }
       },
       {
-        "ordinal": 11,
+        "ordinal": 14,
         "name": "role_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -136,7 +169,7 @@
         }
       },
       {
-        "ordinal": 12,
+        "ordinal": 15,
         "name": "role_project_rights?",
         "type_info": "TextArray",
         "origin": {
@@ -147,30 +180,31 @@
         }
       },
       {
-        "ordinal": 13,
-        "name": "org_avatar",
-        "type_info": "Text",
+        "ordinal": 16,
+        "name": "created_at",
+        "type_info": "Timestamptz",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "avatar"
+            "table": "org_memberships",
+            "name": "created_at"
           }
         }
       },
       {
-        "ordinal": 14,
-        "name": "org_currency",
+        "ordinal": 17,
+        "name": "avatar",
         "type_info": "Text",
         "origin": {
           "Table": {
-            "table": "organizations",
-            "name": "currency"
+            "table": "users",
+            "name": "avatar"
           }
         }
       }
     ],
     "parameters": {
       "Left": [
+        "Uuid",
         "Uuid"
       ]
     },
@@ -179,7 +213,7 @@
       false,
       false,
       true,
-      false,
+      true,
       false,
       false,
       true,
@@ -188,9 +222,12 @@
       false,
       false,
       false,
-      true,
-      false
+      false,
+      false,
+      false,
+      false,
+      true
     ]
   },
-  "hash": "9d875194e62c9938b030f9422b205a1fd3a0db69b98db4d0d7da86476f2b6547"
+  "hash": "0e14fe5523d2824c86b7aacc3398ea388ac1526c36c651080312fb3cbfda4521"
 }
