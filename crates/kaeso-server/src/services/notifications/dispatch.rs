@@ -144,6 +144,11 @@ pub fn kinds(action: crate::platform::audit::Action) -> &'static [Kind] {
         | A::LimitThresholdReached => &[],
         A::AgentOrgAccessRevoke
         | A::AgentRevoke
+        | A::GroupCreate
+        | A::GroupDelete
+        | A::GroupMemberAdd
+        | A::GroupMemberRemove
+        | A::GroupUpdate
         | A::AgentRightsUpdate
         | A::AgentUpdate
         | A::AliasCreate

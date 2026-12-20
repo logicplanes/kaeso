@@ -2,6 +2,7 @@ pub mod agents;
 pub mod credential_accounts;
 pub mod credentials;
 pub mod custom_providers;
+pub mod groups;
 pub mod guardrails;
 pub mod invites;
 pub mod limits;
@@ -47,6 +48,13 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
             routes!(members::update),
         ))
         .routes(s.route(Access::Org(R::MembersRemove), routes!(members::remove)))
+        .routes(s.route(Access::Org(R::MembersView), routes!(groups::list)))
+        .routes(s.route(Access::Org(R::MembersView), routes!(groups::get)))
+        .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::create)))
+        .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::update)))
+        .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::delete)))
+        .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::add_member)))
+        .routes(s.route(Access::Org(R::MembersRightsUpdate), routes!(groups::remove_member)))
         .routes(s.route(Access::Org(R::MembersInvite), routes!(invites::create)))
         .routes(s.route(Access::Org(R::MembersView), routes!(invites::list)))
         .routes(s.route(Access::Org(R::MembersInvite), routes!(invites::resend)))

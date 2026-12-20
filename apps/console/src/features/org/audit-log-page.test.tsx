@@ -79,6 +79,7 @@ describe("organization audit log", () => {
       event("org", system, "org", ORG),
       event("otherorg", system, "org", "org_other"),
       event("key", system, "key", "key_web"),
+      event("group", system, "group", "grp_platform"),
     ]);
     await renderApp(PATH);
     const link = async (action: string) => within(await rowOf(action)).getByRole("link");
@@ -88,6 +89,7 @@ describe("organization audit log", () => {
     expect(await link("test.user")).toHaveTextContent("Grace Hopper");
     expect(await link("test.invite")).toHaveAttribute("href", `${BASE}/members?tab=invites`);
     expect(await link("test.invite")).toHaveTextContent("inv_1");
+    expect(await link("test.group")).toHaveAttribute("href", `${BASE}/members?tab=groups&group=grp_platform`);
     expect(await link("test.credential")).toHaveAttribute("href", `/orgs/${ORG}/providers`);
     expect(await link("test.credential")).toHaveTextContent("OpenAI production");
     expect(await link("test.platformkey")).toHaveAttribute("href", expect.stringMatching(new RegExp(`^${BASE}/platform-keys\\?key=`)));

@@ -191,6 +191,7 @@ pub async fn delete_org(
     )
     .execute(&mut *db)
     .await?;
+    super::groups::leave(&mut *db, Some(org_id), user_id).await?;
     Ok(())
 }
 
@@ -562,6 +563,7 @@ pub async fn delete_all_of_user(
     )
     .execute(&mut *db)
     .await?;
+    super::groups::leave(&mut *db, None, user_id).await?;
     Ok(())
 }
 

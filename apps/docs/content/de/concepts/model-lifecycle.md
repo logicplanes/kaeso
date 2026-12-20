@@ -57,6 +57,8 @@ Zwei Projekteinstellungen unter **Einstellungen → Modellabschaltung** handeln 
 
 Der Nachfolger antwortet nur, wenn der Aufrufer ihn nutzen darf. Kaeso fügt ihn am Abschalttag zum Katalog hinzu, wenn das Projekt ihn nicht hat.
 
+Modelllisten wie `GET /v1/models` lassen ein abgeschaltetes Modell aus, es sei denn, der Nachfolger antwortet dafür, damit Coding-Tools kein Modell anbieten, das scheitert ([Modelle auflisten](../api/model-api.md#modelle-auflisten)).
+
 ## Warnungen
 
 Zwei Benachrichtigungen im Bereich **Projekt** Ihrer [E-Mails](../console/account.md#e-mails-wählen) gehen an die Mitglieder eines Projekts, die seine Modelle sehen, und nur für Modelle im Katalog dieses Projekts:

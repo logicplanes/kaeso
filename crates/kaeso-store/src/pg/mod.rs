@@ -19,6 +19,7 @@ pub mod custom_providers;
 pub mod datasets;
 pub mod evals;
 pub mod exchange_rates;
+pub mod groups;
 pub mod guardrails;
 pub mod image_generations;
 pub mod instance;

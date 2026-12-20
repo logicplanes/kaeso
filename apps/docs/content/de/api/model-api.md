@@ -198,7 +198,7 @@ Unter `/v1beta` und für Gemini-Aufrufe unter `/v1` kommt jeder Fehler im Gemini
 
 ### Modelle auflisten
 
-`GET /v1/models` wählt sein Format ebenso: das von Anthropic mit einem Header `anthropic-version`, das von ElevenLabs mit einem Header `xi-api-key` ([ElevenLabs API](elevenlabs.md#endpunkte)), das von Gemini mit dem Schlüssel von Gemini und ohne Header `Authorization`. `GET /v1beta/models` antwortet immer im Gemini-Format und nennt jedes Modell `models/<name>`. Die Liste enthält die Katalogmodelle, die der Schlüssel aufrufen darf, danach die Aliasse des Projekts, die auf sie zeigen. Jedes Modell steht mit seiner eigenen ID in der Liste, oder als `provider/model`, wenn seine eigene ID nicht zu ihm führt, etwa weil ein anderer Anbieter dieselbe ID anbietet ([Modellnamen](#modellnamen)). Ein Modell, das der Anbieter dem Anbieter-Schlüssel des Projekts nicht bereitstellt, fehlt ([Verfügbarkeit](../console/models-and-aliases.md#verfügbarkeit)).
+`GET /v1/models` wählt sein Format ebenso: das von Anthropic mit einem Header `anthropic-version`, das von ElevenLabs mit einem Header `xi-api-key` ([ElevenLabs API](elevenlabs.md#endpunkte)), das von Gemini mit dem Schlüssel von Gemini und ohne Header `Authorization`. `GET /v1beta/models` antwortet immer im Gemini-Format und nennt jedes Modell `models/<name>`. Die Liste enthält die Katalogmodelle, die der Schlüssel aufrufen darf, danach die Aliasse des Projekts, die auf sie zeigen. Jedes Modell steht mit seiner eigenen ID in der Liste, oder als `provider/model`, wenn seine eigene ID nicht zu ihm führt, etwa weil ein anderer Anbieter dieselbe ID anbietet ([Modellnamen](#modellnamen)). Ein Modell, das der Anbieter dem Anbieter-Schlüssel des Projekts nicht bereitstellt, fehlt ([Verfügbarkeit](../console/models-and-aliases.md#verfügbarkeit)). Die Liste lässt außerdem ein abgeschaltetes Modell aus, es sei denn, das Projekt beantwortet seine Anfragen mit dem Nachfolger und der Schlüssel darf diesen aufrufen ([nach der Abschaltung](../concepts/model-lifecycle.md#nach-der-abschaltung)). Ein solches Modell erscheint mit den Angaben seines Nachfolgers, der seine Anfragen beantwortet und abrechnet. Die Modellauswahl eines Coding-Tools bietet dann nur Modelle an, die antworten.
 
 | | OpenAI-Format | Anthropic-Format | Gemini-Format |
 | --- | --- | --- | --- |
@@ -226,7 +226,7 @@ Die Werte stammen aus dem Katalog des Projekts, Überschreibungen eingeschlossen
 
 Ein Modell, das keine Inhalte erzeugt, nennt als Ausgabemodalität, was es erzeugt, mit den Worten von OpenRouter, wie dessen Modellliste mit `?output_modalities=all` sie schreibt: `embeddings`, `rerank` oder `decisions`. Ein Feld, das der Katalog nicht kennt, fehlt.
 
-`GET /v1/models/{model}` und `GET /v1beta/models/{model}` nehmen jeden [Modellnamen](#modellnamen). Die Antwort ist 404, wenn das Modell nicht im Katalog ist, der Schlüssel es nicht verwenden darf oder der Anbieter es nicht bereitstellt.
+`GET /v1/models/{model}` und `GET /v1beta/models/{model}` nehmen jeden [Modellnamen](#modellnamen). Die Antwort ist 404, wenn das Modell nicht im Katalog ist, der Schlüssel es nicht verwenden darf oder der Anbieter es nicht bereitstellt, und 410 für ein abgeschaltetes Modell, für das nichts antwortet, wie eine Anfrage.
 
 ## Schlüssel
 

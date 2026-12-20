@@ -1,0 +1,79 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT u.id AS user_id, u.email, COALESCE(u.name, '') AS \"name!\", u.avatar, gm.added_at,\n           EXISTS (SELECT 1 FROM org_memberships m WHERE m.org_id = $1 AND m.user_id = u.id) AS \"member!\"\n           FROM org_group_members gm JOIN users u ON u.id = gm.user_id\n           WHERE gm.org_id = $1 AND gm.group_id = $2 ORDER BY lower(u.name), u.id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "email",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "email"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "name!",
+        "type_info": "Text",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "avatar",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "avatar"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "added_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "org_group_members",
+            "name": "added_at"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "member!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      true,
+      null,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "9a558032d2307c1eaf5fd5fa073eee8bcc7a2e4add0f2da2b7d5675c9db88665"
+}
