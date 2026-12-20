@@ -51,7 +51,7 @@ The page reads them from `logs/running`, a stream of server-sent events with no 
 
 A coding tool such as Claude Code sends dozens of requests in one session: main turns, subagent turns, compactions and titles. Kaeso keeps the session, user prompt and agent each request names, so the log shows them together.
 
-- Claude Code names its session and subagents in the `x-claude-code-session-id` and `x-claude-code-agent-id` headers of every request. With `CLAUDE_CODE_GATEWAY_HINT_HEADERS` set to `1`, it also names the user prompt and the kind of each request ([set up Claude Code](../get-started/coding-tools.md#set-up-claude-code)).
+- Claude Code names its session and subagents in the `x-claude-code-session-id` and `x-claude-code-agent-id` headers of every request. With `CLAUDE_CODE_GATEWAY_HINT_HEADERS` set to `1`, it also names the user prompt and the kind of each request ([set up Claude Code](../coding-agents/claude-code.md)).
 - [Sources](../sources/index.md) report the sessions of Claude Code, Codex, Gemini CLI and Grok Build, and the user prompts of all but Codex.
 - Codex names its session in `session-id`, each subagent's thread in `thread-id` and the user's turn, the agent's name and the kind of request in `x-codex-turn-metadata`, so its turns show as user prompts.
 - OpenCode names its session in `x-opencode-session-id`, and a subagent's session also the one that started it, in `x-opencode-parent-session-id`, so a subagent's requests show as an agent of that session. OpenCode names only the session one level up, so the requests of a subagent's own subagents form a session of their own.
@@ -66,6 +66,7 @@ The page reads them from `logs/sessions`, which takes the request log's filters.
 
 Kaeso records the repository and branch a coding tool works in with each of its requests, so the log, a session and Analytics show which work the requests were for.
 
+- `kaeso setup` sets up Claude Code and OpenCode 1 to send them, read from the git checkout the tool runs in: Claude Code asks every five minutes, so the branch follows `git checkout`, and OpenCode 1 at most once a minute; OpenCode 2 doesn't load its plugin ([connect coding tools](../cli/setup.md)).
 - Codex names the repository in its turn metadata, by its `origin` remote, and no branch.
 - Any tool or agent can send them in the `kaeso-repository` and `kaeso-branch` headers, which win over what Codex names. Kaeso never sends them on to the provider.
 - Kaeso keeps a repository as the host and path of its remote, such as `git.example.com/acme/shop`, without user name, password, token, port, query or `.git`. Of a local path it keeps only the last folder's name, so no path on a developer's machine is stored. It leaves out a repository with an `@` outside its credentials, where it could hold a token, a branch of more than 200 characters or with a `:`, and either with a line break or characters that hide or reorder text; the request still goes through.

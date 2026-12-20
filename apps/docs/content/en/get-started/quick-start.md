@@ -181,11 +181,11 @@ session_summary = "haiku"
 }
 ```
 
-Start the tool with `claude`, `codex`, `grok` or `opencode` and ask it something. Its requests show up in **Request logs** like any other. Codex warns that it lacks metadata for models outside its own catalog, and still works ([Codex](coding-tools.md#set-up-codex)). The Grok Build desktop app takes the key and the base URL in its settings instead ([Grok Build desktop app](coding-tools.md#set-up-the-grok-build-desktop-app)).
+Start the tool with `claude`, `codex`, `grok` or `opencode` and ask it something. Its requests show up in **Request logs** like any other. Codex warns that it lacks metadata for models outside its own catalog, and still works ([Codex](../coding-agents/codex.md)). The Grok Build desktop app takes the key and the base URL in its settings instead ([Grok Build desktop app](../coding-agents/grok-build.md#set-up-the-desktop-app)).
 
 ## Next steps
 
-- [Coding tools](coding-tools.md): Choose models per tool, and set up Gemini CLI, the Grok Build desktop app and others.
+- [Coding agents](../coding-agents/index.md): Choose models per tool, and set up Gemini CLI, the Grok Build desktop app and others.
 - [Calling models](calling-models.md): Use the Anthropic or Google Gen AI SDK, stream replies and find a request in the logs.
 - [Limits and budgets](../console/limits-and-budgets.md): Cap how much a key or a project may spend.
 - [Operations](../self-hosting/index.md): Plan sign-in, backups, upgrades and monitoring.

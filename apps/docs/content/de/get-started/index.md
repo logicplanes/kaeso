@@ -18,7 +18,7 @@ Sie brauchen drei Dinge, von der Person, die es betreibt, oder von der Seite **A
 - Einen API-Schlüssel für Ihr Projekt, `sk-kso-…`.
 - Den Namen eines Modells in diesem Projekt, etwa `claude-haiku-4-5`.
 
-Übernehmen Sie den Schlüssel in Ihre Shell, und folgen Sie dann [Coding-Tools](coding-tools.md) oder [Modelle aufrufen](calling-models.md):
+Übernehmen Sie den Schlüssel in Ihre Shell, und folgen Sie dann [Coding-Agents](../coding-agents/index.md) oder [Modelle aufrufen](calling-models.md):
 
 ```bash
 export KAESO_API_KEY=sk-kso-…
@@ -31,7 +31,7 @@ Apps, die heute LiteLLM oder Helicone aufrufen, wechseln mit einer neuen Basis-U
 ## Nächste Schritte
 
 - [Schnellstart](quick-start.md): Installieren Sie Kaeso, verbinden Sie einen Anbieter, und senden Sie Ihre erste Anfrage aus Code oder Ihrem Coding-Tool.
-- [Coding-Tools](coding-tools.md): Richten Sie Claude Code, Codex, Grok Build (früher Cursor), OpenCode und andere Tools auf Kaeso aus.
+- [Coding-Agents](../coding-agents/index.md): Richten Sie Claude Code, Codex, Grok Build (früher Cursor), OpenCode und andere Tools auf Kaeso aus.
 - [Modelle aufrufen](calling-models.md): Rufen Sie jedes Modell Ihres Projekts mit dem SDK von OpenAI, Anthropic oder Google Gen AI auf, oder mit curl.
 - [Von LiteLLM umsteigen](from-litellm.md): Übertragen Sie Modelle, Schlüssel, Budgets und Routing eines LiteLLM-Proxys auf Kaeso.
 - [Von Helicone umsteigen](from-helicone.md): Stellen Sie Apps vom Gateway von Helicone um, und finden Sie zu jedem Header die Entsprechung.
