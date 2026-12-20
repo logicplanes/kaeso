@@ -467,16 +467,19 @@ async fn the_request_log_filters_by_score_and_exports_scores() {
     let of = |id: &str| csv.lines().find(|l| l.contains(id)).unwrap().to_owned();
     assert!(
         of(&good).ends_with(
-            ",\"accuracy=0.9, helpful=1\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+            ",\"accuracy=0.9, helpful=1\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
         ),
         "{csv}"
     );
     assert!(
-        of(&bad).ends_with(",\"helpful=0\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        of(&bad).ends_with(
+            ",\"helpful=0\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+        ),
         "{csv}"
     );
     assert!(
-        of(&unscored).ends_with(",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        of(&unscored)
+            .ends_with(",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
         "{csv}"
     );
 

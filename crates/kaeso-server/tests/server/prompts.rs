@@ -557,12 +557,12 @@ async fn the_log_names_the_prompt_and_version_and_filters_and_exports_by_them() 
     );
     let ending = |end: &str| csv.lines().filter(|l| l.ends_with(end)).count();
     assert_eq!(
-        ending(",\"support-reply\",2,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        ending(",\"support-reply\",2,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
         2,
         "{csv}"
     );
     assert_eq!(
-        ending(",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
+        ending(",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""),
         1,
         "{csv}"
     );
