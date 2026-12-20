@@ -1465,6 +1465,25 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
     rec.outcome().client_session = ClientSession::from_headers(&headers).map(Box::new);
     rec.start_live();
+    // A held session is refused, or waits, once, before any step of a route: a stopped session
+    // never falls back to another model, and a slowed request waits only once.
+    if let Some(h) = crate::services::agent_protection::held(state, || {
+        crate::services::limits::session_of(
+            &caller,
+            kind,
+            source,
+            rec.outcome().client_session.as_deref(),
+        )
+    }) {
+        if h.action == kaeso_core::agent_protection::Action::Stop {
+            rec.outcome().agent_signals.held = true;
+            return Err(Failure::new(
+                limited(crate::services::agent_protection::refusal(&h)),
+                Stage::Limits,
+            ));
+        }
+        tokio::time::sleep(Duration::from_secs(u64::from(h.delay))).await;
+    }
     let at = |stage: Stage| move |e: KppError| Failure::new(e, stage.clone());
 
     let encoding = match source {
@@ -3021,14 +3040,6 @@ async fn attempt(
             )
         });
     if !rec.admitted {
-        if let Some(h) = crate::services::agent_protection::held(state, || session.clone()) {
-            if h.action == kaeso_core::agent_protection::Action::Stop {
-                return Err(fail(Stage::Limits)(limited(
-                    crate::services::agent_protection::refusal(&h),
-                )));
-            }
-            tokio::time::sleep(Duration::from_secs(u64::from(h.delay))).await;
-        }
         if session.is_some() && sh.protection.is_on() {
             rec.outcome().watch_session = true;
             if let Request::Generate(g) = &req {

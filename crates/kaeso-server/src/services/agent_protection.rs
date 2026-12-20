@@ -26,10 +26,12 @@ pub async fn of(state: &AppState, project: Uuid) -> Arc<Protection> {
         .agent_protection
         .get_or_refresh(&project.to_string(), move || async move {
             let row = kaeso_store::pg::agent_protection::of_project(&pg, project).await?;
-            Ok::<_, kaeso_store::StoreError>(Some(
-                row.and_then(|v| serde_json::from_value(v).ok())
-                    .unwrap_or_default(),
-            ))
+            Ok::<_, kaeso_store::StoreError>(Some(row.map_or(Protection::OFF, |v| {
+                serde_json::from_value(v).unwrap_or_else(|e| {
+                    tracing::warn!(error = %e, %project, "a project's agent protection can't be read; its rules are off");
+                    Protection::OFF
+                })
+            })))
         })
         .await;
     match found {
@@ -70,6 +72,10 @@ pub struct Hold {
     pub action: Action,
     /// Unix seconds; none while it holds until someone resumes the session.
     pub until: Option<i64>,
+    /// Whether the refusal says when it ends: for a stop someone gave a time, not for one that
+    /// only ends so that abandoned sessions don't pile up.
+    #[serde(default)]
+    pub says_until: bool,
     /// The seconds a slowed session's requests wait.
     #[serde(default)]
     pub delay: u16,
@@ -93,6 +99,7 @@ pub struct Stops {
 
 pub const RELOAD_EVERY: Duration = Duration::from_secs(15);
 const HELD: &str = "astop";
+const DELETE_IF_SAME: &str = "if redis.call('HGET', KEYS[1], ARGV[1]) == ARGV[2] then return redis.call('HDEL', KEYS[1], ARGV[1]) end return 0";
 
 impl Stops {
     pub fn is_empty(&self) -> bool {
@@ -158,14 +165,25 @@ impl Stops {
         *self.held.write().unwrap_or_else(PoisonError::into_inner) = fresh;
     }
 
-    fn ended(&self, now: i64) -> Vec<String> {
+    // The holds that ended, with what Valkey holds for each.
+    fn ended(&self, now: i64) -> Vec<(String, String)> {
         self.held
             .read()
             .unwrap_or_else(PoisonError::into_inner)
             .iter()
             .filter(|(_, h)| h.over(now))
-            .map(|(k, _)| k.clone())
+            .map(|(k, h)| (k.clone(), serde_json::to_string(h).unwrap_or_default()))
             .collect()
+    }
+
+    fn forget_if_same(&self, key: &str, json: &str) {
+        let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+        if held
+            .get(key)
+            .is_some_and(|h| serde_json::to_string(h).unwrap_or_default() == json)
+        {
+            held.remove(key);
+        }
     }
 }
 
@@ -182,17 +200,17 @@ pub fn spawn_reload(state: AppState, shutdown: tokio_util::sync::CancellationTok
             }
             let stops = &state.caches.stops;
             stops.reload_all(&state.valkey).await;
-            let ended = stops.ended(state.clock.now().unix_timestamp());
-            if !ended.is_empty() {
+            for (k, json) in stops.ended(state.clock.now().unix_timestamp()) {
                 let mut conn = state.valkey.conn();
-                let _: Result<i64, _> = redis::cmd("HDEL")
-                    .arg(state.valkey.key(HELD))
-                    .arg(&ended)
-                    .query_async(&mut conn)
+                // Only while it still holds what this gateway read: another may have held the
+                // session again meanwhile.
+                let _: Result<i64, _> = redis::Script::new(DELETE_IF_SAME)
+                    .key(state.valkey.key(HELD))
+                    .arg(&k)
+                    .arg(&json)
+                    .invoke_async(&mut conn)
                     .await;
-                for k in ended {
-                    stops.put(&k, None);
-                }
+                stops.forget_if_same(&k, &json);
             }
         }
     });
@@ -261,6 +279,7 @@ pub fn held(state: &AppState, session: impl FnOnce() -> Option<SessionKey>) -> O
 pub fn refusal(hold: &Hold) -> crate::model_api::hooks::Refusal {
     let until = hold
         .until
+        .filter(|_| hold.says_until)
         .and_then(|u| OffsetDateTime::from_unix_timestamp(u).ok())
         .and_then(|u| {
             u.format(&time::format_description::well_known::Rfc3339)
@@ -339,10 +358,14 @@ local function trip(after, n, rule)
 end
 trip(repeats, sn, 'r')
 trip(errors, en, 'e')
-trip(stalls, on, 's')
+if reply ~= '-' then trip(stalls, on, 's') end
 local minute = math.floor(now / 60)
+local prev = minute
+if f[7] then prev = math.floor(tonumber(f[7]) / 60) end
+local stale = {}
+for m = prev - 30, math.min(prev, minute - 31) do table.insert(stale, 'm' .. m) end
+if #stale > 0 then redis.call('HDEL', k, unpack(stale)) end
 local here = redis.call('HINCRBY', k, 'm' .. minute, 1)
-redis.call('HDEL', k, 'm' .. (minute - 31))
 if per_minute > 0 and here >= per_minute and f[8] ~= tostring(minute) then
   local fields = {}
   for m = minute - 30, minute - 1 do table.insert(fields, 'm' .. m) end
@@ -377,6 +400,9 @@ static STEP_SCRIPT: std::sync::LazyLock<Script> = std::sync::LazyLock::new(|| Sc
 /// the error it got, and what its reply said.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Signals {
+    /// The session was stopped, so the request was refused before it ran: it says nothing of
+    /// what the agent does.
+    pub held: bool,
     pub step: Option<kaeso_core::agent_protection::Step>,
     /// `Some(None)` for a reply without text or tool calls; `None` when no reply was read.
     pub said: Option<Option<u64>>,
@@ -394,6 +420,9 @@ pub struct Tripped {
 /// the reply ended, so it costs the app nothing; one round trip, only in sessions of a project
 /// whose protection is on.
 pub async fn observe(state: &AppState, outcome: &mut Outcome) {
+    if outcome.agent_signals.held {
+        return;
+    }
     let Some(caller) = outcome.caller.clone() else {
         return;
     };
@@ -453,9 +482,7 @@ pub async fn observe(state: &AppState, outcome: &mut Outcome) {
         .as_ref()
         .map(|c| c.session.clone())
         .unwrap_or_default();
-    for t in &tripped {
-        act(state, &caller, (&key, &session_id), &p, t, now).await;
-    }
+    act(state, &caller, (&key, &session_id), &p, &tripped, now).await;
     outcome.agent_tripped = tripped;
 }
 
@@ -544,8 +571,47 @@ fn tripped(out: &[redis::Value], p: &Protection) -> Vec<Tripped> {
 
 // How long a slowed session stays slowed after it last tripped a rule.
 const SLOW_FOR: i64 = 600;
+/// How long a rule's stop holds a session unless someone resumes it: a day, as long as its
+/// state lasts, so the holds of sessions that were left for new ones don't pile up.
+pub const RULE_STOP_FOR: i64 = 86_400;
 
+// Acts on what one request tripped: every rule alerts, and the strongest action holds the session
+// once. A slow never replaces a stop that holds it already.
 async fn act(
+    state: &AppState,
+    caller: &Caller,
+    (key, session): (&SessionKey, &str),
+    p: &Protection,
+    tripped: &[Tripped],
+    now: OffsetDateTime,
+) {
+    let strength = |a: Action| match a {
+        Action::Stop => 2,
+        Action::Slow => 1,
+        Action::Alert | Action::Off => 0,
+    };
+    let strongest = tripped.iter().max_by_key(|t| strength(t.action));
+    if let Some(t) = strongest {
+        let held = state.caches.stops.get(key, now.unix_timestamp());
+        let weaker = held.is_some_and(|h| strength(h.action) > strength(t.action));
+        if !weaker {
+            hold_for(state, caller, (key, session), p, t, now).await;
+        }
+    }
+    for t in tripped {
+        metrics::counter!(crate::metrics::AGENT_RULES_TRIPPED, "rule" => t.rule.as_str(), "action" => t.action.as_str()).increment(1);
+        crate::services::notifications::system::session_tripped(
+            state,
+            (caller.org_id, caller.project_id),
+            session,
+            t,
+            now,
+        )
+        .await;
+    }
+}
+
+async fn hold_for(
     state: &AppState,
     caller: &Caller,
     (key, session): (&SessionKey, &str),
@@ -553,7 +619,6 @@ async fn act(
     t: &Tripped,
     now: OffsetDateTime,
 ) {
-    metrics::counter!(crate::metrics::AGENT_RULES_TRIPPED, "rule" => t.rule.as_str(), "action" => t.action.as_str()).increment(1);
     let at = now.unix_timestamp();
     let hold = match t.action {
         Action::Stop => Some(Hold {
@@ -561,7 +626,8 @@ async fn act(
             project: caller.project_id,
             session: session.to_owned(),
             action: Action::Stop,
-            until: None,
+            until: Some(at + RULE_STOP_FOR),
+            says_until: false,
             delay: 0,
             why: Why::Rule {
                 rule: t.rule,
@@ -575,6 +641,7 @@ async fn act(
             session: session.to_owned(),
             action: Action::Slow,
             until: Some(at + SLOW_FOR),
+            says_until: false,
             delay: p.slow_seconds,
             why: Why::Rule {
                 rule: t.rule,
@@ -589,12 +656,4 @@ async fn act(
     {
         tracing::warn!(error = %e, "cannot hold a session that tripped a rule");
     }
-    crate::services::notifications::system::session_tripped(
-        state,
-        (caller.org_id, caller.project_id),
-        session,
-        t,
-        now,
-    )
-    .await;
 }

@@ -239,7 +239,7 @@ fn read(row: Option<&store::Row>) -> Protection {
     stalls and bursts.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
-    responses((status = 200, body = AgentProtectionView))
+    responses((status = 200, body = AgentProtectionView, headers(("ETag" = String, description = "The settings' revision as an entity tag."))))
 )]
 pub async fn get(
     State(state): State<AppState>,
@@ -263,9 +263,9 @@ pub async fn get(
     or stops it, once per run of requests that trips it; a stopped session is refused until\n\
     someone resumes it.",
     tag = "projects",
-    params(("org" = OrgId, Path), ("project" = ProjectId, Path)),
+    params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("If-Match" = Option<String>, Header, description = "The `ETag` the change is meant for, such as `\"3\"`.")),
     request_body = AgentProtectionPatch,
-    responses((status = 200, body = AgentProtectionView))
+    responses((status = 200, body = AgentProtectionView, headers(("ETag" = String, description = "The settings' new revision as an entity tag."))))
 )]
 pub async fn patch(
     State(state): State<AppState>,
@@ -292,7 +292,8 @@ pub async fn patch(
         &mut *tx,
         (org, project),
         &settings,
-        before.as_ref().map(|r| r.revision),
+        // 0 for none yet: another that creates it meanwhile makes this one stale.
+        Some(before.as_ref().map_or(0, |r| r.revision)),
     )
     .await?
     .ok_or_else(|| {

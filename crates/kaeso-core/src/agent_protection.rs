@@ -78,7 +78,9 @@ pub struct Burst {
 }
 
 /// A project's protection of its agent sessions. Every rule is off until someone turns it on.
+/// A setting a later release adds reads as off, so settings saved before it still apply.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Protection {
     pub repeats: InARow,
     pub errors: InARow,
@@ -129,11 +131,10 @@ impl Protection {
         slow_seconds: 10,
     };
 
-    /// What the console recommends. Measured against long sessions of coding agents (hundreds of
-    /// requests over hours to days), the most any normal session reached was 3 identical steps in
-    /// a row, 2 identical errors, 3 replies without new output within two minutes of each other
-    /// and 21 requests in a minute, 13 times its own median minute; each threshold here is at
-    /// least twice that.
+    /// What the console recommends. Normal agent work repeats a step a few times at most, hits
+    /// the same error a couple of times, sends a few replies without new output in quick
+    /// succession and has busy minutes of a few dozen requests; each threshold here is well
+    /// above that, so it catches loops, not work.
     pub const RECOMMENDED: Protection = Protection {
         repeats: InARow {
             action: Action::Stop,

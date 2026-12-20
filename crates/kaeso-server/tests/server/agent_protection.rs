@@ -272,6 +272,11 @@ async fn a_session_repeating_the_same_step_is_stopped_and_only_it() {
         StatusCode::OK
     );
     assert_eq!(step(&env, None, same.clone()).await.status, StatusCode::OK);
+    // Its refused retries say nothing of what the agent does: they trip nothing more.
+    for _ in 0..3 {
+        let r = step(&env, Some(SESSION), same.clone()).await;
+        assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    }
     let logged = tripped(&env, "repeats").await;
     assert_eq!(logged.len(), 1, "{logged:?}");
     assert_eq!(
@@ -279,6 +284,12 @@ async fn a_session_repeating_the_same_step_is_stopped_and_only_it() {
         json!([{ "rule": "repeats", "count": 4, "action": "stop" }])
     );
     assert_eq!(logged[0]["client_session"]["id"], SESSION);
+    // A rule's stop lasts a day unless someone resumes the session first.
+    env.app.clock.advance(time::Duration::hours(25));
+    assert_eq!(
+        step(&env, Some(SESSION), same.clone()).await.status,
+        StatusCode::OK
+    );
 }
 
 #[tokio::test]
@@ -290,7 +301,7 @@ async fn polling_with_changing_results_and_new_prompts_never_trip() {
             .status,
         StatusCode::OK
     );
-    // A shape from long real sessions: the same wait-and-look command, each time with what changed.
+    // A shape of normal agent work: the same wait-and-look command, each time with what changed.
     for i in 0..12 {
         let polled = format!("12:{i:02} build #{} running", 40 + i);
         let r = step(
