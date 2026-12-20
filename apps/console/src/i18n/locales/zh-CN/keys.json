@@ -81,7 +81,6 @@
   "keys.connectTools": "连接编程工具",
   "keys.connectToolsHint": "请在您电脑的终端中运行此命令。它会为您登录，为找到的每个编程工具创建此项目专属的密钥，并将工具指向 Kaeso。",
   "keys.connectToolsWhich": "它会设置 Claude Code、Codex、OpenCode 和 Gemini CLI，备份它们的设置，并可通过 kaeso setup --undo 恢复。",
-  "keys.copySetup": "复制设置命令",
   "keys.editToken": "编辑令牌条目",
   "keys.identityProviderTokens": "身份提供商令牌",
   "keys.installCli": "安装 kaeso 命令",

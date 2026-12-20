@@ -227,8 +227,8 @@ describe("KeysPage", () => {
     await user.click(screen.getByRole("button", { name: "Connect a coding tool" }));
     const dialog = await screen.findByRole("dialog", { name: "Connect a coding tool" });
     const command = `kaeso setup --instance ${window.location.origin} --project ${PROJECT}`;
-    expect(within(dialog).getByText(command)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(command);
+    expect(within(dialog).getByRole("button", { name: "Copy code" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: /^Install the kaeso command/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/install");
     expect(within(dialog).getByRole("link", { name: /^Read about kaeso setup/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/setup");
     await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
