@@ -208,6 +208,44 @@ describe("the organization's limits", () => {
     );
   });
 
+  it("refuses a group's second limit of the same kind, and takes one for each member beside the pooled one", async () => {
+    signedIn();
+    stub([orgLimit({ group: "grp_contractors" })]);
+    on("GET", "orgs/:org/groups", paged([group("grp_contractors", "Contractors")]));
+    const { user } = await renderApp(PATH);
+    await cell(/^Spend budget/);
+    await user.click(screen.getAllByRole("button", { name: "Add limit" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Add limit" });
+    await user.click(within(dialog).getByRole("button", { name: /^Counts requests to/ }));
+    await user.click(await screen.findByRole("option", { name: /^Anthropic/ }));
+    await user.keyboard("{Escape}");
+    await user.type(within(dialog).getByRole("spinbutton", { name: "Amount" }), "50");
+    expect(within(dialog).getByRole("button", { name: "Add limit" }), "the organization's own isn't the group's").not.toHaveAttribute("aria-disabled");
+    await user.click(within(dialog).getByRole("combobox", { name: "Applies to" }));
+    await user.click(await screen.findByRole("option", { name: "A group" }));
+    await hoverReason(
+      user,
+      within(dialog).getByRole("button", { name: "Add limit" }),
+      "The organization already has this limit for these providers, models and projects",
+    );
+    await user.click(within(dialog).getByRole("switch", { name: "Each member on their own" }));
+    expect(within(dialog).getByRole("button", { name: "Add limit" })).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("edits a group's limit by the group's id for someone who can't see the groups", async () => {
+    const rights = membership().rights.filter((r) => r !== "members.view");
+    signedIn({ session: whoAmI({ memberships: [membership({ rights })] }) });
+    stub([orgLimit({ group: "grp_contractors" })]);
+    const { user } = await renderApp(PATH);
+    await cell(/^Spend budget/);
+    await user.click(screen.getByRole("button", { name: "Actions for the monthly spend budget of 200 USD" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit limit" });
+    expect(within(dialog).getByRole("combobox", { name: "Group" })).toHaveTextContent("grp_contractors");
+    expect(within(dialog).getByRole("combobox", { name: "Group" })).toBeDisabled();
+    expect(requests("GET", "orgs/:org/groups")).toHaveLength(0);
+  });
+
   it("changes a limit's projects and removes one", async () => {
     signedIn();
     stub([orgLimit()]);

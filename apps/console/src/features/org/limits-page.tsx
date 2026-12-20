@@ -268,6 +268,7 @@ function OrgLimitDialog({
   const [group, setGroup] = useState<string | null>(() => limit?.group ?? null);
   const [each, setEach] = useState(() => limit?.each_member ?? false);
   const whom = group ? { group, each_member: each } : {};
+  const firstGroup = groups?.[0];
   const [more, setMore] = useState<ExtraLimit[]>([]);
   const queryClient = useQueryClient();
   const extras = limit || draft.kind === "tool_call_rate" ? [] : more;
@@ -371,11 +372,11 @@ function OrgLimitDialog({
           alertHint={t("org.limits.alertAtHint", "Percent of the amount; the organization's owners and admins get an email at each.")}
           where={
             <>
-              {!limit && groups && groups.length > 0 && (
+              {!limit && firstGroup && (
                 <Select
                   label={t("org.limits.appliesTo", "Applies to")}
                   value={group === null ? "org" : "group"}
-                  onValueChange={(v) => setGroup(v === "group" ? (groups[0]?.id ?? "") : null)}
+                  onValueChange={(v) => setGroup(v === "group" ? firstGroup.id : null)}
                   options={[
                     { value: "org", label: t("org.limits.wholeOrg", "The organization") },
                     { value: "group", label: t("org.limits.aGroup", "A group") },
@@ -387,7 +388,7 @@ function OrgLimitDialog({
                   <Select
                     label={t("org.limits.group", "Group")}
                     disabled={!!limit}
-                    options={(groups ?? (limit?.group ? [{ id: limit.group, name: limit.group }] : [])).map((g) => ({ value: g.id, label: g.name }))}
+                    options={(groups ?? [{ id: group, name: group }]).map((g) => ({ value: g.id, label: g.name }))}
                     value={group}
                     onValueChange={setGroup}
                   />
