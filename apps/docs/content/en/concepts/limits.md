@@ -52,21 +52,21 @@ A web search passes under a spend budget when the model has a price per search a
 
 A ChatGPT account can't send a cap, so a web search through one stays refused. A reply that ends before the provider reports its usage, such as a stream the app stops, counts every search the cap allowed.
 
-#### A web search without a cap
-
-Some apps send a web search without a cap, such as Codex with OpenAI Responses' `web_search`. While a spend budget applies, Kaeso then sets the cap itself, on the request it sends to the provider, and holds what that many searches can cost, instead of refusing the request. The app's own cap always stays as it sent it.
-
-- **How many.** 5 searches per request by default, as in Anthropic's examples: enough for an agent to look something up and check it, while a request to OpenAI holds no more than six context windows. Change it under **Project settings** › **Web searches under a spend budget**, from 1 to 50, on the Platform API at `…/projects/{project}/search-cap`, or set **Refuse the request** (0) to refuse such requests as before. Changing it needs **Manage limits** (`limits.manage`).
-- **Where.** `max_uses` on Anthropic's `web_search` tool, also when Kaeso sends it to OpenAI Responses, and `max_tool_calls` on an OpenAI Responses request, which caps the calls of every tool OpenAI runs for it. Formats without such a field, such as Chat Completions' `web_search_options`, a ChatGPT account and batches, stay refused.
-- **What it says.** The reply's [`kaeso-adapted`](../api/replies.md#kaeso-adapted) header names the field Kaeso set, and the request's log entry shows **Web searches: Capped by Kaeso at 5 searches for the spend budget** (`search_cap` on the Platform API).
-
-Without a spend budget, Kaeso sends the request as the app sent it.
-
 While the request runs, it holds the price per search for every search the cap allows. After a search the provider calls the model again, and each call can read and bill the whole context window, the first one too when the request links to a document. Claude's server-side loop calls the model up to 10 times a request, also after a search past `max_uses` fails, so a request to Claude holds ten context windows. OpenAI Responses ignores tool calls past `max_tool_calls` and calls the model once more after each search, so a request to OpenAI holds one window for each search and one more. Every window counts at the model's highest input price, of its own and its long-context prices. With `max_uses: 5`, a request to Claude Haiku 4.5, with a window of 200,000 tokens and $1.25 a million to write the cache, holds $2.50 for ten windows and $0.05 for five searches, besides its output. On a model with a window of 1,000,000 tokens, such as Claude Opus 5.5, the ten windows alone hold $50.
 
 Afterwards the budget counts the searches the provider reported and the tokens it billed. A hard budget whose whole amount is less than the request holds refuses it with status 429, and the message asks to send it without a web search. Token budgets and rates hold only the request's estimated input and its output, so the tokens a web search adds can take a hard token budget past its amount.
 
 The `anthropic-beta` `context-1m-…` passes for a model whose context window is already 1,000,000 tokens, such as Claude Opus 4.6, Claude Sonnet 4.6 and later models, because Anthropic ignores it there. For a model with a shorter window, it passes when the model has long-context prices, from the catalogue or set by hand. The request then holds its estimated input up to 1,000,000 tokens, at the highest of the model's and its long-context prices.
+
+#### A web search without a cap
+
+Some apps send a web search without a cap, such as Codex with OpenAI Responses' `web_search`. While a spend budget applies, Kaeso then sets the cap itself, on the request it sends to the provider, and holds what that many searches can cost, instead of refusing the request. The app's own cap always stays as it sent it.
+
+- **How many.** 5 searches per request by default, as in Anthropic's examples: enough for an agent to look something up and check it, while a request to OpenAI holds no more than six context windows. Change it under **Project settings** › **Web searches under a spend budget**, from 1 to 50, on the Platform API at `…/projects/{project}/search-cap`, or set **Refuse the request** (0) to refuse such requests as before. Changing it needs **Manage limits** (`limits.manage`).
+- **Where.** `max_uses` on Anthropic's `web_search` tool, also when Kaeso sends it to OpenAI Responses, and `max_tool_calls` on an OpenAI Responses request. A field sent as `null` counts as left out. OpenAI counts every built-in tool against `max_tool_calls`, so a request that also has one the app runs, such as `local_shell` or `apply_patch`, stays refused, as do formats without such a field: Chat Completions' `web_search_options`, a ChatGPT account and batches.
+- **What it says.** The reply's [`kaeso-adapted`](../api/replies.md#kaeso-adapted) header names the field Kaeso set, and the request's log entry shows **Web searches: Capped by Kaeso at 5 searches for the spend budget** (`search_cap` on the Platform API).
+
+Without a spend budget, Kaeso sends the request as the app sent it.
 
 ## Next steps
 

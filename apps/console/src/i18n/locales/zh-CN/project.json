@@ -747,9 +747,10 @@
   "project.members.createKey": "创建密钥",
   "project.searchCap.refuse": "拒绝请求",
   "project.searchCap.count": "{count, plural, other {# 次搜索}}",
-  "project.searchCap.saved": "无上限的网络搜索：{cap}",
-  "project.searchCap.title": "支出预算下的网络搜索",
-  "project.searchCap.hint": "支出预算会预留请求可能产生的费用。Codex 等应用发送的网络搜索没有上限，因此由 Kaeso 设置上限。",
+  "project.searchCap.title": "支出预算下的网页搜索",
+  "project.searchCap.hint": "支出预算会预留请求可能产生的费用。Codex 等应用发送的网页搜索没有上限，因此由 Kaeso 设置上限。",
   "project.searchCap.cap": "每个请求的搜索次数",
-  "project.searchCap.capHint": "应用未发送时，设置为 max_uses 或 max_tool_calls；预算按此次数预留。"
+  "project.searchCap.capHint": "应用未发送时，设置为 max_uses 或 max_tool_calls；预算按此次数预留。",
+  "project.searchCap.savedRefuse": "没有次数上限的网页搜索将被拒绝",
+  "project.searchCap.savedCount": "没有次数上限的网页搜索最多执行 {count, plural, other {# 次搜索}}"
 }

@@ -3037,7 +3037,9 @@ async fn attempt(
         kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
     // A spend budget can't hold a web search the app left uncapped, such as Codex's, so Kaeso
     // caps it at the project's setting and holds that, where refusing would break the app. A
-    // ChatGPT account takes no cap, so such a search through one stays refused.
+    // ChatGPT account takes no cap, so such a search through one stays refused, as does a request
+    // that something else keeps unpriced.
+    rec.outcome().search_cap = 0;
     if let Err(u) = &provider_run
         && u.cap.is_some()
         && chatgpt.is_none()
@@ -3050,22 +3052,25 @@ async fn attempt(
                 session.as_ref(),
             )
         })
-        && let Some(field) = kaeso_core::cost::cap_searches(
-            &mut req,
+    {
+        let mut capped = req.clone();
+        if let Some(field) = kaeso_core::cost::cap_searches(
+            &mut capped,
             plan.dialect,
             eff.provider.responses(),
             &eff.fields,
             cap,
-        )
-    {
-        plan.adapted.push(field.to_owned());
-        rec.outcome().search_cap = cap;
-        provider_run = kaeso_core::cost::provider_run(
-            &req,
+        ) && let run @ Ok(_) = kaeso_core::cost::provider_run(
+            &capped,
             plan.dialect,
             eff.provider.responses(),
             &eff.fields,
-        );
+        ) {
+            req = capped;
+            plan.adapted.push(field.to_owned());
+            rec.outcome().search_cap = cap;
+            provider_run = run;
+        }
     }
     let searches = provider_run.as_ref().map_or(0, |run| run.searches);
     rec.outcome().searches_held = searches;

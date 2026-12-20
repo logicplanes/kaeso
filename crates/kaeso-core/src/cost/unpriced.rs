@@ -54,6 +54,15 @@ const CLIENT_TOOLS: &[&str] = &[
 
 const CLIENT_TOOL_VERSIONS: &[&str] = &["bash_", "text_editor_", "computer_", "memory_"];
 
+// OpenAI's built-in tools the app runs, which `max_tool_calls` counts as well.
+const BUILTIN_CLIENT_TOOLS: &[&str] = &[
+    "local_shell",
+    "shell",
+    "apply_patch",
+    "computer",
+    "computer_use_preview",
+];
+
 const PROVIDER_RUN_FIELDS: &[&str] = &[
     "mcp_servers",
     "web_search_options",
@@ -107,8 +116,10 @@ pub fn provider_run(
 
 /// Caps the searches of each web search that only lacks its cap, so that a spend budget can hold
 /// what it costs at most instead of refusing it: `max_uses` on Claude's tool, `max_tool_calls` on
-/// an OpenAI Responses request. A field the app sent, even one that caps nothing, stays as sent.
-/// Returns the field it set.
+/// an OpenAI Responses request. A field the app sent, even one that caps nothing, stays as sent;
+/// `null` is a field left out. OpenAI counts every built-in tool against `max_tool_calls`, so a
+/// request that also has one the app runs, such as `local_shell`, gets no cap there. Returns the
+/// field it set.
 pub fn cap_searches(
     request: &mut Request,
     egress: DialectId,
@@ -119,6 +130,15 @@ pub fn cap_searches(
     let Request::Generate(g) = request else {
         return None;
     };
+    let runs_builtin = g.tools.iter().any(|t| match t {
+        ToolDef::Unknown(item) => item
+            .raw
+            .to_value()
+            .ok()
+            .and_then(|v| v.get("type").and_then(Value::as_str).map(str::to_owned))
+            .is_some_and(|ty| BUILTIN_CLIENT_TOOLS.contains(&ty.as_str())),
+        _ => false,
+    });
     let uncapped: Vec<(usize, &'static str)> = g
         .tools
         .iter()
@@ -135,7 +155,12 @@ pub fn cap_searches(
     let mut set = None;
     for (i, field) in uncapped {
         if field == MAX_TOOL_CALLS {
-            if g.extras.fields.contains_key(MAX_TOOL_CALLS) {
+            let sent = g
+                .extras
+                .fields
+                .get(MAX_TOOL_CALLS)
+                .is_some_and(|raw| raw.get().trim() != "null");
+            if sent || runs_builtin {
                 continue;
             }
             let Ok(raw) = RawJson::from_serialize(&cap) else {
@@ -151,7 +176,7 @@ pub fn cap_searches(
         let Ok(Value::Object(mut tool)) = item.raw.to_value() else {
             continue;
         };
-        if tool.contains_key(MAX_USES) {
+        if tool.get(MAX_USES).is_some_and(|v| !v.is_null()) {
             continue;
         }
         tool.insert(MAX_USES.to_owned(), Value::from(cap));
@@ -958,6 +983,18 @@ mod tests {
             provider_run(&request, r, ResponsesProfile::OPENAI, &priced),
             searches(3, 4)
         );
+        assert_eq!(
+            encoded(&request, r)["max_tool_calls"],
+            3,
+            "sent as OpenAI's cap"
+        );
+
+        claude["tools"][0]["max_uses"] = Value::Null;
+        assert_eq!(
+            capped(a, a, &claude, 5).0,
+            Some("max_uses"),
+            "null is left out"
+        );
 
         let mut openai = fixture("openai_responses/requests/web-search.json");
         openai.as_object_mut().unwrap().remove("max_tool_calls");
@@ -968,6 +1005,26 @@ mod tests {
             searches(5, 6)
         );
         assert_eq!(encoded(&request, r)["max_tool_calls"], 5);
+
+        openai["max_tool_calls"] = Value::Null;
+        assert_eq!(
+            capped(r, r, &openai, 5).0,
+            Some("max_tool_calls"),
+            "null is left out"
+        );
+        openai["max_tool_calls"] = json!(0);
+        assert_eq!(capped(r, r, &openai, 5).0, None, "the app's own 0 stays");
+        openai.as_object_mut().unwrap().remove("max_tool_calls");
+        let mut shell = openai.clone();
+        shell["tools"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "type": "local_shell" }));
+        assert_eq!(
+            capped(r, r, &shell, 5).0,
+            None,
+            "max_tool_calls would also cap the shell the app runs"
+        );
     }
 
     #[test]

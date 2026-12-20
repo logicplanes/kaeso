@@ -30,10 +30,10 @@ describe("project search cap", () => {
     await waitFor(() => expect(select).toHaveTextContent("5 searches"));
     await user.click(select);
     await user.click(await screen.findByRole("option", { name: "2 searches" }));
-    expect(await notifications().findByText("Uncapped web searches: 2 searches")).toBeInTheDocument();
+    expect(await notifications().findByText("Web searches without a cap run up to 2 searches")).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: NAME }));
     await user.click(await screen.findByRole("option", { name: "Refuse the request" }));
-    expect(await notifications().findByText("Uncapped web searches: refuse the request")).toBeInTheDocument();
+    expect(await notifications().findByText("Web searches without a cap are refused")).toBeInTheDocument();
     expect(requests("PATCH", CAP).map((r) => r.body)).toEqual([{ searches: 2 }, { searches: 0 }]);
   });
 

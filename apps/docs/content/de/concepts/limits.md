@@ -52,21 +52,21 @@ Eine Websuche ist unter einem Ausgabenbudget erlaubt, wenn das Modell einen Prei
 
 Ein ChatGPT-Konto kann keine Obergrenze senden, also bleibt eine Websuche darüber abgelehnt. Eine Antwort, die endet, bevor der Anbieter seine Nutzung meldet, etwa ein Stream, den die App abbricht, zählt jede Suche, die die Obergrenze erlaubt hat.
 
-#### Eine Websuche ohne Obergrenze
-
-Manche Apps senden eine Websuche ohne Obergrenze, etwa Codex mit `web_search` von OpenAI Responses. Solange ein Ausgabenbudget gilt, setzt Kaeso die Obergrenze dann selbst, an der Anfrage, die es an den Anbieter sendet, und hält, was so viele Suchen kosten können, statt die Anfrage abzulehnen. Eine eigene Obergrenze der App bleibt immer so, wie die App sie gesendet hat.
-
-- **Wie viele.** Standardmäßig 5 Suchen pro Anfrage, wie in den Beispielen von Anthropic: genug, damit ein Agent etwas nachschlagen und prüfen kann, während eine Anfrage an OpenAI nicht mehr als sechs Kontextfenster hält. Ändern Sie das unter **Projekteinstellungen** › **Websuchen unter einem Ausgabenbudget**, von 1 bis 50, in der Platform API unter `…/projects/{project}/search-cap`, oder wählen Sie **Anfrage ablehnen** (0), um solche Anfragen wie bisher abzulehnen. Das Ändern braucht **Limits verwalten** (`limits.manage`).
-- **Wo.** `max_uses` am Werkzeug `web_search` von Anthropic, auch wenn Kaeso es an OpenAI Responses sendet, und `max_tool_calls` an einer Anfrage an OpenAI Responses, das die Aufrufe jedes Werkzeugs begrenzt, das OpenAI für sie ausführt. Formate ohne ein solches Feld, etwa `web_search_options` von Chat Completions, ein ChatGPT-Konto und Batches, bleiben abgelehnt.
-- **Was es meldet.** Der Header [`kaeso-adapted`](../api/replies.md#kaeso-adapted) der Antwort nennt das Feld, das Kaeso gesetzt hat, und der Protokolleintrag der Anfrage zeigt **Websuchen: Von Kaeso wegen des Ausgabenbudgets auf 5 Suchen begrenzt** (`search_cap` in der Platform API).
-
-Ohne Ausgabenbudget sendet Kaeso die Anfrage so, wie die App sie gesendet hat.
-
 Solange die Anfrage läuft, hält sie den Preis pro Suche für jede Suche, die die Obergrenze erlaubt. Nach einer Suche ruft der Anbieter das Modell erneut auf, und jeder Aufruf kann das ganze Kontextfenster lesen und berechnen, auch der erste, wenn die Anfrage auf ein Dokument verlinkt. Die serverseitige Schleife von Claude ruft das Modell bis zu 10-mal pro Anfrage auf, auch nachdem eine Suche über `max_uses` hinaus fehlschlägt; eine Anfrage an Claude hält deshalb zehn Kontextfenster. OpenAI Responses ignoriert Werkzeugaufrufe über `max_tool_calls` hinaus und ruft das Modell nach jeder Suche einmal mehr auf; eine Anfrage an OpenAI hält deshalb ein Fenster pro Suche und ein weiteres. Jedes Fenster zählt zum höchsten Eingabepreis des Modells, aus seinen eigenen Preisen und seinen Preisen für lange Prompts. Mit `max_uses: 5` hält eine Anfrage an Claude Haiku 4.5, mit einem Fenster von 200.000 Tokens und 1,25 $ pro Million für das Schreiben in den Cache, 2,50 $ für zehn Fenster und 0,05 $ für fünf Suchen, zusätzlich zu ihrer Ausgabe. Bei einem Modell mit einem Fenster von 1.000.000 Tokens, etwa Claude Opus 5.5, halten allein die zehn Fenster 50 $.
 
 Danach zählt das Budget die Suchen, die der Anbieter gemeldet hat, und die Tokens, die er berechnet hat. Ein hartes Budget, dessen ganzer Betrag kleiner ist als das, was die Anfrage hält, lehnt sie mit Status 429 ab, und die Meldung bittet, sie ohne Websuche zu senden. Token-Budgets und Raten halten nur die geschätzte Eingabe und die Ausgabe der Anfrage, sodass die Tokens, die eine Websuche hinzufügt, ein hartes Token-Budget überschreiten können.
 
 Die `anthropic-beta` `context-1m-…` ist bei einem Modell erlaubt, dessen Kontextfenster bereits 1.000.000 Tokens hat, etwa Claude Opus 4.6, Claude Sonnet 4.6 und spätere Modelle, weil Anthropic sie dort ignoriert. Bei einem Modell mit kürzerem Fenster ist sie erlaubt, wenn das Modell Preise für lange Prompts hat, aus dem Katalog oder von Hand gesetzt. Die Anfrage hält dann ihre geschätzte Eingabe bis zu 1.000.000 Tokens, zum höchsten der Preise des Modells und seiner Preise für lange Prompts.
+
+#### Eine Websuche ohne Obergrenze
+
+Manche Apps senden eine Websuche ohne Obergrenze, etwa Codex mit `web_search` von OpenAI Responses. Solange ein Ausgabenbudget gilt, setzt Kaeso die Obergrenze dann selbst, an der Anfrage, die es an den Anbieter sendet, und hält, was so viele Suchen kosten können, statt die Anfrage abzulehnen. Eine eigene Obergrenze der App bleibt immer so, wie die App sie gesendet hat.
+
+- **Wie viele.** Standardmäßig 5 Suchen pro Anfrage, wie in den Beispielen von Anthropic: genug, damit ein Agent etwas nachschlagen und prüfen kann, während eine Anfrage an OpenAI nicht mehr als sechs Kontextfenster hält. Ändern Sie das unter **Projekteinstellungen** › **Websuchen unter einem Ausgabenbudget**, von 1 bis 50, in der Platform API unter `…/projects/{project}/search-cap`, oder wählen Sie **Anfrage ablehnen** (0), um solche Anfragen wie bisher abzulehnen. Das Ändern braucht **Limits verwalten** (`limits.manage`).
+- **Wo.** `max_uses` am Werkzeug `web_search` von Anthropic, auch wenn Kaeso es an OpenAI Responses sendet, und `max_tool_calls` an einer Anfrage an OpenAI Responses. Ein als `null` gesendetes Feld gilt als weggelassen. OpenAI zählt jedes eingebaute Werkzeug gegen `max_tool_calls`, deshalb bleibt eine Anfrage abgelehnt, die auch eines hat, das die App ausführt, etwa `local_shell` oder `apply_patch`, ebenso Formate ohne ein solches Feld: `web_search_options` von Chat Completions, ein ChatGPT-Konto und Batches.
+- **Was es meldet.** Der Header [`kaeso-adapted`](../api/replies.md#kaeso-adapted) der Antwort nennt das Feld, das Kaeso gesetzt hat, und der Protokolleintrag der Anfrage zeigt **Websuchen: Von Kaeso wegen des Ausgabenbudgets auf 5 Suchen begrenzt** (`search_cap` in der Platform API).
+
+Ohne Ausgabenbudget sendet Kaeso die Anfrage so, wie die App sie gesendet hat.
 
 ## Nächste Schritte
 

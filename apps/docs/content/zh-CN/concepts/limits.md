@@ -52,21 +52,21 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 
 ChatGPT 账号无法发送次数上限，因此通过它进行的网页搜索仍会被拒绝。如果回复在服务商报告用量之前结束，例如应用中止了流式响应，则按上限允许的全部搜索次数统计。
 
-#### 没有次数上限的网页搜索
-
-有些应用发送的网页搜索没有次数上限，例如使用 OpenAI Responses `web_search` 的 Codex。适用支出预算时，Kaeso 会在发给服务商的请求上自行设置上限，并预留这么多次搜索可能产生的费用，而不是拒绝该请求。应用自己设置的上限始终保持其发送时的样子。
-
-- **次数。** 默认每个请求 5 次搜索，与 Anthropic 示例中的相同：足以让智能体查找并核实信息，同时发给 OpenAI 的请求预留不超过六个上下文窗口。可在**项目设置** › **支出预算下的网络搜索**中更改（1 到 50 次），也可通过 Platform API 的 `…/projects/{project}/search-cap` 更改；或选择**拒绝请求**（0），像以前一样拒绝此类请求。更改它需要**管理限额**（`limits.manage`）权限。
-- **位置。** Anthropic `web_search` 工具上的 `max_uses`（Kaeso 将其发给 OpenAI Responses 时也是如此），以及 OpenAI Responses 请求上的 `max_tool_calls`，它限制 OpenAI 为该请求运行的所有工具的调用次数。没有此类字段的格式，例如 Chat Completions 的 `web_search_options`、ChatGPT 账号和批处理，仍会被拒绝。
-- **如何显示。** 回复的 [`kaeso-adapted`](../api/replies.md#kaeso-adapted) 头会指出 Kaeso 设置的字段，请求的日志条目会显示**网络搜索：因支出预算，Kaeso 将其限制为 5 次搜索**（Platform API 中的 `search_cap`）。
-
-没有支出预算时，Kaeso 按应用发送的原样发送请求。
-
 请求运行期间，会为上限允许的每次搜索预留每次搜索的价格。每次搜索后，服务商会再次调用模型，而每次调用都可能读取整个上下文窗口并计费；如果请求链接了文档，第一次调用也是如此。Claude 的服务端循环每个请求最多调用模型 10 次，即使超出 `max_uses` 的搜索失败后也会继续调用，因此发给 Claude 的请求会预留十个上下文窗口。OpenAI Responses 会忽略超出 `max_tool_calls` 的工具调用，并在每次搜索后多调用一次模型，因此发给 OpenAI 的请求会为每次搜索预留一个窗口，另加一个窗口。每个窗口都按模型最高的输入价格计算，包括其自身价格和长上下文价格。使用 `max_uses: 5` 时，发给 Claude Haiku 4.5（窗口为 200,000 个 token，写入缓存每百万 token 1.25 美元）的请求除输出外，会为十个窗口预留 2.50 美元，为五次搜索预留 0.05 美元。对于窗口为 1,000,000 个 token 的模型（例如 Claude Opus 5.5），仅十个窗口就会预留 50 美元。
 
 请求结束后，预算按服务商报告的搜索次数和它计费的 token 统计。如果硬性预算的总额小于请求预留的额度，Kaeso 会以状态码 429 拒绝该请求，消息会建议去掉网页搜索后再发送。token 预算和速率限制只预留请求估算的输入和输出，因此网页搜索增加的 token 可能使硬性 token 预算超出其额度。
 
 对于上下文窗口已经是 1,000,000 个 token 的模型（例如 Claude Opus 4.6、Claude Sonnet 4.6 及之后的模型），`anthropic-beta` 中的 `context-1m-…` 可以使用，因为 Anthropic 在这些模型上会忽略它。对于窗口更短的模型，当模型有长上下文价格（来自目录或手动设置）时可以使用。此时请求预留其估算的输入，最多 1,000,000 个 token，按模型价格和长上下文价格中最高的计算。
+
+#### 没有次数上限的网页搜索
+
+有些应用发送的网页搜索没有次数上限，例如使用 OpenAI Responses `web_search` 的 Codex。适用支出预算时，Kaeso 会在发给服务商的请求上自行设置上限，并预留这么多次搜索可能产生的费用，而不是拒绝该请求。应用自己设置的上限始终保持其发送时的样子。
+
+- **次数。** 默认每个请求 5 次搜索，与 Anthropic 示例中的相同：足以让智能体查找并核实信息，同时发给 OpenAI 的请求预留不超过六个上下文窗口。可在**项目设置** › **支出预算下的网页搜索**中更改（1 到 50 次），也可通过 Platform API 的 `…/projects/{project}/search-cap` 更改；或选择**拒绝请求**（0），像以前一样拒绝此类请求。更改它需要**管理限额**（`limits.manage`）权限。
+- **位置。** Anthropic `web_search` 工具上的 `max_uses`（Kaeso 将其发给 OpenAI Responses 时也是如此），以及 OpenAI Responses 请求上的 `max_tool_calls`。以 `null` 发送的字段视为未发送。OpenAI 将所有内置工具都计入 `max_tool_calls`，因此同时带有由应用运行的内置工具（例如 `local_shell` 或 `apply_patch`）的请求仍会被拒绝；没有此类字段的格式也是如此：Chat Completions 的 `web_search_options`、ChatGPT 账号和批处理。
+- **如何显示。** 回复的 [`kaeso-adapted`](../api/replies.md#kaeso-adapted) 头会指出 Kaeso 设置的字段，请求的日志条目会显示**网页搜索：因支出预算，Kaeso 将其限制为 5 次搜索**（Platform API 中的 `search_cap`）。
+
+没有支出预算时，Kaeso 按应用发送的原样发送请求。
 
 ## 下一步
 

@@ -23,7 +23,14 @@ export function SearchCapSection({ org, project, canChange, archived }: { org: s
     mutationFn: async (searches: number) =>
       data(await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/search-cap", { params: { path: { org, project } }, body: { searches } })),
     invalidates: [query.queryKey],
-    onSuccess: (s) => toast.success(t("project.searchCap.saved", "Uncapped web searches: {cap}", { cap: searchCapLabel(s.searches).toLowerCase() })),
+    onSuccess: (s) =>
+      toast.success(
+        s.searches === 0
+          ? t("project.searchCap.savedRefuse", "Web searches without a cap are refused")
+          : t("project.searchCap.savedCount", "Web searches without a cap run up to {count, plural, one {# search} other {# searches}}", {
+              count: s.searches,
+            }),
+      ),
   });
   const current = settings.data?.searches;
   const choices = current === undefined || CHOICES.includes(current) ? CHOICES : [...CHOICES, current].sort((a, b) => a - b);

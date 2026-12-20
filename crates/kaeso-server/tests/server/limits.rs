@@ -2913,15 +2913,59 @@ async fn a_spend_budget_caps_an_uncapped_responses_web_search_and_chat_completio
     )
     .await;
     // gpt-4o goes as OpenAI Responses, which has no `web_search_options`: refused as a field it
-    // can't carry, before the budget is asked. Either way Kaeso sets no cap and calls no one; the
-    // core tests cover the budget's refusal of Chat Completions to Chat Completions.
-    assert!(
-        [StatusCode::BAD_REQUEST, StatusCode::FORBIDDEN].contains(&r.status),
-        "{}",
-        r.text()
-    );
+    // can't carry, before the budget is asked. Kaeso sets no cap and calls no one; the core tests
+    // cover the budget's refusal of Chat Completions to Chat Completions.
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{}", r.text());
     assert!(env.mock.received().is_empty());
     assert_eq!(r.header("kaeso-adapted"), None);
+}
+
+#[tokio::test]
+async fn a_projects_soft_budget_caps_the_search_too_and_another_unpriced_tool_still_refuses() {
+    let env = common::v1::env(
+        Some(std::sync::Arc::new(common::v1::Capture::default())),
+        None,
+    )
+    .await;
+    let (secret, _) = key_of(&env, "k", json!({})).await;
+    limit(&env, json!({ "level": "project", "kind": "spend_budget", "period": "month", "amount": 100, "hard": false })).await;
+    let search = json!({
+        "model": "gpt-4o",
+        "input": "Hi [mock:fixture=web-search]",
+        "tools": [{ "type": "web_search" }],
+    });
+    let r = call(
+        &env,
+        "/v1/responses",
+        Some(&secret),
+        false,
+        Some(search.clone()),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    assert_eq!(env.mock.received()[0].json()["max_tool_calls"], 5);
+
+    env.mock.clear();
+    let mut with_image = search;
+    with_image["tools"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({ "type": "image_generation" }));
+    let r = call(
+        &env,
+        "/v1/responses",
+        Some(&secret),
+        false,
+        Some(with_image),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    assert!(env.mock.received().is_empty());
+    assert_eq!(
+        env.outcomes().await.pop().unwrap().search_cap,
+        0,
+        "no cap on a refused request"
+    );
 }
 
 #[tokio::test]
