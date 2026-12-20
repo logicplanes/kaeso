@@ -304,4 +304,25 @@ describe("organization groups", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
     expect(screen.getByRole("dialog", { name: "data-team" })).toBeInTheDocument();
   });
+
+  it("renames a group made in Kaeso, and opens and closes its dialog from the address", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[1] }));
+    on("PATCH", "orgs/:org/groups/:group", ({ body }: ApiRequest) => detail({ ...list[1], ...(body as object) }));
+    const { user, router } = await renderApp(`${PATH}&create=true`);
+    expect(await screen.findByRole("dialog", { name: "Create group" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups" }));
+    await router.navigate({ to: "/settings/orgs/$org/members", params: { org: ORG }, search: { tab: "groups", group: "grp_long" } });
+    const sheet = await screen.findByRole("dialog", { name: LONG });
+    const name = await within(sheet).findByRole("textbox", { name: "Name" });
+    await user.type(name, " 2");
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(name).toHaveValue(LONG);
+    await user.type(name, " 2");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Group saved")).toBeInTheDocument();
+    expect(requests("PATCH", "orgs/:org/groups/:group").map((r) => r.body)).toEqual([{ name: `${LONG} 2` }]);
+  });
 });
