@@ -167,8 +167,20 @@ pub async fn member_get(
     subject.ok_or_else(|| ApiError::not_found("project member"))?;
     Ok(Json(view(
         list.as_ref(),
-        &catalogue_ids(&state, project).await?,
+        &member_reach(&state, project, user.uuid()).await?,
     )))
+}
+
+/// The catalogue models a member's role reaches: every one, or for someone only groups make a
+/// member, the ones their groups list.
+async fn member_reach(state: &AppState, project: Uuid, user: Uuid) -> ApiResult<BTreeSet<Uuid>> {
+    let all = catalogue_ids(state, project).await?;
+    Ok(
+        match catalogue::group_models(&state.pg, project, user).await? {
+            Some(groups) => all.intersection(&groups).copied().collect(),
+            None => all,
+        },
+    )
 }
 
 #[utoipa::path(
@@ -208,7 +220,10 @@ pub async fn member_set(
         Some((Some(user.uuid()), None)),
     )
     .await?;
-    Ok(Json(view(list.as_ref(), &catalogue)))
+    Ok(Json(view(
+        list.as_ref(),
+        &member_reach(&state, project, user.uuid()).await?,
+    )))
 }
 
 #[utoipa::path(
@@ -296,7 +311,12 @@ pub(crate) async fn member_allowed_for(
 ) -> ApiResult<BTreeSet<Uuid>> {
     let catalogue = catalogue_ids(state, project).await?;
     let (_, list) = member_of(state, project, user, account).await?;
-    Ok(match list {
+    // What their groups let them use, for someone only groups make a member here.
+    let groups = match user {
+        Some(u) => catalogue::group_models(&state.pg, project, u).await?,
+        None => None,
+    };
+    Ok(match catalogue::narrowest(list, groups) {
         None => catalogue,
         Some(l) => l.intersection(&catalogue).copied().collect(),
     })

@@ -44194,7 +44194,7 @@
           "projects": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GroupRuleProject"
+              "$ref": "#/components/schemas/GroupProject"
             },
             "description": "Open projects with the role the group's members get there, at most 500."
           },
@@ -44258,6 +44258,36 @@
             "description": "The user."
           }
         }
+      },
+      "GroupProject": {
+        "type": "object",
+        "description": "A project a group gives a role in.",
+        "required": [
+          "project",
+          "role"
+        ],
+        "properties": {
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "The catalogue models of the project the group's members may use there, at most\n1000; `null` or left out for every model, `[]` for none (what is left once every model\nit listed left the catalogue). It narrows only members the group alone\nmakes members of the project: the union of their groups' lists applies, and a role\nof their own reaches every model. Their own model list narrows it further."
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "role": {
+            "type": "string",
+            "description": "The project role: `admin`, `developer`, `viewer` or a custom project role's id.",
+            "example": "developer"
+          }
+        },
+        "additionalProperties": false
       },
       "GroupRefView": {
         "type": "object",

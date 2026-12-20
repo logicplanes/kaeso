@@ -1,0 +1,59 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pm.user_id, pm.models_restricted,\n           CASE WHEN pm.preset = 'custom' AND pm.role_id IS NULL AND NOT EXISTS (SELECT 1 FROM org_memberships om\n             JOIN projects p ON p.org_id = om.org_id WHERE p.id = pm.project_id AND om.user_id = pm.user_id\n             AND om.preset IN ('owner', 'admin')) THEN pm.group_models END AS \"groups?\",\n           ma.catalogue_model_id AS \"model?\" FROM project_memberships pm\n           LEFT JOIN model_access ma ON ma.membership_id = pm.id AND pm.models_restricted\n           WHERE pm.project_id = $1 AND (pm.models_restricted\n             OR (pm.preset = 'custom' AND pm.role_id IS NULL AND pm.group_models IS NOT NULL))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "user_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "user_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "models_restricted",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "models_restricted"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "groups?",
+        "type_info": "UuidArray",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "model?",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "model_access",
+            "name": "catalogue_model_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      true
+    ]
+  },
+  "hash": "ed3d4d230e03f4a54200aaccb41773caf9bdeba545aa9984083387933a4e3e10"
+}
