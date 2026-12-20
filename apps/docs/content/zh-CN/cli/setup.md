@@ -19,7 +19,7 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 
 ## 连接工具
 
-1. 带上实例和项目运行 `kaeso setup`。组织只有一个项目时可省略 `--project`。
+1. 带上实例和项目运行 `kaeso setup`。省略 `--org` 和 `--project` 时，可在终端中从列表里选择；只有一个组织或一个项目时，命令会直接使用它。
 2. 如果本机尚未登录，浏览器会打开以便登录。
 3. 命令会找到本机的工具，为每个工具创建密钥，写入其设置，并列出更改的文件。
 4. 启动工具。它的请求现在经由 Kaeso 发送。

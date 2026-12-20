@@ -607,7 +607,7 @@ fn user_json(me: &Value) -> Value {
     })
 }
 
-async fn memberships(api: &Api) -> Outcome<Vec<Value>> {
+pub(crate) async fn memberships(api: &Api) -> Outcome<Vec<Value>> {
     // The gateway refuses an API key here in its own words; a key has no account to list.
     let reply: Value = api.get("me/memberships").await.map_err(|e| {
         if !api.uses_api_key() || e.code != Code::PermissionDenied {

@@ -19,7 +19,7 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 
 ## Connect your tools
 
-1. Run `kaeso setup` with the instance and the project. Leave out `--project` when the organization has one project.
+1. Run `kaeso setup` with the instance and the project. Leave out `--org` and `--project` to choose them from a list in the terminal; with one organization or one project, it takes that one.
 2. If this machine isn't signed in yet, your browser opens to sign in.
 3. The command finds the tools on your machine, makes a key for each, writes their settings and names the files it changed.
 4. Start the tool. Its requests now go through Kaeso.

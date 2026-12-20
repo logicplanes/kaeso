@@ -19,7 +19,7 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 
 ## Tools anbinden
 
-1. Rufen Sie `kaeso setup` mit der Instanz und dem Projekt auf. `--project` entfällt, wenn die Organisation nur ein Projekt hat.
+1. Rufen Sie `kaeso setup` mit der Instanz und dem Projekt auf. Ohne `--org` und `--project` wählen Sie beide im Terminal aus einer Liste; gibt es nur eine Organisation oder nur ein Projekt, nimmt der Befehl dieses.
 2. Ist dieser Rechner noch nicht angemeldet, öffnet sich Ihr Browser zur Anmeldung.
 3. Der Befehl findet die Tools auf Ihrem Rechner, legt für jedes einen Schlüssel an, schreibt ihre Einstellungen und nennt die geänderten Dateien.
 4. Starten Sie das Tool. Seine Anfragen laufen jetzt über Kaeso.

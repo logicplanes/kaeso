@@ -378,7 +378,12 @@ fn text(v: &Value, pointer: &str) -> String {
         .to_owned()
 }
 
-async fn project_id(api: &Api, org: &str, wanted: Option<&String>) -> Outcome<(String, String)> {
+async fn project_id(
+    api: &Api,
+    org: &str,
+    wanted: Option<&String>,
+    interactive: bool,
+) -> Outcome<(String, String)> {
     let projects = api.list(&format!("orgs/{org}/projects"), &[], None).await?;
     let hint = tr!(
         "Name one with --project; `kaeso project list` shows them.",
@@ -411,12 +416,76 @@ async fn project_id(api: &Api, org: &str, wanted: Option<&String>) -> Outcome<(S
                 "此组织中没有您可见的项目。"
             ),
         )),
+        (several, None) if interactive => {
+            let names: Vec<String> = several.iter().map(|p| text(p, "/name")).collect();
+            let i = choose(
+                &tr!(
+                    "Which project do the tools use?",
+                    "Welches Projekt nutzen die Tools?",
+                    "工具使用哪个项目？"
+                ),
+                &names,
+            )?;
+            let p = several
+                .get(i)
+                .ok_or_else(|| Failure::usage(String::new()))?;
+            Ok((text(p, "/id"), text(p, "/name")))
+        }
         (_, _) => Err(Failure::usage(tr!(
             "This organization has several projects; choose the one the tools use.",
             "Diese Organisation hat mehrere Projekte; wählen Sie das, das die Tools nutzen.",
             "此组织有多个项目；请选择工具要使用的项目。"
         ))
         .hint(hint)),
+    }
+}
+
+// Several organizations: the person picks one on the terminal; one or none: as `--org` would.
+async fn chosen_org(api: &Api) -> Outcome<String> {
+    let orgs = crate::commands::memberships(api).await?;
+    if orgs.len() < 2 {
+        return org_id(api, None).await;
+    }
+    let names: Vec<String> = orgs.iter().map(|m| text(m, "/org_name")).collect();
+    let i = choose(
+        &tr!(
+            "Which organization do the tools use?",
+            "Welche Organisation nutzen die Tools?",
+            "工具使用哪个组织？"
+        ),
+        &names,
+    )?;
+    let org = orgs.get(i).ok_or_else(|| Failure::usage(String::new()))?;
+    Ok(text(org, "/org_id"))
+}
+
+/// Asks on the terminal for one of several names and returns its index.
+fn choose(question: &str, names: &[String]) -> Outcome<usize> {
+    let mut stderr = std::io::stderr();
+    for (i, name) in names.iter().enumerate() {
+        let _ = writeln!(stderr, "  {}  {name}", i + 1);
+    }
+    let last = names.len();
+    loop {
+        let _ = write!(stderr, "{question} [1-{last}] ");
+        let _ = stderr.flush();
+        let mut answer = String::new();
+        let read = std::io::stdin()
+            .lock()
+            .read_line(&mut answer)
+            .map_err(|e| Failure::failed(e.to_string()))?;
+        if read == 0 {
+            return Err(Failure::usage(tr!(
+                "Nothing was chosen.",
+                "Es wurde nichts gewählt.",
+                "未做任何选择。"
+            )));
+        }
+        if let Ok(n) = answer.trim().parse::<usize>()
+            && (1..=last).contains(&n)
+        {
+            return Ok(n - 1);
+        }
     }
 }
 
@@ -563,8 +632,17 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
 
     let api = signed_in(ctx).await?;
     let instance = api.instance().clone();
-    let org = org_id(&api, m.get_one::<String>("org").map(String::as_str)).await?;
-    let (project, project_name) = project_id(&api, &org, m.get_one::<String>("project")).await?;
+    let org = match m.get_one::<String>("org") {
+        None if ctx.out.interactive => chosen_org(&api).await?,
+        wanted => org_id(&api, wanted.map(String::as_str)).await?,
+    };
+    let (project, project_name) = project_id(
+        &api,
+        &org,
+        m.get_one::<String>("project"),
+        ctx.out.interactive,
+    )
+    .await?;
     let wanted_models = m
         .get_many::<String>("models")
         .map(|v| v.cloned().collect::<Vec<_>>());
