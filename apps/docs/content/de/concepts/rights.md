@@ -254,6 +254,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | --- | --- | --- | --- |
 | `limits.view` | Limits ansehen | Projekt-, Mitglieds- und Schlüssellimits, Budgets und Modellzugriff sehen. |  |
 | `limits.manage` | Limits verwalten | Projekt-, Mitglieds- und Schlüssellimits, Budgets und Modellzugriff ändern. | erfordert `limits.view` |
+| `sessions.stop` | Sitzungen stoppen | Agent-Sitzungen des Projekts stoppen, ihre laufenden Anfragen beenden und sie weiterlaufen lassen. | erfordert `logs.metadata.view` |
 
 ### Protokolle & Daten
 

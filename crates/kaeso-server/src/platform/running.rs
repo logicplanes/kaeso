@@ -82,6 +82,8 @@ pub struct RunningView {
     #[doc = "The client app the user agent names, as in the request log; `null` without one."]
     #[schema(value_type = Option<super::ClientApp>)]
     pub client: Option<String>,
+    #[doc = "The session the client app named, such as Claude Code's; `null` without one."]
+    pub client_session_id: Option<String>,
     #[doc = "The endpoint, as the request log names it."]
     #[schema(value_type = super::LoggedEndpoint)]
     pub endpoint: String,
@@ -167,6 +169,7 @@ fn view(s: &Snap) -> RunningView {
     };
     RunningView {
         id: RequestId::from_uuid(s.id).to_string(),
+        client_session_id: s.client_session.as_ref().map(|c| c.session.clone()),
         started_at: s.started_at,
         elapsed_ms: s.elapsed_ms,
         phase: s.phase,

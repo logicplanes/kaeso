@@ -1253,5 +1253,10 @@
   "errors.sessionStopped.repeats": "会话已停止：它重复了相同的工具调用 {count} 次；请开始新会话。",
   "errors.sessionStopped.errors": "会话已停止：它连续 {count} 次收到相同的错误；请开始新会话。",
   "errors.sessionStopped.stalls": "会话已停止：连续 {count} 条回复没有新内容；请开始新会话。",
-  "errors.sessionStopped.bursts": "会话已停止：它在一分钟内发送了 {count} 个请求；请开始新会话。"
+  "errors.sessionStopped.bursts": "会话已停止：它在一分钟内发送了 {count} 个请求；请开始新会话。",
+  "errors.sessions.archived": "该项目已归档，无法停止其会话。",
+  "errors.sessions.id": "会话 id 为 1 到 128 个可打印 ASCII 字符，与其客户端发送的一致。",
+  "errors.sessions.minutes": "`minutes` 为 1 到 10080（7 天）。",
+  "errors.sessions.most": "此项目已停止 {count} 个会话；请先恢复部分会话。",
+  "errors.sessions.notHeld": "此会话未被停止或减速。"
 }

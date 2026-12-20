@@ -383,5 +383,9 @@
   "format.limitUnit.minutes": "Minuten",
   "format.limitPeriod.session": "Pro Sitzung",
   "format.audit.action.agentProtectionUpdate": "Der Agent-Schutz eines Projekts wurde geändert",
+  "format.audit.action.sessionStop": "Agent-Sitzung gestoppt",
+  "format.audit.action.sessionResume": "Agent-Sitzung fortgesetzt",
+  "format.errorKind.sessionStopped": "Sitzung gestoppt",
+  "format.audit.kind.session": "Agent-Sitzungen",
   "format.audit.kind.agentProtection": "Agent-Schutz"
 }

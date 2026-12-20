@@ -86,6 +86,7 @@ expression: rights_reference()
 | `tools.use` | Tools | Use tools | Call the project's tools through its MCP portal. | `tools.view` |  |  |
 | `limits.view` | Limits & budgets | View limits | See project, member and key limits, budgets and model access. |  |  |  |
 | `limits.manage` | Limits & budgets | Manage limits | Change project, member and key limits, budgets and model access. | `limits.view` |  |  |
+| `sessions.stop` | Limits & budgets | Stop sessions | Stop the project's agent sessions, ending their running requests, and let them go on. | `logs.metadata.view` |  |  |
 | `logs.metadata.view` | Logs & data | View request logs | See request logs: model, tokens, cost, latency, status and key. |  |  |  |
 | `logs.content.view` ⚠ | Logs & data | View prompts and outputs | See request and response bodies in the logs. | `logs.metadata.view` |  |  |
 | `logs.export` ⚠ | Logs & data | Export logs | Export the project's request logs. | `logs.metadata.view` |  |  |
@@ -207,6 +208,7 @@ expression: rights_reference()
 | `tools.use` | ✓ | ✓ |  |  |  |  |
 | `limits.view` | ✓ | ✓ |  |  | ✓ |  |
 | `limits.manage` | ✓ | ✓ |  |  |  |  |
+| `sessions.stop` | ✓ | ✓ |  |  |  |  |
 | `logs.metadata.view` | ✓ | ✓ |  |  | ✓ |  |
 | `logs.content.view` | ✓ | ✓ |  |  |  |  |
 | `logs.export` | ✓ | ✓ |  |  |  |  |
@@ -258,6 +260,7 @@ expression: rights_reference()
 | `tools.use` | ✓ | ✓ | ✓ |
 | `limits.view` | ✓ | ✓ | ✓ |
 | `limits.manage` | ✓ |  |  |
+| `sessions.stop` | ✓ |  |  |
 | `logs.metadata.view` | ✓ | ✓ | ✓ |
 | `logs.content.view` | ✓ | ✓ |  |
 | `logs.export` | ✓ |  |  |
@@ -395,6 +398,7 @@ expression: rights_reference()
 | `tools.use` |  |  |  |  |
 | `limits.view` | ✓ | ✓ | ✓ | ✓ |
 | `limits.manage` |  |  | ✓ | ✓ |
+| `sessions.stop` |  |  | ✓ | ✓ |
 | `logs.metadata.view` | ✓ | ✓ | ✓ | ✓ |
 | `logs.content.view` |  |  | ✓ | ✓ |
 | `logs.export` |  |  | ✓ | ✓ |

@@ -257,6 +257,7 @@ rights!(
         ToolsUse = "tools.use", Tools, "Use tools", false, false, false, [ToolsView], "Call the project's tools through its MCP portal.";
         LimitsView = "limits.view", Limits, "View limits", false, false, false, [], "See project, member and key limits, budgets and model access.";
         LimitsManage = "limits.manage", Limits, "Manage limits", false, false, false, [LimitsView], "Change project, member and key limits, budgets and model access.";
+        SessionsStop = "sessions.stop", Limits, "Stop sessions", false, false, false, [LogsMetadataView], "Stop the project's agent sessions, ending their running requests, and let them go on.";
         LogsMetadataView = "logs.metadata.view", Logs, "View request logs", false, false, false, [], "See request logs: model, tokens, cost, latency, status and key.";
         LogsContentView = "logs.content.view", Logs, "View prompts and outputs", true, false, false, [LogsMetadataView], "See request and response bodies in the logs.";
         LogsExport = "logs.export", Logs, "Export logs", true, false, false, [LogsMetadataView], "Export the project's request logs.";

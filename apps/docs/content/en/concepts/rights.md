@@ -254,6 +254,7 @@ Every change of roles and rights follows these rules:
 | --- | --- | --- | --- |
 | `limits.view` | View limits | See project, member and key limits, budgets and model access. |  |
 | `limits.manage` | Manage limits | Change project, member and key limits, budgets and model access. | needs `limits.view` |
+| `sessions.stop` | Stop sessions | Stop the project's agent sessions, ending their running requests, and let them go on. | needs `logs.metadata.view` |
 
 ### Logs & data
 

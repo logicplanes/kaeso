@@ -19,6 +19,7 @@ pub mod playground_media;
 pub mod project;
 pub mod prompts;
 pub mod service_accounts;
+pub mod sessions;
 pub mod sources;
 pub mod tools;
 
@@ -193,6 +194,9 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::UsageView), routes!(crate::platform::usage::project_timeline)))
         .routes(s.route(Access::Project(R::LimitsView), routes!(agent_protection::get)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(agent_protection::patch)))
+        .routes(s.route(Access::Project(R::LogsMetadataView), routes!(sessions::held)))
+        .routes(s.route(Access::Project(R::SessionsStop), routes!(sessions::stop)))
+        .routes(s.route(Access::Project(R::SessionsStop), routes!(sessions::resume)))
         .routes(s.route(Access::Project(R::LimitsView), routes!(limits::list)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::create)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::preview)))

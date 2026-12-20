@@ -259,6 +259,12 @@ Verbs: `show`, `update`
 
 With `--project`, how the project protects its agent sessions against loops, repeated errors, stalls and bursts. `update` changes only what it names: `--repeats`, `--errors`, `--stalls` and `--bursts` take `off`, `alert`, `slow` or `stop`, `--repeats-after` and the like how many in a row trip a rule, and `--recommended` starts from Kaeso's recommended settings ([agent protection](../console/limits-and-budgets.md#agent-protection)).
 
+#### `kaeso session`
+
+Verbs: `list`, `stop`, `resume`
+
+With `--project`, `list` shows the agent sessions that are stopped or slowed down now. `stop <session>` stops a session by the id its client sends, such as Claude Code's: its running requests end, and later ones are refused until `--minutes` pass or `resume <session>` lets it go on. It needs the right `sessions.stop`.
+
 ### Usage and logs
 
 #### `kaeso usage`

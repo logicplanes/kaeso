@@ -1253,5 +1253,10 @@
   "errors.sessionStopped.repeats": "Sitzung gestoppt: Sie hat dieselben Tool-Aufrufe {count}-mal wiederholt; eine neue Sitzung starten.",
   "errors.sessionStopped.errors": "Sitzung gestoppt: Sie hat {count}-mal hintereinander denselben Fehler erhalten; eine neue Sitzung starten.",
   "errors.sessionStopped.stalls": "Sitzung gestoppt: {count} Antworten hintereinander brachten nichts Neues; eine neue Sitzung starten.",
-  "errors.sessionStopped.bursts": "Sitzung gestoppt: Sie hat {count} Anfragen in einer Minute gesendet; eine neue Sitzung starten."
+  "errors.sessionStopped.bursts": "Sitzung gestoppt: Sie hat {count} Anfragen in einer Minute gesendet; eine neue Sitzung starten.",
+  "errors.sessions.archived": "Das Projekt ist archiviert; seine Sitzungen lassen sich nicht stoppen.",
+  "errors.sessions.id": "Eine Sitzungskennung hat 1 bis 128 druckbare ASCII-Zeichen, wie ihr Client sie sendet.",
+  "errors.sessions.minutes": "`minutes` liegt zwischen 1 und 10080 (7 Tage).",
+  "errors.sessions.most": "Dieses Projekt hält bereits {count} Sitzungen gestoppt; setzen Sie zuerst einige fort.",
+  "errors.sessions.notHeld": "Diese Sitzung ist weder gestoppt noch gebremst."
 }

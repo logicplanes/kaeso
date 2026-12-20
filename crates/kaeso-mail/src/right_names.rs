@@ -556,6 +556,12 @@ const NAMES: &[(&str, &str, &str, &str)] = &[
         "查看服务账号",
     ),
     (
+        "sessions.stop",
+        "Stop sessions",
+        "Sitzungen stoppen",
+        "停止会话",
+    ),
+    (
         "sources.manage",
         "Manage sources",
         "Quellen verwalten",

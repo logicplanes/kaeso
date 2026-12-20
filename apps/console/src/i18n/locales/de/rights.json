@@ -267,5 +267,7 @@
   "rights.evalsRun.name": "Evals ausführen",
   "rights.evalsRun.description": "Evals starten und abbrechen; sie rufen Modelle als Sie auf und zählen gegen Ihre Limits.",
   "rights.keysAllCreate.name": "Schlüssel für Mitglieder erstellen",
-  "rights.keysAllCreate.description": "Benutzereigene API-Schlüssel für andere berechtigte Mitglieder dieses Projekts bereitstellen."
+  "rights.keysAllCreate.description": "Benutzereigene API-Schlüssel für andere berechtigte Mitglieder dieses Projekts bereitstellen.",
+  "rights.sessionsStop.description": "Agent-Sitzungen des Projekts stoppen, ihre laufenden Anfragen beenden und sie weiterlaufen lassen.",
+  "rights.sessionsStop.name": "Sitzungen stoppen"
 }
