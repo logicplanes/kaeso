@@ -1,5 +1,6 @@
 ---
-title: Codex
+title: 连接 Codex
+nav: Codex
 description: 将 Codex 连接到您的实例，让其他模型使用它的编辑工具，并了解它的预算提醒。
 order: 2
 ---

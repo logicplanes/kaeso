@@ -1,5 +1,6 @@
 ---
-title: OpenCode
+title: 连接 OpenCode
+nav: OpenCode
 description: 用项目中的模型将 OpenCode 连接到您的实例。
 order: 4
 ---

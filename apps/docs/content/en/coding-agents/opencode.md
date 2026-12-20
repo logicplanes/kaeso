@@ -1,5 +1,6 @@
 ---
-title: OpenCode
+title: Connect OpenCode
+nav: OpenCode
 description: Connect OpenCode to your install with your project's models.
 order: 4
 ---

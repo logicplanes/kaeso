@@ -1,5 +1,6 @@
 ---
-title: OpenCode
+title: OpenCode anbinden
+nav: OpenCode
 description: Binden Sie OpenCode mit den Modellen Ihres Projekts an Ihre Installation an.
 order: 4
 ---

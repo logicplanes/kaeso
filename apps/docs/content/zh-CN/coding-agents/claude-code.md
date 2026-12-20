@@ -1,5 +1,6 @@
 ---
-title: Claude Code
+title: 连接 Claude Code
+nav: Claude Code
 description: 将 Claude Code 连接到您的实例，并在其背后使用项目中的任意模型。
 order: 1
 ---

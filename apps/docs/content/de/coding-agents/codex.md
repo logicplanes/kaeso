@@ -1,5 +1,6 @@
 ---
-title: Codex
+title: Codex anbinden
+nav: Codex
 description: Binden Sie Codex an Ihre Installation an, geben Sie anderen Modellen sein Bearbeitungstool und sehen Sie seine Budgetwarnungen.
 order: 2
 ---

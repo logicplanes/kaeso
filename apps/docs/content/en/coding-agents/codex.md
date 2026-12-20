@@ -1,5 +1,6 @@
 ---
-title: Codex
+title: Connect Codex
+nav: Codex
 description: Connect Codex to your install, give other models its editing tool and see its budget warnings.
 order: 2
 ---

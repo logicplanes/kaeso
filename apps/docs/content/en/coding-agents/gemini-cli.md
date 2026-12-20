@@ -1,5 +1,6 @@
 ---
-title: Gemini CLI
+title: Connect Gemini CLI
+nav: Gemini CLI
 description: Connect Gemini CLI to your install with a key instead of a Google account.
 order: 5
 ---

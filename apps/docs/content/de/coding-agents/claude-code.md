@@ -1,5 +1,6 @@
 ---
-title: Claude Code
+title: Claude Code anbinden
+nav: Claude Code
 description: Binden Sie Claude Code an Ihre Installation an, mit jedem Modell Ihres Projekts dahinter.
 order: 1
 ---

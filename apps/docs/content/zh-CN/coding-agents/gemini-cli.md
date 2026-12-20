@@ -1,5 +1,6 @@
 ---
-title: Gemini CLI
+title: 连接 Gemini CLI
+nav: Gemini CLI
 description: 用密钥而非 Google 账号将 Gemini CLI 连接到您的实例。
 order: 5
 ---

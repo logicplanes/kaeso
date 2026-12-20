@@ -1,5 +1,6 @@
 ---
-title: Claude Code
+title: Connect Claude Code
+nav: Claude Code
 description: Connect Claude Code to your install, with any model of your project behind it.
 order: 1
 ---

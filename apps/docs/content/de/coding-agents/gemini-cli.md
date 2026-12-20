@@ -1,5 +1,6 @@
 ---
-title: Gemini CLI
+title: Gemini CLI anbinden
+nav: Gemini CLI
 description: Binden Sie Gemini CLI mit einem Schlüssel statt eines Google-Kontos an Ihre Installation an.
 order: 5
 ---
