@@ -4,7 +4,6 @@ use std::collections::BTreeMap;
 use axum::http::header::USER_AGENT;
 use axum::http::{HeaderMap, HeaderName};
 use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
 
 /// The session, prompt and agent a client app says a request belongs to, such as the ones Claude
 /// Code sends in its `x-claude-code-*` headers.
@@ -84,9 +83,10 @@ struct CodexTurn<'a> {
     root_turn_id: Option<String>,
     agent_name: Option<String>,
     request_kind: Option<String>,
-    // Read only when Kaeso's own header names no repository.
+    // Parsed with the rest, borrowed: a second pass when Kaeso's header names no repository
+    // costs more than reading them with every Codex request.
     #[serde(borrow)]
-    workspaces: Option<&'a RawValue>,
+    workspaces: Option<BTreeMap<Cow<'a, str>, CodexWorkspace<'a>>>,
 }
 
 // Codex lists one workspace, its repository's root, by its local path, which is never kept.
@@ -117,7 +117,7 @@ pub fn from_headers(headers: &HeaderMap) -> (Option<ClientSession>, Option<Works
         repository: get(&REPOSITORY).and_then(repository_name).or_else(|| {
             codex
                 .as_ref()
-                .and_then(|(_, turn)| turn.as_ref()?.workspaces)
+                .and_then(|(_, turn)| turn.as_ref()?.workspaces.as_ref())
                 .and_then(codex_repository)
         }),
         branch: get(&BRANCH).and_then(branch_name),
@@ -138,9 +138,7 @@ fn codex_turn(headers: &HeaderMap) -> Option<(&str, Option<CodexTurn<'_>>)> {
 }
 
 // `origin` comes first, then any remote, then the folder's name.
-fn codex_repository(workspaces: &RawValue) -> Option<String> {
-    let workspaces: BTreeMap<Cow<'_, str>, CodexWorkspace<'_>> =
-        serde_json::from_str(workspaces.get()).ok()?;
+fn codex_repository(workspaces: &BTreeMap<Cow<'_, str>, CodexWorkspace<'_>>) -> Option<String> {
     let (path, workspace) = workspaces.iter().next()?;
     let remotes = workspace.associated_remote_urls.as_ref();
     remotes
