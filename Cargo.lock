@@ -3046,6 +3046,7 @@ dependencies = [
  "futures",
  "kaeso-crypto",
  "kaeso-instances",
+ "kaeso-setup",
  "kaeso-update",
  "keyring",
  "memchr",
@@ -3291,6 +3292,21 @@ dependencies = [
  "uuid",
  "x509-cert",
  "xml-sec",
+]
+
+[[package]]
+name = "kaeso-setup"
+version = "0.10.3"
+dependencies = [
+ "indexmap 2.15.0",
+ "kaeso-instances",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
+ "thiserror 2.0.21",
+ "time",
+ "toml_edit",
+ "uuid",
 ]
 
 [[package]]
@@ -6709,6 +6725,7 @@ dependencies = [
  "indexmap 2.15.0",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 

@@ -32,7 +32,7 @@ export function ConnectToolsDialog({ project, open, onClose }: { project: string
           <Code>{command}</Code>
           <CopyButton value={command} label={t("keys.copySetup", "Copy the setup command")} size="xs" />
         </span>
-        <Text tone="muted">
+        <Text tone="secondary">
           {t(
             "keys.connectToolsWhich",
             "It sets up Claude Code, Codex, OpenCode and Gemini CLI, keeps a backup of their settings, and puts them back with kaeso setup --undo.",

@@ -231,7 +231,7 @@ describe("KeysPage", () => {
     expect(within(dialog).getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: /^Install the kaeso command/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/install");
     expect(within(dialog).getByRole("link", { name: /^Read about kaeso setup/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/setup");
-    await user.click(within(dialog).getByRole("button", { name: "Close" }));
+    await user.click(within(dialog).getAllByRole("button", { name: "Close" }).at(-1) as HTMLElement);
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
