@@ -410,6 +410,7 @@
   "logs.stop.badgeStopped": "Stopped",
   "logs.stop.byPerson": "{name} stopped it",
   "logs.stop.byRule": "{rule} tripped",
+  "logs.stop.bySomeone": "Someone stopped it",
   "logs.stop.contentFilter": "Content filter",
   "logs.stop.days": "For {count, plural, one {# day} other {# days}}",
   "logs.stop.description": "Its running requests end now, and later ones are refused with your name. Other sessions go on.",

@@ -493,5 +493,6 @@
   "logs.stop.for": "Wie lange",
   "logs.stop.badgeStopped": "Gestoppt",
   "logs.stop.badgeSlowed": "Gebremst",
-  "logs.stop.resume": "Fortsetzen"
+  "logs.stop.resume": "Fortsetzen",
+  "logs.stop.bySomeone": "Jemand hat sie gestoppt"
 }
