@@ -901,6 +901,20 @@ async fn groups_give_only_what_the_admin_could_give_and_only_the_organizations_p
         )
         .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
+    let r = app
+        .call(
+            Method::PATCH,
+            &format!("{base}/{admins}"),
+            Some(json!({ "name": "Grace's admins" })),
+            Some(&grace_cookie),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::FORBIDDEN,
+        "no changing a group above her own rights: {:?}",
+        r.body
+    );
     let hers = app
         .post(&base, json!({ "name": "Mine" }), Some(&grace_cookie))
         .await
@@ -1015,5 +1029,106 @@ async fn a_custom_role_a_group_gives_changes_for_its_members_and_cant_be_deleted
         )
         .await;
     assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    t.s.cleanup().await;
+}
+
+#[tokio::test]
+async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_projects_stay_aside()
+{
+    let t = setup("add").await;
+    let (app, owner, idp) = (&t.app, &t.owner, &t.idp);
+    let scim = Scim {
+        app,
+        token: token(app, owner).await,
+        org: owner.org_id.clone(),
+    };
+    let (ada_cookie, ada) = sign_in(app, idp, "ada@acme.example").await;
+    let (_, bob) = sign_in(app, idp, "bob@acme.example").await;
+    let base = format!("/orgs/{}/groups", owner.org_id);
+    let group = app
+        .post(&base, json!({ "name": "Checkout" }), Some(&owner.cookie))
+        .await
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let archived = common::create_project(app, &owner.org_id, &owner.cookie, "Old").await;
+    grants(
+        app,
+        owner,
+        &group,
+        json!({ "projects": [{ "project": t.mapped, "role": "developer" }, { "project": archived, "role": "viewer" }] }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    for user in [&ada, &bob] {
+        app.call(
+            Method::PUT,
+            &format!("{base}/{group}/members/{user}"),
+            None,
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    }
+    assert!(project_member(app, owner, &t.mapped, &bob).await.is_some());
+
+    // An archived project leaves the group's grants as shown, and saving them keeps it aside.
+    app.post(
+        &format!("/orgs/{}/projects/{archived}/archive", owner.org_id),
+        json!({}),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let r = group(app, owner, &group).await;
+    assert_eq!(
+        r.body["grants"]["projects"].as_array().unwrap().len(),
+        1,
+        "{:?}",
+        r.body
+    );
+    let r = grants(
+        app,
+        owner,
+        &group,
+        json!({ "projects": [{ "project": t.mapped, "role": "admin" }] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["grants"]["projects"][0]["role"], "admin");
+    assert!(
+        project_member(app, owner, &archived, &ada).await.is_some(),
+        "kept in the archived project"
+    );
+
+    // The identity provider deactivates Ada: what the group gave her ends, her key with it.
+    let key = new_key(app, owner, &t.mapped, &ada_cookie).await;
+    assert_eq!(models(app, &key).await, StatusCode::OK);
+    let r = scim
+        .call(
+            Method::PATCH,
+            &format!("/Users/{ada}"),
+            Some(json!({
+                "schemas": ["urn:ietf:params:scim:api:messages:2.0:PatchOp"],
+                "Operations": [{ "op": "replace", "value": { "active": false } }]
+            })),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert!(project_member(app, owner, &t.mapped, &ada).await.is_none());
+    assert_eq!(models(app, &key).await, StatusCode::UNAUTHORIZED);
+
+    // Bob is removed from the organization: no project membership of his stays behind.
+    app.call(
+        Method::DELETE,
+        &format!("/orgs/{}/members/{bob}", owner.org_id),
+        None,
+        Some(&owner.cookie),
+    )
+    .await;
+    assert!(project_member(app, owner, &t.mapped, &bob).await.is_none());
+    let r = group(app, owner, &group).await;
+    assert!(!people(&r.body).contains(&bob), "{:?}", r.body);
     t.s.cleanup().await;
 }

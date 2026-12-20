@@ -250,7 +250,9 @@ pub async fn regrant(
     let users: BTreeSet<Uuid> = users.iter().copied().collect();
     let org_id = OrgId::from_uuid(org);
     for user in users {
-        if members::get_org(&mut *tx, org, user).await?.is_none() {
+        // Held until commit: a removal that committed while this waited is seen, and none can
+        // follow before this commits.
+        if members::hold_org(&mut *tx, org, user).await?.is_none() {
             continue;
         }
         let target = ("user", UserId::from_uuid(user).to_string());

@@ -516,8 +516,10 @@ pub async fn roles(
 ) -> Result<Vec<Role>, StoreError> {
     Ok(sqlx::query_as!(
         Role,
-        "SELECT project_id, preset, role_id FROM org_group_roles \
-         WHERE org_id = $1 AND group_id = $2 ORDER BY project_id NULLS FIRST",
+        "SELECT gr.project_id, gr.preset, gr.role_id FROM org_group_roles gr \
+         LEFT JOIN projects p ON p.id = gr.project_id \
+         WHERE gr.org_id = $1 AND gr.group_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL) \
+         ORDER BY gr.project_id NULLS FIRST",
         org_id,
         group_id
     )
@@ -525,7 +527,8 @@ pub async fn roles(
     .await?)
 }
 
-/// Replaces what the group gives.
+/// Replaces what the group gives in the organization and its open projects; what it gives in
+/// archived projects stays with them.
 pub async fn set_roles(
     db: &mut sqlx::PgConnection,
     org_id: Uuid,
@@ -534,7 +537,8 @@ pub async fn set_roles(
     now: OffsetDateTime,
 ) -> Result<(), StoreError> {
     sqlx::query!(
-        "DELETE FROM org_group_roles WHERE org_id = $1 AND group_id = $2",
+        "DELETE FROM org_group_roles WHERE org_id = $1 AND group_id = $2 AND (project_id IS NULL \
+         OR project_id NOT IN (SELECT id FROM projects WHERE org_id = $1 AND archived_at IS NOT NULL))",
         org_id,
         group_id
     )
@@ -608,20 +612,5 @@ pub async fn members_given_role(
         role_id
     )
     .fetch_all(db)
-    .await?)
-}
-
-/// How many groups give `role_id`.
-pub async fn giving_role(
-    db: impl PgExecutor<'_>,
-    org_id: Uuid,
-    role_id: Uuid,
-) -> Result<i64, StoreError> {
-    Ok(sqlx::query_scalar!(
-        r#"SELECT count(DISTINCT group_id) AS "n!" FROM org_group_roles WHERE org_id = $1 AND role_id = $2"#,
-        org_id,
-        role_id
-    )
-    .fetch_one(db)
     .await?)
 }

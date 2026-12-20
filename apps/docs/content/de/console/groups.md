@@ -34,6 +34,7 @@ Gruppen einer Organisation passen nie zu etwas in einer anderen: Jede Suche blei
 
 - Ein Mitglied hat, was seine eigenen Rollen und alle seine Gruppen zusammen geben. Eine Gruppe fügt Rechte hinzu; sie nimmt nie, was die eigene Rolle oder eine andere Gruppe gibt.
 - Eine Gruppe macht niemanden zum Inhaber. Sie geben nur Rollen, deren Rechte Sie selbst haben, und ändern die Mitglieder einer Gruppe oder was sie gibt nur, solange Sie jedes Recht haben, das sie gibt.
+- Ihr Identitätsanbieter bestimmt, wer in SCIM- und Anmeldegruppen ist. Mit **SSO verwalten**, das SCIM und den Anbieter einrichtet, erreicht man daher jede Rolle, die Ihre Gruppen geben. Geben Sie es nur Personen, denen Sie diese Rollen anvertrauen würden.
 - Ein Projekt, das nur eine Gruppe gibt, zeigt das Mitglied mit der Rolle **Aus Gruppen**. **Zugriff** auf der Seite des Mitglieds nennt die Gruppe hinter jedem Recht.
 - Wer aus einem Projekt entfernt wird, behält, was seine Gruppen dort geben; um das Projekt zu nehmen, ändern Sie die Gruppen oder was sie geben.
 

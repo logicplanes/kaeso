@@ -27,6 +27,7 @@ pub async fn list(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<Vec<Role>, St
          ((SELECT count(*) FROM org_memberships m WHERE m.role_id = r.id) \
           + (SELECT count(*) FROM project_memberships m WHERE m.role_id = r.id) \
           + (SELECT count(*) FROM service_accounts s WHERE s.role_id = r.id AND s.archived_at IS NULL) \
+          + (SELECT count(*) FROM org_group_roles g WHERE g.role_id = r.id) \
           + (SELECT count(*) FROM invites i WHERE i.org_role_id = r.id AND i.accepted_at IS NULL \
              AND i.revoked_at IS NULL AND i.expires_at > now())) AS \"holders!\" \
          FROM org_roles r WHERE r.org_id = $1 ORDER BY r.scope, lower(r.name)",
@@ -48,6 +49,7 @@ pub async fn get(
          ((SELECT count(*) FROM org_memberships m WHERE m.role_id = r.id) \
           + (SELECT count(*) FROM project_memberships m WHERE m.role_id = r.id) \
           + (SELECT count(*) FROM service_accounts s WHERE s.role_id = r.id AND s.archived_at IS NULL) \
+          + (SELECT count(*) FROM org_group_roles g WHERE g.role_id = r.id) \
           + (SELECT count(*) FROM invites i WHERE i.org_role_id = r.id AND i.accepted_at IS NULL \
              AND i.revoked_at IS NULL AND i.expires_at > now())) AS \"holders!\" \
          FROM org_roles r WHERE r.org_id = $1 AND r.id = $2",

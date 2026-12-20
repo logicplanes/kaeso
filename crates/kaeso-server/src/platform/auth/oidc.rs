@@ -1005,6 +1005,9 @@ pub(super) async fn finish(
     if linked.is_some() {
         follow_address(&mut tx, ctx, org, &connection.issuer, &user, &email).await?;
     }
+    // Every change to the organization's memberships takes the group lock first, so a sign-in
+    // never waits on it while holding a membership another change waits on.
+    kaeso_store::pg::groups::lock_org(&mut *tx, org.uuid()).await?;
     if members::get_org(&mut *tx, org.uuid(), user.id)
         .await?
         .is_none()

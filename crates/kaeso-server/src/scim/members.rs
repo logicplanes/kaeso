@@ -93,6 +93,7 @@ pub(super) async fn deprovision(
 ) -> ScimResult<()> {
     let now = state.clock.now();
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     members::lock_owners(&mut tx, org).await?;
     let Some(target) = members::lock_org(&mut *tx, org, user).await? else {
         store::put_user(&mut *tx, org, user, external_id, false, now).await?;

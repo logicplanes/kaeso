@@ -800,7 +800,7 @@ pub async fn projects_from_groups(
         r#"SELECT m.project_id, NOT (m.preset = 'custom' AND m.role_id IS NULL) AS "own!",
            m.group_presets, m.group_rights
            FROM project_memberships m JOIN projects p ON p.id = m.project_id
-           WHERE p.org_id = $1 AND m.user_id = $2 ORDER BY m.project_id"#,
+           WHERE p.org_id = $1 AND m.user_id = $2 AND p.archived_at IS NULL ORDER BY m.project_id"#,
         org_id,
         user_id
     )

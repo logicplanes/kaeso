@@ -125,6 +125,7 @@ pub async fn add(
     let project = ensure_active(&ctx, ARCHIVED)?;
     let org = ctx.org()?.org.id;
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     lock_roles(&mut tx, org, &[requested_role(&req.grant)]).await?;
     let (grant, role) = RoleBook::load(&mut *tx, org)
         .await?
@@ -202,6 +203,7 @@ pub async fn update(
     let project = ensure_active(&ctx, ARCHIVED)?;
     let org = ctx.org()?.org.id;
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     let current = member(&mut *tx, &ctx, &user).await?;
     lock_roles(&mut tx, org, &[current.role_id, requested_role(&req)]).await?;
     let target = member(&mut *tx, &ctx, &user).await?;
@@ -245,14 +247,16 @@ pub async fn remove(
     Path((_o, _p, user)): Path<(String, String, String)>,
 ) -> ApiResult<StatusCode> {
     let project = ensure_active(&ctx, ARCHIVED)?;
-    let target = member(&state.pg, &ctx, &user).await?;
+    let mut tx = state.pg.begin().await?;
+    // Under the group lock, so what groups give here can't change between reading and removing.
+    kaeso_store::pg::groups::lock_org(&mut *tx, ctx.org()?.org.id).await?;
+    let target = member(&mut *tx, &ctx, &user).await?;
     check_peer(&state.pg, &ctx, &target).await?;
     if !has_own_role(&target.grant()) {
         return Err(ApiError::Conflict(
             "Only their groups make them a member here; change the groups instead.".into(),
         ));
     }
-    let mut tx = state.pg.begin().await?;
     if !target.group_presets.is_empty() || !target.group_rights.is_empty() {
         members::keep_project_from_groups(&mut *tx, project, target.user_id).await?;
         ctx.audit(Some(ctx.org()?.id()), Action::ProjectMemberRightsUpdate)

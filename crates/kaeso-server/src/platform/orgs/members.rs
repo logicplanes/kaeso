@@ -202,6 +202,7 @@ pub async fn update(
     let scope = ctx.org()?;
     let user_id = id_param::<UserId>(&user, "member")?.uuid();
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, scope.org.id).await?;
     // The owner checks below hold only on a row read under the owner lock: a role read before it
     // can be one a transfer or a removal has changed meanwhile, which could leave no owner.
     members::lock_owners(&mut tx, scope.org.id).await?;
@@ -297,6 +298,7 @@ pub(crate) async fn remove_member(
     removal: Removal<'_>,
 ) -> ApiResult<()> {
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org.uuid()).await?;
     // Read the member under the owner lock, so a role change that committed while this waited
     // counts for the owner checks.
     members::lock_owners(&mut tx, org.uuid()).await?;

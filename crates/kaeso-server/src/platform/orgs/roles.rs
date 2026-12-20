@@ -45,8 +45,8 @@ pub struct RoleView {
     #[doc = "Org roles: the project rights it holds in every project; empty for\n\
         project roles."]
     pub project_rights: Vec<&'static str>,
-    #[doc = "Members, project members and active service accounts with it, and\n\
-        pending invitations naming it."]
+    #[doc = "Members, project members and active service accounts with it, pending\n\
+        invitations naming it, and what groups give it."]
     pub holders: i64,
     #[doc = "When a custom role was created; `null` for built-in roles."]
     #[serde(with = "time::serde::rfc3339::option")]
@@ -627,6 +627,7 @@ pub async fn delete(
         &holding_of(role_scope, &before.rights, &before.project_rights)?,
     )?;
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, scope.org.id).await?;
     if !roles::lock(&mut *tx, scope.org.id, before.id).await? {
         return Err(ApiError::not_found("role"));
     }
@@ -640,8 +641,6 @@ pub async fn delete(
             &RoleId::from_uuid(before.id).to_string(),
         )
         .await?;
-    let holders =
-        holders + kaeso_store::pg::groups::giving_role(&mut *tx, scope.org.id, before.id).await?;
     if holders > 0 {
         return Err(ApiError::Conflict(format!(
             "{holders} members, service accounts, invites or groups hold this role; reassign first."

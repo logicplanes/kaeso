@@ -347,6 +347,8 @@ pub async fn update(
     if before.source == store::SCIM {
         return Err(ApiError::Conflict(SCIM_MANAGED.into()));
     }
+    // A new identity provider id hands what the group gives to whoever carries that claim value.
+    check_group(&state, scope, &before).await?;
     let mut g = before.clone();
     if let Some(name) = &req.name {
         g.display_name = validate_label("name", name, MAX_NAME)?;

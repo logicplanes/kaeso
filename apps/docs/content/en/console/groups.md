@@ -34,6 +34,7 @@ Open a group and set **What it gives**: an **Organization role** and a role in e
 
 - A member holds what their own roles and all their groups give together. A group adds rights; it never takes away what a member's own role or another group gives.
 - A group never makes anyone an owner. You give only roles whose rights you hold, and you change a group's members or what it gives only while you hold every right it gives.
+- Your identity provider decides who is in SCIM groups and sign-in groups, so **Manage SSO**, which sets up SCIM and the provider, reaches every role your groups give. Give it only to people you'd trust with those roles.
 - A project only a group gives shows the member with the role **From groups**. **Access** on the member's page names the group behind each right.
 - Removing someone from a project keeps what their groups give there; to take the project away, change their groups or what the groups give.
 
