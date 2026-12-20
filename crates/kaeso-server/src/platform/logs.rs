@@ -1317,6 +1317,7 @@ pub struct LogView {
     #[doc = "The token prices the request was costed at, in USD per million tokens: those for\n\
         its prompt's length where long prompts cost more. `null` when no prices costed it, such\n\
         as a cost the provider reported, and for entries logged before Kaeso recorded them."]
+    #[schema(value_type = Option<Object>)]
     pub prices: Option<kaeso_core::catalogue::Fields>,
     #[doc = "User agent."]
     pub user_agent: String,

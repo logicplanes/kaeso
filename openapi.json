@@ -49376,15 +49376,11 @@
                   ]
                 },
                 "prices": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/Fields",
-                      "description": "The token prices the request was costed at, in USD per million tokens: those for\nits prompt's length where long prompts cost more. `null` when no prices costed it, such\nas a cost the provider reported, and for entries logged before Kaeso recorded them."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The token prices the request was costed at, in USD per million tokens: those for\nits prompt's length where long prompts cost more. `null` when no prices costed it, such\nas a cost the provider reported, and for entries logged before Kaeso recorded them."
                 },
                 "principal_id": {
                   "type": "string",
@@ -53630,15 +53626,11 @@
             ]
           },
           "prices": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/Fields",
-                "description": "The token prices the request was costed at, in USD per million tokens: those for\nits prompt's length where long prompts cost more. `null` when no prices costed it, such\nas a cost the provider reported, and for entries logged before Kaeso recorded them."
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The token prices the request was costed at, in USD per million tokens: those for\nits prompt's length where long prompts cost more. `null` when no prices costed it, such\nas a cost the provider reported, and for entries logged before Kaeso recorded them."
           },
           "principal_id": {
             "type": "string",

@@ -373,9 +373,10 @@ async fn usage_splits_by_client_session_and_the_export_names_it() {
     let text = std::str::from_utf8(&body).unwrap();
     let mut lines = text.lines();
     assert!(lines.next().unwrap().ends_with(
-        ",client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class"
+        ",client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,price_source,price_id"
     ));
-    let row = lines.next().unwrap();
+    // The line without its price source and price version.
+    let row = lines.next().unwrap().rsplitn(3, ',').last().unwrap();
     assert!(
         row.ends_with(&format!(
             ",\"{SESSION}\",\"{PROMPT}\",\"{AGENT}\",\"\",\"Explore\",\"subagent\""
