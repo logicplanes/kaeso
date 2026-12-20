@@ -5,7 +5,7 @@ import { projectData, projectPath } from "~/test/fixtures/project";
 import { SESSION, clientGroup, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
-import { agentLabel, agentRows, promptRows, requestClassLabel, shortId } from "./client-sessions";
+import { agentLabel, agentRows, promptRows, requestClassLabel, shortId, workspaceLabel } from "./client-sessions";
 
 const PROMPT = "0d6a9f6e-5b7f-4a0e-9a3c-6f1e2b8d4c21";
 const AGENT = "agent-7c2e";
@@ -164,6 +164,13 @@ describe("client sessions", () => {
     ]);
     expect(rows[0]?.start).toBe(Date.parse("2026-10-15T11:20:00Z"));
     expect(rows[0]?.end).toBe(Date.parse("2026-10-15T11:58:42Z"));
+  });
+
+  it("names where a session worked: its repositories and branches", () => {
+    expect(workspaceLabel({ repositories: ["git.example.com/acme/shop"], branches: ["feat/totals"] })).toBe("git.example.com/acme/shop on feat/totals");
+    expect(workspaceLabel({ repositories: ["git.example.com/acme/shop", "git.example.com/acme/site"], branches: [] })).toBe(
+      "git.example.com/acme/shop and git.example.com/acme/site",
+    );
   });
 
   it("names the coding tool of a session's agents, such as OpenCode or Codex", () => {

@@ -246,8 +246,9 @@ function SessionStats({ all, prompts, agents }: { all: ClientGroupView | undefin
 
 /** Where a session worked, such as "git.example.com/acme/shop on feat/totals". */
 export function workspaceLabel(g: Pick<ClientGroupView, "repositories" | "branches">): string {
-  const repository = g.repositories.join(", ");
-  return g.branches.length > 0 ? t("logs.session.workspace", "{repository} on {branch}", { repository, branch: g.branches.join(", ") }) : repository;
+  const list = new Intl.ListFormat(locale(), { type: "conjunction" });
+  const repository = list.format(g.repositories);
+  return g.branches.length > 0 ? t("logs.session.workspace", "{repository} on {branch}", { repository, branch: list.format(g.branches) }) : repository;
 }
 
 /**
