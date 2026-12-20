@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Button, Dialog, NumberInput, Select, Skeleton, Text } from "@logicplanes/kaeso-ui";
 import { api, data, ifMatch } from "~/api/client";
 import { fresh } from "~/api/fresh";
-import type { AgentProtectionUpdate, AgentProtectionView } from "~/api/generated/types";
+import type { AgentProtectionSettings, AgentProtectionView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
 import { LoadFailed } from "~/features/org/load-failed";
@@ -48,7 +48,7 @@ const actions = () => [
   { value: "stop", label: t("limits.protection.stop", "Stop"), description: t("limits.protection.stopHint", "Refuse its requests until it is resumed") },
 ];
 
-const toUpdate = (v: AgentProtectionView): AgentProtectionUpdate => ({
+const toUpdate = (v: AgentProtectionView): AgentProtectionSettings => ({
   repeats: v.repeats,
   errors: v.errors,
   stalls: v.stalls,
@@ -58,7 +58,7 @@ const toUpdate = (v: AgentProtectionView): AgentProtectionUpdate => ({
 
 const whole = (n: number, least: number, most: number) => Number.isInteger(n) && n >= least && n <= most;
 
-export function protectionProblem(d: AgentProtectionUpdate): string | null {
+export function protectionProblem(d: AgentProtectionSettings): string | null {
   if (IN_A_ROW.some((r) => !whole(d[r].after, 3, 1000))) return t("limits.protection.afterRange", "Each rule trips after 3 to 1,000 requests in a row.");
   if (!whole(d.bursts.per_minute, 10, 100_000)) return t("limits.protection.perMinuteRange", "A burst is 10 to 100,000 requests a minute.");
   if (!whole(d.bursts.factor, 2, 100)) return t("limits.protection.factorRange", "A burst is 2 to 100 times the session's usual minute.");
@@ -97,9 +97,9 @@ function Editor({
   onClose: () => void;
 }) {
   const needs = useNeedsRight(org, project);
-  const [draft, setDraft] = useState<AgentProtectionUpdate>(() => toUpdate(view));
+  const [draft, setDraft] = useState<AgentProtectionSettings>(() => toUpdate(view));
   const save = useApiMutation({
-    mutationFn: async (d: AgentProtectionUpdate): Promise<AgentProtectionView> =>
+    mutationFn: async (d: AgentProtectionSettings): Promise<AgentProtectionView> =>
       data(
         await api.PATCH("/platform/v1/orgs/{org}/projects/{project}/agent-protection", {
           params: { path: { org, project }, header: ifMatch(view) },
@@ -114,7 +114,7 @@ function Editor({
   });
   const locked = canManage ? undefined : needs("limits.manage");
   const problem = protectionProblem(draft);
-  const set = (patch: Partial<AgentProtectionUpdate>) => setDraft((d) => ({ ...d, ...patch }));
+  const set = (patch: Partial<AgentProtectionSettings>) => setDraft((d) => ({ ...d, ...patch }));
   const lock = locked ? { disabled: true, disabledReason: locked } : {};
   return (
     <Dialog
