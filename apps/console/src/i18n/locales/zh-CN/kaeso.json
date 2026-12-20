@@ -602,7 +602,7 @@
   "kaeso.limitSentence.tokens": "{count, plural, other {# 个{measure, select, input {输入 Token} output {输出 Token} cached {缓存 Token} other { Token}}}}",
   "kaeso.limitSentence.toolCalls": "{count, plural, other {# 次工具调用}}",
   "kaeso.limitSentence.requests": "{count, plural, other {# 次请求}}",
-  "kaeso.limitSentence.window": "{period, select, minute {每分钟} hour {每小时} day {每天} week {每周} month {每月} rolling {任意 {length}内} other {总计}}",
+  "kaeso.limitSentence.window": "{period, select, minute {每分钟} hour {每小时} day {每天} week {每周} month {每月} rolling {任意 {length}内} session {每个智能体会话中} other {总计}}",
   "kaeso.limitSentence.every": "{window}最多 {amount}，统计所有请求。",
   "kaeso.limitSentence.to": "{window}最多 {amount}，统计发往 {list} 的请求。",
   "kaeso.limitEditor.rollingHint": "最近 {length}，逐小时释放。",
@@ -674,5 +674,17 @@
   "kaeso.keyProvisions.title": "预置的密钥",
   "kaeso.keyProvisions.waitsUntil": "等待至 {date}",
   "kaeso.keyProvisions.yours": "等待您领取的密钥",
-  "kaeso.keyProvisions.yoursHint": "领取密钥即创建并显示一次；它以您的身份行事。"
+  "kaeso.keyProvisions.yoursHint": "领取密钥即创建并显示一次；它以您的身份行事。",
+  "kaeso.limitEditor.toolCallBudgetHelp": "一个智能体会话中模型发起的工具调用",
+  "kaeso.limitEditor.durationHelp": "一个智能体会话可运行的分钟数",
+  "kaeso.limitEditor.wholeSessionNumbers": "工具调用次数和分钟数须为整数。",
+  "kaeso.limitEditor.durationRange": "会话时长最多 43,200 分钟（30 天）。",
+  "kaeso.limitEditor.perSession": "每个智能体会话单独计算",
+  "kaeso.limitEditor.perSessionHint": "从首个请求起，分别统计编程工具标明的每个会话。",
+  "kaeso.limitEditor.perSessionOnly": "工具调用预算和时长上限按单个会话计算。",
+  "kaeso.limitSentence.minutes": "{count, plural, other {# 分钟}}",
+  "kaeso.limits.eachSession": "每个会话单独计算",
+  "kaeso.limits.perSession": "每个会话 {amount}",
+  "kaeso.limits.minutes": "{count} 分钟",
+  "kaeso.limitEditor.sessionAlertHint": "金额的百分比；无论哪个会话达到，每小时最多提醒一次。"
 }

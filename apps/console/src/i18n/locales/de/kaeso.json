@@ -602,7 +602,7 @@
   "kaeso.limitSentence.tokens": "{count, plural, one {# {measure, select, input {Input-Token} output {Output-Token} cached {Cache-Token} other {Token}}} other {# {measure, select, input {Input-Token} output {Output-Token} cached {Cache-Token} other {Token}}}}",
   "kaeso.limitSentence.toolCalls": "{count, plural, one {# Tool-Aufruf} other {# Tool-Aufrufe}}",
   "kaeso.limitSentence.requests": "{count, plural, one {# Anfrage} other {# Anfragen}}",
-  "kaeso.limitSentence.window": "{period, select, minute {pro Minute} hour {pro Stunde} day {pro Tag} week {pro Woche} month {pro Monat} rolling {in beliebigen {length}} other {insgesamt}}",
+  "kaeso.limitSentence.window": "{period, select, minute {pro Minute} hour {pro Stunde} day {pro Tag} week {pro Woche} month {pro Monat} rolling {in beliebigen {length}} session {in jeder Agent-Sitzung} other {insgesamt}}",
   "kaeso.limitSentence.every": "Bis zu {amount} {window} für jede Anfrage.",
   "kaeso.limitSentence.to": "Bis zu {amount} {window} für Anfragen an {list}.",
   "kaeso.limitEditor.rollingHint": "Die letzten {length}; Stunde für Stunde wird wieder frei.",
@@ -674,5 +674,17 @@
   "kaeso.keyProvisions.title": "Bereitgestellte Schlüssel",
   "kaeso.keyProvisions.waitsUntil": "Wartet bis {date}",
   "kaeso.keyProvisions.yours": "Schlüssel, die auf Sie warten",
-  "kaeso.keyProvisions.yoursHint": "Holen Sie einen Schlüssel ab, um ihn zu erstellen und einmal zu sehen; er handelt als Sie."
+  "kaeso.keyProvisions.yoursHint": "Holen Sie einen Schlüssel ab, um ihn zu erstellen und einmal zu sehen; er handelt als Sie.",
+  "kaeso.limitEditor.toolCallBudgetHelp": "Tool-Aufrufe der Modelle in einer Agent-Sitzung",
+  "kaeso.limitEditor.durationHelp": "Minuten, die eine Agent-Sitzung laufen darf",
+  "kaeso.limitEditor.wholeSessionNumbers": "Tool-Aufrufe und Minuten sind ganze Zahlen.",
+  "kaeso.limitEditor.durationRange": "Eine Sitzung dauert höchstens 43.200 Minuten (30 Tage).",
+  "kaeso.limitEditor.perSession": "Jede Agent-Sitzung für sich",
+  "kaeso.limitEditor.perSessionHint": "Zählt jede Sitzung, die ein Coding-Tool nennt, ab ihrer ersten Anfrage.",
+  "kaeso.limitEditor.perSessionOnly": "Tool-Aufruf-Budgets und Zeitlimits zählen je eine Sitzung.",
+  "kaeso.limitSentence.minutes": "{count, plural, one {# Minute} other {# Minuten}}",
+  "kaeso.limits.eachSession": "Jede Sitzung für sich",
+  "kaeso.limits.perSession": "{amount} pro Sitzung",
+  "kaeso.limits.minutes": "{count} Min.",
+  "kaeso.limitEditor.sessionAlertHint": "Prozent des Betrags; höchstens eine Warnung pro Stunde, gleich welche Sitzung ihn erreicht."
 }
