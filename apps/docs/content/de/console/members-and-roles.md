@@ -93,6 +93,7 @@ Ein Schlüssel ruft nie ein Modell auf, das sein Inhaber nicht darf. Wenn Sie di
 
 ## Nächste Schritte
 
+- [Gruppen](groups.md): Übernehmen Sie die Gruppen Ihres Identitätsanbieters in Kaeso.
 - [API-Schlüssel](api-keys.md): Erstellen Sie Schlüssel für Mitglieder und Dienstkonten.
 - [Limits und Budgets](limits-and-budgets.md): Begrenzen Sie, was ein Mitglied, ein Dienstkonto oder ein Schlüssel ausgeben darf.
 - [Rechte](../concepts/rights.md): Schlagen Sie jedes Recht nach und die Rollen, die es enthalten.

@@ -746,6 +746,28 @@ async fn groups_from_the_attribute_set_the_role() {
         "{:?}",
         who.body
     );
+    let groups = t
+        .app
+        .get(&format!("/orgs/{}/groups", t.owner.org_id), &t.owner.cookie)
+        .await
+        .body;
+    let members: Vec<(&str, &str, i64)> = groups["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|g| {
+            (
+                g["name"].as_str().unwrap(),
+                g["source"].as_str().unwrap(),
+                g["members"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        members,
+        [("everyone", "sso", 1), ("kaeso-admins", "sso", 0)],
+        "the attribute's values are groups, and the last sign-in sets who is in them"
+    );
     t.s.cleanup().await;
 }
 

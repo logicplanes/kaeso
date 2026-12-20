@@ -29,7 +29,7 @@ SCIM verwaltet nur Konten an den bestätigten Domains der Organisation. Ein Gast
 | Setzt `active` auf false | Entfernt das Mitglied aus der Organisation und ihren Projekten und archiviert dort seine Schlüssel, wie **Aus Organisation entfernen**, und beendet die Sitzungen, die der Anbieter der Organisation angemeldet hat, samt den darin freigegebenen Agenten und Portal-Clients. Ist die Person in keiner Organisation mehr, enden alle ihre Sitzungen |
 | Setzt `active` wieder auf true | Fügt eine neue Mitgliedschaft mit der Standardrolle hinzu. Archivierte Schlüssel bleiben archiviert |
 | Löscht einen Benutzer | Entfernt das Mitglied wie oben und vergisst, dass der Anbieter es verwaltet |
-| Überträgt Gruppen | Speichert die Gruppen und ihre Mitglieder. Sie gewähren noch keinen Zugriff |
+| Überträgt eine Gruppe | Behält sie als eine der [Gruppen](../console/groups.md) der Organisation, mit ihren Mitgliedern. Eine Gruppe, die der Claim einer Anmeldung schon genannt hat, über `externalId` oder den Namen, wird zu dieser Gruppe |
 
 Der letzte Owner der Organisation wird nie entfernt: Der Anbieter bekommt `409` mit einem `detail`, das es sagt. Das Audit-Log verzeichnet `member.provision` und `member.deprovision` mit der `externalId` des Benutzers, und die E-Mail **Mitgliederänderungen** geht wie bei anderen Mitgliedern hinaus.
 
@@ -47,6 +47,8 @@ Jede Anfrage trägt das Token der Organisation als `Authorization: Bearer …`. 
 | `GET`, `PUT`, `PATCH`, `DELETE /Users/{id}` | Liest, ersetzt, ändert oder löscht einen Benutzer. Die ID ist die Benutzer-ID von Kaeso, etwa `usr_…` |
 | `GET /Groups`, `POST /Groups` | Listet oder legt Gruppen an; Filter `displayName eq` und `externalId eq` |
 | `GET`, `PUT`, `PATCH`, `DELETE /Groups/{id}` | Liest, ersetzt, ändert oder löscht eine Gruppe |
+
+Die Mitglieder einer Gruppe sind die Kaeso-Benutzer-IDs wie `usr_…`, die `/Users` dem Anbieter gegeben hat. Kaeso behält nur Mitglieder der Organisation und die Personen, die ihr Anbieter provisioniert hat, und lässt andere Werte weg. `GET /Groups` listet nur die Gruppen, die SCIM verwaltet.
 
 `PATCH` nimmt Operationen so, wie die Anbieter sie senden: `op` in beliebiger Schreibweise, mit oder ohne `path`, und `active` als Boolean oder als Zeichenkette `"True"` oder `"False"`. Attribute, von denen Kaeso nichts speichert, etwa ein Titel oder die Enterprise-Erweiterung, werden angenommen und weggelassen.
 

@@ -16,7 +16,7 @@ use uuid::Uuid;
 
 use super::auth;
 use super::errors::{Served, error, respond};
-use super::pipeline::header_list;
+use super::pipeline::{Answered, header_list};
 use crate::state::AppState;
 
 // A job made with a model the asker may not use stays hidden from it; one whose model left the
@@ -87,13 +87,25 @@ async fn visible(
     let mut out = Vec::new();
     let mut listed = HashMap::new();
     for entry in models.catalogue.entries() {
-        if !access.allows(entry.id) || entry.is_unavailable() {
+        if !access.allows(entry.id) {
             continue;
         }
-        if let Some(eff) = crate::services::catalogue::effective(state, entry, &models.providers) {
+        // Listed where a request is answered: by the model, or by the replacement of a retired
+        // one, whichever the provider must still serve.
+        let answers = match super::pipeline::answered_by(state, &models, &access, entry) {
+            Answered::Itself => entry,
+            Answered::Replacement(r, _) => r,
+            Answered::Refused(_) => continue,
+        };
+        if answers.is_unavailable() {
+            continue;
+        }
+        // Under the name the app sends, with the details of the model that answers and bills.
+        if let Some(eff) = crate::services::catalogue::effective(state, answers, &models.providers)
+        {
             let name = crate::services::catalogue::request_name(entry, &models.catalogue);
             out.push(info(state, &name, entry, &eff));
-            listed.entry(entry.id).or_insert((entry, eff));
+            listed.entry(entry.id).or_insert((answers, eff));
         }
     }
     for alias in models.catalogue.aliases() {
@@ -259,9 +271,14 @@ async fn get_inner(
     if !access.allows(entry.id) {
         return Err(not_found());
     }
-    let eff = crate::services::catalogue::effective(state, entry, &models.providers)
+    let answers = match super::pipeline::answered_by(state, &models, &access, entry) {
+        Answered::Itself => entry,
+        Answered::Replacement(r, _) => r,
+        Answered::Refused(err) => return Err(err),
+    };
+    let eff = crate::services::catalogue::effective(state, answers, &models.providers)
         .ok_or_else(not_found)?;
-    if entry.is_unavailable() {
+    if answers.is_unavailable() {
         return Err(super::pipeline::unserved(&eff));
     }
     Ok(info(state, name, entry, &eff))

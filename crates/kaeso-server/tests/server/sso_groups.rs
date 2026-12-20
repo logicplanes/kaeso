@@ -12,7 +12,7 @@ use kaeso_testkit::oidc::MockIdp;
 use kaeso_testkit::services::TestServices;
 use serde_json::{Value, json};
 
-async fn connect(app: &App, owner: &Owner, idp: &MockIdp) {
+pub(crate) async fn connect(app: &App, owner: &Owner, idp: &MockIdp) {
     let org: OrgId = owner.org_id.parse().unwrap();
     let sealed = kaeso_crypto::seal(
         &app.state.keyring,
@@ -56,7 +56,7 @@ async fn connect(app: &App, owner: &Owner, idp: &MockIdp) {
 }
 
 /// Signs `email` in through the provider; the session's cookie and the user's id.
-async fn sign_in(app: &App, idp: &MockIdp, email: &str) -> (String, String) {
+pub(crate) async fn sign_in(app: &App, idp: &MockIdp, email: &str) -> (String, String) {
     let r = app
         .post("/auth/oidc/start", json!({ "email": email }), None)
         .await;
@@ -81,7 +81,7 @@ async fn sign_in(app: &App, idp: &MockIdp, email: &str) -> (String, String) {
     (cookie, who.body["user"]["id"].as_str().unwrap().to_owned())
 }
 
-async fn rules(app: &App, owner: &Owner, body: Value) -> common::Resp {
+pub(crate) async fn rules(app: &App, owner: &Owner, body: Value) -> common::Resp {
     app.call(
         Method::PUT,
         &format!("/orgs/{}/security/sso/groups", owner.org_id),
@@ -111,16 +111,16 @@ async fn in_project(app: &App, owner: &Owner, project: &str, user: &str) -> Opti
     (r.status == StatusCode::OK).then(|| r.body["grant"]["role"]["id"].as_str().unwrap().to_owned())
 }
 
-struct Setup {
-    s: TestServices,
-    app: App,
-    owner: Owner,
-    idp: MockIdp,
-    mapped: String,
-    by_hand: String,
+pub(crate) struct Setup {
+    pub(crate) s: TestServices,
+    pub(crate) app: App,
+    pub(crate) owner: Owner,
+    pub(crate) idp: MockIdp,
+    pub(crate) mapped: String,
+    pub(crate) by_hand: String,
 }
 
-async fn setup(mode: &str) -> Setup {
+pub(crate) async fn setup(mode: &str) -> Setup {
     setup_with(mode, false).await
 }
 

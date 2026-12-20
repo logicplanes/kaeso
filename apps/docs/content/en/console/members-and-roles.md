@@ -93,6 +93,7 @@ A key never calls a model its owner may not. When you narrow a member's models, 
 
 ## Next steps
 
+- [Groups](groups.md): Keep your identity provider's groups in Kaeso.
 - [API keys](api-keys.md): Create keys for members and service accounts.
 - [Limits and budgets](limits-and-budgets.md): Cap what a member, a service account or a key may spend.
 - [Rights](../concepts/rights.md): Look up every right and the roles that hold it.

@@ -1,0 +1,20 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE org_groups SET display_name = $3, external_id = $4, source = $5, synced_at = $6, updated_at = $7 WHERE org_id = $1 AND id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "9d2ba8fd3ea1d6aaa39c5641e9a50c7b8405dbb5286d8c95c020e03315a9fbeb"
+}
