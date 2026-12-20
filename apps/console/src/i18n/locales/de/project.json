@@ -744,5 +744,10 @@
   "project.members.noTokenRequests": "Keine Tokenanfragen in den letzten 24 Stunden.",
   "project.members.tokenRequests": "Letzte Anfragen per Identitätsanbieter",
   "project.members.tokenRequestsFailed": "Die Tokenanfragen konnten nicht geladen werden",
-  "project.members.createKey": "Schlüssel erstellen"
+  "project.members.createKey": "Schlüssel erstellen",
+  "project.overview.byRepository": "Nach Repository",
+  "project.overview.byBranch": "Nach Branch",
+  "project.overview.repository": "Repository",
+  "project.overview.branch": "Branch",
+  "project.overview.noRepository": "Keins genannt"
 }
