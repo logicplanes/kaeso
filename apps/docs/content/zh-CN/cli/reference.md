@@ -195,6 +195,12 @@ JSON 文本、`@文件`，或用 `-` 表示标准输入
 
 加入组织的邀请。`create` 接受电子邮件地址和 `--role`。
 
+#### `kaeso group`
+
+动词：`list`、`show`、`create`、`update`、`grants`、`add`、`remove`、`delete`
+
+组织的组，来自 SCIM、登录或在 Kaeso 中创建。`list --member` 列出某人所在的组。`grants` 设置组授予的组织角色（`--role`）和项目中的角色（`--projects`，JSON 格式，每个项目可带模型列表）；它会替换组之前授予的内容。`add` 和 `remove` 更改在 Kaeso 中创建的组的成员；其他组的成员由 SCIM 和登录决定。[组如何运作](../console/groups.md)
+
 #### `kaeso role`
 
 动词：`list`、`show`、`create`、`update`、`delete`

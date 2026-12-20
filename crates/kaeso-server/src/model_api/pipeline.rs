@@ -1968,12 +1968,13 @@ struct Preloaded {
 
 async fn preload(state: &AppState, org: Uuid, project: Uuid, user: Option<Uuid>) -> Preloaded {
     Box::pin(async {
-        let (kept, models, limits, responses, protection) = tokio::join!(
+        let (kept, models, limits, responses, protection, ()) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project, user),
             response_cache::settings_of(state, project),
             crate::services::agent_protection::of(state, project),
+            crate::services::logs::warm_member_groups(state, org, user),
         );
         Preloaded {
             kept,

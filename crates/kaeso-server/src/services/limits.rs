@@ -897,7 +897,7 @@ pub async fn member_groups(
     let pg = state.pg.clone();
     let found = state
         .caches
-        .member_groups
+        .member_group_ids
         .get_or_refresh(&format!("{org}:{user}"), move || async move {
             kaeso_store::pg::groups::ids_of_user(&pg, org, user)
                 .await
@@ -912,7 +912,7 @@ pub async fn forget_member_groups(state: &AppState, org: Uuid, users: &[Uuid]) {
     for user in users {
         state
             .caches
-            .member_groups
+            .member_group_ids
             .invalidate(&format!("{org}:{user}"))
             .await;
     }

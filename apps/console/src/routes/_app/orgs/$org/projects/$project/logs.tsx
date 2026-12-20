@@ -54,6 +54,7 @@ function validateLogsSearch(s: Record<string, unknown>): LogsSearch {
     ...text("requested_model", s.requested_model),
     ...text("tag", s.tag),
     ...text("route_label", s.route_label),
+    ...text("group", s.group),
     ...text("feedback", s.feedback),
     ...(minScore !== undefined ? { min_score: minScore } : {}),
     ...(maxScore !== undefined ? { max_score: maxScore } : {}),

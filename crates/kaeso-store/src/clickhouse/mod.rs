@@ -209,6 +209,13 @@ const MIGRATIONS: &[Migration] = &[
         name: "agent_tripped",
         sql: include_str!("../../migrations/clickhouse/0031_agent_tripped.sql"),
     },
+    // The groups the member who sent a request was in, by their public ids; empty for service
+    // accounts, people in no group and requests logged before.
+    Migration {
+        version: 32,
+        name: "groups",
+        sql: include_str!("../../migrations/clickhouse/0032_groups.sql"),
+    },
     // Where a request's prices came from (`kpmr`, `project`, `provider`, `source`), the project
     // price version that set them, and its token prices as JSON; empty, or the nil id, for
     // requests logged before.
@@ -409,7 +416,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 66);
+        assert_eq!(all.len(), 67);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

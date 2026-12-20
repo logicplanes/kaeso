@@ -1025,7 +1025,7 @@ pub struct Caches {
     pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     /// The groups a member is in, per organization and person, for the limits of groups; not kept
     /// warm, since an entry costs a query per member and changes drop it anyway.
-    pub member_groups: TieredCache<Vec<uuid::Uuid>>,
+    pub member_group_ids: TieredCache<Vec<uuid::Uuid>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
     pub agent_protection: TieredCache<kaeso_core::agent_protection::Protection>,
@@ -1044,6 +1044,9 @@ pub struct Caches {
     /// Agents whose MCP tool list changed, on any gateway, for the streams that tell clients.
     pub agent_tools: tokio::sync::broadcast::Sender<uuid::Uuid>,
     pub touched: Cache<uuid::Uuid, ()>,
+    /// The groups a member is in, per organization and person, as the request log records them:
+    /// read once a minute at most, after the reply.
+    pub member_groups: Cache<(uuid::Uuid, uuid::Uuid), Arc<Vec<String>>>,
     pub unknown_keys: Cache<String, ()>,
     pub key_blocks: Cache<String, time::OffsetDateTime>,
     pub time_zone: Cache<(), Arc<str>>,
@@ -1092,7 +1095,7 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
-            member_groups: TieredCache::new(
+            member_group_ids: TieredCache::new(
                 "mgrp",
                 valkey.clone(),
                 subscription.clone(),
@@ -1154,6 +1157,10 @@ impl Caches {
             touched: Cache::builder()
                 .max_capacity(1_000_000)
                 .time_to_live(TOUCH_EVERY)
+                .build(),
+            member_groups: Cache::builder()
+                .max_capacity(100_000)
+                .time_to_live(std::time::Duration::from_secs(60))
                 .build(),
             unknown_keys: Cache::builder()
                 .max_capacity(100_000)
@@ -1266,7 +1273,7 @@ impl Caches {
                 Some(("pmod2", key)) => self.project_models.drop_local(key).await,
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
                 Some(("olim3", key)) => self.org_limits.drop_local(key).await,
-                Some(("mgrp", key)) => self.member_groups.drop_local(key).await,
+                Some(("mgrp", key)) => self.member_group_ids.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg2", key)) => self.response_cache.drop_local(key).await,
                 Some(("apro", key)) => self.agent_protection.drop_local(key).await,
@@ -1302,7 +1309,7 @@ impl Caches {
         self.project_models.clear_subscribed();
         self.project_limits.clear_subscribed();
         self.org_limits.clear_subscribed();
-        self.member_groups.clear_subscribed();
+        self.member_group_ids.clear_subscribed();
         self.log_settings.clear_subscribed();
         self.response_cache.clear_subscribed();
         self.agent_protection.clear_subscribed();
@@ -1321,7 +1328,7 @@ impl Caches {
         self.project_models.clear_local();
         self.project_limits.clear_local();
         self.org_limits.clear_local();
-        self.member_groups.clear_local();
+        self.member_group_ids.clear_local();
         self.log_settings.clear_local();
         self.response_cache.clear_local();
         self.agent_protection.clear_local();

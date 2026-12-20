@@ -44,6 +44,7 @@ import { scrollParentOf, useLiveLogs } from "./live";
 import { mergeRunning, runningMatch, useRunningRows, type LiveRow, type Output } from "./running";
 import { RunningAnnouncer } from "./running-cells";
 import { LogInspector } from "./log-inspector";
+import { useGroupNames } from "./groups";
 import { KindSwitch } from "./tool-calls";
 import {
   FilterBar,
@@ -81,6 +82,7 @@ type FlagFilterId = "fell_back";
 type FilterId =
   | "key"
   | "member"
+  | "group"
   | "model"
   | "requested_model"
   | "provider"
@@ -119,6 +121,7 @@ const isChoice = (id: string): id is ChoiceFilterId => id !== "fell_back";
 const FILTER_IDS: FilterId[] = [
   "key",
   "member",
+  "group",
   "model",
   "requested_model",
   "provider",
@@ -165,6 +168,7 @@ const ELSE = "else";
 const CHOICE_PATCH: { [K in ChoiceFilterId]: (v: string | undefined) => SearchPatch<LogsSearch> } = {
   key: (key) => ({ key }),
   member: (member) => ({ member }),
+  group: (group) => ({ group }),
   model: (model) => ({ model }),
   requested_model: (requested_model) => ({ requested_model }),
   tag: (tag) => ({ tag }),
@@ -202,6 +206,7 @@ const filterLabel = (id: FilterId): string =>
   ({
     key: t("logs.filter.key", "Key"),
     member: t("logs.filter.member", "Member"),
+    group: t("logs.filter.group", "Group"),
     model: common.model(),
     requested_model: t("logs.filter.requestedModel", "Requested model"),
     tag: t("logs.filter.tag", "Tag"),
@@ -330,6 +335,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
   const money = useOrgMoney(org);
   const logs = useInfiniteQuery(logsInfiniteQuery(org, project, filters));
   const { keyName, keyOptions, memberOptions } = usePartyFilters(org, project);
+  const groupNames = useGroupNames(org);
   const catalogue = useQuery(catalogueQuery(org, project));
   // Someone who reads the log may not see the aliases; the chip then offers none.
   const aliases = useQuery({ ...aliasesQuery(org, project), meta: { quiet: true } });
@@ -400,73 +406,75 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
       ? keyOptions
       : id === "member"
         ? memberOptions
-        : id === "status"
-          ? STATUSES.map((s) => ({ value: String(s), label: String(s) }))
-          : id === "error"
-            ? ERROR_KIND_IDS.map((k) => ({ value: k, label: errorKindLabel(k) }))
-            : id === "ingress" || id === "egress"
-              ? Object.keys(DIALECTS).map((d) => ({ value: d, label: dialectLabel(d) }))
-              : id === "alias"
-                ? (aliases.data ?? []).map((a) => ({ value: a.name, label: a.name }))
-                : id === "requested_model"
-                  ? requested
-                  : id === "tag"
-                    ? tagChoices(logged, filters.tag)
-                    : id === "route_label"
-                      ? labelChoices(logged, filters.route_label)
-                      : id === "feedback"
-                        ? feedbackChoices(logged, filters.feedback)
-                        : id === "prompt"
-                          ? promptChoices(logged, filters.prompt)
-                          : id === "prompt_version"
-                            ? promptVersions(logged, filters.prompt, filters.prompt_version)
-                            : id === "min_score" || id === "max_score"
-                              ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
-                              : id === "error_message"
-                                ? messageChoices(commonErrors.data ?? [], filters.error_message)
-                                : id === "client"
-                                  ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
-                                  : id === "client_session"
-                                    ? sessionChoices(logged, filters.client_session)
-                                    : id === "client_prompt"
-                                      ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
-                                      : id === "client_agent"
-                                        ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
-                                        : id === "client_request_class"
-                                          ? requestClassChoices(filters.client_request_class)
-                                          : id === "repository"
-                                            ? valueChoices(
-                                                logged.map((r) => r.repository),
-                                                filters.repository,
-                                              )
-                                            : id === "branch"
+        : id === "group"
+          ? groupNames.choices(logged, filters.group)
+          : id === "status"
+            ? STATUSES.map((s) => ({ value: String(s), label: String(s) }))
+            : id === "error"
+              ? ERROR_KIND_IDS.map((k) => ({ value: k, label: errorKindLabel(k) }))
+              : id === "ingress" || id === "egress"
+                ? Object.keys(DIALECTS).map((d) => ({ value: d, label: dialectLabel(d) }))
+                : id === "alias"
+                  ? (aliases.data ?? []).map((a) => ({ value: a.name, label: a.name }))
+                  : id === "requested_model"
+                    ? requested
+                    : id === "tag"
+                      ? tagChoices(logged, filters.tag)
+                      : id === "route_label"
+                        ? labelChoices(logged, filters.route_label)
+                        : id === "feedback"
+                          ? feedbackChoices(logged, filters.feedback)
+                          : id === "prompt"
+                            ? promptChoices(logged, filters.prompt)
+                            : id === "prompt_version"
+                              ? promptVersions(logged, filters.prompt, filters.prompt_version)
+                              : id === "min_score" || id === "max_score"
+                                ? SCORES.map((n) => ({ value: String(n), label: formatNumber(n) }))
+                                : id === "error_message"
+                                  ? messageChoices(commonErrors.data ?? [], filters.error_message)
+                                  : id === "client"
+                                    ? CLIENT_IDS.map((c) => ({ value: c, label: clientLabel(c) }))
+                                    : id === "client_session"
+                                      ? sessionChoices(logged, filters.client_session)
+                                      : id === "client_prompt"
+                                        ? sessionPromptChoices(logged, filters.client_session, filters.client_prompt)
+                                        : id === "client_agent"
+                                          ? sessionAgentChoices(logged, filters.client_session, filters.client_agent)
+                                          : id === "client_request_class"
+                                            ? requestClassChoices(filters.client_request_class)
+                                            : id === "repository"
                                               ? valueChoices(
-                                                  logged.map((r) => r.branch),
-                                                  filters.branch,
+                                                  logged.map((r) => r.repository),
+                                                  filters.repository,
                                                 )
-                                              : id === "guardrail_action"
-                                                ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
-                                                : id === "endpoint"
-                                                  ? ENDPOINTS.map((e) => ({ value: e, label: e }))
-                                                  : id === "min_cost"
-                                                    ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
-                                                    : id === "failed"
-                                                      ? [
-                                                          { value: "true", label: outcomeLabel(true) },
-                                                          { value: "false", label: outcomeLabel(false) },
-                                                        ]
-                                                      : id === "response_cache"
-                                                        ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
-                                                        : id === "min_duration_ms"
-                                                          ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
-                                                          : id === "stream"
-                                                            ? [
-                                                                { value: "true", label: t("logs.filter.streamed", "Streamed") },
-                                                                { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
-                                                              ]
-                                                            : id === "source_id"
-                                                              ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
-                                                              : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
+                                              : id === "branch"
+                                                ? valueChoices(
+                                                    logged.map((r) => r.branch),
+                                                    filters.branch,
+                                                  )
+                                                : id === "guardrail_action"
+                                                  ? GUARDRAIL_ACTIONS.map((a) => ({ value: a, label: guardrailActionLabel(a) }))
+                                                  : id === "endpoint"
+                                                    ? ENDPOINTS.map((e) => ({ value: e, label: e }))
+                                                    : id === "min_cost"
+                                                      ? MIN_COSTS.map((c) => ({ value: c, label: money.price(c) }))
+                                                      : id === "failed"
+                                                        ? [
+                                                            { value: "true", label: outcomeLabel(true) },
+                                                            { value: "false", label: outcomeLabel(false) },
+                                                          ]
+                                                        : id === "response_cache"
+                                                          ? VERDICTS.map((v) => ({ value: v, label: cacheLabel(v) }))
+                                                          : id === "min_duration_ms"
+                                                            ? SLOWER_THAN.map((ms) => ({ value: String(ms), label: formatDuration(ms) }))
+                                                            : id === "stream"
+                                                              ? [
+                                                                  { value: "true", label: t("logs.filter.streamed", "Streamed") },
+                                                                  { value: "false", label: t("logs.filter.notStreamed", "Not streamed") },
+                                                                ]
+                                                              : id === "source_id"
+                                                                ? sources.sources.map((x) => ({ value: x.id, label: x.name }))
+                                                                : SOURCES.map((s) => ({ value: s, label: sourceLabel(s) }));
   const current = (id: ChoiceFilterId): string | undefined => {
     const v = filters[id];
     return v === undefined ? undefined : String(v);
@@ -512,6 +520,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
                   searchable:
                     id === "key" ||
                     id === "member" ||
+                    id === "group" ||
                     id === "alias" ||
                     id === "endpoint" ||
                     id === "requested_model" ||
@@ -585,6 +594,7 @@ export function LogsPage({ org, project, search }: { org: string; project: strin
           names={{
             key: filters.key && keyName(filters.key),
             member: memberOptions.find((m) => m.value === filters.member)?.label,
+            group: filters.group && groupNames.name(filters.group),
             model: catalogue.data?.find((m) => m.model_id === filters.model)?.effective.display_name ?? undefined,
             provider: filters.provider && catalog.name(filters.provider),
             source: filters.source_id && sources.name(filters.source_id),
