@@ -6,6 +6,8 @@ order: 2
 
 只需两项设置，就能让编程工具使用 Kaeso：基础 URL 和一个 Kaeso API 密钥。之后，它的请求会出现在请求日志中，并计入该密钥的限额和预算。
 
+对于 Claude Code、Codex、OpenCode 和 Gemini CLI，一条命令即可完成：`kaeso setup` 为每个工具创建专属密钥并写入其设置，`kaeso setup --undo` 可恢复原样（[连接编程工具](../cli/setup.md)）。
+
 每个工具使用一种 API 格式，Kaeso 会针对您选择的模型进行转换：
 
 | 工具 | 使用的格式 | 基础 URL |

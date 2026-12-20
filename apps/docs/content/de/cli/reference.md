@@ -88,6 +88,32 @@ Beendet die Anmeldung bei der Instanz und entfernt sie von diesem Rechner.
 
 Zeigt, wer bei der Instanz angemeldet ist, wo die Anmeldung liegt, und Ihre Organisationen.
 
+## Coding-Tools
+
+#### `kaeso setup [tool…]`
+
+Optionen: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
+
+Bindet `claude-code`, `codex`, `opencode` und `gemini-cli`, ohne Angabe jedes auf diesem Rechner gefundene, mit je einem eigenen Schlüssel an ein Projekt an und schreibt ihre Einstellungen. Ist der Rechner bei der Instanz noch nicht angemeldet, meldet er zuerst an. `--undo` stellt die Einstellungen wieder her und archiviert die Schlüssel ([Coding-Tools anbinden](setup.md)).
+
+#### `kaeso setup key <tool>`
+
+Optionen: `--slot`
+
+Gibt den Schlüssel von `claude-code` oder `codex` für das Tool aus, das diesen Befehl dafür aufruft; `--slot` nennt die Einrichtung eines Repositorys. In ein Terminal schreibt er nicht.
+
+#### `kaeso setup headers`
+
+Optionen: `--parent`, `--dir`
+
+Gibt Repository und Branch des Git-Checkouts im aktuellen Ordner, in `--dir` oder mit `--parent` im Ordner des Programms, das den Befehl aufruft, als JSON-Header `kaeso-repository` und `kaeso-branch` aus; außerhalb eines Checkouts `{}`. Claude Code und das OpenCode-Plugin, das `kaeso setup` schreibt, rufen ihn auf ([Repository und Branch](setup.md#repository-und-branch)).
+
+#### `kaeso setup status`
+
+Optionen: `--line`, `--slot`, `--then`
+
+Listet für jedes Tool, das `kaeso setup` auf diesem Rechner eingerichtet hat, das Budget, das dem Verbrauch am nächsten ist. `--line <tool>` gibt eine kurze Zeile für die Statuszeile des Tools aus, oder nichts, wenn kein Budget gilt; `--then` führt zuerst einen anderen Statuszeilen-Befehl aus und zeigt den Teil von Kaeso hinter dessen Ausgabe ([Budget in der Statuszeile von Claude Code](setup.md#budget-in-der-statuszeile-von-claude-code)).
+
 ## Ressourcen
 
 Befehle für das, was eine Instanz enthält, lesen sich bei jeder Ressource gleich: `kaeso <Ressource> <Verb>`. Die meisten Ressourcen nehmen auch ihren Plural, etwa `kaeso keys list`. `kaeso <Ressource> <Verb> --help` listet jede Option eines Befehls.

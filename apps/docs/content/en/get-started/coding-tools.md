@@ -6,6 +6,8 @@ order: 2
 
 Point your coding tool at Kaeso with two settings: the base URL and a Kaeso API key. Its requests then show up in the request logs and count against the key's limits and budgets.
 
+For Claude Code, Codex, OpenCode and Gemini CLI, one command does it for you: `kaeso setup` gives each tool a key of its own and writes its settings, and `kaeso setup --undo` puts them back ([connect coding tools](../cli/setup.md)).
+
 Each tool speaks one API format, and Kaeso translates it for whichever model you choose:
 
 | Tool | Speaks | Base URL |

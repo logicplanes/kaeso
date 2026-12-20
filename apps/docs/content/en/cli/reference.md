@@ -88,6 +88,32 @@ Ends the sign-in at the instance and removes it from this machine.
 
 Shows who is signed in to the instance, where the sign-in is kept, and your organizations.
 
+## Coding tools
+
+#### `kaeso setup [tool…]`
+
+Options: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
+
+Connects `claude-code`, `codex`, `opencode` and `gemini-cli`, by default every one found on this machine, to a project with a key of its own for each, and writes their settings. It signs in first when the machine isn't signed in to the instance. `--undo` puts the settings back and archives the keys ([connect coding tools](setup.md)).
+
+#### `kaeso setup key <tool>`
+
+Options: `--slot`
+
+Prints the key of `claude-code` or `codex` for the tool, which runs this command for it; `--slot` names a repository's setup. It refuses to print to a terminal.
+
+#### `kaeso setup headers`
+
+Options: `--parent`, `--dir`
+
+Prints the repository and branch of the git checkout in the current folder, in `--dir`, or with `--parent` in the folder of the program that runs the command, as the JSON headers `kaeso-repository` and `kaeso-branch`; `{}` outside a checkout. Claude Code and the OpenCode plugin that `kaeso setup` writes run it ([repository and branch](setup.md#repository-and-branch)).
+
+#### `kaeso setup status`
+
+Options: `--line`, `--slot`, `--then`
+
+Lists the budget closest to used up of every tool `kaeso setup` set up on this machine. `--line <tool>` prints one short line for the tool's status line, or nothing when no budget applies; `--then` runs another status line command first and shows Kaeso's part after its output ([budget in Claude Code's status line](setup.md#budget-in-claude-codes-status-line)).
+
 ## Resources
 
 Commands for what an instance holds read the same for every resource: `kaeso <resource> <verb>`. Most resources also take their plural, such as `kaeso keys list`. `kaeso <resource> <verb> --help` lists every option of a command.
