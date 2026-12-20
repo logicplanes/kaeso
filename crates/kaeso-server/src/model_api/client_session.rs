@@ -1,4 +1,5 @@
-use axum::http::HeaderMap;
+use axum::http::header::USER_AGENT;
+use axum::http::{HeaderMap, HeaderName};
 use serde::{Deserialize, Serialize};
 
 /// The session, prompt and agent a client app says a request belongs to, such as the ones Claude
@@ -19,34 +20,45 @@ pub struct ClientSession {
 
 /// The headers a client sends them in, one row per client.
 struct Headers {
-    session: &'static str,
-    prompt: Option<&'static str>,
-    agent: Option<&'static str>,
-    parent_agent: Option<&'static str>,
-    agent_type: Option<&'static str>,
-    request_class: Option<&'static str>,
+    session: HeaderName,
+    prompt: HeaderName,
+    agent: HeaderName,
+    parent_agent: HeaderName,
+    agent_type: HeaderName,
+    request_class: HeaderName,
 }
 
-const CLIENTS: [Headers; 2] = [
+// Every request reads these, so their names are built once rather than parsed per lookup.
+static CLIENTS: [Headers; 2] = [
     // https://code.claude.com/docs/en/llm-gateway-protocol#request-headers
     Headers {
-        session: "x-claude-code-session-id",
-        prompt: Some("x-claude-code-prompt-id"),
-        agent: Some("x-claude-code-agent-id"),
-        parent_agent: Some("x-claude-code-parent-agent-id"),
-        agent_type: Some("x-claude-code-agent-type"),
-        request_class: Some("x-claude-code-request-class"),
+        session: HeaderName::from_static("x-claude-code-session-id"),
+        prompt: HeaderName::from_static("x-claude-code-prompt-id"),
+        agent: HeaderName::from_static("x-claude-code-agent-id"),
+        parent_agent: HeaderName::from_static("x-claude-code-parent-agent-id"),
+        agent_type: HeaderName::from_static("x-claude-code-agent-type"),
+        request_class: HeaderName::from_static("x-claude-code-request-class"),
     },
     // Kaeso's own, for any other coding tool or agent that can send headers.
     Headers {
-        session: "kaeso-session-id",
-        prompt: Some("kaeso-prompt-id"),
-        agent: Some("kaeso-agent-id"),
-        parent_agent: Some("kaeso-parent-agent-id"),
-        agent_type: Some("kaeso-agent-type"),
-        request_class: Some("kaeso-request-class"),
+        session: HeaderName::from_static("kaeso-session-id"),
+        prompt: HeaderName::from_static("kaeso-prompt-id"),
+        agent: HeaderName::from_static("kaeso-agent-id"),
+        parent_agent: HeaderName::from_static("kaeso-parent-agent-id"),
+        agent_type: HeaderName::from_static("kaeso-agent-type"),
+        request_class: HeaderName::from_static("kaeso-request-class"),
     },
 ];
+static OPENCODE_SESSION: HeaderName = HeaderName::from_static("x-opencode-session-id");
+static OPENCODE_PARENT: HeaderName = HeaderName::from_static("x-opencode-parent-session-id");
+static CODEX_SESSION: HeaderName = HeaderName::from_static("session-id");
+static CODEX_THREAD: HeaderName = HeaderName::from_static("thread-id");
+static CODEX_PARENT_THREAD: HeaderName = HeaderName::from_static("x-codex-parent-thread-id");
+static CODEX_TURN: HeaderName = HeaderName::from_static("x-codex-turn-metadata");
+
+fn header<'a>(headers: &'a HeaderMap, name: &HeaderName) -> Option<&'a str> {
+    headers.get(name).and_then(|v| v.to_str().ok())
+}
 
 const MAX_ID: usize = 128;
 const MAX_NAME: usize = 64;
@@ -66,18 +78,17 @@ impl ClientSession {
     /// The client session the request's headers name, if any. A value that isn't one is left out
     /// and never refuses the request: the headers belong to the client, which the app can't change.
     pub fn from_headers(headers: &HeaderMap) -> Option<ClientSession> {
-        let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
-        let opt = |name: Option<&'static str>| name.and_then(get);
+        let get = |name: &HeaderName| header(headers, name);
         CLIENTS
             .iter()
             .find_map(|h| {
                 ClientSession::new(
-                    get(h.session)?,
-                    opt(h.prompt),
-                    opt(h.agent),
-                    opt(h.parent_agent),
-                    opt(h.agent_type),
-                    opt(h.request_class),
+                    get(&h.session)?,
+                    get(&h.prompt),
+                    get(&h.agent),
+                    get(&h.parent_agent),
+                    get(&h.agent_type),
+                    get(&h.request_class),
                 )
             })
             .or_else(|| Self::opencode(headers))
@@ -87,9 +98,9 @@ impl ClientSession {
     // OpenCode 1 and 2 send their session's id with every request, and a subagent's session
     // also the session that started it; that one is the session, the subagent its agent.
     fn opencode(headers: &HeaderMap) -> Option<ClientSession> {
-        let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
-        let own = get("x-opencode-session-id")?;
-        get("x-opencode-parent-session-id")
+        let get = |name: &HeaderName| header(headers, name);
+        let own = get(&OPENCODE_SESSION)?;
+        get(&OPENCODE_PARENT)
             .filter(|parent| parent.trim() != own.trim())
             .and_then(|parent| {
                 ClientSession::new(parent, None, Some(own), None, None, Some("subagent"))
@@ -103,13 +114,13 @@ impl ClientSession {
     // under `/root` and the kind of request (openai/codex `codex-rs/core/src/turn_metadata.rs`).
     // `session-id` is a common name, so it counts only from Codex's own user agent.
     fn codex(headers: &HeaderMap) -> Option<ClientSession> {
-        let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
-        get(axum::http::header::USER_AGENT.as_str()).filter(|ua| ua.starts_with("codex_"))?;
-        let session = get("session-id")?;
-        let turn = get("x-codex-turn-metadata")
+        let get = |name: &HeaderName| header(headers, name);
+        get(&USER_AGENT).filter(|ua| ua.starts_with("codex_"))?;
+        let session = get(&CODEX_SESSION)?;
+        let turn = get(&CODEX_TURN)
             .filter(|m| m.len() <= MAX_CODEX_METADATA)
             .and_then(|m| serde_json::from_str::<CodexTurn>(m).ok());
-        let agent = get("thread-id").filter(|thread| thread.trim() != session.trim());
+        let agent = get(&CODEX_THREAD).filter(|thread| thread.trim() != session.trim());
         let (prompt, agent_type, kind) = match &turn {
             Some(t) => (
                 t.root_turn_id.as_deref().or(t.turn_id.as_deref()),
@@ -130,7 +141,7 @@ impl ClientSession {
             session,
             prompt,
             agent,
-            get("x-codex-parent-thread-id"),
+            get(&CODEX_PARENT_THREAD),
             agent_type,
             class,
         )
