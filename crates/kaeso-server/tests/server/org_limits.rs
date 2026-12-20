@@ -685,39 +685,26 @@ async fn the_models_offered_are_those_of_the_projects_whose_catalogue_the_member
             .await
             .contains(&"anthropic/claude-sonnet-4-5".to_owned())
     );
-    let (developer, _) = common::join(
+    let (billing, _) = common::join(
         &env.app,
         &env.owner,
         json!({
-            "email": "developer@example.com",
-            "role": "developer",
+            "email": "billing@example.com",
+            "role": "billing",
             "project_roles": [{ "project_id": env.project, "role": "viewer" }],
         }),
-        "Developer",
+        "Billing",
     )
     .await;
-    // A developer reads only the catalogue of the project it is a viewer in, also once that
-    // project is archived.
+    // Billing sees every project but reads only the catalogue of the one it is a viewer in, also
+    // once that project is archived.
     let first = [
         "anthropic/claude-haiku-4-5",
         "openai/gpt-4o",
         "openai/gpt-4o-mini",
         "openai/text-embedding-3-small",
     ];
-    assert_eq!(offered(developer.clone()).await, first);
-    // Billing sets the prices of every project, so it reads every catalogue.
-    let (billing, _) = common::join(
-        &env.app,
-        &env.owner,
-        json!({ "email": "billing@example.com", "role": "billing" }),
-        "Billing",
-    )
-    .await;
-    assert!(
-        offered(billing)
-            .await
-            .contains(&"anthropic/claude-sonnet-4-5".to_owned())
-    );
+    assert_eq!(offered(billing.clone()).await, first);
     env.app
         .post(
             &format!(
@@ -729,5 +716,5 @@ async fn the_models_offered_are_those_of_the_projects_whose_catalogue_the_member
         )
         .await
         .expect_status(StatusCode::OK);
-    assert_eq!(offered(developer).await, first);
+    assert_eq!(offered(billing).await, first);
 }

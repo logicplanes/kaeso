@@ -494,10 +494,10 @@ async fn under_a_spend_budget_the_hold_and_the_charge_use_the_projects_price() {
 }
 
 #[tokio::test]
-async fn only_price_managers_change_prices_and_billing_members_are_ones() {
+async fn only_price_managers_change_prices_and_no_built_in_role_gained_it() {
     let env = env().await;
     let project = env.project.clone();
-    let (viewer, _) = common::join(
+    let (viewer, viewer_id) = common::join(
         &env.app,
         &env.owner,
         json!({ "email": "viewer@example.com", "preset": "member",
@@ -518,14 +518,31 @@ async fn only_price_managers_change_prices_and_billing_members_are_ones() {
     assert_eq!(r.status, StatusCode::FORBIDDEN, "{:?}", r.body);
     let r = env.app.get(&path, &viewer).await;
     assert_eq!(r.status, StatusCode::OK, "viewers see prices: {:?}", r.body);
-    let r = env.app.post(&path, body, Some(&billing)).await;
+    let r = env.app.post(&path, body.clone(), Some(&billing)).await;
+    assert!(
+        r.status == StatusCode::FORBIDDEN || r.status == StatusCode::NOT_FOUND,
+        "Billing sees no project's models: {:?}",
+        r.body
+    );
+
+    let r = env
+        .app
+        .call(
+            Method::PATCH,
+            &format!("{}/members/{viewer_id}", base(&env)),
+            Some(json!({ "role": "viewer", "rights_added": ["prices.manage"] })),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let r = env.app.post(&path, body, Some(&viewer)).await;
     assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
     let r = env
         .app
         .post(
             &format!("{}/models", base(&env)),
             json!({ "provider": "openai", "model_id": "gpt-4.1" }),
-            Some(&billing),
+            Some(&viewer),
         )
         .await;
     assert_eq!(r.status, StatusCode::FORBIDDEN, "prices, not models");

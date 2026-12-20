@@ -179,7 +179,7 @@ expression: rights_reference()
 
 | Right | Owner | Admin | Billing | Developer | Auditor | Member |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
-| `project.view` | ✓ | ✓ | ✓ |  | ✓ |  |
+| `project.view` | ✓ | ✓ |  |  | ✓ |  |
 | `project.update` | ✓ | ✓ |  |  |  |  |
 | `project.archive` | ✓ | ✓ |  |  |  |  |
 | `project.members.view` | ✓ | ✓ |  |  | ✓ |  |
@@ -201,9 +201,9 @@ expression: rights_reference()
 | `keys.platform_access.grant` | ✓ | ✓ |  |  |  |  |
 | `security.key_policy.project.manage` | ✓ | ✓ |  |  |  |  |
 | `security.allowed_networks.project.manage` | ✓ | ✓ |  |  |  |  |
-| `models.view` | ✓ | ✓ | ✓ |  | ✓ |  |
+| `models.view` | ✓ | ✓ |  |  | ✓ |  |
 | `models.manage` | ✓ | ✓ |  |  |  |  |
-| `prices.manage` | ✓ | ✓ | ✓ |  |  |  |
+| `prices.manage` | ✓ | ✓ |  |  |  |  |
 | `tools.view` | ✓ | ✓ |  |  | ✓ |  |
 | `tools.manage` | ✓ | ✓ |  |  |  |  |
 | `tools.use` | ✓ | ✓ |  |  |  |  |

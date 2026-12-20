@@ -60,14 +60,7 @@ impl OrgPreset {
                 .rights()
                 .minus(ProjectRights::EMPTY.with(ProjectRight::ToolsUse))
                 .with(ProjectRight::ProjectAuditLogView),
-            OrgPreset::Billing => [
-                ProjectRight::ProjectView,
-                ProjectRight::ModelsView,
-                ProjectRight::PricesManage,
-            ]
-            .into_iter()
-            .collect(),
-            OrgPreset::Developer | OrgPreset::Member => ProjectRights::EMPTY,
+            OrgPreset::Billing | OrgPreset::Developer | OrgPreset::Member => ProjectRights::EMPTY,
         }
     }
 
