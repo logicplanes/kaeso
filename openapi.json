@@ -37984,7 +37984,7 @@
             "items": {
               "$ref": "#/components/schemas/ClientApp"
             },
-            "description": "The client apps that sent its requests, as the `client` filter names them, such\nas `opencode`, in alphabetical order; up to three."
+            "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
           },
           "converted_cost": {
             "type": [
@@ -45565,7 +45565,7 @@
                   "items": {
                     "$ref": "#/components/schemas/ClientApp"
                   },
-                  "description": "The client apps that sent its requests, as the `client` filter names them, such\nas `opencode`, in alphabetical order; up to three."
+                  "description": "Up to three of the client apps Kaeso knows that sent its requests, as the\n`client` filter names them, such as `opencode`, in alphabetical order."
                 },
                 "converted_cost": {
                   "type": [

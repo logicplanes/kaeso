@@ -713,8 +713,8 @@ pub struct ClientGroup {
     pub request_classes: Vec<String>,
     /// Up to five models that answered, in alphabetical order.
     pub models: Vec<String>,
-    /// The client apps that sent its requests, such as `opencode`, named as [`client_of`] names
-    /// them, in alphabetical order.
+    /// Up to three of the client apps Kaeso knows that sent its requests, such as `opencode`,
+    /// named as [`client_of`] names them, in alphabetical order.
     pub clients: Vec<String>,
 }
 
@@ -755,7 +755,7 @@ pub async fn client_groups(
          {agent_type} AS agent_type, {parent} AS parent_agent_id, \
          arraySort(groupUniqArrayIf(client_request_class, client_request_class != '')) AS request_classes, \
          arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models, \
-         arraySort(groupUniqArrayIf(3)({client}, user_agent != '')) AS clients \
+         arraySort(groupUniqArrayIf(3)({client}, {client} NOT IN ('', 'other'))) AS clients \
          FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''",
         client = CLIENT_SQL.as_str()
     );

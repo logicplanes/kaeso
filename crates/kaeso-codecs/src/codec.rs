@@ -908,13 +908,24 @@ mod tests {
         for (dialect, _) in FORWARDED_HEADERS {
             for name in [
                 "x-claude-code-session-id",
+                "x-claude-code-prompt-id",
+                "x-claude-code-agent-id",
+                "x-claude-code-parent-agent-id",
+                "x-claude-code-agent-type",
+                "x-claude-code-request-class",
                 "x-opencode-session-id",
+                "x-opencode-parent-session-id",
                 "x-session-affinity",
                 "session-id",
                 "thread-id",
+                "x-codex-parent-thread-id",
                 "x-codex-turn-metadata",
                 "kaeso-session-id",
+                "kaeso-prompt-id",
                 "kaeso-agent-id",
+                "kaeso-parent-agent-id",
+                "kaeso-agent-type",
+                "kaeso-request-class",
             ] {
                 assert!(!is_forwarded_header(*dialect, name), "{dialect:?} {name}");
             }

@@ -39,7 +39,6 @@ static CLIENTS: [Headers; 2] = [
         agent_type: HeaderName::from_static("x-claude-code-agent-type"),
         request_class: HeaderName::from_static("x-claude-code-request-class"),
     },
-    // Kaeso's own, for any other coding tool or agent that can send headers.
     Headers {
         session: HeaderName::from_static("kaeso-session-id"),
         prompt: HeaderName::from_static("kaeso-prompt-id"),
@@ -141,7 +140,7 @@ impl ClientSession {
             session,
             prompt,
             agent,
-            get(&CODEX_PARENT_THREAD),
+            get(&CODEX_PARENT_THREAD).filter(|parent| parent.trim() != session.trim()),
             agent_type,
             class,
         )
@@ -468,10 +467,28 @@ mod tests {
             Some("01a2905f-0000-7000-8000-00000000beef")
         );
         assert_eq!(
-            s.parent_agent.as_deref(),
-            Some("01a2904e-510f-7c40-ae42-2273cb9fdbbd")
+            s.parent_agent, None,
+            "its parent is the main thread, not an agent"
         );
         assert_eq!(s.agent_type.as_deref(), Some("explorer"));
+
+        let nested = headers(&[
+            ("user-agent", CODEX_UA),
+            ("session-id", CODEX_SESSION),
+            ("thread-id", b"01a2906a-0000-7000-8000-00000000cafe"),
+            (
+                "x-codex-parent-thread-id",
+                b"01a2905f-0000-7000-8000-00000000beef",
+            ),
+            ("x-codex-turn-metadata", meta.as_bytes()),
+        ]);
+        assert_eq!(
+            ClientSession::from_headers(&nested)
+                .unwrap()
+                .parent_agent
+                .as_deref(),
+            Some("01a2905f-0000-7000-8000-00000000beef")
+        );
         assert_eq!(s.request_class.as_deref(), Some("subagent"));
 
         let compaction = headers(&[

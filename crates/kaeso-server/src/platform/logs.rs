@@ -2046,8 +2046,8 @@ pub struct ClientGroupView {
     pub request_classes: Vec<String>,
     #[doc = "Up to five of the models that answered, in alphabetical order."]
     pub models: Vec<String>,
-    #[doc = "The client apps that sent its requests, as the `client` filter names them, such\n\
-        as `opencode`, in alphabetical order; up to three."]
+    #[doc = "Up to three of the client apps Kaeso knows that sent its requests, as the\n\
+        `client` filter names them, such as `opencode`, in alphabetical order."]
     #[schema(value_type = Vec<super::ClientApp>)]
     pub clients: Vec<String>,
 }

@@ -384,3 +384,106 @@ async fn usage_splits_by_client_session_and_the_export_names_it() {
     );
     assert_eq!(lines.count(), 1, "the subagent's other turn");
 }
+
+/// A request through the Messages API with these headers as sent.
+async fn send_as(env: &Env, headers: &[(&str, &str)]) {
+    let mut req = Request::builder()
+        .uri("/v1/messages")
+        .method("POST")
+        .header("x-api-key", &env.key)
+        .header("anthropic-version", "2023-06-01")
+        .header("content-type", "application/json");
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    let req = req
+        .body(Body::from(
+            serde_json::to_vec(&messages("claude-haiku-4-5", "Hi")).unwrap(),
+        ))
+        .unwrap();
+    let resp = env.app.router.clone().oneshot(req).await.unwrap();
+    assert_eq!(resp.status(), StatusCode::OK);
+    env.app.clock.advance(time::Duration::seconds(1));
+}
+
+const CODEX_SESSION: &str = "01a2904e-510f-7c40-ae42-2273cb9fdbbd";
+const OPENCODE_UA: &str = "opencode/1.19.6 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4";
+
+#[tokio::test]
+async fn opencode_codex_and_any_harness_name_their_sessions_and_the_tool() {
+    let env = env().await;
+    let parent = ("x-opencode-parent-session-id", "ses_parent");
+    send_as(
+        &env,
+        &[
+            ("user-agent", OPENCODE_UA),
+            ("x-opencode-session-id", "ses_parent"),
+        ],
+    )
+    .await;
+    for _ in 0..2 {
+        send_as(
+            &env,
+            &[
+                ("user-agent", OPENCODE_UA),
+                ("x-opencode-session-id", "ses_child"),
+                parent,
+            ],
+        )
+        .await;
+    }
+    let meta = json!({"turn_id": "turn-1", "request_kind": "turn"}).to_string();
+    send_as(
+        &env,
+        &[
+            (
+                "user-agent",
+                "codex_cli_rs/0.179.0 (Debian 13.0.0; x86_64) xterm-256color",
+            ),
+            ("session-id", CODEX_SESSION),
+            ("thread-id", CODEX_SESSION),
+            ("x-codex-turn-metadata", &meta),
+        ],
+    )
+    .await;
+    send_as(
+        &env,
+        &[
+            ("user-agent", "release-bot/1.0"),
+            ("kaeso-session-id", "run-2026-12-20"),
+            ("kaeso-prompt-id", "step-1"),
+        ],
+    )
+    .await;
+    flush(&env).await;
+
+    let sessions = data(&env, "/logs/sessions").await;
+    let of = |id: &str| sessions.iter().find(|s| s["id"] == id).unwrap().clone();
+    assert_eq!(of("ses_parent")["requests"], 3);
+    assert_eq!(of("ses_parent")["clients"], json!(["opencode"]));
+    assert_eq!(of(CODEX_SESSION)["clients"], json!(["codex"]));
+    assert_eq!(
+        of("run-2026-12-20")["clients"],
+        json!([]),
+        "a client Kaeso doesn't know"
+    );
+    assert!(
+        sessions.iter().all(|s| s["id"] != "ses_child"),
+        "{sessions:?}"
+    );
+
+    let agents = data(&env, "/logs/sessions?by=agent&client_session=ses_parent").await;
+    let child = agents.iter().find(|a| a["id"] == "ses_child").unwrap();
+    assert_eq!(child["requests"], 2);
+    assert_eq!(child["request_classes"], json!(["subagent"]));
+    let prompts = data(
+        &env,
+        &format!("/logs/sessions?by=prompt&client_session={CODEX_SESSION}"),
+    )
+    .await;
+    assert_eq!(prompts[0]["id"], "turn-1");
+    assert_eq!(prompts[0]["request_classes"], json!(["main"]));
+    let bot = data(&env, "/logs?client_prompt=step-1").await;
+    assert_eq!(bot.len(), 1);
+    assert_eq!(bot[0]["client"], "other");
+}
