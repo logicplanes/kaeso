@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { exchangeRates, myMembership, ORG, PROJECT, signedIn, without } from "~/test/fixtures";
+import { myMembership, ORG, PROJECT, signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { alias, catalogueModel, modelsApi, projectData, projectPath } from "~/test/fixtures/project";
 import { apiError, on, page, requests } from "~/test/network";
@@ -15,6 +15,7 @@ const sonnet = () =>
   catalogueModel({
     aliases: ["fast", "default"],
     overrides: { display_name: "Sonnet", input_price: "2.5" },
+    price_source: "project",
     effective: {
       ...catalogueModel().effective,
       display_name: "Sonnet",
@@ -35,6 +36,21 @@ function setUp(models = [sonnet()], rights?: string[], currency = "USD") {
 
 const sheet = (name: string | RegExp) => screen.findByRole("dialog", { name });
 
+// The project's price for the Sonnet model as the price list shows it, against KPMR's.
+function priceRow(effective: Record<string, string>, catalogue: Record<string, string>) {
+  const kpmr = { input_price: "3", output_price: "15", cache_read_price: "0.3" };
+  return {
+    provider: "anthropic",
+    model_id: "claude-sonnet-4-5",
+    current: null,
+    scheduled: [],
+    catalogue: { ...kpmr, ...catalogue },
+    effective: { ...kpmr, ...effective },
+    source: "project",
+    catalogue_changed: false,
+  };
+}
+
 describe("ModelSheet", () => {
   afterEach(() => vi.unstubAllGlobals());
 
@@ -46,11 +62,12 @@ describe("ModelSheet", () => {
     expect(await within(s).findByRole("heading", { name: "Values in use" })).toBeInTheDocument();
     expect(within(s).getAllByText("Sonnet", { exact: true })).toHaveLength(2);
     expect(within(s).getAllByText("claude-sonnet-4-5")[0]).toBeInTheDocument();
-    expect(within(s).getByText("Overridden 2")).toBeInTheDocument();
+    expect(within(s).getByText("Overridden 1")).toBeInTheDocument();
     expect(s).toHaveTextContent("Aliasesfast, default");
     expect(s).toHaveTextContent("Added15 Oct 2026 by Ada Okafor (you)");
     expect(s).toHaveTextContent("Display nameSonnetoverrideReset to KPMR");
-    expect(s).toHaveTextContent("Input price$2.50 / M tokensoverrideReset to KPMR");
+    expect(s).toHaveTextContent("Input price$2.50 / M tokensproject price");
+    expect(s).toHaveTextContent("Values in usePrices are the project's own, else KPMR's.");
     expect(s).toHaveTextContent(
       "Cache write price—1-hour cache write price—Long-context prices—Image input price—Image output price—Image cache read price—Audio input price—Audio output price—Reasoning price—Prices per unit—Sends as",
     );
@@ -133,11 +150,13 @@ describe("ModelSheet", () => {
       tiered,
       catalogueModel({
         id: "cm_flat",
+        price_source: "project",
         overrides: { input_price: "2", price_tiers: [] },
         effective: { ...catalogueModel().effective, input_price: "2", price_tiers: [] },
       }),
       catalogueModel({
         id: "cm_own",
+        price_source: "project",
         overrides: { price_tiers: [{ context_above: 128_000, input_price: "4", output_price: "20" }] },
         effective: { ...catalogueModel().effective, price_tiers: [{ context_above: 128_000, input_price: "4", output_price: "20" }] },
       }),
@@ -149,10 +168,10 @@ describe("ModelSheet", () => {
     expect(s).toHaveTextContent("Long-context pricesAbove 200K: $6.00 / $22.50Above 500K: $12.00 / $15.00KPMRImage input price");
     await router.navigate({ to: projectPath("models"), search: { model: "cm_flat" } });
     const flat = await sheet("Claude Sonnet 4.5");
-    await waitFor(() => expect(flat).toHaveTextContent("Long-context prices—overrideReset to KPMR"));
+    await waitFor(() => expect(flat).toHaveTextContent("Long-context prices—Image input price"));
     await router.navigate({ to: projectPath("models"), search: { model: "cm_own" } });
     const own = await sheet("Claude Sonnet 4.5");
-    await waitFor(() => expect(own).toHaveTextContent("Long-context pricesAbove 128K: $4.00 / $20.00overrideReset to KPMR"));
+    await waitFor(() => expect(own).toHaveTextContent("Long-context pricesAbove 128K: $4.00 / $20.00project price"));
   });
 
   it("shows what a decision model answers and its limits", async () => {
@@ -271,9 +290,11 @@ describe("ModelSheet", () => {
     expect(await within(s).findByText("Values in use")).toBeInTheDocument();
   });
 
-  it("shows prices entered in euros in the organization's dollars, and edits them in euros", async () => {
+  it("shows prices entered in euros in the organization's dollars, and leaves prices out of the overrides it edits", async () => {
+    on("GET", "orgs/:org/projects/:project/prices", page([priceRow({ input_price: "2.777777778" }, { input_price: "3" })]));
     const euros = catalogueModel({
       overrides: { currency: "EUR", input_price: "2.5" },
+      price_source: "project",
       effective: { ...catalogueModel().effective, display_name: "Sonnet", input_price: "2.777777778" },
     });
     setUp([euros]);
@@ -282,21 +303,45 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Sonnet");
     await within(s).findByText("Values in use");
-    expect(s).toHaveTextContent("Input price$2.78 / M tokensoverrideReset to KPMR");
+    expect(s).toHaveTextContent("Input price$2.78 / M tokensproject price");
     expect(s).toHaveTextContent("Output price$15.00 / M tokensKPMR");
+    expect(within(s).queryByRole("button", { name: "Reset to KPMR" })).not.toBeInTheDocument();
     await user.click(within(s).getByRole("button", { name: "Edit overrides" }));
-    expect(within(s).getByRole("combobox", { name: "Currency" })).toHaveTextContent("EUR");
-    expect(within(s).getByRole("spinbutton", { name: "Input price" })).toHaveValue("2.5");
-    expect(s).toHaveTextContent("≈ $2.777778 at the ECB rate of 13 Nov 2026");
-    await user.type(within(s).getByRole("spinbutton", { name: "Output price" }), "10");
+    expect(within(s).queryByRole("combobox", { name: "Currency" })).not.toBeInTheDocument();
+    expect(within(s).queryByRole("spinbutton", { name: "Input price" })).not.toBeInTheDocument();
+    expect(s).toHaveTextContent("The project's prices for it are set under Prices, with a start time and a note.");
+    await user.type(within(s).getByRole("spinbutton", { name: "Timeout" }), "30");
     await user.click(within(s).getByRole("button", { name: "Save overrides" }));
 
     expect(await notifications().findByText("Overrides saved")).toBeInTheDocument();
-    expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([{ overrides: { output_price: "10" } }]);
+    expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([{ overrides: { timeout_seconds: 30 } }]);
   });
 
-  it("shows every price in the organization's currency, and starts editing in it without pinning KPMR's prices", async () => {
+  it("opens the model's price under Prices, to change it for someone who may", async () => {
+    setUp();
+    on("GET", "orgs/:org/projects/:project/prices", page([]));
+    const { user, router } = await renderApp(projectPath("models?model=cm_sonnet"));
+
+    const s = await sheet("Sonnet");
+    await user.click(await within(s).findByRole("button", { name: "Change price" }));
+    expect(await screen.findByRole("dialog", { name: "Set the project's price" })).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ tab: "prices" });
+  });
+
+  it("opens the model's price under Prices to read for someone who may not change it", async () => {
+    setUp([sonnet()], without("prices.manage"));
+    on("GET", "orgs/:org/projects/:project/prices", page([]));
+    const { user, router } = await renderApp(projectPath("models?model=cm_sonnet"));
+
+    const s = await sheet("Sonnet");
+    await user.click(await within(s).findByRole("button", { name: "Prices" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "prices", price: "anthropic/claude-sonnet-4-5" }));
+    expect(screen.queryByRole("dialog", { name: "Set the project's price" })).not.toBeInTheDocument();
+  });
+
+  it("shows every price in the organization's currency, and saves an edit without pinning KPMR's prices", async () => {
     setUp([sonnet()], undefined, "EUR");
+    on("GET", "orgs/:org/projects/:project/prices", page([priceRow({ input_price: "2.5" }, {})]));
     on("PATCH", ONE_MODEL, sonnet());
     const { user } = await renderApp(projectPath("models?model=cm_sonnet"));
 
@@ -306,9 +351,6 @@ describe("ModelSheet", () => {
     expect(s).toHaveTextContent("Output price€13.50 / M tokensKPMR");
     expect(s).not.toHaveTextContent("$");
     await user.click(within(s).getByRole("button", { name: "Edit overrides" }));
-    expect(within(s).getByRole("combobox", { name: "Currency" })).toHaveTextContent("EUR");
-    expect(within(s).getByRole("spinbutton", { name: "Output price" })).toHaveValue("13.5");
-    expect(s).not.toHaveTextContent("≈");
     await user.clear(within(s).getByRole("textbox", { name: "Display name" }));
     await user.type(within(s).getByRole("textbox", { name: "Display name" }), "Sonnet fast");
     await user.click(within(s).getByRole("button", { name: "Save overrides" }));
@@ -320,6 +362,7 @@ describe("ModelSheet", () => {
   it("says when prices entered in a currency have no exchange rate", async () => {
     const francs = catalogueModel({
       overrides: { currency: "CHF", input_price: "2" },
+      price_source: "project",
       effective: { ...catalogueModel().effective, display_name: "Sonnet", input_price: null },
     });
     setUp([francs]);
@@ -327,45 +370,7 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Sonnet");
     await within(s).findByText("Values in use");
-    expect(s).toHaveTextContent("Input priceCHF 2.00 / M tokens (no exchange rate)override");
-  });
-
-  it("turns the prices into the currency picked, and saves them all in it", async () => {
-    setUp();
-    on("PATCH", ONE_MODEL, sonnet());
-    const { user } = await renderApp(projectPath("models?model=cm_sonnet"));
-
-    const s = await sheet("Sonnet");
-    await user.click(await within(s).findByRole("button", { name: "Edit overrides" }));
-    await user.click(within(s).getByRole("combobox", { name: "Currency" }));
-    await user.click(await screen.findByRole("option", { name: /^GBP/ }));
-    expect(within(s).getByRole("spinbutton", { name: "Input price" })).toHaveValue("1.875");
-    await user.click(within(s).getByRole("button", { name: "Save overrides" }));
-
-    expect(await notifications().findByText("Overrides saved")).toBeInTheDocument();
-    expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([
-      {
-        overrides: {
-          currency: "GBP",
-          input_price: "1.875",
-          output_price: "11.25",
-          cache_read_price: "0.225",
-          cache_write_price: null,
-          cache_write_1h_price: null,
-        },
-      },
-    ]);
-  });
-
-  it("offers only dollars for prices on an install without exchange rates", async () => {
-    setUp();
-    on("GET", "me/exchange-rates", exchangeRates({}, true));
-    const { user } = await renderApp(projectPath("models?model=cm_sonnet"));
-
-    const s = await sheet("Sonnet");
-    await user.click(await within(s).findByRole("button", { name: "Edit overrides" }));
-    expect(within(s).getByRole("spinbutton", { name: "Input price" })).toBeInTheDocument();
-    expect(within(s).queryByRole("combobox", { name: "Currency" })).not.toBeInTheDocument();
+    expect(s).toHaveTextContent("Input priceCHF 2.00 / M tokens (no exchange rate)");
   });
 
   it("shows and changes whether the model accepts a forced tool choice", async () => {
@@ -434,11 +439,6 @@ describe("ModelSheet", () => {
     await user.clear(context);
     await user.type(context, "1.5");
     await hoverReason(user, within(s).getByRole("button", { name: "Save overrides" }), "Limits and the timeout are whole numbers.");
-    await user.clear(context);
-    const price = within(s).getByRole("spinbutton", { name: "Output price" });
-    await user.clear(price);
-    await user.type(price, "2.");
-    await hoverReason(user, within(s).getByRole("button", { name: "Save overrides" }), "Prices are decimal amounts, like 3.00.");
     await user.click(within(s).getByRole("button", { name: "Cancel" }));
     expect(await within(s).findByText("Values in use")).toBeInTheDocument();
     expect(requests("PATCH", ONE_MODEL)).toHaveLength(0);
@@ -451,25 +451,26 @@ describe("ModelSheet", () => {
 
     const s = await sheet("Sonnet");
     await within(s).findByText("Values in use");
-    await user.click(within(s).getAllByRole("button", { name: "Reset to KPMR" })[1] as HTMLElement);
-    expect(await notifications().findByText("Input price reset to KPMR")).toBeInTheDocument();
-    expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([{ overrides: { input_price: null } }]);
+    expect(within(s).getAllByRole("button", { name: "Reset to KPMR" })).toHaveLength(1);
+    await user.click(within(s).getByRole("button", { name: "Reset to KPMR" }));
+    expect(await notifications().findByText("Display name reset to KPMR")).toBeInTheDocument();
+    expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([{ overrides: { display_name: null } }]);
   });
 
   it("shows only the reset in flight as busy", async () => {
-    setUp();
+    setUp([catalogueModel({ ...sonnet(), overrides: { display_name: "Sonnet", timeout_seconds: 120 } })]);
     let answer: (m: unknown) => void = () => undefined;
     on("PATCH", ONE_MODEL, () => new Promise((resolve) => (answer = resolve)));
     const { user } = await renderApp(projectPath("models?model=cm_sonnet"));
 
     const s = await sheet("Sonnet");
     await within(s).findByText("Values in use");
-    const [name, price] = within(s).getAllByRole("button", { name: "Reset to KPMR" });
-    await user.click(price as HTMLElement);
-    await waitFor(() => expect(price).toHaveAttribute("aria-busy", "true"));
+    const [name, timeout] = within(s).getAllByRole("button", { name: "Reset to KPMR" });
+    await user.click(timeout as HTMLElement);
+    await waitFor(() => expect(timeout).toHaveAttribute("aria-busy", "true"));
     expect(name).not.toHaveAttribute("aria-busy");
     answer(catalogueModel());
-    expect(await notifications().findByText("Input price reset to KPMR")).toBeInTheDocument();
+    expect(await notifications().findByText("Timeout reset to KPMR")).toBeInTheDocument();
   });
 
   it("shows a model of another provider by its id, with only the format the gateway sends it as", async () => {

@@ -44,7 +44,24 @@ The instance's own pages, which span organizations, stay in US dollars.
 
 Prices KPMR supplies are in US dollars; the console shows them in the organization's currency at the latest rate.
 
-Where you set prices by hand, in overrides of a project's model and in custom models, the editor starts in the organization's currency, and **Currency** takes any other currency with a rate. Prices are kept as entered and costed in US dollars at the latest rate, so €2.50 per million tokens costs $2.7535 at 1.1014 dollars to the euro; converted prices keep nine decimal places. A currency needs a rate when you enter it, and should its rate later be missing, requests at those prices show an unknown cost instead of a wrong one.
+Where you set prices by hand, in a project's [own prices](#project-prices) and in custom models, the editor starts in the organization's currency, and **Currency** takes any other currency with a rate. Prices are kept as entered and costed in US dollars at the latest rate, so €2.50 per million tokens costs $2.7535 at 1.1014 dollars to the euro; converted prices keep nine decimal places. A currency needs a rate when you enter it, and should its rate later be missing, requests at those prices show an unknown cost instead of a wrong one.
+
+## Project prices
+
+A project can pay prices of its own instead of KPMR's: a negotiated discount or a committed-use contract with a provider, an internal chargeback rate, the cost per token of a model you host yourself, or a reseller's margin. They are under **Models** › **Prices** ([prices](../console/models-and-aliases.md#prices)), on the Platform API at `…/projects/{project}/prices`, and in `kaeso price` ([CLI reference](../cli/reference.md#kaeso-price)).
+
+- **Per model.** Any price KPMR knows for the model: input, output, cache reads and writes, reasoning, audio and image tokens, long prompts, and prices per image, second, character, video, search or rerank query. A price the project leaves out is KPMR's, unless the project's own token prices turn KPMR's off, as below.
+- **As a percentage** of KPMR's price, for one model or for every model of a provider, such as 80 for a 20 % discount. A model's own prices come first, then its percentage, then its provider's.
+- **From a start time**: now, or a day up to five years ahead, such as the first day of a contract. A scheduled price can be cancelled until it starts.
+- **With a note**, such as "Contract 2027".
+
+The order is **project price › KPMR's catalogue**. A price the project sets without long-prompt, image, audio, reasoning or unit prices turns KPMR's off, so a negotiated price holds for every prompt. OpenRouter's reported cost and the costs providers report for video jobs are KPMR's price for those requests: a percentage applies to them, and a project's own token prices don't replace them.
+
+Everything that costs a request uses the project's price: the `kaeso-cost` header and `usage.cost`, the request log and its exports, analytics, spend budgets with what running requests hold ([how limits work](limits.md)), budget alerts, the `best: cheapest` route step, the Playground, evals, and batches at the provider's batch share of it. A model KPMR can't price is priced once the project prices it, so a spend budget admits it.
+
+History stays as it was. A request costs the price in force when Kaeso admitted it, also when the price changes while it runs, and nothing already logged is costed again. The request log keeps, for each request, where its price came from (`kpmr`, `project`, `provider` or `source`), the project's price version and the token prices it was costed at. KPMR's price changes never change a project's price; **Prices** shows when KPMR's price moved since the project's was set.
+
+Setting, scheduling and removing prices needs **Manage prices** (`prices.manage`), which project admins hold; give it to billing people in a custom role ([rights](rights.md)). Every change goes into the audit log with the old and the new price. A project's prices are its own: no other project or organization reads them.
 
 ## Spend budgets
 

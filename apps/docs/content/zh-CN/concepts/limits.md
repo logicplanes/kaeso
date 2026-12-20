@@ -8,7 +8,7 @@ order: 4
 
 ## 进行中的请求占用多少
 
-当仍在进行中的请求可能用尽某项硬性预算或 Token 速率时，Kaeso 会以 `Retry-After: 1` 拒绝下一个请求，直到这些请求完成。每个进行中的请求都会按模型价格占用其最高可能费用。这包括按其大小估算的输入，以及其输出上限（`max_tokens` 或 `max_output_tokens`，否则为模型自身的上限）。输入最多为模型的上下文窗口；服务商设定了更小的输入上限时，以该上限为准，例如 GPT-5 为 272,000 个 Token。流式请求在运行期间一直占用。
+当仍在进行中的请求可能用尽某项硬性预算或 Token 速率时，Kaeso 会以 `Retry-After: 1` 拒绝下一个请求，直到这些请求完成。每个进行中的请求都会按项目为该模型支付的价格（项目设置了[自己的价格](currencies.md#项目价格)时按该价格）占用其最高可能费用。这包括按其大小估算的输入，以及其输出上限（`max_tokens` 或 `max_output_tokens`，否则为模型自身的上限）。输入最多为模型的上下文窗口；服务商设定了更小的输入上限时，以该上限为准，例如 GPT-5 为 272,000 个 Token。流式请求在运行期间一直占用。
 
 视频或图片生成从启动起一直占用，直到它被计费或失败，占用的是其启动时所在的预算周期。其费用也计入该周期。如果仍在生成的视频占用了请求所需的额度，Kaeso 会以 `Retry-After: 60` 拒绝该请求并说明原因。
 
@@ -34,7 +34,7 @@ Kaeso 按 token 为请求计价；模型有每次搜索的价格时，还会按�
 - `mcp_servers`、`web_search_options`、OpenRouter 的 `plugins` 或 xAI 的 `search_parameters`；
 - `auto`、`default`、`flex`、`on_demand` 或 `standard_only` 以外的 `service_tier`，例如 `priority`；
 - `anthropic-beta` 中的 `context-1m-…`，它会按更高费率对长提示词计费，而模型的上下文窗口不足 1,000,000 个 token 且没有长上下文价格；
-- 没有输入或输出价格的模型，除非管理员在该模型上手动设置了这个价格。价格为零也是价格：免费模型可以通过。Embeddings 和决策只需要输入价格，决策的输出从不计费。
+- 没有输入或输出价格的模型，除非项目为它设置了[自己的价格](currencies.md#项目价格)。价格为零也是价格：免费模型可以通过。Embeddings 和决策只需要输入价格，决策的输出从不计费。
 
 由应用自己运行的工具可以使用：函数和自定义工具，Anthropic 的 `bash`、`text_editor`、`computer` 和 `memory`，以及 OpenAI 的 `local_shell`、`apply_patch`、`computer_use_preview` 和对函数进行归组的 `namespace` 工具。token 预算和速率限制不会拒绝这些功能；没有支出预算时，所有功能都可以使用。
 

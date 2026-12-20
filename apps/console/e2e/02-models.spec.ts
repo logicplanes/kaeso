@@ -78,7 +78,7 @@ test("one model's values are reviewed before adding; a changed value becomes an 
   await pick(page, "gpt-6-sol");
   await dialog.getByRole("button", { name: "Review values" }).click();
   await expect(dialog.getByRole("heading", { name: "Review gpt-6-sol" })).toBeVisible();
-  await dialog.getByLabel("Input price").fill("0.25");
+  await dialog.getByLabel("Display name").fill("Sol");
   await dialog.getByRole("button", { name: "Add model" }).click();
   await expect(page.getByText("Added gpt-6-sol")).toBeVisible();
   await expect(row(page, "gpt-6-sol").getByText("Overridden 1")).toBeVisible();

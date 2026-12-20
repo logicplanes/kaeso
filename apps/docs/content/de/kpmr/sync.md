@@ -65,7 +65,7 @@ Die Anfrage nennt die Anbieter, die diese Version von Kaeso aufruft, verlangt `a
 
 Übernimmt das Gateway einen neuen Katalog:
 
-- **Preise und Werte ändern sich** für die Modelle jedes Projekts, außer den Feldern, die ein Projekt [überschreibt](../console/models-and-aliases.md#werte-eines-modells-ändern).
+- **Preise und Werte ändern sich** für die Modelle jedes Projekts, außer den Feldern, die ein Projekt [überschreibt](../console/models-and-aliases.md#werte-eines-modells-ändern), und den Preisen, die es [selbst zahlt](../concepts/currencies.md#projektpreise).
 - **Preisänderungen und nicht mehr geführte Modelle** kommen in das [Audit-Log](../console/instance-administration.md#audit-log-lesen) der Instanz, eine Preisänderung außerdem in das [Audit-Log](../console/organizations-and-projects.md#audit-log-lesen) jeder Organisation, deren Projekt den neuen Preis zahlt. Ein Projekt behält ein Modell, das KPMR nicht mehr führt, mit seinen letzten bekannten Werten.
 - **Ein Modelleintrag, den es nicht lesen kann,** behält die Werte, die das Gateway für ihn hatte, und das Gateway protokolliert eine Warnung, die ihn nennt. Projekte führen das Modell weiter, und kein Webhook meldet, dass KPMR es nicht mehr führt. Ein Modell, das es nicht lesen kann und nie hatte, bleibt draußen. Der Rest des Katalogs gilt trotzdem.
 

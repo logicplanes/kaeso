@@ -44,7 +44,24 @@ Die Seiten der Instanz, die über Organisationen hinweg reichen, bleiben in US-D
 
 Preise von KPMR sind in US-Dollar; die Konsole zeigt sie zum neuesten Kurs in der Währung der Organisation.
 
-Wo Sie Preise von Hand setzen, in Überschreibungen eines Modells im Projekt und in eigenen Modellen, beginnt der Editor in der Währung der Organisation, und **Währung** nimmt jede andere Währung mit Kurs. Preise werden wie eingegeben behalten und zum neuesten Kurs in US-Dollar berechnet, also kosten 2,50 € je Million Token 2,7535 $ bei 1,1014 Dollar je Euro; umgerechnete Preise behalten neun Nachkommastellen. Eine Währung braucht einen Kurs, wenn Sie sie eingeben, und fehlt ihr Kurs später, zeigen Anfragen zu diesen Preisen unbekannte Kosten statt falscher.
+Wo Sie Preise von Hand setzen, in den [eigenen Preisen](#projektpreise) eines Projekts und in eigenen Modellen, beginnt der Editor in der Währung der Organisation, und **Währung** nimmt jede andere Währung mit Kurs. Preise werden wie eingegeben behalten und zum neuesten Kurs in US-Dollar berechnet, also kosten 2,50 € je Million Token 2,7535 $ bei 1,1014 Dollar je Euro; umgerechnete Preise behalten neun Nachkommastellen. Eine Währung braucht einen Kurs, wenn Sie sie eingeben, und fehlt ihr Kurs später, zeigen Anfragen zu diesen Preisen unbekannte Kosten statt falscher.
+
+## Projektpreise
+
+Ein Projekt kann statt der Preise von KPMR eigene zahlen: einen ausgehandelten Rabatt oder einen Vertrag mit fester Abnahme bei einem Anbieter, einen internen Verrechnungssatz, die Kosten pro Token eines Modells, das Sie selbst betreiben, oder die Marge eines Wiederverkäufers. Sie stehen unter **Modelle** › **Preise** ([Preise](../console/models-and-aliases.md#preise)), in der Platform API unter `…/projects/{project}/prices` und in `kaeso price` ([Befehle](../cli/reference.md#kaeso-price)).
+
+- **Pro Modell.** Jeder Preis, den KPMR für das Modell kennt: Eingabe, Ausgabe, Cache-Lesen und -Schreiben, Reasoning, Audio- und Bild-Token, lange Prompts sowie Preise pro Bild, Sekunde, Zeichen, Video, Suche oder Rerank-Anfrage. Ein Preis, den das Projekt offenlässt, ist der von KPMR, außer die eigenen Token-Preise des Projekts schalten die von KPMR ab, wie unten beschrieben.
+- **Als Prozentsatz** des Preises von KPMR, für ein Modell oder für jedes Modell eines Anbieters, etwa 80 für 20 % Rabatt. Zuerst kommen die eigenen Preise eines Modells, dann sein Prozentsatz, dann der seines Anbieters.
+- **Ab einem Beginn**: jetzt oder ein Tag bis zu fünf Jahre im Voraus, etwa der erste Tag eines Vertrags. Ein geplanter Preis lässt sich zurückziehen, bis er beginnt.
+- **Mit einer Notiz**, etwa „Vertrag 2027“.
+
+Die Reihenfolge ist **Projektpreis › Katalog von KPMR**. Ein Preis, den das Projekt ohne Preise für lange Prompts, Bilder, Audio, Reasoning oder Einheiten setzt, schaltet die von KPMR ab, sodass ein ausgehandelter Preis für jeden Prompt gilt. Die von OpenRouter gemeldeten Kosten und die Kosten, die Anbieter für Videojobs melden, sind für diese Anfragen der Preis von KPMR: Ein Prozentsatz gilt für sie, und die eigenen Token-Preise eines Projekts ersetzen sie nicht.
+
+Alles, was die Kosten einer Anfrage berechnet, nutzt den Preis des Projekts: der Header `kaeso-cost` und `usage.cost`, das Anfrageprotokoll und seine Exporte, Analysen, Ausgabenbudgets samt dem, was laufende Anfragen halten ([wie Limits funktionieren](limits.md)), Budgetwarnungen, der Routenschritt `best: cheapest`, der Playground, Evals und Batches zum Batch-Anteil des Anbieters an diesem Preis. Ein Modell, das KPMR nicht bepreisen kann, hat einen Preis, sobald das Projekt ihn setzt, sodass ein Ausgabenbudget es zulässt.
+
+Der Verlauf bleibt, wie er war. Eine Anfrage kostet den Preis, der galt, als Kaeso sie zuließ, auch wenn sich der Preis ändert, während sie läuft, und nichts schon Protokolliertes wird neu berechnet. Das Anfrageprotokoll hält für jede Anfrage fest, woher ihr Preis kam (`kpmr`, `project`, `provider` oder `source`), die Preisversion des Projekts und die Token-Preise, zu denen sie berechnet wurde. Preisänderungen von KPMR ändern nie den Preis eines Projekts; **Preise** zeigt, wenn sich der Preis von KPMR geändert hat, seit der des Projekts gesetzt wurde.
+
+Preise festzulegen, zu planen und zu entfernen braucht **Preise verwalten** (`prices.manage`), das die Admins des Projekts haben; geben Sie es Leuten aus der Abrechnung in einer eigenen Rolle ([Rechte](rights.md)). Jede Änderung landet mit altem und neuem Preis im Audit-Log. Die Preise eines Projekts gehören ihm: Kein anderes Projekt und keine andere Organisation liest sie.
 
 ## Ausgabenbudgets
 

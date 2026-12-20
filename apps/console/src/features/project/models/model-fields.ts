@@ -101,9 +101,28 @@ export function unitPriceLabels(f: Fields, prices: Prices): string[] {
   });
 }
 
+// Prices live in the project's prices; overrides keep a copy of those in force for earlier releases, which isn't an override.
+const PRICE_FIELDS = new Set<string>([
+  "currency",
+  "input_price",
+  "output_price",
+  "cache_read_price",
+  "cache_write_price",
+  "cache_write_1h_price",
+  "price_tiers",
+  "input_image_price",
+  "output_image_price",
+  "cache_read_image_price",
+  "input_audio_price",
+  "output_audio_price",
+  "reasoning_price",
+  "unit_prices",
+]);
+
+/** The values a project overrides on a model, its prices left out. */
 export function overriddenFields(m: CatalogueModelView): string[] {
   return Object.entries(m.overrides)
-    .filter(([, v]) => v !== null && v !== undefined)
+    .filter(([k, v]) => v !== null && v !== undefined && !PRICE_FIELDS.has(k))
     .map(([k]) => k);
 }
 

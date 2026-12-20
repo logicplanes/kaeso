@@ -259,6 +259,12 @@ Verbs: `show`, `update`
 
 With `--project`, how the project protects its agent sessions against loops, repeated errors, stalls and bursts. `update` changes only what it names: `--repeats`, `--errors`, `--stalls` and `--bursts` take `off`, `alert`, `slow` or `stop`, `--repeats-after` and the like how many in a row trip a rule, and `--recommended` starts from Kaeso's recommended settings ([agent protection](../console/limits-and-budgets.md#agent-protection)).
 
+#### `kaeso price`
+
+Verbs: `list`, `history`, `set`, `unset`, `cancel`
+
+The prices a project pays for its models ([project prices](../concepts/currencies.md#project-prices)). `set` takes the provider, `--model`, prices such as `--input` and `--output` per million tokens in `--currency`, `--percent` of KPMR's price for the prices left out, or without `--model` for every model of the provider, and `--starts` for a later start; `--body` adds long-context and unit prices as JSON, such as `{"prices":{"price_tiers":[…]}}`. `unset` ends a price, and `cancel` takes back a scheduled one before it starts.
+
 ### Usage and logs
 
 #### `kaeso usage`

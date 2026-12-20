@@ -36,7 +36,7 @@ Die ID, die der Anbieter seiner Antwort gab (sein `request-id`, `x-request-id` o
 
 #### `kaeso-cost`
 
-Was eine nicht gestreamte Antwort gekostet hat, wie ihr Eintrag im Anfrageprotokoll sagen wird: der Betrag in USD, `0` bei einem Treffer im Antwort-Cache oder `unknown`, wenn das Modell keinen Preis für das hat, was es gemacht hat. Nur wenn der Inhaber des Schlüssels im Projekt `costs.view` hat; nicht beim Start eines Videojobs oder einer Bildgenerierung, die abgerechnet werden, wenn sie enden.
+Was eine nicht gestreamte Antwort gekostet hat, wie ihr Eintrag im Anfrageprotokoll sagen wird, zum [eigenen Preis](../concepts/currencies.md#projektpreise) des Projekts, wo es einen gesetzt hat: der Betrag in USD, `0` bei einem Treffer im Antwort-Cache oder `unknown`, wenn das Modell keinen Preis für das hat, was es gemacht hat. Nur wenn der Inhaber des Schlüssels im Projekt `costs.view` hat; nicht beim Start eines Videojobs oder einer Bildgenerierung, die abgerechnet werden, wenn sie enden.
 
 #### `kaeso-provider`
 

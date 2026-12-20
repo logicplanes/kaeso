@@ -259,6 +259,12 @@ Verben: `show`, `update`
 
 Mit `--project`, wie das Projekt seine Agent-Sitzungen vor Schleifen, wiederholten Fehlern, Stillstand und Ausbrüchen schützt. `update` ändert nur, was es nennt: `--repeats`, `--errors`, `--stalls` und `--bursts` nehmen `off`, `alert`, `slow` oder `stop`, `--repeats-after` und ähnliche, nach wie vielen in Folge eine Regel auslöst, und `--recommended` geht von Kaesos Empfehlung aus ([Agent-Schutz](../console/limits-and-budgets.md#agent-schutz)).
 
+#### `kaeso price`
+
+Verben: `list`, `history`, `set`, `unset`, `cancel`
+
+Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)). `set` nimmt den Anbieter, `--model`, Preise wie `--input` und `--output` pro Million Token in `--currency`, `--percent` des Preises von KPMR für die nicht angegebenen Preise, oder ohne `--model` für jedes Modell des Anbieters, und `--starts` für einen späteren Beginn; `--body` fügt Preise für lange Prompts und pro Einheit als JSON hinzu, etwa `{"prices":{"price_tiers":[…]}}`. `unset` beendet einen Preis, und `cancel` zieht einen geplanten zurück, bevor er beginnt.
+
 ### Nutzung und Protokolle
 
 #### `kaeso usage`

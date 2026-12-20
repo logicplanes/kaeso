@@ -9,7 +9,7 @@ const SORTS = new Set<string>(["price", "release"]);
 const STATUSES = new Set<string>(["unavailable", "deprecated", "delisted"] satisfies ModelStatus[]);
 
 const modelsSearch = (s: Record<string, unknown>): ModelsSearch => ({
-  ...(s.tab === "aliases" || s.tab === "retiring" ? { tab: s.tab } : {}),
+  ...(s.tab === "aliases" || s.tab === "retiring" || s.tab === "prices" ? { tab: s.tab } : {}),
   ...(typeof s.model === "string" ? { model: s.model } : {}),
   ...(typeof s.provider === "string" ? { provider: s.provider } : {}),
   ...(typeof s.cap === "string" && CAPS.has(s.cap) ? { cap: s.cap as Capability } : {}),
@@ -17,6 +17,8 @@ const modelsSearch = (s: Record<string, unknown>): ModelsSearch => ({
   ...(s.overridden === true || s.overridden === "true" ? { overridden: true } : {}),
   ...(typeof s.sort === "string" && SORTS.has(s.sort) ? { sort: s.sort as ModelsSort } : {}),
   ...(s.add === true || s.add === "true" ? { add: true } : {}),
+  ...(typeof s.price === "string" ? { price: s.price } : {}),
+  ...(typeof s.set === "string" ? { set: s.set } : {}),
 });
 
 export const Route = createFileRoute("/_app/orgs/$org/projects/$project/models")({
