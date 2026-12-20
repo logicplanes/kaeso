@@ -21,6 +21,7 @@ kaeso-instances = { path = "crates/kaeso-instances" }
 kaeso-mail = { path = "crates/kaeso-mail" }
 kaeso-mcp = { path = "crates/kaeso-mcp" }
 kaeso-server = { path = "crates/kaeso-server" }
+kaeso-setup = { path = "crates/kaeso-setup" }
 kaeso-store = { path = "crates/kaeso-store" }
 kaeso-testkit = { path = "crates/kaeso-testkit" }
 kaeso-upstream = { path = "crates/kaeso-upstream" }

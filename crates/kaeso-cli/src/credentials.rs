@@ -262,6 +262,124 @@ impl Vault {
     }
 }
 
+// The keys `kaeso setup` makes for coding tools, one per instance and tool, kept like the
+// sign-ins: in the OS store, or in a file only the person can read.
+const KEYS_FILE: &str = "keys.json";
+
+#[derive(Default, Serialize, Deserialize)]
+struct KeysContent {
+    version: u32,
+    #[serde(default)]
+    keys: BTreeMap<String, String>,
+}
+
+impl Vault {
+    fn key_account(instance: Uuid, name: &str) -> String {
+        format!("{instance}/{name}")
+    }
+
+    fn keys_path(&self) -> PathBuf {
+        self.dir.join(KEYS_FILE)
+    }
+
+    fn keys_file(&self) -> Outcome<KeysContent> {
+        let Some(bytes) = files::read(&self.keys_path())? else {
+            return Ok(KeysContent {
+                version: FILE_VERSION,
+                keys: BTreeMap::new(),
+            });
+        };
+        Ok(serde_json::from_slice::<KeysContent>(&bytes)
+            .ok()
+            .filter(|content| content.version == FILE_VERSION)
+            .unwrap_or(KeysContent {
+                version: FILE_VERSION,
+                keys: BTreeMap::new(),
+            }))
+    }
+
+    fn write_keys(&self, content: &KeysContent) -> Outcome<()> {
+        let path = self.keys_path();
+        if content.keys.is_empty() {
+            return match std::fs::remove_file(&path) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(Failure::file(&path, &e)),
+                _ => Ok(()),
+            };
+        }
+        let mut bytes =
+            serde_json::to_vec_pretty(content).map_err(|e| Failure::failed(e.to_string()))?;
+        bytes.push(b'\n');
+        files::replace(&path, &bytes)
+    }
+
+    pub fn get_key(&self, instance: Uuid, name: &str) -> Outcome<Option<SecretString>> {
+        let account = Self::key_account(instance, name);
+        if self.choice == Choice::Auto
+            && let Some(key) = self.keys_file()?.keys.remove(&account)
+        {
+            return Ok(Some(key.into()));
+        }
+        if self.choice != Choice::File {
+            match keyring::Entry::new(KEYRING_SERVICE, &account).and_then(|e| e.get_password()) {
+                Ok(key) => return Ok(Some(key.into())),
+                Err(keyring::Error::NoEntry) => {}
+                Err(e) if self.choice == Choice::Keyring => return Err(keyring_failed(&e)),
+                Err(_) => {}
+            }
+        }
+        if self.choice == Choice::Keyring {
+            return Ok(None);
+        }
+        Ok(self.keys_file()?.keys.remove(&account).map(Into::into))
+    }
+
+    // Callers hold `lock()`.
+    pub fn put_key(&self, instance: Uuid, name: &str, key: &SecretString) -> Outcome<Place> {
+        let account = Self::key_account(instance, name);
+        if self.choice != Choice::File {
+            match keyring::Entry::new(KEYRING_SERVICE, &account)
+                .and_then(|e| e.set_password(key.expose_secret()))
+            {
+                Ok(()) => {
+                    let mut content = self.keys_file()?;
+                    if content.keys.remove(&account).is_some() {
+                        self.write_keys(&content)?;
+                    }
+                    return Ok(Place::Keyring);
+                }
+                Err(e) if self.choice == Choice::Keyring => return Err(keyring_failed(&e)),
+                Err(_) => {}
+            }
+        }
+        let mut content = self.keys_file()?;
+        content.version = FILE_VERSION;
+        content.keys.insert(account, key.expose_secret().to_owned());
+        self.write_keys(&content)?;
+        Ok(Place::File)
+    }
+
+    // Callers hold `lock()`.
+    pub fn remove_key(&self, instance: Uuid, name: &str) -> Outcome<()> {
+        let account = Self::key_account(instance, name);
+        if self.choice != Choice::File {
+            match keyring::Entry::new(KEYRING_SERVICE, &account).and_then(|e| e.delete_credential())
+            {
+                Ok(()) | Err(keyring::Error::NoEntry) => {}
+                Err(e) if self.choice == Choice::Keyring => return Err(keyring_failed(&e)),
+                Err(_) => {}
+            }
+        }
+        if self.choice == Choice::Keyring {
+            return Ok(());
+        }
+        let mut content = self.keys_file()?;
+        if content.keys.remove(&account).is_some() {
+            self.write_keys(&content)?;
+        }
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #![allow(clippy::unwrap_used)]
@@ -281,6 +399,42 @@ mod tests {
             refresh_token: "kso_rt_r".to_owned().into(),
             expires_at: time::macros::datetime!(2026-12-07 11:00:00 UTC),
         }
+    }
+
+    #[test]
+    fn a_tools_key_is_kept_apart_from_the_sign_ins_and_only_the_person_can_read_it() {
+        let file = vault();
+        let instance = Uuid::now_v7();
+        let _lock = file.lock().unwrap();
+        let key: SecretString = "sk-kso-claude".to_owned().into();
+        assert_eq!(
+            file.put_key(instance, "claude-code", &key).unwrap(),
+            Place::File
+        );
+        assert_eq!(
+            file.get_key(instance, "claude-code")
+                .unwrap()
+                .unwrap()
+                .expose_secret(),
+            "sk-kso-claude"
+        );
+        assert!(file.get_key(instance, "codex").unwrap().is_none());
+        assert!(
+            file.get(instance).unwrap().is_none(),
+            "no sign-in came with it"
+        );
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(file.keys_path())
+                .unwrap()
+                .permissions()
+                .mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        file.remove_key(instance, "claude-code").unwrap();
+        assert!(file.get_key(instance, "claude-code").unwrap().is_none());
+        assert!(!file.keys_path().exists());
     }
 
     #[test]
