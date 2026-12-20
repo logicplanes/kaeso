@@ -1045,7 +1045,7 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     let (ada_cookie, ada) = sign_in(app, idp, "ada@acme.example").await;
     let (_, bob) = sign_in(app, idp, "bob@acme.example").await;
     let base = format!("/orgs/{}/groups", owner.org_id);
-    let group = app
+    let checkout = app
         .post(&base, json!({ "name": "Checkout" }), Some(&owner.cookie))
         .await
         .body["id"]
@@ -1056,7 +1056,7 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     grants(
         app,
         owner,
-        &group,
+        &checkout,
         json!({ "projects": [{ "project": t.mapped, "role": "developer" }, { "project": archived, "role": "viewer" }] }),
     )
     .await
@@ -1064,7 +1064,7 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     for user in [&ada, &bob] {
         app.call(
             Method::PUT,
-            &format!("{base}/{group}/members/{user}"),
+            &format!("{base}/{checkout}/members/{user}"),
             None,
             Some(&owner.cookie),
         )
@@ -1081,7 +1081,7 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     )
     .await
     .expect_status(StatusCode::OK);
-    let r = group(app, owner, &group).await;
+    let r = group(app, owner, &checkout).await;
     assert_eq!(
         r.body["grants"]["projects"].as_array().unwrap().len(),
         1,
@@ -1091,7 +1091,7 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     let r = grants(
         app,
         owner,
-        &group,
+        &checkout,
         json!({ "projects": [{ "project": t.mapped, "role": "admin" }] }),
     )
     .await;
@@ -1128,7 +1128,7 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     )
     .await;
     assert!(project_member(app, owner, &t.mapped, &bob).await.is_none());
-    let r = group(app, owner, &group).await;
+    let r = group(app, owner, &checkout).await;
     assert!(!people(&r.body).contains(&bob), "{:?}", r.body);
     t.s.cleanup().await;
 }
