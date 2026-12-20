@@ -410,7 +410,8 @@ mod tests {
             assert!(names.contains(name), "{name}");
         }
         let bytes = serde_json::to_string(&listed).unwrap().len();
-        assert!(bytes < 92_000, "the default list is {bytes} bytes");
+        // 0.4 kB of it are the request log's agent protection rule, as a filter and in each entry.
+        assert!(bytes < 92_400, "the default list is {bytes} bytes");
         for meta in listings() {
             let schema = &meta["inputSchema"];
             assert_eq!(

@@ -139,7 +139,7 @@ fn every_conditional_change_documents_its_precondition() {
             }
         }
     }
-    assert_eq!(conditional, 12);
+    assert_eq!(conditional, 13);
 }
 
 #[test]

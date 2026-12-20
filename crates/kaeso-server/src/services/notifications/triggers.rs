@@ -130,6 +130,7 @@ pub async fn on_event(state: &AppState, kind: Kind, e: &Event) -> ApiResult<usiz
         | Kind::ExportReady
         | Kind::WeeklySummary
         | Kind::LimitReached
+        | Kind::AgentSessions
         | Kind::McpServers
         | Kind::ConnectionExpired
         | Kind::ProviderKeys

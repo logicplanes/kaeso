@@ -36,6 +36,7 @@ Webhook 的菜单中有**发送测试**、**关闭**或**开启**、**轮换密�
 | 成员变动 | `organization.member_joined`、`organization.member_left` |
 | 服务商密钥需要处理 | `provider_key.refused`、`provider_key.signed_out` |
 | 模型变更 | `model.delisted`、`model.price_changed` |
+| 智能体会话 | `agent_session.tripped` |
 
 这些是关于组织及其项目的通知（见[邮件](account.md#选择接收的邮件)）。个人自己的通知，例如其账户安全或其发起的导出，从不发送到 Webhook。绑定了项目的 Webhook 只接收该项目的事件；未绑定项目的 Webhook 接收组织及其所有项目的每个事件。即将过期的密钥会针对每个密钥发送，而不仅告知其所有者。
 
@@ -95,6 +96,7 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 | `line.moved` | `catalogue_model_id`（该系列的）、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：变化的输入和输出价格，每百万 token 的 `from` 和 `to`，以及 `policy`：`follow`、`delay`、`approved`（有人选择了**切换**）或 `back`（[模型系列](aliases.md#模型系列)） |
 | `line.move_available` | `catalogue_model_id`、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：KPMR 切换了项目需要先询问的系列 |
 | `model.price_changed` | `catalogue_model_id`、`provider_id`、`provider`、`model`、`prices`：每项变更的价格（`input`、`output`、`cache_read`、`cache_write`、`cache_write_1h`）及其每百万 token 的新旧美元价格 `from` 和 `to`，无价格时为 `null` |
+| `agent_session.tripped` | `session_id`（客户端给会话的 id）、`rule`（`repeats`、`errors`、`stalls` 或 `bursts`）、`count`（触发它的连续请求数或一分钟内的请求数）、`action`（`alert`、`slow` 或 `stop`）（[智能体防护](limits-and-budgets.md#智能体防护)） |
 | `webhook.test` | `webhook_id`、`name` |
 
 `person`、`by` 和 `removed_by` 是人名；变更不是由某个人做出时（例如平台密钥），`by` 和 `removed_by` 为 `null`。模型变更会针对目录中有该模型的每个项目各发送一次。以后的版本可能增加新的类型和 `data` 中的新字段；请忽略您不认识的内容。

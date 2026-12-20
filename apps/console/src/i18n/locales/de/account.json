@@ -353,5 +353,7 @@
   "account.about.installsNext": "Kaeso {version} wird im nächsten Update-Fenster installiert",
   "account.about.updatedAt": "Zuletzt aktualisiert",
   "account.about.nextWindow": "Nächstes Update-Fenster",
-  "account.about.openUpdates": "Updates öffnen"
+  "account.about.openUpdates": "Updates öffnen",
+  "account.notify.agentSessions": "Agent-Sitzungen",
+  "account.notify.agentSessionsHint": "Wenn sich die Sitzung eines Coding-Agents wiederholt, ständig scheitert, stockt oder ausbricht."
 }

@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 
 pub mod accounts;
+pub mod agent_protection;
 pub mod assembler;
 pub mod azure;
 pub mod catalogue;
