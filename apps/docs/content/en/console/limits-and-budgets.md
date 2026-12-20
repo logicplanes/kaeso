@@ -93,6 +93,19 @@ If someone else changed the limit after the page loaded, saving says so and load
 
 **Sort** orders each level by **Level**, the default, or by **Most used**, the fullest limit first and those whose use isn't known last. The page's address keeps the order.
 
+## Agent protection
+
+Coding agents sometimes get stuck: they run the same command and get the same output, hit the same error again and again, or keep sending replies that add nothing. **Agent protection** on the project's limits page watches each agent session, the requests a client names with a session id such as Claude Code's, and acts when one of its rules trips:
+
+- **Repeated steps**: the same tool calls with the same arguments got the same results, request after request.
+- **Repeated errors**: the same error a retry can't fix, or the same failed tool results, request after request.
+- **Replies that add nothing**: replies that add nothing, empty or the same as the one before, each within two minutes of the request before.
+- **Bursts**: far more requests in a minute than the session's own busy minutes of the half hour before.
+
+Each rule is off, or **Alert** (tells those who receive the **Agent sessions** notice, and sends the webhook event `agent_session.tripped`), **Slow down** (delays the session's requests for 10 minutes) or **Stop** (refuses them with status 429, "Session stopped: …; start a new session."). **Use recommended** sets what Kaeso measured against long sessions of coding agents: stop after 8 repeats or 6 errors in a row, alert after 8 stalls, slow at 60 requests in a minute that are also 5 times the session's usual minute. Polling the same command for new output, short retries and quiet hours don't trip them. Requests without a session id are never watched.
+
+The request log marks a request that tripped a rule, and filters by it. Changing the rules needs the right to manage the project's limits, and the audit log keeps each change.
+
 ## What an app sees
 
 Kaeso answers a refused request with status 429, in the app's own API format, with a message that names the limit. A limit on a provider names the provider, such as "Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …":

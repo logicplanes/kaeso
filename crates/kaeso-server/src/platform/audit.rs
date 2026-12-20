@@ -34,6 +34,7 @@ actions! {
         AgentRevoke = "agent.revoke",
         AgentRightsUpdate = "agent.rights_update",
         AgentUpdate = "agent.update",
+        AgentProtectionUpdate = "agent_protection.update",
         AliasCreate = "alias.create",
         AliasDelete = "alias.delete",
         AliasUpdate = "alias.update",

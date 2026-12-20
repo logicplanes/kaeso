@@ -1319,6 +1319,16 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             serde_json::to_string(&o.classified).unwrap_or_default()
         },
         routed_for: o.routed_for.map_or(Uuid::nil(), |r| r.uuid()),
+        agent_rules: o
+            .agent_tripped
+            .iter()
+            .map(|t| t.rule.as_str().to_owned())
+            .collect(),
+        agent_tripped: if o.agent_tripped.is_empty() {
+            String::new()
+        } else {
+            serde_json::to_string(&o.agent_tripped).unwrap_or_default()
+        },
         price_source: crate::services::usage::price_source(o).to_owned(),
         price_id: o
             .price_origin
@@ -1604,6 +1614,7 @@ async fn finished(
     if let Some(charged) = charged {
         let _ = charged.send(());
     }
+    crate::services::agent_protection::observe(state, &mut outcome).await;
     crate::services::otel::record(state, &outcome).await;
     let body = outcome.request_body.take();
     record_with(state, &outcome, body).await;

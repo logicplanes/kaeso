@@ -127,7 +127,13 @@ const ROUTES: &[(&str, &[&str])] = &[
     ("aliases", &["project_aliases", "project_alias"]),
     (
         "limits",
-        &["project_limits", "project_limit", "org_limits", "org_limit"],
+        &[
+            "project_limits",
+            "project_limit",
+            "project_agent_protection",
+            "org_limits",
+            "org_limit",
+        ],
     ),
     (
         "guardrails",

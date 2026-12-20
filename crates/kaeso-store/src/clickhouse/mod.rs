@@ -195,13 +195,20 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_labels",
         sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
     },
+    // The rules of its project's agent protection a request's session tripped with it, by name
+    // for filters and with their counts and actions as JSON; empty for every other request.
+    Migration {
+        version: 31,
+        name: "agent_tripped",
+        sql: include_str!("../../migrations/clickhouse/0031_agent_tripped.sql"),
+    },
     // Where a request's prices came from (`kpmr`, `project`, `provider`, `source`), the project
     // price version that set them, and its token prices as JSON; empty, or the nil id, for
     // requests logged before.
     Migration {
-        version: 30,
+        version: 33,
         name: "price_source",
-        sql: include_str!("../../migrations/clickhouse/0030_price_source.sql"),
+        sql: include_str!("../../migrations/clickhouse/0033_price_source.sql"),
     },
 ];
 
@@ -395,7 +402,7 @@ mod tests {
     #[test]
     fn migration_files_split_into_statements() {
         let all: Vec<String> = MIGRATIONS.iter().flat_map(|m| statements(m.sql)).collect();
-        assert_eq!(all.len(), 62);
+        assert_eq!(all.len(), 64);
         assert!(all.iter().all(|s| s.starts_with("CREATE ")
             || s.starts_with("ALTER TABLE ")
             || s.starts_with("DROP ")));

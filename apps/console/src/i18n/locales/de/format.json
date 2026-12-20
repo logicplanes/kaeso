@@ -386,5 +386,7 @@
   "format.limitKind.duration": "Zeitlimit",
   "format.limitUnit.toolCalls": "Tool-Aufrufe",
   "format.limitUnit.minutes": "Minuten",
-  "format.limitPeriod.session": "Pro Sitzung"
+  "format.limitPeriod.session": "Pro Sitzung",
+  "format.audit.action.agentProtectionUpdate": "Der Agent-Schutz eines Projekts wurde geändert",
+  "format.audit.kind.agentProtection": "Agent-Schutz"
 }

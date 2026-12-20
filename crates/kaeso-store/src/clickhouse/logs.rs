@@ -118,6 +118,10 @@ pub struct LogRow {
     /// every other request.
     #[serde(with = "clickhouse::serde::uuid")]
     pub routed_for: Uuid,
+    /// The rules of agent protection the request's session tripped with it.
+    pub agent_rules: Vec<String>,
+    /// Those rules with their counts and actions, as JSON; empty without one.
+    pub agent_tripped: String,
     /// Where the request's cost came from: `kpmr` or `project` for the prices it was costed at,
     /// `provider` for a charge the provider reported, `source` for a cost a source reported;
     /// empty when nothing was charged.
@@ -291,6 +295,8 @@ pub struct Filter {
     pub client_request_class: Option<String>,
     /// Only requests a `classify` step gave this label, or `else`.
     pub route_label: Option<String>,
+    /// Only requests whose session tripped this rule of agent protection with them.
+    pub agent_rule: Option<String>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -537,6 +543,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
     if let Some(l) = &f.route_label {
         sql.push_str(" AND has(route_labels, ?)");
         binds.push(Bind::Str(l.clone()));
+    }
+    if let Some(r) = &f.agent_rule {
+        sql.push_str(" AND has(agent_rules, ?)");
+        binds.push(Bind::Str(r.clone()));
     }
     if let Some(m) = &f.error_message {
         sql.push_str(" AND positionCaseInsensitiveUTF8(error_message, ?) > 0");

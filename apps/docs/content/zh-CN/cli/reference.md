@@ -253,6 +253,12 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。
 
+#### `kaeso agent-protection`
+
+动词：`show`、`update`
+
+加上 `--project`，查看和更改项目如何保护其智能体会话免受循环、重复错误、停滞和请求激增的影响。`update` 只更改所指定的内容：`--repeats`、`--errors`、`--stalls` 和 `--bursts` 接受 `off`、`alert`、`slow` 或 `stop`，`--repeats-after` 等选项设置连续多少次触发规则，`--recommended` 以 Kaeso 的推荐设置为起点（[智能体防护](../console/limits-and-budgets.md#智能体防护)）。
+
 ### 用量和日志
 
 #### `kaeso usage`

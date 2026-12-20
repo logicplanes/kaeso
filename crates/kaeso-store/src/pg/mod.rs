@@ -6,6 +6,7 @@ use sqlx::{ConnectOptions, Connection, PgConnection, PgPool, Postgres, Transacti
 
 use crate::StoreError;
 
+pub mod agent_protection;
 pub mod agents;
 pub mod audit;
 pub mod avatars;

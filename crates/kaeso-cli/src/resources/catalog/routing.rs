@@ -741,6 +741,180 @@ pub fn alias() -> Group {
     .cmd(delete(ALIAS, ONE).param(one()))
 }
 
+fn in_a_row(item: &Value, at: &str) -> String {
+    let action = item
+        .pointer(&format!("{at}/action"))
+        .and_then(Value::as_str);
+    match (
+        action,
+        item.pointer(&format!("{at}/after")).and_then(Value::as_u64),
+    ) {
+        (Some("off") | None, _) => "off".to_owned(),
+        (Some(action), Some(after)) => format!("{action} @ {after}"),
+        (Some(action), None) => action.to_owned(),
+    }
+}
+
+fn bursts(item: &Value) -> String {
+    let n = |at: &str| item.pointer(at).and_then(Value::as_u64).unwrap_or_default();
+    match item.pointer("/bursts/action").and_then(Value::as_str) {
+        Some("off") | None => "off".to_owned(),
+        Some(action) => format!(
+            "{action} @ {}/min, {}x",
+            n("/bursts/per_minute"),
+            n("/bursts/factor")
+        ),
+    }
+}
+
+fn agent_protection_fields() -> Vec<Col> {
+    vec![
+        col(t("REPEATS", "WIEDERHOLUNGEN", "重复"), "").with(|i| in_a_row(i, "/repeats")),
+        col(t("ERRORS", "FEHLER", "错误"), "").with(|i| in_a_row(i, "/errors")),
+        col(t("STALLS", "STILLSTAND", "停滞"), "").with(|i| in_a_row(i, "/stalls")),
+        col(t("BURSTS", "SPITZEN", "突发"), "").with(bursts),
+        col(
+            t("SLOWED BY (S)", "VERZÖGERUNG (S)", "减速（秒）"),
+            "/slow_seconds",
+        ),
+        col(t("ON", "AN", "开启"), "/on"),
+    ]
+}
+
+pub fn agent_protection() -> Group {
+    const ONE: &str = "orgs/{org}/projects/{project}/agent-protection";
+    let action = |id: &'static str, field: &'static str, en: &str, de: &str, zh: &str| {
+        text(id, field, t("ACTION", "AKTION", "操作"), t(en, de, zh))
+            .choices(&["off", "alert", "slow", "stop"])
+    };
+    let after = |id: &'static str, field: &'static str, en: &str, de: &str, zh: &str| {
+        text(id, field, count(), t(en, de, zh)).int()
+    };
+    Group::new(
+        "agent-protection",
+        t(
+            "See and change how a project protects its agent sessions against loops, repeated errors, stalls and bursts",
+            "Ansehen und ändern, wie ein Projekt seine Agent-Sitzungen vor Schleifen, wiederholten Fehlern, Stillstand und Spitzen schützt",
+            "查看和更改项目如何保护其智能体会话免受循环、重复错误、停滞和突发请求的影响",
+        ),
+    )
+    .cmd(Cmd::new(
+        "show",
+        Method::GET,
+        ONE,
+        t(
+            "Show the project's agent protection",
+            "Den Agent-Schutz des Projekts anzeigen",
+            "查看项目的智能体保护",
+        ),
+        super::words::item(agent_protection_fields()),
+    )
+    .alias("get"))
+    .cmd(
+        act(
+            "update",
+            Method::PATCH,
+            ONE,
+            t(
+                "Change the project's agent protection",
+                "Den Agent-Schutz des Projekts ändern",
+                "更改项目的智能体保护",
+            ),
+            agent_protection_fields(),
+            saved_done(),
+        )
+        .param(
+            text(
+                "recommended",
+                "recommended",
+                String::new(),
+                t(
+                    "Start from Kaeso's recommended settings; the other options change those",
+                    "Von Kaesos empfohlenen Einstellungen ausgehen; die anderen Optionen ändern diese",
+                    "以 Kaeso 推荐的设置为起点；其他选项在此基础上修改",
+                ),
+            )
+            .switch(),
+        )
+        .param(action(
+            "repeats",
+            "repeats/action",
+            "What to do when a session repeats the same step with the same results",
+            "Was geschieht, wenn eine Sitzung denselben Schritt mit denselben Ergebnissen wiederholt",
+            "会话以相同结果重复同一步骤时的操作",
+        ))
+        .param(after(
+            "repeats-after",
+            "repeats/after",
+            "The repeats in a row that trip it, 3 to 1000",
+            "Wiederholungen in Folge, ab denen es greift, 3 bis 1000",
+            "连续重复多少次后触发，3 到 1000",
+        ))
+        .param(action(
+            "errors",
+            "errors/action",
+            "What to do when a session gets the same error request after request",
+            "Was geschieht, wenn eine Sitzung Anfrage für Anfrage denselben Fehler bekommt",
+            "会话连续收到相同错误时的操作",
+        ))
+        .param(after(
+            "errors-after",
+            "errors/after",
+            "The same errors in a row that trip it, 3 to 1000",
+            "Gleiche Fehler in Folge, ab denen es greift, 3 bis 1000",
+            "连续相同错误多少次后触发，3 到 1000",
+        ))
+        .param(action(
+            "stalls",
+            "stalls/action",
+            "What to do when a session's replies add nothing",
+            "Was geschieht, wenn die Antworten einer Sitzung nichts Neues bringen",
+            "会话的回复没有新内容时的操作",
+        ))
+        .param(after(
+            "stalls-after",
+            "stalls/after",
+            "The replies in a row that add nothing and trip it, 3 to 1000",
+            "Antworten ohne Neues in Folge, ab denen es greift, 3 bis 1000",
+            "连续多少条无新内容的回复后触发，3 到 1000",
+        ))
+        .param(action(
+            "bursts",
+            "bursts/action",
+            "What to do when a session sends far more requests in a minute than in its recent minutes",
+            "Was geschieht, wenn eine Sitzung in einer Minute weit mehr Anfragen sendet als in ihren letzten Minuten",
+            "会话一分钟内的请求远多于其近期水平时的操作",
+        ))
+        .param(after(
+            "bursts-per-minute",
+            "bursts/per_minute",
+            "The requests in a minute that make a burst, 10 to 100000",
+            "Anfragen pro Minute, ab denen es eine Spitze ist, 10 bis 100000",
+            "一分钟内多少个请求算作突发，10 到 100000",
+        ))
+        .param(after(
+            "bursts-factor",
+            "bursts/factor",
+            "How many times the session's usual minute a burst is, 2 to 100",
+            "Wie viel Mal die übliche Minute der Sitzung eine Spitze ist, 2 bis 100",
+            "突发是该会话平常每分钟请求数的多少倍，2 到 100",
+        ))
+        .param(
+            text(
+                "slow-seconds",
+                "slow_seconds",
+                t("SECONDS", "SEKUNDEN", "秒"),
+                t(
+                    "How many seconds a slowed session's requests wait, 1 to 60",
+                    "Wie viele Sekunden die Anfragen einer verlangsamten Sitzung warten, 1 bis 60",
+                    "被减速会话的请求等待多少秒，1 到 60",
+                ),
+            )
+            .int(),
+        ),
+    )
+}
+
 fn subject(item: &Value) -> String {
     let field = |key: &str| {
         item.pointer(key)

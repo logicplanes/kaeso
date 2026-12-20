@@ -197,6 +197,8 @@
   "account.notify.accessChangedHint": "When you're added, removed or your rights change.",
   "account.notify.accountSecurity": "Account security",
   "account.notify.accountSecurityHint": "When your password, 2FA, address or sessions change.",
+  "account.notify.agentSessions": "Agent sessions",
+  "account.notify.agentSessionsHint": "When a coding agent's session repeats itself, keeps failing, stalls or bursts.",
   "account.notify.budgetAlerts": "Budget alerts",
   "account.notify.budgetAlertsHint": "When a budget you're responsible for crosses a threshold.",
   "account.notify.connectionExpired": "Your connection expired",

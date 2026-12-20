@@ -1025,6 +1025,10 @@ pub struct Caches {
     pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
+    pub agent_protection: TieredCache<kaeso_core::agent_protection::Protection>,
+    /// The agent sessions held on every gateway, stopped or slowed down.
+    pub stops: Arc<crate::services::agent_protection::Stops>,
+    stops_valkey: Valkey,
     pub portal: TieredCache<crate::portal::snapshot::PortalSnapshot>,
     pub prompt_heads: TieredCache<crate::services::prompts::Head>,
     pub prompt_versions: TieredCache<kaeso_core::prompts::Template>,
@@ -1097,6 +1101,14 @@ impl Caches {
                 subscription.clone(),
                 mac.clone(),
             ),
+            agent_protection: TieredCache::new(
+                "apro",
+                valkey.clone(),
+                subscription.clone(),
+                mac.clone(),
+            ),
+            stops: Arc::default(),
+            stops_valkey: valkey.clone(),
             portal: TieredCache::new("ptl", valkey.clone(), subscription.clone(), mac.clone()),
             prompt_heads: TieredCache::new(
                 "prh",
@@ -1224,6 +1236,7 @@ impl Caches {
                 self.clear_subscribed();
                 self.subscription.set(true);
                 self.kpmr_changed.notify_one();
+                self.stops.reload_all(&self.stops_valkey).await;
             }
             Invalidation::Disconnected => {
                 self.subscription.set(false);
@@ -1239,6 +1252,8 @@ impl Caches {
                 Some(("olim2", key)) => self.org_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,
                 Some(("rcfg2", key)) => self.response_cache.drop_local(key).await,
+                Some(("apro", key)) => self.agent_protection.drop_local(key).await,
+                Some(("astop", key)) => self.stops.reload(&self.stops_valkey, key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
@@ -1264,6 +1279,7 @@ impl Caches {
         self.org_limits.clear_subscribed();
         self.log_settings.clear_subscribed();
         self.response_cache.clear_subscribed();
+        self.agent_protection.clear_subscribed();
         self.portal.clear_subscribed();
         self.portal_tokens.clear_subscribed();
         self.mcp_credentials.clear_subscribed();
@@ -1281,6 +1297,7 @@ impl Caches {
         self.org_limits.clear_local();
         self.log_settings.clear_local();
         self.response_cache.clear_local();
+        self.agent_protection.clear_local();
         self.portal.clear_local();
         self.portal_tokens.clear_local();
         self.mcp_credentials.clear_local();

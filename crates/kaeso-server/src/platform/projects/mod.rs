@@ -1,4 +1,5 @@
 pub mod access;
+pub mod agent_protection;
 pub mod aliases;
 pub mod audit;
 pub mod bounds;
@@ -197,6 +198,8 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::UsageView), routes!(crate::platform::usage::project)))
         .routes(s.route(Access::Project(R::UsageView), routes!(crate::platform::usage::project_span)))
         .routes(s.route(Access::Project(R::UsageView), routes!(crate::platform::usage::project_timeline)))
+        .routes(s.route(Access::Project(R::LimitsView), routes!(agent_protection::get)))
+        .routes(s.route(Access::Project(R::LimitsManage), routes!(agent_protection::patch)))
         .routes(s.route(Access::Project(R::LimitsView), routes!(limits::list)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::create)))
         .routes(s.route(Access::Project(R::LimitsManage), routes!(limits::preview)))
