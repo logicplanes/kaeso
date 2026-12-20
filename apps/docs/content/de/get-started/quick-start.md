@@ -181,11 +181,11 @@ session_summary = "haiku"
 }
 ```
 
-Starten Sie das Tool mit `claude`, `codex`, `grok` oder `opencode`, und stellen Sie ihm eine Frage. Seine Anfragen erscheinen in den **Anfrageprotokollen** wie alle anderen. Codex warnt, dass ihm für Modelle außerhalb seines eigenen Katalogs Metadaten fehlen, und funktioniert trotzdem ([Codex](coding-tools.md#codex-einrichten)). Die Desktop-App von Grok Build nimmt Schlüssel und Basis-URL stattdessen in ihren Einstellungen auf ([Desktop-App von Grok Build](coding-tools.md#grok-build-desktop-app-einrichten)).
+Starten Sie das Tool mit `claude`, `codex`, `grok` oder `opencode`, und stellen Sie ihm eine Frage. Seine Anfragen erscheinen in den **Anfrageprotokollen** wie alle anderen. Codex warnt, dass ihm für Modelle außerhalb seines eigenen Katalogs Metadaten fehlen, und funktioniert trotzdem ([Codex](../coding-agents/codex.md)). Die Desktop-App von Grok Build nimmt Schlüssel und Basis-URL stattdessen in ihren Einstellungen auf ([Desktop-App von Grok Build](../coding-agents/grok-build.md#desktop-app-einrichten)).
 
 ## Nächste Schritte
 
-- [Coding-Tools](coding-tools.md): Wählen Sie Modelle je Tool, und richten Sie Gemini CLI, die Desktop-App von Grok Build und weitere ein.
+- [Coding-Agents](../coding-agents/index.md): Wählen Sie Modelle je Tool, und richten Sie Gemini CLI, die Desktop-App von Grok Build und weitere ein.
 - [Modelle aufrufen](calling-models.md): Nutzen Sie das SDK von Anthropic oder Google Gen AI, streamen Sie Antworten, und finden Sie eine Anfrage in den Protokollen.
 - [Limits und Budgets](../console/limits-and-budgets.md): Begrenzen Sie, wie viel ein Schlüssel oder ein Projekt ausgeben darf.
 - [Betrieb](../self-hosting/index.md): Planen Sie Anmeldung, Backups, Updates und Monitoring.

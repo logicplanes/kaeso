@@ -51,7 +51,7 @@ order: 6
 
 Claude Code 这样的编程工具在一个会话中会发送数十个请求：主对话轮次、子智能体轮次、压缩和标题。Kaeso 会保存每个请求指明的会话、用户提示词和智能体，让日志把它们放在一起显示。
 
-- Claude Code 在每个请求的 `x-claude-code-session-id` 和 `x-claude-code-agent-id` 请求头中指明会话和子智能体。把 `CLAUDE_CODE_GATEWAY_HINT_HEADERS` 设为 `1` 后，它还会指明用户提示词和每个请求的类型（见[设置 Claude Code](../get-started/coding-tools.md#设置-claude-code)）。
+- Claude Code 在每个请求的 `x-claude-code-session-id` 和 `x-claude-code-agent-id` 请求头中指明会话和子智能体。把 `CLAUDE_CODE_GATEWAY_HINT_HEADERS` 设为 `1` 后，它还会指明用户提示词和每个请求的类型（见[设置 Claude Code](../coding-agents/claude-code.md)）。
 - [来源](../sources/index.md)会报告 Claude Code、Codex、Gemini CLI 和 Grok Build 的会话，以及除 Codex 外各工具的用户提示词。
 - Codex 在 `session-id` 中指明会话，在 `thread-id` 中指明每个子智能体的线程，并在 `x-codex-turn-metadata` 中指明用户的轮次、智能体名称和请求类型，因此它的轮次会显示为用户提示词。
 - OpenCode 在 `x-opencode-session-id` 中指明会话；子智能体的会话还会在 `x-opencode-parent-session-id` 中指明启动它的会话，因此子智能体的请求会显示为该会话中的一个智能体。OpenCode 只指明上一级会话，因此子智能体再启动的子智能体，其请求会单独构成一个会话。

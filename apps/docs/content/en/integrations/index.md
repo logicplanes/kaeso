@@ -6,7 +6,7 @@ order: 2
 
 Apps and frameworks that take an OpenAI-compatible provider work with Kaeso. Each needs the base URL `https://kaeso.example.com/v1`, a Kaeso API key and the name of a model in your project. Kaeso serves every model of the project in that format, whichever provider runs it.
 
-Coding tools such as Claude Code and Codex are under [coding tools](../get-started/coding-tools.md), and LangChain, LlamaIndex and LiteLLM under [calling models](../get-started/calling-models.md#use-frameworks).
+Coding tools such as Claude Code and Codex are under [coding tools](../coding-agents/index.md), and LangChain, LlamaIndex and LiteLLM under [calling models](../get-started/calling-models.md#use-frameworks).
 
 ## Next steps
 

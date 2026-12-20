@@ -52,7 +52,7 @@ Die Seite liest sie aus `logs/running`, einem Stream von Server-Sent Events ohne
 
 Ein Coding-Tool wie Claude Code sendet in einer Sitzung Dutzende Anfragen: Züge der Hauptunterhaltung, Züge von Subagents, Komprimierungen und Titel. Kaeso speichert die Sitzung, den Nutzer-Prompt und den Agenten, die jede Anfrage nennt, damit das Protokoll sie zusammen zeigt.
 
-- Claude Code nennt seine Sitzung und seine Subagents in den Headern `x-claude-code-session-id` und `x-claude-code-agent-id` jeder Anfrage. Ist `CLAUDE_CODE_GATEWAY_HINT_HEADERS` auf `1` gesetzt, nennt es auch den Nutzer-Prompt und die Art jeder Anfrage ([Claude Code einrichten](../get-started/coding-tools.md#claude-code-einrichten)).
+- Claude Code nennt seine Sitzung und seine Subagents in den Headern `x-claude-code-session-id` und `x-claude-code-agent-id` jeder Anfrage. Ist `CLAUDE_CODE_GATEWAY_HINT_HEADERS` auf `1` gesetzt, nennt es auch den Nutzer-Prompt und die Art jeder Anfrage ([Claude Code einrichten](../coding-agents/claude-code.md)).
 - [Quellen](../sources/index.md) melden die Sitzungen von Claude Code, Codex, Gemini CLI und Grok Build und die Nutzer-Prompts aller außer Codex.
 - Codex nennt seine Sitzung in `session-id`, den Thread jedes Subagents in `thread-id` und den Zug des Nutzers, den Namen des Agents und die Art der Anfrage in `x-codex-turn-metadata`, sodass seine Züge als Nutzer-Prompts erscheinen.
 - OpenCode nennt seine Sitzung in `x-opencode-session-id` und bei der Sitzung eines Subagents auch die, die ihn gestartet hat, in `x-opencode-parent-session-id`, sodass die Anfragen eines Subagents als Agent dieser Sitzung erscheinen. OpenCode nennt nur die Sitzung eine Ebene darüber, daher bilden die Anfragen der Subagents eines Subagents eine eigene Sitzung.

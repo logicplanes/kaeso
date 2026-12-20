@@ -51,7 +51,7 @@ The page reads them from `logs/running`, a stream of server-sent events with no 
 
 A coding tool such as Claude Code sends dozens of requests in one session: main turns, subagent turns, compactions and titles. Kaeso keeps the session, user prompt and agent each request names, so the log shows them together.
 
-- Claude Code names its session and subagents in the `x-claude-code-session-id` and `x-claude-code-agent-id` headers of every request. With `CLAUDE_CODE_GATEWAY_HINT_HEADERS` set to `1`, it also names the user prompt and the kind of each request ([set up Claude Code](../get-started/coding-tools.md#set-up-claude-code)).
+- Claude Code names its session and subagents in the `x-claude-code-session-id` and `x-claude-code-agent-id` headers of every request. With `CLAUDE_CODE_GATEWAY_HINT_HEADERS` set to `1`, it also names the user prompt and the kind of each request ([set up Claude Code](../coding-agents/claude-code.md)).
 - [Sources](../sources/index.md) report the sessions of Claude Code, Codex, Gemini CLI and Grok Build, and the user prompts of all but Codex.
 - Codex names its session in `session-id`, each subagent's thread in `thread-id` and the user's turn, the agent's name and the kind of request in `x-codex-turn-metadata`, so its turns show as user prompts.
 - OpenCode names its session in `x-opencode-session-id`, and a subagent's session also the one that started it, in `x-opencode-parent-session-id`, so a subagent's requests show as an agent of that session. OpenCode names only the session one level up, so the requests of a subagent's own subagents form a session of their own.
