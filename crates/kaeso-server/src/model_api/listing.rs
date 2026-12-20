@@ -84,11 +84,36 @@ async fn visible(
     let models =
         project_models(state, key.project_id, Some(key.id), key.service_account_id).await?;
     let access = models.access(Some(key.id), key.user_id, key.service_account_id);
+    let loaded = state.kpmr.current();
+    let today = state.clock.now().date();
     let mut out = Vec::new();
     let mut listed = HashMap::new();
     for entry in models.catalogue.entries() {
         if !access.allows(entry.id) || entry.is_unavailable() {
             continue;
+        }
+        // A retired model is listed only where a request for it is still answered, by the
+        // replacement its project serves (`pipeline::instead_of_retired`).
+        if entry.is_retired(&loaded.snapshot, today) {
+            let lifecycle = entry
+                .lifecycle(&loaded.snapshot)
+                .cloned()
+                .unwrap_or_default();
+            let successor =
+                super::pipeline::successor_of(&loaded.snapshot, entry, &lifecycle, today);
+            let served = models.serve_replacement
+                && super::pipeline::served_replacement(
+                    &loaded.snapshot,
+                    &models,
+                    &access,
+                    entry,
+                    &successor,
+                    today,
+                )
+                .is_some();
+            if !served {
+                continue;
+            }
         }
         if let Some(eff) = crate::services::catalogue::effective(state, entry, &models.providers) {
             let name = crate::services::catalogue::request_name(entry, &models.catalogue);

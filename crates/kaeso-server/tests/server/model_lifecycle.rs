@@ -321,6 +321,92 @@ async fn a_retired_model_fails_with_410_unless_the_project_answers_with_its_repl
     );
 }
 
+async fn listed(env: &Env, key: &str) -> [Vec<String>; 3] {
+    use http_body_util::BodyExt;
+    use tower::ServiceExt;
+    let ids = |v: &Value, list: &str, field: &str| -> Vec<String> {
+        v[list]
+            .as_array()
+            .unwrap_or_else(|| panic!("a list: {v}"))
+            .iter()
+            .map(|m| {
+                m[field]
+                    .as_str()
+                    .unwrap()
+                    .trim_start_matches("models/")
+                    .to_owned()
+            })
+            .collect()
+    };
+    let openai = call(env, "/v1/models", Some(key), false, None).await;
+    let anthropic = call(env, "/v1/models?limit=1000", Some(key), true, None).await;
+    let req = axum::http::Request::builder()
+        .uri("/v1beta/models")
+        .header("x-goog-api-key", key)
+        .body(axum::body::Body::empty())
+        .unwrap();
+    let gemini = env.app.router.clone().oneshot(req).await.unwrap();
+    let gemini: Value =
+        serde_json::from_slice(&gemini.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    [
+        ids(&openai.json(), "data", "id"),
+        ids(&anthropic.json(), "data", "id"),
+        ids(&gemini, "models", "name"),
+    ]
+}
+
+#[tokio::test]
+async fn model_lists_leave_out_a_retired_model_unless_its_replacement_answers_for_it() {
+    let env = env().await;
+    for list in listed(&env, &env.key).await {
+        assert!(list.contains(&"gpt-4o".to_owned()), "{list:?}");
+    }
+    let only_retired = env
+        .app
+        .post(
+            &format!("{}/keys", base(&env)),
+            json!({ "name": "only-gpt-4o", "models": [model_id(&env, "gpt-4o").await] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(
+        only_retired.status,
+        StatusCode::CREATED,
+        "{:?}",
+        only_retired.body
+    );
+    let only_retired = only_retired.body["secret"].as_str().unwrap().to_owned();
+    let shutdown = today(&env) - Duration::days(1);
+    retire(
+        &env,
+        "gpt-4o",
+        shutdown - Duration::days(90),
+        shutdown,
+        "gpt-4o-mini",
+    )
+    .await;
+    for list in listed(&env, &env.key).await {
+        assert!(
+            !list.contains(&"gpt-4o".to_owned()),
+            "a call would be refused: {list:?}"
+        );
+        assert!(list.contains(&"gpt-4o-mini".to_owned()), "{list:?}");
+    }
+    serve_replacement(&env, true).await;
+    for list in listed(&env, &env.key).await {
+        assert!(
+            list.contains(&"gpt-4o".to_owned()),
+            "its replacement answers: {list:?}"
+        );
+    }
+    for list in listed(&env, &only_retired).await {
+        assert!(
+            list.is_empty(),
+            "the key may not call the replacement: {list:?}"
+        );
+    }
+}
+
 #[tokio::test]
 async fn the_deprecations_view_names_aliases_route_steps_and_callers_and_a_move_rewrites_them() {
     let env = env().await;

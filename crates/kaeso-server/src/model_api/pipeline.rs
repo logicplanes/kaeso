@@ -2436,21 +2436,40 @@ fn instead_of_retired<'a>(state: &AppState, sh: &Shared<'a>, entry: &Entry) -> R
         return Retirement::Refused(err);
     }
     let caller = sh.caller;
-    let replacement = successor.served().and_then(|to| {
-        sh.models.catalogue.entries().iter().find(|e| {
-            e.provider == entry.provider
-                && e.model_id == to
-                && !e.is_retired(&loaded.snapshot, today)
-                && sh
-                    .models
-                    .access(caller.key_id, caller.user_id, caller.service_account_id)
-                    .allows(e.id)
-        })
-    });
+    let access = sh
+        .models
+        .access(caller.key_id, caller.user_id, caller.service_account_id);
+    let replacement = served_replacement(
+        &loaded.snapshot,
+        sh.models,
+        &access,
+        entry,
+        &successor,
+        today,
+    );
     match replacement {
         Some(r) => Retirement::Replaced(r, err),
         None => Retirement::Refused(err),
     }
+}
+
+// The entry the project answers a retired model's requests with: the provider's replacement,
+// when the project has it, it still works and the caller may use it.
+pub(super) fn served_replacement<'a>(
+    snapshot: &kaeso_core::kpmr::Catalogue,
+    models: &'a ProjectModels,
+    access: &kaeso_core::catalogue::resolve::Access<'_>,
+    entry: &Entry,
+    successor: &kaeso_core::kpmr::Successor,
+    today: time::Date,
+) -> Option<&'a Entry> {
+    let to = successor.served()?;
+    models.catalogue.entries().iter().find(|e| {
+        e.provider == entry.provider
+            && e.model_id == to
+            && !e.is_retired(snapshot, today)
+            && access.allows(e.id)
+    })
 }
 
 pub(super) fn successor_of(
