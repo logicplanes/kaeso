@@ -74,7 +74,8 @@ export const BUDGETS = [
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
     also: ["src/auth/route-gates.ts"],
     target: 180,
-    ceiling: 224.8,
+    // 0.15 kB are the words of group limits in the shared labels (a group's limit, each member's), which outgrew it by 1 B, and room.
+    ceiling: 224.95,
     // 0.1 kB more in Chinese is room for the gateway's messages about what groups give, which left 40 B here.
     // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups, as on sign-in.
     languages: { de: 286.5, "zh-CN": 285.2 },
@@ -104,7 +105,8 @@ export const BUDGETS = [
   // 0.65 kB in German and 0.5 kB in Chinese are the gateway's messages about project prices, as on sign-in.
   // 0.15 kB more in Chinese are the gateway's messages about what groups give, which outgrew the ceiling by 13 B, and room.
   // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 288.1, "zh-CN": 286.75 } },
+  // 0.1 kB are the words of group limits in the shared labels, as on the project overview, which left 9 B here.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.7, languages: { de: 288.1, "zh-CN": 286.75 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
