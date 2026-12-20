@@ -1234,7 +1234,7 @@ impl Caches {
                 Some(("key", key)) => self.api_keys.drop_local(key).await,
                 Some(("opk", key)) => self.org_keys.drop_local(key).await,
                 Some(("cred", group)) => self.credentials.drop_group(group),
-                Some(("pmod", key)) => self.project_models.drop_local(key).await,
+                Some(("pmod2", key)) => self.project_models.drop_local(key).await,
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
                 Some(("olim2", key)) => self.org_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,

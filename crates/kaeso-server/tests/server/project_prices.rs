@@ -965,3 +965,31 @@ async fn the_history_pages_newest_first() {
     assert_eq!(percents(&second), ["90"]);
     assert_eq!(second["has_more"], false);
 }
+
+#[tokio::test]
+async fn a_price_change_reaches_every_gateway_at_once() {
+    let env = env().await;
+    let other = env.second_gateway().await;
+    let ask_other = || {
+        common::v1::call_app(
+            &other,
+            "/v1/chat/completions",
+            Some(&env.key),
+            false,
+            Some(chat("gpt-4o", "Hello")),
+        )
+    };
+    let r = ask_other().await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let listed = r.header("kaeso-cost").unwrap().to_owned();
+    priced(
+        &env,
+        json!({ "provider": "openai", "model_id": "gpt-4o", "percent": 0 }),
+    )
+    .await;
+    common::eventually("the other gateway costs the project's price", || async {
+        ask_other().await.header("kaeso-cost") == Some("0")
+    })
+    .await;
+    assert_ne!(listed, "0");
+}
