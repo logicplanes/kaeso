@@ -18,7 +18,7 @@ use kaeso_core::estimate::{self, OutputCap, Tally};
 use kaeso_core::id::{
     ApiKeyId, CatalogueModelId, OrgId, ProjectId, RequestId, ServiceAccountId, UserId,
 };
-use kaeso_core::limits::WorstCase;
+use kaeso_core::limits::{SessionKey, WorstCase};
 use kaeso_core::provider::AuthMethod;
 use kaeso_core::providers::ProviderRef;
 use kaeso_kpp::{
@@ -38,7 +38,7 @@ use super::errors::{
 };
 use super::hooks::{
     Admission, CLIENT_DISCONNECTED, CLIENT_STALLED, Caller, Chose, ChoseBranch, FellBack, Outcome,
-    Reservation, SHUT_DOWN, Sink, Source,
+    Reservation, SESSION_STOPPED, SHUT_DOWN, Sink, Source,
 };
 use super::in_box;
 use super::input_count::InputCounter;
@@ -142,9 +142,29 @@ pub(super) struct Recording {
     pub(super) live: Option<crate::services::running::Live>,
     // Every try of every step, so a later one knows it retries or falls back.
     attempts: u8,
+    // Cancelled when the gateway shuts down, or when a person stops the request's session; a
+    // stream ends on it too.
+    pub(super) cut: tokio_util::sync::CancellationToken,
+    // The request's session in its project, which a person's stop names, and its place among
+    // the session's running requests while it runs.
+    stop_key: Option<SessionKey>,
+    in_session: Option<crate::services::agent_protection::InSession>,
 }
 
 impl Recording {
+    /// Why the request ended early when a person stopped its session: the refusal later requests
+    /// of the session get. `None` when it was cut short for another reason, such as a shutdown.
+    pub(super) fn stopped(&self) -> Option<KppError> {
+        let key = self.stop_key.as_ref()?;
+        let hold = self
+            .state
+            .caches
+            .stops
+            .get(key, self.state.clock.now().unix_timestamp())?;
+        (hold.action == kaeso_core::agent_protection::Action::Stop)
+            .then(|| limited(crate::services::agent_protection::refusal(&hold)))
+    }
+
     fn stamp_limits(&self, resp: &mut Response) {
         for (name, value) in &self.limits {
             resp.headers_mut().insert(name.clone(), value.clone());
@@ -650,7 +670,11 @@ async fn serve_attached(
         .map(str::to_owned);
     outcome.trace = crate::services::otel::TraceParent::from_headers(&inc.headers);
     let started = Instant::now();
+    let cut = state.in_flight.cut();
     let mut rec = Recording {
+        cut: cut.clone(),
+        stop_key: None,
+        in_session: None,
         state: state.clone(),
         sink: state.sink.clone(),
         outcome: Some(Box::new(outcome)),
@@ -674,12 +698,18 @@ async fn serve_attached(
         live: None,
         attempts: 0,
     };
-    let cut = state.in_flight.cut();
     let done = tokio::select! {
         done = run(&state, inc, &mut rec) => Some(done),
         () = cut.cancelled() => None,
     };
     let Some(done) = done else {
+        if let Some(err) = rec.stopped() {
+            let failure = Failure::new(err, Stage::Limits);
+            let mut resp = answer(&failure);
+            rec.time(&mut resp);
+            Box::pin(rec.fail_as(SESSION_STOPPED, &failure.err, resp.status().as_u16())).await;
+            return resp;
+        }
         let failure = Failure::new(shutting_down(), Stage::Shutdown);
         let mut resp = answer(&failure);
         rec.time(&mut resp);
@@ -1456,14 +1486,26 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     rec.outcome().workspace = workspace.map(Box::new);
     rec.start_live();
     // A held session is refused, or waits, once, before any step of a route: a stopped session
-    // never falls back to another model, and a slowed request waits only once.
+    // never falls back to another model, and a slowed request waits only once. A person stops a
+    // session in its project, a rule the key and member's session.
+    let in_project = (kind == RequestKind::Generate && source == Source::Api)
+        .then(|| rec.outcome().client_session.as_deref())
+        .flatten()
+        .map(|client| SessionKey::in_project(caller.project_id, &client.session));
+    // Counted as running first, so a stop that comes while it is checked or waits still ends it.
+    if let Some(k) = &in_project {
+        let running = crate::services::agent_protection::running(&state.caches.stops, k, &rec.cut);
+        rec.stop_key = Some(k.clone());
+        rec.in_session = Some(running);
+    }
     if let Some(h) = crate::services::agent_protection::held(state, || {
-        crate::services::limits::session_of(
+        let of_key = crate::services::limits::session_of(
             &caller,
             kind,
             source,
             rec.outcome().client_session.as_deref(),
-        )
+        )?;
+        Some((in_project.clone()?, of_key))
     }) {
         if h.action == kaeso_core::agent_protection::Action::Stop {
             rec.outcome().agent_signals.held = true;
@@ -3871,6 +3913,9 @@ async fn attempt(
                 replied: None,
                 live: rec.live.take(),
                 attempts: rec.attempts,
+                cut: rec.cut.clone(),
+                stop_key: rec.stop_key.clone(),
+                in_session: rec.in_session.take(),
             };
             let keepalive = state.config.streams.keepalive_interval;
             let carry = carry.map(|c| continuity::StreamCarry::new(state.clone(), c));

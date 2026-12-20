@@ -125,6 +125,7 @@ describe("labels", () => {
       "Client disconnected",
       "Client stalled",
       "Gateway shutdown",
+      "Session stopped",
     ]);
   });
 
@@ -148,6 +149,7 @@ describe("labels", () => {
       "Client getrennt",
       "Client liest nicht mehr",
       "Gateway heruntergefahren",
+      "Sitzung gestoppt",
     ]);
   });
 

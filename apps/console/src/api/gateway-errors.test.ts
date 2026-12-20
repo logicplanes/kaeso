@@ -120,6 +120,16 @@ describe("a refusal with a budget or a rate", () => {
     expect(await said("A session's duration is at most 10,080 minutes (7 days).")).toBe("Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).");
   });
 
+  it("translates the messages about stopping a session", async () => {
+    await speak("de");
+    const said = async (m: string) => (await errorFromResponse(refusal(m))).message;
+    expect(await said("This project already holds 1000 sessions stopped; resume some first.")).toBe(
+      "Dieses Projekt hält bereits 1.000 Sitzungen gestoppt; setzen Sie zuerst einige fort.",
+    );
+    expect(await said("This session isn't stopped or slowed down.")).toBe("Diese Sitzung ist weder gestoppt noch gebremst.");
+    expect(await said("`minutes` is 1 to 10080 (7 days).")).toBe("`minutes` liegt zwischen 1 und 10080 (7 Tage).");
+  });
+
   it("translates every message about agent protection", async () => {
     await speak("de");
     const said = async (m: string) => (await errorFromResponse(refusal(m))).message;

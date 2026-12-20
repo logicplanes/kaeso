@@ -270,6 +270,10 @@ const rights: Readonly<Record<string, () => [string, string]>> = {
     t("rights.limitsManage.name", "Manage limits"),
     t("rights.limitsManage.description", "Change project, member and key limits, budgets and model access."),
   ],
+  "sessions.stop": () => [
+    t("rights.sessionsStop.name", "Stop sessions"),
+    t("rights.sessionsStop.description", "Stop the project's agent sessions, ending their running requests, and let them go on."),
+  ],
   "logs.metadata.view": () => [
     t("rights.logsMetadataView.name", "View request logs"),
     t("rights.logsMetadataView.description", "See request logs: model, tokens, cost, latency, status and key."),

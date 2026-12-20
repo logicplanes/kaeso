@@ -946,6 +946,17 @@
             "cloud_only": false,
             "owner_only": false,
             "needs": ["project.view", "limits.view"]
+          },
+          {
+            "id": "sessions.stop",
+            "scope": "project",
+            "name": "Stop sessions",
+            "description": "Stop the project's agent sessions, ending their running requests, and let them go on.",
+            "sensitive": false,
+            "recent_sign_in": false,
+            "cloud_only": false,
+            "owner_only": false,
+            "needs": ["project.view", "logs.metadata.view"]
           }
         ]
       },

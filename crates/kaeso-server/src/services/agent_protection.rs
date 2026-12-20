@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 pub use kaeso_core::agent_protection::Rule;
@@ -9,6 +10,7 @@ use kaeso_store::valkey::Valkey;
 use redis::Script;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
+use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 use crate::model_api::hooks::{Caller, Outcome, Source};
@@ -87,6 +89,12 @@ impl Hold {
     fn over(&self, now: i64) -> bool {
         self.until.is_some_and(|u| u <= now)
     }
+
+    // A person's stop ends the session's running requests too; a rule's stop lets the requests
+    // that run finish, since they were admitted before it tripped.
+    fn ends_running(&self) -> bool {
+        self.action == Action::Stop && matches!(self.why, Why::Person { .. })
+    }
 }
 
 /// The held sessions, in memory on every gateway: a request reads them without a round trip.
@@ -95,6 +103,79 @@ impl Hold {
 #[derive(Debug, Default)]
 pub struct Stops {
     held: RwLock<HashMap<String, Hold>>,
+    running: Running,
+}
+
+// The requests running on this gateway in each session a person may stop, by the session's key in
+// its project, so a stop ends them wherever they run. Only requests in a session register, each
+// under one of 16 locks picked by the key.
+// Each session's running requests, by an id per request and its token.
+type Shard = HashMap<String, Vec<(u64, CancellationToken)>>;
+
+#[derive(Debug, Default)]
+struct Running {
+    shards: [Mutex<Shard>; 16],
+    next: AtomicU64,
+}
+
+impl Running {
+    fn shard(&self, key: &str) -> std::sync::MutexGuard<'_, Shard> {
+        let [first, ..] = &self.shards;
+        let at = key
+            .chars()
+            .last()
+            .and_then(|c| c.to_digit(16))
+            .map_or(0, |d| d as usize % self.shards.len());
+        self.shards
+            .get(at)
+            .unwrap_or(first)
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn cut(&self, key: &str) {
+        let tokens = self.shard(key).remove(key).unwrap_or_default();
+        for (_, t) in tokens {
+            t.cancel();
+        }
+    }
+}
+
+/// A running request in a session; a person's stop of the session cancels its token. It no longer
+/// counts once dropped.
+#[derive(Debug)]
+pub struct InSession {
+    stops: Arc<Stops>,
+    key: SessionKey,
+    id: u64,
+}
+
+impl Drop for InSession {
+    fn drop(&mut self) {
+        let mut map = self.stops.running.shard(self.key.as_str());
+        if let Some(list) = map.get_mut(self.key.as_str()) {
+            list.retain(|(id, _)| *id != self.id);
+            if list.is_empty() {
+                map.remove(self.key.as_str());
+            }
+        }
+    }
+}
+
+/// Counts a running request in its session, so a person's stop of the session cancels `cut`.
+pub fn running(stops: &Arc<Stops>, key: &SessionKey, cut: &CancellationToken) -> InSession {
+    let id = stops.running.next.fetch_add(1, Ordering::Relaxed);
+    stops
+        .running
+        .shard(key.as_str())
+        .entry(key.as_str().to_owned())
+        .or_default()
+        .push((id, cut.clone()));
+    InSession {
+        stops: stops.clone(),
+        key: key.clone(),
+        id,
+    }
 }
 
 pub const RELOAD_EVERY: Duration = Duration::from_secs(15);
@@ -118,16 +199,24 @@ impl Stops {
             .cloned()
     }
 
-    fn put(&self, key: &str, hold: Option<Hold>) {
-        let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
-        match hold {
-            Some(h) => held.insert(key.to_owned(), h),
-            None => held.remove(key),
-        };
+    fn put(&self, key: &str, hold: Option<Hold>, now: i64) {
+        let stops = hold
+            .as_ref()
+            .is_some_and(|h| h.ends_running() && !h.over(now));
+        {
+            let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+            match hold {
+                Some(h) => held.insert(key.to_owned(), h),
+                None => held.remove(key),
+            };
+        }
+        if stops {
+            self.running.cut(key);
+        }
     }
 
     /// Reads one session's hold again, after another gateway changed it.
-    pub async fn reload(&self, valkey: &Valkey, key: &str) {
+    pub async fn reload(&self, valkey: &Valkey, key: &str, now: i64) {
         let mut conn = valkey.conn();
         let read: Result<Option<String>, _> = tokio::time::timeout(
             VALKEY_DEADLINE,
@@ -139,12 +228,12 @@ impl Stops {
         .await
         .unwrap_or(Ok(None));
         if let Ok(found) = read {
-            self.put(key, found.and_then(|j| serde_json::from_str(&j).ok()));
+            self.put(key, found.and_then(|j| serde_json::from_str(&j).ok()), now);
         }
     }
 
     /// Reads every hold again.
-    pub async fn reload_all(&self, valkey: &Valkey) {
+    pub async fn reload_all(&self, valkey: &Valkey, now: i64) {
         let mut conn = valkey.conn();
         let read: Result<HashMap<String, String>, _> = match tokio::time::timeout(
             VALKEY_DEADLINE,
@@ -162,7 +251,42 @@ impl Stops {
             .into_iter()
             .filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?)))
             .collect();
+        let stopped: Vec<String> = fresh
+            .iter()
+            .filter(|(_, h)| h.ends_running() && !h.over(now))
+            .map(|(k, _)| k.clone())
+            .collect();
         *self.held.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+        // A stop this gateway didn't hear of ends its requests now; for one it heard of, there
+        // are none left to end.
+        for k in stopped {
+            self.running.cut(&k);
+        }
+    }
+
+    /// The holds of a project's sessions, by the client's id of each.
+    pub fn of_project(&self, project: Uuid, now: i64) -> Vec<Hold> {
+        let mut found: Vec<Hold> = self
+            .held
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .values()
+            .filter(|h| h.project == project && !h.over(now))
+            .cloned()
+            .collect();
+        found.sort_by(|a, b| b.at.cmp(&a.at).then_with(|| a.session.cmp(&b.session)));
+        found
+    }
+
+    // The keys of every hold on a session of a project, a person's and the rules'.
+    fn keys_of(&self, project: Uuid, session: &str) -> Vec<String> {
+        self.held
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .filter(|(_, h)| h.project == project && h.session == session)
+            .map(|(k, _)| k.clone())
+            .collect()
     }
 
     // The holds that ended, with what Valkey holds for each.
@@ -199,7 +323,9 @@ pub fn spawn_reload(state: AppState, shutdown: tokio_util::sync::CancellationTok
                 _ = every.tick() => {}
             }
             let stops = &state.caches.stops;
-            stops.reload_all(&state.valkey).await;
+            stops
+                .reload_all(&state.valkey, state.clock.now().unix_timestamp())
+                .await;
             for (k, json) in stops.ended(state.clock.now().unix_timestamp()) {
                 let mut conn = state.valkey.conn();
                 // Only while it still holds what this gateway read: another may have held the
@@ -230,7 +356,11 @@ pub async fn hold(
         .arg(json)
         .query_async(&mut conn)
         .await?;
-    state.caches.stops.put(key.as_str(), Some(hold.clone()));
+    state.caches.stops.put(
+        key.as_str(),
+        Some(hold.clone()),
+        state.clock.now().unix_timestamp(),
+    );
     state
         .valkey
         .publish_invalidation(&format!("{HELD}:{}", key.as_str()))
@@ -238,18 +368,27 @@ pub async fn hold(
 }
 
 /// Lets a held session go on, on every gateway.
-pub async fn release(state: &AppState, key: &SessionKey) -> Result<(), kaeso_store::StoreError> {
+pub async fn release(state: &AppState, key: &SessionKey) -> Result<bool, kaeso_store::StoreError> {
+    release_key(state, key.as_str()).await
+}
+
+// Whether it deleted a hold.
+async fn release_key(state: &AppState, key: &str) -> Result<bool, kaeso_store::StoreError> {
     let mut conn = state.valkey.conn();
-    let _: i64 = redis::cmd("HDEL")
+    let deleted: i64 = redis::cmd("HDEL")
         .arg(state.valkey.key(HELD))
-        .arg(key.as_str())
+        .arg(key)
         .query_async(&mut conn)
         .await?;
-    state.caches.stops.put(key.as_str(), None);
+    state
+        .caches
+        .stops
+        .put(key, None, state.clock.now().unix_timestamp());
     state
         .valkey
-        .publish_invalidation(&format!("{HELD}:{}", key.as_str()))
-        .await
+        .publish_invalidation(&format!("{HELD}:{key}"))
+        .await?;
+    Ok(deleted > 0)
 }
 
 /// The session a request belongs to for protection: as limits key it, for chat requests the
@@ -263,16 +402,99 @@ pub fn session_of(
     crate::services::limits::session_of(caller, kind, source, client)
 }
 
-/// The hold on a request's session, if any. Costs nothing while no session is held anywhere.
-pub fn held(state: &AppState, session: impl FnOnce() -> Option<SessionKey>) -> Option<Hold> {
+/// The hold on a request's session, if any: a person's stop of the session in the project, or a
+/// rule's hold on the key and member's session. Costs nothing while no session is held anywhere.
+pub fn held(
+    state: &AppState,
+    session: impl FnOnce() -> Option<(SessionKey, SessionKey)>,
+) -> Option<Hold> {
     if state.caches.stops.is_empty() {
         return None;
     }
-    let key = session()?;
+    let (in_project, of_key) = session()?;
+    let now = state.clock.now().unix_timestamp();
+    let stops = &state.caches.stops;
+    stops
+        .get(&in_project, now)
+        .or_else(|| stops.get(&of_key, now))
+}
+
+/// The longest a person stops a session for, when not until someone resumes it: 7 days, as long
+/// as a session's counters last.
+pub const MAX_STOP_MINUTES: u32 = 10_080;
+
+/// A person stops a session of a project on every gateway: its running requests end with the
+/// refusal, and later ones are refused until `until`, or until someone resumes it. `timed` when
+/// the person chose the time, which the refusal then names.
+pub async fn stop(
+    state: &AppState,
+    (org, project): (Uuid, Uuid),
+    session: &str,
+    by: (Uuid, String),
+    (until, timed): (i64, bool),
+) -> Result<Hold, kaeso_store::StoreError> {
+    let h = Hold {
+        org,
+        project,
+        session: session.to_owned(),
+        action: Action::Stop,
+        until: Some(until),
+        says_until: timed,
+        delay: 0,
+        why: Why::Person {
+            user: by.0,
+            name: by.1,
+        },
+        at: state.clock.now().unix_timestamp(),
+    };
+    hold(state, &SessionKey::in_project(project, session), &h).await?;
+    Ok(h)
+}
+
+/// Lets a session of a project go on: a person's stop and every rule's hold on it. Whether there
+/// was one to lift.
+pub async fn resume(
+    state: &AppState,
+    project: Uuid,
+    session: &str,
+) -> Result<bool, kaeso_store::StoreError> {
+    let mut keys = state.caches.stops.keys_of(project, session);
+    let own = SessionKey::in_project(project, session).as_str().to_owned();
+    if !keys.contains(&own) {
+        keys.push(own);
+    }
+    let mut any = false;
+    for k in &keys {
+        any |= release_key(state, k).await?;
+    }
+    Ok(any)
+}
+
+/// Whether a session of a project is held now, by a person or a rule.
+pub fn is_held(state: &AppState, project: Uuid, session: &str) -> bool {
+    let now = state.clock.now().unix_timestamp();
+    let stops = &state.caches.stops;
+    stops
+        .get(&SessionKey::in_project(project, session), now)
+        .is_some()
+        || stops
+            .of_project(project, now)
+            .iter()
+            .any(|h| h.session == session)
+}
+
+/// The most sessions people may hold stopped in one project at once.
+pub const MOST_STOPS: usize = 1_000;
+
+/// How many sessions people hold stopped in a project now.
+pub fn stops_in(state: &AppState, project: Uuid) -> usize {
     state
         .caches
         .stops
-        .get(&key, state.clock.now().unix_timestamp())
+        .of_project(project, state.clock.now().unix_timestamp())
+        .iter()
+        .filter(|h| matches!(h.why, Why::Person { .. }))
+        .count()
 }
 
 /// The refusal of a request in a stopped session, which says why and how to go on.

@@ -259,6 +259,12 @@ Verben: `show`, `update`
 
 Mit `--project`, wie das Projekt seine Agent-Sitzungen vor Schleifen, wiederholten Fehlern, Stillstand und Ausbrüchen schützt. `update` ändert nur, was es nennt: `--repeats`, `--errors`, `--stalls` und `--bursts` nehmen `off`, `alert`, `slow` oder `stop`, `--repeats-after` und ähnliche, nach wie vielen in Folge eine Regel auslöst, und `--recommended` geht von Kaesos Empfehlung aus ([Agent-Schutz](../console/limits-and-budgets.md#agent-schutz)).
 
+#### `kaeso session`
+
+Verben: `list`, `stop`, `resume`
+
+Mit `--project` zeigt `list` die Agent-Sitzungen, die gerade gestoppt oder gebremst sind. `stop <session>` stoppt eine Sitzung über die Kennung, die ihr Client sendet, etwa die von Claude Code: Ihre laufenden Anfragen enden, und spätere werden abgelehnt, bis `--minutes` vergangen sind oder `resume <session>` sie weiterlaufen lässt. Dafür braucht es das Recht `sessions.stop`.
+
 ### Nutzung und Protokolle
 
 #### `kaeso usage`
