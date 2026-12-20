@@ -92,19 +92,27 @@ kaeso instance list --json
 
 #### `kaeso setup [tool…]`
 
-选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--no-web-search`
+选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--no-status-line`、`--chain-status-line`、`--no-web-search`
 
 将 `claude-code`、`codex`、`opencode` 和 `gemini-cli`（默认为本机找到的全部工具）连接到一个项目，为每个工具创建专属密钥并写入其设置。本机尚未登录实例时，会先登录。`--undo` 会恢复设置并归档密钥（[连接编程工具](setup.md)）。
 
 #### `kaeso setup key <tool>`
 
-为调用此命令的工具输出 `claude-code` 或 `codex` 的密钥。不会输出到终端。
+选项：`--slot`
+
+为调用此命令的工具输出 `claude-code` 或 `codex` 的密钥；`--slot` 指定仓库的设置。不会输出到终端。
 
 #### `kaeso setup headers`
 
 选项：`--parent`、`--dir`
 
 以 JSON 请求头 `kaeso-repository` 和 `kaeso-branch` 输出当前文件夹、`--dir` 指定的文件夹，或（使用 `--parent` 时）运行此命令的程序所在文件夹中 Git 检出的仓库和分支；在检出之外输出 `{}`。Claude Code 和 `kaeso setup` 写入的 OpenCode 插件会运行它（[仓库和分支](setup.md#仓库和分支)）。
+
+#### `kaeso status`
+
+选项：`--line`、`--slot`、`--then`
+
+列出 `kaeso setup` 在本机设置的每个工具最接近用完的预算。`--line <tool>` 为工具状态栏输出一行简短信息，没有适用的预算时不输出；`--then` 先运行另一个状态栏命令，并在其输出之后显示 Kaeso 的部分（[Claude Code 状态栏中的预算](setup.md#claude-code-状态栏中的预算)）。
 
 ## 资源
 

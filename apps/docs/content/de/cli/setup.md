@@ -32,20 +32,26 @@ Jeder Schlüssel heißt nach Tool und Rechner, etwa „Claude Code · ada-mbp“
 
 | Tool | Datei | Was es bekommt | Wo der Schlüssel liegt |
 | --- | --- | --- | --- |
-| Claude Code | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` und `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` in `env`, `apiKeyHelper` und `customHeadersHelper` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
+| Claude Code | `~/.claude/settings.json` | `ANTHROPIC_BASE_URL` und `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY` in `env`, `apiKeyHelper`, `customHeadersHelper` und `statusLine` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
 | Codex | `~/.codex/config.toml` | `model_provider = "kaeso"` und einen Anbieter `[model_providers.kaeso]` mit `auth.command` | Wo `kaeso` Ihre Anmeldungen aufbewahrt |
 | OpenCode | `~/.config/opencode/opencode.json` und daneben `plugin/kaeso-repository.js` | Einen Anbieter `kaeso` mit Ihren Modellen und ein Plugin, das Ihr Repository nennt | Eine Datei, die nur Sie lesen können, über `{file:…}` |
 | Gemini CLI | `~/.gemini/.env` und `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`, `GEMINI_API_KEY` und die Anmeldung per API-Schlüssel | `~/.gemini/.env`, nur für Sie lesbar |
 
-Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die der Schlüssel aufrufen darf. Claude Code und Codex fragen `kaeso setup key <tool>` nach ihrem Schlüssel, wann immer sie ihn brauchen. Der Befehl gibt den Schlüssel nur an ein Tool aus, nie in ein Terminal. Die übrigen Einstellungen der Tools bleiben, wie sie sind; eine Zugangsdaten-Einstellung, die Claude Code oder Codex stattdessen senden würde, etwa `ANTHROPIC_API_KEY` in `env` von Claude Code, wird entfernt.
+Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die der Schlüssel aufrufen darf. Claude Code und Codex fragen `kaeso setup key <tool>` nach ihrem Schlüssel, wann immer sie ihn brauchen. Der Befehl gibt den Schlüssel nur an ein Tool aus, nie in ein Terminal. Die übrigen Einstellungen der Tools bleiben, wie sie sind; eine Zugangsdaten-Einstellung, die Claude Code oder Codex stattdessen senden würde, etwa `ANTHROPIC_API_KEY` in `env` von Claude Code, wird entfernt. Eine Variable, die Ihre Shell exportiert, hat Vorrang vor diesen Dateien, daher nennt der Befehl jede, die er findet, etwa `ANTHROPIC_API_KEY` oder `GEMINI_API_KEY`; entfernen Sie sie aus Ihrem Shell-Profil. Gemini CLI liest außerdem eine `.env` im Ordner, in dem es startet, vor `~/.gemini/.env`.
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` und `GEMINI_CLI_HOME` verschieben diese Dateien so, wie sie sie für die Tools verschieben. Unter Windows ist `~` Ihr Benutzerordner.
 
-`--dry-run` zeigt, was sich ändern würde, und legt keinen Schlüssel an. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
+`--dry-run` zeigt nur die Einstellungen, die der Befehl ergänzen würde, nie die übrigen Einstellungen der Dateien, und legt keinen Schlüssel an. Für eine Datei, die er nicht neu schreibt, etwa `opencode.jsonc` von OpenCode mit Kommentaren, zeigt er, was Sie von Hand ergänzen. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
+
+## Budget in der Statuszeile von Claude Code
+
+Claude Code zeigt das Budget von Kaeso unter seinem Prompt, etwa `Kaeso · 78 % von $50 heute · neu ab 00:00`: das Budget, das dem Verbrauch am nächsten ist, unter denen, die den Schlüssel des Tools zählen, sein eigenes, Ihres oder das des Projekts. Die Zeile wird bei 75 % gelb und bei 95 % rot und zeigt nichts, wenn kein Budget gilt oder die Instanz nicht erreichbar ist. Sie braucht das Recht, die Limits des Projekts zu sehen.
+
+Claude Code ruft dafür `kaeso status --line claude-code` auf, der die Instanz höchstens alle 30 Sekunden fragt. Eine Statuszeile, die Sie schon haben, bleibt: Im Terminal fragt der Befehl, ob der Teil von Kaeso dahinter erscheinen soll, und `--chain-status-line` tut das ohne Frage. `--no-status-line` lässt die Statuszeile weg. `kaeso status` listet das Budget jedes Tools, das auf diesem Rechner eingerichtet ist.
 
 ## Repository und Branch
 
-Claude Code und OpenCode teilen Kaeso außerdem das Repository und den Branch mit, in denen sie arbeiten, damit die [Anfrageprotokolle](../console/request-logs.md) zeigen, für welche Arbeit jede Anfrage war. Beide rufen `kaeso setup headers` auf. Der Befehl liest den Git-Checkout und gibt die Adresse seines Remotes `origin` ohne Nutzernamen, Passwort oder Token aus, dazu den Branch; außerhalb eines Checkouts gibt er nichts aus, und die Anfragen des Tools gehen wie bisher durch.
+Claude Code und OpenCode teilen Kaeso außerdem das Repository und den Branch mit, in denen sie arbeiten, damit die [Anfrageprotokolle](../console/request-logs.md) zeigen, für welche Arbeit jede Anfrage war. Beide rufen `kaeso setup headers` auf. Der Befehl liest den Git-Checkout und gibt die Adresse seines Remotes `origin` ohne Nutzernamen, Passwort oder Token aus, dazu den Branch; außerhalb eines Checkouts gibt er keine Header aus, und die Anfragen des Tools gehen wie bisher durch. Einen Branch oder eine Adresse mit Zeichen, die ein Header nicht tragen kann, lässt er aus.
 
 - Claude Code ruft ihn über `customHeadersHelper` alle fünf Minuten auf, sodass der Branch `git checkout` folgt. Claude Code liest diese Einstellung nur aus Ihren eigenen und den Administratoreinstellungen, und ein Helper, den Sie schon für ein anderes Gateway eingerichtet haben, bleibt.
 - OpenCode 1 lädt das Plugin neben seinen Einstellungen. Es ruft den Befehl höchstens einmal pro Minute auf und fügt die Header nur Anfragen an den Anbieter `kaeso` hinzu. OpenCode 2 lädt es nicht.
@@ -53,7 +59,7 @@ Claude Code und OpenCode teilen Kaeso außerdem das Repository und den Branch mi
 
 ## Einstellungen eines Repositorys
 
-`--repo` schreibt die Einstellungen des Repositorys, in dem Sie sind, statt Ihrer eigenen: `.claude/settings.local.json`, `.codex/config.toml` und `opencode.json`. Gemini CLI hat keine Einstellungen pro Repository. Der Schlüssel liegt dort, wo er auch für Ihre eigenen Einstellungen läge.
+`--repo` schreibt die Einstellungen des Repositorys, in dem Sie sind, statt Ihrer eigenen: `.claude/settings.local.json`, `.codex/config.toml` und `opencode.json`. Gemini CLI hat keine Einstellungen pro Repository. Die Einrichtung eines Repositorys bekommt einen eigenen Schlüssel, der dort liegt, wo Ihre eigenen Schlüssel liegen, und ersetzt nie den Schlüssel Ihrer Einstellungen. Der Befehl nennt jede Datei, die er schreibt und die Git nicht ignoriert: Diese Dateien nennen Pfade auf Ihrem Rechner, tragen Sie sie daher vor dem Commit in `.gitignore` ein.
 
 ## Einstellungen für jedes Konto eines Rechners
 
@@ -63,7 +69,7 @@ Claude Code und OpenCode teilen Kaeso außerdem das Repository und den Branch mi
 sudo kaeso setup --managed --instance kaeso.example.com
 ```
 
-Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` unter macOS, `/etc/claude-code/managed-settings.json` unter Linux und `C:\Program Files\ClaudeCode\managed-settings.json` unter Windows. Sie nennt die Instanz über ihre Adresse. Danach ruft jede Person einmal `kaeso setup claude-code` für einen eigenen Schlüssel auf.
+Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` unter macOS, `/etc/claude-code/managed-settings.json` unter Linux und `C:\Program Files\ClaudeCode\managed-settings.json` unter Windows. Sie nennt die Instanz über ihre Adresse; der Befehl braucht dafür keine Anmeldung und legt keinen Schlüssel an. Danach ruft jede Person einmal `kaeso setup claude-code` für einen eigenen Schlüssel auf.
 
 ## Rückgängig machen
 
@@ -71,7 +77,7 @@ Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` un
 kaeso setup --undo
 ```
 
-`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen.
+`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen. Ein erneutes `kaeso setup` legt einen neuen Schlüssel an und archiviert den alten; auch dabei bleibt eine Datei, die Sie seitdem geändert haben, unverändert, es sei denn, Sie fügen `--force` hinzu.
 
 Der Befehl bewahrt seine Sicherungen neben Ihrer [Instanzliste](instance-list.md) auf, in `setup`.
 

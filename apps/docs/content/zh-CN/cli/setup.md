@@ -32,20 +32,26 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 
 | 工具 | 文件 | 写入内容 | 密钥保存位置 |
 | --- | --- | --- | --- |
-| Claude Code | `~/.claude/settings.json` | `env` 中的 `ANTHROPIC_BASE_URL` 和 `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY`，以及 `apiKeyHelper` 和 `customHeadersHelper` | 与 `kaeso` 保存登录信息的位置相同 |
+| Claude Code | `~/.claude/settings.json` | `env` 中的 `ANTHROPIC_BASE_URL` 和 `CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY`，以及 `apiKeyHelper`、`customHeadersHelper` 和 `statusLine` | 与 `kaeso` 保存登录信息的位置相同 |
 | Codex | `~/.codex/config.toml` | `model_provider = "kaeso"`，以及带 `auth.command` 的服务商 `[model_providers.kaeso]` | 与 `kaeso` 保存登录信息的位置相同 |
 | OpenCode | `~/.config/opencode/opencode.json` 及其旁边的 `plugin/kaeso-repository.js` | 包含您可用模型的服务商 `kaeso`，以及一个指明您所在仓库的插件 | 仅您可读的文件，通过 `{file:…}` 引用 |
 | Gemini CLI | `~/.gemini/.env` 和 `~/.gemini/settings.json` | `GOOGLE_GEMINI_BASE_URL`、`GEMINI_API_KEY` 和 API 密钥登录方式 | `~/.gemini/.env`，仅您可读 |
 
-之后，Claude Code 的 `/model` 选择器会列出该密钥可调用的项目模型。Claude Code 和 Codex 在需要密钥时会调用 `kaeso setup key <tool>`。该命令只把密钥输出给工具，从不输出到终端。工具的其他设置保持不变；Claude Code 或 Codex 原本会改为发送的凭据（例如 Claude Code `env` 中的 `ANTHROPIC_API_KEY`）会被移除。
+之后，Claude Code 的 `/model` 选择器会列出该密钥可调用的项目模型。Claude Code 和 Codex 在需要密钥时会调用 `kaeso setup key <tool>`。该命令只把密钥输出给工具，从不输出到终端。工具的其他设置保持不变；Claude Code 或 Codex 原本会改为发送的凭据（例如 Claude Code `env` 中的 `ANTHROPIC_API_KEY`）会被移除。shell 导出的变量优先于这些文件，因此命令会指出它找到的此类变量，例如 `ANTHROPIC_API_KEY` 或 `GEMINI_API_KEY`；请将其从 shell 配置文件中删除。Gemini CLI 还会先读取其启动目录中的 `.env`，再读取 `~/.gemini/.env`。
 
 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`XDG_CONFIG_HOME` 和 `GEMINI_CLI_HOME` 会像对工具一样改变这些文件的位置。在 Windows 上，`~` 指您的用户文件夹。
 
-`--dry-run` 显示将要更改的内容，不创建密钥。项目设有花费预算时，Codex 的网页搜索需要限制搜索次数；`--no-web-search` 会在 Codex 设置中关闭它。
+`--dry-run` 只显示命令将添加的设置，从不显示文件中的其他设置，也不创建密钥。对于它不会改写的文件，例如带注释的 OpenCode `opencode.jsonc`，它会显示需要您手动添加的内容。项目设有花费预算时，Codex 的网页搜索需要限制搜索次数；`--no-web-search` 会在 Codex 设置中关闭它。
+
+## Claude Code 状态栏中的预算
+
+Claude Code 会在提示符下方显示 Kaeso 预算，例如 `Kaeso · 今日 $50 已用 78% · 00:00 重置`：即计入该工具密钥的预算（密钥自身的、您的或项目的）中最接近用完的那个。用量达到 75% 时该行变为黄色，达到 95% 时变为红色；没有适用的预算或无法连接实例时不显示任何内容。它需要有查看项目限额的权限。
+
+Claude Code 为此运行 `kaeso status --line claude-code`，该命令最多每 30 秒询问一次实例。您已有的状态栏会保留：在终端中，命令会询问是否在其后显示 Kaeso 的部分，`--chain-status-line` 则直接这样做。`--no-status-line` 不添加状态栏。`kaeso status` 会列出本机已设置的每个工具的预算。
 
 ## 仓库和分支
 
-Claude Code 和 OpenCode 还会把它们所在的仓库和分支告诉 Kaeso，这样[请求日志](../console/request-logs.md)就能显示每个请求是为哪项工作发出的。两者都会运行 `kaeso setup headers`：该命令读取 Git 检出，输出其 `origin` 远程仓库的地址（不含用户名、密码或令牌）以及分支；在检出之外它不输出任何内容，工具的请求照常通过。
+Claude Code 和 OpenCode 还会把它们所在的仓库和分支告诉 Kaeso，这样[请求日志](../console/request-logs.md)就能显示每个请求是为哪项工作发出的。两者都会运行 `kaeso setup headers`：该命令读取 Git 检出，输出其 `origin` 远程仓库的地址（不含用户名、密码或令牌）以及分支；在检出之外它不输出任何请求头，工具的请求照常通过。含有请求头无法承载的字符的分支或地址会被省略。
 
 - Claude Code 通过 `customHeadersHelper` 每五分钟运行一次该命令，因此分支会跟上 `git checkout`。Claude Code 只从您自己的设置和管理员设置中读取此项；如果您已为其他网关设置了 helper，它会保持不变。
 - OpenCode 1 会加载其设置旁边的插件，该插件最多每分钟运行一次该命令，并且只为发往 `kaeso` 服务商的请求添加这些请求头。OpenCode 2 不会加载它。
@@ -53,7 +59,7 @@ Claude Code 和 OpenCode 还会把它们所在的仓库和分支告诉 Kaeso，�
 
 ## 仓库设置
 
-`--repo` 写入当前所在仓库的设置，而不是您个人的设置：`.claude/settings.local.json`、`.codex/config.toml` 和 `opencode.json`。Gemini CLI 没有仓库级设置。密钥保存位置与个人设置相同。
+`--repo` 写入当前所在仓库的设置，而不是您个人的设置：`.claude/settings.local.json`、`.codex/config.toml` 和 `opencode.json`。Gemini CLI 没有仓库级设置。仓库的设置会获得自己的密钥，与您的其他密钥保存在同一位置，绝不会替换您个人设置的密钥。命令会指出它写入但 git 未忽略的每个文件：这些文件包含您机器上的路径，提交前请将其加入 `.gitignore`。
 
 ## 适用于本机所有账户的设置
 
@@ -63,7 +69,7 @@ Claude Code 和 OpenCode 还会把它们所在的仓库和分支告诉 Kaeso，�
 sudo kaeso setup --managed --instance kaeso.example.com
 ```
 
-该文件在 macOS 上为 `/Library/Application Support/ClaudeCode/managed-settings.json`，在 Linux 上为 `/etc/claude-code/managed-settings.json`，在 Windows 上为 `C:\Program Files\ClaudeCode\managed-settings.json`。它按地址指定实例。之后每个人运行一次 `kaeso setup claude-code`，获取自己的密钥。
+该文件在 macOS 上为 `/Library/Application Support/ClaudeCode/managed-settings.json`，在 Linux 上为 `/etc/claude-code/managed-settings.json`，在 Windows 上为 `C:\Program Files\ClaudeCode\managed-settings.json`。它按地址指定实例；命令为此无需登录，也不创建密钥。之后每个人运行一次 `kaeso setup claude-code`，获取自己的密钥。
 
 ## 撤销
 
@@ -71,7 +77,7 @@ sudo kaeso setup --managed --instance kaeso.example.com
 kaeso setup --undo
 ```
 
-`--undo` 将每个文件逐字节恢复到首次设置之前的状态，并归档工具的密钥。指定工具可只撤销这些工具。设置之后被修改过的文件保持不变；`--force` 会强制恢复。加 `--repo` 或 `--managed` 可撤销相应设置。
+`--undo` 将每个文件逐字节恢复到首次设置之前的状态，并归档工具的密钥。指定工具可只撤销这些工具。设置之后被修改过的文件保持不变；`--force` 会强制恢复。加 `--repo` 或 `--managed` 可撤销相应设置。再次运行 `kaeso setup` 会创建新密钥并归档旧密钥；此时，您在此期间修改过的文件也会保持不变，除非加上 `--force`。
 
 命令将备份保存在您的[实例列表](instance-list.md)旁边的 `setup` 中。
 
