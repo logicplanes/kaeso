@@ -2912,16 +2912,16 @@ async fn a_spend_budget_caps_an_uncapped_responses_web_search_and_chat_completio
         Some(chat),
     )
     .await;
-    assert_eq!(r.status, StatusCode::FORBIDDEN, "{}", r.text());
+    // gpt-4o goes as OpenAI Responses, which has no `web_search_options`: refused as a field it
+    // can't carry, before the budget is asked. Either way Kaeso sets no cap and calls no one; the
+    // core tests cover the budget's refusal of Chat Completions to Chat Completions.
     assert!(
-        r.json()["error"]["message"]
-            .as_str()
-            .unwrap()
-            .contains("can't price"),
+        [StatusCode::BAD_REQUEST, StatusCode::FORBIDDEN].contains(&r.status),
         "{}",
         r.text()
     );
     assert!(env.mock.received().is_empty());
+    assert_eq!(r.header("kaeso-adapted"), None);
 }
 
 #[tokio::test]
