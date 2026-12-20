@@ -85,6 +85,41 @@ describe("a refusal with a budget or a rate", () => {
     expect(audio.message).toBe("Diese Anfrage könnte das Limit des Projekts (Tages-Ausgabenbudget von 0,01 USD) überschreiten; kürzeres Audio senden.");
   });
 
+  it("tells the person a session's limit is reached, and how to go on, in their language", async () => {
+    const tools = "Session limit reached: the project's tool call budget of 300 tool calls per session; start a new session.";
+    await speak("de");
+    expect((await errorFromResponse(refusal(tools))).message).toBe(
+      "Sitzungslimit des Projekts erreicht (Tool-Aufruf-Budget von 300 Tool-Aufrufen pro Sitzung); eine neue Sitzung starten.",
+    );
+    await speak("zh-CN");
+    const spend = "Session limit reached: this key's spend budget of 5 USD per session; start a new session.";
+    expect((await errorFromResponse(refusal(spend))).message).toBe("已达到此密钥的会话限额（每个会话 5 USD 的支出预算）；请开始新会话。");
+    const minutes = "Session limit reached: the organization's duration of 120 minutes per session; start a new session.";
+    expect((await errorFromResponse(refusal(minutes))).message).toBe("已达到组织的会话限额（每个会话 120 分钟的时长上限）；请开始新会话。");
+  });
+
+  it("translates every message about limits of each session", async () => {
+    await speak("de");
+    const said = async (m: string) => (await errorFromResponse(refusal(m))).message;
+    expect(await said("Session limit reached: the member's token budget of 1000 tokens per session; start a new session.")).toBe(
+      "Sitzungslimit des Mitglieds erreicht (Token-Budget von 1.000 Token pro Sitzung); eine neue Sitzung starten.",
+    );
+    expect(await said("Session limit reached: the project's request budget of 30 requests per session; start a new session.")).toBe(
+      "Sitzungslimit des Projekts erreicht (Anfragebudget von 30 Anfragen pro Sitzung); eine neue Sitzung starten.",
+    );
+    expect(await said("Use `minute`, `hour`, `day`, `week`, `month`, `total` or `session`.")).toBe(
+      "`minute`, `hour`, `day`, `week`, `month`, `total` oder `session` verwenden.",
+    );
+    expect(await said("Budgets are per `hour`, `day`, `week`, `month`, `total` or `session`.")).toBe(
+      "Budgets gelten pro `hour`, `day`, `week`, `month`, `total` oder `session`.",
+    );
+    expect(await said("Tool call budgets and durations are per `session`.")).toBe("Tool-Aufruf-Budgets und Zeitlimits gelten pro `session`.");
+    expect(await said("A duration counts the whole session; name no models or providers.")).toBe(
+      "Ein Zeitlimit gilt für die ganze Sitzung; nennen Sie keine Modelle oder Anbieter.",
+    );
+    expect(await said("A session's duration is at most 10,080 minutes (7 days).")).toBe("Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).");
+  });
+
   it("keeps an amount that isn't a number as the gateway wrote it", async () => {
     await speak("de");
     const error = await errorFromResponse(refusal("Rate limit reached: the project's request rate of many requests per minute; retry in 3 seconds."));

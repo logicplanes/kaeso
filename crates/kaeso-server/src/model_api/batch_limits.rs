@@ -377,6 +377,7 @@ pub(super) async fn admit_batch(
         unpriced,
         sends_audio: false,
         runs_searches: false,
+        session: None,
     };
     let held = state
         .limits

@@ -943,6 +943,8 @@ pub fn limit() -> Group {
                     "request_rate",
                     "token_rate",
                     "tool_call_rate",
+                    "tool_call_budget",
+                    "duration",
                 ])
                 .required(),
             )
@@ -953,12 +955,12 @@ pub fn limit() -> Group {
                     "period",
                     t("PERIOD", "ZEITRAUM", "周期"),
                     t(
-                        "The window: minute for rates; hour, day, week, month or total for budgets",
-                        "Das Fenster: minute für Raten; hour, day, week, month oder total für Budgets",
-                        "时间窗口：速率用 minute；预算用 hour、day、week、month 或 total",
+                        "The window: minute for rates; hour, day, week, month, total or session (each agent session on its own) for budgets",
+                        "Das Fenster: minute für Raten; hour, day, week, month, total oder session (jede Agent-Sitzung für sich) für Budgets",
+                        "时间窗口：速率用 minute；预算用 hour、day、week、month、total 或 session（每个智能体会话单独计算）",
                     ),
                 )
-                .choices(&["minute", "hour", "day", "week", "month", "total"])
+                .choices(&["minute", "hour", "day", "week", "month", "total", "session"])
                 .required(),
             )
             .param(

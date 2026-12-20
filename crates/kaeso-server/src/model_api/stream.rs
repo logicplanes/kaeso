@@ -1791,6 +1791,7 @@ impl Pump {
                     audio_bytes: 0,
                     audio_ms: None,
                     characters: None,
+                    tool_calls: 0,
                 }
             }
         };
@@ -1980,6 +1981,7 @@ impl Pump {
         if let Some(r) = o.response_model.as_mut().filter(|m| m.is_empty()) {
             r.clone_from(&o.requested_model.clone().unwrap_or_default());
         }
+        o.tool_calls = assembled.tool_calls;
         o.reply = if media { None } else { assembled.response };
         if media
             && assembled.complete

@@ -45125,7 +45125,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n`request_budget` (requests over a window).",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget`, `spend_budget`,\n`request_budget` (requests over a window), and for `period` `session` only\n`tool_call_budget` (tool calls the models make in their replies) and `duration` (minutes\nfrom a session's first request).",
             "example": "spend_budget"
           },
           "measure": {
@@ -45158,7 +45158,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets.",
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n`session` counts each agent session on its own: the chat requests a client names a\nsession for, such as Claude Code's `x-claude-code-session-id`, by the key and member\nthat sent them.",
             "example": "day"
           },
           "providers": {
@@ -45690,7 +45690,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget`, `spend_budget` or\n`request_budget` (requests over a window).",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the project's MCP portal, for every tool), `token_budget`, `spend_budget`,\n`request_budget` (requests over a window), and for `period` `session` only\n`tool_call_budget` (tool calls the models make in their replies) and `duration` (minutes\nfrom a session's first request).",
             "example": "spend_budget"
           },
           "level": {
@@ -45728,7 +45728,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets.",
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n`session` counts each agent session on its own: the chat requests a client names a\nsession for, such as Claude Code's `x-claude-code-session-id`, by the key and member\nthat sent them.",
             "example": "month"
           },
           "providers": {
@@ -45848,7 +45848,7 @@
               "string",
               "null"
             ],
-            "description": "What its subject and scope used in the current window (same unit as `amount`);\n`null` for rates, which count only the last minute.",
+            "description": "What its subject and scope used in the current window (same unit as `amount`);\n`null` for rates, which count only the last minute, and for `session`, which each\nsession counts on its own.",
             "example": "45.2"
           },
           "window_start": {
@@ -45994,7 +45994,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`; for `period` `session` also `tool_call_budget` and `duration`."
           },
           "level": {
             "type": "string",
@@ -46031,7 +46031,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
+            "description": "`minute` (rates), `hour`, `day`, `week`, `month`, `total` or `session` (budgets; each\nagent session counts on its own)."
           },
           "providers": {
             "type": "array",
@@ -46092,7 +46092,7 @@
               "string",
               "null"
             ],
-            "description": "Used in the current period (same unit as `amount`), when known."
+            "description": "Used in the current period (same unit as `amount`), when known; `null` for\n`session`, which each session counts on its own."
           },
           "week_starts_on": {
             "type": "string",
@@ -48882,7 +48882,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`; for `period` `session` also `tool_call_budget` and `duration`."
                 },
                 "level": {
                   "type": "string",
@@ -48919,7 +48919,7 @@
                 },
                 "period": {
                   "type": "string",
-                  "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
+                  "description": "`minute` (rates), `hour`, `day`, `week`, `month`, `total` or `session` (budgets; each\nagent session counts on its own)."
                 },
                 "providers": {
                   "type": "array",
@@ -48980,7 +48980,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Used in the current period (same unit as `amount`), when known."
+                  "description": "Used in the current period (same unit as `amount`), when known; `null` for\n`session`, which each session counts on its own."
                 },
                 "week_starts_on": {
                   "type": "string",
@@ -50370,7 +50370,7 @@
                 },
                 "kind": {
                   "type": "string",
-                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+                  "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`; for `period` `session` also `tool_call_budget` and `duration`."
                 },
                 "measure": {
                   "type": "string",
@@ -50395,7 +50395,7 @@
                 },
                 "period": {
                   "type": "string",
-                  "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
+                  "description": "`minute` (rates), `hour`, `day`, `week`, `month`, `total` or `session` (budgets; each\nagent session counts on its own)."
                 },
                 "projects": {
                   "type": "array",
@@ -50459,7 +50459,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+                  "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known; `null` for `session`, which each session counts on its own."
                 },
                 "week_starts_on": {
                   "type": "string",
@@ -56599,7 +56599,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the projects' MCP portals, for every tool), `token_budget`, `spend_budget` or\n`request_budget` (requests over a window).",
+            "description": "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\nthrough the projects' MCP portals, for every tool), `token_budget`, `spend_budget`,\n`request_budget` (requests over a window), and for `period` `session` only\n`tool_call_budget` (tool calls the models make in their replies) and `duration` (minutes\nfrom a session's first request).",
             "example": "spend_budget"
           },
           "measure": {
@@ -56621,7 +56621,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets.",
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n`session` counts each agent session on its own: the chat requests a client names a\nsession for, such as Claude Code's `x-claude-code-session-id`, by the key and member\nthat sent them.",
             "example": "month"
           },
           "projects": {
@@ -56852,7 +56852,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`; for `period` `session` also `tool_call_budget` and `duration`."
           },
           "measure": {
             "type": "string",
@@ -56877,7 +56877,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` (rates), `hour`, `day`, `week`, `month` or `total` (budgets)."
+            "description": "`minute` (rates), `hour`, `day`, `week`, `month`, `total` or `session` (budgets; each\nagent session counts on its own)."
           },
           "projects": {
             "type": "array",
@@ -56941,7 +56941,7 @@
               "string",
               "null"
             ],
-            "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known."
+            "description": "Used in the current period across the projects it counts (same unit as\n`amount`), when known; `null` for `session`, which each session counts on its own."
           },
           "week_starts_on": {
             "type": "string",
@@ -63570,7 +63570,7 @@
           },
           "kind": {
             "type": "string",
-            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`."
+            "description": "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n`request_budget`; for `period` `session` also `tool_call_budget` and `duration`."
           },
           "level": {
             "type": "string",
@@ -63612,7 +63612,7 @@
           },
           "period": {
             "type": "string",
-            "description": "`minute` for rates; `hour`, `day`, `week`, `month` or `total` for budgets."
+            "description": "`minute` for rates; `hour`, `day`, `week`, `month`, `total` or `session` for budgets.\n`session` counts each agent session on its own: the chat requests a client names a\nsession for, such as Claude Code's `x-claude-code-session-id`, by the key and member\nthat sent them."
           },
           "providers": {
             "type": "array",

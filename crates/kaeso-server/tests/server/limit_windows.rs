@@ -576,6 +576,7 @@ async fn a_rolling_budget_says_when_a_request_that_fits_it_can_try_again() {
             nano_usd: 0,
             succeeded: true,
             requests: 1,
+            tool_calls: 0,
         },
     )
     .await
@@ -647,6 +648,7 @@ async fn admit_held(
         unpriced: None,
         sends_audio: false,
         runs_searches: false,
+        session: None,
     };
     kaeso_server::services::limits::ValkeyLimits
         .admit(&env.app.state, &admission)

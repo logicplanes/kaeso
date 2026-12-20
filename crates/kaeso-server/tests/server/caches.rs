@@ -25,6 +25,7 @@ fn limit(amount: i64) -> Vec<Limit> {
         hard: true,
         thresholds: Vec::new(),
         projects: Vec::new(),
+        session: None,
     }]
 }
 

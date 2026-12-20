@@ -1758,6 +1758,7 @@ async fn a_request_without_an_output_bound_runs_alone_under_a_fresh_budget() {
             unpriced: None,
             sends_audio: false,
             runs_searches: false,
+            session: None,
         };
         async move {
             let limits = kaeso_server::services::limits::ValkeyLimits;
@@ -1812,6 +1813,7 @@ pub(crate) async fn admit_alone(
         unpriced: None,
         sends_audio: false,
         runs_searches: false,
+        session: None,
     };
     kaeso_server::services::limits::ValkeyLimits
         .admit(&env.app.state, &admission)
@@ -1927,6 +1929,7 @@ async fn a_bounded_request_waits_until_the_token_rate_has_room_for_it() {
             nano_usd: 0,
             succeeded: true,
             requests: 1,
+            tool_calls: 0,
         },
     )
     .await
@@ -1983,6 +1986,7 @@ async fn requests_count_as_in_flight_for_as_long_as_their_model_may_take() {
             unpriced: None,
             sends_audio: false,
             runs_searches: false,
+            session: None,
         };
         async move {
             let limits = kaeso_server::services::limits::ValkeyLimits;
@@ -2050,6 +2054,7 @@ async fn open_reservations_are_totalled_as_they_come_go_and_expire() {
             unpriced: None,
             sends_audio: false,
             runs_searches: false,
+            session: None,
         };
         async move {
             let limits = kaeso_server::services::limits::ValkeyLimits;

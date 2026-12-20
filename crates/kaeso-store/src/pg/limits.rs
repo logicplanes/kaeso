@@ -126,6 +126,7 @@ impl LimitRow {
                 .filter_map(|t| u8::try_from(*t).ok())
                 .collect(),
             projects: self.projects.clone(),
+            session: None,
         })
     }
 }
