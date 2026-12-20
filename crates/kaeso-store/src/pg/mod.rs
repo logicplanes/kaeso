@@ -54,6 +54,7 @@ pub mod service_accounts;
 pub mod sessions;
 pub mod shared_links;
 pub mod sources;
+pub mod spikes;
 pub mod sso_groups;
 pub mod sso_identities;
 pub mod stored_responses;

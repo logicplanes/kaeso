@@ -24,7 +24,9 @@ use crate::services::log_media::{KEPT_PER_REQUEST, LeftOut, NOT_KEPT, TOO_LARGE}
 
 const INCOMPLETE: &str = "incomplete";
 
-use super::hooks::{CLIENT_STALLED, SHUT_DOWN, STREAM_INTERRUPTED, STREAM_LIMIT, StreamProgress};
+use super::hooks::{
+    CLIENT_STALLED, SESSION_STOPPED, SHUT_DOWN, STREAM_INTERRUPTED, STREAM_LIMIT, StreamProgress,
+};
 use super::input_count::InputCounter;
 use super::pipeline::{
     EstimateReason, Recording, count_estimate, count_upstream_error, shutting_down, transport_kind,
@@ -214,6 +216,14 @@ impl Broken {
         Broken {
             kind: SHUT_DOWN.to_owned(),
             status: 503,
+            err,
+        }
+    }
+
+    fn stopped(err: KppError) -> Broken {
+        Broken {
+            kind: SESSION_STOPPED.to_owned(),
+            status: err.status.unwrap_or(429),
             err,
         }
     }
@@ -1136,7 +1146,7 @@ impl Pump {
             taken,
             progress: StreamProgress::default(),
             arrived: rec.arrived(),
-            cut: state.in_flight.cut(),
+            cut: rec.cut.clone(),
             patience: state.config.upstream.stream_idle_timeout,
             stopping: false,
             stalled: false,
@@ -1606,6 +1616,7 @@ impl Pump {
         if !out.is_empty() {
             if !self.app.reply(out).await {
                 self.gone = cut_off(
+                    self.rec.stopped(),
                     &mut self.app,
                     &mut self.engine,
                     &mut self.broken,
@@ -1673,6 +1684,7 @@ impl Pump {
             'read: loop {
                 if self.app.ahead() >= READ_AHEAD && !self.app.wait_for_app().await {
                     self.gone = cut_off(
+                        self.rec.stopped(),
                         &mut self.app,
                         &mut self.engine,
                         &mut self.broken,
@@ -1693,7 +1705,7 @@ impl Pump {
                     }
                     () = &mut cut => {
                         if self.last_event_at.is_none() {
-                            end_shutdown(&mut self.app, &mut self.engine, &mut self.broken).await;
+                            end_shutdown(self.rec.stopped(), &mut self.app, &mut self.engine, &mut self.broken).await;
                         }
                         self.gone = self.app.is_closed();
                         break 'read;
@@ -1718,6 +1730,7 @@ impl Pump {
                         let ka = self.engine.keepalive();
                         if !self.app.keepalive(ka).await {
                             self.gone = cut_off(
+                        self.rec.stopped(),
                                 &mut self.app,
                                 &mut self.engine,
                                 &mut self.broken,
@@ -1849,6 +1862,7 @@ impl Pump {
             if !p.bytes.is_empty() {
                 if !self.app.reply(p.bytes).await {
                     self.gone = cut_off(
+                        self.rec.stopped(),
                         &mut self.app,
                         &mut self.engine,
                         &mut self.broken,
@@ -2107,6 +2121,7 @@ pub(super) fn pump(parts: Parts, tx: Sender<Bytes>, rec: Recording) -> impl Futu
 }
 
 async fn cut_off<E: ErrorEncoder + ?Sized>(
+    stopped: Option<KppError>,
     app: &mut ToApp,
     encoder: &mut E,
     broken: &mut Option<Broken>,
@@ -2116,18 +2131,27 @@ async fn cut_off<E: ErrorEncoder + ?Sized>(
         return true;
     }
     if last_event_at.is_none() {
-        end_shutdown(app, encoder, broken).await;
+        end_shutdown(stopped, app, encoder, broken).await;
     }
     app.is_closed()
 }
 
+// Ends a stream the gateway cut short: with the refusal of its session when a person stopped it,
+// otherwise as shutting down.
 async fn end_shutdown<E: ErrorEncoder + ?Sized>(
+    stopped: Option<KppError>,
     app: &mut ToApp,
     encoder: &mut E,
     broken: &mut Option<Broken>,
 ) -> bool {
     app.stopping = true;
-    let err = shutting_down();
+    let err = match stopped {
+        Some(err) => {
+            broken.get_or_insert_with(|| Broken::stopped(err.clone()));
+            err
+        }
+        None => shutting_down(),
+    };
     broken.get_or_insert_with(|| Broken::shutdown(err.clone()));
     let bytes = encoder.encode_stream_error(&err, broken);
     app.reply(bytes).await
@@ -2234,7 +2258,7 @@ mod tests {
         cut.cancel();
         assert!(!app.reply(b"data: two\n\n".to_vec()).await);
         assert!(app.cut_short && !app.left(), "the app is slow, not gone");
-        let gone = cut_off(&mut app, encoder.as_mut(), &mut broken, None).await;
+        let gone = cut_off(None, &mut app, encoder.as_mut(), &mut broken, None).await;
         assert!(!gone);
         assert_eq!(broken.map(|b| b.kind), Some(SHUT_DOWN.to_owned()));
         drop(rx);

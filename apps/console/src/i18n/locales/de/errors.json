@@ -1272,6 +1272,11 @@
   "errors.prices.started": "Dieser Preis gilt bereits; legen Sie stattdessen einen neuen Preis fest oder entfernen Sie ihn.",
   "errors.notFound.projectPrice": "Projektpreis nicht gefunden oder nicht sichtbar.",
   "errors.prices.needsRight": "Das Ändern der Preise eines Modells erfordert das Recht `prices.manage` in diesem Projekt.",
+  "errors.sessions.archived": "Das Projekt ist archiviert; seine Sitzungen lassen sich nicht stoppen.",
+  "errors.sessions.id": "Eine Sitzungskennung hat 1 bis 128 druckbare ASCII-Zeichen, wie ihr Client sie sendet.",
+  "errors.sessions.minutes": "`minutes` liegt zwischen 1 und 10080 (7 Tage).",
+  "errors.sessions.most": "Dieses Projekt hält bereits {count} Sitzungen gestoppt; setzen Sie zuerst einige fort.",
+  "errors.sessions.notHeld": "Diese Sitzung ist weder gestoppt noch gebremst.",
   "errors.searchCapArchived": "Das Projekt ist archiviert; sein Suchlimit lässt sich nicht ändern.",
   "errors.searchCapRange": "`searches` beträgt 0 bis 50."
 }

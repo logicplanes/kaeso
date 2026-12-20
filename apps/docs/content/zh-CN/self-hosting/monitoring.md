@@ -66,7 +66,8 @@ services:
 - `kaeso_stream_failures_total{kind, provider}`：在响应头发出后失败的流。`kaeso_requests_total` 把它们计为 200，请求日志则计为失败。`client_stalled`：应用不再读取其流。
 - `kaeso_usage_estimates_total{reason, provider}`：Kaeso 不得不估算的用量。`unreported`：服务商结束回复时没有报告用量。`cancelled` 和 `failed`：断开连接的应用和中途中断的流。
 - `kaeso_limit_refusals_total{kind, level}`：预算即将用完。
-- `kaeso_agent_rules_tripped_total{rule, action}`：触发[智能体防护](../console/limits-and-budgets.md#智能体防护)规则的智能体会话，按规则和所执行的操作统计。某个项目的 `stop` 上升：有智能体陷入了循环。
+- `kaeso_agent_rules_tripped_total{rule, action}`：触发[智能体防护](../console/agent-protection.md)规则的智能体会话，按规则和所执行的操作统计。某个项目的 `stop` 上升：有智能体陷入了循环。
+- `kaeso_spikes_total{metric}`：已发出提醒的[用量激增](../console/agent-protection.md#用量激增)，按激增的指标统计。
 - `kaeso_reasoning_continuity_total{outcome}`：`unavailable`：Valkey 出现问题。大量 `missing`：对话持续时间超过 `KAESO_CONTINUITY_REASONING_TTL`。
 - `kaeso_response_cache_lookups_total{result}`, `kaeso_response_cache_writes_total{outcome}`：[响应缓存](../console/response-cache.md)的命中率，`hit` 对比 `miss`。`outcome="full"` 的写入：Valkey 超过了 `KAESO_RESPONSE_CACHE_MEMORY_SHARE`。`failed`：Valkey 出现问题。
 - `kaeso_tokens_total{provider, kind}`、`kaeso_cost_microusd_total{provider}`：支出趋势。

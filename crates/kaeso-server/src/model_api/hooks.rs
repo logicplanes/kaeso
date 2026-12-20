@@ -234,6 +234,9 @@ pub const CLIENT_STALLED: &str = "client_stalled";
 
 pub const SHUT_DOWN: &str = "shutdown";
 
+/// A person stopped the request's session while it ran.
+pub const SESSION_STOPPED: &str = "session_stopped";
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct StreamProgress {
     pub events: u32,

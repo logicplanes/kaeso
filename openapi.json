@@ -32506,6 +32506,262 @@
         "x-kaeso-access": "right:limits.manage"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/sessions/held": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The project's agent sessions that are stopped or slowed down now.",
+        "description": "Sessions someone stopped, and sessions a rule of the project's agent protection\nstopped or slowed down, newest first.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectSessionsHeld",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_HeldSessionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:logs.metadata.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/sessions/{session}/resume": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Lets a stopped or slowed agent session of the project go on.",
+        "description": "Lifts a person's stop and every hold a rule of the project's agent protection\nput on the session. 404 when the session isn't held.\n\n**Right:** `sessions.stop` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectSessionsSessionResume",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "session",
+            "in": "path",
+            "description": "The session's id, as its client named it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResumedSession"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:sessions.stop"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/sessions/{session}/stop": {
+      "post": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Stops an agent session of the project.",
+        "description": "Its running requests end at once: a waiting reply with status 429, a stream\nwith the format's error event. Later requests of the session are refused with 429 and a\nmessage that says who stopped it and how to go on, on every key and member that sends\nthe id in this project, until `minutes` pass or someone resumes it. Other sessions and\nprojects go on.\n\n**Right:** `sessions.stop` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectSessionsSessionStop",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "session",
+            "in": "path",
+            "description": "The session's id, as its client named it.",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StopSession"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeldSessionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:sessions.stop"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/sources": {
       "get": {
         "tags": [
@@ -45155,6 +45411,80 @@
           }
         }
       },
+      "HeldSessionView": {
+        "type": "object",
+        "description": "An agent session Kaeso stops or slows down now.",
+        "required": [
+          "session_id",
+          "action",
+          "by",
+          "at",
+          "timed"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`stop`: its requests are refused; `slow`: they wait `delay_seconds` first.",
+            "example": "stop"
+          },
+          "at": {
+            "type": "string",
+            "description": "When it was stopped or slowed down."
+          },
+          "by": {
+            "type": "string",
+            "description": "`person` when someone stopped it, `rule` when a rule of the project's agent\nprotection tripped.",
+            "example": "person"
+          },
+          "count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `by=rule`, the requests in a row, or in a minute, that tripped it.",
+            "minimum": 0
+          },
+          "delay_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "For `slow`, how many seconds each request waits.",
+            "minimum": 0
+          },
+          "rule": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `by=rule`, the rule: `repeats`, `errors`, `stalls` or `bursts`; `null`\notherwise."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "The session's id, as its client named it, such as Claude Code's\n`x-claude-code-session-id`."
+          },
+          "stopped_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For `by=person`, who stopped it; `null` otherwise."
+          },
+          "timed": {
+            "type": "boolean",
+            "description": "Whether `until` is a time someone chose or a slow-down's end; `false` for a stop\nthat lasts until someone resumes it, whose `until` is only the latest it lasts."
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When it goes on by itself, unless someone resumes it first."
+          }
+        }
+      },
       "ImagePlacement": {
         "type": "string",
         "description": "Where a custom provider's System One server takes images.",
@@ -49094,6 +49424,105 @@
                   ],
                   "description": "For `http`: the address Kaeso posts to. Without `guardrails.manage`, only its\norigin, with `/…` when it has a path or query.",
                   "example": "https://guardrail.example.com/check"
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_HeldSessionView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "An agent session Kaeso stops or slows down now.",
+              "required": [
+                "session_id",
+                "action",
+                "by",
+                "at",
+                "timed"
+              ],
+              "properties": {
+                "action": {
+                  "type": "string",
+                  "description": "`stop`: its requests are refused; `slow`: they wait `delay_seconds` first.",
+                  "example": "stop"
+                },
+                "at": {
+                  "type": "string",
+                  "description": "When it was stopped or slowed down."
+                },
+                "by": {
+                  "type": "string",
+                  "description": "`person` when someone stopped it, `rule` when a rule of the project's agent\nprotection tripped.",
+                  "example": "person"
+                },
+                "count": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "For `by=rule`, the requests in a row, or in a minute, that tripped it.",
+                  "minimum": 0
+                },
+                "delay_seconds": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "For `slow`, how many seconds each request waits.",
+                  "minimum": 0
+                },
+                "rule": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "For `by=rule`, the rule: `repeats`, `errors`, `stalls` or `bursts`; `null`\notherwise."
+                },
+                "session_id": {
+                  "type": "string",
+                  "description": "The session's id, as its client named it, such as Claude Code's\n`x-claude-code-session-id`."
+                },
+                "stopped_by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "For `by=person`, who stopped it; `null` otherwise."
+                },
+                "timed": {
+                  "type": "boolean",
+                  "description": "Whether `until` is a time someone chose or a slow-down's end; `false` for a stop\nthat lasts until someone resumes it, whose `until` is only the latest it lasts."
+                },
+                "until": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "When it goes on by itself, unless someone resumes it first."
                 }
               }
             },
@@ -61597,6 +62026,24 @@
           }
         }
       },
+      "ResumedSession": {
+        "type": "object",
+        "description": "A session that goes on again.",
+        "required": [
+          "session_id",
+          "resumed"
+        ],
+        "properties": {
+          "resumed": {
+            "type": "boolean",
+            "description": "Always `true`."
+          },
+          "session_id": {
+            "type": "string",
+            "description": "The session's id."
+          }
+        }
+      },
       "RetirementState": {
         "type": "string",
         "description": "Where a model is in its retirement.",
@@ -63262,6 +63709,13 @@
                 "type": "null"
               }
             ]
+          },
+          "client_session_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The session the client app named, such as Claude Code's; `null` without one."
           },
           "egress_dialect": {
             "type": "string",
@@ -65935,6 +66389,23 @@
             "description": "The identity provider's authorization URL."
           }
         }
+      },
+      "StopSession": {
+        "type": "object",
+        "description": "How long to stop a session.",
+        "properties": {
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Minutes until the session may go on by itself, 1 to 10080 (7 days); left out,\nuntil someone resumes it, at most 7 days.",
+            "example": 60,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "StorageView": {
         "type": "object",

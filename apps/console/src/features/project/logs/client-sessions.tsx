@@ -9,6 +9,7 @@ import { shownCost } from "~/format/currency";
 import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
 import type { SearchPatch } from "~/search";
+import { SessionStop } from "./session-stop";
 
 /** The request kinds Claude Code names; a client may send others, which show as they came. */
 export const REQUEST_CLASSES = ["main", "subagent", "workflow", "compaction", "auxiliary"] as const;
@@ -294,6 +295,7 @@ export function SessionSummary({
   return (
     <Collapsible defaultOpen title={label} hint={all ? cost(all) : undefined}>
       <div className="flex flex-col gap-16">
+        <SessionStop org={org} project={project} session={id} />
         {all && (all.repositories.length > 0 || all.branches.length > 0) ? (
           <Text as="p" variant="small" tone="secondary" className="break-words">
             {workspaceLabel(all)}

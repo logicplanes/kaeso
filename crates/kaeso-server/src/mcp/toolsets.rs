@@ -131,6 +131,8 @@ const ROUTES: &[(&str, &[&str])] = &[
             "project_limits",
             "project_limit",
             "project_agent_protection",
+            "project_sessions",
+            "project_session",
             "project_search_cap",
             "org_limits",
             "org_limit",

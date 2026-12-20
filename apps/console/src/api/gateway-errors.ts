@@ -1086,6 +1086,13 @@ const messages = (): Rule[] => [
   rule("errors.limits.sessionOnlyKinds", () => t("errors.limits.sessionOnlyKinds", "Tool call budgets and durations are per `session`.")),
   rule("errors.limits.durationScope", () => t("errors.limits.durationScope", "A duration counts the whole session; name no models or providers.")),
   rule("errors.limits.durationMax", () => t("errors.limits.durationMax", "A session's duration is at most 10,080 minutes (7 days).")),
+  rule("errors.sessions.archived", () => t("errors.sessions.archived", "The project is archived; its sessions cannot be stopped.")),
+  rule("errors.sessions.id", () => t("errors.sessions.id", "A session id is 1 to 128 printable ASCII characters, as its client sends it.")),
+  rule("errors.sessions.minutes", () => t("errors.sessions.minutes", "`minutes` is 1 to 10080 (7 days).")),
+  rule("errors.sessions.most", (v) => t("errors.sessions.most", "This project already holds {count} sessions stopped; resume some first.", v), {
+    count: "number",
+  }),
+  rule("errors.sessions.notHeld", () => t("errors.sessions.notHeld", "This session isn't stopped or slowed down.")),
   rule("errors.measureTokensOnly", () => t("errors.measureTokensOnly", "Only token budgets and rates count input, output or cached tokens.")),
   rule("errors.rollingHours", () => t("errors.rollingHours", "A rolling window is 1 to 720 hours.")),
   rule("errors.rollingDays", () => t("errors.rollingDays", "A rolling window is 1 to 90 days.")),

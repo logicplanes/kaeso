@@ -388,6 +388,11 @@
   "format.limitUnit.minutes": "分钟",
   "format.limitPeriod.session": "每个会话",
   "format.audit.action.agentProtectionUpdate": "项目的智能体防护已更改",
+  "format.audit.action.sessionStop": "智能体会话已停止",
+  "format.audit.action.sessionResume": "智能体会话已恢复",
+  "format.errorKind.sessionStopped": "会话已停止",
+  "format.audit.kind.session": "智能体会话",
+  "format.audit.kind.agentProtection": "智能体防护",
   "format.audit.kind.agentProtection": "智能体防护",
   "format.audit.kind.searchCap": "搜索上限",
   "format.audit.action.searchCapProjectUpdate": "项目的搜索上限已更改"

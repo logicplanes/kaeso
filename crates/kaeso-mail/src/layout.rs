@@ -120,6 +120,8 @@ pub(crate) enum Label {
     Before,
     After,
     Session,
+    LastHour,
+    Usually,
 }
 
 impl Label {
@@ -158,6 +160,8 @@ impl Label {
             (Locale::En, Label::Before) => "Before",
             (Locale::En, Label::After) => "Now",
             (Locale::En, Label::Session) => "Session",
+            (Locale::En, Label::LastHour) => "Last hour",
+            (Locale::En, Label::Usually) => "Usually in this hour",
             (Locale::De, Label::Organization) => "Organisation",
             (Locale::De, Label::Project) => "Projekt",
             (Locale::De, Label::AppliesTo) => "Gilt für",
@@ -191,6 +195,8 @@ impl Label {
             (Locale::De, Label::Before) => "Vorher",
             (Locale::De, Label::After) => "Jetzt",
             (Locale::De, Label::Session) => "Sitzung",
+            (Locale::De, Label::LastHour) => "Letzte Stunde",
+            (Locale::De, Label::Usually) => "Sonst in dieser Stunde",
             (Locale::ZhCn, Label::Organization) => "组织",
             (Locale::ZhCn, Label::Project) => "项目",
             (Locale::ZhCn, Label::AppliesTo) => "适用于",
@@ -224,6 +230,8 @@ impl Label {
             (Locale::ZhCn, Label::Before) => "之前",
             (Locale::ZhCn, Label::After) => "现在",
             (Locale::ZhCn, Label::Session) => "会话",
+            (Locale::ZhCn, Label::LastHour) => "过去一小时",
+            (Locale::ZhCn, Label::Usually) => "这个时段通常",
         }
     }
 
