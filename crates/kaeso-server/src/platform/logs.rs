@@ -369,6 +369,20 @@ pub async fn update_project_settings(
     Ok(Json(project_settings(&p, &org)))
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[schema(description = "A tripped rule.")]
+pub struct AgentTrippedView {
+    #[doc = "Which rule."]
+    #[schema(example = "repeats")]
+    pub rule: String,
+    #[doc = "How many in a row, or in the minute."]
+    #[schema(example = 8)]
+    pub count: u32,
+    #[doc = "What Kaeso did."]
+    #[schema(example = "stop")]
+    pub action: String,
+}
+
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "Log storage of one project.")]
 pub struct ProjectStorageView {
@@ -743,9 +757,17 @@ pub struct LogFilter {
         `main`, `subagent`, `workflow`, `compaction` or `auxiliary`."]
     #[param(example = "compaction")]
     pub client_request_class: Option<String>,
+    #[doc = "Only requests from this repository, as the log names it."]
+    #[param(example = "git.example.com/acme/shop")]
+    pub repository: Option<String>,
+    #[doc = "Only requests from this branch."]
+    #[param(example = "main")]
+    pub branch: Option<String>,
     #[doc = "Only requests a `classify` step gave this label, or `else`."]
     #[param(example = "complex")]
     pub route_label: Option<String>,
+    #[doc = "Only requests that tripped this rule."]
+    pub agent_rule: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -768,6 +790,38 @@ pub enum CostBasis {
     #[doc = "What the source that reported an observed request, or the provider of a video\n\
         job, said it cost, because Kaeso has no price for what it made."]
     Source,
+}
+
+// Whose prices costed a request; the API document types it as a string, so the MCP tools that
+// answer with log entries stay small.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LoggedPriceSource {
+    Kpmr,
+    Project,
+    Provider,
+    Source,
+}
+
+impl LoggedPriceSource {
+    fn of(stored: &str) -> Option<LoggedPriceSource> {
+        match stored {
+            "kpmr" => Some(LoggedPriceSource::Kpmr),
+            "project" => Some(LoggedPriceSource::Project),
+            "provider" => Some(LoggedPriceSource::Provider),
+            "source" => Some(LoggedPriceSource::Source),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            LoggedPriceSource::Kpmr => "kpmr",
+            LoggedPriceSource::Project => "project",
+            LoggedPriceSource::Provider => "provider",
+            LoggedPriceSource::Source => "source",
+        }
+    }
 }
 
 impl CostBasis {
@@ -933,7 +987,27 @@ impl LogFilter {
                 .as_deref()
                 .map(class_filter)
                 .transpose()?,
+            repository: self
+                .repository
+                .as_deref()
+                .map(repository_filter)
+                .transpose()?,
+            branch: self.branch.as_deref().map(branch_filter).transpose()?,
             route_label: self.route_label.as_deref().map(label_filter).transpose()?,
+            agent_rule: self
+                .agent_rule
+                .as_deref()
+                .map(|r| {
+                    kaeso_core::agent_protection::Rule::parse(r)
+                        .map(|r| r.as_str().to_owned())
+                        .ok_or_else(|| {
+                            ApiError::invalid(
+                                "agent_rule",
+                                "Use `repeats`, `errors`, `stalls` or `bursts`.",
+                            )
+                        })
+                })
+                .transpose()?,
         })
     }
 
@@ -1006,6 +1080,28 @@ fn class_filter(c: &str) -> ApiResult<String> {
         Err(ApiError::invalid(
             "client_request_class",
             "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`.",
+        ))
+    }
+}
+
+fn repository_filter(r: &str) -> ApiResult<String> {
+    if client_session::valid_repository(r) {
+        Ok(r.to_owned())
+    } else {
+        Err(ApiError::invalid(
+            "repository",
+            "`repository` must be a host and path such as `git.example.com/acme/shop`.",
+        ))
+    }
+}
+
+fn branch_filter(b: &str) -> ApiResult<String> {
+    if client_session::valid_branch(b) {
+        Ok(b.to_owned())
+    } else {
+        Err(ApiError::invalid(
+            "branch",
+            "`branch` must be 1 to 200 characters without line breaks or `:`.",
         ))
     }
 }
@@ -1272,6 +1368,17 @@ pub struct LogView {
         or `reported` by the provider. Entries logged before `none` and `estimated`\n\
         existed say `reported`."]
     pub cost_basis: CostBasis,
+    #[doc = "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n\
+        `provider` (a charge it reported) or `source`; `null` when nothing was charged."]
+    #[schema(value_type = Option<String>)]
+    pub price_source: Option<LoggedPriceSource>,
+    #[doc = "The project price version that costed it."]
+    #[schema(value_type = Option<String>)]
+    pub price_id: Option<kaeso_core::id::ProjectPriceId>,
+    #[doc = "The token prices that costed it, in USD per million tokens, for its prompt's\n\
+        length."]
+    #[schema(value_type = Option<Object>)]
+    pub prices: Option<kaeso_core::catalogue::Fields>,
     #[doc = "User agent."]
     pub user_agent: String,
     #[doc = "Client address."]
@@ -1316,6 +1423,8 @@ pub struct LogView {
     pub route_labels: Vec<RouteLabelView>,
     #[doc = "For a request a `classify` step sent, the request it labelled."]
     pub routed_for: Option<kaeso_core::id::RequestId>,
+    #[doc = "Agent protection rules it tripped."]
+    pub agent_tripped: Vec<AgentTrippedView>,
     #[doc = "The searches Kaeso capped an uncapped web search at, for a spend budget."]
     pub search_cap: Option<u16>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
@@ -1330,6 +1439,13 @@ pub struct LogView {
     #[doc = "The version the user agent gives after a known client's name, such as `0.59.0`."]
     #[schema(example = "0.59.0")]
     pub client_version: Option<String>,
+    #[doc = "The repository a coding tool worked in: host and path, or a local folder's\n\
+        name; `null` without one."]
+    #[schema(example = "git.example.com/acme/shop")]
+    pub repository: Option<String>,
+    #[doc = "The branch it worked on; `null` without one."]
+    #[schema(example = "main")]
+    pub branch: Option<String>,
     #[doc = "The guardrails that checked the request and its reply, in the order they ran."]
     pub guardrails: Vec<GuardrailRunView>,
     #[doc = "The provider key that paid for the request, the last one it was sent with.\n\
@@ -1727,6 +1843,12 @@ fn view(r: &LogRow) -> LogView {
         converted_cost: None,
         currency: kaeso_core::currency::USD.to_owned(),
         cost_basis: CostBasis::of(&r.cost_basis),
+        price_source: LoggedPriceSource::of(&r.price_source),
+        price_id: (!r.price_id.is_nil())
+            .then(|| kaeso_core::id::ProjectPriceId::from_uuid(r.price_id)),
+        prices: (!r.prices.is_empty())
+            .then(|| serde_json::from_str(&r.prices).ok())
+            .flatten(),
         user_agent: r.user_agent.clone(),
         client_ip: r.client_ip.clone(),
         upstream_request_id: r.upstream_request_id.clone(),
@@ -1747,6 +1869,7 @@ fn view(r: &LogRow) -> LogView {
         route_labels: route_labels(&r.route_classified),
         routed_for: (!r.routed_for.is_nil())
             .then(|| kaeso_core::id::RequestId::from_uuid(r.routed_for)),
+        agent_tripped: serde_json::from_str(&r.agent_tripped).unwrap_or_default(),
         search_cap: (r.search_cap > 0).then_some(r.search_cap),
         prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
             id: PromptId::from_uuid(r.prompt_id),
@@ -1771,6 +1894,8 @@ fn view(r: &LogRow) -> LogView {
         tags: r.tags.clone(),
         client: none(ch::client_of(&r.user_agent)),
         client_version: ch::client_version(&r.user_agent).map(str::to_owned),
+        repository: none(&r.repository),
+        branch: none(&r.branch),
         guardrails: guardrail_runs(&r.guardrails),
         billed_to: (!r.credential_id.is_nil())
             .then(|| kaeso_core::id::CredentialId::from_uuid(r.credential_id)),
@@ -2053,6 +2178,10 @@ pub struct ClientGroupView {
         `client` filter names them, such as `opencode`, in alphabetical order."]
     #[schema(value_type = Vec<super::ClientApp>)]
     pub clients: Vec<String>,
+    #[doc = "The repositories its requests came from, in alphabetical order; up to three."]
+    pub repositories: Vec<String>,
+    #[doc = "The branches its requests came from, in alphabetical order; up to three."]
+    pub branches: Vec<String>,
 }
 
 #[utoipa::path(
@@ -2150,6 +2279,8 @@ pub async fn sessions(
                     request_classes: g.request_classes,
                     models: g.models,
                     clients: g.clients,
+                    repositories: g.repositories,
+                    branches: g.branches,
                 }
             })
             .collect(),
@@ -2214,7 +2345,7 @@ pub struct ExportParams {
     pub include_content: Option<bool>,
 }
 
-const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class";
+const CSV_COLUMNS: &str = "id,started_at,duration_ms,ttfb_ms,key_id,principal_kind,principal_id,endpoint,ingress_dialect,egress_dialect,provider,requested_model,model,stream,status,error_kind,input_tokens,output_tokens,cache_read_tokens,cache_write_tokens,reasoning_tokens,cost_usd,{converted}user_agent,client_ip,upstream_request_id,stream_events,stream_bytes,stream_first_byte_ms,stream_keepalives,usage_estimated,source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id";
 
 // The cost in the organization's currency follows the USD one, named after its currency.
 fn csv_header(money: &Money) -> String {
@@ -2388,6 +2519,16 @@ fn csv_line(v: &LogView, money: &Money) -> String {
             text(|c| c.request_class.as_ref()),
         ]
     })
+    .chain([
+        Text(v.repository.clone().unwrap_or_default()),
+        Text(v.branch.clone().unwrap_or_default()),
+        Text(
+            v.price_source
+                .map(|p| p.as_str().to_owned())
+                .unwrap_or_default(),
+        ),
+        Text(v.price_id.map(|p| p.to_string()).unwrap_or_default()),
+    ])
     .collect::<Vec<_>>();
     let mut line = cells
         .iter()

@@ -66,6 +66,10 @@ export interface LogFilters {
   client_agent?: string;
   /** What a request is to its client, such as `main` or `compaction`. */
   client_request_class?: string;
+  /** The repository a coding tool worked in, such as `git.example.com/acme/shop`. */
+  repository?: string;
+  /** The branch it worked on. */
+  branch?: string;
 }
 
 /** Every endpoint the request log names, as the gateway's `endpoint` filter takes them. */
@@ -155,6 +159,8 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     ...(f.client_prompt ? { client_prompt: f.client_prompt } : {}),
     ...(f.client_agent ? { client_agent: f.client_agent } : {}),
     ...(f.client_request_class ? { client_request_class: f.client_request_class } : {}),
+    ...(f.repository ? { repository: f.repository } : {}),
+    ...(f.branch ? { branch: f.branch } : {}),
   };
 }
 

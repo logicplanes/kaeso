@@ -67,6 +67,7 @@ import { agentLabel, requestClassLabel } from "./client-sessions";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
+import { trippedText } from "./agent-tripped";
 import { toast } from "~/shell/toast";
 import { readDraft, writeDraft } from "../playground/draft";
 import { playgroundStart } from "./playground-start";
@@ -123,6 +124,8 @@ export type InspectorFilter = SearchPatch<
     | "client_session"
     | "client_prompt"
     | "client_agent"
+    | "repository"
+    | "branch"
   >
 >;
 
@@ -739,6 +742,10 @@ function Overview({
                   },
                 ]
               : []),
+            ...e.agent_tripped.map((x) => ({
+              label: t("logs.inspector.agentProtection", "Agent protection"),
+              value: <Text variant="small">{trippedText(x)}</Text>,
+            })),
             ...e.route_labels.map((l) => ({
               label: t("logs.inspector.routeLabel", "Route label"),
               value: (
@@ -912,6 +919,35 @@ function Overview({
                   {
                     label: t("logs.inspector.client", "Client"),
                     value: e.client_version ? `${clientLabel(e.client)} ${e.client_version}` : clientLabel(e.client),
+                  },
+                ]
+              : []),
+            ...(e.repository
+              ? [
+                  {
+                    label: t("logs.inspector.repository", "Repository"),
+                    value: (
+                      <Filtered
+                        label={t("logs.inspector.onlyRepository", "Show only requests from this repository")}
+                        onFilter={only({ repository: e.repository })}
+                      >
+                        <Long mono>{e.repository}</Long>
+                      </Filtered>
+                    ),
+                    copy: e.repository,
+                  },
+                ]
+              : []),
+            ...(e.branch
+              ? [
+                  {
+                    label: t("logs.inspector.branch", "Branch"),
+                    value: (
+                      <Filtered label={t("logs.inspector.onlyBranch", "Show only requests from this branch")} onFilter={only({ branch: e.branch })}>
+                        <Long mono>{e.branch}</Long>
+                      </Filtered>
+                    ),
+                    copy: e.branch,
                   },
                 ]
               : []),

@@ -7,6 +7,7 @@ export function logRow(overrides: Partial<LogView> = {}): LogView {
     id: "req_0001",
     client_ip: "203.0.113.7",
     route_labels: [],
+    agent_tripped: [],
     search_cap: null,
     feedback: [],
     cost: "0.000420",
@@ -140,6 +141,8 @@ export function clientGroup(overrides: Partial<ClientGroupView> = {}): ClientGro
     request_classes: ["auxiliary", "main", "subagent"],
     models: ["claude-opus-4-1"],
     clients: ["claude-code"],
+    repositories: [],
+    branches: [],
     ...overrides,
   };
 }

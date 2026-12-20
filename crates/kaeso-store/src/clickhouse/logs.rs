@@ -118,6 +118,24 @@ pub struct LogRow {
     /// every other request.
     #[serde(with = "clickhouse::serde::uuid")]
     pub routed_for: Uuid,
+    /// The repository a coding tool worked in, such as `git.example.com/acme/shop`, without
+    /// credentials or local paths; empty when it named none.
+    pub repository: String,
+    /// The branch it worked on, such as `main`; empty when it named none.
+    pub branch: String,
+    /// The rules of agent protection the request's session tripped with it.
+    pub agent_rules: Vec<String>,
+    /// Those rules with their counts and actions, as JSON; empty without one.
+    pub agent_tripped: String,
+    /// Where the request's cost came from: `kpmr` or `project` for the prices it was costed at,
+    /// `provider` for a charge the provider reported, `source` for a cost a source reported;
+    /// empty when nothing was charged.
+    pub price_source: String,
+    /// The project price version that set its prices; the nil id for every other request.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub price_id: Uuid,
+    /// The token prices it was costed at, in USD per million tokens, as JSON; empty without.
+    pub prices: String,
     /// The searches Kaeso capped a web search the app left uncapped at, because a spend budget
     /// applied; 0 when it set no cap.
     pub search_cap: u16,
@@ -283,8 +301,14 @@ pub struct Filter {
     pub client_agent: Option<String>,
     /// Only requests of this kind, such as `compaction`.
     pub client_request_class: Option<String>,
+    /// Only requests a coding tool sent from this repository.
+    pub repository: Option<String>,
+    /// Only requests a coding tool sent from this branch.
+    pub branch: Option<String>,
     /// Only requests a `classify` step gave this label, or `else`.
     pub route_label: Option<String>,
+    /// Only requests whose session tripped this rule of agent protection with them.
+    pub agent_rule: Option<String>,
 }
 
 /// A feedback score a request must have: its name, and the range its value lies in.
@@ -532,6 +556,10 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
         sql.push_str(" AND has(route_labels, ?)");
         binds.push(Bind::Str(l.clone()));
     }
+    if let Some(r) = &f.agent_rule {
+        sql.push_str(" AND has(agent_rules, ?)");
+        binds.push(Bind::Str(r.clone()));
+    }
     if let Some(m) = &f.error_message {
         sql.push_str(" AND positionCaseInsensitiveUTF8(error_message, ?) > 0");
         binds.push(Bind::Str(m.clone()));
@@ -561,6 +589,8 @@ fn filter_sql(f: &Filter, org: Uuid, project: Uuid, sql: &mut String, binds: &mu
         ("client_prompt_id", &f.client_prompt),
         ("client_agent_id", &f.client_agent),
         ("client_request_class", &f.client_request_class),
+        ("repository", &f.repository),
+        ("branch", &f.branch),
     ] {
         if let Some(v) = value {
             sql.push_str(&format!(" AND {column} = ?"));
@@ -719,6 +749,10 @@ pub struct ClientGroup {
     /// Up to three of the client apps Kaeso knows that sent its requests, such as `opencode`,
     /// named as [`client_of`] names them, in alphabetical order.
     pub clients: Vec<String>,
+    /// The repositories its requests came from, in alphabetical order; up to three.
+    pub repositories: Vec<String>,
+    /// The branches they came from, in alphabetical order; up to three.
+    pub branches: Vec<String>,
 }
 
 /// The requests the filter keeps that a client app put into sessions, grouped by session,
@@ -758,7 +792,9 @@ pub async fn client_groups(
          {agent_type} AS agent_type, {parent} AS parent_agent_id, \
          arraySort(groupUniqArrayIf(client_request_class, client_request_class != '')) AS request_classes, \
          arraySort(groupUniqArrayIf(5)(resolved_model, resolved_model != '')) AS models, \
-         arraySort(groupUniqArrayIf(3)({client}, {client} NOT IN ('', 'other'))) AS clients \
+         arraySort(groupUniqArrayIf(3)({client}, {client} NOT IN ('', 'other'))) AS clients, \
+         arraySort(groupUniqArrayIf(3)(repository, repository != '')) AS repositories, \
+         arraySort(groupUniqArrayIf(3)(branch, branch != '')) AS branches \
          FROM (SELECT * FROM request_log WHERE org_id = ? AND project_id = ? AND client_session_id != ''",
         client = CLIENT_SQL.as_str()
     );
@@ -1128,6 +1164,10 @@ pub enum TimelineGroup {
     Source,
     /// The client app's session, such as Claude Code's; empty for requests without one.
     ClientSession,
+    /// The repository a coding tool worked in; empty for requests without one.
+    Repository,
+    /// The branch, as `repository:branch`; empty for requests without a branch.
+    Branch,
 }
 
 impl TimelineGroup {
@@ -1150,6 +1190,8 @@ impl TimelineGroup {
             TimelineGroup::ResponseCache => "response_cache",
             TimelineGroup::Source => "toString(source_id)",
             TimelineGroup::ClientSession => "client_session_id",
+            TimelineGroup::Repository => "repository",
+            TimelineGroup::Branch => "if(branch = '', '', concat(repository, ':', branch))",
         }
     }
 }

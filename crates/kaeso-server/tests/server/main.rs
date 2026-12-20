@@ -1,6 +1,7 @@
 mod account_hardening;
 mod account_security;
 mod accounts;
+mod agent_protection;
 mod agents;
 mod alias_routes;
 mod alias_spellings;
@@ -90,6 +91,7 @@ mod playground;
 mod playground_media;
 mod portal_signin;
 mod project_people;
+mod project_prices;
 mod prompts;
 mod provider_alibaba;
 mod provider_amazon_bedrock;

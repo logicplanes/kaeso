@@ -321,7 +321,7 @@ impl Opening {
             spend_bounded: false,
             unpriced: kaeso_core::cost::unpriced_model(
                 &eff.fields,
-                &entry.overrides,
+                &eff.by_hand,
                 kind,
                 &eff.model_id,
             ),
@@ -359,6 +359,7 @@ impl Opening {
                 request_id: self.request_id,
                 ip: self.ip,
                 secret,
+                project: None,
                 caller,
                 catalogue_model_id: entry_id,
                 eff,
@@ -441,6 +442,7 @@ impl Opening {
         out.model_id = Some(eff.model_id.clone());
         out.response_model = Some(eff.model_id.clone());
         out.prices = Some(eff.fields.clone());
+        out.price_origin = Some(eff.price.clone());
         out.stream = true;
         out.status = 101;
         out.started_at = self.started_at;

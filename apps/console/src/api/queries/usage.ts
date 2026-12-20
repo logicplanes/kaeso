@@ -46,7 +46,7 @@ export const usageSpanQuery = (org: string, project?: string) =>
 export type TimelineStep = "minute" | "hour";
 
 export interface TimelineFilter {
-  group_by?: "error_kind" | "client";
+  group_by?: "error_kind" | "client" | "repository" | "branch";
   failed?: boolean;
 }
 

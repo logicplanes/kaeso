@@ -1,3 +1,4 @@
+import { TrippedBadge } from "./agent-tripped";
 import type { ReactNode } from "react";
 import { Badge, Icon, CopyButton, Tag, ProviderBadge, StatusCode, Text, Tooltip, col, icons, useProviderTile } from "@logicplanes/kaeso-ui";
 import { dateFormatter, formatDuration, formatNumber, formatPercent, formatTimeZone } from "@logicplanes/kaeso-ui/format";
@@ -343,6 +344,7 @@ function ModelCell({ row, message, provider }: { row: LiveRow; message: LogMessa
   return (
     <span className="@container flex w-full min-w-0 items-center gap-8">
       {provider}
+      {"agent_tripped" in row && row.agent_tripped[0] && <TrippedBadge tripped={row.agent_tripped[0]} />}
       {/* A request that never reached a model shows the name the app sent. */}
       {(row.model || row.requested_model) && (
         <Text mono variant="small" truncate tone={row.model ? undefined : "secondary"}>

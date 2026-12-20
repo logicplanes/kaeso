@@ -165,6 +165,7 @@ pub(super) async fn register(
         request_id: rec.outcome().request_id.uuid(),
         params: serde_json::to_value(&asked).unwrap_or_default(),
         prices: serde_json::to_value(&s.eff.fields).ok(),
+        price_origin: serde_json::to_value(&s.eff.price).ok(),
         status: upstream.status,
         content_url: upstream.content_url,
         content_mime_type: upstream.content_mime_type,
@@ -735,6 +736,7 @@ async fn record_completion(
 ) {
     let mut o = ended(state, row);
     o.prices = prices;
+    o.price_origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
     o.status = 200;
     o.media = Some(units);
     o.generation = Some(GenerationCall::Completed);

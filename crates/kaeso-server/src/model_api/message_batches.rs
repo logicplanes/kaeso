@@ -520,6 +520,7 @@ async fn create(
         upstream_model: eff.sent_model().to_owned(),
         called_model: Some(eff.model_id.clone()),
         prices: serde_json::to_value(&prices).ok(),
+        price_origin: serde_json::to_value(&eff.price).ok(),
         metadata: None,
         status: batch.status.as_wire().to_owned(),
         view,
@@ -853,6 +854,7 @@ async fn record_group(
         );
         o.response_model = r.model;
         o.prices = prices.cloned();
+        o.price_origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
         o.status = r.status;
         o.usage = r.usage;
         o.started_at = state.clock.now();

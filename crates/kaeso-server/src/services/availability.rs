@@ -638,6 +638,7 @@ mod tests {
             availability: Some(Availability::Unavailable),
             availability_checked_at: checked,
             target: None,
+            prices: None,
         }
     }
 

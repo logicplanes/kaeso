@@ -2,6 +2,7 @@ pub mod account_scope;
 pub mod accounts;
 pub mod admin_sso;
 pub mod agent_platform;
+pub mod agent_protection;
 pub mod agents;
 pub mod availability;
 pub mod aws_auth;

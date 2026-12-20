@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT count(*) AS \"n!\" FROM (SELECT provider, model_id FROM project_prices WHERE project_id = $1 GROUP BY provider, model_id HAVING bool_or(starts_at > $2) OR NOT coalesce((array_agg(removed ORDER BY starts_at DESC) FILTER (WHERE starts_at <= $2))[1], true)) k",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "n!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "43640a5292b9a4f8b29b82f75e0f31380e21c705951732c6fc3a4752c1e148b8"
+}

@@ -1255,6 +1255,7 @@ mod tests {
             model_id: Some("gpt-4o".into()),
             response_model: None,
             prices: None,
+            price_origin: None,
             stream: false,
             status: 502,
             error_kind: Some("provider_error".into()),
@@ -1322,6 +1323,10 @@ mod tests {
             client_session: None,
             tool_calls: 0,
             limit_session: None,
+            workspace: None,
+            watch_session: false,
+            agent_signals: crate::services::agent_protection::Signals::default(),
+            agent_tripped: Vec::new(),
         };
         let trace = request_trace(&outcome, [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();

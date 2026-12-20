@@ -96,6 +96,8 @@
   "rights.platformKeysView.name": "查看平台密钥",
   "rights.playgroundUse.description": "在控制台试验场中调用项目的模型。",
   "rights.playgroundUse.name": "使用试验场",
+  "rights.pricesManage.description": "设置、安排和移除项目为其模型支付的价格。",
+  "rights.pricesManage.name": "管理价格",
   "rights.projectArchive.description": "归档此项目及其所有密钥。",
   "rights.projectArchive.name": "归档项目",
   "rights.projectAuditLogView.description": "查看此项目中变更的审计日志。",

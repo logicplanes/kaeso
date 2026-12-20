@@ -93,6 +93,19 @@ Hat jemand anderes das Limit geändert, nachdem die Seite geladen wurde, meldet 
 
 **Sortieren** ordnet jede Ebene nach **Ebene**, der Vorgabe, oder nach **Am meisten genutzt**: das vollste Limit zuerst, Limits mit unbekannter Nutzung zuletzt. Die Adresse der Seite behält die Reihenfolge.
 
+## Agent-Schutz
+
+Coding-Agenten bleiben manchmal hängen: Sie führen denselben Befehl aus und bekommen dieselbe Ausgabe, stoßen immer wieder auf denselben Fehler oder senden Antworten, die nichts Neues bringen. Der **Agent-Schutz** auf der Limits-Seite des Projekts beobachtet jede Agent-Sitzung, also die Anfragen, die ein Client mit einer Sitzungskennung versieht, etwa Claude Code, und greift ein, wenn eine seiner Regeln auslöst:
+
+- **Wiederholte Schritte**: Dieselben Tool-Aufrufe mit denselben Argumenten brachten Anfrage für Anfrage dieselben Ergebnisse.
+- **Wiederholte Fehler**: Derselbe Fehler, den ein neuer Versuch nicht behebt, oder dieselben fehlgeschlagenen Tool-Ergebnisse, Anfrage für Anfrage.
+- **Antworten ohne Neues**: Antworten, die nichts Neues bringen, leer oder gleich der vorigen, jede binnen zwei Minuten nach der Anfrage davor.
+- **Ausbrüche**: Weit mehr Anfragen in einer Minute als in den belebten Minuten der letzten halben Stunde derselben Sitzung.
+
+Jede Regel ist aus, oder **Warnen** (meldet es allen, die die Benachrichtigung **Agent-Sitzungen** erhalten, und sendet das Webhook-Ereignis `agent_session.tripped`), **Bremsen** (verzögert die Anfragen der Sitzung 10 Minuten lang) oder **Stoppen** (lehnt sie mit Status 429 ab, „Session stopped: …; start a new session."). **Empfehlung übernehmen** setzt, was Kaeso an langen Sitzungen von Coding-Agenten gemessen hat: stoppen nach 8 Wiederholungen oder 6 Fehlern in Folge, benachrichtigen nach 8 Antworten ohne Neues, verlangsamen bei 60 Anfragen in einer Minute, die auch das Fünffache der üblichen Minute der Sitzung sind. Das Abfragen desselben Befehls nach neuer Ausgabe, kurze Wiederholungen und ruhige Stunden lösen sie nicht aus. Anfragen ohne Sitzungskennung werden nie beobachtet.
+
+Das Anfrageprotokoll markiert eine Anfrage, die eine Regel auslöste, und filtert danach. Die Regeln ändern darf, wer die Limits des Projekts verwalten darf; das Audit-Log hält jede Änderung fest.
+
 ## Was eine App sieht
 
 Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App, mit einer Meldung, die das Limit nennt. Ein Limit für einen Anbieter nennt den Anbieter, etwa „Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …“:

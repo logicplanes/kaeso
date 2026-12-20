@@ -466,6 +466,68 @@ pub async fn limit_reached(
     warn(result, "limit_reached");
 }
 
+/// A session tripped a rule of its project's agent protection: those who manage the project's
+/// limits hear of it, once per rule and session.
+pub async fn session_tripped(
+    state: &AppState,
+    (org, project): (Uuid, Uuid),
+    session: &str,
+    tripped: &crate::services::agent_protection::Tripped,
+    at: OffsetDateTime,
+) {
+    use crate::services::agent_protection::Rule;
+    use kaeso_core::agent_protection::Action;
+    use kaeso_mail::notices::{AgentAction, AgentRule};
+    let result = async {
+        let place = project_name(state, org, project).await?;
+        let to = project_holders(state, org, project, &[ProjectRight::LimitsManage]).await?;
+        let rule = match tripped.rule {
+            Rule::Repeats => AgentRule::Repeats,
+            Rule::Errors => AgentRule::Errors,
+            Rule::Stalls => AgentRule::Stalls,
+            Rule::Bursts => AgentRule::Bursts,
+        };
+        let action = match tripped.action {
+            Action::Stop => AgentAction::Stop,
+            Action::Slow => AgentAction::Slow,
+            Action::Alert | Action::Off => AgentAction::Alert,
+        };
+        let send = Send {
+            kind: Kind::AgentSessions,
+            org: Some(org),
+            project: Some(project),
+            place: Some(&place),
+            subject: format!(
+                "agent:{}:{session}:{}",
+                tripped.rule.as_str(),
+                at.unix_timestamp().div_euclid(3600)
+            ),
+            open: format!(
+                "{}/logs?client_session={}",
+                project_path(org, project),
+                url::form_urlencoded::byte_serialize(session.as_bytes()).collect::<String>()
+            ),
+            actor: None,
+        };
+        let fact = Fact::AgentSession {
+            session,
+            rule,
+            count: tripped.count,
+            action,
+        };
+        deliver_with(
+            state,
+            &send,
+            &fact,
+            to,
+            Some(serde_json::json!({ "session_id": session })),
+        )
+        .await
+    }
+    .await;
+    warn(result, "agent_session");
+}
+
 pub async fn update_available(state: &AppState, version: &str) {
     warn(available(state, version).await, "update_available");
 }

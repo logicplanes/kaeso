@@ -28,13 +28,8 @@ const messages = (): Rule[] => [
     t("errors.modelTokenNeedsOidc", "Connect your organization's OIDC identity provider first; token entries use its issuer."),
   ),
   rule("errors.modelTokenAudienceTaken", () => t("errors.modelTokenAudienceTaken", "This audience already has a token entry in the project.")),
-  rule("errors.modelTokenElsewhere", () =>
-    t(
-      "errors.modelTokenElsewhere",
-      "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.",
-    ),
-  ),
   rule("errors.modelTokenInvalid", () => t("errors.modelTokenInvalid", "The identity provider token or project is invalid.")),
+  rule("errors.modelTokenAmbiguous", () => t("errors.modelTokenAmbiguous", "Several projects take this token; name one in `x-kaeso-project`.")),
   rule("errors.modelTokenMember", () => t("errors.modelTokenMember", "Sign in to Kaeso through SSO and ask a project admin for model access.")),
   rule("errors.modelTokenClient", () =>
     t("errors.modelTokenClient", "This app may not use identity provider tokens here; ask a project admin to add its client ID."),
@@ -47,12 +42,6 @@ const messages = (): Rule[] => [
     t("errors.modelTokenAudienceShared", "Tokens for every app hold this audience; use one of Kaeso's own or list the client apps."),
   ),
   rule("errors.modelTokenUnavailable", () => t("errors.modelTokenUnavailable", "Kaeso cannot check identity provider tokens right now. Try again shortly.")),
-  rule("errors.modelTokenStateless", () =>
-    t(
-      "errors.modelTokenStateless",
-      "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
-    ),
-  ),
   rule("errors.keyDisabledByPerson", () =>
     t("errors.keyDisabledByPerson", "A person disabled this key, so only a person can enable it; use a console session."),
   ),
@@ -150,6 +139,40 @@ const messages = (): Rule[] => [
   rule("errors.notFound.limit", () => t("errors.notFound.limit", "No such limit, or you cannot see it.")),
   rule("errors.stale.catalogueModel", () => t("errors.stale.catalogueModel", "This catalogue model was changed since you loaded it; reload it and try again.")),
   rule("errors.stale.limit", () => t("errors.stale.limit", "This limit was changed since you loaded it; reload it and try again.")),
+  rule("errors.stale.agentProtection", () =>
+    t("errors.stale.agentProtection", "This agent protection was changed since you loaded it; reload it and try again."),
+  ),
+  rule("errors.protection.inARow", (v) => t("errors.protection.inARow", "`{field}` is 3 to 1000 requests in a row.", v)),
+  rule("errors.protection.perMinute", () => t("errors.protection.perMinute", "`bursts.per_minute` is 10 to 100000.")),
+  rule("errors.protection.factor", () => t("errors.protection.factor", "`bursts.factor` is 2 to 100.")),
+  rule("errors.protection.slowSeconds", () => t("errors.protection.slowSeconds", "`slow_seconds` is 1 to 60.")),
+  rule("errors.protection.actions", () => t("errors.protection.actions", "Use `off`, `alert`, `slow` or `stop`.")),
+  rule("errors.protection.rules", () => t("errors.protection.rules", "Use `repeats`, `errors`, `stalls` or `bursts`.")),
+  rule("errors.protection.archived", () => t("errors.protection.archived", "The project is archived; its agent protection cannot change.")),
+  rule(
+    "errors.sessionStopped.repeats",
+    (v) => t("errors.sessionStopped.repeats", "Session stopped: it repeated the same tool calls {count} times; start a new session.", v),
+    { count: "number" },
+  ),
+  rule(
+    "errors.sessionStopped.errors",
+    (v) => t("errors.sessionStopped.errors", "Session stopped: it got the same error {count} times in a row; start a new session.", v),
+    { count: "number" },
+  ),
+  rule(
+    "errors.sessionStopped.stalls",
+    (v) => t("errors.sessionStopped.stalls", "Session stopped: {count} replies in a row added nothing; start a new session.", v),
+    {
+      count: "number",
+    },
+  ),
+  rule(
+    "errors.sessionStopped.bursts",
+    (v) => t("errors.sessionStopped.bursts", "Session stopped: it sent {count} requests in a minute; start a new session.", v),
+    {
+      count: "number",
+    },
+  ),
   rule("errors.stale.customProvider", () => t("errors.stale.customProvider", "This custom provider was changed since you loaded it; reload it and try again.")),
   rule("errors.notFound.logEntry", () => t("errors.notFound.logEntry", "No such log entry, or you cannot see it.")),
   rule("errors.notFound.auditEvent", () => t("errors.notFound.auditEvent", "No such audit event, or you cannot see it.")),
@@ -551,6 +574,8 @@ const messages = (): Rule[] => [
   rule("errors.logClientRequestClass", () =>
     t("errors.logClientRequestClass", "`client_request_class` must be 1 to 32 lowercase letters, digits, `_` or `-`."),
   ),
+  rule("errors.logRepository", () => t("errors.logRepository", "`repository` must be a host and path such as `git.example.com/acme/shop`.")),
+  rule("errors.logBranch", () => t("errors.logBranch", "`branch` must be 1 to 200 characters without line breaks or `:`.")),
   rule("errors.sessionsByValues", () => t("errors.sessionsByValues", "Use `session`, `prompt` or `agent`.")),
   rule("errors.sessionsSortValues", () => t("errors.sessionsSortValues", "Use `recent`, `started` or `cost`.")),
   rule("errors.timelineGroupValues", () => t("errors.timelineGroupValues", "Group by `project` or a field of the request log, such as `model` or `status`.")),
@@ -1020,6 +1045,24 @@ const messages = (): Rule[] => [
   rule("errors.modalityNeeded", (v) => t("errors.modalityNeeded", "`{name}` must list at least one modality.", v)),
   rule("errors.priceRange", (v) => t("errors.priceRange", "`{name}` must be 0 to 1,000,000 USD per million tokens, at most 9 decimals.", v)),
   rule("errors.priceTiers", () => t("errors.priceTiers", "`price_tiers` takes up to 16 tiers, their `context_above` positive and rising.")),
+  rule("errors.prices.needsRight", () => t("errors.prices.needsRight", "Changing a model's prices needs the right `prices.manage` in this project.")),
+  rule("errors.prices.notAPrice", (v) => t("errors.prices.notAPrice", "`{name}` is not a price; change it in the model's overrides.", v)),
+  rule("errors.prices.percentRange", () => t("errors.prices.percentRange", "`percent` must be 0 to 1,000, at most 4 decimals.")),
+  rule("errors.prices.nothingSet", () => t("errors.prices.nothingSet", "Set at least one price or a `percent`.")),
+  rule("errors.prices.removeTakesNothing", () => t("errors.prices.removeTakesNothing", "Removing a price takes no `prices` or `percent`.")),
+  rule("errors.prices.providerPercentOnly", () => t("errors.prices.providerPercentOnly", "A provider takes a `percent` only; set prices on its models.")),
+  rule("errors.prices.startInPast", () => t("errors.prices.startInPast", "`starts_at` can't be in the past; a price applies from now on.")),
+  rule("errors.prices.startTooLate", () => t("errors.prices.startTooLate", "`starts_at` can be at most five years ahead.")),
+  rule("errors.prices.noteLength", () => t("errors.prices.noteLength", "A note is up to 200 characters on one line.")),
+  rule("errors.prices.notInCatalogue", (v) =>
+    t("errors.prices.notInCatalogue", "`{provider}/{model}` isn't in the project's catalogue; add the model first.", v),
+  ),
+  rule("errors.prices.nothingToRemove", () => t("errors.prices.nothingToRemove", "That model or provider has no price of the project's own then.")),
+  rule("errors.prices.tooManyScheduled", () => t("errors.prices.tooManyScheduled", "A price takes up to 20 scheduled changes; cancel one first.")),
+  rule("errors.prices.tooManyPriced", () => t("errors.prices.tooManyPriced", "A project takes prices for up to 2,000 models and providers.")),
+  rule("errors.prices.batchSize", () => t("errors.prices.batchSize", "Send 1 to 500 prices.")),
+  rule("errors.prices.started", () => t("errors.prices.started", "That price has started; set a new price or remove it instead.")),
+  rule("errors.notFound.projectPrice", () => t("errors.notFound.projectPrice", "No such project price, or you cannot see it.")),
   rule("errors.notDialect", (v) => t("errors.notDialect", "`{dialect}` is not a dialect of {provider}; use one of {dialects}.", v)),
   rule("errors.adaptiveThinking", () => t("errors.adaptiveThinking", "Adaptive thinking applies only to Anthropic models.")),
   rule("errors.thinkingBinding", () => t("errors.thinkingBinding", "Thinking binding applies only to Anthropic models.")),

@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use kaeso_core::catalogue::resolve::{Catalogue, Resolved};
-use kaeso_core::catalogue::{self as core, Effective};
+use kaeso_core::catalogue::{self as core, Effective, prices};
 use kaeso_core::providers::OrgProviders;
 use kaeso_store::StoreError;
 use kaeso_store::pg::catalogue::{self, ProjectModels};
@@ -14,12 +14,13 @@ pub async fn project_models(
     project: Uuid,
 ) -> Result<Arc<ProjectModels>, StoreError> {
     let pg = state.pg.clone();
+    let now = state.clock.now();
     let found = state
         .caches
         .project_models
         .get_or_refresh(&project.to_string(), move || async move {
             let mut conn = pg.acquire().await?;
-            catalogue::project_models(&mut conn, project)
+            catalogue::project_models(&mut conn, project, now)
                 .await
                 .map(Some)
         })
@@ -49,6 +50,8 @@ pub async fn forget(state: &AppState, project: Uuid) {
         .await;
 }
 
+/// The values a request to `entry` uses now, its prices those the project pays: the project's
+/// own price, else KPMR's. Every cost Kaeso works out starts here.
 pub fn effective(
     state: &AppState,
     entry: &core::Entry,
@@ -56,14 +59,30 @@ pub fn effective(
 ) -> Option<Effective> {
     let loaded = state.kpmr.current();
     let providers = crate::services::custom_providers::in_effect(state, providers);
-    if entry.overrides.currency.is_some() {
-        let mut in_usd = entry.clone();
-        in_usd.overrides = in_usd
-            .overrides
-            .in_usd(&crate::services::exchange_rates::book(state));
-        return core::effective(&in_usd, &loaded.snapshot, providers);
+    let mut eff = core::effective(entry, &loaded.snapshot, providers)?;
+    if let Some(schedule) = &entry.prices {
+        let in_force = schedule.at(state.clock.now());
+        if let Some(own) = in_force.model.and_then(|v| v.prices.as_ref()) {
+            eff.by_hand = own.clone();
+        }
+        let fields = std::mem::take(&mut eff.fields);
+        let (fields, origin) = prices::apply(fields, in_force, |p| {
+            if p.currency.is_some() {
+                p.in_usd(&crate::services::exchange_rates::book(state))
+            } else {
+                p
+            }
+        });
+        eff.fields = fields;
+        eff.price = origin;
     }
-    core::effective(entry, &loaded.snapshot, providers)
+    Some(eff)
+}
+
+/// Where a job's prices came from, as its row keeps it; `None` for a job started before Kaeso
+/// kept it.
+pub fn stored_origin(stored: Option<&serde_json::Value>) -> Option<prices::PriceOrigin> {
+    stored.and_then(|v| serde_json::from_value(v.clone()).ok())
 }
 
 pub fn request_name(entry: &core::Entry, catalogue: &Catalogue) -> String {
@@ -91,6 +110,7 @@ mod tests {
             availability: None,
             availability_checked_at: None,
             target: None,
+            prices: None,
         }
     }
 

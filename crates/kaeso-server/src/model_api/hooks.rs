@@ -267,6 +267,8 @@ pub struct Outcome {
     pub model_id: Option<String>,
     pub response_model: Option<String>,
     pub prices: Option<Fields>,
+    /// Where `prices` come from: the project's own price or the catalogue's.
+    pub price_origin: Option<kaeso_core::catalogue::prices::PriceOrigin>,
     /// What a source said an observed request cost, used when Kaeso has no prices for its model.
     pub observed_cost: Option<rust_decimal::Decimal>,
     pub stream: bool,
@@ -356,6 +358,14 @@ pub struct Outcome {
     pub tool_calls: u32,
     /// The session whose limits admitted the request; its charge counts there.
     pub limit_session: Option<kaeso_core::limits::SessionKey>,
+    /// The repository and branch the client app works in.
+    pub workspace: Option<Box<super::client_session::Workspace>>,
+    /// The request's session is watched by its project's agent protection.
+    pub watch_session: bool,
+    /// What the request told of its session, for agent protection.
+    pub agent_signals: crate::services::agent_protection::Signals,
+    /// The rules of agent protection the request tripped.
+    pub agent_tripped: Vec<crate::services::agent_protection::Tripped>,
 }
 
 /// The socket a realtime session ran on.

@@ -258,7 +258,7 @@ Clients send the description of every listed tool with each model call, so an ag
 | --- | --- |
 | `core` | Organizations and projects, usage, the request log and the requests running now, and a project's models, aliases and keys; always listed |
 | `logs` | The request log in depth: errors, client sessions, exports, tool calls, feedback, log settings and deletions |
-| `models` | A project's models and model lines, the model catalogue, deprecations and lifecycle |
+| `models` | A project's models and model lines, the prices it pays for them, the model catalogue, deprecations and lifecycle |
 | `aliases` | Alias routes: creating, changing, deleting and tracing them |
 | `keys` | API keys, service accounts, sources, key policies and platform keys |
 | `limits` | Limits and budgets of organizations and projects, and the searches Kaeso caps a web search without a cap at |

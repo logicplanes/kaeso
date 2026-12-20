@@ -26,6 +26,8 @@ pub struct ImageGenerationRow {
     pub request_id: Uuid,
     pub params: Value,
     pub prices: Option<Value>,
+    /// Where `prices` come from, the project's own price or the catalogue's.
+    pub price_origin: Option<Value>,
     pub status: String,
     pub content_url: Option<String>,
     pub content_mime_type: Option<String>,
@@ -68,9 +70,9 @@ pub async fn insert(db: impl PgExecutor<'_>, g: &ImageGenerationRow) -> Result<(
          service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, \
          dialect, upstream_id, request_id, params, prices, status, content_url, \
          content_mime_type, failure_reason, error_message, units, cost, created_at, \
-         completed_at, accounted_at, tags, user_agent, alias, line) \
+         completed_at, accounted_at, tags, user_agent, alias, line, price_origin) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, \
-         $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)",
+         $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)",
         g.id,
         g.org_id,
         g.project_id,
@@ -100,7 +102,8 @@ pub async fn insert(db: impl PgExecutor<'_>, g: &ImageGenerationRow) -> Result<(
         &g.tags,
         g.user_agent,
         g.alias,
-        g.line
+        g.line,
+        g.price_origin
     )
     .execute(db)
     .await?;
@@ -118,7 +121,7 @@ pub async fn get(
         ImageGenerationRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, \
          credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, \
-         request_id, params, prices, status, content_url, content_mime_type, failure_reason, \
+         request_id, params, prices, price_origin, status, content_url, content_mime_type, failure_reason, \
          error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, \
          alias, line \
          FROM image_generations WHERE org_id = $1 AND project_id = $2 AND id = $3",
@@ -142,7 +145,7 @@ pub async fn unsettled(
         ImageGenerationRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, \
          credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, \
-         request_id, params, prices, status, content_url, content_mime_type, failure_reason, \
+         request_id, params, prices, price_origin, status, content_url, content_mime_type, failure_reason, \
          error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, \
          alias, line \
          FROM image_generations \
@@ -168,7 +171,7 @@ pub async fn overdue(
         ImageGenerationRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, \
          credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, \
-         request_id, params, prices, status, content_url, content_mime_type, failure_reason, \
+         request_id, params, prices, price_origin, status, content_url, content_mime_type, failure_reason, \
          error_message, units, cost, created_at, completed_at, accounted_at, tags, user_agent, \
          alias, line \
          FROM image_generations WHERE accounted_at IS NULL AND created_at <= $1 \
@@ -253,7 +256,7 @@ pub async fn list(
         ImageGenerationRow,
         "SELECT g.id, g.org_id, g.project_id, g.api_key_id, g.user_id, g.service_account_id, \
          g.provider, g.credential_id, g.catalogue_model_id, g.model, g.upstream_model, \
-         g.dialect, g.upstream_id, g.request_id, g.params, g.prices, g.status, g.content_url, \
+         g.dialect, g.upstream_id, g.request_id, g.params, g.prices, g.price_origin, g.status, g.content_url, \
          g.content_mime_type, g.failure_reason, g.error_message, g.units, g.cost, g.created_at, \
          g.completed_at, g.accounted_at, g.tags, g.user_agent, g.alias, g.line \
          FROM image_generations g \

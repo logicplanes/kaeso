@@ -373,12 +373,13 @@ async fn usage_splits_by_client_session_and_the_export_names_it() {
     let text = std::str::from_utf8(&body).unwrap();
     let mut lines = text.lines();
     assert!(lines.next().unwrap().ends_with(
-        ",client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class"
+        ",client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id"
     ));
-    let row = lines.next().unwrap();
+    // The line without its price source and price version.
+    let row = lines.next().unwrap().rsplitn(3, ',').last().unwrap();
     assert!(
         row.ends_with(&format!(
-            ",\"{SESSION}\",\"{PROMPT}\",\"{AGENT}\",\"\",\"Explore\",\"subagent\""
+            ",\"{SESSION}\",\"{PROMPT}\",\"{AGENT}\",\"\",\"Explore\",\"subagent\",\"\",\"\""
         )),
         "{text}"
     );
@@ -486,4 +487,144 @@ async fn opencode_codex_and_any_harness_name_their_sessions_and_the_tool() {
     let bot = data(&env, "/logs?client_prompt=step-1").await;
     assert_eq!(bot.len(), 1);
     assert_eq!(bot[0]["client"], "other");
+}
+
+const SHOP: &str = "git.example.com/acme/shop";
+
+#[tokio::test]
+async fn coding_tools_name_their_session_repository_and_branch_without_credentials_or_paths() {
+    let env = env().await;
+    let from = env.app.clock.now() - time::Duration::minutes(1);
+    send_as(
+        &env,
+        &[
+            (
+                "user-agent",
+                "opencode/1.19.6 ai-sdk/provider-utils/4.0.23 runtime/bun/1.4.4",
+            ),
+            ("x-opencode-session-id", "ses_d6f52909fffeX7FajsLlXsvVWb"),
+            (
+                "kaeso-repository",
+                "https://ada:ghp_example@git.example.com/acme/shop.git",
+            ),
+            ("kaeso-branch", "feat/totals"),
+        ],
+    )
+    .await;
+    let meta = json!({
+        "turn_id": "turn-1",
+        "request_kind": "turn",
+        "workspaces": {"/home/ada/src/shop": {
+            "associated_remote_urls": {"origin": "git@git.example.com:acme/shop.git"},
+        }},
+    })
+    .to_string();
+    send_as(
+        &env,
+        &[
+            (
+                "user-agent",
+                "codex_cli_rs/0.179.0 (Debian 13.0.0; x86_64) xterm-256color",
+            ),
+            ("session-id", CODEX_SESSION),
+            ("thread-id", CODEX_SESSION),
+            ("x-codex-turn-metadata", &meta),
+        ],
+    )
+    .await;
+    send_as(&env, &[]).await;
+    flush(&env).await;
+
+    let all = data(&env, "/logs").await;
+    let text = serde_json::to_string(&all).unwrap();
+    assert!(!text.contains("ghp_example"), "{text}");
+    assert!(!text.contains("/home/ada"), "{text}");
+
+    let shop = data(&env, &format!("/logs?repository={SHOP}")).await;
+    assert_eq!(shop.len(), 2);
+    let opencode = data(&env, "/logs?branch=feat/totals").await;
+    assert_eq!(opencode.len(), 1);
+    assert_eq!(opencode[0]["client"], "opencode");
+    assert_eq!(opencode[0]["client_version"], "1.19.6");
+    assert_eq!(opencode[0]["repository"], SHOP);
+    assert_eq!(
+        opencode[0]["client_session"]["id"],
+        "ses_d6f52909fffeX7FajsLlXsvVWb"
+    );
+    let codex = data(&env, "/logs?client=codex").await;
+    assert_eq!(codex[0]["repository"], SHOP);
+    assert_eq!(codex[0]["branch"], Value::Null);
+    assert_eq!(codex[0]["client_session"]["prompt_id"], "turn-1");
+    assert_eq!(codex[0]["client_session"]["request_class"], "main");
+
+    let sessions = data(&env, "/logs/sessions").await;
+    let of = |id: &str| sessions.iter().find(|s| s["id"] == id).unwrap().clone();
+    assert_eq!(
+        of("ses_d6f52909fffeX7FajsLlXsvVWb")["clients"],
+        json!(["opencode"])
+    );
+    assert_eq!(
+        of("ses_d6f52909fffeX7FajsLlXsvVWb")["branches"],
+        json!(["feat/totals"])
+    );
+    assert_eq!(of(CODEX_SESSION)["clients"], json!(["codex"]));
+    assert_eq!(of(CODEX_SESSION)["repositories"], json!([SHOP]));
+
+    let rfc = |t: OffsetDateTime| {
+        t.format(&time::format_description::well_known::Rfc3339)
+            .unwrap()
+    };
+    for (by, want) in [
+        ("repository", vec![(String::new(), 1), (SHOP.to_owned(), 2)]),
+        (
+            "branch",
+            vec![(String::new(), 2), (format!("{SHOP}:feat/totals"), 1)],
+        ),
+    ] {
+        let timeline = data(
+            &env,
+            &format!(
+                "/usage/timeline?from={}&to={}&step=hour&group_by={by}",
+                rfc(from),
+                rfc(from + time::Duration::hours(1))
+            ),
+        )
+        .await;
+        let mut groups: Vec<(String, u64)> = timeline
+            .iter()
+            .map(|b| {
+                (
+                    b["key"].as_str().unwrap().to_owned(),
+                    b["requests"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        groups.sort();
+        assert_eq!(groups, want, "{by}");
+    }
+
+    let refused = get(&env, "/logs?repository=/home/ada/src/shop").await;
+    assert_eq!(refused.status, StatusCode::BAD_REQUEST);
+    assert_eq!(refused.body["error"]["param"], "repository");
+
+    let req = Request::builder()
+        .uri(format!(
+            "/platform/v1{}/logs/export?format=csv&branch=feat/totals",
+            base(&env)
+        ))
+        .header(
+            "cookie",
+            format!("__Host-kaeso_session={}", env.owner.cookie),
+        )
+        .body(Body::empty())
+        .unwrap();
+    let resp = env.app.router.clone().oneshot(req).await.unwrap();
+    let body = resp.into_body().collect().await.unwrap().to_bytes();
+    let text = std::str::from_utf8(&body).unwrap();
+    // The line without its price source and price version, which follow the branch.
+    let row = text.lines().nth(1).unwrap().rsplitn(3, ',').last().unwrap();
+    assert!(
+        row.ends_with(&format!(",\"{SHOP}\",\"feat/totals\"")),
+        "{text}"
+    );
 }

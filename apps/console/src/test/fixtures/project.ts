@@ -147,6 +147,7 @@ export function catalogueModel(overrides: Partial<CatalogueModelView> = {}): Cat
     availability: "unchecked",
     availability_checked_at: null,
     aliases: [],
+    price_source: "kpmr",
     revision: 1,
     created_at: NOW,
     created_by: { kind: "user", id: USER },
@@ -254,6 +255,7 @@ export function failedLog(overrides: Partial<LogView> = {}): LogView {
   return {
     id: "log_1",
     status: 429,
+    agent_tripped: [],
     error_kind: "rate_limited",
     error_message: "Too many requests",
     requested_model: "claude-sonnet-4-5",

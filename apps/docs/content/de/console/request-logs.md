@@ -52,7 +52,7 @@ Die Seite liest sie aus `logs/running`, einem Stream von Server-Sent Events ohne
 
 Ein Coding-Tool wie Claude Code sendet in einer Sitzung Dutzende Anfragen: Züge der Hauptunterhaltung, Züge von Subagents, Komprimierungen und Titel. Kaeso speichert die Sitzung, den Nutzer-Prompt und den Agenten, die jede Anfrage nennt, damit das Protokoll sie zusammen zeigt.
 
-- Claude Code nennt seine Sitzung und seine Subagents in den Headern `x-claude-code-session-id` und `x-claude-code-agent-id` jeder Anfrage. Ist `CLAUDE_CODE_GATEWAY_HINT_HEADERS` auf `1` gesetzt, nennt es auch den Nutzer-Prompt und die Art jeder Anfrage ([Claude Code einrichten](../get-started/coding-tools.md#claude-code-einrichten)).
+- Claude Code nennt seine Sitzung und seine Subagents in den Headern `x-claude-code-session-id` und `x-claude-code-agent-id` jeder Anfrage. Ist `CLAUDE_CODE_GATEWAY_HINT_HEADERS` auf `1` gesetzt, nennt es auch den Nutzer-Prompt und die Art jeder Anfrage ([Claude Code einrichten](../coding-agents/claude-code.md)).
 - [Quellen](../sources/index.md) melden die Sitzungen von Claude Code, Codex, Gemini CLI und Grok Build und die Nutzer-Prompts aller außer Codex.
 - Codex nennt seine Sitzung in `session-id`, den Thread jedes Subagents in `thread-id` und den Zug des Nutzers, den Namen des Agents und die Art der Anfrage in `x-codex-turn-metadata`, sodass seine Züge als Nutzer-Prompts erscheinen.
 - OpenCode nennt seine Sitzung in `x-opencode-session-id` und bei der Sitzung eines Subagents auch die, die ihn gestartet hat, in `x-opencode-parent-session-id`, sodass die Anfragen eines Subagents als Agent dieser Sitzung erscheinen. OpenCode nennt nur die Sitzung eine Ebene darüber, daher bilden die Anfragen der Subagents eines Subagents eine eigene Sitzung.
@@ -62,6 +62,19 @@ Ein Coding-Tool wie Claude Code sendet in einer Sitzung Dutzende Anfragen: Züge
 - Kaeso speichert die IDs so, wie der Client sie gesendet hat. Einen Wert über 128 Zeichen oder mit anderem als druckbarem ASCII lässt es weg, und die Anfrage geht trotzdem durch.
 
 Die Seite liest sie aus `logs/sessions`, das die Filter des Anfrageprotokolls annimmt. `group_by=client_session` in der Nutzungszeitleiste teilt die Ausgaben eines Projekts nach Sitzung auf ([Platform API](../api/platform-api.md#routen)). Der CSV-Export hat die Spalten `client_session`, `client_prompt`, `client_agent`, `client_parent_agent`, `client_agent_type` und `client_request_class`.
+
+## Repository und Branch sehen
+
+Kaeso speichert zu jeder Anfrage eines Coding-Tools das Repository und den Branch, in denen es arbeitet, damit Protokoll, Sitzung und Analysen zeigen, für welche Arbeit die Anfragen waren.
+
+- `kaeso setup` richtet Claude Code und OpenCode 1 so ein, dass sie beide senden, gelesen aus dem Git-Checkout, in dem das Tool läuft: Claude Code fragt alle fünf Minuten, sodass der Branch `git checkout` folgt, OpenCode 1 höchstens einmal pro Minute; OpenCode 2 lädt sein Plugin nicht ([Coding-Tools anbinden](../cli/setup.md)).
+- Codex nennt das Repository in seinen Zug-Metadaten über sein Remote `origin`, aber keinen Branch.
+- Jedes Tool und jeder Agent kann sie in den Headern `kaeso-repository` und `kaeso-branch` senden, die Vorrang vor den Angaben von Codex haben. Kaeso gibt sie nie an den Anbieter weiter.
+- Kaeso speichert ein Repository als Host und Pfad seines Remotes, etwa `git.example.com/acme/shop`, ohne Nutzernamen, Passwort, Token, Port, Query oder `.git`. Von einem lokalen Pfad behält es nur den Namen des letzten Ordners, sodass kein Pfad auf dem Rechner eines Entwicklers gespeichert wird. Es lässt ein Repository mit einem `@` außerhalb seiner Zugangsdaten aus, wo es ein Token enthalten könnte, einen Branch mit mehr als 200 Zeichen oder einem `:`, und beides mit einem Zeilenumbruch oder mit Zeichen, die Text verbergen oder umordnen; die Anfrage geht trotzdem durch.
+- **Repository** und **Branch** unter **Filter hinzufügen** behalten die Anfragen eines Repositorys oder Branches. Der Abschnitt **Gesendet von** einer Anfrage nennt beide, und die Zusammenfassung einer Sitzung nennt, wo sie gearbeitet hat.
+- In den Analysen teilen **Nach Repository** und **Nach Branch** die Nutzung eines Projekts für Zeiträume bis 62 Tage auf, und eine Zeile öffnet ihre Anfragen.
+
+Die Nutzungszeitleiste nimmt `group_by=repository` und `group_by=branch`, das Anfrageprotokoll die Filter `repository` und `branch`, und der CSV-Export hat die Spalten `repository` und `branch`.
 
 ## Tool-Aufruf finden
 

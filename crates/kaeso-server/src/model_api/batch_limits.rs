@@ -357,8 +357,8 @@ pub(super) async fn admit_batch(
         &batch_prices,
         &eff.provider,
     );
-    let unpriced = cost::unpriced_model(&batch_prices, &entry.overrides, kind, &eff.model_id)
-        .or(line_unpriced);
+    let unpriced =
+        cost::unpriced_model(&batch_prices, &eff.by_hand, kind, &eff.model_id).or(line_unpriced);
     let admission = Admission {
         request_id: RequestId::from_uuid(batch_id),
         caller: caller.clone(),

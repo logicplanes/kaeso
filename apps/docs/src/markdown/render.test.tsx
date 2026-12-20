@@ -236,7 +236,7 @@ describe("Markdown", () => {
             [{ t: "text", v: summary }],
           ],
           [
-            [{ t: "link", kind: "page", href: "/get-started/coding-tools", c: [{ t: "text", v: "Coding tools" }] }],
+            [{ t: "link", kind: "page", href: "/coding-agents", c: [{ t: "text", v: "Coding agents" }] }],
             [{ t: "code", v: "KAESO_METRICS_LISTEN" }],
             [{ t: "link", kind: "external", href: "https://kaeso.app/", c: [{ t: "text", v: "Point tools at the install" }] }],
           ],

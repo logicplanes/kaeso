@@ -51,7 +51,7 @@ order: 6
 
 Claude Code 这样的编程工具在一个会话中会发送数十个请求：主对话轮次、子智能体轮次、压缩和标题。Kaeso 会保存每个请求指明的会话、用户提示词和智能体，让日志把它们放在一起显示。
 
-- Claude Code 在每个请求的 `x-claude-code-session-id` 和 `x-claude-code-agent-id` 请求头中指明会话和子智能体。把 `CLAUDE_CODE_GATEWAY_HINT_HEADERS` 设为 `1` 后，它还会指明用户提示词和每个请求的类型（见[设置 Claude Code](../get-started/coding-tools.md#设置-claude-code)）。
+- Claude Code 在每个请求的 `x-claude-code-session-id` 和 `x-claude-code-agent-id` 请求头中指明会话和子智能体。把 `CLAUDE_CODE_GATEWAY_HINT_HEADERS` 设为 `1` 后，它还会指明用户提示词和每个请求的类型（见[设置 Claude Code](../coding-agents/claude-code.md)）。
 - [来源](../sources/index.md)会报告 Claude Code、Codex、Gemini CLI 和 Grok Build 的会话，以及除 Codex 外各工具的用户提示词。
 - Codex 在 `session-id` 中指明会话，在 `thread-id` 中指明每个子智能体的线程，并在 `x-codex-turn-metadata` 中指明用户的轮次、智能体名称和请求类型，因此它的轮次会显示为用户提示词。
 - OpenCode 在 `x-opencode-session-id` 中指明会话；子智能体的会话还会在 `x-opencode-parent-session-id` 中指明启动它的会话，因此子智能体的请求会显示为该会话中的一个智能体。OpenCode 只指明上一级会话，因此子智能体再启动的子智能体，其请求会单独构成一个会话。
@@ -61,6 +61,19 @@ Claude Code 这样的编程工具在一个会话中会发送数十个请求：�
 - Kaeso 按客户端发送的原样保存这些 ID。超过 128 个字符或含有可打印 ASCII 以外字符的值会被略去，请求仍会正常处理。
 
 页面从 `logs/sessions` 读取这些数据，它接受请求日志的筛选条件。用量时间线的 `group_by=client_session` 可按会话拆分项目的花费（见 [Platform API](../api/platform-api.md#路由)）。CSV 导出包含 `client_session`、`client_prompt`、`client_agent`、`client_parent_agent`、`client_agent_type` 和 `client_request_class` 列。
+
+## 查看仓库和分支
+
+Kaeso 会随编程工具的每个请求记录它所在的仓库和分支，这样日志、会话和分析都能显示这些请求是为哪项工作发出的。
+
+- `kaeso setup` 会把 Claude Code 和 OpenCode 1 设置为发送这两项，值从工具所在的 Git 检出中读取：Claude Code 每五分钟读取一次，因此分支会跟上 `git checkout`；OpenCode 1 最多每分钟读取一次；OpenCode 2 不会加载其插件（[连接编程工具](../cli/setup.md)）。
+- Codex 在其轮次元数据中按 `origin` 远程仓库指明仓库，但不指明分支。
+- 任何工具或智能体都可以在 `kaeso-repository` 和 `kaeso-branch` 请求头中发送这两项，它们优先于 Codex 提供的信息。Kaeso 从不把它们转发给服务商。
+- Kaeso 把仓库保存为其远程地址的主机和路径，例如 `git.example.com/acme/shop`，不含用户名、密码、令牌、端口、查询参数或 `.git`。对于本地路径，只保留最后一个文件夹的名称，因此不会保存开发者机器上的任何路径。在凭据之外含有 `@`（可能包含令牌）的仓库、超过 200 个字符或含 `:` 的分支，以及含换行或含有隐藏、重排文字的字符的仓库或分支都会被省略，请求仍会照常通过。
+- **添加筛选**中的**仓库**和**分支**只保留某个仓库或分支的请求。请求的**发送方**部分会显示这两项，会话摘要也会注明它在哪里工作。
+- 在分析中，**按仓库**和**按分支**会拆分项目最长 62 天时段内的用量，点击某一行会打开其请求。
+
+用量时间线支持 `group_by=repository` 和 `group_by=branch`，请求日志支持 `repository` 和 `branch` 筛选，CSV 导出包含 `repository` 和 `branch` 列。
 
 ## 查找工具调用
 

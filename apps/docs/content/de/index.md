@@ -50,7 +50,7 @@ Diese Dokumentation beschreibt Kaeso {{version}}.
 ## Ihr Einstieg
 
 - [Schnellstart](get-started/quick-start.md): Installieren Sie Kaeso auf einem Server, und senden Sie Ihre erste Anfrage darüber.
-- [Coding-Tools](get-started/coding-tools.md): Richten Sie Claude Code, Codex, Grok Build (früher Cursor) oder OpenCode auf Kaeso aus.
+- [Coding-Agents](coding-agents/index.md): Richten Sie Claude Code, Codex, Grok Build (früher Cursor) oder OpenCode auf Kaeso aus.
 - [Modelle aufrufen](get-started/calling-models.md): Rufen Sie jedes Modell aus Ihrem Code mit dem SDK von OpenAI, Anthropic oder Google Gen AI auf.
 - [Betrieb](self-hosting/index.md): Betreiben Sie Kaeso produktiv, mit Anmeldung, Backups, Updates und Monitoring.
 

@@ -36,6 +36,7 @@ Das Menü eines Webhooks hat **Test senden**, **Ausschalten** oder **Einschalten
 | Mitgliederänderungen | `organization.member_joined`, `organization.member_left` |
 | Anbieter-Schlüssel brauchen Aufmerksamkeit | `provider_key.refused`, `provider_key.signed_out` |
 | Modelländerungen | `model.delisted`, `model.price_changed` |
+| Agent-Sitzungen | `agent_session.tripped` |
 
 Das sind die Benachrichtigungen über die Organisation und ihre Projekte ([E-Mails](account.md#e-mails-wählen)). Die eigenen Benachrichtigungen einer Person, etwa zur Sicherheit ihres Kontos oder zu einem Export, den sie startete, gehen nie an einen Webhook. Ein Webhook mit einem Projekt bekommt nur dessen Ereignisse; einer ohne bekommt jedes Ereignis der Organisation und ihrer Projekte. Ablaufende Schlüssel meldet er für jeden Schlüssel, nicht nur dessen Inhaber.
 
@@ -95,6 +96,7 @@ Eine JSON-Zustellung ist ein `POST` mit `content-type: application/json` und ein
 | `line.moved` | `catalogue_model_id` (der Linie), `provider_id`, `provider`, `line`, `from`, `to`, `prices`: die geänderten Eingabe- und Ausgabepreise, `from` und `to` je Million Token, und `policy`: `follow`, `delay`, `approved` (jemand wählte **Wechseln**) oder `back` ([Modelllinien](aliases.md#modelllinien)) |
 | `line.move_available` | `catalogue_model_id`, `provider_id`, `provider`, `line`, `from`, `to`, `prices`: KPMR hat eine Linie gewechselt, bei der das Projekt zuerst fragt |
 | `model.price_changed` | `catalogue_model_id`, `provider_id`, `provider`, `model`, `prices`: jeder geänderte Preis (`input`, `output`, `cache_read`, `cache_write`, `cache_write_1h`) mit seinen alten und neuen US-Dollar je Million Token, `from` und `to`, `null` wo er keinen Preis hatte oder hat |
+| `agent_session.tripped` | `session_id` (die Kennung der Sitzung beim Client), `rule` (`repeats`, `errors`, `stalls` oder `bursts`), `count` (die Anfragen in Folge oder in der Minute, die es auslösten), `action` (`alert`, `slow` oder `stop`) ([Agent-Schutz](limits-and-budgets.md#agent-schutz)) |
 | `webhook.test` | `webhook_id`, `name` |
 
 `person`, `by` und `removed_by` sind Namen von Personen; `by` und `removed_by` sind `null`, wenn keine Person die Änderung machte, etwa ein Plattform-Schlüssel. Eine Modelländerung kommt einmal für jedes Projekt, dessen Katalog das Modell hat. Spätere Versionen können neue Typen und neue Felder in `data` bringen; ignorieren Sie die, die Sie nicht kennen.

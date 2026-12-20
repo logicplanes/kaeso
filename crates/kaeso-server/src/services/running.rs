@@ -10,7 +10,7 @@ use tokio_util::sync::CancellationToken;
 use utoipa::ToSchema;
 use uuid::Uuid;
 
-use crate::model_api::client_session::ClientSession;
+use crate::model_api::client_session::{ClientSession, Workspace};
 use crate::model_api::hooks::{Outcome, Source};
 
 pub mod publish;
@@ -83,6 +83,7 @@ struct Facts {
     stream: bool,
     tags: Vec<String>,
     client_session: Option<Box<ClientSession>>,
+    workspace: Option<Box<Workspace>>,
 }
 
 impl Facts {
@@ -101,6 +102,7 @@ impl Facts {
             stream: o.stream,
             tags: o.tags.clone(),
             client_session: o.client_session.clone(),
+            workspace: o.workspace.clone(),
         }
     }
 }
@@ -173,6 +175,7 @@ impl Entry {
             stream: facts.stream,
             tags: facts.tags,
             client_session: facts.client_session.map(|c| *c),
+            workspace: facts.workspace.map(|w| *w),
             first_output_ms: known(self.first_output_ms.load(Ordering::Relaxed)),
             input_tokens: known(self.input_tokens.load(Ordering::Relaxed)),
             output_tokens: self.output_tokens.load(Ordering::Relaxed),
@@ -211,6 +214,9 @@ pub struct Snap {
     /// Left out by gateways of versions before it, which other replicas may still run.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_session: Option<ClientSession>,
+    /// Left out by gateways of versions before it, which other replicas may still run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workspace: Option<Workspace>,
     pub first_output_ms: Option<u64>,
     pub input_tokens: Option<u64>,
     pub output_tokens: u64,

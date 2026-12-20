@@ -85,43 +85,7 @@ pub fn message_batch_percent(provider: &str) -> Option<u8> {
 
 /// `prices` with every price at `percent` of itself, as a batch is billed.
 pub fn at_share(prices: &Fields, percent: u8) -> Fields {
-    let share = Decimal::from(percent) / Decimal::from(100);
-    let scale = |p: &mut Option<Decimal>| {
-        if let Some(v) = p.as_mut() {
-            *v *= share;
-        }
-    };
-    let mut out = prices.clone();
-    for p in [
-        &mut out.input_price,
-        &mut out.output_price,
-        &mut out.cache_read_price,
-        &mut out.cache_write_price,
-        &mut out.cache_write_1h_price,
-        &mut out.input_image_price,
-        &mut out.output_image_price,
-        &mut out.cache_read_image_price,
-        &mut out.input_audio_price,
-        &mut out.output_audio_price,
-        &mut out.reasoning_price,
-    ] {
-        scale(p);
-    }
-    for t in out.price_tiers.iter_mut().flatten() {
-        for p in [
-            &mut t.input_price,
-            &mut t.output_price,
-            &mut t.cache_read_price,
-            &mut t.cache_write_price,
-            &mut t.cache_write_1h_price,
-        ] {
-            scale(p);
-        }
-    }
-    for u in out.unit_prices.iter_mut().flatten() {
-        u.usd *= share;
-    }
-    out
+    prices.scaled(Decimal::from(percent) / Decimal::from(100))
 }
 
 // Every request is priced several times over, so a model without a tier for its prompt keeps
