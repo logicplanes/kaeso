@@ -60,9 +60,7 @@ describe("limits of each agent session", () => {
 
   it("checks tool calls and minutes as the gateway does", () => {
     expect(limitProblem(draft({ kind: "tool_call_budget", period: "session", amount: "1.5" }))).toBe("Tool calls and minutes are whole numbers.");
-    expect(limitProblem(draft({ kind: "duration", period: "session", amount: "43201" }))).toBe(
-      "A session's duration is at most 43,200 minutes (30 days).",
-    );
+    expect(limitProblem(draft({ kind: "duration", period: "session", amount: "43201" }))).toBe("A session's duration is at most 43,200 minutes (30 days).");
     expect(limitProblem(draft({ kind: "duration", period: "session", amount: "43200" }))).toBeNull();
   });
 

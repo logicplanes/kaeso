@@ -92,7 +92,16 @@ describe("LimitsSection", () => {
   });
 
   it("shows a session's limit by its amount per session, with no meter of use", async () => {
-    const perSession = limit({ id: "lim_session", level: "member", subject: grace, kind: "tool_call_budget", period: "session", amount: "300", used: null, resets_at: null });
+    const perSession = limit({
+      id: "lim_session",
+      level: "member",
+      subject: grace,
+      kind: "tool_call_budget",
+      period: "session",
+      amount: "300",
+      used: null,
+      resets_at: null,
+    });
     const { section } = await memberLimits([memberBudget, perSession]);
 
     expect(await within(section).findByText("Tool call budget")).toBeInTheDocument();

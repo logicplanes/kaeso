@@ -499,7 +499,15 @@ describe("LimitsPage", () => {
     signedIn();
     stubProject({
       limits: [
-        limit({ id: "lim_session", period: "session", amount: "5", used: null, resets_at: null, window_start: null, description: "spend budget of 5 USD per session" }),
+        limit({
+          id: "lim_session",
+          period: "session",
+          amount: "5",
+          used: null,
+          resets_at: null,
+          window_start: null,
+          description: "spend budget of 5 USD per session",
+        }),
         limit({ id: "lim_minutes", kind: "duration", period: "session", amount: "120", used: null, resets_at: null, window_start: null, currency: null }),
       ],
     });
