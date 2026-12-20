@@ -758,6 +758,20 @@ pub(crate) fn several_choices(message: &str) -> KppError {
 /// them retrying an error, `true` makes them retry it. Anthropic sends it on its own errors.
 pub const SHOULD_RETRY_HEADER: &str = "x-should-retry";
 
+/// Who reads an error a gateway sends: any app, or a client that shows a gateway's refusal only
+/// in a shape of its own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[non_exhaustive]
+pub enum ErrorReader {
+    #[default]
+    App,
+    /// Codex 0.178 or later, which shows a gateway's message for a limit a retry can't pass only
+    /// when the error is `usage_limit_reached` with the code `spend_limit_reached`; it says its
+    /// own "Quota exceeded" for OpenAI's `insufficient_quota` and retries a
+    /// `rate_limit_exceeded`.
+    Codex,
+}
+
 // The OpenAI and Anthropic SDKs wait as long as `Retry-After` says only up to a minute
 // (`_calculate_retry_timeout` in openai-python and anthropic-sdk-python); a longer wait is past
 // any retry a client makes on its own.

@@ -79,6 +79,29 @@ impl ClientSession {
     }
 }
 
+// Codex shows a gateway's own refusal from 0.178 on (openai/codex#66999); earlier ones read the
+// same error as a ChatGPT plan's limit. Its user agent names it and its version, as in
+// `codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64)` or `codex_exec/0.178.0 (…)`.
+const CODEX_SHOWS_GATEWAY_REFUSALS: (u64, u64) = (0, 178);
+
+pub fn error_reader(headers: &HeaderMap) -> kaeso_codecs::ErrorReader {
+    let version = headers
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|v| v.to_str().ok())
+        .filter(|ua| ua.starts_with("codex_"))
+        .and_then(|ua| ua.split_once('/'))
+        .and_then(|(_, rest)| {
+            let mut parts = rest
+                .split(|c: char| !c.is_ascii_digit())
+                .map(str::parse::<u64>);
+            Some((parts.next()?.ok()?, parts.next()?.ok()?))
+        });
+    match version {
+        Some(v) if v >= CODEX_SHOWS_GATEWAY_REFUSALS => kaeso_codecs::ErrorReader::Codex,
+        _ => kaeso_codecs::ErrorReader::App,
+    }
+}
+
 /// Ids are opaque: Claude Code sends random UUIDs, and a teammate agent's id is built from its
 /// name, so any printable ASCII up to the limit is kept as sent.
 fn id(value: &str) -> Option<String> {
@@ -121,6 +144,37 @@ mod tests {
             h.insert(*name, HeaderValue::from_bytes(value).unwrap());
         }
         h
+    }
+
+    #[test]
+    fn codex_from_0_178_reads_errors_its_own_way_and_everyone_else_as_apps() {
+        use kaeso_codecs::ErrorReader;
+        let ua = "codex_cli_rs/0.179.0 (Mac OS 26.1.0; arm64) Ghostty/1.2.3";
+        for codex in [
+            headers(&[
+                ("originator", b"codex_exec"),
+                ("user-agent", b"codex_exec/0.178.0 (Debian 13.0.0; x86_64)"),
+            ]),
+            headers(&[("user-agent", ua.as_bytes())]),
+            headers(&[("user-agent", b"codex_desktop/1.2.0")]),
+        ] {
+            assert_eq!(error_reader(&codex), ErrorReader::Codex);
+        }
+        for app in [
+            headers(&[]),
+            headers(&[
+                ("originator", b"codex_exec"),
+                ("user-agent", b"codex_exec/0.177.2 (Debian 13.0.0; x86_64)"),
+            ]),
+            headers(&[("originator", b"codex_exec")]),
+            headers(&[("user-agent", b"codex-proxy/1.0")]),
+            headers(&[("user-agent", b"CodexBar/3.1")]),
+            headers(&[("user-agent", b"claude-cli/2.1.353 (external, cli)")]),
+            headers(&[("user-agent", b"OpenAI/Python 2.8.1")]),
+            headers(&[("originator", b"\xff\xfe")]),
+        ] {
+            assert_eq!(error_reader(&app), ErrorReader::App);
+        }
     }
 
     const SESSION: &str = "1f0c6a44-8c1e-4f43-b3f4-2a8f6bd0a0e1";

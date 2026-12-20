@@ -4,6 +4,8 @@
 |---|---|---|
 | `context-length-exceeded-400.json` | context window exceeded (maps to KPP ContextTooLong) | schema: ErrorResponse / Error; code/message as returned by the API (not in the spec) |
 | `context-length-exceeded-400.meta.json` | HTTP status 400 | schema: ErrorResponse / Error; code/message as returned by the API (not in the spec) |
+| `codex-spend-limit-reached-429.json` | a gateway's used-up budget as Codex reads it (maps to KPP Billing; Kaeso sends it to Codex for its own) | source: openai/codex `codex-rs/codex-api/src/api_bridge.rs` (`usage_limit_reached` with code `spend_limit_reached` → `GatewaySpendLimitExceeded`, message shown as sent); message is Kaeso's own |
+| `codex-spend-limit-reached-429.meta.json` | HTTP status 429 | source: openai/codex `codex-rs/codex-api/src/api_bridge.rs` (status 429) |
 | `insufficient-quota-429.json` | 429 without `retry-after` (user action required) | doc: https://developers.openai.com/api/docs/guides/error-codes (type insufficient_quota; message as returned by the API) |
 | `insufficient-quota-429.meta.json` | HTTP status 429 | doc: https://developers.openai.com/api/docs/guides/error-codes (type insufficient_quota; message as returned by the API) |
 | `integer-below-min-400.json` | 400 numeric validation error | schema: ErrorResponse / Error; minimum 16 from CreateResponse.max_output_tokens |

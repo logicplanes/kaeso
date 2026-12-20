@@ -144,6 +144,19 @@ pub struct Left {
     pub remaining: i64,
     /// Seconds until the rate window or the budget's period frees it; none for a total.
     pub reset: Option<i64>,
+    pub counts: Counts,
+    pub budget: bool,
+    /// Its window in minutes, a month as 30 days and a rolling window as its length; none for a
+    /// total budget.
+    pub window_minutes: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Counts {
+    Requests,
+    Tokens(kaeso_core::limits::Measure),
+    Spend,
+    ToolCalls,
 }
 
 impl Reservation {

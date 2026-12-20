@@ -12,7 +12,9 @@ use redis::Script;
 use time::OffsetDateTime;
 use uuid::Uuid;
 
-use crate::model_api::hooks::{Admission, Caller, Left, Limits, Refusal, Reservation, Serving};
+use crate::model_api::hooks::{
+    Admission, Caller, Counts, Left, Limits, Refusal, Reservation, Serving,
+};
 use crate::services::exchange_rates as rates;
 use crate::state::AppState;
 
@@ -1524,6 +1526,17 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
         (Some(hours), _) => format!("{hours}h"),
         (None, p) => p.as_str().to_owned(),
     };
+    let counts = match l.kind {
+        Kind::RequestRate | Kind::RequestBudget => Counts::Requests,
+        Kind::TokenRate | Kind::TokenBudget => Counts::Tokens(l.measure),
+        Kind::SpendBudget => Counts::Spend,
+        Kind::ToolCallRate => Counts::ToolCalls,
+    };
+    let window_minutes = match (l.rolling, l.period) {
+        (Some(days), Period::Day) => Some(i64::from(days) * 1440),
+        (Some(hours), _) => Some(i64::from(hours) * 60),
+        (None, p) => window_minutes(p),
+    };
     Some(Left {
         name: format!("{}.{kind}.{window}", l.subject.level().as_str()),
         model: !l.scope.models.is_empty() || !l.scope.named.is_empty(),
@@ -1532,7 +1545,22 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
         limit: l.units(book),
         remaining: l.units(book).saturating_sub(used).max(0),
         reset,
+        counts,
+        budget: !l.kind.is_rate(),
+        window_minutes,
     })
+}
+
+// A month counts as 30 days, as clients that name a window by its length take it.
+fn window_minutes(p: Period) -> Option<i64> {
+    match p {
+        Period::Minute => Some(1),
+        Period::Hour => Some(60),
+        Period::Day => Some(1440),
+        Period::Week => Some(10_080),
+        Period::Month => Some(43_200),
+        Period::Total => None,
+    }
 }
 
 fn reserves(l: &Limit) -> bool {
