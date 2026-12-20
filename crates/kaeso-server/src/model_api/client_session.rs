@@ -48,6 +48,9 @@ const CLIENTS: [Headers; 2] = [
     },
 ];
 
+const MAX_ID: usize = 128;
+const MAX_NAME: usize = 64;
+const MAX_CLASS: usize = 32;
 // Codex's turn metadata can list its workspaces; a larger header isn't read.
 const MAX_CODEX_METADATA: usize = 16 * 1024;
 
