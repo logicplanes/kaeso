@@ -1032,12 +1032,15 @@ const messages = (): Rule[] => [
   rule("errors.keyLimitSubject", () => t("errors.keyLimitSubject", "A key limit names only `key`.")),
   rule("errors.limitLevelValues", () => t("errors.limitLevelValues", "Use `project`, `member` or `key`.")),
   rule("errors.limitKindValues", () => t("errors.limitKindValues", "Use a kind from the API reference, such as `spend_budget` or `request_rate`.")),
-  rule("errors.limitPeriodValues", () => t("errors.limitPeriodValues", "Use `minute`, `hour`, `day`, `week`, `month` or `total`.")),
+  rule("errors.limitPeriodValues", () => t("errors.limitPeriodValues", "Use `minute`, `hour`, `day`, `week`, `month`, `total` or `session`.")),
   rule("errors.weekdayValues", () => t("errors.weekdayValues", "Use a weekday from `monday` to `sunday`.")),
   rule("errors.limitMeasureValues", () => t("errors.limitMeasureValues", "Use `all`, `input`, `output` or `cached`.")),
   rule("errors.amountRequired", () => t("errors.amountRequired", "An amount is required.")),
   rule("errors.ratesPerMinute", () => t("errors.ratesPerMinute", "Rates are per `minute`.")),
-  rule("errors.budgetPeriods", () => t("errors.budgetPeriods", "Budgets are per `hour`, `day`, `week`, `month` or `total`.")),
+  rule("errors.budgetPeriods", () => t("errors.budgetPeriods", "Budgets are per `hour`, `day`, `week`, `month`, `total` or `session`.")),
+  rule("errors.limits.sessionOnlyKinds", () => t("errors.limits.sessionOnlyKinds", "Tool call budgets and durations are per `session`.")),
+  rule("errors.limits.durationScope", () => t("errors.limits.durationScope", "A duration counts the whole session; name no models or providers.")),
+  rule("errors.limits.durationMax", () => t("errors.limits.durationMax", "A session's duration is at most 10,080 minutes (7 days).")),
   rule("errors.measureTokensOnly", () => t("errors.measureTokensOnly", "Only token budgets and rates count input, output or cached tokens.")),
   rule("errors.rollingHours", () => t("errors.rollingHours", "A rolling window is 1 to 720 hours.")),
   rule("errors.rollingDays", () => t("errors.rollingDays", "A rolling window is 1 to 90 days.")),
@@ -1063,6 +1066,18 @@ const messages = (): Rule[] => [
     amount: "number",
   }),
   rule("errors.lowerLimitsFirst", (v) => t("errors.lowerLimitsFirst", "First lower the limits that allow more than this one: {list}.", v), { list: "whoList" }),
+  rule("errors.sessionLimit.project", (v) => t("errors.sessionLimit.project", "Session limit reached: the project's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
+  rule("errors.sessionLimit.member", (v) => t("errors.sessionLimit.member", "Session limit reached: the member's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
+  rule("errors.sessionLimit.key", (v) => t("errors.sessionLimit.key", "Session limit reached: this key's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
+  rule("errors.sessionLimit.org", (v) => t("errors.sessionLimit.org", "Session limit reached: the organization's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
   rule("errors.rateLimit.project", (v) => t("errors.rateLimit.project", "Rate limit reached: the project's {limit}; retry in {wait}.", v), {
     limit: "limit",
     wait: "wait",
@@ -1840,6 +1855,15 @@ const limits = (): Rule[] => [
   rule("errors.limit.dailySpendBudget", (v) => t("errors.limit.dailySpendBudget", "daily spend budget of {amount} USD", v), { amount: "number" }),
   rule("errors.limit.monthlySpendBudget", (v) => t("errors.limit.monthlySpendBudget", "monthly spend budget of {amount} USD", v), { amount: "number" }),
   rule("errors.limit.totalSpendBudget", (v) => t("errors.limit.totalSpendBudget", "total spend budget of {amount} USD", v), { amount: "number" }),
+  rule("errors.limit.sessionSpendBudget", (v) => t("errors.limit.sessionSpendBudget", "spend budget of {amount} USD per session", v), { amount: "number" }),
+  rule("errors.limit.sessionTokenBudget", (v) => t("errors.limit.sessionTokenBudget", "token budget of {amount} tokens per session", v), { amount: "number" }),
+  rule("errors.limit.sessionRequestBudget", (v) => t("errors.limit.sessionRequestBudget", "request budget of {amount} requests per session", v), {
+    amount: "number",
+  }),
+  rule("errors.limit.sessionToolCallBudget", (v) => t("errors.limit.sessionToolCallBudget", "tool call budget of {amount} tool calls per session", v), {
+    amount: "number",
+  }),
+  rule("errors.limit.sessionDuration", (v) => t("errors.limit.sessionDuration", "duration of {amount} minutes per session", v), { amount: "number" }),
   rule("errors.limit.forModel", (v) => t("errors.limit.forModel", "{limit} for this model", v), { limit: "limit" }),
   rule("errors.limit.forProvider", (v) => t("errors.limit.forProvider", "{limit} for {provider}", v), { limit: "limit" }),
 ];

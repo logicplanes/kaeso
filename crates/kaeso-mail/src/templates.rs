@@ -222,6 +222,8 @@ pub enum LimitKind {
     SpendBudget,
     ToolCallRate,
     RequestBudget,
+    ToolCallBudget,
+    Duration,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -232,6 +234,8 @@ pub enum LimitPeriod {
     Week,
     Month,
     Total,
+    /// Each agent session's own.
+    Session,
 }
 
 /// Which tokens a token limit counts.
@@ -282,6 +286,8 @@ impl Budget {
             LimitKind::SpendBudget => "spend budget",
             LimitKind::ToolCallRate => "tool call rate",
             LimitKind::RequestBudget => "request budget",
+            LimitKind::ToolCallBudget => "tool call budget",
+            LimitKind::Duration => "duration",
         };
         let measure = match self.measure {
             LimitMeasure::All => "",
@@ -297,12 +303,20 @@ impl Budget {
             (_, LimitPeriod::Week) => "weekly ",
             (_, LimitPeriod::Month) => "monthly ",
             (_, LimitPeriod::Total) => "total ",
+            (_, LimitPeriod::Session) => "",
         };
         format!("{period}{measure}{label}")
     }
 
-    // A rolling window, such as " over 7 days", after the amount.
+    // A rolling window, such as " over 7 days", or a session's, after the amount.
     fn over(&self, lang: Locale) -> String {
+        if self.period == LimitPeriod::Session {
+            return match lang {
+                Locale::En => " per session".to_owned(),
+                Locale::De => " pro Sitzung".to_owned(),
+                Locale::ZhCn => String::new(),
+            };
+        }
         let Some(n) = self.rolling else {
             return String::new();
         };
@@ -335,6 +349,9 @@ impl Budget {
                 "{} Tool-Aufrufen pro Minute",
                 Locale::De.number(&self.amount)
             ),
+            LimitKind::ToolCallBudget => {
+                format!("{} Tool-Aufrufen", Locale::De.number(&self.amount))
+            }
             _ => self.quantity(Locale::De, &self.amount),
         };
         format!("{q}{}", self.over(Locale::De))
@@ -344,8 +361,12 @@ impl Budget {
         if self.is_rate() {
             return "Ratenlimits";
         }
+        if self.kind == LimitKind::Duration {
+            return "Zeitlimits";
+        }
         match self.period {
             _ if self.rolling.is_some() => "Budgets",
+            LimitPeriod::Session => "Budgets",
             LimitPeriod::Hour => "Stundenbudgets",
             LimitPeriod::Day => "Tagesbudgets",
             LimitPeriod::Week => "Wochenbudgets",
@@ -359,8 +380,12 @@ impl Budget {
         if self.is_rate() {
             return "Ratenlimit";
         }
+        if self.kind == LimitKind::Duration {
+            return "Zeitlimit";
+        }
         match self.period {
             _ if self.rolling.is_some() => "Budget",
+            LimitPeriod::Session => "Budget",
             LimitPeriod::Hour => "Stundenbudget",
             LimitPeriod::Day => "Tagesbudget",
             LimitPeriod::Week => "Wochenbudget",
@@ -385,10 +410,16 @@ impl Budget {
         let what = match self.kind {
             LimitKind::SpendBudget => "支出预算",
             LimitKind::RequestBudget => "请求预算",
+            LimitKind::ToolCallBudget => "工具调用预算",
+            LimitKind::Duration => "时长上限",
             _ => "Token 预算",
         };
         if self.rolling.is_some() {
             return format!("{what}{}", self.over(Locale::ZhCn));
+        }
+        if self.period == LimitPeriod::Session {
+            let gap = if what.starts_with("Token") { " " } else { "" };
+            return format!("每个会话的{gap}{what}");
         }
         // Latin words stand apart from Chinese ones: 每日 Token 预算, but 每日支出预算.
         let every = |p: &str| {
@@ -441,18 +472,24 @@ impl Budget {
             (Locale::En, LimitKind::SpendBudget) => format!("{n} {}", self.currency),
             (Locale::En, LimitKind::ToolCallRate) => format!("{n} tool calls per minute"),
             (Locale::En, LimitKind::RequestBudget) => format!("{n} requests"),
+            (Locale::En, LimitKind::ToolCallBudget) => format!("{n} tool calls"),
+            (Locale::En, LimitKind::Duration) => format!("{n} minutes"),
             (Locale::De, LimitKind::RequestRate) => format!("{n} Anfragen pro Minute"),
             (Locale::De, LimitKind::TokenRate) => format!("{n} {tokens} pro Minute"),
             (Locale::De, LimitKind::TokenBudget) => format!("{n} {tokens}"),
             (Locale::De, LimitKind::SpendBudget) => format!("{n} {}", self.currency),
             (Locale::De, LimitKind::ToolCallRate) => format!("{n} Tool-Aufrufe pro Minute"),
             (Locale::De, LimitKind::RequestBudget) => format!("{n} Anfragen"),
+            (Locale::De, LimitKind::ToolCallBudget) => format!("{n} Tool-Aufrufe"),
+            (Locale::De, LimitKind::Duration) => format!("{n} Minuten"),
             (Locale::ZhCn, LimitKind::RequestRate) => format!("每分钟 {n} 次请求"),
             (Locale::ZhCn, LimitKind::TokenRate) => format!("每分钟 {n} {tokens}"),
             (Locale::ZhCn, LimitKind::TokenBudget) => format!("{n} {tokens}"),
             (Locale::ZhCn, LimitKind::SpendBudget) => format!("{n} {}", self.currency),
             (Locale::ZhCn, LimitKind::ToolCallRate) => format!("每分钟 {n} 次工具调用"),
             (Locale::ZhCn, LimitKind::RequestBudget) => format!("{n} 次请求"),
+            (Locale::ZhCn, LimitKind::ToolCallBudget) => format!("{n} 次工具调用"),
+            (Locale::ZhCn, LimitKind::Duration) => format!("{n} 分钟"),
         }
     }
 
@@ -471,18 +508,21 @@ impl Budget {
             (Locale::En, LimitPeriod::Week) => format!("{q} per week"),
             (Locale::En, LimitPeriod::Month) => format!("{q} per month"),
             (Locale::En, LimitPeriod::Total) => format!("{q} in total"),
+            (Locale::En, LimitPeriod::Session) => format!("{q} per session"),
             (Locale::De, LimitPeriod::Minute) => format!("{q} pro Minute"),
             (Locale::De, LimitPeriod::Hour) => format!("{q} pro Stunde"),
             (Locale::De, LimitPeriod::Day) => format!("{q} pro Tag"),
             (Locale::De, LimitPeriod::Week) => format!("{q} pro Woche"),
             (Locale::De, LimitPeriod::Month) => format!("{q} pro Monat"),
             (Locale::De, LimitPeriod::Total) => format!("{q} insgesamt"),
+            (Locale::De, LimitPeriod::Session) => format!("{q} pro Sitzung"),
             (Locale::ZhCn, LimitPeriod::Minute) => format!("每分钟 {q}"),
             (Locale::ZhCn, LimitPeriod::Hour) => format!("每小时 {q}"),
             (Locale::ZhCn, LimitPeriod::Day) => format!("每日 {q}"),
             (Locale::ZhCn, LimitPeriod::Week) => format!("每周 {q}"),
             (Locale::ZhCn, LimitPeriod::Month) => format!("每月 {q}"),
             (Locale::ZhCn, LimitPeriod::Total) => format!("总计 {q}"),
+            (Locale::ZhCn, LimitPeriod::Session) => format!("每个会话 {q}"),
         }
     }
 }
@@ -3566,6 +3606,33 @@ mod tests {
             ..b(LimitKind::TokenBudget, LimitPeriod::Hour, "10")
         };
         assert_eq!(hours.per_period(Locale::De), "10 Token über 1 Stunde");
+        let session = b(LimitKind::SpendBudget, LimitPeriod::Session, "5");
+        assert_eq!(session.english(), "spend budget of 5 USD per session");
+        assert_eq!(session.german_genitive(), "Budgets von 5 USD pro Sitzung");
+        assert_eq!(session.chinese(), "每个会话的支出预算（5 USD）");
+        assert_eq!(session.per_period(Locale::ZhCn), "每个会话 5 USD");
+        let tools = b(LimitKind::ToolCallBudget, LimitPeriod::Session, "300");
+        assert_eq!(
+            tools.english(),
+            "tool call budget of 300 tool calls per session"
+        );
+        assert_eq!(
+            tools.german_accusative(),
+            "Budget von 300 Tool-Aufrufen pro Sitzung"
+        );
+        assert_eq!(tools.chinese(), "每个会话的工具调用预算（300 次工具调用）");
+        let minutes = b(LimitKind::Duration, LimitPeriod::Session, "120");
+        assert_eq!(minutes.english(), "duration of 120 minutes per session");
+        assert_eq!(
+            minutes.german_genitive(),
+            "Zeitlimits von 120 Minuten pro Sitzung"
+        );
+        assert_eq!(minutes.chinese(), "每个会话的时长上限（120 分钟）");
+        let session_tokens = b(LimitKind::TokenBudget, LimitPeriod::Session, "1000");
+        assert_eq!(
+            session_tokens.chinese(),
+            "每个会话的 Token 预算（1,000 个 Token）"
+        );
         let alert = |lang| {
             budget_alert(
                 lang,

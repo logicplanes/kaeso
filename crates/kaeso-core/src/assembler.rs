@@ -45,6 +45,7 @@ pub struct Assembler {
     audio_bytes: u64,
     audio_ms: Option<u64>,
     characters: Option<u64>,
+    tool_calls: u32,
 }
 
 impl std::fmt::Debug for Assembler {
@@ -70,6 +71,8 @@ pub struct Assembled {
     pub audio_ms: Option<u64>,
     /// The characters the provider says it billed, when a speech stream's end says.
     pub characters: Option<u64>,
+    /// The tool calls the reply made, counted whether or not its blocks are kept.
+    pub tool_calls: u32,
 }
 
 fn kept(origin: DialectId, value: &impl serde::Serialize) -> RawItem {
@@ -177,6 +180,7 @@ impl Assembler {
             audio_bytes: 0,
             audio_ms: None,
             characters: None,
+            tool_calls: 0,
         }
     }
 
@@ -188,6 +192,11 @@ impl Assembler {
     }
 
     pub fn feed(&mut self, event: &StreamEvent) {
+        if let StreamEvent::BlockStart(s) = event
+            && matches!(s.block, BlockHeader::ToolCall(_))
+        {
+            self.tool_calls = self.tool_calls.saturating_add(1);
+        }
         match event {
             StreamEvent::BlockStart(_) if !self.blocks => self.started = true,
             StreamEvent::BlockDelta(_) | StreamEvent::BlockStop(_) | StreamEvent::Extra(_)
@@ -311,6 +320,7 @@ impl Assembler {
             audio_bytes: self.audio_bytes,
             audio_ms: self.audio_ms,
             characters: self.characters,
+            tool_calls: self.tool_calls,
         }
     }
 }

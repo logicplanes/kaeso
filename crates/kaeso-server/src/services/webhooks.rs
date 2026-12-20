@@ -280,6 +280,8 @@ pub fn budget_data(budget: &Budget) -> Value {
         LimitKind::SpendBudget => "spend_budget",
         LimitKind::ToolCallRate => "tool_call_rate",
         LimitKind::RequestBudget => "request_budget",
+        LimitKind::ToolCallBudget => "tool_call_budget",
+        LimitKind::Duration => "duration",
     };
     let period = match budget.period {
         LimitPeriod::Minute => "minute",
@@ -288,6 +290,7 @@ pub fn budget_data(budget: &Budget) -> Value {
         LimitPeriod::Week => "week",
         LimitPeriod::Month => "month",
         LimitPeriod::Total => "total",
+        LimitPeriod::Session => "session",
     };
     let mut data = if budget.kind == LimitKind::SpendBudget {
         json!({ "kind": kind, "period": period, "amount": budget.amount, "currency": budget.currency })
