@@ -1,0 +1,29 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT pm.group_models FROM project_memberships pm WHERE pm.project_id = $1 AND pm.user_id = $2 AND pm.preset = 'custom' AND pm.role_id IS NULL AND NOT EXISTS (SELECT 1 FROM org_memberships om JOIN projects p ON p.org_id = om.org_id WHERE p.id = pm.project_id AND om.user_id = pm.user_id AND om.preset IN ('owner', 'admin'))",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_models",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_models"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      true
+    ]
+  },
+  "hash": "eef0f3ad4b44feeaaec54876257d5efb13a5948289a6d3bb7b22033e211f5b84"
+}

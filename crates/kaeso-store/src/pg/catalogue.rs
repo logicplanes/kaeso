@@ -313,19 +313,83 @@ pub async fn set_overrides(
 }
 
 pub async fn delete(
-    db: impl PgExecutor<'_>,
+    db: &mut sqlx::PgConnection,
     project_id: Uuid,
     id: Uuid,
 ) -> Result<bool, StoreError> {
-    Ok(sqlx::query!(
+    let deleted = sqlx::query!(
         "DELETE FROM catalogue_models WHERE project_id = $1 AND id = $2",
         project_id,
         id
     )
-    .execute(db)
+    .execute(&mut *db)
     .await?
     .rows_affected()
-        == 1)
+        == 1;
+    if deleted {
+        forget_in_group_lists(db, &[project_id], &[id]).await?;
+    }
+    Ok(deleted)
+}
+
+/// The narrower of two model lists, where `None` is every model.
+pub fn narrowest(a: Option<BTreeSet<Uuid>>, b: Option<BTreeSet<Uuid>>) -> Option<BTreeSet<Uuid>> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.intersection(&b).copied().collect()),
+        (a, b) => a.or(b),
+    }
+}
+
+/// The models a member's groups let them use in a project, when only groups make them a member
+/// there and those list models; `None` otherwise.
+pub async fn group_models(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    user_id: Uuid,
+) -> Result<Option<BTreeSet<Uuid>>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT pm.group_models FROM project_memberships pm WHERE pm.project_id = $1 AND pm.user_id = $2 \
+         AND pm.preset = 'custom' AND pm.role_id IS NULL AND NOT EXISTS (SELECT 1 FROM org_memberships om \
+         JOIN projects p ON p.org_id = om.org_id WHERE p.id = pm.project_id AND om.user_id = pm.user_id \
+         AND om.preset IN ('owner', 'admin'))",
+        project_id,
+        user_id
+    )
+    .fetch_optional(db)
+    .await?
+    .flatten()
+    .map(|m| m.into_iter().collect()))
+}
+
+/// Takes removed catalogue models out of the model lists groups give and of what memberships
+/// hold from them.
+pub(crate) async fn forget_in_group_lists(
+    db: &mut sqlx::PgConnection,
+    projects: &[Uuid],
+    ids: &[Uuid],
+) -> Result<(), StoreError> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    // Sorted, as groups are applied again with sorted lists.
+    sqlx::query!(
+        "UPDATE org_group_roles SET models = ARRAY(SELECT m FROM unnest(models) m WHERE m <> ALL($2) ORDER BY m) \
+         WHERE project_id = ANY($1) AND models && $2",
+        projects,
+        ids
+    )
+    .execute(&mut *db)
+    .await?;
+    sqlx::query!(
+        "UPDATE project_memberships SET group_models = \
+         ARRAY(SELECT m FROM unnest(group_models) m WHERE m <> ALL($2) ORDER BY m) \
+         WHERE project_id = ANY($1) AND group_models && $2",
+        projects,
+        ids
+    )
+    .execute(&mut *db)
+    .await?;
+    Ok(())
 }
 
 pub async fn of_model(
@@ -927,16 +991,41 @@ pub async fn project_models(
         provider_prices: prices.providers(),
         ..ProjectModels::default()
     };
+    // A member's models: their own list, if any, within what their role reaches: every model
+    // with a role of their own, else the models their groups let them use.
     let users = sqlx::query!(
-        "SELECT pm.user_id, ma.catalogue_model_id AS \"model?\" FROM project_memberships pm \
-         LEFT JOIN model_access ma ON ma.membership_id = pm.id WHERE pm.project_id = $1 AND pm.models_restricted",
+        r#"SELECT pm.user_id, pm.models_restricted,
+           CASE WHEN pm.preset = 'custom' AND pm.role_id IS NULL AND NOT EXISTS (SELECT 1 FROM org_memberships om
+             JOIN projects p ON p.org_id = om.org_id WHERE p.id = pm.project_id AND om.user_id = pm.user_id
+             AND om.preset IN ('owner', 'admin')) THEN pm.group_models END AS "groups?",
+           ma.catalogue_model_id AS "model?" FROM project_memberships pm
+           LEFT JOIN model_access ma ON ma.membership_id = pm.id AND pm.models_restricted
+           WHERE pm.project_id = $1 AND (pm.models_restricted
+             OR (pm.preset = 'custom' AND pm.role_id IS NULL AND pm.group_models IS NOT NULL))"#,
         project_id
     )
     .fetch_all(&mut *db)
     .await?;
+    let mut groups: BTreeMap<Uuid, BTreeSet<Uuid>> = BTreeMap::new();
+    let mut own: BTreeMap<Uuid, Option<BTreeSet<Uuid>>> = BTreeMap::new();
     for r in users {
-        let set = out.users.entry(r.user_id).or_default();
-        set.extend(r.model);
+        if let Some(g) = r.groups {
+            groups
+                .entry(r.user_id)
+                .or_insert_with(|| g.into_iter().collect());
+        }
+        let list = own.entry(r.user_id).or_insert(None);
+        if r.models_restricted {
+            list.get_or_insert_with(BTreeSet::new).extend(r.model);
+        }
+    }
+    for (user, list) in own {
+        let models = match (list, groups.remove(&user)) {
+            (Some(own), Some(groups)) => own.intersection(&groups).copied().collect(),
+            (Some(only), None) | (None, Some(only)) => only,
+            (None, None) => continue,
+        };
+        out.users.insert(user, models);
     }
     let accounts = sqlx::query!(
         "SELECT s.id, s.models_restricted, ma.catalogue_model_id AS \"model?\" FROM service_accounts s \

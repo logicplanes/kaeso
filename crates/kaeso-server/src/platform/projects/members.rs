@@ -159,6 +159,8 @@ pub async fn add(
         .await?;
     tx.commit().await?;
     crate::services::keys::forget_user_in_org(&state, ctx.org()?.org.id, req.user_id.uuid()).await;
+    // A role of their own lifts the model lists their groups gave them here.
+    crate::services::catalogue::forget(&state, project).await;
     let row = members::get_project(&state.pg, project, req.user_id.uuid())
         .await?
         .ok_or_else(|| ApiError::not_found("member"))?;
@@ -228,6 +230,8 @@ pub async fn update(
         .await?;
     tx.commit().await?;
     crate::services::keys::forget_user_in_org(&state, ctx.org()?.org.id, target.user_id).await;
+    // A role of their own lifts the model lists their groups gave them here.
+    crate::services::catalogue::forget(&state, project).await;
     Ok(Json(view(&member(&state.pg, &ctx, &user).await?)?))
 }
 
