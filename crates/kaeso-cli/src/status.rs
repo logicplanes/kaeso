@@ -19,6 +19,8 @@ use crate::output::Reply;
 // Claude Code reruns its status line as the session goes on; the instance is asked at most
 // this often, and never for longer than a status line may take.
 const FRESH: Duration = Duration::from_secs(30);
+// How long the last line stands in while the sign-in renews or the instance is slow.
+const KEEP: Duration = Duration::from_secs(300);
 const ASK_FOR: Duration = Duration::from_secs(3);
 const THEIRS_FOR: Duration = Duration::from_secs(5);
 const STDIN_MAX: u64 = 1 << 20;
@@ -95,7 +97,7 @@ pub(crate) fn binding(limits: &[Value], me: &str, key: &str) -> Option<Binding> 
         })
         .filter(
             |l| match (s(l, "/subject/type").as_deref(), s(l, "/subject/id")) {
-                (Some("project"), _) => true,
+                (Some("project" | "organization"), _) => true,
                 (Some("user"), Some(id)) => id == me,
                 (Some("key"), Some(id)) => id == key,
                 _ => false,
@@ -230,23 +232,20 @@ async fn print_line(ctx: &Ctx, tool: Tool, slot: &str, then: Option<&String>) {
     let _ = writeln!(out, "{line}");
 }
 
+// In the shell Claude Code runs it in: `sh`, on Windows the Git Bash Claude Code uses.
 fn run_theirs(command: &str, stdin: &[u8]) -> Option<String> {
-    let mut child = if cfg!(windows) {
-        Process::new("cmd")
-            .args(["/C", command])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
+    let shell = if cfg!(windows) {
+        std::env::var_os("CLAUDE_CODE_GIT_BASH_PATH").unwrap_or_else(|| "bash".into())
     } else {
-        Process::new("sh")
-            .args(["-c", command])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::null())
-            .spawn()
-    }
-    .ok()?;
+        "sh".into()
+    };
+    let mut child = Process::new(shell)
+        .args(["-c", command])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
     if let Some(mut input) = child.stdin.take() {
         let _ = input.write_all(stdin);
     }
@@ -289,44 +288,118 @@ fn cache_file(instance: uuid::Uuid, slot: &str) -> Option<PathBuf> {
     })
 }
 
+// Several Claude Code sessions share the file: the first to find it stale marks it before asking,
+// so the others show the last line meanwhile, and the new line replaces it whole.
 async fn cached(ctx: &Ctx, tool: Tool, slot: &str) -> Option<String> {
     let instance = ctx.target(&ctx.store.load().ok()?).ok()?;
     let file = cache_file(instance.id, slot)?;
-    let fresh = std::fs::metadata(&file)
+    let age = std::fs::metadata(&file)
         .and_then(|m| m.modified())
         .ok()
-        .and_then(|at| SystemTime::now().duration_since(at).ok())
-        .is_some_and(|age| age < FRESH);
-    if fresh {
-        return std::fs::read_to_string(&file)
-            .ok()
-            .filter(|l| !l.is_empty());
-    }
-    let line = tokio::time::timeout(ASK_FOR, current(ctx, tool, slot))
-        .await
+        .and_then(|at| SystemTime::now().duration_since(at).ok());
+    let last = std::fs::read_to_string(&file)
         .ok()
-        .flatten();
+        .filter(|l| !l.is_empty());
+    if age.is_some_and(|age| age < FRESH) {
+        return last;
+    }
     if let Some(dir) = file.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    let _ = std::fs::write(&file, line.as_deref().unwrap_or_default());
+    mark(&file);
+    let line = match tokio::time::timeout(ASK_FOR, current(ctx, tool, slot)).await {
+        Ok(Asked::Line(line)) => Some(line),
+        Ok(Asked::Nothing) => None,
+        Ok(Asked::Later) | Err(_) => return last.filter(|_| age.is_some_and(|age| age < KEEP)),
+    };
+    replace(&file, line.as_deref().unwrap_or_default());
     line
 }
 
-async fn current(ctx: &Ctx, tool: Tool, slot: &str) -> Option<String> {
-    let setup = record::setups(&crate::paths::config_dir().ok()?.join("setup"))
-        .ok()?
-        .into_iter()
-        .find(|s| s.tool == tool && crate::setup::slot(s.tool, &s.scope) == slot)?;
-    let b = binding_of(ctx, &setup).await.ok()??;
-    Some(coloured(
-        &b,
-        &text(&b, OffsetDateTime::now_utc(), local_offset()),
-    ))
+fn mark(file: &std::path::Path) {
+    let _ = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .and_then(|f| f.set_modified(SystemTime::now()));
+}
+
+fn replace(file: &std::path::Path, line: &str) {
+    let temp = file.with_extension(format!("{}.tmp", uuid::Uuid::now_v7()));
+    let written = std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)
+        .and_then(|mut f| f.write_all(line.as_bytes()));
+    if written.and_then(|()| std::fs::rename(&temp, file)).is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+}
+
+enum Asked {
+    Line(String),
+    Nothing,
+    // The sign-in's access token has run out; a process of its own renews it.
+    Later,
+}
+
+async fn current(ctx: &Ctx, tool: Tool, slot: &str) -> Asked {
+    let Some(setup) = crate::paths::config_dir()
+        .ok()
+        .and_then(|dir| record::setups(&dir.join("setup")).ok())
+        .and_then(|setups| {
+            setups
+                .into_iter()
+                .find(|s| s.tool == tool && crate::setup::slot(s.tool, &s.scope) == slot)
+        })
+    else {
+        return Asked::Nothing;
+    };
+    match binding_of(ctx, &setup).await {
+        Ok(Some(b)) => Asked::Line(coloured(
+            &b,
+            &text(&b, OffsetDateTime::now_utc(), local_offset()),
+        )),
+        Err(e)
+            if e.code == crate::error::Code::SignInNeeded
+                && ctx.vault.get(setup.instance).is_ok_and(|c| c.is_some()) =>
+        {
+            renew_apart(setup.instance);
+            Asked::Later
+        }
+        _ => Asked::Nothing,
+    }
+}
+
+// Claude Code stops a status line that runs when the next update comes; a renewal stopped between
+// using the refresh token and saving the new one would end the sign-in. So the line never renews:
+// `kaeso whoami` does, in a process of its own that outlives this one.
+fn renew_apart(instance: uuid::Uuid) {
+    let Ok(program) = std::env::current_exe() else {
+        return;
+    };
+    let mut command = Process::new(program);
+    command
+        .args(["--instance", &instance.to_string(), "whoami"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
+    #[cfg(windows)]
+    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0000_0200 | 0x0000_0008);
+    let _ = command.spawn();
+}
+
+static LOCAL_OFFSET: std::sync::OnceLock<UtcOffset> = std::sync::OnceLock::new();
+
+// The offset can only be read while the process has one thread, before the runtime starts.
+pub(crate) fn remember_local_offset() {
+    let _ = LOCAL_OFFSET.set(UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC));
 }
 
 fn local_offset() -> UtcOffset {
-    UtcOffset::current_local_offset().unwrap_or(UtcOffset::UTC)
+    LOCAL_OFFSET.get().copied().unwrap_or(UtcOffset::UTC)
 }
 
 async fn binding_of(ctx: &Ctx, setup: &record::Setup) -> Outcome<Option<Binding>> {
@@ -341,11 +414,28 @@ async fn binding_of(ctx: &Ctx, setup: &record::Setup) -> Outcome<Option<Binding>
     let Some(instance) = list.instances.iter().find(|i| i.id == setup.instance) else {
         return Ok(None);
     };
-    let api = crate::api::Api::new(ctx.http.clone(), instance.clone(), ctx.vault.clone());
+    let api = crate::api::Api::unrenewed(ctx.http.clone(), instance.clone(), ctx.vault.clone());
     let me: Value = api.get("me").await?;
-    let limits = api
+    let mut limits = api
         .list(&format!("orgs/{org}/projects/{project}/limits"), &[], None)
         .await?;
+    // The organization's budgets that count the project refuse its requests too; a member who
+    // may not see them gets the project's alone.
+    if let Ok(org_limits) = api
+        .list(
+            &format!("orgs/{org}/limits"),
+            &[("project", (*project).to_owned())],
+            None,
+        )
+        .await
+    {
+        limits.extend(org_limits.into_iter().map(|mut l| {
+            if let Some(o) = l.as_object_mut() {
+                o.insert("subject".into(), json!({ "type": "organization" }));
+            }
+            l
+        }));
+    }
     let me = me
         .pointer("/id")
         .and_then(Value::as_str)
@@ -438,6 +528,14 @@ mod tests {
             "a rate"
         );
         assert_eq!(binding(&[], "user_me", "key_mine"), None);
+        let org = limit("spend_budget", "month", ("organization", ""), "90", "100");
+        let mut with_org = limits.to_vec();
+        with_org.push(org);
+        assert_eq!(
+            binding(&with_org, "user_me", "key_mine").unwrap().percent(),
+            Decimal::from(90),
+            "an organization's budget that counts the project"
+        );
     }
 
     #[test]

@@ -245,7 +245,7 @@ export function KeysPage({ org, project, search }: { org: string; project: strin
         )}
       </AppFrame.Body>
       <KeySheet org={org} project={project} keyId={search.key} onClose={() => setSearch({ key: undefined })} />
-      <ConnectToolsDialog project={project} open={connecting} onClose={() => setConnecting(false)} />
+      <ConnectToolsDialog org={org} project={project} open={connecting} onClose={() => setConnecting(false)} />
       <CreateKeyDialog
         org={org}
         project={project}

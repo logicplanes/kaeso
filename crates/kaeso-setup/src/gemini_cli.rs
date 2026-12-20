@@ -9,10 +9,16 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
     let settings_path = layout.settings_file(Tool::GeminiCli, &Scope::User)?;
     let before = crate::read(&settings_path)?;
     let mut settings = Json::parse_file(before.as_deref(), &settings_path)?;
-    settings
-        .entry("security")
-        .entry("auth")
-        .set("selectedType", Json::string("gemini-api-key"));
+    let mut removed = Vec::new();
+    let auth = settings.entry("security").entry("auth");
+    if let Some(was) = auth
+        .get("selectedType")
+        .and_then(|t| t.as_str())
+        .filter(|t| t != "gemini-api-key")
+    {
+        removed.push(format!("security.auth.selectedType = \"{was}\""));
+    }
+    auth.set("selectedType", Json::string("gemini-api-key"));
     let mut changes = vec![Change {
         path: settings_path,
         before,
@@ -29,6 +35,14 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
         })?,
         None => "",
     };
+    // Gemini CLI takes these over `GEMINI_API_KEY`, sending another credential or to Vertex AI.
+    let (text, taken) = without_env(text, &["GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI"]);
+    removed.extend(
+        taken
+            .into_iter()
+            .map(|name| format!("{name} in ~/.gemini/.env")),
+    );
+    let text = text.as_str();
     let mut values = vec![("GOOGLE_GEMINI_BASE_URL", target.origin.clone())];
     if let Some(key) = &target.key {
         values.push(("GEMINI_API_KEY", key.expose().to_owned()));
@@ -43,9 +57,41 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
         tool: Tool::GeminiCli,
         scope: Scope::User,
         changes,
-        removed: Vec::new(),
+        removed,
         replaced_model: None,
     })
+}
+
+fn env_name(line: &str) -> &str {
+    let trimmed = line.trim_start();
+    trimmed
+        .strip_prefix("export ")
+        .unwrap_or(trimmed)
+        .split('=')
+        .next()
+        .unwrap_or("")
+        .trim()
+}
+
+fn without_env(text: &str, names: &[&'static str]) -> (String, Vec<&'static str>) {
+    let mut taken = Vec::new();
+    let kept: Vec<&str> = text
+        .lines()
+        .filter(|line| match names.iter().find(|n| **n == env_name(line)) {
+            Some(name) => {
+                if !taken.contains(name) {
+                    taken.push(*name);
+                }
+                false
+            }
+            None => true,
+        })
+        .collect();
+    let mut out = kept.join("\n");
+    if text.ends_with('\n') && !out.is_empty() {
+        out.push('\n');
+    }
+    (out, taken)
 }
 
 // Each name's line is replaced where it is, or added at the end; every other line stays as it
@@ -57,14 +103,7 @@ fn set_env_lines(text: &str, values: &[(&str, String)]) -> String {
         .collect();
     let mut out = Vec::new();
     for line in text.lines() {
-        let trimmed = line.trim_start();
-        let name = trimmed
-            .strip_prefix("export ")
-            .unwrap_or(trimmed)
-            .split('=')
-            .next()
-            .unwrap_or("")
-            .trim();
+        let name = env_name(line);
         match values.iter().position(|(n, _)| *n == name) {
             Some(i) => out.extend(pending.get_mut(i).and_then(Option::take)),
             None => out.push(line.to_owned()),
@@ -106,6 +145,36 @@ mod tests {
         );
         assert!(plan.changes[1].private);
         assert!(!plan.changes[0].private);
+    }
+
+    #[test]
+    fn settings_that_win_over_kaesos_key_are_taken_out_and_named() {
+        let home = temp_home();
+        let dir = home.join(".gemini");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(".env"),
+            "GOOGLE_API_KEY=AIza-mine\nexport GOOGLE_GENAI_USE_VERTEXAI=true\nOTHER=1\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("settings.json"),
+            r#"{"security": {"auth": {"selectedType": "oauth-personal"}}}"#,
+        )
+        .unwrap();
+        let plan = plan(&Layout::plain(Os::Linux, &home), &target()).unwrap();
+        assert_eq!(
+            plan.removed,
+            [
+                "security.auth.selectedType = \"oauth-personal\"",
+                "GOOGLE_API_KEY in ~/.gemini/.env",
+                "GOOGLE_GENAI_USE_VERTEXAI in ~/.gemini/.env"
+            ]
+        );
+        assert_eq!(
+            String::from_utf8(plan.changes[1].after.clone()).unwrap(),
+            "OTHER=1\nGOOGLE_GEMINI_BASE_URL=https://kaeso.example.com\n"
+        );
     }
 
     #[test]

@@ -3,13 +3,13 @@ import { Fragment } from "react";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 
-// The project goes by its id, which needs no quoting in any shell.
-export function setupCommand(origin: string, project: string): string {
-  return `kaeso setup --instance ${origin} --project ${project}`;
+// The organization and project go by their ids, which need no quoting in any shell.
+export function setupCommand(origin: string, org: string, project: string): string {
+  return `kaeso setup --instance ${origin} --org ${org} --project ${project}`;
 }
 
-export function ConnectToolsDialog({ project, open, onClose }: { project: string; open: boolean; onClose: () => void }) {
-  const command = setupCommand(window.location.origin, project);
+export function ConnectToolsDialog({ org, project, open, onClose }: { org: string; project: string; open: boolean; onClose: () => void }) {
+  const command = setupCommand(window.location.origin, org, project);
   return (
     <Dialog
       open={open}

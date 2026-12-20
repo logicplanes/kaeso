@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NOW, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
+import { NOW, ORG, PROJECT, signedIn, whoAmI, without } from "~/test/fixtures";
 import { apiKey, listed, projectData, projectMember, projectPath, serviceAccount } from "~/test/fixtures/project";
 import { on, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
@@ -226,7 +226,7 @@ describe("KeysPage", () => {
     await screen.findByRole("gridcell", { name: /checkout-web/ });
     await user.click(screen.getByRole("button", { name: "Connect a coding tool" }));
     const dialog = await screen.findByRole("dialog", { name: "Connect a coding tool" });
-    const command = `kaeso setup --instance ${window.location.origin} --project ${PROJECT}`;
+    const command = `kaeso setup --instance ${window.location.origin} --org ${ORG} --project ${PROJECT}`;
     expect(dialog).toHaveTextContent(command);
     expect(within(dialog).getByRole("button", { name: "Copy the setup command" })).toBeInTheDocument();
     expect(within(dialog).getByRole("link", { name: /^Install the kaeso command/ })).toHaveAttribute("href", "https://docs.kaeso.app/cli/install");

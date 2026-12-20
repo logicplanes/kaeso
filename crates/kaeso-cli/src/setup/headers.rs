@@ -65,9 +65,17 @@ fn headers(dir: &Path) -> Map<String, Value> {
 }
 
 // A remote's address without user name, password or token, and without query or fragment;
-// the instance keeps only its host and path.
+// the instance keeps only its host and path. Of a remote on this machine only its folder's name
+// leaves it.
 pub(crate) fn without_credentials(url: &str) -> String {
     let url = url.split(['?', '#']).next().unwrap_or_default();
+    if let Some(path) = local_path(url) {
+        let last = path
+            .rsplit(['/', '\\'])
+            .find(|p| !p.is_empty())
+            .unwrap_or_default();
+        return last.strip_suffix(".git").unwrap_or(last).to_owned();
+    }
     match url.split_once("://") {
         Some((scheme, rest)) => {
             let (authority, path) = rest.split_once('/').unwrap_or((rest, ""));
@@ -85,16 +93,35 @@ pub(crate) fn without_credentials(url: &str) -> String {
     }
 }
 
-// Claude Code runs its helper through a shell in `~/.claude`; the folder it works in is its own,
-// the first program up the line that runs elsewhere.
+fn local_path(url: &str) -> Option<&str> {
+    let lower = url.get(..5).map(str::to_ascii_lowercase);
+    if lower.as_deref() == Some("file:") {
+        return url.get(5..);
+    }
+    let drive = url.as_bytes().get(1) == Some(&b':')
+        && url.as_bytes().first().is_some_and(u8::is_ascii_alphabetic);
+    (!url.contains("://") && (url.starts_with(['/', '\\', '~', '.']) || drive)).then_some(url)
+}
+
+// Claude Code runs its helper through a shell in its settings folder (`~/.claude`, or
+// `CLAUDE_CONFIG_DIR`); the folder it works in is the first up the line that isn't that one.
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 fn parent_dir() -> Option<PathBuf> {
-    let own = std::env::current_dir().ok();
+    let settings = std::env::var_os("CLAUDE_CONFIG_DIR")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".claude")))
+        .and_then(|d| std::fs::canonicalize(d).ok());
+    let elsewhere = |dir: PathBuf| {
+        let real = std::fs::canonicalize(&dir).unwrap_or_else(|_| dir.clone());
+        (Some(&real) != settings.as_ref()).then_some(dir)
+    };
+    if let Some(own) = std::env::current_dir().ok().and_then(elsewhere) {
+        return Some(own);
+    }
     let mut pid = std::os::unix::process::parent_id();
     for _ in 0..4 {
-        let cwd = cwd_of(pid)?;
-        if Some(&cwd) != own.as_ref() {
-            return Some(cwd);
+        if let Some(dir) = elsewhere(cwd_of(pid)?) {
+            return Some(dir);
         }
         pid = parent_of(pid)?;
     }
@@ -167,6 +194,20 @@ mod tests {
             without_credentials("git@git.example.com:acme/shop.git"),
             "git.example.com:acme/shop.git"
         );
+    }
+
+    #[test]
+    fn a_remote_on_this_machine_leaves_only_its_folders_name() {
+        for local in [
+            "/home/ada/src/shop.git",
+            "~/src/shop/",
+            "./shop",
+            "file:///home/ada/src/shop",
+            "FILE:/home/ada/src/shop",
+            "C:\\Users\\ada\\shop.git",
+        ] {
+            assert_eq!(without_credentials(local), "shop", "{local}");
+        }
     }
 
     #[test]

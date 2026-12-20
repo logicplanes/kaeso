@@ -299,25 +299,28 @@ pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
     }
 }
 
+// Claude Code runs its commands in a POSIX shell, on Windows Git Bash, which reads a backslash
+// as an escape: the program's path goes with forward slashes there, which Windows takes too.
 pub fn shell_line(argv: &[String], os: Os) -> String {
     argv.iter()
-        .map(|a| quote(a, os))
+        .enumerate()
+        .map(|(i, a)| match os {
+            Os::Windows if i == 0 => quote(&a.replace('\\', "/")),
+            _ => quote(a),
+        })
         .collect::<Vec<_>>()
         .join(" ")
 }
 
-fn quote(arg: &str, os: Os) -> String {
+fn quote(arg: &str) -> String {
     let plain = !arg.is_empty()
-        && arg.chars().all(|c| {
-            c.is_ascii_alphanumeric() || "-_./:=@+,".contains(c) || (os == Os::Windows && c == '\\')
-        });
+        && arg
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_./:=@+,".contains(c));
     if plain {
         return arg.to_owned();
     }
-    match os {
-        Os::Windows => format!("\"{}\"", arg.replace('"', "\"\"")),
-        _ => format!("'{}'", arg.replace('\'', "'\\''")),
-    }
+    format!("'{}'", arg.replace('\'', "'\\''"))
 }
 
 #[cfg(test)]
@@ -340,11 +343,11 @@ mod tests {
                 &argv(&["C:\\Program Files\\Kaeso\\kaeso.exe", "setup"]),
                 Os::Windows
             ),
-            "\"C:\\Program Files\\Kaeso\\kaeso.exe\" setup"
+            "'C:/Program Files/Kaeso/kaeso.exe' setup"
         );
         assert_eq!(
             shell_line(&argv(&["C:\\kaeso\\kaeso.exe", ""]), Os::Windows),
-            "C:\\kaeso\\kaeso.exe \"\""
+            "C:/kaeso/kaeso.exe ''"
         );
     }
 

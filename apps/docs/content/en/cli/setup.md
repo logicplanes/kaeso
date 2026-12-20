@@ -8,7 +8,7 @@ order: 2
 `kaeso setup` connects the coding tools on your machine to a project in Kaeso. It signs you in, gives each tool a key of its own and writes the tool's settings the way the tool documents them. The console's **API keys** page shows the command for its project under **Connect a coding tool**.
 
 ```bash
-kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r7t
+kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --project proj_01jx7n4w8q2c9v5d3h6k1m0r7t
 ```
 
 ## Before you begin
@@ -45,7 +45,7 @@ Claude Code then lists the project's models that the key may call in its `/model
 
 ## Budget in Claude Code's status line
 
-Claude Code shows Kaeso's budget under its prompt, such as `Kaeso · 78 % of today's $50 · resets 00:00`: the budget closest to used up of those that count the tool's key, its own, yours or the project's. The line turns yellow at 75 % and red at 95 %, and shows nothing when no budget applies or the instance can't be reached. It needs the right to see the project's limits.
+Claude Code shows Kaeso's budget under its prompt, such as `Kaeso · 78 % of today's $50 · resets 00:00`: the budget closest to used up of those that count the tool's key: its own, yours, the project's, or one of the organization's that counts the project, when you may see the organization's limits. The line turns yellow at 75 % and red at 95 %, and shows nothing when no budget applies or the instance can't be reached. It needs the right to see the project's limits.
 
 Claude Code runs `kaeso setup status --line claude-code` for it, which asks the instance at most every 30 seconds. A status line you already have stays: in a terminal the command asks whether to show Kaeso's part after it, and `--chain-status-line` does so without asking. `--no-status-line` leaves the status line out. `kaeso setup status` lists the budget of every tool set up on this machine.
 

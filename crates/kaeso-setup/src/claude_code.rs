@@ -52,13 +52,15 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     // https://code.claude.com/docs/en/statusline: a command whose first line of output shows
     // under the prompt. One the person set up stays; chained, it runs before Kaeso's part.
     if !target.status_line.is_empty() {
-        let theirs = settings
+        let here = settings
             .get(STATUS_LINE)
             .and_then(|s| s.get("command"))
             .and_then(Json::as_str);
-        let command = match (settings.get(STATUS_LINE), theirs) {
-            (None, _) => Some(target.status_line.clone()),
-            (Some(_), Some(theirs)) if target.chain_status_line => {
+        let command = match (here.as_deref(), status_line(scope, layout)?) {
+            // A line an earlier setup chained stays; it already runs the person's first.
+            (Some(here), _) if is_kaesos(here) && here.contains(" --then ") => None,
+            (_, None) => Some(target.status_line.clone()),
+            (_, Some(theirs)) if target.chain_status_line => {
                 let mut argv = target.status_line.clone();
                 argv.extend(["--then".to_owned(), theirs]);
                 Some(argv)
@@ -86,14 +88,30 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     })
 }
 
+// The person's own status line that Claude Code would show, Kaeso's own left out: for a
+// repository its local settings, then its shared ones, then the user's, as Claude Code reads them.
 pub(crate) fn status_line(scope: &Scope, layout: &Layout) -> Result<Option<String>, Error> {
-    let path = layout.settings_file(Tool::ClaudeCode, scope)?;
-    let before = crate::read(&path)?;
-    let settings = Json::parse_file(before.as_deref(), &path)?;
-    Ok(settings
-        .get(STATUS_LINE)
-        .and_then(|s| s.get("command"))
-        .and_then(Json::as_str))
+    let mut files = vec![layout.settings_file(Tool::ClaudeCode, scope)?];
+    if let Scope::Repository(root) = scope {
+        files.push(root.join(".claude").join("settings.json"));
+        files.push(layout.settings_file(Tool::ClaudeCode, &Scope::User)?);
+    }
+    for path in files {
+        let before = crate::read(&path)?;
+        let settings = Json::parse_file(before.as_deref(), &path)?;
+        let command = settings
+            .get(STATUS_LINE)
+            .and_then(|s| s.get("command"))
+            .and_then(Json::as_str);
+        if let Some(command) = command {
+            return Ok((!is_kaesos(&command)).then_some(command));
+        }
+    }
+    Ok(None)
+}
+
+fn is_kaesos(command: &str) -> bool {
+    command.contains(" setup status --line ")
 }
 
 #[cfg(test)]
@@ -107,17 +125,12 @@ mod tests {
         let home = temp_home();
         let layout = Layout::plain(Os::Linux, &home);
         let mut t = target();
-        t.status_line = vec![
-            "/usr/local/bin/kaeso".into(),
-            "status".into(),
-            "--line".into(),
-            "claude-code".into(),
-        ];
+        t.status_line = kaeso_line();
         let planned = plan(&Scope::User, &layout, &t).unwrap();
         let after: serde_json::Value = serde_json::from_slice(&planned.changes[0].after).unwrap();
         assert_eq!(
             after["statusLine"],
-            serde_json::json!({"type": "command", "command": "/usr/local/bin/kaeso status --line claude-code"})
+            serde_json::json!({"type": "command", "command": "/usr/local/bin/kaeso setup status --line claude-code"})
         );
 
         let file = home.join(".claude/settings.json");
@@ -135,7 +148,91 @@ mod tests {
         let after: serde_json::Value = serde_json::from_slice(&chained.changes[0].after).unwrap();
         assert_eq!(
             after["statusLine"]["command"],
-            "/usr/local/bin/kaeso status --line claude-code --then '~/bin/my line.sh'"
+            "/usr/local/bin/kaeso setup status --line claude-code --then '~/bin/my line.sh'"
+        );
+    }
+
+    fn kaeso_line() -> Vec<String> {
+        [
+            "/usr/local/bin/kaeso",
+            "setup",
+            "status",
+            "--line",
+            "claude-code",
+        ]
+        .map(str::to_owned)
+        .to_vec()
+    }
+
+    fn written(plan: &Plan) -> serde_json::Value {
+        serde_json::from_slice(&plan.changes[0].after).unwrap()
+    }
+
+    #[test]
+    fn a_new_setup_replaces_kaesos_own_line_and_keeps_one_it_chained() {
+        let home = temp_home();
+        let layout = Layout::plain(Os::Linux, &home);
+        let file = home.join(".claude/settings.json");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        let mut t = target();
+        t.status_line = kaeso_line();
+        t.chain_status_line = true;
+        std::fs::write(&file, r#"{"statusLine": {"type": "command", "command": "/opt/old/kaeso setup status --line claude-code"}}"#).unwrap();
+        assert_eq!(status_line(&Scope::User, &layout).unwrap(), None);
+        assert_eq!(
+            written(&plan(&Scope::User, &layout, &t).unwrap())["statusLine"]["command"],
+            "/usr/local/bin/kaeso setup status --line claude-code"
+        );
+        let chained = "/opt/old/kaeso setup status --line claude-code --then '~/bin/mine.sh'";
+        std::fs::write(
+            &file,
+            format!(r#"{{"statusLine": {{"type": "command", "command": "{chained}"}}}}"#),
+        )
+        .unwrap();
+        assert_eq!(
+            written(&plan(&Scope::User, &layout, &t).unwrap())["statusLine"]["command"],
+            chained
+        );
+    }
+
+    #[test]
+    fn a_repositorys_setup_sees_the_status_line_claude_code_would_show() {
+        let home = temp_home();
+        let layout = Layout::plain(Os::Linux, &home);
+        let user = home.join(".claude/settings.json");
+        std::fs::create_dir_all(user.parent().unwrap()).unwrap();
+        std::fs::write(
+            &user,
+            r#"{"statusLine": {"type": "command", "command": "~/bin/mine.sh"}}"#,
+        )
+        .unwrap();
+        let root = home.join("src/shop");
+        let repo = Scope::Repository(root.clone());
+        let mut t = target();
+        t.status_line = kaeso_line();
+        assert_eq!(
+            status_line(&repo, &layout).unwrap().as_deref(),
+            Some("~/bin/mine.sh")
+        );
+        assert!(
+            written(&plan(&repo, &layout, &t).unwrap())
+                .get("statusLine")
+                .is_none()
+        );
+        t.chain_status_line = true;
+        assert_eq!(
+            written(&plan(&repo, &layout, &t).unwrap())["statusLine"]["command"],
+            "/usr/local/bin/kaeso setup status --line claude-code --then '~/bin/mine.sh'"
+        );
+        std::fs::create_dir_all(root.join(".claude")).unwrap();
+        std::fs::write(
+            root.join(".claude/settings.json"),
+            r#"{"statusLine": {"type": "command", "command": "./team-line.sh"}}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            status_line(&repo, &layout).unwrap().as_deref(),
+            Some("./team-line.sh")
         );
     }
 

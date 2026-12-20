@@ -667,7 +667,12 @@ fn shadowing_env(tool: Tool) -> Vec<&'static str> {
             "ANTHROPIC_AUTH_TOKEN",
             "ANTHROPIC_BASE_URL",
         ],
-        Tool::GeminiCli => &["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GEMINI_BASE_URL"],
+        Tool::GeminiCli => &[
+            "GEMINI_API_KEY",
+            "GOOGLE_API_KEY",
+            "GOOGLE_GEMINI_BASE_URL",
+            "GOOGLE_GENAI_USE_VERTEXAI",
+        ],
         Tool::Codex | Tool::OpenCode => &[],
     };
     names
@@ -724,7 +729,7 @@ async fn left_key(api: &Api, key_path: &str, why: &Failure) -> String {
     let reason = &why.message;
     tr!(
         "archive its key \"{name}\" in the console. {reason}",
-        "archivieren Sie seinen Schlüssel \"{name}\" in der Konsole. {reason}",
+        "archivieren Sie seinen Schlüssel „{name}“ in der Konsole. {reason}",
         "请在控制台中归档其密钥“{name}”。{reason}"
     )
 }
@@ -1189,12 +1194,17 @@ async fn undo(
             let _lock = ctx.vault.lock()?;
             ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope))?;
         }
+        let mut why_left = None;
         let left = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
             (Some(key), Some(instance)) => {
                 let api = Api::new(ctx.http.clone(), instance.clone(), ctx.vault.clone());
                 match archived(&api, key).await {
                     Ok(()) => None,
-                    Err(why) => Some(left_key(&api, key, &why).await),
+                    Err(why) => {
+                        let text = left_key(&api, key, &why).await;
+                        why_left = Some(why.message);
+                        Some(text)
+                    }
                 }
             }
             (Some(_), None) => Some(tr!(
@@ -1218,7 +1228,12 @@ async fn undo(
                 "{name} 的设置已恢复原样；{left}"
             ),
         });
-        data.push(json!({ "tool": s.tool.id(), "key_archived": archived }));
+        data.push(json!({
+            "tool": s.tool.id(),
+            "key": s.key.as_deref().and_then(|k| k.rsplit('/').next()),
+            "key_archived": archived,
+            "key_left_because": why_left,
+        }));
     }
     Ok(Reply {
         data: json!({ "undone": data }),

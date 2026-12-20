@@ -8,7 +8,7 @@ order: 2
 `kaeso setup` bindet die Coding-Tools auf Ihrem Rechner an ein Projekt in Kaeso an. Der Befehl meldet Sie an, gibt jedem Tool einen eigenen Schlüssel und schreibt die Einstellungen des Tools so, wie das Tool sie dokumentiert. Die Seite **API-Schlüssel** der Konsole zeigt den Befehl für ihr Projekt unter **Coding-Tool anbinden**.
 
 ```bash
-kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r7t
+kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --project proj_01jx7n4w8q2c9v5d3h6k1m0r7t
 ```
 
 ## Voraussetzungen
@@ -45,7 +45,7 @@ Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die
 
 ## Budget in der Statuszeile von Claude Code
 
-Claude Code zeigt das Budget von Kaeso unter seinem Prompt, etwa `Kaeso · 78 % von $50 heute · neu ab 00:00`: das Budget, das dem Verbrauch am nächsten ist, unter denen, die den Schlüssel des Tools zählen, sein eigenes, Ihres oder das des Projekts. Die Zeile wird bei 75 % gelb und bei 95 % rot und zeigt nichts, wenn kein Budget gilt oder die Instanz nicht erreichbar ist. Sie braucht das Recht, die Limits des Projekts zu sehen.
+Claude Code zeigt das Budget von Kaeso unter seinem Prompt, etwa `Kaeso · 78 % von $50 heute · neu ab 00:00`: das Budget, das dem Verbrauch am nächsten ist, unter denen, die den Schlüssel des Tools zählen: sein eigenes, Ihres, das des Projekts oder eines der Organisation, das das Projekt zählt, wenn Sie die Limits der Organisation sehen dürfen. Die Zeile wird bei 75 % gelb und bei 95 % rot und zeigt nichts, wenn kein Budget gilt oder die Instanz nicht erreichbar ist. Sie braucht das Recht, die Limits des Projekts zu sehen.
 
 Claude Code ruft dafür `kaeso setup status --line claude-code` auf, der die Instanz höchstens alle 30 Sekunden fragt. Eine Statuszeile, die Sie schon haben, bleibt: Im Terminal fragt der Befehl, ob der Teil von Kaeso dahinter erscheinen soll, und `--chain-status-line` tut das ohne Frage. `--no-status-line` lässt die Statuszeile weg. `kaeso setup status` listet das Budget jedes Tools, das auf diesem Rechner eingerichtet ist.
 
