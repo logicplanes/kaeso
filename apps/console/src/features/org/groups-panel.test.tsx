@@ -271,7 +271,7 @@ describe("organization groups", () => {
             role: null,
             projects: [
               { project: PROJECT, role: "developer" },
-              { project: "proj_gone", role: "viewer" },
+              { project: "proj_gone", role: "role_gone" },
             ],
           },
         ],
@@ -282,7 +282,7 @@ describe("organization groups", () => {
     const rules = await within(sheet).findByRole("grid", { name: "Sign-in rules" });
     expect(within(rules).getByText("No organization role")).toBeInTheDocument();
     expect(await within(sheet).findByText(/as Developer/)).toBeInTheDocument();
-    expect(within(sheet).getByText(/proj_gone as Viewer/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/proj_gone as role_gone/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Edit rules" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/security`));
   });
@@ -379,6 +379,37 @@ describe("organization groups", () => {
     expect(within(sheet).queryByRole("combobox", { name: "Project 2" })).not.toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
     expect(within(sheet).queryByRole("combobox", { name: "Project 1" })).not.toBeInTheDocument();
+  });
+
+  it("removes one person from a group and keeps the others", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/members", paged([member()]));
+    const person = (user: string, name: string) => ({ user, name, email: null, avatar_url: null, member: true, added_at: "2026-12-19T10:00:00Z" });
+    let people: GroupDetail["people"] = [person(OTHER_USER, "Grace Hopper"), person("usr_mei", "Mei Chen")];
+    const current = () => detail({ id: "grp_long", name: LONG, people, members: people.length });
+    on("GET", "orgs/:org/groups/:group", current);
+    let answer = () => {};
+    on(
+      "DELETE",
+      "orgs/:org/groups/:group/members/:user",
+      ({ params }: ApiRequest) =>
+        new Promise((resolve) => {
+          answer = () => {
+            people = people.filter((p) => p.user !== params.user);
+            resolve(current());
+          };
+        }),
+    );
+    const { user } = await renderApp(`${PATH}&group=grp_long`);
+    const sheet = await screen.findByRole("dialog", { name: LONG });
+    await user.click(await within(sheet).findByRole("button", { name: "Remove Grace Hopper from the group" }));
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "Remove Grace Hopper from the group" })).toHaveAttribute("aria-busy", "true"));
+    expect(within(sheet).getByRole("button", { name: "Remove Mei Chen from the group" })).not.toHaveAttribute("aria-busy", "true");
+    answer();
+    await waitFor(() => expect(within(sheet).queryByText("Grace Hopper")).not.toBeInTheDocument());
+    expect(within(sheet).getByText("Mei Chen")).toBeInTheDocument();
+    expect(requests("DELETE", "orgs/:org/groups/:group/members/:user").map((r) => r.params.user)).toEqual([OTHER_USER]);
   });
 
   it("renames a group made in Kaeso by its name alone", async () => {

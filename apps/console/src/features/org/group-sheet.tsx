@@ -265,10 +265,7 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
               size="sm"
               disabled={!free.length}
               {...(free.length ? {} : { disabledReason: t("org.group.everyProject", "It gives a role in every open project already") })}
-              onClick={() => {
-                const next = free.at(0);
-                if (next) setDraft({ ...draft, projects: [...rows, { project: next.id, role: "developer" }] });
-              }}
+              onClick={() => setDraft({ ...draft, projects: [...rows, ...free.slice(0, 1).map((p) => ({ project: p.id, role: "developer" }))] })}
             >
               {t("org.group.addProject", "Add a project")}
             </Button>
