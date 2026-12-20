@@ -198,7 +198,7 @@ Under `/v1beta`, and for Gemini calls under `/v1`, every error is in the Gemini 
 
 ### Listing models
 
-`GET /v1/models` chooses its format the same way: Anthropic's with an `anthropic-version` header, ElevenLabs' with an `xi-api-key` header ([ElevenLabs API](elevenlabs.md#endpoints)), Gemini's with Gemini's key and no `Authorization` header. `GET /v1beta/models` always answers in the Gemini format and names each model `models/<name>`. The list holds the catalogue's models that the key may call, followed by the project's aliases that point at them. Each model is listed by its own id, or as `provider/model` when its own id doesn't lead to it, for example when another provider serves the same id ([model names](#model-names)). The list leaves out a model that the provider doesn't serve to the project's provider key ([availability](../console/models-and-aliases.md#availability)). It also leaves out a retired model, unless the project answers its requests with the replacement and the key may call that ([after the shutdown](../concepts/model-lifecycle.md#after-the-shutdown)). A coding tool's model picker then offers only models that answer.
+`GET /v1/models` chooses its format the same way: Anthropic's with an `anthropic-version` header, ElevenLabs' with an `xi-api-key` header ([ElevenLabs API](elevenlabs.md#endpoints)), Gemini's with Gemini's key and no `Authorization` header. `GET /v1beta/models` always answers in the Gemini format and names each model `models/<name>`. The list holds the catalogue's models that the key may call, followed by the project's aliases that point at them. Each model is listed by its own id, or as `provider/model` when its own id doesn't lead to it, for example when another provider serves the same id ([model names](#model-names)). The list leaves out a model that the provider doesn't serve to the project's provider key ([availability](../console/models-and-aliases.md#availability)). It also leaves out a retired model, unless the project answers its requests with the replacement and the key may call that ([after the shutdown](../concepts/model-lifecycle.md#after-the-shutdown)). Such a model is listed with the details of its replacement, which answers and bills its requests. A coding tool's model picker then offers only models that answer.
 
 | | OpenAI format | Anthropic format | Gemini format |
 | --- | --- | --- | --- |
@@ -226,7 +226,7 @@ The values come from the project's catalogue, overrides included; an alias shows
 
 A model that makes no content lists what it makes as its output modality, in OpenRouter's words, as its model list with `?output_modalities=all` writes them: `embeddings`, `rerank` or `decisions`. A field the catalogue doesn't know is left out.
 
-`GET /v1/models/{model}` and `GET /v1beta/models/{model}` take any [model name](#model-names). They answer 404 when the model isn't in the catalogue, the key may not use it, or the provider doesn't serve it.
+`GET /v1/models/{model}` and `GET /v1beta/models/{model}` take any [model name](#model-names). They answer 404 when the model isn't in the catalogue, the key may not use it, or the provider doesn't serve it, and 410 for a retired model nothing answers in its place, as a request would.
 
 ## Keys
 

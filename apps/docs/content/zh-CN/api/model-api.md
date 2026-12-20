@@ -198,7 +198,7 @@ console.log(response.text);
 
 ### 列出模型
 
-`GET /v1/models` 以同样的方式选择格式：带 `anthropic-version` 请求头时采用 Anthropic 的格式，带 `xi-api-key` 请求头时采用 ElevenLabs 的格式（[ElevenLabs API](elevenlabs.md#端点)），带 Gemini 的密钥且没有 `Authorization` 请求头时采用 Gemini 的格式。`GET /v1beta/models` 始终采用 Gemini 格式，并把每个模型命名为 `models/<name>`。列表先列出该密钥可调用的目录模型，再列出项目中指向这些模型的别名。每个模型以其自身的 ID 列出；如果其自身的 ID 不能指向它（例如另一个服务商提供同一 ID），则以 `provider/model` 列出（[模型名称](#模型名称)）。服务商不向项目的服务商密钥提供的模型不会列出（[可用性](../console/models-and-aliases.md#可用性)）。列表还会省略已停用的模型，除非项目以替代模型应答其请求且该密钥可调用替代模型（[停用之后](../concepts/model-lifecycle.md#停用之后)）。这样，编程工具的模型选择器只会列出能应答的模型。
+`GET /v1/models` 以同样的方式选择格式：带 `anthropic-version` 请求头时采用 Anthropic 的格式，带 `xi-api-key` 请求头时采用 ElevenLabs 的格式（[ElevenLabs API](elevenlabs.md#端点)），带 Gemini 的密钥且没有 `Authorization` 请求头时采用 Gemini 的格式。`GET /v1beta/models` 始终采用 Gemini 格式，并把每个模型命名为 `models/<name>`。列表先列出该密钥可调用的目录模型，再列出项目中指向这些模型的别名。每个模型以其自身的 ID 列出；如果其自身的 ID 不能指向它（例如另一个服务商提供同一 ID），则以 `provider/model` 列出（[模型名称](#模型名称)）。服务商不向项目的服务商密钥提供的模型不会列出（[可用性](../console/models-and-aliases.md#可用性)）。列表还会省略已停用的模型，除非项目以替代模型应答其请求且该密钥可调用替代模型（[停用之后](../concepts/model-lifecycle.md#停用之后)）。此类模型会以其替代模型的信息列出，由替代模型应答其请求并计费。这样，编程工具的模型选择器只会列出能应答的模型。
 
 | | OpenAI 格式 | Anthropic 格式 | Gemini 格式 |
 | --- | --- | --- | --- |
@@ -226,7 +226,7 @@ console.log(response.text);
 
 不生成内容的模型以 OpenRouter 的命名（即其模型列表在 `?output_modalities=all` 时的写法）把它生成的东西列为输出模态：`embeddings`、`rerank` 或 `decisions`。目录中未知的字段会省略。
 
-`GET /v1/models/{model}` 和 `GET /v1beta/models/{model}` 接受任何[模型名称](#模型名称)。模型不在目录中、密钥无权使用或服务商不提供该模型时，返回 404。
+`GET /v1/models/{model}` 和 `GET /v1beta/models/{model}` 接受任何[模型名称](#模型名称)。模型不在目录中、密钥无权使用或服务商不提供该模型时，返回 404；对于没有模型代为应答的已停用模型，则与请求一样返回 410。
 
 ## 密钥
 

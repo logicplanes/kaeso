@@ -409,6 +409,45 @@ async fn model_lists_leave_out_a_retired_model_unless_its_replacement_answers_fo
             "the key may not call the replacement: {list:?}"
         );
     }
+    let one = call(&env, "/v1/models/gpt-4o", Some(&env.key), false, None).await;
+    assert_eq!(one.status, StatusCode::OK, "{}", one.text());
+    let refused = call(&env, "/v1/models/gpt-4o", Some(&only_retired), false, None).await;
+    assert_eq!(
+        refused.status.as_u16(),
+        410,
+        "as a request would be: {}",
+        refused.text()
+    );
+
+    // The provider dropped the retired model; its replacement still answers for it.
+    mark(&env, "gpt-4o", "unavailable").await;
+    for list in listed(&env, &env.key).await {
+        assert!(
+            list.contains(&"gpt-4o".to_owned()),
+            "its replacement answers: {list:?}"
+        );
+    }
+    mark(&env, "gpt-4o-mini", "unavailable").await;
+    for list in listed(&env, &env.key).await {
+        assert!(
+            !list.contains(&"gpt-4o".to_owned()),
+            "nothing answers it: {list:?}"
+        );
+    }
+}
+
+async fn mark(env: &Env, model: &str, availability: &str) {
+    sqlx::query(
+        "UPDATE catalogue_models SET availability = $1, availability_checked_at = $2 WHERE model_id = $3",
+    )
+    .bind(availability)
+    .bind(env.app.state.clock.now())
+    .bind(model)
+    .execute(&env.app.state.pg)
+    .await
+    .unwrap();
+    kaeso_server::services::catalogue::forget(&env.app.state, common::uuid(env.project.as_str()))
+        .await;
 }
 
 #[tokio::test]
