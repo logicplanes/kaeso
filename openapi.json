@@ -49070,8 +49070,7 @@
                     "null"
                   ],
                   "format": "int32",
-                  "description": "The searches Kaeso capped a web search at because a spend budget applied and the\napp sent no cap, setting `max_uses` or `max_tool_calls` on the request; `null` when it\nset none.",
-                  "example": 5,
+                  "description": "The searches Kaeso capped an uncapped web search at, for a spend budget.",
                   "minimum": 0
                 },
                 "source": {
@@ -53078,8 +53077,7 @@
               "null"
             ],
             "format": "int32",
-            "description": "The searches Kaeso capped a web search at because a spend budget applied and the\napp sent no cap, setting `max_uses` or `max_tool_calls` on the request; `null` when it\nset none.",
-            "example": 5,
+            "description": "The searches Kaeso capped an uncapped web search at, for a spend budget.",
             "minimum": 0
           },
           "source": {

@@ -1316,10 +1316,7 @@ pub struct LogView {
     pub route_labels: Vec<RouteLabelView>,
     #[doc = "For a request a `classify` step sent, the request it labelled."]
     pub routed_for: Option<kaeso_core::id::RequestId>,
-    #[doc = "The searches Kaeso capped a web search at because a spend budget applied and the\n\
-        app sent no cap, setting `max_uses` or `max_tool_calls` on the request; `null` when it\n\
-        set none."]
-    #[schema(example = 5)]
+    #[doc = "The searches Kaeso capped an uncapped web search at, for a spend budget."]
     pub search_cap: Option<u16>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
