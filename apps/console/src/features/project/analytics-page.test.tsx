@@ -397,7 +397,7 @@ describe("AnalyticsPage", () => {
         query.get("group_by") === "repository"
           ? [bucket("git.example.com/acme/shop", 5), bucket("", 2)]
           : query.get("group_by") === "branch"
-            ? [bucket("git.example.com/acme/shop:feat/totals", 4), bucket(":main", 1)]
+            ? [bucket("git.example.com/acme/shop:feat/totals", 4), bucket(":main", 1), bucket("", 1)]
             : [],
     }));
     const { user, router } = await renderApp(projectPath(`analytics?${PERIOD}`));
@@ -408,19 +408,33 @@ describe("AnalyticsPage", () => {
       expect(bodyRows(table).map((r) => r.textContent)).toEqual([expect.stringContaining("git.example.com/acme/shop"), expect.stringContaining("None named")]),
     );
     expect(within(table).getByRole("columnheader", { name: "Repository" })).toBeInTheDocument();
+    // Requests that named no repository have none to filter by.
+    await user.click(bodyRows(table)[1] as HTMLElement);
+    expect(router.state.location.pathname).toBe(projectPath("analytics/breakdown"));
     await user.click(screen.getByRole("radio", { name: "By branch" }));
     await waitFor(() =>
       expect(bodyRows(table).map((r) => r.textContent)).toEqual([
         expect.stringMatching(/^feat\/totals\s*git\.example\.com\/acme\/shop/),
         expect.stringMatching(/^main/),
+        expect.stringMatching(/^None named/),
       ]),
     );
+    const files: Blob[] = [];
+    const created = vi.spyOn(URL, "createObjectURL").mockImplementation((b) => (files.push(b as Blob), "blob:csv"));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
+    await user.click(screen.getByRole("button", { name: "Download CSV" }));
+    const lines = (await (files[0] as Blob).text()).trimEnd().split("\r\n");
+    expect(lines.slice(1).map((l) => l.split(",")[0])).toEqual(["git.example.com/acme/shop · feat/totals", "main", "None named"]);
+    created.mockRestore();
+    click.mockRestore();
+    await user.click(bodyRows(table)[2] as HTMLElement);
+    expect(router.state.location.pathname).toBe(projectPath("analytics/breakdown"));
     await user.click(bodyRows(table)[1] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", branch: "main" });
     router.history.back();
     const again = await breakdown();
-    await waitFor(() => expect(bodyRows(again)).toHaveLength(2));
+    await waitFor(() => expect(bodyRows(again)).toHaveLength(3));
     await user.click(bodyRows(again)[0] as HTMLElement);
     await waitFor(() => expect(router.state.location.pathname).toBe(projectPath("logs")));
     expect(router.state.location.search).toEqual({ from: "2026-10-01", to: "2026-10-14", repository: "git.example.com/acme/shop", branch: "feat/totals" });

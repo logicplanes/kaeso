@@ -128,6 +128,14 @@ describe("client sessions", () => {
     expect(screen.getByRole("radio", { name: "By agent" })).toBeChecked();
   });
 
+  it("names where a session worked under its summary, a branch alone too", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ client_session: subagent })], sessions: { session: [clientGroup({ branches: ["main"] })] } });
+    await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    expect(await screen.findByText("main")).toBeInTheDocument();
+  });
+
   it("nests every agent under the one that started it, the main agent first, and keeps one whose parent is gone", () => {
     const rows = agentRows(
       [
