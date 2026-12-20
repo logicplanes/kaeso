@@ -98,6 +98,7 @@ pub const REQUEST_UPLOAD: &str = "kaeso_request_upload_seconds";
 pub const TOKENS: &str = "kaeso_tokens_total";
 pub const COST: &str = "kaeso_cost_microusd_total";
 pub const LIMIT_REFUSALS: &str = "kaeso_limit_refusals_total";
+pub const AGENT_RULES_TRIPPED: &str = "kaeso_agent_rules_tripped_total";
 pub const UPSTREAM_ERRORS: &str = "kaeso_upstream_errors_total";
 pub const ALIAS_FALLBACKS: &str = "kaeso_alias_fallbacks_total";
 pub const ROUTE_CLASSIFICATIONS: &str = "kaeso_route_classifications_total";
@@ -173,6 +174,10 @@ pub fn describe() {
     describe_counter!(
         LIMIT_REFUSALS,
         "Requests refused by a limit, by kind and level."
+    );
+    describe_counter!(
+        AGENT_RULES_TRIPPED,
+        "Agent sessions that tripped a rule of their project's protection, by rule and action."
     );
     describe_counter!(UPSTREAM_ERRORS, "Provider errors by kind.");
     describe_counter!(

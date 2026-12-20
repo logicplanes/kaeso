@@ -1,0 +1,22 @@
+---
+source: crates/kaeso-mail/src/templates.rs
+expression: "format!(\"Subject: {}\\n\\n{}\", r.subject, r.text)"
+---
+Subject: [Checkout] 一个智能体会话已被停止
+
+一个智能体会话已被停止
+
+Acme / Checkout
+
+一个智能体会话重复了相同的工具调用 8 次；Kaeso 会拒绝它的请求，直到有人恢复它。
+
+会话： 1f0c6a44
+
+打开会话：
+https://kaeso.example.com/orgs/org_1
+
+-- 
+此邮件由 kaeso.example.com 上的 Kaeso 发送。
+您收到此邮件，是因为您拥有“管理限额”权限。
+选择邮件： https://kaeso.example.com/settings/account/notifications
+退订： https://kaeso.example.com/unsubscribe#token=usr_1.org_members.tag

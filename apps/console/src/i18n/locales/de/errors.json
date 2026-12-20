@@ -905,6 +905,8 @@
   "errors.logTag": "`tag` muss aus 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` oder `-` bestehen.",
   "errors.logClientId": "`{field}` muss aus 1 bis 128 druckbaren ASCII-Zeichen bestehen.",
   "errors.logClientRequestClass": "`client_request_class` muss aus 1 bis 32 Kleinbuchstaben, Ziffern, `_` oder `-` bestehen.",
+  "errors.logRepository": "`repository` muss ein Host mit Pfad sein, etwa `git.example.com/acme/shop`.",
+  "errors.logBranch": "`branch` muss 1 bis 200 Zeichen ohne Zeilenumbrüche und ohne `:` lang sein.",
   "errors.sessionsByValues": "`session`, `prompt` oder `agent` verwenden.",
   "errors.sessionsSortValues": "`recent`, `started` oder `cost` verwenden.",
   "errors.modelApi.tagsHeader": "Der Header `kaeso-tags` nimmt bis zu 10 kommagetrennte Tags aus je 1 bis 64 Kleinbuchstaben, Ziffern, `.`, `_`, `:` oder `-`.",
@@ -1241,5 +1243,17 @@
   "errors.limits.sessionOnlyKinds": "Tool-Aufruf-Budgets und Zeitlimits gelten pro `session`.",
   "errors.limits.durationScope": "Ein Zeitlimit gilt für die ganze Sitzung; nennen Sie keine Modelle oder Anbieter.",
   "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).",
-  "errors.modelTokenAmbiguous": "Mehrere Projekte nehmen dieses Token; nennen Sie eines in `x-kaeso-project`."
+  "errors.modelTokenAmbiguous": "Mehrere Projekte nehmen dieses Token; nennen Sie eines in `x-kaeso-project`.",
+  "errors.protection.inARow": "`{field}` beträgt 3 bis 1000 Anfragen hintereinander.",
+  "errors.protection.perMinute": "`bursts.per_minute` beträgt 10 bis 100000.",
+  "errors.protection.factor": "`bursts.factor` beträgt 2 bis 100.",
+  "errors.protection.slowSeconds": "`slow_seconds` beträgt 1 bis 60.",
+  "errors.protection.actions": "`off`, `alert`, `slow` oder `stop` verwenden.",
+  "errors.protection.rules": "`repeats`, `errors`, `stalls` oder `bursts` verwenden.",
+  "errors.protection.archived": "Das Projekt ist archiviert; sein Agent-Schutz kann sich nicht ändern.",
+  "errors.stale.agentProtection": "Dieser Agent-Schutz wurde geändert, seit Sie ihn geladen haben; laden Sie ihn neu und versuchen Sie es erneut.",
+  "errors.sessionStopped.repeats": "Sitzung gestoppt: Sie hat dieselben Tool-Aufrufe {count}-mal wiederholt; eine neue Sitzung starten.",
+  "errors.sessionStopped.errors": "Sitzung gestoppt: Sie hat {count}-mal hintereinander denselben Fehler erhalten; eine neue Sitzung starten.",
+  "errors.sessionStopped.stalls": "Sitzung gestoppt: {count} Antworten hintereinander brachten nichts Neues; eine neue Sitzung starten.",
+  "errors.sessionStopped.bursts": "Sitzung gestoppt: Sie hat {count} Anfragen in einer Minute gesendet; eine neue Sitzung starten."
 }

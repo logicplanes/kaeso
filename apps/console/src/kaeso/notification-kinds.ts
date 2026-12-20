@@ -32,6 +32,10 @@ const kinds: Readonly<Record<string, Words>> = {
     name: t("account.notify.signInRequired", "A sign-in rule affects you"),
     description: t("account.notify.signInRequiredHint", "When an organization starts requiring two-factor or single sign-on of you."),
   }),
+  agent_sessions: () => ({
+    name: t("account.notify.agentSessions", "Agent sessions"),
+    description: t("account.notify.agentSessionsHint", "When a coding agent's session repeats itself, keeps failing, stalls or bursts."),
+  }),
   limit_reached: () => ({
     name: t("account.notify.limitReached", "Limit reached"),
     description: t("account.notify.limitReachedHint", "When a limit starts blocking requests."),

@@ -905,6 +905,8 @@
   "errors.logTag": "`tag` 必须由 1 到 64 个小写字母、数字、`.`、`_`、`:` 或 `-` 组成。",
   "errors.logClientId": "`{field}` 必须由 1 到 128 个可打印 ASCII 字符组成。",
   "errors.logClientRequestClass": "`client_request_class` 必须由 1 到 32 个小写字母、数字、`_` 或 `-` 组成。",
+  "errors.logRepository": "`repository` 必须是主机加路径，例如 `git.example.com/acme/shop`。",
+  "errors.logBranch": "`branch` 必须为 1 到 200 个字符，且不含换行或 `:`。",
   "errors.sessionsByValues": "请使用 `session`、`prompt` 或 `agent`。",
   "errors.sessionsSortValues": "请使用 `recent`、`started` 或 `cost`。",
   "errors.modelApi.tagsHeader": "请求头 `kaeso-tags` 最多接受 10 个以逗号分隔的标签，每个标签由 1 到 64 个小写字母、数字、`.`、`_`、`:` 或 `-` 组成。",
@@ -1241,5 +1243,17 @@
   "errors.limits.sessionOnlyKinds": "工具调用预算和时长上限仅适用于 `session`。",
   "errors.limits.durationScope": "时长上限统计整个会话；请勿指定模型或服务商。",
   "errors.limits.durationMax": "会话时长最多 10,080 分钟（7 天）。",
-  "errors.modelTokenAmbiguous": "多个项目接受此令牌；请在 `x-kaeso-project` 中指定一个。"
+  "errors.modelTokenAmbiguous": "多个项目接受此令牌；请在 `x-kaeso-project` 中指定一个。",
+  "errors.protection.inARow": "`{field}` 为连续 3 到 1000 个请求。",
+  "errors.protection.perMinute": "`bursts.per_minute` 为 10 到 100000。",
+  "errors.protection.factor": "`bursts.factor` 为 2 到 100。",
+  "errors.protection.slowSeconds": "`slow_seconds` 为 1 到 60。",
+  "errors.protection.actions": "请使用 `off`、`alert`、`slow` 或 `stop`。",
+  "errors.protection.rules": "请使用 `repeats`、`errors`、`stalls` 或 `bursts`。",
+  "errors.protection.archived": "该项目已归档；其智能体防护无法更改。",
+  "errors.stale.agentProtection": "此智能体防护在您加载后已被更改；请重新加载后再试。",
+  "errors.sessionStopped.repeats": "会话已停止：它重复了相同的工具调用 {count} 次；请开始新会话。",
+  "errors.sessionStopped.errors": "会话已停止：它连续 {count} 次收到相同的错误；请开始新会话。",
+  "errors.sessionStopped.stalls": "会话已停止：连续 {count} 条回复没有新内容；请开始新会话。",
+  "errors.sessionStopped.bursts": "会话已停止：它在一分钟内发送了 {count} 个请求；请开始新会话。"
 }

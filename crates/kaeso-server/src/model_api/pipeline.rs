@@ -32,7 +32,7 @@ use url::Url;
 use uuid::Uuid;
 
 use super::auth;
-use super::client_session::ClientSession;
+use super::client_session;
 use super::errors::{
     Served, TIMING_HEADER, Tried, Walked, error, respond, server_timing, stamp, stamp_route,
 };
@@ -495,6 +495,10 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         client_session: None,
         tool_calls: 0,
         limit_session: None,
+        workspace: None,
+        watch_session: false,
+        agent_signals: crate::services::agent_protection::Signals::default(),
+        agent_tripped: Vec::new(),
     }
 }
 
@@ -1446,8 +1450,29 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         caller.key_id
     };
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
-    rec.outcome().client_session = ClientSession::from_headers(&headers).map(Box::new);
+    let (client_session, workspace) = client_session::from_headers(&headers);
+    rec.outcome().client_session = client_session.map(Box::new);
+    rec.outcome().workspace = workspace.map(Box::new);
     rec.start_live();
+    // A held session is refused, or waits, once, before any step of a route: a stopped session
+    // never falls back to another model, and a slowed request waits only once.
+    if let Some(h) = crate::services::agent_protection::held(state, || {
+        crate::services::limits::session_of(
+            &caller,
+            kind,
+            source,
+            rec.outcome().client_session.as_deref(),
+        )
+    }) {
+        if h.action == kaeso_core::agent_protection::Action::Stop {
+            rec.outcome().agent_signals.held = true;
+            return Err(Failure::new(
+                limited(crate::services::agent_protection::refusal(&h)),
+                Stage::Limits,
+            ));
+        }
+        tokio::time::sleep(Duration::from_secs(u64::from(h.delay))).await;
+    }
     let at = |stage: Stage| move |e: KppError| Failure::new(e, stage.clone());
 
     let encoding = match source {
@@ -1858,6 +1883,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         restored_text,
         limits: pre.limits.as_ref(),
         responses: &pre.responses,
+        protection: &pre.protection,
     };
     match target {
         Resolved::Model(entry, _) => {
@@ -1894,21 +1920,24 @@ struct Preloaded {
     models: Option<Arc<ProjectModels>>,
     limits: Option<crate::services::limits::Applying>,
     responses: response_cache::Settings,
+    protection: Arc<kaeso_core::agent_protection::Protection>,
 }
 
 async fn preload(state: &AppState, org: Uuid, project: Uuid) -> Preloaded {
     Box::pin(async {
-        let (kept, models, limits, responses) = tokio::join!(
+        let (kept, models, limits, responses, protection) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project),
             response_cache::settings_of(state, project),
+            crate::services::agent_protection::of(state, project),
         );
         Preloaded {
             kept,
             models: models.ok(),
             limits: limits.ok(),
             responses,
+            protection,
         }
     })
     .await
@@ -2038,6 +2067,8 @@ struct Shared<'a> {
     // The project's limits as loaded when the request started; none when they couldn't be read.
     limits: Option<&'a crate::services::limits::Applying>,
     responses: &'a response_cache::Settings,
+    // The project's agent protection as loaded when the request started.
+    protection: &'a kaeso_core::agent_protection::Protection,
 }
 
 // A project's guardrails and what they are told about the request, for the reply phase.
@@ -3023,6 +3054,12 @@ async fn attempt(
             )
         });
     if !rec.admitted {
+        if session.is_some() && sh.protection.is_on() {
+            rec.outcome().watch_session = true;
+            if let Request::Generate(g) = &req {
+                rec.outcome().agent_signals.step = kaeso_core::agent_protection::step(g);
+            }
+        }
         // Admission has nothing to check when none of the project's limits counts the request, so
         // the worst case it would hold is not worked out.
         let unlimited = !state.limits.admits_unlimited()
@@ -3669,6 +3706,7 @@ async fn attempt(
                 && restoring.is_none()
                 && output_cap.is_none()
                 && !counts_tool_calls
+                && !rec.outcome().watch_session
             {
                 kaeso_codecs::passthrough::for_stream(ingress, &ectx, &encode_ctx)
             } else {
@@ -4740,6 +4778,10 @@ async fn answer_with(
     match reply {
         Reply::Generate(r) => {
             rec.outcome().tool_calls = tool_calls_in(&r);
+            if rec.outcome().watch_session {
+                rec.outcome().agent_signals.said =
+                    Some(kaeso_core::agent_protection::reply_fingerprint(&r.blocks));
+            }
             rec.outcome().reply = Some(r);
         }
         Reply::Image(_)

@@ -1321,6 +1321,10 @@ mod tests {
             client_session: None,
             tool_calls: 0,
             limit_session: None,
+            workspace: None,
+            watch_session: false,
+            agent_signals: crate::services::agent_protection::Signals::default(),
+            agent_tripped: Vec::new(),
         };
         let trace = request_trace(&outcome, [2; 16]);
         let server_err = trace.server.error.as_deref().unwrap_or_default();

@@ -191,6 +191,7 @@ kinds! {
     AccessChanged = "access_changed", Project, "Your access changed", Now, false, false, [], "You were added or removed, or your rights changed.";
     BudgetAlerts = "budget_alerts", Project, "Budget alerts", Now, false, false, [Right::Project(ProjectRight::LimitsManage), Right::Project(ProjectRight::KeysOwnCreate)], "A budget you're responsible for crosses a threshold.";
     LimitReached = "limit_reached", Project, "Limit reached", Daily, false, false, [Right::Project(ProjectRight::LimitsManage), Right::Project(ProjectRight::KeysOwnCreate)], "A limit blocks requests of a project or of your keys.";
+    AgentSessions = "agent_sessions", Project, "Agent sessions", Now, false, false, [Right::Project(ProjectRight::LimitsManage)], "A coding agent's session repeats itself, keeps failing, stalls or bursts, or was stopped.";
     KeyExpiry = "key_expiry", Project, "Your key expires", Now, false, false, [Right::Project(ProjectRight::KeysOwnCreate), Right::Project(ProjectRight::KeysAllManage)], "A key you own expires soon.";
     KeyChanged = "key_changed", Project, "Your key changed", Now, false, false, [Right::Project(ProjectRight::KeysOwnCreate), Right::Project(ProjectRight::ApiRequest)], "Someone else created, provisioned, disabled, rotated or archived a key you own.";
     ModelDeprecated = "model_deprecated", Project, "Model deprecated", Daily, false, false, [Right::Project(ProjectRight::ModelsView)], "A model a project uses gets a shutdown date from its provider.";

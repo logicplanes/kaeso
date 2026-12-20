@@ -1,0 +1,55 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO agent_protection (project_id, org_id, settings) VALUES ($2, $1, $3) ON CONFLICT (project_id) DO UPDATE SET settings = EXCLUDED.settings, updated_at = now(), revision = agent_protection.revision + 1 WHERE agent_protection.org_id = $1 AND ($4::bigint IS NULL OR agent_protection.revision = $4) RETURNING settings, updated_at, revision",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "settings",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "agent_protection",
+            "name": "settings"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "updated_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "agent_protection",
+            "name": "updated_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "revision",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "agent_protection",
+            "name": "revision"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Jsonb",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "75bf74328fc137dd4885a403b0f0947eaaa9645f614b9b7cc6b26b7e7aeb98d0"
+}
