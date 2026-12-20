@@ -384,7 +384,7 @@ async fn prices_in_model_overrides_are_project_prices_and_old_clients_keep_worki
     assert_eq!(removed, vec![true, false, false], "newest first");
 }
 
-// What 0.10.3 stored: prices in a model's overrides. The migration moves them into the project's
+// What earlier releases stored: prices in a model's overrides. The migration moves them into the project's
 // prices, and requests cost exactly what they did.
 #[tokio::test]
 async fn prices_moved_from_model_overrides_cost_what_they_did() {
