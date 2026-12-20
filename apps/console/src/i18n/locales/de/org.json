@@ -950,5 +950,9 @@
   "org.group.projectRoleN": "Rolle in Projekt {n}",
   "org.group.removeProject": "{project} entfernen",
   "org.group.everyProject": "Sie gibt schon in jedem offenen Projekt eine Rolle",
-  "org.group.addProject": "Projekt hinzufügen"
+  "org.group.addProject": "Projekt hinzufügen",
+  "org.group.projectModelsN": "Modelle in Projekt {n}",
+  "org.group.everyModel": "Jedes Modell im Katalog",
+  "org.group.modelsHint": "Eine Modellliste beschränkt nur Personen, die allein die Gruppe zu Mitgliedern eines Projekts macht; bei mehreren Gruppen addieren sich ihre Listen.",
+  "org.group.noModels": "Kein Modell: Die Modelle der Liste haben den Katalog verlassen. Wählen Sie hier welche."
 }

@@ -5,6 +5,7 @@ import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/te
 import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
 import { apiError, noContent, on, requests, type ApiRequest } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { catalogueModel } from "~/test/fixtures/project";
 
 const PATH = `/settings/orgs/${ORG}/members?tab=groups`;
 const LONG = "Plattform- und Infrastrukturteam für die Zahlungsabwicklung 平台与基础设施团队";
@@ -335,6 +336,52 @@ describe("organization groups", () => {
     expect(within(sheet).getByRole("combobox", { name: "Role in project 1" })).toBeInTheDocument();
   });
 
+  it("limits a project's models for the group, keeping a model the catalogue no longer has by its id", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/projects/:project/models", paged([catalogueModel()]));
+    let current = detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "developer", models: ["cm_gone"] }] } });
+    on("GET", "orgs/:org/groups/:group", () => current);
+    on("PUT", "orgs/:org/groups/:group/grants", ({ body }: ApiRequest) => {
+      current = { ...current, grants: body as GroupDetail["grants"] };
+      return current;
+    });
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByText(/their lists add up/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { description: "Models in project 1" }));
+    await user.click(await screen.findByRole("option", { name: /cm_gone/ }));
+    await user.click(await screen.findByRole("option", { name: /claude-sonnet-4-5|Sonnet/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([
+      { role: null, projects: [{ project: PROJECT, role: "developer", models: ["cm_sonnet"] }] },
+    ]);
+    await user.click(within(sheet).getByRole("button", { description: "Models in project 1" }));
+    await user.click(await screen.findByRole("option", { name: /claude-sonnet-4-5|Sonnet/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(requests("PUT", "orgs/:org/groups/:group/grants").at(-1)?.body).toEqual({
+        role: null,
+        projects: [{ project: PROJECT, role: "developer", models: null }],
+      }),
+    );
+  });
+
+  it("says when a project's list lost every model it named", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/projects/:project/models", paged([catalogueModel()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "developer", models: [] }] } }));
+    await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByText("No model: the models it listed left the catalogue. Choose some here.")).toBeInTheDocument();
+  });
+
   it("moves a project's grant to another project and takes the organization role away", async () => {
     const third = project({ id: "proj_search", name: "Search" });
     const projects = [project(), project({ id: OTHER_PROJECT, name: "Support desk" }), third];
@@ -356,7 +403,7 @@ describe("organization groups", () => {
       {
         role: null,
         projects: [
-          { project: "proj_search", role: "viewer" },
+          { project: "proj_search", role: "viewer", models: null },
           { project: OTHER_PROJECT, role: "developer" },
         ],
       },

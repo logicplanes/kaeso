@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT gr.project_id, gr.preset, gr.role_id FROM org_group_roles gr LEFT JOIN projects p ON p.id = gr.project_id WHERE gr.org_id = $1 AND gr.group_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL) ORDER BY gr.project_id NULLS FIRST",
+  "query": "SELECT gr.project_id, gr.preset, gr.role_id, gr.models FROM org_group_roles gr LEFT JOIN projects p ON p.id = gr.project_id WHERE gr.org_id = $1 AND gr.group_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL) ORDER BY gr.project_id NULLS FIRST",
   "describe": {
     "columns": [
       {
@@ -35,6 +35,17 @@
             "name": "role_id"
           }
         }
+      },
+      {
+        "ordinal": 3,
+        "name": "models",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "org_group_roles",
+            "name": "models"
+          }
+        }
       }
     ],
     "parameters": {
@@ -46,8 +57,9 @@
     "nullable": [
       true,
       false,
+      true,
       true
     ]
   },
-  "hash": "a43df3bb891d62fb5d2a35699c60438fa310d00c663ff1bcd87ebbb3a588bb8e"
+  "hash": "139267173fcaae2f34d83a93b0e46e67072c485377a86b91f4dc560b21cc3de7"
 }

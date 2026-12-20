@@ -191,10 +191,18 @@ struct Gives {
     rights: BTreeSet<String>,
     project_rights: BTreeSet<String>,
     groups: Vec<serde_json::Value>,
+    /// The models the groups let their members use in a project: the union of their lists, or
+    /// every model (`every_model`) once one group lists none.
+    models: BTreeSet<Uuid>,
+    every_model: bool,
 }
 
 impl Gives {
     fn add(&mut self, g: &store::Given, role: serde_json::Value) {
+        match &g.models {
+            Some(list) => self.models.extend(list.iter().copied()),
+            None => self.every_model = true,
+        }
         match &g.role_id {
             Some(_) => {
                 self.rights.extend(g.role_rights.iter().flatten().cloned());
@@ -214,6 +222,10 @@ impl Gives {
 
     fn list(set: &BTreeSet<String>) -> Vec<String> {
         set.iter().cloned().collect()
+    }
+
+    fn models(&self) -> Option<Vec<Uuid>> {
+        (!self.every_model).then(|| self.models.iter().copied().collect())
     }
 }
 
@@ -291,11 +303,22 @@ pub async fn regrant(
         for (project, gives) in &in_projects {
             let presets = Gives::list(&gives.presets);
             let rights = Gives::list(&gives.rights);
+            let models = gives.models();
             let had = current.iter().find(|m| m.project_id == *project);
-            if had.is_some_and(|m| m.group_presets == presets && m.group_rights == rights) {
+            if had.is_some_and(|m| {
+                m.group_presets == presets && m.group_rights == rights && m.group_models == models
+            }) {
                 continue;
             }
-            members::set_project_from_groups(&mut *tx, *project, user, &presets, &rights).await?;
+            members::set_project_from_groups(
+                &mut *tx,
+                *project,
+                user,
+                &presets,
+                &rights,
+                models.as_deref(),
+            )
+            .await?;
             system_event(
                 tx,
                 Some(org_id),
@@ -322,8 +345,11 @@ pub async fn regrant(
             .filter(|m| !in_projects.contains_key(&m.project_id))
         {
             if m.own {
-                if !m.group_presets.is_empty() || !m.group_rights.is_empty() {
-                    members::set_project_from_groups(&mut *tx, m.project_id, user, &[], &[])
+                if !m.group_presets.is_empty()
+                    || !m.group_rights.is_empty()
+                    || m.group_models.is_some()
+                {
+                    members::set_project_from_groups(&mut *tx, m.project_id, user, &[], &[], None)
                         .await?;
                     out.projects.push(m.project_id);
                     out.users.push(user);
