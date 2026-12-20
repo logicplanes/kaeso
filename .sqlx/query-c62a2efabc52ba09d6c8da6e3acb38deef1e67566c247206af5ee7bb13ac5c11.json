@@ -1,0 +1,31 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO org_group_members (org_id, group_id, user_id, added_at) SELECT $1, g.id, $2, $4 FROM org_groups g WHERE g.org_id = $1 AND g.id = ANY($3) AND g.source = 'sso' ON CONFLICT DO NOTHING RETURNING group_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "group_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "org_group_members",
+            "name": "group_id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "UuidArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "c62a2efabc52ba09d6c8da6e3acb38deef1e67566c247206af5ee7bb13ac5c11"
+}

@@ -363,9 +363,16 @@
   "format.audit.action.modelTokenCreate": "已添加令牌条目",
   "format.audit.action.modelTokenUpdate": "令牌条目已更改",
   "format.audit.kind.keyProvision": "预置的密钥",
+  "format.audit.kind.group": "组",
   "format.audit.action.keyCreateForMember": "已为成员创建密钥",
   "format.audit.action.keyProvisionCreate": "已为成员预置密钥",
   "format.audit.action.keyProvisionClaim": "已领取预置的密钥",
   "format.audit.action.keyProvisionRevoke": "已撤销预置的密钥",
-  "format.targetKind.keyProvision": "预置的密钥"
+  "format.audit.action.groupCreate": "已添加组",
+  "format.audit.action.groupUpdate": "已更改组",
+  "format.audit.action.groupDelete": "已删除组",
+  "format.audit.action.groupMemberAdd": "已加入组",
+  "format.audit.action.groupMemberRemove": "已移出组",
+  "format.targetKind.keyProvision": "预置的密钥",
+  "format.targetKind.group": "组"
 }

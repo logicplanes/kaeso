@@ -1,0 +1,24 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT DISTINCT u AS \"u!\" FROM unnest($2::uuid[]) AS u\n           WHERE EXISTS (SELECT 1 FROM org_memberships m WHERE m.org_id = $1 AND m.user_id = u)\n              OR EXISTS (SELECT 1 FROM scim_users s WHERE s.org_id = $1 AND s.user_id = u)",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "u!",
+        "type_info": "Uuid",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "UuidArray"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "aa30e6f6f92d69486be7bd0ee9d78419526543c7d7b8651b858c0ad103c383c6"
+}

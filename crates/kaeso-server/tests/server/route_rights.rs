@@ -433,6 +433,7 @@ async fn objects(app: &App, cookie: &str, org: &str, project: &str) -> BTreeMap<
             json!({ "name": "theirs", "kind": "claude_code" }),
         ),
         (format!("{o}/platform-keys"), json!({ "name": "theirs" })),
+        (format!("{o}/groups"), json!({ "name": "Theirs" })),
         (
             format!("{o}/roles"),
             json!({ "name": "Theirs", "scope": "project", "rights": ["project.view"] }),

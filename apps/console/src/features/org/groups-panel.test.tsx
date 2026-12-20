@@ -1,0 +1,330 @@
+import { describe, expect, it } from "vitest";
+import { screen, waitFor, within } from "@testing-library/react";
+import type { GroupDetail, GroupView } from "~/api/generated/types";
+import { ORG, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
+import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
+import { apiError, noContent, on, requests, type ApiRequest } from "~/test/network";
+import { renderApp } from "~/test/render";
+
+const PATH = `/settings/orgs/${ORG}/members?tab=groups`;
+const LONG = "Plattform- und Infrastrukturteam für die Zahlungsabwicklung 平台与基础设施团队";
+
+const view = (over: Partial<GroupView>): GroupView => ({
+  id: "grp_platform",
+  name: "Platform-Team",
+  external_id: null,
+  source: "manual",
+  members: 0,
+  synced_at: null,
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-01T10:00:00Z",
+  ...over,
+});
+
+const detail = (over: Partial<GroupDetail>): GroupDetail => ({
+  ...view({}),
+  people: [],
+  rules: [],
+  ...over,
+});
+
+const list = [
+  view({ id: "grp_scim", name: "Engineering", external_id: "6f1c2a8e", source: "scim", members: 2, synced_at: "2026-12-18T09:00:00Z" }),
+  view({ id: "grp_long", name: LONG, members: 1 }),
+  view({ id: "grp_sso", name: "data-team", external_id: "data-team", source: "sso", members: 1, synced_at: "2026-12-17T09:00:00Z" }),
+];
+
+describe("organization groups", () => {
+  it("lists the groups by name with where they come from, their members and their last sync", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    await renderApp(PATH);
+    const grid = await screen.findByRole("grid", { name: "Groups" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(3));
+    const [data, engineering, long] = within(grid).getAllByRole("gridcell") as [HTMLElement, HTMLElement, HTMLElement];
+    expect(data).toHaveTextContent("From sign-ins");
+    expect(data).not.toHaveTextContent("data-teamdata-team");
+    expect(engineering).toHaveTextContent("6f1c2a8e");
+    expect(engineering).toHaveTextContent("From SCIM");
+    expect(engineering).toHaveTextContent("2 members");
+    expect(engineering).toHaveTextContent("Synced 18 Dec 2026");
+    expect(long).toHaveTextContent(LONG);
+    expect(long).toHaveTextContent("Made in Kaeso");
+    expect(long).toHaveTextContent("1 member");
+  });
+
+  it("shows a group SCIM manages without ways to change it", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on(
+      "GET",
+      "orgs/:org/groups/:group",
+      detail({
+        ...list[0],
+        people: [
+          { user: OTHER_USER, name: "Grace Hopper", email: "grace@example.com", avatar_url: null, member: true, added_at: "2026-12-18T09:00:00Z" },
+          { user: "usr_gone", name: "Linus Park", email: null, avatar_url: null, member: false, added_at: "2026-12-18T09:00:00Z" },
+        ],
+        rules: [{ group: "6f1c2a8e", role: "admin", projects: [] }],
+      }),
+    );
+    await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByText("Grace Hopper")).toBeInTheDocument();
+    expect(within(sheet).getByText("Not a member")).toBeInTheDocument();
+    expect(within(sheet).getByText("From SCIM")).toBeInTheDocument();
+    expect(within(sheet).getByText("Organization role: Admin")).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("combobox", { name: "Add a member" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
+    expect(within(sheet).getByText("Your identity provider manages this group through SCIM; change its name and members there.")).toBeInTheDocument();
+  });
+
+  it("makes a group for an identity provider id and opens it", async () => {
+    signedIn();
+    let groups = [...list];
+    on("GET", "orgs/:org/groups", () => paged(groups));
+    on("POST", "orgs/:org/groups", () => {
+      const made = detail({ id: "grp_new", name: "Payments", external_id: "payments", source: "sso" });
+      groups = [...groups, made];
+      return made;
+    });
+    on("GET", "orgs/:org/groups/:group", detail({ id: "grp_new", name: "Payments", external_id: "payments", source: "sso" }));
+    const { user } = await renderApp(PATH);
+    await screen.findByRole("grid", { name: "Groups" });
+    await user.click(screen.getAllByRole("button", { name: "Create group" })[0] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Create group" });
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Payments");
+    await user.click(within(dialog).getByRole("radio", { name: /Sign-ins/ }));
+    const submit = within(dialog).getByRole("button", { name: "Create group" });
+    expect(submit).toHaveAttribute("aria-disabled", "true");
+    await user.type(within(dialog).getByRole("textbox", { name: "Identity provider id" }), "payments");
+    await user.click(submit);
+    expect(await notifications().findByText("Payments added")).toBeInTheDocument();
+    expect(requests("POST", "orgs/:org/groups").map((r) => r.body)).toEqual([{ name: "Payments", external_id: "payments" }]);
+    expect(await screen.findByRole("dialog", { name: "Payments" })).toBeInTheDocument();
+  });
+
+  it("adds and removes members of a group made in Kaeso, and deletes it", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on(
+      "GET",
+      "orgs/:org/members",
+      paged([member(), member({ user: { id: OTHER_USER, name: "Grace Hopper", email: null, avatar_url: "/platform/v1/me/avatars/abc" } })]),
+    );
+    let people: GroupDetail["people"] = [];
+    const current = () => detail({ id: "grp_long", name: LONG, people, members: people.length });
+    on("GET", "orgs/:org/groups/:group", current);
+    on("PUT", "orgs/:org/groups/:group/members/:user", ({ params }: ApiRequest) => {
+      people = [
+        { user: params.user ?? "", name: "Grace Hopper", email: "grace@example.com", avatar_url: null, member: true, added_at: "2026-12-19T10:00:00Z" },
+      ];
+      return current();
+    });
+    on("DELETE", "orgs/:org/groups/:group/members/:user", () => {
+      people = [];
+      return current();
+    });
+    on("DELETE", "orgs/:org/groups/:group", () => noContent());
+    const { user } = await renderApp(`${PATH}&group=grp_long`);
+    const sheet = await screen.findByRole("dialog", { name: LONG });
+    const add = await within(sheet).findByRole("combobox", { name: "Add a member" });
+    await user.click(add);
+    await user.keyboard("Grace");
+    await waitFor(() => expect(document.querySelectorAll('[role="option"]')).toHaveLength(1));
+    await user.keyboard("{Enter}");
+    await user.click(within(sheet).getByRole("button", { name: "Add" }));
+    expect(await within(sheet).findByText("Grace Hopper")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/groups/:group/members/:user").map((r) => r.params.user)).toEqual([OTHER_USER]);
+    await user.click(within(sheet).getByRole("button", { name: "Remove Grace Hopper from the group" }));
+    expect(await within(sheet).findByText("Nobody in it yet")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Delete group" }));
+    const confirm = await screen.findByRole("alertdialog");
+    expect(confirm).toHaveTextContent("Nobody is in it.");
+    await user.click(within(confirm).getByRole("button", { name: "Delete group" }));
+    expect(await notifications().findByText(`${LONG} deleted`)).toBeInTheDocument();
+    expect(requests("DELETE", "orgs/:org/groups/:group").map((r) => r.params.group)).toEqual(["grp_long"]);
+  });
+
+  it("renames a group sign-ins name and changes its identity provider id", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[2] }));
+    on("PATCH", "orgs/:org/groups/:group", ({ body }: ApiRequest) => detail({ ...list[2], ...(body as object) }));
+    const { user } = await renderApp(`${PATH}&group=grp_sso`);
+    const sheet = await screen.findByRole("dialog", { name: "data-team" });
+    const name = await within(sheet).findByRole("textbox", { name: "Name" });
+    await user.clear(name);
+    await user.type(name, "Data");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Group saved")).toBeInTheDocument();
+    expect(requests("PATCH", "orgs/:org/groups/:group").map((r) => r.body)).toEqual([{ name: "Data", external_id: "data-team" }]);
+    expect(within(sheet).queryByRole("combobox", { name: "Add a member" })).not.toBeInTheDocument();
+  });
+
+  it("offers no changes to someone who can only see members", async () => {
+    withRights(["org.view", "members.view"], { role: "member" });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ id: "grp_long", name: LONG }));
+    await renderApp(`${PATH}&group=grp_long`);
+    const sheet = await screen.findByRole("dialog", { name: LONG });
+    expect(await within(sheet).findByText("Nobody in it yet")).toBeInTheDocument();
+    expect(within(sheet).getByRole("textbox", { name: "Name" })).toBeDisabled();
+    expect(within(sheet).getByText(/You need Change member roles/)).toBeInTheDocument();
+    expect(within(sheet).queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
+    expect(within(sheet).queryByRole("combobox", { name: "Add a member" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create group" })).not.toBeInTheDocument();
+  });
+
+  it("finds groups by name or identity provider id, and says when none match", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    const { user } = await renderApp(PATH);
+    const grid = await screen.findByRole("grid", { name: "Groups" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(3));
+    const search = screen.getByRole("searchbox", { name: "Search groups" });
+    await user.type(search, "6f1c");
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Groups" })).getAllByRole("gridcell")).toHaveLength(1));
+    await user.clear(search);
+    await user.type(search, "nothing like it");
+    expect(await screen.findByText("No groups match “nothing like it”")).toBeInTheDocument();
+    const clear = screen.getAllByRole("button", { name: "Clear search" }).find((b) => b.closest("[role=grid], [role=table]"));
+    await user.click(clear as HTMLElement);
+    await waitFor(() => expect(within(screen.getByRole("grid", { name: "Groups" })).getAllByRole("gridcell")).toHaveLength(3));
+    await user.type(search, "data");
+    const own = screen.getAllByRole("button", { name: "Clear search" }).find((b) => !b.closest("[role=grid], [role=table]"));
+    await user.click(own as HTMLElement);
+    expect(search).toHaveValue("");
+  });
+
+  it("opens a group from the list and closes it again", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[1] }));
+    const { user, router } = await renderApp(PATH);
+    const grid = await screen.findByRole("grid", { name: "Groups" });
+    await waitFor(() => expect(within(grid).getAllByRole("gridcell")).toHaveLength(3));
+    await user.click(within(grid).getByText(LONG));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups", group: "grp_long" }));
+    expect(await screen.findByRole("dialog", { name: LONG })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups" }));
+    await user.click(screen.getAllByRole("button", { name: "Create group" })[0] as HTMLElement);
+    expect(await screen.findByRole("dialog", { name: "Create group" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Create group" })).not.toBeInTheDocument());
+  });
+
+  it("offers to make the first group, and says when the list can't load", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged([]));
+    const { user } = await renderApp(PATH);
+    expect(await screen.findByText("No groups yet")).toBeInTheDocument();
+    const create = screen.getAllByRole("button", { name: "Create group" });
+    await user.click(create[create.length - 1] as HTMLElement);
+    const dialog = await screen.findByRole("dialog", { name: "Create group" });
+    on("POST", "orgs/:org/groups", apiError(409, "conflict", "Another group has this name."));
+    await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Platform-Team{Enter}");
+    expect(await notifications().findByText("Another group has this name.")).toBeInTheDocument();
+  });
+
+  it("says the list couldn't load", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", apiError(500, "internal_error", "Kaeso had a problem."));
+    await renderApp(PATH);
+    expect(await screen.findByText("The groups couldn't load")).toBeInTheDocument();
+  });
+
+  it("says when a group is gone or can't be shown, and closes", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", ({ params }: ApiRequest) =>
+      params.group === "grp_gone"
+        ? apiError(404, "not_found", "No such group, or you cannot see it.")
+        : apiError(500, "internal_error", "Kaeso had a problem."),
+    );
+    const { user, router } = await renderApp(`${PATH}&group=grp_gone`);
+    expect(await screen.findByText("This group doesn't exist or was deleted.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Back to groups" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups" }));
+    await router.navigate({ to: "/settings/orgs/$org/members", params: { org: ORG }, search: { tab: "groups", group: "grp_broken" } });
+    expect(await screen.findByText("This group can't be shown right now.")).toBeInTheDocument();
+  });
+
+  it("shows the sign-in rules that name a group, with their projects, and leads to them", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on(
+      "GET",
+      "orgs/:org/groups/:group",
+      detail({
+        ...list[2],
+        people: [
+          { user: OTHER_USER, name: "Grace Hopper", email: null, avatar_url: "/platform/v1/me/avatars/abc", member: true, added_at: "2026-12-18T09:00:00Z" },
+        ],
+        rules: [
+          {
+            group: "data-team",
+            role: null,
+            projects: [
+              { project: PROJECT, role: "developer" },
+              { project: "proj_gone", role: "viewer" },
+            ],
+          },
+          { group: "data-team", role: "role_gone", projects: [] },
+        ],
+      }),
+    );
+    const { user, router } = await renderApp(`${PATH}&group=grp_sso`);
+    const sheet = await screen.findByRole("dialog", { name: "data-team" });
+    expect(await within(sheet).findByText("No organization role")).toBeInTheDocument();
+    expect(await within(sheet).findByText(/as Developer/)).toBeInTheDocument();
+    expect(within(sheet).getByText(/proj_gone as Viewer/)).toBeInTheDocument();
+    expect(within(sheet).getByText("Organization role: role_gone")).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Edit rules" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/security`));
+  });
+
+  it("puts back what was typed, and keeps the group when deleting it fails", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[2] }));
+    on("DELETE", "orgs/:org/groups/:group", apiError(409, "conflict", "Your identity provider manages this group through SCIM; change it there."));
+    const { user } = await renderApp(`${PATH}&group=grp_sso`);
+    const sheet = await screen.findByRole("dialog", { name: "data-team" });
+    const id = await within(sheet).findByRole("textbox", { name: "Identity provider id" });
+    await user.type(id, "-2");
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).getByRole("textbox", { name: "Identity provider id" })).toHaveValue("data-team");
+    expect(within(sheet).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Delete group" }));
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: "Delete group" }));
+    expect(await notifications().findByText("Your identity provider manages this group through SCIM; change it there.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("dialog", { name: "data-team" })).toBeInTheDocument();
+  });
+
+  it("renames a group made in Kaeso, and opens and closes its dialog from the address", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[1] }));
+    on("PATCH", "orgs/:org/groups/:group", ({ body }: ApiRequest) => detail({ ...list[1], ...(body as object) }));
+    const { user, router } = await renderApp(`${PATH}&create=true`);
+    expect(await screen.findByRole("dialog", { name: "Create group" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups" }));
+    await router.navigate({ to: "/settings/orgs/$org/members", params: { org: ORG }, search: { tab: "groups", group: "grp_long" } });
+    const sheet = await screen.findByRole("dialog", { name: LONG });
+    const name = await within(sheet).findByRole("textbox", { name: "Name" });
+    await user.type(name, " 2");
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(name).toHaveValue(LONG);
+    await user.type(name, " 2");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("Group saved")).toBeInTheDocument();
+    expect(requests("PATCH", "orgs/:org/groups/:group").map((r) => r.body)).toEqual([{ name: `${LONG} 2` }]);
+  });
+});

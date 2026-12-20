@@ -62,7 +62,7 @@ async fn connect(app: &App, org: &str, domain: &str) {
         .unwrap();
 }
 
-async fn token(app: &App, owner: &Owner) -> String {
+pub(crate) async fn token(app: &App, owner: &Owner) -> String {
     let r = app
         .post(
             &format!("/orgs/{}/scim/token", owner.org_id),
@@ -76,14 +76,19 @@ async fn token(app: &App, owner: &Owner) -> String {
     t
 }
 
-struct Scim<'a> {
-    app: &'a App,
-    org: String,
-    token: String,
+pub(crate) struct Scim<'a> {
+    pub(crate) app: &'a App,
+    pub(crate) org: String,
+    pub(crate) token: String,
 }
 
 impl Scim<'_> {
-    async fn call(&self, method: Method, path: &str, body: Option<Value>) -> common::Resp {
+    pub(crate) async fn call(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> common::Resp {
         let mut req = Request::builder()
             .method(method)
             .uri(format!("/platform/v1/orgs/{}/scim/v2{path}", self.org))
