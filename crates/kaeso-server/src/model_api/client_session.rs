@@ -27,7 +27,7 @@ struct Headers {
     request_class: Option<&'static str>,
 }
 
-const CLIENTS: [Headers; 3] = [
+const CLIENTS: [Headers; 2] = [
     // https://code.claude.com/docs/en/llm-gateway-protocol#request-headers
     Headers {
         session: "x-claude-code-session-id",
@@ -45,15 +45,6 @@ const CLIENTS: [Headers; 3] = [
         parent_agent: Some("kaeso-parent-agent-id"),
         agent_type: Some("kaeso-agent-type"),
         request_class: Some("kaeso-request-class"),
-    },
-    // OpenCode 1 and 2 send their session's id with every request.
-    Headers {
-        session: "x-opencode-session-id",
-        prompt: None,
-        agent: None,
-        parent_agent: None,
-        agent_type: None,
-        request_class: None,
     },
 ];
 
@@ -86,7 +77,21 @@ impl ClientSession {
                     opt(h.request_class),
                 )
             })
+            .or_else(|| Self::opencode(headers))
             .or_else(|| Self::codex(headers))
+    }
+
+    // OpenCode 1 and 2 send their session's id with every request, and a subagent's session
+    // also the session that started it; that one is the session, the subagent its agent.
+    fn opencode(headers: &HeaderMap) -> Option<ClientSession> {
+        let get = |name: &str| headers.get(name).and_then(|v| v.to_str().ok());
+        let own = get("x-opencode-session-id")?;
+        get("x-opencode-parent-session-id")
+            .filter(|parent| parent.trim() != own.trim())
+            .and_then(|parent| {
+                ClientSession::new(parent, None, Some(own), None, None, Some("subagent"))
+            })
+            .or_else(|| ClientSession::new(own, None, None, None, None, None))
     }
 
     // Codex sends its session in `session-id`, the thread of the agent that asks in
@@ -354,6 +359,34 @@ mod tests {
                 })
             );
         }
+    }
+
+    #[test]
+    fn an_opencode_subagent_joins_the_session_that_started_it() {
+        let h = headers(&[
+            ("x-opencode-session-id", b"ses_child"),
+            ("x-opencode-parent-session-id", b"ses_parent"),
+        ]);
+        assert_eq!(
+            ClientSession::from_headers(&h),
+            Some(ClientSession {
+                session: "ses_parent".to_owned(),
+                agent: Some("ses_child".to_owned()),
+                request_class: Some("subagent".to_owned()),
+                ..ClientSession::default()
+            })
+        );
+        let own = headers(&[
+            ("x-opencode-session-id", b"ses_child"),
+            ("x-opencode-parent-session-id", b"   "),
+        ]);
+        assert_eq!(
+            ClientSession::from_headers(&own),
+            Some(ClientSession {
+                session: "ses_child".to_owned(),
+                ..ClientSession::default()
+            })
+        );
     }
 
     #[test]
