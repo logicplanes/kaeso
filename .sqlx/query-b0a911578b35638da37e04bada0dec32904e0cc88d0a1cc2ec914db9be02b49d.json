@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT k.id, k.oidc_clients AS clients FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id WHERE ($1::uuid IS NULL OR k.project_id = $1) AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 2",
+  "query": "SELECT k.id, k.oidc_clients AS clients FROM api_keys k JOIN org_oidc c ON c.org_id = k.org_id JOIN organizations o ON o.id = k.org_id JOIN projects p ON p.id = k.project_id WHERE k.project_id = $1 AND k.oidc_issuer = $2 AND k.oidc_audience = ANY($3) AND k.disabled_at IS NULL AND k.archived_at IS NULL AND p.archived_at IS NULL AND o.state = 'active' AND c.protocol = 'oidc' AND c.issuer = k.oidc_issuer LIMIT 1",
   "describe": {
     "columns": [
       {
@@ -38,5 +38,5 @@
       false
     ]
   },
-  "hash": "3c53c980cea263ec318ac21be667b5bc49534df952ed450f56b577ea75a9f8b1"
+  "hash": "b0a911578b35638da37e04bada0dec32904e0cc88d0a1cc2ec914db9be02b49d"
 }
