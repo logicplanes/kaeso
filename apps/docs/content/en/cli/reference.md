@@ -257,7 +257,7 @@ Limits and budgets of the organization, or with `--project` of a project. `creat
 
 Verbs: `show`, `update`
 
-With `--project`, how the project protects its agent sessions against loops, repeated errors, stalls and bursts. `update` changes only what it names: `--repeats`, `--errors`, `--stalls` and `--bursts` take `off`, `alert`, `slow` or `stop`, `--repeats-after` and the like how many in a row trip a rule, and `--recommended` starts from Kaeso's recommended settings ([agent protection](../console/limits-and-budgets.md#agent-protection)).
+With `--project`, how the project protects its agent sessions against loops, repeated errors, stalls and bursts. `update` changes only what it names: `--repeats`, `--errors`, `--stalls` and `--bursts` take `off`, `alert`, `slow` or `stop`, `--repeats-after` and the like how many in a row trip a rule, and `--recommended` starts from Kaeso's recommended settings ([agent protection](../console/agent-protection.md)).
 
 #### `kaeso session`
 

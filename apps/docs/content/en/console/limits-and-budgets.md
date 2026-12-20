@@ -35,12 +35,14 @@ Seeing the organization's limits needs **View organization limits**, and changin
 
 | Kind | Counts | Period |
 | --- | --- | --- |
-| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, or the last hours or days |
+| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
 | Token budget | Tokens: all of them, or only input, output or cached tokens | The same |
 | Request budget | Requests that succeed | The same |
 | Request rate | Requests | A sliding minute |
 | Token rate | Tokens: all of them, or only input, output or cached tokens | A sliding minute |
 | Tool call rate | Calls to the project's tools through its MCP portal | A sliding minute |
+| Tool call budget | Tool calls the model makes in an agent session's replies | Each agent session |
+| Duration | Minutes since an agent session's first request | Each agent session |
 
 A total never resets. A request the [response cache](response-cache.md) answers costs nothing, but counts its request and tokens.
 
@@ -55,6 +57,16 @@ An hourly or daily budget can also roll: under **More options**, choose **Rollin
 A new limit, and a counter Kaeso rebuilds, reads what was used from the usage it keeps by the quarter hour for 95 days. A window that reaches back further, or to before the release that keeps usage by the quarter hour, counts the whole days it covers instead.
 
 A window, a start and which tokens a limit counts are set when the limit is added; to change them, remove the limit and add another.
+
+## Agent sessions
+
+A coding agent works in sessions, and **Each agent session on its own** counts a spend, token or request budget for every session apart: one session that runs away is refused while the others go on, such as "each session may spend at most 5 USD and make 300 tool calls". Two kinds count only per session: a **Tool call budget**, the tool calls the model makes in the session's replies, and a **Duration**, the minutes since the session's first request.
+
+- A session is the id its client sends with each request: Claude Code's `x-claude-code-session-id`, Codex's `session-id`, OpenCode's `x-opencode-session-id`, or `kaeso-session-id` from any other app ([follow a session](request-logs.md#follow-a-session)). Only model requests through the API count; requests without a session id count in no session limit.
+- A session belongs to the key and member that sent it: another key or member that names the same id counts apart.
+- A session's counters last 7 days after its last request. A key and member start at most 2,000 sessions a UTC day that count on their own; later new sessions that day share one budget.
+- A session limit alerts only at the thresholds you give it, none by default, and at most once an hour, whichever session crosses them.
+- `kaeso-limits` names a session limit with `session`, such as `"key.spend.session"`, `"project.tool_calls.session"`, or `"project.seconds.session"` for a duration, in seconds.
 
 ## What a limit counts
 
@@ -93,33 +105,9 @@ If someone else changed the limit after the page loaded, saving says so and load
 
 **Sort** orders each level by **Level**, the default, or by **Most used**, the fullest limit first and those whose use isn't known last. The page's address keeps the order.
 
-## Agent protection
+## Agent protection and spikes
 
-Coding agents sometimes get stuck: they run the same command and get the same output, hit the same error again and again, or keep sending replies that add nothing. **Agent protection** on the project's limits page watches each agent session, the requests a client names with a session id such as Claude Code's, and acts when one of its rules trips:
-
-- **Repeated steps**: the same tool calls with the same arguments got the same results, request after request.
-- **Repeated errors**: the same error a retry can't fix, or the same failed tool results, request after request.
-- **Replies that add nothing**: replies that add nothing, empty or the same as the one before, each within two minutes of the request before.
-- **Bursts**: far more requests in a minute than the session's own busy minutes of the half hour before.
-
-Each rule is off, or **Alert** (tells those who receive the **Agent sessions** notice, and sends the webhook event `agent_session.tripped`), **Slow down** (delays the session's requests for 10 minutes) or **Stop** (refuses them with status 429, "Session stopped: …; start a new session."). **Use recommended** sets what Kaeso measured against long sessions of coding agents: stop after 8 repeats or 6 errors in a row, alert after 8 stalls, slow at 60 requests in a minute that are also 5 times the session's usual minute. Polling the same command for new output, short retries and quiet hours don't trip them. Requests without a session id are never watched.
-
-The request log marks a request that tripped a rule, and filters by it. Changing the rules needs the right to manage the project's limits, and the audit log keeps each change.
-
-### Stop a session
-
-**Stop session** in the session view, or on a running request of a session, stops it at once: its running requests end, a waiting reply with status 429 and a stream with the format's error event, and every later request of the session is refused with "Session stopped: Ada stopped it; start a new session." Choose how long: until someone resumes it (at most 7 days), or for some minutes, hours or a day. **Resume** lets it go on, and lifts a rule's stop or slow-down too. Every key and member that sends the session's id in this project is stopped; other sessions and projects go on. Stopping needs the right `sessions.stop`, which a project's admins have, and the audit log keeps each stop and resume. The API, the management MCP server and `kaeso session stop|resume` do the same.
-
-## Usage spikes
-
-Each quarter hour, Kaeso compares the hour that just ended of every organization, project, member and key with what it usually does in that hour, and the **Usage spikes** notice and the webhook event `usage.spike` tell those who manage the limits there, and the key's owner, when it is far above:
-
-- **The usual hour** is the larger of two medians: the same hour on each of the seven days before, which knows a working day from a night, and the 24 hours before, which knows this week from the ones before, or the same hour a week before, for work that runs on one day a week. One busy day or hour doesn't move a median.
-- **A spike** is at least three times the usual and above a floor, by at least the floor: 10 USD of spend, 2 million tokens, 1,000 requests or 100 failed requests in an hour. A project that went from 2 requests to 9 hasn't spiked.
-- **One alert per spike.** Spend, tokens and requests rise together and alert once, spend first; failed requests alert apart. While a key or member spikes, its project and organization don't alert for the same rise. A spike that goes on alerts again only after two quiet hours.
-- A project or key made less than a day before has no usual yet, so its first busy day is no spike. One made earlier that was quiet all week spikes from nothing.
-
-The notice names how much more than usual, and opens the request log of the last hour, narrowed to the key or member and to failed requests for errors, or the organization's usage for an organization's spike. Spikes read the usage Kaeso keeps by quarter hour anyway; requests pay nothing for them.
+[Agent protection](agent-protection.md) brakes a coding agent that loops, keeps failing or stalls, stops a session by hand, and alerts when an organization, project, member or key uses far more in an hour than it usually does.
 
 ## What an app sees
 
@@ -127,6 +115,7 @@ Kaeso answers a refused request with status 429, in the app's own API format, wi
 
 - Over a rate, the message says when to retry, and the `Retry-After` header gives the seconds.
 - With a budget used up, the message says when the budget resets, or for a rolling budget when its oldest use leaves the window.
+- With a session limit used up, the message names it and says to start a new session, such as "Session limit reached: the project's tool call budget of 300 tool calls per session; start a new session." It has no `Retry-After`: the session can't go on, a new one can.
 - Over a tool call rate, an MCP client gets status 429 with `Retry-After` and a JSON-RPC error that says when to retry.
 
 Apps don't have to wait for a 429. Every model API answer carries `kaeso-limits` with how much of each rate and hard budget is left and when it frees up, so a batch job can slow down near a token rate and an agent can stop before a budget runs out, such as `"key.requests.minute";limit=60;remaining=41;reset=17`. An organization's limit reads `org`, such as `"org.spend.month"`. A request budget reads `requests` with its period, such as `"project.requests.day"`, a token limit that counts only some tokens `input_tokens`, `output_tokens` or `cached_tokens`, and a rolling window its length, such as `"key.tokens.24h"` or `"org.spend.7d"`. A limit that names models carries `model`, and one that names providers `provider`. A 429 from Kaeso carries the limit that refused it with `remaining=0`. It is sent only when the key's owner may see the project's limits, and spend only with the right to see costs ([response headers](../api/model-api.md)).

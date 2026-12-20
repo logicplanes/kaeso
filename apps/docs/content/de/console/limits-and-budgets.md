@@ -35,12 +35,14 @@ Die Limits der Organisation zu sehen erfordert **Organisationslimits ansehen**, 
 
 | Art | Zählt | Zeitraum |
 | --- | --- | --- |
-| Ausgabenbudget | Die Währung der Organisation, zu den Preisen des Modells; geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Eine Stunde, ein Tag, eine Woche, ein Monat, insgesamt oder die letzten Stunden oder Tage |
+| Ausgabenbudget | Die Währung der Organisation, zu den Preisen des Modells; geprüft in US-Dollar zum neuesten Kurs ([Währungen](../concepts/currencies.md#ausgabenbudgets)) | Eine Stunde, ein Tag, eine Woche, ein Monat, insgesamt, die letzten Stunden oder Tage oder jede Agent-Sitzung |
 | Token-Budget | Token: alle oder nur Input-, Output- oder Cache-Token | Ebenso |
 | Anfragebudget | Erfolgreiche Anfragen | Ebenso |
 | Anfragerate | Anfragen | Eine gleitende Minute |
 | Token-Rate | Token: alle oder nur Input-, Output- oder Cache-Token | Eine gleitende Minute |
 | Tool-Aufrufrate | Aufrufe der Tools des Projekts über sein MCP-Portal | Eine gleitende Minute |
+| Tool-Aufruf-Budget | Tool-Aufrufe, die das Modell in den Antworten einer Agent-Sitzung macht | Jede Agent-Sitzung |
+| Zeitlimit | Minuten seit der ersten Anfrage einer Agent-Sitzung | Jede Agent-Sitzung |
 
 „Insgesamt“ beginnt nie neu. Eine Anfrage, die der [Antwort-Cache](response-cache.md) beantwortet, kostet nichts, zählt aber ihre Anfrage und ihre Token.
 
@@ -55,6 +57,16 @@ Ein Stunden- oder Tagesbudget kann auch rollieren: Wählen Sie unter **Weitere O
 Ein neues Limit und ein Zähler, den Kaeso neu aufbaut, lesen den Verbrauch aus der Nutzung, die Kaeso 95 Tage lang viertelstundenweise aufbewahrt. Ein Fenster, das weiter zurückreicht oder vor die Version, die Nutzung viertelstundenweise aufbewahrt, zählt stattdessen die ganzen Tage, die es umfasst.
 
 Fenster, Beginn und welche Token ein Limit zählt, werden beim Hinzufügen festgelegt; um sie zu ändern, entfernen Sie das Limit und fügen ein neues hinzu.
+
+## Agent-Sitzungen
+
+Ein Coding-Agent arbeitet in Sitzungen, und **Jede Agent-Sitzung für sich** zählt ein Ausgaben-, Token- oder Anfragebudget für jede Sitzung getrennt: Eine Sitzung, die aus dem Ruder läuft, wird abgelehnt, während die anderen weiterlaufen, etwa „jede Sitzung darf höchstens 5 USD ausgeben und 300 Tool-Aufrufe machen". Zwei Arten zählen nur je Sitzung: ein **Tool-Aufruf-Budget**, die Tool-Aufrufe, die das Modell in den Antworten der Sitzung macht, und ein **Zeitlimit**, die Minuten seit der ersten Anfrage der Sitzung.
+
+- Eine Sitzung ist die Kennung, die ihr Client mit jeder Anfrage sendet: `x-claude-code-session-id` von Claude Code, `session-id` von Codex, `x-opencode-session-id` von OpenCode oder `kaeso-session-id` von jeder anderen App ([einer Sitzung folgen](request-logs.md#einer-sitzung-folgen)). Es zählen nur Modellanfragen über die API; Anfragen ohne Sitzungskennung zählen in keinem Sitzungslimit.
+- Eine Sitzung gehört dem Schlüssel und Mitglied, die sie sendeten: Ein anderer Schlüssel oder ein anderes Mitglied mit derselben Kennung zählt getrennt.
+- Die Zähler einer Sitzung bleiben 7 Tage nach ihrer letzten Anfrage. Ein Schlüssel und Mitglied beginnen höchstens 2.000 Sitzungen pro UTC-Tag, die für sich zählen; spätere neue Sitzungen dieses Tages teilen sich ein Budget.
+- Ein Sitzungslimit benachrichtigt nur bei den Schwellen, die Sie ihm geben, standardmäßig bei keiner, und höchstens einmal pro Stunde, gleich welche Sitzung sie überschreitet.
+- `kaeso-limits` nennt ein Sitzungslimit mit `session`, etwa `"key.spend.session"`, `"project.tool_calls.session"` oder für ein Zeitlimit `"project.seconds.session"`, in Sekunden.
 
 ## Was ein Limit zählt
 
@@ -93,33 +105,9 @@ Hat jemand anderes das Limit geändert, nachdem die Seite geladen wurde, meldet 
 
 **Sortieren** ordnet jede Ebene nach **Ebene**, der Vorgabe, oder nach **Am meisten genutzt**: das vollste Limit zuerst, Limits mit unbekannter Nutzung zuletzt. Die Adresse der Seite behält die Reihenfolge.
 
-## Agent-Schutz
+## Agent-Schutz und Spitzen
 
-Coding-Agenten bleiben manchmal hängen: Sie führen denselben Befehl aus und bekommen dieselbe Ausgabe, stoßen immer wieder auf denselben Fehler oder senden Antworten, die nichts Neues bringen. Der **Agent-Schutz** auf der Limits-Seite des Projekts beobachtet jede Agent-Sitzung, also die Anfragen, die ein Client mit einer Sitzungskennung versieht, etwa Claude Code, und greift ein, wenn eine seiner Regeln auslöst:
-
-- **Wiederholte Schritte**: Dieselben Tool-Aufrufe mit denselben Argumenten brachten Anfrage für Anfrage dieselben Ergebnisse.
-- **Wiederholte Fehler**: Derselbe Fehler, den ein neuer Versuch nicht behebt, oder dieselben fehlgeschlagenen Tool-Ergebnisse, Anfrage für Anfrage.
-- **Antworten ohne Neues**: Antworten, die nichts Neues bringen, leer oder gleich der vorigen, jede binnen zwei Minuten nach der Anfrage davor.
-- **Ausbrüche**: Weit mehr Anfragen in einer Minute als in den belebten Minuten der letzten halben Stunde derselben Sitzung.
-
-Jede Regel ist aus, oder **Warnen** (meldet es allen, die die Benachrichtigung **Agent-Sitzungen** erhalten, und sendet das Webhook-Ereignis `agent_session.tripped`), **Bremsen** (verzögert die Anfragen der Sitzung 10 Minuten lang) oder **Stoppen** (lehnt sie mit Status 429 ab, „Session stopped: …; start a new session."). **Empfehlung übernehmen** setzt, was Kaeso an langen Sitzungen von Coding-Agenten gemessen hat: stoppen nach 8 Wiederholungen oder 6 Fehlern in Folge, benachrichtigen nach 8 Antworten ohne Neues, verlangsamen bei 60 Anfragen in einer Minute, die auch das Fünffache der üblichen Minute der Sitzung sind. Das Abfragen desselben Befehls nach neuer Ausgabe, kurze Wiederholungen und ruhige Stunden lösen sie nicht aus. Anfragen ohne Sitzungskennung werden nie beobachtet.
-
-Das Anfrageprotokoll markiert eine Anfrage, die eine Regel auslöste, und filtert danach. Die Regeln ändern darf, wer die Limits des Projekts verwalten darf; das Audit-Log hält jede Änderung fest.
-
-### Sitzung stoppen
-
-**Sitzung stoppen** in der Sitzungsansicht oder bei einer laufenden Anfrage einer Sitzung stoppt sie sofort: Ihre laufenden Anfragen enden, eine wartende Antwort mit Status 429 und ein Stream mit dem Fehlerereignis seines Formats, und jede spätere Anfrage der Sitzung wird mit „Session stopped: Ada stopped it; start a new session." abgelehnt. Wählen Sie, wie lange: bis jemand sie fortsetzt (höchstens 7 Tage), oder für einige Minuten, Stunden oder einen Tag. **Fortsetzen** lässt sie weiterlaufen und hebt auch den Stopp oder die Bremse einer Regel auf. Gestoppt wird jeder Schlüssel und jedes Mitglied, das die Kennung der Sitzung in diesem Projekt sendet; andere Sitzungen und Projekte laufen weiter. Stoppen braucht das Recht `sessions.stop`, das die Admins eines Projekts haben, und das Audit-Log hält jeden Stopp und jede Fortsetzung fest. Die API, der MCP-Server zur Verwaltung und `kaeso session stop|resume` tun dasselbe.
-
-## Nutzungsspitzen
-
-Jede Viertelstunde vergleicht Kaeso die eben vergangene Stunde jeder Organisation, jedes Projekts, Mitglieds und Schlüssels mit dem, was sie in dieser Stunde sonst tun, und die Benachrichtigung **Nutzungsspitzen** und das Webhook-Ereignis `usage.spike` melden es allen, die dort die Limits verwalten, und dem Inhaber des Schlüssels, wenn sie weit darüber liegt:
-
-- **Die übliche Stunde** ist der größere von zwei Medianen: derselben Stunde an jedem der sieben Tage davor, der einen Arbeitstag von einer Nacht unterscheidet, und der 24 Stunden davor, der diese Woche von den vorigen unterscheidet, oder derselben Stunde eine Woche davor, für Arbeit, die an einem Tag der Woche läuft. Ein einzelner voller Tag oder eine volle Stunde verschiebt keinen Median.
-- **Eine Spitze** ist mindestens das Dreifache des Üblichen und über einer Untergrenze, um mindestens diese: 10 USD Ausgaben, 2 Millionen Token, 1.000 Anfragen oder 100 fehlgeschlagene Anfragen in einer Stunde. Ein Projekt, das von 2 auf 9 Anfragen ging, hat keine Spitze.
-- **Eine Meldung pro Spitze.** Ausgaben, Token und Anfragen steigen gemeinsam und melden sich einmal, Ausgaben zuerst; fehlgeschlagene Anfragen melden sich getrennt. Solange ein Schlüssel oder Mitglied eine Spitze hat, melden sein Projekt und seine Organisation denselben Anstieg nicht. Eine Spitze, die anhält, meldet sich erst nach zwei ruhigen Stunden wieder.
-- Ein Projekt oder Schlüssel, der vor weniger als einem Tag angelegt wurde, hat noch kein Übliches; sein erster voller Tag ist keine Spitze. Einer, der früher angelegt wurde und die ganze Woche ruhig war, hat eine Spitze aus dem Nichts.
-
-Die Benachrichtigung nennt, um wie viel es mehr als üblich war, und öffnet das Anfrageprotokoll der letzten Stunde, eingegrenzt auf den Schlüssel oder das Mitglied und bei Fehlern auf fehlgeschlagene Anfragen, bei einer Spitze der Organisation ihre Nutzung. Spitzen lesen die Nutzung, die Kaeso ohnehin je Viertelstunde führt; Anfragen kostet das nichts.
+Der [Agent-Schutz](agent-protection.md) bremst einen Coding-Agenten, der in einer Schleife hängt, immer wieder scheitert oder stillsteht, stoppt eine Sitzung von Hand und meldet, wenn eine Organisation, ein Projekt, ein Mitglied oder ein Schlüssel in einer Stunde weit mehr verbraucht als sonst.
 
 ## Was eine App sieht
 
@@ -127,6 +115,7 @@ Kaeso beantwortet eine abgelehnte Anfrage mit Status 429, im API-Format der App,
 
 - Über einer Rate sagt die Meldung, wann ein neuer Versuch möglich ist, und der Header `Retry-After` nennt die Sekunden.
 - Bei einem aufgebrauchten Budget sagt die Meldung, wann das Budget neu beginnt, oder bei einem rollierenden, wann sein ältester Verbrauch das Fenster verlässt.
+- Bei einem aufgebrauchten Sitzungslimit nennt die Meldung es und sagt, eine neue Sitzung zu beginnen, etwa „Session limit reached: the project's tool call budget of 300 tool calls per session; start a new session." Sie hat kein `Retry-After`: Die Sitzung kann nicht weiter, eine neue schon.
 - Über einer Tool-Aufrufrate erhält ein MCP-Client Status 429 mit `Retry-After` und einen JSON-RPC-Fehler, der sagt, wann ein neuer Versuch möglich ist.
 
 Apps müssen nicht auf eine 429 warten. Jede Antwort der Model API trägt `kaeso-limits` mit dem, was von jeder Rate und jedem harten Budget übrig ist und wann es frei wird, damit ein Batch-Job nahe einer Token-Rate langsamer werden und ein Agent vor dem Ende eines Budgets aufhören kann, etwa `"key.requests.minute";limit=60;remaining=41;reset=17`. Ein Limit der Organisation lautet `org`, etwa `"org.spend.month"`. Ein Anfragebudget lautet `requests` mit seinem Zeitraum, etwa `"project.requests.day"`, ein Token-Limit, das nur manche Token zählt, `input_tokens`, `output_tokens` oder `cached_tokens`, und ein rollierendes Fenster nennt seine Länge, etwa `"key.tokens.24h"` oder `"org.spend.7d"`. Ein Limit, das Modelle nennt, trägt `model`, und eines, das Anbieter nennt, `provider`. Eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0`. Der Header kommt nur, wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf, Ausgaben nur mit dem Recht, Kosten zu sehen ([Antwort-Header](../api/model-api.md)).
