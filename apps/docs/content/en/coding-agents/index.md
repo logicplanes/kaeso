@@ -43,7 +43,7 @@ Every request names its tool and the tool's version, from the start of its user 
 
 When a [limit or budget](../console/limits-and-budgets.md) refuses a request, the error names the limit and when it resets, in the format the tool speaks. Before that, answers carry the headers each format uses for rate limits, with the numbers of the limit with the fewest left: `anthropic-ratelimit-*` for Anthropic Messages and `x-ratelimit-*` for OpenAI. Only a key with the right to see limits gets them, and spend only with the right to see costs.
 
-What each tool does with them differs: Codex warns as a budget runs low, while Claude Code and OpenCode show only the refusal. Each tool's page says what it shows.
+What each tool does with them differs: Codex warns as a budget runs low, Claude Code shows Kaeso's budget in the status line `kaeso setup` gives it, and OpenCode shows only the refusal. Each tool's page says what it shows.
 
 ## Model lists
 

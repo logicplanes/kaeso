@@ -43,7 +43,7 @@ Jede Anfrage nennt ihr Tool und dessen Version, aus dem Anfang ihres User-Agents
 
 Wenn ein [Limit oder Budget](../console/limits-and-budgets.md) eine Anfrage ablehnt, nennt der Fehler das Limit und wann es zurückgesetzt wird, im Format, das das Tool spricht. Davor tragen die Antworten die Header, die jedes Format für Ratenlimits nutzt, mit den Zahlen des Limits mit dem wenigsten Rest: `anthropic-ratelimit-*` für Anthropic Messages und `x-ratelimit-*` für OpenAI. Nur ein Schlüssel mit dem Recht, Limits zu sehen, bekommt sie, und Ausgaben nur mit dem Recht, Kosten zu sehen.
 
-Was die Tools damit tun, unterscheidet sich: Codex warnt, wenn ein Budget knapp wird, Claude Code und OpenCode zeigen nur die Ablehnung. Die Seite jedes Tools sagt, was es zeigt.
+Was die Tools damit tun, unterscheidet sich: Codex warnt, wenn ein Budget knapp wird, Claude Code zeigt das Budget von Kaeso in der Statuszeile, die `kaeso setup` einrichtet, und OpenCode zeigt nur die Ablehnung. Die Seite jedes Tools sagt, was es zeigt.
 
 ## Modelllisten
 

@@ -12,7 +12,7 @@ kaeso setup claude-code --instance kaeso.example.com
 
 ## Mit einem Befehl einrichten
 
-`kaeso setup claude-code` legt einen Schlüssel für Claude Code an und schreibt `~/.claude/settings.json`: die Basis-URL, die Modellerkennung, einen Schlüsselbefehl und den Repository-Helper ([Coding-Tools anbinden](../cli/setup.md)). Claude Code fragt `kaeso setup key claude-code` nach seinem Schlüssel, sodass der Schlüssel im Anmeldespeicher Ihres Systems bleibt. `kaeso setup --undo` stellt die Datei wieder her.
+`kaeso setup claude-code` legt einen Schlüssel für Claude Code an und schreibt `~/.claude/settings.json`: die Basis-URL, die Modellerkennung, einen Schlüsselbefehl, den Repository-Helper und eine Statuszeile mit dem Budget von Kaeso ([Coding-Tools anbinden](../cli/setup.md)). Claude Code fragt `kaeso setup key claude-code` nach seinem Schlüssel, sodass der Schlüssel im Anmeldespeicher Ihres Systems bleibt. `kaeso setup --undo` stellt die Datei wieder her.
 
 ## Von Hand einrichten
 
@@ -59,7 +59,7 @@ Claude Code zeigt eine Ablehnung durch ein Kaeso-Limit, wie sie kommt, mit dem L
 API Error: Request rejected (429) · Budget used up: this key's daily request budget of 20 requests; it resets at …
 ```
 
-Claude Code liest Nutzungs-Header nur für sein eigenes Abo und Gateway-Anmeldungen, nie mit einem API-Schlüssel oder `apiKeyHelper`. Daher zeigt es vor der Ablehnung keine Warnung.
+Claude Code liest Nutzungs-Header nur für sein eigenes Abo und Gateway-Anmeldungen, nie mit einem API-Schlüssel oder `apiKeyHelper`. Das Budget von Kaeso erscheint stattdessen in seiner Statuszeile: `kaeso setup` richtet eine ein, die etwa `Kaeso · 78 % von $50 heute · neu ab 00:00` zeigt, bei 75 % gelb und bei 95 % rot wird und eine Statuszeile, die Sie schon haben, behält ([Budget in der Statuszeile von Claude Code](../cli/setup.md#budget-in-der-statuszeile-von-claude-code)).
 
 ## Modellliste
 

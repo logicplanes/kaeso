@@ -12,7 +12,7 @@ kaeso setup claude-code --instance kaeso.example.com
 
 ## 用一条命令设置
 
-`kaeso setup claude-code` 会为 Claude Code 创建密钥并写入 `~/.claude/settings.json`：基础 URL、模型发现、密钥命令和仓库 helper（[连接编程工具](../cli/setup.md)）。Claude Code 会通过 `kaeso setup key claude-code` 获取密钥，因此密钥保存在系统的凭据存储中。`kaeso setup --undo` 会将该文件恢复原样。
+`kaeso setup claude-code` 会为 Claude Code 创建密钥并写入 `~/.claude/settings.json`：基础 URL、模型发现、密钥命令、仓库 helper，以及显示 Kaeso 预算的状态栏（[连接编程工具](../cli/setup.md)）。Claude Code 会通过 `kaeso setup key claude-code` 获取密钥，因此密钥保存在系统的凭据存储中。`kaeso setup --undo` 会将该文件恢复原样。
 
 ## 手动设置
 
@@ -59,7 +59,7 @@ Claude Code 会原样显示 Kaeso 限额的拒绝信息，其中注明限额及�
 API Error: Request rejected (429) · Budget used up: this key's daily request budget of 20 requests; it resets at …
 ```
 
-Claude Code 只在使用自己的订阅或网关登录时读取用量请求头，使用 API 密钥或 `apiKeyHelper` 时从不读取。因此，它在拒绝之前不会显示提醒。
+Claude Code 只在使用自己的订阅或网关登录时读取用量请求头，使用 API 密钥或 `apiKeyHelper` 时从不读取。Kaeso 预算改为显示在其状态栏中：`kaeso setup` 会添加一个状态栏，显示类似 `Kaeso · 今日 $50 已用 78% · 00:00 重置` 的内容，用量达到 75% 时变黄、达到 95% 时变红，并保留您已有的状态栏（[Claude Code 状态栏中的预算](../cli/setup.md#claude-code-状态栏中的预算)）。
 
 ## 模型列表
 

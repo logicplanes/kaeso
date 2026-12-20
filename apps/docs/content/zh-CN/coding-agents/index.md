@@ -43,7 +43,7 @@ kaeso setup --instance kaeso.example.com
 
 当[限额或预算](../console/limits-and-budgets.md)拒绝请求时，错误会以工具使用的格式注明是哪项限额以及何时重置。在此之前，响应会带上各格式用于速率限制的请求头，数值取自剩余最少的那项限额：Anthropic Messages 为 `anthropic-ratelimit-*`，OpenAI 为 `x-ratelimit-*`。只有有权查看限额的密钥才会收到这些请求头，支出部分还需要有权查看费用。
 
-各工具对它们的处理不同：Codex 会在预算快用完时提醒，而 Claude Code 和 OpenCode 只显示拒绝信息。每个工具的页面都说明了它显示的内容。
+各工具对它们的处理不同：Codex 会在预算快用完时提醒，Claude Code 会在 `kaeso setup` 为其设置的状态栏中显示 Kaeso 预算，OpenCode 只显示拒绝信息。每个工具的页面都说明了它显示的内容。
 
 ## 模型列表
 

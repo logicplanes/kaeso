@@ -12,7 +12,7 @@ kaeso setup claude-code --instance kaeso.example.com
 
 ## Set up in one command
 
-`kaeso setup claude-code` makes a key for Claude Code and writes `~/.claude/settings.json`: the base URL, model discovery, a key command and the repository helper ([connect coding tools](../cli/setup.md)). Claude Code asks `kaeso setup key claude-code` for its key, so the key stays in your system's credential store. `kaeso setup --undo` puts the file back.
+`kaeso setup claude-code` makes a key for Claude Code and writes `~/.claude/settings.json`: the base URL, model discovery, a key command, the repository helper and a status line with Kaeso's budget ([connect coding tools](../cli/setup.md)). Claude Code asks `kaeso setup key claude-code` for its key, so the key stays in your system's credential store. `kaeso setup --undo` puts the file back.
 
 ## Set up by hand
 
@@ -59,7 +59,7 @@ Claude Code shows a refusal by a Kaeso limit as it comes, with the limit and whe
 API Error: Request rejected (429) · Budget used up: this key's daily request budget of 20 requests; it resets at …
 ```
 
-Claude Code reads usage headers only for its own subscription and gateway sign-ins, never with an API key or `apiKeyHelper`. So it shows no warning before the refusal.
+Claude Code reads usage headers only for its own subscription and gateway sign-ins, never with an API key or `apiKeyHelper`. Kaeso's budget shows in its status line instead: `kaeso setup` adds one that reads `Kaeso · 78 % of today's $50 · resets 00:00`, turns yellow at 75 % and red at 95 %, and keeps a status line you already have ([budget in Claude Code's status line](../cli/setup.md#budget-in-claude-codes-status-line)).
 
 ## Model list
 
