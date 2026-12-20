@@ -2894,7 +2894,7 @@ async fn a_spend_budget_caps_an_uncapped_responses_web_search_and_chat_completio
     let chat = json!({
         "model": "gpt-4o",
         "messages": [{ "role": "user", "content": "Hi" }],
-        "web_search_options": {},
+        "web_search_options": { "search_context_size": "low" },
     });
     let r = call(
         &env,

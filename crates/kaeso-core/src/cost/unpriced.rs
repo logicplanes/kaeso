@@ -1000,7 +1000,7 @@ mod tests {
         let chat = json!({
             "model": "gpt-4o-search-preview",
             "messages": [{ "role": "user", "content": "Hi" }],
-            "web_search_options": {},
+            "web_search_options": { "search_context_size": "low" },
         });
         let (set, request) = capped(c, c, &chat, 5);
         assert_eq!(
