@@ -74,7 +74,8 @@ export const BUDGETS = [
     also: ["src/auth/route-gates.ts"],
     target: 180,
     ceiling: 224.8,
-    languages: { de: 286.2, "zh-CN": 284.8 },
+    // 0.1 kB more in Chinese is room for the gateway's messages about what groups give, which left 40 B here.
+    languages: { de: 286.2, "zh-CN": 284.9 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -99,7 +100,8 @@ export const BUDGETS = [
   // 0.15 kB more in German are the gateway's messages about what groups give, as on sign-in. 0.1 kB in German and 0.05 kB in
   // Chinese are the gateway's messages about the request log's repository and branch filters, as on the project overview.
   // 0.65 kB in German and 0.5 kB in Chinese are the gateway's messages about project prices, as on sign-in.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 287.8, "zh-CN": 286.3 } },
+  // 0.15 kB more in Chinese are the gateway's messages about what groups give, which outgrew the ceiling by 13 B, and room.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 226.6, languages: { de: 287.8, "zh-CN": 286.45 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";
