@@ -531,6 +531,8 @@ pub struct Role {
     pub project_id: Option<Uuid>,
     pub preset: String,
     pub role_id: Option<Uuid>,
+    /// The catalogue models the group lets its members use in the project; `None` for every one.
+    pub models: Option<Vec<Uuid>>,
 }
 
 pub async fn roles(
@@ -540,7 +542,7 @@ pub async fn roles(
 ) -> Result<Vec<Role>, StoreError> {
     Ok(sqlx::query_as!(
         Role,
-        "SELECT gr.project_id, gr.preset, gr.role_id FROM org_group_roles gr \
+        "SELECT gr.project_id, gr.preset, gr.role_id, gr.models FROM org_group_roles gr \
          LEFT JOIN projects p ON p.id = gr.project_id \
          WHERE gr.org_id = $1 AND gr.group_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL) \
          ORDER BY gr.project_id NULLS FIRST",
@@ -570,13 +572,14 @@ pub async fn set_roles(
     .await?;
     for r in roles {
         sqlx::query!(
-            "INSERT INTO org_group_roles (org_id, group_id, project_id, preset, role_id, created_at) \
-             VALUES ($1, $2, $3, $4, $5, $6)",
+            "INSERT INTO org_group_roles (org_id, group_id, project_id, preset, role_id, models, created_at) \
+             VALUES ($1, $2, $3, $4, $5, $6, $7)",
             org_id,
             group_id,
             r.project_id,
             r.preset,
             r.role_id,
+            r.models.as_deref(),
             now
         )
         .execute(&mut *db)
@@ -596,6 +599,7 @@ pub struct Given {
     pub role_name: Option<String>,
     pub role_rights: Option<Vec<String>>,
     pub role_project_rights: Option<Vec<String>>,
+    pub models: Option<Vec<Uuid>>,
 }
 
 /// What a person's groups give them in the organization and its open projects.
@@ -607,7 +611,8 @@ pub async fn given_to(
     Ok(sqlx::query_as!(
         Given,
         r#"SELECT g.id AS group_id, g.display_name AS group_name, gr.project_id, gr.preset, gr.role_id,
-           r.name AS "role_name?", r.rights AS "role_rights?", r.project_rights AS "role_project_rights?"
+           r.name AS "role_name?", r.rights AS "role_rights?", r.project_rights AS "role_project_rights?",
+           gr.models
            FROM org_group_members gm
            JOIN org_groups g ON g.id = gm.group_id
            JOIN org_group_roles gr ON gr.group_id = g.id

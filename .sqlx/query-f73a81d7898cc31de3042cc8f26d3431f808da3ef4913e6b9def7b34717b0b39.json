@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT m.project_id, NOT (m.preset = 'custom' AND m.role_id IS NULL) AS \"own!\",\n           m.group_presets, m.group_rights\n           FROM project_memberships m JOIN projects p ON p.id = m.project_id\n           WHERE p.org_id = $1 AND m.user_id = $2 AND p.archived_at IS NULL ORDER BY m.project_id",
+  "query": "SELECT m.project_id, NOT (m.preset = 'custom' AND m.role_id IS NULL) AS \"own!\",\n           m.group_presets, m.group_rights, m.group_models\n           FROM project_memberships m JOIN projects p ON p.id = m.project_id\n           WHERE p.org_id = $1 AND m.user_id = $2 AND p.archived_at IS NULL ORDER BY m.project_id",
   "describe": {
     "columns": [
       {
@@ -41,6 +41,17 @@
             "name": "group_rights"
           }
         }
+      },
+      {
+        "ordinal": 4,
+        "name": "group_models",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_models"
+          }
+        }
       }
     ],
     "parameters": {
@@ -53,8 +64,9 @@
       false,
       null,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "8ed7d5aba77f06a074f2ce81a0731b8c9bb0e5901d2f0c2d937c143ae2e970fc"
+  "hash": "f73a81d7898cc31de3042cc8f26d3431f808da3ef4913e6b9def7b34717b0b39"
 }

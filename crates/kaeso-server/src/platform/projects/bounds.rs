@@ -72,6 +72,14 @@ async fn reach(state: &AppState, key: &KeyAuth, lists: Lists) -> ApiResult<Optio
         Some(s) => lists.of(&mut conn, key.project_id, s).await?,
         None => None,
     };
+    // A member only groups bring into the project reaches the models their groups list.
+    let above = match (lists, key.user_id) {
+        (Lists::Models, Some(user)) => catalogue::narrowest(
+            above,
+            catalogue::group_models(&mut *conn, key.project_id, user).await?,
+        ),
+        _ => above,
+    };
     Ok(match (own, above) {
         (Some(a), Some(b)) => Some(a.intersection(&b).copied().collect()),
         (a, b) => a.or(b),

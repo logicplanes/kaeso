@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT g.id AS group_id, g.display_name AS group_name, gr.project_id, gr.preset, gr.role_id,\n           r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\"\n           FROM org_group_members gm\n           JOIN org_groups g ON g.id = gm.group_id\n           JOIN org_group_roles gr ON gr.group_id = g.id\n           LEFT JOIN org_roles r ON r.id = gr.role_id\n           LEFT JOIN projects p ON p.id = gr.project_id\n           WHERE gm.org_id = $1 AND gm.user_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL)\n           ORDER BY lower(g.display_name), g.id, gr.project_id NULLS FIRST",
+  "query": "SELECT g.id AS group_id, g.display_name AS group_name, gr.project_id, gr.preset, gr.role_id,\n           r.name AS \"role_name?\", r.rights AS \"role_rights?\", r.project_rights AS \"role_project_rights?\",\n           gr.models\n           FROM org_group_members gm\n           JOIN org_groups g ON g.id = gm.group_id\n           JOIN org_group_roles gr ON gr.group_id = g.id\n           LEFT JOIN org_roles r ON r.id = gr.role_id\n           LEFT JOIN projects p ON p.id = gr.project_id\n           WHERE gm.org_id = $1 AND gm.user_id = $2 AND (gr.project_id IS NULL OR p.archived_at IS NULL)\n           ORDER BY lower(g.display_name), g.id, gr.project_id NULLS FIRST",
   "describe": {
     "columns": [
       {
@@ -90,6 +90,17 @@
             "name": "project_rights"
           }
         }
+      },
+      {
+        "ordinal": 8,
+        "name": "models",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "org_group_roles",
+            "name": "models"
+          }
+        }
       }
     ],
     "parameters": {
@@ -106,8 +117,9 @@
       true,
       false,
       false,
-      false
+      false,
+      true
     ]
   },
-  "hash": "2c7cb32233a70932a3a87fd040078208ad0538e6ac6beb6a43e6f277b7dbb78d"
+  "hash": "76866e4b5b4614e1e82364f63a0a99980f3e9d23427fe266a80200e1e3dd9ccf"
 }

@@ -1,7 +1,7 @@
 use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
-use kaeso_core::id::{GroupId, OrgId, ProjectId, RoleId, UserId};
+use kaeso_core::id::{CatalogueModelId, GroupId, OrgId, ProjectId, RoleId, UserId};
 use kaeso_store::pg::groups::{self as store, Group, Taken};
 use kaeso_store::pg::{members, sso_groups};
 use serde::{Deserialize, Serialize};
@@ -14,7 +14,7 @@ use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{RoleBook, check_org, check_project, org_to_store, project_to_store};
 use crate::platform::json::Body;
-use crate::platform::orgs::sso_groups::{GroupRule, GroupRuleProject, rule_view};
+use crate::platform::orgs::sso_groups::{GroupRule, rule_view};
 use crate::platform::pagination::List;
 use crate::platform::params::{Path, Query};
 use crate::platform::validate::validate_label;
@@ -132,7 +132,25 @@ pub struct GroupGrants {
     pub role: Option<String>,
     #[doc = "Open projects with the role the group's members get there, at most 500."]
     #[serde(default)]
-    pub projects: Vec<GroupRuleProject>,
+    pub projects: Vec<GroupProject>,
+}
+
+#[derive(Debug, Serialize, Deserialize, ToSchema)]
+#[serde(deny_unknown_fields)]
+#[schema(description = "A project a group gives a role in.")]
+pub struct GroupProject {
+    #[doc = "The project."]
+    pub project: ProjectId,
+    #[doc = "The project role: `admin`, `developer`, `viewer` or a custom project role's id."]
+    #[schema(example = "developer")]
+    pub role: String,
+    #[doc = "The catalogue models of the project the group's members may use there, at most\n\
+        1000; `null` or left out for every model, `[]` for none (what is left once every model\n\
+        it listed left the catalogue). It narrows only members the group alone\n\
+        makes members of the project: the union of their groups' lists applies, and a role\n\
+        of their own reaches every model. Their own model list narrows it further."]
+    #[serde(default)]
+    pub models: Option<Vec<CatalogueModelId>>,
 }
 
 #[derive(Debug, Deserialize, IntoParams)]
@@ -507,6 +525,39 @@ pub async fn remove_member(
 
 /// The most projects one group gives a role in.
 const MAX_GROUP_PROJECTS: usize = 500;
+const MAX_GROUP_MODELS: usize = 1000;
+
+/// A group's model list in a project, sorted, once checked against the project's catalogue.
+async fn models_in(
+    state: &AppState,
+    project: Uuid,
+    list: &[CatalogueModelId],
+) -> ApiResult<Vec<Uuid>> {
+    if list.len() > MAX_GROUP_MODELS {
+        return Err(ApiError::invalid(
+            "projects",
+            format!("A group lists at most {MAX_GROUP_MODELS} models in a project."),
+        ));
+    }
+    let wanted: std::collections::BTreeSet<Uuid> = list.iter().map(|m| m.uuid()).collect();
+    let catalogue: std::collections::BTreeSet<Uuid> =
+        kaeso_store::pg::catalogue::list(&state.pg, project)
+            .await?
+            .into_iter()
+            .map(|e| e.id)
+            .collect();
+    if let Some(missing) = wanted.iter().find(|m| !catalogue.contains(m)) {
+        return Err(ApiError::invalid(
+            "projects",
+            format!(
+                "`{model}` isn't in the catalogue of `{project}`.",
+                model = CatalogueModelId::from_uuid(*missing),
+                project = ProjectId::from_uuid(project)
+            ),
+        ));
+    }
+    Ok(wanted.into_iter().collect())
+}
 
 fn role_string(preset: &str, role_id: Option<Uuid>) -> String {
     match role_id {
@@ -524,9 +575,13 @@ fn grants_view(roles: &[store::Role]) -> GroupGrants {
         projects: roles
             .iter()
             .filter_map(|r| {
-                r.project_id.map(|p| GroupRuleProject {
+                r.project_id.map(|p| GroupProject {
                     project: ProjectId::from_uuid(p),
                     role: role_string(&r.preset, r.role_id),
+                    models: r
+                        .models
+                        .as_ref()
+                        .map(|m| m.iter().copied().map(CatalogueModelId::from_uuid).collect()),
                 })
             })
             .collect(),
@@ -604,6 +659,7 @@ pub async fn set_grants(
             project_id: None,
             preset: stored.preset,
             role_id: stored.role_id,
+            models: None,
         });
     }
     let mut seen = std::collections::BTreeSet::new();
@@ -621,10 +677,15 @@ pub async fn set_grants(
         let (grant, _) = book.project_role(&p.role, "projects")?;
         check_project(scope.every_project, None, &grant)?;
         let stored = project_to_store(&grant);
+        let models = match &p.models {
+            None => None,
+            Some(list) => Some(models_in(&state, id, list).await?),
+        };
         roles.push(store::Role {
             project_id: Some(id),
             preset: stored.preset,
             role_id: stored.role_id,
+            models,
         });
     }
     roles.sort_by_key(|r| r.project_id);

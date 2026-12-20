@@ -286,13 +286,16 @@ pub async fn delete(
     .execute(&mut *db)
     .await?
     .rows_affected();
-    let mut projects = sqlx::query_scalar!(
-        "DELETE FROM catalogue_models WHERE org_id = $1 AND provider = $2 RETURNING project_id",
+    let removed = sqlx::query!(
+        "DELETE FROM catalogue_models WHERE org_id = $1 AND provider = $2 RETURNING id, project_id",
         org_id,
         provider
     )
     .fetch_all(&mut *db)
     .await?;
+    let ids: Vec<Uuid> = removed.iter().map(|r| r.id).collect();
+    let mut projects: Vec<Uuid> = removed.into_iter().map(|r| r.project_id).collect();
+    super::catalogue::forget_in_group_lists(&mut *db, &projects, &ids).await?;
     let models = u64::try_from(projects.len()).unwrap_or(u64::MAX);
     let forgotten = crate::pg::limits::forget_provider(&mut *db, org_id, provider).await?;
     projects.extend(forgotten.projects);
