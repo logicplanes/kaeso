@@ -621,7 +621,8 @@ async fn coding_tools_name_their_session_repository_and_branch_without_credentia
     let resp = env.app.router.clone().oneshot(req).await.unwrap();
     let body = resp.into_body().collect().await.unwrap().to_bytes();
     let text = std::str::from_utf8(&body).unwrap();
-    let row = text.lines().nth(1).unwrap();
+    // The line without its price source and price version, which follow the branch.
+    let row = text.lines().nth(1).unwrap().rsplitn(3, ',').last().unwrap();
     assert!(
         row.ends_with(&format!(",\"{SHOP}\",\"feat/totals\"")),
         "{text}"
