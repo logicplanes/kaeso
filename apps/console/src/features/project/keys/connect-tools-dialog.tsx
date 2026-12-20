@@ -1,4 +1,5 @@
-import { Button, CodeBlock, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
+import { Button, Code, CopyButton, Dialog, Link, Text } from "@logicplanes/kaeso-ui";
+import { Fragment } from "react";
 import { docsPage } from "~/format/docs";
 import { t } from "~/i18n";
 
@@ -28,7 +29,20 @@ export function ConnectToolsDialog({ project, open, onClose }: { project: string
             "Run this in a terminal on your computer. It signs you in, gives each coding tool it finds a key of its own for this project, and points the tool at Kaeso.",
           )}
         </Text>
-        <CodeBlock copy lang="bash" code={command} />
+        <span className="flex min-w-0 items-start gap-8">
+          {/* Lines break only between arguments, never inside `--project`. */}
+          <Text as="span" className="min-w-0">
+            <Code flow="text">
+              {command.split(" ").map((part, i) => (
+                <Fragment key={i}>
+                  {i > 0 && " "}
+                  <span className="whitespace-nowrap">{part}</span>
+                </Fragment>
+              ))}
+            </Code>
+          </Text>
+          <CopyButton value={command} label={t("keys.copySetup", "Copy the setup command")} size="xs" />
+        </span>
         <Text tone="secondary">
           {t(
             "keys.connectToolsWhich",

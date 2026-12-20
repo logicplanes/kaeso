@@ -14,6 +14,7 @@
   "keys.connectTools": "Connect a coding tool",
   "keys.connectToolsHint": "Run this in a terminal on your computer. It signs you in, gives each coding tool it finds a key of its own for this project, and points the tool at Kaeso.",
   "keys.connectToolsWhich": "It sets up Claude Code, Codex, OpenCode and Gemini CLI, keeps a backup of their settings, and puts them back with kaeso setup --undo.",
+  "keys.copySetup": "Copy the setup command",
   "keys.create": "Create key",
   "keys.createdBy": "{date} by {name}",
   "keys.disable": "Disable",

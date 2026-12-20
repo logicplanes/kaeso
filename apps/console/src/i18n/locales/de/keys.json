@@ -81,6 +81,7 @@
   "keys.connectTools": "Coding-Tool anbinden",
   "keys.connectToolsHint": "Führen Sie dies in einem Terminal auf Ihrem Rechner aus. Es meldet Sie an, gibt jedem gefundenen Coding-Tool einen eigenen Schlüssel für dieses Projekt und richtet das Tool auf Kaeso aus.",
   "keys.connectToolsWhich": "Es richtet Claude Code, Codex, OpenCode und Gemini CLI ein, sichert ihre Einstellungen und stellt sie mit kaeso setup --undo wieder her.",
+  "keys.copySetup": "Einrichtungsbefehl kopieren",
   "keys.editToken": "Tokeneintrag bearbeiten",
   "keys.identityProviderTokens": "Identitätsanbieter-Token",
   "keys.installCli": "Den Befehl kaeso installieren",
