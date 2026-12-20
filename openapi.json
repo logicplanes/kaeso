@@ -49354,26 +49354,18 @@
                   "minimum": 0
                 },
                 "price_id": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/ProjectPriceId",
-                      "description": "The project price version that costed it."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The project price version that costed it."
                 },
                 "price_source": {
-                  "oneOf": [
-                    {
-                      "$ref": "#/components/schemas/LoggedPriceSource",
-                      "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
                 },
                 "prices": {
                   "type": [
@@ -53604,26 +53596,18 @@
             "minimum": 0
           },
           "price_id": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/ProjectPriceId",
-                "description": "The project price version that costed it."
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The project price version that costed it."
           },
           "price_source": {
-            "oneOf": [
-              {
-                "$ref": "#/components/schemas/LoggedPriceSource",
-                "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
           },
           "prices": {
             "type": [
@@ -53834,16 +53818,6 @@
         ],
         "examples": [
           "responses"
-        ]
-      },
-      "LoggedPriceSource": {
-        "type": "string",
-        "description": "Whose prices costed a request.",
-        "enum": [
-          "kpmr",
-          "project",
-          "provider",
-          "source"
         ]
       },
       "MagicLinkRequest": {

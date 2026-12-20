@@ -770,9 +770,10 @@ pub enum CostBasis {
     Source,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+// Whose prices costed a request; the API document types it as a string, so the MCP tools that
+// answer with log entries stay small.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-#[schema(description = "Whose prices costed a request.")]
 pub enum LoggedPriceSource {
     Kpmr,
     Project,
@@ -1305,8 +1306,10 @@ pub struct LogView {
     pub cost_basis: CostBasis,
     #[doc = "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n\
         `provider` (a charge it reported) or `source`; `null` when nothing was charged."]
+    #[schema(value_type = Option<String>)]
     pub price_source: Option<LoggedPriceSource>,
     #[doc = "The project price version that costed it."]
+    #[schema(value_type = Option<String>)]
     pub price_id: Option<kaeso_core::id::ProjectPriceId>,
     #[doc = "The token prices that costed it, in USD per million tokens, for its prompt's\n\
         length."]
