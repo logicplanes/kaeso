@@ -161,6 +161,8 @@ pub enum Counts {
     Tokens(kaeso_core::limits::Measure),
     Spend,
     ToolCalls,
+    /// A session's time, which no format's header carries.
+    Seconds,
 }
 
 impl Reservation {

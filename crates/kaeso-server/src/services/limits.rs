@@ -1694,7 +1694,8 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
         Kind::RequestRate | Kind::RequestBudget => Counts::Requests,
         Kind::TokenRate | Kind::TokenBudget => Counts::Tokens(l.measure),
         Kind::SpendBudget => Counts::Spend,
-        Kind::ToolCallRate => Counts::ToolCalls,
+        Kind::ToolCallRate | Kind::ToolCallBudget => Counts::ToolCalls,
+        Kind::Duration => Counts::Seconds,
     };
     let window_minutes = match (l.rolling, l.period) {
         (Some(days), Period::Day) => Some(i64::from(days) * 1440),
@@ -1723,7 +1724,7 @@ fn window_minutes(p: Period) -> Option<i64> {
         Period::Day => Some(1440),
         Period::Week => Some(10_080),
         Period::Month => Some(43_200),
-        Period::Total => None,
+        Period::Total | Period::Session => None,
     }
 }
 
