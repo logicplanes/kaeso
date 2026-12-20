@@ -481,13 +481,12 @@ async fn a_repositorys_setup_keeps_its_own_key_beside_yours() {
     assert_eq!(ran.code, 0, "{}", ran.err);
     assert!(ran.out.contains("git doesn't ignore"), "{}", ran.out);
     let config = std::fs::read_to_string(repo.join(".codex/config.toml")).unwrap();
+    assert!(config.contains("\"--slot\""), "{config}");
     let slot = config
-        .split("--slot")
-        .nth(1)
-        .and_then(|r| r.split('"').nth(1))
-        .unwrap()
+        .split('"')
+        .find(|part| part.starts_with("codex@"))
+        .unwrap_or_else(|| panic!("{config}"))
         .to_owned();
-    assert!(slot.starts_with("codex@"), "{config}");
 
     let theirs = s.run(&["setup", "key", "codex", "--slot", &slot]).await;
     assert_eq!(theirs.out, "sk-kso-secret-2\n", "{}", theirs.err);

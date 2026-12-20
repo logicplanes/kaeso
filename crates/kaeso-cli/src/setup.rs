@@ -643,11 +643,10 @@ fn shown_by_hand(
     let _ = std::fs::remove_dir_all(&empty);
     let planned = planned.map_err(|e| setup_failure(e, layout))?;
     let shown = layout::display(path, layout);
-    let name = path.file_name().unwrap_or_default();
     let snippet = planned
         .changes
         .iter()
-        .find(|c| c.path.file_name() == Some(name) || c.path.extension() == path.extension())
+        .find(|c| c.path.file_stem() == path.file_stem())
         .map(kaeso_setup::snippet)
         .unwrap_or_default();
     Ok(format!(
