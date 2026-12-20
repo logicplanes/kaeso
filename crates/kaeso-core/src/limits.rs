@@ -74,6 +74,16 @@ impl Kind {
         }
     }
 
+    /// The thresholds a new limit alerts at unless it names its own: none for a session's,
+    /// whose every session would alert on its own.
+    pub fn default_thresholds_in(self, period: Period) -> Vec<u8> {
+        if period == Period::Session {
+            Vec::new()
+        } else {
+            self.default_thresholds()
+        }
+    }
+
     pub fn label(self) -> &'static str {
         match self {
             Kind::RequestRate => "request rate",
@@ -433,24 +443,37 @@ impl SessionKey {
         h.update(key.map_or([0; 16], |k| *k.as_bytes()));
         match member {
             Some(Subject::User(u)) => {
-                h.update([b'u']);
+                h.update(b"u");
                 h.update(u.as_bytes());
             }
             Some(Subject::ServiceAccount(s)) => {
-                h.update([b's']);
+                h.update(b"s");
                 h.update(s.as_bytes());
             }
-            _ => h.update([b'-']),
+            _ => h.update(b"-"),
         }
+        h.update(b":");
         h.update(session.as_bytes());
         let digest = h.finalize();
         SessionKey(digest.iter().take(16).map(|b| format!("{b:02x}")).collect())
+    }
+
+    /// The one session that every session of a key and member shares once it has started more
+    /// than [`MAX_SESSIONS_PER_DAY`] in a day, so the ids a client sends can't grow the counters
+    /// without bound.
+    pub fn overflow(key: Option<Uuid>, member: Option<Subject>) -> SessionKey {
+        let mut k = SessionKey::of("", key, member);
+        k.0.replace_range(..1, "o");
+        k
     }
 
     pub fn as_str(&self) -> &str {
         &self.0
     }
 }
+
+/// The new sessions one key and member start in a UTC day that each count on their own.
+pub const MAX_SESSIONS_PER_DAY: u32 = 2_000;
 
 // FNV-1a per entry, summed by the callers: order-free without sorting, and stable across processes
 // and releases, unlike the standard library's hasher.
@@ -675,8 +698,8 @@ fn invalid(field: &'static str, message: impl Into<String>) -> LimitError {
 }
 
 pub const MAX_COUNT: i64 = 1_000_000_000_000;
-/// A session's counters live 30 days past its last request, so a longer duration couldn't hold.
-pub const MAX_SESSION_MINUTES: i64 = 30 * 24 * 60;
+/// A session's counters live 7 days past its last request, so a longer duration couldn't hold.
+pub const MAX_SESSION_MINUTES: i64 = 7 * 24 * 60;
 pub const MAX_SPEND_USD: i64 = 1_000_000_000;
 
 pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
@@ -756,7 +779,7 @@ pub fn validate(l: &Limit, rates: &RateBook) -> Result<(), LimitError> {
     if l.kind == Kind::Duration && l.amount > Decimal::from(MAX_SESSION_MINUTES) {
         return Err(invalid(
             "amount",
-            "A session's duration is at most 43,200 minutes (30 days).",
+            "A session's duration is at most 10,080 minutes (7 days).",
         ));
     }
     // A catalogue model belongs to one project, so an organization's limit names a provider's
@@ -3925,7 +3948,7 @@ mod tests {
             ..limit(p, Kind::Duration, Period::Session, dec!(60))
         };
         assert_eq!(validate_usd(&scoped).map_err(|e| e.field), Err("providers"));
-        let long = limit(p, Kind::Duration, Period::Session, dec!(43201));
+        let long = limit(p, Kind::Duration, Period::Session, dec!(10081));
         assert_eq!(validate_usd(&long).map_err(|e| e.field), Err("amount"));
         assert_eq!(
             limit(p, Kind::Duration, Period::Session, dec!(120)).describe(),

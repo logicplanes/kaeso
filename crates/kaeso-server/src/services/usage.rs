@@ -1296,19 +1296,13 @@ pub async fn account(state: &AppState, outcome: &Outcome) {
         outcome.model_id.as_deref().unwrap_or_default(),
         outcome.provider_id(),
     );
-    let client = outcome.client_session.as_deref();
-    let session = engine::session_of(&caller, outcome.kind, outcome.source, client);
-    let charged = engine::charge_session(
-        state,
-        &caller,
-        (target, session.as_ref()),
-        &request_id,
-        at,
-        charge,
-    )
-    .await;
+    let session = outcome.limit_session.as_ref();
+    let charged =
+        engine::charge_session(state, &caller, (target, session), &request_id, at, charge).await;
     drop(finishing);
-    let session_id = session.and(client.map(|c| c.session.clone()));
+    let session_id = session
+        .and(outcome.client_session.as_deref())
+        .map(|c| c.session.clone());
     after_charge(state, caller, at, charged, session_id);
 }
 
@@ -1470,6 +1464,8 @@ async fn alert(
         let scope = system::scope(limit.subject, name.as_deref());
         let budget = budget_of(limit);
         let used_amount = match limit.kind {
+            // Counted in seconds, set in minutes.
+            limits::Kind::Duration => (used / 60).to_string(),
             limits::Kind::SpendBudget => {
                 let usd = Decimal::from(used) / Decimal::from(1_000_000_000_i64);
                 crate::services::exchange_rates::book(state)
@@ -1578,26 +1574,27 @@ async fn names(
 
 // Classic windows keep their date key so a rolling update never alerts twice (a total under 1970,
 // as PostgreSQL can't hold `Date::MIN`); a rolling window alerts at most once a UTC day.
+const SESSION_ALERT_EVERY: std::time::Duration = std::time::Duration::from_secs(3600);
+
 async fn mark_alert(
     state: &AppState,
     limit: &Limit,
     at: OffsetDateTime,
     threshold: u8,
 ) -> Result<bool, StoreError> {
-    // Each session alerts once per threshold; its counters live in Valkey, and so does that.
+    // A limit of each session alerts at most once an hour per threshold, whichever session
+    // crosses it, so a fleet of agents doesn't send one alert per session.
     if limit.period == limits::Period::Session {
-        let key = state.valkey.key(&format!(
-            "limalert:{}:{}:{threshold}",
-            limit.id,
-            limit.window(at)
-        ));
+        let key = state
+            .valkey
+            .key(&format!("limalert:{}:{threshold}", limit.id));
         let mut conn = state.valkey.conn();
         let set: Option<String> = redis::cmd("SET")
             .arg(key)
             .arg(1)
             .arg("NX")
             .arg("EX")
-            .arg(engine::SESSION_TTL.as_secs())
+            .arg(SESSION_ALERT_EVERY.as_secs())
             .query_async(&mut conn)
             .await
             .map_err(StoreError::Valkey)?;

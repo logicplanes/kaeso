@@ -102,7 +102,17 @@ const ADMIT: &str = r"
 local now = tonumber(ARGV[1])
 local req = ARGV[2]
 local ttl = tonumber(ARGV[#ARGV])
-local limits = #KEYS / 2
+-- With a session gate, its key comes last and ARGV ends with the day's cap, the session and 1.
+local gate = tonumber(ARGV[#ARGV - 1])
+local limits = (#KEYS - gate) / 2
+local opens = false
+if gate == 1 then
+  local set = KEYS[#KEYS]
+  if redis.call('SISMEMBER', set, ARGV[#ARGV - 2]) == 0 then
+    if redis.call('SCARD', set) >= tonumber(ARGV[#ARGV - 3]) then return {6} end
+    opens = true
+  end
+end
 local missing = {}
 local own = {}
 local used = {}
@@ -308,7 +318,8 @@ for i = 1, limits do
       if bounded and v + reserve > units then return {4, i} end
       local n, held, jobs, by_jobs = flying(holds)
       if n > 0 then
-        if not bounded and avg <= 0 and n > jobs then return {3, i} end
+        -- A new session has no average yet; its requests hold their own worst case meanwhile.
+        if t ~= 5 and not bounded and avg <= 0 and n > jobs then return {3, i} end
         if v + held + mine > units then
           if v + held - by_jobs + mine <= units then return {5, i} end
           return {3, i}
@@ -351,6 +362,10 @@ for i = 1, limits do
       end
     end
   end
+end
+if opens then
+  redis.call('SADD', KEYS[#KEYS], ARGV[#ARGV - 2])
+  redis.call('EXPIRE', KEYS[#KEYS], 172800)
 end
 -- What each limit has used and when its rate window frees it; -1 where there is nothing to say.
 local out = {0}
@@ -663,7 +678,7 @@ fn script_type(l: &Limit) -> i64 {
 
 /// How long a session's counters outlive its last request: a session resumed within it counts
 /// on, one resumed later counts afresh.
-pub const SESSION_TTL: Duration = Duration::from_secs(30 * 86_400);
+pub const SESSION_TTL: Duration = Duration::from_secs(7 * 86_400);
 
 // How long a counter outlives its window: a rolling one by an hour, a calendar one by days to spare.
 fn ttl(l: &Limit) -> i64 {
@@ -1243,7 +1258,7 @@ fn refusal(l: &Limit, now: OffsetDateTime, why: Why, by: Option<&Serving>) -> Re
         Why::Over(_) if l.period == Period::Session => Refusal {
             status: 429,
             message: format!(
-                "Session limit reached: {} {}{scope}; start a new session or ask an admin.",
+                "Session limit reached: {} {}{scope}; start a new session.",
                 noun(l.subject),
                 l.describe()
             ),
@@ -1468,6 +1483,105 @@ async fn rebuild_once(
         .await
 }
 
+// Admits a request with its session's limits bound to `session`; `None` when `gated` and the
+// session is one more than its key and member may start today.
+async fn admit_in(
+    state: &AppState,
+    a: &Admission,
+    all: &Applying,
+    target: Target<'_>,
+    (session, gated): (Option<SessionKey>, bool),
+) -> Option<Result<Reservation, Refusal>> {
+    let sessions = all.of_session(&a.caller, target, session.as_ref());
+    let mut applicable = all.admitting(&a.caller, target, a.timeout);
+    applicable.extend(sessions.iter());
+    if applicable.is_empty() {
+        return Some(Ok(Reservation::default()));
+    }
+    if let Some(u) = &a.unpriced
+        && let Some(l) = applicable
+            .iter()
+            .filter(|l| l.kind == Kind::SpendBudget)
+            .max_by_key(|l| l.subject.level())
+    {
+        metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
+        return Some(Err(unpriced_refusal(l.subject, u)));
+    }
+    if let Err(e) = settle(state, &applicable, a.at).await {
+        return Some(fail(&applicable, &e));
+    }
+    let gate = (gated && !sessions.is_empty())
+        .then(|| session.as_ref().map(|s| (session_gate(state, a, a.at), s)))
+        .flatten();
+    let book = rates::book(state);
+    for attempt in 0..2 {
+        let refused = |i: usize, why: Why| {
+            let l = applicable.get(i).copied().ok_or_else(unavailable)?;
+            metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
+            let mut r = refusal(l, a.at, why, Some(&a.provider));
+            // Nothing is left of a limit that is used up or held by requests in flight.
+            r.left = match why {
+                Why::Over(retry) => left(l, a.at, l.units(&book), retry, &book),
+                Why::Busy => left(l, a.at, l.units(&book), 1, &book),
+                Why::HeldByJobs => left(l, a.at, l.units(&book), job_retry(), &book),
+                Why::TooLarge { .. } => None,
+            };
+            Err(r)
+        };
+        let gate = gate.as_ref().map(|(set, s)| (set.as_str(), *s));
+        match run_admit(state, a, &applicable, gate).await {
+            Ok(Admit::Pass(used)) => {
+                let mut held = reservation(state, a, &applicable);
+                held.left = applicable
+                    .iter()
+                    .zip(used)
+                    .filter_map(|(l, (used, reset))| left(l, a.at, used, reset, &book))
+                    .collect();
+                if !sessions.is_empty() {
+                    held.session.clone_from(&session);
+                }
+                return Some(Ok(held));
+            }
+            Ok(Admit::OverCap) => return None,
+            Ok(Admit::Refused(i, retry)) => return Some(refused(i, Why::Over(retry))),
+            Ok(Admit::Busy(i)) => return Some(refused(i, Why::Busy)),
+            Ok(Admit::HeldByJobs(i)) => return Some(refused(i, Why::HeldByJobs)),
+            Ok(Admit::TooLarge(i)) => {
+                return Some(refused(
+                    i,
+                    Why::TooLarge {
+                        audio: a.sends_audio,
+                        searches: a.runs_searches,
+                    },
+                ));
+            }
+            Ok(Admit::Missing(list)) if attempt == 0 => {
+                for i in list {
+                    if let Some(l) = applicable.get(i)
+                        && let Err(e) = rebuild_once(state, a.caller.project_id, l, a.at).await
+                    {
+                        return Some(fail(&applicable, &e));
+                    }
+                }
+            }
+            Ok(Admit::Missing(_)) => {
+                return Some(fail(&applicable, &LimitsError::NotRebuilt));
+            }
+            Err(e) => return Some(fail(&applicable, &e)),
+        }
+    }
+    Some(fail(&applicable, &LimitsError::NotRebuilt))
+}
+
+// The sessions a key and member started today, which `ADMIT` counts against
+// `MAX_SESSIONS_PER_DAY`.
+fn session_gate(state: &AppState, a: &Admission, at: OffsetDateTime) -> String {
+    let owner = SessionKey::overflow(a.caller.key_id, member_of(&a.caller));
+    state
+        .valkey
+        .key(&format!("sessgate:{}:{}", owner.as_str(), at.date()))
+}
+
 #[derive(Debug, Default)]
 pub struct ValkeyLimits;
 
@@ -1499,78 +1613,17 @@ impl Limits for ValkeyLimits {
                 }
             };
             let target = Target::new(a.catalogue_model_id, &a.model_id, &a.provider.id);
-            let sessions = all.of_session(&a.caller, target, a.session.as_ref());
-            let mut applicable = all.admitting(&a.caller, target, a.timeout);
-            applicable.extend(sessions.iter());
-            if applicable.is_empty() {
-                return Ok(Reservation::default());
-            }
-            if let Some(u) = &a.unpriced
-                && let Some(l) = applicable
-                    .iter()
-                    .filter(|l| l.kind == Kind::SpendBudget)
-                    .max_by_key(|l| l.subject.level())
-            {
-                metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-                return Err(unpriced_refusal(l.subject, u));
-            }
-            if let Err(e) = settle(state, &applicable, a.at).await {
-                return fail(&applicable, &e);
-            }
-            let book = rates::book(state);
-            for attempt in 0..2 {
-                let refused = |i: usize, why: Why| {
-                    let l = applicable.get(i).copied().ok_or_else(unavailable)?;
-                    metrics::counter!(crate::metrics::LIMIT_REFUSALS, "kind" => l.kind.as_str(), "level" => l.subject.level().as_str()).increment(1);
-                    let mut r = refusal(l, a.at, why, Some(&a.provider));
-                    // Nothing is left of a limit that is used up or held by requests in flight.
-                    r.left = match why {
-                        Why::Over(retry) => left(l, a.at, l.units(&book), retry, &book),
-                        Why::Busy => left(l, a.at, l.units(&book), 1, &book),
-                        Why::HeldByJobs => left(l, a.at, l.units(&book), job_retry(), &book),
-                        Why::TooLarge { .. } => None,
-                    };
-                    Err(r)
-                };
-                match run_admit(state, a, &applicable).await {
-                    Ok(Admit::Pass(used)) => {
-                        let mut held = reservation(state, a, &applicable);
-                        held.left = applicable
-                            .iter()
-                            .zip(used)
-                            .filter_map(|(l, (used, reset))| left(l, a.at, used, reset, &book))
-                            .collect();
-                        return Ok(held);
-                    }
-                    Ok(Admit::Refused(i, retry)) => return refused(i, Why::Over(retry)),
-                    Ok(Admit::Busy(i)) => return refused(i, Why::Busy),
-                    Ok(Admit::HeldByJobs(i)) => return refused(i, Why::HeldByJobs),
-                    Ok(Admit::TooLarge(i)) => {
-                        return refused(
-                            i,
-                            Why::TooLarge {
-                                audio: a.sends_audio,
-                                searches: a.runs_searches,
-                            },
-                        );
-                    }
-                    Ok(Admit::Missing(list)) if attempt == 0 => {
-                        for i in list {
-                            if let Some(l) = applicable.get(i)
-                                && let Err(e) =
-                                    rebuild_once(state, a.caller.project_id, l, a.at).await
-                            {
-                                return fail(&applicable, &e);
-                            }
-                        }
-                    }
-                    Ok(Admit::Missing(_)) => {
-                        return fail(&applicable, &LimitsError::NotRebuilt);
-                    }
-                    Err(e) => return fail(&applicable, &e),
+            match admit_in(state, a, &all, target, (a.session.clone(), true)).await {
+                Some(done) => done,
+                // The key and member started too many sessions today: this one shares their
+                // overflow session's counters.
+                None => {
+                    let overflow = SessionKey::overflow(a.caller.key_id, member_of(&a.caller));
+                    admit_in(state, a, &all, target, (Some(overflow), false))
+                        .await
+                        .unwrap_or_else(|| fail(&[], &LimitsError::NotRebuilt))
                 }
             }
-            fail(&applicable, &LimitsError::NotRebuilt)
         })
     }
 
@@ -1659,6 +1712,7 @@ fn reservation(state: &AppState, a: &Admission, applicable: &[&Limit]) -> Reserv
             .collect(),
         ttl: in_flight_ttl(a.timeout),
         left: Vec::new(),
+        session: None,
     }
 }
 
@@ -1729,12 +1783,15 @@ enum Admit {
     HeldByJobs(usize),
     TooLarge(usize),
     Missing(Vec<usize>),
+    /// The session would be one more than its key and member may start today.
+    OverCap,
 }
 
 async fn run_admit(
     state: &AppState,
     a: &Admission,
     applicable: &[&Limit],
+    gate: Option<(&str, &SessionKey)>,
 ) -> Result<Admit, LimitsError> {
     let now = a.at.unix_timestamp();
     let book = rates::book(state);
@@ -1750,6 +1807,9 @@ async fn run_admit(
             .arg(match l.kind {
                 Kind::SpendBudget if a.spend_bounded => "1",
                 Kind::SpendBudget => "0",
+                // A request's tool calls are never known before its reply, so the session's own
+                // average stands in for them, as for any request whose worst case is known.
+                Kind::ToolCallBudget => "1",
                 _ if a.worst.bounded => "1",
                 _ => "0",
             })
@@ -1757,6 +1817,18 @@ async fn run_admit(
     }
     for l in applicable {
         script.key(state.valkey.key(&l.holds(a.at)));
+    }
+    match gate {
+        Some((set, session)) => {
+            script
+                .key(set)
+                .arg(limits::MAX_SESSIONS_PER_DAY)
+                .arg(session.as_str())
+                .arg(1);
+        }
+        None => {
+            script.arg(0);
+        }
     }
     script.arg(in_flight_ttl(a.timeout));
     let mut conn = state.valkey.conn();
@@ -1777,6 +1849,7 @@ async fn run_admit(
         [5, i] => Admit::HeldByJobs(index(*i)),
         [4, i] => Admit::TooLarge(index(*i)),
         [2, rest @ ..] => Admit::Missing(rest.iter().map(|i| index(*i)).collect()),
+        [6] => Admit::OverCap,
         other => return Err(LimitsError::Protocol(other.to_vec())),
     })
 }
@@ -2363,6 +2436,7 @@ pub async fn release_batch_hold(
         holds,
         ttl: 0,
         left: Vec::new(),
+        session: None,
     };
     state.limits.release(state, &held, &request_id).await;
     let _ = tokio::time::timeout(

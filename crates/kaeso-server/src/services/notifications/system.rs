@@ -420,6 +420,10 @@ pub async fn limit_reached(
             kaeso_core::limits::Since::Days(day) if limit.has_classic_window() => day.to_string(),
             _ if limit.has_classic_window() => time::Date::MIN.to_string(),
             // A rolling window never starts over, so it notifies at most once a UTC day.
+            // A limit of each session notifies at most once an hour, whichever session used it up.
+            _ if limit.period == kaeso_core::limits::Period::Session => {
+                format!("session:{}", at.unix_timestamp().div_euclid(3600))
+            }
             _ if limit.rolling.is_some() => {
                 format!(
                     "{}:{}",

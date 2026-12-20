@@ -1034,7 +1034,7 @@ const messages = (): Rule[] => [
   rule("errors.budgetPeriods", () => t("errors.budgetPeriods", "Budgets are per `hour`, `day`, `week`, `month`, `total` or `session`.")),
   rule("errors.limits.sessionOnlyKinds", () => t("errors.limits.sessionOnlyKinds", "Tool call budgets and durations are per `session`.")),
   rule("errors.limits.durationScope", () => t("errors.limits.durationScope", "A duration counts the whole session; name no models or providers.")),
-  rule("errors.limits.durationMax", () => t("errors.limits.durationMax", "A session's duration is at most 43,200 minutes (30 days).")),
+  rule("errors.limits.durationMax", () => t("errors.limits.durationMax", "A session's duration is at most 10,080 minutes (7 days).")),
   rule("errors.measureTokensOnly", () => t("errors.measureTokensOnly", "Only token budgets and rates count input, output or cached tokens.")),
   rule("errors.rollingHours", () => t("errors.rollingHours", "A rolling window is 1 to 720 hours.")),
   rule("errors.rollingDays", () => t("errors.rollingDays", "A rolling window is 1 to 90 days.")),
@@ -1060,30 +1060,18 @@ const messages = (): Rule[] => [
     amount: "number",
   }),
   rule("errors.lowerLimitsFirst", (v) => t("errors.lowerLimitsFirst", "First lower the limits that allow more than this one: {list}.", v), { list: "whoList" }),
-  rule(
-    "errors.sessionLimit.project",
-    (v) => t("errors.sessionLimit.project", "Session limit reached: the project's {limit}; start a new session or ask an admin.", v),
-    {
-      limit: "limit",
-    },
-  ),
-  rule(
-    "errors.sessionLimit.member",
-    (v) => t("errors.sessionLimit.member", "Session limit reached: the member's {limit}; start a new session or ask an admin.", v),
-    {
-      limit: "limit",
-    },
-  ),
-  rule("errors.sessionLimit.key", (v) => t("errors.sessionLimit.key", "Session limit reached: this key's {limit}; start a new session or ask an admin.", v), {
+  rule("errors.sessionLimit.project", (v) => t("errors.sessionLimit.project", "Session limit reached: the project's {limit}; start a new session.", v), {
     limit: "limit",
   }),
-  rule(
-    "errors.sessionLimit.org",
-    (v) => t("errors.sessionLimit.org", "Session limit reached: the organization's {limit}; start a new session or ask an admin.", v),
-    {
-      limit: "limit",
-    },
-  ),
+  rule("errors.sessionLimit.member", (v) => t("errors.sessionLimit.member", "Session limit reached: the member's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
+  rule("errors.sessionLimit.key", (v) => t("errors.sessionLimit.key", "Session limit reached: this key's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
+  rule("errors.sessionLimit.org", (v) => t("errors.sessionLimit.org", "Session limit reached: the organization's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
   rule("errors.rateLimit.project", (v) => t("errors.rateLimit.project", "Rate limit reached: the project's {limit}; retry in {wait}.", v), {
     limit: "limit",
     wait: "wait",

@@ -128,6 +128,8 @@ pub struct Reservation {
     pub(crate) ttl: i64,
     /// How much of each enforced limit was left when the request was admitted.
     pub(crate) left: Vec<Left>,
+    /// The session whose limits admitted the request, which its charge counts in too.
+    pub(crate) session: Option<kaeso_core::limits::SessionKey>,
 }
 
 /// How much of one enforced limit an app has left, for the `kaeso-limits` reply header.
@@ -334,6 +336,8 @@ pub struct Outcome {
     pub client_session: Option<Box<super::client_session::ClientSession>>,
     /// The tool calls the reply made, when they were counted for a session's tool call budget.
     pub tool_calls: u32,
+    /// The session whose limits admitted the request; its charge counts there.
+    pub limit_session: Option<kaeso_core::limits::SessionKey>,
 }
 
 /// The socket a realtime session ran on.

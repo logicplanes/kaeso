@@ -486,6 +486,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         eval_run_id: None,
         client_session: None,
         tool_calls: 0,
+        limit_session: None,
     }
 }
 
@@ -3071,6 +3072,7 @@ async fn attempt(
             };
         }
         rec.admitted = true;
+        rec.outcome().limit_session = rec.reservation.session.clone();
         let left = std::mem::take(&mut rec.reservation.left);
         rec.found_limits(&left);
     }
@@ -5041,6 +5043,15 @@ fn counted_at_provider(
     account.is_none() && provider.count_tokens_for(dialect) == Some(dialect)
 }
 
+fn tool_calls_in(r: &kaeso_kpp::Response) -> u32 {
+    let n = r
+        .blocks
+        .iter()
+        .filter(|b| matches!(b, kaeso_kpp::Block::ToolCall(_)))
+        .count();
+    u32::try_from(n).unwrap_or(u32::MAX)
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -5374,13 +5385,4 @@ mod tests {
         assert_eq!(after(5), Some(Duration::from_secs(5)));
         assert_eq!(after(6), None, "a longer wait ends the tries");
     }
-}
-
-fn tool_calls_in(r: &kaeso_kpp::Response) -> u32 {
-    let n = r
-        .blocks
-        .iter()
-        .filter(|b| matches!(b, kaeso_kpp::Block::ToolCall(_)))
-        .count();
-    u32::try_from(n).unwrap_or(u32::MAX)
 }

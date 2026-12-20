@@ -86,16 +86,16 @@ describe("a refusal with a budget or a rate", () => {
   });
 
   it("tells the person a session's limit is reached, and how to go on, in their language", async () => {
-    const tools = "Session limit reached: the project's tool call budget of 300 tool calls per session; start a new session or ask an admin.";
+    const tools = "Session limit reached: the project's tool call budget of 300 tool calls per session; start a new session.";
     await speak("de");
     expect((await errorFromResponse(refusal(tools))).message).toBe(
-      "Sitzungslimit des Projekts erreicht (Tool-Aufruf-Budget von 300 Tool-Aufrufen pro Sitzung); eine neue Sitzung starten oder die Administration fragen.",
+      "Sitzungslimit des Projekts erreicht (Tool-Aufruf-Budget von 300 Tool-Aufrufen pro Sitzung); eine neue Sitzung starten.",
     );
     await speak("zh-CN");
-    const spend = "Session limit reached: this key's spend budget of 5 USD per session; start a new session or ask an admin.";
-    expect((await errorFromResponse(refusal(spend))).message).toBe("已达到此密钥的会话限额（每个会话 5 USD 的支出预算）；请开始新会话或联系管理员。");
-    const minutes = "Session limit reached: the organization's duration of 120 minutes per session; start a new session or ask an admin.";
-    expect((await errorFromResponse(refusal(minutes))).message).toBe("已达到组织的会话限额（每个会话 120 分钟的时长上限）；请开始新会话或联系管理员。");
+    const spend = "Session limit reached: this key's spend budget of 5 USD per session; start a new session.";
+    expect((await errorFromResponse(refusal(spend))).message).toBe("已达到此密钥的会话限额（每个会话 5 USD 的支出预算）；请开始新会话。");
+    const minutes = "Session limit reached: the organization's duration of 120 minutes per session; start a new session.";
+    expect((await errorFromResponse(refusal(minutes))).message).toBe("已达到组织的会话限额（每个会话 120 分钟的时长上限）；请开始新会话。");
   });
 
   it("keeps an amount that isn't a number as the gateway wrote it", async () => {

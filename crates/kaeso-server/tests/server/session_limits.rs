@@ -106,7 +106,7 @@ async fn a_session_budget_stops_only_the_session_that_used_it_up() {
     }
     refused(
         &hi(&env, &env.key, Some(SESSION)).await,
-        "Session limit reached: the project's request budget of 2 requests per session; start a new session or ask an admin.",
+        "Session limit reached: the project's request budget of 2 requests per session; start a new session.",
     );
     assert_eq!(hi(&env, &env.key, Some(OTHER)).await.status, StatusCode::OK);
     for _ in 0..3 {
@@ -219,7 +219,7 @@ async fn a_tool_call_budget_counts_the_tool_calls_of_each_reply() {
     assert!(r.text().contains("tool_use"), "{}", r.text());
     refused(
         &turn(&env, &env.key, Some(SESSION), streamed, &[]).await,
-        "Session limit reached: the project's tool call budget of 8 tool calls per session; start a new session or ask an admin.",
+        "Session limit reached: the project's tool call budget of 8 tool calls per session; start a new session.",
     );
     assert_eq!(
         turn(&env, &env.key, Some(OTHER), streamed, &[])
@@ -252,7 +252,7 @@ async fn a_session_runs_no_longer_than_its_duration() {
     env.app.clock.advance(time::Duration::minutes(10));
     refused(
         &hi(&env, &secret, Some(SESSION)).await,
-        "Session limit reached: this key's duration of 30 minutes per session; start a new session or ask an admin.",
+        "Session limit reached: this key's duration of 30 minutes per session; start a new session.",
     );
     assert_eq!(hi(&env, &secret, Some(OTHER)).await.status, StatusCode::OK);
 }
@@ -370,7 +370,278 @@ async fn an_organizations_session_limit_counts_each_session_of_its_projects() {
     );
     refused(
         &hi(&env, &env.key, Some(SESSION)).await,
-        "Session limit reached: the organization's request budget of 1 requests per session; start a new session or ask an admin.",
+        "Session limit reached: the organization's request budget of 1 requests per session; start a new session.",
     );
     assert_eq!(hi(&env, &env.key, Some(OTHER)).await.status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn a_session_alert_says_minutes_and_names_the_session_in_its_webhook() {
+    let env = common::v1::env(
+        None,
+        Some(&[("KAESO_WEBHOOKS_ALLOWED_NETWORKS", "127.0.0.0/8")]),
+    )
+    .await;
+    let receiver = kaeso_testkit::webhooks::MockReceiver::start().await;
+    let r = env
+        .app
+        .post(
+            &format!("/orgs/{}/webhooks", env.owner.org_id),
+            json!({ "name": "On-call", "url": receiver.url, "kinds": ["budget_alerts", "limit_reached"] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "duration", "period": "session", "amount": 10, "alert_thresholds": [50] }),
+    )
+    .await;
+    assert_eq!(
+        hi(&env, &env.key, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    env.app.clock.advance(time::Duration::minutes(6));
+    assert_eq!(
+        hi(&env, &env.key, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    env.app.wait_for_mail("owner@example.com", 1).await;
+    env.app.state.in_flight.settled().await;
+    kaeso_server::services::webhooks::run(env.app.state.clone())
+        .await
+        .unwrap();
+    let got = receiver.got();
+    let alert = got
+        .iter()
+        .map(|d| d.json())
+        .find(|e| e["type"] == "budget.alert")
+        .unwrap_or_else(|| panic!("{got:?}"));
+    assert_eq!(alert["data"]["used"], "6", "{alert}");
+    assert_eq!(alert["data"]["amount"], "10");
+    assert_eq!(alert["data"]["period"], "session");
+    assert_eq!(alert["data"]["kind"], "duration");
+    assert_eq!(alert["data"]["session_id"], SESSION);
+    env.app.state.mailer.flush().await;
+    let mail = env
+        .app
+        .mail
+        .to("owner@example.com")
+        .into_iter()
+        .find(|m| m.subject.contains("duration"))
+        .unwrap();
+    assert!(mail.text.contains("6 minutes"), "{}", mail.text);
+}
+
+#[tokio::test]
+async fn a_session_limit_alerts_once_an_hour_whichever_session_crosses_it() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 1, "hard": false, "alert_thresholds": [100] }),
+    )
+    .await;
+    for session in [SESSION, OTHER, "third-session"] {
+        assert_eq!(
+            hi(&env, &env.key, Some(session)).await.status,
+            StatusCode::OK
+        );
+    }
+    env.app.wait_for_mail("owner@example.com", 1).await;
+    env.app.clock.advance(time::Duration::minutes(61));
+    assert_eq!(
+        hi(&env, &env.key, Some("fourth-session")).await.status,
+        StatusCode::OK
+    );
+    env.app.wait_for_mail("owner@example.com", 2).await;
+    assert_eq!(
+        env.app.state.in_flight.end(Duration::from_secs(10)).await,
+        0
+    );
+    env.app.state.mailer.flush().await;
+    let alerts = env
+        .app
+        .mail
+        .to("owner@example.com")
+        .into_iter()
+        .filter(|m| m.subject.contains("request budget"))
+        .count();
+    assert_eq!(alerts, 2);
+}
+
+#[tokio::test]
+async fn a_new_session_limit_alerts_only_at_thresholds_it_names() {
+    let env = common::v1::env(None, None).await;
+    let lim = limit(
+        &env,
+        json!({ "level": "project", "kind": "spend_budget", "period": "session", "amount": 5 }),
+    )
+    .await;
+    assert_eq!(lim["alert_thresholds"], json!([]));
+    let monthly = limit(
+        &env,
+        json!({ "level": "project", "kind": "spend_budget", "period": "month", "amount": 50 }),
+    )
+    .await;
+    assert_eq!(monthly["alert_thresholds"], json!([50, 80, 100]));
+}
+
+#[tokio::test]
+async fn a_sessions_counters_expire_a_week_after_its_last_request() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 5 }),
+    )
+    .await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "duration", "period": "session", "amount": 60 }),
+    )
+    .await;
+    assert_eq!(
+        hi(&env, &env.key, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    let mut conn = env.app.state.valkey.conn();
+    let keys: Vec<String> = redis::cmd("KEYS")
+        .arg(env.app.state.valkey.key("lim:*:x*"))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    let sessions: Vec<&String> = keys
+        .iter()
+        .filter(|k| k.rsplit(':').next().is_some_and(|w| w.starts_with('x')))
+        .collect();
+    assert_eq!(sessions.len(), 2, "{keys:?}");
+    for key in sessions {
+        let ttl: i64 = redis::cmd("TTL")
+            .arg(key)
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+        assert!(
+            (7 * 86_400 - 60..=7 * 86_400).contains(&ttl),
+            "{key}: {ttl}"
+        );
+    }
+    env.app.clock.advance(time::Duration::days(6));
+    assert_eq!(
+        hi(&env, &env.key, Some(SESSION)).await.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "a session resumed within the week runs on its old start"
+    );
+}
+
+#[tokio::test]
+async fn parallel_requests_at_a_sessions_start_are_admitted() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "tool_call_budget", "period": "session", "amount": 100 }),
+    )
+    .await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 100 }),
+    )
+    .await;
+    let mut gate = env.mock.gate();
+    let held = format!("Hi {}", gate.marker());
+    let answers = futures::future::join_all(
+        (0..4).map(|_| turn(&env, &env.key, Some(SESSION), (&held, false), &[])),
+    );
+    let opener = async {
+        gate.wait_for(4).await;
+        gate.open();
+    };
+    let (answers, ()) = tokio::join!(answers, opener);
+    for a in answers {
+        assert_eq!(a.status, StatusCode::OK, "{}", a.text());
+    }
+}
+
+#[tokio::test]
+async fn a_session_limit_on_a_provider_counts_only_its_requests() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 1, "providers": ["openai"] }),
+    )
+    .await;
+    for _ in 0..3 {
+        assert_eq!(
+            hi(&env, &env.key, Some(SESSION)).await.status,
+            StatusCode::OK
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_session_id_that_isnt_one_counts_as_no_session() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 1 }),
+    )
+    .await;
+    let long = "s".repeat(129);
+    for _ in 0..3 {
+        assert_eq!(hi(&env, &env.key, Some(&long)).await.status, StatusCode::OK);
+        assert_eq!(hi(&env, &env.key, Some(" ")).await.status, StatusCode::OK);
+    }
+}
+
+#[tokio::test]
+async fn sessions_past_the_days_cap_share_one_budget() {
+    let env = common::v1::env(None, None).await;
+    limit(
+        &env,
+        json!({ "level": "project", "kind": "request_budget", "period": "session", "amount": 2 }),
+    )
+    .await;
+    let today = {
+        use kaeso_core::clock::Clock;
+        env.app.clock.now().date()
+    };
+    let mut conn = env.app.state.valkey.conn();
+    assert_eq!(
+        hi(&env, &env.key, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    let sets: Vec<String> = redis::cmd("KEYS")
+        .arg(env.app.state.valkey.key(&format!("sessgate:*:{today}")))
+        .query_async(&mut conn)
+        .await
+        .unwrap();
+    let [set] = &sets[..] else { panic!("{sets:?}") };
+    // The key has started every session it may today, the first among them.
+    for i in 0..kaeso_core::limits::MAX_SESSIONS_PER_DAY {
+        let _: i64 = redis::cmd("SADD")
+            .arg(set)
+            .arg(format!("{i:032x}"))
+            .query_async(&mut conn)
+            .await
+            .unwrap();
+    }
+    assert_eq!(
+        hi(&env, &env.key, Some(SESSION)).await.status,
+        StatusCode::OK,
+        "a session counted already runs on"
+    );
+    assert_eq!(
+        hi(&env, &env.key, Some("new-1")).await.status,
+        StatusCode::OK
+    );
+    assert_eq!(
+        hi(&env, &env.key, Some("new-2")).await.status,
+        StatusCode::OK
+    );
+    let r = hi(&env, &env.key, Some("new-3")).await;
+    assert_eq!(
+        r.status,
+        StatusCode::TOO_MANY_REQUESTS,
+        "new sessions share one budget: {}",
+        r.text()
+    );
 }

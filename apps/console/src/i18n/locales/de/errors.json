@@ -1225,10 +1225,10 @@
   "errors.memberCallsNoModels": "Diesem Mitglied fehlt `api.request` in diesem Projekt, ein Schlüssel von ihm könnte also nichts aufrufen.",
   "errors.issuerLostRight": "Wer diesen Schlüssel bereitgestellt hat, darf keine Schlüssel für Mitglieder mehr erstellen; um einen neuen bitten.",
   "errors.provisionGone": "Dieser Schlüssel wartet nicht mehr: Er wurde übernommen, widerrufen oder ist abgelaufen.",
-  "errors.sessionLimit.project": "Sitzungslimit des Projekts erreicht ({limit}); eine neue Sitzung starten oder die Administration fragen.",
-  "errors.sessionLimit.member": "Sitzungslimit des Mitglieds erreicht ({limit}); eine neue Sitzung starten oder die Administration fragen.",
-  "errors.sessionLimit.key": "Sitzungslimit dieses Schlüssels erreicht ({limit}); eine neue Sitzung starten oder die Administration fragen.",
-  "errors.sessionLimit.org": "Sitzungslimit der Organisation erreicht ({limit}); eine neue Sitzung starten oder die Administration fragen.",
+  "errors.sessionLimit.project": "Sitzungslimit des Projekts erreicht ({limit}); eine neue Sitzung starten.",
+  "errors.sessionLimit.member": "Sitzungslimit des Mitglieds erreicht ({limit}); eine neue Sitzung starten.",
+  "errors.sessionLimit.key": "Sitzungslimit dieses Schlüssels erreicht ({limit}); eine neue Sitzung starten.",
+  "errors.sessionLimit.org": "Sitzungslimit der Organisation erreicht ({limit}); eine neue Sitzung starten.",
   "errors.limit.sessionSpendBudget": "Ausgabenbudget von {amount} USD pro Sitzung",
   "errors.limit.sessionTokenBudget": "Token-Budget von {amount} Token pro Sitzung",
   "errors.limit.sessionRequestBudget": "Anfragebudget von {amount} Anfragen pro Sitzung",
@@ -1236,5 +1236,5 @@
   "errors.limit.sessionDuration": "Zeitlimit von {amount} Minuten pro Sitzung",
   "errors.limits.sessionOnlyKinds": "Tool-Aufruf-Budgets und Zeitlimits gelten pro `session`.",
   "errors.limits.durationScope": "Ein Zeitlimit gilt für die ganze Sitzung; nennen Sie keine Modelle oder Anbieter.",
-  "errors.limits.durationMax": "Eine Sitzung dauert höchstens 43.200 Minuten (30 Tage)."
+  "errors.limits.durationMax": "Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage)."
 }

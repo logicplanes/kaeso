@@ -1225,10 +1225,10 @@
   "errors.memberCallsNoModels": "该成员在此项目中没有 `api.request`，其密钥将无法调用任何内容。",
   "errors.issuerLostRight": "预置此密钥的人已不能再为成员创建密钥；请申请新的密钥。",
   "errors.provisionGone": "此密钥已不再等待领取：它已被领取、撤销或已过期。",
-  "errors.sessionLimit.project": "已达到项目的会话限额（{limit}）；请开始新会话或联系管理员。",
-  "errors.sessionLimit.member": "已达到成员的会话限额（{limit}）；请开始新会话或联系管理员。",
-  "errors.sessionLimit.key": "已达到此密钥的会话限额（{limit}）；请开始新会话或联系管理员。",
-  "errors.sessionLimit.org": "已达到组织的会话限额（{limit}）；请开始新会话或联系管理员。",
+  "errors.sessionLimit.project": "已达到项目的会话限额（{limit}）；请开始新会话。",
+  "errors.sessionLimit.member": "已达到成员的会话限额（{limit}）；请开始新会话。",
+  "errors.sessionLimit.key": "已达到此密钥的会话限额（{limit}）；请开始新会话。",
+  "errors.sessionLimit.org": "已达到组织的会话限额（{limit}）；请开始新会话。",
   "errors.limit.sessionSpendBudget": "每个会话 {amount} USD 的支出预算",
   "errors.limit.sessionTokenBudget": "每个会话 {amount} 个 Token 的 Token 预算",
   "errors.limit.sessionRequestBudget": "每个会话 {amount} 个请求的请求预算",
@@ -1236,5 +1236,5 @@
   "errors.limit.sessionDuration": "每个会话 {amount} 分钟的时长上限",
   "errors.limits.sessionOnlyKinds": "工具调用预算和时长上限仅适用于 `session`。",
   "errors.limits.durationScope": "时长上限统计整个会话；请勿指定模型或服务商。",
-  "errors.limits.durationMax": "会话时长最多 43,200 分钟（30 天）。"
+  "errors.limits.durationMax": "会话时长最多 10,080 分钟（7 天）。"
 }

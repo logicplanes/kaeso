@@ -366,7 +366,7 @@ async fn limit_from(
         thresholds: req
             .alert_thresholds
             .clone()
-            .unwrap_or_else(|| kind.default_thresholds()),
+            .unwrap_or_else(|| kind.default_thresholds_in(period)),
         projects: projects_of(
             state,
             org.id,
