@@ -30630,6 +30630,167 @@
         "x-kaeso-access": "right:project.members.view"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/search-cap": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The searches Kaeso caps an uncapped web search at under a spend budget.",
+        "description": "**Right:** `limits.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectSearchCap",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSearchCap"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:limits.view"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Changes the searches Kaeso caps an uncapped web search at under a spend budget.",
+        "description": "**Right:** `limits.manage` on the project in the path.",
+        "operationId": "patchOrgsOrgProjectsProjectSearchCap",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectSearchCapUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectSearchCap"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:limits.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/service-accounts": {
       "get": {
         "tags": [
@@ -48903,6 +49064,16 @@
                     }
                   ]
                 },
+                "search_cap": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "format": "int32",
+                  "description": "The searches Kaeso capped a web search at because a spend budget applied and the\napp sent no cap, setting `max_uses` or `max_tool_calls` on the request; `null` when it\nset none.",
+                  "example": 5,
+                  "minimum": 0
+                },
                 "source": {
                   "type": "string",
                   "description": "Where the request came from: `api` (the model API, with a key),\n`playground` (the console's Playground, as the member), `eval` (an eval run, as\nthe member who started it), `observed` (a source reported it; Kaeso didn't make\nit) or `route` (a `classify` step labelling `routed_for`).",
@@ -52900,6 +53071,16 @@
                 "type": "null"
               }
             ]
+          },
+          "search_cap": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The searches Kaeso capped a web search at because a spend budget applied and the\napp sent no cap, setting `max_uses` or `max_tool_calls` on the request; `null` when it\nset none.",
+            "example": 5,
+            "minimum": 0
           },
           "source": {
             "type": "string",
@@ -58047,6 +58228,39 @@
             ]
           }
         }
+      },
+      "ProjectSearchCap": {
+        "type": "object",
+        "description": "How many searches Kaeso lets a web search run when a spend budget applies and the app sent no cap.",
+        "required": [
+          "searches"
+        ],
+        "properties": {
+          "searches": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The searches a web search may run, which Kaeso sets as `max_uses` on Claude's\ntool or as `max_tool_calls` on an OpenAI Responses request when the app sent neither and\na spend budget applies, so the budget holds what it costs at most. 0 sets none, and\nsuch a request is refused. 5 by default.",
+            "maximum": 50,
+            "minimum": 0
+          }
+        }
+      },
+      "ProjectSearchCapUpdate": {
+        "type": "object",
+        "description": "A change to the searches Kaeso caps an uncapped web search at.",
+        "required": [
+          "searches"
+        ],
+        "properties": {
+          "searches": {
+            "type": "integer",
+            "format": "int32",
+            "description": "0 to 50 searches; 0 refuses a web search without a cap under a spend budget.",
+            "maximum": 50,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "ProjectStorageView": {
         "type": "object",

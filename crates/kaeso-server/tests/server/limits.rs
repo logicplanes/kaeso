@@ -2824,7 +2824,11 @@ async fn search_cap(env: &Env, searches: u64) {
 
 #[tokio::test]
 async fn a_spend_budget_caps_claudes_uncapped_web_search_at_the_projects_setting() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(
+        Some(std::sync::Arc::new(common::v1::Capture::default())),
+        None,
+    )
+    .await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     let uncapped = claude_search("claude-haiku-4-5", None);
     let r = send_billed(&env, &secret, &uncapped).await;
@@ -2874,7 +2878,11 @@ async fn a_spend_budget_caps_claudes_uncapped_web_search_at_the_projects_setting
 
 #[tokio::test]
 async fn a_spend_budget_caps_an_uncapped_responses_web_search_and_chat_completions_still_refuses() {
-    let env = common::v1::env(None, None).await;
+    let env = common::v1::env(
+        Some(std::sync::Arc::new(common::v1::Capture::default())),
+        None,
+    )
+    .await;
     let (secret, id) = key_of(&env, "k", json!({})).await;
     limit(&env, json!({ "level": "key", "key": id, "kind": "spend_budget", "period": "month", "amount": 100 })).await;
     // Codex sends its web search without `max_tool_calls`.
