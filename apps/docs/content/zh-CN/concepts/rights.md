@@ -27,7 +27,7 @@ order: 4
 | --- | --- |
 | 所有者 | 拥有所有权限，包括未来版本新增的权限；只有所有者可以管理所有者。 |
 | 管理员 | 管理组织和所有项目，但不能删除组织、转让所有权或更改账单。 |
-| 财务 | 管理账单，并查看所有项目的用量和费用。 |
+| 财务 | 管理账单，查看所有项目的用量和费用，并设置每个项目支付的价格。 |
 | 开发者 | 创建项目，查看用量、费用、服务商密钥和 MCP 服务器；在被添加的项目中工作。 |
 | 审计员 | 查看整个组织以供审查，包括审计日志和所有项目，但不做任何更改；看不到提示词或输出。 |
 | 成员 | 查看组织及其成员；在被添加的项目中工作。 |
@@ -46,7 +46,7 @@ order: 4
 | --- | --- | --- |
 | 所有者 | 全部，包括未来版本新增的权限 | 全部 |
 | 管理员 | 除 `org.delete`、`org.ownership.transfer` 和 `billing.manage` 之外的全部 | 全部 |
-| 财务 | `org.view`、`members.view`、`projects.view.all`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share`、`billing.view`、`billing.manage`、`org.limits.view`、`org.limits.manage` | 无 |
+| 财务 | `org.view`、`members.view`、`projects.view.all`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share`、`billing.view`、`billing.manage`、`org.limits.view`、`org.limits.manage` | `project.view`、`models.view`、`prices.manage` |
 | 开发者 | `org.view`、`members.view`、`projects.create`、`provider_credentials.view`、`providers.custom.view`、`mcp_servers.view`、`guardrails.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`usage.share`、`org.limits.view` | 无 |
 | 审计员 | `org.view`、`members.view`、`projects.view.all`、`provider_credentials.view`、`providers.custom.view`、`mcp_servers.view`、`guardrails.view`、`platform_keys.view`、`webhooks.view`、`logs.storage.view`、`usage.org.view`、`costs.org.view`、`billing.view`、`audit_log.view`、`audit_log.export`、`org.limits.view` | 查看者的权限去掉 `tools.use`，以及 `project.audit_log.view` |
 | 成员 | `org.view`、`members.view`、`usage.share` | 无 |
@@ -239,6 +239,7 @@ order: 4
 | --- | --- | --- | --- |
 | `models.view` | 查看模型 | 查看项目的模型、别名和路由。 |  |
 | `models.manage` | 管理模型 | 添加、更改和移除模型及别名。 | 需要 `models.view` |
+| `prices.manage` | 管理价格 | 设置、安排和移除项目为其模型支付的价格。 | 需要 `models.view` |
 
 ### 工具
 

@@ -118,6 +118,15 @@ pub struct LogRow {
     /// every other request.
     #[serde(with = "clickhouse::serde::uuid")]
     pub routed_for: Uuid,
+    /// Where the request's cost came from: `kpmr` or `project` for the prices it was costed at,
+    /// `provider` for a charge the provider reported, `source` for a cost a source reported;
+    /// empty when nothing was charged.
+    pub price_source: String,
+    /// The project price version that set its prices; the nil id for every other request.
+    #[serde(with = "clickhouse::serde::uuid")]
+    pub price_id: Uuid,
+    /// The token prices it was costed at, in USD per million tokens, as JSON; empty without.
+    pub prices: String,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]

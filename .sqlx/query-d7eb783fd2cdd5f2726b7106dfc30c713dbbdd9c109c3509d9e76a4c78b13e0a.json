@@ -1,0 +1,185 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT p.id, p.org_id, p.project_id, p.provider, p.model_id, p.starts_at, p.prices, p.percent, p.removed, p.note, p.catalogue, p.created_by_kind, p.created_by_id, p.created_at FROM project_prices p WHERE p.project_id = $1 AND p.starts_at >= COALESCE(( SELECT max(q.starts_at) FROM project_prices q WHERE q.project_id = p.project_id AND q.provider = p.provider AND q.model_id IS NOT DISTINCT FROM p.model_id AND q.starts_at <= $2 ), '-infinity') ORDER BY p.provider, p.model_id NULLS FIRST, p.starts_at",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "org_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "org_id"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "provider",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "provider"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "model_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "model_id"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "starts_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "starts_at"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "prices",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "prices"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "percent",
+        "type_info": "Numeric",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "percent"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "removed",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "removed"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "note",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "note"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "catalogue",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "catalogue"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "created_by_kind",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "created_by_kind"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "created_by_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "created_by_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "project_prices",
+            "name": "created_at"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      true,
+      true,
+      false,
+      false,
+      true,
+      false,
+      true,
+      false
+    ]
+  },
+  "hash": "d7eb783fd2cdd5f2726b7106dfc30c713dbbdd9c109c3509d9e76a4c78b13e0a"
+}

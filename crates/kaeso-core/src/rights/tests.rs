@@ -82,7 +82,7 @@ fn owners_and_admins_hold_every_project_right() {
     let billing = OrgGrant::preset(OrgPreset::Billing);
     assert_eq!(
         effective_project_rights(Some(&billing), None).names(),
-        ["project.view"]
+        ["project.view", "models.view", "prices.manage"]
     );
     let archiver = OrgGrant {
         added: [OrgRight::ProjectsArchiveAny].into_iter().collect(),

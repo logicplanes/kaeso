@@ -1652,6 +1652,7 @@ async fn create(state: &AppState, caller: &Caller, body: &[u8]) -> Result<BatchR
         upstream_model,
         called_model: file.called_model.clone(),
         prices: serde_json::to_value(&prices).ok(),
+        price_origin: serde_json::to_value(&eff.price).ok(),
         metadata: asked.get("metadata").cloned(),
         status: answer
             .get("status")
@@ -2007,6 +2008,7 @@ async fn record_group(state: &AppState, a: &Asked<'_>, group: Vec<Ran>) -> Resul
         );
         o.response_model = r.model;
         o.prices = a.prices.cloned();
+        o.price_origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
         o.status = r.status;
         o.usage = r.usage;
         o.started_at = state.clock.now();

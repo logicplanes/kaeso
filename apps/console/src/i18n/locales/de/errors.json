@@ -1230,5 +1230,20 @@
   "errors.groupFromSignIns": "Die Anmeldungen bestimmen die Mitglieder dieser Gruppe; fügen Sie Personen in Ihrem Identitätsanbieter hinzu.",
   "errors.groupExternalIdTaken": "Eine andere Gruppe hat diese ID des Identitätsanbieters.",
   "errors.groupNameTaken": "Eine andere Gruppe hat diesen Namen.",
-  "errors.groupManualNoExternalId": "Eine in Kaeso angelegte Gruppe nimmt keine ID des Identitätsanbieters."
+  "errors.groupManualNoExternalId": "Eine in Kaeso angelegte Gruppe nimmt keine ID des Identitätsanbieters.",
+  "errors.prices.notAPrice": "`{name}` ist kein Preis; ändern Sie es in den Überschreibungen des Modells.",
+  "errors.prices.percentRange": "`percent` muss 0 bis 1.000 betragen, höchstens 4 Nachkommastellen.",
+  "errors.prices.nothingSet": "Legen Sie mindestens einen Preis oder `percent` fest.",
+  "errors.prices.removeTakesNothing": "Das Entfernen eines Preises nimmt weder `prices` noch `percent`.",
+  "errors.prices.providerPercentOnly": "Ein Anbieter nimmt nur `percent`; legen Sie Preise für seine Modelle fest.",
+  "errors.prices.startInPast": "`starts_at` darf nicht in der Vergangenheit liegen; ein Preis gilt ab jetzt.",
+  "errors.prices.startTooLate": "`starts_at` darf höchstens fünf Jahre in der Zukunft liegen.",
+  "errors.prices.noteLength": "Eine Notiz hat höchstens 200 Zeichen in einer Zeile.",
+  "errors.prices.notInCatalogue": "`{provider}/{model}` ist nicht im Katalog des Projekts; fügen Sie das Modell zuerst hinzu.",
+  "errors.prices.nothingToRemove": "Dieses Modell oder dieser Anbieter hat zu dieser Zeit keinen eigenen Preis des Projekts.",
+  "errors.prices.tooManyScheduled": "Ein Preis hat höchstens 20 geplante Änderungen; ziehen Sie zuerst eine zurück.",
+  "errors.prices.tooManyPriced": "Ein Projekt hat Preise für höchstens 2.000 Modelle und Anbieter.",
+  "errors.prices.batchSize": "Senden Sie 1 bis 500 Preise.",
+  "errors.prices.started": "Dieser Preis gilt bereits; legen Sie stattdessen einen neuen Preis fest oder entfernen Sie ihn.",
+  "errors.notFound.projectPrice": "Projektpreis nicht gefunden oder nicht sichtbar."
 }

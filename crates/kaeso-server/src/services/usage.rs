@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use futures::future::BoxFuture;
 
+use kaeso_core::catalogue::prices::{PriceOrigin, PriceSource};
 use kaeso_core::cost;
 use kaeso_core::id::OrgId;
 use kaeso_core::limits::{self, Limit, Since, Subject};
@@ -922,12 +923,73 @@ fn charged_by_provider(outcome: &Outcome, usage: &Usage) -> Option<Decimal> {
     if outcome.usage_estimated {
         return None;
     }
-    charged(outcome.provider, usage)
+    charged(outcome.provider, outcome.price_origin.as_ref(), usage)
 }
 
-fn charged(provider: Option<&str>, usage: &Usage) -> Option<Decimal> {
+// What a provider that reports its charge, such as OpenRouter, says a request cost, as the
+// project pays it: at the project's share of it, or not at all when the project set token prices
+// of its own, which then price the request.
+fn charged(provider: Option<&str>, origin: Option<&PriceOrigin>, usage: &Usage) -> Option<Decimal> {
     provider.filter(|p| kaeso_core::provider::reports_charge(p))?;
-    kaeso_codecs::charged(usage)?.as_str().parse().ok()
+    if origin.is_some_and(|o| o.sets_prices) {
+        return None;
+    }
+    let reported: Decimal = kaeso_codecs::charged(usage)?.as_str().parse().ok()?;
+    Some(at_share(reported, origin))
+}
+
+pub fn at_share(cost: Decimal, origin: Option<&PriceOrigin>) -> Decimal {
+    match origin.and_then(|o| o.share) {
+        Some(share) => cost * share,
+        None => cost,
+    }
+}
+
+/// The token prices a request was costed at, for its long prompt where that changes them, as
+/// the request log keeps them: JSON in USD per million tokens; empty when no prices costed it.
+pub fn logged_prices(outcome: &Outcome) -> String {
+    let Some(prices) = &outcome.prices else {
+        return String::new();
+    };
+    if !matches!(price_source(outcome), "kpmr" | "project")
+        || charged_by_provider(outcome, &usage_of(outcome)).is_some()
+    {
+        return String::new();
+    }
+    let usage = usage_of(outcome);
+    let chosen = cost::prices_for_prompt(prices, usage.total_input_tokens());
+    let token = cost::token_prices(&chosen);
+    if token.is_empty() {
+        return String::new();
+    }
+    serde_json::to_string(&token).unwrap_or_default()
+}
+
+/// Where the cost of a request comes from, for the request log: `kpmr` or `project` for the
+/// prices it was costed at, `provider` for a charge the provider reported, `source` for a cost
+/// an observed request's source reported, and empty when nothing was charged.
+pub fn price_source(outcome: &Outcome) -> &'static str {
+    if !served(outcome)
+        || outcome.response_cache == Some(crate::services::response_cache::Verdict::Hit)
+        || billed_when_done(outcome)
+    {
+        return "";
+    }
+    let project = outcome
+        .price_origin
+        .as_ref()
+        .is_some_and(|o| o.source == PriceSource::Project);
+    if charged_by_provider(outcome, &usage_of(outcome)).is_some() {
+        return if project { "project" } else { "provider" };
+    }
+    match (&outcome.prices, outcome.observed_cost) {
+        (Some(_), _) if project => "project",
+        (Some(_), _) => "kpmr",
+        (None, Some(_)) if project => "project",
+        (None, Some(_)) if outcome.source == crate::model_api::hooks::Source::Observed => "source",
+        (None, Some(_)) => "provider",
+        (None, None) => "",
+    }
 }
 
 /// What a request made or heard, for the usage totals: a video job's or an image generation's
@@ -981,12 +1043,15 @@ pub fn costed(outcome: &Outcome) -> (Cow<'_, Usage>, Decimal) {
     if let Some(c) = charged_by_provider(outcome, &usage) {
         return (usage, c);
     }
-    let c = outcome
-        .prices
-        .as_ref()
-        .map_or(outcome.observed_cost.unwrap_or(Decimal::ZERO), |p| {
-            cost::cost_with_media(&usage, p, outcome.media.as_ref())
-        });
+    let c = outcome.prices.as_ref().map_or_else(
+        || {
+            at_share(
+                outcome.observed_cost.unwrap_or(Decimal::ZERO),
+                outcome.price_origin.as_ref(),
+            )
+        },
+        |p| cost::cost_with_media(&usage, p, outcome.media.as_ref()),
+    );
     (usage, c)
 }
 
@@ -997,6 +1062,7 @@ pub struct ShownCost<'a> {
     cached: bool,
     provider: Option<&'static str>,
     prices: Option<Cow<'a, kaeso_core::catalogue::Fields>>,
+    origin: Option<Cow<'a, PriceOrigin>>,
     observed: Option<Decimal>,
     media: Option<Cow<'a, cost::MediaUnits>>,
     local: Option<crate::services::exchange_rates::Money>,
@@ -1018,6 +1084,7 @@ impl<'a> ShownCost<'a> {
             cached,
             provider: outcome.provider,
             prices: outcome.prices.as_ref().map(Cow::Borrowed),
+            origin: outcome.price_origin.as_ref().map(Cow::Borrowed),
             observed: outcome.observed_cost,
             media: outcome.media.as_ref().map(Cow::Borrowed),
             local,
@@ -1030,6 +1097,7 @@ impl<'a> ShownCost<'a> {
             cached: self.cached,
             provider: self.provider,
             prices: self.prices.map(|p| Cow::Owned(p.into_owned())),
+            origin: self.origin.map(|o| Cow::Owned(o.into_owned())),
             observed: self.observed,
             media: self.media.map(|m| Cow::Owned(m.into_owned())),
             local: self.local,
@@ -1041,7 +1109,7 @@ impl<'a> ShownCost<'a> {
         if self.cached {
             return Some((Decimal::ZERO, false));
         }
-        if let Some(c) = charged(self.provider, usage) {
+        if let Some(c) = charged(self.provider, self.origin.as_deref(), usage) {
             return Some((c, false));
         }
         let media = self.media.as_deref();
@@ -1053,7 +1121,9 @@ impl<'a> ShownCost<'a> {
                 cost::cost_with_media(usage, prices, media),
                 unmeasured || !cost::is_priced(usage, Some(prices), media),
             )),
-            (None, Some(observed)) => Some((observed, unmeasured)),
+            (None, Some(observed)) => {
+                Some((at_share(observed, self.origin.as_deref()), unmeasured))
+            }
             (None, None) => (!unmeasured && cost::is_priced(usage, None, media))
                 .then_some((Decimal::ZERO, false)),
         }

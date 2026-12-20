@@ -27,7 +27,7 @@ Built-in roles are the same in every organization, and nobody can change them. T
 | --- | --- |
 | Owner | Holds every right, now and in future releases; only owners manage owners. |
 | Admin | Manages the organization and every project, except deleting it, transferring ownership and changing billing. |
-| Billing | Manages billing and sees usage and costs across all projects. |
+| Billing | Manages billing, sees usage and costs across all projects, and sets the prices each project pays. |
 | Developer | Creates projects and sees usage, costs, provider keys and MCP servers; works in the projects they are added to. |
 | Auditor | Reads the whole organization for reviews, including the audit log and every project, and changes nothing; never sees prompts or outputs. |
 | Member | Sees the organization and its members; works in the projects they are added to. |
@@ -46,7 +46,7 @@ An organization role also holds rights in every project, on top of the member's 
 | --- | --- | --- |
 | Owner | All, including those of future releases | All |
 | Admin | All except `org.delete`, `org.ownership.transfer` and `billing.manage` | All |
-| Billing | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage`, `org.limits.view`, `org.limits.manage` | None |
+| Billing | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage`, `org.limits.view`, `org.limits.manage` | `project.view`, `models.view`, `prices.manage` |
 | Developer | `org.view`, `members.view`, `projects.create`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `org.limits.view` | None |
 | Auditor | `org.view`, `members.view`, `projects.view.all`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `platform_keys.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `billing.view`, `audit_log.view`, `audit_log.export`, `org.limits.view` | The Viewer's without `tools.use`, and `project.audit_log.view` |
 | Member | `org.view`, `members.view`, `usage.share` | None |
@@ -239,6 +239,7 @@ Every change of roles and rights follows these rules:
 | --- | --- | --- | --- |
 | `models.view` | View models | See the project's models, aliases and routing. |  |
 | `models.manage` | Manage models | Add, change and remove models and aliases. | needs `models.view` |
+| `prices.manage` | Manage prices | Set, schedule and remove the prices the project pays for its models. | needs `models.view` |
 
 ### Tools
 

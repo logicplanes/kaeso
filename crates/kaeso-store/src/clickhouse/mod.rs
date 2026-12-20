@@ -195,6 +195,14 @@ const MIGRATIONS: &[Migration] = &[
         name: "route_labels",
         sql: include_str!("../../migrations/clickhouse/0029_route_labels.sql"),
     },
+    // Where a request's prices came from (`kpmr`, `project`, `provider`, `source`), the project
+    // price version that set them, and its token prices as JSON; empty, or the nil id, for
+    // requests logged before.
+    Migration {
+        version: 30,
+        name: "price_source",
+        sql: include_str!("../../migrations/clickhouse/0030_price_source.sql"),
+    },
 ];
 
 // ClickHouse's client sets no timeouts of its own. A server that stops answering without closing

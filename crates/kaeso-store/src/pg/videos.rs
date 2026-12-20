@@ -27,6 +27,8 @@ pub struct VideoRow {
     pub request_id: Uuid,
     pub params: Value,
     pub prices: Option<Value>,
+    /// Where `prices` come from, the project's own price or the catalogue's.
+    pub price_origin: Option<Value>,
     pub status: String,
     pub progress: i16,
     pub error: Option<Value>,
@@ -58,9 +60,9 @@ pub async fn insert(db: impl PgExecutor<'_>, v: &VideoRow) -> Result<(), StoreEr
         "INSERT INTO videos (id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, \
          catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, \
          prices, status, progress, error, remixed_from, units, cost, created_at, completed_at, \
-         expires_at, accounted_at, tags, user_agent, alias, line, playground) \
+         expires_at, accounted_at, tags, user_agent, alias, line, playground, price_origin) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, \
-         $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31)",
+         $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32)",
         v.id,
         v.org_id,
         v.project_id,
@@ -91,7 +93,8 @@ pub async fn insert(db: impl PgExecutor<'_>, v: &VideoRow) -> Result<(), StoreEr
         v.user_agent,
         v.alias,
         v.line,
-        v.playground
+        v.playground,
+        v.price_origin
     )
     .execute(db)
     .await?;
@@ -108,7 +111,7 @@ pub async fn get(
     Ok(sqlx::query_as!(
         VideoRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, \
-         model, upstream_model, dialect, upstream_id, request_id, params, prices, status, progress, \
+         model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, progress, \
          error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, \
          tags, user_agent, alias, line, playground \
          FROM videos WHERE org_id = $1 AND project_id = $2 AND id = $3",
@@ -131,7 +134,7 @@ pub async fn unsettled(
     Ok(sqlx::query_as!(
         VideoRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, \
-         model, upstream_model, dialect, upstream_id, request_id, params, prices, status, progress, \
+         model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, progress, \
          error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, \
          tags, user_agent, alias, line, playground \
          FROM videos \
@@ -155,7 +158,7 @@ pub async fn overdue(
     Ok(sqlx::query_as!(
         VideoRow,
         "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, \
-         model, upstream_model, dialect, upstream_id, request_id, params, prices, status, progress, \
+         model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, progress, \
          error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, \
          tags, user_agent, alias, line, playground \
          FROM videos WHERE accounted_at IS NULL AND created_at <= $1 \
@@ -212,7 +215,7 @@ pub async fn list(
         VideoRow,
         "SELECT v.id, v.org_id, v.project_id, v.api_key_id, v.user_id, v.service_account_id, v.provider, v.credential_id, \
          v.catalogue_model_id, v.model, v.upstream_model, v.dialect, v.upstream_id, v.request_id, \
-         v.params, v.prices, v.status, v.progress, v.error, v.remixed_from, v.units, v.cost, \
+         v.params, v.prices, v.price_origin, v.status, v.progress, v.error, v.remixed_from, v.units, v.cost, \
          v.created_at, v.completed_at, v.expires_at, v.accounted_at, v.tags, v.user_agent, v.alias, v.line, v.playground \
          FROM videos v \
          LEFT JOIN videos a ON a.org_id = $1 AND a.project_id = $2 AND a.id = $3 \

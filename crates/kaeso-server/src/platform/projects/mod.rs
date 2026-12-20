@@ -15,6 +15,7 @@ pub mod model_tokens;
 pub mod models;
 pub mod playground;
 pub mod playground_media;
+pub mod prices;
 pub mod project;
 pub mod prompts;
 pub mod service_accounts;
@@ -123,6 +124,12 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::ModelsView), routes!(models::preview)))
         .routes(s.route(Access::Project(R::ModelsManage), routes!(models::offered)))
         .routes(s.route(Access::Project(R::ModelsView), routes!(models::list)))
+        .routes(s.route(Access::Project(R::ModelsView), routes!(prices::list)))
+        .routes(s.route(Access::Project(R::ModelsView), routes!(prices::history)))
+        .routes(s.route(Access::Project(R::PricesManage), routes!(prices::set)))
+        .routes(s.route(Access::Project(R::PricesManage), routes!(prices::batch)))
+        .routes(s.route(Access::Project(R::ModelsView), routes!(prices::get)))
+        .routes(s.route(Access::Project(R::PricesManage), routes!(prices::cancel)))
         .routes(s.route(Access::Project(R::ModelsManage), routes!(models::create)))
         .routes(s.route(Access::Project(R::ModelsManage), routes!(models::batch)))
         .routes(s.route(Access::Project(R::ModelsManage), routes!(model_check::check)))

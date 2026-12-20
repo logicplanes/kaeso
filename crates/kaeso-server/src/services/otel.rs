@@ -1255,6 +1255,7 @@ mod tests {
             model_id: Some("gpt-4o".into()),
             response_model: None,
             prices: None,
+            price_origin: None,
             stream: false,
             status: 502,
             error_kind: Some("provider_error".into()),

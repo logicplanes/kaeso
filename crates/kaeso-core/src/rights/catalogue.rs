@@ -252,6 +252,7 @@ rights!(
         SecurityAllowedNetworksProjectManage = "security.allowed_networks.project.manage", Keys, "Set allowed networks", false, true, false, [], "Set the networks the project's API keys may be used from.";
         ModelsView = "models.view", Models, "View models", false, false, false, [], "See the project's models, aliases and routing.";
         ModelsManage = "models.manage", Models, "Manage models", false, false, false, [ModelsView], "Add, change and remove models and aliases.";
+        PricesManage = "prices.manage", Models, "Manage prices", false, false, false, [ModelsView], "Set, schedule and remove the prices the project pays for its models.";
         ToolsView = "tools.view", Tools, "View tools", false, false, false, [], "See the project's MCP servers and tools, and the clients connected to its portal.";
         ToolsManage = "tools.manage", Tools, "Manage tools", false, false, false, [ToolsView], "Choose the project's servers and tools, who may use them, and disconnect clients.";
         ToolsUse = "tools.use", Tools, "Use tools", false, false, false, [ToolsView], "Call the project's tools through its MCP portal.";

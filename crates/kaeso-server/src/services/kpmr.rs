@@ -5,6 +5,7 @@ use std::sync::{Arc, LazyLock, Mutex, PoisonError, RwLock};
 use std::time::Duration;
 
 use kaeso_core::catalogue::Fields;
+use kaeso_core::catalogue::prices::{self as project_prices_core, InForce, PriceVersion};
 use kaeso_core::id::{CatalogueModelId, OrgId};
 use kaeso_core::kpmr::{self, Catalogue, TrustedKey};
 use kaeso_store::StoreError;
@@ -427,8 +428,30 @@ async fn apply_locked(
             .await?;
             for entry in catalogue::of_model(&mut *tx, pid, mid).await? {
                 let Ok(e) = entry.entry() else { continue };
-                let was = e.overrides.clone().over_kpmr(before.clone());
-                let is = e.overrides.clone().over_kpmr(after.clone());
+                let (model, provider) =
+                    project_prices(&mut tx, entry.project_id, &e.provider, &e.model_id, now)
+                        .await?;
+                let in_force = InForce {
+                    model: model.as_ref(),
+                    provider: provider.as_ref(),
+                };
+                let book = crate::services::exchange_rates::book(state);
+                let to_usd = |p: Fields| match p.currency {
+                    Some(_) => p.in_usd(&book),
+                    None => p,
+                };
+                let was = project_prices_core::apply(
+                    e.overrides.clone().over_kpmr(before.clone()),
+                    in_force,
+                    to_usd,
+                )
+                .0;
+                let is = project_prices_core::apply(
+                    e.overrides.clone().over_kpmr(after.clone()),
+                    in_force,
+                    to_usd,
+                )
+                .0;
                 if prices(&was) != prices(&is) {
                     audit(
                         &mut tx,
@@ -510,6 +533,25 @@ async fn apply_locked(
         },
         projects,
     ))
+}
+
+// The project's own price versions in force for a model, which a change of KPMR's price may not
+// reach.
+async fn project_prices(
+    tx: &mut sqlx::PgConnection,
+    project: uuid::Uuid,
+    provider: &str,
+    model: &str,
+    now: OffsetDateTime,
+) -> Result<(Option<PriceVersion>, Option<PriceVersion>), StoreError> {
+    let version = |r: Option<kaeso_store::pg::prices::PriceRow>| {
+        r.filter(|v| !v.removed).and_then(|v| v.version().ok())
+    };
+    let model =
+        kaeso_store::pg::prices::in_force(&mut *tx, project, provider, Some(model), now).await?;
+    let provider =
+        kaeso_store::pg::prices::in_force(&mut *tx, project, provider, None, now).await?;
+    Ok((version(model), version(provider)))
 }
 
 fn prices(f: &Fields) -> Option<serde_json::Value> {

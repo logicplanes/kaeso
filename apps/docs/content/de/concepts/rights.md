@@ -27,7 +27,7 @@ Integrierte Rollen sind in jeder Organisation gleich, und niemand kann sie ände
 | --- | --- |
 | Inhaber | Hat jedes Recht, jetzt und in künftigen Versionen; nur Inhaber verwalten Inhaber. |
 | Admin | Verwaltet die Organisation und jedes Projekt, außer Löschen, Inhaberwechsel und Abrechnung. |
-| Abrechnung | Verwaltet die Abrechnung und sieht Nutzung und Kosten aller Projekte. |
+| Abrechnung | Verwaltet die Abrechnung, sieht Nutzung und Kosten aller Projekte und legt die Preise fest, die jedes Projekt zahlt. |
 | Entwickler | Erstellt Projekte und sieht Nutzung, Kosten, Anbieter-Schlüssel und MCP-Server; arbeitet in zugewiesenen Projekten. |
 | Prüfer | Liest für Prüfungen die ganze Organisation samt Audit-Log und allen Projekten, ändert nichts; sieht nie Prompts oder Ausgaben. |
 | Mitglied | Sieht die Organisation und ihre Mitglieder; arbeitet in zugewiesenen Projekten. |
@@ -46,7 +46,7 @@ Eine Organisationsrolle enthält auch Rechte in jedem Projekt, zusätzlich zur e
 | --- | --- | --- |
 | Inhaber | Alle, auch die künftiger Versionen | Alle |
 | Admin | Alle außer `org.delete`, `org.ownership.transfer` und `billing.manage` | Alle |
-| Abrechnung | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage`, `org.limits.view`, `org.limits.manage` | Keine |
+| Abrechnung | `org.view`, `members.view`, `projects.view.all`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `billing.view`, `billing.manage`, `org.limits.view`, `org.limits.manage` | `project.view`, `models.view`, `prices.manage` |
 | Entwickler | `org.view`, `members.view`, `projects.create`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `usage.share`, `org.limits.view` | Keine |
 | Prüfer | `org.view`, `members.view`, `projects.view.all`, `provider_credentials.view`, `providers.custom.view`, `mcp_servers.view`, `guardrails.view`, `platform_keys.view`, `webhooks.view`, `logs.storage.view`, `usage.org.view`, `costs.org.view`, `billing.view`, `audit_log.view`, `audit_log.export`, `org.limits.view` | Die des Betrachters ohne `tools.use` und `project.audit_log.view` |
 | Mitglied | `org.view`, `members.view`, `usage.share` | Keine |
@@ -239,6 +239,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | --- | --- | --- | --- |
 | `models.view` | Modelle ansehen | Modelle, Aliasse und Routing des Projekts sehen. |  |
 | `models.manage` | Modelle verwalten | Modelle und Aliasse hinzufügen, ändern und entfernen. | erfordert `models.view` |
+| `prices.manage` | Preise verwalten | Die Preise festlegen, planen und entfernen, die das Projekt für seine Modelle zahlt. | erfordert `models.view` |
 
 ### Tools
 

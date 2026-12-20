@@ -1,5 +1,6 @@
 use std::collections::{BTreeMap, BTreeSet};
 
+use kaeso_core::catalogue::prices::PriceVersion;
 use kaeso_core::catalogue::resolve::{Access, Alias, Catalogue};
 use kaeso_core::catalogue::route::Step;
 use kaeso_core::catalogue::{Availability, Entry, Fields};
@@ -162,13 +163,16 @@ impl EntryRow {
             id: self.id,
             provider: self.provider.clone(),
             model_id: self.model_id.clone(),
-            overrides,
+            // Prices live in `project_prices`; the overrides keep a copy only for earlier
+            // releases.
+            overrides: overrides.without_prices(),
             custom: self.custom,
             delisted: self.delisted_at.is_some(),
             last_known,
             availability,
             availability_checked_at: self.availability_checked_at,
             target: self.line_target.clone(),
+            prices: None,
         })
     }
 }
@@ -252,6 +256,25 @@ pub async fn get_for_update(
          WHERE project_id = $1 AND id = $2 FOR UPDATE",
         project_id,
         id
+    )
+    .fetch_optional(db)
+    .await?)
+}
+
+pub async fn by_model(
+    db: impl PgExecutor<'_>,
+    project_id: Uuid,
+    provider: &str,
+    model_id: &str,
+) -> Result<Option<EntryRow>, StoreError> {
+    Ok(sqlx::query_as!(
+        EntryRow,
+        "SELECT id, org_id, project_id, provider, model_id, overrides, custom, delisted_at, last_known, \
+         availability, availability_checked_at, created_by_kind, created_by_id, created_at, updated_at, revision, line_target \
+         FROM catalogue_models WHERE project_id = $1 AND provider = $2 AND model_id = $3",
+        project_id,
+        provider,
+        model_id
     )
     .fetch_optional(db)
     .await?)
@@ -799,6 +822,9 @@ pub struct ProjectModels {
     pub retries: u8,
     /// Whether requests that name a retired model are answered by its replacement.
     pub serve_replacement: bool,
+    /// The project's percentages of every model of a provider, by provider, for models outside
+    /// the catalogue such as those a source reports; each entry has them in its own schedule.
+    pub provider_prices: BTreeMap<String, Vec<PriceVersion>>,
 }
 
 #[derive(Deserialize)]
@@ -816,6 +842,8 @@ struct Stored {
     retries: u8,
     #[serde(default)]
     serve_replacement: bool,
+    #[serde(default)]
+    provider_prices: BTreeMap<String, Vec<PriceVersion>>,
 }
 
 impl From<Stored> for ProjectModels {
@@ -829,13 +857,14 @@ impl From<Stored> for ProjectModels {
             open: s.open,
             retries: s.retries,
             serve_replacement: s.serve_replacement,
+            provider_prices: s.provider_prices,
         }
     }
 }
 
 impl Serialize for ProjectModels {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut out = serializer.serialize_struct("ProjectModels", 9)?;
+        let mut out = serializer.serialize_struct("ProjectModels", 10)?;
         out.serialize_field("entries", self.catalogue.entries())?;
         out.serialize_field("aliases", self.catalogue.aliases())?;
         out.serialize_field("users", &self.users)?;
@@ -845,6 +874,7 @@ impl Serialize for ProjectModels {
         out.serialize_field("providers", &self.providers)?;
         out.serialize_field("retries", &self.retries)?;
         out.serialize_field("serve_replacement", &self.serve_replacement)?;
+        out.serialize_field("provider_prices", &self.provider_prices)?;
         out.end()
     }
 }
@@ -854,12 +884,20 @@ static NOTHING: BTreeSet<Uuid> = BTreeSet::new();
 pub async fn project_models(
     db: &mut sqlx::PgConnection,
     project_id: Uuid,
+    now: OffsetDateTime,
 ) -> Result<ProjectModels, StoreError> {
+    let prices = super::prices::Schedules::new(
+        &super::prices::of_project(&mut *db, project_id, now).await?,
+    )?;
     let entries = list(&mut *db, project_id)
         .await?
         .iter()
-        .map(EntryRow::entry)
-        .collect::<Result<Vec<_>, _>>()?;
+        .map(|row| {
+            let mut entry = row.entry()?;
+            entry.prices = prices.of(&entry.provider, &entry.model_id);
+            Ok(entry)
+        })
+        .collect::<Result<Vec<_>, StoreError>>()?;
     let aliases = list_aliases(&mut *db, project_id)
         .await?
         .into_iter()
@@ -886,6 +924,7 @@ pub async fn project_models(
         providers: OrgProviders::new(providers),
         retries: u8::try_from(retries).unwrap_or(0),
         serve_replacement,
+        provider_prices: prices.providers(),
         ..ProjectModels::default()
     };
     let users = sqlx::query!(
@@ -992,6 +1031,7 @@ mod tests {
             availability: None,
             availability_checked_at: None,
             target: None,
+            prices: None,
         }
     }
 
