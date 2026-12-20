@@ -77,7 +77,7 @@ sudo kaeso setup --managed --instance kaeso.example.com
 kaeso setup --undo
 ```
 
-`--undo` 将每个文件逐字节恢复到首次设置之前的状态，并归档工具的密钥。指定工具可只撤销这些工具。设置之后被修改过的文件保持不变；`--force` 会强制恢复。加 `--repo` 或 `--managed` 可撤销相应设置。再次运行 `kaeso setup` 会创建新密钥并归档旧密钥；此时，您在此期间修改过的文件也会保持不变，除非加上 `--force`。
+`--undo` 将每个文件逐字节恢复到首次设置之前的状态，并归档工具的密钥。归档需要 kaeso 的登录具有 `account.keys.manage`（**完全访问**包含此权限）；没有该权限时，`--undo` 会列出每个密钥，由您在控制台中归档。指定工具可只撤销这些工具。设置之后被修改过的文件保持不变；`--force` 会强制恢复。加 `--repo` 或 `--managed` 可撤销相应设置。再次运行 `kaeso setup` 会创建新密钥并归档旧密钥；此时，您在此期间修改过的文件也会保持不变，除非加上 `--force`。
 
 命令将备份保存在您的[实例列表](instance-list.md)旁边的 `setup` 中。
 

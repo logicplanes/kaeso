@@ -77,7 +77,7 @@ The file is `/Library/Application Support/ClaudeCode/managed-settings.json` on m
 kaeso setup --undo
 ```
 
-`--undo` puts every file back as it was before the first setup, byte for byte, and archives the tools' keys. Name tools to undo only those. A file that changed after the setup stays as it is; `--force` puts it back anyway. Running `kaeso setup` again makes a new key and archives the old one; it too leaves a file you changed since alone unless you add `--force`. Add `--repo` or `--managed` to undo those settings.
+`--undo` puts every file back as it was before the first setup, byte for byte, and archives the tools' keys. Archiving needs `account.keys.manage` in kaeso's sign-in, which **Full access** has; without it, undo names each key to archive in the console. Name tools to undo only those. A file that changed after the setup stays as it is; `--force` puts it back anyway. Running `kaeso setup` again makes a new key and archives the old one; it too leaves a file you changed since alone unless you add `--force`. Add `--repo` or `--managed` to undo those settings.
 
 The command keeps its backups beside your [instance list](instance-list.md), in `setup`.
 

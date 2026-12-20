@@ -697,12 +697,36 @@ fn committed(root: &std::path::Path, files: &[PathBuf]) -> Vec<PathBuf> {
 }
 
 async fn archive(api: &Api, key_path: &str) -> bool {
-    let Some(id) = key_path.rsplit('/').next().filter(|id| !id.is_empty()) else {
-        return false;
-    };
+    archived(api, key_path).await.is_ok()
+}
+
+async fn archived(api: &Api, key_path: &str) -> Outcome<()> {
+    let id = key_path
+        .rsplit('/')
+        .next()
+        .filter(|id| !id.is_empty())
+        .unwrap_or_default();
     api.send::<Value>(Method::POST, &format!("me/keys/{id}/archive"), &[], None)
         .await
-        .is_ok()
+        .map(drop)
+}
+
+// Why undo left a key, and its name as the console lists it, which the sign-in can read even
+// where it may not archive.
+async fn left_key(api: &Api, key_path: &str, why: &Failure) -> String {
+    let id = key_path.rsplit('/').next().unwrap_or_default();
+    let name = api
+        .send::<Value>(Method::GET, &format!("me/keys/{id}"), &[], None)
+        .await
+        .ok()
+        .and_then(|k| k.get("name").and_then(Value::as_str).map(str::to_owned))
+        .unwrap_or_else(|| id.to_owned());
+    let reason = why.message.trim_end_matches('.');
+    tr!(
+        "archive its key \"{name}\" in the console ({reason}).",
+        "archivieren Sie seinen Schlüssel \"{name}\" in der Konsole ({reason}).",
+        "请在控制台中归档其密钥“{name}”（{reason}）。"
+    )
 }
 
 fn status_line_choice(
@@ -1150,26 +1174,34 @@ async fn undo(
             let _lock = ctx.vault.lock()?;
             ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope))?;
         }
-        let archived = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
+        let left = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
             (Some(key), Some(instance)) => {
                 let api = Api::new(ctx.http.clone(), instance.clone(), ctx.vault.clone());
-                archive(&api, key).await
+                match archived(&api, key).await {
+                    Ok(()) => None,
+                    Err(why) => Some(left_key(&api, key, &why).await),
+                }
             }
-            _ => false,
+            (Some(_), None) => Some(tr!(
+                "archive its key in the console; kaeso no longer knows its instance.",
+                "archivieren Sie seinen Schlüssel in der Konsole; kaeso kennt seine Instanz nicht mehr.",
+                "请在控制台中归档其密钥；kaeso 已不再知道其实例。"
+            )),
+            (None, _) => None,
         };
+        let archived = s.key.is_some() && left.is_none();
         let name = s.tool.name();
-        texts.push(if archived || s.key.is_none() {
-            tr!(
+        texts.push(match left {
+            None => tr!(
                 "{name}'s settings are back as they were.",
                 "Die Einstellungen von {name} sind wieder wie vorher.",
                 "{name} 的设置已恢复原样。"
-            )
-        } else {
-            tr!(
-                "{name}'s settings are back as they were; archive its key in the console, as kaeso couldn't.",
-                "Die Einstellungen von {name} sind wieder wie vorher; archivieren Sie seinen Schlüssel in der Konsole, kaeso konnte es nicht.",
-                "{name} 的设置已恢复原样；kaeso 无法归档其密钥，请在控制台中归档。"
-            )
+            ),
+            Some(left) => tr!(
+                "{name}'s settings are back as they were; {left}",
+                "Die Einstellungen von {name} sind wieder wie vorher; {left}",
+                "{name} 的设置已恢复原样；{left}"
+            ),
         });
         data.push(json!({ "tool": s.tool.id(), "key_archived": archived }));
     }

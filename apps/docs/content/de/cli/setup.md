@@ -77,7 +77,7 @@ Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` un
 kaeso setup --undo
 ```
 
-`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen. Ein erneutes `kaeso setup` legt einen neuen Schlüssel an und archiviert den alten; auch dabei bleibt eine Datei, die Sie seitdem geändert haben, unverändert, es sei denn, Sie fügen `--force` hinzu.
+`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Zum Archivieren braucht die Anmeldung von kaeso `account.keys.manage`, das **Vollzugriff** enthält; ohne das Recht nennt `--undo` jeden Schlüssel, den Sie in der Konsole archivieren. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen. Ein erneutes `kaeso setup` legt einen neuen Schlüssel an und archiviert den alten; auch dabei bleibt eine Datei, die Sie seitdem geändert haben, unverändert, es sei denn, Sie fügen `--force` hinzu.
 
 Der Befehl bewahrt seine Sicherungen neben Ihrer [Instanzliste](instance-list.md) auf, in `setup`.
 
