@@ -16241,6 +16241,198 @@
         "x-kaeso-access": "right:project.update"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/agent-protection": {
+      "get": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "The project's protection of its agent sessions against loops, repeated errors,\nstalls and bursts.",
+        "description": "**Right:** `limits.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectAgentProtection",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The settings' revision as an entity tag."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProtectionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:limits.view"
+      },
+      "patch": {
+        "tags": [
+          "projects"
+        ],
+        "summary": "Changes the project's protection of its agent sessions.",
+        "description": "Each rule alerts those who manage the project's limits, slows the session down\nor stops it, once per run of requests that trips it; a stopped session is refused until\nsomeone resumes it.\n\n**Right:** `limits.manage` on the project in the path.",
+        "operationId": "patchOrgsOrgProjectsProjectAgentProtection",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "description": "The `ETag` the change is meant for, such as `\"3\"`.",
+            "required": false,
+            "schema": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgentProtectionPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The settings' new revision as an entity tag."
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentProtectionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "412": {
+            "$ref": "#/components/responses/Stale"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:limits.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/aliases": {
       "get": {
         "tags": [
@@ -18337,6 +18529,15 @@
               "type": "string"
             },
             "example": "complex"
+          },
+          {
+            "name": "agent_rule",
+            "in": "query",
+            "description": "Only requests that tripped this rule.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -22899,6 +23100,15 @@
               "type": "string"
             },
             "example": "complex"
+          },
+          {
+            "name": "agent_rule",
+            "in": "query",
+            "description": "Only requests that tripped this rule.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -23340,6 +23550,15 @@
               "type": "string"
             },
             "example": "complex"
+          },
+          {
+            "name": "agent_rule",
+            "in": "query",
+            "description": "Only requests that tripped this rule.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -23788,6 +24007,15 @@
               "type": "string"
             },
             "example": "complex"
+          },
+          {
+            "name": "agent_rule",
+            "in": "query",
+            "description": "Only requests that tripped this rule.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24215,6 +24443,15 @@
               "type": "string"
             },
             "example": "complex"
+          },
+          {
+            "name": "agent_rule",
+            "in": "query",
+            "description": "Only requests that tripped this rule.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -24692,6 +24929,15 @@
               "type": "string"
             },
             "example": "complex"
+          },
+          {
+            "name": "agent_rule",
+            "in": "query",
+            "description": "Only requests that tripped this rule.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -37468,6 +37714,166 @@
           }
         }
       },
+      "AgentProtectionPatch": {
+        "type": "object",
+        "description": "A change to a project's protection of its agent sessions: only what it names changes.",
+        "properties": {
+          "bursts": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BurstPatch",
+                "description": "A burst of requests."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "errors": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InARowPatch",
+                "description": "The same error, request after request."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommended": {
+            "type": "boolean",
+            "description": "`true` sets every rule to the recommended settings first; the other fields then\nchange those."
+          },
+          "repeats": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InARowPatch",
+                "description": "The same tool calls with the same results, request after request."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slow_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many seconds a slowed session's requests wait, 1 to 60.",
+            "minimum": 0
+          },
+          "stalls": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/InARowPatch",
+                "description": "Replies that add nothing."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentProtectionSettings": {
+        "type": "object",
+        "description": "A project's protection of its agent sessions, rule by rule.",
+        "required": [
+          "repeats",
+          "errors",
+          "stalls",
+          "bursts",
+          "slow_seconds"
+        ],
+        "properties": {
+          "bursts": {
+            "$ref": "#/components/schemas/BurstView",
+            "description": "A burst of requests."
+          },
+          "errors": {
+            "$ref": "#/components/schemas/InARowView",
+            "description": "The same error, request after request."
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/InARowView",
+            "description": "The same tool calls with the same results, request after request."
+          },
+          "slow_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many seconds a slowed session's requests wait, 1 to 60.",
+            "minimum": 0
+          },
+          "stalls": {
+            "$ref": "#/components/schemas/InARowView",
+            "description": "Replies that add nothing."
+          }
+        },
+        "additionalProperties": false
+      },
+      "AgentProtectionView": {
+        "type": "object",
+        "description": "A project's protection of its agent sessions. Every rule counts the chat requests of each session a client names, such as Claude Code's `x-claude-code-session-id`; all are off until someone turns them on.",
+        "required": [
+          "repeats",
+          "errors",
+          "stalls",
+          "bursts",
+          "slow_seconds",
+          "on",
+          "recommended",
+          "revision"
+        ],
+        "properties": {
+          "bursts": {
+            "$ref": "#/components/schemas/BurstView",
+            "description": "Far more requests in a minute than the session's own recent minutes."
+          },
+          "errors": {
+            "$ref": "#/components/schemas/InARowView",
+            "description": "The same error, request after request: one a retry can't fix, or the same\nfailed tool results."
+          },
+          "on": {
+            "type": "boolean",
+            "description": "Whether any rule is on."
+          },
+          "recommended": {
+            "$ref": "#/components/schemas/AgentProtectionSettings",
+            "description": "The settings Kaeso recommends, measured against long sessions of coding\nagents."
+          },
+          "repeats": {
+            "$ref": "#/components/schemas/InARowView",
+            "description": "The same tool calls with the same arguments got the same results, request after\nrequest."
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Goes up with every change; send it as `If-Match: \"<revision>\"` to change\nit only if nobody changed it since. 0 while it was never set."
+          },
+          "slow_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many seconds a slowed session's requests wait, 1 to 60.",
+            "example": 10,
+            "minimum": 0
+          },
+          "stalls": {
+            "$ref": "#/components/schemas/InARowView",
+            "description": "Replies that add nothing, empty or the same as the one before, each within two\nminutes of the request before."
+          },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Last changed; `null` while it was never set."
+          }
+        }
+      },
       "AgentRedirect": {
         "type": "object",
         "description": "Where to send the browser after a decision.",
@@ -37575,6 +37981,34 @@
             "type": "string",
             "description": "Where the browser goes back to after the decision; empty for a device sign-in.",
             "example": "localhost"
+          }
+        }
+      },
+      "AgentTrippedView": {
+        "type": "object",
+        "description": "A tripped rule.",
+        "required": [
+          "rule",
+          "count",
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "What Kaeso did.",
+            "example": "stop"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many in a row, or in the minute.",
+            "example": 8,
+            "minimum": 0
+          },
+          "rule": {
+            "type": "string",
+            "description": "Which rule.",
+            "example": "repeats"
           }
         }
       },
@@ -38110,6 +38544,69 @@
             "description": "Model ids the catalogue already had."
           }
         }
+      },
+      "BurstPatch": {
+        "type": "object",
+        "description": "A change to the rule for a burst of requests.",
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`off`, `alert`, `slow` or `stop`; unchanged if left out."
+          },
+          "factor": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "How many times the session's own median minute a burst is, 2 to 100; unchanged if\nleft out.",
+            "minimum": 0
+          },
+          "per_minute": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The requests in one minute that trip it, 10 to 100000; unchanged if left out.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "BurstView": {
+        "type": "object",
+        "description": "The rule for a burst of requests.",
+        "required": [
+          "action",
+          "per_minute",
+          "factor"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`off`, `alert`, `slow` or `stop`.",
+            "example": "slow"
+          },
+          "factor": {
+            "type": "integer",
+            "format": "int32",
+            "description": "How many times the session's own median minute a burst is, 2 to 100.",
+            "example": 5,
+            "minimum": 0
+          },
+          "per_minute": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The requests in one minute that trip it, 10 to 100000, when they are also\n`factor` times the session's median busy minute of the half hour before.",
+            "example": 60,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
       },
       "CallerAddress": {
         "type": "object",
@@ -43988,6 +44485,54 @@
           "none"
         ]
       },
+      "InARowPatch": {
+        "type": "object",
+        "description": "A change to a rule that trips after a run of requests in a row.",
+        "properties": {
+          "action": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "`off`, `alert`, `slow` or `stop`; unchanged if left out.",
+            "example": "stop"
+          },
+          "after": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "The requests in a row that trip it, 3 to 1000; unchanged if left out.",
+            "example": 8,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "InARowView": {
+        "type": "object",
+        "description": "A rule that trips after a run of requests in a row.",
+        "required": [
+          "action",
+          "after"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "description": "`off`, `alert` (tell those who manage the project's limits), `slow` (delay the\nsession's requests for 10 minutes) or `stop` (refuse them until someone resumes it).",
+            "example": "stop"
+          },
+          "after": {
+            "type": "integer",
+            "format": "int32",
+            "description": "The requests in a row that trip it, 3 to 1000.",
+            "example": 8,
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "InstalledWith": {
         "type": "string",
         "description": "How Kaeso was installed, which decides the commands that update it.",
@@ -48756,10 +49301,18 @@
                 "fallbacks",
                 "route_choices",
                 "route_labels",
+                "agent_tripped",
                 "tags",
                 "guardrails"
               ],
               "properties": {
+                "agent_tripped": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AgentTrippedView"
+                  },
+                  "description": "Agent protection rules it tripped."
+                },
                 "alias": {
                   "type": [
                     "string",
@@ -52759,10 +53312,18 @@
           "fallbacks",
           "route_choices",
           "route_labels",
+          "agent_tripped",
           "tags",
           "guardrails"
         ],
         "properties": {
+          "agent_tripped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgentTrippedView"
+            },
+            "description": "Agent protection rules it tripped."
+          },
           "alias": {
             "type": [
               "string",

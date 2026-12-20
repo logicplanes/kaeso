@@ -78,7 +78,7 @@ async fn visible(
     headers: &HeaderMap,
     client: Option<IpAddr>,
 ) -> Result<Vec<ModelInfo>, KppError> {
-    let (key, _) = auth::identify_model(state, headers, client)
+    let (key, _) = auth::identify(state, headers, client)
         .await
         .map_err(|r| r.err)?;
     let models =
@@ -233,7 +233,7 @@ async fn get_inner(
     client: Option<IpAddr>,
     id: &str,
 ) -> Result<ModelInfo, KppError> {
-    let (key, _) = auth::identify_model(state, headers, client)
+    let (key, _) = auth::identify(state, headers, client)
         .await
         .map_err(|r| r.err)?;
     let models =

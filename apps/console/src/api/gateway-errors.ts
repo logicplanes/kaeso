@@ -28,13 +28,8 @@ const messages = (): Rule[] => [
     t("errors.modelTokenNeedsOidc", "Connect your organization's OIDC identity provider first; token entries use its issuer."),
   ),
   rule("errors.modelTokenAudienceTaken", () => t("errors.modelTokenAudienceTaken", "This audience already has a token entry in the project.")),
-  rule("errors.modelTokenElsewhere", () =>
-    t(
-      "errors.modelTokenElsewhere",
-      "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.",
-    ),
-  ),
   rule("errors.modelTokenInvalid", () => t("errors.modelTokenInvalid", "The identity provider token or project is invalid.")),
+  rule("errors.modelTokenAmbiguous", () => t("errors.modelTokenAmbiguous", "Several projects take this token; name one in `x-kaeso-project`.")),
   rule("errors.modelTokenMember", () => t("errors.modelTokenMember", "Sign in to Kaeso through SSO and ask a project admin for model access.")),
   rule("errors.modelTokenClient", () =>
     t("errors.modelTokenClient", "This app may not use identity provider tokens here; ask a project admin to add its client ID."),
@@ -47,12 +42,6 @@ const messages = (): Rule[] => [
     t("errors.modelTokenAudienceShared", "Tokens for every app hold this audience; use one of Kaeso's own or list the client apps."),
   ),
   rule("errors.modelTokenUnavailable", () => t("errors.modelTokenUnavailable", "Kaeso cannot check identity provider tokens right now. Try again shortly.")),
-  rule("errors.modelTokenStateless", () =>
-    t(
-      "errors.modelTokenStateless",
-      "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
-    ),
-  ),
   rule("errors.keyDisabledByPerson", () =>
     t("errors.keyDisabledByPerson", "A person disabled this key, so only a person can enable it; use a console session."),
   ),
@@ -150,6 +139,40 @@ const messages = (): Rule[] => [
   rule("errors.notFound.limit", () => t("errors.notFound.limit", "No such limit, or you cannot see it.")),
   rule("errors.stale.catalogueModel", () => t("errors.stale.catalogueModel", "This catalogue model was changed since you loaded it; reload it and try again.")),
   rule("errors.stale.limit", () => t("errors.stale.limit", "This limit was changed since you loaded it; reload it and try again.")),
+  rule("errors.stale.agentProtection", () =>
+    t("errors.stale.agentProtection", "This agent protection was changed since you loaded it; reload it and try again."),
+  ),
+  rule("errors.protection.inARow", (v) => t("errors.protection.inARow", "`{field}` is 3 to 1000 requests in a row.", v)),
+  rule("errors.protection.perMinute", () => t("errors.protection.perMinute", "`bursts.per_minute` is 10 to 100000.")),
+  rule("errors.protection.factor", () => t("errors.protection.factor", "`bursts.factor` is 2 to 100.")),
+  rule("errors.protection.slowSeconds", () => t("errors.protection.slowSeconds", "`slow_seconds` is 1 to 60.")),
+  rule("errors.protection.actions", () => t("errors.protection.actions", "Use `off`, `alert`, `slow` or `stop`.")),
+  rule("errors.protection.rules", () => t("errors.protection.rules", "Use `repeats`, `errors`, `stalls` or `bursts`.")),
+  rule("errors.protection.archived", () => t("errors.protection.archived", "The project is archived; its agent protection cannot change.")),
+  rule(
+    "errors.sessionStopped.repeats",
+    (v) => t("errors.sessionStopped.repeats", "Session stopped: it repeated the same tool calls {count} times; start a new session.", v),
+    { count: "number" },
+  ),
+  rule(
+    "errors.sessionStopped.errors",
+    (v) => t("errors.sessionStopped.errors", "Session stopped: it got the same error {count} times in a row; start a new session.", v),
+    { count: "number" },
+  ),
+  rule(
+    "errors.sessionStopped.stalls",
+    (v) => t("errors.sessionStopped.stalls", "Session stopped: {count} replies in a row added nothing; start a new session.", v),
+    {
+      count: "number",
+    },
+  ),
+  rule(
+    "errors.sessionStopped.bursts",
+    (v) => t("errors.sessionStopped.bursts", "Session stopped: it sent {count} requests in a minute; start a new session.", v),
+    {
+      count: "number",
+    },
+  ),
   rule("errors.stale.customProvider", () => t("errors.stale.customProvider", "This custom provider was changed since you loaded it; reload it and try again.")),
   rule("errors.notFound.logEntry", () => t("errors.notFound.logEntry", "No such log entry, or you cannot see it.")),
   rule("errors.notFound.auditEvent", () => t("errors.notFound.auditEvent", "No such audit event, or you cannot see it.")),

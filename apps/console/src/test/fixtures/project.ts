@@ -255,6 +255,7 @@ export function failedLog(overrides: Partial<LogView> = {}): LogView {
   return {
     id: "log_1",
     status: 429,
+    agent_tripped: [],
     error_kind: "rate_limited",
     error_message: "Too many requests",
     requested_model: "claude-sonnet-4-5",

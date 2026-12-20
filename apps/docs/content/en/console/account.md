@@ -125,6 +125,7 @@ The weekly summary and the monthly cost report go out on their own schedule, so 
 | Personal | Weekly summary | `usage.view`; a project's cost only with `costs.view` or `costs.org.view` | Off |
 | Project | Your access changed | You | Now |
 | Project | Budget alerts, Limit reached | `limits.manage`, or the owner of a key with a limit | Now, Daily |
+| Project | Agent sessions | `limits.manage` | Now |
 | Project | Your key expires, Your key changed | The key's owner | Now |
 | Project | Model deprecated | `models.view` in a project that uses the model | Daily |
 | Project | Model shuts down soon | `models.view` in a project that still calls the model | Now |

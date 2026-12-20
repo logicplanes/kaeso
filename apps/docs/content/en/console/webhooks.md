@@ -36,6 +36,7 @@ A webhook's menu has **Send test**, **Turn off** or **Turn on**, **Rotate secret
 | Member changes | `organization.member_joined`, `organization.member_left` |
 | Provider keys need attention | `provider_key.refused`, `provider_key.signed_out` |
 | Model changes | `model.delisted`, `model.price_changed` |
+| Agent sessions | `agent_session.tripped` |
 
 These are the notices about the organization and its projects ([emails](account.md#choose-your-emails)). A person's own notices, such as their account's security or an export they started, never go to a webhook. A webhook with a project gets that project's events only; one without gets every event of the organization and its projects. Key expiry is told for every key that expires, not only to its owner.
 
@@ -95,6 +96,7 @@ A JSON delivery is a `POST` with `content-type: application/json` and a body lik
 | `line.moved` | `catalogue_model_id` (the line's), `provider_id`, `provider`, `line`, `from`, `to`, `prices`: the input and output prices that changed, `from` and `to` per million tokens, and `policy`: `follow`, `delay`, `approved` (someone chose **Move**) or `back` ([model lines](aliases.md#model-lines)) |
 | `line.move_available` | `catalogue_model_id`, `provider_id`, `provider`, `line`, `from`, `to`, `prices`: KPMR moved a line the project asks about first |
 | `model.price_changed` | `catalogue_model_id`, `provider_id`, `provider`, `model`, `prices`: each changed price (`input`, `output`, `cache_read`, `cache_write`, `cache_write_1h`) with its old and new US dollars per million tokens, `from` and `to`, `null` where it had or has no price |
+| `agent_session.tripped` | `session_id` (the client's id of the session), `rule` (`repeats`, `errors`, `stalls` or `bursts`), `count` (the requests in a row, or in the minute, that tripped it), `action` (`alert`, `slow` or `stop`) ([agent protection](limits-and-budgets.md#agent-protection)) |
 | `webhook.test` | `webhook_id`, `name` |
 
 `person`, `by` and `removed_by` are people's names; `by` and `removed_by` are `null` when no person made the change, such as a platform key. A model change comes once for each project whose catalogue has the model. New types and new fields in `data` may come in later releases; ignore those you don't know.

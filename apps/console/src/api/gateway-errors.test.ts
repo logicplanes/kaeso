@@ -120,6 +120,41 @@ describe("a refusal with a budget or a rate", () => {
     expect(await said("A session's duration is at most 10,080 minutes (7 days).")).toBe("Eine Sitzung dauert höchstens 10.080 Minuten (7 Tage).");
   });
 
+  it("translates every message about agent protection", async () => {
+    await speak("de");
+    const said = async (m: string) => (await errorFromResponse(refusal(m))).message;
+    const cases: [string, string][] = [
+      ["`repeats.after` is 3 to 1000 requests in a row.", "`repeats.after` beträgt 3 bis 1000 Anfragen hintereinander."],
+      ["`bursts.per_minute` is 10 to 100000.", "`bursts.per_minute` beträgt 10 bis 100000."],
+      ["`bursts.factor` is 2 to 100.", "`bursts.factor` beträgt 2 bis 100."],
+      ["`slow_seconds` is 1 to 60.", "`slow_seconds` beträgt 1 bis 60."],
+      ["Use `off`, `alert`, `slow` or `stop`.", "`off`, `alert`, `slow` oder `stop` verwenden."],
+      ["Use `repeats`, `errors`, `stalls` or `bursts`.", "`repeats`, `errors`, `stalls` oder `bursts` verwenden."],
+      ["The project is archived; its agent protection cannot change.", "Das Projekt ist archiviert; sein Agent-Schutz kann sich nicht ändern."],
+      [
+        "This agent protection was changed since you loaded it; reload it and try again.",
+        "Dieser Agent-Schutz wurde geändert, seit Sie ihn geladen haben; laden Sie ihn neu und versuchen Sie es erneut.",
+      ],
+      [
+        "Session stopped: it repeated the same tool calls 8 times; start a new session.",
+        "Sitzung gestoppt: Sie hat dieselben Tool-Aufrufe 8-mal wiederholt; eine neue Sitzung starten.",
+      ],
+      [
+        "Session stopped: it got the same error 6 times in a row; start a new session.",
+        "Sitzung gestoppt: Sie hat 6-mal hintereinander denselben Fehler erhalten; eine neue Sitzung starten.",
+      ],
+      [
+        "Session stopped: 8 replies in a row added nothing; start a new session.",
+        "Sitzung gestoppt: 8 Antworten hintereinander brachten nichts Neues; eine neue Sitzung starten.",
+      ],
+      [
+        "Session stopped: it sent 60 requests in a minute; start a new session.",
+        "Sitzung gestoppt: Sie hat 60 Anfragen in einer Minute gesendet; eine neue Sitzung starten.",
+      ],
+    ];
+    for (const [english, german] of cases) expect(await said(english)).toBe(german);
+  });
+
   it("keeps an amount that isn't a number as the gateway wrote it", async () => {
     await speak("de");
     const error = await errorFromResponse(refusal("Rate limit reached: the project's request rate of many requests per minute; retry in 3 seconds."));

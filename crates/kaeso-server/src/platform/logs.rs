@@ -369,6 +369,20 @@ pub async fn update_project_settings(
     Ok(Json(project_settings(&p, &org)))
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, ToSchema)]
+#[schema(description = "A tripped rule.")]
+pub struct AgentTrippedView {
+    #[doc = "Which rule."]
+    #[schema(example = "repeats")]
+    pub rule: String,
+    #[doc = "How many in a row, or in the minute."]
+    #[schema(example = 8)]
+    pub count: u32,
+    #[doc = "What Kaeso did."]
+    #[schema(example = "stop")]
+    pub action: String,
+}
+
 #[derive(Clone, Debug, Serialize, ToSchema)]
 #[schema(description = "Log storage of one project.")]
 pub struct ProjectStorageView {
@@ -746,6 +760,8 @@ pub struct LogFilter {
     #[doc = "Only requests a `classify` step gave this label, or `else`."]
     #[param(example = "complex")]
     pub route_label: Option<String>,
+    #[doc = "Only requests that tripped this rule."]
+    pub agent_rule: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
@@ -934,6 +950,20 @@ impl LogFilter {
                 .map(class_filter)
                 .transpose()?,
             route_label: self.route_label.as_deref().map(label_filter).transpose()?,
+            agent_rule: self
+                .agent_rule
+                .as_deref()
+                .map(|r| {
+                    kaeso_core::agent_protection::Rule::parse(r)
+                        .map(|r| r.as_str().to_owned())
+                        .ok_or_else(|| {
+                            ApiError::invalid(
+                                "agent_rule",
+                                "Use `repeats`, `errors`, `stalls` or `bursts`.",
+                            )
+                        })
+                })
+                .transpose()?,
         })
     }
 
@@ -1316,6 +1346,8 @@ pub struct LogView {
     pub route_labels: Vec<RouteLabelView>,
     #[doc = "For a request a `classify` step sent, the request it labelled."]
     pub routed_for: Option<kaeso_core::id::RequestId>,
+    #[doc = "Agent protection rules it tripped."]
+    pub agent_tripped: Vec<AgentTrippedView>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1745,6 +1777,7 @@ fn view(r: &LogRow) -> LogView {
         route_labels: route_labels(&r.route_classified),
         routed_for: (!r.routed_for.is_nil())
             .then(|| kaeso_core::id::RequestId::from_uuid(r.routed_for)),
+        agent_tripped: serde_json::from_str(&r.agent_tripped).unwrap_or_default(),
         prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
             id: PromptId::from_uuid(r.prompt_id),
             name: r.prompt_name.clone(),

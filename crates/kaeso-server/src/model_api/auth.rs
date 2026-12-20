@@ -41,49 +41,110 @@ pub async fn authenticate(
     headers: &HeaderMap,
     client: Option<IpAddr>,
 ) -> Result<Arc<KeyAuth>, KppError> {
-    identify(state, headers, client).await.map_err(|r| r.err)
+    identify(state, headers, client)
+        .await
+        .map(|(key, _)| key)
+        .map_err(|r| r.err)
 }
-
-pub async fn identify(
-    state: &AppState,
-    headers: &HeaderMap,
-    client: Option<IpAddr>,
-) -> Result<Arc<KeyAuth>, Refused> {
-    let Some(secret) = presented(headers).filter(|s| !s.is_empty()) else {
-        return Err(missing_key().into());
-    };
-    identify_secret(state, secret, client).await
-}
-
-const TOKEN_ELSEWHERE: &str = "Identity provider tokens call model lists, chats, embeddings, images and the Responses API only; send a Kaeso API key to this endpoint.";
 
 fn looks_like_token(value: &str) -> bool {
     !value.starts_with("sk-kso-") && value.matches('.').count() == 2
 }
 
-pub async fn identify_model(
+/// The headers an identity provider token may come in, as coding tools send a key: Claude Code's
+/// key helper fills both `x-api-key` and `authorization`, Gemini CLI `x-goog-api-key`.
+const TOKEN_HEADERS: [&str; 3] = ["authorization", "x-api-key", "x-goog-api-key"];
+
+pub(crate) enum Carried<'a> {
+    /// No token: a key, or nothing.
+    None,
+    Token(&'a str),
+    /// A token, with one of its headers sent twice.
+    Repeated,
+}
+
+/// The identity provider token a request carries in place of a key. Every header that carries a
+/// value must carry the same token; empty ones are left out.
+pub(crate) fn token_in(headers: &HeaderMap) -> Carried<'_> {
+    let mut first: Option<&str> = None;
+    let mut repeated = false;
+    for name in TOKEN_HEADERS {
+        let mut sent = headers.get_all(name).iter();
+        let Some(value) = sent.next() else { continue };
+        repeated |= sent.next().is_some();
+        let Ok(value) = value.to_str() else {
+            return Carried::None;
+        };
+        let value = if name == "authorization" {
+            match keys::bearer(value) {
+                Some(bearer) => bearer.trim(),
+                None => return Carried::None,
+            }
+        } else {
+            value.trim()
+        };
+        if value.is_empty() {
+            continue;
+        }
+        match first {
+            None => first = Some(value),
+            Some(f) if f == value => {}
+            Some(_) => return Carried::None,
+        }
+    }
+    match first {
+        Some(token) if looks_like_token(token) && repeated => Carried::Repeated,
+        Some(token) if looks_like_token(token) => Carried::Token(token),
+        _ => Carried::None,
+    }
+}
+
+/// The caller of a model request: a Kaeso API key, or a member's identity provider token, and
+/// whether it was a token.
+pub async fn identify(
     state: &AppState,
     headers: &HeaderMap,
     client: Option<IpAddr>,
 ) -> Result<(Arc<KeyAuth>, bool), Refused> {
-    let token = headers
-        .get("authorization")
-        .and_then(|v| v.to_str().ok())
-        .and_then(keys::bearer)
-        .filter(|value| {
-            !["x-api-key", "x-goog-api-key", "xi-api-key"]
-                .iter()
-                .any(|name| headers.contains_key(*name))
-                && looks_like_token(value)
-        });
-    let Some(token) = token else {
-        return identify(state, headers, client)
-            .await
-            .map(|key| (key, false));
+    let token = match token_in(headers) {
+        Carried::Token(token) => token,
+        Carried::Repeated => return Err(refused_token(model_tokens::Refused::Invalid)),
+        Carried::None => {
+            let Some(secret) = presented(headers).filter(|s| !s.is_empty()) else {
+                return Err(missing_key().into());
+            };
+            return identify_secret(state, secret, client)
+                .await
+                .map(|key| (key, false));
+        }
     };
+    let mut projects = headers.get_all("x-kaeso-project").iter();
+    let project = match (projects.next(), projects.next()) {
+        (None, _) => None,
+        (Some(one), None) => Some(
+            one.to_str()
+                .map_err(|_| refused_token(model_tokens::Refused::Invalid))?,
+        ),
+        (Some(_), Some(_)) => return Err(refused_token(model_tokens::Refused::Invalid)),
+    };
+    identify_token(state, project, token, client)
+        .await
+        .map(|key| (key, true))
+}
+
+/// Checks a member's identity provider token, for `project` or the one project that takes it.
+/// Only tokens nobody signed count against the address: Open WebUI sends every member's token
+/// from one address, so a member without access or an expired token never blocks everyone else.
+async fn identify_token(
+    state: &AppState,
+    project: Option<&str>,
+    token: &str,
+    client: Option<IpAddr>,
+) -> Result<Arc<KeyAuth>, Refused> {
     let refusal = |reason: model_tokens::Refused| {
         let label = match &reason {
             model_tokens::Refused::Invalid => "invalid",
+            model_tokens::Refused::Ambiguous => "ambiguous",
             model_tokens::Refused::Expired => "expired",
             model_tokens::Refused::Member => "member",
             model_tokens::Refused::Client => "client",
@@ -94,14 +155,6 @@ pub async fn identify_model(
             .increment(1);
         refused_token(reason)
     };
-    if headers.get_all("authorization").iter().count() != 1 {
-        return Err(refusal(model_tokens::Refused::Invalid));
-    }
-    let mut projects = headers.get_all("x-kaeso-project").iter();
-    let project = projects.next().and_then(|v| v.to_str().ok());
-    let Some(project) = project.filter(|_| projects.next().is_none()) else {
-        return Err(refusal(model_tokens::Refused::Invalid));
-    };
     let gate = Gate::new(state, client);
     if let Some(gate) = &gate
         && let Err(throttled) = gate.check().await
@@ -109,11 +162,8 @@ pub async fn identify_model(
         return Err(too_many_failures(throttled));
     }
     match model_tokens::authenticate(state, project, token, client).await {
-        Ok(key) => Ok((Arc::new(key), true)),
+        Ok(key) => Ok(Arc::new(key)),
         Err(reason) => {
-            // Only tokens nobody signed for count against the address: Open WebUI sends every
-            // member's token from one address, so a member without access or an expired token
-            // must never block everyone else.
             if matches!(reason, model_tokens::Refused::Invalid)
                 && let Some(gate) = &gate
                 && let Err(throttled) = gate.failed().await
@@ -123,6 +173,11 @@ pub async fn identify_model(
             Err(refusal(reason))
         }
     }
+}
+
+/// The refusal of a token that isn't valid, or not for the project.
+pub(crate) fn invalid_token() -> KppError {
+    refused_token(model_tokens::Refused::Invalid).err
 }
 
 fn too_many_failures(throttled: Throttled) -> Refused {
@@ -147,6 +202,12 @@ fn refused_token(reason: model_tokens::Refused) -> Refused {
             ErrorKind::Authentication,
             401,
             "The identity provider token or project is invalid.",
+        )
+        .into(),
+        model_tokens::Refused::Ambiguous => error(
+            ErrorKind::Authentication,
+            401,
+            "Several projects take this token; name one in `x-kaeso-project`.",
         )
         .into(),
         model_tokens::Refused::Member => error(
@@ -178,6 +239,23 @@ pub fn missing_key() -> KppError {
         401,
         "Send a Kaeso API key as `Authorization: Bearer <key>`, `x-api-key`, `x-goog-api-key` or `xi-api-key`.",
     )
+}
+
+/// Checks what an OpenAI Realtime socket was opened with, a key or a member's token for
+/// `project`, when it opens and again while it runs: a token that expires ends the session as a
+/// disabled key does.
+pub async fn authenticate_socket(
+    state: &AppState,
+    secret: &str,
+    project: Option<&str>,
+    client: Option<IpAddr>,
+) -> Result<Arc<KeyAuth>, KppError> {
+    if !looks_like_token(secret) {
+        return authenticate_secret(state, secret, client).await;
+    }
+    identify_token(state, project, secret, client)
+        .await
+        .map_err(|r| r.err)
 }
 
 /// Checks a key an app sent some other way than in a header, such as in the first message of
@@ -233,11 +311,7 @@ async fn identify_secret(
         }
         Err(refusal) => {
             metrics::counter!(crate::metrics::AUTH_FAILURES, "method" => "api_key", "reason" => "refused").increment(1);
-            let message = match refusal {
-                Refusal::Invalid if looks_like_token(secret) => TOKEN_ELSEWHERE.into(),
-                refusal => refusal.message(),
-            };
-            return Err(error(ErrorKind::Authentication, 401, message).into());
+            return Err(error(ErrorKind::Authentication, 401, refusal.message()).into());
         }
     };
     if !key.inference {

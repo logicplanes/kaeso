@@ -279,6 +279,7 @@ pub async fn run(
     crate::services::otel::spawn_exporter(state.clone(), shutdown.clone(), flushing.clone());
     crate::services::response_cache::spawn_memory_watch(state.clone(), shutdown.clone());
     state.caches.spawn_keep_warm(shutdown.clone());
+    crate::services::agent_protection::spawn_reload(state.clone(), shutdown.clone());
     crate::services::running::publish::spawn(state.clone(), shutdown.clone());
     crate::services::measurements::spawn_writer(state.clone(), flushing.clone());
 

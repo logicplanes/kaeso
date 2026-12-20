@@ -13,7 +13,7 @@ import { catalogueQuery } from "~/api/queries/models";
 import { useApiMutation } from "~/auth/mutation";
 import { limitDescription, limitKindLabel, windowLabel } from "~/format/labels";
 import { alertMarks } from "~/format/alert-marks";
-import { limitAmount, limitUse } from "~/format/limit-use";
+import { limitAmount, limitUse, type LimitFigureText } from "~/format/limit-use";
 import { locale, t } from "~/i18n";
 import { parentConflict, parentFilters, type ParentLimit } from "./limit-checks";
 import { LimitFigure } from "./limit-figure";
@@ -148,12 +148,28 @@ export function LimitKindGlyph({ kind }: { kind: keyof typeof KIND_ICON }) {
   return <Icon icon={KIND_ICON[kind]} size="sm" />;
 }
 
+const COUNTS_CALLS = new Set(["request_rate", "tool_call_rate", "tool_call_budget", "duration"]);
+
+const minutes = (amount: string): LimitFigureText => {
+  const text = t("kaeso.limits.minutes", "{count} min", { count: Number(amount) });
+  return { short: text, exact: text };
+};
+
+const perSession = (amount: LimitFigureText): LimitFigureText => ({
+  short: t("kaeso.limits.perSession", "{amount} per session", { amount: amount.short }),
+  exact: t("kaeso.limits.perSession", "{amount} per session", { amount: amount.exact }),
+});
+
 export function limitText(limit: LimitOfAnyLevel, models: readonly ScopeModel[], providerName: (id: string) => string) {
   const money = limit.kind === "spend_budget";
   const entries = scopeEntries(limit, models, providerName);
   return {
-    kind: (money ? "spend" : limit.kind === "request_rate" || limit.kind === "tool_call_rate" ? "requests" : "tokens") as "spend" | "requests" | "tokens",
-    value: limitUse(limit, (values) => t("kaeso.limits.usedOf", "{used} of {amount}", values)),
+    kind: (money ? "spend" : COUNTS_CALLS.has(limit.kind) ? "requests" : "tokens") as "spend" | "requests" | "tokens",
+    // Each session has a use of its own, so a session's limit shows only its amount.
+    value:
+      limit.period === "session"
+        ? perSession(limit.kind === "duration" ? minutes(limit.amount) : limitAmount(limit.kind, limit.amount, { currency: limit.currency }))
+        : limitUse(limit, (values) => t("kaeso.limits.usedOf", "{used} of {amount}", values)),
     // The part of the use that sources reported: counted and alerted on, never stopped.
     observed: limit.observed && Number(limit.observed) > 0 ? limitAmount(limit.kind, limit.observed, { currency: limit.currency }).short : undefined,
     scope:
@@ -165,11 +181,13 @@ export function limitText(limit: LimitOfAnyLevel, models: readonly ScopeModel[],
     resets:
       limit.period === "minute"
         ? t("kaeso.limits.overLastMinute", "Over the last minute")
-        : limit.rolling
-          ? t("kaeso.limits.rollingFrees", "Frees up hour by hour")
-          : limit.resets_at
-            ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
-            : t("kaeso.limits.neverResets", "Never resets"),
+        : limit.period === "session"
+          ? t("kaeso.limits.eachSession", "Each session on its own")
+          : limit.rolling
+            ? t("kaeso.limits.rollingFrees", "Frees up hour by hour")
+            : limit.resets_at
+              ? t("kaeso.limits.resets", "Resets {when}", { when: formatRelative(limit.resets_at) })
+              : t("kaeso.limits.neverResets", "Never resets"),
   };
 }
 
@@ -180,17 +198,27 @@ function LimitRow({ org, project, limit, canEdit }: { org: string; project: stri
   return (
     <div className="flex items-start gap-12">
       <div className="min-w-0 flex-1">
-        <LimitMeter
-          kind={text.kind}
-          scope={limitKindLabel(limit.kind, limit.measure)}
-          window={`${windowLabel(limit)} · ${text.scope}`}
-          used={Number(limit.used ?? 0)}
-          limit={Number(limit.amount)}
-          valueLabel={<LimitFigure figure={text.value} />}
-          alerts={alertMarks(limit)}
-          hard={limit.hard}
-          resets={text.resets}
-        />
+        {limit.period === "session" ? (
+          <div className="flex flex-col gap-2">
+            <Text truncate>{limitKindLabel(limit.kind, limit.measure)}</Text>
+            <Text variant="small" tone="secondary">
+              {`${windowLabel(limit)} · ${text.scope} · `}
+              <LimitFigure figure={text.value} />
+            </Text>
+          </div>
+        ) : (
+          <LimitMeter
+            kind={text.kind}
+            scope={limitKindLabel(limit.kind, limit.measure)}
+            window={`${windowLabel(limit)} · ${text.scope}`}
+            used={Number(limit.used ?? 0)}
+            limit={Number(limit.amount)}
+            valueLabel={<LimitFigure figure={text.value} />}
+            alerts={alertMarks(limit)}
+            hard={limit.hard}
+            resets={text.resets}
+          />
+        )}
         {text.observed && (
           <Text variant="small" tone="secondary" className="mt-4">
             {t("kaeso.limits.observedNote", "{amount} of it reported by sources; Kaeso counts it but can't stop those requests.", { amount: text.observed })}

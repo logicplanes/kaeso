@@ -11,6 +11,7 @@ expression: reference()
 | `access_changed` | Project | Your access changed | now | now, daily, off |  |  | You were added or removed, or your rights changed. |
 | `budget_alerts` | Project | Budget alerts | now | now, daily, off |  | `limits.manage`, `keys.own.create` | A budget you're responsible for crosses a threshold. |
 | `limit_reached` | Project | Limit reached | daily | now, daily, off |  | `limits.manage`, `keys.own.create` | A limit blocks requests of a project or of your keys. |
+| `agent_sessions` | Project | Agent sessions | now | now, daily, off |  | `limits.manage` | A coding agent's session repeats itself, keeps failing, stalls or bursts, or was stopped. |
 | `key_expiry` | Project | Your key expires | now | now, daily, off |  | `keys.own.create`, `keys.all.manage` | A key you own expires soon. |
 | `key_changed` | Project | Your key changed | now | now, daily, off |  | `keys.own.create`, `api.request` | Someone else created, provisioned, disabled, rotated or archived a key you own. |
 | `model_deprecated` | Project | Model deprecated | daily | now, daily, off |  | `models.view` | A model a project uses gets a shutdown date from its provider. |

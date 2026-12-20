@@ -495,6 +495,9 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         client_session: None,
         tool_calls: 0,
         limit_session: None,
+        watch_session: false,
+        agent_signals: crate::services::agent_protection::Signals::default(),
+        agent_tripped: Vec::new(),
     }
 }
 
@@ -1402,21 +1405,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     let (caller, identity_token) = match caller {
         Some(c) => (c, false),
         None => {
-            // The formats Open WebUI calls with each person's token: chats, embeddings and images.
-            let identified = if matches!(
-                ingress,
-                DialectId::OpenAiChat
-                    | DialectId::OpenAiEmbeddings
-                    | DialectId::OpenAiResponses
-                    | DialectId::OpenAiImages
-            ) {
-                auth::identify_model(state, &headers, client_ip).await
-            } else {
-                auth::identify(state, &headers, client_ip)
-                    .await
-                    .map(|key| (key, false))
-            };
-            let (key, identity_token) = match identified {
+            let (key, identity_token) = match auth::identify(state, &headers, client_ip).await {
                 Ok(identified) => identified,
                 Err(refused) => {
                     if let Some(b) = refused.blocked
@@ -1462,6 +1451,25 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     rec.outcome().tags = request_tags(&headers).map_err(|e| Failure::new(e, Stage::Request))?;
     rec.outcome().client_session = ClientSession::from_headers(&headers).map(Box::new);
     rec.start_live();
+    // A held session is refused, or waits, once, before any step of a route: a stopped session
+    // never falls back to another model, and a slowed request waits only once.
+    if let Some(h) = crate::services::agent_protection::held(state, || {
+        crate::services::limits::session_of(
+            &caller,
+            kind,
+            source,
+            rec.outcome().client_session.as_deref(),
+        )
+    }) {
+        if h.action == kaeso_core::agent_protection::Action::Stop {
+            rec.outcome().agent_signals.held = true;
+            return Err(Failure::new(
+                limited(crate::services::agent_protection::refusal(&h)),
+                Stage::Limits,
+            ));
+        }
+        tokio::time::sleep(Duration::from_secs(u64::from(h.delay))).await;
+    }
     let at = |stage: Stage| move |e: KppError| Failure::new(e, stage.clone());
 
     let encoding = match source {
@@ -1655,21 +1663,13 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         let user = kaeso_core::id::UserId::from_uuid(user);
         match &mut req {
             Request::Generate(generate) | Request::CountTokens(generate) => {
-                // Responses kept at the provider belong to the project, not to one member, so a
-                // token keeps none: `store` left out means false, as Open WebUI leaves it out.
+                // A response kept at the provider belongs to the project, so a token keeps one
+                // only when it asks: `store` left out means false, as Open WebUI leaves it out.
                 if ingress == DialectId::OpenAiResponses {
-                    let wanted = kaeso_codecs::openai_responses::stored_state(generate);
-                    if wanted.asked() {
-                        return Err(at(Stage::Request)(
-                            error(
-                                ErrorKind::InvalidRequest,
-                                400,
-                                "Requests with an identity provider token keep no responses at the provider; leave out `store` or set it to false, and send the whole conversation in `input`.",
-                            )
-                            .with_param(wanted.field()),
-                        ));
+                    let asked = kaeso_codecs::openai_responses::stored_state(generate);
+                    if asked.store.is_none() && asked.previous.is_none() {
+                        kaeso_codecs::openai_responses::without_store(generate);
                     }
-                    kaeso_codecs::openai_responses::without_store(generate);
                 }
                 generate.user.get_or_insert_with(|| user.to_string());
             }
@@ -1880,6 +1880,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         restored_text,
         limits: pre.limits.as_ref(),
         responses: &pre.responses,
+        protection: &pre.protection,
     };
     match target {
         Resolved::Model(entry, _) => {
@@ -1916,21 +1917,24 @@ struct Preloaded {
     models: Option<Arc<ProjectModels>>,
     limits: Option<crate::services::limits::Applying>,
     responses: response_cache::Settings,
+    protection: Arc<kaeso_core::agent_protection::Protection>,
 }
 
 async fn preload(state: &AppState, org: Uuid, project: Uuid) -> Preloaded {
     Box::pin(async {
-        let (kept, models, limits, responses) = tokio::join!(
+        let (kept, models, limits, responses, protection) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project),
             response_cache::settings_of(state, project),
+            crate::services::agent_protection::of(state, project),
         );
         Preloaded {
             kept,
             models: models.ok(),
             limits: limits.ok(),
             responses,
+            protection,
         }
     })
     .await
@@ -2060,6 +2064,8 @@ struct Shared<'a> {
     // The project's limits as loaded when the request started; none when they couldn't be read.
     limits: Option<&'a crate::services::limits::Applying>,
     responses: &'a response_cache::Settings,
+    // The project's agent protection as loaded when the request started.
+    protection: &'a kaeso_core::agent_protection::Protection,
 }
 
 // A project's guardrails and what they are told about the request, for the reply phase.
@@ -3045,6 +3051,12 @@ async fn attempt(
             )
         });
     if !rec.admitted {
+        if session.is_some() && sh.protection.is_on() {
+            rec.outcome().watch_session = true;
+            if let Request::Generate(g) = &req {
+                rec.outcome().agent_signals.step = kaeso_core::agent_protection::step(g);
+            }
+        }
         // Admission has nothing to check when none of the project's limits counts the request, so
         // the worst case it would hold is not worked out.
         let unlimited = !state.limits.admits_unlimited()
@@ -3691,6 +3703,7 @@ async fn attempt(
                 && restoring.is_none()
                 && output_cap.is_none()
                 && !counts_tool_calls
+                && !rec.outcome().watch_session
             {
                 kaeso_codecs::passthrough::for_stream(ingress, &ectx, &encode_ctx)
             } else {
@@ -4762,6 +4775,10 @@ async fn answer_with(
     match reply {
         Reply::Generate(r) => {
             rec.outcome().tool_calls = tool_calls_in(&r);
+            if rec.outcome().watch_session {
+                rec.outcome().agent_signals.said =
+                    Some(kaeso_core::agent_protection::reply_fingerprint(&r.blocks));
+            }
             rec.outcome().reply = Some(r);
         }
         Reply::Image(_)

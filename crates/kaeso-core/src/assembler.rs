@@ -7,6 +7,8 @@ use kaeso_kpp::{
     ToolCallBlock, Usage,
 };
 
+use crate::agent_protection::Said;
+
 enum Body {
     Text(TextBlock),
     Tool {
@@ -46,6 +48,7 @@ pub struct Assembler {
     audio_ms: Option<u64>,
     characters: Option<u64>,
     tool_calls: u32,
+    said: Option<Said>,
 }
 
 impl std::fmt::Debug for Assembler {
@@ -73,6 +76,9 @@ pub struct Assembled {
     pub characters: Option<u64>,
     /// The tool calls the reply made, counted whether or not its blocks are kept.
     pub tool_calls: u32,
+    /// What the reply said, when asked for with [`Assembler::fingerprinting`]: `Some(None)` for a
+    /// reply without text or tool calls.
+    pub said: Option<Option<u64>>,
 }
 
 fn kept(origin: DialectId, value: &impl serde::Serialize) -> RawItem {
@@ -181,7 +187,14 @@ impl Assembler {
             audio_ms: None,
             characters: None,
             tool_calls: 0,
+            said: None,
         }
+    }
+
+    /// Also works out what the reply said, for an agent session's protection.
+    pub fn fingerprinting(mut self) -> Assembler {
+        self.said = Some(Said::default());
+        self
     }
 
     pub fn without_blocks(origin: DialectId) -> Assembler {
@@ -193,9 +206,19 @@ impl Assembler {
 
     pub fn feed(&mut self, event: &StreamEvent) {
         if let StreamEvent::BlockStart(s) = event
-            && matches!(s.block, BlockHeader::ToolCall(_))
+            && let BlockHeader::ToolCall(c) = &s.block
         {
             self.tool_calls = self.tool_calls.saturating_add(1);
+            if let Some(said) = self.said.as_mut() {
+                said.call(s.index, &c.name);
+            }
+        }
+        if let (StreamEvent::BlockDelta(d), Some(said)) = (event, self.said.as_mut()) {
+            match &d.delta {
+                Delta::Text(t) => said.text(d.index, t),
+                Delta::ToolArguments(a) => said.arguments(d.index, a),
+                _ => {}
+            }
         }
         match event {
             StreamEvent::BlockStart(_) if !self.blocks => self.started = true,
@@ -321,6 +344,7 @@ impl Assembler {
             audio_ms: self.audio_ms,
             characters: self.characters,
             tool_calls: self.tool_calls,
+            said: self.said.map(Said::finish),
         }
     }
 }

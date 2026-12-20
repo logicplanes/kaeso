@@ -50,6 +50,7 @@ import {
 } from "~/kaeso/limits-section";
 import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
+import { AgentProtectionDialog } from "./agent-protection";
 import { serviceAccountName, usePartyName } from "../keys/party";
 import { useProjectRights } from "~/auth/rights";
 import { useOrgRights } from "~/auth/session";
@@ -125,11 +126,17 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
   const subjectName = useSubjectName(org, project);
   const archivedKey = useArchivedKey(org, project);
   const [adding, setAdding] = useState(!!search.add);
+  const [protecting, setProtecting] = useState(false);
   const [editing, setEditing] = useState<LimitView>();
   const [removing, setRemoving] = useState<LimitView | null>(null);
   const [removeOpen, setRemoveOpen] = useState(false);
   const [copying, setCopying] = useState<LimitView>();
   const canManage = rights.has("limits.manage");
+  const protectionButton = (
+    <Button size="sm" leadingIcon={icons.agent} onClick={() => setProtecting(true)}>
+      {t("limits.protection.title", "Agent protection")}
+    </Button>
+  );
   usePageCreateAction(canManage ? { label: t("limits.add", "Add limit"), run: () => setAdding(true) } : null);
 
   const go = (next: { level?: Level | undefined; sort?: "used" | undefined; provider?: string | undefined }) =>
@@ -261,6 +268,8 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
         actions={
           <span className="flex items-center gap-8">
             <Share org={org} target={{ kind: "budget", project, ...lastDays(1), costs: rights.has("costs.view") }} />
+            {/* The header keeps two buttons, so a phone fits them beside the title: with limits, agent protection waits in the toolbar. */}
+            {bare && protectionButton}
             {!bare &&
               (canManage ? (
                 <Button size="sm" variant="primary" leadingIcon={icons.add} onClick={() => setAdding(true)}>
@@ -283,6 +292,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
               onValueChange={(p) => go({ level: search.level, sort: search.sort, provider: p ?? undefined })}
             />
           )}
+          {protectionButton}
           <Toolbar.Spacer />
           <Select
             aria-label={t("limits.sort", "Sort")}
@@ -352,6 +362,7 @@ export function LimitsPage({ org, project, search }: { org: string; project: str
       )}
       {removing && <RemoveLimitDialog org={org} project={project} limit={removing} open={removeOpen} onOpenChange={setRemoveOpen} />}
       {adding && <AddLimitDialog org={org} project={project} initialLevel={search.level ?? "project"} onClose={() => setAdding(false)} />}
+      {protecting && <AgentProtectionDialog org={org} project={project} canManage={canManage} onClose={() => setProtecting(false)} />}
       {copying && (
         <AddLimitDialog
           org={org}
@@ -440,12 +451,14 @@ function LimitUse({ org, project, limit }: { org: string; project: string; limit
       <Text variant="small" tone="secondary" tabular className="md:text-right md:whitespace-nowrap">
         <LimitFigure figure={text.value} />
       </Text>
-      <Meter
-        className="w-64 sm:w-120"
-        value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
-        thresholds={alertMarks(limit)}
-        aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
-      />
+      {limit.period !== "session" && (
+        <Meter
+          className="w-64 sm:w-120"
+          value={amount > 0 ? Number(limit.used ?? 0) / amount : 0}
+          thresholds={alertMarks(limit)}
+          aria-label={t("limits.use", "{kind} use", { kind: limitKindLabel(limit.kind, limit.measure) })}
+        />
+      )}
     </span>
   );
 }
