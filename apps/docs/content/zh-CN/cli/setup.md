@@ -14,7 +14,7 @@ kaeso setup --instance kaeso.example.com --project proj_01jx7n4w8q2c9v5d3h6k1m0r
 ## 前提条件
 
 - `kaeso` 命令（[安装命令](install.md)）。
-- 在项目中创建自己密钥的权限。
+- 在项目中创建自己密钥和发送请求的权限（`keys.own.create` 和 `api.request`），您为 `kaeso login` 批准的登录也需要这些权限。
 - 以下工具之一：Claude Code、Codex、OpenCode 或 Gemini CLI。
 
 ## 连接工具
