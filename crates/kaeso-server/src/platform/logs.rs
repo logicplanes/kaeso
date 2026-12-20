@@ -2063,9 +2063,9 @@ pub struct ClientGroupView {
     `CLAUDE_CODE_GATEWAY_HINT_HEADERS=1`; Codex its session, turns and agents in `session-id`,\n\
     `thread-id` and `x-codex-turn-metadata`; OpenCode its session in `x-opencode-session-id`;\n\
     any other app in `kaeso-session-id`, `kaeso-prompt-id` and `kaeso-agent-id`. Sources\n\
-    report the sessions and prompts of Claude Code, Codex, Gemini CLI and Grok Build. To split one session, pass its id as\n\
-    `client_session`; to list its requests, pass the same filters to the request log. The\n\
-    filters are the request log's.",
+    report the sessions and prompts of Claude Code, Codex, Gemini CLI and Grok Build. To\n\
+    split one session, pass its id as `client_session`; to list its requests, pass the same\n\
+    filters to the request log. The filters are the request log's.",
     tag = "logs",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), SessionsParams, LogFilter),
     responses((status = 200, body = List<ClientGroupView>))
