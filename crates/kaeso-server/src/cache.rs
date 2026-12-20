@@ -1063,8 +1063,10 @@ impl Caches {
             api_keys: TieredCache::new("key", valkey.clone(), subscription.clone(), mac.clone()),
             org_keys: TieredCache::new("opk", valkey.clone(), subscription.clone(), mac.clone()),
             credentials: MemoryCache::new("cred", valkey.clone(), subscription.clone()),
+            // Renamed when prices moved out of the overrides: an older release writes entries
+            // without the project's prices, which would be read as none.
             project_models: TieredCache::new(
-                "pmod",
+                "pmod2",
                 valkey.clone(),
                 subscription.clone(),
                 mac.clone(),
@@ -1245,7 +1247,7 @@ impl Caches {
                 Some(("key", key)) => self.api_keys.drop_local(key).await,
                 Some(("opk", key)) => self.org_keys.drop_local(key).await,
                 Some(("cred", group)) => self.credentials.drop_group(group),
-                Some(("pmod", key)) => self.project_models.drop_local(key).await,
+                Some(("pmod2", key)) => self.project_models.drop_local(key).await,
                 Some(("plim3", key)) => self.project_limits.drop_local(key).await,
                 Some(("olim2", key)) => self.org_limits.drop_local(key).await,
                 Some(("lcfg", key)) => self.log_settings.drop_local(key).await,

@@ -251,7 +251,7 @@ xi-api-key: sk-kso-…
 - Platform API，它只接受控制台会话和密钥。
 - MCP 门户，它有自己的登录方式。
 
-[按成员归属聊天](../get-started/coding-tools.md#按成员归属聊天)介绍了 Open WebUI 的设置。
+[按成员归属聊天](../coding-agents/open-webui.md#按成员归属聊天)介绍了 Open WebUI 的设置。
 
 ## 模型名称
 

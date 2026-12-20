@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, credential_id, provider, upstream_id, input_file_id, output_file_id, error_file_id, endpoint, catalogue_model_id, model, upstream_model, called_model, prices, metadata, status, view, created_at, CASE WHEN settling_until IS NULL THEN accounted_at END AS accounted_at FROM batches WHERE accounted_at IS NULL OR settling_until IS NOT NULL ORDER BY created_at LIMIT $1",
+  "query": "SELECT b.id, b.org_id, b.project_id, b.api_key_id, b.user_id, b.service_account_id, b.credential_id, b.provider, b.upstream_id, b.input_file_id, b.output_file_id, b.error_file_id, b.endpoint, b.catalogue_model_id, b.model, b.upstream_model, b.called_model, b.prices, b.price_origin, b.metadata, b.status, b.view, b.created_at, CASE WHEN b.settling_until IS NULL THEN b.accounted_at END AS accounted_at FROM batches b WHERE b.org_id = $1 AND b.project_id = $2 AND (b.endpoint = '/v1/messages') = $5 AND COALESCE((b.created_at, b.id) > ( SELECT a.created_at, a.id FROM batches a WHERE a.project_id = $2 AND a.id = $3), b.id > $3) ORDER BY b.created_at, b.id LIMIT $4",
   "describe": {
     "columns": [
       {
@@ -203,6 +203,17 @@
       },
       {
         "ordinal": 18,
+        "name": "price_origin",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "batches",
+            "name": "price_origin"
+          }
+        }
+      },
+      {
+        "ordinal": 19,
         "name": "metadata",
         "type_info": "Jsonb",
         "origin": {
@@ -213,7 +224,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "status",
         "type_info": "Text",
         "origin": {
@@ -224,7 +235,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "view",
         "type_info": "Jsonb",
         "origin": {
@@ -235,7 +246,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -246,7 +257,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "accounted_at",
         "type_info": "Timestamptz",
         "origin": "Expression"
@@ -254,7 +265,11 @@
     ],
     "parameters": {
       "Left": [
-        "Int8"
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "Int8",
+        "Bool"
       ]
     },
     "nullable": [
@@ -277,11 +292,12 @@
       true,
       true,
       true,
+      true,
       false,
       false,
       false,
       null
     ]
   },
-  "hash": "1e6ffb90b49b5346b727d26065c57ffeb8ec3de9ffad0b59ccb97635b8c3a4b6"
+  "hash": "63e9d45a016b18059cadae3c1fd33046c2953b5c094eaa2e55c23226fe69ea66"
 }

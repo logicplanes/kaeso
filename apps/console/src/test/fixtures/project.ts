@@ -148,6 +148,7 @@ export function catalogueModel(overrides: Partial<CatalogueModelView> = {}): Cat
     availability: "unchecked",
     availability_checked_at: null,
     aliases: [],
+    price_source: "kpmr",
     revision: 1,
     created_at: NOW,
     created_by: { kind: "user", id: USER },

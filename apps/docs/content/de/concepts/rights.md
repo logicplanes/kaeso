@@ -239,6 +239,7 @@ Die [Platform API](../api/platform-api.md) beschreibt die Routen für Rechte, Ro
 | --- | --- | --- | --- |
 | `models.view` | Modelle ansehen | Modelle, Aliasse und Routing des Projekts sehen. |  |
 | `models.manage` | Modelle verwalten | Modelle und Aliasse hinzufügen, ändern und entfernen. | erfordert `models.view` |
+| `prices.manage` | Preise verwalten | Die Preise festlegen, planen und entfernen, die das Projekt für seine Modelle zahlt. | erfordert `models.view` |
 
 ### Tools
 

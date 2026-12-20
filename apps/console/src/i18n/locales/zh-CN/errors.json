@@ -1258,5 +1258,21 @@
   "errors.sessionStopped.repeats": "会话已停止：它重复了相同的工具调用 {count} 次；请开始新会话。",
   "errors.sessionStopped.errors": "会话已停止：它连续 {count} 次收到相同的错误；请开始新会话。",
   "errors.sessionStopped.stalls": "会话已停止：连续 {count} 条回复没有新内容；请开始新会话。",
-  "errors.sessionStopped.bursts": "会话已停止：它在一分钟内发送了 {count} 个请求；请开始新会话。"
+  "errors.sessionStopped.bursts": "会话已停止：它在一分钟内发送了 {count} 个请求；请开始新会话。",
+  "errors.prices.notAPrice": "`{name}` 不是价格；请在模型的覆盖项中更改。",
+  "errors.prices.percentRange": "`percent` 必须为 0 到 1,000，最多 4 位小数。",
+  "errors.prices.nothingSet": "请至少设置一个价格或 `percent`。",
+  "errors.prices.removeTakesNothing": "移除价格时不能带 `prices` 或 `percent`。",
+  "errors.prices.providerPercentOnly": "服务商只接受 `percent`；请在其模型上设置价格。",
+  "errors.prices.startInPast": "`starts_at` 不能是过去的时间；价格从现在起生效。",
+  "errors.prices.startTooLate": "`starts_at` 最多可以是五年之后。",
+  "errors.prices.noteLength": "备注最多 200 个字符，且只能有一行。",
+  "errors.prices.notInCatalogue": "`{provider}/{model}` 不在项目的目录中；请先添加该模型。",
+  "errors.prices.nothingToRemove": "该模型或服务商在那时没有项目自己的价格。",
+  "errors.prices.tooManyScheduled": "一个价格最多有 20 个计划中的变更；请先取消一个。",
+  "errors.prices.tooManyPriced": "一个项目最多可为 2,000 个模型和服务商设置价格。",
+  "errors.prices.batchSize": "请发送 1 到 500 个价格。",
+  "errors.prices.started": "该价格已生效；请改为设置新价格或将其移除。",
+  "errors.notFound.projectPrice": "项目价格不存在，或您无权查看。",
+  "errors.prices.needsRight": "更改模型的价格需要此项目中的 `prices.manage` 权限。"
 }

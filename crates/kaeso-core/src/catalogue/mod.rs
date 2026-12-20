@@ -1,5 +1,6 @@
 pub mod capability;
 pub mod classify;
+pub mod prices;
 pub mod resolve;
 pub mod route;
 
@@ -835,63 +836,7 @@ impl Fields {
                 return Err(FieldError::new(name, format!("`{name}` must be positive.")));
             }
         }
-        let max_price = Decimal::from(1_000_000u32);
-        let tiers = self.price_tiers.as_deref().unwrap_or_default();
-        let tier_prices = tiers
-            .iter()
-            .flat_map(PriceTier::prices)
-            .map(|p| ("price_tiers", p));
-        for (name, v) in [
-            ("input_price", self.input_price),
-            ("output_price", self.output_price),
-            ("cache_read_price", self.cache_read_price),
-            ("cache_write_price", self.cache_write_price),
-            ("cache_write_1h_price", self.cache_write_1h_price),
-            ("input_image_price", self.input_image_price),
-            ("output_image_price", self.output_image_price),
-            ("cache_read_image_price", self.cache_read_image_price),
-            ("input_audio_price", self.input_audio_price),
-            ("output_audio_price", self.output_audio_price),
-            ("reasoning_price", self.reasoning_price),
-        ]
-        .into_iter()
-        .chain(tier_prices)
-        {
-            if v.is_some_and(|p| p.is_sign_negative() || p > max_price || p.scale() > 9) {
-                return Err(FieldError::new(
-                    name,
-                    format!(
-                        "`{name}` must be 0 to 1,000,000 USD per million tokens, at most 9 decimals."
-                    ),
-                ));
-            }
-        }
-        let rising = tiers
-            .iter()
-            .zip(tiers.iter().skip(1))
-            .all(|(a, b)| a.context_above < b.context_above);
-        if tiers.len() > MAX_PRICE_TIERS
-            || !rising
-            || tiers.first().is_some_and(|t| t.context_above == 0)
-        {
-            return Err(FieldError::new(
-                "price_tiers",
-                "`price_tiers` takes up to 16 tiers, their `context_above` positive and rising.",
-            ));
-        }
-        let units = self.unit_prices.as_deref().unwrap_or_default();
-        let unit_ok = |u: &UnitPrice| {
-            UnitPrice::applies(&u.per, &u.of)
-                && !u.usd.is_sign_negative()
-                && u.usd <= max_price
-                && u.usd.scale() <= 9
-        };
-        if units.len() > MAX_UNIT_PRICES || !units.iter().all(unit_ok) {
-            return Err(FieldError::new(
-                "unit_prices",
-                "`unit_prices` takes up to 32 prices of 0 to 1,000,000 USD per known unit.",
-            ));
-        }
+        self.validate_prices()?;
         let embeds = self
             .output_modalities
             .as_ref()
@@ -972,6 +917,68 @@ impl Fields {
                     "The release date must be a date, YYYY-MM-DD.",
                 ));
             }
+        }
+        Ok(())
+    }
+
+    /// Checks its prices alone: each in range, tiers rising, units Kaeso counts.
+    pub fn validate_prices(&self) -> Result<(), FieldError> {
+        let max_price = Decimal::from(1_000_000u32);
+        let tiers = self.price_tiers.as_deref().unwrap_or_default();
+        let tier_prices = tiers
+            .iter()
+            .flat_map(PriceTier::prices)
+            .map(|p| ("price_tiers", p));
+        for (name, v) in [
+            ("input_price", self.input_price),
+            ("output_price", self.output_price),
+            ("cache_read_price", self.cache_read_price),
+            ("cache_write_price", self.cache_write_price),
+            ("cache_write_1h_price", self.cache_write_1h_price),
+            ("input_image_price", self.input_image_price),
+            ("output_image_price", self.output_image_price),
+            ("cache_read_image_price", self.cache_read_image_price),
+            ("input_audio_price", self.input_audio_price),
+            ("output_audio_price", self.output_audio_price),
+            ("reasoning_price", self.reasoning_price),
+        ]
+        .into_iter()
+        .chain(tier_prices)
+        {
+            if v.is_some_and(|p| p.is_sign_negative() || p > max_price || p.scale() > 9) {
+                return Err(FieldError::new(
+                    name,
+                    format!(
+                        "`{name}` must be 0 to 1,000,000 USD per million tokens, at most 9 decimals."
+                    ),
+                ));
+            }
+        }
+        let rising = tiers
+            .iter()
+            .zip(tiers.iter().skip(1))
+            .all(|(a, b)| a.context_above < b.context_above);
+        if tiers.len() > MAX_PRICE_TIERS
+            || !rising
+            || tiers.first().is_some_and(|t| t.context_above == 0)
+        {
+            return Err(FieldError::new(
+                "price_tiers",
+                "`price_tiers` takes up to 16 tiers, their `context_above` positive and rising.",
+            ));
+        }
+        let units = self.unit_prices.as_deref().unwrap_or_default();
+        let unit_ok = |u: &UnitPrice| {
+            UnitPrice::applies(&u.per, &u.of)
+                && !u.usd.is_sign_negative()
+                && u.usd <= max_price
+                && u.usd.scale() <= 9
+        };
+        if units.len() > MAX_UNIT_PRICES || !units.iter().all(unit_ok) {
+            return Err(FieldError::new(
+                "unit_prices",
+                "`unit_prices` takes up to 32 prices of 0 to 1,000,000 USD per known unit.",
+            ));
         }
         Ok(())
     }
@@ -1173,6 +1180,9 @@ pub struct Entry {
     /// For a model line such as `claude-opus-latest`: the provider's model it calls now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub target: Option<String>,
+    /// The project's prices for it, those in force and those to come.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prices: Option<prices::PriceSchedule>,
 }
 
 impl Entry {
@@ -1233,6 +1243,11 @@ pub struct Effective {
     // KPMR's limit on a prompt, where the provider sets one below the context window, such as
     // 272,000 of the 400,000 tokens of OpenAI's GPT-5 models.
     pub input_limit: Option<u64>,
+    /// Where `fields`' prices come from.
+    pub price: prices::PriceOrigin,
+    /// The prices the project set for it, as entered: a price whose currency has no rate is
+    /// missing from `fields` but still set.
+    pub by_hand: Fields,
 }
 
 impl Effective {
@@ -1362,6 +1377,8 @@ pub fn effective(
         transcribes_only,
         family: kpmr.and_then(|m| m.family.clone()),
         input_limit: kpmr.and_then(|m| m.limits.as_ref()?.input),
+        price: prices::PriceOrigin::default(),
+        by_hand: Fields::default(),
     })
 }
 

@@ -29735,6 +29735,526 @@
         "x-kaeso-access": "right:tools.manage"
       }
     },
+    "/platform/v1/orgs/{org}/projects/{project}/prices": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "The models and providers with a price of the project's own, now or later, with\ntheir catalogue and effective prices.",
+        "description": "**Right:** `models.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPrices",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_ProjectPriceView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:models.view"
+      },
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Sets the price the project pays for a model, or a percentage for every model of\na provider, or ends one, from now or a later start.",
+        "description": "Requests admitted from `starts_at` on are costed at it; earlier requests keep\nwhat they cost. A model's own prices come first, then its percentage, then the provider's,\nthen the catalogue's price.\n\n**Right:** `prices.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectPrices",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prices.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prices/batch": {
+      "post": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Sets several prices together, such as a price list from a file: all of them, or\nnone when one is refused.",
+        "description": "**Right:** `prices.manage` on the project in the path.",
+        "operationId": "postOrgsOrgProjectsProjectPricesBatch",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PriceBatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_PriceVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "413": {
+            "$ref": "#/components/responses/TooLarge"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prices.manage"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prices/history": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Every version of the project's prices, past, in force and scheduled.",
+        "description": "**Right:** `models.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPricesHistory",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "description": "Only this provider's versions.",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderId"
+            }
+          },
+          {
+            "name": "model_id",
+            "in": "query",
+            "description": "Only this model's versions; an empty value for the provider's own percentage.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "How many, 1 to 100 (default 20), newest start first.",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1
+            },
+            "example": 20
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `next_cursor` of the previous page.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/List_PriceVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:models.view"
+      }
+    },
+    "/platform/v1/orgs/{org}/projects/{project}/prices/{price}": {
+      "get": {
+        "tags": [
+          "models"
+        ],
+        "summary": "One version of a project's price.",
+        "description": "**Right:** `models.view` on the project in the path.",
+        "operationId": "getOrgsOrgProjectsProjectPricesPrice",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "price",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectPriceId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceVersionView"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:models.view"
+      },
+      "delete": {
+        "tags": [
+          "models"
+        ],
+        "summary": "Cancels a scheduled price before it starts.",
+        "description": "A version in force or past stays as history; set a new price instead.\n\n**Right:** `prices.manage` on the project in the path.",
+        "operationId": "deleteOrgsOrgProjectsProjectPricesPrice",
+        "parameters": [
+          {
+            "name": "org",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/OrgId"
+            }
+          },
+          {
+            "name": "project",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectId"
+            }
+          },
+          {
+            "name": "price",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProjectPriceId"
+            }
+          }
+        ],
+        "responses": {
+          "204": {},
+          "400": {
+            "$ref": "#/components/responses/InvalidRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "429": {
+            "$ref": "#/components/responses/RateLimited"
+          },
+          "500": {
+            "$ref": "#/components/responses/Internal"
+          },
+          "503": {
+            "$ref": "#/components/responses/Unavailable"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "api_key": []
+          },
+          {
+            "agent": []
+          }
+        ],
+        "x-kaeso-access": "right:prices.manage"
+      }
+    },
     "/platform/v1/orgs/{org}/projects/{project}/prompts": {
       "get": {
         "tags": [
@@ -38949,6 +39469,7 @@
           "availability",
           "overrides",
           "effective",
+          "price_source",
           "egress_dialect",
           "labels_requests",
           "aliases",
@@ -39004,7 +39525,7 @@
           },
           "effective": {
             "$ref": "#/components/schemas/Fields",
-            "description": "The values in use: override, else KPMR's."
+            "description": "The values in use: override, else KPMR's; prices the project's own, else\nKPMR's."
           },
           "egress_dialect": {
             "type": "string",
@@ -39038,7 +39559,11 @@
           },
           "overrides": {
             "$ref": "#/components/schemas/Fields",
-            "description": "The overridden fields."
+            "description": "The overridden fields. Its prices are the project's own price for the model in\nforce now (`/prices` holds them, with start times, percentages and history)."
+          },
+          "price_source": {
+            "$ref": "#/components/schemas/PriceSource",
+            "description": "Where the prices in `effective` come from."
           },
           "provider": {
             "type": "string",
@@ -46933,6 +47458,7 @@
                 "availability",
                 "overrides",
                 "effective",
+                "price_source",
                 "egress_dialect",
                 "labels_requests",
                 "aliases",
@@ -46988,7 +47514,7 @@
                 },
                 "effective": {
                   "$ref": "#/components/schemas/Fields",
-                  "description": "The values in use: override, else KPMR's."
+                  "description": "The values in use: override, else KPMR's; prices the project's own, else\nKPMR's."
                 },
                 "egress_dialect": {
                   "type": "string",
@@ -47022,7 +47548,11 @@
                 },
                 "overrides": {
                   "$ref": "#/components/schemas/Fields",
-                  "description": "The overridden fields."
+                  "description": "The overridden fields. Its prices are the project's own price for the model in\nforce now (`/prices` holds them, with start times, percentages and history)."
+                },
+                "price_source": {
+                  "$ref": "#/components/schemas/PriceSource",
+                  "description": "Where the prices in `effective` come from."
                 },
                 "provider": {
                   "type": "string",
@@ -49678,6 +50208,27 @@
                   "description": "Kaeso's own time before it called the provider, in microseconds:\nthe key, decoding, the catalogue, the provider credential, limits\nand encoding, without the request upload; `null` when the request\nended before reaching the provider.",
                   "minimum": 0
                 },
+                "price_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The project price version that costed it."
+                },
+                "price_source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
+                },
+                "prices": {
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "description": "The token prices that costed it, in USD per million tokens, for its prompt's\nlength."
+                },
                 "principal_id": {
                   "type": "string",
                   "description": "The user or service account."
@@ -51150,6 +51701,115 @@
           }
         }
       },
+      "List_PriceVersionView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "One version of a project's price for a model, or for every model of a\nprovider, in force from `starts_at` until the next version starts.",
+              "required": [
+                "id",
+                "provider",
+                "starts_at",
+                "removed",
+                "note",
+                "created_by",
+                "created_at"
+              ],
+              "properties": {
+                "catalogue": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Fields",
+                      "description": "The catalogue's prices in USD when it was set, to see whether they moved since;\n`null` for a provider's percentage and for prices moved from model overrides."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When it was set."
+                },
+                "created_by": {
+                  "$ref": "#/components/schemas/Party",
+                  "description": "Who set it."
+                },
+                "id": {
+                  "$ref": "#/components/schemas/ProjectPriceId",
+                  "description": "Id."
+                },
+                "model_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The model; `null` for a percentage that applies to every model of the provider.",
+                  "example": "claude-sonnet-4-5"
+                },
+                "note": {
+                  "type": "string",
+                  "description": "A note, such as the contract it comes from."
+                },
+                "percent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The percentage of the catalogue price paid for the prices `prices` leaves out.",
+                  "example": "80"
+                },
+                "prices": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Fields",
+                      "description": "The prices it sets, as entered, in their `currency` (USD when it names none)."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "The provider.",
+                  "example": "anthropic"
+                },
+                "removed": {
+                  "type": "boolean",
+                  "description": "From `starts_at` on, the project pays the catalogue price again."
+                },
+                "starts_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "When it takes effect."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
       "List_ProjectGuardrailView": {
         "type": "object",
         "description": "A page of results.",
@@ -51370,6 +52030,120 @@
                 "user": {
                   "$ref": "#/components/schemas/MemberUser",
                   "description": "The user."
+                }
+              }
+            },
+            "description": "The items."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "Whether more items follow."
+          },
+          "next_cursor": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Pass as `after` to get the next page; `null` on the last page."
+          }
+        }
+      },
+      "List_ProjectPriceView": {
+        "type": "object",
+        "description": "A page of results.",
+        "required": [
+          "data",
+          "has_more"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "description": "A model, or every model of a provider, with a price of the project's own,\nnow or later.",
+              "required": [
+                "provider",
+                "scheduled",
+                "catalogue_changed"
+              ],
+              "properties": {
+                "catalogue": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Fields",
+                      "description": "The model's catalogue prices now, in USD per million tokens or per unit."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "catalogue_changed": {
+                  "type": "boolean",
+                  "description": "Whether the catalogue's prices changed since `current` was set."
+                },
+                "catalogue_model_id": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/CatalogueModelId",
+                      "description": "The model's entry in the project's catalogue."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "current": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PriceVersionView",
+                      "description": "The version in force now; `null` while only scheduled versions exist."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "effective": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Fields",
+                      "description": "The prices the project's requests to the model cost now, in USD: its own\nprice, else the catalogue's."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "model_id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The model; `null` for a percentage of every model of the provider."
+                },
+                "provider": {
+                  "type": "string",
+                  "description": "The provider.",
+                  "example": "anthropic"
+                },
+                "scheduled": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceVersionView"
+                  },
+                  "description": "Versions that start later, soonest first."
+                },
+                "source": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PriceSource",
+                      "description": "Where `effective` comes from."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               }
             },
@@ -53704,6 +54478,27 @@
             "format": "int32",
             "description": "Kaeso's own time before it called the provider, in microseconds:\nthe key, decoding, the catalogue, the provider credential, limits\nand encoding, without the request upload; `null` when the request\nended before reaching the provider.",
             "minimum": 0
+          },
+          "price_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The project price version that costed it."
+          },
+          "price_source": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
+          },
+          "prices": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The token prices that costed it, in USD per million tokens, for its prompt's\nlength."
           },
           "principal_id": {
             "type": "string",
@@ -57522,6 +58317,24 @@
           }
         }
       },
+      "Percent": {
+        "oneOf": [
+          {
+            "type": "string",
+            "pattern": "^(?:[0-9]+(?:\\.[0-9]+)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?$"
+          },
+          {
+            "type": "integer",
+            "format": "int64",
+            "maximum": 1000,
+            "minimum": 0
+          }
+        ],
+        "description": "A percentage from 0 to 1,000 with at most 4 decimals, sent as a decimal string, such\nas `\"80\"` or `\"92.5\"`, or as a whole JSON number; a fraction sent as a JSON number\nis refused.",
+        "examples": [
+          "80"
+        ]
+      },
       "PersonConnectionAnswer": {
         "type": "object",
         "description": "Your connection after it was set, or the sign-in that sets it.",
@@ -58321,6 +59134,23 @@
           }
         }
       },
+      "PriceBatch": {
+        "type": "object",
+        "description": "Several prices set together, all or none.",
+        "required": [
+          "prices"
+        ],
+        "properties": {
+          "prices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceSet"
+            },
+            "description": "Up to 500 prices, applied in order."
+          }
+        },
+        "additionalProperties": false
+      },
       "PriceChange": {
         "type": "object",
         "description": "A price per million tokens before and after a move.",
@@ -58342,6 +59172,76 @@
             "example": "3"
           }
         }
+      },
+      "PriceSet": {
+        "type": "object",
+        "description": "A price for a model, a percentage for every model of a provider, or the\nend of one, from a start time.",
+        "required": [
+          "provider"
+        ],
+        "properties": {
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A model of the project's catalogue; leave it out for a percentage that applies to\nevery model of the provider."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "A note of up to 200 characters, such as `Contract 2027`."
+          },
+          "percent": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Percent",
+                "description": "The percentage of the catalogue price the project pays for what `prices` leaves\nout, such as `80` for a 20 % discount."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "prices": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/FieldsInput",
+                "description": "The prices the project pays, any price field of a catalogue entry, with\n`currency`. A field left out costs the catalogue's price, at `percent` when set."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderId",
+            "description": "The provider."
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "End the project's price instead: from `starts_at` on, the catalogue price holds."
+          },
+          "starts_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When it takes effect, at the earliest now and at most five years ahead; now when\nabsent. A version already set to start at that time is replaced."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PriceSource": {
+        "type": "string",
+        "description": "Where the prices a request is costed at come from.",
+        "enum": [
+          "kpmr",
+          "project"
+        ]
       },
       "PriceTier": {
         "type": "object",
@@ -58396,6 +59296,90 @@
           }
         },
         "additionalProperties": false
+      },
+      "PriceVersionView": {
+        "type": "object",
+        "description": "One version of a project's price for a model, or for every model of a\nprovider, in force from `starts_at` until the next version starts.",
+        "required": [
+          "id",
+          "provider",
+          "starts_at",
+          "removed",
+          "note",
+          "created_by",
+          "created_at"
+        ],
+        "properties": {
+          "catalogue": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Fields",
+                "description": "The catalogue's prices in USD when it was set, to see whether they moved since;\n`null` for a provider's percentage and for prices moved from model overrides."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it was set."
+          },
+          "created_by": {
+            "$ref": "#/components/schemas/Party",
+            "description": "Who set it."
+          },
+          "id": {
+            "$ref": "#/components/schemas/ProjectPriceId",
+            "description": "Id."
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model; `null` for a percentage that applies to every model of the provider.",
+            "example": "claude-sonnet-4-5"
+          },
+          "note": {
+            "type": "string",
+            "description": "A note, such as the contract it comes from."
+          },
+          "percent": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The percentage of the catalogue price paid for the prices `prices` leaves out.",
+            "example": "80"
+          },
+          "prices": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Fields",
+                "description": "The prices it sets, as entered, in their `currency` (USD when it names none)."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "description": "The provider.",
+            "example": "anthropic"
+          },
+          "removed": {
+            "type": "boolean",
+            "description": "From `starts_at` on, the project pays the catalogue price again."
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it takes effect."
+          }
+        }
       },
       "ProfileUpdate": {
         "type": "object",
@@ -58731,6 +59715,102 @@
           "user": {
             "$ref": "#/components/schemas/MemberUser",
             "description": "The user."
+          }
+        }
+      },
+      "ProjectPriceId": {
+        "type": "string",
+        "examples": [
+          "price_01k7a3f8m2xq4v9c5r6t8w0yz1"
+        ],
+        "pattern": "^price_[0-9a-hjkmnp-tv-z]{26}$"
+      },
+      "ProjectPriceView": {
+        "type": "object",
+        "description": "A model, or every model of a provider, with a price of the project's own,\nnow or later.",
+        "required": [
+          "provider",
+          "scheduled",
+          "catalogue_changed"
+        ],
+        "properties": {
+          "catalogue": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Fields",
+                "description": "The model's catalogue prices now, in USD per million tokens or per unit."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "catalogue_changed": {
+            "type": "boolean",
+            "description": "Whether the catalogue's prices changed since `current` was set."
+          },
+          "catalogue_model_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CatalogueModelId",
+                "description": "The model's entry in the project's catalogue."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "current": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceVersionView",
+                "description": "The version in force now; `null` while only scheduled versions exist."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "effective": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Fields",
+                "description": "The prices the project's requests to the model cost now, in USD: its own\nprice, else the catalogue's."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "model_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The model; `null` for a percentage of every model of the provider."
+          },
+          "provider": {
+            "type": "string",
+            "description": "The provider.",
+            "example": "anthropic"
+          },
+          "scheduled": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceVersionView"
+            },
+            "description": "Versions that start later, soonest first."
+          },
+          "source": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PriceSource",
+                "description": "Where `effective` comes from."
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

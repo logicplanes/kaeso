@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, status, progress, error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, tags, user_agent, alias, line, playground FROM videos WHERE accounted_at IS NULL AND created_at > $1 AND created_at <= $2 AND (checked_at IS NULL OR checked_at <= $2) ORDER BY checked_at NULLS FIRST, created_at, id LIMIT $3",
+  "query": "SELECT id, org_id, project_id, api_key_id, user_id, service_account_id, provider, credential_id, catalogue_model_id, model, upstream_model, dialect, upstream_id, request_id, params, prices, price_origin, status, progress, error, remixed_from, units, cost, created_at, completed_at, expires_at, accounted_at, tags, user_agent, alias, line, playground FROM videos WHERE accounted_at IS NULL AND created_at <= $1 ORDER BY created_at, id LIMIT $2",
   "describe": {
     "columns": [
       {
@@ -181,6 +181,17 @@
       },
       {
         "ordinal": 16,
+        "name": "price_origin",
+        "type_info": "Jsonb",
+        "origin": {
+          "Table": {
+            "table": "videos",
+            "name": "price_origin"
+          }
+        }
+      },
+      {
+        "ordinal": 17,
         "name": "status",
         "type_info": "Text",
         "origin": {
@@ -191,7 +202,7 @@
         }
       },
       {
-        "ordinal": 17,
+        "ordinal": 18,
         "name": "progress",
         "type_info": "Int2",
         "origin": {
@@ -202,7 +213,7 @@
         }
       },
       {
-        "ordinal": 18,
+        "ordinal": 19,
         "name": "error",
         "type_info": "Jsonb",
         "origin": {
@@ -213,7 +224,7 @@
         }
       },
       {
-        "ordinal": 19,
+        "ordinal": 20,
         "name": "remixed_from",
         "type_info": "Uuid",
         "origin": {
@@ -224,7 +235,7 @@
         }
       },
       {
-        "ordinal": 20,
+        "ordinal": 21,
         "name": "units",
         "type_info": "Jsonb",
         "origin": {
@@ -235,7 +246,7 @@
         }
       },
       {
-        "ordinal": 21,
+        "ordinal": 22,
         "name": "cost",
         "type_info": "Numeric",
         "origin": {
@@ -246,7 +257,7 @@
         }
       },
       {
-        "ordinal": 22,
+        "ordinal": 23,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -257,7 +268,7 @@
         }
       },
       {
-        "ordinal": 23,
+        "ordinal": 24,
         "name": "completed_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -268,7 +279,7 @@
         }
       },
       {
-        "ordinal": 24,
+        "ordinal": 25,
         "name": "expires_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -279,7 +290,7 @@
         }
       },
       {
-        "ordinal": 25,
+        "ordinal": 26,
         "name": "accounted_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -290,7 +301,7 @@
         }
       },
       {
-        "ordinal": 26,
+        "ordinal": 27,
         "name": "tags",
         "type_info": "TextArray",
         "origin": {
@@ -301,7 +312,7 @@
         }
       },
       {
-        "ordinal": 27,
+        "ordinal": 28,
         "name": "user_agent",
         "type_info": "Text",
         "origin": {
@@ -312,7 +323,7 @@
         }
       },
       {
-        "ordinal": 28,
+        "ordinal": 29,
         "name": "alias",
         "type_info": "Text",
         "origin": {
@@ -323,7 +334,7 @@
         }
       },
       {
-        "ordinal": 29,
+        "ordinal": 30,
         "name": "line",
         "type_info": "Text",
         "origin": {
@@ -334,7 +345,7 @@
         }
       },
       {
-        "ordinal": 30,
+        "ordinal": 31,
         "name": "playground",
         "type_info": "Bool",
         "origin": {
@@ -347,7 +358,6 @@
     ],
     "parameters": {
       "Left": [
-        "Timestamptz",
         "Timestamptz",
         "Int8"
       ]
@@ -369,6 +379,7 @@
       false,
       false,
       true,
+      true,
       false,
       false,
       true,
@@ -386,5 +397,5 @@
       false
     ]
   },
-  "hash": "73d8cd6ff12730df14bcd64afc8355bf5ff02e5e6727644979b2c9cce2032a8d"
+  "hash": "4c9ec1e07e93303133aa870784adf436ca9f7370c9a7a48ac9ff81cd0909b736"
 }

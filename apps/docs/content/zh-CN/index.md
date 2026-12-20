@@ -50,7 +50,7 @@ console.log(response.output_text);
 ## 从这里开始
 
 - [快速开始](get-started/quick-start.md)：在服务器上安装 Kaeso，并通过它发送第一个请求。
-- [编程工具](get-started/coding-tools.md)：让 Claude Code、Codex、Grok Build（原 Cursor）或 OpenCode 使用 Kaeso。
+- [编程智能体](coding-agents/index.md)：让 Claude Code、Codex、Grok Build（原 Cursor）或 OpenCode 使用 Kaeso。
 - [调用模型](get-started/calling-models.md)：在代码中用 OpenAI、Anthropic 或 Google Gen AI 的 SDK 调用任意模型。
 - [运维](self-hosting/index.md)：在生产环境中运行 Kaeso，包括登录、备份、升级和监控。
 

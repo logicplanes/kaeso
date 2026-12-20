@@ -214,6 +214,7 @@ pub(super) async fn register(
         request_id: rec.outcome().request_id.uuid(),
         params: params_of(app, s.remix),
         prices: serde_json::to_value(&s.eff.fields).ok(),
+        price_origin: serde_json::to_value(&s.eff.price).ok(),
         status: job.status.as_str().to_owned(),
         progress: progress_of(&job),
         error: job.error.as_ref().map(error_value),
@@ -1208,12 +1209,15 @@ async fn settle(state: &AppState, mut row: VideoRow, job: VideoJob) -> Result<Vi
             .and_then(|p| serde_json::from_value::<Fields>(p.clone()).ok());
         let usage = job.usage.clone().unwrap_or_default();
         let (prices, reported) = billed_by(&row, &job, prices, &usage, &units);
+        let origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
         let cost = (job.status == VideoStatus::Completed)
             .then(|| {
                 prices
                     .as_ref()
                     .map(|p| kaeso_core::cost::cost_with_media(&usage, p, Some(&units)))
-                    .or(reported)
+                    .or_else(|| {
+                        reported.map(|r| crate::services::usage::at_share(r, origin.as_ref()))
+                    })
             })
             .flatten();
         let won = store::account(
@@ -1337,6 +1341,7 @@ async fn record_completion(
         job.model.clone()
     });
     o.prices = prices;
+    o.price_origin = crate::services::catalogue::stored_origin(row.price_origin.as_ref());
     o.observed_cost = reported;
     o.status = 200;
     o.usage = job.usage.clone();
@@ -1757,6 +1762,7 @@ mod tests {
             request_id: uuid::Uuid::nil(),
             params: params_of(&r, None),
             prices: None,
+            price_origin: None,
             status: "queued".into(),
             progress: 0,
             error: None,
