@@ -31,7 +31,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     if let Some(default) = &target.default_model
         && current.as_deref().is_none_or(|m| !offered(m))
     {
-        doc["model"] = value(default.as_str());
+        doc.insert("model", value(default.as_str()));
         replaced_model = current.map(|old| (old, default.clone()));
     }
     if !target.web_search {
