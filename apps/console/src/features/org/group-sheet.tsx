@@ -131,7 +131,7 @@ function GroupBody({ org, groupId, onClose }: { org: string; groupId: string; on
 function Details({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
   const [name, setName] = useState(group.name);
   const [external, setExternal] = useState(group.external_id ?? "");
-  const changed = name.trim() !== group.name || (group.source === "sso" && external.trim() !== (group.external_id ?? ""));
+  const changed = name.trim() !== group.name || external.trim() !== (group.external_id ?? "");
   const save = useApiMutation({
     mutationFn: async () =>
       data(
@@ -265,7 +265,7 @@ function People({ org, group, manual, locked }: { org: string; group: GroupDetai
                 variant="ghost"
                 icon={icons.close}
                 aria-label={t("org.group.removePerson", "Remove {name} from the group", { name: p.name })}
-                loading={remove.isPending && remove.variables === p.user}
+                disabled={remove.isPending}
                 onClick={() => remove.mutate(p.user)}
               />
             ) : undefined,

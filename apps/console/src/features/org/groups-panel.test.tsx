@@ -273,6 +273,7 @@ describe("organization groups", () => {
               { project: "proj_gone", role: "viewer" },
             ],
           },
+          { group: "data-team", role: "role_gone", projects: [] },
         ],
       }),
     );
@@ -281,6 +282,7 @@ describe("organization groups", () => {
     expect(await within(sheet).findByText("No organization role")).toBeInTheDocument();
     expect(await within(sheet).findByText(/as Developer/)).toBeInTheDocument();
     expect(within(sheet).getByText(/proj_gone as Viewer/)).toBeInTheDocument();
+    expect(within(sheet).getByText("Organization role: role_gone")).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Edit rules" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/security`));
   });
