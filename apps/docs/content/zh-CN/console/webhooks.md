@@ -97,8 +97,8 @@ JSON 投递是一个 `POST` 请求，带有 `content-type: application/json`，�
 | `line.moved` | `catalogue_model_id`（该系列的）、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：变化的输入和输出价格，每百万 token 的 `from` 和 `to`，以及 `policy`：`follow`、`delay`、`approved`（有人选择了**切换**）或 `back`（[模型系列](aliases.md#模型系列)） |
 | `line.move_available` | `catalogue_model_id`、`provider_id`、`provider`、`line`、`from`、`to`、`prices`：KPMR 切换了项目需要先询问的系列 |
 | `model.price_changed` | `catalogue_model_id`、`provider_id`、`provider`、`model`、`prices`：每项变更的价格（`input`、`output`、`cache_read`、`cache_write`、`cache_write_1h`）及其每百万 token 的新旧美元价格 `from` 和 `to`，无价格时为 `null` |
-| `usage.spike` | `applies_to`（同 `limit.reached`）、`project_id`（组织级别时为 `null`）、`metric`（`spend`、`tokens`、`requests` 或 `errors`）、`value`（这一小时的值）、`usual`（平时这一小时的值；支出以 USD 计）、`times`（`value` 除以 `usual`，平时为 0 时为 `null`）、`from` 和 `to`（这一小时）（[用量激增](limits-and-budgets.md#用量激增)） |
-| `agent_session.tripped` | `session_id`（客户端给会话的 id）、`rule`（`repeats`、`errors`、`stalls` 或 `bursts`）、`count`（触发它的连续请求数或一分钟内的请求数）、`action`（`alert`、`slow` 或 `stop`）（[智能体防护](limits-and-budgets.md#智能体防护)） |
+| `usage.spike` | `applies_to`（同 `limit.reached`）、`project_id`（组织级别时为 `null`）、`metric`（`spend`、`tokens`、`requests` 或 `errors`）、`value`（这一小时的值）、`usual`（平时这一小时的值；支出以 USD 计）、`times`（`value` 除以 `usual`，平时为 0 时为 `null`）、`from` 和 `to`（这一小时）（[用量激增](agent-protection.md#用量激增)） |
+| `agent_session.tripped` | `session_id`（客户端给会话的 id）、`rule`（`repeats`、`errors`、`stalls` 或 `bursts`）、`count`（触发它的连续请求数或一分钟内的请求数）、`action`（`alert`、`slow` 或 `stop`）（[智能体防护](agent-protection.md)） |
 | `webhook.test` | `webhook_id`、`name` |
 
 `person`、`by` 和 `removed_by` 是人名；变更不是由某个人做出时（例如平台密钥），`by` 和 `removed_by` 为 `null`。模型变更会针对目录中有该模型的每个项目各发送一次。以后的版本可能增加新的类型和 `data` 中的新字段；请忽略您不认识的内容。

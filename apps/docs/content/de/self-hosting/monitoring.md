@@ -66,8 +66,8 @@ Jede Metrik und worauf Sie bei ihr achten:
 - `kaeso_stream_failures_total{kind, provider}`: Streams, die nach dem Senden ihrer Header scheiterten. `kaeso_requests_total` zählt sie als 200, das Anfrageprotokoll als Fehlschläge. `client_stalled`: Apps, die ihren Stream nicht mehr lasen.
 - `kaeso_usage_estimates_total{reason, provider}`: Nutzung, die Kaeso schätzen musste. `unreported`: ein Anbieter hat eine Antwort ohne Nutzung beendet. `cancelled` und `failed`: Apps, die die Verbindung getrennt haben, und abgebrochene Streams.
 - `kaeso_limit_refusals_total{kind, level}`: Budgets, die zur Neige gehen.
-- `kaeso_agent_rules_tripped_total{rule, action}`: Agent-Sitzungen, die eine Regel des [Agent-Schutzes](../console/limits-and-budgets.md#agent-schutz) auslösten, nach Regel und was sie tat. Steigt `stop` in einem Projekt: Ein Agent hängt in einer Schleife.
-- `kaeso_spikes_total{metric}`: Gemeldete [Nutzungsspitzen](../console/limits-and-budgets.md#nutzungsspitzen), nach dem, was anstieg.
+- `kaeso_agent_rules_tripped_total{rule, action}`: Agent-Sitzungen, die eine Regel des [Agent-Schutzes](../console/agent-protection.md) auslösten, nach Regel und was sie tat. Steigt `stop` in einem Projekt: Ein Agent hängt in einer Schleife.
+- `kaeso_spikes_total{metric}`: Gemeldete [Nutzungsspitzen](../console/agent-protection.md#nutzungsspitzen), nach dem, was anstieg.
 - `kaeso_reasoning_continuity_total{outcome}`: `unavailable`: Probleme mit Valkey. Viele `missing`: Unterhaltungen dauern länger als `KAESO_CONTINUITY_REASONING_TTL`.
 - `kaeso_response_cache_lookups_total{result}`, `kaeso_response_cache_writes_total{outcome}`: Die Trefferquote des [Antwort-Caches](../console/response-cache.md), `hit` gegenüber `miss`. Schreibvorgänge mit `outcome="full"`: Valkey hat `KAESO_RESPONSE_CACHE_MEMORY_SHARE` überschritten. `failed`: Probleme mit Valkey.
 - `kaeso_tokens_total{provider, kind}`, `kaeso_cost_microusd_total{provider}`: Entwicklung der Ausgaben.
