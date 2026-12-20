@@ -81,7 +81,13 @@ describe("audit actions", () => {
     expect(targetKindLabel("eval")).toBe("Eval");
     expect(targetKindLabel("source")).toBe("Source");
     expect(auditActionOptions().find((o) => o.value === "source.")?.label).toBe("Sources: every action");
-    expect(["mcp_server", "tool", "portal_grant", "guardrail"].map(targetKindLabel)).toEqual(["MCP server", "Tool", "Portal client", "Guardrail"]);
+    expect(["mcp_server", "tool", "portal_grant", "guardrail", "project_price"].map(targetKindLabel)).toEqual([
+      "MCP server",
+      "Tool",
+      "Portal client",
+      "Guardrail",
+      "Model price",
+    ]);
     expect(auditActionOptions().find((o) => o.value === "agent.")?.label).toBe("Agents: every action");
   });
 

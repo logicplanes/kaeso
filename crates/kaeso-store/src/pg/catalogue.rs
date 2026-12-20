@@ -1067,6 +1067,7 @@ mod tests {
                 "entries",
                 "keys",
                 "open",
+                "provider_prices",
                 "providers",
                 "retries",
                 "serve_replacement",

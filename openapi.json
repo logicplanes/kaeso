@@ -49357,7 +49357,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/ProjectPriceId",
-                      "description": "The project price version the request was costed at; `null` for the catalogue's\nprice."
+                      "description": "The project price version that costed it."
                     },
                     {
                       "type": "null"
@@ -49368,7 +49368,7 @@
                   "oneOf": [
                     {
                       "$ref": "#/components/schemas/LoggedPriceSource",
-                      "description": "Where the prices the cost was worked out with come from; `null` when nothing was\ncharged and for entries logged before Kaeso recorded it."
+                      "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
                     },
                     {
                       "type": "null"
@@ -49380,7 +49380,7 @@
                     "object",
                     "null"
                   ],
-                  "description": "The token prices the request was costed at, in USD per million tokens: those for\nits prompt's length where long prompts cost more. `null` when no prices costed it, such\nas a cost the provider reported, and for entries logged before Kaeso recorded them."
+                  "description": "The token prices that costed it, in USD per million tokens, for its prompt's\nlength."
                 },
                 "principal_id": {
                   "type": "string",
@@ -53607,7 +53607,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/ProjectPriceId",
-                "description": "The project price version the request was costed at; `null` for the catalogue's\nprice."
+                "description": "The project price version that costed it."
               },
               {
                 "type": "null"
@@ -53618,7 +53618,7 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/LoggedPriceSource",
-                "description": "Where the prices the cost was worked out with come from; `null` when nothing was\ncharged and for entries logged before Kaeso recorded it."
+                "description": "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n`provider` (a charge it reported) or `source`; `null` when nothing was charged."
               },
               {
                 "type": "null"
@@ -53630,7 +53630,7 @@
               "object",
               "null"
             ],
-            "description": "The token prices the request was costed at, in USD per million tokens: those for\nits prompt's length where long prompts cost more. `null` when no prices costed it, such\nas a cost the provider reported, and for entries logged before Kaeso recorded them."
+            "description": "The token prices that costed it, in USD per million tokens, for its prompt's\nlength."
           },
           "principal_id": {
             "type": "string",
@@ -53838,7 +53838,7 @@
       },
       "LoggedPriceSource": {
         "type": "string",
-        "description": "Where the prices a request was costed at come from.",
+        "description": "Whose prices costed a request.",
         "enum": [
           "kpmr",
           "project",

@@ -772,16 +772,11 @@ pub enum CostBasis {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 #[serde(rename_all = "snake_case")]
-#[schema(description = "Where the prices a request was costed at come from.")]
+#[schema(description = "Whose prices costed a request.")]
 pub enum LoggedPriceSource {
-    #[doc = "KPMR's catalogue."]
     Kpmr,
-    #[doc = "The project's own price for the model, or its percentage of the catalogue's or of\n\
-        what the provider charged."]
     Project,
-    #[doc = "What the provider said it charged, such as OpenRouter's `usage.cost`."]
     Provider,
-    #[doc = "What the source that reported an observed request said it cost."]
     Source,
 }
 
@@ -1308,15 +1303,13 @@ pub struct LogView {
         or `reported` by the provider. Entries logged before `none` and `estimated`\n\
         existed say `reported`."]
     pub cost_basis: CostBasis,
-    #[doc = "Where the prices the cost was worked out with come from; `null` when nothing was\n\
-        charged and for entries logged before Kaeso recorded it."]
+    #[doc = "Whose prices costed it: `kpmr`, `project` (its own price or percentage),\n\
+        `provider` (a charge it reported) or `source`; `null` when nothing was charged."]
     pub price_source: Option<LoggedPriceSource>,
-    #[doc = "The project price version the request was costed at; `null` for the catalogue's\n\
-        price."]
+    #[doc = "The project price version that costed it."]
     pub price_id: Option<kaeso_core::id::ProjectPriceId>,
-    #[doc = "The token prices the request was costed at, in USD per million tokens: those for\n\
-        its prompt's length where long prompts cost more. `null` when no prices costed it, such\n\
-        as a cost the provider reported, and for entries logged before Kaeso recorded them."]
+    #[doc = "The token prices that costed it, in USD per million tokens, for its prompt's\n\
+        length."]
     #[schema(value_type = Option<Object>)]
     pub prices: Option<kaeso_core::catalogue::Fields>,
     #[doc = "User agent."]
