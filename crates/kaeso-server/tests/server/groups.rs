@@ -1132,3 +1132,235 @@ async fn deactivating_or_removing_a_member_ends_what_groups_gave_and_archived_pr
     assert!(!people(&r.body).contains(&bob), "{:?}", r.body);
     t.s.cleanup().await;
 }
+
+async fn catalogue_add(app: &App, owner: &Owner, project: &str, model: &str) -> String {
+    let r = app
+        .post(
+            &format!("/orgs/{}/projects/{project}/models", owner.org_id),
+            json!({ "provider": "openai", "model_id": model }),
+            Some(&owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    r.body["id"].as_str().unwrap().to_owned()
+}
+
+/// The catalogue models `user` may use in `project`, as every request resolves them.
+async fn usable(app: &App, project: &str, user: &str, entries: &[&str]) -> Vec<String> {
+    let project = project.parse::<kaeso_core::id::ProjectId>().unwrap().uuid();
+    let user = user.parse::<kaeso_core::id::UserId>().unwrap().uuid();
+    let models = kaeso_server::services::catalogue::project_models(&app.state, project)
+        .await
+        .unwrap();
+    let access = models.access(None, Some(user), None);
+    entries
+        .iter()
+        .filter(|e| {
+            access.allows(
+                e.parse::<kaeso_core::id::CatalogueModelId>()
+                    .unwrap()
+                    .uuid(),
+            )
+        })
+        .map(|e| (*e).to_owned())
+        .collect()
+}
+
+#[tokio::test]
+async fn groups_lists_of_models_narrow_only_members_they_alone_give_and_add_up() {
+    let t = setup("add").await;
+    let (app, owner, idp) = (&t.app, &t.owner, &t.idp);
+    let (ada_cookie, ada) = sign_in(app, idp, "ada@acme.example").await;
+    let (_, bob) = sign_in(app, idp, "bob@acme.example").await;
+    let a = catalogue_add(app, owner, &t.mapped, "gpt-4o").await;
+    let b = catalogue_add(app, owner, &t.mapped, "gpt-4o-mini").await;
+    let c = catalogue_add(app, owner, &t.mapped, "gpt-4.1").await;
+    let all = [a.as_str(), b.as_str(), c.as_str()];
+    let base = format!("/orgs/{}/groups", owner.org_id);
+    let mut made = Vec::new();
+    for name in ["Contractors", "Reviewers"] {
+        made.push(
+            app.post(&base, json!({ "name": name }), Some(&owner.cookie))
+                .await
+                .body["id"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+    }
+    let (contractors, reviewers) = (made[0].clone(), made[1].clone());
+    for (group, user) in [
+        (&contractors, &ada),
+        (&reviewers, &ada),
+        (&contractors, &bob),
+    ] {
+        app.call(
+            Method::PUT,
+            &format!("{base}/{group}/members/{user}"),
+            None,
+            Some(&owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    }
+
+    // A model outside the project's catalogue, or a list too long, is refused.
+    let other = common::create_project(app, &owner.org_id, &owner.cookie, "Other").await;
+    let foreign = catalogue_add(app, owner, &other, "gpt-4o").await;
+    let r = grants(
+        app,
+        owner,
+        &contractors,
+        json!({ "projects": [{ "project": t.mapped, "role": "developer", "models": [a, foreign] }] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "projects");
+    let many: Vec<String> = (0..1001).map(|_| a.clone()).collect();
+    let r = grants(
+        app,
+        owner,
+        &contractors,
+        json!({ "projects": [{ "project": t.mapped, "role": "developer", "models": many }] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+
+    let r = grants(
+        app,
+        owner,
+        &contractors,
+        json!({ "projects": [{ "project": t.mapped, "role": "developer", "models": [a, a] }] }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(r.body["grants"]["projects"][0]["models"], json!([a]));
+    assert_eq!(
+        usable(app, &t.mapped, &ada, &all).await,
+        std::slice::from_ref(&a)
+    );
+    assert_eq!(
+        usable(app, &t.mapped, &bob, &all).await,
+        std::slice::from_ref(&a)
+    );
+    // Her keys reach no further than her groups' list.
+    let r = app
+        .post(
+            &format!("/orgs/{}/projects/{}/keys", owner.org_id, t.mapped),
+            json!({ "name": "wide", "models": [b] }),
+            Some(&ada_cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "models");
+    let m = app
+        .get(
+            &format!(
+                "/orgs/{}/projects/{}/members/{ada}/models",
+                owner.org_id, t.mapped
+            ),
+            &owner.cookie,
+        )
+        .await
+        .body;
+    assert_eq!(m["all"], true);
+    assert_eq!(m["effective"], json!([a]), "{m:?}");
+
+    // A second group's list adds to the first; a group listing none gives every model.
+    grants(
+        app,
+        owner,
+        &reviewers,
+        json!({ "projects": [{ "project": t.mapped, "role": "viewer", "models": [b] }] }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let mut ada_models = usable(app, &t.mapped, &ada, &all).await;
+    ada_models.sort();
+    let mut both = vec![a.clone(), b.clone()];
+    both.sort();
+    assert_eq!(ada_models, both);
+    assert_eq!(
+        usable(app, &t.mapped, &bob, &all).await,
+        std::slice::from_ref(&a)
+    );
+    grants(
+        app,
+        owner,
+        &reviewers,
+        json!({ "projects": [{ "project": t.mapped, "role": "viewer" }] }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(usable(app, &t.mapped, &ada, &all).await.len(), 3);
+
+    // Her own model list narrows what the groups let her use.
+    let own = format!(
+        "/orgs/{}/projects/{}/members/{ada}/models",
+        owner.org_id, t.mapped
+    );
+    app.call(
+        Method::PATCH,
+        &own,
+        Some(json!({ "models": [a, c] })),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    grants(
+        app,
+        owner,
+        &reviewers,
+        json!({ "projects": [{ "project": t.mapped, "role": "viewer", "models": [b, c] }] }),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    let mut ada_models = usable(app, &t.mapped, &ada, &all).await;
+    ada_models.sort();
+    let mut own_and_groups = vec![a.clone(), c.clone()];
+    own_and_groups.sort();
+    assert_eq!(ada_models, own_and_groups);
+
+    // Leaving a group takes its list away at once.
+    app.call(
+        Method::DELETE,
+        &format!("{base}/{reviewers}/members/{ada}"),
+        None,
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::OK);
+    assert_eq!(
+        usable(app, &t.mapped, &ada, &all).await,
+        std::slice::from_ref(&a)
+    );
+
+    // A role of his own reaches every model; the group's list doesn't narrow it.
+    app.post(
+        &format!("/orgs/{}/projects/{}/members", owner.org_id, t.mapped),
+        json!({ "user_id": bob, "role": "viewer" }),
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::CREATED);
+    assert_eq!(usable(app, &t.mapped, &bob, &all).await.len(), 3);
+
+    // A model removed from the catalogue leaves the group's list.
+    app.call(
+        Method::DELETE,
+        &format!("/orgs/{}/projects/{}/models/{a}", owner.org_id, t.mapped),
+        None,
+        Some(&owner.cookie),
+    )
+    .await
+    .expect_status(StatusCode::NO_CONTENT);
+    let r = group(app, owner, &contractors).await;
+    assert_eq!(
+        r.body["grants"]["projects"][0]["models"],
+        json!([]),
+        "{:?}",
+        r.body
+    );
+    assert!(usable(app, &t.mapped, &ada, &all).await.is_empty());
+    t.s.cleanup().await;
+}

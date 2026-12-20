@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -20,12 +20,14 @@ import {
   icons,
 } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
+import { ModelPicker } from "@logicplanes/kaeso-ui/playground";
 import { api, data } from "~/api/client";
 import { fieldError } from "~/api/field-error";
 import { isApiError } from "~/api/errors";
-import type { GroupDetail, GroupRule, GroupRuleProject } from "~/api/generated/types";
+import type { GroupDetail, GroupProject, GroupRule } from "~/api/generated/types";
 import { groupQuery, groupsKey } from "~/api/queries/groups";
 import { orgMembersQuery } from "~/api/queries/orgs";
+import { catalogueQuery } from "~/api/queries/models";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
 import { useNeedsRight } from "~/auth/needs-right";
@@ -33,6 +35,9 @@ import { useOrgRights } from "~/auth/session";
 import { compareNames } from "~/format/collate";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
+import { catalogueModelOption, keepChosen } from "~/kaeso/model-options";
+import { useOrgPrices } from "~/kaeso/org-prices";
+import { useModelPickerProviders } from "~/kaeso/providers";
 import { rolesOfScope, useRoles } from "~/kaeso/roles";
 import { toast } from "~/shell/toast";
 import { groupMembersLabel, groupSourceLabel } from "./groups-panel";
@@ -191,7 +196,7 @@ function Details({ org, group, locked }: { org: string; group: GroupDetail; lock
 
 const NO_ROLE = "none";
 
-type Draft = { role: string | null; projects: GroupRuleProject[] };
+type Draft = { role: string | null; projects: GroupProject[] };
 const savedGrants = (group: GroupDetail): Draft => ({ role: group.grants.role ?? null, projects: group.grants.projects ?? [] });
 
 function Grants({ org, group, locked }: { org: string; group: GroupDetail; locked: string | undefined }) {
@@ -209,7 +214,7 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
   const rows = draft.projects;
   const used = new Set(rows.map((p) => p.project));
   const free = projects.filter((p) => !used.has(p.id));
-  const setRow = (i: number, change: Partial<GroupRuleProject>) => setDraft({ ...draft, projects: rows.map((p, j) => (j === i ? { ...p, ...change } : p)) });
+  const setRow = (i: number, change: Partial<GroupProject>) => setDraft({ ...draft, projects: rows.map((p, j) => (j === i ? { ...p, ...change } : p)) });
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name ?? id;
   return (
     <Section
@@ -237,7 +242,7 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
                 aria-label={t("org.group.projectN", "Project {n}", { n: i + 1 })}
                 disabled={!!locked}
                 value={p.project}
-                onValueChange={(v) => setRow(i, { project: v })}
+                onValueChange={(v) => setRow(i, { project: v, models: null })}
                 options={[{ value: p.project, label: nameOf(p.project) }, ...free.map((x) => ({ value: x.id, label: x.name }))]}
               />
             </div>
@@ -257,8 +262,22 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
                 onClick={() => setDraft({ ...draft, projects: rows.filter((_, j) => j !== i) })}
               />
             )}
+            <GroupModels
+              org={org}
+              project={p.project}
+              label={t("org.group.projectModelsN", "Models in project {n}", { n: i + 1 })}
+              value={p.models ?? []}
+              none={Array.isArray(p.models) && p.models.length === 0}
+              disabled={!!locked}
+              onChange={(models) => setRow(i, { models: models.length ? models : null })}
+            />
           </div>
         ))}
+        {rows.length > 0 && (
+          <Text variant="small" tone="secondary">
+            {t("org.group.modelsHint", "A model list limits only people the group alone makes members of a project; with several groups, their lists add up.")}
+          </Text>
+        )}
         {!locked && (
           <div className="flex flex-wrap gap-8">
             <Button
@@ -283,6 +302,60 @@ function Grants({ org, group, locked }: { org: string; group: GroupDetail; locke
         )}
       </div>
     </Section>
+  );
+}
+
+/** The models a group lets its members use in a project; none chosen is every model. */
+function GroupModels({
+  org,
+  project,
+  label,
+  value,
+  none,
+  disabled,
+  onChange,
+}: {
+  org: string;
+  project: string;
+  label: string;
+  value: string[];
+  /** The group lists models, but none is left. */
+  none: boolean;
+  disabled: boolean;
+  onChange: (models: string[]) => void;
+}) {
+  const catalogue = useQuery(catalogueQuery(org, project));
+  const prices = useOrgPrices(org);
+  const options = useMemo(() => {
+    const known = (catalogue.data ?? []).map((m) => catalogueModelOption(m, prices));
+    const missing = value.filter((id) => !known.some((o) => o.value === id)).map((id) => ({ value: id, provider: "", model: id }));
+    return [...known, ...missing];
+  }, [catalogue.data, prices, value]);
+  const providers = useModelPickerProviders(
+    org,
+    useMemo(() => [...new Set(options.map((o) => o.provider).filter(Boolean))], [options]),
+  );
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <ModelPicker
+        aria-label={label}
+        multiple
+        appearance="default"
+        size="md"
+        fullWidth
+        disabled={disabled}
+        placeholder={t("org.group.everyModel", "Every model in the catalogue")}
+        options={keepChosen(options, value)}
+        providers={providers}
+        value={value}
+        onValueChange={onChange}
+      />
+      {none && (
+        <Text variant="small" tone="secondary">
+          {t("org.group.noModels", "No model: the models it listed left the catalogue. Choose some here.")}
+        </Text>
+      )}
+    </div>
   );
 }
 

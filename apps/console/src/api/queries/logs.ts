@@ -42,6 +42,8 @@ export interface LogFilters {
   tag?: string;
   /** A label a route's classify step gave the request, or `else`. */
   route_label?: string;
+  /** A group the person who sent the request was in, by its id. */
+  group?: string;
   /** Text the error message contains, in any case. */
   error_message?: string;
   /** The client app, as the log names it from the user agent. */
@@ -147,6 +149,7 @@ export function logsParams(f: LogFilters, now = Date.now()) {
     ...(f.min_duration_ms ? { min_duration_ms: f.min_duration_ms } : {}),
     ...(f.tag ? { tag: f.tag } : {}),
     ...(f.route_label ? { route_label: f.route_label } : {}),
+    ...(f.group ? { group: f.group } : {}),
     ...(f.error_message ? { error_message: f.error_message } : {}),
     // The URL may hold any text; the gateway refuses a client it doesn't know.
     ...(f.client ? { client: f.client as ClientApp } : {}),

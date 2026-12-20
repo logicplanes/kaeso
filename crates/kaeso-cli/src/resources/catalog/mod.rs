@@ -20,6 +20,7 @@ pub fn groups() -> Vec<Group> {
     vec![
         access::member(),
         access::invite(),
+        access::group(),
         access::role(),
         access::key(),
         access::service_account(),

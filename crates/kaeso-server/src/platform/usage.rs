@@ -692,8 +692,9 @@ pub struct TimelineQuery {
         `source` (`gateway` for the gateway's own requests), `client_session` (the\n\
         session a client app such as Claude Code named, empty without one),\n\
         `repository` (the repository a coding tool worked in, empty without one),\n\
-        `branch` (as `repository:branch`, empty without a branch), or for orgs\n\
-        `project`; default one bucket per step. The request log filters\n\
+        `branch` (as `repository:branch`, empty without a branch), `group` (the groups\n\
+        the person who sent it was in, by id; a request counts toward each, and empty\n\
+        for none), or for orgs `project`; default one bucket per step. The request log filters\n\
         `status` and `response_cache` narrow a bucket down to its requests."]
     pub group_by: Option<String>,
     #[doc = "With `group_by`, only the groups with the most requests in the whole\n\
@@ -834,6 +835,7 @@ async fn timeline(
         Some("client_session") => Some(TimelineGroup::ClientSession),
         Some("repository") => Some(TimelineGroup::Repository),
         Some("branch") => Some(TimelineGroup::Branch),
+        Some("group") => Some(TimelineGroup::Group),
         Some("project") if scope.org_wide => Some(TimelineGroup::Project),
         Some(_) => {
             return Err(ApiError::invalid(

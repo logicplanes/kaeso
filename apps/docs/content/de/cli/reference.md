@@ -195,6 +195,12 @@ Verben: `list`, `show`, `create`, `resend`, `delete`
 
 Einladungen in die Organisation. `create` nimmt die E-Mail-Adresse und `--role`.
 
+#### `kaeso group`
+
+Verben: `list`, `show`, `create`, `update`, `grants`, `add`, `remove`, `delete`
+
+Die Gruppen der Organisation, aus SCIM, Anmeldungen oder in Kaeso erstellt. `list --member` listet die Gruppen einer Person. `grants` setzt die Organisationsrolle (`--role`) und die Rollen in Projekten (`--projects`, als JSON mit einer optionalen Modellliste je Projekt), die die Gruppe gibt; es ersetzt, was sie bisher gab. `add` und `remove` ändern die Mitglieder einer in Kaeso erstellten Gruppe; die anderen setzen SCIM und Anmeldungen. [Wie Gruppen funktionieren](../console/groups.md)
+
 #### `kaeso role`
 
 Verben: `list`, `show`, `create`, `update`, `delete`

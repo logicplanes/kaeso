@@ -56,7 +56,7 @@ pub const TOOLSETS: &[Toolset] = &[
     },
     Toolset {
         name: "members",
-        summary: "Members, invites, roles, rights and agents of organizations and projects",
+        summary: "Members, invites, groups, roles, rights and agents of organizations and projects",
     },
     Toolset {
         name: "providers",
@@ -186,6 +186,8 @@ const ROUTES: &[(&str, &[&str])] = &[
             "org_member",
             "org_invites",
             "org_invite",
+            "org_groups",
+            "org_group",
             "org_roles",
             "org_role",
             "org_rights",

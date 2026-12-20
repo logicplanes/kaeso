@@ -36,6 +36,7 @@ Gruppen einer Organisation passen nie zu etwas in einer anderen: Jede Suche blei
 - Eine Gruppe macht niemanden zum Inhaber. Sie geben nur Rollen, deren Rechte Sie selbst haben, und ändern die Mitglieder einer Gruppe oder was sie gibt nur, solange Sie jedes Recht haben, das sie gibt.
 - Ihr Identitätsanbieter bestimmt, wer in SCIM- und Anmeldegruppen ist. Mit **SSO verwalten**, das SCIM und den Anbieter einrichtet, erreicht man daher jede Rolle, die Ihre Gruppen geben. Geben Sie es nur Personen, denen Sie diese Rollen anvertrauen würden.
 - Ein Projekt, das nur eine Gruppe gibt, zeigt das Mitglied mit der Rolle **Aus Gruppen**. **Zugriff** auf der Seite des Mitglieds nennt die Gruppe hinter jedem Recht.
+- Jedes Projekt, in dem eine Gruppe eine Rolle gibt, kann eine Liste von **Modellen** aus dem Katalog des Projekts tragen. Sie beschränkt nur Personen, die allein die Gruppe dort zu Mitgliedern macht: Bei mehreren Gruppen addieren sich ihre Listen, eine Gruppe ohne Liste gibt jedes Modell, und eine eigene Rolle der Person, eine Anmelderegel, die sie ins Projekt aufnimmt, oder die Rolle Inhaber oder Admin der Organisation erreicht jedes Modell. Ihre Schlüssel reichen nicht weiter als die Liste. Die eigene Modellliste des Mitglieds schränkt weiter ein. Ein aus dem Katalog entferntes Modell verlässt die Liste.
 - Wer aus einem Projekt entfernt wird, behält, was seine Gruppen dort geben; um das Projekt zu nehmen, ändern Sie die Gruppen oder was sie geben.
 
 Verlässt jemand eine Gruppe, wird die Gruppe gelöscht oder ändert sich, was sie gibt, setzt Kaeso das im selben Moment um. Eine Projektmitgliedschaft, die nur Gruppen gaben, endet, und die Schlüssel der Person in diesem Projekt werden archiviert, wie bei **Aus Projekt entfernen**. Das gilt, egal woher die Änderung kommt: eine SCIM-Übertragung, eine Anmeldung, deren Claim die Gruppe nicht mehr nennt, oder eine Änderung in der Konsole.
@@ -59,6 +60,10 @@ Dafür brauchen Sie das Recht **Rollen zuweisen**. Gruppen zu sehen braucht **Mi
 - Eine gelöschte Gruppe verschwindet mit ihren Mitgliedern. Eine Gruppe aus Anmeldungen kommt mit der nächsten Anmeldung zurück, deren Claim sie nennt. Gruppen von SCIM löscht nur der Anbieter.
 
 Das Audit-Log zeichnet `group.create`, `group.update`, `group.delete`, `group.member_add` und `group.member_remove` auf, mit `via` gleich `scim` oder `sso`, wenn der Identitätsanbieter die Änderung vorgenommen hat.
+
+## Im Anfrageprotokoll
+
+Jede Anfrage hält die Gruppen fest, in denen die sendende Person zu dem Zeitpunkt war; eine Änderung an den Gruppen einer Person zeigt sich innerhalb einer Minute. Öffnen Sie eine Anfrage, um sie zu sehen, filtern Sie das Protokoll nach **Gruppe**, oder fragen Sie den Nutzungsverlauf mit `group_by=group` ab, wo eine Anfrage für jede ihrer Gruppen zählt. Exporte haben eine Spalte `groups`. Anfragen von Dienstkonten und früher protokollierte haben keine.
 
 ## Grenzen
 

@@ -1018,6 +1018,7 @@ const messages = (): Rule[] => [
   rule("errors.traceLabelPath", () => t("errors.traceLabelPath", "Name each `classify` step by its path, such as `route.else`.")),
   rule("errors.traceLabel", () => t("errors.traceLabel", "Give each `classify` step one of its labels or `else`.")),
   rule("errors.routeLabelFilter", () => t("errors.routeLabelFilter", "`route_label` must be a label, such as `complex`, or `else`.")),
+  rule("errors.groupFilter", () => t("errors.groupFilter", "`group` must be a group id.")),
   rule("errors.routeBestFallBackOn", () => t("errors.routeBestFallBackOn", "Choose when this step moves on to its next branch.")),
   rule("errors.routeHeaderValueOnly", () => t("errors.routeHeaderValueOnly", "This rule only checks whether the header is sent; remove its value.")),
   rule("errors.routeHeaderValue", () => t("errors.routeHeaderValue", "Give the header's value, up to 200 characters.")),

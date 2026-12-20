@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO project_memberships (id, project_id, user_id, preset, role_id, group_presets, group_rights, group_models) VALUES ($1, $2, $3, 'custom', NULL, $4, $5, $6) ON CONFLICT (project_id, user_id) DO UPDATE SET group_presets = EXCLUDED.group_presets, group_rights = EXCLUDED.group_rights, group_models = EXCLUDED.group_models, updated_at = now()",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid",
+        "Uuid",
+        "TextArray",
+        "TextArray",
+        "UuidArray"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "836051cb59e273be841b924d0ff3528893f91840d6efb76aef182a30b615666f"
+}

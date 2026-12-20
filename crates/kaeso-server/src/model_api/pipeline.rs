@@ -1535,7 +1535,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             let read = crate::http::body::read(body, limit).await;
             (read, reading.elapsed())
         },
-        preload(state, caller.org_id, caller.project_id),
+        preload(state, caller.org_id, caller.project_id, caller.user_id),
     );
     rec.outcome().upload = Some(upload);
     if classifying.is_some() {
@@ -1966,14 +1966,15 @@ struct Preloaded {
     protection: Arc<kaeso_core::agent_protection::Protection>,
 }
 
-async fn preload(state: &AppState, org: Uuid, project: Uuid) -> Preloaded {
+async fn preload(state: &AppState, org: Uuid, project: Uuid, user: Option<Uuid>) -> Preloaded {
     Box::pin(async {
-        let (kept, models, limits, responses, protection) = tokio::join!(
+        let (kept, models, limits, responses, protection, ()) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project),
             response_cache::settings_of(state, project),
             crate::services::agent_protection::of(state, project),
+            crate::services::logs::warm_member_groups(state, org, user),
         );
         Preloaded {
             kept,

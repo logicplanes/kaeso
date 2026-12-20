@@ -950,5 +950,9 @@
   "org.group.projectRoleN": "项目 {n} 中的角色",
   "org.group.removeProject": "移除 {project}",
   "org.group.everyProject": "它已在每个未归档项目中授予角色",
-  "org.group.addProject": "添加项目"
+  "org.group.addProject": "添加项目",
+  "org.group.projectModelsN": "项目 {n} 中的模型",
+  "org.group.everyModel": "目录中的所有模型",
+  "org.group.modelsHint": "模型列表只限制仅因该组而成为项目成员的人；多个组的列表会合并。",
+  "org.group.noModels": "没有模型：列表中的模型已离开目录。请在此选择。"
 }

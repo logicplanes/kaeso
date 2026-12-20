@@ -788,6 +788,8 @@ pub struct FromGroups {
     pub own: bool,
     pub group_presets: Vec<String>,
     pub group_rights: Vec<String>,
+    /// The models the groups let it use there; `None` for every one.
+    pub group_models: Option<Vec<Uuid>>,
 }
 
 pub async fn projects_from_groups(
@@ -798,7 +800,7 @@ pub async fn projects_from_groups(
     Ok(sqlx::query_as!(
         FromGroups,
         r#"SELECT m.project_id, NOT (m.preset = 'custom' AND m.role_id IS NULL) AS "own!",
-           m.group_presets, m.group_rights
+           m.group_presets, m.group_rights, m.group_models
            FROM project_memberships m JOIN projects p ON p.id = m.project_id
            WHERE p.org_id = $1 AND m.user_id = $2 AND p.archived_at IS NULL ORDER BY m.project_id"#,
         org_id,
@@ -816,16 +818,19 @@ pub async fn set_project_from_groups(
     user_id: Uuid,
     presets: &[String],
     rights: &[String],
+    models: Option<&[Uuid]>,
 ) -> Result<(), StoreError> {
     sqlx::query!(
-        "INSERT INTO project_memberships (id, project_id, user_id, preset, role_id, group_presets, group_rights) \
-         VALUES ($1, $2, $3, 'custom', NULL, $4, $5) ON CONFLICT (project_id, user_id) DO UPDATE SET \
-         group_presets = EXCLUDED.group_presets, group_rights = EXCLUDED.group_rights, updated_at = now()",
+        "INSERT INTO project_memberships (id, project_id, user_id, preset, role_id, group_presets, group_rights, group_models) \
+         VALUES ($1, $2, $3, 'custom', NULL, $4, $5, $6) ON CONFLICT (project_id, user_id) DO UPDATE SET \
+         group_presets = EXCLUDED.group_presets, group_rights = EXCLUDED.group_rights, \
+         group_models = EXCLUDED.group_models, updated_at = now()",
         Uuid::now_v7(),
         project_id,
         user_id,
         presets,
-        rights
+        rights,
+        models
     )
     .execute(db)
     .await?;

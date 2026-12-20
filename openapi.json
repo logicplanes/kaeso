@@ -18558,6 +18558,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only requests from people who were in this group when they sent them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
           }
         ],
         "requestBody": {
@@ -23149,6 +23159,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only requests from people who were in this group when they sent them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
           }
         ],
         "responses": {
@@ -23619,6 +23639,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only requests from people who were in this group when they sent them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
           }
         ],
         "responses": {
@@ -24096,6 +24126,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only requests from people who were in this group when they sent them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
           }
         ],
         "responses": {
@@ -24150,7 +24190,7 @@
           "logs"
         ],
         "summary": "The project's requests that are running now, as a stream of server-sent events.",
-        "description": "The live view of the requests in flight: those the gateways of the install serve\nnow, with the request log's filters; filters on how a request ended (`status`, `failed`, cost, duration, cache,\nfeedback, guardrails, `fell_back`) keep none. The first event, `snapshot`, names\nthem all; then an `update` event comes at most four times a second, and only when\nsomething changed: requests that started or changed, the output of streams, and\nrequests that ended with their status. Events name the 100 newest requests. No\ncontent is sent. The stream ends after two minutes; open it again to go on.\n\n**Right:** `logs.metadata.view` on the project in the path.",
+        "description": "The live view of the requests in flight: those the gateways of the install serve\nnow, with the request log's filters; filters on how a request ended (`status`, `failed`, cost, duration, cache,\nfeedback, guardrails, `fell_back`) and `group` keep none. The first event, `snapshot`, names\nthem all; then an `update` event comes at most four times a second, and only when\nsomething changed: requests that started or changed, the output of streams, and\nrequests that ended with their status. Events name the 100 newest requests. No\ncontent is sent. The stream ends after two minutes; open it again to go on.\n\n**Right:** `logs.metadata.view` on the project in the path.",
         "operationId": "getOrgsOrgProjectsProjectLogsRunning",
         "parameters": [
           {
@@ -24552,6 +24592,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only requests from people who were in this group when they sent them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
           }
         ],
         "responses": {
@@ -25058,6 +25108,16 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "description": "Only requests from people who were in this group when they sent them.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
           }
         ],
         "responses": {
@@ -34277,7 +34337,7 @@
           {
             "name": "group_by",
             "in": "query",
-            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one),\n`repository` (the repository a coding tool worked in, empty without one),\n`branch` (as `repository:branch`, empty without a branch), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
+            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one),\n`repository` (the repository a coding tool worked in, empty without one),\n`branch` (as `repository:branch`, empty without a branch), `group` (the groups\nthe person who sent it was in, by id; a request counts toward each, and empty\nfor none), or for orgs `project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -37113,7 +37173,7 @@
           {
             "name": "group_by",
             "in": "query",
-            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one),\n`repository` (the repository a coding tool worked in, empty without one),\n`branch` (as `repository:branch`, empty without a branch), or for orgs\n`project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
+            "description": "A bucket per step and `model`, `provider`, `key`, `member`, `route`,\n`error_kind` (the request log's, empty for requests that succeeded),\n`client` (the client app the user agent names, empty without one), `alias`\n(empty for requests that named a model), `endpoint`, `status` (the HTTP status),\n`response_cache` (`hit`, `miss` or `bypass`, empty where the cache was off),\n`source` (`gateway` for the gateway's own requests), `client_session` (the\nsession a client app such as Claude Code named, empty without one),\n`repository` (the repository a coding tool worked in, empty without one),\n`branch` (as `repository:branch`, empty without a branch), `group` (the groups\nthe person who sent it was in, by id; a request counts toward each, and empty\nfor none), or for orgs `project`; default one bucket per step. The request log filters\n`status` and `response_cache` narrow a bucket down to its requests.",
             "required": false,
             "schema": {
               "type": "string"
@@ -44194,7 +44254,7 @@
           "projects": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/GroupRuleProject"
+              "$ref": "#/components/schemas/GroupProject"
             },
             "description": "Open projects with the role the group's members get there, at most 500."
           },
@@ -44258,6 +44318,36 @@
             "description": "The user."
           }
         }
+      },
+      "GroupProject": {
+        "type": "object",
+        "description": "A project a group gives a role in.",
+        "required": [
+          "project",
+          "role"
+        ],
+        "properties": {
+          "models": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/CatalogueModelId"
+            },
+            "description": "The catalogue models of the project the group's members may use there, at most\n1000; `null` or left out for every model, `[]` for none (what is left once every model\nit listed left the catalogue). It narrows only members the group alone\nmakes members of the project: the union of their groups' lists applies, and a role\nof their own reaches every model. Their own model list narrows it further."
+          },
+          "project": {
+            "$ref": "#/components/schemas/ProjectId",
+            "description": "The project."
+          },
+          "role": {
+            "type": "string",
+            "description": "The project role: `admin`, `developer`, `viewer` or a custom project role's id.",
+            "example": "developer"
+          }
+        },
+        "additionalProperties": false
       },
       "GroupRefView": {
         "type": "object",
@@ -50413,6 +50503,7 @@
                 "route_choices",
                 "route_labels",
                 "agent_tripped",
+                "groups",
                 "tags",
                 "guardrails"
               ],
@@ -50574,6 +50665,16 @@
                     "$ref": "#/components/schemas/FeedbackView"
                   },
                   "description": "The request's feedback scores, by name."
+                },
+                "groups": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "The groups the person who sent it was in at the time; empty for service\naccounts, people in no group and requests logged before groups were recorded.",
+                  "example": [
+                    "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
+                  ]
                 },
                 "guardrails": {
                   "type": "array",
@@ -54684,6 +54785,7 @@
           "route_choices",
           "route_labels",
           "agent_tripped",
+          "groups",
           "tags",
           "guardrails"
         ],
@@ -54845,6 +54947,16 @@
               "$ref": "#/components/schemas/FeedbackView"
             },
             "description": "The request's feedback scores, by name."
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The groups the person who sent it was in at the time; empty for service\naccounts, people in no group and requests logged before groups were recorded.",
+            "example": [
+              "grp_01jz8k2m4n6p8q0r2s4t6v8w0y"
+            ]
           },
           "guardrails": {
             "type": "array",
