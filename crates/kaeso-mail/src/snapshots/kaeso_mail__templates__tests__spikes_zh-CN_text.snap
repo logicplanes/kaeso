@@ -1,0 +1,24 @@
+---
+source: crates/kaeso-mail/src/templates.rs
+expression: "format!(\"Subject: {}\\n\\n{}\", r.subject, r.text)"
+---
+Subject: [Checkout] 密钥 ci-deploy 的支出激增至平时的 6 倍
+
+密钥 ci-deploy 的支出激增至平时的 6 倍
+
+Acme / Checkout
+
+API 密钥 ci-deploy 在过去一小时内用了 42.1 USD，是平时 7 USD 的 6 倍。
+
+适用于： API 密钥 ci-deploy
+过去一小时： 42.1 USD
+这个时段通常： 7 USD
+
+打开请求日志：
+https://kaeso.example.com/orgs/org_1
+
+-- 
+此邮件由 kaeso.example.com 上的 Kaeso 发送。
+您收到此邮件，是因为您拥有“管理限额”权限。
+选择邮件： https://kaeso.example.com/settings/account/notifications
+退订： https://kaeso.example.com/unsubscribe#token=usr_1.org_members.tag

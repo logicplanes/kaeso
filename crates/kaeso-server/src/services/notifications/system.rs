@@ -528,6 +528,151 @@ pub async fn session_tripped(
     warn(result, "agent_session");
 }
 
+/// A spike, as the job found it.
+#[derive(Clone, Copy, Debug)]
+pub struct Spike {
+    pub org: Uuid,
+    pub who: kaeso_store::pg::spikes::Who,
+    pub metric: kaeso_core::spikes::Metric,
+    /// The hour's amount, and the usual hour's.
+    pub now: f64,
+    pub usual: f64,
+    /// The hour it spiked in.
+    pub from: OffsetDateTime,
+    pub to: OffsetDateTime,
+}
+
+fn plain(metric: kaeso_core::spikes::Metric, v: f64) -> String {
+    match metric {
+        kaeso_core::spikes::Metric::Spend => format!("{v:.2}"),
+        _ => format!("{:.0}", v.round()),
+    }
+}
+
+/// An hour of an organization, project, member or key far above its usual: those who manage the
+/// limits where it happened hear of it, with the owner of a key, once per spike.
+pub async fn spiked(state: &AppState, spike: &Spike) {
+    use kaeso_core::spikes::Metric;
+    use kaeso_mail::notices::SpikeMetric;
+    use kaeso_store::pg::spikes::Who;
+    let result = async {
+        let org = spike.org;
+        let (place, mut to, name, owner, open) = match spike.who.project() {
+            None => (
+                org_name(state, org).await?,
+                org_holders(state, org, &[OrgRight::OrgLimitsManage]).await?,
+                None,
+                None,
+                format!("{}/usage", settings_path(org)),
+            ),
+            Some(project) => {
+                let subject = match spike.who {
+                    Who::User(_, u) => Subject::User(u),
+                    Who::ServiceAccount(_, a) => Subject::ServiceAccount(a),
+                    Who::Key(_, k) => Subject::Key(k),
+                    Who::Org | Who::Project(_) => Subject::Project(project),
+                };
+                let (name, owner) = scope_of(state, project, subject).await?;
+                let only = match spike.who {
+                    Who::User(_, u) => {
+                        format!("&member=user:{}", kaeso_core::id::UserId::from_uuid(u))
+                    }
+                    Who::ServiceAccount(_, a) => {
+                        format!("&member=sa:{}", ServiceAccountId::from_uuid(a))
+                    }
+                    Who::Key(_, k) => format!("&key={}", ApiKeyId::from_uuid(k)),
+                    Who::Org | Who::Project(_) => String::new(),
+                };
+                let failed = if spike.metric == Metric::Errors {
+                    "&failed=true"
+                } else {
+                    ""
+                };
+                (
+                    project_name(state, org, project).await?,
+                    project_holders(state, org, project, &[ProjectRight::LimitsManage]).await?,
+                    name,
+                    owner,
+                    format!("{}/logs?range=1h{only}{failed}", project_path(org, project)),
+                )
+            }
+        };
+        if let Some(owner) = owner {
+            to.insert(owner, Because::Right(ProjectRight::KeysOwnCreate.as_str()));
+        }
+        let subject = match spike.who {
+            Who::Org => Subject::Org(org),
+            Who::Project(p) => Subject::Project(p),
+            Who::User(_, u) => Subject::User(u),
+            Who::ServiceAccount(_, a) => Subject::ServiceAccount(a),
+            Who::Key(_, k) => Subject::Key(k),
+        };
+        let scope = scope(subject, name.as_deref());
+        let metric = match spike.metric {
+            Metric::Spend => SpikeMetric::Spend,
+            Metric::Tokens => SpikeMetric::Tokens,
+            Metric::Requests => SpikeMetric::Requests,
+            Metric::Errors => SpikeMetric::Errors,
+        };
+        let (now, usual) = (
+            plain(spike.metric, spike.now),
+            plain(spike.metric, spike.usual),
+        );
+        // Whole times its usual, rounded down; 0 for an hour that is usually quiet.
+        let times = if spike.usual > 0.0 {
+            u32::try_from((spike.now / spike.usual).floor() as i64).unwrap_or(u32::MAX)
+        } else {
+            0
+        };
+        let send = Send {
+            kind: Kind::Spikes,
+            org: Some(org),
+            project: spike.who.project(),
+            place: Some(&place),
+            subject: format!(
+                "spike:{}:{}:{}",
+                spike.who.scope(),
+                spike.metric.as_str(),
+                spike.to.unix_timestamp()
+            ),
+            open,
+            actor: None,
+        };
+        let fact = Fact::Spike {
+            place: &place,
+            scope,
+            metric,
+            now: &now,
+            usual: &usual,
+            times,
+        };
+        let rfc = |t: OffsetDateTime| {
+            t.format(&time::format_description::well_known::Rfc3339)
+                .unwrap_or_default()
+        };
+        let number = |v: f64| match spike.metric {
+            Metric::Spend => (v * 100.0).round() / 100.0,
+            _ => v.round(),
+        };
+        let project_id = spike
+            .who
+            .project()
+            .map(|p| kaeso_core::id::ProjectId::from_uuid(p).to_string());
+        let ids = serde_json::json!({
+            "project_id": project_id,
+            "metric": spike.metric.as_str(),
+            "value": number(spike.now),
+            "usual": number(spike.usual),
+            "times": (spike.usual > 0.0).then(|| (spike.now / spike.usual * 10.0).round() / 10.0),
+            "from": rfc(spike.from),
+            "to": rfc(spike.to),
+        });
+        deliver_with(state, &send, &fact, to, Some(ids)).await
+    }
+    .await;
+    warn(result, "spike");
+}
+
 pub async fn update_available(state: &AppState, version: &str) {
     warn(available(state, version).await, "update_available");
 }

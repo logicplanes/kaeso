@@ -73,6 +73,36 @@ pub enum AgentRule {
     Bursts,
 }
 
+/// What spiked.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SpikeMetric {
+    /// In US dollars.
+    Spend,
+    Tokens,
+    Requests,
+    /// Failed requests.
+    Errors,
+}
+
+impl SpikeMetric {
+    // An amount of it, `plain` a number as Rust writes it.
+    fn amount(self, lang: Locale, plain: &str) -> String {
+        let n = lang.number(plain);
+        match (lang, self) {
+            (_, SpikeMetric::Spend) => format!("{n} USD"),
+            (Locale::En, SpikeMetric::Tokens) => format!("{n} tokens"),
+            (Locale::En, SpikeMetric::Requests) => format!("{n} requests"),
+            (Locale::En, SpikeMetric::Errors) => format!("{n} failed requests"),
+            (Locale::De, SpikeMetric::Tokens) => format!("{n} Token"),
+            (Locale::De, SpikeMetric::Requests) => format!("{n} Anfragen"),
+            (Locale::De, SpikeMetric::Errors) => format!("{n} fehlgeschlagene Anfragen"),
+            (Locale::ZhCn, SpikeMetric::Tokens) => zh(&[&n, " 个 Token"]),
+            (Locale::ZhCn, SpikeMetric::Requests) => zh(&[&n, " 个请求"]),
+            (Locale::ZhCn, SpikeMetric::Errors) => zh(&[&n, " 个失败的请求"]),
+        }
+    }
+}
+
 /// What Kaeso did about it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AgentAction {
@@ -710,6 +740,18 @@ pub enum Fact<'a> {
         change: KeyChange,
         by: Actor<'a>,
     },
+    /// An hour of an organization, project, member or key far above its usual.
+    Spike {
+        /// The organization's name for its own spike, otherwise the project's.
+        place: &'a str,
+        scope: BudgetScope<'a>,
+        metric: SpikeMetric,
+        /// The last hour's, and the usual hour's, as plain numbers.
+        now: &'a str,
+        usual: &'a str,
+        /// How many times the usual, rounded down.
+        times: u32,
+    },
     /// A coding agent's session tripped a rule of its project's agent protection.
     AgentSession {
         session: &'a str,
@@ -802,6 +844,7 @@ impl Fact<'_> {
             Fact::SignInRequired { .. } => EmailKind::SignInRequired,
             Fact::LimitReached { .. } => EmailKind::LimitReached,
             Fact::AgentSession { .. } => EmailKind::AgentSessions,
+            Fact::Spike { .. } => EmailKind::Spikes,
             Fact::KeyChanged { .. } => EmailKind::KeyChanged,
             Fact::ContentLogging { .. } => EmailKind::ContentLogging,
             Fact::ServerSignedOut { .. } | Fact::ToolHeld { .. } => EmailKind::McpServers,
@@ -954,6 +997,17 @@ impl Fact<'_> {
                 resets,
             } => budget_details(lang, organization, project, *scope, budget, None, *resets),
             Fact::AgentSession { session, .. } => vec![Label::Session.of(lang, short_id(session))],
+            Fact::Spike {
+                scope,
+                metric,
+                now,
+                usual,
+                ..
+            } => vec![
+                Label::AppliesTo.of(lang, scope.applies_to(lang)),
+                Label::LastHour.of(lang, metric.amount(lang, now)),
+                Label::Usually.of(lang, metric.amount(lang, usual)),
+            ],
             Fact::ProviderKey { key, change } => key.details(lang, change),
             Fact::WeeklySummary { top_models, .. } if !top_models.is_empty() => {
                 let list = top_models.join(match lang {
@@ -1170,6 +1224,38 @@ impl Fact<'_> {
                         budget.english_grouped()
                     ),
                     "Open limits",
+                )
+            }
+            Fact::Spike {
+                place,
+                scope,
+                metric,
+                now,
+                usual,
+                times,
+            } => {
+                let what = match metric {
+                    SpikeMetric::Spend => "spend",
+                    SpikeMetric::Tokens => "tokens",
+                    SpikeMetric::Requests => "requests",
+                    SpikeMetric::Errors => "failed requests",
+                };
+                let (short, name) = (scope.short(Locale::En, place), scope.name(Locale::En, place));
+                let used = metric.amount(Locale::En, now);
+                if *times == 0 {
+                    return w(
+                        format!("{short} spiked: {what} in a quiet hour"),
+                        format!("{name} used {used} in the last hour, where it usually uses none."),
+                        "Open the request log",
+                    );
+                }
+                w(
+                    format!("{short} spiked: {times}× the usual {what}"),
+                    format!(
+                        "{name} used {used} in the last hour, {times} times its usual {}.",
+                        metric.amount(Locale::En, usual)
+                    ),
+                    "Open the request log",
                 )
             }
             Fact::AgentSession {
@@ -1661,6 +1747,44 @@ impl Fact<'_> {
                 ),
                 "Limits öffnen",
             ),
+            Fact::Spike {
+                place,
+                scope,
+                metric,
+                now,
+                usual,
+                times,
+            } => {
+                let what = match metric {
+                    SpikeMetric::Spend => "der Ausgaben",
+                    SpikeMetric::Tokens => "der Token",
+                    SpikeMetric::Requests => "der Anfragen",
+                    SpikeMetric::Errors => "der fehlgeschlagenen Anfragen",
+                };
+                let (short, name) = (scope.short(Locale::De, place), scope.name(Locale::De, place));
+                let used = metric.amount(Locale::De, now);
+                if *times == 0 {
+                    let what = match metric {
+                        SpikeMetric::Spend => "Ausgaben",
+                        SpikeMetric::Tokens => "Token",
+                        SpikeMetric::Requests => "Anfragen",
+                        SpikeMetric::Errors => "Fehler",
+                    };
+                    return w(
+                        format!("{short}: {what} in einer sonst ruhigen Stunde"),
+                        format!("{name}: {used} in der letzten Stunde, sonst um diese Zeit nichts."),
+                        "Anfrageprotokoll öffnen",
+                    );
+                }
+                w(
+                    format!("{short}: das {times}-Fache {what}"),
+                    format!(
+                        "{name}: {used} in der letzten Stunde, das {times}-Fache der üblichen {}.",
+                        metric.amount(Locale::De, usual)
+                    ),
+                    "Anfrageprotokoll öffnen",
+                )
+            }
             Fact::AgentSession {
                 rule,
                 count,
@@ -2162,6 +2286,60 @@ impl Fact<'_> {
                 ]),
                 "打开限额",
             ),
+            Fact::Spike {
+                place,
+                scope,
+                metric,
+                now,
+                usual,
+                times,
+            } => {
+                let what = match metric {
+                    SpikeMetric::Spend => "支出",
+                    SpikeMetric::Tokens => "Token 用量",
+                    SpikeMetric::Requests => "请求数",
+                    SpikeMetric::Errors => "失败的请求数",
+                };
+                let t = times.to_string();
+                if *times == 0 {
+                    return w(
+                        zh(&[
+                            &scope.short(Locale::ZhCn, place),
+                            "在平时空闲的时段出现",
+                            what,
+                            "激增",
+                        ]),
+                        zh(&[
+                            &scope.name(Locale::ZhCn, place),
+                            "在过去一小时内用了 ",
+                            &metric.amount(Locale::ZhCn, now),
+                            "，而平时这个时段没有用量。",
+                        ]),
+                        "打开请求日志",
+                    );
+                }
+                w(
+                    zh(&[
+                        &scope.short(Locale::ZhCn, place),
+                        "的",
+                        what,
+                        "激增至平时的 ",
+                        &t,
+                        " 倍",
+                    ]),
+                    zh(&[
+                        &scope.name(Locale::ZhCn, place),
+                        "在过去一小时内用了 ",
+                        &metric.amount(Locale::ZhCn, now),
+                        "，是平时 ",
+                        &metric.amount(Locale::ZhCn, usual),
+                        " 的 ",
+                        &t,
+                        " 倍。",
+                    ]),
+                    "打开请求日志",
+                )
+            }
             Fact::AgentSession {
                 rule,
                 count,

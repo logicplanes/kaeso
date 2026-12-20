@@ -110,6 +110,17 @@ The request log marks a request that tripped a rule, and filters by it. Changing
 
 **Stop session** in the session view, or on a running request of a session, stops it at once: its running requests end, a waiting reply with status 429 and a stream with the format's error event, and every later request of the session is refused with "Session stopped: Ada stopped it; start a new session." Choose how long: until someone resumes it (at most 7 days), or for some minutes, hours or a day. **Resume** lets it go on, and lifts a rule's stop or slow-down too. Every key and member that sends the session's id in this project is stopped; other sessions and projects go on. Stopping needs the right `sessions.stop`, which a project's admins have, and the audit log keeps each stop and resume. The API, the management MCP server and `kaeso session stop|resume` do the same.
 
+## Usage spikes
+
+Each quarter hour, Kaeso compares the hour that just ended of every organization, project, member and key with what it usually does in that hour, and the **Usage spikes** notice and the webhook event `usage.spike` tell those who manage the limits there, and the key's owner, when it is far above:
+
+- **The usual hour** is the larger of two medians: the same hour on each of the seven days before, which knows a working day from a night, and the 24 hours before, which knows this week from the ones before, or the same hour a week before, for work that runs on one day a week. One busy day or hour doesn't move a median.
+- **A spike** is at least three times the usual and above a floor, by at least the floor: 10 USD of spend, 2 million tokens, 1,000 requests or 100 failed requests in an hour. A project that went from 2 requests to 9 hasn't spiked.
+- **One alert per spike.** Spend, tokens and requests rise together and alert once, spend first; failed requests alert apart. While a key or member spikes, its project and organization don't alert for the same rise. A spike that goes on alerts again only after two quiet hours.
+- A project or key made less than a day before has no usual yet, so its first busy day is no spike. One made earlier that was quiet all week spikes from nothing.
+
+The notice names how much more than usual, and opens the request log of the last hour, narrowed to the key or member and to failed requests for errors, or the organization's usage for an organization's spike. Spikes read the usage Kaeso keeps by quarter hour anyway; requests pay nothing for them.
+
 ## What an app sees
 
 Kaeso answers a refused request with status 429, in the app's own API format, with a message that names the limit. A limit on a provider names the provider, such as "Budget used up: the project's monthly spend budget of 200 USD for Anthropic; it resets at …":

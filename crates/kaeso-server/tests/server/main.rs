@@ -166,6 +166,7 @@ mod session_stop;
 mod setup_email;
 mod shared_links;
 mod sources;
+mod spikes;
 mod sso_groups;
 mod stability;
 mod stored_responses;

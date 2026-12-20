@@ -33,6 +33,7 @@ pub enum EmailKind {
     SignInRequired,
     LimitReached,
     AgentSessions,
+    Spikes,
     KeyChanged,
     ContentLogging,
     McpServers,
@@ -86,6 +87,7 @@ impl EmailKind {
             EmailKind::SignInRequired => "sign_in_required",
             EmailKind::LimitReached => "limit_reached",
             EmailKind::AgentSessions => "agent_sessions",
+            EmailKind::Spikes => "spikes",
             EmailKind::KeyChanged => "key_changed",
             EmailKind::ContentLogging => "content_logging",
             EmailKind::McpServers => "mcp_servers",
@@ -1844,6 +1846,18 @@ mod tests {
             ),
             one(
                 Some("Checkout"),
+                Fact::Spike {
+                    place: "Checkout",
+                    scope: BudgetScope::Key("ci-deploy"),
+                    metric: crate::notices::SpikeMetric::Spend,
+                    now: "42.1",
+                    usual: "7",
+                    times: 6,
+                },
+                Because::Right("limits.manage"),
+            ),
+            one(
+                Some("Checkout"),
                 Fact::KeyChanged {
                     key: "ci-deploy",
                     change: KeyChange::Rotated,
@@ -2217,6 +2231,7 @@ mod tests {
             EmailKind::SignInRequired,
             EmailKind::LimitReached,
             EmailKind::AgentSessions,
+            EmailKind::Spikes,
             EmailKind::KeyChanged,
             EmailKind::ContentLogging,
             EmailKind::McpServers,
@@ -2907,7 +2922,7 @@ mod tests {
 
     #[test]
     fn every_email_speaks_each_language() {
-        let expected: [(EmailKind, [&str; 2], [&str; 2]); 52] = [
+        let expected: [(EmailKind, [&str; 2], [&str; 2]); 53] = [
             (
                 EmailKind::Invitation,
                 [
@@ -3142,6 +3157,17 @@ mod tests {
                 [
                     "[Checkout] 一个智能体会话已被停止",
                     "一个智能体会话已被停止",
+                ],
+            ),
+            (
+                EmailKind::Spikes,
+                [
+                    "[Checkout] Schlüssel ci-deploy: das 6-Fache der Ausgaben",
+                    "Schlüssel ci-deploy: das 6-Fache der Ausgaben",
+                ],
+                [
+                    "[Checkout] 密钥 ci-deploy 的支出激增至平时的 6 倍",
+                    "密钥 ci-deploy 的支出激增至平时的 6 倍",
                 ],
             ),
             (
