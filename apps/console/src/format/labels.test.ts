@@ -74,6 +74,8 @@ describe("limitDescription", () => {
     expect(limitDescription({ kind: "duration", period: "session", amount: "120" })).toBe("duration of 120 minutes per session");
     expect(periodLabel("session")).toBe("Per session");
     expect(limitKindLabel("tool_call_budget")).toBe("Tool call budget");
+    expect(limitUnit("tool_call_budget")).toBe("tool calls");
+    expect(limitKindLabel("duration")).toBe("Duration");
     expect(limitUnit("duration")).toBe("minutes");
     await speak("de");
     expect(limitDescription({ kind: "spend_budget", period: "session", amount: "5" })).toBe("Ausgabenbudget von 5 USD pro Sitzung");
