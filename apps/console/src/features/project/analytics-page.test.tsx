@@ -411,7 +411,7 @@ describe("AnalyticsPage", () => {
     await user.click(screen.getByRole("radio", { name: "By branch" }));
     await waitFor(() =>
       expect(bodyRows(table).map((r) => r.textContent)).toEqual([
-        expect.stringContaining("git.example.com/acme/shop · feat/totals"),
+        expect.stringMatching(/^feat\/totals\s*git\.example\.com\/acme\/shop/),
         expect.stringMatching(/^main/),
       ]),
     );

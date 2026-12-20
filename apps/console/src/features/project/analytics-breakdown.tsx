@@ -190,6 +190,21 @@ export function Breakdown({
     if (by === "source")
       return r.key === "gateway" ? <Text truncate>{t("project.overview.gateway", "Gateway")}</Text> : <ReportedBy source={sources.source(r.key)} />;
     if (by === "route") return <RouteLabel route={r.key} providerName={providers.name} />;
+    // The branch leads, as a narrow column cuts the end; its repository goes under it.
+    if (by === "branch" && r.key) {
+      const at = r.key.lastIndexOf(":");
+      const repository = r.key.slice(0, Math.max(at, 0));
+      return (
+        <span className="flex min-w-0 flex-col">
+          <Text truncate>{r.key.slice(at + 1)}</Text>
+          {repository && (
+            <Text truncate variant="small" tone="secondary">
+              {repository}
+            </Text>
+          )}
+        </span>
+      );
+    }
     if (by === "repository" || by === "branch")
       return (
         <Text truncate tone={r.key ? undefined : "secondary"}>
