@@ -243,7 +243,15 @@ Sendet eine Anfrage mehrere, gilt `x-api-key`, dann `x-goog-api-key`, dann `xi-a
 
 Schlüssel nur mit Plattformzugriff und Plattform-Schlüssel der Organisation (`sk-kso-org-…`) lehnt Kaeso mit 403 ab: Sie rufen nie Modelle auf. [API-Schlüssel](../console/api-keys.md) erklärt, wie Sie Schlüssel erstellen und begrenzen.
 
-Ein Projekt kann auch Zugriffstoken des OIDC-Anbieters seiner Organisation annehmen, damit die Anfragen jeder Person als ihre zählen. Senden Sie das Token in `Authorization: Bearer <token>` und die Projekt-ID in `x-kaeso-project`. Token rufen Modelllisten, Chat Completions, Embeddings, Bilder und die Responses API auf, die für sie nichts beim Anbieter speichert: Lassen Sie `store` weg oder setzen Sie es auf false. [Chats jeder Person zuordnen](../get-started/coding-tools.md#chats-jeder-person-zuordnen) richtet das für Open WebUI ein.
+Ein Projekt kann auch Zugriffstoken des OIDC-Anbieters seiner Organisation annehmen, damit die Anfragen jeder Person als ihre zählen. Senden Sie das Token dort, wo ein Schlüssel steht: in `Authorization: Bearer <token>`, `x-api-key` oder `x-goog-api-key`. Trägt eine Anfrage es in mehreren davon, muss jede dasselbe Token tragen, wie es der Key Helper von Claude Code in `x-api-key` und `Authorization` sendet. Nennen Sie das Projekt in `x-kaeso-project`; ein Token, dessen Aussteller und Audience nur der Eintrag eines Projekts annimmt, braucht den Header nicht.
+
+Ein Token wirkt überall, wo ein Schlüssel wirkt, mit denselben Prüfungen: Rechte und Modellzugriff des Mitglieds im Projekt, die Limits des Eintrags und des Mitglieds, Netze, Ablauf, Client-Apps und Guardrails. Anthropic Messages und Token-Zählung, Message Batches, Gemini, die Responses API mit `store`, Dateien, Batches, Realtime, Audio, Bilder, Embeddings und Rerank nehmen es an. Gespeicherte Antworten, Dateien und Batches gehören dem Projekt, wie bei Schlüsseln. Ohne `store` speichert die Responses API für ein Token nichts beim Anbieter, wie Open WebUI es erwartet; `store: true` speichert die Antwort für das Projekt. Nehmen mehrere Projekte dasselbe Token an, nennen Sie eines in `x-kaeso-project`. Drei Aufrufe bleiben bei Schlüsseln:
+
+- Die Sockets von ElevenLabs, die den Schlüssel in ihrer ersten Nachricht statt in einem Header senden, sodass ein Token dort kein Projekt nennen kann.
+- Die Platform API, die nur Konsolensitzungen und Schlüssel annimmt.
+- Das MCP-Portal, das eine eigene Anmeldung hat.
+
+[Chats jeder Person zuordnen](../get-started/coding-tools.md#chats-jeder-person-zuordnen) richtet das für Open WebUI ein.
 
 ## Modellnamen
 

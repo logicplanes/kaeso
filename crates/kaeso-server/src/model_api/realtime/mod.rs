@@ -73,6 +73,7 @@ struct Opened {
     request_id: RequestId,
     ip: ClientIp,
     secret: SecretString,
+    project: Option<String>,
     caller: Caller,
     catalogue_model_id: uuid::Uuid,
     eff: Effective,
@@ -318,7 +319,14 @@ impl Running {
     // A key disabled, deleted or expired while its session runs ends the session.
     async fn key_still_works(&self) -> Result<(), KppError> {
         let o = &self.opened;
-        match super::auth::authenticate_secret(&o.state, o.secret.expose_secret(), o.ip.0).await {
+        match super::auth::authenticate_socket(
+            &o.state,
+            o.secret.expose_secret(),
+            o.project.as_deref(),
+            o.ip.0,
+        )
+        .await
+        {
             Err(e)
                 if matches!(
                     e.kind,
@@ -327,6 +335,8 @@ impl Running {
             {
                 Err(e)
             }
+            // The token now reaches another entry than the one the session opened with.
+            Ok(key) if Some(key.id) != o.caller.key_id => Err(super::auth::invalid_token()),
             _ => Ok(()),
         }
     }
