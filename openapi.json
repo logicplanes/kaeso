@@ -18243,7 +18243,7 @@
           {
             "name": "repository",
             "in": "query",
-            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "description": "Only requests from this repository, as the log names it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -18253,7 +18253,7 @@
           {
             "name": "branch",
             "in": "query",
-            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "description": "Only requests from this branch.",
             "required": false,
             "schema": {
               "type": "string"
@@ -22825,7 +22825,7 @@
           {
             "name": "repository",
             "in": "query",
-            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "description": "Only requests from this repository, as the log names it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -22835,7 +22835,7 @@
           {
             "name": "branch",
             "in": "query",
-            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "description": "Only requests from this branch.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23286,7 +23286,7 @@
           {
             "name": "repository",
             "in": "query",
-            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "description": "Only requests from this repository, as the log names it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23296,7 +23296,7 @@
           {
             "name": "branch",
             "in": "query",
-            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "description": "Only requests from this branch.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23754,7 +23754,7 @@
           {
             "name": "repository",
             "in": "query",
-            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "description": "Only requests from this repository, as the log names it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -23764,7 +23764,7 @@
           {
             "name": "branch",
             "in": "query",
-            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "description": "Only requests from this branch.",
             "required": false,
             "schema": {
               "type": "string"
@@ -24201,7 +24201,7 @@
           {
             "name": "repository",
             "in": "query",
-            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "description": "Only requests from this repository, as the log names it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -24211,7 +24211,7 @@
           {
             "name": "branch",
             "in": "query",
-            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "description": "Only requests from this branch.",
             "required": false,
             "schema": {
               "type": "string"
@@ -24698,7 +24698,7 @@
           {
             "name": "repository",
             "in": "query",
-            "description": "Only requests a coding tool sent from this repository, as the request log\nnames it, such as `git.example.com/acme/shop`.",
+            "description": "Only requests from this repository, as the log names it.",
             "required": false,
             "schema": {
               "type": "string"
@@ -24708,7 +24708,7 @@
           {
             "name": "branch",
             "in": "query",
-            "description": "Only requests a coding tool sent from this branch, such as `main`.",
+            "description": "Only requests from this branch.",
             "required": false,
             "schema": {
               "type": "string"
@@ -48794,7 +48794,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The branch it worked on, from the `kaeso-branch` header; `null` without one.",
+                  "description": "The branch it worked on; `null` without one.",
                   "example": "main"
                 },
                 "cache_breakpoints": {
@@ -49019,7 +49019,7 @@
                     "string",
                     "null"
                   ],
-                  "description": "The repository a coding tool worked in, as host and path without credentials,\nsuch as `git.example.com/acme/shop`, or a local repository's folder name; from\nthe `kaeso-repository` header or Codex's turn metadata, `null` without one.",
+                  "description": "The repository a coding tool worked in: host and path, or a local folder's\nname; `null` without one.",
                   "example": "git.example.com/acme/shop"
                 },
                 "request_upload_us": {
@@ -52808,7 +52808,7 @@
               "string",
               "null"
             ],
-            "description": "The branch it worked on, from the `kaeso-branch` header; `null` without one.",
+            "description": "The branch it worked on; `null` without one.",
             "example": "main"
           },
           "cache_breakpoints": {
@@ -53033,7 +53033,7 @@
               "string",
               "null"
             ],
-            "description": "The repository a coding tool worked in, as host and path without credentials,\nsuch as `git.example.com/acme/shop`, or a local repository's folder name; from\nthe `kaeso-repository` header or Codex's turn metadata, `null` without one.",
+            "description": "The repository a coding tool worked in: host and path, or a local folder's\nname; `null` without one.",
             "example": "git.example.com/acme/shop"
           },
           "request_upload_us": {
