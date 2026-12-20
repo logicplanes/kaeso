@@ -41,7 +41,7 @@ Claude Code then lists the project's models that the key may call in its `/model
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` and `GEMINI_CLI_HOME` move these files as they move them for the tools. On Windows, `~` is your user folder.
 
-`--dry-run` shows only the settings it would add, never the files' other settings, and makes no key. For a file it won't rewrite, such as OpenCode's `opencode.jsonc` with comments, it shows what to add by hand. Codex's web search under a project's spend budget needs a cap on searches; `--no-web-search` turns it off in Codex's settings.
+`--dry-run` shows only the settings it would add, never the files' other settings, and makes no key. For a file it won't rewrite, such as OpenCode's `opencode.jsonc` with comments, it shows what to add by hand. With `--json` it lists each tool's files for an app or a script: `shown` (the path), `creates`, and `sets`, the settings it adds (`null` for a key file); `takes_out` names settings it removes and `by_hand` a file to change yourself. Codex's web search under a project's spend budget needs a cap on searches; `--no-web-search` turns it off in Codex's settings.
 
 ## Budget in Claude Code's status line
 

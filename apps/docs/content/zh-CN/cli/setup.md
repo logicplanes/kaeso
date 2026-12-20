@@ -41,7 +41,7 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`XDG_CONFIG_HOME` 和 `GEMINI_CLI_HOME` 会像对工具一样改变这些文件的位置。在 Windows 上，`~` 指您的用户文件夹。
 
-`--dry-run` 只显示命令将添加的设置，从不显示文件中的其他设置，也不创建密钥。对于它不会改写的文件，例如带注释的 OpenCode `opencode.jsonc`，它会显示需要您手动添加的内容。项目设有花费预算时，Codex 的网页搜索需要限制搜索次数；`--no-web-search` 会在 Codex 设置中关闭它。
+`--dry-run` 只显示命令将添加的设置，从不显示文件中的其他设置，也不创建密钥。对于它不会改写的文件，例如带注释的 OpenCode `opencode.jsonc`，它会显示需要您手动添加的内容。加上 `--json` 时，它会为应用或脚本列出每个工具的文件：`shown`（路径）、`creates`，以及 `sets`，即它添加的设置（密钥文件为 `null`）；`takes_out` 列出它移除的设置，`by_hand` 指出需要您自行修改的文件。项目设有花费预算时，Codex 的网页搜索需要限制搜索次数；`--no-web-search` 会在 Codex 设置中关闭它。
 
 ## Claude Code 状态栏中的预算
 

@@ -41,7 +41,7 @@ Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` und `GEMINI_CLI_HOME` verschieben diese Dateien so, wie sie sie für die Tools verschieben. Unter Windows ist `~` Ihr Benutzerordner.
 
-`--dry-run` zeigt nur die Einstellungen, die der Befehl ergänzen würde, nie die übrigen Einstellungen der Dateien, und legt keinen Schlüssel an. Für eine Datei, die er nicht neu schreibt, etwa `opencode.jsonc` von OpenCode mit Kommentaren, zeigt er, was Sie von Hand ergänzen. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
+`--dry-run` zeigt nur die Einstellungen, die der Befehl ergänzen würde, nie die übrigen Einstellungen der Dateien, und legt keinen Schlüssel an. Für eine Datei, die er nicht neu schreibt, etwa `opencode.jsonc` von OpenCode mit Kommentaren, zeigt er, was Sie von Hand ergänzen. Mit `--json` listet er für eine App oder ein Skript die Dateien jedes Tools: `shown` (den Pfad), `creates` und `sets`, die Einstellungen, die er ergänzt (`null` für eine Schlüsseldatei); `takes_out` nennt Einstellungen, die er entfernt, und `by_hand` eine Datei, die Sie selbst ändern. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
 
 ## Budget in der Statuszeile von Claude Code
 
