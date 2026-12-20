@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM org_group_members gm USING org_groups g WHERE g.id = gm.group_id AND ($1::uuid IS NULL OR gm.org_id = $1) AND gm.user_id = $2 AND g.source <> 'scim'",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "a46527b8e7f4efee57d88a3700854ca83d4f14e1269562d812c953a2788a4c81"
+}

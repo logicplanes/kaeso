@@ -1,0 +1,30 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO org_groups (id, org_id, display_name, external_id, source, synced_at, created_at, updated_at) SELECT gen_random_uuid(), $1, v, v, 'sso', $3, $3, $3 FROM unnest($2::text[]) AS v ON CONFLICT DO NOTHING RETURNING id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "org_groups",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "TextArray",
+        "Timestamptz"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "7056ec1acea0e90f72cfa977063f8d4dd3508ded3f3457e04c6de7e27f04b8ce"
+}

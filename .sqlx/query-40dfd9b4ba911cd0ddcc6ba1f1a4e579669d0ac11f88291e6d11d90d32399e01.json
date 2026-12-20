@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, org_id, display_name, external_id, source, synced_at, created_at, updated_at FROM org_groups WHERE org_id = $1 AND (external_id = ANY($2) OR (source = 'scim' AND external_id IS NULL AND display_name = ANY($2)))",
+  "query": "SELECT id, org_id, display_name, external_id, source, synced_at, created_at, updated_at FROM org_groups WHERE org_id = $1 AND (external_id = ANY($2) OR (source = 'scim' AND display_name = ANY($2)))",
   "describe": {
     "columns": [
       {
@@ -109,5 +109,5 @@
       false
     ]
   },
-  "hash": "dffccc9d0937ea52eb15b11c2fbd7d5b12a6241b68ddbb203233028b9f0d1250"
+  "hash": "40dfd9b4ba911cd0ddcc6ba1f1a4e579669d0ac11f88291e6d11d90d32399e01"
 }

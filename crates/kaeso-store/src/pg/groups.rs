@@ -57,7 +57,7 @@ pub struct Listed {
 /// still read it as one of its own, and concurrent first sign-ins can't deadlock making groups.
 pub async fn lock_org(db: impl PgExecutor<'_>, org_id: Uuid) -> Result<(), StoreError> {
     sqlx::query!(
-        "SELECT pg_advisory_xact_lock(hashtextextended('kaeso:org_groups:' || $1::text, 0))",
+        "SELECT pg_advisory_xact_lock(hashtextextended('kaeso:org_groups:' || $1::uuid::text, 0))",
         org_id
     )
     .execute(db)
@@ -387,7 +387,7 @@ pub async fn synced(
 ) -> Result<(), StoreError> {
     sqlx::query!(
         "UPDATE org_groups SET synced_at = $3 WHERE org_id = $1 AND id = ANY($2) AND source = 'sso' \
-         AND (synced_at IS NULL OR synced_at < $3 - interval '10 minutes')",
+         AND (synced_at IS NULL OR synced_at < $3::timestamptz - interval '10 minutes')",
         org_id,
         ids,
         now
