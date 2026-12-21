@@ -1538,7 +1538,9 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         },
         preload(
             state,
-            (caller.org_id, caller.project_id, caller.user_id),
+            caller.org_id,
+            caller.project_id,
+            caller.user_id,
             in_project.is_some()
         ),
     );
@@ -1977,7 +1979,9 @@ struct Preloaded {
 
 async fn preload(
     state: &AppState,
-    (org, project, user): (Uuid, Uuid, Option<Uuid>),
+    org: Uuid,
+    project: Uuid,
+    user: Option<Uuid>,
     in_session: bool,
 ) -> Preloaded {
     Box::pin(async {
@@ -2125,7 +2129,8 @@ struct Shared<'a> {
     // The project's limits as loaded when the request started; none when they couldn't be read.
     limits: Option<&'a crate::services::limits::Applying>,
     responses: &'a response_cache::Settings,
-    // The project's agent protection as loaded when the request started.
+    // The project's agent protection as loaded when a request in a session started; off for every
+    // other request, which its rules never act on.
     protection: &'a kaeso_core::agent_protection::Protection,
 }
 
