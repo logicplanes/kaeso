@@ -111,6 +111,12 @@ fn write_atomically(
     // Windows keeps a file in the person's profile to them by its folder's access list.
     #[cfg(not(unix))]
     let _ = (mode, private);
+    #[cfg(test)]
+    if FAIL_WRITING.with(|f| f.borrow().as_deref() == Some(path)) {
+        return Err(Error::Full {
+            path: path.to_owned(),
+        });
+    }
     let mut name = std::ffi::OsString::from(".");
     name.push(path.file_name().unwrap_or_default());
     name.push(format!(".kaeso-{}.tmp", Uuid::now_v7().simple()));
@@ -142,12 +148,38 @@ fn write_atomically(
             file.set_permissions(std::fs::Permissions::from_mode(wanted))?;
         }
         drop(file);
-        std::fs::rename(&temporary, path)
+        rename(&temporary, path)
     })();
     result.map_err(|e| {
         let _ = std::fs::remove_file(&temporary);
         Error::file(path, e)
     })
+}
+
+// A write to this path fails, as on a full disk, for tests of what a failure half way leaves.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static FAIL_WRITING: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+    pub(crate) static FAIL_PUTTING_BACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+// Windows refuses to replace a file another program has open, often only for a moment while
+// an editor or a scanner reads it: a few tries over a second before giving up. A file opened
+// without sharing its deletion refuses the rename as access denied (5) rather than in use.
+fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
+    let held = |e: &std::io::Error| {
+        crate::disk::in_use(e) || (cfg!(windows) && e.raw_os_error() == Some(5))
+    };
+    let mut tries = 0;
+    loop {
+        match std::fs::rename(from, to) {
+            Err(e) if held(&e) && tries < 10 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            other => return other,
+        }
+    }
 }
 
 // Folders that don't exist yet on the way to `file`, deepest first.
@@ -167,6 +199,8 @@ fn missing_dirs(file: &Path) -> Vec<PathBuf> {
 // Writes `plan`, keeping a backup of what each file held before the first setup of this tool
 // and scope, so undoing it restores that. `key` is the key the setup created. A file the person
 // changed since an earlier setup wrote it is left alone unless `force`, as undo would lose it.
+// It writes every file of the plan or none: when one write fails, the files written before it
+// get back what they held and the record what it said.
 pub fn apply(
     dir: &Path,
     plan: &Plan,
@@ -176,6 +210,7 @@ pub fn apply(
 ) -> Result<Applied, Error> {
     let _locked = kaeso_instances::files::lock(dir, LOCK_FILE)?;
     let mut record = load(dir)?;
+    let kept = record.setups.clone();
     let earlier = record
         .setups
         .iter()
@@ -198,67 +233,172 @@ pub fn apply(
         setup.key = key;
     }
     let backups = dir.join(BACKUPS).join(setup.id.to_string());
-    if !force {
-        for change in &plan.changes {
-            let path = resolved(&change.path);
-            if let Some(w) = setup.files.iter().find(|w| w.path == path)
-                && change.before.as_deref().map(digest).as_deref() != Some(w.written.as_str())
-            {
-                return Err(Error::ChangedSince { path });
-            }
-        }
-    }
-    let mut unchanged = Vec::new();
+    let mut targets = Vec::new();
     for change in &plan.changes {
+        let path = resolved(&change.path)?;
+        if !force
+            && let Some(w) = setup.files.iter().find(|w| w.path == path)
+            && change.before.as_deref().map(digest).as_deref() != Some(w.written.as_str())
+        {
+            return Err(Error::ChangedSince { path });
+        }
         // The file must still be what the plan read, or the plan is out of date.
         if crate::read(&change.path)? != change.before {
             return Err(Error::ChangedSince {
                 path: change.path.clone(),
             });
         }
+        if change.changes_anything() {
+            crate::disk::check_writable(&path)?;
+        }
+        targets.push(path);
+    }
+
+    let mut unchanged = Vec::new();
+    let mut done: Vec<Done> = Vec::new();
+    for (change, path) in plan.changes.iter().zip(targets) {
         if !change.changes_anything() {
             unchanged.push(change.path.clone());
             continue;
         }
-        // A settings file that links elsewhere, as dotfile managers keep them, stays a link:
-        // its target takes the content, and undo puts the target back.
-        let path = resolved(&change.path);
-        let known = setup.files.iter().position(|w| w.path == path);
-        let mode = mode_of(&path);
-        let made = missing_dirs(&path);
-        let mut written = match known {
-            Some(i) => setup.files.remove(i),
-            None => {
-                let backup = match &change.before {
-                    Some(bytes) => {
-                        let name = next_backup(&backups)?.to_string();
-                        std::fs::create_dir_all(&backups).map_err(|e| Error::file(&backups, e))?;
-                        write_atomically(&backups.join(&name), bytes, None, true)?;
-                        Some(name)
-                    }
-                    None => None,
-                };
-                Written {
-                    path: path.clone(),
-                    backup,
-                    written: String::new(),
-                    mode,
-                    made: Vec::new(),
+        let wrote = write_one(dir, &mut record, &mut setup, &backups, change, &path);
+        match wrote {
+            Ok(one) => done.push(one),
+            Err((e, one)) => {
+                done.extend(one);
+                let left = roll_back(&done);
+                if !left.is_empty() {
+                    // The record still names those files with their backups, so undo can
+                    // put them back.
+                    return Err(Error::HalfWritten {
+                        path: e.file_to_fix().map(Path::to_owned),
+                        left,
+                    });
                 }
+                record.setups = kept;
+                if save(dir, &record).is_ok() {
+                    for d in &done {
+                        if let Some(b) = &d.backup {
+                            let _ = std::fs::remove_file(b);
+                        }
+                    }
+                    if earlier.is_none() {
+                        let _ = std::fs::remove_dir_all(&backups);
+                    }
+                }
+                return Err(e);
             }
-        };
-        for d in made.iter().rev() {
-            std::fs::create_dir(d).map_err(|e| Error::file(d, e))?;
         }
-        written.made.extend(made);
-        written.written = digest(&change.after);
-        // Recorded before the write, so undo knows the file whatever happens next.
-        setup.files.push(written);
-        save_with(dir, &mut record, &setup)?;
-        write_atomically(&path, &change.after, mode, change.private)?;
     }
     save_with(dir, &mut record, &setup)?;
     Ok(Applied { setup, unchanged })
+}
+
+struct Done {
+    path: PathBuf,
+    before: Option<Vec<u8>>,
+    mode: Option<u32>,
+    made: Vec<PathBuf>,
+    backup: Option<PathBuf>,
+}
+
+fn write_one(
+    dir: &Path,
+    record: &mut Record,
+    setup: &mut Setup,
+    backups: &Path,
+    change: &crate::Change,
+    path: &Path,
+) -> Result<Done, (Error, Option<Done>)> {
+    // A settings file that links elsewhere, as dotfile managers keep them, stays a link: its
+    // target takes the content, and undo puts the target back.
+    let known = setup.files.iter().position(|w| w.path == path);
+    let mode = mode_of(path);
+    let made = missing_dirs(path);
+    let mut done = Done {
+        path: path.to_owned(),
+        before: change.before.clone(),
+        mode,
+        made: Vec::new(),
+        backup: None,
+    };
+    let mut written = match known {
+        Some(i) => setup.files.remove(i),
+        None => {
+            let backup = match &change.before {
+                Some(bytes) => {
+                    let name = next_backup(backups).map_err(|e| (e, None))?.to_string();
+                    std::fs::create_dir_all(backups)
+                        .map_err(|e| (Error::file(backups, e), None))?;
+                    write_atomically(&backups.join(&name), bytes, None, true)
+                        .map_err(|e| (e, None))?;
+                    done.backup = Some(backups.join(&name));
+                    Some(name)
+                }
+                None => None,
+            };
+            Written {
+                path: path.to_owned(),
+                backup,
+                written: String::new(),
+                mode,
+                made: Vec::new(),
+            }
+        }
+    };
+    // Until the write itself, nothing reached the file; only folders and the backup are undone.
+    let untouched = |mut done: Done| {
+        done.path = PathBuf::new();
+        Some(done)
+    };
+    for d in made.iter().rev() {
+        if let Err(e) = std::fs::create_dir(d) {
+            return Err((Error::file(d, e), untouched(done)));
+        }
+        done.made.push(d.clone());
+    }
+    written.made.extend(made);
+    written.written = digest(&change.after);
+    // Recorded before the write, so undo knows the file whatever happens next.
+    setup.files.push(written);
+    if let Err(e) = save_with(dir, record, setup) {
+        return Err((e, untouched(done)));
+    }
+    match write_atomically(path, &change.after, mode, change.private) {
+        Ok(()) => Ok(done),
+        Err(e) => Err((e, untouched(done))),
+    }
+}
+
+// Puts back what each written file held, last first; the files it couldn't put back.
+fn roll_back(done: &[Done]) -> Vec<PathBuf> {
+    let mut left = Vec::new();
+    for d in done.iter().rev() {
+        if !d.path.as_os_str().is_empty() {
+            #[cfg(test)]
+            if FAIL_PUTTING_BACK.with(std::cell::Cell::get) {
+                left.push(d.path.clone());
+                continue;
+            }
+            let put_back = match &d.before {
+                Some(bytes) => write_atomically(&d.path, bytes, d.mode, false),
+                None => match std::fs::remove_file(&d.path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                        Err(Error::file(&d.path, e))
+                    }
+                    _ => Ok(()),
+                },
+            };
+            if put_back.is_err() {
+                left.push(d.path.clone());
+                continue;
+            }
+        }
+        for m in d.made.iter().rev() {
+            let _ = std::fs::remove_dir(m);
+        }
+    }
+    left
 }
 
 fn save_with(dir: &Path, record: &mut Record, setup: &Setup) -> Result<(), Error> {
@@ -268,12 +408,15 @@ fn save_with(dir: &Path, record: &mut Record, setup: &Setup) -> Result<(), Error
     save(dir, record)
 }
 
-fn resolved(path: &Path) -> PathBuf {
+// A link that leads nowhere is the person's to fix: writing there would replace the link.
+fn resolved(path: &Path) -> Result<PathBuf, Error> {
     match std::fs::symlink_metadata(path) {
         Ok(m) if m.file_type().is_symlink() => {
-            std::fs::canonicalize(path).unwrap_or_else(|_| path.to_owned())
+            std::fs::canonicalize(path).map_err(|_| Error::BrokenLink {
+                path: path.to_owned(),
+            })
         }
-        _ => path.to_owned(),
+        _ => Ok(path.to_owned()),
     }
 }
 
@@ -486,37 +629,6 @@ mod tests {
             std::fs::read_to_string(&dotfiles).unwrap(),
             "{\"model\": \"opus\"}\n"
         );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_setup_that_fails_half_way_can_still_be_undone() {
-        use std::os::unix::fs::PermissionsExt;
-        let home = temp_home();
-        let state = home.join("state");
-        let layout = Layout::plain(Os::Linux, &home);
-        let settings = home.join(".config/opencode/opencode.json");
-        std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
-        std::fs::write(&settings, "{}\n").unwrap();
-        let keys = home.join(".config/kaeso/keys");
-        std::fs::create_dir_all(&keys).unwrap();
-        let mut t = target();
-        t.key = Some(Secret::new("sk-kso-secret"));
-        t.key_file = keys.join("opencode.key");
-        let plan = crate::plan(Tool::OpenCode, &Scope::User, &layout, &t).unwrap();
-        // The key's folder takes no new files, so its write fails after the settings'.
-        std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o500)).unwrap();
-        assert!(apply(&state, &plan, Uuid::nil(), None, false).is_err());
-        std::fs::set_permissions(&keys, std::fs::Permissions::from_mode(0o700)).unwrap();
-        assert_ne!(std::fs::read_to_string(&settings).unwrap(), "{}\n");
-        assert_eq!(
-            setups(&state).unwrap().len(),
-            1,
-            "the record names what was written"
-        );
-        undo(&state, Tool::OpenCode, &Scope::User, true).unwrap();
-        assert_eq!(std::fs::read_to_string(&settings).unwrap(), "{}\n");
-        assert!(!t.key_file.exists());
     }
 
     #[test]

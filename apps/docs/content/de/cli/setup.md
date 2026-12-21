@@ -41,7 +41,22 @@ Claude Code listet dann in seiner Auswahl `/model` die Modelle des Projekts, die
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` und `GEMINI_CLI_HOME` verschieben diese Dateien so, wie sie sie für die Tools verschieben. Unter Windows ist `~` Ihr Benutzerordner.
 
-`--dry-run` zeigt nur die Einstellungen, die der Befehl ergänzen würde, nie die übrigen Einstellungen der Dateien, und legt keinen Schlüssel an. Für eine Datei, die er nicht neu schreibt, etwa `opencode.jsonc` von OpenCode mit Kommentaren, zeigt er, was Sie von Hand ergänzen. Mit `--json` listet er für eine App oder ein Skript die Dateien jedes Tools: `shown` (den Pfad), `creates` und `sets`, die Einstellungen, die er ergänzt (`null` für eine Schlüsseldatei); `takes_out` nennt Einstellungen, die er entfernt, und `by_hand` eine Datei, die Sie selbst ändern. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
+Der Befehl ändert nur die Einstellungen, die er setzt: Kommentare, die Reihenfolge der Einstellungen, Einrückung, Zeilenenden und eine Byte-Order-Mark bleiben, wie sie waren, auch in `opencode.jsonc` und in der `settings.json` von Gemini CLI mit Kommentaren. Die `opencode.jsonc` von OpenCode bekommt die Einstellungen, wenn es eine gibt, da OpenCode sie nach `opencode.json` liest. Eine Einstellungsdatei, die auf eine andere verweist, bleibt ein Verweis, und die Datei, auf die sie verweist, bekommt die Änderung.
+
+`--dry-run` zeigt nur die Einstellungen, die der Befehl ergänzen, entfernen oder ersetzen würde, nie die übrigen Einstellungen der Dateien, und legt keinen Schlüssel an. Mit `--json` listet er für eine App oder ein Skript die Dateien jedes Tools: `shown` (den Pfad), `creates` und `sets`, die Einstellungen, die er ergänzt (`null` für eine Schlüsseldatei); `takes_out` nennt Einstellungen, die er entfernt, und `replaces` Einstellungen, die das Tool anderswohin schickten, mit ihrem bisherigen Wert. Die Websuche von Codex braucht unter einem Ausgabenbudget des Projekts eine Obergrenze für Suchen; `--no-web-search` schaltet sie in den Einstellungen von Codex aus.
+
+## Wenn sich die Einstellungen eines Tools nicht ändern lassen
+
+Jedes Tool wird für sich eingerichtet: Ein Problem mit den Einstellungen eines Tools hält die anderen nie auf. Der Befehl lässt eine solche Datei genau so, wie sie ist, legt für dieses Tool keinen Schlüssel an und sagt, was wo nicht stimmt:
+
+```text
+✗ OpenCode ist nicht eingerichtet: ~/.config/opencode/opencode.json setzt provider.kaeso auf etwas anderes als ein Objekt (Zeile 3, Spalte 16), darum lässt kaeso die Datei unverändert.
+  Korrigieren Sie das dort und rufen Sie den Befehl erneut auf.
+```
+
+Er lässt eine Datei unverändert, wenn sie kein gültiges JSON oder TOML ist, kein Text in UTF-8 ist, eine Einstellung, die der Befehl ändert, mit einem anderen Typ enthält, als das Tool dokumentiert, diese Einstellung zweimal setzt, größer als 4 MB ist, schreibgeschützt ist, ein Ordner ist oder auf eine Datei verweist, die es nicht gibt, und wenn ein Ordner auf ihrem Weg eine Datei ist. Die Dateien eines Tools werden ganz oder gar nicht geschrieben: Scheitert ein Schreiben, bekommen die zuvor geschriebenen Dateien zurück, was sie enthielten.
+
+`kaeso setup` endet mit `0`, wenn jedes Tool, an dem er gearbeitet hat, eingerichtet ist. Lassen sich eines oder mehrere nicht einrichten, richtet er die anderen trotzdem ein und endet mit dem [Exit-Code](reference.md#exit-codes) ihres Fehlers, oder mit `1`, wenn sie aus verschiedenen Gründen scheiterten. Mit `--json` listet die Standardausgabe dann trotzdem jedes Tool, jedes mit einem `outcome`: `set_up`, `planned` bei `--dry-run`, `skipped` mit einem `reason` (`not_found`, oder `no_repository_settings` bei `--repo`) oder `failed` mit einem `error`, der `file`, `line` und `column` nennt. `--undo` arbeitet für jedes Tool genauso, mit dem `outcome` `undone` oder `failed`.
 
 ## Budget in der Statuszeile von Claude Code
 

@@ -2949,6 +2949,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonc-parser"
+version = "0.34.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37d02357f104f0cb7ef2b2d8c18b814af0350311618e8741ffb201d834fcc3f7"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "jsonschema"
 version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3299,7 +3308,7 @@ dependencies = [
 name = "kaeso-setup"
 version = "0.10.4"
 dependencies = [
- "indexmap 2.15.0",
+ "jsonc-parser",
  "kaeso-instances",
  "serde",
  "serde_json",

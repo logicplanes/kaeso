@@ -41,7 +41,22 @@ Claude Code then lists the project's models that the key may call in its `/model
 
 `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `XDG_CONFIG_HOME` and `GEMINI_CLI_HOME` move these files as they move them for the tools. On Windows, `~` is your user folder.
 
-`--dry-run` shows only the settings it would add, never the files' other settings, and makes no key. For a file it won't rewrite, such as OpenCode's `opencode.jsonc` with comments, it shows what to add by hand. With `--json` it lists each tool's files for an app or a script: `shown` (the path), `creates`, and `sets`, the settings it adds (`null` for a key file); `takes_out` names settings it removes and `by_hand` a file to change yourself. Codex's web search under a project's spend budget needs a cap on searches; `--no-web-search` turns it off in Codex's settings.
+The command changes only the settings it sets: comments, the order of settings, indentation, line endings and a byte order mark stay as they were, in `opencode.jsonc` and Gemini CLI's `settings.json` with comments too. OpenCode's `opencode.jsonc` takes the settings when there is one, as OpenCode reads it after `opencode.json`. A settings file that links elsewhere stays a link, and the file it links to takes the change.
+
+`--dry-run` shows only the settings it would add, take out or replace, never the files' other settings, and makes no key. With `--json` it lists each tool's files for an app or a script: `shown` (the path), `creates`, and `sets`, the settings it adds (`null` for a key file); `takes_out` names settings it removes and `replaces` settings that pointed the tool elsewhere, with what they held. Codex's web search under a project's spend budget needs a cap on searches; `--no-web-search` turns it off in Codex's settings.
+
+## When a tool's settings can't be changed
+
+Each tool is set up on its own: a problem with one tool's settings never stops the others. The command leaves such a file exactly as it is, makes no key for that tool, says what is wrong and where:
+
+```text
+✗ OpenCode isn't set up: ~/.config/opencode/opencode.json sets provider.kaeso to something other than an object (line 3, column 16), so kaeso leaves it alone.
+  Fix it there and run the command again.
+```
+
+It leaves a file alone when it isn't valid JSON or TOML, isn't UTF-8 text, holds a setting the command changes as another type than the tool documents, sets that setting twice, is larger than 4 MB, is read-only, is a folder, or links to a file that isn't there, and when a folder on its way is a file. A tool's files are written all or none: when one write fails, the files written before it get back what they held.
+
+`kaeso setup` exits with `0` when every tool it worked on is set up. When one or more couldn't be, it still sets up the others and exits with the [exit code](reference.md#exit-codes) of their failure, or `1` when they failed for different reasons. With `--json`, standard output then still lists every tool, each with an `outcome`: `set_up`, `planned` for `--dry-run`, `skipped` with a `reason` (`not_found`, or `no_repository_settings` with `--repo`), or `failed` with an `error` that names the `file`, `line` and `column`. `--undo` works the same way for each tool, with the outcome `undone` or `failed`.
 
 ## Budget in Claude Code's status line
 
