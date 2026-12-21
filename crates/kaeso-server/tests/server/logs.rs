@@ -4087,4 +4087,55 @@ async fn a_request_records_the_groups_its_member_was_in_and_the_log_filters_by_o
         "a request counts toward each of its groups; top keeps one: {:?}",
         r.body
     );
+
+    let member = format!(
+        "{}:{}",
+        common::uuid(&env.owner.org_id),
+        common::uuid(&env.owner.user_id)
+    );
+    assert!(
+        env.app
+            .state
+            .caches
+            .member_group_ids
+            .keeps_warm(&member)
+            .await,
+        "a request after a pause would wait for the member's groups"
+    );
+    env.app
+        .call(
+            axum::http::Method::DELETE,
+            &format!("{groups}/{}/members/{}", made[1], env.owner.user_id),
+            None,
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(json!({ "model": "claude-haiku-4-5", "messages": [{ "role": "user", "content": "again" }] })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    let after = r.header("kaeso-request-id").unwrap().to_owned();
+    flush(&env).await;
+    let all = logs(&env, "").await;
+    let groups_of = |wanted: bool| {
+        all["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|row| (row["id"] == after.as_str()) == wanted)
+            .map(|row| row["groups"].clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        groups_of(true),
+        [json!([made[0]])],
+        "the next request records a change to the member's groups: {all:?}"
+    );
+    assert_eq!(groups_of(false), [json!(sorted)], "{all:?}");
 }
