@@ -32,6 +32,31 @@ impl Reply {
     }
 }
 
+// Whether a person watches standard error, so a call that takes a while can say what it waits
+// for; set once at start, never with `--json`.
+static WATCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static SAID: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn watched(on: bool) {
+    WATCHED.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+// Once per command, however many calls it makes.
+pub fn still_waiting(host: &str) {
+    use std::sync::atomic::Ordering;
+    if WATCHED.load(Ordering::Relaxed) && !SAID.swap(true, Ordering::Relaxed) {
+        let _ = writeln!(
+            std::io::stderr(),
+            "{}",
+            tr!(
+                "Waiting for {host}…",
+                "Warte auf {host}…",
+                "正在等待 {host}…"
+            )
+        );
+    }
+}
+
 // no-color.org: any non-empty NO_COLOR turns colors off; a pipe or a file never gets them.
 pub fn colors(terminal: bool) -> bool {
     terminal
