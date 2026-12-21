@@ -4,6 +4,56 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.4] - 2026-12-21
+
+This release adds controls for coding agents: limits that count each agent session, agent protection rules, stopping a session, usage spike alerts, and `kaeso setup` to connect coding tools. Organizations can keep identity provider groups in Kaeso and use them for roles, model lists, limits and request log filtering. Projects can set their own model prices, and identity provider tokens now work on the model APIs a project key calls. No change is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.3...v0.10.4](https://github.com/logicplanes/kaeso/compare/v0.10.3...v0.10.4)
+
+### Added
+
+- Coding tools see Kaeso's limits in the rate limit headers they already read: Anthropic Messages answers carry `anthropic-ratelimit-*` headers, OpenAI answers carry `x-ratelimit-*`, and OpenAI Responses answers also carry Codex's `x-codex-primary-*` and `x-codex-secondary-*` usage headers. Values come from the limit with the fewest left and follow the existing `limits.view` right, with spend only for `costs.view`. A budget refusal of Kaeso's own reaches Codex as `usage_limit_reached` with the code `spend_limit_reached`, so Codex shows Kaeso's message; other apps keep `insufficient_quota` and `rate_limit_exceeded` as before. ([#2043](https://github.com/logicplanes/kaeso/pull/2043))
+- A limit with `period: "session"` gives each agent session of an organization, project, member or key its own budget for spend, tokens and requests, plus two kinds only a session has: `tool_call_budget` and `duration` (minutes from the session's first request). A session is the id the client names in its request headers, counted together with the request's key and member. Only chat requests count; a request without a session is never counted. A key and member have at most 2,000 sessions a UTC day that count on their own; later new ones share one overflow session's counters. ([#2044](https://github.com/logicplanes/kaeso/pull/2044))
+- The request log's sessions cover OpenCode, Codex and any other harness, not only Claude Code, and name the coding tool of each session. OpenCode is recognised from its user agent and joins sessions by `x-opencode-session-id`; Codex joins by `session-id` from its own user agent, with subagent threads shown as agents. Other harnesses can send `kaeso-session-id`, `kaeso-prompt-id`, `kaeso-agent-id`, `kaeso-parent-agent-id`, `kaeso-agent-type` and `kaeso-request-class`. None of these headers is forwarded to a provider, and requests without them are unchanged. ([#2045](https://github.com/logicplanes/kaeso/pull/2045))
+- Organizations keep their identity provider's groups in Kaeso. Organization settings, Members, Groups lists each group with where it comes from, how many people are in it and when it last synced. Groups come from SCIM `/Groups`, from the groups claim named under Single sign-on (OIDC or SAML), or are made by hand in Kaeso. This change grants no access through groups by itself. ([#2046](https://github.com/logicplanes/kaeso/pull/2046))
+- Groups give their members an organization role and project roles, whether the group comes from SCIM, sign-in claims or was made in Kaeso. `PUT /v1/orgs/{org}/groups/{group}/grants` sets a group's organization role (built-in or custom, never Owner) and its project roles, and a member holds the union of their own roles and their groups'. A project membership that only groups give ends, and the person's keys in that project are archived, when no group gives it any more. Changing a group's grants or members, or deleting it, needs every right the group gives. ([#2052](https://github.com/logicplanes/kaeso/pull/2052))
+- A group can limit the models its members use in each project it gives a role in: `PUT /orgs/{org}/groups/{group}/grants` takes `models` per project (at most 1000 catalogue model ids; `null` or left out means every model). It narrows only people the group alone makes members of the project. Lists of several groups add up, a role of the person's own reaches every model, and the member's own model list narrows the result further. ([#2060](https://github.com/logicplanes/kaeso/pull/2060))
+- Limits can count a group. `POST /orgs/{org}/limits` takes `group` and `each_member`: without `each_member` the group's members count together against the amount, with it each member has the amount for themselves. A member's requests count against the limits of every group they are in, and the first one used up refuses. A group's limit stays within the organization's limits that count its projects. `kaeso limit create` takes `--group` and `--each-member`. ([#2058](https://github.com/logicplanes/kaeso/pull/2058))
+- The request log records the groups of the person who sent each request. `GET …/logs` takes a `group` filter, entries and exports carry `groups`, and `usage/timeline` takes `group_by=group`. The console's request log has a Group filter. `kaeso group` commands and the `members` MCP toolset cover groups. ([#2061](https://github.com/logicplanes/kaeso/pull/2061))
+- The request log records the repository and branch a coding tool works in, from the headers `kaeso-repository` and `kaeso-branch` or from Codex's turn metadata (repository only; Codex sends no branch). A repository is kept as host and path without credentials, and a local path is cut to its last folder. The log has Repository and Branch filters, Analytics gains By repository and By branch for periods up to 62 days, and the API, exports and sessions carry both. Neither header is sent on to a provider. ([#2048](https://github.com/logicplanes/kaeso/pull/2048))
+- A project can slow down or stop coding agent sessions that loop, keep failing, stall or burst. Agent protection on the Limits page has four rules, each off by default, Alert, Slow down or Stop: repeated steps, repeated errors, replies that add nothing, and bursts. A stopped session is refused with 429 in the caller's format, and every trip is a request log event, an alert and an `agent_session.tripped` webhook. `PATCH /orgs/{org}/projects/{project}/agent-protection` and `kaeso agent-protection` change the rules. ([#2050](https://github.com/logicplanes/kaeso/pull/2050))
+- People with the new project right `sessions.stop` can stop one agent session at once from the console, the Platform API, the management MCP server or `kaeso session`, for a chosen time or until someone resumes it (at most 7 days). Its running requests end at once, later requests are refused with 429, and resuming lifts the stop and any hold from agent protection. A project holds at most 1,000 stopped sessions at once. ([#2053](https://github.com/logicplanes/kaeso/pull/2053))
+- `kaeso setup` connects Claude Code, Codex, OpenCode and Gemini CLI to a project with a key of its own for each tool, expiring after 90 days by default, and writes each tool's own settings. It signs in through the browser when the machine isn't signed in yet. Claude Code and Codex get the key through a command, while OpenCode and Gemini CLI get a file only the person can read. Claude Code also gets a status line showing Kaeso's budget, and `kaeso setup --undo` restores the files from the backup taken before the first setup. ([#2051](https://github.com/logicplanes/kaeso/pull/2051))
+- An identity provider access token now works on the model APIs a project API key calls, including Anthropic Messages, Gemini, Responses with `store`, files, batches, OpenAI Realtime, audio, images, embeddings and rerank. It is read from `Authorization: Bearer`, `x-api-key` or `x-goog-api-key`, checked like a key's, and the request counts as the member's. `x-kaeso-project` names the project; without it the token uses the one project that takes it, and the request is refused when several do. ElevenLabs' sockets and the Platform API stay key-only. ([#2054](https://github.com/logicplanes/kaeso/pull/2054))
+- Projects can pay their own prices for models, per model or as a percentage of the catalogue price for one model or every model of a provider, each from a start time and with a note. Requests are costed at the price in force when they are admitted, and the request log records `price_source`, `price_id` and the prices applied. Prices are set under Models, Prices in the console with CSV import and export, through the Platform API, or with `kaeso price`. The migration copies the price fields of each model's overrides into a price version. ([#2055](https://github.com/logicplanes/kaeso/pull/2055), [#2059](https://github.com/logicplanes/kaeso/pull/2059))
+- Kaeso alerts once per spike when an organization, project, member or key uses far more in an hour than it usually does. A spike is at least 3 times the usual hour and above a floor for spend, tokens, requests or failed requests. The notice goes to those who manage limits where it happened and to the owner of a key that spiked, the webhook event is `usage.spike`, and `kaeso_spikes_total` counts them. ([#2056](https://github.com/logicplanes/kaeso/pull/2056))
+- The docs get a Coding agents section with a page for each tool: an overview, Claude Code, Codex, OpenCode, Gemini CLI, Grok Build, other tools and Open WebUI. The Coding tools page stays as a short page that leads to them, keeping its headings so existing links still arrive. ([#2063](https://github.com/logicplanes/kaeso/pull/2063))
+
+#### Console
+
+- The limit editor sets budgets, tool call budgets and durations for each agent session with an Each agent session on its own switch. The lists show a session limit's amount per session in place of a meter. ([#2049](https://github.com/logicplanes/kaeso/pull/2049))
+
+#### Documentation
+
+- The documentation covers the limits of each agent session on the limits page, and gives agent protection, stopping a session and usage spikes a page of their own, in English, German and Chinese. ([#2057](https://github.com/logicplanes/kaeso/pull/2057))
+
+### Changed
+
+- The lockfile takes the newest releases the declared ranges allow for the indirect npm packages of the console, docs and UI library, and eslint, openai and astro get minor and patch updates. For the indirect packages, nothing people see changes. ([#2034](https://github.com/logicplanes/kaeso/pull/2034), [#2039](https://github.com/logicplanes/kaeso/pull/2039))
+- The README's speed chart and numbers show the Kaeso 0.10.3 run and link the release benchmarks, and the number strip counts 51 providers. ([#2040](https://github.com/logicplanes/kaeso/pull/2040))
+
+#### Documentation
+
+- The Performance page shows the Kaeso 0.10.3 run of ai-gateway-bench beside 0.10.2 and 0.8.0 on one machine, in English, German and Simplified Chinese. ([#2041](https://github.com/logicplanes/kaeso/pull/2041))
+- The Gateway benchmark and Releases pages no longer say a controller benchmarks every release. Each stable release is still benchmarked against the one before it, but a run is now started after the release instead of by a watcher. ([#2042](https://github.com/logicplanes/kaeso/pull/2042))
+
+### Fixed
+
+- Model lists (`GET /v1/models` in OpenAI and Anthropic formats, and the Gemini list) leave out a model whose shutdown day has passed, unless the project answers its requests with the replacement and the caller may use that replacement. `GET /v1/models/{model}` answers like a request does, with 410 for a retired model nothing answers in its place. ([#2047](https://github.com/logicplanes/kaeso/pull/2047))
+- Codex behind Kaeso can search the web under a spend budget. When a spend budget applies and a web search lacks only its cap, Kaeso sets the cap itself at the project's `search_cap` setting (5 by default, 0 to 50, 0 refuses as before) instead of refusing with 403. A cap the app sent stays as sent, requests without a spend budget go as sent, and formats without a cap field keep the refusal. ([#2062](https://github.com/logicplanes/kaeso/pull/2062))
+
 ## [0.10.3] - 2026-12-19
 
 Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stream whose app stops reading from taking the memory other requests share, a credential revoked while a gateway loaded it that could keep working for up to 30 seconds, and eval JSON Schema scorers that could overflow the gateway's stack. The gateway also uses less CPU and memory: an idle gateway, Responses API traffic and open streams all cost less. No change is labelled breaking.
@@ -70,6 +120,7 @@ Kaeso 0.10.3 adds DigitalOcean Inference as a built-in provider. It fixes a stre
 #### Self-hosting
 
 - The Compose package and every deploy template that bundles Valkey run Valkey 9.2.2, which fixes eight security issues. ([#2012](https://github.com/logicplanes/kaeso/pull/2012))
+
 ## [0.10.2] - 2026-12-16
 
 Kaeso 0.10.2 adds tabs to the app for Mac and lets the Helm chart bundle PostgreSQL, ClickHouse and Valkey one at a time, with optional NetworkPolicies for bundled stores. The gateway now sends security headers on every answer, masks MCP server and guardrail addresses for people who can't change them, and opens members-only shared links only for a member's console session that meets the organization's sign-in rules. The console opens pages you have seen without a skeleton, and several lookups and formatters are faster. No change is labelled breaking.
@@ -2605,7 +2656,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.3...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.4...HEAD
+[0.10.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.4
 [0.10.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.3
 [0.10.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.2
 [0.10.1]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.1
