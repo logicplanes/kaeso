@@ -101,12 +101,16 @@ impl Hold {
 
 /// The held sessions, in memory on every gateway: a request reads them without a round trip.
 /// Valkey keeps them in one hash; a change is published on the invalidation channel, and every
-/// gateway reads the whole hash again when it (re)subscribes and every `RELOAD_EVERY`.
+/// gateway reads the whole hash again when it (re)subscribes, every `RELOAD_EVERY` and soon after
+/// a read that failed.
 #[derive(Debug, Default)]
 pub struct Stops {
     held: RwLock<HashMap<String, Hold>>,
+    // Counts the changes to single holds, under the lock on `held`: a read of all of them that
+    // began before one may be older than it.
+    changes: AtomicU64,
     running: Running,
-    // A read of the holds failed, so `spawn_reload` reads them all again soon.
+    // A read of the holds failed or came too late, so `spawn_reload` reads them all again soon.
     missed: Notify,
 }
 
@@ -245,6 +249,7 @@ impl Stops {
             .cloned();
         {
             let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+            self.changes.fetch_add(1, Ordering::Relaxed);
             match hold {
                 Some(h) => held.insert(key.to_owned(), h),
                 None => held.remove(key),
@@ -270,15 +275,23 @@ impl Stops {
         )
         .await;
         let Ok(Ok(found)) = read else {
-            self.missed.notify_one();
+            self.unread();
             return;
         };
         let now = clock.now().unix_timestamp();
         self.put(key, found.and_then(|j| serde_json::from_str(&j).ok()), now);
     }
 
+    fn unread(&self) {
+        metrics::counter!(crate::metrics::VALKEY_FAILURES, "operation" => "session_stops")
+            .increment(1);
+        self.missed.notify_one();
+    }
+
     /// Reads every hold again; a failed read and the time are handled as in [`Stops::reload`].
+    /// When a hold changed here meanwhile, what was read may be older, so it is read again soon.
     pub async fn reload_all(&self, valkey: &Valkey, clock: &dyn Clock) {
+        let before = self.changes.load(Ordering::Relaxed);
         let mut conn = valkey.conn();
         let read: Result<redis::RedisResult<HashMap<String, String>>, _> = tokio::time::timeout(
             VALKEY_DEADLINE,
@@ -288,7 +301,7 @@ impl Stops {
         )
         .await;
         let Ok(Ok(all)) = read else {
-            self.missed.notify_one();
+            self.unread();
             return;
         };
         let now = clock.now().unix_timestamp();
@@ -301,7 +314,14 @@ impl Stops {
             .filter(|(_, h)| h.ends_running() && !h.over(now))
             .map(|(k, h)| (k.clone(), h.clone()))
             .collect();
-        *self.held.write().unwrap_or_else(PoisonError::into_inner) = fresh;
+        {
+            let mut held = self.held.write().unwrap_or_else(PoisonError::into_inner);
+            if self.changes.load(Ordering::Relaxed) != before {
+                self.missed.notify_one();
+                return;
+            }
+            *held = fresh;
+        }
         // A stop this gateway didn't hear of ends its requests now; for one it heard of, there
         // are none left to end.
         for (k, h) in stopped {

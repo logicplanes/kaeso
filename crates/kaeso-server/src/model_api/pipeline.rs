@@ -393,8 +393,15 @@ impl Recording {
 impl Drop for Recording {
     fn drop(&mut self) {
         if let Some(mut o) = self.outcome.take() {
-            mark_cancelled(&mut o);
-            o.status = 499;
+            // Also when the stop ended it while its stream started, or the app left just then.
+            if let Some(err) = self.stopped() {
+                o.error_kind = Some(SESSION_STOPPED.to_owned());
+                o.status = err.status.unwrap_or(429);
+                o.error_message = Some(err.message);
+            } else {
+                mark_cancelled(&mut o);
+                o.status = 499;
+            }
             o.duration = self.started.elapsed();
             if let Some(input) = self.sent_input
                 && o.usage.is_none()
@@ -3970,7 +3977,7 @@ async fn attempt(
                 live: rec.live.take(),
                 attempts: rec.attempts,
                 cut: rec.cut.clone(),
-                // Shared: a reply that waits for its first bytes can still be cut here.
+                // Shared: a stop can still cut the request here while its stream starts.
                 in_session: rec.in_session.clone(),
             };
             let keepalive = state.config.streams.keepalive_interval;
