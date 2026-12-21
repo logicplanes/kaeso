@@ -7,6 +7,7 @@ use super::words::{
     name, named, new_name, on_off, projects_head, provider_head, rename, saved_done, show, t, text,
     update, used,
 };
+use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
 use crate::resources::render;
 use crate::resources::spec::{Cmd, Col, Group, Lookup, Param, View, col};
@@ -1046,16 +1047,34 @@ fn subject(item: &Value) -> String {
             .unwrap_or_default()
     };
     match (field("/subject/type"), field("/subject/id")) {
-        ("", _) => {
-            let projects = item.get("projects").map(render::plain).unwrap_or_default();
-            if projects == "-" {
-                String::new()
-            } else {
-                projects
-            }
+        ("", _) => {}
+        ("project", _) => return "project".to_owned(),
+        (kind, id) => return format!("{kind} {id}"),
+    }
+    let group = match field("/group_name") {
+        "" => field("/group"),
+        name => name,
+    };
+    let each = item.get("each_member").and_then(Value::as_bool) == Some(true);
+    let whom = match group {
+        "" => None,
+        group if each => Some(tr!(
+            "each member of {group}",
+            "jedes Mitglied von {group}",
+            "{group} 的每个成员"
+        )),
+        group => Some(tr!("group {group}", "Gruppe {group}", "组 {group}")),
+    };
+    let projects = item.get("projects").map(render::plain).filter(|p| p != "-");
+    match (whom, projects) {
+        (Some(whom), Some(projects)) => {
+            tr!(
+                "{whom} in {projects}",
+                "{whom} in {projects}",
+                "{whom}（{projects}）"
+            )
         }
-        ("project", _) => "project".to_owned(),
-        (kind, id) => format!("{kind} {id}"),
+        (whom, projects) => whom.or(projects).unwrap_or_default(),
     }
 }
 
@@ -1180,6 +1199,7 @@ pub fn limit() -> Group {
     .cmd(
         list(LIMIT, ORG_ALL, "limits", limit_columns())
             .alt("project", ALL)
+            .names("group", GROUP_LOOKUP)
             .param(filter(
                 "provider",
                 "provider",
@@ -1218,11 +1238,13 @@ pub fn limit() -> Group {
     .cmd(
         show(LIMIT, ORG_ONE, limit_fields())
             .alt("project", ONE)
+            .names("group", GROUP_LOOKUP)
             .param(one()),
     )
     .cmd(
         create(LIMIT, ORG_ALL, limit_fields())
             .alt("project", ALL)
+            .names("group", GROUP_LOOKUP)
             .param(
                 text(
                     "kind",
@@ -1377,6 +1399,7 @@ pub fn limit() -> Group {
     .cmd(
         update(LIMIT, ORG_ONE, limit_fields())
             .alt("project", ONE)
+            .names("group", GROUP_LOOKUP)
             .param(one())
             .param(amount(false))
             .params(limit_scope()),

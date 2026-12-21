@@ -320,6 +320,9 @@ pub struct Cmd {
     pub done: Option<String>,
     pub body: bool,
     pub fixed: Vec<(&'static str, Value)>,
+    // A field that holds only an id, and the list its name is in: people get the name, at
+    // `<field>_name`, and `--json` the answer as it came.
+    pub names: Option<(&'static str, Lookup)>,
 }
 
 impl Cmd {
@@ -343,7 +346,13 @@ impl Cmd {
             done: None,
             body: false,
             fixed: Vec::new(),
+            names: None,
         }
+    }
+
+    pub fn names(mut self, field: &'static str, lookup: Lookup) -> Cmd {
+        self.names = Some((field, lookup));
+        self
     }
 
     pub fn alias(mut self, alias: &'static str) -> Cmd {
