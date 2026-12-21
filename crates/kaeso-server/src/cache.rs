@@ -1023,8 +1023,7 @@ pub struct Caches {
     pub project_models: TieredCache<kaeso_store::pg::catalogue::ProjectModels>,
     pub project_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
-    /// The groups a member is in, per organization and person, for the limits of groups and the
-    /// request log.
+    /// The groups a member is in, per organization and person, for group limits and the log.
     pub member_group_ids: TieredCache<Vec<uuid::Uuid>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
@@ -1203,53 +1202,94 @@ impl Caches {
         let _ = self.agent_tools.send(agent);
     }
 
-    // The caches of entries a request reads, which are dropped together when invalidations may
-    // have been missed and loaded ahead of time together: one list, so a new cache can't be
-    // cleared but left to run out, which costs the first request after a pause a load.
-    fn tiers(&self) -> [&dyn Tier; 15] {
+    // Every cache of entries, which are dropped together when invalidations may have been missed
+    // and loaded ahead of time. Named field by field, so a new field must be placed in or out.
+    fn tiers(&self) -> [&dyn Tier; 17] {
+        let Caches {
+            sessions,
+            api_keys,
+            org_keys,
+            credentials,
+            project_models,
+            project_limits,
+            org_limits,
+            member_group_ids,
+            log_settings,
+            response_cache,
+            agent_protection,
+            stops: _,
+            stops_valkey: _,
+            portal,
+            prompt_heads,
+            prompt_versions,
+            mcp_credentials,
+            guardrails,
+            mcp_handshakes: _,
+            client_documents: _,
+            portal_tokens,
+            kpmr_changed: _,
+            agent_tools: _,
+            touched: _,
+            unknown_keys: _,
+            key_blocks: _,
+            time_zone: _,
+            finished_videos: _,
+            log_parts: _,
+            refreshes: _,
+            subscription: _,
+        } = self;
         [
-            &self.sessions,
-            &self.api_keys,
-            &self.org_keys,
-            &self.credentials,
-            &self.project_models,
-            &self.project_limits,
-            &self.org_limits,
-            &self.member_group_ids,
-            &self.log_settings,
-            &self.response_cache,
-            &self.agent_protection,
-            &self.portal,
-            &self.portal_tokens,
-            &self.mcp_credentials,
-            &self.guardrails,
+            sessions,
+            api_keys,
+            org_keys,
+            credentials,
+            project_models,
+            project_limits,
+            org_limits,
+            member_group_ids,
+            log_settings,
+            response_cache,
+            agent_protection,
+            portal,
+            prompt_heads,
+            prompt_versions,
+            mcp_credentials,
+            guardrails,
+            portal_tokens,
         ]
     }
 
-    // One look over every cache that loads its entries ahead of time; see `KEEP_WARM`.
-    pub async fn keep_warm(&self) -> usize {
+    #[cfg(test)]
+    async fn keep_warm(&self) -> usize {
         futures::future::join_all(self.tiers().map(Tier::keep_warm))
             .await
             .into_iter()
             .sum()
     }
 
+    // Each cache on its own, so one with many entries to load never holds the others' up.
     pub fn spawn_keep_warm(&self, shutdown: tokio_util::sync::CancellationToken) {
-        let caches = self.clone();
-        tokio::spawn(async move {
-            let mut every = tokio::time::interval(WARM_EVERY);
-            every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            loop {
-                tokio::select! {
-                    () = shutdown.cancelled() => return,
-                    _ = every.tick() => {}
+        for tier in 0..self.tiers().len() {
+            let caches = self.clone();
+            let shutdown = shutdown.clone();
+            tokio::spawn(async move {
+                let mut every = tokio::time::interval(WARM_EVERY);
+                every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                loop {
+                    tokio::select! {
+                        () = shutdown.cancelled() => return,
+                        _ = every.tick() => {}
+                    }
+                    let Some(cache) = caches.tiers().into_iter().nth(tier) else {
+                        return;
+                    };
+                    let loaded = cache.keep_warm().await;
+                    if loaded > 0 {
+                        tracing::debug!(loaded, "loaded cache entries again before they ran out");
+                    }
                 }
-                let loaded = caches.keep_warm().await;
-                if loaded > 0 {
-                    tracing::debug!(loaded, "loaded cache entries again before they ran out");
-                }
-            }
-        });
+            });
+        }
     }
 
     async fn apply(&self, event: Invalidation) {
@@ -1290,6 +1330,7 @@ impl Caches {
                         )
                         .await;
                 }
+                Some(("prh", key)) => self.prompt_heads.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
@@ -1320,7 +1361,6 @@ impl Caches {
     }
 }
 
-// What `Caches` does with each of its caches of entries at once.
 trait Tier: Send + Sync {
     fn keep_warm(&self) -> BoxFuture<'_, usize>;
     fn clear_subscribed(&self);
@@ -1473,6 +1513,34 @@ mod tests {
             .get_or_load("k", || async { Ok::<Option<String>, String>(None) })
             .await;
         assert_eq!(missing, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn a_changed_prompt_drops_its_head_and_nothing_else() {
+        let caches = Caches::new(&unreachable_valkey(), &ring());
+        caches.apply(Invalidation::Connected).await;
+        let limits = || async { Ok::<_, String>(Some(Vec::new())) };
+        caches.project_limits.get_or_load("p", limits).await.ok();
+        for name in ["p:support", "p:sales"] {
+            caches
+                .prompt_heads
+                .get_or_load(name, || async {
+                    Ok::<_, String>(Some(crate::services::prompts::Head {
+                        id: uuid::Uuid::nil(),
+                        name: name.into(),
+                        latest: 1,
+                        labels: Vec::new(),
+                    }))
+                })
+                .await
+                .ok();
+        }
+        caches
+            .apply(Invalidation::Message("prh:p:support".into()))
+            .await;
+        assert!(caches.prompt_heads.cached("p:support").await.is_none());
+        assert!(caches.prompt_heads.cached("p:sales").await.is_some());
+        assert!(caches.project_limits.cached("p").await.is_some());
     }
 
     #[tokio::test]
@@ -1796,10 +1864,8 @@ mod tests {
         warm.used.store(millis_since_epoch(at), Ordering::Relaxed);
     }
 
-    // Agent protection and a member's groups came after the list `keep_warm` used to name each
-    // cache in, and were left out of it: every request after a pause loaded both again.
     #[tokio::test]
-    async fn every_cache_a_request_reads_is_loaded_again_before_it_runs_out() {
+    async fn agent_protection_and_member_groups_are_loaded_again_before_they_run_out() {
         let mut caches = Caches::new(&unreachable_valkey(), &ring());
         caches.subscription.set(true);
         caches.agent_protection.refresh_after = Duration::ZERO;
