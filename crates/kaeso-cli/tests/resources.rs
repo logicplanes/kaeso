@@ -1147,3 +1147,192 @@ async fn a_sign_in_that_may_not_see_groups_still_sees_and_makes_their_limits() {
     assert_eq!(made.code, 0, "{}", made.err);
     assert!(made.out.contains("group grp_eng"), "{}", made.out);
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn ctrl_c_ends_following_requests_as_it_says_without_an_error() {
+    let stream = format!(
+        "event: snapshot\ndata: {}\n\nevent: update\ndata: {}\n\n",
+        json!({ "kind": "snapshot", "running": [], "ended": [], "progress": [], "total": 0 }),
+        json!({ "kind": "update", "running": [], "ended": [{ "id": "req_7", "status": 200, "duration_ms": 7 }], "progress": [], "total": 0 }),
+    );
+    let stand = stand("follow-stop", move |seen| {
+        (seen.path == project_path("logs/running")).then(|| text("text/event-stream", &stream))
+    })
+    .await;
+    let mut child = kaeso(&stand.dir, &["request", "follow"]).spawn().unwrap();
+    let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
+    assert_eq!(
+        lines.next_line().await.unwrap().unwrap(),
+        "req_7  ended  200  7 ms",
+        "a request that ran between two events is told too"
+    );
+    let pid = child.id().unwrap().to_string();
+    let sent = std::process::Command::new("kill")
+        .args(["-INT", &pid])
+        .status();
+    assert!(sent.unwrap().success());
+    let ended = child.wait_with_output().await.unwrap();
+    let err = String::from_utf8(ended.stderr).unwrap();
+    assert_eq!(ended.status.code(), Some(0), "{err}");
+    assert!(!err.contains("Error"), "{err}");
+}
+
+#[tokio::test]
+async fn an_eval_is_found_by_its_name_like_everything_else() {
+    let stand = stand("eval-name", |seen| {
+        let eval = json!({ "id": "eval_1", "name": "Nightly", "state": "completed" });
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("GET", p) if p == project_path("evals") => Some(page(json!([eval]))),
+            ("GET", p) if p == project_path("evals/eval_1") => Some(ok(eval)),
+            ("GET", p) if p == project_path("evals/eval_1/export") => {
+                Some(text("text/csv", "item,score\n"))
+            }
+            ("POST", p) if p == project_path("evals/eval_1/cancel") => Some(ok(eval)),
+            _ => scope(seen),
+        }
+    })
+    .await;
+    for verb in ["show", "export", "cancel"] {
+        let ran = stand.run(&["eval", verb, "nightly"]).await;
+        assert_eq!(ran.code, 0, "{verb}: {}", ran.err);
+    }
+}
+
+#[tokio::test]
+async fn checks_say_what_they_found_and_never_that_a_refused_key_is_fine() {
+    let stand = stand("checks", |seen| {
+        let model = |id: &str, availability: &str| json!({ "id": format!("model_{id}"), "model_id": id, "availability": availability });
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("GET", p) if p == org_path("credentials") => {
+                Some(page(json!([{ "id": "cred_1", "name": "Main" }])))
+            }
+            ("POST", p) if p == org_path("credentials/cred_1/check") => Some(ok(
+                json!({ "result": "refused", "models": null, "detail": "Incorrect API key provided." }),
+            )),
+            ("POST", p) if p == project_path("models/check") => Some(ok(json!({
+                "models": [model("gpt-5.6", "available"), model("gpt-5.4-mini", "available"), model("o4-mini", "unavailable"), model("claude-sonnet-5-5", "available"), model("llama-local", "unchecked")],
+                "failed": [{ "catalogue_model_id": "model_claude-sonnet-5-5", "model_id": "claude-sonnet-5-5", "message": "The provider didn't answer." }],
+            }))),
+            _ => scope(seen),
+        }
+    })
+    .await;
+    let key = stand.run(&["provider-key", "check", "Main"]).await;
+    assert_eq!(key.code, 0, "{}", key.err);
+    assert!(!key.out.contains('✓'), "{}", key.out);
+    assert!(
+        key.out.contains("refused") && key.out.contains("Incorrect API key provided."),
+        "{}",
+        key.out
+    );
+    let models = stand.run(&["model", "check"]).await;
+    assert_eq!(models.code, 0, "{}", models.err);
+    let line = |head: &str| {
+        models
+            .out
+            .lines()
+            .find(|l| l.starts_with(head))
+            .unwrap_or_else(|| panic!("{}", models.out))
+            .to_owned()
+    };
+    assert!(line("AVAILABLE").ends_with("  gpt-5.6, gpt-5.4-mini"));
+    assert!(line("UNAVAILABLE").ends_with("  o4-mini"));
+    assert!(line("UNDECIDED").ends_with("  claude-sonnet-5-5 (The provider didn't answer)"));
+    assert!(line("NOT CHECKED").ends_with("  llama-local"));
+}
+
+#[tokio::test]
+async fn a_file_that_cant_be_read_and_usage_without_a_model_read_right() {
+    let stand = stand("small-words", |seen| {
+        if seen.path == org_path("usage") {
+            return Some(page(
+                json!([{ "key": "/", "name": null, "requests": 3, "errors": 3 }]),
+            ));
+        }
+        scope(seen)
+    })
+    .await;
+    let ran = stand
+        .run(&[
+            "provider-key",
+            "create",
+            "Main",
+            "--provider",
+            "openai",
+            "--secret-file",
+            "nowhere.txt",
+        ])
+        .await;
+    assert_eq!(ran.code, 2, "{}", ran.err);
+    assert!(
+        ran.err.contains("Can't read nowhere.txt")
+            && ran
+                .err
+                .contains("Check the path, and that the file is text you may read."),
+        "{}",
+        ran.err
+    );
+    let usage = stand.run(&["usage", "show", "--by", "model"]).await;
+    assert_eq!(usage.code, 0, "{}", usage.err);
+    let row = usage.out.lines().nth(1).unwrap();
+    assert!(row.starts_with("-  "), "{}", usage.out);
+}
+
+#[tokio::test]
+async fn a_model_kaeso_doesnt_know_names_the_option_that_adds_it() {
+    let stand = stand("model-custom", |seen| {
+        if seen.method == "POST" && seen.path == project_path("models") {
+            return Some(refused(
+                400,
+                "invalid_request",
+                "The model `gpt-x` is not in KPMR for `openai`; send `custom: true` to add it anyway.",
+            ));
+        }
+        scope(seen)
+    })
+    .await;
+    let ran = stand
+        .run(&["model", "add", "gpt-x", "--provider", "openai"])
+        .await;
+    assert_ne!(ran.code, 0);
+    assert!(ran.err.contains("Here that is --custom."), "{}", ran.err);
+}
+
+#[tokio::test]
+async fn a_role_that_uses_tools_names_the_way_to_leave_that_right_out() {
+    let stand = stand("tools-use", |seen| {
+        let account = json!({ "id": "svc_1", "name": "ci" });
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("GET", p) if p == project_path("service-accounts") => Some(page(json!([account]))),
+            ("POST" | "PATCH", p) if p.starts_with(&project_path("service-accounts")) => {
+                Some(refused(
+                    403,
+                    "permission_denied",
+                    "You can't grant `tools.use`: you don't hold it yourself.",
+                ))
+            }
+            _ => scope(seen),
+        }
+    })
+    .await;
+    let made = stand
+        .run(&["service-account", "create", "ci", "--role", "viewer"])
+        .await;
+    assert_eq!(made.code, 5, "{}", made.err);
+    assert!(
+        made.err
+            .contains("Leave it out with --remove-right tools.use"),
+        "{}",
+        made.err
+    );
+    let changed = stand
+        .run(&["service-account", "update", "ci", "--role", "viewer"])
+        .await;
+    assert_eq!(changed.code, 5, "{}", changed.err);
+    assert!(
+        changed.err.contains("do this in the console") && !changed.err.contains("--remove-right"),
+        "{}",
+        changed.err
+    );
+}

@@ -819,3 +819,28 @@ async fn help_usage_errors_and_completions_read_the_same_for_people_and_agents()
         assert!(script.out.contains("kaeso"), "{shell}");
     }
 }
+
+#[tokio::test]
+async fn signing_in_to_a_read_only_demo_says_that_it_is_one() {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin = format!("http://{}", listener.local_addr().unwrap());
+    let app = Router::new().route(
+        "/platform/v1/auth/methods",
+        get(|| async { Json(json!({ "password": true, "setup_required": false, "demo": true })) }),
+    );
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let dir = temp("demo");
+    let added = run(&dir, &["instance", "add", &origin, "--name", "Demo"]).await;
+    assert_eq!(added.code, 0, "{}", added.err);
+    for how in ["--device", "--no-browser"] {
+        let ran = run(&dir, &["login", how]).await;
+        assert_eq!(ran.code, 5, "{how}: {}", ran.err);
+        assert!(
+            ran.err
+                .contains("Demo is a read-only demo, which kaeso can't sign in to.")
+                && ran.err.contains(&format!("Open {origin} in a browser")),
+            "{how}: {}",
+            ran.err
+        );
+    }
+}

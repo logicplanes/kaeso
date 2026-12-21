@@ -79,6 +79,8 @@ pub fn unreachable(base: &Url, e: &reqwest::Error) -> Failure {
 pub struct Methods {
     #[serde(default)]
     pub setup_required: bool,
+    #[serde(default)]
+    pub demo: bool,
 }
 
 // The same check as the desktop apps: an address is Kaeso when its sign-in methods answer 200

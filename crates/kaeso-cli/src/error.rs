@@ -112,6 +112,21 @@ impl Failure {
         ))
     }
 
+    // A file the person named for kaeso to read; `file` is for one kaeso keeps.
+    pub fn unreadable(path: &std::path::Path, e: &std::io::Error) -> Failure {
+        let path = path.display();
+        Failure::usage(tr!(
+            "Can't read {path}: {e}",
+            "{path} lässt sich nicht lesen: {e}",
+            "无法读取 {path}：{e}"
+        ))
+        .hint(tr!(
+            "Check the path, and that the file is text you may read.",
+            "Prüfen Sie den Pfad und ob die Datei Text ist, den Sie lesen dürfen.",
+            "请检查路径，并确认该文件是您有权读取的文本文件。"
+        ))
+    }
+
     pub fn to_json(&self) -> Value {
         json!({
             "error": {
