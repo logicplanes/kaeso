@@ -1,4 +1,4 @@
-use crate::json::Json;
+use crate::json::{self, JsonFile};
 use crate::{Change, Error, Layout, Plan, Scope, Target, Tool, shell_line};
 
 // https://code.claude.com/docs/en/llm-gateway-connect: the base URL in `env`, and `apiKeyHelper`
@@ -11,32 +11,36 @@ const STATUS_LINE: &str = "statusLine";
 pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Plan, Error> {
     let path = layout.settings_file(Tool::ClaudeCode, scope)?;
     let before = crate::read(&path)?;
-    let mut settings = Json::parse_file(before.as_deref(), &path)?;
+    let file = JsonFile::parse(before.as_deref(), &path)?;
+    let settings = file.root();
     let mut removed = Vec::new();
-    let env = settings.entry("env");
-    env.set("ANTHROPIC_BASE_URL", Json::string(&target.origin));
+    let mut replaced = Vec::new();
+    let env = settings.object("env")?;
+    if let Some(was) = env.string("ANTHROPIC_BASE_URL")?
+        && was.trim_end_matches('/') != target.origin
+    {
+        replaced.push((
+            "env.ANTHROPIC_BASE_URL".to_owned(),
+            crate::without_credentials(&was),
+        ));
+    }
+    env.set_string("ANTHROPIC_BASE_URL", &target.origin)?;
     // Claude Code then fills its `/model` picker from the instance's `/v1/models`, which lists
     // the models the key may call (https://code.claude.com/docs/en/llm-gateway-protocol#model-discovery).
-    env.set(
-        "CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY",
-        Json::string("1"),
-    );
+    env.set_string("CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY", "1")?;
     for name in OTHER_CREDENTIALS {
-        if env.remove(name) {
+        if env.remove(name)? {
             removed.push(format!("env.{name}"));
         }
     }
-    settings.set(
-        "apiKeyHelper",
-        Json::string(&shell_line(&target.key_command, layout.os)),
-    );
+    settings.set_string("apiKeyHelper", &shell_line(&target.key_command, layout.os))?;
     // https://code.claude.com/docs/en/settings-reference#customheadershelper: read only from user
     // and managed settings, rerun every five minutes, so the branch follows `git checkout`. It
     // runs in `~/.claude`, so the command reads the folder of Claude Code itself. A helper the
     // person set up for another gateway stays.
     if !target.headers_program.is_empty()
         && !matches!(scope, Scope::Repository(_))
-        && settings.get(HEADERS_HELPER).is_none()
+        && !settings.has(HEADERS_HELPER)?
     {
         let command = [
             target.headers_program.clone(),
@@ -44,18 +48,16 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             "headers".into(),
             "--parent".into(),
         ];
-        settings.set(
-            HEADERS_HELPER,
-            Json::string(&shell_line(&command, layout.os)),
-        );
+        settings.set_string(HEADERS_HELPER, &shell_line(&command, layout.os))?;
     }
     // https://code.claude.com/docs/en/statusline: a command whose first line of output shows
     // under the prompt. One the person set up stays; chained, it runs before Kaeso's part.
     if !target.status_line.is_empty() {
         let here = settings
-            .get(STATUS_LINE)
-            .and_then(|s| s.get("command"))
-            .and_then(Json::as_str);
+            .existing_object(STATUS_LINE)?
+            .map(|line| line.string("command"))
+            .transpose()?
+            .flatten();
         let command = match (here.as_deref(), status_line(scope, layout)?) {
             // A line an earlier setup chained stays; it already runs the person's first.
             (Some(here), _) if is_kaesos(here) && here.contains(" --then ") => None,
@@ -68,10 +70,16 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             _ => None,
         };
         if let Some(argv) = command {
-            let mut line = Json::object();
-            line.set("type", Json::string("command"));
-            line.set("command", Json::string(&shell_line(&argv, layout.os)));
-            settings.set(STATUS_LINE, line);
+            settings.set_object(
+                STATUS_LINE,
+                vec![
+                    ("type".to_owned(), json::text("command")),
+                    (
+                        "command".to_owned(),
+                        json::text(&shell_line(&argv, layout.os)),
+                    ),
+                ],
+            )?;
         }
     }
     Ok(Plan {
@@ -80,10 +88,11 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         changes: vec![Change {
             path,
             before,
-            after: settings.to_bytes(),
+            after: file.to_bytes(),
             private: false,
         }],
         removed,
+        replaced,
         replaced_model: None,
     })
 }
@@ -98,11 +107,13 @@ pub(crate) fn status_line(scope: &Scope, layout: &Layout) -> Result<Option<Strin
     }
     for path in files {
         let before = crate::read(&path)?;
-        let settings = Json::parse_file(before.as_deref(), &path)?;
-        let command = settings
-            .get(STATUS_LINE)
-            .and_then(|s| s.get("command"))
-            .and_then(Json::as_str);
+        let file = JsonFile::parse(before.as_deref(), &path)?;
+        let command = file
+            .root()
+            .existing_object(STATUS_LINE)?
+            .map(|line| line.string("command"))
+            .transpose()?
+            .flatten();
         if let Some(command) = command {
             return Ok((!is_kaesos(&command)).then_some(command));
         }
@@ -285,7 +296,7 @@ mod tests {
         let after = String::from_utf8(plan.changes[0].after.clone()).unwrap();
         assert_eq!(
             after,
-            "{\n  \"model\": \"opus\",\n  \"env\": {\n    \"DISABLE_TELEMETRY\": \"1\",\n    \"ANTHROPIC_BASE_URL\": \"https://kaeso.example.com\",\n    \"CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY\": \"1\"\n  },\n  \"apiKeyHelper\": \"kaeso setup key claude-code --instance 0190c3b8-0000-7000-8000-000000000001\"\n}\n"
+            "{\n  \"model\": \"opus\",\n  \"env\": {\n    \"DISABLE_TELEMETRY\": \"1\",\n    \"ANTHROPIC_BASE_URL\": \"https://kaeso.example.com\",\n    \"CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY\": \"1\"\n  },\n  \"apiKeyHelper\": \"kaeso setup key claude-code --instance 0190c3b8-0000-7000-8000-000000000001\"\n}"
         );
         assert!(!plan.changes[0].private);
     }

@@ -3,13 +3,17 @@
 mod claude_code;
 mod codex;
 pub mod detect;
+mod disk;
 mod gemini_cli;
 mod json;
 pub mod layout;
+#[cfg(test)]
+mod malformed_tests;
 mod opencode;
 pub mod record;
 #[cfg(test)]
 mod tests_support;
+mod text;
 
 use std::path::{Path, PathBuf};
 
@@ -163,8 +167,43 @@ pub struct Plan {
     // Settings it takes out because they would send another credential, such as
     // `ANTHROPIC_API_KEY` in Claude Code's `env`.
     pub removed: Vec<String>,
+    // Settings that pointed the tool at another address or provider, and what they held,
+    // without any user name, password or query the address carried.
+    pub replaced: Vec<(String, String)>,
     // A model the person had set that the key can't call, and the one set instead.
     pub replaced_model: Option<(String, String)>,
+}
+
+pub(crate) fn without_credentials(address: &str) -> String {
+    let address = address.split(['?', '#']).next().unwrap_or(address);
+    match address.split_once("://") {
+        Some((scheme, rest)) => {
+            let (host, path) = rest.split_once('/').map_or((rest, ""), |(h, p)| (h, p));
+            let host = host.rsplit_once('@').map_or(host, |(_, h)| h);
+            if path.is_empty() {
+                format!("{scheme}://{host}")
+            } else {
+                format!("{scheme}://{host}/{path}")
+            }
+        }
+        None => address.to_owned(),
+    }
+}
+
+// Where in a file something is, counted from 1 as editors show it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct At {
+    pub line: usize,
+    pub column: usize,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    Object,
+    Array,
+    String,
+    Table,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -175,9 +214,43 @@ pub enum Error {
         source: std::io::Error,
     },
     #[error("{} can't be read as {format}", path.display())]
-    Unreadable { path: PathBuf, format: &'static str },
-    #[error("{} is written in a form Kaeso doesn't change", path.display())]
-    Unsupported { path: PathBuf },
+    Unreadable {
+        path: PathBuf,
+        format: &'static str,
+        at: Option<At>,
+    },
+    #[error("{} isn't UTF-8 text", path.display())]
+    Encoding { path: PathBuf },
+    // A setting holds another type than the tool documents: it stays as the person wrote it.
+    #[error("{} holds {key} as another type than {expected:?}", path.display())]
+    WrongType {
+        path: PathBuf,
+        key: String,
+        expected: Kind,
+        at: Option<At>,
+    },
+    #[error("{} sets {key} twice", path.display())]
+    Duplicate {
+        path: PathBuf,
+        key: String,
+        at: Option<At>,
+    },
+    #[error("{} is {bytes} bytes", path.display())]
+    TooLarge { path: PathBuf, bytes: u64 },
+    #[error("{} is a file where a folder belongs", path.display())]
+    NotAFolder { path: PathBuf },
+    #[error("{} is a folder where a file belongs", path.display())]
+    IsAFolder { path: PathBuf },
+    #[error("{} is read-only", path.display())]
+    ReadOnly { path: PathBuf },
+    #[error("{} may not be read or written by this account", path.display())]
+    NoAccess { path: PathBuf },
+    #[error("{} is open in another program", path.display())]
+    InUse { path: PathBuf },
+    #[error("{} links to a file that isn't there", path.display())]
+    BrokenLink { path: PathBuf },
+    #[error("no room left for {}", path.display())]
+    Full { path: PathBuf },
     #[error("{} has no settings for a repository", tool.name())]
     NoRepositorySettings { tool: Tool },
     #[error("{} has no administrator's settings", tool.name())]
@@ -195,9 +268,25 @@ pub enum Error {
 
 impl Error {
     pub(crate) fn file(path: &Path, source: std::io::Error) -> Error {
-        Error::File {
-            path: path.to_owned(),
-            source,
+        disk::classify(path, source)
+    }
+
+    // A problem with what a file holds or where it is, which the person fixes there; the
+    // others are about this run.
+    pub fn file_to_fix(&self) -> Option<&Path> {
+        match self {
+            Error::Unreadable { path, .. }
+            | Error::Encoding { path }
+            | Error::WrongType { path, .. }
+            | Error::Duplicate { path, .. }
+            | Error::TooLarge { path, .. }
+            | Error::NotAFolder { path }
+            | Error::IsAFolder { path }
+            | Error::ReadOnly { path }
+            | Error::NoAccess { path }
+            | Error::InUse { path }
+            | Error::BrokenLink { path } => Some(path),
+            _ => None,
         }
     }
 }
@@ -230,15 +319,8 @@ pub fn snippet(change: &Change) -> String {
         .as_deref()
         .map(String::from_utf8_lossy)
         .unwrap_or_default();
-    let parsed = (
-        serde_json::from_str::<serde_json::Value>(if before.trim().is_empty() {
-            "{}"
-        } else {
-            &before
-        }),
-        serde_json::from_str::<serde_json::Value>(&after),
-    );
-    if let (Ok(old), Ok(new)) = parsed {
+    let parsed = (json::to_value(&before), json::to_value(&after));
+    if let (Some(old), Some(new)) = parsed {
         let set = json_set(&old, &new).unwrap_or(serde_json::Value::Null);
         return serde_json::to_string_pretty(&set).unwrap_or_default();
     }
@@ -292,11 +374,7 @@ pub fn claude_status_line(scope: &Scope, layout: &Layout) -> Result<Option<Strin
 }
 
 pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(Error::file(path, e)),
-    }
+    disk::read(path)
 }
 
 // Claude Code runs its commands in a POSIX shell, on Windows Git Bash, which reads a backslash
@@ -349,6 +427,19 @@ mod tests {
             shell_line(&argv(&["C:\\kaeso\\kaeso.exe", ""]), Os::Windows),
             "C:/kaeso/kaeso.exe ''"
         );
+    }
+
+    #[test]
+    fn a_replaced_address_is_named_without_what_could_be_a_credential() {
+        assert_eq!(
+            without_credentials("https://ada:pw@gw.example.com/v1?key=sk-x#y"),
+            "https://gw.example.com/v1"
+        );
+        assert_eq!(
+            without_credentials("http://192.0.2.1:4000"),
+            "http://192.0.2.1:4000"
+        );
+        assert_eq!(without_credentials("not a url"), "not a url");
     }
 
     #[test]

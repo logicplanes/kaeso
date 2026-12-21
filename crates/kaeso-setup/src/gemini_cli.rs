@@ -1,5 +1,5 @@
-use crate::json::Json;
-use crate::{Change, Error, Layout, Plan, Scope, Target, Tool};
+use crate::json::JsonFile;
+use crate::{Change, Error, Layout, Plan, Scope, Target, Tool, text};
 
 // Gemini CLI takes a custom endpoint from `GOOGLE_GEMINI_BASE_URL` and the key from
 // `GEMINI_API_KEY`, both of which it also reads from `~/.gemini/.env`; it runs no command for a
@@ -8,49 +8,55 @@ use crate::{Change, Error, Layout, Plan, Scope, Target, Tool};
 pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
     let settings_path = layout.settings_file(Tool::GeminiCli, &Scope::User)?;
     let before = crate::read(&settings_path)?;
-    let mut settings = Json::parse_file(before.as_deref(), &settings_path)?;
+    let file = JsonFile::parse(before.as_deref(), &settings_path)?;
     let mut removed = Vec::new();
-    let auth = settings.entry("security").entry("auth");
+    let auth = file.root().object("security")?.object("auth")?;
     if let Some(was) = auth
-        .get("selectedType")
-        .and_then(|t| t.as_str())
+        .string("selectedType")?
         .filter(|t| t != "gemini-api-key")
     {
         removed.push(format!("security.auth.selectedType = \"{was}\""));
     }
-    auth.set("selectedType", Json::string("gemini-api-key"));
+    auth.set_string("selectedType", "gemini-api-key")?;
     let mut changes = vec![Change {
         path: settings_path,
         before,
-        after: settings.to_bytes(),
+        after: file.to_bytes(),
         private: false,
     }];
 
     let env_path = layout.gemini_dir().join(".env");
     let env_before = crate::read(&env_path)?;
-    let text = match env_before.as_deref() {
-        Some(b) => std::str::from_utf8(b).map_err(|_| Error::Unreadable {
-            path: env_path.clone(),
-            format: ".env",
-        })?,
-        None => "",
-    };
+    let original = text::decode(env_before.as_deref(), &env_path)?;
+    let (bom, body) = text::split_bom(&original);
+    let mut replaced = Vec::new();
+    if let Some(was) = env_value(body, "GOOGLE_GEMINI_BASE_URL")
+        && was.trim_end_matches('/') != target.origin
+    {
+        replaced.push((
+            "GOOGLE_GEMINI_BASE_URL in ~/.gemini/.env".to_owned(),
+            crate::without_credentials(&was),
+        ));
+    }
     // Gemini CLI takes these over `GEMINI_API_KEY`, sending another credential or to Vertex AI.
-    let (text, taken) = without_env(text, &["GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI"]);
+    let (body, taken) = without_env(body, &["GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI"]);
     removed.extend(
         taken
             .into_iter()
             .map(|name| format!("{name} in ~/.gemini/.env")),
     );
-    let text = text.as_str();
     let mut values = vec![("GOOGLE_GEMINI_BASE_URL", target.origin.clone())];
     if let Some(key) = &target.key {
         values.push(("GEMINI_API_KEY", key.expose().to_owned()));
     }
+    let after = format!(
+        "{bom}{}",
+        text::line_endings_of(&original, set_env_lines(&body, &values))
+    );
     changes.push(Change {
         path: env_path,
         before: env_before.clone(),
-        after: set_env_lines(text, &values).into_bytes(),
+        after: after.into_bytes(),
         private: true,
     });
     Ok(Plan {
@@ -58,8 +64,18 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
         scope: Scope::User,
         changes,
         removed,
+        replaced,
         replaced_model: None,
     })
+}
+
+// The value a `.env` line gives `name`, without the quotes dotenv takes off.
+fn env_value(text: &str, name: &str) -> Option<String> {
+    text.lines()
+        .rev()
+        .find(|line| env_name(line) == name)
+        .and_then(|line| line.split_once('='))
+        .map(|(_, v)| v.trim().trim_matches(['"', '\'']).to_owned())
 }
 
 fn env_name(line: &str) -> &str {
