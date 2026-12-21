@@ -1034,7 +1034,7 @@ async fn a_command_that_takes_only_json_says_so_when_it_gets_none() {
 
 fn group_limits(seen: &Seen) -> Option<Answer> {
     let limit = |id: &str, group: Value, each: bool, projects: Value| {
-        json!({ "id": id, "kind": "spend_budget", "amount": "50", "used": "0", "currency": "USD",
+        json!({ "id": id, "kind": "spend_budget", "amount": "50", "used": if each { Value::Null } else { json!("0") }, "currency": "USD",
                 "period": "month", "hard": true, "group": group, "each_member": each,
                 "projects": projects, "models": [], "providers": [] })
     };
@@ -1076,7 +1076,7 @@ async fn a_groups_limit_names_the_group_and_whether_each_member_counts() {
         listed.out
     );
     assert!(
-        line("lim_2").contains(&format!("  each member of Engineers, {PROJECT}  ")),
+        line("lim_2").contains(&format!("  each member of Engineers in {PROJECT}  ")),
         "{}",
         listed.out
     );
@@ -1093,6 +1093,20 @@ async fn a_groups_limit_names_the_group_and_whether_each_member_counts() {
 
     let shown = stand.run(&["limit", "show", "lim_1"]).await;
     assert!(shown.out.contains("group Engineers"), "{}", shown.out);
+
+    let german = Ran::of(
+        kaeso(&stand.dir, &["limit", "list"])
+            .env("KAESO_LANG", "de")
+            .output()
+            .await
+            .unwrap(),
+    );
+    assert!(
+        german.out.contains("Gruppe Engineers")
+            && german.out.contains("jedes Mitglied von Engineers in"),
+        "{}",
+        german.out
+    );
 
     stand.mock.forget();
     let json = stand.run(&["limit", "list", "--json"]).await.json();

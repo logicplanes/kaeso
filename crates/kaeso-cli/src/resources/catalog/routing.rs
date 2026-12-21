@@ -1061,15 +1061,21 @@ fn subject(item: &Value) -> String {
         group if each => Some(tr!(
             "each member of {group}",
             "jedes Mitglied von {group}",
-            "{group} 的每位成员"
+            "{group} 的每个成员"
         )),
         group => Some(tr!("group {group}", "Gruppe {group}", "组 {group}")),
     };
     let projects = item.get("projects").map(render::plain).filter(|p| p != "-");
-    whom.into_iter()
-        .chain(projects)
-        .collect::<Vec<_>>()
-        .join(", ")
+    match (whom, projects) {
+        (Some(whom), Some(projects)) => {
+            tr!(
+                "{whom} in {projects}",
+                "{whom} in {projects}",
+                "{whom}（{projects}）"
+            )
+        }
+        (whom, projects) => whom.or(projects).unwrap_or_default(),
+    }
 }
 
 fn amount(key: &'static str) -> fn(&Value) -> String {

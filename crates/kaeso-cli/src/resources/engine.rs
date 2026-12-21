@@ -410,6 +410,9 @@ impl<'a> Scope<'a> {
     }
 }
 
+// After a change the person waits only for names, and Ctrl+C would read as if nothing was done.
+const NAMES_WITHIN: std::time::Duration = std::time::Duration::from_secs(3);
+
 // The things as people read them, with the names `Cmd::names` asks for. Best effort: the command
 // itself has already done its work, and a sign-in may not be allowed to list the names.
 async fn named(scope: &mut Scope<'_>, cmd: &Cmd, json: bool, items: &[Value]) -> Vec<Value> {
@@ -427,14 +430,11 @@ async fn named(scope: &mut Scope<'_>, cmd: &Cmd, json: bool, items: &[Value]) ->
         return items;
     };
     let list = lookup.list.replace("{org}", &org);
-    let Ok(things) = scope
-        .api
-        .send(Method::GET, &list, &[], None)
-        .await
-        .map(rows)
-    else {
+    let listed = scope.api.send::<Value>(Method::GET, &list, &[], None);
+    let Ok(Ok(things)) = tokio::time::timeout(NAMES_WITHIN, listed).await else {
         return items;
     };
+    let things = rows(things);
     for item in items.iter_mut().filter_map(Value::as_object_mut) {
         let id = item.get(field).and_then(Value::as_str).unwrap_or_default();
         let name = things
