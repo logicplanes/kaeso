@@ -247,7 +247,7 @@
   "kaeso.limitEditor.more": "More options",
   "kaeso.limitEditor.outputTokens": "Output tokens",
   "kaeso.limitEditor.perSession": "Each agent session on its own",
-  "kaeso.limitEditor.perSessionHint": "Counts each session a coding tool names, from its first request.",
+  "kaeso.limitEditor.perSessionHint": "Counts each session a coding tool names, from its first request through Kaeso.",
   "kaeso.limitEditor.perSessionOnly": "Tool call budgets and durations count one session at a time.",
   "kaeso.limitEditor.period": "Period",
   "kaeso.limitEditor.periodHint": "Calendar periods in {zone}; Total never resets.",

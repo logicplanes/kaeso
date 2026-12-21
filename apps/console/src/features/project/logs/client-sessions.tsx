@@ -9,7 +9,7 @@ import { shownCost } from "~/format/currency";
 import { locale, t } from "~/i18n";
 import { common } from "~/i18n/common";
 import type { SearchPatch } from "~/search";
-import { SessionStop } from "./session-stop";
+import { SessionStop, stopReach } from "./session-stop";
 
 /** The request kinds Claude Code names; a client may send others, which show as they came. */
 export const REQUEST_CLASSES = ["main", "subagent", "workflow", "compaction", "auxiliary"] as const;
@@ -275,6 +275,11 @@ export function SessionSummary({
   const session = useQuery(logSessionsQuery(org, project, whole, "session"));
   const prompts = useQuery(logSessionsQuery(org, project, whole, "prompt", "started"));
   const agents = useQuery(logSessionsQuery(org, project, whole, "agent", "started"));
+  // Whether a stop reaches the session doesn't depend on the filters: the gateway looks at the same 30 days. Until those
+  // load, the filtered summary guesses, so a reported session doesn't show Stop session for a moment.
+  const lately = useQuery(logSessionsQuery(org, project, { range: "30d", client_session: id }, "session"));
+  const latest = lately.data?.[0] ?? session.data?.[0];
+  const reach = latest ? stopReach(latest) : undefined;
   const [by, setBy] = useState<By>(filters.client_agent ? "agent" : "prompt");
   const all = session.data?.[0];
   const sum = all ? amountOf(all) : 0;
@@ -295,7 +300,7 @@ export function SessionSummary({
   return (
     <Collapsible defaultOpen title={label} hint={all ? cost(all) : undefined}>
       <div className="flex flex-col gap-16">
-        <SessionStop org={org} project={project} session={id} />
+        <SessionStop org={org} project={project} session={id} reach={reach} />
         {all && (all.repositories.length > 0 || all.branches.length > 0) ? (
           <Text as="p" variant="small" tone="secondary" className="break-words">
             {workspaceLabel(all)}

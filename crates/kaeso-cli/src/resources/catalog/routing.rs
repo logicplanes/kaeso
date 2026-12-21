@@ -1000,9 +1000,9 @@ pub fn session() -> Group {
             Method::POST,
             STOP,
             t(
-                "Stop a session: its running requests end, and later ones are refused until it is resumed",
-                "Eine Sitzung stoppen: Ihre laufenden Anfragen enden, spätere werden abgelehnt, bis sie fortgesetzt wird",
-                "停止会话：其正在运行的请求会结束，之后的请求在恢复前都会被拒绝",
+                "Stop a session: its running requests through Kaeso end, and later ones are refused until it is resumed; a session a source only reports can't be stopped",
+                "Eine Sitzung stoppen: Ihre laufenden Anfragen über Kaeso enden, spätere werden abgelehnt, bis sie fortgesetzt wird; eine Sitzung, die eine Quelle nur meldet, lässt sich nicht stoppen",
+                "停止会话：其经过 Kaeso 的正在运行的请求会结束，之后的请求在恢复前都会被拒绝；仅由来源上报的会话无法停止",
             ),
             held_fields(),
             t("Stopped.", "Gestoppt.", "已停止。"),

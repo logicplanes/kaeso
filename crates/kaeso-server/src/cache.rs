@@ -1023,8 +1023,7 @@ pub struct Caches {
     pub project_models: TieredCache<kaeso_store::pg::catalogue::ProjectModels>,
     pub project_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
     pub org_limits: TieredCache<Vec<kaeso_core::limits::Limit>>,
-    /// The groups a member is in, per organization and person, for the limits of groups; not kept
-    /// warm, since an entry costs a query per member and changes drop it anyway.
+    /// The groups a member is in, per organization and person, for group limits and the log.
     pub member_group_ids: TieredCache<Vec<uuid::Uuid>>,
     pub log_settings: TieredCache<crate::services::logs::Cached>,
     pub response_cache: TieredCache<crate::services::response_cache::Cached>,
@@ -1044,9 +1043,6 @@ pub struct Caches {
     /// Agents whose MCP tool list changed, on any gateway, for the streams that tell clients.
     pub agent_tools: tokio::sync::broadcast::Sender<uuid::Uuid>,
     pub touched: Cache<uuid::Uuid, ()>,
-    /// The groups a member is in, per organization and person, as the request log records them:
-    /// read once a minute at most, after the reply.
-    pub member_groups: Cache<(uuid::Uuid, uuid::Uuid), Arc<Vec<String>>>,
     pub unknown_keys: Cache<String, ()>,
     pub key_blocks: Cache<String, time::OffsetDateTime>,
     pub time_zone: Cache<(), Arc<str>>,
@@ -1158,10 +1154,6 @@ impl Caches {
                 .max_capacity(1_000_000)
                 .time_to_live(TOUCH_EVERY)
                 .build(),
-            member_groups: Cache::builder()
-                .max_capacity(100_000)
-                .time_to_live(std::time::Duration::from_secs(60))
-                .build(),
             unknown_keys: Cache::builder()
                 .max_capacity(100_000)
                 .time_to_live(TTL)
@@ -1210,42 +1202,94 @@ impl Caches {
         let _ = self.agent_tools.send(agent);
     }
 
-    // One look over every cache that loads its entries ahead of time; see `KEEP_WARM`.
-    pub async fn keep_warm(&self) -> usize {
-        let (a, b, c, d, e, f, g, h, i, j, k, l, m) = tokio::join!(
-            self.api_keys.keep_warm(),
-            self.org_keys.keep_warm(),
-            self.credentials.keep_warm(),
-            self.project_models.keep_warm(),
-            self.project_limits.keep_warm(),
-            self.org_limits.keep_warm(),
-            self.log_settings.keep_warm(),
-            self.response_cache.keep_warm(),
-            self.sessions.keep_warm(),
-            self.portal.keep_warm(),
-            self.portal_tokens.keep_warm(),
-            self.mcp_credentials.keep_warm(),
-            self.guardrails.keep_warm(),
-        );
-        a + b + c + d + e + f + g + h + i + j + k + l + m
+    // Every cache of entries, which are dropped together when invalidations may have been missed
+    // and loaded ahead of time. Named field by field, so a new field must be placed in or out.
+    fn tiers(&self) -> [&dyn Tier; 17] {
+        let Caches {
+            sessions,
+            api_keys,
+            org_keys,
+            credentials,
+            project_models,
+            project_limits,
+            org_limits,
+            member_group_ids,
+            log_settings,
+            response_cache,
+            agent_protection,
+            stops: _,
+            stops_valkey: _,
+            portal,
+            prompt_heads,
+            prompt_versions,
+            mcp_credentials,
+            guardrails,
+            mcp_handshakes: _,
+            client_documents: _,
+            portal_tokens,
+            kpmr_changed: _,
+            agent_tools: _,
+            touched: _,
+            unknown_keys: _,
+            key_blocks: _,
+            time_zone: _,
+            finished_videos: _,
+            log_parts: _,
+            refreshes: _,
+            subscription: _,
+        } = self;
+        [
+            sessions,
+            api_keys,
+            org_keys,
+            credentials,
+            project_models,
+            project_limits,
+            org_limits,
+            member_group_ids,
+            log_settings,
+            response_cache,
+            agent_protection,
+            portal,
+            prompt_heads,
+            prompt_versions,
+            mcp_credentials,
+            guardrails,
+            portal_tokens,
+        ]
     }
 
+    #[cfg(test)]
+    async fn keep_warm(&self) -> usize {
+        futures::future::join_all(self.tiers().map(Tier::keep_warm))
+            .await
+            .into_iter()
+            .sum()
+    }
+
+    // Each cache on its own, so one with many entries to load never holds the others' up.
     pub fn spawn_keep_warm(&self, shutdown: tokio_util::sync::CancellationToken) {
-        let caches = self.clone();
-        tokio::spawn(async move {
-            let mut every = tokio::time::interval(WARM_EVERY);
-            every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            loop {
-                tokio::select! {
-                    () = shutdown.cancelled() => return,
-                    _ = every.tick() => {}
+        for tier in 0..self.tiers().len() {
+            let caches = self.clone();
+            let shutdown = shutdown.clone();
+            tokio::spawn(async move {
+                let mut every = tokio::time::interval(WARM_EVERY);
+                every.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+                loop {
+                    tokio::select! {
+                        () = shutdown.cancelled() => return,
+                        _ = every.tick() => {}
+                    }
+                    let Some(cache) = caches.tiers().into_iter().nth(tier) else {
+                        return;
+                    };
+                    let loaded = cache.keep_warm().await;
+                    if loaded > 0 {
+                        tracing::debug!(loaded, "loaded cache entries again before they ran out");
+                    }
                 }
-                let loaded = caches.keep_warm().await;
-                if loaded > 0 {
-                    tracing::debug!(loaded, "loaded cache entries again before they ran out");
-                }
-            }
-        });
+            });
+        }
     }
 
     async fn apply(&self, event: Invalidation) {
@@ -1286,6 +1330,7 @@ impl Caches {
                         )
                         .await;
                 }
+                Some(("prh", key)) => self.prompt_heads.drop_local(key).await,
                 Some(("ptl", key)) => self.portal.drop_local(key).await,
                 Some(("ptok", key)) => self.portal_tokens.drop_local(key).await,
                 Some(("mcred", group)) => self.mcp_credentials.drop_group(group),
@@ -1302,41 +1347,54 @@ impl Caches {
     }
 
     fn clear_subscribed(&self) {
-        self.sessions.clear_subscribed();
-        self.api_keys.clear_subscribed();
-        self.org_keys.clear_subscribed();
-        self.credentials.clear_subscribed();
-        self.project_models.clear_subscribed();
-        self.project_limits.clear_subscribed();
-        self.org_limits.clear_subscribed();
-        self.member_group_ids.clear_subscribed();
-        self.log_settings.clear_subscribed();
-        self.response_cache.clear_subscribed();
-        self.agent_protection.clear_subscribed();
-        self.portal.clear_subscribed();
-        self.portal_tokens.clear_subscribed();
-        self.mcp_credentials.clear_subscribed();
-        self.guardrails.clear_subscribed();
+        for tier in self.tiers() {
+            tier.clear_subscribed();
+        }
         self.mcp_handshakes.invalidate_all();
     }
 
     fn clear_local(&self) {
-        self.sessions.clear_local();
-        self.api_keys.clear_local();
-        self.org_keys.clear_local();
-        self.credentials.clear_local();
-        self.project_models.clear_local();
-        self.project_limits.clear_local();
-        self.org_limits.clear_local();
-        self.member_group_ids.clear_local();
-        self.log_settings.clear_local();
-        self.response_cache.clear_local();
-        self.agent_protection.clear_local();
-        self.portal.clear_local();
-        self.portal_tokens.clear_local();
-        self.mcp_credentials.clear_local();
-        self.guardrails.clear_local();
+        for tier in self.tiers() {
+            tier.clear_local();
+        }
         self.mcp_handshakes.invalidate_all();
+    }
+}
+
+trait Tier: Send + Sync {
+    fn keep_warm(&self) -> BoxFuture<'_, usize>;
+    fn clear_subscribed(&self);
+    fn clear_local(&self);
+}
+
+impl<V> Tier for TieredCache<V>
+where
+    V: Clone + Serialize + DeserializeOwned + Send + Sync + 'static,
+{
+    fn keep_warm(&self) -> BoxFuture<'_, usize> {
+        Box::pin(TieredCache::keep_warm(self))
+    }
+
+    fn clear_subscribed(&self) {
+        TieredCache::clear_subscribed(self);
+    }
+
+    fn clear_local(&self) {
+        TieredCache::clear_local(self);
+    }
+}
+
+impl<V: Send + Sync + 'static> Tier for MemoryCache<V> {
+    fn keep_warm(&self) -> BoxFuture<'_, usize> {
+        Box::pin(MemoryCache::keep_warm(self))
+    }
+
+    fn clear_subscribed(&self) {
+        MemoryCache::clear_subscribed(self);
+    }
+
+    fn clear_local(&self) {
+        MemoryCache::clear_local(self);
     }
 }
 
@@ -1455,6 +1513,34 @@ mod tests {
             .get_or_load("k", || async { Ok::<Option<String>, String>(None) })
             .await;
         assert_eq!(missing, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn a_changed_prompt_drops_its_head_and_nothing_else() {
+        let caches = Caches::new(&unreachable_valkey(), &ring());
+        caches.apply(Invalidation::Connected).await;
+        let limits = || async { Ok::<_, String>(Some(Vec::new())) };
+        caches.project_limits.get_or_load("p", limits).await.ok();
+        for name in ["p:support", "p:sales"] {
+            caches
+                .prompt_heads
+                .get_or_load(name, || async {
+                    Ok::<_, String>(Some(crate::services::prompts::Head {
+                        id: uuid::Uuid::nil(),
+                        name: name.into(),
+                        latest: 1,
+                        labels: Vec::new(),
+                    }))
+                })
+                .await
+                .ok();
+        }
+        caches
+            .apply(Invalidation::Message("prh:p:support".into()))
+            .await;
+        assert!(caches.prompt_heads.cached("p:support").await.is_none());
+        assert!(caches.prompt_heads.cached("p:sales").await.is_some());
+        assert!(caches.project_limits.cached("p").await.is_some());
     }
 
     #[tokio::test]
@@ -1776,6 +1862,72 @@ mod tests {
     fn idle_since(warm: &Warm<String>, ago: Duration) {
         let at = Instant::now().checked_sub(ago).unwrap_or_else(Instant::now);
         warm.used.store(millis_since_epoch(at), Ordering::Relaxed);
+    }
+
+    #[tokio::test]
+    async fn agent_protection_and_member_groups_are_loaded_again_before_they_run_out() {
+        let mut caches = Caches::new(&unreachable_valkey(), &ring());
+        caches.subscription.set(true);
+        caches.agent_protection.refresh_after = Duration::ZERO;
+        caches.member_group_ids.refresh_after = Duration::ZERO;
+        let loads = Arc::new(AtomicUsize::new(0));
+        let protection = {
+            let loads = loads.clone();
+            move || {
+                loads.fetch_add(1, Ordering::SeqCst);
+                futures::future::ready(Ok::<_, String>(Some(
+                    kaeso_core::agent_protection::Protection::OFF,
+                )))
+            }
+        };
+        let groups = {
+            let loads = loads.clone();
+            move || {
+                loads.fetch_add(1, Ordering::SeqCst);
+                futures::future::ready(Ok::<_, String>(Some(vec![uuid::Uuid::nil()])))
+            }
+        };
+        caches
+            .agent_protection
+            .get_or_refresh("project", protection)
+            .await
+            .unwrap_or_else(|e| panic!("{e}"));
+        caches
+            .member_group_ids
+            .get_or_refresh("org:member", groups)
+            .await
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(loads.load(Ordering::SeqCst), 2);
+        assert_eq!(caches.keep_warm().await, 2);
+        assert_eq!(loads.load(Ordering::SeqCst), 4);
+        assert!(caches.agent_protection.cached("project").await.is_some());
+        assert!(caches.member_group_ids.cached("org:member").await.is_some());
+    }
+
+    #[tokio::test]
+    async fn clearing_the_caches_drops_every_cache_s_entries() {
+        let caches = Caches::new(&unreachable_valkey(), &ring());
+        caches.subscription.set(true);
+        let some = || futures::future::ready(Ok::<_, String>(Some(Vec::<uuid::Uuid>::new())));
+        for clear in [Caches::clear_subscribed, Caches::clear_local] {
+            caches
+                .member_group_ids
+                .get_or_load("k", some)
+                .await
+                .unwrap_or_else(|e| panic!("{e}"));
+            caches
+                .agent_protection
+                .get_or_load("k", || {
+                    futures::future::ready(Ok::<_, String>(Some(
+                        kaeso_core::agent_protection::Protection::OFF,
+                    )))
+                })
+                .await
+                .unwrap_or_else(|e| panic!("{e}"));
+            clear(&caches);
+            assert!(caches.member_group_ids.cached("k").await.is_none());
+            assert!(caches.agent_protection.cached("k").await.is_none());
+        }
     }
 
     #[tokio::test]

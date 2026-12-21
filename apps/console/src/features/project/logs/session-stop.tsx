@@ -3,7 +3,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import { Badge, Button, Dialog, DialogScope, Select, Text } from "@logicplanes/kaeso-ui";
 import { formatDate } from "@logicplanes/kaeso-ui/format";
 import { api, data } from "~/api/client";
-import type { HeldSessionView } from "~/api/generated/types";
+import type { ClientGroupView, HeldSessionView } from "~/api/generated/types";
 import { useApiMutation } from "~/auth/mutation";
 import { useProjectRights } from "~/auth/rights";
 import { toast } from "~/shell/toast";
@@ -39,6 +39,17 @@ export function heldLabel(h: HeldSessionView): string {
   return h.until && h.timed ? t("logs.stop.until", "{by}, until {time}", { by, time: formatDate(h.until, { time: true }) }) : by;
 }
 
+/**
+ * What a stop reaches of a session: every request (`all`), only its requests through Kaeso while a source reports others
+ * (`some`), or nothing, when a source reports every request and Kaeso only sees them (`none`).
+ */
+export type StopReach = "all" | "some" | "none";
+
+export function stopReach(g: Pick<ClientGroupView, "requests" | "observed">): StopReach {
+  if (g.observed === 0) return "all";
+  return g.observed >= g.requests ? "none" : "some";
+}
+
 const FOR = (): { value: string; label: string }[] => [
   { value: "resumed", label: t("logs.stop.untilResumed", "Until someone resumes it, at most 7 days") },
   { value: "15", label: t("logs.stop.minutes", "For {count, plural, one {# minute} other {# minutes}}", { count: 15 }) },
@@ -46,7 +57,19 @@ const FOR = (): { value: string; label: string }[] => [
   { value: "1440", label: t("logs.stop.days", "For {count, plural, one {# day} other {# days}}", { count: 1 }) },
 ];
 
-function StopDialog({ org, project, session, onClose }: { org: string; project: string; session: string; onClose: () => void }) {
+function StopDialog({
+  org,
+  project,
+  session,
+  reach,
+  onClose,
+}: {
+  org: string;
+  project: string;
+  session: string;
+  reach: StopReach | undefined;
+  onClose: () => void;
+}) {
   const [minutes, setMinutes] = useState("resumed");
   const stop = useApiMutation({
     mutationFn: async (m: string): Promise<HeldSessionView> =>
@@ -69,7 +92,11 @@ function StopDialog({ org, project, session, onClose }: { org: string; project: 
       onOpenChange={(o) => !o && onClose()}
       size="sm"
       title={t("logs.stop.title", "Stop this session?")}
-      description={t("logs.stop.description", "Its running requests end now, and later ones are refused with your name. Other sessions go on.")}
+      description={
+        reach === "some"
+          ? t("logs.stop.descriptionMixed", "Its running requests through Kaeso end now, later ones are refused; those a source reports go on.")
+          : t("logs.stop.description", "Its running requests end now, and later ones are refused with your name. Other sessions go on.")
+      }
       onSubmit={() => stop.mutate(minutes)}
       footer={
         <>
@@ -89,9 +116,23 @@ function StopDialog({ org, project, session, onClose }: { org: string; project: 
 
 /**
  * Stops a session of the project, or lets a stopped or slowed one go on; with its state beside it. Shows nothing to someone
- * who may neither stop sessions nor see that one is held.
+ * who may neither stop sessions nor see that one is held. A session whose every request a source reports can't be stopped,
+ * so it says why in the button's place, while a hold put on it before can still be lifted.
  */
-export function SessionStop({ org, project, session, size = "sm" }: { org: string; project: string; session: string; size?: "sm" | "md" }) {
+export function SessionStop({
+  org,
+  project,
+  session,
+  reach,
+  size = "sm",
+}: {
+  org: string;
+  project: string;
+  session: string;
+  /** What a stop would reach; unknown until the session's requests load, when the button shows as it would for any session. */
+  reach?: StopReach | undefined;
+  size?: "sm" | "md";
+}) {
   const rights = useProjectRights(org, project);
   const canStop = rights.has("sessions.stop");
   const held = useQuery(heldSessionsQuery(org, project));
@@ -130,11 +171,20 @@ export function SessionStop({ org, project, session, size = "sm" }: { org: strin
             {t("logs.stop.resume", "Resume")}
           </Button>
         ) : (
-          <Button size={size} variant="danger" onClick={() => setStopping(true)}>
-            {t("logs.stop.stop", "Stop session")}
-          </Button>
+          reach !== "none" && (
+            <Button size={size} variant="danger" onClick={() => setStopping(true)}>
+              {t("logs.stop.stop", "Stop session")}
+            </Button>
+          )
         ))}
-      <DialogScope open={stopping}>{stopping && <StopDialog org={org} project={project} session={session} onClose={() => setStopping(false)} />}</DialogScope>
+      {reach === "none" && (
+        <Text variant="small" tone="secondary" className="min-w-0">
+          {t("logs.stop.observed", "Kaeso sees this session but doesn't carry its requests, so it can't stop it.")}
+        </Text>
+      )}
+      <DialogScope open={stopping}>
+        {stopping && <StopDialog org={org} project={project} session={session} reach={reach} onClose={() => setStopping(false)} />}
+      </DialogScope>
     </span>
   );
 }
