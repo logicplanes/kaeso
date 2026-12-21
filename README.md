@@ -21,7 +21,7 @@
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-dark.svg">
-    <img alt="51 providers behind one API, 5,487 requests per second on two cores, 1.6 ms added at p99, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
+    <img alt="51 providers behind one API, 5,660 requests per second on two cores, 1.4 ms added at p99, MIT licensed with no paid edition" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/numbers-light.svg" width="100%">
   </picture>
 </a>
 
@@ -95,7 +95,7 @@ Models, prices and limits come from [KPMR](https://kpmr.kaeso.app), the Kaeso Pr
 <a href="https://kaeso.app/benchmarks">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-dark.svg">
-    <img alt="Requests per second on two cores: Kaeso 5,487; Kaeso with request logs on 4,482; Bifrost 2,215; LiteLLM Rust 695; Portkey 666; LiteLLM Python 48" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
+    <img alt="Requests per second on two cores: Kaeso 5,660; Kaeso with request logs on 4,684; Bifrost 2,512; LiteLLM Rust 1,061; Portkey 705; LiteLLM Python 53" src="https://raw.githubusercontent.com/logicplanes/kaeso/dev/.github/assets/benchmark-light.svg" width="100%">
   </picture>
 </a>
 
