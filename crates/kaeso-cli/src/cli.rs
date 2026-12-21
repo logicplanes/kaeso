@@ -496,7 +496,7 @@ pub fn build() -> Command {
             .help_heading(options())
             .help(tr!("Show the version", "Die Version anzeigen", "显示版本")),
     );
-    templated(root)
+    templated(crate::examples::apply(root))
 }
 
 // The help flag goes in last, so a command's arguments stand above its options, and those above
