@@ -92,7 +92,7 @@ Zeigt, wer bei der Instanz angemeldet ist, wo die Anmeldung liegt, und Ihre Orga
 
 #### `kaeso setup [tool…]`
 
-Optionen: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
+Optionen: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--yes`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
 
 Bindet `claude-code`, `codex`, `opencode` und `gemini-cli`, ohne Angabe jedes auf diesem Rechner gefundene, mit je einem eigenen Schlüssel an ein Projekt an und schreibt ihre Einstellungen. Ist der Rechner bei der Instanz noch nicht angemeldet, meldet er zuerst an. `--undo` stellt die Einstellungen wieder her und archiviert die Schlüssel ([Coding-Tools anbinden](setup.md)).
 

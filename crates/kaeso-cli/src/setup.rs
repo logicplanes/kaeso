@@ -103,6 +103,11 @@ pub(crate) fn command_tree() -> Command {
         ),
     )
     .args_conflicts_with_subcommands(true)
+    .after_help(tr!(
+        "Examples:\n  kaeso setup                         every tool found here, asking which on a terminal\n  kaeso setup claude-code codex --yes  these two, asking nothing\n  kaeso setup --dry-run               what would change, without a key\n  kaeso setup --undo                  put the settings back and archive the keys\n\nRunning it again keeps a tool's key while it works. Each tool is set up on its own: it exits 0 when every one is set up, otherwise with the code of what failed.",
+        "Beispiele:\n  kaeso setup                         jedes hier gefundene Tool, im Terminal mit Auswahl\n  kaeso setup claude-code codex --yes  diese zwei, ohne Fragen\n  kaeso setup --dry-run               was sich ändern würde, ohne Schlüssel\n  kaeso setup --undo                  die Einstellungen zurücksetzen und die Schlüssel archivieren\n\nErneut aufgerufen behält er den Schlüssel eines Tools, solange er funktioniert. Jedes Tool wird für sich eingerichtet: Er endet mit 0, wenn jedes eingerichtet ist, sonst mit dem Code dessen, was scheiterte.",
+        "示例：\n  kaeso setup                         设置此处找到的所有工具，在终端中可选择\n  kaeso setup claude-code codex --yes  只设置这两个，不询问\n  kaeso setup --dry-run               显示将要更改的内容，不创建密钥\n  kaeso setup --undo                  恢复设置并归档密钥\n\n再次运行时，只要工具的密钥仍可用就会保留它。每个工具单独设置：全部设置成功时以 0 退出，否则以失败对应的代码退出。"
+    ))
     .subcommand_help_heading(tr!("Commands", "Befehle", "命令"))
     .subcommand(key)
     .subcommand(headers)
@@ -215,6 +220,17 @@ pub(crate) fn command_tree() -> Command {
             "在 Claude Code 已有的状态栏之后显示 Kaeso 预算"
         ),
     ))
+    .arg(
+        flag(
+            "yes",
+            tr!(
+                "Ask nothing: every tool found, and your status line kept unless --chain-status-line",
+                "Nichts fragen: jedes gefundene Tool, und Ihre Statuszeile bleibt ohne --chain-status-line",
+                "不询问：设置找到的所有工具，除非使用 --chain-status-line，否则保留您的状态栏"
+            ),
+        )
+        .short('y'),
+    )
     .arg(flag(
         "no-web-search",
         tr!(
@@ -1023,6 +1039,7 @@ fn status_line_choice(
         return Ok(StatusLine::Chain);
     }
     if ctx.out.interactive
+        && !m.get_flag("yes")
         && crate::commands::confirmed(&tr!(
             "Claude Code already shows a status line ({theirs}). Show Kaeso's budget after it?",
             "Claude Code zeigt schon eine Statuszeile ({theirs}). Das Budget von Kaeso dahinter zeigen?",
@@ -1122,21 +1139,30 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     let applicable =
         |t: &Tool| !matches!(scope, Scope::Repository(_)) || t.has_repository_settings();
     let mut skipped: Vec<(Tool, Skip)> = Vec::new();
+    let interactive = ctx.out.interactive && !m.get_flag("yes");
     let tools: Vec<Tool> = if !wanted.is_empty() {
         wanted
     } else {
-        let found: Vec<Tool> = detect::tools(&layout, std::env::var_os("PATH").as_deref())
+        let found: Vec<detect::Found> = detect::tools(&layout, std::env::var_os("PATH").as_deref())
             .into_iter()
-            .map(|f| f.tool)
+            .filter(|f| applicable(&f.tool))
             .collect();
+        let chosen = if interactive && found.len() > 1 {
+            choose_tools(&found, &layout)?
+        } else {
+            found.iter().map(|f| f.tool).collect()
+        };
         for tool in Tool::ALL {
-            if !found.contains(&tool) {
-                skipped.push((tool, Skip::NotFound));
-            } else if !applicable(&tool) {
+            let here = found.iter().any(|f| f.tool == tool);
+            if !here && !applicable(&tool) {
                 skipped.push((tool, Skip::NoRepositorySettings));
+            } else if !here {
+                skipped.push((tool, Skip::NotFound));
+            } else if !chosen.contains(&tool) {
+                skipped.push((tool, Skip::NotChosen));
             }
         }
-        found.into_iter().filter(applicable).collect()
+        chosen
     };
     if tools.is_empty() {
         return Err(Failure::new(
@@ -1157,16 +1183,11 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     let api = signed_in(ctx).await?;
     let instance = api.instance().clone();
     let org = match m.get_one::<String>("org") {
-        None if ctx.out.interactive => chosen_org(&api).await?,
+        None if interactive => chosen_org(&api).await?,
         wanted => org_id(&api, wanted.map(String::as_str)).await?,
     };
-    let (project, project_name) = project_id(
-        &api,
-        &org,
-        m.get_one::<String>("project"),
-        ctx.out.interactive,
-    )
-    .await?;
+    let (project, project_name) =
+        project_id(&api, &org, m.get_one::<String>("project"), interactive).await?;
     let wanted_models = m
         .get_many::<String>("models")
         .map(|v| v.cloned().collect::<Vec<_>>());
@@ -1194,6 +1215,13 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         },
         host: hostname(),
         earlier: record::setups(&state).map_err(|e| setup_failure(e, &layout))?,
+        new_key_asked: m.contains_id("models") || m.contains_id("expires"),
+        here: match scope {
+            Scope::User => repository_root()
+                .ok()
+                .or_else(|| std::env::current_dir().ok()),
+            _ => None,
+        },
     };
 
     let mut results = Vec::new();
@@ -1210,7 +1238,88 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
 #[derive(Clone, Copy)]
 enum Skip {
     NotFound,
+    NotChosen,
     NoRepositorySettings,
+}
+
+// On a terminal, with several tools found: which of them to set up, all of them by default.
+fn choose_tools(found: &[detect::Found], layout: &Layout) -> Outcome<Vec<Tool>> {
+    let mut stderr = std::io::stderr();
+    let _ = writeln!(
+        stderr,
+        "{}",
+        tr!(
+            "Found on this machine:",
+            "Auf diesem Rechner gefunden:",
+            "在本机找到："
+        )
+    );
+    for (i, f) in found.iter().enumerate() {
+        let mut places: Vec<String> = Vec::new();
+        if let Some(c) = &f.command {
+            places.push(layout::display(c, layout));
+        }
+        if let Some(d) = &f.settings {
+            places.push(layout::display(d, layout));
+        }
+        let _ = writeln!(
+            stderr,
+            "  {}  {:<12} {}",
+            i + 1,
+            f.tool.name(),
+            places.join(", ")
+        );
+    }
+    let last = found.len();
+    loop {
+        let _ = write!(
+            stderr,
+            "{} ",
+            tr!(
+                "Set up which? Enter for all, or numbers such as 1 3:",
+                "Welche einrichten? Eingabe für alle oder Nummern wie 1 3:",
+                "要设置哪些？按回车设置全部，或输入编号，例如 1 3："
+            )
+        );
+        let _ = stderr.flush();
+        let mut answer = String::new();
+        let read = std::io::stdin()
+            .lock()
+            .read_line(&mut answer)
+            .map_err(|e| Failure::failed(e.to_string()))?;
+        if read == 0 {
+            return Err(Failure::new(
+                Code::Cancelled,
+                tr!(
+                    "Nothing was chosen.",
+                    "Es wurde nichts gewählt.",
+                    "未做任何选择。"
+                ),
+            ));
+        }
+        let picked: Option<Vec<usize>> = answer
+            .split([' ', ','])
+            .filter(|p| !p.trim().is_empty())
+            .map(|p| {
+                p.trim()
+                    .parse::<usize>()
+                    .ok()
+                    .filter(|n| (1..=last).contains(n))
+            })
+            .collect();
+        match picked {
+            Some(p) if p.is_empty() => return Ok(found.iter().map(|f| f.tool).collect()),
+            Some(p) => {
+                return Ok(found
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| p.contains(&(i + 1)))
+                    .map(|(_, f)| f.tool)
+                    .collect());
+            }
+            None => {}
+        }
+    }
 }
 
 struct Run<'a> {
@@ -1231,6 +1340,21 @@ struct Run<'a> {
     common: Common,
     host: String,
     earlier: Vec<record::Setup>,
+    // `--models` or `--expires`: the person asks for a key of its own kind, never the one before.
+    new_key_asked: bool,
+    // The repository or folder the command runs in, whose settings a tool reads after the user's.
+    here: Option<PathBuf>,
+}
+
+impl Run<'_> {
+    fn overrides(&self, tool: Tool) -> Vec<kaeso_setup::overrides::Override> {
+        kaeso_setup::overrides::overrides(
+            tool,
+            self.layout,
+            self.here.as_deref(),
+            &self.instance.origin(),
+        )
+    }
 }
 
 struct ToolResult {
@@ -1314,6 +1438,7 @@ impl ToolFailure {
 fn skip_reason(skip: Skip) -> &'static str {
     match skip {
         Skip::NotFound => "not_found",
+        Skip::NotChosen => "not_chosen",
         Skip::NoRepositorySettings => "no_repository_settings",
     }
 }
@@ -1337,6 +1462,19 @@ fn finish(
             "Not found on this machine: {names}.",
             "Auf diesem Rechner nicht gefunden: {names}.",
             "本机未找到：{names}。"
+        ));
+    }
+    let not_chosen: Vec<&str> = skipped
+        .iter()
+        .filter(|(_, s)| matches!(s, Skip::NotChosen))
+        .map(|(t, _)| t.name())
+        .collect();
+    if !not_chosen.is_empty() {
+        let names = not_chosen.join(", ");
+        texts.push(tr!(
+            "Left as they are: {names}.",
+            "Unverändert gelassen: {names}.",
+            "保持不变：{names}。"
         ));
     }
     let without: Vec<&str> = skipped
@@ -1427,6 +1565,14 @@ async fn set_up_one(
         });
     }
 
+    let before = run
+        .earlier
+        .iter()
+        .find(|s| s.tool == tool && &s.scope == scope);
+    if let Some(kept) = reusable_key(ctx, run, tool, before, &target).await {
+        return set_up_again(ctx, run, tool, status, target, &preview, kept).await;
+    }
+
     let name = format!("{} · {}", tool.name(), run.host);
     let mut fields = serde_json::Map::new();
     fields.insert("name".to_owned(), json!(name));
@@ -1446,10 +1592,6 @@ async fn set_up_one(
     let redacted = text(&created, "/redacted");
     let secret: SecretString = text(&created, "/secret").into();
     let key_path = format!("{keys}/{key_id}");
-    let before = run
-        .earlier
-        .iter()
-        .find(|s| s.tool == tool && &s.scope == scope);
 
     if !tool.runs_a_key_command() {
         target.key = Some(Secret::new(secret.expose_secret()));
@@ -1496,6 +1638,7 @@ async fn set_up_one(
     {
         archive(run.api, &old).await;
     }
+    let checked = check_key(ctx, run, tool, &secret).await;
     let mut lines = vec![ctx.out.done(&done_text(
         tool,
         &applied,
@@ -1504,25 +1647,286 @@ async fn set_up_one(
         run.project_name,
         Some((&name, &redacted)),
     ))];
-    lines.extend(notes(tool, scope, &preview, &applied, layout, status));
+    lines.extend(notes(run, tool, &preview, &applied, status));
+    lines.push(checked.line());
     Ok(ToolResult {
         text: lines.join("\n"),
         data: json!({
             "tool": tool.id(),
             "outcome": "set_up",
-            "key": { "id": key_id, "name": name, "redacted": redacted },
+            "key": { "id": key_id, "name": name, "redacted": redacted, "reused": false },
             "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>(),
-            "status_line": match status {
-                StatusLine::Add => "added",
-                StatusLine::Chain => "chained",
-                StatusLine::Kept => "kept",
-                StatusLine::Off => "off",
-            },
+            "status_line": status_line_json(status),
             "takes_out": preview.removed,
             "replaces": replaced_json(&preview),
+            "provider": preview.provider,
+            "overridden_by": overridden_json(&run.overrides(tool)),
+            "check": checked.json(),
         }),
         failure: None,
     })
+}
+
+fn status_line_json(status: StatusLine) -> &'static str {
+    match status {
+        StatusLine::Add => "added",
+        StatusLine::Chain => "chained",
+        StatusLine::Kept => "kept",
+        StatusLine::Off => "off",
+    }
+}
+
+// The key of an earlier setup of this tool, when it still belongs to the chosen project, still
+// works, and nothing asked for a key of other models or another expiry: running the setup again
+// then keeps it, so the tool's settings and key stay as they are.
+struct Kept {
+    path: String,
+    secret: SecretString,
+    checked: Checked,
+}
+
+async fn reusable_key(
+    ctx: &Ctx,
+    run: &Run<'_>,
+    tool: Tool,
+    before: Option<&record::Setup>,
+    target: &Target,
+) -> Option<Kept> {
+    if run.new_key_asked {
+        return None;
+    }
+    let before = before.filter(|s| s.instance == run.instance.id)?;
+    let path = before.key.clone()?;
+    let keys = format!("orgs/{}/projects/{}/keys/", run.org, run.project);
+    if !path.starts_with(&keys) {
+        return None;
+    }
+    let secret: SecretString = if tool.runs_a_key_command() {
+        let _lock = ctx.vault.lock().ok()?;
+        ctx.vault
+            .get_key(run.instance.id, &slot(tool, run.scope))
+            .ok()??
+    } else {
+        kaeso_setup::key_in_files(tool, run.layout, &target.key_file)?.into()
+    };
+    let checked = check_key(ctx, run, tool, &secret).await;
+    matches!(checked, Checked::Works { .. }).then_some(Kept {
+        path,
+        secret,
+        checked,
+    })
+}
+
+async fn set_up_again(
+    ctx: &Ctx,
+    run: &Run<'_>,
+    tool: Tool,
+    status: StatusLine,
+    mut target: Target,
+    preview: &kaeso_setup::Plan,
+    kept: Kept,
+) -> Result<ToolResult, ToolFailure> {
+    let layout = run.layout;
+    if !tool.runs_a_key_command() {
+        target.key = Some(Secret::new(kept.secret.expose_secret()));
+    }
+    let plan =
+        kaeso_setup::plan(tool, run.scope, layout, &target).map_err(|e| ToolFailure::of(e, run))?;
+    let key_id = kept.path.rsplit('/').next().unwrap_or_default().to_owned();
+    let view = run
+        .api
+        .send::<Value>(Method::GET, &format!("me/keys/{key_id}"), &[], None)
+        .await
+        .ok();
+    let key_name = view.as_ref().map(|v| text(v, "/name")).unwrap_or_default();
+    let redacted = view
+        .as_ref()
+        .map(|v| text(v, "/redacted"))
+        .unwrap_or_default();
+    let name = tool.name();
+    let host = run.instance.host();
+    let project = run.project_name;
+    let unchanged = plan.changes.iter().all(|c| !c.changes_anything());
+    let (outcome, files, mut lines) = if unchanged {
+        let line = tr!(
+            "{name} already uses {project} on {host}; nothing changed.",
+            "{name} nutzt bereits {project} auf {host}; nichts geändert.",
+            "{name} 已在使用 {host} 上的 {project}；未做任何更改。"
+        );
+        (
+            "unchanged",
+            plan.changes
+                .iter()
+                .map(|c| c.path.display().to_string())
+                .collect::<Vec<_>>(),
+            vec![ctx.out.done(&line)],
+        )
+    } else {
+        let applied = record::apply(run.state, &plan, run.instance.id, None, run.force)
+            .map_err(|e| ToolFailure::of(e, run))?;
+        let shown = (!key_name.is_empty()).then_some((key_name.as_str(), redacted.as_str()));
+        let mut lines = vec![ctx.out.done(&done_text(
+            tool,
+            &applied,
+            layout,
+            run.instance,
+            project,
+            shown,
+        ))];
+        lines.extend(notes(run, tool, &plan, &applied, status));
+        (
+            "set_up",
+            applied
+                .setup
+                .files
+                .iter()
+                .map(|w| w.path.display().to_string())
+                .collect(),
+            lines,
+        )
+    };
+    if unchanged {
+        lines.extend(overridden_notes(run, tool));
+    }
+    lines.push(kept.checked.line());
+    Ok(ToolResult {
+        text: lines.join("\n"),
+        data: json!({
+            "tool": tool.id(),
+            "outcome": outcome,
+            "key": { "id": key_id, "name": key_name, "redacted": redacted, "reused": true },
+            "files": files,
+            "status_line": status_line_json(status),
+            "takes_out": preview.removed,
+            "replaces": replaced_json(preview),
+            "provider": preview.provider,
+            "overridden_by": overridden_json(&run.overrides(tool)),
+            "check": kept.checked.json(),
+        }),
+        failure: None,
+    })
+}
+
+// One request with the tool's key, in the tool's own API format, the way the tool will ask for
+// its models: it shows the instance answers on that address and takes the key.
+enum Checked {
+    Works { models: usize },
+    Refused { status: u16, message: String },
+    Unreachable { message: String },
+}
+
+async fn check_key(ctx: &Ctx, run: &Run<'_>, tool: Tool, key: &SecretString) -> Checked {
+    let origin = run.instance.origin();
+    let request = match tool {
+        Tool::ClaudeCode => ctx
+            .http
+            .get(format!("{origin}/v1/models"))
+            .header("x-api-key", key.expose_secret())
+            .header("anthropic-version", "2023-06-01"),
+        Tool::GeminiCli => ctx
+            .http
+            .get(format!("{origin}/v1beta/models"))
+            .header("x-goog-api-key", key.expose_secret()),
+        Tool::Codex | Tool::OpenCode => ctx
+            .http
+            .get(format!("{origin}/v1/models"))
+            .bearer_auth(key.expose_secret()),
+    };
+    let reply = match request
+        .timeout(std::time::Duration::from_secs(15))
+        .send()
+        .await
+    {
+        Ok(reply) => reply,
+        Err(e) => {
+            return Checked::Unreachable {
+                message: crate::api::unreachable(&run.instance.url, &e).message,
+            };
+        }
+    };
+    let status = reply.status();
+    let body: Value = reply.json().await.unwrap_or(Value::Null);
+    if status.is_success() {
+        let models = ["data", "models"]
+            .iter()
+            .find_map(|k| body.get(*k).and_then(Value::as_array))
+            .map_or(0, Vec::len);
+        return Checked::Works { models };
+    }
+    let message = ["/error/message", "/message", "/error"]
+        .iter()
+        .find_map(|p| body.pointer(p).and_then(Value::as_str))
+        .unwrap_or_default()
+        .to_owned();
+    Checked::Refused {
+        status: status.as_u16(),
+        message,
+    }
+}
+
+impl Checked {
+    fn line(&self) -> String {
+        match self {
+            Checked::Works { models } => tr!(
+                "  Checked: the key works and can call {models} models.",
+                "  Geprüft: Der Schlüssel funktioniert und kann {models} Modelle aufrufen.",
+                "  已检查：密钥可用，可调用 {models} 个模型。"
+            ),
+            Checked::Refused { status, message } => tr!(
+                "  Note: a request with the key was refused ({status}): {message}",
+                "  Hinweis: Eine Anfrage mit dem Schlüssel wurde abgelehnt ({status}): {message}",
+                "  注意：使用该密钥的请求被拒绝（{status}）：{message}"
+            ),
+            Checked::Unreachable { message } => tr!(
+                "  Note: the check request didn't get through: {message}",
+                "  Hinweis: Die Prüfanfrage kam nicht durch: {message}",
+                "  注意：检查请求未能完成：{message}"
+            ),
+        }
+    }
+
+    fn json(&self) -> Value {
+        match self {
+            Checked::Works { models } => json!({ "ok": true, "models": models }),
+            Checked::Refused { status, message } => {
+                json!({ "ok": false, "status": status, "message": message })
+            }
+            Checked::Unreachable { message } => json!({ "ok": false, "message": message }),
+        }
+    }
+}
+
+fn overridden_json(found: &[kaeso_setup::overrides::Override]) -> Value {
+    Value::Array(
+        found
+            .iter()
+            .map(|o| json!({ "file": o.file.display().to_string(), "setting": o.setting }))
+            .collect(),
+    )
+}
+
+// Settings elsewhere that the tool reads after the ones kaeso wrote, and the shell's variables.
+fn overridden_notes(run: &Run<'_>, tool: Tool) -> Vec<String> {
+    let name = tool.name();
+    let mut out = Vec::new();
+    for o in run.overrides(tool) {
+        let (setting, file) = (&o.setting, layout::display(&o.file, run.layout));
+        out.push(tr!(
+            "  Note: {file} sets {setting}, which {name} uses instead of these settings there.",
+            "  Hinweis: {file} setzt {setting}, das {name} dort statt dieser Einstellungen nutzt.",
+            "  注意：{file} 设置了 {setting}，{name} 在该处会优先使用它而不是这些设置。"
+        ));
+    }
+    let shadowing = shadowing_env(tool);
+    if !shadowing.is_empty() {
+        let vars = shadowing.join(", ");
+        out.push(tr!(
+            "  Note: your shell sets {vars}, which {name} uses instead of these settings; remove it from your shell profile.",
+            "  Hinweis: Ihre Shell setzt {vars}, das {name} statt dieser Einstellungen nutzt; entfernen Sie es aus Ihrem Shell-Profil.",
+            "  注意：您的 shell 设置了 {vars}，{name} 会优先使用它而不是这些设置；请将其从 shell 配置文件中删除。"
+        ));
+    }
+    out
 }
 
 fn replaced_json(plan: &kaeso_setup::Plan) -> Value {
@@ -1535,61 +1939,60 @@ fn replaced_json(plan: &kaeso_setup::Plan) -> Value {
 }
 
 fn notes(
+    run: &Run<'_>,
     tool: Tool,
-    scope: &Scope,
     plan: &kaeso_setup::Plan,
     applied: &record::Applied,
-    layout: &Layout,
     status: StatusLine,
 ) -> Vec<String> {
     let name = tool.name();
+    let layout = run.layout;
     let mut out = Vec::new();
     for setting in &plan.removed {
         out.push(tr!(
-            "Note: kaeso took out {setting}, which sent another credential; --undo puts it back.",
-            "Hinweis: kaeso hat {setting} entfernt, das einen anderen Zugang sendete; --undo stellt es wieder her.",
-            "注意：kaeso 移除了 {setting}，它会发送另一个凭据；--undo 会将其恢复。"
+            "  Note: kaeso took out {setting}, which sent another credential; --undo puts it back.",
+            "  Hinweis: kaeso hat {setting} entfernt, das einen anderen Zugang sendete; --undo stellt es wieder her.",
+            "  注意：kaeso 移除了 {setting}，它会发送另一个凭据；--undo 会将其恢复。"
         ));
     }
     for (setting, was) in &plan.replaced {
         out.push(tr!(
-            "Note: {setting} pointed {name} at {was}; --undo puts it back.",
-            "Hinweis: {setting} ließ {name} {was} nutzen; --undo stellt es wieder her.",
-            "注意：{setting} 原先让 {name} 使用 {was}；--undo 会将其恢复。"
+            "  Note: {setting} pointed {name} at {was}; --undo puts it back.",
+            "  Hinweis: {setting} ließ {name} {was} nutzen; --undo stellt es wieder her.",
+            "  注意：{setting} 原先让 {name} 使用 {was}；--undo 会将其恢复。"
+        ));
+    }
+    if let Some(provider) = &plan.provider {
+        out.push(tr!(
+            "  Note: {name} already had the provider {provider} for this instance; kaeso changed it rather than adding another.",
+            "  Hinweis: {name} hatte schon den Anbieter {provider} für diese Instanz; kaeso hat ihn geändert, statt einen weiteren anzulegen.",
+            "  注意：{name} 已有指向此实例的提供方 {provider}；kaeso 修改了它，而没有再添加一个。"
         ));
     }
     if let Some((old, new)) = &plan.replaced_model {
         out.push(tr!(
-            "Note: {name} used the model {old}, which this key can't call; it now uses {new}.",
-            "Hinweis: {name} nutzte das Modell {old}, das dieser Schlüssel nicht aufrufen kann; jetzt nutzt es {new}.",
-            "注意：{name} 之前使用的模型 {old} 无法通过此密钥调用；现在改用 {new}。"
+            "  Note: {name} used the model {old}, which this key can't call; it now uses {new}.",
+            "  Hinweis: {name} nutzte das Modell {old}, das dieser Schlüssel nicht aufrufen kann; jetzt nutzt es {new}.",
+            "  注意：{name} 之前使用的模型 {old} 无法通过此密钥调用；现在改用 {new}。"
         ));
     }
-    let shadowing = shadowing_env(tool);
-    if !shadowing.is_empty() {
-        let vars = shadowing.join(", ");
-        out.push(tr!(
-            "Note: your shell sets {vars}, which {name} uses instead of these settings; remove it from your shell profile.",
-            "Hinweis: Ihre Shell setzt {vars}, das {name} statt dieser Einstellungen nutzt; entfernen Sie es aus Ihrem Shell-Profil.",
-            "注意：您的 shell 设置了 {vars}，{name} 会优先使用它而不是这些设置；请将其从 shell 配置文件中删除。"
-        ));
-    }
-    if let Scope::Repository(root) = scope {
+    out.extend(overridden_notes(run, tool));
+    if let Scope::Repository(root) = run.scope {
         let files: Vec<PathBuf> = applied.setup.files.iter().map(|w| w.path.clone()).collect();
         for f in committed(root, &files) {
             let path = layout::display(&f, layout);
             out.push(tr!(
-                "Note: git doesn't ignore {path}, which names paths on this machine; add it to .gitignore before you commit.",
-                "Hinweis: Git ignoriert {path} nicht, und die Datei nennt Pfade dieses Rechners; tragen Sie sie vor dem Commit in .gitignore ein.",
-                "注意：git 未忽略 {path}，该文件包含本机路径；提交前请将其加入 .gitignore。"
+                "  Note: git doesn't ignore {path}, which names paths on this machine; add it to .gitignore before you commit.",
+                "  Hinweis: Git ignoriert {path} nicht, und die Datei nennt Pfade dieses Rechners; tragen Sie sie vor dem Commit in .gitignore ein.",
+                "  注意：git 未忽略 {path}，该文件包含本机路径；提交前请将其加入 .gitignore。"
             ));
         }
     }
     if status == StatusLine::Kept {
         out.push(tr!(
-            "Your status line stays as it was; add --chain-status-line to show Kaeso's budget after it.",
-            "Ihre Statuszeile bleibt, wie sie war; mit --chain-status-line erscheint das Budget von Kaeso dahinter.",
-            "您的状态栏保持不变；加 --chain-status-line 可在其后显示 Kaeso 预算。"
+            "  Your status line stays as it was; add --chain-status-line to show Kaeso's budget after it.",
+            "  Ihre Statuszeile bleibt, wie sie war; mit --chain-status-line erscheint das Budget von Kaeso dahinter.",
+            "  您的状态栏保持不变；加 --chain-status-line 可在其后显示 Kaeso 预算。"
         ));
     }
     out

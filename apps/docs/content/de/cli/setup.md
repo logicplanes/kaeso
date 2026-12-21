@@ -21,10 +21,15 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 1. Rufen Sie `kaeso setup` mit der Instanz und dem Projekt auf. Ohne `--org` und `--project` wählen Sie beide im Terminal aus einer Liste; gibt es nur eine Organisation oder nur ein Projekt, nimmt der Befehl dieses.
 2. Ist dieser Rechner noch nicht angemeldet, öffnet sich Ihr Browser zur Anmeldung.
-3. Der Befehl findet die Tools auf Ihrem Rechner, legt für jedes einen Schlüssel an, schreibt ihre Einstellungen und nennt die geänderten Dateien.
-4. Starten Sie das Tool. Seine Anfragen laufen jetzt über Kaeso.
+3. Der Befehl findet die Tools auf Ihrem Rechner an ihrem Befehl oder ihrem Einstellungsordner und fragt im Terminal, welche er einrichten soll (Eingabe für alle). Er legt für jedes einen Schlüssel an, schreibt ihre Einstellungen und nennt die geänderten Dateien.
+4. Er prüft den Schlüssel jedes Tools mit einer Anfrage im Format des Tools, so wie das Tool nach seinen Modellen fragt, und sagt, wie viele Modelle der Schlüssel aufrufen kann oder warum die Anfrage abgelehnt wurde.
+5. Starten Sie das Tool. Seine Anfragen laufen jetzt über Kaeso.
 
-Um nur einige Tools anzubinden, nennen Sie sie: `kaeso setup claude-code codex`. Der Befehl nimmt `claude-code`, `codex`, `opencode` und `gemini-cli`.
+Um nur einige Tools anzubinden, nennen Sie sie: `kaeso setup claude-code codex`. Der Befehl nimmt `claude-code`, `codex`, `opencode` und `gemini-cli`. `--yes` fragt nichts: Der Befehl richtet jedes gefundene Tool ein, behält eine vorhandene Statuszeile, sofern Sie nicht `--chain-status-line` angeben, und braucht `--org` und `--project`, wenn es mehr als eines zur Auswahl gibt. Ohne Terminal oder mit `--json` fragt der Befehl ebenfalls nie.
+
+`kaeso setup` erneut aufzurufen ist sicher. Ein Tool, dessen Schlüssel noch zum Projekt gehört und noch funktioniert, behält ihn, und wenn seine Einstellungen schon enthalten, was der Befehl schreiben würde, ändert sich nichts, und die Zeile des Tools sagt das. `--models` oder `--expires`, ein archivierter oder abgelaufener Schlüssel oder ein anderes Projekt ergeben einen neuen Schlüssel, und der alte wird archiviert. Einen Anbieter, den Sie in Codex oder OpenCode von Hand für dieselbe Instanz angelegt haben, ändert der Befehl, statt einen zweiten daneben anzulegen.
+
+Der Befehl nennt außerdem Einstellungen, die Vorrang vor seinen haben, sodass das Tool trotzdem anderswohin ginge: im Repository, in dem Sie ihn aufrufen, `.claude/settings.json` und `.claude/settings.local.json` von Claude Code, `.codex/config.toml` von Codex, `opencode.json` und `.opencode/` von OpenCode, `.gemini/settings.json` und `.env` von Gemini CLI; die Administratoreinstellungen von Claude Code; ein Codex-Profil mit eigenem `model_provider`; und die Variablen, die Ihre Shell exportiert. Einstellungen, die ein Tool an ein anderes Gateway schickten, etwa eine andere `ANTHROPIC_BASE_URL` oder ein `model_provider` von Codex, ersetzt er und nennt sie; `--undo` stellt sie wieder her.
 
 ## Was er schreibt
 
@@ -56,7 +61,7 @@ Jedes Tool wird für sich eingerichtet: Ein Problem mit den Einstellungen eines 
 
 Er lässt eine Datei unverändert, wenn sie kein gültiges JSON oder TOML ist, kein Text in UTF-8 ist, eine Einstellung, die der Befehl ändert, mit einem anderen Typ enthält, als das Tool dokumentiert, diese Einstellung zweimal setzt, größer als 4 MB ist, schreibgeschützt ist, ein Ordner ist oder auf eine Datei verweist, die es nicht gibt, und wenn ein Ordner auf ihrem Weg eine Datei ist. Die Dateien eines Tools werden ganz oder gar nicht geschrieben: Scheitert ein Schreiben, bekommen die zuvor geschriebenen Dateien zurück, was sie enthielten.
 
-`kaeso setup` endet mit `0`, wenn jedes Tool, an dem er gearbeitet hat, eingerichtet ist. Lassen sich eines oder mehrere nicht einrichten, richtet er die anderen trotzdem ein und endet mit dem [Exit-Code](reference.md#exit-codes) ihres Fehlers, oder mit `1`, wenn sie aus verschiedenen Gründen scheiterten. Mit `--json` listet die Standardausgabe dann trotzdem jedes Tool, jedes mit einem `outcome`: `set_up`, `planned` bei `--dry-run`, `skipped` mit einem `reason` (`not_found`, oder `no_repository_settings` bei `--repo`) oder `failed` mit einem `error`, der `file`, `line` und `column` nennt. `--undo` arbeitet für jedes Tool genauso, mit dem `outcome` `undone` oder `failed`.
+`kaeso setup` endet mit `0`, wenn jedes Tool, an dem er gearbeitet hat, eingerichtet ist. Lassen sich eines oder mehrere nicht einrichten, richtet er die anderen trotzdem ein und endet mit dem [Exit-Code](reference.md#exit-codes) ihres Fehlers, oder mit `1`, wenn sie aus verschiedenen Gründen scheiterten. Mit `--json` listet die Standardausgabe dann trotzdem jedes Tool, jedes mit einem `outcome`: `set_up`, `unchanged`, wenn sich nichts geändert hat, `planned` bei `--dry-run`, `skipped` mit einem `reason` (`not_found`, `not_chosen` oder `no_repository_settings` bei `--repo`) oder `failed` mit einem `error`, der `file`, `line` und `column` nennt. `--undo` arbeitet für jedes Tool genauso, mit dem `outcome` `undone` oder `failed`.
 
 ## Budget in der Statuszeile von Claude Code
 
@@ -92,7 +97,7 @@ Die Datei ist `/Library/Application Support/ClaudeCode/managed-settings.json` un
 kaeso setup --undo
 ```
 
-`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Zum Archivieren braucht die Anmeldung von kaeso `account.keys.manage`, das **Vollzugriff** enthält; ohne das Recht nennt `--undo` jeden Schlüssel, den Sie in der Konsole archivieren. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen. Ein erneutes `kaeso setup` legt einen neuen Schlüssel an und archiviert den alten; auch dabei bleibt eine Datei, die Sie seitdem geändert haben, unverändert, es sei denn, Sie fügen `--force` hinzu.
+`--undo` stellt jede Datei Byte für Byte so her, wie sie vor der ersten Einrichtung war, und archiviert die Schlüssel der Tools. Zum Archivieren braucht die Anmeldung von kaeso `account.keys.manage`, das **Vollzugriff** enthält; ohne das Recht nennt `--undo` jeden Schlüssel, den Sie in der Konsole archivieren. Nennen Sie Tools, um nur diese zurückzusetzen. Eine Datei, die sich nach der Einrichtung geändert hat, bleibt, wie sie ist; `--force` setzt sie trotzdem zurück. Fügen Sie `--repo` oder `--managed` hinzu, um diese Einstellungen zurückzusetzen. Auch ein erneutes `kaeso setup` lässt eine Datei, die Sie geändert haben, seit er sie schrieb, unverändert, es sei denn, Sie fügen `--force` hinzu.
 
 Der Befehl bewahrt seine Sicherungen neben Ihrer [Instanzliste](instance-list.md) auf, in `setup`.
 

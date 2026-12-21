@@ -92,7 +92,7 @@ kaeso instance list --json
 
 #### `kaeso setup [tool…]`
 
-选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--no-status-line`、`--chain-status-line`、`--no-web-search`
+选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--yes`、`--no-status-line`、`--chain-status-line`、`--no-web-search`
 
 将 `claude-code`、`codex`、`opencode` 和 `gemini-cli`（默认为本机找到的全部工具）连接到一个项目，为每个工具创建专属密钥并写入其设置。本机尚未登录实例时，会先登录。`--undo` 会恢复设置并归档密钥（[连接编程工具](setup.md)）。
 

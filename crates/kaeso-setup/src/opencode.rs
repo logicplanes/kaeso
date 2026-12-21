@@ -1,4 +1,4 @@
-use crate::json::JsonFile;
+use crate::json::{JsonFile, Obj};
 use crate::{Change, Error, Layout, Plan, Scope, Target, Tool};
 
 pub(crate) const PROVIDER: &str = "kaeso";
@@ -14,7 +14,9 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         config.set_string("$schema", "https://opencode.ai/config.json")?;
     }
 
-    let provider = config.object("provider")?.object(PROVIDER)?;
+    let provider_name = existing_provider(&config, &target.origin)?;
+    let name = provider_name.as_deref().unwrap_or(PROVIDER);
+    let provider = config.object("provider")?.object(name)?;
     provider.set_string("npm", "@ai-sdk/openai-compatible")?;
     provider.set_string("name", "Kaeso")?;
     let options = provider.object("options")?;
@@ -41,17 +43,17 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     }
 
     if let Some(enabled) = config.array("enabled_providers")?
-        && !enabled.contains(PROVIDER)
+        && !enabled.contains(name)
     {
-        enabled.push(PROVIDER);
+        enabled.push(name);
     }
     if let Some(disabled) = config.array("disabled_providers")? {
-        disabled.remove_all(PROVIDER);
+        disabled.remove_all(name);
     }
     if !config.has("model")?
         && let Some(model) = &target.default_model
     {
-        config.set_string("model", &format!("{PROVIDER}/{model}"))?;
+        config.set_string("model", &format!("{name}/{model}"))?;
     }
 
     let mut changes = vec![Change {
@@ -64,7 +66,7 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         let file = plugin_file(scope, layout)?;
         changes.push(Change {
             before: crate::read(&file)?,
-            after: plugin(&target.headers_program).into_bytes(),
+            after: plugin(&target.headers_program, name).into_bytes(),
             path: file,
             private: false,
         });
@@ -84,7 +86,31 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         removed: Vec::new(),
         replaced: Vec::new(),
         replaced_model: None,
+        provider: provider_name,
     })
+}
+
+// A provider the person added by hand for this instance: it is changed in place, rather than a
+// second one beside it.
+fn existing_provider(config: &Obj<'_>, origin: &str) -> Result<Option<String>, Error> {
+    let Some(providers) = config.existing_object("provider")? else {
+        return Ok(None);
+    };
+    if providers.has(PROVIDER)? {
+        return Ok(None);
+    }
+    for name in providers.member_names() {
+        let url = providers
+            .existing_object(&name)
+            .ok()
+            .flatten()
+            .and_then(|p| p.existing_object("options").ok().flatten())
+            .and_then(|o| o.string("baseURL").ok().flatten());
+        if url.is_some_and(|u| crate::same_instance(&u, origin)) {
+            return Ok(Some(name));
+        }
+    }
+    Ok(None)
 }
 
 // OpenCode reads `opencode.jsonc` after `opencode.json` in the same folder, so the commented file,
@@ -114,8 +140,9 @@ fn plugin_file(scope: &Scope, layout: &Layout) -> Result<std::path::PathBuf, Err
 
 pub(crate) const PLUGIN_FILE: &str = "kaeso-repository.js";
 
-fn plugin(program: &str) -> String {
+fn plugin(program: &str, provider: &str) -> String {
     let program = serde_json::to_string(program).unwrap_or_default();
+    let provider = serde_json::to_string(provider).unwrap_or_default();
     format!(
         r#"// Written by `kaeso setup`: sends the repository and branch OpenCode works in to Kaeso.
 import {{ execFile }} from "node:child_process";
@@ -138,7 +165,7 @@ export const KaesoRepository = async ({{ directory }}) => {{
   let cached = {{ at: 0, headers: {{}} }};
   return {{
     "chat.headers": async (input, output) => {{
-      if (input.model?.providerID !== "{PROVIDER}") return;
+      if (input.model?.providerID !== {provider}) return;
       if (Date.now() - cached.at > 60_000) cached = {{ at: Date.now(), headers: await read(directory) }};
       Object.assign(output.headers, cached.headers);
     }},
@@ -323,5 +350,35 @@ mod tests {
             after["provider"]["kaeso"]["models"],
             serde_json::json!({"gpt-5.6": {"name": "GPT-5.6", "limit": {"context": 1000}}, "mine-2": {"name": "Mine", "options": {}}})
         );
+    }
+
+    #[test]
+    fn a_provider_added_by_hand_for_this_instance_is_changed_in_place() {
+        let home = temp_home();
+        let dir = home.join(".config/opencode");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("opencode.json"),
+            "{\"provider\": {\"gw\": {\"options\": {\"baseURL\": \"https://kaeso.example.com/v1\", \"apiKey\": \"{env:GW}\"}}}}",
+        )
+        .unwrap();
+        let mut t = target();
+        t.headers_program = "/usr/local/bin/kaeso".into();
+        t.default_model = Some("gpt-5.6".into());
+        let planned = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &t).unwrap();
+        assert_eq!(planned.provider.as_deref(), Some("gw"));
+        let after =
+            crate::json::to_value(&String::from_utf8(planned.changes[0].after.clone()).unwrap())
+                .unwrap();
+        assert!(after["provider"].get("kaeso").is_none(), "{after}");
+        assert!(
+            after["provider"]["gw"]["options"]["apiKey"]
+                .as_str()
+                .unwrap()
+                .starts_with("{file:")
+        );
+        assert_eq!(after["model"], "gw/gpt-5.6");
+        let plugin = String::from_utf8(planned.changes[1].after.clone()).unwrap();
+        assert!(plugin.contains("providerID !== \"gw\""), "{plugin}");
     }
 }
