@@ -181,13 +181,15 @@ mod tests {
             r#"{"security": {"auth": {"selectedType": "oauth-personal"}}}"#,
         )
         .unwrap();
-        let plan = plan(&Layout::plain(Os::Linux, &home), &target()).unwrap();
+        let layout = Layout::plain(Os::Linux, &home);
+        let plan = plan(&layout, &target()).unwrap();
+        let env = crate::layout::display(&home.join(".gemini").join(".env"), &layout);
         assert_eq!(
             plan.removed,
             [
-                "security.auth.selectedType = \"oauth-personal\"",
-                "~/.gemini/.env: GOOGLE_API_KEY",
-                "~/.gemini/.env: GOOGLE_GENAI_USE_VERTEXAI"
+                "security.auth.selectedType = \"oauth-personal\"".to_owned(),
+                format!("{env}: GOOGLE_API_KEY"),
+                format!("{env}: GOOGLE_GENAI_USE_VERTEXAI")
             ]
         );
         assert_eq!(

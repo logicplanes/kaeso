@@ -176,8 +176,8 @@ mod tests {
         assert_eq!(
             after,
             format!(
-                "{{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"provider\": {{\n    \"kaeso\": {{\n      \"npm\": \"@ai-sdk/openai-compatible\",\n      \"name\": \"Kaeso\",\n      \"options\": {{\n        \"baseURL\": \"https://kaeso.example.com/v1\",\n        \"apiKey\": \"{{file:{}}}\"\n      }},\n      \"models\": {{\n        \"claude-sonnet-5-5\": {{\n          \"name\": \"Claude Sonnet 5.5\"\n        }},\n        \"gpt-5.6\": {{\n          \"name\": \"GPT-5.6\"\n        }}\n      }}\n    }}\n  }},\n  \"model\": \"kaeso/claude-sonnet-5-5\"\n}}\n",
-                t.key_file.display()
+                "{{\n  \"$schema\": \"https://opencode.ai/config.json\",\n  \"provider\": {{\n    \"kaeso\": {{\n      \"npm\": \"@ai-sdk/openai-compatible\",\n      \"name\": \"Kaeso\",\n      \"options\": {{\n        \"baseURL\": \"https://kaeso.example.com/v1\",\n        \"apiKey\": {}\n      }},\n      \"models\": {{\n        \"claude-sonnet-5-5\": {{\n          \"name\": \"Claude Sonnet 5.5\"\n        }},\n        \"gpt-5.6\": {{\n          \"name\": \"GPT-5.6\"\n        }}\n      }}\n    }}\n  }},\n  \"model\": \"kaeso/claude-sonnet-5-5\"\n}}\n",
+                serde_json::to_string(&format!("{{file:{}}}", t.key_file.display())).unwrap()
             )
         );
         assert_eq!(plan.changes[1].path, t.key_file);
