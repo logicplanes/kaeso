@@ -595,14 +595,15 @@ impl Failure {
 pub async fn serve(state: AppState, inc: Incoming) -> Response {
     let ingress = inc.ingress;
     let reader = super::client_session::error_reader(&inc.headers);
-    serve_with(state, inc, move |f: &Failure| {
+    serve_boxed(state, inc, move |f: &Failure| {
         super::errors::respond_for(ingress, reader, &f.err, &f.served)
     })
     .await
 }
 
 /// `serve_with` behind a pointer: a `classify` step calls it from inside a request's own future,
-/// whose type would otherwise contain itself.
+/// whose type would otherwise contain itself. `serve` polls it there too: inlined into `serve`, its
+/// `in_box` built the request's 17 KB future on the stack and copied it into the box.
 pub(super) fn serve_boxed(
     state: AppState,
     inc: Incoming,
