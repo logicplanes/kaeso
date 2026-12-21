@@ -410,6 +410,44 @@ impl<'a> Scope<'a> {
     }
 }
 
+// The things as people read them, with the names `Cmd::names` asks for. Best effort: the command
+// itself has already done its work, and a sign-in may not be allowed to list the names.
+async fn named(scope: &mut Scope<'_>, cmd: &Cmd, json: bool, items: &[Value]) -> Vec<Value> {
+    let mut items = items.to_vec();
+    let Some((field, lookup)) = cmd.names.filter(|_| !json) else {
+        return items;
+    };
+    if !items
+        .iter()
+        .any(|i| i.get(field).is_some_and(Value::is_string))
+    {
+        return items;
+    }
+    let Ok(org) = scope.org().await else {
+        return items;
+    };
+    let list = lookup.list.replace("{org}", &org);
+    let Ok(things) = scope
+        .api
+        .send(Method::GET, &list, &[], None)
+        .await
+        .map(rows)
+    else {
+        return items;
+    };
+    for item in items.iter_mut().filter_map(Value::as_object_mut) {
+        let id = item.get(field).and_then(Value::as_str).unwrap_or_default();
+        let name = things
+            .iter()
+            .find(|t| !id.is_empty() && text_at(t, lookup.id) == id)
+            .and_then(|t| lookup.by.first().map(|by| text_at(t, by).to_owned()));
+        if let Some(name) = name.filter(|n| !n.is_empty()) {
+            item.insert(format!("{field}_name"), Value::String(name));
+        }
+    }
+    items
+}
+
 async fn find(api: &Api, lookup: &Lookup, list: &str, wanted: &str) -> Outcome<String> {
     if !lookup.prefix.is_empty() && wanted.starts_with(lookup.prefix) {
         return Ok(wanted.to_owned());
@@ -851,7 +889,8 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             let mut text = if items.is_empty() {
                 empty.clone()
             } else {
-                render::table(out, columns, &items)
+                let shown = named(&mut scope, cmd, out.json, &items).await;
+                render::table(out, columns, &shown)
             };
             if let Some(cursor) = &next {
                 text.push('\n');
@@ -875,8 +914,13 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             let reply: Value = api
                 .send(cmd.method.clone(), &path, &query, body.as_ref())
                 .await?;
-            let item = reply.pointer(at).unwrap_or(&Value::Null);
-            let text = done(render::details(out, fields, item));
+            let item = reply.pointer(at).cloned().unwrap_or_default();
+            let shown = named(&mut scope, cmd, out.json, &[item]).await;
+            let text = done(render::details(
+                out,
+                fields,
+                shown.first().unwrap_or(&Value::Null),
+            ));
             Ok(Reply { data: reply, text })
         }
         View::Secret { secret, at, fields } => {

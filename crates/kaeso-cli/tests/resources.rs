@@ -1031,3 +1031,105 @@ async fn a_command_that_takes_only_json_says_so_when_it_gets_none() {
         "nothing was sent"
     );
 }
+
+fn group_limits(seen: &Seen) -> Option<Answer> {
+    let limit = |id: &str, group: Value, each: bool, projects: Value| {
+        json!({ "id": id, "kind": "spend_budget", "amount": "50", "used": "0", "currency": "USD",
+                "period": "month", "hard": true, "group": group, "each_member": each,
+                "projects": projects, "models": [], "providers": [] })
+    };
+    let together = limit("lim_1", json!("grp_eng"), false, json!([]));
+    match (seen.method.as_str(), seen.path.as_str()) {
+        ("GET", p) if p == org_path("limits") => Some(page(json!([
+            together,
+            limit("lim_2", json!("grp_eng"), true, json!([PROJECT])),
+            limit("lim_3", json!("grp_gone"), false, json!([])),
+            limit("lim_4", Value::Null, false, json!([PROJECT])),
+        ]))),
+        ("GET", p) if p == org_path("limits/lim_1") => Some(ok(together)),
+        ("POST", p) if p == org_path("limits") => Some(ok(together)),
+        _ => scope(seen),
+    }
+}
+
+#[tokio::test]
+async fn a_groups_limit_names_the_group_and_whether_each_member_counts() {
+    let stand = stand("group-limits", |seen| {
+        if seen.method == "GET" && seen.path == org_path("groups") {
+            return Some(page(json!([{ "id": "grp_eng", "name": "Engineers" }])));
+        }
+        group_limits(seen)
+    })
+    .await;
+    let listed = stand.run(&["limit", "list"]).await;
+    assert_eq!(listed.code, 0, "{}", listed.err);
+    let line = |id: &str| {
+        listed
+            .out
+            .lines()
+            .find(|l| l.ends_with(id))
+            .unwrap_or_else(|| panic!("{}", listed.out))
+    };
+    assert!(
+        line("lim_1").contains("  group Engineers  "),
+        "{}",
+        listed.out
+    );
+    assert!(
+        line("lim_2").contains(&format!("  each member of Engineers, {PROJECT}  ")),
+        "{}",
+        listed.out
+    );
+    assert!(
+        line("lim_3").contains("  group grp_gone  "),
+        "{}",
+        listed.out
+    );
+    assert!(
+        line("lim_4").contains(&format!("  {PROJECT}  ")),
+        "{}",
+        listed.out
+    );
+
+    let shown = stand.run(&["limit", "show", "lim_1"]).await;
+    assert!(shown.out.contains("group Engineers"), "{}", shown.out);
+
+    stand.mock.forget();
+    let json = stand.run(&["limit", "list", "--json"]).await.json();
+    assert_eq!(json["limits"][0]["group"], "grp_eng");
+    assert!(json["limits"][0].get("group_name").is_none(), "{json}");
+    assert!(
+        !stand.mock.calls().iter().any(|c| c.contains("groups")),
+        "scripts get the answer as it came, with no extra call"
+    );
+}
+
+#[tokio::test]
+async fn a_sign_in_that_may_not_see_groups_still_sees_and_makes_their_limits() {
+    let stand = stand("group-limits-narrow", |seen| {
+        if seen.path == org_path("groups") {
+            return Some(refused(403, "permission_denied", "You can't see groups."));
+        }
+        group_limits(seen)
+    })
+    .await;
+    let listed = stand.run(&["limit", "list"]).await;
+    assert_eq!(listed.code, 0, "{}", listed.err);
+    assert!(listed.out.contains("group grp_eng"), "{}", listed.out);
+    let made = stand
+        .run(&[
+            "limit",
+            "create",
+            "--group",
+            "grp_eng",
+            "--kind",
+            "spend_budget",
+            "--amount",
+            "50",
+            "--period",
+            "month",
+        ])
+        .await;
+    assert_eq!(made.code, 0, "{}", made.err);
+    assert!(made.out.contains("group grp_eng"), "{}", made.out);
+}
