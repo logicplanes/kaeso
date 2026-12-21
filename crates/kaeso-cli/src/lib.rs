@@ -7,6 +7,7 @@ pub mod cli;
 pub mod commands;
 pub mod credentials;
 pub mod error;
+pub mod examples;
 pub mod files;
 pub mod i18n;
 pub mod instances;
