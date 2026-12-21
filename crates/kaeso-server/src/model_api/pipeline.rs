@@ -601,17 +601,18 @@ pub async fn serve(state: AppState, inc: Incoming) -> Response {
     .await
 }
 
-/// `serve_with` behind a pointer: a `classify` step calls it from inside a request's own future,
-/// whose type would otherwise contain itself.
-pub(super) fn serve_boxed(
+/// Serves a request, answering a failure with `answer`. Behind a pointer: a `classify` step calls
+/// it from inside a request's own future, whose type would otherwise contain itself, and inlined
+/// into a caller its `in_box` can build the request's future on the stack and copy it.
+pub fn serve_with(
     state: AppState,
     inc: Incoming,
     answer: impl Fn(&Failure) -> Response + Send + Sync + 'static,
 ) -> futures::future::BoxFuture<'static, Response> {
-    Box::pin(serve_with(state, inc, answer))
+    Box::pin(serve_here(state, inc, answer))
 }
 
-pub async fn serve_with(
+async fn serve_here(
     state: AppState,
     inc: Incoming,
     answer: impl Fn(&Failure) -> Response + Send + Sync + 'static,
