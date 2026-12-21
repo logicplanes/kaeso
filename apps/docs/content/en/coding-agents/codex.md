@@ -13,7 +13,7 @@ kaeso setup codex --instance kaeso.example.com
 
 ## Set up in one command
 
-`kaeso setup codex` makes a key for Codex and writes `~/.codex/config.toml`: `model_provider = "kaeso"` and a `[model_providers.kaeso]` provider that asks `kaeso setup key codex` for its key, so the key stays in your system's credential store ([connect coding tools](../cli/setup.md)). `--no-web-search` also turns off Codex's web search, which a project's spend budget refuses without a cap on searches. `kaeso setup --undo` puts the file back.
+`kaeso setup codex` makes a key for Codex and writes `~/.codex/config.toml`: `model_provider = "kaeso"` and a `[model_providers.kaeso]` provider that asks `kaeso setup key codex` for its key, so the key stays in your system's credential store ([connect coding tools](../cli/setup.md)). `--no-web-search` also turns off Codex's web search; while a spend budget applies, Kaeso caps a search Codex sends without a cap at the project's setting ([a web search without a cap](../concepts/limits.md#a-web-search-without-a-cap)). `kaeso setup --undo` puts the file back.
 
 ## Set up by hand
 
