@@ -9,6 +9,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
+use kaeso_core::clock::SharedClock;
 use kaeso_crypto::{KeyRing, MacKey};
 use kaeso_store::valkey::{Invalidation, Valkey};
 
@@ -1031,6 +1032,8 @@ pub struct Caches {
     /// The agent sessions held on every gateway, stopped or slowed down.
     pub stops: Arc<crate::services::agent_protection::Stops>,
     stops_valkey: Valkey,
+    // The gateway's clock, which a hold's end and a request's check of it are both read from.
+    stops_clock: SharedClock,
     pub portal: TieredCache<crate::portal::snapshot::PortalSnapshot>,
     pub prompt_heads: TieredCache<crate::services::prompts::Head>,
     pub prompt_versions: TieredCache<kaeso_core::prompts::Template>,
@@ -1057,7 +1060,7 @@ pub struct Caches {
 }
 
 impl Caches {
-    pub fn new(valkey: &Valkey, keyring: &KeyRing) -> Caches {
+    pub fn new(valkey: &Valkey, keyring: &KeyRing, clock: &SharedClock) -> Caches {
         let subscription = Arc::new(Subscription::default());
         let mac = Arc::new(MacKey::derive(keyring, "cache"));
         Caches {
@@ -1119,6 +1122,7 @@ impl Caches {
             ),
             stops: Arc::default(),
             stops_valkey: valkey.clone(),
+            stops_clock: clock.clone(),
             portal: TieredCache::new("ptl", valkey.clone(), subscription.clone(), mac.clone()),
             prompt_heads: TieredCache::new(
                 "prh",
@@ -1219,6 +1223,7 @@ impl Caches {
             agent_protection,
             stops: _,
             stops_valkey: _,
+            stops_clock: _,
             portal,
             prompt_heads,
             prompt_versions,
@@ -1299,10 +1304,7 @@ impl Caches {
                 self.subscription.set(true);
                 self.kpmr_changed.notify_one();
                 self.stops
-                    .reload_all(
-                        &self.stops_valkey,
-                        time::OffsetDateTime::now_utc().unix_timestamp(),
-                    )
+                    .reload_all(&self.stops_valkey, &*self.stops_clock)
                     .await;
             }
             Invalidation::Disconnected => {
@@ -1323,11 +1325,7 @@ impl Caches {
                 Some(("apro", key)) => self.agent_protection.drop_local(key).await,
                 Some(("astop", key)) => {
                     self.stops
-                        .reload(
-                            &self.stops_valkey,
-                            key,
-                            time::OffsetDateTime::now_utc().unix_timestamp(),
-                        )
+                        .reload(&self.stops_valkey, key, &*self.stops_clock)
                         .await;
                 }
                 Some(("prh", key)) => self.prompt_heads.drop_local(key).await,
@@ -1435,6 +1433,10 @@ mod tests {
         KeyRing::parse(&kaeso_crypto::generate_master_key()).unwrap_or_else(|e| panic!("{e}"))
     }
 
+    fn system_clock() -> SharedClock {
+        Arc::new(kaeso_core::clock::SystemClock)
+    }
+
     fn cache(subscription: &Arc<Subscription>) -> TieredCache<String> {
         TieredCache::new(
             "test",
@@ -1517,7 +1519,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_changed_prompt_drops_its_head_and_nothing_else() {
-        let caches = Caches::new(&unreachable_valkey(), &ring());
+        let caches = Caches::new(&unreachable_valkey(), &ring(), &system_clock());
         caches.apply(Invalidation::Connected).await;
         let limits = || async { Ok::<_, String>(Some(Vec::new())) };
         caches.project_limits.get_or_load("p", limits).await.ok();
@@ -1546,7 +1548,7 @@ mod tests {
     #[tokio::test]
     async fn reconnecting_keeps_short_lived_entries_instead_of_reloading_everything() {
         let valkey = unreachable_valkey();
-        let caches = Caches::new(&valkey, &ring());
+        let caches = Caches::new(&valkey, &ring(), &system_clock());
         let loads = AtomicUsize::new(0);
         let load = || async {
             loads.fetch_add(1, Ordering::SeqCst);
@@ -1866,7 +1868,7 @@ mod tests {
 
     #[tokio::test]
     async fn agent_protection_and_member_groups_are_loaded_again_before_they_run_out() {
-        let mut caches = Caches::new(&unreachable_valkey(), &ring());
+        let mut caches = Caches::new(&unreachable_valkey(), &ring(), &system_clock());
         caches.subscription.set(true);
         caches.agent_protection.refresh_after = Duration::ZERO;
         caches.member_group_ids.refresh_after = Duration::ZERO;
@@ -1906,7 +1908,7 @@ mod tests {
 
     #[tokio::test]
     async fn clearing_the_caches_drops_every_cache_s_entries() {
-        let caches = Caches::new(&unreachable_valkey(), &ring());
+        let caches = Caches::new(&unreachable_valkey(), &ring(), &system_clock());
         caches.subscription.set(true);
         let some = || futures::future::ready(Ok::<_, String>(Some(Vec::<uuid::Uuid>::new())));
         for clear in [Caches::clear_subscribed, Caches::clear_local] {

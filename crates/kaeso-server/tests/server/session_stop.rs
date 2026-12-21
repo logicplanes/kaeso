@@ -179,10 +179,8 @@ async fn a_stop_for_some_minutes_ends_by_itself() {
     );
     assert!(message.ends_with(", or start a new session."), "{message}");
     env.app.clock.advance(time::Duration::minutes(31));
-    assert_eq!(
-        hi(&env.app, &env, Some(SESSION)).await.status,
-        StatusCode::OK
-    );
+    let after = hi(&env.app, &env, Some(SESSION)).await;
+    assert_eq!(after.status, StatusCode::OK, "{}", after.text());
 
     for (body, param) in [
         (json!({ "minutes": 0 }), "minutes"),
@@ -548,4 +546,61 @@ async fn the_log_records_a_stopped_sessions_refused_requests_as_session_stopped(
     assert_eq!(refused.len(), 1, "{outcomes:?}");
     assert_eq!(refused[0].error_kind.as_deref(), Some("session_stopped"));
     assert_eq!(refused[0].error_message.as_deref(), Some(STOPPED));
+}
+
+// A gateway reads a stop again whenever it hears of it, also late, after the stop ended: it
+// must judge the end by its own clock, as a request does, and not end a request that came after.
+#[tokio::test]
+async fn a_stop_heard_of_after_it_ended_leaves_a_later_request_of_the_session_alone() {
+    let env = with_request_log().await;
+    let second = env.second_gateway().await;
+    for session in [SESSION, OTHER] {
+        assert_eq!(
+            hi(&env.app, &env, Some(session)).await.status,
+            StatusCode::OK
+        );
+    }
+    let r = stop(&env, SESSION, json!({ "minutes": 30 })).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    env.app.clock.advance(time::Duration::minutes(31));
+
+    let mut gate = env.mock.gate();
+    let send = |session: &'static str, text: String| {
+        let router = second.router.clone();
+        let req = request(&env, Some(session), &text, false);
+        // Spawned, so both requests are under way before either answer is read.
+        tokio::spawn(async move {
+            let resp = router.oneshot(req).await.unwrap();
+            let status = resp.status();
+            let body = resp.into_body().collect().await.unwrap().to_bytes();
+            (status, String::from_utf8_lossy(&body).into_owned())
+        })
+    };
+    let later = send(SESSION, format!("Hi {}", gate.marker()));
+    let other = send(OTHER, format!("Hi {}", gate.marker()));
+    tokio::time::timeout(Duration::from_secs(20), gate.wait_for(2))
+        .await
+        .expect("both requests reach the provider");
+
+    // The ended stop's news arrives again, then a stop of the other session: the second gateway
+    // reads them in order, so once the other session's request ends, it has read the first one too.
+    let project = common::uuid(&env.project);
+    let ended = kaeso_core::limits::SessionKey::in_project(project, SESSION);
+    env.app
+        .state
+        .valkey
+        .publish_invalidation(&format!("astop:{}", ended.as_str()))
+        .await
+        .unwrap();
+    let r = stop(&env, OTHER, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let (status, body) = tokio::time::timeout(Duration::from_secs(20), other)
+        .await
+        .expect("the stop ends the other session's request")
+        .unwrap();
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS, "{body}");
+
+    gate.open();
+    let (status, body) = later.await.unwrap();
+    assert_eq!(status, StatusCode::OK, "{body}");
 }
