@@ -46,7 +46,7 @@ import { saveText } from "~/features/project/playground/export";
 import { toast } from "~/shell/toast";
 import { usePhone } from "~/shell/use-phone";
 import { usePartyName } from "../keys/party";
-import { CSV_PRICES, parsePricesCsv, pricesCsv } from "./price-csv";
+import { CSV_PRICES, parsePricesCsv, pricesCsv, type ParsedPrices } from "./price-csv";
 import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 
@@ -187,7 +187,7 @@ export function PricesTab({
                   <Badge tone="info">
                     {phone
                       ? t("models.prices.scheduled", "Scheduled")
-                      : t("models.prices.scheduledFrom", "Scheduled from {date}", { date: formatDate(r.scheduled[0]?.starts_at ?? "") })}
+                      : t("models.prices.scheduledFrom", "Scheduled from {date}", { date: formatDate((r.scheduled[0] as PriceVersionView).starts_at) })}
                   </Badge>
                 )}
                 {!phone && r.model_id && r.effective && (
@@ -436,7 +436,8 @@ function PriceBody({
         description={t("models.prices.cancelHint", "It never starts; the price in force before it stays.")}
         confirmLabel={t("models.prices.cancel", "Cancel scheduled price")}
         loading={cancel.isPending}
-        onConfirm={() => (cancelling ? cancel.mutateAsync(cancelling) : Promise.resolve())}
+        // It confirms only while a version is chosen.
+        onConfirm={() => cancel.mutateAsync(cancelling as PriceVersionView)}
       />
     </div>
   );
@@ -494,6 +495,9 @@ function startsAt(starts: Starts, day: Date | null): { starts_at?: string } {
 }
 
 type Draft = Record<PriceKey, string> & { percent: string; currency: string; note: string };
+
+// The model select's value for a provider's percentage, which names no model; an empty value would read as none chosen.
+const EVERY_MODEL = "*";
 
 // The API takes starts up to five years ahead.
 const LATEST = () => Date.now() + 5 * 365 * 24 * 60 * 60 * 1000;
@@ -649,11 +653,11 @@ function PriceDialog({
           <Select
             label={common.model()}
             fullWidth
-            value={model}
-            onValueChange={(m) => choose(provider, m)}
+            value={model || EVERY_MODEL}
+            onValueChange={(m) => choose(provider, m === EVERY_MODEL ? "" : m)}
             options={[
               {
-                value: "",
+                value: EVERY_MODEL,
                 label: t("models.prices.everyModelShort", "Every model"),
                 description: t("models.prices.everyModelHint", "A percentage of KPMR's price"),
               },
@@ -811,7 +815,8 @@ function ImportDialog({ org, project, rows, onClose }: { org: string; project: s
       data(
         await api.POST("/platform/v1/orgs/{org}/projects/{project}/prices/batch", {
           params: { path: { org, project } },
-          body: { prices: parsed?.sets ?? [] },
+          // It imports only a file that parsed.
+          body: { prices: (parsed as ParsedPrices).sets },
         }),
       ),
     invalidates: projectCatalogue(org, project),

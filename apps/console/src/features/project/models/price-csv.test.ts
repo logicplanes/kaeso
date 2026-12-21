@@ -109,6 +109,34 @@ describe("price list files", () => {
     expect(parsePricesCsv(ok, NOW).lines).toEqual([3, 5]);
   });
 
+  it("leave removals out of the file, and import a line again unless it repeats the version from the same start exactly", () => {
+    const start = "2026-12-01T00:00:00Z";
+    const kept = version({ starts_at: start, prices: { input_price: "2", currency: "EUR" }, percent: "80", note: "Contract" });
+    const known = [
+      row({ current: kept, scheduled: [version({ id: "price_09", starts_at: "2027-01-01T00:00:00Z", removed: true })] }),
+      row({ model_id: "gpt-4o-mini", current: null, scheduled: [version({ model_id: "gpt-4o-mini", starts_at: "2027-02-01T00:00:00Z", percent: "70" })] }),
+    ];
+    const text = pricesCsv(known);
+    expect(text.trim().split("\n")).toHaveLength(3);
+    expect(text).not.toContain("2027-01-01T00:00:00Z");
+    const head = "provider,model_id,starts_at,percent,currency,input_price,note";
+    const parse = (line: string) => parsePricesCsv(`${head}\n${line}\n`, NOW, known);
+    expect(parse(`openai,gpt-4o,${start},80.0,eur,2.00,Contract`).unchanged).toBe(1);
+    expect(parse(`openai,gpt-4o-mini,2027-02-01T00:00:00,70,,,`).unchanged).toBe(1);
+    for (const changed of [
+      `openai,gpt-4o,,80,EUR,2,Contract`,
+      `openai,gpt-4o,2026-12-02T00:00:00Z,80,EUR,2,Contract`,
+      `openai,gpt-4o,${start},90,EUR,2,Contract`,
+      `openai,gpt-4o,${start},80,EUR,2,Other`,
+      `openai,gpt-4o,${start},80,EUR,3,Contract`,
+      `openai,gpt-4o,${start},80,USD,2,Contract`,
+      `openai,gpt-4o,${start},80,,,Contract`,
+      `openai,gpt-4o-mini,2027-01-01T00:00:00Z,,,,`,
+    ])
+      expect(parse(changed).unchanged, changed).toBe(0);
+    expect(parse(`openai,gpt-4o-mini,2027-03-01T00:00:00,70,,,`).sets[0]?.starts_at).toBe("2027-03-01T00:00:00.000Z");
+  });
+
   it("start a line with a past start time now, and take a byte order mark and a lowercase currency", () => {
     const parsed = parsePricesCsv("﻿provider,model_id,input_price,currency,starts_at\nopenai,gpt-4o,1,eur,2020-01-01T00:00:00Z\n", NOW);
     expect(parsed.sets).toEqual([{ provider: "openai", model_id: "gpt-4o", prices: { input_price: "1", currency: "EUR" } }]);

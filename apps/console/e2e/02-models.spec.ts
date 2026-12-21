@@ -70,7 +70,7 @@ test("every current model of a provider is added at once, and models already the
   await expect(page.getByRole("grid", { name: "Models", exact: true }).getByRole("button", { name: /^Anthropic/ })).toBeVisible();
 });
 
-test("one model's values are reviewed before adding; a changed value becomes an override", async ({ page }) => {
+test("one model's values are reviewed before adding; a changed value becomes an override, a changed price the project's price", async ({ page }) => {
   await openModels(page);
   await page.getByRole("button", { name: "Add models" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -79,8 +79,10 @@ test("one model's values are reviewed before adding; a changed value becomes an 
   await dialog.getByRole("button", { name: "Review values" }).click();
   await expect(dialog.getByRole("heading", { name: "Review gpt-6-sol" })).toBeVisible();
   await dialog.getByLabel("Display name").fill("Sol");
+  await dialog.getByLabel("Input price").fill("0.25");
   await dialog.getByRole("button", { name: "Add model" }).click();
   await expect(page.getByText("Added gpt-6-sol")).toBeVisible();
+  // The price is the project's, which isn't an override.
   await expect(row(page, "gpt-6-sol").getByText("Overridden 1")).toBeVisible();
 });
 
@@ -174,14 +176,32 @@ test("a model KPMR doesn't list is added as a custom model with its required fie
   await expect(row(page, "acme-internal-1").getByText("Custom")).toBeVisible();
 });
 
-test("the model sheet shows where values come from, resets an override and edits overrides", async ({ page }) => {
+test("the model sheet shows where values come from, resets an override, ends the project's price and edits overrides", async ({ page }) => {
   await openModels(page);
   await row(page, "gpt-6-sol").click();
+  const named = page.getByRole("dialog", { name: "Sol" });
+  await expect(named.getByText("override", { exact: true })).toHaveCount(1);
+  await expect(named.getByText("project price", { exact: true })).toHaveCount(1);
+  await expect(named.getByRole("button", { name: "Reset to KPMR" })).toHaveCount(1);
+  await named.getByRole("button", { name: "Reset to KPMR" }).click();
+  await expect(page.getByText("Display name reset to KPMR")).toBeVisible();
   const sheet = page.getByRole("dialog", { name: "GPT-6 Sol" });
-  await expect(sheet.getByText("override", { exact: true })).toHaveCount(1);
-  await sheet.getByRole("button", { name: "Reset to KPMR" }).click();
-  await expect(page.getByText("Input price reset to KPMR")).toBeVisible();
   await expect(sheet.getByText("override", { exact: true })).toHaveCount(0);
+  await expect(sheet.getByText("project price", { exact: true })).toHaveCount(1);
+
+  // The project's price ends under Prices; from then on the model costs KPMR's.
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await page.getByRole("tab", { name: "Prices" }).click();
+  await row(page, "gpt-6-sol", "Prices").click();
+  const price = page.getByRole("dialog", { name: "gpt-6-sol" });
+  await expect(price.getByText("Prices now")).toBeVisible();
+  await price.getByRole("button", { name: "Remove price" }).click();
+  const remove = page.getByRole("dialog", { name: "Remove the project's price?" });
+  await remove.getByRole("button", { name: "Remove price" }).click();
+  await expect(page.getByText("Price removed")).toBeVisible();
+  await page.getByRole("tab", { name: /Catalogue/ }).click();
+  await row(page, "gpt-6-sol").click();
+  await expect(page.getByRole("dialog", { name: "GPT-6 Sol" }).getByText("project price", { exact: true })).toHaveCount(0);
 
   await page.goto(page.url().replace(/\?.*$/, ""));
   await row(page, "gpt-5.6").click();
