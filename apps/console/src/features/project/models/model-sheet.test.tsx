@@ -317,6 +317,20 @@ describe("ModelSheet", () => {
     expect(requests("PATCH", ONE_MODEL).map((r) => r.body)).toEqual([{ overrides: { timeout_seconds: 30 } }]);
   });
 
+  it("shows a price entered in the organization's currency as entered", async () => {
+    const euros = catalogueModel({
+      overrides: { currency: "EUR", input_price: "2.5" },
+      price_source: "project",
+      effective: { ...catalogueModel().effective, display_name: "Sonnet", input_price: "2.777777778" },
+    });
+    setUp([euros], undefined, "EUR");
+    on("GET", "orgs/:org/projects/:project/prices", page([priceRow({ input_price: "2.777777778" }, {})]));
+    await renderApp(projectPath("models?model=cm_sonnet"));
+    const s = await sheet("Sonnet");
+    await within(s).findByText("Values in use");
+    expect(s).toHaveTextContent("Input price€2.50 / M tokensproject price");
+  });
+
   it("opens the model's price under Prices, to change it for someone who may", async () => {
     setUp();
     on("GET", "orgs/:org/projects/:project/prices", page([]));

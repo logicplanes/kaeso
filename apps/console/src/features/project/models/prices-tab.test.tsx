@@ -492,6 +492,24 @@ describe("PricesTab, more", () => {
         }),
       ],
     });
+    await renderApp(projectPath("models?tab=prices&set=anthropic/"));
+    const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
+    expect(within(dialog).getByRole("combobox", { name: "Model" })).toHaveTextContent("Every model");
+    expect(within(dialog).getByRole("spinbutton", { name: "Percentage of KPMR's price" })).toHaveValue("90");
+  });
+
+  it("opens a provider's percentage from a link without the slash too", async () => {
+    setUp({
+      list: [
+        priced({
+          model_id: null,
+          catalogue_model_id: null,
+          current: version({ model_id: null, prices: null, percent: "90", note: "" }),
+          effective: null,
+          catalogue: null,
+        }),
+      ],
+    });
     await renderApp(projectPath("models?tab=prices&set=anthropic"));
     const dialog = await screen.findByRole("dialog", { name: "Change the project's price" });
     expect(within(dialog).getByRole("combobox", { name: "Model" })).toHaveTextContent("Every model");
@@ -594,7 +612,7 @@ describe("PricesTab, edges", () => {
 
   it("shows a dash for a price neither the project nor KPMR sets", async () => {
     setUp({
-      list: [priced({ effective: { input_price: "2.40" }, catalogue: { input_price: "3", output_price: "15" } })],
+      list: [priced({ effective: { input_price: "2.40", cache_read_price: "0.2" }, catalogue: { input_price: "3", output_price: "15" } })],
     });
     const { user } = await renderApp(projectPath("models?tab=prices"));
     const row = await screen.findByRole("gridcell", { name: /claude-sonnet-4-5/ });
@@ -603,6 +621,7 @@ describe("PricesTab, edges", () => {
     const sheet = await screen.findByRole("dialog", { name: "claude-sonnet-4-5" });
     expect(await within(sheet).findByText("Prices now")).toBeInTheDocument();
     expect(sheet).toHaveTextContent("Output price—KPMR $15.00");
+    expect(sheet).toHaveTextContent("Cache read price$0.20KPMR —");
   });
 
   it("saves only a percentage while it keeps the long-prompt prices set through the API", async () => {
