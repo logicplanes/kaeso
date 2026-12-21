@@ -19,7 +19,7 @@ kaeso-crypto.workspace = true
 kaeso-instances.workspace = true
 kaeso-setup.workspace = true
 kaeso-update.workspace = true
-clap = { workspace = true, features = ["string", "unicode"] }
+clap = { workspace = true, features = ["string", "unicode", "wrap_help"] }
 clap_complete = "4.6"
 clap_mangen = "0.3"
 semver.workspace = true
@@ -38,6 +38,8 @@ sha2.workspace = true
 secrecy.workspace = true
 keyring = "4.2"
 unicode-width = "0.2"
+# The terminal's width, so tables and help fit it.
+terminal_size = "0.4"
 
 [target.'cfg(not(windows))'.dependencies]
 flate2.workspace = true
