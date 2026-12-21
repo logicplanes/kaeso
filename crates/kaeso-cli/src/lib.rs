@@ -35,7 +35,7 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
     let ctx = Ctx {
         out,
         store: instances::Store::at(dir.clone()),
-        vault: credentials::Vault::open(dir)?,
+        vault: credentials::Vault::open(dir, out.json)?,
         http: api::http()?,
         chosen: matches
             .get_one::<String>(cli::INSTANCE)
