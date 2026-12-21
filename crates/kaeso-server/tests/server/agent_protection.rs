@@ -244,6 +244,40 @@ async fn protection_is_off_until_set_and_checks_what_it_is_sent() {
 }
 
 #[tokio::test]
+async fn only_requests_in_a_session_read_the_projects_protection() {
+    let env = env().await;
+    assert_eq!(
+        protect(&env, rules(("stop", 4), ("off", 6), ("off", 8)))
+            .await
+            .status,
+        StatusCode::OK
+    );
+    let project = common::uuid(&env.project).to_string();
+    let protection = &env.app.state.caches.agent_protection;
+    for _ in 0..5 {
+        let r = prompt(&env, None, "the same question").await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+    assert!(
+        protection.cached(&project).await.is_none(),
+        "a request outside a session read the project's agent protection"
+    );
+    let same = (
+        "bash",
+        json!({ "command": "make" }),
+        "error: missing semicolon",
+        false,
+    );
+    for _ in 0..4 {
+        let r = step(&env, Some(SESSION), same.clone()).await;
+        assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    }
+    assert!(protection.cached(&project).await.is_some());
+    let r = step(&env, Some(SESSION), same).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+}
+
+#[tokio::test]
 async fn a_session_repeating_the_same_step_is_stopped_and_only_it() {
     let env = env().await;
     assert_eq!(

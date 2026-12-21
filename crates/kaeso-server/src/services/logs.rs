@@ -1154,15 +1154,6 @@ fn is_text(block: &kaeso_kpp::Block) -> bool {
 // request's other finishing work (#1521).
 const READ_AFTER_REPLY_BYTES: usize = 16 << 10;
 
-/// Reads the member's groups while the request starts, so its log is written in one step.
-pub async fn warm_member_groups(state: &AppState, org: Uuid, user: Option<Uuid>) {
-    if let Some(user) = user
-        && state.request_logs()
-    {
-        let _ = crate::services::limits::member_groups(state, org, user).await;
-    }
-}
-
 /// The groups a member is in, by their public ids, for the request log: the cache group limits
 /// read, which a change to someone's groups drops. A failed read logs the request without groups
 /// rather than losing it.
