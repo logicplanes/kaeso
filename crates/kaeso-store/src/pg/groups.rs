@@ -339,6 +339,30 @@ pub async fn of_user(
     .await?)
 }
 
+/// A group's name, by its id alone.
+pub async fn name_of(db: impl PgExecutor<'_>, id: Uuid) -> Result<Option<String>, StoreError> {
+    Ok(
+        sqlx::query_scalar!("SELECT display_name FROM org_groups WHERE id = $1", id)
+            .fetch_optional(db)
+            .await?,
+    )
+}
+
+/// The ids of the groups a person is in, sorted.
+pub async fn ids_of_user(
+    db: impl PgExecutor<'_>,
+    org_id: Uuid,
+    user_id: Uuid,
+) -> Result<Vec<Uuid>, StoreError> {
+    Ok(sqlx::query_scalar!(
+        "SELECT group_id FROM org_group_members WHERE org_id = $1 AND user_id = $2 ORDER BY group_id",
+        org_id,
+        user_id
+    )
+    .fetch_all(db)
+    .await?)
+}
+
 /// The groups a sign-in's claim may name: those with one of the values as their identity provider
 /// id, and SCIM's groups with one of them as their name.
 pub async fn claimed(

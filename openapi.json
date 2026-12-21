@@ -51692,6 +51692,7 @@
               "description": "An organization's limit, which counts across its projects, with its use\nin the current period.",
               "required": [
                 "id",
+                "each_member",
                 "kind",
                 "models",
                 "providers",
@@ -51740,6 +51741,21 @@
                 "description": {
                   "type": "string",
                   "description": "A description, e.g. \"monthly spend budget of 200 EUR\"."
+                },
+                "each_member": {
+                  "type": "boolean",
+                  "description": "For a group's limit: whether each member counts on their own (`true`) or the\ngroup together."
+                },
+                "group": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/GroupId",
+                      "description": "The group whose members it counts; `null` for one that counts the organization."
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "hard": {
                   "type": "boolean",
@@ -57989,6 +58005,24 @@
             "$ref": "#/components/schemas/LimitAmount",
             "description": "Requests, tool calls, tokens, or for a spend budget an amount in the\norganization's `currency`; at most 10^12, and a spend budget worth at most\n1,000,000,000 USD."
           },
+          "each_member": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "With `group`: each member counts on their own against `amount` (`true`), or the\ngroup together (`false`, default)."
+          },
+          "group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GroupId",
+                "description": "One of the organization's groups: the limit counts its members' requests, in the\nprojects it counts. Leave out to count the organization."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "hard": {
             "type": [
               "boolean",
@@ -58192,6 +58226,7 @@
         "description": "An organization's limit, which counts across its projects, with its use\nin the current period.",
         "required": [
           "id",
+          "each_member",
           "kind",
           "models",
           "providers",
@@ -58240,6 +58275,21 @@
           "description": {
             "type": "string",
             "description": "A description, e.g. \"monthly spend budget of 200 EUR\"."
+          },
+          "each_member": {
+            "type": "boolean",
+            "description": "For a group's limit: whether each member counts on their own (`true`) or the\ngroup together."
+          },
+          "group": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/GroupId",
+                "description": "The group whose members it counts; `null` for one that counts the organization."
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "hard": {
             "type": "boolean",

@@ -31,6 +31,16 @@ Jedes Limit in einem Projekt, das es zählt, bleibt darunter: das des Projekts, 
 
 Die Limits der Organisation zu sehen erfordert **Organisationslimits ansehen**, sie zu ändern **Organisationslimits verwalten**. Ihre Warnungen gehen an die Inhaber und Admins der Organisation.
 
+## Limits für Gruppen
+
+Ein Limit kann statt der ganzen Organisation eine ihrer [Gruppen](groups.md) zählen, etwa 50 $ im Monat für die externen Mitarbeitenden oder 20 Anfragen pro Minute für jede von ihnen.
+
+1. Wählen Sie in den **Limits** der Organisation **Limit hinzufügen**, dann unter **Gilt für** **Eine Gruppe** und die Gruppe.
+2. Lassen Sie **Jedes Mitglied für sich** aus, um die Mitglieder der Gruppe zusammen zu zählen, oder schalten Sie es ein, damit jedes Mitglied den Betrag für sich hat.
+3. Wählen Sie, was es zählt, und die Projekte, wie bei einem Limit der Organisation.
+
+Die Anfragen eines Mitglieds zählen gegen die Limits jeder seiner Gruppen, neben denen seines Projekts, seinen eigenen und denen seines Schlüssels; das erste aufgebrauchte lehnt ab. Tritt jemand einer Gruppe bei oder verlässt sie, zählen ihre Limits ihn ab seiner nächsten Anfrage. Ein Limit einer Gruppe bleibt innerhalb der Limits der Organisation, die ihre Projekte zählen. In `kaeso-limits` heißt es `group`, für das eigene jedes Mitglieds `group_each`, etwa `"group.spend.month"`. Das Budget einer Gruppe benachrichtigt die Inhaber und Admins der Organisation; eines, das jedes Mitglied für sich hat, sendet keine Benachrichtigungen. Wer eine Gruppe löscht, löscht ihre Limits; das Audit-Log nennt sie beim Löschen. Muss Kaeso das Budget einer Gruppe aus gespeicherter Nutzung neu zählen, zählt es die Mitglieder, die die Gruppe dann hat.
+
 ## Arten von Limits
 
 | Art | Zählt | Zeitraum |

@@ -332,6 +332,7 @@ pub fn applies_to(scope: BudgetScope<'_>) -> Value {
         BudgetScope::Project => json!({ "type": "project" }),
         BudgetScope::Member(name) => json!({ "type": "member", "name": name }),
         BudgetScope::Key(name) => json!({ "type": "key", "name": name }),
+        BudgetScope::Group(name) => json!({ "type": "group", "name": name }),
     }
 }
 

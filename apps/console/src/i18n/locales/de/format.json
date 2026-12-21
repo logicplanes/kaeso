@@ -382,6 +382,7 @@
   "format.targetKind.group": "Gruppe",
   "format.limit.toolCallBudget": "Tool-Aufruf-Budget von {amount} Tool-Aufrufen pro Sitzung",
   "format.limit.duration": "Zeitlimit von {amount} Minuten pro Sitzung",
+  "format.limit.perMember": "{limit} pro Mitglied",
   "format.limitKind.toolCallBudget": "Tool-Aufruf-Budget",
   "format.limitKind.duration": "Zeitlimit",
   "format.limitUnit.toolCalls": "Tool-Aufrufe",

@@ -74,7 +74,7 @@ Kaeso 因模型没有对应项而省略的内容，按请求中的名称列出�
 
 #### `kaeso-limits`
 
-每项适用的速率限制和硬性预算还剩多少，采用结构化字段列表：限额的层级（`org`、`project`、`member` 或 `key`）、统计的内容（`requests`、`tokens`、`input_tokens`、`output_tokens`、`cached_tokens`、`spend` 或 `tool_calls`）和窗口（`minute`、`hour`、`day`、`week`、`month`、`total`，或滚动窗口的长度，例如 `24h` 或 `7d`），例如 `"key.requests.minute"`，指定模型的限额带 `model`，指定服务商的限额带 `provider`，另有 `limit`、`remaining` 和以秒计的 `reset`：距离窗口重置的时间，滚动窗口则为距离其最早用量离开的时间（总预算没有）。花费为美元字符串。`remaining` 为本次请求之前的值，只有请求速率已计入本次请求。仅当密钥所有者有权查看项目限额（`limits.view`）时返回，花费还需 `costs.view`；Kaeso 返回的 429 带有拒绝它的限额，`remaining=0`（[限额和预算](../console/limits-and-budgets.md#应用看到的内容)）。
+每项适用的速率限制和硬性预算还剩多少，采用结构化字段列表：限额的层级（`org`、`project`、`member`、`key`、`group` 或 `group_each`）、统计的内容（`requests`、`tokens`、`input_tokens`、`output_tokens`、`cached_tokens`、`spend` 或 `tool_calls`）和窗口（`minute`、`hour`、`day`、`week`、`month`、`total`，或滚动窗口的长度，例如 `24h` 或 `7d`），例如 `"key.requests.minute"`，指定模型的限额带 `model`，指定服务商的限额带 `provider`，另有 `limit`、`remaining` 和以秒计的 `reset`：距离窗口重置的时间，滚动窗口则为距离其最早用量离开的时间（总预算没有）。花费为美元字符串。`remaining` 为本次请求之前的值，只有请求速率已计入本次请求。仅当密钥所有者有权查看项目限额（`limits.view`）时返回，花费还需 `costs.view`；Kaeso 返回的 429 带有拒绝它的限额，`remaining=0`（[限额和预算](../console/limits-and-budgets.md#应用看到的内容)）。
 
 #### 速率限制响应头
 

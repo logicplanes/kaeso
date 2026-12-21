@@ -1,8 +1,25 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertDialog, Badge, Button, Combobox, Dialog, DialogScope, Empty, List, Menu, Meter, Text, Tooltip, icons } from "@logicplanes/kaeso-ui";
+import {
+  AlertDialog,
+  Badge,
+  Button,
+  Combobox,
+  Dialog,
+  DialogScope,
+  Empty,
+  List,
+  Menu,
+  Meter,
+  Select,
+  Switch,
+  Text,
+  Tooltip,
+  icons,
+} from "@logicplanes/kaeso-ui";
 import { api, data, ifMatch } from "~/api/client";
-import type { OrgLimitView, ProjectView } from "~/api/generated/types";
+import type { GroupView, OrgLimitView, ProjectView } from "~/api/generated/types";
+import { groupsQuery } from "~/api/queries/groups";
 import { orgLimitModelsQuery, orgLimitsQuery } from "~/api/queries/org-limits";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { useApiMutation } from "~/auth/mutation";
@@ -31,6 +48,13 @@ export function projectsWords(ids: readonly string[], projects: readonly Project
   if (ids.length === 0) return t("org.limits.allProjects", "All projects");
   const names = ids.map((id) => projects.find((p) => p.id === id)?.name ?? id);
   return new Intl.ListFormat(locale(), { type: "conjunction" }).format(names);
+}
+
+/** Whom an organization's limit counts, when it is a group's: the group, together or each member. */
+export function groupWords(l: Pick<OrgLimitView, "group" | "each_member">, groups: readonly GroupView[]): string | undefined {
+  if (!l.group) return undefined;
+  const name = groups.find((g) => g.id === l.group)?.name ?? l.group;
+  return l.each_member ? t("org.limits.groupEach", "Each member of {group}", { group: name }) : t("org.limits.groupTogether", "Group {group}", { group: name });
 }
 
 /** How a row shows one of the organization's limits: what it limits and counts, its use and when it resets. */
@@ -104,6 +128,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
   const limits = useQuery({ ...orgLimitsQuery(org), enabled: canView });
   const offered = useQuery({ ...orgLimitModelsQuery(org), enabled: canView });
   const projects = useQuery({ ...orgProjectsQuery(org, true), enabled: canView });
+  const groups = useQuery({ ...groupsQuery(org), enabled: canView && rights.has("members.view") });
   const providers = useProviders(org);
   const models = useMemo(() => namedModels(offered.data ?? []), [offered.data]);
   // The limit the dialog edits, or none when it adds one.
@@ -123,7 +148,12 @@ export function OrgLimitsPage({ org }: { org: string }) {
   const items = list.map((l) => ({
     id: l.id,
     textValue: limitDescription(l),
-    ...orgLimitCells(l, { org, models, providerName, where: projectsWords(l.projects, projectList) }),
+    ...orgLimitCells(l, {
+      org,
+      models,
+      providerName,
+      where: [groupWords(l, groups.data ?? []), projectsWords(l.projects, projectList)].filter(Boolean).join(" · "),
+    }),
     ...(canManage && {
       actions: (
         <Menu>
@@ -195,6 +225,7 @@ export function OrgLimitsPage({ org }: { org: string }) {
           org={org}
           models={models}
           projects={projectList}
+          groups={groups.data}
           taken={list.filter((l) => l.id !== editing?.id)}
           limit={editing}
           open={dialogOpen}
@@ -214,6 +245,7 @@ function OrgLimitDialog({
   org,
   models,
   projects,
+  groups,
   taken,
   limit,
   open,
@@ -222,6 +254,8 @@ function OrgLimitDialog({
   org: string;
   models: readonly ScopeModel[];
   projects: readonly ProjectView[];
+  /** The organization's groups, for a group's limit; none for someone who can't see them. */
+  groups: readonly GroupView[] | undefined;
   /** The organization's other limits, one of which the new one mustn't repeat. */
   taken: readonly OrgLimitView[];
   limit?: OrgLimitView | undefined;
@@ -231,21 +265,31 @@ function OrgLimitDialog({
   const currency = useOrgCurrency(org);
   const [draft, setDraft] = useState<LimitDraft>(() => (limit ? draftOf(limit) : newLimit()));
   const [chosen, setChosen] = useState<string[]>(() => (limit ? [...limit.projects] : []));
+  const [group, setGroup] = useState<string | null>(() => limit?.group ?? null);
+  const [each, setEach] = useState(() => limit?.each_member ?? false);
+  const whom = group ? { group, each_member: each } : {};
+  const firstGroup = groups?.[0];
   const [more, setMore] = useState<ExtraLimit[]>([]);
   const queryClient = useQueryClient();
   const extras = limit || draft.kind === "tool_call_rate" ? [] : more;
   const twin = taken.some(
-    (l) => sameWindow(l, draft) && sameScope(l, draft) && l.projects.length === chosen.length && l.projects.every((p) => chosen.includes(p)),
+    (l) =>
+      sameWindow(l, draft) &&
+      sameScope(l, draft) &&
+      (l.group ?? null) === group &&
+      l.each_member === (group ? each : false) &&
+      l.projects.length === chosen.length &&
+      l.projects.every((p) => chosen.includes(p)),
   );
   const blocker =
     (!draft.amount ? t("kaeso.limits.enterAmount", "Enter an amount") : limitProblem(draft, currency)) ??
     (twin ? t("org.limits.twin", "The organization already has this limit for these providers, models and projects") : null) ??
     extrasProblem(draft, extras, currency);
-  const preview = useLimitPreview(org, null, !limit && !limitProblem(draft, currency) ? { ...limitBody(draft), projects: chosen } : null);
+  const preview = useLimitPreview(org, null, !limit && !limitProblem(draft, currency) && !group ? { ...limitBody(draft), projects: chosen } : null);
   const save = useApiMutation({
     mutationFn: async () => {
       const post = async (d: LimitDraft) =>
-        data(await api.POST("/platform/v1/orgs/{org}/limits", { params: { path: { org } }, body: { ...limitBody(d), projects: chosen } }));
+        data(await api.POST("/platform/v1/orgs/{org}/limits", { params: { path: { org } }, body: { ...limitBody(d), projects: chosen, ...whom } }));
       if (!limit)
         return addEach(draft, extras, post, (left, rest) => {
           setDraft(left);
@@ -327,22 +371,57 @@ function OrgLimitDialog({
           preview={<LimitPreviewLine preview={preview.data} kind={draft.kind} measure={draft.measure} />}
           alertHint={t("org.limits.alertAtHint", "Percent of the amount; the organization's owners and admins get an email at each.")}
           where={
-            <Combobox
-              multiple
-              label={t("org.limits.projects", "Counts requests in")}
-              placeholder={chosen.length === 0 ? t("org.limits.allProjects", "All projects") : t("org.limits.addProject", "Add a project")}
-              description={
-                chosen.length === 0
-                  ? t("org.limits.allProjectsHint", "Every project, also those added later.")
-                  : t("org.limits.someProjectsHint", "Only these projects; remove them all to count every project.")
-              }
-              options={options}
-              value={chosen}
-              onValueChange={setChosen}
-            />
+            <>
+              {!limit && firstGroup && (
+                <Select
+                  label={t("org.limits.appliesTo", "Applies to")}
+                  value={group === null ? "org" : "group"}
+                  onValueChange={(v) => setGroup(v === "group" ? firstGroup.id : null)}
+                  options={[
+                    { value: "org", label: t("org.limits.wholeOrg", "The organization") },
+                    { value: "group", label: t("org.limits.aGroup", "A group") },
+                  ]}
+                />
+              )}
+              {group !== null && (
+                <>
+                  <Select
+                    label={t("org.limits.group", "Group")}
+                    disabled={!!limit}
+                    options={(groups ?? [{ id: group, name: group }]).map((g) => ({ value: g.id, label: g.name }))}
+                    value={group}
+                    onValueChange={setGroup}
+                  />
+                  <Switch
+                    label={t("org.limits.eachMember", "Each member on their own")}
+                    description={
+                      each
+                        ? t("org.limits.eachMemberOn", "Each member of the group has the amount for themselves.")
+                        : t("org.limits.eachMemberOff", "The group's members count together against the amount.")
+                    }
+                    checked={each}
+                    disabled={!!limit}
+                    onCheckedChange={setEach}
+                  />
+                </>
+              )}
+              <Combobox
+                multiple
+                label={t("org.limits.projects", "Counts requests in")}
+                placeholder={chosen.length === 0 ? t("org.limits.allProjects", "All projects") : t("org.limits.addProject", "Add a project")}
+                description={
+                  chosen.length === 0
+                    ? t("org.limits.allProjectsHint", "Every project, also those added later.")
+                    : t("org.limits.someProjectsHint", "Only these projects; remove them all to count every project.")
+                }
+                options={options}
+                value={chosen}
+                onValueChange={setChosen}
+              />
+            </>
           }
         />
-        {!limit && draft.kind !== "tool_call_rate" && (
+        {!limit && draft.kind !== "tool_call_rate" && !group && (
           <MoreLimits org={org} first={draft} models={models} currency={currency} value={more} onChange={setMore} />
         )}
       </div>

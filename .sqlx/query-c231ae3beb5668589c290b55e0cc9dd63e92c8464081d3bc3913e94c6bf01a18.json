@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT coalesce(sum(input_tokens), 0)::bigint AS \"input!\", coalesce(sum(output_tokens), 0)::bigint AS \"output!\", coalesce(sum(cache_read_tokens), 0)::bigint AS \"cache_read!\", coalesce(sum(cache_write_tokens), 0)::bigint AS \"cache_write!\", coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily WHERE ($1::uuid IS NULL OR org_id = $1) AND (cardinality($2::uuid[]) = 0 OR project_id = ANY($2)) AND (NOT $3 OR source_id IS NOT NULL) AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) AND ($7::uuid IS NULL OR api_key_id = $7) AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) OR provider || '/' || model_id = ANY($11::text[])) AND ($12::date IS NULL OR day >= $12)",
+  "query": "SELECT coalesce(sum(input_tokens), 0)::bigint AS \"input!\", coalesce(sum(output_tokens), 0)::bigint AS \"output!\", coalesce(sum(cache_read_tokens), 0)::bigint AS \"cache_read!\", coalesce(sum(cache_write_tokens), 0)::bigint AS \"cache_write!\", coalesce(sum(cost), 0) AS \"cost!\", coalesce(sum(requests - errors), 0)::bigint AS \"succeeded!\" FROM usage_daily WHERE ($1::uuid IS NULL OR org_id = $1) AND (cardinality($2::uuid[]) = 0 OR project_id = ANY($2)) AND (NOT $3 OR source_id IS NOT NULL) AND ($4 <> 'member' OR user_id IS NOT DISTINCT FROM $5 AND service_account_id IS NOT DISTINCT FROM $6) AND ($7::uuid IS NULL OR api_key_id = $7) AND ($13::uuid IS NULL OR (org_id, user_id) IN (SELECT gm.org_id, gm.user_id FROM org_group_members gm WHERE gm.group_id = $13)) AND ($8 OR catalogue_model_id = ANY($9::uuid[]) OR provider = ANY($10::text[]) OR provider || '/' || model_id = ANY($11::text[])) AND ($12::date IS NULL OR day >= $12)",
   "describe": {
     "columns": [
       {
@@ -53,7 +53,8 @@
         "UuidArray",
         "TextArray",
         "TextArray",
-        "Date"
+        "Date",
+        "Uuid"
       ]
     },
     "nullable": [
@@ -65,5 +66,5 @@
       null
     ]
   },
-  "hash": "9ff7de00b420c6ab594bd23f14fe2f341710eb63687cd903ae23f201298637c3"
+  "hash": "c231ae3beb5668589c290b55e0cc9dd63e92c8464081d3bc3913e94c6bf01a18"
 }

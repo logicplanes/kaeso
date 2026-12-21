@@ -197,6 +197,10 @@ impl Period {
 #[serde(rename_all = "snake_case")]
 pub enum Level {
     Org,
+    /// The members of one of the organization's groups: together, or each on their own. Ordered
+    /// from the widest to the narrowest, so a group is narrower than its organization and wider
+    /// than a project.
+    Group,
     Project,
     Member,
     Key,
@@ -209,6 +213,7 @@ impl Level {
             Level::Project => "project",
             Level::Member => "member",
             Level::Key => "key",
+            Level::Group => "group",
         }
     }
 }
@@ -221,6 +226,8 @@ pub enum Subject {
     User(Uuid),
     ServiceAccount(Uuid),
     Key(Uuid),
+    /// One of the organization's groups: what its members use counts.
+    Group(Uuid),
 }
 
 impl Subject {
@@ -230,6 +237,7 @@ impl Subject {
             Subject::Project(_) => Level::Project,
             Subject::User(_) | Subject::ServiceAccount(_) => Level::Member,
             Subject::Key(_) => Level::Key,
+            Subject::Group(_) => Level::Group,
         }
     }
 }
@@ -428,6 +436,18 @@ pub struct Limit {
     /// only while the request is admitted and charged, never stored or shared.
     #[serde(skip)]
     pub session: Option<SessionKey>,
+    /// For a group's limit: whether each member counts on their own (`group_each`) rather than
+    /// the group together.
+    #[serde(default)]
+    pub each: bool,
+    /// The member a group's limit counts one request for, once [`Limit::bound_to`] found the
+    /// request's member in the group; never stored or shared. An unbound group limit counts
+    /// nothing.
+    #[serde(skip)]
+    pub bound: Option<Uuid>,
+    /// The organization of the group a bound limit counts, whose usage alone it reads again.
+    #[serde(skip)]
+    pub bound_org: Option<Uuid>,
 }
 
 /// One agent session of one key and member: a hash of the client's session id with the key and
@@ -509,7 +529,21 @@ impl Limit {
             Subject::Org(_) => self.projects.is_empty() || self.projects.contains(&project),
             Subject::Project(p) => p == project,
             Subject::Key(k) => key == Some(k),
+            Subject::Group(_) => {
+                self.bound.is_some_and(|u| member == Some(Subject::User(u)))
+                    && (self.projects.is_empty() || self.projects.contains(&project))
+            }
             s => member == Some(s),
+        }
+    }
+
+    /// This group limit bound to `user`, one of the group's members, so it counts their
+    /// requests: the group's counter, or with `each` the member's own.
+    pub fn bound_to(&self, org: Uuid, user: Uuid) -> Limit {
+        Limit {
+            bound: Some(user),
+            bound_org: Some(org),
+            ..self.clone()
         }
     }
 
@@ -566,6 +600,15 @@ impl Limit {
     /// The window `now` falls in. Days and months in UTC from midnight and the 1st keep the keys
     /// they had before zones and resets.
     pub fn window(&self, now: OffsetDateTime) -> String {
+        let window = self.window_of_period(now);
+        // A group's limit for each member keeps a window per member.
+        match (self.each, self.bound) {
+            (true, Some(member)) => format!("{window}u{}", member.simple()),
+            _ => window,
+        }
+    }
+
+    fn window_of_period(&self, now: OffsetDateTime) -> String {
         if self.period == Period::Session {
             return self
                 .session
@@ -695,7 +738,11 @@ impl Limit {
             (None, Period::Session) => " per session".to_owned(),
             (None, _) => String::new(),
         };
-        format!("{period}{measure}{} of {amount}{over}", self.kind.label())
+        let each = if self.each { " per member" } else { "" };
+        format!(
+            "{period}{measure}{} of {amount}{over}{each}",
+            self.kind.label()
+        )
     }
 }
 
@@ -1604,7 +1651,77 @@ mod tests {
             thresholds: kind.default_thresholds(),
             projects: Vec::new(),
             session: None,
+            each: false,
+            bound: None,
+            bound_org: None,
         }
+    }
+
+    #[test]
+    fn a_groups_limit_counts_only_the_member_it_is_bound_to() {
+        let (org, group, ada, bob, project) = (
+            Uuid::from_u128(1),
+            Uuid::from_u128(2),
+            Uuid::from_u128(3),
+            Uuid::from_u128(4),
+            Uuid::from_u128(5),
+        );
+        let l = limit(
+            Subject::Group(group),
+            Kind::RequestRate,
+            Period::Minute,
+            dec!(10),
+        );
+        assert!(
+            !l.counts(project, Some(Subject::User(ada)), None),
+            "unbound counts nobody"
+        );
+        let bound = l.bound_to(org, ada);
+        assert!(bound.counts(project, Some(Subject::User(ada)), None));
+        assert!(!bound.counts(project, Some(Subject::User(bob)), None));
+        assert!(!bound.counts(project, Some(Subject::ServiceAccount(ada)), None));
+        let elsewhere = Limit {
+            projects: vec![Uuid::from_u128(6)],
+            ..bound.clone()
+        };
+        assert!(!elsewhere.counts(project, Some(Subject::User(ada)), None));
+        assert_eq!(bound.bound_org, Some(org));
+        assert_eq!(Subject::Group(group).level(), Level::Group);
+        assert!(Level::Org < Level::Group && Level::Group < Level::Project);
+    }
+
+    #[test]
+    fn each_members_own_window_and_counter_name_the_member_and_the_pooled_ones_dont() {
+        let now = datetime!(2026-12-20 10:00 UTC);
+        let (org, ada, bob) = (Uuid::from_u128(1), Uuid::from_u128(3), Uuid::from_u128(4));
+        let pooled = limit(
+            Subject::Group(Uuid::from_u128(2)),
+            Kind::SpendBudget,
+            Period::Month,
+            dec!(50),
+        );
+        assert_eq!(
+            pooled.bound_to(org, ada).counter(now),
+            pooled.bound_to(org, bob).counter(now)
+        );
+        assert_eq!(
+            pooled.bound_to(org, ada).holds(now),
+            pooled.bound_to(org, bob).holds(now)
+        );
+        let each = Limit {
+            each: true,
+            ..pooled.clone()
+        };
+        let (a, b) = (each.bound_to(org, ada), each.bound_to(org, bob));
+        assert_ne!(a.counter(now), b.counter(now));
+        assert_ne!(a.holds(now), b.holds(now));
+        assert!(a.window(now).ends_with(&format!("u{}", ada.simple())));
+        assert!(
+            each.describe().ends_with(" per member"),
+            "{}",
+            each.describe()
+        );
+        assert!(!pooled.describe().ends_with(" per member"));
     }
 
     fn validate_usd(l: &Limit) -> Result<(), LimitError> {

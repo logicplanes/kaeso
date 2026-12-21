@@ -647,6 +647,13 @@ const messages = (): Rule[] => [
   rule("errors.limits.scopeSize", () => t("errors.limits.scopeSize", "A limit names at most 100 models and providers.")),
   rule("errors.limits.notNamedModel", (v) => t("errors.limits.notNamedModel", "`{model}` is not a model as `provider/model`, such as `openai/gpt-5.4`.", v)),
   rule("errors.limits.noActiveProject", (v) => t("errors.limits.noActiveProject", "No active project `{id}` in this organization.", v)),
+  rule("errors.limits.noGroup", (v) => t("errors.limits.noGroup", "No group `{id}` in this organization.", v)),
+  rule("errors.limits.eachMemberNeedsGroup", () =>
+    t("errors.limits.eachMemberNeedsGroup", "`each_member` takes a `group`; a member's own limit goes on a project."),
+  ),
+  rule("errors.limits.groupWithinOrg", (v) =>
+    t("errors.limits.groupWithinOrg", "The organization's limit allows less ({amount}); keep this one within it.", v),
+  ),
   rule("errors.limits.orgModelsNamed", () =>
     t("errors.limits.orgModelsNamed", "An organization's limit names models as `provider/model`, such as `openai/gpt-5.4`."),
   ),
@@ -1126,6 +1133,9 @@ const messages = (): Rule[] => [
   rule("errors.sessionLimit.member", (v) => t("errors.sessionLimit.member", "Session limit reached: the member's {limit}; start a new session.", v), {
     limit: "limit",
   }),
+  rule("errors.sessionLimit.group", (v) => t("errors.sessionLimit.group", "Session limit reached: your group's {limit}; start a new session.", v), {
+    limit: "limit",
+  }),
   rule("errors.sessionLimit.key", (v) => t("errors.sessionLimit.key", "Session limit reached: this key's {limit}; start a new session.", v), {
     limit: "limit",
   }),
@@ -1140,6 +1150,10 @@ const messages = (): Rule[] => [
     limit: "limit",
     wait: "wait",
   }),
+  rule("errors.rateLimit.group", (v) => t("errors.rateLimit.group", "Rate limit reached: your group's {limit}; retry in {wait}.", v), {
+    limit: "limit",
+    wait: "wait",
+  }),
   rule("errors.rateLimit.key", (v) => t("errors.rateLimit.key", "Rate limit reached: this key's {limit}; retry in {wait}.", v), {
     limit: "limit",
     wait: "wait",
@@ -1150,6 +1164,9 @@ const messages = (): Rule[] => [
   rule("errors.mayExceed.member", (v) => t("errors.mayExceed.member", "This request could exceed the member's {limit}; ask for fewer output tokens.", v), {
     limit: "limit",
   }),
+  rule("errors.mayExceed.group", (v) => t("errors.mayExceed.group", "This request could exceed your group's {limit}; ask for fewer output tokens.", v), {
+    limit: "limit",
+  }),
   rule("errors.mayExceed.key", (v) => t("errors.mayExceed.key", "This request could exceed this key's {limit}; ask for fewer output tokens.", v), {
     limit: "limit",
   }),
@@ -1157,6 +1174,9 @@ const messages = (): Rule[] => [
     limit: "limit",
   }),
   rule("errors.mayExceedAudio.member", (v) => t("errors.mayExceedAudio.member", "This request could exceed the member's {limit}; send shorter audio.", v), {
+    limit: "limit",
+  }),
+  rule("errors.mayExceedAudio.group", (v) => t("errors.mayExceedAudio.group", "This request could exceed your group's {limit}; send shorter audio.", v), {
     limit: "limit",
   }),
   rule("errors.mayExceedAudio.key", (v) => t("errors.mayExceedAudio.key", "This request could exceed this key's {limit}; send shorter audio.", v), {
@@ -1195,6 +1215,11 @@ const messages = (): Rule[] => [
   rule(
     "errors.mayExceedSearch.member",
     (v) => t("errors.mayExceedSearch.member", "This request could exceed the member's {limit}; send it without a web search.", v),
+    { limit: "limit" },
+  ),
+  rule(
+    "errors.mayExceedSearch.group",
+    (v) => t("errors.mayExceedSearch.group", "This request could exceed your group's {limit}; send it without a web search.", v),
     { limit: "limit" },
   ),
   rule("errors.mayExceedSearch.key", (v) => t("errors.mayExceedSearch.key", "This request could exceed this key's {limit}; send it without a web search.", v), {
@@ -1236,6 +1261,10 @@ const messages = (): Rule[] => [
     limit: "limit",
     time: "date",
   }),
+  rule("errors.budgetResets.group", (v) => t("errors.budgetResets.group", "Budget used up: your group's {limit}; it resets at {time}.", v), {
+    limit: "limit",
+    time: "date",
+  }),
   rule("errors.budgetResets.key", (v) => t("errors.budgetResets.key", "Budget used up: this key's {limit}; it resets at {time}.", v), {
     limit: "limit",
     time: "date",
@@ -1260,6 +1289,11 @@ const messages = (): Rule[] => [
     { limit: "limit" },
   ),
   rule(
+    "errors.budgetNoReset.group",
+    (v) => t("errors.budgetNoReset.group", "Budget used up: your group's {limit}; it does not reset, so raise the limit to continue.", v),
+    { limit: "limit" },
+  ),
+  rule(
     "errors.budgetNoReset.key",
     (v) => t("errors.budgetNoReset.key", "Budget used up: this key's {limit}; it does not reset, so raise the limit to continue.", v),
     { limit: "limit" },
@@ -1274,10 +1308,14 @@ const messages = (): Rule[] => [
     t("errors.unpricedFeature.member", "The member has a spend budget that can't price `{feature}`; ask an admin.", v),
   ),
   rule("errors.unpricedFeature.key", (v) => t("errors.unpricedFeature.key", "This key has a spend budget that can't price `{feature}`; ask an admin.", v)),
+  rule("errors.unpricedFeature.group", (v) =>
+    t("errors.unpricedFeature.group", "Your group has a spend budget that can't price `{feature}`; ask an admin.", v),
+  ),
   rule("errors.uncappedSearch.org", (v) => t("errors.uncappedSearch.org", "The organization has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.uncappedSearch.project", (v) => t("errors.uncappedSearch.project", "The project has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.uncappedSearch.member", (v) => t("errors.uncappedSearch.member", "The member has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.uncappedSearch.key", (v) => t("errors.uncappedSearch.key", "This key has a spend budget, so a web search needs `{cap}`.", v)),
+  rule("errors.uncappedSearch.group", (v) => t("errors.uncappedSearch.group", "Your group has a spend budget, so a web search needs `{cap}`.", v)),
   rule("errors.hardBudgetsUnavailable", () =>
     t("errors.hardBudgetsUnavailable", "Kaeso cannot check this project's hard budgets right now; try again shortly."),
   ),
@@ -1901,6 +1939,7 @@ const timeoutStages = (): Rule[] => [
 ];
 
 const limits = (): Rule[] => [
+  rule("errors.limit.perMember", (v) => t("errors.limit.perMember", "{limit} per member", v), { limit: "limit" }),
   rule("errors.limit.requestRate", (v) => t("errors.limit.requestRate", "request rate of {amount} requests per minute", v), { amount: "number" }),
   rule("errors.limit.tokenRate", (v) => t("errors.limit.tokenRate", "token rate of {amount} tokens per minute", v), { amount: "number" }),
   rule("errors.limit.dailyTokenBudget", (v) => t("errors.limit.dailyTokenBudget", "daily token budget of {amount} tokens", v), { amount: "number" }),
@@ -1928,6 +1967,7 @@ const owners = (): Rule[] => [
   rule("errors.limit.who.project", () => t("errors.limit.who.project", "the project")),
   rule("errors.limit.who.member", (v) => t("errors.limit.who.member", "member {id}", v)),
   rule("errors.limit.who.key", (v) => t("errors.limit.who.key", "key {id}", v)),
+  rule("errors.limit.who.group", (v) => t("errors.limit.who.group", "group {id}", v)),
 ];
 
 const ownerAmounts = (): Rule[] => [
