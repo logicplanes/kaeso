@@ -16,6 +16,7 @@ use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
 use crate::instances::Instance;
 use crate::output::Reply;
+use crate::stop::{Step, archive_id, archive_it, stopped as stopped_failure};
 
 mod headers;
 
@@ -1228,11 +1229,34 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     };
 
     let mut results = Vec::new();
+    let _listening = ctx.stop.listen();
     for tool in tools {
-        let result = match set_up_one(ctx, m, &run, tool).await {
-            Ok(done) => done,
-            Err(failed) => failed.into_result(tool, &run),
+        if ctx.stop.is_asked() {
+            skipped.push((tool, Skip::Stopped));
+            continue;
+        }
+        let mut one = std::pin::pin!(set_up_one(ctx, m, &run, tool));
+        let done = tokio::select! {
+            biased;
+            done = &mut one => Some(done),
+            () = ctx.stop.asked() => None,
         };
+        let done = match (done, ctx.stop.step()) {
+            // Nothing is half done, so the tool is left as it was.
+            (None, Step::Free) => None,
+            (None, _) => Some(one.await),
+            (done, _) => done,
+        };
+        ctx.stop.enter(Step::Free);
+        let result = match done {
+            Some(Ok(done)) => done,
+            Some(Err(failed)) => failed.into_result(tool, &run),
+            None => {
+                skipped.push((tool, Skip::Stopped));
+                continue;
+            }
+        };
+        ctx.stop.tell(&result.text);
         results.push(result);
     }
     finish(ctx, &run, results, skipped)
@@ -1243,6 +1267,7 @@ enum Skip {
     NotFound,
     NotChosen,
     NoRepositorySettings,
+    Stopped,
 }
 
 // On a terminal, with several tools found: which of them to set up, all of them by default.
@@ -1460,6 +1485,7 @@ fn skip_reason(skip: Skip) -> &'static str {
         Skip::NotFound => "not_found",
         Skip::NotChosen => "not_chosen",
         Skip::NoRepositorySettings => "no_repository_settings",
+        Skip::Stopped => "stopped",
     }
 }
 
@@ -1510,6 +1536,19 @@ fn finish(
             "没有仓库级设置：{names}。"
         ));
     }
+    let stopped: Vec<&str> = skipped
+        .iter()
+        .filter(|(_, s)| matches!(s, Skip::Stopped))
+        .map(|(t, _)| t.name())
+        .collect();
+    if !stopped.is_empty() {
+        let names = stopped.join(", ");
+        texts.push(tr!(
+            "Stopped before: {names}.",
+            "Abgebrochen vor: {names}.",
+            "停止时尚未处理：{names}。"
+        ));
+    }
     data.extend(
         skipped.iter().map(
             |(t, s)| json!({ "tool": t.id(), "outcome": "skipped", "reason": skip_reason(*s) }),
@@ -1528,12 +1567,15 @@ fn finish(
         data: json!({ "instance": run.instance.origin(), "project": run.project, "tools": data }),
         text: texts.join("\n\n"),
     };
-    let Some(first) = failures.first() else {
+    if failures.is_empty() && !ctx.stop.is_asked() {
         return Ok(reply);
-    };
+    }
     // The others' outcomes are the result, so they go out before the failure that sets the
     // exit status.
     ctx.out.print(&reply);
+    let Some(first) = failures.first().filter(|_| !ctx.stop.is_asked()) else {
+        return Err(stopped_failure());
+    };
     let code = if failures.iter().all(|f| f.code == first.code) {
         first.code
     } else {
@@ -1607,11 +1649,30 @@ async fn set_up_one(
     }
     let body = Value::Object(fields);
     let keys = format!("orgs/{}/projects/{}/keys", run.org, run.project);
-    let created: Value = run.api.send(Method::POST, &keys, &[], Some(&body)).await?;
+    ctx.stop.enter(Step::Making(name.clone()));
+    let created: Value = run
+        .api
+        .send(Method::POST, &keys, &[], Some(&body))
+        .await
+        .map_err(|e: Failure| match e.code {
+            // No answer to read doesn't mean no key.
+            Code::Unreachable | Code::InstanceError => {
+                let left = archive_it(&name, None);
+                let hint = match &e.hint {
+                    Some(hint) => format!("{hint} {left}"),
+                    None => left,
+                };
+                e.hint(hint)
+            }
+            _ => e,
+        })?;
     let key_id = text(&created, "/id");
     let redacted = text(&created, "/redacted");
     let secret: SecretString = text(&created, "/secret").into();
     let key_path = format!("{keys}/{key_id}");
+    if ctx.stop.is_asked() {
+        return Err(take_back(run, &key_path, &name, stopped_unchanged()).await);
+    }
 
     if !tool.runs_a_key_command() {
         target.key = Some(Secret::new(secret.expose_secret()));
@@ -1646,19 +1707,29 @@ async fn set_up_one(
         });
     let applied = match written {
         Ok(applied) => applied,
-        Err(e) => {
-            archive(run.api, &key_path).await;
-            return Err(e);
-        }
+        Err(e) => return Err(take_back(run, &key_path, &name, e).await),
     };
     // The key of an earlier setup of this tool has nothing left that uses it.
-    if let Some(old) = before
+    let old = before
         .and_then(|s| s.key.clone())
-        .filter(|old| *old != key_path)
-    {
-        archive(run.api, &old).await;
-    }
-    let checked = check_key(ctx, run, tool, &secret).await;
+        .filter(|old| *old != key_path);
+    let old_id = old
+        .as_deref()
+        .and_then(|old| old.rsplit('/').next())
+        .map(str::to_owned);
+    ctx.stop.enter(Step::Finishing(old_id.clone()));
+    let old_left = match &old {
+        Some(old) if !archive(run.api, old).await => old_id,
+        _ => None,
+    };
+    ctx.stop.enter(Step::Finishing(None));
+    // The tool is set up by now, so a stop only ends the check of its key.
+    let checked = tokio::select! {
+        checked = check_key(ctx, run, tool, &secret) => checked,
+        () = ctx.stop.asked() => Checked::Unreachable {
+            message: tr!("stopped.", "abgebrochen.", "已停止。"),
+        },
+    };
     let mut lines = vec![ctx.out.done(&done_text(
         tool,
         &applied,
@@ -1668,6 +1739,10 @@ async fn set_up_one(
         Some((&name, &redacted)),
     ))];
     lines.extend(notes(run, tool, &preview, &applied, status));
+    if let Some(id) = &old_left {
+        let left = archive_id(id);
+        lines.push(tr!("  Note: {left}", "  Hinweis: {left}", "  注意：{left}"));
+    }
     lines.push(checked.line());
     Ok(ToolResult {
         text: lines.join("\n"),
@@ -1685,6 +1760,30 @@ async fn set_up_one(
         }),
         failure: None,
     })
+}
+
+// A key whose tool wasn't set up has nothing that uses it: it is archived again, or named.
+async fn take_back(run: &Run<'_>, key_path: &str, name: &str, mut why: ToolFailure) -> ToolFailure {
+    if !archive(run.api, key_path).await {
+        let left = archive_it(name, key_path.rsplit('/').next());
+        why.failure.hint = Some(match why.failure.hint.take() {
+            Some(hint) => format!("{hint} {left}"),
+            None => left,
+        });
+    }
+    why
+}
+
+fn stopped_unchanged() -> ToolFailure {
+    Failure::new(
+        Code::Cancelled,
+        tr!(
+            "stopped before its settings were written.",
+            "abgebrochen, bevor seine Einstellungen geschrieben wurden.",
+            "在写入其设置之前已停止。"
+        ),
+    )
+    .into()
 }
 
 fn status_line_json(status: StatusLine) -> &'static str {
@@ -2185,8 +2284,22 @@ async fn undo(
     let mut texts = Vec::new();
     let mut data = Vec::new();
     let mut failures: Vec<Failure> = Vec::new();
+    let _listening = ctx.stop.listen();
     for s in setups {
         let name = s.tool.name();
+        if ctx.stop.is_asked() {
+            texts.push(tr!(
+                "Stopped before {name}; its settings are as kaeso set them up.",
+                "Abgebrochen vor {name}; seine Einstellungen sind noch die von kaeso.",
+                "在处理 {name} 之前已停止；其设置仍由 kaeso 设置。"
+            ));
+            data.push(json!({
+                "tool": s.tool.id(),
+                "outcome": "skipped",
+                "reason": skip_reason(Skip::Stopped),
+            }));
+            continue;
+        }
         let undone = match record::undo(state, s.tool, &s.scope, force) {
             Ok(undone) => undone,
             // One tool's file that can't be put back leaves the others' undo to go ahead.
@@ -2237,6 +2350,13 @@ async fn undo(
                 continue;
             }
         }
+        // The record of the setup is gone, so from here only this names the key.
+        ctx.stop.enter(Step::Finishing(
+            s.key
+                .as_deref()
+                .and_then(|key| key.rsplit('/').next())
+                .map(str::to_owned),
+        ));
         let mut why_left = None;
         let left = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
             (Some(key), Some(instance)) => {
@@ -2257,6 +2377,7 @@ async fn undo(
             )),
             (None, _) => None,
         };
+        ctx.stop.enter(Step::Free);
         let archived = s.key.is_some() && left.is_none();
         texts.push(match left {
             None => tr!(
@@ -2277,16 +2398,22 @@ async fn undo(
             "key_archived": archived,
             "key_left_because": why_left,
         }));
+        if let Some(text) = texts.last() {
+            ctx.stop.tell(text);
+        }
     }
     let all = data.len();
     let reply = Reply {
         data: json!({ "undone": data }),
         text: texts.join("\n"),
     };
-    let Some(first) = failures.first() else {
+    if failures.is_empty() && !ctx.stop.is_asked() {
         return Ok(reply);
-    };
+    }
     ctx.out.print(&reply);
+    let Some(first) = failures.first().filter(|_| !ctx.stop.is_asked()) else {
+        return Err(stopped_failure());
+    };
     let code = if failures.iter().all(|f| f.code == first.code) {
         first.code
     } else {

@@ -20,6 +20,7 @@ pub struct Ctx {
     pub vault: Vault,
     pub http: reqwest::Client,
     pub chosen: Option<String>,
+    pub stop: crate::stop::Stop,
 }
 
 fn no_instances() -> Failure {

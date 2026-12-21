@@ -213,7 +213,7 @@ Die CLI meldet sich als Agent an. Agenten können `tools.use` auch dann nicht ve
 
 Verben: `list`, `show`, `create`, `rename`, `rotate`, `networks`, `enable`, `disable`, `archive`
 
-Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
+Die API-Schlüssel eines Projekts. `list --mine` listet Ihre Schlüssel in jedem Projekt, und `archive --mine` archiviert einen davon ohne das Recht, die Schlüssel des Projekts zu verwalten. `create --service-account` macht den Schlüssel zu dem eines Dienstkontos. `rotate` ersetzt einen Schlüssel, und mit `--grace-hours` funktioniert der alte so lange weiter.
 
 #### `kaeso service-account`
 

@@ -19,6 +19,7 @@ pub mod release;
 pub mod resources;
 pub mod setup;
 pub mod status;
+pub mod stop;
 pub mod upgrade;
 
 use std::io::{IsTerminal, Write};
@@ -41,19 +42,26 @@ async fn run(out: Out, matches: &clap::ArgMatches) -> Outcome<Reply> {
             .get_one::<String>(cli::INSTANCE)
             .filter(|chosen| !chosen.trim().is_empty())
             .cloned(),
+        stop: stop::Stop::default(),
     };
+    let mut command = std::pin::pin!(commands::run(&ctx, matches));
     tokio::select! {
-        reply = commands::run(&ctx, matches) => reply,
-        _ = tokio::signal::ctrl_c() => {
-            if local::ends_with_interrupt(matches) {
-                Ok(output::Reply::nothing())
-            } else {
-                Err(Failure::new(
-                    Code::Cancelled,
-                    i18n::tr!("Stopped.", "Abgebrochen.", "已停止。"),
-                ))
-            }
-        }
+        reply = &mut command => return reply,
+        _ = tokio::signal::ctrl_c() => {}
+    }
+    if local::ends_with_interrupt(matches) {
+        return Ok(output::Reply::nothing());
+    }
+    if !ctx.stop.ask() {
+        return Err(stop::stopped());
+    }
+    // The command finishes or takes back the step it is in; a second Ctrl+C doesn't wait.
+    if let Some(notice) = ctx.stop.notice().filter(|_| !out.json) {
+        let _ = writeln!(std::io::stderr(), "{notice}");
+    }
+    tokio::select! {
+        reply = &mut command => reply,
+        _ = tokio::signal::ctrl_c() => Err(ctx.stop.cut_off()),
     }
 }
 
