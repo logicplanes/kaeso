@@ -1014,3 +1014,20 @@ async fn a_sign_in_without_an_organization_says_how_to_get_one() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_command_that_takes_only_json_says_so_when_it_gets_none() {
+    let stand = stand("onlybody", |_| None).await;
+    let ran = stand.run(&["mcp-server", "create"]).await;
+    assert_eq!(ran.code, 2, "{}", ran.err);
+    assert!(
+        ran.err
+            .contains("This command takes its fields as JSON with --body."),
+        "{}",
+        ran.err
+    );
+    assert!(
+        !stand.mock.calls().iter().any(|c| c.starts_with("POST")),
+        "nothing was sent"
+    );
+}

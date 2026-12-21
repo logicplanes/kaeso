@@ -783,6 +783,20 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
             }
         }
     }
+    // A command whose fields come only from --body has nothing to send without it.
+    let only_body = cmd.body && !cmd.params.iter().any(|p| matches!(p.to, To::Body(_)));
+    if only_body && cmd.method == Method::POST && body.is_empty() {
+        return Err(Failure::usage(tr!(
+            "This command takes its fields as JSON with --body.",
+            "Dieser Befehl nimmt seine Felder als JSON mit --body.",
+            "此命令通过 --body 以 JSON 接收字段。"
+        ))
+        .hint(tr!(
+            "Pass them as --body '{{\"name\": …}}', --body @FILE or --body - for standard input; the Platform API reference at docs.kaeso.app names the fields.",
+            "Übergeben Sie sie als --body '{{\"name\": …}}', --body @DATEI oder --body - für die Standardeingabe; die Referenz der Platform API auf docs.kaeso.app nennt die Felder.",
+            "请以 --body '{{\"name\": …}}'、--body @文件 或 --body -（标准输入）传入；docs.kaeso.app 上的 Platform API 参考列出了这些字段。"
+        )));
+    }
     if takes_body && cmd.method == Method::PATCH && body.is_empty() {
         return Err(Failure::usage(tr!(
             "Say what to change.",
