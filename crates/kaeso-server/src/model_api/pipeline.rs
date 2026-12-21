@@ -147,22 +147,16 @@ pub(super) struct Recording {
     pub(super) cut: tokio_util::sync::CancellationToken,
     // The request's session in its project, which a person's stop names, and its place among
     // the session's running requests while it runs.
-    stop_key: Option<SessionKey>,
-    in_session: Option<crate::services::agent_protection::InSession>,
+    in_session: Option<Arc<crate::services::agent_protection::InSession>>,
 }
 
 impl Recording {
     /// Why the request ended early when a person stopped its session: the refusal later requests
-    /// of the session get. `None` when it was cut short for another reason, such as a shutdown.
+    /// of the session get, also when the stop is lifted or over by now. `None` when it was cut
+    /// short for another reason, such as a shutdown.
     pub(super) fn stopped(&self) -> Option<KppError> {
-        let key = self.stop_key.as_ref()?;
-        let hold = self
-            .state
-            .caches
-            .stops
-            .get(key, self.state.clock.now().unix_timestamp())?;
-        (hold.action == kaeso_core::agent_protection::Action::Stop)
-            .then(|| limited(crate::services::agent_protection::refusal(&hold)))
+        let hold = self.in_session.as_ref()?.stopped()?;
+        Some(limited(crate::services::agent_protection::refusal(&hold)))
     }
 
     fn stamp_limits(&self, resp: &mut Response) {
@@ -675,7 +669,6 @@ async fn serve_attached(
     let cut = state.in_flight.cut();
     let mut rec = Recording {
         cut: cut.clone(),
-        stop_key: None,
         in_session: None,
         state: state.clone(),
         sink: state.sink.clone(),
@@ -1503,8 +1496,7 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
     // Counted as running first, so a stop that comes while it is checked or waits still ends it.
     if let Some(k) = &in_project {
         let running = crate::services::agent_protection::running(&state.caches.stops, k, &rec.cut);
-        rec.stop_key = Some(k.clone());
-        rec.in_session = Some(running);
+        rec.in_session = Some(Arc::new(running));
     }
     if let Some(h) = crate::services::agent_protection::held(state, || {
         let of_key = crate::services::limits::session_of(
@@ -3978,8 +3970,8 @@ async fn attempt(
                 live: rec.live.take(),
                 attempts: rec.attempts,
                 cut: rec.cut.clone(),
-                stop_key: rec.stop_key.clone(),
-                in_session: rec.in_session.take(),
+                // Shared: a reply that waits for its first bytes can still be cut here.
+                in_session: rec.in_session.clone(),
             };
             let keepalive = state.config.streams.keepalive_interval;
             let carry = carry.map(|c| continuity::StreamCarry::new(state.clone(), c));
