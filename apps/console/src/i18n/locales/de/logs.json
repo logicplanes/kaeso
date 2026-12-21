@@ -359,6 +359,7 @@
   "logs.inspector.choseToMeasure": "{by}: Zweig {n}, zum Messen versucht",
   "logs.inspector.choseBranch": "{by}: Zweig {n}",
   "logs.inspector.choseNumber": "Zweig {n}, {model}: {number}",
+  "logs.inspector.playgroundModel": "Das Modell dieser Anfrage können Sie im Playground nicht nutzen",
   "logs.inspector.playgroundNotLogged": "Der Inhalt dieser Anfrage wurde nicht protokolliert",
   "logs.inspector.playgroundUnsupported": "Diese Art von Anfrage kann der Playground nicht öffnen",
   "logs.feedback.title": "Feedback",

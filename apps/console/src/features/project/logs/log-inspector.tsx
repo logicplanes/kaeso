@@ -43,6 +43,7 @@ import { shownCost } from "~/format/currency";
 import { curlCommand } from "./curl";
 import { describeUserAgent } from "~/format/user-agent";
 import { clientLabel } from "~/format/clients";
+import { playgroundModelsQuery } from "~/api/queries/playground";
 import { orgProjectsQuery } from "~/api/queries/projects";
 import { aliasesQuery, catalogueQuery } from "~/api/queries/models";
 import { usePartyName } from "../keys/party";
@@ -198,6 +199,8 @@ export function LogInspector({
                   variant="ghost"
                   icon={icons.list}
                   aria-label={t("logs.inspector.addToDataset", "Add to a dataset")}
+                  disabled={!e || !hasRequestContent(e)}
+                  {...(e && !hasRequestContent(e) ? { disabledReason: notLogged() } : {})}
                   onClick={() => setCopying(true)}
                 />
               )}
@@ -220,6 +223,14 @@ export function LogInspector({
   );
 }
 
+const notLogged = () => t("logs.inspector.playgroundNotLogged", "This request's content wasn't logged");
+
+// What a dataset item and the Playground start from: the request as the app sent it. Someone who may not see content gets
+// no content in the entry, so whether the log kept any decides for them.
+function hasRequestContent(e: LogEntryView): boolean {
+  return e.content ? e.content.request !== undefined && e.content.request !== null : e.has_content;
+}
+
 // A phone's header has no room for the label beside the model's name, so the button keeps its icon and says its name in the tooltip.
 function PlaygroundButton(props: { onClick?: () => void; disabled?: boolean; disabledReason?: string }) {
   const phone = usePhone();
@@ -240,17 +251,21 @@ function OpenInPlayground({ org, project, e }: { org: string; project: string; e
   const navigate = useNavigate();
   const [replacing, setReplacing] = useState(false);
   const start = useMemo(() => playgroundStart(e), [e]);
+  // The Playground opens only on models this person may call there; it would drop any other and open empty.
+  const callable = useQuery(playgroundModelsQuery(org, project)).data;
   if (!start)
     return (
       <PlaygroundButton
         disabled
         disabledReason={
           e.content?.request === undefined || e.content?.request === null
-            ? t("logs.inspector.playgroundNotLogged", "This request's content wasn't logged")
+            ? notLogged()
             : t("logs.inspector.playgroundUnsupported", "The Playground can't open this kind of request")
         }
       />
     );
+  if (callable && !callable.some((m) => `${m.provider}/${m.model_id}` === start.search.models))
+    return <PlaygroundButton disabled disabledReason={t("logs.inspector.playgroundModel", "You can't use this request's model in the Playground")} />;
   const open = () => {
     if (start.prompt) writeDraft(project, start.prompt);
     void navigate({ to: "/orgs/$org/projects/$project/playground", params: { org, project }, search: start.search });
