@@ -10,7 +10,9 @@ mod settings;
 mod unpriced;
 
 pub use settings::{VideoSettings, image_style, video_settings};
-pub use unpriced::{LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, provider_run, unpriced};
+pub use unpriced::{
+    LONG_CONTEXT_TOKENS, ProviderRun, Unpriced, cap_searches, provider_run, unpriced,
+};
 
 const MILLION: Decimal = Decimal::from_parts(1_000_000, 0, 0, false, 0);
 const BILLION: Decimal = Decimal::from_parts(1_000_000_000, 0, 0, false, 0);

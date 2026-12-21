@@ -35,7 +35,8 @@ export const BUDGETS = [
   // 0.05 kB in German are the gateway's messages about the request log's group filter.
   // 0.05 kB in German and Chinese are the Models page's address keys for its Prices tab, which the route tree loads with the entry.
   // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups.
-  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 207.75, "zh-CN": 206.35 } },
+  // 0.05 kB in German and Chinese are the gateway's messages about the search cap and the audit log's names for its change.
+  { name: "sign-in", route: "src/routes/sign-in.tsx", target: 120, ceiling: 148.95, languages: { de: 207.8, "zh-CN": 206.4 } },
   // The project overview names the sources that report observed requests among its keys, loads the routes' loaders' names,
   // and holds the room of its lists and notes while they load. Every page's sidebar draws its search row's key caps and
   // each project's colour from one map. 0.21 kB of the ceiling are the sidebar's Prompts and Evals entries with
@@ -73,6 +74,7 @@ export const BUDGETS = [
   // 0.65 kB in German and 0.5 kB in Chinese are the gateway's messages about project prices, as on sign-in.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, so the next small change to the entry doesn't trip it.
+  // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
   {
     name: "project overview",
     route: "src/routes/_app/orgs/$org/projects/$project/index.tsx",
@@ -85,7 +87,7 @@ export const BUDGETS = [
     // 0.1 kB more in Chinese is room for the gateway's messages about what groups give, which left 40 B here.
     // 0.05 kB in German are the gateway's messages about the request log's group filter, as on sign-in.
     // 0.3 kB in German and Chinese are the gateway's messages about the limits of groups, as on sign-in.
-    languages: { de: 286.6, "zh-CN": 285.35 },
+    languages: { de: 286.65, "zh-CN": 285.4 },
   },
   // The org overview holds placeholders of its late parts and starts those parts with the route, so it doesn't jump.
   // Its sidebar draws the search row's key caps and each project's colour too, and the entry names the Prompts and
@@ -117,7 +119,8 @@ export const BUDGETS = [
   // 0.1 kB are the words of group limits in the shared labels, as on the project overview.
   // 0.05 kB (also in German and Chinese) are the Models page's address keys for its Prices tab, as on sign-in, and 0.15 kB
   // (0.1 kB in Chinese) headroom, as on the project overview.
-  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227, languages: { de: 288.2, "zh-CN": 286.95 } },
+  // 0.05 kB in German and Chinese are the gateway's messages about the search cap, as on sign-in.
+  { name: "org overview", route: "src/routes/_app/orgs/$org/index.tsx", target: 185, ceiling: 227, languages: { de: 288.25, "zh-CN": 287 } },
 ];
 
 const CATALOGS = ".vite/catalogs.json";

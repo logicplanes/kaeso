@@ -1,6 +1,6 @@
 use kaeso_codecs::cross::{HOSTED_SEARCH_TYPES, leaves_out_tool};
 use kaeso_codecs::openai_responses::{ResponsesProfile, WebSearchTool};
-use kaeso_kpp::{DialectId, Extras, GenerateRequest, Request, ToolDef};
+use kaeso_kpp::{DialectId, Extras, GenerateRequest, RawJson, Request, ToolDef};
 use serde_json::Value;
 
 use crate::catalogue::Fields;
@@ -54,6 +54,15 @@ const CLIENT_TOOLS: &[&str] = &[
 
 const CLIENT_TOOL_VERSIONS: &[&str] = &["bash_", "text_editor_", "computer_", "memory_"];
 
+// OpenAI's built-in tools the app runs, which `max_tool_calls` counts as well.
+const BUILTIN_CLIENT_TOOLS: &[&str] = &[
+    "local_shell",
+    "shell",
+    "apply_patch",
+    "computer",
+    "computer_use_preview",
+];
+
 const PROVIDER_RUN_FIELDS: &[&str] = &[
     "mcp_servers",
     "web_search_options",
@@ -103,6 +112,80 @@ pub fn provider_run(
     };
     run.long_context = request_field(&g.extras, egress, prices)?;
     Ok(run)
+}
+
+/// Caps the searches of each web search that only lacks its cap, so that a spend budget can hold
+/// what it costs at most instead of refusing it: `max_uses` on Claude's tool, `max_tool_calls` on
+/// an OpenAI Responses request. A field the app sent, even one that caps nothing, stays as sent;
+/// `null` is a field left out. OpenAI counts every built-in tool against `max_tool_calls`, so a
+/// request that also has one the app runs, such as `local_shell`, gets no cap there. Returns the
+/// field it set.
+pub fn cap_searches(
+    request: &mut Request,
+    egress: DialectId,
+    responses: ResponsesProfile,
+    prices: &Fields,
+    cap: u64,
+) -> Option<&'static str> {
+    let Request::Generate(g) = request else {
+        return None;
+    };
+    let runs_builtin = g.tools.iter().any(|t| match t {
+        ToolDef::Unknown(item) => item
+            .raw
+            .to_value()
+            .ok()
+            .and_then(|v| v.get("type").and_then(Value::as_str).map(str::to_owned))
+            .is_some_and(|ty| BUILTIN_CLIENT_TOOLS.contains(&ty.as_str())),
+        _ => false,
+    });
+    let uncapped: Vec<(usize, &'static str)> = g
+        .tools
+        .iter()
+        .enumerate()
+        .filter_map(
+            |(i, tool)| match provider_tool(tool, g, egress, responses, prices) {
+                Tool::Unpriced(Unpriced {
+                    cap: Some(field), ..
+                }) => Some((i, field)),
+                _ => None,
+            },
+        )
+        .collect();
+    let mut set = None;
+    for (i, field) in uncapped {
+        if field == MAX_TOOL_CALLS {
+            let sent = g
+                .extras
+                .fields
+                .get(MAX_TOOL_CALLS)
+                .is_some_and(|raw| raw.get().trim() != "null");
+            if sent || runs_builtin {
+                continue;
+            }
+            let Ok(raw) = RawJson::from_serialize(&cap) else {
+                continue;
+            };
+            g.extras.fields.insert(MAX_TOOL_CALLS.to_owned(), raw);
+            set = Some(MAX_TOOL_CALLS);
+            continue;
+        }
+        let Some(ToolDef::Unknown(item)) = g.tools.get_mut(i) else {
+            continue;
+        };
+        let Ok(Value::Object(mut tool)) = item.raw.to_value() else {
+            continue;
+        };
+        if tool.get(MAX_USES).is_some_and(|v| !v.is_null()) {
+            continue;
+        }
+        tool.insert(MAX_USES.to_owned(), Value::from(cap));
+        if let Ok(raw) = RawJson::from_serialize(&tool) {
+            item.raw = raw;
+            set = Some(MAX_USES);
+        }
+    }
+    set
 }
 
 pub fn unpriced(
@@ -850,6 +933,140 @@ mod tests {
             run_of(r, r, &openai, &Fields::default()).err(),
             found("tools", "web_search"),
             "without a price per search the cap wouldn't let it pass"
+        );
+    }
+
+    fn capped(
+        dialect: DialectId,
+        egress: DialectId,
+        body: &Value,
+        cap: u64,
+    ) -> (Option<&'static str>, Request) {
+        let mut request = decoded(dialect, body, &[]);
+        let set = cap_searches(
+            &mut request,
+            egress,
+            ResponsesProfile::OPENAI,
+            &search_priced(),
+            cap,
+        );
+        (set, request)
+    }
+
+    fn encoded(request: &Request, egress: DialectId) -> Value {
+        let mut ctx = kaeso_codecs::EgressCtx::new(request);
+        let out = dispatch::encode_request(egress, request, &mut ctx).unwrap();
+        serde_json::from_slice(&out.body).unwrap()
+    }
+
+    #[test]
+    fn kaeso_caps_an_uncapped_web_search_with_the_field_its_format_has() {
+        let a = DialectId::AnthropicMessages;
+        let r = DialectId::OpenAiResponses;
+        let priced = search_priced();
+        let mut claude = fixture("anthropic_messages/requests/web-search-server-tool.json");
+        claude["tools"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("max_uses");
+        let (set, request) = capped(a, a, &claude, 5);
+        assert_eq!(set, Some("max_uses"));
+        assert_eq!(
+            provider_run(&request, a, ResponsesProfile::OPENAI, &priced),
+            searches(5, 10)
+        );
+        assert_eq!(encoded(&request, a)["tools"][0]["max_uses"], 5);
+
+        let (set, request) = capped(a, r, &claude, 3);
+        assert_eq!(set, Some("max_uses"), "Claude's tool takes its own cap");
+        assert_eq!(
+            provider_run(&request, r, ResponsesProfile::OPENAI, &priced),
+            searches(3, 4)
+        );
+        assert_eq!(
+            encoded(&request, r)["max_tool_calls"],
+            3,
+            "sent as OpenAI's cap"
+        );
+
+        claude["tools"][0]["max_uses"] = Value::Null;
+        assert_eq!(
+            capped(a, a, &claude, 5).0,
+            Some("max_uses"),
+            "null is left out"
+        );
+
+        let mut openai = fixture("openai_responses/requests/web-search.json");
+        openai.as_object_mut().unwrap().remove("max_tool_calls");
+        let (set, request) = capped(r, r, &openai, 5);
+        assert_eq!(set, Some("max_tool_calls"));
+        assert_eq!(
+            provider_run(&request, r, ResponsesProfile::OPENAI, &priced),
+            searches(5, 6)
+        );
+        assert_eq!(encoded(&request, r)["max_tool_calls"], 5);
+
+        openai["max_tool_calls"] = Value::Null;
+        assert_eq!(
+            capped(r, r, &openai, 5).0,
+            Some("max_tool_calls"),
+            "null is left out"
+        );
+        openai["max_tool_calls"] = json!(0);
+        assert_eq!(capped(r, r, &openai, 5).0, None, "the app's own 0 stays");
+        openai.as_object_mut().unwrap().remove("max_tool_calls");
+        let mut shell = openai.clone();
+        shell["tools"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({ "type": "local_shell" }));
+        assert_eq!(
+            capped(r, r, &shell, 5).0,
+            None,
+            "max_tool_calls would also cap the shell the app runs"
+        );
+    }
+
+    #[test]
+    fn kaeso_leaves_a_cap_the_app_sent_and_formats_without_one_as_they_are() {
+        let a = DialectId::AnthropicMessages;
+        let r = DialectId::OpenAiResponses;
+        let c = DialectId::OpenAiChat;
+        let claude = fixture("anthropic_messages/requests/web-search-server-tool.json");
+        let (set, request) = capped(a, a, &claude, 9);
+        assert_eq!(set, None, "capped already");
+        assert_eq!(
+            encoded(&request, a)["tools"][0]["max_uses"],
+            claude["tools"][0]["max_uses"]
+        );
+        let mut zero = claude.clone();
+        zero["tools"][0]["max_uses"] = json!(0);
+        let (set, request) = capped(a, a, &zero, 9);
+        assert_eq!(
+            set, None,
+            "a cap the app sent stays, even one Anthropic refuses"
+        );
+        assert!(provider_run(&request, a, ResponsesProfile::OPENAI, &search_priced()).is_err());
+
+        let openai = fixture("openai_responses/requests/web-search.json");
+        assert_eq!(
+            capped(r, a, &openai, 5).0,
+            None,
+            "nothing caps OpenAI's search sent to Claude"
+        );
+        let chat = json!({
+            "model": "gpt-4o-search-preview",
+            "messages": [{ "role": "user", "content": "Hi" }],
+            "web_search_options": { "search_context_size": "low" },
+        });
+        let (set, request) = capped(c, c, &chat, 5);
+        assert_eq!(
+            set, None,
+            "Chat Completions has no field that caps its searches"
+        );
+        assert_eq!(
+            provider_run(&request, c, ResponsesProfile::OPENAI, &search_priced()).err(),
+            found("web_search_options", "web_search_options")
         );
     }
 

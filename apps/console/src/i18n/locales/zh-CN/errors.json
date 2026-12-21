@@ -1294,5 +1294,7 @@
   "errors.sessions.minutes": "`minutes` 为 1 到 10080（7 天）。",
   "errors.sessions.most": "此项目已停止 {count} 个会话；请先恢复部分会话。",
   "errors.sessions.notHeld": "此会话未被停止或减速。",
-  "errors.groupFilter": "`group` 必须是组 ID。"
+  "errors.groupFilter": "`group` 必须是组 ID。",
+  "errors.searchCapArchived": "该项目已归档，其搜索上限无法更改。",
+  "errors.searchCapRange": "`searches` 为 0 到 50。"
 }

@@ -9,6 +9,7 @@ export function logRow(overrides: Partial<LogView> = {}): LogView {
     route_labels: [],
     agent_tripped: [],
     groups: [],
+    search_cap: null,
     feedback: [],
     cost: "0.000420",
     cost_known: true,

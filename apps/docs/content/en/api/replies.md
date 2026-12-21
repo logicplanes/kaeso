@@ -52,7 +52,7 @@ What Kaeso left out because the model has no equivalent, as the request names it
 
 #### `kaeso-adapted`
 
-The tools whose parameter schema Kaeso merged into one object because the model takes no union at its root, by their path in the request, such as `tools[0].tools[3]`. The model sees the variants in the tool's description, and its calls reach the app unchanged. Also the tool calls in the conversation whose arguments Kaeso turned into an object for a model that takes only objects, as `tool call` and the call's id, such as `tool call call_abc`.
+The tools whose parameter schema Kaeso merged into one object because the model takes no union at its root, by their path in the request, such as `tools[0].tools[3]`. The model sees the variants in the tool's description, and its calls reach the app unchanged. Also the tool calls in the conversation whose arguments Kaeso turned into an object for a model that takes only objects, as `tool call` and the call's id, such as `tool call call_abc`. And `max_uses` or `max_tool_calls` when Kaeso capped a web search the app sent without a cap because a spend budget applies ([a web search without a cap](../concepts/limits.md#a-web-search-without-a-cap)).
 
 Also the tool results whose images and files Kaeso moved into the next user message for a Chat Completions model, as `tool result` and the call's id, such as `tool result call_abc`. Also an Anthropic app's `metadata.user_id` that Kaeso sent as its SHA-256 hash because the provider takes a shorter end-user id, such as OpenAI's 128 characters. Also an output limit above the model's own in a request from another format, which Kaeso lowered to the model's maximum, by the app's field, such as `max_tokens`.
 

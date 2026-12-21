@@ -393,5 +393,8 @@
   "format.audit.action.sessionResume": "智能体会话已恢复",
   "format.errorKind.sessionStopped": "会话已停止",
   "format.audit.kind.session": "智能体会话",
-  "format.audit.kind.agentProtection": "智能体防护"
+  "format.audit.kind.agentProtection": "智能体防护",
+  "format.audit.kind.agentProtection": "智能体防护",
+  "format.audit.kind.searchCap": "搜索上限",
+  "format.audit.action.searchCapProjectUpdate": "项目的搜索上限已更改"
 }

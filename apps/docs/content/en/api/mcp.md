@@ -261,7 +261,7 @@ Clients send the description of every listed tool with each model call, so an ag
 | `models` | A project's models and model lines, the prices it pays for them, the model catalogue, deprecations and lifecycle |
 | `aliases` | Alias routes: creating, changing, deleting and tracing them |
 | `keys` | API keys, service accounts, sources, key policies and platform keys |
-| `limits` | Limits and budgets of organizations and projects |
+| `limits` | Limits and budgets of organizations and projects, and the searches Kaeso caps a web search without a cap at |
 | `guardrails` | Guardrails and the projects they check |
 | `caching` | The response cache and stored responses |
 | `prompts` | The prompt library: prompts, versions, labels and usage |

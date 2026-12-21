@@ -31,6 +31,7 @@ import { GuardrailsSection } from "./guardrails-section";
 import { ResponseCacheSection } from "./response-cache-section";
 import { RetriesSection } from "./retries-section";
 import { StoredResponsesSection } from "./stored-responses-section";
+import { SearchCapSection } from "./search-cap-section";
 import { UsageCostSection } from "./usage-cost-section";
 import { ModelLifecycleSection } from "./model-lifecycle-section";
 import { useProjectRights } from "~/auth/rights";
@@ -101,6 +102,7 @@ export function ProjectSettingsPage({ org, project }: { org: string; project: st
           <GuardrailsSection org={org} project={project} />
           <StoredResponsesSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
           <UsageCostSection org={org} project={project} canChange={rights.has("project.update")} archived={!!p.archived_at} />
+          {rights.has("limits.view") && <SearchCapSection org={org} project={project} canChange={rights.has("limits.manage")} archived={!!p.archived_at} />}
           {rights.has("models.view") && (
             <ModelLifecycleSection org={org} project={project} canChange={rights.has("models.manage")} archived={!!p.archived_at} />
           )}

@@ -138,6 +138,9 @@ pub struct LogRow {
     pub prices: String,
     /// The groups the member who sent it was in, by their public ids (`grp_…`), sorted.
     pub groups: Vec<String>,
+    /// The searches Kaeso capped a web search the app left uncapped at, because a spend budget
+    /// applied; 0 when it set no cap.
+    pub search_cap: u16,
 }
 
 #[derive(Clone, Debug, PartialEq, Row, Serialize, Deserialize)]

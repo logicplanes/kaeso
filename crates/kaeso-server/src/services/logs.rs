@@ -1379,6 +1379,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             .unwrap_or_default(),
         prices: crate::services::usage::logged_prices(o),
         groups: groups.as_ref().clone(),
+        search_cap: u16::try_from(o.search_cap).unwrap_or(u16::MAX),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
     let (content, parts) = if content {

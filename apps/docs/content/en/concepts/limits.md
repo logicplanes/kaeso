@@ -29,7 +29,7 @@ Kaeso can't bound a request that sets no output limit, to a model with neither a
 Kaeso prices a request by its tokens, and by the web searches its provider reports when the model has a price per search. Some features bill per call or at a higher rate that Kaeso has no price or no count for. So while any spend budget applies to a request, hard or soft, Kaeso refuses it with status 403 before it reaches the provider when it uses:
 
 - a tool the provider runs, other than a [web search it can price](#web-searches-and-long-context): Anthropic's `code_execution` or `web_fetch`, or OpenAI's `file_search`, `image_generation`, `code_interpreter` or `mcp`;
-- a web search without a cap on its searches, or to a model without a price per search or a context window;
+- a web search to a model without a price per search or a context window, and one without a cap on its searches when the project [sets no cap](#a-web-search-without-a-cap);
 - OpenAI's `web_search` when Kaeso sends it to Claude, OpenAI's `web_search_preview` on a model without reasoning, which OpenAI bills at another price per search, a web search xAI runs, and any web search in a batch;
 - `mcp_servers`, `web_search_options`, OpenRouter's `plugins` or xAI's `search_parameters`;
 - a `service_tier` other than `auto`, `default`, `flex`, `on_demand` or `standard_only`, such as `priority`;
@@ -38,7 +38,7 @@ Kaeso prices a request by its tokens, and by the web searches its provider repor
 
 Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer` and `memory`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
 
-To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search that lacks only its cap names the field to send instead, such as "This key has a spend budget, so a web search needs `max_uses`."
+To use such a feature, call it with a key that no spend budget covers: not the key's, its owner's or the project's. The error message names the feature and the budget's level, such as "This key has a spend budget that can't price `code_execution_20250825`; ask an admin." A web search that lacks only its cap, in a project that sets none, names the field to send instead, such as "This key has a spend budget, so a web search needs `max_uses`."
 
 ### Web searches and long context
 
@@ -57,6 +57,16 @@ While the request runs, it holds the price per search for every search the cap a
 Afterwards the budget counts the searches the provider reported and the tokens it billed. A hard budget whose whole amount is less than the request holds refuses it with status 429, and the message asks to send it without a web search. Token budgets and rates hold only the request's estimated input and its output, so the tokens a web search adds can take a hard token budget past its amount.
 
 The `anthropic-beta` `context-1m-…` passes for a model whose context window is already 1,000,000 tokens, such as Claude Opus 4.6, Claude Sonnet 4.6 and later models, because Anthropic ignores it there. For a model with a shorter window, it passes when the model has long-context prices, from the catalogue or set by hand. The request then holds its estimated input up to 1,000,000 tokens, at the highest of the model's and its long-context prices.
+
+#### A web search without a cap
+
+Some apps send a web search without a cap, such as Codex with OpenAI Responses' `web_search`. While a spend budget applies, Kaeso then sets the cap itself, on the request it sends to the provider, and holds what that many searches can cost, instead of refusing the request. The app's own cap always stays as it sent it.
+
+- **How many.** 5 searches per request by default, as in Anthropic's examples: enough for an agent to look something up and check it, while a request to OpenAI holds no more than six context windows. Change it under **Project settings** › **Web searches under a spend budget**, from 1 to 50, on the Platform API at `…/projects/{project}/search-cap`, or set **Refuse the request** (0) to refuse such requests as before. Changing it needs **Manage limits** (`limits.manage`).
+- **Where.** `max_uses` on Anthropic's `web_search` tool, also when Kaeso sends it to OpenAI Responses, and `max_tool_calls` on an OpenAI Responses request. A field sent as `null` counts as left out. OpenAI counts every built-in tool against `max_tool_calls`, so a request that also has one the app runs, such as `local_shell` or `apply_patch`, stays refused, as do formats without such a field: Chat Completions' `web_search_options`, a ChatGPT account and batches.
+- **What it says.** The reply's [`kaeso-adapted`](../api/replies.md#kaeso-adapted) header names the field Kaeso set, and the request's log entry shows **Web searches: Capped by Kaeso at 5 searches for the spend budget** (`search_cap` on the Platform API).
+
+Without a spend budget, Kaeso sends the request as the app sent it.
 
 ## Next steps
 

@@ -175,6 +175,7 @@ actions! {
         RoleCreate = "role.create",
         RoleDelete = "role.delete",
         RoleUpdate = "role.update",
+        SearchCapProjectUpdate = "search_cap.project_update",
         SecurityAgentsPolicy = "security.agents_policy",
         SecurityAllowedNetworks = "security.allowed_networks",
         SecurityKeyPolicy = "security.key_policy",

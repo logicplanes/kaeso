@@ -497,5 +497,7 @@
   "logs.stop.resume": "Fortsetzen",
   "logs.stop.bySomeone": "Jemand hat sie gestoppt",
   "logs.inspector.onlyGroup": "Nur Anfragen aus dieser Gruppe zeigen",
-  "logs.source.route": "Route"
+  "logs.source.route": "Route",
+  "logs.inspector.searchCap": "Websuchen",
+  "logs.inspector.searchCapSet": "Von Kaeso wegen des Ausgabenbudgets auf {count, plural, one {# Suche} other {# Suchen}} begrenzt"
 }

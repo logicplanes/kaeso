@@ -752,5 +752,13 @@
   "project.overview.byBranch": "按分支",
   "project.overview.repository": "仓库",
   "project.overview.branch": "分支",
-  "project.overview.noRepository": "未指明"
+  "project.overview.noRepository": "未指明",
+  "project.searchCap.refuse": "拒绝请求",
+  "project.searchCap.count": "{count, plural, other {# 次搜索}}",
+  "project.searchCap.title": "支出预算下的网页搜索",
+  "project.searchCap.hint": "Kaeso 为 Codex 等应用发送的无上限网页搜索设置上限。",
+  "project.searchCap.cap": "每个请求的搜索次数",
+  "project.searchCap.capHint": "应用未发送时，作为 max_uses 或 max_tool_calls 发送。",
+  "project.searchCap.savedRefuse": "没有次数上限的网页搜索将被拒绝",
+  "project.searchCap.savedCount": "没有次数上限的网页搜索最多执行 {count, plural, other {# 次搜索}}"
 }

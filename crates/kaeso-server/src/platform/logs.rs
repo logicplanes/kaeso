@@ -1442,6 +1442,8 @@ pub struct LogView {
         accounts, people in no group and requests logged before groups were recorded."]
     #[schema(value_type = Vec<String>, example = json!(["grp_01jz8k2m4n6p8q0r2s4t6v8w0y"]))]
     pub groups: Vec<String>,
+    #[doc = "The searches Kaeso capped an uncapped web search at, for a spend budget."]
+    pub search_cap: Option<u16>,
     #[doc = "What a media request took and made, such as images; `null` for other requests."]
     pub media: Option<MediaView>,
     #[doc = "The app's own tags from the `kaeso-tags` header, in the order it sent them."]
@@ -1886,6 +1888,7 @@ fn view(r: &LogRow) -> LogView {
             .then(|| kaeso_core::id::RequestId::from_uuid(r.routed_for)),
         agent_tripped: serde_json::from_str(&r.agent_tripped).unwrap_or_default(),
         groups: r.groups.clone(),
+        search_cap: (r.search_cap > 0).then_some(r.search_cap),
         prompt: (!r.prompt_id.is_nil()).then(|| LogPromptView {
             id: PromptId::from_uuid(r.prompt_id),
             name: r.prompt_name.clone(),

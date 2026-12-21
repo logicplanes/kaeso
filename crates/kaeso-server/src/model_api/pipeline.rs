@@ -483,6 +483,7 @@ pub(crate) fn blank_outcome(request_id: RequestId) -> Outcome {
         stream_progress: None,
         usage_estimated: false,
         searches_held: 0,
+        search_cap: 0,
         content_kept: false,
         media_kept: false,
         media_reply: None,
@@ -3081,16 +3082,53 @@ async fn attempt(
     let restored_tokens =
         kaeso_core::estimate::tokens_of_bytes(u64::try_from(restored_bytes).unwrap_or(u64::MAX));
 
-    let provider_run =
-        kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
-    let searches = provider_run.as_ref().map_or(0, |run| run.searches);
-    rec.outcome().searches_held = searches;
     let session = crate::services::limits::session_of(
         caller,
         kind,
         rec.outcome().source,
         rec.outcome().client_session.as_deref(),
     );
+    let mut provider_run =
+        kaeso_core::cost::provider_run(&req, plan.dialect, eff.provider.responses(), &eff.fields);
+    // A spend budget can't hold a web search the app left uncapped, such as Codex's, so Kaeso
+    // caps it at the project's setting and holds that, where refusing would break the app. A
+    // ChatGPT account takes no cap, so such a search through one stays refused, as does a request
+    // that something else keeps unpriced.
+    rec.outcome().search_cap = 0;
+    if let Err(u) = &provider_run
+        && u.cap.is_some()
+        && chatgpt.is_none()
+        && let Some(cap) = responses.search_cap()
+        && sh.limits.is_some_and(|all| {
+            all.budgets_spend(
+                caller,
+                kaeso_core::limits::Target::new(entry.id, &eff.model_id, eff.provider.id()),
+                timeouts.request,
+                session.as_ref(),
+            )
+        })
+    {
+        let mut capped = req.clone();
+        if let Some(field) = kaeso_core::cost::cap_searches(
+            &mut capped,
+            plan.dialect,
+            eff.provider.responses(),
+            &eff.fields,
+            cap,
+        ) && let run @ Ok(_) = kaeso_core::cost::provider_run(
+            &capped,
+            plan.dialect,
+            eff.provider.responses(),
+            &eff.fields,
+        ) {
+            req = capped;
+            plan.adapted.push(field.to_owned());
+            rec.outcome().search_cap = cap;
+            provider_run = run;
+        }
+    }
+    let searches = provider_run.as_ref().map_or(0, |run| run.searches);
+    rec.outcome().searches_held = searches;
     // A session's tool call budget counts its replies' tool calls, which a passthrough doesn't read.
     let counts_tool_calls = session.is_some()
         && sh.limits.is_some_and(|all| {

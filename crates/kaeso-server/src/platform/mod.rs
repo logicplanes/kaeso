@@ -22,6 +22,7 @@ pub mod providers;
 pub mod response_cache;
 pub mod rights;
 pub mod running;
+pub mod search_cap;
 pub mod share;
 pub mod stored_responses;
 pub mod tool_logs;

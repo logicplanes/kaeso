@@ -29,7 +29,7 @@ Eine Anfrage ohne Ausgabelimit an ein Modell ohne Ausgabelimit und ohne Kontextf
 Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr Anbieter meldet, wenn das Modell einen Preis pro Suche hat. Manche Funktionen rechnen pro Aufruf oder zu einem höheren Satz ab, für den Kaeso keinen Preis oder keine Zählung hat. Solange ein Ausgabenbudget für eine Anfrage gilt, hart oder weich, lehnt Kaeso sie deshalb mit Status 403 ab, bevor sie den Anbieter erreicht, wenn sie Folgendes verwendet:
 
 - ein Werkzeug, das der Anbieter ausführt, außer einer [Websuche, die Kaeso bepreisen kann](#websuchen-und-langer-kontext): `code_execution` oder `web_fetch` von Anthropic oder `file_search`, `image_generation`, `code_interpreter` oder `mcp` von OpenAI;
-- eine Websuche ohne Obergrenze für ihre Suchen oder an ein Modell ohne Preis pro Suche oder ohne Kontextfenster;
+- eine Websuche an ein Modell ohne Preis pro Suche oder ohne Kontextfenster, und eine ohne Obergrenze für ihre Suchen, wenn das Projekt [keine Obergrenze setzt](#eine-websuche-ohne-obergrenze);
 - `web_search` von OpenAI, wenn Kaeso es an Claude sendet, `web_search_preview` von OpenAI bei einem Modell ohne Reasoning, das OpenAI zu einem anderen Preis pro Suche abrechnet, eine Websuche, die xAI ausführt, und jede Websuche in einem Batch;
 - `mcp_servers`, `web_search_options`, `plugins` von OpenRouter oder `search_parameters` von xAI;
 - einen `service_tier` außer `auto`, `default`, `flex`, `on_demand` oder `standard_only`, etwa `priority`;
@@ -38,7 +38,7 @@ Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr An
 
 Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer` und `memory` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
 
-Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `code_execution_20250825`; ask an admin.“ Fehlt einer Websuche nur ihre Obergrenze, nennt die Meldung stattdessen das Feld, das die App senden muss, etwa „This key has a spend budget, so a web search needs `max_uses`.“
+Um eine solche Funktion zu nutzen, rufen Sie sie mit einem Schlüssel auf, für den kein Ausgabenbudget gilt: weder das des Schlüssels noch das seines Inhabers noch das des Projekts. Die Fehlermeldung nennt die Funktion und die Ebene des Budgets, etwa „This key has a spend budget that can't price `code_execution_20250825`; ask an admin.“ Fehlt einer Websuche nur ihre Obergrenze, in einem Projekt, das keine setzt, nennt die Meldung stattdessen das Feld, das die App senden muss, etwa „This key has a spend budget, so a web search needs `max_uses`.“
 
 ### Websuchen und langer Kontext
 
@@ -57,6 +57,16 @@ Solange die Anfrage läuft, hält sie den Preis pro Suche für jede Suche, die d
 Danach zählt das Budget die Suchen, die der Anbieter gemeldet hat, und die Tokens, die er berechnet hat. Ein hartes Budget, dessen ganzer Betrag kleiner ist als das, was die Anfrage hält, lehnt sie mit Status 429 ab, und die Meldung bittet, sie ohne Websuche zu senden. Token-Budgets und Raten halten nur die geschätzte Eingabe und die Ausgabe der Anfrage, sodass die Tokens, die eine Websuche hinzufügt, ein hartes Token-Budget überschreiten können.
 
 Die `anthropic-beta` `context-1m-…` ist bei einem Modell erlaubt, dessen Kontextfenster bereits 1.000.000 Tokens hat, etwa Claude Opus 4.6, Claude Sonnet 4.6 und spätere Modelle, weil Anthropic sie dort ignoriert. Bei einem Modell mit kürzerem Fenster ist sie erlaubt, wenn das Modell Preise für lange Prompts hat, aus dem Katalog oder von Hand gesetzt. Die Anfrage hält dann ihre geschätzte Eingabe bis zu 1.000.000 Tokens, zum höchsten der Preise des Modells und seiner Preise für lange Prompts.
+
+#### Eine Websuche ohne Obergrenze
+
+Manche Apps senden eine Websuche ohne Obergrenze, etwa Codex mit `web_search` von OpenAI Responses. Solange ein Ausgabenbudget gilt, setzt Kaeso die Obergrenze dann selbst, an der Anfrage, die es an den Anbieter sendet, und hält, was so viele Suchen kosten können, statt die Anfrage abzulehnen. Eine eigene Obergrenze der App bleibt immer so, wie die App sie gesendet hat.
+
+- **Wie viele.** Standardmäßig 5 Suchen pro Anfrage, wie in den Beispielen von Anthropic: genug, damit ein Agent etwas nachschlagen und prüfen kann, während eine Anfrage an OpenAI nicht mehr als sechs Kontextfenster hält. Ändern Sie das unter **Projekteinstellungen** › **Websuchen unter einem Ausgabenbudget**, von 1 bis 50, in der Platform API unter `…/projects/{project}/search-cap`, oder wählen Sie **Anfrage ablehnen** (0), um solche Anfragen wie bisher abzulehnen. Das Ändern braucht **Limits verwalten** (`limits.manage`).
+- **Wo.** `max_uses` am Werkzeug `web_search` von Anthropic, auch wenn Kaeso es an OpenAI Responses sendet, und `max_tool_calls` an einer Anfrage an OpenAI Responses. Ein als `null` gesendetes Feld gilt als weggelassen. OpenAI zählt jedes eingebaute Werkzeug gegen `max_tool_calls`, deshalb bleibt eine Anfrage abgelehnt, die auch eines hat, das die App ausführt, etwa `local_shell` oder `apply_patch`, ebenso Formate ohne ein solches Feld: `web_search_options` von Chat Completions, ein ChatGPT-Konto und Batches.
+- **Was es meldet.** Der Header [`kaeso-adapted`](../api/replies.md#kaeso-adapted) der Antwort nennt das Feld, das Kaeso gesetzt hat, und der Protokolleintrag der Anfrage zeigt **Websuchen: Von Kaeso wegen des Ausgabenbudgets auf 5 Suchen begrenzt** (`search_cap` in der Platform API).
+
+Ohne Ausgabenbudget sendet Kaeso die Anfrage so, wie die App sie gesendet hat.
 
 ## Nächste Schritte
 

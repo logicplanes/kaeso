@@ -1279,6 +1279,7 @@ mod tests {
             stream_progress: None,
             usage_estimated: false,
             searches_held: 0,
+            search_cap: 0,
             budget_at: None,
             job_billed: false,
             content_kept: false,

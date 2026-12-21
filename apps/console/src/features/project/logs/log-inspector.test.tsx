@@ -168,6 +168,16 @@ describe("LogInspector", () => {
     expect(usageSection).toHaveTextContent("Cache breakpoints0");
   });
 
+  it("says when Kaeso capped a web search for a spend budget", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow()], entries: [logEntry({ endpoint: "/v1/responses", ingress_dialect: "openai_responses", search_cap: 5 })] });
+    await renderApp(projectPath("logs?log=req_0001"));
+
+    const route = section(await sheet(), "Route");
+    expect(route).toHaveTextContent("Web searchesCapped by Kaeso at 5 searches for the spend budget");
+  });
+
   it("leaves the breakpoint mark out when an Anthropic-format provider cached a prompt sent without marks", async () => {
     signedIn();
     projectData();

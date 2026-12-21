@@ -41,6 +41,7 @@ function stubPages() {
     `${P}/response-cache`,
     `${P}/stored-responses`,
     `${P}/usage-cost`,
+    `${P}/search-cap`,
     `${P}/model-lifecycle`,
     "me/notifications",
     "me/agents/catalogue",
@@ -102,8 +103,16 @@ describe("a route's loader on hover, focus or touch", () => {
     signedIn();
     const { router } = await start();
     await router.preloadRoute({ to: "/orgs/$org/projects/$project/settings", params: project });
-    const sections = [`${P}/logs/settings`, `${P}/response-cache`, `${P}/guardrails`, `${P}/stored-responses`, `${P}/usage-cost`, `${P}/model-lifecycle`];
-    await waitFor(() => expect(sections.map(asked)).toEqual([1, 1, 1, 1, 1, 1]));
+    const sections = [
+      `${P}/logs/settings`,
+      `${P}/response-cache`,
+      `${P}/guardrails`,
+      `${P}/stored-responses`,
+      `${P}/usage-cost`,
+      `${P}/search-cap`,
+      `${P}/model-lifecycle`,
+    ];
+    await waitFor(() => expect(sections.map(asked)).toEqual([1, 1, 1, 1, 1, 1, 1]));
   });
 
   it("starts the organization's usage by day for its analytics", async () => {

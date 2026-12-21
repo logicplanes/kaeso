@@ -99,6 +99,7 @@ A project's **Settings** page holds these settings:
 | Guardrails | The organization's guardrails this project's requests pass, in order ([guardrails](guardrails.md#choose-the-projects)) |
 | Allow responses stored at the provider | Whether Responses apps may let the provider keep their responses and continue them ([stored responses](#stored-responses)). It can't be on while the organization doesn't allow it |
 | Cost in replies | Whether a reply's usage object says what the request cost ([cost in replies](../api/replies.md#cost-in-replies)). On by default; off for apps that refuse members their provider's API doesn't define |
+| Web searches under a spend budget | How many searches, 5 by default, Kaeso caps a web search the app sent without a cap at while a spend budget applies, or **Refuse the request** ([a web search without a cap](../concepts/limits.md#a-web-search-without-a-cap)). Shown to those who see limits; changing it needs **Manage limits** |
 | Model retirement | Whether aliases move to a retired model's replacement on its shutdown day, and whether requests to it get the replacement ([model lifecycle](../concepts/model-lifecycle.md)) |
 | Archive project | Archives the project with its keys and service accounts, for good. Its keys stop working at once |
 

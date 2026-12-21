@@ -280,6 +280,7 @@ export function failedLog(overrides: Partial<LogView> = {}): LogView {
     source: "key",
     route_labels: [],
     groups: [],
+    search_cap: null,
     stream: false,
     upstream_request_id: "",
     user_agent: "test",

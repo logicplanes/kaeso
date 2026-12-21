@@ -393,5 +393,8 @@
   "format.audit.action.sessionResume": "Agent-Sitzung fortgesetzt",
   "format.errorKind.sessionStopped": "Sitzung gestoppt",
   "format.audit.kind.session": "Agent-Sitzungen",
-  "format.audit.kind.agentProtection": "Agent-Schutz"
+  "format.audit.kind.agentProtection": "Agent-Schutz",
+  "format.audit.kind.agentProtection": "Agent-Schutz",
+  "format.audit.kind.searchCap": "Suchlimit",
+  "format.audit.action.searchCapProjectUpdate": "Suchlimit eines Projekts geändert"
 }

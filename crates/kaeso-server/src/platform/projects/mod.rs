@@ -184,6 +184,8 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(crate::platform::stored_responses::update_project)))
         .routes(s.route(Access::Project(R::ProjectView), routes!(crate::platform::usage_cost::get_project)))
         .routes(s.route(Access::Project(R::ProjectUpdate), routes!(crate::platform::usage_cost::update_project)))
+        .routes(s.route(Access::Project(R::LimitsView), routes!(crate::platform::search_cap::get_project)))
+        .routes(s.route(Access::Project(R::LimitsManage), routes!(crate::platform::search_cap::update_project)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::list)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::errors)))
         .routes(s.route(Access::Project(R::LogsMetadataView), routes!(crate::platform::logs::sessions)))

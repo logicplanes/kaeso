@@ -1382,6 +1382,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             price_id: Uuid::nil(),
             prices: String::new(),
             groups: vec![],
+            search_cap: 0,
         },
         ContentRow {
             request_id: id,
