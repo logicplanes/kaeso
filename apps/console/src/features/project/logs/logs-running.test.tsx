@@ -117,6 +117,25 @@ describe("Running requests in the request log", () => {
     s.end();
   });
 
+  it("offers no stop for a running Playground request, which a session's stop never reaches", async () => {
+    signedIn();
+    projectData();
+    on("GET", LOGS, listPage([logRow()]));
+    on("GET", "orgs/:org/projects/:project/sessions/held", page([]));
+    const s = liveStream();
+    on("GET", RUNNING, s.response);
+    const { user } = await renderApp(projectPath("logs"));
+    await screen.findByRole("row", { name: /gpt-5\.4-mini/ });
+    await goLive(user);
+    s.send("snapshot", { running: [runningView({ stream: false, source: "playground", key_id: null, client_session_id: "sess-42" })], total: 1 });
+    await user.click(await screen.findByRole("row", { name: /claude-sonnet-4-5/ }));
+
+    const sheet = await screen.findByRole("dialog");
+    await within(sheet).findByText(/claude-sonnet-4-5/);
+    expect(within(sheet).queryByRole("button", { name: "Stop session" })).not.toBeInTheDocument();
+    s.end();
+  });
+
   it("holds a request that starts while the list is scrolled down behind the new-requests button", async () => {
     signedIn();
     projectData();

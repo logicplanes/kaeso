@@ -11,6 +11,7 @@ const OTHER_SIGN_IN: &str =
     "You signed in with SSO; sign in with your password or a sign-in link to do this.";
 const ORG_READ_ONLY: &str =
     "This organization is scheduled for deletion; nothing in it can be changed.";
+const NOT_CARRIED: &str = "No request of this session goes through Kaeso, so it can't stop it.";
 
 #[derive(Debug, thiserror::Error)]
 pub enum ApiError {
@@ -46,6 +47,8 @@ pub enum ApiError {
     Stale(String),
     #[error("{ORG_READ_ONLY}")]
     OrgScheduledForDeletion,
+    #[error("{NOT_CARRIED}")]
+    SessionNotCarried,
     #[error("{message}")]
     RateLimited {
         message: String,
@@ -105,6 +108,7 @@ impl ApiError {
             ApiError::NotFound(_) => "not_found",
             ApiError::Conflict(_) | ApiError::Stale(_) => "conflict",
             ApiError::OrgScheduledForDeletion => "org_scheduled_for_deletion",
+            ApiError::SessionNotCarried => "session_not_carried",
             ApiError::RateLimited { .. } => "rate_limited",
             ApiError::TooLarge(_) => "request_too_large",
             ApiError::Unavailable(_) => "unavailable",
@@ -124,7 +128,9 @@ impl ApiError {
             | ApiError::OtherSignInRequired => StatusCode::FORBIDDEN,
             ApiError::NotFound(_) => StatusCode::NOT_FOUND,
             ApiError::MethodNotAllowed(_) => StatusCode::METHOD_NOT_ALLOWED,
-            ApiError::Conflict(_) | ApiError::OrgScheduledForDeletion => StatusCode::CONFLICT,
+            ApiError::Conflict(_)
+            | ApiError::OrgScheduledForDeletion
+            | ApiError::SessionNotCarried => StatusCode::CONFLICT,
             ApiError::Stale(_) => StatusCode::PRECONDITION_FAILED,
             ApiError::RateLimited { .. } => StatusCode::TOO_MANY_REQUESTS,
             ApiError::TooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
@@ -150,7 +156,8 @@ pub struct ErrorBody {
         SSO of an organization that doesn't manage the account, or an SSO\n\
         session for instance administration other than one from the org chosen\n\
         for instance admins, can't do this; sign in another way), `not_found`,\n\
-        `conflict`,\n\
+        `conflict`, `session_not_carried` (a session none of whose requests went through\n\
+        Kaeso, such as one a source reports, can't be stopped),\n\
         `org_scheduled_for_deletion`, `request_too_large`, `rate_limited`,\n\
         `unavailable`, `provider_error` (only the Playground's model\n\
         requests), `internal`."]
@@ -197,6 +204,9 @@ impl IntoResponse for ApiError {
             ApiError::RecentSignInRequired => (RECENT_SIGN_IN.to_owned(), None, None),
             ApiError::OtherSignInRequired => (OTHER_SIGN_IN.to_owned(), None, None),
             ApiError::OrgScheduledForDeletion => (ORG_READ_ONLY.to_owned(), None, None),
+            ApiError::SessionNotCarried => {
+                (NOT_CARRIED.to_owned(), Some("session".to_owned()), None)
+            }
             ApiError::Internal(cause) => {
                 tracing::error!(error = %cause, "internal error");
                 (

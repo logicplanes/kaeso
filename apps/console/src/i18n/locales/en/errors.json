@@ -1125,6 +1125,7 @@
   "errors.sessions.id": "A session id is 1 to 128 printable ASCII characters, as its client sends it.",
   "errors.sessions.minutes": "`minutes` is 1 to 10080 (7 days).",
   "errors.sessions.most": "This project already holds {count} sessions stopped; resume some first.",
+  "errors.sessions.notCarried": "No request of this session goes through Kaeso, so it can't stop it.",
   "errors.sessions.notHeld": "This session isn't stopped or slowed down.",
   "errors.sessionsByValues": "Use `session`, `prompt` or `agent`.",
   "errors.sessionsSortValues": "Use `recent`, `started` or `cost`.",

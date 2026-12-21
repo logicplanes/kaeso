@@ -1293,6 +1293,7 @@
   "errors.sessions.id": "会话 id 为 1 到 128 个可打印 ASCII 字符，与其客户端发送的一致。",
   "errors.sessions.minutes": "`minutes` 为 1 到 10080（7 天）。",
   "errors.sessions.most": "此项目已停止 {count} 个会话；请先恢复部分会话。",
+  "errors.sessions.notCarried": "此会话没有任何请求经过 Kaeso，因此 Kaeso 无法停止它。",
   "errors.sessions.notHeld": "此会话未被停止或减速。",
   "errors.groupFilter": "`group` 必须是组 ID。",
   "errors.searchCapArchived": "该项目已归档，其搜索上限无法更改。",

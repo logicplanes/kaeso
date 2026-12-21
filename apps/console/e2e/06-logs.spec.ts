@@ -233,3 +233,90 @@ test("a Markdown system prompt reads as Markdown, and Show raw shows it as sent"
   await expect(sheet.getByRole("heading", { name: "Harness" })).toBeHidden();
   await expect(sheet.getByText(/# Harness\s+- Read the order\s+- Answer in `one` line/)).toBeVisible();
 });
+
+test("a session a source only reports can't be stopped, and a stop of a mixed session reaches only Kaeso's requests", async ({ page }) => {
+  await signInToProject(page);
+  const origin = new URL(page.url()).origin;
+  const org = orgOf(page);
+  const project = projectOf(page);
+  const headers = { origin };
+  const run = Date.now().toString(36);
+  const reportedOnly = `reported-${run}`;
+  const mixed = `mixed-${run}`;
+  const source = await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/sources`, {
+    headers,
+    data: { kind: "claude_code", name: `laptop-${run}` },
+  });
+  expect(source.ok()).toBe(true);
+  const { key: sourceKey } = (await source.json()) as { key: string };
+  const attribute = (key: string, value: string) => ({ key, value: { stringValue: value } });
+  const report = (session: string, id: string) =>
+    page.request.post("/ingest/otlp/v1/logs", {
+      headers: { authorization: `Bearer ${sourceKey}`, "content-type": "application/json" },
+      data: {
+        resourceLogs: [
+          {
+            resource: { attributes: [attribute("service.name", "claude-code")] },
+            scopeLogs: [
+              {
+                scope: { name: "com.anthropic.claude_code.events" },
+                logRecords: [
+                  {
+                    timeUnixNano: `${Date.now()}000000`,
+                    attributes: [
+                      attribute("event.name", "api_request"),
+                      attribute("session.id", session),
+                      attribute("model", "claude-sonnet-4-5"),
+                      attribute("request_id", id),
+                      attribute("duration_ms", "900"),
+                      attribute("input_tokens", "120"),
+                      attribute("output_tokens", "30"),
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+  expect((await report(reportedOnly, `req_${run}_1`)).ok()).toBe(true);
+  expect((await report(mixed, `req_${run}_2`)).ok()).toBe(true);
+  const created = await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/keys`, {
+    headers,
+    data: { name: `session-${run}`, access: "inference" },
+  });
+  const { secret } = (await created.json()) as { secret: string };
+  const call = () =>
+    page.request.post("/v1/chat/completions", {
+      headers: { authorization: `Bearer ${secret}`, "kaeso-session-id": mixed },
+      data: { model: "gpt-5.4-mini", messages: [{ role: "user", content: "Where is order 7?" }] },
+    });
+  expect((await call()).status()).toBe(200);
+
+  const refused = await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/sessions/${reportedOnly}/stop`, { headers, data: {} });
+  expect(refused.status()).toBe(409);
+  expect(((await refused.json()) as { error: { type: string } }).error.type).toBe("session_not_carried");
+
+  await page.goto(`/orgs/${org}/projects/${project}/logs?client_session=${reportedOnly}`);
+  await expect(async () => {
+    await page.reload();
+    await expect(page.getByText("Kaeso sees this session but doesn't carry its requests, so it can't stop it.")).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Stop session" })).toHaveCount(0);
+
+  await page.goto(`/orgs/${org}/projects/${project}/logs?client_session=${mixed}`);
+  await expect(async () => {
+    await page.reload();
+    await expect(rows(page)).toHaveCount(2, { timeout: 2000 });
+  }).toPass({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Stop session" }).click();
+  const dialog = page.getByRole("dialog", { name: "Stop this session?" });
+  await expect(dialog.getByText("Its running requests through Kaeso end now, later ones are refused; those a source reports go on.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Stop session" }).click();
+  await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
+  expect((await call()).status()).toBe(429);
+  await page.getByRole("button", { name: "Resume" }).click();
+  await expect(page.getByRole("button", { name: "Stop session" })).toBeVisible();
+  expect((await call()).status()).toBe(200);
+});

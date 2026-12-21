@@ -165,8 +165,9 @@ export function LogInspector({
   const head = e ?? (summary?.id === logId ? summary : undefined);
   const playground = rights.has("logs.content.view") && rights.has("playground.use");
   const toDataset = rights.has("datasets.logs.add");
-  // A running request of a session can stop its session from here; the session view does it for one that ended.
-  const stoppable = running && rights.has("sessions.stop") ? summary?.client_session?.id : undefined;
+  // A running request of a session can stop its session from here; the session view does it for one that ended. A stop
+  // reaches only what apps send through the model API, so a Playground request can't stop a session.
+  const stoppable = running && summary?.source === "api" && rights.has("sessions.stop") ? summary.client_session?.id : undefined;
   const [copying, setCopying] = useState(false);
   return (
     <>

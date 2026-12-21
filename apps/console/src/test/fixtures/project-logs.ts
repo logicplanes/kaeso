@@ -126,6 +126,7 @@ export function clientGroup(overrides: Partial<ClientGroupView> = {}): ClientGro
     session_id: SESSION,
     requests: 12,
     failed: 0,
+    observed: 0,
     input_tokens: 1200,
     output_tokens: 3400,
     cache_read_tokens: 250_000,

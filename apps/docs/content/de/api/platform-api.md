@@ -172,6 +172,7 @@ Die Meldung ist ein kurzer Satz für Menschen, und die Konsole zeigt ihn unverä
 | 405 | `invalid_request` | Der Pfad nimmt diese Methode nicht an. `Allow` nennt die, die er annimmt. |
 | 409 | `conflict` | Die Änderung widerspricht dem aktuellen Zustand, etwa ein schon vergebener Name. |
 | 409 | `org_scheduled_for_deletion` | Eine Änderung in einer zur Löschung vorgemerkten Organisation. |
+| 409 | `session_not_carried` | Eine Agent-Sitzung stoppen, von der keine Anfrage über Kaeso läuft, etwa eine, die eine [Quelle](../sources/index.md) nur meldet ([Sitzung stoppen](../console/agent-protection.md#sitzung-stoppen)). |
 | 412 | `conflict` | `If-Match` nennt eine ältere Revision. |
 | 413 | `request_too_large` | Der Body ist größer als `KAESO_BODY_LIMITS_PLATFORM_API`, standardmäßig 1 MiB. |
 | 429 | `rate_limited` | Zu viele Anmeldeversuche oder unbekannte Schlüssel von einer Adresse, mehr als fünf Einladungen an eine E-Mail-Adresse in einer Stunde, oder ein Limit bei einer Playground-Anfrage. `Retry-After` sagt, wann es wieder geht. |
