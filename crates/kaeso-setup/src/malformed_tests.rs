@@ -355,7 +355,7 @@ fn a_read_only_file_stays_read_only_and_unchanged_and_nothing_else_of_the_tool_c
         // Every other file of the tool exists and is writable, so only this one stops it.
         // OpenCode's two files are one setting, so only Gemini CLI has another.
         for other in files().iter().filter(|o| {
-            o.tool == f.tool && o.tool != Tool::OpenCode && (o.path)(&home) != path_of(&f, &home)
+            o.tool == f.tool && o.tool != Tool::OpenCode && (o.path)(&home) != (f.path)(&home)
         }) {
             put(other, &home, other.mine.as_bytes());
         }
@@ -503,10 +503,6 @@ fn a_file_another_program_holds_is_named_and_left_as_it_was() {
         result.err()
     );
     assert_eq!(std::fs::read(&path).unwrap(), f.mine.as_bytes());
-}
-
-fn path_of(f: &File, home: &Path) -> PathBuf {
-    (f.path)(home)
 }
 
 fn snapshot(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
