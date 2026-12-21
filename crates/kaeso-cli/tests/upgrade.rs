@@ -164,7 +164,22 @@ fn ran(output: Output) -> Ran {
 }
 
 async fn run(binary: &Path, dir: &Path, origin: &str, args: &[&str]) -> Ran {
-    ran(kaeso(binary, dir, origin, args).output().await.unwrap())
+    ran(output(&mut kaeso(binary, dir, origin, args)).await)
+}
+
+// Running a copy of kaeso another test thread wrote a moment ago can fail with "text file busy"
+// (ETXTBSY, 26 on Linux and macOS): a process that thread forked still holds the copy open for
+// writing until it runs its own program.
+async fn output(command: &mut Command) -> Output {
+    for _ in 0..50 {
+        match command.output().await {
+            Err(e) if cfg!(unix) && e.raw_os_error() == Some(26) => {
+                tokio::time::sleep(std::time::Duration::from_millis(20)).await;
+            }
+            done => return done.unwrap(),
+        }
+    }
+    command.output().await.unwrap()
 }
 
 fn leftovers(binary: &Path) -> Vec<String> {
@@ -208,17 +223,9 @@ async fn version_names_the_build_and_where_it_is_installed() {
         assert!(json.get(key).is_some(), "{key}");
     }
 
-    let german = ran(kaeso(&binary, &dir, "", &["version"])
-        .env("KAESO_LANG", "de")
-        .output()
-        .await
-        .unwrap());
+    let german = ran(output(kaeso(&binary, &dir, "", &["version"]).env("KAESO_LANG", "de")).await);
     assert!(german.out.contains("Zielsystem"), "{}", german.out);
-    let chinese = ran(kaeso(&binary, &dir, "", &["version"])
-        .env("KAESO_LANG", "zh")
-        .output()
-        .await
-        .unwrap());
+    let chinese = ran(output(kaeso(&binary, &dir, "", &["version"]).env("KAESO_LANG", "zh")).await);
     assert!(chinese.out.contains("目标平台"), "{}", chinese.out);
 }
 
@@ -477,11 +484,8 @@ async fn a_kaeso_from_a_package_manager_is_left_to_it() {
         refused.err,
         "Error: Homebrew installed this kaeso, so `kaeso upgrade` leaves it alone.\nRun `brew upgrade kaeso` instead.\n"
     );
-    let german = ran(kaeso(&binary, &dir, &origin, &["upgrade"])
-        .env("KAESO_LANG", "de")
-        .output()
-        .await
-        .unwrap());
+    let german =
+        ran(output(kaeso(&binary, &dir, &origin, &["upgrade"]).env("KAESO_LANG", "de")).await);
     assert!(
         german
             .err

@@ -753,7 +753,13 @@ async fn serve_attached(
             }
             rec.time(&mut resp);
             stamp_guardrails(&mut resp, &rec.outcome().guardrails);
-            Box::pin(rec.fail(failure.logged(), resp.status().as_u16())).await;
+            let status = resp.status().as_u16();
+            // Refused because its session is stopped: logged like the requests a stop ends.
+            if rec.outcome().agent_signals.held {
+                Box::pin(rec.fail_as(SESSION_STOPPED, failure.logged(), status)).await;
+            } else {
+                Box::pin(rec.fail(failure.logged(), status)).await;
+            }
             resp
         }
     }

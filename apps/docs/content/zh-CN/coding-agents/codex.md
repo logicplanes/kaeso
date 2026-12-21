@@ -13,7 +13,7 @@ kaeso setup codex --instance kaeso.example.com
 
 ## 用一条命令设置
 
-`kaeso setup codex` 会为 Codex 创建密钥并写入 `~/.codex/config.toml`：`model_provider = "kaeso"`，以及一个通过 `kaeso setup key codex` 获取密钥的 `[model_providers.kaeso]` 服务商，因此密钥保存在系统的凭据存储中（[连接编程工具](../cli/setup.md)）。`--no-web-search` 还会关闭 Codex 的网页搜索；在项目有支出预算时，没有搜索次数上限的网页搜索会被拒绝。`kaeso setup --undo` 会将该文件恢复原样。
+`kaeso setup codex` 会为 Codex 创建密钥并写入 `~/.codex/config.toml`：`model_provider = "kaeso"`，以及一个通过 `kaeso setup key codex` 获取密钥的 `[model_providers.kaeso]` 服务商，因此密钥保存在系统的凭据存储中（[连接编程工具](../cli/setup.md)）。`--no-web-search` 还会关闭 Codex 的网页搜索；有支出预算时，Codex 未设上限的网页搜索会由 Kaeso 按项目设置限定次数（[没有次数上限的网页搜索](../concepts/limits.md#没有次数上限的网页搜索)）。`kaeso setup --undo` 会将该文件恢复原样。
 
 ## 手动设置
 

@@ -529,3 +529,23 @@ async fn a_session_whose_first_request_just_ended_can_be_stopped_before_its_log_
     let r = stop(&env, SESSION, json!({})).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
 }
+
+#[tokio::test]
+async fn the_log_records_a_stopped_sessions_refused_requests_as_session_stopped() {
+    let env = common::v1::env(Some(Arc::new(Capture::default())), None).await;
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    let outcomes = env.outcomes().await;
+    let refused: Vec<_> = outcomes.iter().filter(|o| o.status == 429).collect();
+    assert_eq!(refused.len(), 1, "{outcomes:?}");
+    assert_eq!(refused[0].error_kind.as_deref(), Some("session_stopped"));
+    assert_eq!(refused[0].error_message.as_deref(), Some(STOPPED));
+}
