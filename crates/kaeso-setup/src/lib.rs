@@ -235,12 +235,14 @@ pub enum Error {
         key: String,
         at: Option<At>,
     },
-    #[error("{} is {bytes} bytes", path.display())]
-    TooLarge { path: PathBuf, bytes: u64 },
+    #[error("{} is larger than a settings file can be", path.display())]
+    TooLarge { path: PathBuf },
     #[error("{} is a file where a folder belongs", path.display())]
     NotAFolder { path: PathBuf },
     #[error("{} is a folder where a file belongs", path.display())]
     IsAFolder { path: PathBuf },
+    #[error("{} is neither a file nor a folder", path.display())]
+    NotAFile { path: PathBuf },
     #[error("{} is read-only", path.display())]
     ReadOnly { path: PathBuf },
     #[error("{} may not be read or written by this account", path.display())]
@@ -251,6 +253,12 @@ pub enum Error {
     BrokenLink { path: PathBuf },
     #[error("no room left for {}", path.display())]
     Full { path: PathBuf },
+    // A write failed, and some files written before it couldn't be put back either.
+    #[error("{} files were left written", left.len())]
+    HalfWritten {
+        path: Option<PathBuf>,
+        left: Vec<PathBuf>,
+    },
     #[error("{} has no settings for a repository", tool.name())]
     NoRepositorySettings { tool: Tool },
     #[error("{} has no administrator's settings", tool.name())]
@@ -271,21 +279,23 @@ impl Error {
         disk::classify(path, source)
     }
 
-    // A problem with what a file holds or where it is, which the person fixes there; the
-    // others are about this run.
+    // The file a problem is with, which the person fixes there; the others are about this run.
     pub fn file_to_fix(&self) -> Option<&Path> {
         match self {
             Error::Unreadable { path, .. }
             | Error::Encoding { path }
             | Error::WrongType { path, .. }
             | Error::Duplicate { path, .. }
-            | Error::TooLarge { path, .. }
+            | Error::TooLarge { path }
             | Error::NotAFolder { path }
             | Error::IsAFolder { path }
+            | Error::NotAFile { path }
             | Error::ReadOnly { path }
             | Error::NoAccess { path }
             | Error::InUse { path }
-            | Error::BrokenLink { path } => Some(path),
+            | Error::BrokenLink { path }
+            | Error::Full { path }
+            | Error::File { path, .. } => Some(path),
             _ => None,
         }
     }

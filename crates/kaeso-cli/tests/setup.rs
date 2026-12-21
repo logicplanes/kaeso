@@ -466,7 +466,7 @@ async fn one_tools_broken_settings_never_stop_the_others() {
     );
     assert!(
         ran.out.contains(&format!(
-            "✗ OpenCode isn't set up: {} sets provider.kaeso to something else than an object (line 3, column 16)",
+            "✗ OpenCode isn't set up: {} sets provider.kaeso to something other than an object (line 3, column 16)",
             shown(".config/opencode/opencode.json")
         )),
         "{}",

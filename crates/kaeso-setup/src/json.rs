@@ -254,27 +254,6 @@ impl<'f> Obj<'f> {
         Ok(())
     }
 
-    // Replaces whatever `key` holds with an object of texts, as for a value only Kaeso writes.
-    pub(crate) fn set_object(
-        &self,
-        key: &str,
-        members: Vec<(String, CstInputValue)>,
-    ) -> Result<(), Error> {
-        let value = CstInputValue::Object(members);
-        match self.prop(key)? {
-            None => {
-                self.node.append(key, value);
-            }
-            Some(prop) => {
-                if prop.object_value().is_none() {
-                    return Err(self.file.wrong_type(&self.keys_with(key), Kind::Object));
-                }
-                prop.set_value(value);
-            }
-        }
-        Ok(())
-    }
-
     pub(crate) fn remove(&self, key: &str) -> Result<bool, Error> {
         Ok(match self.prop(key)? {
             Some(prop) => {
@@ -292,6 +271,16 @@ impl<'f> Obj<'f> {
         prop.array_value()
             .map(|node| Some(Array { node }))
             .ok_or_else(|| self.file.wrong_type(&self.keys_with(key), Kind::Array))
+    }
+}
+
+impl Obj<'_> {
+    pub(crate) fn member_names(&self) -> Vec<String> {
+        self.node
+            .properties()
+            .into_iter()
+            .filter_map(|p| p.name().and_then(|n| n.decoded_value().ok()))
+            .collect()
     }
 }
 
@@ -324,10 +313,6 @@ fn is_text(node: &CstNode, text: &str) -> bool {
     node.as_string_lit()
         .and_then(|s| s.decoded_value().ok())
         .is_some_and(|v| v == text)
-}
-
-pub(crate) fn text(value: &str) -> CstInputValue {
-    CstInputValue::String(value.to_owned())
 }
 
 // For a snippet or a check: the file's content as plain JSON, comments left out.

@@ -10,14 +10,14 @@ pub(crate) const MAX_SETTINGS_BYTES: u64 = 4 * 1024 * 1024;
 // belongs, a file on the way where a folder belongs, or a file too large are told apart, so
 // the person learns which.
 pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
+    use std::io::Read;
+    if let Some(link) = broken_link_on_the_way(path) {
+        return Err(Error::BrokenLink { path: link });
+    }
+    // Looked at before opening: opening a pipe waits for a writer that may never come.
     let meta = match std::fs::metadata(path) {
         Ok(meta) => meta,
         Err(e) if e.kind() == ErrorKind::NotFound => {
-            if std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
-                return Err(Error::BrokenLink {
-                    path: path.to_owned(),
-                });
-            }
             if let Some(file) = file_on_the_way(path) {
                 return Err(Error::NotAFolder { path: file });
             }
@@ -30,17 +30,42 @@ pub(crate) fn read(path: &Path) -> Result<Option<Vec<u8>>, Error> {
             path: path.to_owned(),
         });
     }
-    if meta.len() > MAX_SETTINGS_BYTES {
-        return Err(Error::TooLarge {
+    // A pipe or a device where the settings belong is no file to read or replace.
+    if !meta.is_file() {
+        return Err(Error::NotAFile {
             path: path.to_owned(),
-            bytes: meta.len(),
         });
     }
-    match std::fs::read(path) {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(classify(path, e)),
+    let file = match std::fs::File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(classify(path, e)),
+    };
+    let mut bytes = Vec::new();
+    // Read through the cap, so a file that grows after its size was looked at is still cut off.
+    file.take(MAX_SETTINGS_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| classify(path, e))?;
+    if bytes.len() as u64 > MAX_SETTINGS_BYTES {
+        return Err(Error::TooLarge {
+            path: path.to_owned(),
+        });
     }
+    Ok(Some(bytes))
+}
+
+// The first link on the way to `path`, the file included, that leads to nothing or to itself:
+// writing through it would fail half way or replace the link.
+pub(crate) fn broken_link_on_the_way(path: &Path) -> Option<PathBuf> {
+    let mut on_the_way: Vec<&Path> = path
+        .ancestors()
+        .filter(|a| !a.as_os_str().is_empty())
+        .collect();
+    on_the_way.reverse();
+    on_the_way.into_iter().find_map(|a| {
+        let link = std::fs::symlink_metadata(a).ok()?.file_type().is_symlink();
+        (link && std::fs::metadata(a).is_err()).then(|| a.to_owned())
+    })
 }
 
 // The nearest existing step on the way to `path` when it is a file rather than a folder, such
@@ -73,11 +98,13 @@ pub(crate) fn classify(path: &Path, e: std::io::Error) -> Error {
     }
 }
 
-// ELOOP: a link that leads back to itself (Linux 40, macOS 62).
+// A link that leads back to itself: ELOOP (Linux 40, macOS 62), ERROR_CANT_RESOLVE_FILENAME
+// on Windows (1921).
 fn is_link_loop(e: &std::io::Error) -> bool {
     match e.raw_os_error() {
         Some(40) => cfg!(target_os = "linux"),
         Some(62) => cfg!(target_os = "macos"),
+        Some(1921) => cfg!(windows),
         _ => false,
     }
 }
@@ -91,6 +118,9 @@ pub(crate) fn in_use(e: &std::io::Error) -> bool {
 // Before anything is written: a file the person made read-only stays so, and a folder kaeso
 // can't write in is found before the first file of a tool changes.
 pub(crate) fn check_writable(path: &Path) -> Result<(), Error> {
+    if let Some(link) = broken_link_on_the_way(path) {
+        return Err(Error::BrokenLink { path: link });
+    }
     if let Some(file) = file_on_the_way(path) {
         return Err(Error::NotAFolder { path: file });
     }
@@ -151,6 +181,12 @@ mod tests {
         let file = std::fs::File::create(&big).unwrap();
         file.set_len(MAX_SETTINGS_BYTES + 1).unwrap();
         assert!(matches!(read(&big), Err(Error::TooLarge { .. })));
+        let exact = home.join("exact.json");
+        std::fs::File::create(&exact)
+            .unwrap()
+            .set_len(MAX_SETTINGS_BYTES)
+            .unwrap();
+        assert!(read(&exact).unwrap().is_some());
         assert_eq!(read(&home.join("nothing.json")).unwrap(), None);
         #[cfg(unix)]
         {
@@ -164,6 +200,23 @@ mod tests {
                 read(&home.join("loop.json")),
                 Err(Error::BrokenLink { .. })
             ));
+            // A folder that links to a dotfiles folder that isn't there.
+            std::os::unix::fs::symlink(home.join("dotfiles/claude"), home.join(".config-link"))
+                .unwrap();
+            let inside = home.join(".config-link/settings.json");
+            assert!(matches!(
+                read(&inside),
+                Err(Error::BrokenLink { path }) if path == home.join(".config-link")
+            ));
+            assert!(matches!(
+                check_writable(&inside),
+                Err(Error::BrokenLink { .. })
+            ));
+            let fifo = home.join("fifo.json");
+            let made = std::process::Command::new("mkfifo").arg(&fifo).status();
+            if made.is_ok_and(|s| s.success()) {
+                assert!(matches!(read(&fifo), Err(Error::NotAFile { .. })));
+            }
         }
     }
 

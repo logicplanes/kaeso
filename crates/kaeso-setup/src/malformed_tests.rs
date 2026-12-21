@@ -449,6 +449,39 @@ fn a_write_that_fails_half_way_puts_back_the_files_written_before_it() {
     }
 }
 
+#[test]
+fn files_that_cant_be_put_back_are_named_and_undo_still_restores_them() {
+    let home = temp_home();
+    let layout = Layout::plain(Os::Linux, &home);
+    let settings = home.join(".config/opencode/opencode.json");
+    std::fs::create_dir_all(settings.parent().unwrap()).unwrap();
+    std::fs::write(&settings, "{\"theme\": \"dark\"}\n").unwrap();
+    let t = target_for(Tool::OpenCode, &home);
+    let plan = crate::plan(Tool::OpenCode, &Scope::User, &layout, &t).unwrap();
+    let state = home.join("state");
+    crate::record::FAIL_WRITING.with(|f| *f.borrow_mut() = Some(t.key_file.clone()));
+    crate::record::FAIL_PUTTING_BACK.with(|f| f.set(true));
+    let result = apply(&state, &plan, Uuid::nil(), None, false);
+    crate::record::FAIL_WRITING.with(|f| *f.borrow_mut() = None);
+    crate::record::FAIL_PUTTING_BACK.with(|f| f.set(false));
+    match result {
+        Err(Error::HalfWritten { path, left }) => {
+            assert_eq!(path, Some(t.key_file.clone()));
+            assert_eq!(left, std::slice::from_ref(&settings));
+        }
+        other => panic!("{:?}", other.err()),
+    }
+    assert_ne!(
+        std::fs::read_to_string(&settings).unwrap(),
+        "{\"theme\": \"dark\"}\n"
+    );
+    undo(&state, Tool::OpenCode, &Scope::User, true).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&settings).unwrap(),
+        "{\"theme\": \"dark\"}\n"
+    );
+}
+
 #[cfg(windows)]
 #[test]
 fn a_file_another_program_holds_is_named_and_left_as_it_was() {

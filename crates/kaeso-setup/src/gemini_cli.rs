@@ -34,7 +34,10 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
         && was.trim_end_matches('/') != target.origin
     {
         replaced.push((
-            "GOOGLE_GEMINI_BASE_URL in ~/.gemini/.env".to_owned(),
+            format!(
+                "{}: GOOGLE_GEMINI_BASE_URL",
+                crate::layout::display(&env_path, layout)
+            ),
             crate::without_credentials(&was),
         ));
     }
@@ -43,7 +46,7 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
     removed.extend(
         taken
             .into_iter()
-            .map(|name| format!("{name} in ~/.gemini/.env")),
+            .map(|name| format!("{}: {name}", crate::layout::display(&env_path, layout))),
     );
     let mut values = vec![("GOOGLE_GEMINI_BASE_URL", target.origin.clone())];
     if let Some(key) = &target.key {
@@ -183,8 +186,8 @@ mod tests {
             plan.removed,
             [
                 "security.auth.selectedType = \"oauth-personal\"",
-                "GOOGLE_API_KEY in ~/.gemini/.env",
-                "GOOGLE_GENAI_USE_VERTEXAI in ~/.gemini/.env"
+                "~/.gemini/.env: GOOGLE_API_KEY",
+                "~/.gemini/.env: GOOGLE_GENAI_USE_VERTEXAI"
             ]
         );
         assert_eq!(

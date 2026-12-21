@@ -1,4 +1,4 @@
-use crate::json::{self, JsonFile};
+use crate::json::JsonFile;
 use crate::{Change, Error, Layout, Plan, Scope, Target, Tool};
 
 pub(crate) const PROVIDER: &str = "kaeso";
@@ -21,20 +21,23 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     options.set_string("baseURL", &format!("{}/v1", target.origin))?;
     options.set_string("apiKey", &format!("{{file:{}}}", target.key_file.display()))?;
     if !target.models.is_empty() {
-        let models = target
-            .models
-            .iter()
-            .map(|m| {
-                (
-                    m.id.clone(),
-                    jsonc_parser::cst::CstInputValue::Object(vec![(
-                        "name".to_owned(),
-                        json::text(&m.name),
-                    )]),
-                )
-            })
-            .collect();
-        provider.set_object("models", models)?;
+        let models = provider.object("models")?;
+        // Options the person gave a model stay; a model only kaeso listed goes when the key
+        // can no longer call it.
+        for id in models.member_names() {
+            let offered = target.models.iter().any(|m| m.id == id);
+            let only_named = models
+                .existing_object(&id)
+                .ok()
+                .flatten()
+                .is_some_and(|m| m.member_names() == ["name"]);
+            if !offered && only_named {
+                models.remove(&id)?;
+            }
+        }
+        for m in &target.models {
+            models.object(&m.id)?.set_string("name", &m.name)?;
+        }
     }
 
     if let Some(enabled) = config.array("enabled_providers")?
@@ -295,5 +298,30 @@ mod tests {
                 ..
             })
         ));
+    }
+
+    #[test]
+    fn options_the_person_gave_a_model_stay() {
+        let home = temp_home();
+        let dir = home.join(".config/opencode");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("opencode.json"),
+            r#"{"provider": {"kaeso": {"models": {"gpt-5.6": {"name": "Old", "limit": {"context": 1000}}, "gone-1": {"name": "Gone"}, "mine-2": {"name": "Mine", "options": {}}}}}}"#,
+        )
+        .unwrap();
+        let mut t = target();
+        t.models = vec![Model {
+            id: "gpt-5.6".into(),
+            name: "GPT-5.6".into(),
+        }];
+        let planned = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &t).unwrap();
+        let after =
+            crate::json::to_value(&String::from_utf8(planned.changes[0].after.clone()).unwrap())
+                .unwrap();
+        assert_eq!(
+            after["provider"]["kaeso"]["models"],
+            serde_json::json!({"gpt-5.6": {"name": "GPT-5.6", "limit": {"context": 1000}}, "mine-2": {"name": "Mine", "options": {}}})
+        );
     }
 }

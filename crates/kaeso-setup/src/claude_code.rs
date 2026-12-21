@@ -1,4 +1,4 @@
-use crate::json::{self, JsonFile};
+use crate::json::JsonFile;
 use crate::{Change, Error, Layout, Plan, Scope, Target, Tool, shell_line};
 
 // https://code.claude.com/docs/en/llm-gateway-connect: the base URL in `env`, and `apiKeyHelper`
@@ -70,16 +70,9 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             _ => None,
         };
         if let Some(argv) = command {
-            settings.set_object(
-                STATUS_LINE,
-                vec![
-                    ("type".to_owned(), json::text("command")),
-                    (
-                        "command".to_owned(),
-                        json::text(&shell_line(&argv, layout.os)),
-                    ),
-                ],
-            )?;
+            let line = settings.object(STATUS_LINE)?;
+            line.set_string("type", "command")?;
+            line.set_string("command", &shell_line(&argv, layout.os))?;
         }
     }
     Ok(Plan {

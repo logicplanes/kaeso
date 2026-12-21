@@ -82,6 +82,11 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         replaced_model = current.map(|old| (old, default.clone()));
     }
     if !target.web_search {
+        match read.get("web_search").map(Item::as_str) {
+            None | Some(Some("disabled")) => {}
+            Some(Some(was)) => replaced.push(("web_search".to_owned(), was.to_owned())),
+            Some(None) => return Err(wrong("web_search", Kind::String, at("web_search"))),
+        }
         doc.insert("web_search", value("disabled"));
     }
 

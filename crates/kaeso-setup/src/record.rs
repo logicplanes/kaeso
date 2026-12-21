@@ -160,12 +160,12 @@ fn write_atomically(
 #[cfg(test)]
 thread_local! {
     pub(crate) static FAIL_WRITING: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
+    pub(crate) static FAIL_PUTTING_BACK: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 // Windows refuses to replace a file another program has open, often only for a moment while
 // an editor or a scanner reads it: a few tries over a second before giving up. A file opened
-// without sharing its deletion refuses the rename as access denied (5), which the check before
-// writing has already ruled out as a lack of rights.
+// without sharing its deletion refuses the rename as access denied (5) rather than in use.
 fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
     let held = |e: &std::io::Error| {
         crate::disk::in_use(e) || (cfg!(windows) && e.raw_os_error() == Some(5))
@@ -176,9 +176,6 @@ fn rename(from: &Path, to: &Path) -> std::io::Result<()> {
             Err(e) if held(&e) && tries < 10 => {
                 tries += 1;
                 std::thread::sleep(std::time::Duration::from_millis(100));
-            }
-            Err(e) if held(&e) => {
-                return Err(std::io::Error::from_raw_os_error(32));
             }
             other => return other,
         }
@@ -269,9 +266,22 @@ pub fn apply(
             Ok(one) => done.push(one),
             Err((e, one)) => {
                 done.extend(one);
-                if roll_back(&done).is_ok() {
-                    record.setups = kept;
-                    let _ = save(dir, &record);
+                let left = roll_back(&done);
+                if !left.is_empty() {
+                    // The record still names those files with their backups, so undo can
+                    // put them back.
+                    return Err(Error::HalfWritten {
+                        path: e.file_to_fix().map(Path::to_owned),
+                        left,
+                    });
+                }
+                record.setups = kept;
+                if save(dir, &record).is_ok() {
+                    for d in &done {
+                        if let Some(b) = &d.backup {
+                            let _ = std::fs::remove_file(b);
+                        }
+                    }
                     if earlier.is_none() {
                         let _ = std::fs::remove_dir_all(&backups);
                     }
@@ -284,7 +294,6 @@ pub fn apply(
     Ok(Applied { setup, unchanged })
 }
 
-// What one write changed, to put back when a later one fails.
 struct Done {
     path: PathBuf,
     before: Option<Vec<u8>>,
@@ -337,9 +346,14 @@ fn write_one(
             }
         }
     };
+    // Until the write itself, nothing reached the file; only folders and the backup are undone.
+    let untouched = |mut done: Done| {
+        done.path = PathBuf::new();
+        Some(done)
+    };
     for d in made.iter().rev() {
         if let Err(e) = std::fs::create_dir(d) {
-            return Err((Error::file(d, e), Some(done)));
+            return Err((Error::file(d, e), untouched(done)));
         }
         done.made.push(d.clone());
     }
@@ -348,39 +362,43 @@ fn write_one(
     // Recorded before the write, so undo knows the file whatever happens next.
     setup.files.push(written);
     if let Err(e) = save_with(dir, record, setup) {
-        return Err((e, Some(done)));
+        return Err((e, untouched(done)));
     }
     match write_atomically(path, &change.after, mode, change.private) {
         Ok(()) => Ok(done),
-        // Nothing reached the file; only folders and the backup are undone.
-        Err(e) => {
-            done.before = None;
-            done.path = PathBuf::new();
-            Err((e, Some(done)))
-        }
+        Err(e) => Err((e, untouched(done))),
     }
 }
 
-fn roll_back(done: &[Done]) -> Result<(), Error> {
-    let mut result = Ok(());
+// Puts back what each written file held, last first; the files it couldn't put back.
+fn roll_back(done: &[Done]) -> Vec<PathBuf> {
+    let mut left = Vec::new();
     for d in done.iter().rev() {
         if !d.path.as_os_str().is_empty() {
+            #[cfg(test)]
+            if FAIL_PUTTING_BACK.with(std::cell::Cell::get) {
+                left.push(d.path.clone());
+                continue;
+            }
             let put_back = match &d.before {
                 Some(bytes) => write_atomically(&d.path, bytes, d.mode, false),
-                None => std::fs::remove_file(&d.path).map_err(|e| Error::file(&d.path, e)),
+                None => match std::fs::remove_file(&d.path) {
+                    Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                        Err(Error::file(&d.path, e))
+                    }
+                    _ => Ok(()),
+                },
             };
             if put_back.is_err() {
-                result = put_back;
+                left.push(d.path.clone());
+                continue;
             }
         }
         for m in d.made.iter().rev() {
             let _ = std::fs::remove_dir(m);
         }
-        if let Some(b) = &d.backup {
-            let _ = std::fs::remove_file(b);
-        }
     }
-    result
+    left
 }
 
 fn save_with(dir: &Path, record: &mut Record, setup: &Setup) -> Result<(), Error> {

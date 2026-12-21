@@ -50,13 +50,13 @@ The command changes only the settings it sets: comments, the order of settings, 
 Each tool is set up on its own: a problem with one tool's settings never stops the others. The command leaves such a file exactly as it is, makes no key for that tool, says what is wrong and where:
 
 ```text
-✗ OpenCode isn't set up: ~/.config/opencode/opencode.json sets provider.kaeso to something else than an object (line 3, column 16), so kaeso leaves it alone.
+✗ OpenCode isn't set up: ~/.config/opencode/opencode.json sets provider.kaeso to something other than an object (line 3, column 16), so kaeso leaves it alone.
   Fix it there and run the command again.
 ```
 
 It leaves a file alone when it isn't valid JSON or TOML, isn't UTF-8 text, holds a setting the command changes as another type than the tool documents, sets that setting twice, is larger than 4 MB, is read-only, is a folder, or links to a file that isn't there, and when a folder on its way is a file. A tool's files are written all or none: when one write fails, the files written before it get back what they held.
 
-`kaeso setup` exits with `0` when every tool it worked on is set up. When one or more couldn't be, it still sets up the others and exits with the [exit code](reference.md#exit-codes) of their failure, or `1` when they failed for different reasons. With `--json`, standard output then still lists every tool, each with an `outcome`: `set_up`, `planned` for `--dry-run`, `skipped` with a `reason` (`not_found`, or `no_repository_settings` with `--repo`), or `failed` with an `error` that names the `file`, `line` and `column`. `--undo` works the same way for each tool.
+`kaeso setup` exits with `0` when every tool it worked on is set up. When one or more couldn't be, it still sets up the others and exits with the [exit code](reference.md#exit-codes) of their failure, or `1` when they failed for different reasons. With `--json`, standard output then still lists every tool, each with an `outcome`: `set_up`, `planned` for `--dry-run`, `skipped` with a `reason` (`not_found`, or `no_repository_settings` with `--repo`), or `failed` with an `error` that names the `file`, `line` and `column`. `--undo` works the same way for each tool, with the outcome `undone` or `failed`.
 
 ## Budget in Claude Code's status line
 

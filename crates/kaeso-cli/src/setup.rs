@@ -240,7 +240,7 @@ fn kind_text(kind: kaeso_setup::Kind) -> String {
     match kind {
         kaeso_setup::Kind::Object => tr!("an object", "ein Objekt", "对象"),
         kaeso_setup::Kind::Array => tr!("a list", "eine Liste", "列表"),
-        kaeso_setup::Kind::String => tr!("a text", "ein Text", "文本"),
+        kaeso_setup::Kind::String => tr!("text", "Text", "文本"),
         kaeso_setup::Kind::Table => tr!("a table", "eine Tabelle", "表"),
     }
 }
@@ -303,7 +303,7 @@ fn setup_failure(e: kaeso_setup::Error, layout: &Layout) -> Failure {
                 )
             } else {
                 tr!(
-                    "{path} sets {key} to something else than {kind}{at}, so kaeso leaves it alone.",
+                    "{path} sets {key} to something other than {kind}{at}, so kaeso leaves it alone.",
                     "{path} setzt {key} auf etwas anderes als {kind}{at}, darum lässt kaeso die Datei unverändert.",
                     "{path} 将 {key} 设为了{kind}以外的内容{at}，kaeso 不会修改它。"
                 )
@@ -327,18 +327,50 @@ fn setup_failure(e: kaeso_setup::Error, layout: &Layout) -> Failure {
                 "请只保留其中一个后重新运行命令。"
             ))
         }
-        E::TooLarge { path, bytes } => {
+        E::TooLarge { path } => {
             let path = shown(&path);
-            let size = bytes / (1024 * 1024);
             Failure::new(
                 Code::Failed,
                 tr!(
-                    "{path} is {size} MB, far more than a settings file holds, so kaeso leaves it alone.",
-                    "{path} ist {size} MB groß, weit mehr als eine Einstellungsdatei, darum lässt kaeso die Datei unverändert.",
-                    "{path} 大小为 {size} MB，远超设置文件应有的大小，kaeso 不会修改它。"
+                    "{path} is larger than 4 MB, far more than a settings file holds, so kaeso leaves it alone.",
+                    "{path} ist größer als 4 MB, weit mehr als eine Einstellungsdatei, darum lässt kaeso die Datei unverändert.",
+                    "{path} 大于 4 MB，远超设置文件应有的大小，kaeso 不会修改它。"
                 ),
             )
             .hint(fix_it())
+        }
+        E::NotAFile { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} is neither a file nor a folder, so kaeso leaves it alone.",
+                    "{path} ist weder eine Datei noch ein Ordner, darum lässt kaeso es unverändert.",
+                    "{path} 既不是文件也不是文件夹，kaeso 不会修改它。"
+                ),
+            )
+            .hint(tr!(
+                "Move it away and run the command again.",
+                "Verschieben Sie es und rufen Sie den Befehl erneut auf.",
+                "请将其移走后重新运行命令。"
+            ))
+        }
+        E::HalfWritten { path, left } => {
+            let what = path.map(|p| shown(&p)).unwrap_or_default();
+            let left = left.iter().map(|p| shown(p)).collect::<Vec<_>>().join(", ");
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "Writing {what} failed, and {left} couldn't be put back as it was.",
+                    "{what} ließ sich nicht schreiben, und {left} ließ sich nicht wiederherstellen.",
+                    "写入 {what} 失败，且 {left} 无法恢复原样。"
+                ),
+            )
+            .hint(tr!(
+                "Free some space or fix the access, then run `kaeso setup --undo --force` to put it back.",
+                "Geben Sie Speicherplatz frei oder beheben Sie den Zugriff und rufen Sie dann `kaeso setup --undo --force` auf, um es wiederherzustellen.",
+                "请释放空间或修复访问权限，然后运行 `kaeso setup --undo --force` 将其恢复。"
+            ))
         }
         E::NotAFolder { path } => {
             let path = shown(&path);
@@ -1201,14 +1233,12 @@ struct Run<'a> {
     earlier: Vec<record::Setup>,
 }
 
-// What one tool's setup came to: shown as a line or two, and given to scripts as one object.
 struct ToolResult {
     text: String,
     data: Value,
     failure: Option<Failure>,
 }
 
-// A tool that couldn't be set up: why, and the file and place to fix.
 struct ToolFailure {
     failure: Failure,
     file: Option<(PathBuf, Option<kaeso_setup::At>)>,
@@ -1225,6 +1255,10 @@ impl From<Failure> for ToolFailure {
 
 impl ToolFailure {
     fn of(e: kaeso_setup::Error, run: &Run<'_>) -> ToolFailure {
+        ToolFailure::located(e, run.layout)
+    }
+
+    fn located(e: kaeso_setup::Error, layout: &Layout) -> ToolFailure {
         let at = match &e {
             kaeso_setup::Error::Unreadable { at, .. }
             | kaeso_setup::Error::WrongType { at, .. }
@@ -1233,9 +1267,24 @@ impl ToolFailure {
         };
         let file = e.file_to_fix().map(|p| (p.to_owned(), at));
         ToolFailure {
-            failure: setup_failure(e, run.layout),
+            failure: setup_failure(e, layout),
             file,
         }
+    }
+
+    fn error_json(&self) -> Value {
+        let mut error = self
+            .failure
+            .to_json()
+            .get("error")
+            .cloned()
+            .unwrap_or_default();
+        if let (Some((path, at)), Some(e)) = (&self.file, error.as_object_mut()) {
+            e.insert("file".to_owned(), json!(path.display().to_string()));
+            e.insert("line".to_owned(), json!(at.map(|a| a.line)));
+            e.insert("column".to_owned(), json!(at.map(|a| a.column)));
+        }
+        error
     }
 
     fn into_result(self, tool: Tool, run: &Run<'_>) -> ToolResult {
@@ -1249,24 +1298,13 @@ impl ToolFailure {
         if let Some(hint) = &self.failure.hint {
             lines.push(format!("  {hint}"));
         }
-        let mut error = self
-            .failure
-            .to_json()
-            .get("error")
-            .cloned()
-            .unwrap_or_default();
-        if let (Some((path, at)), Some(e)) = (&self.file, error.as_object_mut()) {
-            e.insert("file".to_owned(), json!(path.display().to_string()));
-            e.insert("line".to_owned(), json!(at.map(|a| a.line)));
-            e.insert("column".to_owned(), json!(at.map(|a| a.column)));
-        }
         ToolResult {
             text: lines.join("\n"),
             data: json!({
                 "tool": tool.id(),
                 "outcome": "failed",
                 "dry_run": run.dry_run,
-                "error": error,
+                "error": self.error_json(),
             }),
             failure: Some(self.failure),
         }
@@ -1299,6 +1337,19 @@ fn finish(
             "Not found on this machine: {names}.",
             "Auf diesem Rechner nicht gefunden: {names}.",
             "本机未找到：{names}。"
+        ));
+    }
+    let without: Vec<&str> = skipped
+        .iter()
+        .filter(|(_, s)| matches!(s, Skip::NoRepositorySettings))
+        .map(|(t, _)| t.name())
+        .collect();
+    if !without.is_empty() {
+        let names = without.join(", ");
+        texts.push(tr!(
+            "No settings of a repository: {names}.",
+            "Keine Einstellungen pro Repository: {names}.",
+            "没有仓库级设置：{names}。"
         ));
     }
     data.extend(
@@ -1572,7 +1623,7 @@ fn managed(
     let applied = record::apply(state, &plan, instance.id, None, force)
         .map_err(|e| setup_failure(e, layout))?;
     Ok(Reply {
-        data: json!({ "tools": [{ "tool": "claude-code", "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }] }),
+        data: json!({ "tools": [{ "tool": "claude-code", "outcome": "set_up", "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }] }),
         text: done_text(Tool::ClaudeCode, &applied, layout, &instance, "", None),
     })
 }
@@ -1656,7 +1707,9 @@ async fn undo(
             Ok(undone) => undone,
             // One tool's file that can't be put back leaves the others' undo to go ahead.
             Err(e) => {
-                let failure = setup_failure(e, layout);
+                let located = ToolFailure::located(e, layout);
+                let error = located.error_json();
+                let failure = located.failure;
                 let message = &failure.message;
                 let mut text = tr!(
                     "✗ {name}'s settings aren't back: {message}",
@@ -1670,7 +1723,7 @@ async fn undo(
                 data.push(json!({
                     "tool": s.tool.id(),
                     "outcome": "failed",
-                    "error": failure.to_json().get("error"),
+                    "error": error,
                 }));
                 failures.push(failure);
                 continue;
@@ -1680,8 +1733,25 @@ async fn undo(
             continue;
         }
         if s.tool.runs_a_key_command() {
-            let _lock = ctx.vault.lock()?;
-            ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope))?;
+            let removed = ctx
+                .vault
+                .lock()
+                .and_then(|_lock| ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope)));
+            if let Err(failure) = removed {
+                let message = &failure.message;
+                texts.push(tr!(
+                    "✗ {name}'s settings are back as they were, but its key is still kept on this machine: {message}",
+                    "✗ Die Einstellungen von {name} sind wieder wie vorher, aber sein Schlüssel liegt noch auf diesem Rechner: {message}",
+                    "✗ {name} 的设置已恢复原样，但其密钥仍保存在本机：{message}"
+                ));
+                data.push(json!({
+                    "tool": s.tool.id(),
+                    "outcome": "failed",
+                    "error": failure.to_json().get("error"),
+                }));
+                failures.push(failure);
+                continue;
+            }
         }
         let mut why_left = None;
         let left = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
