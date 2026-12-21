@@ -46,6 +46,10 @@ pub enum Kind {
     Numbers,
     Json,
     SecretFile,
+    // A day as YYYY-MM-DD, or today or yesterday in UTC.
+    Day,
+    // A time as RFC 3339, or a day as above for its start.
+    Time,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -129,6 +133,16 @@ impl Param {
 
     pub fn to_query(mut self, name: &'static str) -> Param {
         self.to = To::Query(name);
+        self
+    }
+
+    pub fn day(mut self) -> Param {
+        self.kind = Kind::Day;
+        self
+    }
+
+    pub fn time(mut self) -> Param {
+        self.kind = Kind::Time;
         self
     }
 

@@ -238,6 +238,7 @@
   "logs.inspector.overhead": "Kaeso overhead",
   "logs.inspector.overview": "Overview",
   "logs.inspector.parameters": "Parameters",
+  "logs.inspector.playgroundModel": "You can't use this request's model in the Playground",
   "logs.inspector.playgroundNotLogged": "This request's content wasn't logged",
   "logs.inspector.playgroundUnsupported": "The Playground can't open this kind of request",
   "logs.inspector.prompt": "Prompt",

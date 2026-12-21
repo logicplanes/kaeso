@@ -912,6 +912,7 @@ dependencies = [
  "anstyle",
  "clap_lex",
  "strsim",
+ "terminal_size",
  "unicase",
  "unicode-width",
 ]
@@ -2949,6 +2950,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "jsonc-parser"
+version = "0.34.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "37d02357f104f0cb7ef2b2d8c18b814af0350311618e8741ffb201d834fcc3f7"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "jsonschema"
 version = "0.65.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3058,6 +3068,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "tar",
+ "terminal_size",
  "time",
  "tokio",
  "unicode-width",
@@ -3299,7 +3310,7 @@ dependencies = [
 name = "kaeso-setup"
 version = "0.10.4"
 dependencies = [
- "indexmap 2.15.0",
+ "jsonc-parser",
  "kaeso-instances",
  "serde",
  "serde_json",
@@ -6483,6 +6494,16 @@ dependencies = [
  "once_cell",
  "rustix",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "terminal_size"
+version = "0.4.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "230a1b821ccbd75b185820a1f1ff7b14d21da1e442e22c0863ea5f08771a8874"
+dependencies = [
+ "rustix",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

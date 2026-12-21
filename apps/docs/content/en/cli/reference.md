@@ -283,7 +283,7 @@ The prices a project pays for its models ([project prices](../concepts/currencie
 
 Verbs: `show`, `timeline`
 
-Requests, tokens and cost of the organization, or with `--project` of a project. `--from` and `--to` set the time range and `--by` the grouping. Costs carry their currency.
+Requests, tokens and cost of the organization, or with `--project` of a project. `--from` and `--to` set the time range, as days such as `2026-01-31`, `today` or `yesterday` in UTC, and `--by` the grouping. Costs carry their currency. Where an option takes a time, as for `kaeso request` and `kaeso audit`, it also takes a day; a day given to `--to` includes that day.
 
 #### `kaeso request`
 
@@ -554,7 +554,7 @@ A command that fails prints nothing on standard output and this object on standa
 }
 ```
 
-`request_id` is the instance's request id when the instance refused the request. While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way.
+`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way.
 
 ## Exit codes
 
