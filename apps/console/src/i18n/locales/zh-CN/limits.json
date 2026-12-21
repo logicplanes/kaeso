@@ -51,7 +51,7 @@
   "limits.orgManage": "在组织设置中更改{limit}",
   "limits.addedMany": "已添加 {count} 个限额",
   "limits.protection.title": "智能体防护",
-  "limits.protection.hint": "为不停运行的编程智能体设置刹车；每条规则观察同一会话的连续请求。",
+  "limits.protection.hint": "为不停运行的编程智能体设置刹车；每条规则观察同一会话经过 Kaeso 的连续请求。",
   "limits.protection.loading": "正在加载智能体防护",
   "limits.protection.loadFailed": "无法加载智能体防护",
   "limits.protection.repeats": "重复步骤",

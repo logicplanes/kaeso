@@ -72,7 +72,7 @@ order: 5
 
 编程智能体以会话方式工作。**每个智能体会话单独计算**会为每个会话分别统计支出、Token 或请求预算：失控的会话会被拒绝，其他会话照常运行，例如“每个会话最多花费 5 USD、进行 300 次工具调用”。有两种类型只按会话统计：**工具调用预算**，即模型在会话回复中进行的工具调用；以及**时长**，即自会话第一个请求起的分钟数。
 
-- 会话是客户端随每个请求发送的 id：Claude Code 的 `x-claude-code-session-id`、Codex 的 `session-id`、OpenCode 的 `x-opencode-session-id`，或其他应用的 `kaeso-session-id`（[跟踪会话](request-logs.md#跟踪会话)）。只有通过 API 的模型请求会计入；没有会话 id 的请求不计入任何会话限额。
+- 会话是客户端随每个请求发送的 id：Claude Code 的 `x-claude-code-session-id`、Codex 的 `session-id`、OpenCode 的 `x-opencode-session-id`，或其他应用的 `kaeso-session-id`（[跟踪会话](request-logs.md#跟踪会话)）。只有通过 API 的模型请求会计入；没有会话 id 的请求和[来源](../sources/index.md)上报的请求不计入任何会话限额。
 - 会话属于发送它的密钥和成员：其他密钥或成员使用相同的 id 时分开计算。
 - 会话的计数器在其最后一个请求后保留 7 天。每个密钥和成员每个 UTC 日最多开始 2,000 个单独计算的会话；当天之后的新会话共用一个预算。
 - 会话限额只在您为其设置的阈值处提醒（默认不设），且每小时最多提醒一次，无论哪个会话越过阈值。

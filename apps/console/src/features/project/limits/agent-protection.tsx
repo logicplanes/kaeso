@@ -123,7 +123,7 @@ function Editor({
       onOpenChange={(o) => !o && onClose()}
       size="md"
       title={t("limits.protection.title", "Agent protection")}
-      description={t("limits.protection.hint", "Brakes for coding agents that keep going; each rule watches one session's requests in a row.")}
+      description={t("limits.protection.hint", "Brakes for coding agents that keep going; each rule watches one session's requests through Kaeso in a row.")}
       onSubmit={() => canManage && !problem && save.mutate(draft)}
       footer={
         canManage ? (

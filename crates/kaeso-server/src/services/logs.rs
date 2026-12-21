@@ -251,6 +251,25 @@ impl Buffer {
             .or_else(|| being_written.values().copied().find(is))
     }
 
+    /// Whether a log entry still waiting in the queues matches.
+    pub fn queued(&self, matches: impl Fn(&LogRow) -> bool) -> bool {
+        self.shards.iter().any(|q| {
+            q.lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .iter()
+                .filter_map(|e| e.log.as_deref())
+                .any(&matches)
+        })
+    }
+
+    /// Waits, at most `within`, for the background writer's write under way to end, after which
+    /// the entries it took from the queues are in ClickHouse; `false` when it didn't end in time.
+    pub async fn write_ended(&self, within: Duration) -> bool {
+        tokio::time::timeout(within, self.writing.lock())
+            .await
+            .is_ok()
+    }
+
     pub fn len(&self) -> usize {
         self.rows.load(Ordering::Relaxed)
     }

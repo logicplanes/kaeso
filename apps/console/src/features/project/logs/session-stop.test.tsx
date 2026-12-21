@@ -132,6 +132,76 @@ describe("stopping a session", () => {
     expect(screen.queryByRole("button", { name: "Stop session" })).not.toBeInTheDocument();
   });
 
+  it("says why a session whose every request a source reports can't be stopped, instead of offering to", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ source: "observed", key_id: null, client_session: session })],
+      sessions: { session: [clientGroup({ requests: 12, observed: 12 })] },
+    });
+    await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    expect(await screen.findByText("Kaeso sees this session but doesn't carry its requests, so it can't stop it.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Stop session" })).not.toBeInTheDocument();
+    // The answer doesn't follow the log's filters: it reads the session's last 30 days whatever they keep.
+    const asked = requests("GET", "orgs/:org/projects/:project/logs/sessions").map((r) => r.query);
+    expect(asked.some((q) => q.get("client_session") === SESSION && q.get("by") === "session" && !q.has("source"))).toBe(true);
+  });
+
+  it("still shows and lifts a hold put on a session whose every request a source reports", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ source: "observed", key_id: null, client_session: session })],
+      sessions: { session: [clientGroup({ requests: 3, observed: 3 })] },
+    });
+    let holds = [held()];
+    on("GET", HELD, () => page(holds));
+    on("POST", RESUME, () => {
+      holds = [];
+      return { session_id: SESSION, resumed: true };
+    });
+    const { user } = await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    expect(await screen.findByText("Stopped")).toBeInTheDocument();
+    expect(screen.getByText("Kaeso sees this session but doesn't carry its requests, so it can't stop it.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Resume" }));
+    await waitFor(() => expect(requests("POST", RESUME)).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText("Stopped")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: "Stop session" })).not.toBeInTheDocument();
+  });
+
+  it("stops a session that also has requests a source reports, saying those go on", async () => {
+    signedIn();
+    projectData();
+    logsData({ rows: [logRow({ client_session: session })], sessions: { session: [clientGroup({ requests: 12, observed: 5 })] } });
+    on("POST", STOP, held());
+    const { user } = await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    await user.click(await screen.findByRole("button", { name: "Stop session" }));
+    const dialog = await screen.findByRole("dialog", { name: "Stop this session?" });
+    expect(dialog).toHaveTextContent(
+      "Its running requests through Kaeso end now, and later ones are refused with your name. Those a source reports go on, as do other sessions.",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Stop session" }));
+    await waitFor(() => expect(requests("POST", STOP)).toHaveLength(1));
+  });
+
+  it("doesn't say a source's requests go on when the session has none", async () => {
+    aSession();
+    const { user } = await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    await user.click(await screen.findByRole("button", { name: "Stop session" }));
+    const dialog = await screen.findByRole("dialog", { name: "Stop this session?" });
+    expect(dialog).not.toHaveTextContent("A source reports");
+  });
+
+  it("shows the gateway's refusal when a session turns out to have no request through Kaeso", async () => {
+    aSession();
+    on("POST", STOP, apiError(409, "session_not_carried", "No request of this session goes through Kaeso, so it can't stop it."));
+    const { user } = await renderApp(projectPath(`logs?client_session=${SESSION}`));
+    await user.click(await screen.findByRole("button", { name: "Stop session" }));
+    const dialog = await screen.findByRole("dialog", { name: "Stop this session?" });
+    await user.click(within(dialog).getByRole("button", { name: "Stop session" }));
+    expect((await screen.findAllByText("No request of this session goes through Kaeso, so it can't stop it.")).length).toBeGreaterThan(0);
+  });
+
   it("shows a person's stop over a rule's slow-down of the same session, as requests see it", async () => {
     aSession();
     on("GET", HELD, page([held({ action: "slow", by: "rule", stopped_by: null, rule: "bursts", count: 60, delay_seconds: 10 }), held()]));

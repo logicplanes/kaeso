@@ -302,3 +302,204 @@ async fn a_stop_reaches_every_gateway() {
     }
     assert!(went_on, "the second gateway never heard of the resume");
 }
+
+async fn logged(app: &common::App) {
+    app.state.in_flight.settled().await;
+    kaeso_server::services::logs::flush_all(&app.state, Duration::from_secs(10)).await;
+}
+
+async fn with_request_log() -> Env {
+    let env = common::v1::env(None, None).await;
+    env.app
+        .state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&env.app.state.pg)
+        .await
+        .unwrap();
+    env
+}
+
+/// A Claude Code request of `session` that a source reports: Claude Code called Anthropic itself.
+async fn reported(env: &Env, session: &str) {
+    let r = env
+        .app
+        .post(
+            &format!(
+                "/orgs/{}/projects/{}/sources",
+                env.owner.org_id, env.project
+            ),
+            json!({ "kind": "claude_code", "name": "laptop" }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+    let key = r.body["key"].as_str().unwrap().to_owned();
+    let at = env.app.state.clock.now().unix_timestamp_nanos().to_string();
+    let attribute = |k: &str, v: &str| json!({ "key": k, "value": { "stringValue": v } });
+    let body = json!({ "resourceLogs": [{
+        "resource": { "attributes": [attribute("service.name", "claude-code")] },
+        "scopeLogs": [{ "scope": { "name": "com.anthropic.claude_code.events" }, "logRecords": [{
+            "timeUnixNano": at,
+            "attributes": [
+                attribute("event.name", "api_request"),
+                attribute("session.id", session),
+                attribute("model", "claude-haiku-4-5"),
+                attribute("request_id", "req_reported_1"),
+                attribute("duration_ms", "800"),
+                attribute("input_tokens", "100"),
+                attribute("output_tokens", "20"),
+            ],
+        }] }],
+    }]});
+    let req = Request::builder()
+        .method(Method::POST)
+        .uri("/ingest/otlp/v1/logs")
+        .header("content-type", "application/json")
+        .header("authorization", format!("Bearer {key}"))
+        .body(Body::from(body.to_string()))
+        .unwrap();
+    let (status, _, answer) = env.app.raw_bytes(req).await;
+    assert_eq!(
+        status,
+        StatusCode::OK,
+        "{}",
+        String::from_utf8_lossy(&answer)
+    );
+    logged(&env.app).await;
+    let r = env
+        .app
+        .get(
+            &format!(
+                "/orgs/{}/projects/{}/logs?source=observed&client_session={session}",
+                env.owner.org_id, env.project
+            ),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(
+        r.body["data"].as_array().map(Vec::len),
+        Some(1),
+        "{:?}",
+        r.body
+    );
+}
+
+async fn audited(env: &Env) -> Vec<String> {
+    let r = env
+        .app
+        .get(
+            &format!("/orgs/{}/audit-log", env.owner.org_id),
+            &env.owner.cookie,
+        )
+        .await;
+    r.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["action"].as_str())
+        .filter(|a| a.starts_with("session."))
+        .map(str::to_owned)
+        .collect()
+}
+
+const NOT_CARRIED: &str = "No request of this session goes through Kaeso, so it can't stop it.";
+
+#[tokio::test]
+async fn a_session_a_source_only_reports_is_refused_a_stop_until_a_request_goes_through_kaeso() {
+    let env = with_request_log().await;
+    reported(&env, SESSION).await;
+
+    for session in [SESSION, OTHER] {
+        let r = stop(&env, session, json!({})).await;
+        assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+        assert_eq!(r.body["error"]["type"], "session_not_carried");
+        assert_eq!(r.body["error"]["message"], NOT_CARRIED);
+        assert_eq!(r.body["error"]["param"], "session");
+    }
+    let held = env
+        .app
+        .get(
+            &format!(
+                "/orgs/{}/projects/{}/sessions/held",
+                env.owner.org_id, env.project
+            ),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(held.body["data"], json!([]), "no hold was stored");
+    assert!(
+        audited(&env).await.is_empty(),
+        "a refused stop isn't audited"
+    );
+
+    // The session's agent now sends its requests through Kaeso: the same id can be stopped.
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[tokio::test]
+async fn a_stop_finds_a_sessions_request_another_gateway_logged() {
+    let env = with_request_log().await;
+    let second = env.second_gateway().await;
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    assert_eq!(
+        hi(&second, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    logged(&second).await;
+    // Not running on this gateway, and no console watches the other's: only the log knows.
+    let r = stop(&env, SESSION, json!({ "minutes": 15 })).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(audited(&env).await, ["session.stop"]);
+}
+
+#[tokio::test]
+async fn a_stop_looks_back_thirty_days_for_a_request_through_kaeso() {
+    let env = with_request_log().await;
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    logged(&env.app).await;
+    env.app.clock.advance(time::Duration::days(31));
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+}
+
+#[tokio::test]
+async fn an_install_without_request_logs_keeps_stopping_sessions_by_id() {
+    let env = common::v1::env(None, Some(&[("KAESO_CLICKHOUSE_URL", "")])).await;
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[tokio::test]
+async fn a_session_whose_first_request_just_ended_can_be_stopped_before_its_log_is_written() {
+    let env = with_request_log().await;
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
+    env.app.state.in_flight.settled().await;
+    assert!(
+        !env.app.state.logs.is_empty(),
+        "the request's log entry still waits to be written"
+    );
+    let r = stop(&env, SESSION, json!({})).await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+}

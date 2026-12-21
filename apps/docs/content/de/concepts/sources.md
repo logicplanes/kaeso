@@ -82,7 +82,7 @@ Ein abgelehnter Datensatz ändert nichts, und die Detailansicht der Quelle zeigt
 
 ## Limits und Warnungen
 
-Beobachtete Anfragen zählen auf die Limits und Budgets des Projekts und auf die jedes Mitglieds und Dienstkontos, sodass Budgetwarnungen sie einschließen. Die Ansicht eines Limits zeigt, wie viel seiner Nutzung Quellen gemeldet haben.
+Beobachtete Anfragen zählen auf die Limits und Budgets des Projekts und auf die jedes Mitglieds und Dienstkontos, sodass Budgetwarnungen sie einschließen. Die Ansicht eines Limits zeigt, wie viel seiner Nutzung Quellen gemeldet haben. Sie zählen in keinem Limit einer Agent-Sitzung, der Agent-Schutz beobachtet sie nicht, und eine Sitzung, deren Anfragen alle eine Quelle meldet, lässt sich nicht stoppen ([Sitzung stoppen](../console/agent-protection.md#sitzung-stoppen)).
 
 > [!IMPORTANT]
 > Kaeso kann eine beobachtete Anfrage nicht stoppen, weil es nicht in ihrem Weg liegt. Ein hartes Budget, das beobachtete Anfragen aufbrauchen, verweigert trotzdem die Anfragen, die über Kaeso laufen. Ein Quellschlüssel kann die Budgets des Projekts also aufbrauchen wie ein API-Schlüssel: Halten Sie ihn ebenso geheim, und deaktivieren Sie die Quelle oder geben Sie ihr einen neuen Schlüssel, falls er bekannt wird.

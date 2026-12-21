@@ -5,6 +5,7 @@ use kaeso_core::id::{OrgId, ProjectId};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 use crate::platform::access::Ctx;
 use crate::platform::audit::Action as Audit;
@@ -13,8 +14,13 @@ use crate::platform::json::Body;
 use crate::platform::pagination::List;
 use crate::platform::params::Path;
 use crate::services::agent_protection::{self as protection, Hold, MAX_STOP_MINUTES, Why};
+use crate::services::running::{Snap, publish};
 use crate::state::AppState;
 
+// How far back a stop looks for a request of the session through Kaeso; the console's session
+// view asks the request log for the same days.
+const LOOKED_BACK_DAYS: i64 = 30;
+const WRITE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
 const ARCHIVED: &str = "The project is archived; its sessions cannot be stopped.";
 // The longest id a client may name its session with, as the request log keeps it.
 const MAX_SESSION: usize = 128;
@@ -89,6 +95,56 @@ fn session_id(s: &str) -> ApiResult<&str> {
     }
 }
 
+/// Whether an app sends the session's requests through Kaeso, so a stop reaches them: one runs on
+/// this gateway, or this gateway's log holds one still waiting to be written, or the request log
+/// holds one from the last 30 days, or another gateway runs one that a console watches. A session
+/// whose requests a source only reports never does. Asked again at every stop, so a session that
+/// starts going through Kaeso later can be stopped then.
+async fn through_kaeso(state: &AppState, org: Uuid, project: Uuid, session: &str) -> bool {
+    let running = |s: &Snap| {
+        s.source == "api"
+            && s.client_session
+                .as_ref()
+                .is_some_and(|c| c.session == session)
+    };
+    if state
+        .running
+        .project(org, project, std::time::Instant::now())
+        .iter()
+        .any(running)
+    {
+        return true;
+    }
+    let Some(ch) = state.clickhouse.as_ref() else {
+        // Without a request log Kaeso can't tell; the stop is kept as before and reaches the
+        // requests that do go through it.
+        return true;
+    };
+    if state.logs.queued(|r| {
+        r.org_id == org && r.project_id == project && r.source == "api" && r.client_session_id == session
+    }) {
+        return true;
+    }
+    // Entries the writer has taken from the queues are in ClickHouse once its write ends.
+    state.logs.write_ended(WRITE_WAIT).await;
+    let since = state.clock.now() - time::Duration::days(LOOKED_BACK_DAYS);
+    match kaeso_store::clickhouse::logs::session_through_api(ch, org, project, session, since).await
+    {
+        Ok(true) => return true,
+        Ok(false) => {}
+        Err(e) => {
+            // A brake that can't be set when it's needed costs more than a hold that never
+            // applies, so a log that can't answer doesn't refuse the stop.
+            tracing::warn!(error = %e, "cannot read whether a session goes through Kaeso");
+            return true;
+        }
+    }
+    // Another gateway's first request of the session may still run, unlogged.
+    publish::others(&state.valkey, &state.running, org, project, state.clock.now())
+        .await
+        .is_ok_and(|others| others.iter().any(running))
+}
+
 #[utoipa::path(
     get,
     path = "/orgs/{org}/projects/{project}/sessions/held",
@@ -138,7 +194,10 @@ pub struct StopSession {
     with the format's error event. Later requests of the session are refused with 429 and a\n\
     message that says who stopped it and how to go on, on every key and member that sends\n\
     the id in this project, until `minutes` pass or someone resumes it. Other sessions and\n\
-    projects go on.",
+    projects go on. A stop reaches only the session's chat requests through the model API;\n\
+    the requests a source reports never pass through Kaeso and go on. A session with no\n\
+    request through Kaeso, running or in the last 30 days of the request log, is refused with\n\
+    409 `session_not_carried`.",
     tag = "projects",
     params(
         ("org" = OrgId, Path),
@@ -164,6 +223,9 @@ pub async fn stop(
             "minutes",
             "`minutes` is 1 to 10080 (7 days).",
         ));
+    }
+    if !through_kaeso(&state, org, project, session).await {
+        return Err(ApiError::SessionNotCarried);
     }
     if protection::stops_in(&state, project) >= protection::MOST_STOPS
         && !protection::is_held(&state, project, session)

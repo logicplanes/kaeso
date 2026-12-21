@@ -919,3 +919,26 @@ async fn a_price_is_set_listed_and_ended_for_a_project() {
         ("DELETE", project_path("prices/price_02").as_str())
     );
 }
+
+#[tokio::test]
+async fn a_session_kaeso_doesnt_carry_is_not_stopped_and_the_command_says_why() {
+    const SESSION: &str = "4e1f7a1c-2b3d-4c5e-8f9a-0b1c2d3e4f5a";
+    let message = "No request of this session goes through Kaeso, so it can't stop it.";
+    let stand = stand("session-stop", move |seen| {
+        (seen.method == "POST" && seen.path == project_path(&format!("sessions/{SESSION}/stop")))
+            .then(|| Answer {
+                status: 409,
+                kind: "application/json",
+                body: json!({ "error": { "type": "session_not_carried", "message": message, "param": "session" } })
+                    .to_string(),
+            })
+    })
+    .await;
+    let refused = stand.run(&["session", "stop", SESSION]).await;
+    assert_eq!(refused.code, 7, "{}", refused.err);
+    assert_eq!(refused.out, "");
+    assert!(refused.err.contains(message), "{}", refused.err);
+    let refused = stand.run(&["session", "stop", SESSION, "--json"]).await;
+    assert_eq!(refused.error()["code"], "conflict");
+    assert_eq!(refused.error()["message"], message);
+}
