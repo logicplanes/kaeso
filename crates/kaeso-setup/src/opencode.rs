@@ -18,7 +18,9 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     let name = provider_name.as_deref().unwrap_or(PROVIDER);
     let provider = config.object("provider")?.object(name)?;
     provider.set_string("npm", "@ai-sdk/openai-compatible")?;
-    provider.set_string("name", "Kaeso")?;
+    if provider_name.is_none() {
+        provider.set_string("name", "Kaeso")?;
+    }
     let options = provider.object("options")?;
     options.set_string("baseURL", &format!("{}/v1", target.origin))?;
     options.set_string("apiKey", &format!("{{file:{}}}", target.key_file.display()))?;
@@ -27,6 +29,9 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         // Options the person gave a model stay; a model only kaeso listed goes when the key
         // can no longer call it.
         for id in models.member_names() {
+            if provider_name.is_some() {
+                break;
+            }
             let offered = target.models.iter().any(|m| m.id == id);
             let only_named = models
                 .existing_object(&id)
@@ -99,14 +104,20 @@ fn existing_provider(config: &Obj<'_>, origin: &str) -> Result<Option<String>, E
     if providers.has(PROVIDER)? {
         return Ok(None);
     }
+    // Only an OpenAI-compatible provider of the person's own: a built-in one speaks its maker's
+    // API and would be turned into another kind.
     for name in providers.member_names() {
-        let url = providers
-            .existing_object(&name)
+        let Some(provider) = providers.existing_object(&name).ok().flatten() else {
+            continue;
+        };
+        let compatible =
+            provider.string("npm").ok().flatten().as_deref() == Some("@ai-sdk/openai-compatible");
+        let url = provider
+            .existing_object("options")
             .ok()
             .flatten()
-            .and_then(|p| p.existing_object("options").ok().flatten())
             .and_then(|o| o.string("baseURL").ok().flatten());
-        if url.is_some_and(|u| crate::same_instance(&u, origin)) {
+        if compatible && url.is_some_and(|u| crate::same_instance(&u, origin)) {
             return Ok(Some(name));
         }
     }
@@ -359,12 +370,16 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(
             dir.join("opencode.json"),
-            "{\"provider\": {\"gw\": {\"options\": {\"baseURL\": \"https://kaeso.example.com/v1\", \"apiKey\": \"{env:GW}\"}}}}",
+            r#"{"provider": {"anthropic": {"options": {"baseURL": "https://kaeso.example.com/v1"}}, "gw": {"npm": "@ai-sdk/openai-compatible", "name": "My gateway", "options": {"baseURL": "https://kaeso.example.com/v1", "apiKey": "{env:GW}"}, "models": {"mine": {"name": "Mine"}}}}}"#,
         )
         .unwrap();
         let mut t = target();
         t.headers_program = "/usr/local/bin/kaeso".into();
         t.default_model = Some("gpt-5.6".into());
+        t.models = vec![Model {
+            id: "gpt-5.6".into(),
+            name: "GPT-5.6".into(),
+        }];
         let planned = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &t).unwrap();
         assert_eq!(planned.provider.as_deref(), Some("gw"));
         let after =
@@ -378,6 +393,16 @@ mod tests {
                 .starts_with("{file:")
         );
         assert_eq!(after["model"], "gw/gpt-5.6");
+        assert_eq!(after["provider"]["gw"]["name"], "My gateway");
+        assert_eq!(
+            after["provider"]["gw"]["models"],
+            serde_json::json!({"mine": {"name": "Mine"}, "gpt-5.6": {"name": "GPT-5.6"}})
+        );
+        assert_eq!(
+            after["provider"]["anthropic"],
+            serde_json::json!({"options": {"baseURL": "https://kaeso.example.com/v1"}}),
+            "a built-in provider stays as it is"
+        );
         let plugin = String::from_utf8(planned.changes[1].after.clone()).unwrap();
         assert!(plugin.contains("providerID !== \"gw\""), "{plugin}");
     }

@@ -943,6 +943,8 @@ fn shadowing_env(tool: Tool) -> Vec<&'static str> {
             "ANTHROPIC_API_KEY",
             "ANTHROPIC_AUTH_TOKEN",
             "ANTHROPIC_BASE_URL",
+            "CLAUDE_CODE_USE_BEDROCK",
+            "CLAUDE_CODE_USE_VERTEX",
         ],
         Tool::GeminiCli => &[
             "GEMINI_API_KEY",
@@ -950,7 +952,8 @@ fn shadowing_env(tool: Tool) -> Vec<&'static str> {
             "GOOGLE_GEMINI_BASE_URL",
             "GOOGLE_GENAI_USE_VERTEXAI",
         ],
-        Tool::Codex | Tool::OpenCode => &[],
+        Tool::OpenCode => &["OPENCODE_CONFIG", "OPENCODE_CONFIG_CONTENT"],
+        Tool::Codex => &[],
     };
     names
         .iter()
@@ -1297,18 +1300,7 @@ fn choose_tools(found: &[detect::Found], layout: &Layout) -> Outcome<Vec<Tool>> 
                 ),
             ));
         }
-        let picked: Option<Vec<usize>> = answer
-            .split([' ', ','])
-            .filter(|p| !p.trim().is_empty())
-            .map(|p| {
-                p.trim()
-                    .parse::<usize>()
-                    .ok()
-                    .filter(|n| (1..=last).contains(n))
-            })
-            .collect();
-        match picked {
-            Some(p) if p.is_empty() => return Ok(found.iter().map(|f| f.tool).collect()),
+        match picked(&answer, last) {
             Some(p) => {
                 return Ok(found
                     .iter()
@@ -1317,8 +1309,36 @@ fn choose_tools(found: &[detect::Found], layout: &Layout) -> Outcome<Vec<Tool>> 
                     .map(|(_, f)| f.tool)
                     .collect());
             }
-            None => {}
+            None => {
+                let _ = writeln!(
+                    stderr,
+                    "{}",
+                    tr!(
+                        "Give numbers from 1 to {last}, or nothing for all.",
+                        "Geben Sie Nummern von 1 bis {last} an oder nichts für alle.",
+                        "请输入 1 到 {last} 之间的编号，或直接回车选择全部。"
+                    )
+                );
+            }
         }
+    }
+}
+
+// The numbers of the tools chosen, every one for an empty answer; `None` for anything else.
+fn picked(answer: &str, last: usize) -> Option<Vec<usize>> {
+    let numbers: Option<Vec<usize>> = answer
+        .split([' ', ','])
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| {
+            p.trim()
+                .parse::<usize>()
+                .ok()
+                .filter(|n| (1..=last).contains(n))
+        })
+        .collect();
+    match numbers {
+        Some(n) if n.is_empty() => Some((1..=last).collect()),
+        other => other,
     }
 }
 
@@ -1676,14 +1696,18 @@ fn status_line_json(status: StatusLine) -> &'static str {
     }
 }
 
-// The key of an earlier setup of this tool, when it still belongs to the chosen project, still
-// works, and nothing asked for a key of other models or another expiry: running the setup again
-// then keeps it, so the tool's settings and key stay as they are.
+// The key of an earlier setup of this tool, when it is still the person's own key of the chosen
+// project, active for a while yet, still answers, and may call every model this run would list:
+// running the setup again then keeps it. `--models` or `--expires` ask for a new one.
 struct Kept {
     path: String,
     secret: SecretString,
     checked: Checked,
+    name: String,
+    redacted: String,
 }
+
+const EXPIRES_SOON: time::Duration = time::Duration::days(7);
 
 async fn reusable_key(
     ctx: &Ctx,
@@ -1698,9 +1722,7 @@ async fn reusable_key(
     let before = before.filter(|s| s.instance == run.instance.id)?;
     let path = before.key.clone()?;
     let keys = format!("orgs/{}/projects/{}/keys/", run.org, run.project);
-    if !path.starts_with(&keys) {
-        return None;
-    }
+    let id = path.strip_prefix(&keys)?.to_owned();
     let secret: SecretString = if tool.runs_a_key_command() {
         let _lock = ctx.vault.lock().ok()?;
         ctx.vault
@@ -1709,11 +1731,51 @@ async fn reusable_key(
     } else {
         kaeso_setup::key_in_files(tool, run.layout, &target.key_file)?.into()
     };
+    // Only a key of the signed-in person's own: another person on this machine, or a key put
+    // into a tool's file by hand, gets a key of its own.
+    let view: Value = run
+        .api
+        .send(Method::GET, &format!("me/keys/{id}"), &[], None)
+        .await
+        .ok()?;
+    let redacted = text(&view, "/redacted");
+    let tail = redacted.rsplit('…').next().unwrap_or_default();
+    let expires_soon = view
+        .get("expires_at")
+        .and_then(Value::as_str)
+        .and_then(|e| {
+            time::OffsetDateTime::parse(e, &time::format_description::well_known::Rfc3339).ok()
+        })
+        .is_some_and(|e| e - time::OffsetDateTime::now_utc() < EXPIRES_SOON);
+    if text(&view, "/state") != "active"
+        || text(&view, "/project_id") != run.project
+        || tail.is_empty()
+        || !secret.expose_secret().ends_with(tail)
+        || expires_soon
+    {
+        return None;
+    }
     let checked = check_key(ctx, run, tool, &secret).await;
-    matches!(checked, Checked::Works { .. }).then_some(Kept {
+    match &checked {
+        // A key narrowed to some models, kept for settings that list every one, would offer
+        // models it can't call.
+        Checked::Works { models }
+            if !run.narrowed && run.models.iter().any(|m| !models.contains(&m.model.id)) =>
+        {
+            return None;
+        }
+        Checked::Refused {
+            status: 401 | 403, ..
+        } => return None,
+        // A moment the instance doesn't answer is no reason to replace a key that worked.
+        _ => {}
+    }
+    Some(Kept {
         path,
         secret,
         checked,
+        name: text(&view, "/name"),
+        redacted,
     })
 }
 
@@ -1733,16 +1795,7 @@ async fn set_up_again(
     let plan =
         kaeso_setup::plan(tool, run.scope, layout, &target).map_err(|e| ToolFailure::of(e, run))?;
     let key_id = kept.path.rsplit('/').next().unwrap_or_default().to_owned();
-    let view = run
-        .api
-        .send::<Value>(Method::GET, &format!("me/keys/{key_id}"), &[], None)
-        .await
-        .ok();
-    let key_name = view.as_ref().map(|v| text(v, "/name")).unwrap_or_default();
-    let redacted = view
-        .as_ref()
-        .map(|v| text(v, "/redacted"))
-        .unwrap_or_default();
+    let (key_name, redacted) = (kept.name.clone(), kept.redacted.clone());
     let name = tool.name();
     let host = run.instance.host();
     let project = run.project_name;
@@ -1753,14 +1806,7 @@ async fn set_up_again(
             "{name} nutzt bereits {project} auf {host}; nichts geändert.",
             "{name} 已在使用 {host} 上的 {project}；未做任何更改。"
         );
-        (
-            "unchanged",
-            plan.changes
-                .iter()
-                .map(|c| c.path.display().to_string())
-                .collect::<Vec<_>>(),
-            vec![ctx.out.done(&line)],
-        )
+        ("unchanged", Vec::new(), vec![ctx.out.done(&line)])
     } else {
         let applied = record::apply(run.state, &plan, run.instance.id, None, run.force)
             .map_err(|e| ToolFailure::of(e, run))?;
@@ -1810,22 +1856,23 @@ async fn set_up_again(
 // One request with the tool's key, in the tool's own API format, the way the tool will ask for
 // its models: it shows the instance answers on that address and takes the key.
 enum Checked {
-    Works { models: usize },
+    Works { models: Vec<String> },
     Refused { status: u16, message: String },
     Unreachable { message: String },
 }
 
 async fn check_key(ctx: &Ctx, run: &Run<'_>, tool: Tool, key: &SecretString) -> Checked {
     let origin = run.instance.origin();
+    // The model lists are paged (Anthropic's by 20, Gemini's by 50); one page of every model.
     let request = match tool {
         Tool::ClaudeCode => ctx
             .http
-            .get(format!("{origin}/v1/models"))
+            .get(format!("{origin}/v1/models?limit=1000"))
             .header("x-api-key", key.expose_secret())
             .header("anthropic-version", "2023-06-01"),
         Tool::GeminiCli => ctx
             .http
-            .get(format!("{origin}/v1beta/models"))
+            .get(format!("{origin}/v1beta/models?pageSize=1000"))
             .header("x-goog-api-key", key.expose_secret()),
         Tool::Codex | Tool::OpenCode => ctx
             .http
@@ -1847,10 +1894,18 @@ async fn check_key(ctx: &Ctx, run: &Run<'_>, tool: Tool, key: &SecretString) -> 
     let status = reply.status();
     let body: Value = reply.json().await.unwrap_or(Value::Null);
     if status.is_success() {
-        let models = ["data", "models"]
-            .iter()
-            .find_map(|k| body.get(*k).and_then(Value::as_array))
-            .map_or(0, Vec::len);
+        let listed = |key: &str, field: &str| {
+            body.get(key).and_then(Value::as_array).map(|items| {
+                items
+                    .iter()
+                    .filter_map(|m| m.get(field).and_then(Value::as_str))
+                    .map(|id| id.trim_start_matches("models/").to_owned())
+                    .collect::<Vec<_>>()
+            })
+        };
+        let models = listed("data", "id")
+            .or_else(|| listed("models", "name"))
+            .unwrap_or_default();
         return Checked::Works { models };
     }
     let message = ["/error/message", "/message", "/error"]
@@ -1867,10 +1922,28 @@ async fn check_key(ctx: &Ctx, run: &Run<'_>, tool: Tool, key: &SecretString) -> 
 impl Checked {
     fn line(&self) -> String {
         match self {
-            Checked::Works { models } => tr!(
-                "  Checked: the key works and can call {models} models.",
-                "  Geprüft: Der Schlüssel funktioniert und kann {models} Modelle aufrufen.",
-                "  已检查：密钥可用，可调用 {models} 个模型。"
+            Checked::Works { models } if models.is_empty() => tr!(
+                "  Note: the key works, but can call no model; add models to the project.",
+                "  Hinweis: Der Schlüssel funktioniert, kann aber kein Modell aufrufen; fügen Sie dem Projekt Modelle hinzu.",
+                "  注意：密钥可用，但无法调用任何模型；请为项目添加模型。"
+            ),
+            Checked::Works { models } if models.len() == 1 => tr!(
+                "  Checked: the key works and can call 1 model.",
+                "  Geprüft: Der Schlüssel funktioniert und kann 1 Modell aufrufen.",
+                "  已检查：密钥可用，可调用 1 个模型。"
+            ),
+            Checked::Works { models } => {
+                let n = models.len();
+                tr!(
+                    "  Checked: the key works and can call {n} models.",
+                    "  Geprüft: Der Schlüssel funktioniert und kann {n} Modelle aufrufen.",
+                    "  已检查：密钥可用，可调用 {n} 个模型。"
+                )
+            }
+            Checked::Refused { status, message } if message.is_empty() => tr!(
+                "  Note: a request with the key was refused ({status}).",
+                "  Hinweis: Eine Anfrage mit dem Schlüssel wurde abgelehnt ({status}).",
+                "  注意：使用该密钥的请求被拒绝（{status}）。"
             ),
             Checked::Refused { status, message } => tr!(
                 "  Note: a request with the key was refused ({status}): {message}",
@@ -1887,7 +1960,7 @@ impl Checked {
 
     fn json(&self) -> Value {
         match self {
-            Checked::Works { models } => json!({ "ok": true, "models": models }),
+            Checked::Works { models } => json!({ "ok": true, "models": models.len() }),
             Checked::Refused { status, message } => {
                 json!({ "ok": false, "status": status, "message": message })
             }
@@ -1911,6 +1984,14 @@ fn overridden_notes(run: &Run<'_>, tool: Tool) -> Vec<String> {
     let mut out = Vec::new();
     for o in run.overrides(tool) {
         let (setting, file) = (&o.setting, layout::display(&o.file, run.layout));
+        if setting.is_empty() {
+            out.push(tr!(
+                "  Note: {name} reads {file} there instead of the file kaeso writes.",
+                "  Hinweis: {name} liest dort {file} statt der Datei, die kaeso schreibt.",
+                "  注意：{name} 在该处读取 {file}，而不是 kaeso 写入的文件。"
+            ));
+            continue;
+        }
         out.push(tr!(
             "  Note: {file} sets {setting}, which {name} uses instead of these settings there.",
             "  Hinweis: {file} setzt {setting}, das {name} dort statt dieser Einstellungen nutzt.",
@@ -2262,4 +2343,19 @@ fn print_key(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         .and_then(|()| out.write_all(b"\n"))
         .map_err(|e| Failure::failed(e.to_string()))?;
     Ok(Reply::nothing())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_choice_of_tools_takes_numbers_spaces_and_commas_and_nothing_for_all() {
+        assert_eq!(picked("\n", 3), Some(vec![1, 2, 3]));
+        assert_eq!(picked("1 3\n", 3), Some(vec![1, 3]));
+        assert_eq!(picked(" 2,3 ", 3), Some(vec![2, 3]));
+        assert_eq!(picked("4", 3), None);
+        assert_eq!(picked("all", 3), None);
+        assert_eq!(picked("0", 3), None);
+    }
 }

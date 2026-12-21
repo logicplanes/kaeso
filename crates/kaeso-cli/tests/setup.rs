@@ -30,6 +30,9 @@ struct Mock {
     archived: Arc<Mutex<Vec<String>>>,
     checks: Arc<Mutex<Vec<String>>>,
     refuse_checks: Arc<std::sync::atomic::AtomicBool>,
+    checks_unavailable: Arc<std::sync::atomic::AtomicBool>,
+    others_keys: Arc<std::sync::atomic::AtomicBool>,
+    narrowed: Arc<Mutex<std::collections::HashMap<String, Vec<String>>>>,
 }
 
 impl Mock {
@@ -90,6 +93,12 @@ async fn answer(
             .to_owned();
         mock.checks.lock().unwrap().push(format!("{path} {key}"));
         let id = key.replace("sk-kso-secret-", "key_");
+        if mock
+            .checks_unavailable
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return (StatusCode::SERVICE_UNAVAILABLE, "{}").into_response();
+        }
         let refused = mock.refuse_checks.load(std::sync::atomic::Ordering::SeqCst)
             || !key.starts_with("sk-kso-secret-")
             || mock.archived.lock().unwrap().contains(&id);
@@ -100,8 +109,16 @@ async fn answer(
             )
                 .into_response();
         }
-        let models = json!([{ "id": "claude-sonnet-5-5" }, { "id": "gpt-5.6" }]);
-        return axum::Json(json!({ "data": models, "models": models })).into_response();
+        let ids: Vec<String> = match mock.narrowed.lock().unwrap().get(&id) {
+            Some(only) => only.clone(),
+            None => vec!["claude-sonnet-5-5".into(), "gpt-5.6".into()],
+        };
+        let data: Vec<Value> = ids.iter().map(|i| json!({ "id": i })).collect();
+        let gemini: Vec<Value> = ids
+            .iter()
+            .map(|i| json!({ "name": format!("models/{i}") }))
+            .collect();
+        return axum::Json(json!({ "data": data, "models": gemini })).into_response();
     }
     let bearer = headers
         .get(header::AUTHORIZATION)
@@ -129,6 +146,19 @@ async fn answer(
         ("POST", p) if p == keys => {
             let mut n = mock.keys.lock().unwrap();
             *n += 1;
+            if let Some(models) = seen.body["models"].as_array() {
+                let ids = models
+                    .iter()
+                    .map(|m| match m.as_str().unwrap() {
+                        "mod_gpt" => "gpt-5.6".to_owned(),
+                        _ => "claude-sonnet-5-5".to_owned(),
+                    })
+                    .collect();
+                mock.narrowed
+                    .lock()
+                    .unwrap()
+                    .insert(format!("key_{n}"), ids);
+            }
             json!({
                 "id": format!("key_{n}"),
                 "name": seen.body["name"],
@@ -143,9 +173,18 @@ async fn answer(
             json!({})
         }
         ("GET", p) if p.starts_with("/platform/v1/me/keys/") => {
+            if mock.others_keys.load(std::sync::atomic::Ordering::SeqCst) {
+                return (StatusCode::NOT_FOUND, "{}").into_response();
+            }
             let id = p.rsplit('/').next().unwrap();
             let n = id.trim_start_matches("key_");
-            json!({ "id": id, "name": "Codex · ada-laptop", "redacted": format!("sk-kso-…000{n}") })
+            let state = if mock.archived.lock().unwrap().iter().any(|a| a == id) {
+                "archived"
+            } else {
+                "active"
+            };
+            json!({ "id": id, "name": "Codex · ada-laptop", "redacted": format!("sk-kso-…et-{n}"),
+                    "project_id": PROJECT, "state": state, "expires_at": "2099-01-01T00:00:00Z" })
         }
         ("POST", p) if p.starts_with(&keys) && p.ends_with("/archive") => {
             return (StatusCode::FORBIDDEN, "{}").into_response();
@@ -835,6 +874,20 @@ async fn running_setup_again_keeps_a_working_key_and_changes_nothing() {
             .unwrap()
             .contains(&"key_3".to_owned())
     );
+    let again = s
+        .run(&["setup", "opencode", "--models", "gpt-5.6", "--json"])
+        .await;
+    assert_eq!(
+        again.json()["tools"][0]["key"]["id"],
+        "key_7",
+        "--models always makes a key"
+    );
+    let everything = s.run(&["setup", "opencode", "--json"]).await;
+    assert_eq!(
+        everything.json()["tools"][0]["key"]["id"],
+        "key_8",
+        "a key for some models isn't kept for settings that list them all"
+    );
     assert_eq!(
         std::fs::read_to_string(
             s.read(".config/opencode/opencode.json")
@@ -847,8 +900,29 @@ async fn running_setup_again_keeps_a_working_key_and_changes_nothing() {
                 .unwrap()
         )
         .unwrap(),
-        "sk-kso-secret-6"
+        "sk-kso-secret-8"
     );
+
+    // An instance that doesn't answer for a moment is no reason to replace a key.
+    s.mock
+        .checks_unavailable
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let busy = s.run(&["setup", "codex", "--json"]).await;
+    let busy = busy.json();
+    assert_eq!(busy["tools"][0]["outcome"], "unchanged");
+    assert_eq!(busy["tools"][0]["check"]["status"], 503);
+    s.mock
+        .checks_unavailable
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+
+    // Another person signed in on this machine gets a key of their own.
+    s.mock
+        .others_keys
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let other = s.run(&["setup", "codex", "--json"]).await;
+    assert_eq!(other.json()["tools"][0]["key"]["reused"], false);
+    let all = format!("{}{}", other.out, other.err);
+    assert!(!all.contains("sk-kso-secret"), "{all}");
 }
 
 #[tokio::test]

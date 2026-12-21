@@ -106,7 +106,9 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         .or_insert(Item::Table(Table::new()))
         .as_table_like_mut()
         .ok_or_else(|| wrong(&format!("model_providers.{name}"), Kind::Table, None))?;
-    provider.insert("name", value("Kaeso"));
+    if provider_name.is_none() {
+        provider.insert("name", value("Kaeso"));
+    }
     provider.insert("base_url", value(format!("{}/v1", target.origin)));
     provider.insert("wire_api", value("responses"));
     let mut removed = Vec::new();
@@ -152,8 +154,11 @@ fn existing_provider(read: &toml_edit::Table, origin: &str) -> Option<String> {
     if providers.get(PROVIDER).is_some() {
         return None;
     }
+    // Codex keeps these ids for its own providers and ignores a table that reuses one.
+    const BUILT_IN: [&str; 4] = ["openai", "oss", "ollama", "lmstudio"];
     providers
         .iter()
+        .filter(|(name, _)| !BUILT_IN.contains(name))
         .find(|(_, p)| {
             p.get("base_url")
                 .and_then(Item::as_str)
@@ -291,7 +296,25 @@ mod tests {
         assert_eq!(after["model_provider"].as_str(), Some("mygw"));
         assert!(after["model_providers"].get("kaeso").is_none());
         assert!(after["model_providers"]["mygw"].get("auth").is_some());
+        assert_eq!(
+            after["model_providers"]["mygw"]["name"].as_str(),
+            Some("My gateway")
+        );
         assert_eq!(plan.removed, ["model_providers.mygw.env_key"]);
+    }
+
+    #[test]
+    fn a_provider_id_codex_keeps_for_itself_is_never_taken_over() {
+        let home = temp_home();
+        let file = home.join(".codex/config.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            "[model_providers.openai]\nbase_url = \"https://kaeso.example.com/v1\"\n",
+        )
+        .unwrap();
+        let plan = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &target()).unwrap();
+        assert_eq!(plan.provider, None);
     }
 
     #[test]

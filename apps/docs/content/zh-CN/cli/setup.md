@@ -21,15 +21,15 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 1. 带上实例和项目运行 `kaeso setup`。省略 `--org` 和 `--project` 时，可在终端中从列表里选择；只有一个组织或一个项目时，命令会直接使用它。
 2. 如果本机尚未登录，浏览器会打开以便登录。
-3. 命令会根据命令或设置文件夹找到本机的工具，并在终端中询问要设置哪些（按回车设置全部）。它为每个工具创建密钥，写入其设置，并列出更改的文件。
+3. 命令会根据命令或设置文件夹找到本机的工具，找到多个工具时，会在终端中询问要设置哪些（按回车设置全部）。它为每个工具创建密钥，写入其设置，并列出更改的文件。
 4. 它以工具自身的格式、按工具获取模型列表的方式，用每个工具的密钥发送一个请求进行检查，并说明该密钥可调用多少个模型，或请求被拒绝的原因。
 5. 启动工具。它的请求现在经由 Kaeso 发送。
 
 如只连接部分工具，请指定它们：`kaeso setup claude-code codex`。命令接受 `claude-code`、`codex`、`opencode` 和 `gemini-cli`。`--yes` 不做任何询问：设置找到的所有工具；除非加上 `--chain-status-line`，否则保留您已有的状态栏；有多个组织或项目可选时需要 `--org` 和 `--project`。没有终端或使用 `--json` 时，命令同样不会询问。
 
-再次运行 `kaeso setup` 是安全的。如果某个工具的密钥仍属于该项目且仍然可用，就会保留该密钥；如果其设置已包含命令要写入的内容，则不做任何更改，并在该工具的那一行中说明。`--models` 或 `--expires`、已归档或已过期的密钥，或换了项目时，会创建新密钥并归档旧密钥。您在 Codex 或 OpenCode 中为同一实例手动添加的提供方会被原地修改，而不会在旁边再添加一个。
+再次运行 `kaeso setup` 是安全的。如果某个工具的密钥仍是您在该项目中处于有效状态的密钥、可调用设置中列出的每个模型且仍能响应，就会保留该密钥；如果其设置已包含命令要写入的内容，则不做任何更改，并在该工具的那一行中说明。使用 `--models` 或 `--expires`，密钥已归档、将在一周内过期或被实例拒绝，换了项目，或本机登录的是另一个人时，会创建新密钥并归档旧密钥。实例暂时未响应检查时，不会因此替换密钥。您在 Codex 或 OpenCode 中为同一实例手动添加的提供方会被原地修改，而不会在旁边再添加一个。
 
-命令还会指出优先于其写入内容的设置，这些设置会让工具仍然连到别处：您运行命令所在仓库中 Claude Code 的 `.claude/settings.json` 和 `.claude/settings.local.json`、Codex 的 `.codex/config.toml`、OpenCode 的 `opencode.json` 和 `.opencode/`、Gemini CLI 的 `.gemini/settings.json` 和 `.env`；Claude Code 的管理员设置；带有自己 `model_provider` 的 Codex 配置文件；以及您的 shell 导出的变量。原先让工具连到另一个网关的设置，例如另一个 `ANTHROPIC_BASE_URL` 或 Codex 的 `model_provider`，会被替换并列出；`--undo` 会将其恢复。
+命令还会指出优先于其写入内容的设置，这些设置会让工具仍然连到别处：您运行命令所在仓库中 Claude Code 的 `.claude/settings.json` 和 `.claude/settings.local.json`、Codex 的 `.codex/config.toml`、OpenCode 的 `opencode.json` 和 `.opencode/`、Gemini CLI 的 `.gemini/settings.json`，以及从该处到您主文件夹之间的任何 `.env`（Gemini CLI 会读取它而不是 `~/.gemini/.env`）；Claude Code 的管理员设置；带有自己 `model_provider` 的 Codex 配置文件；以及您的 shell 导出的变量。原先让工具连到另一个网关的设置，例如另一个 `ANTHROPIC_BASE_URL` 或 Codex 的 `model_provider`，会被替换并列出；`--undo` 会将其恢复。
 
 ## 写入的内容
 
