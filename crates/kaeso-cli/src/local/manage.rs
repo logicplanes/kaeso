@@ -8,7 +8,7 @@ use crate::commands::Ctx;
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
 use crate::instances::Instance;
-use crate::output::Reply;
+use crate::output::{Cut, Reply};
 
 use super::install::{self, Install};
 use super::{chosen, docker, many, named, of_instance, root, string};
@@ -453,6 +453,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
                 tr!("STATE", "ZUSTAND", "状态"),
             ],
             &rows,
+            &[],
         ));
     }
     let mut data = install_json(&install, state, instance.as_ref());
@@ -464,7 +465,7 @@ pub(super) async fn status(ctx: &Ctx) -> Outcome<Reply> {
 
 // The table without its header line.
 fn plain_table(out: &crate::output::Out, rows: &[Vec<String>]) -> String {
-    let table = out.table(&[String::new(), String::new()], rows);
+    let table = out.table(&[String::new(), String::new()], rows, &[]);
     table.lines().skip(1).collect::<Vec<_>>().join("\n")
 }
 
@@ -519,6 +520,7 @@ pub(super) async fn list(ctx: &Ctx) -> Outcome<Reply> {
                 tr!("VERSION", "VERSION", "版本"),
             ],
             &rows,
+            &Cut::name_at(1, 4),
         );
         if containers.is_none() {
             text.push_str("\n\n");
