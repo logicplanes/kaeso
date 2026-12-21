@@ -78,6 +78,8 @@ mod tests {
             std::fs::set_permissions(bin.join("codex"), std::fs::Permissions::from_mode(0o755))
                 .unwrap();
         }
+        // Only Unix tells a program by its mode; Windows by its extension, tested below.
+        #[cfg(unix)]
         std::fs::write(bin.join("opencode"), "not a program").unwrap();
         std::fs::create_dir_all(home.join(".claude")).unwrap();
         let layout = Layout::plain(Os::Linux, &home);

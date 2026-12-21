@@ -7,6 +7,7 @@ pub mod cli;
 pub mod commands;
 pub mod credentials;
 pub mod error;
+pub mod examples;
 pub mod files;
 pub mod i18n;
 pub mod instances;
@@ -79,6 +80,7 @@ pub fn main() -> ExitCode {
         }
     };
     let out = Out::detect(matches.get_flag(cli::JSON));
+    output::watched(!out.json && std::io::stderr().is_terminal());
     status::remember_local_offset();
     let runtime = match tokio::runtime::Builder::new_current_thread()
         .enable_all()

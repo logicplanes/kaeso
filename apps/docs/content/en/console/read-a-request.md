@@ -21,7 +21,7 @@ Choose a request to open it:
 
 **Open in Playground**, at the top of a request sent in the Anthropic Messages, Chat Completions, Responses or Gemini format, tries it again in the [Playground](playground.md). It uses the model that answered and the request's system prompt, temperature, top P, maximum tokens and reasoning settings. The text of its last user message goes into the prompt box.
 
-A prompt you haven't sent yet there is replaced only after you confirm, and a system prompt longer than 8,000 characters is left out with a note. It needs the rights to read request content and to use the Playground.
+A prompt you haven't sent yet there is replaced only after you confirm, and a system prompt longer than 8,000 characters is left out with a note. It needs the rights to read request content and to use the Playground. It stays greyed out, with the reason, for a request whose content wasn't logged and for a model you can't use in the Playground.
 
 ### Timing
 
