@@ -127,6 +127,8 @@ A sign-in is an access token and a refresh token. `kaeso` renews the access toke
 
 Each entry has the service `app.kaeso.cli` and the instance's `id` as its account.
 
+After you install a newer `kaeso`, macOS may ask whether it may use the sign-in an earlier one saved. When the store takes longer than two seconds to answer, `kaeso` says it is waiting for it (with `--json`, the event `waiting_for_credential_store` on standard error); choose **Always Allow** so it doesn't ask again. After two minutes without an answer it stops with exit code `1` and says how to go on.
+
 When the store can't be used, as on a server without Secret Service, `kaeso` keeps sign-ins in `credentials.json` beside the list, readable by you alone. `kaeso whoami` shows which of the two holds a sign-in. `KAESO_CREDENTIAL_STORE` decides:
 
 | Value | Sign-ins go to |

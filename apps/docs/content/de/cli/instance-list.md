@@ -127,6 +127,8 @@ Eine Anmeldung besteht aus einem Zugriffstoken und einem Refresh-Token. `kaeso` 
 
 Jeder Eintrag hat den Dienst `app.kaeso.cli` und die `id` der Instanz als Konto.
 
+Nachdem Sie ein neueres `kaeso` installiert haben, kann macOS fragen, ob es die Anmeldung nutzen darf, die ein früheres gespeichert hat. Antwortet der Speicher nicht innerhalb von zwei Sekunden, sagt `kaeso`, dass es auf ihn wartet (mit `--json` das Ereignis `waiting_for_credential_store` auf der Standardfehlerausgabe); wählen Sie **Immer erlauben**, damit nicht erneut gefragt wird. Nach zwei Minuten ohne Antwort hört es mit dem Exit-Code `1` auf und sagt, wie es weitergeht.
+
 Ist der Speicher nicht nutzbar, etwa auf einem Server ohne Secret Service, legt `kaeso` Anmeldungen in `credentials.json` neben der Liste ab, nur für Sie lesbar. `kaeso whoami` zeigt, welcher der beiden eine Anmeldung hält. `KAESO_CREDENTIAL_STORE` entscheidet:
 
 | Wert | Anmeldungen gehen in |
