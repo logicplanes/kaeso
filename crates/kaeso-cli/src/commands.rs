@@ -318,6 +318,16 @@ fn taken(name: &str) -> Failure {
     ))
 }
 
+// An agent's sign-in reaches only the organizations its person allowed; a person in none needs
+// an invitation.
+fn no_org_hint() -> String {
+    tr!(
+        "Sign in again with `kaeso login` and allow an organization, or ask to be invited to one.",
+        "Melden Sie sich mit `kaeso login` neu an und erlauben Sie eine Organisation, oder lassen Sie sich in eine einladen.",
+        "请用 `kaeso login` 重新登录并允许访问某个组织，或请求被邀请加入一个组织。"
+    )
+}
+
 pub(crate) fn confirmed(question: &str) -> Outcome<bool> {
     let mut stderr = std::io::stderr();
     let choices = tr!("[y/N]", "[j/N]", "[y/N]");
@@ -734,10 +744,11 @@ async fn org_list(ctx: &Ctx) -> Outcome<Reply> {
         .collect();
     let name = &api.instance().name;
     let text = if rows.is_empty() {
+        let hint = no_org_hint();
         tr!(
-            "This sign-in sees no organization on {name}.",
-            "Diese Anmeldung sieht auf {name} keine Organisation.",
-            "此登录在 {name} 上看不到任何组织。"
+            "This sign-in sees no organization on {name}.\n{hint}",
+            "Diese Anmeldung sieht auf {name} keine Organisation.\n{hint}",
+            "此登录在 {name} 上看不到任何组织。\n{hint}"
         )
     } else {
         ctx.out.table(
@@ -820,7 +831,8 @@ pub async fn org_id(api: &Api, wanted: Option<&str>) -> Outcome<String> {
                 "Diese Anmeldung sieht keine Organisation.",
                 "此登录看不到任何组织。"
             ),
-        )),
+        )
+        .hint(no_org_hint())),
         (_, Some(wanted)) => Err(Failure::usage(tr!(
             "More than one organization is called \"{wanted}\".",
             "Mehr als eine Organisation heißt „{wanted}“.",

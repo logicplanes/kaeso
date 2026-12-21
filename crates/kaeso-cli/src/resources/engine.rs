@@ -582,6 +582,10 @@ async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
             }
             None => None,
         },
+        Kind::Day | Kind::Time => match given(matches, param.id) {
+            Some(text) => Some(Value::String(when(param, &text)?)),
+            None => None,
+        },
         Kind::Text => match given(matches, param.id) {
             Some(text) => Some(Value::String(match &param.lookup {
                 Some(lookup) => scope.resolve(lookup, &text).await?,
@@ -590,6 +594,53 @@ async fn value(scope: &mut Scope<'_>, param: &Param) -> Outcome<Option<Value>> {
             None => None,
         },
     })
+}
+
+// A day or a time as the API takes it, checked here so a typo is a usage error with the forms
+// that work rather than the instance's refusal.
+fn when(param: &Param, given: &str) -> Outcome<String> {
+    let today = time::OffsetDateTime::now_utc().date();
+    let format = time::macros::format_description!("[year]-[month]-[day]");
+    let day = match given.trim() {
+        "today" => Some(today),
+        "yesterday" => today.previous_day(),
+        other => time::Date::parse(other, &format).ok(),
+    };
+    let option = param.id;
+    match (param.kind, day) {
+        (_, Some(day)) if param.kind == Kind::Day => Ok(day.format(&format).unwrap_or_default()),
+        // A day given as the end of a time range ends with that day.
+        (_, Some(day)) => {
+            let day = if param.id == "to" {
+                day.next_day().unwrap_or(day)
+            } else {
+                day
+            };
+            Ok(format!(
+                "{}T00:00:00Z",
+                day.format(&format).unwrap_or_default()
+            ))
+        }
+        (Kind::Time, None)
+            if time::OffsetDateTime::parse(
+                given.trim(),
+                &time::format_description::well_known::Rfc3339,
+            )
+            .is_ok() =>
+        {
+            Ok(given.trim().to_owned())
+        }
+        (Kind::Time, None) => Err(Failure::usage(tr!(
+            "--{option} takes a time such as 2026-01-31T09:00:00Z, a day such as 2026-01-31, today or yesterday, not \"{given}\".",
+            "--{option} nimmt eine Zeit wie 2026-01-31T09:00:00Z, einen Tag wie 2026-01-31, today oder yesterday, nicht „{given}“.",
+            "--{option} 可取时间（如 2026-01-31T09:00:00Z）、日期（如 2026-01-31）、today 或 yesterday，不能是“{given}”。"
+        ))),
+        _ => Err(Failure::usage(tr!(
+            "--{option} takes a day such as 2026-01-31, today or yesterday, not \"{given}\".",
+            "--{option} nimmt einen Tag wie 2026-01-31, today oder yesterday, nicht „{given}“.",
+            "--{option} 可取日期（如 2026-01-31）、today 或 yesterday，不能是“{given}”。"
+        ))),
+    }
 }
 
 fn as_query(value: &Value) -> Vec<String> {
@@ -731,6 +782,20 @@ pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
                 body.insert(field.to_owned(), value.clone());
             }
         }
+    }
+    // A command whose fields come only from --body has nothing to send without it.
+    let only_body = cmd.body && !cmd.params.iter().any(|p| matches!(p.to, To::Body(_)));
+    if only_body && cmd.method == Method::POST && body.is_empty() {
+        return Err(Failure::usage(tr!(
+            "This command takes its fields as JSON with --body.",
+            "Dieser Befehl nimmt seine Felder als JSON mit --body.",
+            "此命令通过 --body 以 JSON 接收字段。"
+        ))
+        .hint(tr!(
+            "Pass them as --body '{{\"name\": …}}', --body @FILE or --body - for standard input; the Platform API reference at docs.kaeso.app names the fields.",
+            "Übergeben Sie sie als --body '{{\"name\": …}}', --body @DATEI oder --body - für die Standardeingabe; die Referenz der Platform API auf docs.kaeso.app nennt die Felder.",
+            "请以 --body '{{\"name\": …}}'、--body @文件 或 --body -（标准输入）传入；docs.kaeso.app 上的 Platform API 参考列出了这些字段。"
+        )));
     }
     if takes_body && cmd.method == Method::PATCH && body.is_empty() {
         return Err(Failure::usage(tr!(

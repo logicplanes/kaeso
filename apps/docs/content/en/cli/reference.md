@@ -283,7 +283,7 @@ The prices a project pays for its models ([project prices](../concepts/currencie
 
 Verbs: `show`, `timeline`
 
-Requests, tokens and cost of the organization, or with `--project` of a project. `--from` and `--to` set the time range and `--by` the grouping. Costs carry their currency.
+Requests, tokens and cost of the organization, or with `--project` of a project. `--from` and `--to` set the time range, as days such as `2026-01-31`, `today` or `yesterday` in UTC, and `--by` the grouping. Costs carry their currency. Where an option takes a time, as for `kaeso request` and `kaeso audit`, it also takes a day; a day given to `--to` includes that day.
 
 #### `kaeso request`
 

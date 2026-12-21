@@ -283,7 +283,7 @@ Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concept
 
 Verben: `show`, `timeline`
 
-Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum und `--by` die Gruppierung. Kosten tragen ihre Währung.
+Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum, als Tage wie `2026-01-31`, `today` oder `yesterday` in UTC, und `--by` die Gruppierung. Kosten tragen ihre Währung. Wo eine Option eine Zeit nimmt, wie bei `kaeso request` und `kaeso audit`, nimmt sie auch einen Tag; ein Tag bei `--to` schließt diesen Tag ein.
 
 #### `kaeso request`
 

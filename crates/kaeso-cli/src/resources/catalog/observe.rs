@@ -120,21 +120,21 @@ pub fn usage() -> Group {
             "from",
             t("DAY", "TAG", "日期"),
             t(
-                "The first day, as 2026-01-31 in UTC; by default 30 days ago",
-                "Der erste Tag, als 2026-01-31 in UTC; ohne Angabe vor 30 Tagen",
-                "起始日期（UTC），如 2026-01-31；默认 30 天前",
+                "The first day, as 2026-01-31 in UTC, today or yesterday; by default 30 days ago",
+                "Der erste Tag, als 2026-01-31 in UTC, today oder yesterday; ohne Angabe vor 30 Tagen",
+                "起始日期（UTC），如 2026-01-31、today 或 yesterday；默认 30 天前",
             ),
-        ))
+        ).day())
         .param(filter(
             "to",
             "to",
             t("DAY", "TAG", "日期"),
             t(
-                "The last day; by default today",
-                "Der letzte Tag; ohne Angabe heute",
-                "结束日期；默认今天",
+                "The last day, in the same forms; by default today",
+                "Der letzte Tag, in denselben Formen; ohne Angabe heute",
+                "结束日期，格式同上；默认今天",
             ),
-        ))
+        ).day())
         .param(
             filter(
                 "by",
@@ -189,21 +189,21 @@ pub fn usage() -> Group {
             "from",
             t("TIME", "ZEIT", "时间"),
             t(
-                "The start, as RFC 3339; by default 24 hours before --to",
-                "Der Beginn, als RFC 3339; ohne Angabe 24 Stunden vor --to",
-                "开始时间，RFC 3339 格式；默认为 --to 之前 24 小时",
+                "The start, as RFC 3339 or a day such as 2026-01-31; by default 24 hours before --to",
+                "Der Beginn, als RFC 3339 oder Tag wie 2026-01-31; ohne Angabe 24 Stunden vor --to",
+                "开始时间，RFC 3339 格式或日期（如 2026-01-31）；默认为 --to 之前 24 小时",
             ),
-        ))
+        ).time())
         .param(filter(
             "to",
             "to",
             t("TIME", "ZEIT", "时间"),
             t(
-                "The end, as RFC 3339; by default now",
-                "Das Ende, als RFC 3339; ohne Angabe jetzt",
-                "结束时间，RFC 3339 格式；默认现在",
+                "The end, as RFC 3339 or a day; by default now",
+                "Das Ende, als RFC 3339 oder Tag; ohne Angabe jetzt",
+                "结束时间，RFC 3339 格式或日期；默认现在",
             ),
-        ))
+        ).time())
         .param(
             filter(
                 "step",

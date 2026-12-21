@@ -19,6 +19,8 @@ pub const PROBE_PATH: &str = "platform/v1/auth/methods";
 const API_BASE: &str = "platform/v1/";
 const TIMEOUT: Duration = Duration::from_secs(30);
 const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+// How long a call may take before the person is told what kaeso waits for.
+const SLOW: Duration = Duration::from_secs(3);
 const RENEW_BEFORE: time::Duration = time::Duration::seconds(60);
 const PAGE: u32 = 100;
 
@@ -279,10 +281,16 @@ impl Api {
         if let Some(body) = body {
             request = request.json(body);
         }
-        request
-            .send()
-            .await
-            .map_err(|e| unreachable(&self.instance.url, &e))
+        let sent = request.send();
+        tokio::pin!(sent);
+        let reply = tokio::select! {
+            reply = &mut sent => reply,
+            () = tokio::time::sleep(SLOW) => {
+                crate::output::still_waiting(&crate::address::label(&self.instance.url));
+                sent.await
+            }
+        };
+        reply.map_err(|e| unreachable(&self.instance.url, &e))
     }
 
     // The answer as it arrives, for the commands that stream it; a refusal is read and told
