@@ -60,7 +60,7 @@ It leaves a file alone when it isn't valid JSON or TOML, isn't UTF-8 text, holds
 
 ## Budget in Claude Code's status line
 
-Claude Code shows Kaeso's budget under its prompt, such as `Kaeso · 78 % of today's $50 · resets 00:00`: the budget closest to used up of those that count the tool's key: its own, yours, the project's, or one of the organization's that counts the project, when you may see the organization's limits. The line turns yellow at 75 % and red at 95 %, and shows nothing when no budget applies or the instance can't be reached. It needs the right to see the project's limits.
+Claude Code shows Kaeso's budget under its prompt, such as `Kaeso · 78 % of today's $50 · resets 00:00`: the budget closest to used up of those that count the tool's key: its own, yours, the project's, or one of the organization's that counts the project, when you may see the organization's limits. Of a [group's limits](../console/groups.md#limits), it counts one that your groups share, not one each member has apart, whose use the line can't tell from the others'. The line turns yellow at 75 % and red at 95 %, and shows nothing when no budget applies or the instance can't be reached. It needs the right to see the project's limits.
 
 Claude Code runs `kaeso setup status --line claude-code` for it, which asks the instance at most every 30 seconds. A status line you already have stays: in a terminal the command asks whether to show Kaeso's part after it, and `--chain-status-line` does so without asking. `--no-status-line` leaves the status line out. `kaeso setup status` lists the budget of every tool set up on this machine.
 

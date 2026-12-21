@@ -218,9 +218,9 @@ pub(crate) fn command_tree() -> Command {
     .arg(flag(
         "no-web-search",
         tr!(
-            "Turn off Codex's web search, which a project's spend budget refuses without a cap on searches",
-            "Die Websuche von Codex ausschalten, die ein Ausgabenbudget des Projekts ohne Obergrenze für Suchen ablehnt",
-            "关闭 Codex 的网页搜索；项目设有花费预算时，未限制搜索次数的请求会被拒绝"
+            "Turn off Codex's web search; under a spend budget Kaeso caps its searches at the project's setting",
+            "Die Websuche von Codex ausschalten; unter einem Ausgabenbudget begrenzt Kaeso ihre Suchen auf die Einstellung des Projekts",
+            "关闭 Codex 的网页搜索；有花费预算时，Kaeso 会按项目设置限制其搜索次数"
         ),
     ))
 }

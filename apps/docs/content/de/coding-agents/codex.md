@@ -13,7 +13,7 @@ kaeso setup codex --instance kaeso.example.com
 
 ## Mit einem Befehl einrichten
 
-`kaeso setup codex` legt einen Schlüssel für Codex an und schreibt `~/.codex/config.toml`: `model_provider = "kaeso"` und einen Anbieter `[model_providers.kaeso]`, der `kaeso setup key codex` nach seinem Schlüssel fragt, sodass der Schlüssel im Anmeldespeicher Ihres Systems bleibt ([Coding-Tools anbinden](../cli/setup.md)). `--no-web-search` schaltet außerdem die Websuche von Codex aus, die ein Ausgabenbudget des Projekts ohne Obergrenze für Suchen ablehnt. `kaeso setup --undo` stellt die Datei wieder her.
+`kaeso setup codex` legt einen Schlüssel für Codex an und schreibt `~/.codex/config.toml`: `model_provider = "kaeso"` und einen Anbieter `[model_providers.kaeso]`, der `kaeso setup key codex` nach seinem Schlüssel fragt, sodass der Schlüssel im Anmeldespeicher Ihres Systems bleibt ([Coding-Tools anbinden](../cli/setup.md)). `--no-web-search` schaltet außerdem die Websuche von Codex aus; solange ein Ausgabenbudget gilt, begrenzt Kaeso eine Suche, die Codex ohne Obergrenze sendet, auf die Einstellung des Projekts ([eine Websuche ohne Obergrenze](../concepts/limits.md#eine-websuche-ohne-obergrenze)). `kaeso setup --undo` stellt die Datei wieder her.
 
 ## Von Hand einrichten
 

@@ -416,6 +416,10 @@ async fn binding_of(ctx: &Ctx, setup: &record::Setup) -> Outcome<Option<Binding>
     };
     let api = crate::api::Api::unrenewed(ctx.http.clone(), instance.clone(), ctx.vault.clone());
     let me: Value = api.get("me").await?;
+    let me = me
+        .pointer("/id")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
     let mut limits = api
         .list(&format!("orgs/{org}/projects/{project}/limits"), &[], None)
         .await?;
@@ -429,18 +433,45 @@ async fn binding_of(ctx: &Ctx, setup: &record::Setup) -> Outcome<Option<Binding>
         )
         .await
     {
-        limits.extend(org_limits.into_iter().map(|mut l| {
+        let groups = api
+            .list(
+                &format!("orgs/{org}/groups"),
+                &[("member", me.to_owned())],
+                None,
+            )
+            .await
+            .ok()
+            .map(|g| {
+                g.iter()
+                    .filter_map(|g| g.pointer("/id").and_then(Value::as_str).map(str::to_owned))
+                    .collect::<Vec<_>>()
+            });
+        limits.extend(counting_me(org_limits, groups.as_deref()));
+    }
+    Ok(binding(&limits, me, key))
+}
+
+/// The organization's limits that count this person, as organization budgets: its own, and a
+/// group's that counts the group's members together, when the person is in the group. A group's
+/// limit for each member apart lists the whole group's use, which isn't theirs, so it is left out,
+/// as is every group's limit when the person's groups can't be read.
+fn counting_me(org_limits: Vec<Value>, groups: Option<&[String]>) -> Vec<Value> {
+    org_limits
+        .into_iter()
+        .filter(|l| match l.pointer("/group").and_then(Value::as_str) {
+            None => true,
+            Some(group) => {
+                l.pointer("/each_member").and_then(Value::as_bool) != Some(true)
+                    && groups.is_some_and(|mine| mine.iter().any(|g| g == group))
+            }
+        })
+        .map(|mut l| {
             if let Some(o) = l.as_object_mut() {
                 o.insert("subject".into(), json!({ "type": "organization" }));
             }
             l
-        }));
-    }
-    let me = me
-        .pointer("/id")
-        .and_then(Value::as_str)
-        .unwrap_or_default();
-    Ok(binding(&limits, me, key))
+        })
+        .collect()
 }
 
 async fn overview(ctx: &Ctx) -> Outcome<Reply> {
@@ -536,6 +567,35 @@ mod tests {
             Decimal::from(90),
             "an organization's budget that counts the project"
         );
+    }
+
+    #[test]
+    fn a_groups_limit_counts_only_its_members_and_never_for_each_member_apart() {
+        let group = |id: &str, each: bool, used: &str| {
+            let mut l = limit("spend_budget", "day", ("organization", ""), used, "100");
+            l["subject"] = Value::Null;
+            l["group"] = json!(id);
+            l["each_member"] = json!(each);
+            l
+        };
+        let org = limit("spend_budget", "month", ("organization", ""), "10", "100");
+        let all = vec![
+            org.clone(),
+            group("grp_mine", false, "40"),
+            group("grp_other", false, "95"),
+            group("grp_mine_each", true, "99"),
+        ];
+        let mine = ["grp_mine".to_owned(), "grp_mine_each".to_owned()];
+        let kept = counting_me(all.clone(), Some(&mine));
+        assert_eq!(kept.len(), 2, "{kept:?}");
+        assert!(kept.iter().all(|l| l["subject"]["type"] == "organization"));
+        assert_eq!(
+            binding(&kept, "user_me", "key_mine").unwrap().percent(),
+            Decimal::from(40),
+            "the person's own group, not another group's or a per-member one's whole use"
+        );
+        let unread = counting_me(all, None);
+        assert_eq!(unread.len(), 1, "only the organization's own: {unread:?}");
     }
 
     #[test]
