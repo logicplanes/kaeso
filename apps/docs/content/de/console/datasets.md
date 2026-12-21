@@ -14,7 +14,7 @@ Sie benötigen das Recht **Datensätze ansehen**, um den Reiter zu sehen (ohne *
 
 - **Eintrag hinzufügen** nimmt eine Nachricht, eine optionale Systemnachricht, die **Erwartete Antwort** und **Prompt-Variablen**.
 - **Hochladen** nimmt eine JSON-Lines-Datei mit einem Eintrag pro Zeile. Eine Datei mit einer fehlerhaften Zeile fügt nichts hinzu und nennt die Zeile.
-- **Zu Datensatz hinzufügen** auf der Seite **Anfrageprotokolle** kopiert die Anfragen, die ihre Filter zeigen, höchstens die neuesten 1.000. Dieselbe Schaltfläche im Inspektor einer Anfrage kopiert diese Anfrage.
+- **Zu Datensatz hinzufügen** auf der Seite **Anfrageprotokolle** kopiert die Anfragen, die ihre Filter zeigen, höchstens die neuesten 1.000. Dieselbe Schaltfläche im Inspektor einer Anfrage kopiert diese Anfrage; bei einer Anfrage, deren Inhalt nicht protokolliert wurde, ist sie ausgegraut.
 
 Eine aus dem Protokoll kopierte Anfrage behält, was die App gesendet hat, im Chat-Completions-Format, und der Text ihrer Antwort wird zur erwarteten Antwort. Eine Anfrage, die einen [Prompt aus der Bibliothek](prompts.md) eingefüllt hat, behält die Werte seiner Variablen, damit ein Eval den Prompt erneut einfüllen kann. Anfragen ohne protokollierten Inhalt, Anfragen, die keinen Text erzeugen, etwa Embeddings, und Einträge über 256 KiB werden ausgelassen; die Meldung nennt, wie viele.
 

@@ -14,7 +14,7 @@ Open the project's **Evals** page, switch to **Datasets**, choose **New dataset*
 
 - **Add item** takes a message, an optional system message, the **Expected reply** and **Prompt variables**.
 - **Upload** takes a JSON Lines file, one item per line. A file with one bad line adds nothing and names the line.
-- **Add to dataset** on the **Request logs** page copies the requests its filters keep, up to the newest 1,000. The same button in a request's inspector copies that request.
+- **Add to dataset** on the **Request logs** page copies the requests its filters keep, up to the newest 1,000. The same button in a request's inspector copies that request; it is greyed out for a request whose content wasn't logged.
 
 A request copied from the log keeps what the app sent, in Chat Completions form, and its reply's text becomes the expected reply. A request that filled in a [library prompt](prompts.md) keeps the values of its variables, so an eval can fill the prompt in again. Requests without logged content, requests that generate no text such as embeddings, and items over 256 KiB are left out, and the message says how many.
 
