@@ -203,6 +203,7 @@ export function ModelForm({
   dialects,
   orgCurrency,
   overrideNote = true,
+  prices: withPrices = true,
 }: {
   value: FieldDraft;
   onChange: (d: FieldDraft) => void;
@@ -210,6 +211,8 @@ export function ModelForm({
   /** The currency the organization shows money in, which a price in another currency is also shown in. */
   orgCurrency: string;
   overrideNote?: boolean;
+  /** Whether it edits prices; a model in the catalogue gets its prices under Models › Prices. */
+  prices?: boolean;
 }) {
   const set = (patch: Partial<FieldDraft>) => onChange({ ...value, ...patch });
   const rates = useQuery(exchangeRatesQuery).data;
@@ -267,14 +270,18 @@ export function ModelForm({
           unit={t("models.unit.tokens", "tokens")}
         />
       </div>
-      <CurrencyField value={value.currency} rates={rates} onChange={(currency) => onChange(inCurrency(value, currency, rates))} />
-      <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
-        {price("input_price", t("models.field.inputPrice", "Input price"))}
-        {price("output_price", t("models.field.outputPrice", "Output price"))}
-        {price("cache_read_price", t("models.field.cacheReadPrice", "Cache read price"))}
-        {price("cache_write_price", t("models.field.cacheWritePrice", "Cache write price"))}
-        {price("cache_write_1h_price", t("models.field.cacheWrite1hPrice", "1-hour cache write price"))}
-      </div>
+      {withPrices && (
+        <>
+          <CurrencyField value={value.currency} rates={rates} onChange={(currency) => onChange(inCurrency(value, currency, rates))} />
+          <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
+            {price("input_price", t("models.field.inputPrice", "Input price"))}
+            {price("output_price", t("models.field.outputPrice", "Output price"))}
+            {price("cache_read_price", t("models.field.cacheReadPrice", "Cache read price"))}
+            {price("cache_write_price", t("models.field.cacheWritePrice", "Cache write price"))}
+            {price("cache_write_1h_price", t("models.field.cacheWrite1hPrice", "1-hour cache write price"))}
+          </div>
+        </>
+      )}
       <Select
         label={t("models.field.sendsAs", "Sends as")}
         description={t("models.sendsAsHint", "The format Kaeso sends to the provider.")}

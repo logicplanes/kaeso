@@ -45,7 +45,7 @@ A member's requests count against the limits of every group they are in, beside 
 
 | Kind | Counts | Period |
 | --- | --- | --- |
-| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
+| Spend budget | The organization's currency, at the prices the project pays ([project prices](../concepts/currencies.md#project-prices)); checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
 | Token budget | Tokens: all of them, or only input, output or cached tokens | The same |
 | Request budget | Requests that succeed | The same |
 | Request rate | Requests | A sliding minute |

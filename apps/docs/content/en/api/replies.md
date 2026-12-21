@@ -36,7 +36,7 @@ The id the provider gave its answer (its `request-id`, `x-request-id`, or Cloudf
 
 #### `kaeso-cost`
 
-What a reply that isn't streamed cost, as its request log entry will say: the amount in USD, `0` for a response cache hit, or `unknown` when the model has no price for what it made. Only when the key's owner holds `costs.view` in the project; not on the start of a video job or an image generation, which are billed when they end.
+What a reply that isn't streamed cost, as its request log entry will say, at the project's [own price](../concepts/currencies.md#project-prices) where it set one: the amount in USD, `0` for a response cache hit, or `unknown` when the model has no price for what it made. Only when the key's owner holds `costs.view` in the project; not on the start of a video job or an image generation, which are billed when they end.
 
 #### `kaeso-provider`
 

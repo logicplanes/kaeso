@@ -65,7 +65,7 @@ The request names the providers this version of Kaeso calls, asks for `applicati
 
 When the gateway applies a new catalogue:
 
-- **Prices and values change** for every project's models, except the fields a project [overrides](../console/models-and-aliases.md#change-a-models-values).
+- **Prices and values change** for every project's models, except the fields a project [overrides](../console/models-and-aliases.md#change-a-models-values) and the prices it [pays itself](../concepts/currencies.md#project-prices).
 - **Price changes and models no longer listed** go into the instance [audit log](../console/instance-administration.md#read-the-audit-log), and a price change also into the [audit log](../console/organizations-and-projects.md#read-the-audit-log) of each organization whose project pays the new price. A project keeps a model that KPMR stops listing, with its last known values.
 - **A model entry it can't read** keeps the values the gateway had for it, and the gateway logs a warning that names it. Projects keep the model listed, and no webhook says it is gone. A model it can't read and never held stays out. The rest of the catalogue still applies.
 

@@ -1387,3 +1387,283 @@ pub fn limit() -> Group {
             .param(one()),
     )
 }
+
+const PRICE: Noun = Noun {
+    a: [
+        "a project's price",
+        "einen Preis des Projekts",
+        "项目的价格",
+    ],
+    many: [
+        "the prices a project pays",
+        "die Preise, die ein Projekt zahlt",
+        "项目支付的价格",
+    ],
+};
+
+// The prices `kaeso price set` takes, each per million tokens in --currency.
+const PRICE_FLAGS: &[(&str, &str, [&str; 3])] = &[
+    (
+        "input",
+        "prices/input_price",
+        ["Input price", "Eingabepreis", "输入价格"],
+    ),
+    (
+        "output",
+        "prices/output_price",
+        ["Output price", "Ausgabepreis", "输出价格"],
+    ),
+    (
+        "cache-read",
+        "prices/cache_read_price",
+        ["Cache read price", "Cache-Lesepreis", "缓存读取价格"],
+    ),
+    (
+        "cache-write",
+        "prices/cache_write_price",
+        ["Cache write price", "Cache-Schreibpreis", "缓存写入价格"],
+    ),
+    (
+        "cache-write-1h",
+        "prices/cache_write_1h_price",
+        [
+            "1-hour cache write price",
+            "Cache-Schreibpreis für 1 Stunde",
+            "1 小时缓存写入价格",
+        ],
+    ),
+    (
+        "reasoning",
+        "prices/reasoning_price",
+        ["Reasoning price", "Reasoning-Preis", "推理价格"],
+    ),
+    (
+        "image-input",
+        "prices/input_image_price",
+        ["Image input price", "Bild-Eingabepreis", "图像输入价格"],
+    ),
+    (
+        "image-output",
+        "prices/output_image_price",
+        ["Image output price", "Bild-Ausgabepreis", "图像输出价格"],
+    ),
+    (
+        "audio-input",
+        "prices/input_audio_price",
+        ["Audio input price", "Audio-Eingabepreis", "音频输入价格"],
+    ),
+    (
+        "audio-output",
+        "prices/output_audio_price",
+        ["Audio output price", "Audio-Ausgabepreis", "音频输出价格"],
+    ),
+];
+
+fn price_columns() -> Vec<Col> {
+    vec![
+        col(provider_head(), "/provider"),
+        col(model_head(), "/model_id"),
+        col(t("INPUT", "EINGABE", "输入"), "/effective/input_price"),
+        col(t("OUTPUT", "AUSGABE", "输出"), "/effective/output_price"),
+        col(t("PERCENT", "PROZENT", "百分比"), "/current/percent"),
+        col(t("SINCE", "SEIT", "起始"), "/current/starts_at").date(),
+        col(t("NOTE", "NOTIZ", "备注"), "/current/note"),
+    ]
+}
+
+fn version_columns() -> Vec<Col> {
+    vec![
+        col(provider_head(), "/provider"),
+        col(model_head(), "/model_id"),
+        col(t("STARTS", "BEGINNT", "开始"), "/starts_at").time(),
+        col(t("INPUT", "EINGABE", "输入"), "/prices/input_price"),
+        col(t("OUTPUT", "AUSGABE", "输出"), "/prices/output_price"),
+        col(t("PERCENT", "PROZENT", "百分比"), "/percent"),
+        col(t("ENDS", "ENDET", "结束"), "/removed"),
+        col(t("NOTE", "NOTIZ", "备注"), "/note"),
+        id(),
+    ]
+}
+
+pub fn price() -> Group {
+    const ALL: &str = "orgs/{org}/projects/{project}/prices";
+    const HISTORY: &str = "orgs/{org}/projects/{project}/prices/history";
+    const ONE: &str = "orgs/{org}/projects/{project}/prices/{price}";
+    let provider = || {
+        Param::body_arg(
+            "provider",
+            t("PROVIDER", "ANBIETER", "服务商"),
+            t(
+                "The provider, such as anthropic",
+                "Der Anbieter, etwa anthropic",
+                "服务商，例如 anthropic",
+            ),
+        )
+    };
+    let model = || {
+        text(
+            "model",
+            "model_id",
+            t("MODEL", "MODELL", "模型"),
+            t(
+                "A model of the project's catalogue; without it, the price is a --percent for every model of the provider",
+                "Ein Modell aus dem Katalog des Projekts; ohne es ist der Preis ein --percent für jedes Modell des Anbieters",
+                "项目目录中的模型；不指定时，价格为该服务商所有模型的 --percent",
+            ),
+        )
+    };
+    let starts = || {
+        text(
+            "starts",
+            "starts_at",
+            t("TIME", "ZEIT", "时间"),
+            t(
+                "When it takes effect, such as 2027-01-01T00:00:00Z; now without it",
+                "Wann es gilt, etwa 2027-01-01T00:00:00Z; ohne Angabe ab jetzt",
+                "生效时间，例如 2027-01-01T00:00:00Z；不指定则立即生效",
+            ),
+        )
+    };
+    let mut set = Cmd::new(
+        "set",
+        Method::POST,
+        ALL,
+        t(
+            "Set the price a project pays for a model, or a percentage for every model of a provider; --body can add long-prompt and unit prices as JSON",
+            "Den Preis festlegen, den ein Projekt für ein Modell zahlt, oder einen Prozentsatz für jedes Modell eines Anbieters; --body kann Preise für lange Prompts und pro Einheit als JSON ergänzen",
+            "设置项目为某个模型支付的价格，或为某服务商的所有模型设置百分比；--body 可用 JSON 补充长提示词价格和按单位价格",
+        ),
+        super::words::item(version_columns()),
+    )
+    .param(provider())
+    .param(model())
+    .param(text(
+        "percent",
+        "percent",
+        t("PERCENT", "PROZENT", "百分比"),
+        t(
+            "The share of KPMR's price paid for the prices left out, such as 80 for 20 % off",
+            "Der Anteil am Preis von KPMR für die nicht angegebenen Preise, etwa 80 für 20 % Rabatt",
+            "未指定的价格按 KPMR 价格的此百分比计，例如 80 表示八折",
+        ),
+    ))
+    .param(text(
+        "currency",
+        "prices/currency",
+        t("CODE", "CODE", "代码"),
+        t(
+            "The currency of the prices, such as EUR; USD without it",
+            "Die Währung der Preise, etwa EUR; ohne Angabe USD",
+            "价格的货币，例如 EUR；不指定则为 USD",
+        ),
+    ));
+    for (flag, field, [en, de, zh]) in PRICE_FLAGS {
+        set = set.param(text(
+            flag,
+            field,
+            t("PRICE", "PREIS", "价格"),
+            t(
+                &format!("{en}, per million tokens"),
+                &format!("{de}, pro Million Token"),
+                &format!("{zh}，每百万 Token"),
+            ),
+        ));
+    }
+    let set = set
+        .param(starts())
+        .param(text(
+            "note",
+            "note",
+            t("TEXT", "TEXT", "文本"),
+            t(
+                "A note, such as the contract it comes from",
+                "Eine Notiz, etwa der Vertrag, aus dem er stammt",
+                "备注，例如价格所依据的合同",
+            ),
+        ))
+        .done(super::words::saved_done())
+        .body();
+    Group::new(
+        "price",
+        t(
+            "Work with the prices a project pays for its models",
+            "Mit den Preisen arbeiten, die ein Projekt für seine Modelle zahlt",
+            "管理项目为其模型支付的价格",
+        ),
+    )
+    .alias("prices")
+    .cmd(list(PRICE, ALL, "prices", price_columns()))
+    .cmd(
+        Cmd::new(
+            "history",
+            Method::GET,
+            HISTORY,
+            t(
+                "List every version of a project's prices, newest start first",
+                "Jede Version der Preise eines Projekts auflisten, neuester Beginn zuerst",
+                "列出项目价格的所有版本，最近开始的在前",
+            ),
+            View::List {
+                key: "versions",
+                columns: version_columns(),
+                empty: super::words::nothing(),
+                paged: true,
+                page: None,
+            },
+        )
+        .param(filter(
+            "provider",
+            "provider",
+            t("PROVIDER", "ANBIETER", "服务商"),
+            t(
+                "Only this provider's versions",
+                "Nur die Versionen dieses Anbieters",
+                "仅此服务商的版本",
+            ),
+        ))
+        .param(filter(
+            "model",
+            "model_id",
+            t("MODEL", "MODELL", "模型"),
+            t(
+                "Only this model's versions",
+                "Nur die Versionen dieses Modells",
+                "仅此模型的版本",
+            ),
+        )),
+    )
+    .cmd(set)
+    .cmd(
+        Cmd::new(
+            "unset",
+            Method::POST,
+            ALL,
+            t(
+                "End a project's price: from then on, KPMR's price holds",
+                "Einen Preis des Projekts beenden: ab dann gilt der Preis von KPMR",
+                "结束项目的价格：此后按 KPMR 的价格计费",
+            ),
+            super::words::item(version_columns()),
+        )
+        .param(provider())
+        .param(model())
+        .param(starts())
+        .fixed("removed", Value::Bool(true))
+        .done(t("Removed.", "Entfernt.", "已移除。")),
+    )
+    .cmd(
+        Cmd::new(
+            "cancel",
+            Method::DELETE,
+            ONE,
+            t(
+                "Cancel a scheduled price before it starts",
+                "Einen geplanten Preis zurückziehen, bevor er beginnt",
+                "在计划的价格生效前将其取消",
+            ),
+            View::Gone { flag: "cancelled" },
+        )
+        .done(t("Cancelled.", "Zurückgezogen.", "已取消。"))
+        .param(super::words::ident("price")),
+    )
+}

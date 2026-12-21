@@ -271,6 +271,12 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 加上 `--project`，`list` 列出当前被停止或减速的智能体会话。`stop <session>` 按客户端发送的会话 id（例如 Claude Code 的）停止会话：其正在运行的请求会结束，之后的请求会被拒绝，直到 `--minutes` 过去或 `resume <session>` 让它继续。需要 `sessions.stop` 权限。
 
+#### `kaeso price`
+
+动词：`list`、`history`、`set`、`unset`、`cancel`
+
+项目为其模型支付的价格（[项目价格](../concepts/currencies.md#项目价格)）。`set` 接受服务商、`--model`、以 `--currency` 计、每百万 Token 的价格（如 `--input` 和 `--output`），以及对未指定价格按 KPMR 价格计算的 `--percent`；不带 `--model` 时适用于该服务商的所有模型；`--starts` 设置以后的开始时间；`--body` 以 JSON 添加长上下文价格和按单位价格，例如 `{"prices":{"price_tiers":[…]}}`。`unset` 结束价格，`cancel` 在计划的价格生效前将其取消。
+
 ### 用量和日志
 
 #### `kaeso usage`

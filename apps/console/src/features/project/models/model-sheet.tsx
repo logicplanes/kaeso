@@ -6,7 +6,8 @@ import { toast } from "~/shell/toast";
 import { formatDate, formatNumber } from "@logicplanes/kaeso-ui/format";
 import { api, data, ifMatch } from "~/api/client";
 import { isApiError } from "~/api/errors";
-import type { CatalogueModelView, Fields } from "~/api/generated/types";
+import type { CatalogueModelView, Fields, ProjectPriceView } from "~/api/generated/types";
+import { projectPricesQuery } from "~/api/queries/prices";
 import { aliasesQuery, catalogueModelQuery } from "~/api/queries/models";
 import { playgroundModelsQuery } from "~/api/queries/playground";
 import { projectCatalogue } from "~/api/queries/invalidation";
@@ -20,7 +21,7 @@ import { useProviders } from "~/kaeso/providers";
 import { fullDayLabel } from "~/format/period";
 import { usePartyName } from "../keys/party";
 import { availabilityLabel, unavailableHint } from "./availability";
-import { capabilities, decisionLabels, fieldRows, tierLabels, unitPriceLabels, type FieldKind } from "./model-fields";
+import { capabilities, decisionLabels, fieldRows, overriddenFields, tierLabels, unitPriceLabels, type FieldKind } from "./model-fields";
 import { ModelForm, changedFields, draftProblem, editBase, modalityLabel, startDraft, type FieldDraft } from "./model-form";
 import { modelName } from "~/format/models";
 import { useRememberRecent } from "~/shell/recent";
@@ -32,7 +33,24 @@ import { t } from "~/i18n";
 import { common } from "~/i18n/common";
 import { usePhone } from "~/shell/use-phone";
 
-export function ModelSheet({ org, project, modelId, onClose }: { org: string; project: string; modelId: string | undefined; onClose: () => void }) {
+/** Opens Models › Prices on a model's price, `provider/model`, with its dialog when the person may change it. */
+export type OpenPrices = (key: string, change: boolean) => void;
+
+const PRICE_KINDS = new Set<FieldKind>(["price", "tiers", "units"]);
+
+export function ModelSheet({
+  org,
+  project,
+  modelId,
+  onClose,
+  onPrices,
+}: {
+  org: string;
+  project: string;
+  modelId: string | undefined;
+  onClose: () => void;
+  onPrices: OpenPrices;
+}) {
   return (
     <Sheet
       open={!!modelId}
@@ -41,7 +59,7 @@ export function ModelSheet({ org, project, modelId, onClose }: { org: string; pr
       size="md"
       title={modelId ? <SheetTitle org={org} project={project} modelId={modelId} /> : ""}
     >
-      {modelId && <ModelBody key={modelId} org={org} project={project} modelId={modelId} onClose={onClose} />}
+      {modelId && <ModelBody key={modelId} org={org} project={project} modelId={modelId} onClose={onClose} onPrices={onPrices} />}
     </Sheet>
   );
 }
@@ -54,13 +72,15 @@ function SheetTitle({ org, project, modelId }: { org: string; project: string; m
   return <>{model.data ? modelName(model.data) : common.model()}</>;
 }
 
-function ModelBody({ org, project, modelId, onClose }: { org: string; project: string; modelId: string; onClose: () => void }) {
+function ModelBody({ org, project, modelId, onClose, onPrices }: { org: string; project: string; modelId: string; onClose: () => void; onPrices: OpenPrices }) {
   const needs = useNeedsRight(org, project);
   const rights = useProjectRights(org, project);
+  const canPrice = rights.has("prices.manage");
   const canManage = rights.has("models.manage");
   // Only a model the Playground can call gets a way there.
   const playground = useQuery({ ...playgroundModelsQuery(org, project), enabled: rights.has("playground.use") });
   const model = useQuery(catalogueModelQuery(org, project, modelId));
+  const projectPrices = useQuery({ ...projectPricesQuery(org, project), enabled: model.data?.price_source === "project" });
   const partyName = usePartyName(org, project);
   const providers = useProviders(org);
   const [editing, setEditing] = useState<FieldDraft | null>(null);
@@ -123,7 +143,11 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
           dialects={dialects}
           orgCurrency={prices.money.code}
           overrideNote={!providers.get(m.provider)?.custom}
+          prices={false}
         />
+        <Text variant="small" tone="secondary">
+          {t("models.pricesElsewhere", "The project's prices for it are set under Prices, with a start time and a note.")}
+        </Text>
         <div className="flex justify-end gap-8">
           <Button
             onClick={() => {
@@ -194,27 +218,35 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
       <Section
         title={t("models.valuesInUse", "Values in use")}
         spacing="none"
+        description={t("models.priceOrder", "Prices are the project's own, else KPMR's.")}
         actions={
-          canManage ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              leadingIcon={icons.edit}
-              onClick={() => {
-                const first = startDraft(base, prices.money.code, rates.data);
-                setStart(first);
-                setEditing(first);
-              }}
-            >
-              {t("models.editOverrides", "Edit overrides")}
+          <span className="flex gap-4">
+            <Button size="sm" variant="ghost" leadingIcon={icons.budget} onClick={() => onPrices(`${m.provider}/${m.model_id}`, canPrice)}>
+              {canPrice ? t("models.changePrice", "Change price") : t("models.prices.title", "Prices")}
             </Button>
-          ) : null
+            {canManage && (
+              <Button
+                size="sm"
+                variant="ghost"
+                leadingIcon={icons.edit}
+                onClick={() => {
+                  const first = startDraft(base, prices.money.code, rates.data);
+                  setStart(first);
+                  setEditing(first);
+                }}
+              >
+                {t("models.editOverrides", "Edit overrides")}
+              </Button>
+            )}
+          </span>
         }
       >
         <KeyValue
           layout={phone ? "stacked" : "columns"}
           items={fieldRows().map((row) => {
-            const overridden = m.overrides[row.key] !== null && m.overrides[row.key] !== undefined;
+            const priced = PRICE_KINDS.has(row.kind);
+            const overridden = !priced && m.overrides[row.key] !== null && m.overrides[row.key] !== undefined;
+            const own = priced && projectSets(m, projectPrices.data, row.key);
             const value = shown[row.key];
             const tiers =
               row.kind === "tiers"
@@ -231,20 +263,20 @@ function ModelBody({ org, project, modelId, onClose }: { org: string; project: s
                   {tiers.length ? (
                     <span className="flex min-w-0 flex-col">
                       {tiers.map((label) => (
-                        <Text key={label} tone={overridden ? "default" : "secondary"} truncate>
+                        <Text key={label} tone={overridden || own ? "default" : "secondary"} truncate>
                           {label}
                         </Text>
                       ))}
                     </span>
                   ) : (
-                    <Text tone={overridden ? "default" : "secondary"} truncate>
-                      {row.kind === "price" && overridden && m.overrides.currency
+                    <Text tone={overridden || own ? "default" : "secondary"} truncate>
+                      {own && m.overrides[row.key] && m.overrides.currency
                         ? entered(prices, m.overrides[row.key] as string, m.overrides.currency, value as string | null | undefined)
                         : show(prices, row.kind, row.key, value)}
                     </Text>
                   )}
                   <Text variant="caption" tone="tertiary">
-                    {sourceOf(m, overridden, row.key, value)}
+                    {own && !isEmpty(value) ? t("models.source.project", "project price") : sourceOf(m, overridden, row.key, value)}
                   </Text>
                   {overridden && !m.custom && canManage && (
                     <Button
@@ -330,7 +362,7 @@ function RemoveModelDialog({
 }
 
 function Flags({ m, provider }: { m: CatalogueModelView; provider: string }) {
-  const count = Object.values(m.overrides).filter((v) => v !== null && v !== undefined).length;
+  const count = overriddenFields(m).length;
   const flags: ReactNode[] = [];
   const hints: ReactNode[] = [];
   if (m.availability === "unavailable") {
@@ -371,6 +403,17 @@ function Flags({ m, provider }: { m: CatalogueModelView; provider: string }) {
       ))}
     </div>
   );
+}
+
+const isEmpty = (value: unknown) => value === null || value === undefined || (Array.isArray(value) && value.length === 0);
+
+// A price is the project's when it differs from the catalogue's; a provider's percentage, which the list
+// shows only for the provider, prices every one.
+function projectSets(m: CatalogueModelView, list: readonly ProjectPriceView[] | undefined, key: keyof Fields): boolean {
+  if (m.price_source !== "project") return false;
+  const row = list?.find((r) => r.provider === m.provider && r.model_id === m.model_id);
+  if (!row?.effective || !row.catalogue) return true;
+  return JSON.stringify(row.effective[key] ?? null) !== JSON.stringify(row.catalogue[key] ?? null);
 }
 
 function sourceOf(m: CatalogueModelView, overridden: boolean, key: keyof Fields, value: unknown): string {

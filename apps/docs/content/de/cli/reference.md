@@ -271,6 +271,12 @@ Verben: `list`, `stop`, `resume`
 
 Mit `--project` zeigt `list` die Agent-Sitzungen, die gerade gestoppt oder gebremst sind. `stop <session>` stoppt eine Sitzung über die Kennung, die ihr Client sendet, etwa die von Claude Code: Ihre laufenden Anfragen enden, und spätere werden abgelehnt, bis `--minutes` vergangen sind oder `resume <session>` sie weiterlaufen lässt. Dafür braucht es das Recht `sessions.stop`.
 
+#### `kaeso price`
+
+Verben: `list`, `history`, `set`, `unset`, `cancel`
+
+Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)). `set` nimmt den Anbieter, `--model`, Preise wie `--input` und `--output` pro Million Token in `--currency`, `--percent` des Preises von KPMR für die nicht angegebenen Preise, oder ohne `--model` für jedes Modell des Anbieters, und `--starts` für einen späteren Beginn; `--body` fügt Preise für lange Prompts und pro Einheit als JSON hinzu, etwa `{"prices":{"price_tiers":[…]}}`. `unset` beendet einen Preis, und `cancel` zieht einen geplanten zurück, bevor er beginnt.
+
 ### Nutzung und Protokolle
 
 #### `kaeso usage`

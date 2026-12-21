@@ -8,7 +8,7 @@ Ein hartes Budget oder eine Token-Rate funktioniert nur, wenn Kaeso weiß, was e
 
 ## Was eine laufende Anfrage belegt
 
-Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen des Modells. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Die Eingabe ist höchstens das Kontextfenster des Modells oder sein Eingabelimit, wo der Anbieter ein kleineres setzt, etwa 272.000 Token bei GPT-5. Ein Stream hält es, solange er läuft.
+Solange noch laufende Anfragen ein hartes Budget oder eine Token-Rate aufbrauchen könnten, lehnt Kaeso die nächste Anfrage mit `Retry-After: 1` ab, bis sie fertig sind. Jede laufende Anfrage hält, was sie höchstens kosten kann, zu den Preisen, die das Projekt für das Modell zahlt, seinen [eigenen](currencies.md#projektpreise), wo es sie gesetzt hat. Das sind ihre Eingabe, aus ihrer Größe geschätzt, und ihr Ausgabelimit (`max_tokens` oder `max_output_tokens`, sonst das des Modells). Die Eingabe ist höchstens das Kontextfenster des Modells oder sein Eingabelimit, wo der Anbieter ein kleineres setzt, etwa 272.000 Token bei GPT-5. Ein Stream hält es, solange er läuft.
 
 Ein Video oder eine Bilderzeugung hält es von ihrem Start, bis sie abgerechnet oder fehlgeschlagen ist, im Budgetzeitraum ihres Starts. Auch ihre Kosten zählen in diesem Zeitraum. Halten noch entstehende Videos, was eine Anfrage braucht, lehnt Kaeso sie mit `Retry-After: 60` ab und sagt das.
 
@@ -34,7 +34,7 @@ Kaeso bepreist eine Anfrage nach ihren Tokens und nach den Websuchen, die ihr An
 - `mcp_servers`, `web_search_options`, `plugins` von OpenRouter oder `search_parameters` von xAI;
 - einen `service_tier` außer `auto`, `default`, `flex`, `on_demand` oder `standard_only`, etwa `priority`;
 - die `anthropic-beta` `context-1m-…`, die lange Prompts zu einem höheren Satz abrechnet, bei einem Modell mit einem Kontextfenster unter 1.000.000 Tokens und ohne Preise für lange Prompts;
-- ein Modell ohne Eingabe- oder Ausgabepreis, außer ein Admin hat diesen Preis am Modell von Hand gesetzt. Ein Preis von null ist ein Preis: Ein kostenloses Modell kommt durch. Embeddings und Entscheidungen brauchen nur einen Eingabepreis, und die Ausgabe einer Entscheidung wird nie berechnet.
+- ein Modell ohne Eingabe- oder Ausgabepreis, außer das Projekt hat seinen [eigenen Preis](currencies.md#projektpreise) dafür gesetzt. Ein Preis von null ist ein Preis: Ein kostenloses Modell kommt durch. Embeddings und Entscheidungen brauchen nur einen Eingabepreis, und die Ausgabe einer Entscheidung wird nie berechnet.
 
 Werkzeuge, die die App selbst ausführt, sind erlaubt: Funktionen und eigene Werkzeuge, `bash`, `text_editor`, `computer` und `memory` von Anthropic sowie `local_shell`, `apply_patch`, `computer_use_preview` und die `namespace`-Tools von OpenAI, die Funktionen gruppieren. Token-Budgets und Raten lehnen diese Funktionen nicht ab, und ohne Ausgabenbudget sind alle Funktionen erlaubt.
 

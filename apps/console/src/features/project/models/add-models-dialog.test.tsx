@@ -1,6 +1,6 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ORG, PROJECT, signedIn, withRights } from "~/test/fixtures";
+import { ORG, PROJECT, exchangeRates, signedIn, withRights } from "~/test/fixtures";
 import { credential, fill, hoverReason, notifications } from "~/test/fixtures/org";
 import { catalogueModel, modelsApi, preview, projectData, projectPath, searchHit } from "~/test/fixtures/project";
 import { apiError, on, requests } from "~/test/network";
@@ -282,6 +282,21 @@ describe("AddModelsDialog", () => {
     expect(requests("POST", MODELS).map((r) => r.body)).toEqual([
       { provider: "openai", model_id: "gpt-5", custom: false, overrides: { output_price: "12", tool_call: false } },
     ]);
+  });
+
+  it("reviews prices in dollars alone while the exchange rates load, then in any currency with a rate", async () => {
+    setUp();
+    const held: ((v: unknown) => void)[] = [];
+    on("GET", "me/exchange-rates", () => new Promise((r) => held.push(r)));
+    const { user, dialog } = await open();
+    await user.click(await within(dialog).findByRole("checkbox", { name: "Select gpt-5" }));
+    await user.click(within(dialog).getByRole("button", { name: "Review values" }));
+    const review = await screen.findByRole("dialog", { name: /Review gpt-5/ });
+    expect(within(review).getByRole("spinbutton", { name: "Output price" })).toBeInTheDocument();
+    expect(within(review).queryByRole("combobox", { name: "Currency" })).not.toBeInTheDocument();
+    await waitFor(() => expect(held.length).toBeGreaterThan(0));
+    act(() => held.splice(0).forEach((r) => r(exchangeRates())));
+    expect(await within(review).findByRole("combobox", { name: "Currency" })).toHaveTextContent("USD");
   });
 
   it("says when KPMR no longer lists the model under review", async () => {

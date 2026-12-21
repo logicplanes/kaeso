@@ -8,7 +8,7 @@ A hard budget or a token rate only works if Kaeso knows what a request may cost 
 
 ## What a running request holds
 
-While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the model's prices. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). The input is at most the model's context window, or its input limit where the provider sets a smaller one, such as 272,000 tokens for GPT-5. A stream holds it for as long as it runs.
+While requests still running could use up a hard budget or a token rate, Kaeso refuses the next request with `Retry-After: 1` until they finish. Each running request holds what it can cost at most, at the prices the project pays for the model, its [own](currencies.md#project-prices) where it set them. That is its input, estimated from its size, and its output limit (`max_tokens` or `max_output_tokens`, or else the model's own). The input is at most the model's context window, or its input limit where the provider sets a smaller one, such as 272,000 tokens for GPT-5. A stream holds it for as long as it runs.
 
 A video or an image generation holds it from its start until it is billed or has failed, in the budget period it started in. Its cost counts in that period too. When videos still being made hold what a request needs, Kaeso refuses it with `Retry-After: 60` and says so.
 
@@ -34,7 +34,7 @@ Kaeso prices a request by its tokens, and by the web searches its provider repor
 - `mcp_servers`, `web_search_options`, OpenRouter's `plugins` or xAI's `search_parameters`;
 - a `service_tier` other than `auto`, `default`, `flex`, `on_demand` or `standard_only`, such as `priority`;
 - the `anthropic-beta` `context-1m-…`, which bills long prompts at a higher rate, for a model with a context window under 1,000,000 tokens and no long-context prices;
-- a model without an input or output price, unless an admin set that price on the model by hand. A price of zero is a price: a free model passes. Embeddings and decisions need only an input price, and a decision's output is never billed.
+- a model without an input or output price, unless the project set its [own price](currencies.md#project-prices) for it. A price of zero is a price: a free model passes. Embeddings and decisions need only an input price, and a decision's output is never billed.
 
 Tools the app runs itself pass: functions and custom tools, Anthropic's `bash`, `text_editor`, `computer` and `memory`, and OpenAI's `local_shell`, `apply_patch`, `computer_use_preview` and the `namespace` tools that group functions. Token budgets and rates don't refuse these features, and without a spend budget every feature passes.
 
