@@ -1986,13 +1986,9 @@ async fn preload(
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project, user),
             response_cache::settings_of(state, project),
-            async {
-                if in_session {
-                    Some(crate::services::agent_protection::of(state, project).await)
-                } else {
-                    None
-                }
-            },
+            futures::future::OptionFuture::from(
+                in_session.then(|| crate::services::agent_protection::of(state, project))
+            ),
         );
         Preloaded {
             kept,
