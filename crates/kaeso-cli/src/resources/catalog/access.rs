@@ -767,9 +767,9 @@ pub fn role() -> Group {
             "rights",
             list_value(),
             t(
-                "The rights it holds, such as keys.manage; `kaeso api get orgs/ORG/rights` lists them",
-                "Die Rechte der Rolle, etwa keys.manage; `kaeso api get orgs/ORG/rights` listet sie",
-                "角色拥有的权限，如 keys.manage；`kaeso api get orgs/ORG/rights` 可列出全部",
+                "The rights it holds, such as project.view; `kaeso api get orgs/ORG/rights` lists them",
+                "Die Rechte der Rolle, etwa project.view; `kaeso api get orgs/ORG/rights` listet sie",
+                "角色拥有的权限，如 project.view；`kaeso api get orgs/ORG/rights` 可列出全部",
             ),
         )
         .many();

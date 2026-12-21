@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::io::Write;
 use std::time::Duration;
 
@@ -133,14 +133,18 @@ fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
+const ENDS_KEPT: usize = 1000;
+
 #[derive(Default)]
 pub struct Told {
     running: HashSet<String>,
+    ended: VecDeque<String>,
 }
 
 impl Told {
     // The lines a person reads for one event: a request once when it starts and once when it
-    // ends. A snapshot after a reconnect names requests already told.
+    // ends. A snapshot after a reconnect names requests already told. One that ran between two
+    // events is only told as ended, with its status; one that left the list has none.
     pub fn lines(&mut self, event: &Value) -> Vec<String> {
         let list = |key: &str| {
             event
@@ -170,12 +174,18 @@ impl Told {
         }
         for request in list("ended") {
             let id = text(&request, "id");
-            if !self.running.remove(id) {
-                continue;
-            }
+            self.running.remove(id);
             let Some(status) = request.get("status").and_then(Value::as_u64) else {
                 continue;
             };
+            // Another gateway, reached after a reconnect, tells its last ends again.
+            if self.ended.iter().any(|told| told == id) {
+                continue;
+            }
+            if self.ended.len() == ENDS_KEPT {
+                self.ended.pop_front();
+            }
+            self.ended.push_back(id.to_owned());
             let state = tr!("ended", "beendet", "已结束");
             let took = request
                 .get("duration_ms")
@@ -349,6 +359,11 @@ mod tests {
             {"id": "req_2", "status": null, "duration_ms": null},
             {"id": "req_9", "status": 200, "duration_ms": 5}
         ], "total": 0});
-        assert_eq!(told.lines(&update), ["req_1  ended  200  1200 ms"]);
+        assert_eq!(
+            told.lines(&update),
+            ["req_1  ended  200  1200 ms", "req_9  ended  200  5 ms"],
+            "req_9 ran between two events, so its end is all there is to tell"
+        );
+        assert!(told.lines(&update).is_empty(), "an end is told once");
     }
 }

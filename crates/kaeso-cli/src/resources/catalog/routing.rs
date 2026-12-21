@@ -3,9 +3,9 @@ use serde_json::Value;
 
 use super::access::{ACCOUNT_LOOKUP, KEY_LOOKUP, USER};
 use super::words::{
-    Noun, act, count, create, created, delete, filter, id, kind_head, list, list_value, model_head,
-    name, named, new_name, on_off, projects_head, provider_head, rename, saved_done, show, t, text,
-    update, used,
+    Noun, act, count, create, created, delete, filter, id, item, kind_head, list, list_value,
+    model_head, name, named, new_name, on_off, projects_head, provider_head, rename, saved_done,
+    show, t, text, update, used,
 };
 use crate::i18n::tr;
 use crate::resources::engine::PROJECT;
@@ -392,7 +392,7 @@ pub fn provider_key() -> Group {
         .params(placement().into()),
     )
     .cmd(
-        act(
+        Cmd::new(
             "check",
             Method::POST,
             "orgs/{org}/credentials/{credential}/check",
@@ -401,12 +401,11 @@ pub fn provider_key() -> Group {
                 "Den Anbieter fragen, ob ein Schlüssel funktioniert",
                 "向服务商验证密钥是否有效",
             ),
-            vec![
+            item(vec![
                 col(t("RESULT", "ERGEBNIS", "结果"), "/result"),
                 col(t("MODELS", "MODELLE", "模型数"), "/models"),
                 col(t("DETAIL", "DETAIL", "详情"), "/detail"),
-            ],
-            String::new(),
+            ]),
         )
         .param(one()),
     )
@@ -656,10 +655,57 @@ pub fn model() -> Group {
             "Die Anbieter fragen, welche Modelle eines Projekts sie noch ausliefern",
             "向服务商确认项目中的哪些模型仍可用",
         ),
-        vec![],
+        vec![
+            col(t("AVAILABLE", "VERFÜGBAR", "可用"), "").with(|r| found(r, "available")),
+            col(t("UNAVAILABLE", "NICHT VERFÜGBAR", "不可用"), "")
+                .with(|r| found(r, "unavailable")),
+            col(t("UNDECIDED", "UNGEKLÄRT", "未确定"), "").with(undecided),
+            col(t("NOT CHECKED", "NICHT GEPRÜFT", "未检查"), "").with(|r| found(r, "unchecked")),
+        ],
         t("Checked.", "Geprüft.", "已检查。"),
     ))
     .cmd(delete(MODEL, ONE).param(one()))
+}
+
+fn listed<'a>(reply: &'a Value, key: &str) -> impl Iterator<Item = &'a Value> {
+    reply
+        .get(key)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+}
+
+fn model_ids<'a>(models: impl Iterator<Item = &'a Value>) -> String {
+    models
+        .filter_map(|m| m.get("model_id").and_then(Value::as_str))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+// A model the check couldn't decide keeps its earlier availability, which is no finding.
+fn found(reply: &Value, availability: &str) -> String {
+    let undecided: Vec<&Value> = listed(reply, "failed")
+        .filter_map(|f| f.get("catalogue_model_id"))
+        .collect();
+    model_ids(listed(reply, "models").filter(|m| {
+        m.get("availability").and_then(Value::as_str) == Some(availability)
+            && !m.get("id").is_some_and(|id| undecided.contains(&id))
+    }))
+}
+
+// Why, too: the providers' own answers say whether to wait, or to replace a key.
+fn undecided(reply: &Value) -> String {
+    listed(reply, "failed")
+        .map(|f| {
+            let field = |key: &str| f.get(key).and_then(Value::as_str).unwrap_or_default();
+            format!(
+                "{} ({})",
+                field("model_id"),
+                field("message").trim_end_matches('.')
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("; ")
 }
 
 fn route(item: &Value) -> String {
