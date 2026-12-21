@@ -942,3 +942,75 @@ async fn a_session_kaeso_doesnt_carry_is_not_stopped_and_the_command_says_why() 
     assert_eq!(refused.error()["code"], "conflict");
     assert_eq!(refused.error()["message"], message);
 }
+
+#[tokio::test]
+async fn days_and_times_are_checked_before_they_are_sent() {
+    let stand = stand("days", |seen| {
+        (seen.path == org_path("usage") || seen.path == project_path("logs"))
+            .then(|| page(json!([])))
+    })
+    .await;
+    let typo = stand.run(&["usage", "show", "--from", "yesterdy"]).await;
+    assert_eq!(typo.code, 2, "{}", typo.err);
+    assert!(
+        typo.err.contains(
+            "--from takes a day such as 2026-01-31, today or yesterday, not \"yesterdy\"."
+        ),
+        "{}",
+        typo.err
+    );
+    assert!(
+        !stand.mock.calls().iter().any(|c| c.contains("usage")),
+        "nothing was sent"
+    );
+
+    stand.mock.forget();
+    let yesterday = time::OffsetDateTime::now_utc()
+        .date()
+        .previous_day()
+        .unwrap();
+    stand
+        .run(&["usage", "show", "--from", "yesterday", "--to", "2026-01-31"])
+        .await;
+    let query = stand.mock.last().query;
+    assert!(query.contains(&format!("from={yesterday}")), "{query}");
+    assert!(query.contains("to=2026-01-31"), "{query}");
+
+    stand.mock.forget();
+    stand
+        .run(&[
+            "request",
+            "list",
+            "--from",
+            "2026-01-30",
+            "--to",
+            "2026-01-30",
+        ])
+        .await;
+    let query = stand.mock.last().query;
+    assert!(
+        query.contains("from=2026-01-30T00%3A00%3A00Z")
+            && query.contains("to=2026-01-31T00%3A00%3A00Z"),
+        "a day ends a range with that whole day: {query}"
+    );
+    let bad = stand.run(&["request", "list", "--to", "noon"]).await;
+    assert_eq!(bad.code, 2, "{}", bad.err);
+}
+
+#[tokio::test]
+async fn a_sign_in_without_an_organization_says_how_to_get_one() {
+    let stand = stand("noorg", |seen| {
+        (seen.path == "/platform/v1/me/memberships").then(|| page(json!([])))
+    })
+    .await;
+    let listed = stand.run(&["org", "list"]).await;
+    assert_eq!(listed.code, 0, "{}", listed.err);
+    let keys = stand.run(&["key", "list"]).await;
+    assert_eq!(keys.code, 6, "{}", keys.err);
+    for said in [&listed.out, &keys.err] {
+        assert!(
+            said.contains("Sign in again with `kaeso login` and allow an organization, or ask to be invited to one."),
+            "{said}"
+        );
+    }
+}
