@@ -5,7 +5,7 @@ import { applyLanguage } from "~/test/language";
 import { signedIn, without } from "~/test/fixtures";
 import { hoverReason, notifications } from "~/test/fixtures/org";
 import { projectData, projectPath } from "~/test/fixtures/project";
-import { logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
+import { logContent, logEntry, logRow, logsData } from "~/test/fixtures/project-logs";
 import { apiError, on, page, requests } from "~/test/network";
 import { renderApp } from "~/test/render";
 import { leftOut } from "./from-logs-dialog";
@@ -509,7 +509,8 @@ describe("Adding logged requests to a dataset", () => {
   it("copies one request from the inspector", async () => {
     signedIn();
     projectData();
-    logsData({ rows: [logRow()], entries: [logEntry()] });
+    const request = { model: "gpt-5.4-mini", messages: [{ role: "user", content: "Where is order 7?" }] };
+    logsData({ rows: [logRow()], entries: [logEntry({ content: logContent(request, null) })] });
     datasetsApi();
     on("POST", FROM_LOGS, added({ added: 1 }));
     const { user } = await renderApp(projectPath("logs?log=req_0001"));

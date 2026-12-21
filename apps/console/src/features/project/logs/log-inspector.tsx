@@ -166,6 +166,7 @@ export function LogInspector({
   const head = e ?? (summary?.id === logId ? summary : undefined);
   const playground = rights.has("logs.content.view") && rights.has("playground.use");
   const toDataset = rights.has("datasets.logs.add");
+  const readsContent = rights.has("logs.content.view");
   // A running request of a session can stop its session from here; the session view does it for one that ended. A stop
   // reaches only what apps send through the model API, so a Playground request can't stop a session.
   const stoppable = running && summary?.source === "api" && rights.has("sessions.stop") ? summary.client_session?.id : undefined;
@@ -199,8 +200,8 @@ export function LogInspector({
                   variant="ghost"
                   icon={icons.list}
                   aria-label={t("logs.inspector.addToDataset", "Add to a dataset")}
-                  disabled={!e || !hasRequestContent(e)}
-                  {...(e && !hasRequestContent(e) ? { disabledReason: notLogged() } : {})}
+                  disabled={!e || !hasRequestContent(e, readsContent)}
+                  {...(e && !hasRequestContent(e, readsContent) ? { disabledReason: notLogged() } : {})}
                   onClick={() => setCopying(true)}
                 />
               )}
@@ -227,8 +228,9 @@ const notLogged = () => t("logs.inspector.playgroundNotLogged", "This request's 
 
 // What a dataset item and the Playground start from: the request as the app sent it. Someone who may not see content gets
 // no content in the entry, so whether the log kept any decides for them.
-function hasRequestContent(e: LogEntryView): boolean {
-  return e.content ? e.content.request !== undefined && e.content.request !== null : e.has_content;
+function hasRequestContent(e: LogEntryView, readsContent: boolean): boolean {
+  if (!readsContent) return e.has_content;
+  return e.content?.request !== undefined && e.content?.request !== null;
 }
 
 // A phone's header has no room for the label beside the model's name, so the button keeps its icon and says its name in the tooltip.
