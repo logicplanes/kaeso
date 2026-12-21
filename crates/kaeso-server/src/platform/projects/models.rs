@@ -1210,7 +1210,7 @@ pub async fn delete(
         (&row.provider, &row.model_id),
     )
     .await?;
-    if !catalogue::delete(&mut *tx, row.project_id, row.id).await? {
+    if !catalogue::delete(&mut tx, row.project_id, row.id).await? {
         return Err(ApiError::not_found("catalogue model"));
     }
     ctx.audit(Some(ctx.org()?.id()), Action::CatalogueModelDelete)

@@ -97,6 +97,9 @@ fn budget(project: Uuid, scope: Scope) -> Limit {
         thresholds: vec![50, 80, 100],
         projects: Vec::new(),
         session: None,
+        each: false,
+        bound: None,
+        bound_org: None,
     }
 }
 

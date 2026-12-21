@@ -1381,6 +1381,7 @@ pub(crate) fn row(org: Uuid, project: Uuid, at: OffsetDateTime, i: u64) -> (LogR
             price_source: String::new(),
             price_id: Uuid::nil(),
             prices: String::new(),
+            groups: vec![],
             search_cap: 0,
         },
         ContentRow {
@@ -1537,14 +1538,14 @@ async fn exports_stream_large_ranges_in_both_formats() {
     assert!(text.starts_with("id,started_at,"));
     assert!(
         text.lines().next().unwrap().ends_with(
-            ",source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id"
+            ",source,overhead_us,stream_processing_us,cache_breakpoints,request_upload_us,response_cache,alias,fallbacks,media_unit,media_input,media_output,media_detail,cost_known,cost_basis,tags,client,client_version,guardrails,reasoning_effort,feedback,prompt,prompt_version,eval_run,route_labels,routed_for,client_session,client_prompt,client_agent,client_parent_agent,client_agent_type,client_request_class,repository,branch,price_source,price_id,groups"
         ),
         "{text}"
     );
     assert_eq!(text.lines().count(), 2501);
     assert!(
         text.lines().skip(1).all(|l| l.ends_with(
-            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
+            ",\"api\",180,,2,40,\"hit\",\"\",\"\",\"\",,,\"\",true,\"reported\",\"\",\"other\",\"\",\"\",\"\",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\""
         )),
         "the overhead, the breakpoints, the upload and the response cache are exported, and a stream's processing time is empty for other requests"
     );
@@ -3514,7 +3515,7 @@ async fn kaeso_tags_label_a_request_in_the_log_its_filter_and_its_export() {
         text.lines()
             .nth(1)
             .unwrap()
-            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"kpmr\",\"\""),
+            .ends_with(",\"eval:run_7.b search\",\"\",\"\",\"\",\"\",\"\",\"\",,\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"kpmr\",\"\",\"\""),
         "{text}"
     );
 }
@@ -3998,5 +3999,92 @@ async fn a_request_deleted_while_its_row_waits_to_be_written_stays_deleted() {
         logged["data"].as_array().unwrap().len(),
         0,
         "the deleted request stays deleted: {logged}"
+    );
+}
+
+#[tokio::test]
+async fn a_request_records_the_groups_its_member_was_in_and_the_log_filters_by_one() {
+    let env = env(&[]).await;
+    let groups = format!("/orgs/{}/groups", env.owner.org_id);
+    let mut made = Vec::new();
+    for name in ["Platform", "Support"] {
+        let r = env
+            .app
+            .post(&groups, json!({ "name": name }), Some(&env.owner.cookie))
+            .await;
+        assert_eq!(r.status, StatusCode::CREATED, "{:?}", r.body);
+        made.push(r.body["id"].as_str().unwrap().to_owned());
+    }
+    for group in &made {
+        env.app
+            .call(
+                axum::http::Method::PUT,
+                &format!("{groups}/{group}/members/{}", env.owner.user_id),
+                None,
+                Some(&env.owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::OK);
+    }
+    let mut sorted = made.clone();
+    sorted.sort();
+    let r = call(
+        &env,
+        "/v1/chat/completions",
+        Some(&env.key),
+        false,
+        Some(json!({ "model": "claude-haiku-4-5", "messages": [{ "role": "user", "content": "hi" }] })),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text());
+    flush(&env).await;
+
+    let all = logs(&env, "").await;
+    assert_eq!(all["data"][0]["groups"], json!(sorted), "{all:?}");
+    for group in &made {
+        let found = logs(&env, &format!("?group={group}")).await;
+        assert_eq!(found["data"].as_array().unwrap().len(), 1, "{group}");
+    }
+    let other = logs(&env, "?group=grp_00000000000000000000000000").await;
+    assert!(other["data"].as_array().unwrap().is_empty());
+    let r = env
+        .app
+        .get(
+            &format!("{}/logs?group=platform", base(&env)),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "group");
+
+    let rfc = |t: OffsetDateTime| {
+        t.format(&time::format_description::well_known::Rfc3339)
+            .unwrap()
+    };
+    let now = env.app.clock.now();
+    let r = env
+        .app
+        .get(
+            &format!(
+                "{}/usage/timeline?from={}&to={}&step=hour&group_by=group&top=1",
+                base(&env),
+                rfc(now - time::Duration::hours(1)),
+                rfc(now + time::Duration::minutes(1))
+            ),
+            &env.owner.cookie,
+        )
+        .await;
+    assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
+    let keys: Vec<&str> = r.body["data"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["key"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        keys,
+        [sorted[0].as_str()],
+        "a request counts toward each of its groups; top keeps one: {:?}",
+        r.body
     );
 }

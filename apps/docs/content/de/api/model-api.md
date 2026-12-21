@@ -217,7 +217,7 @@ Im OpenAI-Format beschreibt sich jedes Modell in den Feldern der [Modellliste vo
  "supported_parameters": ["tools", "tool_choice", "reasoning", "reasoning_effort", "response_format", "structured_outputs", "temperature"]}
 ```
 
-Die Werte stammen aus dem Katalog des Projekts, Überschreibungen eingeschlossen; ein Alias zeigt die des Modells, mit dem er gelistet wird. `pricing` enthält die Grundpreise, mit denen Kaeso eine Anfrage berechnet, in USD pro Token: `prompt`, `completion`, `input_cache_read`, `input_cache_write` und `internal_reasoning`. Preise für lange Prompts und Preise pro Bild, Sekunde oder Zeichen stehen nicht darin. `supported_parameters` nennt die Anfragefelder, die das Modell laut Katalog nimmt:
+Die Werte stammen aus dem Katalog des Projekts, Überschreibungen und die [eigenen Preise](../concepts/currencies.md#projektpreise) des Projekts eingeschlossen; ein Alias zeigt die des Modells, mit dem er gelistet wird. `pricing` enthält die Grundpreise, mit denen Kaeso eine Anfrage berechnet, in USD pro Token: `prompt`, `completion`, `input_cache_read`, `input_cache_write` und `internal_reasoning`. Preise für lange Prompts und Preise pro Bild, Sekunde oder Zeichen stehen nicht darin. `supported_parameters` nennt die Anfragefelder, die das Modell laut Katalog nimmt:
 
 - `tools` und `tool_choice`;
 - `reasoning` für ein Modell, das Reasoning nutzt, und `reasoning_effort`, wenn es Aufwandsstufen hat;

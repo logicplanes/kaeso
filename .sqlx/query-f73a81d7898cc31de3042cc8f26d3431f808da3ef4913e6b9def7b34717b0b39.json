@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.project_id, NOT (m.preset = 'custom' AND m.role_id IS NULL) AS \"own!\",\n           m.group_presets, m.group_rights, m.group_models\n           FROM project_memberships m JOIN projects p ON p.id = m.project_id\n           WHERE p.org_id = $1 AND m.user_id = $2 AND p.archived_at IS NULL ORDER BY m.project_id",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "own!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "group_presets",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_presets"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "group_rights",
+        "type_info": "TextArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_rights"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "group_models",
+        "type_info": "UuidArray",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "group_models"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      false,
+      false,
+      true
+    ]
+  },
+  "hash": "f73a81d7898cc31de3042cc8f26d3431f808da3ef4913e6b9def7b34717b0b39"
+}

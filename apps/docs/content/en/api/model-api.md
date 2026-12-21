@@ -217,7 +217,7 @@ In the OpenAI format, each model describes itself in the fields of [OpenRouter's
  "supported_parameters": ["tools", "tool_choice", "reasoning", "reasoning_effort", "response_format", "structured_outputs", "temperature"]}
 ```
 
-The values come from the project's catalogue, overrides included; an alias shows those of the model it lists. `pricing` holds the base prices Kaeso costs a request at, in USD per token: `prompt`, `completion`, `input_cache_read`, `input_cache_write` and `internal_reasoning`. Prices for long prompts and prices per image, second or character aren't listed. `supported_parameters` names the request fields the catalogue says the model takes:
+The values come from the project's catalogue, overrides and the project's [own prices](../concepts/currencies.md#project-prices) included; an alias shows those of the model it lists. `pricing` holds the base prices Kaeso costs a request at, in USD per token: `prompt`, `completion`, `input_cache_read`, `input_cache_write` and `internal_reasoning`. Prices for long prompts and prices per image, second or character aren't listed. `supported_parameters` names the request fields the catalogue says the model takes:
 
 - `tools` and `tool_choice`;
 - `reasoning` for a model that reasons, and `reasoning_effort` when it has effort levels;

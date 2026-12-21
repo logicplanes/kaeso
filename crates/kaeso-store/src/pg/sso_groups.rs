@@ -193,6 +193,8 @@ pub struct Membership {
     pub preset: String,
     pub role_id: Option<Uuid>,
     pub from_sso_group: bool,
+    /// Whether the person's groups give them a role here too.
+    pub from_groups: bool,
 }
 
 pub async fn project_memberships(
@@ -202,8 +204,10 @@ pub async fn project_memberships(
 ) -> Result<Vec<Membership>, StoreError> {
     Ok(sqlx::query_as!(
         Membership,
-        "SELECT m.project_id, m.preset, m.role_id, m.from_sso_group FROM project_memberships m \
-         JOIN projects p ON p.id = m.project_id WHERE p.org_id = $1 AND m.user_id = $2",
+        r#"SELECT m.project_id, m.preset, m.role_id, m.from_sso_group,
+           (cardinality(m.group_presets) + cardinality(m.group_rights) > 0) AS "from_groups!"
+           FROM project_memberships m JOIN projects p ON p.id = m.project_id
+           WHERE p.org_id = $1 AND m.user_id = $2"#,
         org_id,
         user_id
     )

@@ -36,7 +36,7 @@ Die ID, die der Anbieter seiner Antwort gab (sein `request-id`, `x-request-id` o
 
 #### `kaeso-cost`
 
-Was eine nicht gestreamte Antwort gekostet hat, wie ihr Eintrag im Anfrageprotokoll sagen wird: der Betrag in USD, `0` bei einem Treffer im Antwort-Cache oder `unknown`, wenn das Modell keinen Preis für das hat, was es gemacht hat. Nur wenn der Inhaber des Schlüssels im Projekt `costs.view` hat; nicht beim Start eines Videojobs oder einer Bildgenerierung, die abgerechnet werden, wenn sie enden.
+Was eine nicht gestreamte Antwort gekostet hat, wie ihr Eintrag im Anfrageprotokoll sagen wird, zum [eigenen Preis](../concepts/currencies.md#projektpreise) des Projekts, wo es einen gesetzt hat: der Betrag in USD, `0` bei einem Treffer im Antwort-Cache oder `unknown`, wenn das Modell keinen Preis für das hat, was es gemacht hat. Nur wenn der Inhaber des Schlüssels im Projekt `costs.view` hat; nicht beim Start eines Videojobs oder einer Bildgenerierung, die abgerechnet werden, wenn sie enden.
 
 #### `kaeso-provider`
 
@@ -74,7 +74,7 @@ Nur bei Antworten an einen Alias ([Alias-Routen](../concepts/alias-routes.md#was
 
 #### `kaeso-limits`
 
-Wie viel von jeder geltenden Rate und jedem harten Budget übrig ist, als Structured-Field-Liste: Ebene (`org`, `project`, `member` oder `key`), was das Limit zählt (`requests`, `tokens`, `input_tokens`, `output_tokens`, `cached_tokens`, `spend` oder `tool_calls`) und sein Fenster (`minute`, `hour`, `day`, `week`, `month`, `total` oder die Länge eines rollierenden, etwa `24h` oder `7d`), etwa `"key.requests.minute"`, mit `model`, wenn das Limit Modelle nennt, und `provider`, wenn es Anbieter nennt, `limit`, `remaining` und `reset` in Sekunden: bis das Fenster neu beginnt oder bei einem rollierenden, bis sein ältester Verbrauch es verlässt (keins für ein Gesamtbudget). Ausgaben sind ein USD-String. `remaining` gilt vor dieser Anfrage, nur eine Anfragerate zählt sie schon mit.
+Wie viel von jeder geltenden Rate und jedem harten Budget übrig ist, als Structured-Field-Liste: Ebene (`org`, `project`, `member`, `key`, `group` oder `group_each`), was das Limit zählt (`requests`, `tokens`, `input_tokens`, `output_tokens`, `cached_tokens`, `spend` oder `tool_calls`) und sein Fenster (`minute`, `hour`, `day`, `week`, `month`, `total` oder die Länge eines rollierenden, etwa `24h` oder `7d`), etwa `"key.requests.minute"`, mit `model`, wenn das Limit Modelle nennt, und `provider`, wenn es Anbieter nennt, `limit`, `remaining` und `reset` in Sekunden: bis das Fenster neu beginnt oder bei einem rollierenden, bis sein ältester Verbrauch es verlässt (keins für ein Gesamtbudget). Ausgaben sind ein USD-String. `remaining` gilt vor dieser Anfrage, nur eine Anfragerate zählt sie schon mit.
 
 Nur wenn der Inhaber des Schlüssels die Limits des Projekts sehen darf (`limits.view`), Ausgaben nur mit `costs.view`; eine 429 von Kaeso trägt das Limit, das sie abgelehnt hat, mit `remaining=0` ([Limits und Budgets](../console/limits-and-budgets.md#was-eine-app-sieht)).
 

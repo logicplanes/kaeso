@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::State;
 use axum::http::StatusCode;
 use kaeso_core::decimal_input::LimitAmount;
-use kaeso_core::id::{LimitId, OrgId, ProjectId};
+use kaeso_core::id::{GroupId, LimitId, OrgId, ProjectId};
 use kaeso_core::limits::{self, Kind, Limit, NamedModel, Period, Scope, Subject};
 use kaeso_core::rights::{ProjectRight, effective_project_rights};
 use kaeso_store::pg::limits as store;
@@ -37,6 +37,11 @@ use crate::state::AppState;
 pub struct OrgLimitView {
     #[doc = "Id."]
     pub id: LimitId,
+    #[doc = "The group whose members it counts; `null` for one that counts the organization."]
+    pub group: Option<GroupId>,
+    #[doc = "For a group's limit: whether each member counts on their own (`true`) or the\n\
+        group together."]
+    pub each_member: bool,
     #[doc = "`request_rate`, `token_rate`, `tool_call_rate`, `token_budget`, `spend_budget` or\n\
         `request_budget`; for `period` `session` also `tool_call_budget` and `duration`."]
     pub kind: &'static str,
@@ -115,16 +120,27 @@ pub(crate) async fn view(
     now: OffsetDateTime,
 ) -> ApiResult<OrgLimitView> {
     let l = row.limit()?;
-    let Subject::Org(org) = l.subject else {
-        return Err(ApiError::internal("not an organization's limit"));
+    let group = match l.subject {
+        Subject::Org(_) => None,
+        Subject::Group(g) => Some(g),
+        _ => return Err(ApiError::internal("not an organization's limit")),
     };
     let money = Money::of(state, l.currency());
-    let units = engine::current(state, Uuid::nil(), &l, now).await;
-    // Sources report no session Kaeso could count in, and each session's use is its own.
-    let observed = if l.kind.is_rate() || l.period == Period::Session {
+    // Each member of a group counts on their own, so there is no one figure for the limit.
+    let units = if l.each {
         None
     } else {
-        match store::used_of_org(&state.pg, org, &l, l.since(now), true).await {
+        engine::current(state, Uuid::nil(), &l, now).await
+    };
+    // Sources report no session Kaeso could count in, and each session's use is its own.
+    let observed = if l.kind.is_rate() || l.period == Period::Session || l.each {
+        None
+    } else {
+        let part = match group {
+            Some(_) => store::used_of_group(&state.pg, &l, l.since(now), true).await,
+            None => store::used_of_org(&state.pg, row.org_id, &l, l.since(now), true).await,
+        };
+        match part {
             Ok(part) => {
                 let part = engine::units_used(&l, &part);
                 Some(units.map_or(part, |u| part.min(u)))
@@ -137,6 +153,8 @@ pub(crate) async fn view(
     };
     Ok(OrgLimitView {
         id: LimitId::from_uuid(l.id),
+        group: group.map(GroupId::from_uuid),
+        each_member: l.each,
         kind: l.kind.as_str(),
         models: l.scope.named.iter().map(ToString::to_string).collect(),
         providers: l.scope.providers.clone(),
@@ -175,6 +193,12 @@ pub(crate) async fn view(
 #[serde(deny_unknown_fields)]
 #[schema(description = "An organization's limit to set.")]
 pub struct OrgLimitCreate {
+    #[doc = "One of the organization's groups: the limit counts its members' requests, in the\n\
+        projects it counts. Leave out to count the organization."]
+    pub group: Option<GroupId>,
+    #[doc = "With `group`: each member counts on their own against `amount` (`true`), or the\n\
+        group together (`false`, default)."]
+    pub each_member: Option<bool>,
     #[doc = "What it counts: `request_rate`, `token_rate`, `tool_call_rate` (tool calls\n\
         through the projects' MCP portals, for every tool), `token_budget`, `spend_budget`,\n\
         `request_budget` (requests over a window), and for `period` `session` only\n\
@@ -349,9 +373,26 @@ async fn limit_from(
         req.providers.as_deref().unwrap_or_default(),
     )
     .await?;
+    let subject = match &req.group {
+        Some(group) => {
+            kaeso_store::pg::groups::get(&state.pg, org.id, group.uuid())
+                .await?
+                .ok_or_else(|| {
+                    ApiError::invalid("group", format!("No group `{group}` in this organization."))
+                })?;
+            Subject::Group(group.uuid())
+        }
+        None if req.each_member == Some(true) => {
+            return Err(ApiError::invalid(
+                "each_member",
+                "`each_member` takes a `group`; a member's own limit goes on a project.",
+            ));
+        }
+        None => Subject::Org(org.id),
+    };
     let l = Limit {
         id: Uuid::now_v7(),
-        subject: Subject::Org(org.id),
+        subject,
         kind,
         scope,
         period,
@@ -375,6 +416,9 @@ async fn limit_from(
         )
         .await?,
         session: None,
+        each: req.each_member.unwrap_or(false),
+        bound: None,
+        bound_org: None,
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)
@@ -388,8 +432,35 @@ async fn org_limits(db: &mut sqlx::PgConnection, org: Uuid) -> ApiResult<Vec<Lim
         .collect()
 }
 
-// Every limit in a project the organization's limit counts stays within it: one that allows more
-// of what it counts must be lowered first.
+// Whether `outer`, an organization's limit, counts every project `inner` does.
+fn spans(outer: &Limit, inner: &Limit) -> bool {
+    outer.projects.is_empty()
+        || (!inner.projects.is_empty() && inner.projects.iter().all(|p| outer.projects.contains(p)))
+}
+
+// A group's limit stays within the organization's limits that count its projects, as a project's
+// stays within them: its members' use is part of the organization's.
+fn check_within_org(state: &AppState, l: &Limit, all: &[Limit]) -> ApiResult<()> {
+    if !matches!(l.subject, Subject::Group(_)) {
+        return Ok(());
+    }
+    let book = rates::book(state);
+    match all.iter().find(|o| {
+        o.id != l.id
+            && matches!(o.subject, Subject::Org(_))
+            && spans(o, l)
+            && limits::exceeds(l, o, &book)
+    }) {
+        Some(o) => Err(ApiError::Conflict(format!(
+            "The organization's limit allows less ({}); keep this one within it.",
+            amount_text(o)
+        ))),
+        None => Ok(()),
+    }
+}
+
+// Every limit in a project the organization's limit counts stays within it, and every limit of a
+// group it spans: one that allows more of what it counts must be lowered first.
 async fn check_children(
     state: &AppState,
     db: &mut sqlx::PgConnection,
@@ -398,8 +469,15 @@ async fn check_children(
 ) -> ApiResult<()> {
     let book = rates::book(state);
     let mut over = Vec::new();
+    let mut groups_over = Vec::new();
     for row in store::list_org(&mut *db, org).await? {
         let Some(project) = row.project_id else {
+            if matches!(l.subject, Subject::Org(_)) && row.level == "group" {
+                let child = row.limit()?;
+                if spans(l, &child) && limits::exceeds(&child, l, &book) {
+                    groups_over.push(format!("{} ({})", who(child.subject), amount_text(&child)));
+                }
+            }
             continue;
         };
         let child = row.limit()?;
@@ -407,7 +485,7 @@ async fn check_children(
             over.push((project, child));
         }
     }
-    if over.is_empty() {
+    if over.is_empty() && groups_over.is_empty() {
         return Ok(());
     }
     let mut ids: Vec<Uuid> = over.iter().map(|(p, _)| *p).collect();
@@ -423,7 +501,7 @@ async fn check_children(
             .map(|p| (p.id, p.name))
             .collect();
     over.retain(|(project, _)| names.contains_key(project));
-    if over.is_empty() {
+    if over.is_empty() && groups_over.is_empty() {
         return Ok(());
     }
     let listed: Vec<String> = over
@@ -432,6 +510,7 @@ async fn check_children(
             let place = names.get(project).map_or("a project", String::as_str);
             format!("{} in {place} ({})", who(child.subject), amount_text(child))
         })
+        .chain(groups_over)
         .collect();
     Err(ApiError::Conflict(format!(
         "First lower the limits that allow more than this one: {}.",
@@ -470,6 +549,7 @@ pub async fn create(
     store::lock_org(&mut *tx, org.id).await?;
     let all = org_limits(&mut tx, org.id).await?;
     check_children(&state, &mut tx, org.id, &l).await?;
+    check_within_org(&state, &l, &all)?;
     if twin(&l, &all) || !store::insert(&mut tx, org.id, None, &l).await? {
         return Err(taken());
     }
@@ -525,7 +605,8 @@ pub async fn list(
             .model
             .as_deref()
             .is_none_or(|m| l.scope.named.iter().any(|n| n.to_string() == m))
-            && f.project.is_none_or(|p| l.counts(p.uuid(), None, None));
+            && f.project
+                .is_none_or(|p| l.projects.is_empty() || l.projects.contains(&p.uuid()));
         if keep {
             out.push(view(&state, &row, ctx.now).await?);
         }
@@ -612,6 +693,7 @@ pub async fn update(
         .map_err(|e| ApiError::invalid(e.field, e.message))?;
     let all = org_limits(&mut tx, org).await?;
     check_children(&state, &mut tx, org, &l).await?;
+    check_within_org(&state, &l, &all)?;
     if (!l.scope.same(&before.scope) || l.projects != before.projects) && twin(&l, &all) {
         return Err(taken());
     }

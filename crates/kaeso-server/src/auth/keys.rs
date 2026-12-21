@@ -391,6 +391,9 @@ pub fn project_rights(k: &KeyAuth) -> ProjectRights {
             role_name: None,
             role_rights: k.org_role_rights.clone(),
             role_project_rights: k.org_role_project_rights.clone(),
+            group_presets: k.org_group_presets.clone(),
+            group_rights: k.org_group_rights.clone(),
+            group_project_rights: k.org_group_project_rights.clone(),
         })
         .ok()
     };
@@ -403,6 +406,9 @@ pub fn project_rights(k: &KeyAuth) -> ProjectRights {
             role_name: None,
             role_rights: k.project_role_rights.clone(),
             role_project_rights: None,
+            group_presets: k.project_group_presets.clone(),
+            group_rights: k.project_group_rights.clone(),
+            group_project_rights: Vec::new(),
         })
         .ok()
     };
@@ -485,6 +491,11 @@ mod tests {
             project_role_rights: None,
             project_rights_added: vec![],
             project_rights_removed: vec!["api.request".into()],
+            org_group_presets: vec![],
+            org_group_rights: vec![],
+            org_group_project_rights: vec![],
+            project_group_presets: vec![],
+            project_group_rights: vec![],
             org_allowed_networks: vec![],
             project_allowed_networks: vec![],
             allowed_networks: vec![],

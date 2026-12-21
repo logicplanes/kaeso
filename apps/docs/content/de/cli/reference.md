@@ -195,6 +195,12 @@ Verben: `list`, `show`, `create`, `resend`, `delete`
 
 Einladungen in die Organisation. `create` nimmt die E-Mail-Adresse und `--role`.
 
+#### `kaeso group`
+
+Verben: `list`, `show`, `create`, `update`, `grants`, `add`, `remove`, `delete`
+
+Die Gruppen der Organisation, aus SCIM, Anmeldungen oder in Kaeso erstellt. `list --member` listet die Gruppen einer Person. `grants` setzt die Organisationsrolle (`--role`) und die Rollen in Projekten (`--projects`, als JSON mit einer optionalen Modellliste je Projekt), die die Gruppe gibt; es ersetzt, was sie bisher gab. `add` und `remove` ändern die Mitglieder einer in Kaeso erstellten Gruppe; die anderen setzen SCIM und Anmeldungen. [Wie Gruppen funktionieren](../console/groups.md)
+
 #### `kaeso role`
 
 Verben: `list`, `show`, `create`, `update`, `delete`
@@ -251,7 +257,7 @@ Die Aliasse eines Projekts. `--model` sendet jede Anfrage an ein Modell; `--rout
 
 Verben: `list`, `show`, `create`, `update`, `delete`
 
-Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird.
+Limits und Budgets der Organisation oder mit `--project` eines Projekts. `create` nimmt `--kind`, `--amount` und `--period`; `--hard` lehnt Anfragen über dem Limit ab, und `--alert-at` setzt die Prozentwerte, bei denen benachrichtigt wird. Ohne `--project` zählt `--group` die Mitglieder einer Gruppe, zusammen oder mit `--each-member true` jedes für sich.
 
 #### `kaeso agent-protection`
 
@@ -264,6 +270,12 @@ Mit `--project`, wie das Projekt seine Agent-Sitzungen vor Schleifen, wiederholt
 Verben: `list`, `stop`, `resume`
 
 Mit `--project` zeigt `list` die Agent-Sitzungen, die gerade gestoppt oder gebremst sind. `stop <session>` stoppt eine Sitzung über die Kennung, die ihr Client sendet, etwa die von Claude Code: Ihre laufenden Anfragen enden, und spätere werden abgelehnt, bis `--minutes` vergangen sind oder `resume <session>` sie weiterlaufen lässt. Dafür braucht es das Recht `sessions.stop`.
+
+#### `kaeso price`
+
+Verben: `list`, `history`, `set`, `unset`, `cancel`
+
+Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concepts/currencies.md#projektpreise)). `set` nimmt den Anbieter, `--model`, Preise wie `--input` und `--output` pro Million Token in `--currency`, `--percent` des Preises von KPMR für die nicht angegebenen Preise, oder ohne `--model` für jedes Modell des Anbieters, und `--starts` für einen späteren Beginn; `--body` fügt Preise für lange Prompts und pro Einheit als JSON hinzu, etwa `{"prices":{"price_tiers":[…]}}`. `unset` beendet einen Preis, und `cancel` zieht einen geplanten zurück, bevor er beginnt.
 
 ### Nutzung und Protokolle
 

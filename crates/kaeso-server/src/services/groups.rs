@@ -7,9 +7,9 @@
 //! person's membership of the groups sign-ins manage to what its claim says; SCIM alone sets the
 //! members of the groups it manages.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use kaeso_core::id::{GroupId, OrgId, UserId};
+use kaeso_core::id::{GroupId, OrgId, ProjectId, UserId};
 use kaeso_store::pg::groups as store;
 use serde_json::json;
 use time::OffsetDateTime;
@@ -159,4 +159,246 @@ mod tests {
         let many: Vec<String> = (0..MAX_CLAIMED + 5).map(|i| format!("g{i}")).collect();
         assert_eq!(claim_values(&many).len(), MAX_CLAIMED);
     }
+}
+
+/// The limits a group's deletion takes with it, by their descriptions, for its audit event.
+pub async fn limits_of(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    group: Uuid,
+) -> ApiResult<Vec<String>> {
+    let mut out = Vec::new();
+    for row in kaeso_store::pg::limits::list_of_org(&mut *tx, org).await? {
+        let l = row.limit()?;
+        if l.subject == kaeso_core::limits::Subject::Group(group) {
+            out.push(l.describe());
+        }
+    }
+    Ok(out)
+}
+
+/// What applying groups' grants changed that caches hold, to drop once the transaction committed.
+#[derive(Debug, Default)]
+pub struct Regranted {
+    org: Option<Uuid>,
+    users: Vec<Uuid>,
+    /// Everyone whose groups may have changed, whose groups group limits read again.
+    members: Vec<Uuid>,
+    projects: Vec<Uuid>,
+    keys: Vec<Uuid>,
+}
+
+impl Regranted {
+    pub async fn forget(&self, state: &crate::state::AppState) {
+        crate::services::keys::forget(state, &self.keys).await;
+        for project in &self.projects {
+            crate::services::catalogue::forget(state, *project).await;
+            crate::services::limits::forget(state, *project).await;
+        }
+        if let Some(org) = self.org {
+            for user in &self.users {
+                crate::services::keys::forget_user_in_org(state, org, *user).await;
+            }
+            crate::services::limits::forget_member_groups(state, org, &self.members).await;
+        }
+    }
+}
+
+#[derive(Default)]
+struct Gives {
+    presets: BTreeSet<String>,
+    rights: BTreeSet<String>,
+    project_rights: BTreeSet<String>,
+    groups: Vec<serde_json::Value>,
+    /// The models the groups let their members use in a project: the union of their lists, or
+    /// every model (`every_model`) once one group lists none.
+    models: BTreeSet<Uuid>,
+    every_model: bool,
+}
+
+impl Gives {
+    fn add(&mut self, g: &store::Given, role: serde_json::Value) {
+        match &g.models {
+            Some(list) => self.models.extend(list.iter().copied()),
+            None => self.every_model = true,
+        }
+        match &g.role_id {
+            Some(_) => {
+                self.rights.extend(g.role_rights.iter().flatten().cloned());
+                self.project_rights
+                    .extend(g.role_project_rights.iter().flatten().cloned());
+            }
+            None => {
+                self.presets.insert(g.preset.clone());
+            }
+        }
+        self.groups.push(json!({
+            "group": GroupId::from_uuid(g.group_id).to_string(),
+            "name": g.group_name,
+            "role": role,
+        }));
+    }
+
+    fn list(set: &BTreeSet<String>) -> Vec<String> {
+        set.iter().cloned().collect()
+    }
+
+    fn models(&self) -> Option<Vec<Uuid>> {
+        (!self.every_model).then(|| self.models.iter().copied().collect())
+    }
+}
+
+fn role_ref(g: &store::Given, project: bool) -> serde_json::Value {
+    let grant = kaeso_store::pg::members::Grant {
+        preset: g.preset.clone(),
+        role_id: g.role_id,
+        role_name: g.role_name.clone(),
+        ..Default::default()
+    };
+    if project {
+        json!(crate::platform::grants::RoleRef::of_project(&grant))
+    } else {
+        json!(crate::platform::grants::RoleRef::of_org(&grant))
+    }
+}
+
+/// Brings what `users`' groups give them in line with their groups: their organization role from
+/// groups, and their memberships in the projects groups give. A membership only groups gave ends
+/// once no group gives it, with the person's keys in that project archived, as removing a member
+/// does; a membership with a role of its own keeps it. People who aren't members get nothing.
+pub async fn regrant(
+    tx: &mut sqlx::PgConnection,
+    org: Uuid,
+    users: &[Uuid],
+    now: OffsetDateTime,
+) -> ApiResult<Regranted> {
+    use kaeso_store::pg::{key_lifecycle, limits, members};
+    store::lock_org(&mut *tx, org).await?;
+    let mut out = Regranted {
+        org: Some(org),
+        ..Default::default()
+    };
+    let users: BTreeSet<Uuid> = users.iter().copied().collect();
+    out.members = users.iter().copied().collect();
+    let org_id = OrgId::from_uuid(org);
+    for user in users {
+        // Held until commit: a removal that committed while this waited is seen, and none can
+        // follow before this commits.
+        if members::hold_org(&mut *tx, org, user).await?.is_none() {
+            continue;
+        }
+        let target = ("user", UserId::from_uuid(user).to_string());
+        let given = store::given_to(&mut *tx, org, user).await?;
+        let mut in_org = Gives::default();
+        let mut in_projects: BTreeMap<Uuid, Gives> = BTreeMap::new();
+        for g in &given {
+            match g.project_id {
+                None => in_org.add(g, role_ref(g, false)),
+                Some(p) => in_projects.entry(p).or_default().add(g, role_ref(g, true)),
+            }
+        }
+        if members::set_org_from_groups(
+            &mut *tx,
+            org,
+            user,
+            &Gives::list(&in_org.presets),
+            &Gives::list(&in_org.rights),
+            &Gives::list(&in_org.project_rights),
+        )
+        .await?
+        {
+            system_event(
+                tx,
+                Some(org_id),
+                Action::MemberRightsUpdate,
+                Some(target.clone()),
+                None,
+                Some(json!({ "via": "groups", "from_groups": in_org.groups })),
+                now,
+            )
+            .await?;
+            out.users.push(user);
+        }
+        let current = members::projects_from_groups(&mut *tx, org, user).await?;
+        for (project, gives) in &in_projects {
+            let presets = Gives::list(&gives.presets);
+            let rights = Gives::list(&gives.rights);
+            let models = gives.models();
+            let had = current.iter().find(|m| m.project_id == *project);
+            if had.is_some_and(|m| {
+                m.group_presets == presets && m.group_rights == rights && m.group_models == models
+            }) {
+                continue;
+            }
+            members::set_project_from_groups(
+                &mut *tx,
+                *project,
+                user,
+                &presets,
+                &rights,
+                models.as_deref(),
+            )
+            .await?;
+            system_event(
+                tx,
+                Some(org_id),
+                if had.is_none() {
+                    Action::ProjectMemberAdd
+                } else {
+                    Action::ProjectMemberRightsUpdate
+                },
+                Some(target.clone()),
+                None,
+                Some(json!({
+                    "project": ProjectId::from_uuid(*project).to_string(),
+                    "via": "groups",
+                    "from_groups": gives.groups,
+                })),
+                now,
+            )
+            .await?;
+            out.projects.push(*project);
+            out.users.push(user);
+        }
+        for m in current
+            .iter()
+            .filter(|m| !in_projects.contains_key(&m.project_id))
+        {
+            if m.own {
+                if !m.group_presets.is_empty()
+                    || !m.group_rights.is_empty()
+                    || m.group_models.is_some()
+                {
+                    members::set_project_from_groups(&mut *tx, m.project_id, user, &[], &[], None)
+                        .await?;
+                    out.projects.push(m.project_id);
+                    out.users.push(user);
+                }
+                continue;
+            }
+            members::delete_project(&mut *tx, m.project_id, user).await?;
+            limits::delete_of_user(&mut *tx, org, Some(m.project_id), user).await?;
+            let keys =
+                key_lifecycle::archive_user_keys_in_project(&mut *tx, m.project_id, user, now)
+                    .await?;
+            system_event(
+                tx,
+                Some(org_id),
+                Action::ProjectMemberRemove,
+                Some(target.clone()),
+                None,
+                Some(json!({
+                    "project": ProjectId::from_uuid(m.project_id).to_string(),
+                    "archived_keys": keys.len(),
+                    "via": "groups",
+                })),
+                now,
+            )
+            .await?;
+            out.keys.extend(keys);
+            out.projects.push(m.project_id);
+            out.users.push(user);
+        }
+    }
+    Ok(out)
 }

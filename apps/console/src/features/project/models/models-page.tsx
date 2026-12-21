@@ -40,6 +40,7 @@ import { usePageCreateAction } from "~/shell/create-action";
 import { ProjectHeader } from "~/shell/project-header";
 import { AddModelsDialog } from "./add-models-dialog";
 import { AliasesTab } from "./aliases-tab";
+import { PricesTab } from "./prices-tab";
 import { capabilities, capabilityOptions, contextLabel, dialectPill, overriddenFields, priceLabel } from "./model-fields";
 import { ModelSheet } from "./model-sheet";
 import { RetiringBanner, RetiringTab, shutdownLabel } from "./retiring";
@@ -59,7 +60,7 @@ const hasStatus = (m: CatalogueModelView, status: ModelStatus): boolean =>
   status === "unavailable" ? m.availability === "unavailable" : status === "deprecated" ? m.deprecated : !m.listed && !m.custom;
 
 export type ModelsSearch = {
-  tab?: "aliases" | "retiring";
+  tab?: "aliases" | "retiring" | "prices";
   model?: string;
   provider?: string;
   cap?: Capability;
@@ -67,6 +68,10 @@ export type ModelsSearch = {
   overridden?: boolean;
   sort?: ModelsSort;
   add?: boolean;
+  /** Under Prices: the model or provider whose price sheet is open, as `provider/model`. */
+  price?: string;
+  /** Under Prices: the model or provider whose price dialog opens, as `provider/model`. */
+  set?: string;
 };
 
 // The same words as the badges.
@@ -91,6 +96,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
   const navigate = useNavigate();
   const rights = useProjectRights(org, project);
   const canManage = rights.has("models.manage");
+  const canPrice = rights.has("prices.manage");
   const tab = search.tab ?? "catalogue";
   const [adding, setAdding] = useState(!!search.add && tab === "catalogue");
   const catalogue = useQuery(catalogueQuery(org, project));
@@ -107,7 +113,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
           run: () => void navigate({ to: "/orgs/$org/projects/$project/models/aliases/$alias", params: { org, project, alias: "new" } }),
         }
       : { label: t("models.addModels", "Add models"), run: () => setAdding(true) };
-  usePageCreateAction(canManage ? { ...create } : null);
+  usePageCreateAction(canManage && tab !== "prices" ? { ...create } : null);
 
   const setSearch = (patch: SearchPatch<ModelsSearch>) => {
     void navigate({ to: "/orgs/$org/projects/$project/models", params: { org, project }, search: patchSearch(search, patch, ["add"]), replace: true });
@@ -241,7 +247,13 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
         page={common.models()}
         path="models"
         tabs={
-          <Tabs variant="pill" value={tab} onValueChange={(v) => setSearch({ tab: v === "aliases" || v === "retiring" ? v : undefined, model: undefined })}>
+          <Tabs
+            variant="pill"
+            value={tab}
+            onValueChange={(v) =>
+              setSearch({ tab: v === "aliases" || v === "retiring" || v === "prices" ? v : undefined, model: undefined, price: undefined, set: undefined })
+            }
+          >
             <Tabs.List aria-label={common.models()}>
               <Tabs.Tab value="catalogue" {...(catalogue.data ? { count: catalogue.data.length } : {})}>
                 {t("models.catalogue", "Catalogue")}
@@ -249,6 +261,7 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
               <Tabs.Tab value="aliases" {...(aliases.data ? { count: aliases.data.length } : {})}>
                 {t("models.aliases", "Aliases")}
               </Tabs.Tab>
+              <Tabs.Tab value="prices">{t("models.prices.title", "Prices")}</Tabs.Tab>
               {(retiring.data?.data.length ?? 0) > 0 && (
                 <Tabs.Tab value="retiring" count={retiring.data?.data.length}>
                   {t("models.retiring.title", "Retiring")}
@@ -257,7 +270,9 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
             </Tabs.List>
           </Tabs>
         }
-        actions={(tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliases.data.length === 0) ? undefined : addButton}
+        actions={
+          tab === "prices" || (tab === "catalogue" && bare) || (tab === "aliases" && aliases.isSuccess && aliases.data.length === 0) ? undefined : addButton
+        }
       />
       {tab === "catalogue" ? (
         <>
@@ -363,12 +378,30 @@ export function ModelsPage({ org, project, search }: { org: string; project: str
         <AppFrame.Body padding="list">
           <AliasesTab org={org} project={project} canManage={canManage} />
         </AppFrame.Body>
+      ) : tab === "prices" ? (
+        <AppFrame.Body padding="list">
+          <PricesTab
+            org={org}
+            project={project}
+            canManage={canPrice}
+            opened={search.price}
+            onOpen={(price) => setSearch({ price })}
+            asked={search.set}
+            onAsked={() => setSearch({ set: undefined })}
+          />
+        </AppFrame.Body>
       ) : (
         <AppFrame.Body padding="list">
           <RetiringTab org={org} project={project} canManage={canManage} />
         </AppFrame.Body>
       )}
-      <ModelSheet org={org} project={project} modelId={search.model} onClose={() => setSearch({ model: undefined })} />
+      <ModelSheet
+        org={org}
+        project={project}
+        modelId={search.model}
+        onClose={() => setSearch({ model: undefined })}
+        onPrices={(key, change) => setSearch(change ? { tab: "prices", model: undefined, set: key } : { tab: "prices", model: undefined, price: key })}
+      />
       <AddModelsDialog org={org} project={project} open={adding} onClose={() => setAdding(false)} />
     </>
   );

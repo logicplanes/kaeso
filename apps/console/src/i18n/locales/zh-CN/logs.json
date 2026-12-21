@@ -449,6 +449,7 @@
   "logs.inspector.startedBy": "启动者",
   "logs.inspector.onlyParentAgent": "仅显示启动它的智能体的请求",
   "logs.filter.routeLabel": "路由类别",
+  "logs.filter.group": "组",
   "logs.inspector.removedDecider": "已移除的决策模型",
   "logs.inspector.labelCached": "{model}，沿用此前文本相同的请求",
   "logs.inspector.labelSure": "{model}，把握 {percent}，用时 {duration}",
@@ -495,6 +496,8 @@
   "logs.stop.badgeSlowed": "已减速",
   "logs.stop.resume": "恢复",
   "logs.stop.bySomeone": "有人停止了它",
+  "logs.inspector.onlyGroup": "仅显示来自此组的请求",
+  "logs.source.route": "路由",
   "logs.inspector.searchCap": "网页搜索",
   "logs.inspector.searchCapSet": "因支出预算，Kaeso 将其限制为 {count, plural, other {# 次搜索}}"
 }

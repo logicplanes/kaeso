@@ -195,6 +195,12 @@ JSON 文本、`@文件`，或用 `-` 表示标准输入
 
 加入组织的邀请。`create` 接受电子邮件地址和 `--role`。
 
+#### `kaeso group`
+
+动词：`list`、`show`、`create`、`update`、`grants`、`add`、`remove`、`delete`
+
+组织的组，来自 SCIM、登录或在 Kaeso 中创建。`list --member` 列出某人所在的组。`grants` 设置组授予的组织角色（`--role`）和项目中的角色（`--projects`，JSON 格式，每个项目可带模型列表）；它会替换组之前授予的内容。`add` 和 `remove` 更改在 Kaeso 中创建的组的成员；其他组的成员由 SCIM 和登录决定。[组如何运作](../console/groups.md)
+
 #### `kaeso role`
 
 动词：`list`、`show`、`create`、`update`、`delete`
@@ -251,7 +257,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`create`、`update`、`delete`
 
-组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。
+组织的限额和预算，加上 `--project` 则是项目的。`create` 接受 `--kind`、`--amount` 和 `--period`；`--hard` 拒绝超出限额的请求，`--alert-at` 设置发出通知的百分比。不带 `--project` 时，`--group` 统计某个组的成员，合并统计，或加上 `--each-member true` 每人单独计算。
 
 #### `kaeso agent-protection`
 
@@ -264,6 +270,12 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 动词：`list`、`stop`、`resume`
 
 加上 `--project`，`list` 列出当前被停止或减速的智能体会话。`stop <session>` 按客户端发送的会话 id（例如 Claude Code 的）停止会话：其正在运行的请求会结束，之后的请求会被拒绝，直到 `--minutes` 过去或 `resume <session>` 让它继续。需要 `sessions.stop` 权限。
+
+#### `kaeso price`
+
+动词：`list`、`history`、`set`、`unset`、`cancel`
+
+项目为其模型支付的价格（[项目价格](../concepts/currencies.md#项目价格)）。`set` 接受服务商、`--model`、以 `--currency` 计、每百万 Token 的价格（如 `--input` 和 `--output`），以及对未指定价格按 KPMR 价格计算的 `--percent`；不带 `--model` 时适用于该服务商的所有模型；`--starts` 设置以后的开始时间；`--body` 以 JSON 添加长上下文价格和按单位价格，例如 `{"prices":{"price_tiers":[…]}}`。`unset` 结束价格，`cancel` 在计划的价格生效前将其取消。
 
 ### 用量和日志
 

@@ -645,6 +645,39 @@ describe("LogsPage", () => {
     await waitFor(() => expect(router.state.location.search).toEqual({ source: "route", route_label: "else" }));
   });
 
+  it("filters by a group, offering the organization's groups and those on the requests shown", async () => {
+    signedIn();
+    projectData();
+    on("GET", "orgs/:org/groups", {
+      data: [
+        {
+          id: "grp_platform",
+          name: "Platform",
+          external_id: null,
+          source: "manual",
+          members: 3,
+          synced_at: null,
+          created_at: "2026-10-01T10:00:00Z",
+          updated_at: "2026-10-01T10:00:00Z",
+        },
+      ],
+      has_more: false,
+      next_cursor: null,
+    });
+    logsData({ rows: [logRow({ groups: ["grp_old"] })] });
+    const { user, router } = await renderApp(projectPath("logs?group=grp_platform"));
+    await waitFor(() => expect(lastQuery()).toMatchObject({ group: "grp_platform" }));
+    const toolbar = screen.getByRole("toolbar", { name: "Filter requests" });
+    expect(await within(toolbar).findByRole("group", { name: "Filter: Group" })).toHaveTextContent("Platform");
+    await user.click(within(toolbar).getByRole("button", { name: "Remove the Group filter" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({}));
+    await user.click(screen.getByRole("button", { name: "Add filter" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Group" }));
+    expect((await screen.findAllByRole("menuitemradio")).map((o) => o.textContent)).toEqual(["grp_old", "Platform"]);
+    await user.click(screen.getByRole("menuitemradio", { name: "grp_old" }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ group: "grp_old" }));
+  });
+
   it("filters by what a guardrail did", async () => {
     signedIn();
     projectData();

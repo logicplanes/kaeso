@@ -1,10 +1,10 @@
 ---
 title: Groups
-description: Keep your identity provider's groups in Kaeso, from SCIM or sign-ins, or make groups of your own.
+description: Give your identity provider's groups roles in the organization and its projects, from SCIM, sign-ins or by hand.
 order: 23
 ---
 
-Groups bring your identity provider's structure into Kaeso, so you don't rebuild teams by hand. A group arrives through SCIM, through the group claim of a sign-in, or you make it in the console. Each group is one object, however it arrives.
+Groups bring your identity provider's structure into Kaeso, so you don't rebuild teams by hand. A group arrives through SCIM, through the group claim of a sign-in, or you make it in the console, and it gives its members an organization role and roles in projects. Each group is one object, however it arrives.
 
 ## Where groups come from
 
@@ -28,6 +28,23 @@ The same group often arrives both ways: SCIM pushes it, and the person's token n
 
 Groups of one organization never match anything in another: every lookup is within the organization, and SCIM puts only the organization's members and the people it provisioned into a group.
 
+## What a group gives
+
+Open a group and set **What it gives**: an **Organization role** and a role in each of some projects. Choose **Save**; it applies at once to everyone in the group.
+
+- A member holds what their own roles and all their groups give together. A group adds rights; it never takes away what a member's own role or another group gives.
+- A group never makes anyone an owner. You give only roles whose rights you hold, and you change a group's members or what it gives only while you hold every right it gives.
+- Your identity provider decides who is in SCIM groups and sign-in groups, so **Manage SSO**, which sets up SCIM and the provider, reaches every role your groups give. Give it only to people you'd trust with those roles.
+- A project only a group gives shows the member with the role **From groups**. **Access** on the member's page names the group behind each right.
+- Each project a group gives a role in can carry a list of **Models** from that project's catalogue. It limits only people the group alone makes members there: with several groups, their lists add up, a group without a list gives every model, and a role of the person's own, a sign-in rule that adds them to the project, or the organization's Owner or Admin role reaches every model. Their keys reach no further than the list. The member's own model list narrows it further. A model removed from the catalogue leaves the list.
+- Removing someone from a project keeps what their groups give there; to take the project away, change their groups or what the groups give.
+
+When someone leaves a group, the group is deleted, or what it gives changes, Kaeso applies it in the same moment. A project membership only groups gave ends, and the person's keys in that project are archived, as **Remove from project** does. That holds however the change arrives: a SCIM push, a sign-in whose claim no longer names the group, or a change in the console.
+
+A custom role a group gives stays in use: changing its rights changes them for the group's members, and it can't be deleted while a group gives it.
+
+The group rules under **Security** › **Single sign-on** › **Groups** keep working as before: they set roles at each sign-in. A group's own roles apply at once, also to groups from SCIM, so prefer them for new setups.
+
 ## Make a group
 
 1. On the **Groups** tab, choose **Create group**.
@@ -43,6 +60,10 @@ This needs the **Change member roles** right. Seeing groups needs **View members
 - Deleting a group removes it with its members. A group from sign-ins comes back at the next sign-in whose claim names it. SCIM's groups are deleted only by the provider.
 
 The audit log records `group.create`, `group.update`, `group.delete`, `group.member_add` and `group.member_remove`, with `via` set to `scim` or `sso` when the identity provider made the change.
+
+## In the request log
+
+Each request records the groups the person who sent it was in at the time; a change to someone's groups shows within a minute. Open a request to see them, filter the log by **Group**, or ask the usage timeline for `group_by=group`, where a request counts toward each of its groups. Exports carry a `groups` column. Requests from service accounts and those logged before have none.
 
 ## Limits
 

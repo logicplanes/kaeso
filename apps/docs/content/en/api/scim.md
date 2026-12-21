@@ -29,7 +29,8 @@ SCIM manages only accounts at the organization's verified domains. A guest, whos
 | Sets `active` to false | Removes the member from the organization and its projects and archives their keys in it, as **Remove from organization** does, and ends the sessions the organization's provider signed in, with the agents and portal clients approved in them. In no organization any more, all their sessions end |
 | Sets `active` to true again | Adds a new membership with the default role. Archived keys stay archived |
 | Deletes a user | Removes the member as above, and forgets that the provider manages them |
-| Pushes a group | Keeps it as one of the organization's [groups](../console/groups.md), with its members. A group a sign-in's claim already named, by `externalId` or by name, becomes this group |
+| Pushes a group | Keeps it as one of the organization's [groups](../console/groups.md), with its members, who hold what the group gives. A group a sign-in's claim already named, by `externalId` or by name, becomes this group |
+| Takes someone out of a group, or deletes it | Takes away what the group gave them at once. A project membership only groups gave ends, and their keys in that project are archived |
 
 The organization's last owner is never removed: the provider gets `409` with a `detail` that says so. The audit log records `member.provision` and `member.deprovision` with the user's `externalId`, and the **Member changes** email goes out as for other members.
 

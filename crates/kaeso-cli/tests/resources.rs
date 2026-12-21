@@ -829,3 +829,93 @@ async fn every_group_explains_itself_in_three_languages() {
     assert!(chinese.out.contains("密钥"), "{}", chinese.out);
     assert_eq!(stand.mock.calls(), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_price_is_set_listed_and_ended_for_a_project() {
+    let version = json!({
+        "id": "price_01kayzgn2c3cbb5yqv7d4cs8tq", "provider": "openai", "model_id": "gpt-4o",
+        "starts_at": "2027-01-01T00:00:00Z", "prices": { "input_price": "2", "currency": "EUR" },
+        "percent": "80", "removed": false, "note": "Contract 2027", "catalogue": null,
+        "created_by": { "kind": "user", "id": null }, "created_at": "2026-12-20T09:00:00Z"
+    });
+    let answered = version.clone();
+    let stand = stand("price", move |seen| {
+        let all = project_path("prices");
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("POST", p) if p == all => Some(ok(answered.clone())),
+            ("DELETE", p) if p == project_path("prices/price_02") => Some(empty()),
+            ("GET", p) if p == all => Some(page(json!([{
+                "provider": "openai", "model_id": "gpt-4o", "current": answered.clone(), "scheduled": [],
+                "catalogue": { "input_price": "2.5" }, "effective": { "input_price": "2.2", "output_price": "8" },
+                "source": "project", "catalogue_changed": false
+            }]))),
+            _ => None,
+        }
+    })
+    .await;
+    let set = stand
+        .run(&[
+            "price",
+            "set",
+            "openai",
+            "--model",
+            "gpt-4o",
+            "--input",
+            "2",
+            "--currency",
+            "EUR",
+            "--percent",
+            "80",
+            "--starts",
+            "2027-01-01T00:00:00Z",
+            "--note",
+            "Contract 2027",
+        ])
+        .await;
+    assert_eq!(set.code, 0, "{}", set.err);
+    assert!(set.out.contains("Saved."), "{}", set.out);
+    assert_eq!(
+        stand.mock.last().body,
+        json!({
+            "provider": "openai", "model_id": "gpt-4o", "percent": "80", "note": "Contract 2027",
+            "prices": { "input_price": "2", "currency": "EUR" }, "starts_at": "2027-01-01T00:00:00Z"
+        })
+    );
+
+    let listed = stand.run(&["price", "list"]).await;
+    assert_eq!(listed.code, 0, "{}", listed.err);
+    assert!(listed.out.contains("gpt-4o"), "{}", listed.out);
+    assert!(listed.out.contains("Contract 2027"), "{}", listed.out);
+
+    let ended = stand
+        .run(&["price", "unset", "openai", "--model", "gpt-4o"])
+        .await;
+    assert_eq!(ended.code, 0, "{}", ended.err);
+    assert_eq!(
+        stand.mock.last().body,
+        json!({ "provider": "openai", "model_id": "gpt-4o", "removed": true })
+    );
+
+    let tiers = r#"{"prices":{"price_tiers":[{"above":128000,"input_price":"4"}]}}"#;
+    let with_body = stand
+        .run(&[
+            "price", "set", "openai", "--model", "gpt-4o", "--input", "2", "--body", tiers,
+        ])
+        .await;
+    assert_eq!(with_body.code, 0, "{}", with_body.err);
+    assert_eq!(
+        stand.mock.last().body,
+        json!({
+            "provider": "openai", "model_id": "gpt-4o",
+            "prices": { "input_price": "2", "price_tiers": [{ "above": 128000, "input_price": "4" }] }
+        })
+    );
+
+    let cancelled = stand.run(&["price", "cancel", "price_02"]).await;
+    assert_eq!(cancelled.code, 0, "{}", cancelled.err);
+    let last = stand.mock.last();
+    assert_eq!(
+        (last.method.as_str(), last.path.as_str()),
+        ("DELETE", project_path("prices/price_02").as_str())
+    );
+}

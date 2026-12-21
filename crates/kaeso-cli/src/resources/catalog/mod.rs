@@ -20,6 +20,7 @@ pub fn groups() -> Vec<Group> {
     vec![
         access::member(),
         access::invite(),
+        access::group(),
         access::role(),
         access::key(),
         access::service_account(),
@@ -31,6 +32,7 @@ pub fn groups() -> Vec<Group> {
         routing::limit(),
         routing::agent_protection(),
         routing::session(),
+        routing::price(),
         observe::usage(),
         observe::request(),
         observe::audit(),

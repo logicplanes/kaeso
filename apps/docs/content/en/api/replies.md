@@ -36,7 +36,7 @@ The id the provider gave its answer (its `request-id`, `x-request-id`, or Cloudf
 
 #### `kaeso-cost`
 
-What a reply that isn't streamed cost, as its request log entry will say: the amount in USD, `0` for a response cache hit, or `unknown` when the model has no price for what it made. Only when the key's owner holds `costs.view` in the project; not on the start of a video job or an image generation, which are billed when they end.
+What a reply that isn't streamed cost, as its request log entry will say, at the project's [own price](../concepts/currencies.md#project-prices) where it set one: the amount in USD, `0` for a response cache hit, or `unknown` when the model has no price for what it made. Only when the key's owner holds `costs.view` in the project; not on the start of a video job or an image generation, which are billed when they end.
 
 #### `kaeso-provider`
 
@@ -74,7 +74,7 @@ Only on answers to an alias ([alias routes](../concepts/alias-routes.md#what-app
 
 #### `kaeso-limits`
 
-How much of each rate and hard budget that applies is left, as a structured-field list: the limit's level (`org`, `project`, `member` or `key`), what it counts (`requests`, `tokens`, `input_tokens`, `output_tokens`, `cached_tokens`, `spend` or `tool_calls`) and its window (`minute`, `hour`, `day`, `week`, `month`, `total`, or a rolling one's length such as `24h` or `7d`), such as `"key.requests.minute"`, with `model` when the limit names models and `provider` when it names providers, `limit`, `remaining` and `reset` in seconds: until the window resets, or for a rolling one until its oldest use leaves (none for a total budget). Spend is a USD string. `remaining` is before this request, except that a request rate already counts it.
+How much of each rate and hard budget that applies is left, as a structured-field list: the limit's level (`org`, `project`, `member`, `key`, `group` or `group_each`), what it counts (`requests`, `tokens`, `input_tokens`, `output_tokens`, `cached_tokens`, `spend` or `tool_calls`) and its window (`minute`, `hour`, `day`, `week`, `month`, `total`, or a rolling one's length such as `24h` or `7d`), such as `"key.requests.minute"`, with `model` when the limit names models and `provider` when it names providers, `limit`, `remaining` and `reset` in seconds: until the window resets, or for a rolling one until its oldest use leaves (none for a total budget). Spend is a USD string. `remaining` is before this request, except that a request rate already counts it.
 
 Only when the key's owner may see the project's limits (`limits.view`), spend only with `costs.view`; a 429 from Kaeso carries the limit that refused it with `remaining=0` ([limits and budgets](../console/limits-and-budgets.md#what-an-app-sees)).
 

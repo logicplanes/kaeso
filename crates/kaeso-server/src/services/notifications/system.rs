@@ -346,6 +346,7 @@ pub async fn scope_of(
 ) -> ApiResult<(Option<String>, Option<Uuid>)> {
     Ok(match subject {
         Subject::Org(_) | Subject::Project(_) => (None, None),
+        Subject::Group(_) => (group_name(state, subject).await?, None),
         // An identity provider token entry is named as a key is.
         Subject::Key(key) => match keys::get_subject(&state.pg, project, key, true).await? {
             Some(k) => (Some(k.name), k.user_id),
@@ -367,9 +368,18 @@ pub fn scope<'a>(subject: Subject, name: Option<&'a str>) -> BudgetScope<'a> {
     match (subject, name) {
         (Subject::Key(_), Some(name)) => BudgetScope::Key(name),
         (Subject::User(_) | Subject::ServiceAccount(_), Some(name)) => BudgetScope::Member(name),
-        (Subject::Org(_), _) => BudgetScope::Organization,
+        (Subject::Group(_), Some(name)) => BudgetScope::Group(name),
+        (Subject::Org(_) | Subject::Group(_), _) => BudgetScope::Organization,
         _ => BudgetScope::Project,
     }
+}
+
+/// The name of the group a group's limit counts; none for other limits or a group since deleted.
+pub async fn group_name(state: &AppState, subject: Subject) -> ApiResult<Option<String>> {
+    Ok(match subject {
+        Subject::Group(g) => kaeso_store::pg::groups::name_of(&state.pg, g).await?,
+        _ => None,
+    })
 }
 
 pub fn resets(limit: &Limit, at: OffsetDateTime) -> Option<PrimitiveDateTime> {
@@ -387,11 +397,16 @@ pub async fn limit_reached(
     at: OffsetDateTime,
     session: Option<&str>,
 ) {
+    // A limit each member of a group has for themselves is used up by one member at a time; it
+    // tells nobody rather than tell the organization's managers once per member.
+    if limit.each {
+        return;
+    }
     let result = async {
         let organization = org_name(state, org).await?;
         // An organization's limit is the organization's: those who manage its limits hear of it,
         // and it reads as the organization's, whichever project's request used it up.
-        let of_org = matches!(limit.subject, Subject::Org(_));
+        let of_org = matches!(limit.subject, Subject::Org(_) | Subject::Group(_));
         let place = if of_org {
             organization.clone()
         } else {
@@ -400,7 +415,7 @@ pub async fn limit_reached(
         let (mut to, name, owner) = if of_org {
             (
                 org_holders(state, org, &[OrgRight::OrgLimitsManage]).await?,
-                None,
+                group_name(state, limit.subject).await?,
                 None,
             )
         } else {

@@ -10,7 +10,7 @@ import { queryClient } from "~/query";
 const cells = () => screen.getAllByRole("gridcell").map((c) => c.textContent);
 
 const catalogue = () => [
-  catalogueModel({ aliases: ["fast", "default", "cheap"], overrides: { input_price: "2.5", output_price: null } }),
+  catalogueModel({ aliases: ["fast", "default", "cheap"], overrides: { input_price: "2.5", output_price: null, timeout_seconds: 60 } }),
   catalogueModel({
     id: "cm_haiku",
     model_id: "claude-haiku-4-5",

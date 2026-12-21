@@ -382,6 +382,7 @@
   "format.targetKind.group": "组",
   "format.limit.toolCallBudget": "每个会话的工具调用预算（{amount} 次工具调用）",
   "format.limit.duration": "每个会话的时长上限（{amount} 分钟）",
+  "format.limit.perMember": "每个成员 {limit}",
   "format.limitKind.toolCallBudget": "工具调用预算",
   "format.limitKind.duration": "时长上限",
   "format.limitUnit.toolCalls": "次工具调用",

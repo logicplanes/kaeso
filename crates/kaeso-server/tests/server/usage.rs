@@ -637,6 +637,9 @@ fn pending_usage_saturates_instead_of_overflowing() {
         thresholds: Vec::new(),
         projects: Vec::new(),
         session: None,
+        each: false,
+        bound: None,
+        bound_org: None,
     };
     let pending = batch.pending(project, &every, kaeso_core::limits::Since::Ever);
     assert_eq!((pending.tokens, pending.succeeded), (i64::MAX, 2));

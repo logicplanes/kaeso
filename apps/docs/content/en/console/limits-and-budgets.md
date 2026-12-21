@@ -31,11 +31,21 @@ Every limit in a project it counts stays within it: the project's, its members' 
 
 Seeing the organization's limits needs **View organization limits**, and changing them **Manage organization limits**. Their alerts go to the organization's owners and admins.
 
+## Group limits
+
+A limit can count one of the organization's [groups](groups.md) instead of the whole organization, such as $50 a month for the contractors, or 20 requests a minute for each of them.
+
+1. In the organization's **Limits**, choose **Add limit**, then under **Applies to** choose **A group** and the group.
+2. Leave **Each member on their own** off to count the group's members together, or turn it on so each member has the amount for themselves.
+3. Choose what it counts and the projects, as for an organization's limit.
+
+A member's requests count against the limits of every group they are in, beside their project's, their own and their key's; the first one used up refuses. When someone joins or leaves a group, its limits count them from their next request. A group's limit stays within the organization's limits that count its projects. In `kaeso-limits` it reads `group`, or `group_each` for each member's own, such as `"group.spend.month"`. A group's budget alerts the organization's owners and admins; one each member has for themselves sends no alerts. Deleting a group deletes its limits, and the audit log lists them with the deletion. When Kaeso has to count a group's budget again from stored usage, it counts the group's members as they are then.
+
 ## Kinds of limits
 
 | Kind | Counts | Period |
 | --- | --- | --- |
-| Spend budget | The organization's currency, at the model's prices; checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
+| Spend budget | The organization's currency, at the prices the project pays ([project prices](../concepts/currencies.md#project-prices)); checked in US dollars at the latest rate ([currencies](../concepts/currencies.md#spend-budgets)) | An hour, a day, a week, a month, in total, the last hours or days, or each agent session |
 | Token budget | Tokens: all of them, or only input, output or cached tokens | The same |
 | Request budget | Requests that succeed | The same |
 | Request rate | Requests | A sliding minute |

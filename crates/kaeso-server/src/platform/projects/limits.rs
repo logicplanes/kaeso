@@ -190,6 +190,10 @@ pub(crate) fn subject_view(s: Subject) -> SubjectView {
             kind: "key",
             id: ApiKeyId::from_uuid(id).to_string(),
         },
+        Subject::Group(id) => SubjectView {
+            kind: "group",
+            id: kaeso_core::id::GroupId::from_uuid(id).to_string(),
+        },
     }
 }
 
@@ -475,6 +479,9 @@ pub(crate) async fn limit_from(
             .unwrap_or_else(|| kind.default_thresholds_in(period)),
         projects: Vec::new(),
         session: None,
+        each: false,
+        bound: None,
+        bound_org: None,
     };
     limits::validate(&l, &rates::book(state)).map_err(|e| ApiError::invalid(e.field, e.message))?;
     Ok(l)
@@ -578,13 +585,14 @@ pub(crate) fn who(s: Subject) -> String {
         Subject::User(u) => format!("member {}", UserId::from_uuid(u)),
         Subject::ServiceAccount(a) => format!("member {}", ServiceAccountId::from_uuid(a)),
         Subject::Key(k) => format!("key {}", ApiKeyId::from_uuid(k)),
+        Subject::Group(g) => format!("group {}", kaeso_core::id::GroupId::from_uuid(g)),
     }
 }
 
 fn holds(l: &Limit, key: &keys::KeyAuth) -> bool {
     match l.subject {
-        // Only the organization's own pages and keys change its limits.
-        Subject::Org(_) => false,
+        // Only the organization's own pages and keys change its limits and its groups'.
+        Subject::Org(_) | Subject::Group(_) => false,
         Subject::Project(p) => p == key.project_id,
         Subject::User(u) => key.user_id == Some(u),
         Subject::ServiceAccount(a) => key.service_account_id == Some(a),
@@ -733,6 +741,7 @@ pub(crate) fn twin(l: &Limit, all: &[Limit]) -> bool {
     all.iter().any(|o| {
         o.id != l.id
             && o.subject == l.subject
+            && o.each == l.each
             && o.kind == l.kind
             && o.period == l.period
             && o.rolling == l.rolling
@@ -848,6 +857,7 @@ pub(crate) async fn preview_of(
         let since = l.since(now);
         let mut used = match (l.subject, project) {
             (Subject::Org(org), _) => store::used_of_org(&state.pg, org, l, since, false).await?,
+            (Subject::Group(_), _) => store::used_of_group(&state.pg, l, since, false).await?,
             (_, Some(p)) => engine::used_by(state, p, l, since).await?,
             (_, None) => store::Used::default(),
         };

@@ -169,8 +169,9 @@ pub async fn accept_invite(
         }
         let user = UserId::from_uuid(me.id);
         let mut tx = state.pg.begin().await?;
-        let org = finish(&state, &ctx, &mut tx, &invite, user).await?;
+        let (org, regranted) = finish(&state, &ctx, &mut tx, &invite, user).await?;
         tx.commit().await?;
+        regranted.forget(&state).await;
         return Ok(Json(AcceptedView {
             status: "accepted",
             org_id: org,
@@ -215,8 +216,9 @@ pub async fn accept_invite(
         .after(serde_json::json!({ "email": invite.email }))
         .write(&mut tx)
         .await?;
-    finish(&state, &ctx, &mut tx, &invite, user).await?;
+    let (_, regranted) = finish(&state, &ctx, &mut tx, &invite, user).await?;
     tx.commit().await?;
+    regranted.forget(&state).await;
     let row = users::get(&state.pg, user.uuid())
         .await?
         .ok_or_else(|| ApiError::internal("new user vanished"))?;
@@ -229,9 +231,10 @@ async fn finish(
     tx: &mut sqlx::PgConnection,
     invite: &Invite,
     user: UserId,
-) -> ApiResult<Option<OrgId>> {
+) -> ApiResult<(Option<OrgId>, crate::services::groups::Regranted)> {
     if let Some(org) = invite.org_id {
         crate::services::orgs::ensure_changeable(&state.pg, org).await?;
+        kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     }
     let outcome = accept(&mut *tx, invite, user, ctx.now).await?;
     let (org, revoked_others) = match outcome {
@@ -258,5 +261,11 @@ async fn finish(
         .after(serde_json::json!({ "revoked_invites": revoked_others }))
         .write(tx)
         .await?;
-    Ok(org)
+    let regranted = match org {
+        Some(org) => {
+            crate::services::groups::regrant(tx, org.uuid(), &[user.uuid()], ctx.now).await?
+        }
+        None => crate::services::groups::Regranted::default(),
+    };
+    Ok((org, regranted))
 }

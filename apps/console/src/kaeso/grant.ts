@@ -37,6 +37,7 @@ export function applyChanges(roleRights: ReadonlySet<string>, g: Grant, changes:
 }
 
 export function grantLabel(g: Pick<GrantView, "role" | "rights_added" | "rights_removed">): string {
+  if (g.role.kind === "groups") return t("kaeso.rights.fromGroups", "From groups");
   return g.rights_added.length || g.rights_removed.length ? t("kaeso.rights.customized", "{role} · customized", { role: g.role.name }) : g.role.name;
 }
 

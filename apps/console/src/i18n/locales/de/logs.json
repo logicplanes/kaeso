@@ -449,6 +449,7 @@
   "logs.inspector.startedBy": "Gestartet von",
   "logs.inspector.onlyParentAgent": "Nur Anfragen des Agenten zeigen, der ihn gestartet hat",
   "logs.filter.routeLabel": "Routen-Label",
+  "logs.filter.group": "Gruppe",
   "logs.inspector.removedDecider": "Ein entferntes Entscheidungsmodell",
   "logs.inspector.labelCached": "{model}, wie bei einer früheren Anfrage mit demselben Text",
   "logs.inspector.labelSure": "{model}, zu {percent} sicher, in {duration}",
@@ -495,6 +496,8 @@
   "logs.stop.badgeSlowed": "Gebremst",
   "logs.stop.resume": "Fortsetzen",
   "logs.stop.bySomeone": "Jemand hat sie gestoppt",
+  "logs.inspector.onlyGroup": "Nur Anfragen aus dieser Gruppe zeigen",
+  "logs.source.route": "Route",
   "logs.inspector.searchCap": "Websuchen",
   "logs.inspector.searchCapSet": "Von Kaeso wegen des Ausgabenbudgets auf {count, plural, one {# Suche} other {# Suchen}} begrenzt"
 }

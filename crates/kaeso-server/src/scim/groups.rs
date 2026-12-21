@@ -1,7 +1,7 @@
 //! `/Groups`: the identity provider's groups, which become the organization's groups. A group a
 //! sign-in's claim already named, by the same `externalId` or, when the provider sends none, by
 //! the same `displayName`, is taken over rather than made twice; from then on SCIM alone sets its
-//! members.
+//! members. A change of members applies what the group gives in the same transaction.
 
 use std::collections::HashMap;
 
@@ -17,7 +17,7 @@ use super::{
     rfc3339, scim_json,
 };
 use crate::platform::audit::{Action, system_event};
-use crate::services::groups::{LISTED_IN_AUDIT, MAX_NAME};
+use crate::services::groups::{LISTED_IN_AUDIT, MAX_NAME, regrant};
 use crate::state::AppState;
 
 fn view(scope: &Scope, g: &Group, members: &[Uuid]) -> Value {
@@ -118,6 +118,7 @@ fn listed(users: &[Uuid]) -> Value {
 /// Writes the group with exactly `members`, of the people the organization knows, and records
 /// what changed in its audit log.
 async fn save(
+    state: &AppState,
     scope: &Scope,
     mut tx: sqlx::Transaction<'_, sqlx::Postgres>,
     g: &Group,
@@ -177,7 +178,10 @@ async fn save(
             .await?;
         }
     }
+    let changed: Vec<Uuid> = joined.iter().chain(&left).copied().collect();
+    let regranted = regrant(&mut tx, scope.org, &changed, g.updated_at).await?;
     tx.commit().await?;
+    regranted.forget(state).await;
     Ok(scim_json(status, &view(scope, g, &members)))
 }
 
@@ -229,7 +233,16 @@ pub(super) async fn create(state: &AppState, scope: &Scope, asked: &Asked) -> Sc
                 updated_at: now,
                 ..before.clone()
             };
-            save(scope, tx, &g, Some(&before), &members, StatusCode::CREATED).await
+            save(
+                state,
+                scope,
+                tx,
+                &g,
+                Some(&before),
+                &members,
+                StatusCode::CREATED,
+            )
+            .await
         }
         None => {
             let g = Group {
@@ -242,7 +255,7 @@ pub(super) async fn create(state: &AppState, scope: &Scope, asked: &Asked) -> Sc
                 created_at: now,
                 updated_at: now,
             };
-            save(scope, tx, &g, None, &members, StatusCode::CREATED).await
+            save(state, scope, tx, &g, None, &members, StatusCode::CREATED).await
         }
     }
 }
@@ -269,7 +282,16 @@ pub(super) async fn replace(
         ..before.clone()
     };
     let members = members_of(body.get("members").unwrap_or(&Value::Null));
-    save(scope, tx, &g, Some(&before), &members, StatusCode::OK).await
+    save(
+        state,
+        scope,
+        tx,
+        &g,
+        Some(&before),
+        &members,
+        StatusCode::OK,
+    )
+    .await
 }
 
 /// `members[value eq "usr_…"]`, as Okta and Entra ID name one member to remove.
@@ -334,7 +356,16 @@ pub(super) async fn patch(
     let now = state.clock.now();
     g.synced_at = Some(now);
     g.updated_at = now;
-    save(scope, tx, &g, Some(&before), &members, StatusCode::OK).await
+    save(
+        state,
+        scope,
+        tx,
+        &g,
+        Some(&before),
+        &members,
+        StatusCode::OK,
+    )
+    .await
 }
 
 pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimResult<Response> {
@@ -342,11 +373,17 @@ pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimRes
     store::lock_org(&mut *tx, scope.org).await?;
     let g = find(&mut tx, scope, id).await?;
     let members = store::member_ids(&mut *tx, scope.org, g.id).await?;
+    let limits = crate::services::groups::limits_of(&mut tx, scope.org, g.id).await?;
     store::delete(&mut *tx, scope.org, g.id).await?;
+    let regranted = regrant(&mut tx, scope.org, &members, state.clock.now()).await?;
     let mut before = listed(&members);
     if let Some(o) = before.as_object_mut() {
         o.insert("name".into(), g.display_name.clone().into());
         o.insert("external_id".into(), g.external_id.clone().into());
+        // Its limits go with it.
+        if !limits.is_empty() {
+            o.insert("limits".into(), limits.clone().into());
+        }
     }
     system_event(
         &mut tx,
@@ -359,6 +396,10 @@ pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimRes
     )
     .await?;
     tx.commit().await?;
+    regranted.forget(state).await;
+    if !limits.is_empty() {
+        crate::services::limits::forget_org(state, scope.org).await;
+    }
     let mut resp = Response::new(axum::body::Body::empty());
     *resp.status_mut() = StatusCode::NO_CONTENT;
     Ok(resp)

@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
 import type { GroupDetail, GroupView } from "~/api/generated/types";
-import { ORG, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
+import { ORG, OTHER_PROJECT, PROJECT, project, signedIn, withRights } from "~/test/fixtures";
 import { OTHER_USER, member, notifications, paged } from "~/test/fixtures/org";
 import { apiError, noContent, on, requests, type ApiRequest } from "~/test/network";
 import { renderApp } from "~/test/render";
+import { catalogueModel } from "~/test/fixtures/project";
 
 const PATH = `/settings/orgs/${ORG}/members?tab=groups`;
 const LONG = "Plattform- und Infrastrukturteam für die Zahlungsabwicklung 平台与基础设施团队";
@@ -25,6 +26,7 @@ const detail = (over: Partial<GroupDetail>): GroupDetail => ({
   ...view({}),
   people: [],
   rules: [],
+  grants: { role: null, projects: [] },
   ...over,
 });
 
@@ -171,7 +173,7 @@ describe("organization groups", () => {
     const sheet = await screen.findByRole("dialog", { name: LONG });
     expect(await within(sheet).findByText("Nobody in it yet")).toBeInTheDocument();
     expect(within(sheet).getByRole("textbox", { name: "Name" })).toBeDisabled();
-    expect(within(sheet).getByText(/You need Change member roles/)).toBeInTheDocument();
+    expect(within(sheet).getAllByText(/You need Change member roles/).length).toBeGreaterThan(0);
     expect(within(sheet).queryByRole("button", { name: "Delete group" })).not.toBeInTheDocument();
     expect(within(sheet).queryByRole("combobox", { name: "Add a member" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Create group" })).not.toBeInTheDocument();
@@ -270,19 +272,18 @@ describe("organization groups", () => {
             role: null,
             projects: [
               { project: PROJECT, role: "developer" },
-              { project: "proj_gone", role: "viewer" },
+              { project: "proj_gone", role: "role_gone" },
             ],
           },
-          { group: "data-team", role: "role_gone", projects: [] },
         ],
       }),
     );
     const { user, router } = await renderApp(`${PATH}&group=grp_sso`);
     const sheet = await screen.findByRole("dialog", { name: "data-team" });
-    expect(await within(sheet).findByText("No organization role")).toBeInTheDocument();
+    const rules = await within(sheet).findByRole("grid", { name: "Sign-in rules" });
+    expect(within(rules).getByText("No organization role")).toBeInTheDocument();
     expect(await within(sheet).findByText(/as Developer/)).toBeInTheDocument();
-    expect(within(sheet).getByText(/proj_gone as Viewer/)).toBeInTheDocument();
-    expect(within(sheet).getByText("Organization role: role_gone")).toBeInTheDocument();
+    expect(within(sheet).getByText(/proj_gone as role_gone/)).toBeInTheDocument();
     await user.click(within(sheet).getByRole("button", { name: "Edit rules" }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`/settings/orgs/${ORG}/security`));
   });
@@ -307,24 +308,193 @@ describe("organization groups", () => {
     expect(screen.getByRole("dialog", { name: "data-team" })).toBeInTheDocument();
   });
 
-  it("renames a group made in Kaeso, and opens and closes its dialog from the address", async () => {
+  it("sets what a group gives: an organization role and a role in projects", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    let current = detail({ ...list[0], grants: { role: null, projects: [] } });
+    on("GET", "orgs/:org/groups/:group", () => current);
+    on("PUT", "orgs/:org/groups/:group/grants", ({ body }: ApiRequest) => {
+      current = { ...current, grants: body as GroupDetail["grants"] };
+      return current;
+    });
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
+    await user.click(await screen.findByRole("option", { name: "Developer" }));
+    await user.click(within(sheet).getByRole("button", { name: "Add a project" }));
+    await user.click(within(sheet).getByRole("combobox", { name: "Role in project 1" }));
+    await user.click(await screen.findByRole("option", { name: "Viewer" }));
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([
+      { role: "developer", projects: [{ project: PROJECT, role: "viewer" }] },
+    ]);
+    await user.click(within(sheet).getByRole("button", { name: "Remove Checkout assistant" }));
+    expect(within(sheet).getByRole("button", { name: "Save" })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).getByRole("combobox", { name: "Role in project 1" })).toBeInTheDocument();
+  });
+
+  it("limits a project's models for the group, keeping a model the catalogue no longer has by its id", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/projects/:project/models", paged([catalogueModel()]));
+    let current = detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "developer", models: ["cm_gone"] }] } });
+    on("GET", "orgs/:org/groups/:group", () => current);
+    on("PUT", "orgs/:org/groups/:group/grants", ({ body }: ApiRequest) => {
+      current = { ...current, grants: body as GroupDetail["grants"] };
+      return current;
+    });
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByText(/their lists add up/)).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { description: "Models in project 1" }));
+    await user.click(await screen.findByRole("option", { name: /cm_gone/ }));
+    await user.click(await screen.findByRole("option", { name: /claude-sonnet-4-5|Sonnet/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([
+      { role: null, projects: [{ project: PROJECT, role: "developer", models: ["cm_sonnet"] }] },
+    ]);
+    await user.click(within(sheet).getByRole("button", { description: "Models in project 1" }));
+    await user.click(await screen.findByRole("option", { name: /claude-sonnet-4-5|Sonnet/ }));
+    await user.keyboard("{Escape}");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(requests("PUT", "orgs/:org/groups/:group/grants").at(-1)?.body).toEqual({
+        role: null,
+        projects: [{ project: PROJECT, role: "developer", models: null }],
+      }),
+    );
+  });
+
+  it("says when a project's list lost every model it named", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/projects/:project/models", paged([catalogueModel()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: null, projects: [{ project: PROJECT, role: "developer", models: [] }] } }));
+    await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByText("No model: the models it listed left the catalogue. Choose some here.")).toBeInTheDocument();
+  });
+
+  it("moves a project's grant to another project and takes the organization role away", async () => {
+    const third = project({ id: "proj_search", name: "Search" });
+    const projects = [project(), project({ id: OTHER_PROJECT, name: "Support desk" }), third];
+    signedIn({ projects });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged(projects));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: "developer", projects: [{ project: PROJECT, role: "viewer" }] } }));
+    on("PUT", "orgs/:org/groups/:group/grants", ({ body }: ApiRequest) => detail({ ...list[0], grants: body as GroupDetail["grants"] }));
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    await user.click(await within(sheet).findByRole("combobox", { name: "Organization role" }));
+    await user.click(await screen.findByRole("option", { name: "No organization role" }));
+    await user.click(within(sheet).getByRole("button", { name: "Add a project" }));
+    await user.click(within(sheet).getByRole("combobox", { name: "Project 1" }));
+    await user.click(await screen.findByRole("option", { name: "Search" }));
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await notifications().findByText("What Engineering gives is saved")).toBeInTheDocument();
+    expect(requests("PUT", "orgs/:org/groups/:group/grants").map((r) => r.body)).toEqual([
+      {
+        role: null,
+        projects: [
+          { project: "proj_search", role: "viewer", models: null },
+          { project: OTHER_PROJECT, role: "developer" },
+        ],
+      },
+    ]);
+  });
+
+  it("reads a group that gives nothing yet, and offers no project once it gives a role in every one", async () => {
+    signedIn({ projects: [project()] });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: {} }));
+    const { user } = await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByRole("combobox", { name: "Organization role" })).toHaveTextContent("No organization role");
+    expect(within(sheet).queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Add a project" }));
+    const add = within(sheet).getByRole("button", { name: "Add a project" });
+    expect(add).toHaveAttribute("aria-disabled", "true");
+    await user.click(add);
+    expect(within(sheet).queryByRole("combobox", { name: "Project 2" })).not.toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).queryByRole("combobox", { name: "Project 1" })).not.toBeInTheDocument();
+  });
+
+  it("removes one person from a group and keeps the others", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/members", paged([member()]));
+    const person = (user: string, name: string) => ({ user, name, email: null, avatar_url: null, member: true, added_at: "2026-12-19T10:00:00Z" });
+    let people: GroupDetail["people"] = [person(OTHER_USER, "Grace Hopper"), person("usr_mei", "Mei Chen")];
+    const current = () => detail({ id: "grp_long", name: LONG, people, members: people.length });
+    on("GET", "orgs/:org/groups/:group", current);
+    let answer = () => {};
+    on(
+      "DELETE",
+      "orgs/:org/groups/:group/members/:user",
+      ({ params }: ApiRequest) =>
+        new Promise((resolve) => {
+          answer = () => {
+            people = people.filter((p) => p.user !== params.user);
+            resolve(current());
+          };
+        }),
+    );
+    const { user } = await renderApp(`${PATH}&group=grp_long`);
+    const sheet = await screen.findByRole("dialog", { name: LONG });
+    await user.click(await within(sheet).findByRole("button", { name: "Remove Grace Hopper from the group" }));
+    await waitFor(() => expect(within(sheet).getByRole("button", { name: "Remove Grace Hopper from the group" })).toHaveAttribute("aria-busy", "true"));
+    expect(within(sheet).getByRole("button", { name: "Remove Mei Chen from the group" })).not.toHaveAttribute("aria-busy", "true");
+    answer();
+    await waitFor(() => expect(within(sheet).queryByText("Grace Hopper")).not.toBeInTheDocument());
+    expect(within(sheet).getByText("Mei Chen")).toBeInTheDocument();
+    expect(requests("DELETE", "orgs/:org/groups/:group/members/:user").map((r) => r.params.user)).toEqual([OTHER_USER]);
+  });
+
+  it("renames a group made in Kaeso by its name alone", async () => {
     signedIn();
     on("GET", "orgs/:org/groups", paged(list));
     on("GET", "orgs/:org/groups/:group", detail({ ...list[1] }));
     on("PATCH", "orgs/:org/groups/:group", ({ body }: ApiRequest) => detail({ ...list[1], ...(body as object) }));
-    const { user, router } = await renderApp(`${PATH}&create=true`);
-    expect(await screen.findByRole("dialog", { name: "Create group" })).toBeInTheDocument();
-    await user.keyboard("{Escape}");
-    await waitFor(() => expect(router.state.location.search).toEqual({ tab: "groups" }));
-    await router.navigate({ to: "/settings/orgs/$org/members", params: { org: ORG }, search: { tab: "groups", group: "grp_long" } });
+    const { user } = await renderApp(`${PATH}&group=grp_long`);
     const sheet = await screen.findByRole("dialog", { name: LONG });
     const name = await within(sheet).findByRole("textbox", { name: "Name" });
-    await user.type(name, " 2");
-    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
-    expect(name).toHaveValue(LONG);
-    await user.type(name, " 2");
+    await user.clear(name);
+    await user.type(name, "Platform");
     await user.click(within(sheet).getByRole("button", { name: "Save" }));
     expect(await notifications().findByText("Group saved")).toBeInTheDocument();
-    expect(requests("PATCH", "orgs/:org/groups/:group").map((r) => r.body)).toEqual([{ name: `${LONG} 2` }]);
+    expect(requests("PATCH", "orgs/:org/groups/:group").map((r) => r.body)).toEqual([{ name: "Platform" }]);
+  });
+
+  it("puts back an empty identity provider id", async () => {
+    signedIn();
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[2], external_id: null }));
+    const { user } = await renderApp(`${PATH}&group=grp_sso`);
+    const sheet = await screen.findByRole("dialog", { name: "data-team" });
+    await user.type(await within(sheet).findByRole("textbox", { name: "Identity provider id" }), "data");
+    expect(within(sheet).getByRole("button", { name: "Save" })).toBeInTheDocument();
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    expect(within(sheet).getByRole("textbox", { name: "Identity provider id" })).toHaveValue("");
+  });
+
+  it("shows what a group gives, locked, to someone who can't change it", async () => {
+    withRights(["org.view", "members.view"], { role: "member" });
+    on("GET", "orgs/:org/groups", paged(list));
+    on("GET", "orgs/:org/projects", paged([project()]));
+    on("GET", "orgs/:org/groups/:group", detail({ ...list[0], grants: { role: "admin", projects: [{ project: PROJECT, role: "developer" }] } }));
+    await renderApp(`${PATH}&group=grp_scim`);
+    const sheet = await screen.findByRole("dialog", { name: "Engineering" });
+    expect(await within(sheet).findByRole("combobox", { name: "Organization role" })).toBeDisabled();
+    expect(within(sheet).queryByRole("button", { name: "Add a project" })).not.toBeInTheDocument();
+    expect(within(sheet).getAllByText(/You need Change member roles/).length).toBeGreaterThan(0);
   });
 });

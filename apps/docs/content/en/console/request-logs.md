@@ -102,7 +102,7 @@ Scores are deleted with their request, by [retention](log-retention.md#retention
 
 ## Keep, export and delete logs
 
-**Export** downloads the requests that match the current filters, as CSV or JSON Lines. Each organization chooses under **Organization settings** › **Logging** whether content and media are kept, and for how long. [Keep, export and delete logs](log-retention.md) covers exports, retention, kept media and deleting logs.
+**Export** downloads the requests that match the current filters, as CSV or JSON Lines; `price_source` and `price_id` say whose price each request cost: KPMR's (`kpmr`), the project's own version (`project`), the provider's reported charge (`provider`) or a source's reported cost (`source`) ([project prices](../concepts/currencies.md#project-prices)). Each organization chooses under **Organization settings** › **Logging** whether content and media are kept, and for how long. [Keep, export and delete logs](log-retention.md) covers exports, retention, kept media and deleting logs.
 
 ## Next steps
 

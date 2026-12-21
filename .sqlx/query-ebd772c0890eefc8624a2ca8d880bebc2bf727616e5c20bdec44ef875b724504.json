@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE project_memberships SET preset = 'custom', role_id = NULL, rights_added = '{}', rights_removed = '{}', from_sso_group = false, updated_at = now() WHERE project_id = $1 AND user_id = $2",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "ebd772c0890eefc8624a2ca8d880bebc2bf727616e5c20bdec44ef875b724504"
+}

@@ -14,8 +14,8 @@ use crate::platform::access::Ctx;
 use crate::platform::audit::Action;
 use crate::platform::error::{ApiError, ApiResult};
 use crate::platform::grants::{
-    GrantRequest, GrantView, RoleBook, RoleRef, check_project, check_project_peer, lock_roles,
-    org_from_store, project_from_store, project_to_store, project_view, requested_role,
+    GrantRequest, GrantView, RoleBook, RoleRef, check_project, check_project_peer, has_own_role,
+    lock_roles, org_from_store, project_from_store, project_to_store, project_view, requested_role,
 };
 use crate::platform::json::Body;
 use crate::platform::orgs::members::MemberUser;
@@ -32,6 +32,9 @@ pub struct ProjectMemberView {
     pub user: MemberUser,
     #[doc = "Their project role and rights."]
     pub grant: GrantView,
+    #[doc = "Whether they have a role of their own here; `false` when only their\n\
+        groups make them a member."]
+    pub own_role: bool,
     #[doc = "When they joined the project."]
     #[serde(with = "time::serde::rfc3339")]
     pub joined_at: OffsetDateTime,
@@ -56,6 +59,7 @@ fn view(m: &ProjectMember) -> ApiResult<ProjectMemberView> {
             avatar_url: crate::platform::views::avatar_url(m.avatar.as_deref()),
         },
         grant: project_view(&grant_of(m)?, RoleRef::of_project(&m.grant())),
+        own_role: has_own_role(&m.grant()),
         joined_at: m.created_at,
     })
 }
@@ -121,6 +125,7 @@ pub async fn add(
     let project = ensure_active(&ctx, ARCHIVED)?;
     let org = ctx.org()?.org.id;
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     lock_roles(&mut tx, org, &[requested_role(&req.grant)]).await?;
     let (grant, role) = RoleBook::load(&mut *tx, org)
         .await?
@@ -154,6 +159,8 @@ pub async fn add(
         .await?;
     tx.commit().await?;
     crate::services::keys::forget_user_in_org(&state, ctx.org()?.org.id, req.user_id.uuid()).await;
+    // A role of their own lifts the model lists their groups gave them here.
+    crate::services::catalogue::forget(&state, project).await;
     let row = members::get_project(&state.pg, project, req.user_id.uuid())
         .await?
         .ok_or_else(|| ApiError::not_found("member"))?;
@@ -198,11 +205,16 @@ pub async fn update(
     let project = ensure_active(&ctx, ARCHIVED)?;
     let org = ctx.org()?.org.id;
     let mut tx = state.pg.begin().await?;
+    kaeso_store::pg::groups::lock_org(&mut *tx, org).await?;
     let current = member(&mut *tx, &ctx, &user).await?;
     lock_roles(&mut tx, org, &[current.role_id, requested_role(&req)]).await?;
     let target = member(&mut *tx, &ctx, &user).await?;
     let before = grant_of(&target)?;
     let (after, role) = RoleBook::load(&mut *tx, org).await?.project_grant(&req)?;
+    let after = ProjectGrant {
+        group: before.group,
+        ..after
+    };
     check_peer(&mut *tx, &ctx, &target).await?;
     check_project(ctx.project()?.rights, Some(&before), &after)?;
     if !members::update_project(&mut *tx, project, target.user_id, &project_to_store(&after))
@@ -218,6 +230,8 @@ pub async fn update(
         .await?;
     tx.commit().await?;
     crate::services::keys::forget_user_in_org(&state, ctx.org()?.org.id, target.user_id).await;
+    // A role of their own lifts the model lists their groups gave them here.
+    crate::services::catalogue::forget(&state, project).await;
     Ok(Json(view(&member(&state.pg, &ctx, &user).await?)?))
 }
 
@@ -225,7 +239,8 @@ pub async fn update(
     delete,
     path = "/orgs/{org}/projects/{project}/members/{user}",
     summary = "Removes a member from the project and archives their keys in it. Their\n\
-    model access and limits in the project go with the membership.",
+    model access and limits in the project go with the membership. While a group still\n\
+    gives them a role here, only their own role goes and they stay a member.",
     tag = "projects",
     params(("org" = OrgId, Path), ("project" = ProjectId, Path), ("user" = UserId, Path)),
     responses((status = 204, description = "Removed."))
@@ -236,9 +251,29 @@ pub async fn remove(
     Path((_o, _p, user)): Path<(String, String, String)>,
 ) -> ApiResult<StatusCode> {
     let project = ensure_active(&ctx, ARCHIVED)?;
-    let target = member(&state.pg, &ctx, &user).await?;
-    check_peer(&state.pg, &ctx, &target).await?;
     let mut tx = state.pg.begin().await?;
+    // Under the group lock, so what groups give here can't change between reading and removing.
+    kaeso_store::pg::groups::lock_org(&mut *tx, ctx.org()?.org.id).await?;
+    let target = member(&mut *tx, &ctx, &user).await?;
+    check_peer(&state.pg, &ctx, &target).await?;
+    if !has_own_role(&target.grant()) {
+        return Err(ApiError::Conflict(
+            "Only their groups make them a member here; change the groups instead.".into(),
+        ));
+    }
+    if !target.group_presets.is_empty() || !target.group_rights.is_empty() {
+        members::keep_project_from_groups(&mut *tx, project, target.user_id).await?;
+        ctx.audit(Some(ctx.org()?.id()), Action::ProjectMemberRightsUpdate)
+            .target("user", UserId::from_uuid(target.user_id))
+            .before(project_view(&grant_of(&target)?, RoleRef::of_project(&target.grant())))
+            .after(serde_json::json!({ "project": ProjectId::from_uuid(project).to_string(), "own_role": null, "kept": "groups" }))
+            .write(&mut tx)
+            .await?;
+        tx.commit().await?;
+        crate::services::keys::forget_user_in_org(&state, ctx.org()?.org.id, target.user_id).await;
+        crate::services::catalogue::forget(&state, project).await;
+        return Ok(StatusCode::NO_CONTENT);
+    }
     members::delete_project(&mut *tx, project, target.user_id).await?;
     let limits = kaeso_store::pg::limits::delete_of_user(
         &mut *tx,

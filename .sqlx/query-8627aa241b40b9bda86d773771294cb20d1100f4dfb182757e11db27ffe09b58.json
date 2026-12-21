@@ -1,0 +1,72 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT m.project_id, m.preset, m.role_id, m.from_sso_group,\n           (cardinality(m.group_presets) + cardinality(m.group_rights) > 0) AS \"from_groups!\"\n           FROM project_memberships m JOIN projects p ON p.id = m.project_id\n           WHERE p.org_id = $1 AND m.user_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "project_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "project_id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "preset",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "preset"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "role_id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "role_id"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "from_sso_group",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "project_memberships",
+            "name": "from_sso_group"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "from_groups!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Uuid"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      true,
+      false,
+      null
+    ]
+  },
+  "hash": "8627aa241b40b9bda86d773771294cb20d1100f4dfb182757e11db27ffe09b58"
+}

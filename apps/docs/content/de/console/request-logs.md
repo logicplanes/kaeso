@@ -103,7 +103,7 @@ Bewertungen werden mit ihrer Anfrage gelöscht, durch die [Aufbewahrung](log-ret
 
 ## Protokolle aufbewahren, exportieren und löschen
 
-**Exportieren** lädt die Anfragen herunter, die zu den aktuellen Filtern passen, als CSV oder JSON Lines. Jede Organisation legt unter **Organisationseinstellungen** › **Protokollierung** fest, ob Inhalte und Medien aufbewahrt werden und wie lange. [Protokolle aufbewahren, exportieren und löschen](log-retention.md) behandelt Exporte, Aufbewahrung, aufbewahrte Medien und das Löschen von Protokollen.
+**Exportieren** lädt die Anfragen herunter, die zu den aktuellen Filtern passen, als CSV oder JSON Lines; `price_source` und `price_id` sagen, wessen Preis jede Anfrage gekostet hat: den von KPMR (`kpmr`), die eigene Version des Projekts (`project`), die vom Anbieter gemeldete Abrechnung (`provider`) oder die von einer Quelle gemeldeten Kosten (`source`) ([Projektpreise](../concepts/currencies.md#projektpreise)). Jede Organisation legt unter **Organisationseinstellungen** › **Protokollierung** fest, ob Inhalte und Medien aufbewahrt werden und wie lange. [Protokolle aufbewahren, exportieren und löschen](log-retention.md) behandelt Exporte, Aufbewahrung, aufbewahrte Medien und das Löschen von Protokollen.
 
 ## Nächste Schritte
 

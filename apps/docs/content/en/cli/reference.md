@@ -195,6 +195,12 @@ Verbs: `list`, `show`, `create`, `resend`, `delete`
 
 Invitations to the organization. `create` takes the email address and `--role`.
 
+#### `kaeso group`
+
+Verbs: `list`, `show`, `create`, `update`, `grants`, `add`, `remove`, `delete`
+
+The organization's groups, from SCIM, sign-ins or made in Kaeso. `list --member` lists someone's groups. `grants` sets the organization role (`--role`) and the roles in projects (`--projects`, as JSON with an optional model list per project) that the group gives; it replaces what the group gave. `add` and `remove` change the members of a group made in Kaeso; SCIM and sign-ins set the others. [How groups work](../console/groups.md)
+
 #### `kaeso role`
 
 Verbs: `list`, `show`, `create`, `update`, `delete`
@@ -251,7 +257,7 @@ A project's aliases. `--model` sends every request to one model; `--route` takes
 
 Verbs: `list`, `show`, `create`, `update`, `delete`
 
-Limits and budgets of the organization, or with `--project` of a project. `create` takes `--kind`, `--amount` and `--period`; `--hard` refuses requests past the limit, and `--alert-at` sets the percentages that notify.
+Limits and budgets of the organization, or with `--project` of a project. `create` takes `--kind`, `--amount` and `--period`; `--hard` refuses requests past the limit, and `--alert-at` sets the percentages that notify. Without `--project`, `--group` counts one group's members, together or with `--each-member true` each on their own.
 
 #### `kaeso agent-protection`
 
@@ -264,6 +270,12 @@ With `--project`, how the project protects its agent sessions against loops, rep
 Verbs: `list`, `stop`, `resume`
 
 With `--project`, `list` shows the agent sessions that are stopped or slowed down now. `stop <session>` stops a session by the id its client sends, such as Claude Code's: its running requests end, and later ones are refused until `--minutes` pass or `resume <session>` lets it go on. It needs the right `sessions.stop`.
+
+#### `kaeso price`
+
+Verbs: `list`, `history`, `set`, `unset`, `cancel`
+
+The prices a project pays for its models ([project prices](../concepts/currencies.md#project-prices)). `set` takes the provider, `--model`, prices such as `--input` and `--output` per million tokens in `--currency`, `--percent` of KPMR's price for the prices left out, or without `--model` for every model of the provider, and `--starts` for a later start; `--body` adds long-context and unit prices as JSON, such as `{"prices":{"price_tiers":[…]}}`. `unset` ends a price, and `cancel` takes back a scheduled one before it starts.
 
 ### Usage and logs
 

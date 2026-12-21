@@ -41,7 +41,8 @@ pub struct RoleRef {
         the custom role's id (`role_…`)."]
     #[schema(example = "developer")]
     pub id: String,
-    #[doc = "`builtin` or `custom`."]
+    #[doc = "`builtin`, `custom`, or `groups` for a project membership only the\n\
+        member's groups give (`id` is `groups` then)."]
     #[schema(example = "builtin")]
     pub kind: &'static str,
     #[doc = "The name shown in the console."]
@@ -87,9 +88,23 @@ impl RoleRef {
     pub fn of_project(g: &Grant) -> RoleRef {
         match g.preset.parse::<ProjectPreset>() {
             Ok(p) => RoleRef::project_builtin(p),
+            Err(_) if g.role_id.is_none() && !no_groups(g) => RoleRef {
+                id: "groups".to_owned(),
+                kind: "groups",
+                name: "From groups".to_owned(),
+            },
             Err(_) => RoleRef::custom(g.role_id, g.role_name.as_deref()),
         }
     }
+}
+
+fn no_groups(g: &Grant) -> bool {
+    g.group_presets.is_empty() && g.group_rights.is_empty()
+}
+
+/// Whether a project membership has a role of its own, not only what the member's groups give.
+pub fn has_own_role(g: &Grant) -> bool {
+    !(g.preset == "custom" && g.role_id.is_none())
 }
 
 #[derive(Clone, Debug, Default, Deserialize, ToSchema)]
@@ -138,8 +153,12 @@ pub struct GrantView {
     pub rights_added: Vec<&'static str>,
     #[doc = "Rights removed from the role."]
     pub rights_removed: Vec<&'static str>,
-    #[doc = "The effective rights: the role's, plus added, minus removed."]
+    #[doc = "The effective rights: the role's, plus added, minus removed, plus what\n\
+        the member's groups give."]
     pub rights: Vec<&'static str>,
+    #[doc = "The rights the member's groups give, beside their role; for org grants,\n\
+        in the org (what groups give in every project is in `project_rights`)."]
+    pub group_rights: Vec<&'static str>,
     #[doc = "Org grants only: the project rights the org role holds in every\n\
         project of the org."]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -271,11 +290,40 @@ pub fn org_from_store(g: &Grant) -> ApiResult<OrgGrant> {
         ),
         Err(e) => return Err(ApiError::internal(e)),
     };
+    let (group, group_every_project) = org_group_rights(g)?;
     Ok(OrgGrant {
         added: parse_org(&g.rights_added)?,
         removed: parse_org(&g.rights_removed)?,
+        group,
+        group_every_project,
         ..base
     })
+}
+
+// What a member's groups give in the organization and in every project: the built-in roles'
+// rights as this release defines them, and the custom roles' rights as stored.
+fn org_group_rights(g: &Grant) -> ApiResult<(OrgRights, ProjectRights)> {
+    let mut org = parse_org(&g.group_rights)?;
+    let mut every = parse_project(&g.group_project_rights)?;
+    for preset in &g.group_presets {
+        let preset = preset.parse::<OrgPreset>().map_err(ApiError::internal)?;
+        if preset != OrgPreset::Owner {
+            org = org.union(preset.rights());
+            every = every.union(preset.project_rights());
+        }
+    }
+    Ok((org, every))
+}
+
+fn project_group_rights(g: &Grant) -> ApiResult<ProjectRights> {
+    let mut rights = parse_project(&g.group_rights)?;
+    for preset in &g.group_presets {
+        let preset = preset
+            .parse::<ProjectPreset>()
+            .map_err(ApiError::internal)?;
+        rights = rights.union(preset.rights());
+    }
+    Ok(rights)
 }
 
 pub fn project_from_store(g: &Grant) -> ApiResult<ProjectGrant> {
@@ -290,6 +338,7 @@ pub fn project_from_store(g: &Grant) -> ApiResult<ProjectGrant> {
     Ok(ProjectGrant {
         added: parse_project(&g.rights_added)?,
         removed: parse_project(&g.rights_removed)?,
+        group: project_group_rights(g)?,
         ..base
     })
 }
@@ -333,6 +382,7 @@ pub fn org_view(g: &OrgGrant, role: RoleRef) -> GrantView {
         rights_added: g.added.names(),
         rights_removed: g.removed.names(),
         rights: g.effective().names(),
+        group_rights: g.group.names(),
         project_rights: Some(g.every_project().names()),
     }
 }
@@ -344,6 +394,7 @@ pub fn project_view(g: &ProjectGrant, role: RoleRef) -> GrantView {
         rights_added: g.added.names(),
         rights_removed: g.removed.names(),
         rights: g.effective().names(),
+        group_rights: g.group.names(),
         project_rights: None,
     }
 }

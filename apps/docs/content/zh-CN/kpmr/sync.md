@@ -65,7 +65,7 @@ KPMR 没有新内容时，它会打印 `The model data is current: KPMR has noth
 
 网关应用新目录时：
 
-- **价格和其他值会更新**到每个项目的模型，项目[覆盖](../console/models-and-aliases.md#更改模型的参数)的字段除外。
+- **价格和其他值会更新**到每个项目的模型，项目[覆盖](../console/models-and-aliases.md#更改模型的参数)的字段和项目[自己支付](../concepts/currencies.md#项目价格)的价格除外。
 - **价格变更和不再收录的模型**会记入实例的[审计日志](../console/instance-administration.md#查看审计日志)；价格变更还会记入其项目按新价格计费的每个组织的[审计日志](../console/organizations-and-projects.md#查看审计日志)。项目会以最后已知的值保留 KPMR 不再收录的模型。
 - **无法读取的模型条目**保留网关原有的值，网关会记录一条注明该条目的警告。项目仍视该模型为已收录，也不会有 Webhook 报告它不再收录。网关无法读取且从未有过的模型不会加入。目录的其余部分仍会应用。
 

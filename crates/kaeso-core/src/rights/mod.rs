@@ -148,6 +148,8 @@ pub struct OrgGrant {
     pub every_project: ProjectRights,
     pub added: OrgRights,
     pub removed: OrgRights,
+    pub group: OrgRights,
+    pub group_every_project: ProjectRights,
 }
 
 impl OrgGrant {
@@ -158,6 +160,8 @@ impl OrgGrant {
             every_project: preset.project_rights(),
             added: OrgRights::EMPTY,
             removed: OrgRights::EMPTY,
+            group: OrgRights::EMPTY,
+            group_every_project: ProjectRights::EMPTY,
         }
     }
 
@@ -168,6 +172,8 @@ impl OrgGrant {
             every_project,
             added: OrgRights::EMPTY,
             removed: OrgRights::EMPTY,
+            group: OrgRights::EMPTY,
+            group_every_project: ProjectRights::EMPTY,
         }
     }
 
@@ -189,6 +195,7 @@ impl OrgGrant {
         self.base
             .union(self.added)
             .minus(self.removed)
+            .union(self.group)
             .minus(OrgRights::owner_only())
     }
 
@@ -196,7 +203,7 @@ impl OrgGrant {
         if self.is_owner() {
             return ProjectRights::all();
         }
-        self.every_project
+        self.every_project.union(self.group_every_project)
     }
 
     #[must_use]
@@ -222,6 +229,7 @@ pub struct ProjectGrant {
     pub base: ProjectRights,
     pub added: ProjectRights,
     pub removed: ProjectRights,
+    pub group: ProjectRights,
 }
 
 impl ProjectGrant {
@@ -231,6 +239,7 @@ impl ProjectGrant {
             base: preset.rights(),
             added: ProjectRights::EMPTY,
             removed: ProjectRights::EMPTY,
+            group: ProjectRights::EMPTY,
         }
     }
 
@@ -240,6 +249,7 @@ impl ProjectGrant {
             base: rights,
             added: ProjectRights::EMPTY,
             removed: ProjectRights::EMPTY,
+            group: ProjectRights::EMPTY,
         }
     }
 
@@ -251,7 +261,10 @@ impl ProjectGrant {
     }
 
     pub fn effective(&self) -> ProjectRights {
-        self.base.union(self.added).minus(self.removed)
+        self.base
+            .union(self.added)
+            .minus(self.removed)
+            .union(self.group)
     }
 
     #[must_use]

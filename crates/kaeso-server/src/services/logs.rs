@@ -1135,6 +1135,42 @@ fn is_text(block: &kaeso_kpp::Block) -> bool {
 // request's other finishing work (#1521).
 const READ_AFTER_REPLY_BYTES: usize = 16 << 10;
 
+/// Reads the member's groups while the request starts, so its log is written in one step.
+pub async fn warm_member_groups(state: &AppState, org: Uuid, user: Option<Uuid>) {
+    if let Some(user) = user
+        && state.request_logs()
+    {
+        member_groups(state, org, user).await;
+    }
+}
+
+/// The groups a member is in, by their public ids, for the request log. A group change shows
+/// within a minute; a failed read logs the request without groups rather than losing it.
+async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> std::sync::Arc<Vec<String>> {
+    // Requests of one member that miss the cache together share one read.
+    let pg = state.pg.clone();
+    let found = state
+        .caches
+        .member_groups
+        .try_get_with((org, user), async move {
+            let groups = kaeso_store::pg::groups::of_user(&pg, org, user).await?;
+            let mut ids: Vec<String> = groups
+                .iter()
+                .map(|g| kaeso_core::id::GroupId::from_uuid(g.id).to_string())
+                .collect();
+            ids.sort();
+            Ok::<_, kaeso_store::StoreError>(std::sync::Arc::new(ids))
+        })
+        .await;
+    match found {
+        Ok(ids) => ids,
+        Err(e) => {
+            tracing::warn!(error = %e, "cannot read the member's groups; the request is logged without them");
+            Default::default()
+        }
+    }
+}
+
 pub async fn record(state: &AppState, o: &Outcome) {
     record_with(state, o, o.request_body.clone()).await;
 }
@@ -1185,6 +1221,10 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
         .user_id
         .or(caller.service_account_id)
         .unwrap_or(Uuid::nil());
+    let groups = match caller.user_id {
+        Some(user) => member_groups(state, caller.org_id, user).await,
+        None => Default::default(),
+    };
     let log = LogRow {
         request_id: o.request_id.uuid(),
         org_id: caller.org_id,
@@ -1338,6 +1378,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             .and_then(|p| p.version)
             .unwrap_or_default(),
         prices: crate::services::usage::logged_prices(o),
+        groups: groups.as_ref().clone(),
         search_cap: u16::try_from(o.search_cap).unwrap_or(u16::MAX),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
@@ -1573,6 +1614,7 @@ fn text_bytes(log: &LogRow) -> u64 {
         .tags
         .iter()
         .chain(&log.route_labels)
+        .chain(&log.groups)
         .map(|t| t.len() as u64)
         .sum();
     let fields: u64 = [

@@ -65,6 +65,7 @@ import { useProjectRights } from "~/auth/rights";
 import { FeedbackSection } from "./feedback";
 import { agentLabel, requestClassLabel } from "./client-sessions";
 import { FromLogsDialog } from "../datasets/from-logs-dialog";
+import { useGroupNames } from "./groups";
 import { useSourceNames } from "../sources/names";
 import { useNeedsRight } from "~/auth/needs-right";
 import { trippedText } from "./agent-tripped";
@@ -118,6 +119,7 @@ export type InspectorFilter = SearchPatch<
     | "route_label"
     | "key"
     | "member"
+    | "group"
     | "tag"
     | "source_id"
     | "prompt"
@@ -534,6 +536,7 @@ function Overview({
   const modelName = useModelName(org, project);
   const targets = useTargets(org, project, e, keyName);
   const sources = useSourceNames(org, project);
+  const groupNames = useGroupNames(org);
   const only = (filter: InspectorFilter) => () => onFilter(filter);
   const providers = useProviders(org);
   const u = e.usage;
@@ -874,6 +877,14 @@ function Overview({
                 </Filtered>
               ),
             },
+            ...e.groups.map((g) => ({
+              label: t("logs.filter.group", "Group"),
+              value: (
+                <Filtered label={t("logs.inspector.onlyGroup", "Show only requests from this group")} onFilter={only({ group: g })}>
+                  <Long>{groupNames.name(g)}</Long>
+                </Filtered>
+              ),
+            })),
             e.source_id
               ? {
                   label: t("logs.filter.reportedBy", "Reported by"),
