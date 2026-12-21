@@ -82,7 +82,7 @@ A refused record changes nothing, and the source's sheet shows the reason for th
 
 ## Limits and alerts
 
-Observed requests count toward the project's limits and budgets, and toward each member's and service account's, so budget alerts include them. A limit's view shows how much of its use sources reported.
+Observed requests count toward the project's limits and budgets, and toward each member's and service account's, so budget alerts include them. A limit's view shows how much of its use sources reported. They count in no limit of an agent session, agent protection doesn't watch them, and a session whose every request a source reports can't be stopped ([stop a session](../console/agent-protection.md#stop-a-session)).
 
 > [!IMPORTANT]
 > Kaeso can't stop an observed request, because it isn't in its path. A hard budget that observed requests use up still refuses the requests that do go through Kaeso. So a source key can use up the project's budgets as an API key can: keep it as secret as one, and disable the source or give it a new key if it leaks.

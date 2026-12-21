@@ -72,7 +72,7 @@ A window, a start and which tokens a limit counts are set when the limit is adde
 
 A coding agent works in sessions, and **Each agent session on its own** counts a spend, token or request budget for every session apart: one session that runs away is refused while the others go on, such as "each session may spend at most 5 USD and make 300 tool calls". Two kinds count only per session: a **Tool call budget**, the tool calls the model makes in the session's replies, and a **Duration**, the minutes since the session's first request.
 
-- A session is the id its client sends with each request: Claude Code's `x-claude-code-session-id`, Codex's `session-id`, OpenCode's `x-opencode-session-id`, or `kaeso-session-id` from any other app ([follow a session](request-logs.md#follow-a-session)). Only model requests through the API count; requests without a session id count in no session limit.
+- A session is the id its client sends with each request: Claude Code's `x-claude-code-session-id`, Codex's `session-id`, OpenCode's `x-opencode-session-id`, or `kaeso-session-id` from any other app ([follow a session](request-logs.md#follow-a-session)). Only model requests through the API count; requests without a session id, and those a [source](../sources/index.md) reports, count in no session limit.
 - A session belongs to the key and member that sent it: another key or member that names the same id counts apart.
 - A session's counters last 7 days after its last request. A key and member start at most 2,000 sessions a UTC day that count on their own; later new sessions that day share one budget.
 - A session limit alerts only at the thresholds you give it, none by default, and at most once an hour, whichever session crosses them.

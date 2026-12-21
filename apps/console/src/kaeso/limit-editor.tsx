@@ -317,7 +317,7 @@ export function LimitEditor({
           <>
             <Switch
               label={t("kaeso.limitEditor.perSession", "Each agent session on its own")}
-              description={t("kaeso.limitEditor.perSessionHint", "Counts each session a coding tool names, from its first request.")}
+              description={t("kaeso.limitEditor.perSessionHint", "Counts each session a coding tool names, from its first request through Kaeso.")}
               checked={value.period === "session"}
               disabled={onlyPerSession(value.kind)}
               disabledReason={t("kaeso.limitEditor.perSessionOnly", "Tool call budgets and durations count one session at a time.")}

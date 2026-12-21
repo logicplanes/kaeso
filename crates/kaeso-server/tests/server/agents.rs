@@ -4258,3 +4258,43 @@ async fn device_codes_belong_to_their_client_and_guesses_are_limited() {
         "Too many codes tried; try again in 15 minutes."
     );
 }
+
+#[tokio::test]
+async fn an_agent_cant_stop_a_session_kaeso_doesnt_carry_and_hears_why() {
+    let (_s, app, owner) = setup().await;
+    app.state
+        .clickhouse
+        .as_ref()
+        .unwrap()
+        .migrate(&app.state.pg)
+        .await
+        .unwrap();
+    let project = common::first_project(&app, &owner).await;
+    let a = sign_in(
+        &app,
+        &owner.cookie,
+        grant(
+            &owner.org_id,
+            &["org.view"],
+            &["project.view", "logs.metadata.view", "sessions.stop"],
+        ),
+    )
+    .await;
+    let refused = tool(
+        &app,
+        &a.access,
+        "post_project_session_stop",
+        json!({
+            "org": owner.org_id, "project": project, "agent_model": "claude",
+            "session": "4e1f7a1c-2b3d-4c5e-8f9a-0b1c2d3e4f5a", "body": {}
+        }),
+    )
+    .await;
+    assert_eq!(refused["isError"], true, "{refused:?}");
+    let error = &refused["structuredContent"]["error"];
+    assert_eq!(error["type"], "session_not_carried", "{refused:?}");
+    assert_eq!(
+        error["message"],
+        "No request of this session goes through Kaeso, so it can't stop it."
+    );
+}

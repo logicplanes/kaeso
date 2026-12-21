@@ -2146,6 +2146,9 @@ pub struct ClientGroupView {
     pub requests: u64,
     #[doc = "Of those, the ones answered with a status of 400 or above."]
     pub failed: u64,
+    #[doc = "Of `requests`, those a source reported, which Kaeso saw but didn't carry. A session\n\
+        whose requests are all observed can't be stopped."]
+    pub observed: u64,
     #[doc = "Uncached input tokens."]
     pub input_tokens: u64,
     #[doc = "Output tokens (reasoning included)."]
@@ -2280,6 +2283,7 @@ pub async fn sessions(
                     session_id: g.session_id,
                     requests: g.requests,
                     failed: g.failed,
+                    observed: g.observed,
                     input_tokens: g.input_tokens,
                     output_tokens: g.output_tokens,
                     cache_read_tokens: g.cache_read_tokens,

@@ -1104,6 +1104,7 @@ const messages = (): Rule[] => [
     count: "number",
   }),
   rule("errors.sessions.notHeld", () => t("errors.sessions.notHeld", "This session isn't stopped or slowed down.")),
+  rule("errors.sessions.notCarried", () => t("errors.sessions.notCarried", "No request of this session goes through Kaeso, so it can't stop it.")),
   rule("errors.measureTokensOnly", () => t("errors.measureTokensOnly", "Only token budgets and rates count input, output or cached tokens.")),
   rule("errors.rollingHours", () => t("errors.rollingHours", "A rolling window is 1 to 720 hours.")),
   rule("errors.rollingDays", () => t("errors.rollingDays", "A rolling window is 1 to 90 days.")),

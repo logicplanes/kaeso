@@ -731,6 +731,8 @@ pub struct ClientGroup {
     pub session_id: String,
     pub requests: u64,
     pub failed: u64,
+    /// Of `requests`, those a source reported, which never passed through Kaeso.
+    pub observed: u64,
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub cache_read_tokens: u64,
@@ -792,6 +794,7 @@ pub async fn client_groups(
     let mut sql = format!(
         "SELECT {key} AS key, client_session_id AS session_id, \
          countIf({STARTED}) AS requests, countIf(status >= 400 AND {STARTED}) AS failed, \
+         countIf(source = 'observed' AND {STARTED}) AS observed, \
          sum(input_tokens) AS input_tokens, sum(output_tokens) AS output_tokens, \
          sum(cache_read_tokens) AS cache_read_tokens, sum(cache_write_tokens) AS cache_write_tokens, \
          sum(reasoning_tokens) AS reasoning_tokens, sum(cost) AS cost, \
@@ -824,6 +827,37 @@ pub async fn client_groups(
         q = b.bind(q);
     }
     q.fetch_all::<ClientGroup>().bounded(ch).await
+}
+
+/// Whether the project's log holds a request of the client's session, started at `since` or
+/// later, that an app sent through the model API: the only requests of a session Kaeso can stop.
+/// A source's reports don't count.
+pub async fn session_through_api(
+    ch: &ClickHouse,
+    org: Uuid,
+    project: Uuid,
+    session: &str,
+    since: OffsetDateTime,
+) -> Result<bool, StoreError> {
+    #[derive(Row, Deserialize)]
+    struct Found {
+        found: u8,
+    }
+    Ok(ch
+        .client()
+        .query(
+            "SELECT toUInt8(1) AS found FROM request_log WHERE org_id = ? AND project_id = ? \
+             AND started_at >= fromUnixTimestamp64Milli(?) AND client_session_id = ? \
+             AND source = 'api' LIMIT 1",
+        )
+        .bind(org)
+        .bind(project)
+        .bind(i64::try_from(since.unix_timestamp_nanos() / 1_000_000).unwrap_or(0))
+        .bind(session)
+        .fetch_optional::<Found>()
+        .bounded(ch)
+        .await?
+        .is_some_and(|f| f.found == 1))
 }
 
 // A request id is a UUIDv7 made as the request starts, so a day either side of its time lets the
