@@ -1159,33 +1159,26 @@ pub async fn warm_member_groups(state: &AppState, org: Uuid, user: Option<Uuid>)
     if let Some(user) = user
         && state.request_logs()
     {
-        member_groups(state, org, user).await;
+        let _ = crate::services::limits::member_groups(state, org, user).await;
     }
 }
 
-/// The groups a member is in, by their public ids, for the request log. A group change shows
-/// within a minute; a failed read logs the request without groups rather than losing it.
-async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> std::sync::Arc<Vec<String>> {
-    // Requests of one member that miss the cache together share one read.
-    let pg = state.pg.clone();
-    let found = state
-        .caches
-        .member_groups
-        .try_get_with((org, user), async move {
-            let groups = kaeso_store::pg::groups::of_user(&pg, org, user).await?;
-            let mut ids: Vec<String> = groups
+/// The groups a member is in, by their public ids, for the request log: the cache group limits
+/// read, which a change to someone's groups drops. A failed read logs the request without groups
+/// rather than losing it.
+async fn member_groups(state: &AppState, org: Uuid, user: Uuid) -> Vec<String> {
+    match crate::services::limits::member_groups(state, org, user).await {
+        Ok(of) => {
+            let mut ids: Vec<String> = of
                 .iter()
-                .map(|g| kaeso_core::id::GroupId::from_uuid(g.id).to_string())
+                .map(|g| kaeso_core::id::GroupId::from_uuid(*g).to_string())
                 .collect();
             ids.sort();
-            Ok::<_, kaeso_store::StoreError>(std::sync::Arc::new(ids))
-        })
-        .await;
-    match found {
-        Ok(ids) => ids,
+            ids
+        }
         Err(e) => {
             tracing::warn!(error = %e, "cannot read the member's groups; the request is logged without them");
-            Default::default()
+            Vec::new()
         }
     }
 }
@@ -1397,7 +1390,7 @@ async fn record_with(state: &AppState, o: &Outcome, body: Option<Bytes>) {
             .and_then(|p| p.version)
             .unwrap_or_default(),
         prices: crate::services::usage::logged_prices(o),
-        groups: groups.as_ref().clone(),
+        groups,
         search_cap: u16::try_from(o.search_cap).unwrap_or(u16::MAX),
     };
     let content_expires = days(o.started_at, cfg.content_days.min(cfg.metadata_days));
