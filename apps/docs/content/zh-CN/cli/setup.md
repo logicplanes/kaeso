@@ -41,11 +41,26 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 `CLAUDE_CONFIG_DIR`、`CODEX_HOME`、`XDG_CONFIG_HOME` 和 `GEMINI_CLI_HOME` 会像对工具一样改变这些文件的位置。在 Windows 上，`~` 指您的用户文件夹。
 
-`--dry-run` 只显示命令将添加的设置，从不显示文件中的其他设置，也不创建密钥。对于它不会改写的文件，例如带注释的 OpenCode `opencode.jsonc`，它会显示需要您手动添加的内容。加上 `--json` 时，它会为应用或脚本列出每个工具的文件：`shown`（路径）、`creates`，以及 `sets`，即它添加的设置（密钥文件为 `null`）；`takes_out` 列出它移除的设置，`by_hand` 指出需要您自行修改的文件。项目设有花费预算时，Codex 的网页搜索需要限制搜索次数；`--no-web-search` 会在 Codex 设置中关闭它。
+命令只修改它设置的项：注释、设置的顺序、缩进、换行符和字节顺序标记都保持原样，带注释的 `opencode.jsonc` 和 Gemini CLI 的 `settings.json` 也是如此。如果存在 OpenCode 的 `opencode.jsonc`，设置会写入该文件，因为 OpenCode 在 `opencode.json` 之后读取它。链接到其他位置的设置文件仍保持为链接，修改写入其指向的文件。
+
+`--dry-run` 只显示命令将添加、移除或替换的设置，从不显示文件中的其他设置，也不创建密钥。加上 `--json` 时，它会为应用或脚本列出每个工具的文件：`shown`（路径）、`creates`，以及 `sets`，即它添加的设置（密钥文件为 `null`）；`takes_out` 列出它移除的设置，`replaces` 列出原先让工具指向别处的设置及其原值。项目设有花费预算时，Codex 的网页搜索需要限制搜索次数；`--no-web-search` 会在 Codex 设置中关闭它。
+
+## 工具设置无法修改时
+
+每个工具单独设置：一个工具的设置出现问题，绝不会妨碍其他工具。命令会让这样的文件保持原样，不为该工具创建密钥，并说明问题是什么、在哪里：
+
+```text
+✗ OpenCode 未设置：~/.config/opencode/opencode.json 将 provider.kaeso 设为了对象以外的内容（第 3 行，第 16 列），kaeso 不会修改它。
+  请在该处修正后重新运行命令。
+```
+
+以下情况下命令不会修改文件：文件不是有效的 JSON 或 TOML、不是 UTF-8 文本、命令要修改的设置类型与工具文档不符、该设置出现两次、文件大于 4 MB、文件为只读、文件是文件夹、文件链接到不存在的文件，或者其路径上的某个文件夹实际是文件。一个工具的文件要么全部写入，要么全部不写：某次写入失败时，之前已写入的文件会恢复原内容。
+
+当命令处理的每个工具都已设置好时，`kaeso setup` 以 `0` 退出。若有一个或多个工具无法设置，它仍会设置其他工具，并以这些失败对应的[退出码](reference.md#退出码)退出；失败原因不同时以 `1` 退出。加上 `--json` 时，标准输出仍会列出每个工具，每个都带有 `outcome`：`set_up`；使用 `--dry-run` 时为 `planned`；`skipped` 并附 `reason`（`not_found`，或使用 `--repo` 时为 `no_repository_settings`）；或 `failed` 并附 `error`，其中给出 `file`、`line` 和 `column`。`--undo` 对每个工具也是如此，`outcome` 为 `undone` 或 `failed`。
 
 ## Claude Code 状态栏中的预算
 
-Claude Code 会在提示符下方显示 Kaeso 预算，例如 `Kaeso · 今日 $50 已用 78% · 00:00 重置`：即计入该工具密钥的预算（密钥自身的、您的、项目的，或在您有权查看组织限额时计入该项目的组织预算）中最接近用完的那个。用量达到 75% 时该行变为黄色，达到 95% 时变为红色；没有适用的预算或无法连接实例时不显示任何内容。它需要有查看项目限额的权限。
+Claude Code 会在提示符下方显示 Kaeso 预算，例如 `Kaeso · 今日 $50 已用 78% · 00:00 重置`：即计入该工具密钥的预算（密钥自身的、您的、项目的，或在您有权查看组织限额时计入该项目的组织预算）中最接近用完的那个。对于[组的限额](../console/groups.md#限制)，它计入您所在的组中由成员共享的限额；每个成员各自享有的限额不报告可显示的用量；如果您无权查看组织的成员，则不计入任何组的限额。用量达到 75% 时该行变为黄色，达到 95% 时变为红色；没有适用的预算或无法连接实例时不显示任何内容。它需要有查看项目限额的权限。
 
 Claude Code 为此运行 `kaeso setup status --line claude-code`，该命令最多每 30 秒询问一次实例。您已有的状态栏会保留：在终端中，命令会询问是否在其后显示 Kaeso 的部分，`--chain-status-line` 则直接这样做。`--no-status-line` 不添加状态栏。`kaeso setup status` 会列出本机已设置的每个工具的预算。
 

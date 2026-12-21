@@ -1026,6 +1026,62 @@ describe("LogInspector", () => {
     expect(open).toHaveAttribute("aria-description", "This request's content wasn't logged");
   });
 
+  it("keeps Open in Playground disabled, with the reason, for a model this person can't use there", async () => {
+    signedIn();
+    projectData();
+    on(
+      "GET",
+      "orgs/:org/projects/:project/playground/models",
+      page([playgroundModel({ provider: "anthropic", model: "claude-haiku-4-5", model_id: "claude-haiku-4-5" })]),
+    );
+    logsData({ rows: [logRow()], entries: [logEntry({ content: logContent(chatRequest, kppReply) })] });
+    await renderApp(projectPath("logs?log=req_0001"));
+    const dialog = await sheet();
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Open in Playground" })).toHaveAttribute("aria-disabled", "true"));
+    expect(within(dialog).getByRole("button", { name: "Open in Playground" })).toHaveAttribute(
+      "aria-description",
+      "You can't use this request's model in the Playground",
+    );
+  });
+
+  it("keeps Add to a dataset disabled, with the reason, for a request whose content wasn't logged", async () => {
+    signedIn();
+    projectData();
+    logsData({
+      rows: [logRow({ id: "req_0001" }), logRow({ id: "req_0002", has_content: false, source: "observed", key_id: null })],
+      entries: [
+        logEntry({ id: "req_0001", content: logContent(null, kppReply) }),
+        logEntry({ id: "req_0002", has_content: false, source: "observed", key_id: null }),
+      ],
+    });
+    const { router } = await renderApp(projectPath("logs?log=req_0001"));
+    let dialog = await sheet();
+    let add = await within(dialog).findByRole("button", { name: "Add to a dataset" });
+    await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "true"));
+    expect(add).toHaveAttribute("aria-description", "This request's content wasn't logged");
+    await router.navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, log: "req_0002" }) });
+    dialog = await sheet();
+    add = await within(dialog).findByRole("button", { name: "Add to a dataset" });
+    await waitFor(() => expect(add).toHaveAttribute("aria-description", "This request's content wasn't logged"));
+    expect(add).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("lets someone who may not read content add a request whose content the log kept, and not one it didn't", async () => {
+    signedIn({ projectRights: without("logs.content.view") });
+    projectData();
+    logsData({
+      rows: [logRow({ id: "req_0001" }), logRow({ id: "req_0002", has_content: false })],
+      entries: [logEntry({ id: "req_0001", content: null }), logEntry({ id: "req_0002", has_content: false, content: null })],
+    });
+    const { router } = await renderApp(projectPath("logs?log=req_0001"));
+    let add = await within(await sheet()).findByRole("button", { name: "Add to a dataset" });
+    await waitFor(() => expect(add).not.toHaveAttribute("aria-disabled"));
+    expect(add).toBeEnabled();
+    await router.navigate({ to: ".", search: (s: Record<string, unknown>) => ({ ...s, log: "req_0002" }) });
+    add = await within(await sheet()).findByRole("button", { name: "Add to a dataset" });
+    await waitFor(() => expect(add).toHaveAttribute("aria-disabled", "true"));
+  });
+
   it("opens the request in the Playground with its model and settings, its last message in the composer", async () => {
     signedIn();
     projectData();
