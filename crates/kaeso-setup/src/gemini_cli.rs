@@ -69,11 +69,12 @@ pub(crate) fn plan(layout: &Layout, target: &Target) -> Result<Plan, Error> {
         removed,
         replaced,
         replaced_model: None,
+        provider: None,
     })
 }
 
 // The value a `.env` line gives `name`, without the quotes dotenv takes off.
-fn env_value(text: &str, name: &str) -> Option<String> {
+pub(crate) fn env_value(text: &str, name: &str) -> Option<String> {
     text.lines()
         .rev()
         .find(|line| env_name(line) == name)

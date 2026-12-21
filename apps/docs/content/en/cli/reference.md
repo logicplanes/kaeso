@@ -92,7 +92,7 @@ Shows who is signed in to the instance, where the sign-in is kept, and your orga
 
 #### `kaeso setup [tool…]`
 
-Options: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
+Options: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--yes`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
 
 Connects `claude-code`, `codex`, `opencode` and `gemini-cli`, by default every one found on this machine, to a project with a key of its own for each, and writes their settings. It signs in first when the machine isn't signed in to the instance. `--undo` puts the settings back and archives the keys ([connect coding tools](setup.md)).
 

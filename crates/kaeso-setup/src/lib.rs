@@ -10,6 +10,7 @@ pub mod layout;
 #[cfg(test)]
 mod malformed_tests;
 mod opencode;
+pub mod overrides;
 pub mod record;
 #[cfg(test)]
 mod tests_support;
@@ -172,6 +173,34 @@ pub struct Plan {
     pub replaced: Vec<(String, String)>,
     // A model the person had set that the key can't call, and the one set instead.
     pub replaced_model: Option<(String, String)>,
+    // A provider the person had added for this instance by hand, changed in place.
+    pub provider: Option<String>,
+}
+
+// Whether an address a tool has is this instance's, with or without `/v1` and a final slash.
+pub(crate) fn same_instance(address: &str, origin: &str) -> bool {
+    let address = address.trim_end_matches('/');
+    let address = address.strip_suffix("/v1").unwrap_or(address);
+    address.eq_ignore_ascii_case(origin.trim_end_matches('/'))
+}
+
+// The key a tool that reads it from a file has there now: OpenCode's key file, Gemini CLI's
+// `.env`. The others ask `kaeso setup key`, whose key is in the credential store.
+pub fn key_in_files(tool: Tool, layout: &Layout, key_file: &Path) -> Option<String> {
+    let text = |p: &Path| {
+        read(p)
+            .ok()
+            .flatten()
+            .and_then(|b| String::from_utf8(b).ok())
+    };
+    let key = match tool {
+        Tool::OpenCode => text(key_file)?.trim().to_owned(),
+        Tool::GeminiCli => {
+            gemini_cli::env_value(&text(&layout.gemini_dir().join(".env"))?, "GEMINI_API_KEY")?
+        }
+        Tool::ClaudeCode | Tool::Codex => return None,
+    };
+    (!key.is_empty()).then_some(key)
 }
 
 pub(crate) fn without_credentials(address: &str) -> String {

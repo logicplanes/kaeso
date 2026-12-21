@@ -21,10 +21,15 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 1. 带上实例和项目运行 `kaeso setup`。省略 `--org` 和 `--project` 时，可在终端中从列表里选择；只有一个组织或一个项目时，命令会直接使用它。
 2. 如果本机尚未登录，浏览器会打开以便登录。
-3. 命令会找到本机的工具，为每个工具创建密钥，写入其设置，并列出更改的文件。
-4. 启动工具。它的请求现在经由 Kaeso 发送。
+3. 命令会根据命令或设置文件夹找到本机的工具，找到多个工具时，会在终端中询问要设置哪些（按回车设置全部）。它为每个工具创建密钥，写入其设置，并列出更改的文件。
+4. 它以工具自身的格式、按工具获取模型列表的方式，用每个工具的密钥发送一个请求进行检查，并说明该密钥可调用多少个模型，或请求被拒绝的原因。
+5. 启动工具。它的请求现在经由 Kaeso 发送。
 
-如只连接部分工具，请指定它们：`kaeso setup claude-code codex`。命令接受 `claude-code`、`codex`、`opencode` 和 `gemini-cli`。
+如只连接部分工具，请指定它们：`kaeso setup claude-code codex`。命令接受 `claude-code`、`codex`、`opencode` 和 `gemini-cli`。`--yes` 不做任何询问：设置找到的所有工具；除非加上 `--chain-status-line`，否则保留您已有的状态栏；有多个组织或项目可选时需要 `--org` 和 `--project`。没有终端或使用 `--json` 时，命令同样不会询问。
+
+再次运行 `kaeso setup` 是安全的。如果某个工具的密钥仍是您在该项目中处于有效状态的密钥、可调用设置中列出的每个模型且仍能响应，就会保留该密钥；如果其设置已包含命令要写入的内容，则不做任何更改，并在该工具的那一行中说明。使用 `--models` 或 `--expires`，密钥已归档、将在一周内过期或被实例拒绝，换了项目，或本机登录的是另一个人时，会创建新密钥并归档旧密钥。实例暂时未响应检查时，不会因此替换密钥。您在 Codex 或 OpenCode 中为同一实例手动添加的提供方会被原地修改，而不会在旁边再添加一个。
+
+命令还会指出优先于其写入内容的设置，这些设置会让工具仍然连到别处：您运行命令所在仓库中 Claude Code 的 `.claude/settings.json` 和 `.claude/settings.local.json`、Codex 的 `.codex/config.toml`、OpenCode 的 `opencode.json` 和 `.opencode/`、Gemini CLI 的 `.gemini/settings.json`，以及从该处到您主文件夹之间的任何 `.env`（Gemini CLI 会读取它而不是 `~/.gemini/.env`）；Claude Code 的管理员设置；带有自己 `model_provider` 的 Codex 配置文件；以及您的 shell 导出的变量。原先让工具连到另一个网关的设置，例如另一个 `ANTHROPIC_BASE_URL` 或 Codex 的 `model_provider`，会被替换并列出；`--undo` 会将其恢复。
 
 ## 写入的内容
 
@@ -56,7 +61,7 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 以下情况下命令不会修改文件：文件不是有效的 JSON 或 TOML、不是 UTF-8 文本、命令要修改的设置类型与工具文档不符、该设置出现两次、文件大于 4 MB、文件为只读、文件是文件夹、文件链接到不存在的文件，或者其路径上的某个文件夹实际是文件。一个工具的文件要么全部写入，要么全部不写：某次写入失败时，之前已写入的文件会恢复原内容。
 
-当命令处理的每个工具都已设置好时，`kaeso setup` 以 `0` 退出。若有一个或多个工具无法设置，它仍会设置其他工具，并以这些失败对应的[退出码](reference.md#退出码)退出；失败原因不同时以 `1` 退出。加上 `--json` 时，标准输出仍会列出每个工具，每个都带有 `outcome`：`set_up`；使用 `--dry-run` 时为 `planned`；`skipped` 并附 `reason`（`not_found`，或使用 `--repo` 时为 `no_repository_settings`）；或 `failed` 并附 `error`，其中给出 `file`、`line` 和 `column`。`--undo` 对每个工具也是如此，`outcome` 为 `undone` 或 `failed`。
+当命令处理的每个工具都已设置好时，`kaeso setup` 以 `0` 退出。若有一个或多个工具无法设置，它仍会设置其他工具，并以这些失败对应的[退出码](reference.md#退出码)退出；失败原因不同时以 `1` 退出。加上 `--json` 时，标准输出仍会列出每个工具，每个都带有 `outcome`：`set_up`；未做更改时为 `unchanged`；使用 `--dry-run` 时为 `planned`；`skipped` 并附 `reason`（`not_found`、`not_chosen`，或使用 `--repo` 时为 `no_repository_settings`）；或 `failed` 并附 `error`，其中给出 `file`、`line` 和 `column`。`--undo` 对每个工具也是如此，`outcome` 为 `undone` 或 `failed`。
 
 ## Claude Code 状态栏中的预算
 
@@ -92,7 +97,7 @@ sudo kaeso setup --managed --instance kaeso.example.com
 kaeso setup --undo
 ```
 
-`--undo` 将每个文件逐字节恢复到首次设置之前的状态，并归档工具的密钥。归档需要 kaeso 的登录具有 `account.keys.manage`（**完全访问**包含此权限）；没有该权限时，`--undo` 会列出每个密钥，由您在控制台中归档。指定工具可只撤销这些工具。设置之后被修改过的文件保持不变；`--force` 会强制恢复。加 `--repo` 或 `--managed` 可撤销相应设置。再次运行 `kaeso setup` 会创建新密钥并归档旧密钥；此时，您在此期间修改过的文件也会保持不变，除非加上 `--force`。
+`--undo` 将每个文件逐字节恢复到首次设置之前的状态，并归档工具的密钥。归档需要 kaeso 的登录具有 `account.keys.manage`（**完全访问**包含此权限）；没有该权限时，`--undo` 会列出每个密钥，由您在控制台中归档。指定工具可只撤销这些工具。设置之后被修改过的文件保持不变；`--force` 会强制恢复。加 `--repo` 或 `--managed` 可撤销相应设置。再次运行 `kaeso setup` 时，在其写入之后您修改过的文件也会保持不变，除非加上 `--force`。
 
 命令将备份保存在您的[实例列表](instance-list.md)旁边的 `setup` 中。
 
