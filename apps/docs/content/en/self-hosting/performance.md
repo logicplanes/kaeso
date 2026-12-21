@@ -68,9 +68,9 @@ Kaeso 0.8.0, 0.10.3 and 0.10.4 each ran as a gateway of its own in this run, in 
 | Kaeso 0.10.3 | 5,587 | 4,845 | +0.94 / +0.65 / +0.58 ms | +1.23 ms | 357 µs | 115 + 531 MB |
 | Kaeso 0.8.0 | 5,387 | 4,740 | +0.78 / +0.59 / +0.57 ms | +1.31 ms | 371 µs | 140 + 599 MB |
 
-- **0.10.3 to 0.10.4:** with request logs on, 3% fewer requests a second, 4,684 against 4,845; 0.8.0's rounds overlap both. 0.10.4's peak memory at full load was higher in every round, 121 against 113 MB at the median, and so was its databases', 593 against 525 MB; both overlap 0.8.0's.
-- **0.8.0 to 0.10.3:** 0.10.3's databases' peak memory was lower, 525 against 559 MB. With request logs on, the gateway's own peak memory was higher, 274 against 229 MB.
-- **Everywhere else** in this table the rounds overlap, requests a second without request logs included, so the rounds show no change in requests a second without request logs for 0.10.4 against either.
+- **0.10.3 to 0.10.4:** with request logs on, 3% fewer requests a second, 4,684 against 4,845 at the median; 0.8.0's rounds overlap both. With request logs off, 0.10.4's peak memory at full load was higher in every round: 121 against 113 MB at the median. So was its databases' peak memory, 593 against 525 MB. 0.10.4's rounds of both overlap 0.8.0's, and 0.10.3 reached 164 and 622 MB in its own run.
+- **0.8.0 to 0.10.3:** with request logs off, 0.10.3's databases' peak memory was lower, 525 against 559 MB at the median. With request logs on, the gateway's own was higher, 274 against 229 MB at the median.
+- **Everywhere else** in this table the rounds overlap, requests a second without request logs included. So without request logs, the rounds show no change in requests a second for 0.10.4 against either.
 
 The rounds don't show a change's cause. The earlier runs, [0.10.3](https://kaeso.app/benchmarks/0.10.3), [0.10.2](https://kaeso.app/benchmarks/0.10.2), [0.8.0](https://kaeso.app/benchmarks/0.8.0), [0.7.9](https://kaeso.app/benchmarks/0.7.9), [0.7.5](https://kaeso.app/benchmarks/0.7.5), [0.7.4](https://kaeso.app/benchmarks/0.7.4), [0.7.3](https://kaeso.app/benchmarks/0.7.3), [0.7.2](https://kaeso.app/benchmarks/0.7.2) and [0.7.0](https://kaeso.app/benchmarks/0.7.0), ran on other machines of the same type and stay published with their scripts and raw results. Kaeso's own benchmark measures every release against the one before; its reports are in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
@@ -89,7 +89,7 @@ Every gateway ran as its project ships it, against the mock in the Anthropic Mes
 
 ## How it ran
 
-- **Machine:** a DigitalOcean CPU-Optimized c-4 with 4 dedicated vCPUs (Intel Xeon Platinum 8280, 2.7 GHz), 8 GB of memory, Ubuntu 24.04 and Docker, in London, on 21 December 2026. Before the run, its scheduled jobs, package updates, snapd and the provider's agents were turned off, and so were transparent huge pages and swapping. Its Xeon differs from the 0.10.3 run's (Platinum 8168) and is older than the 0.8.0 run's (Platinum 8358): the same Kaeso 0.8.0 served 5,387 requests a second here against 7,037 there, 23% fewer. The driver reached about 26,900 straight to the mock against about 28,000, so every gateway's numbers are lower than in that run.
+- **Machine:** a DigitalOcean CPU-Optimized c-4 with 4 dedicated vCPUs (Intel Xeon Platinum 8280, 2.7 GHz), 8 GB of memory, Ubuntu 24.04 and Docker, in London, on 21 December 2026. Before the run, its scheduled jobs, package updates, snapd and the provider's agents were turned off, and so were transparent huge pages and swapping. Its Xeon differs from the 0.10.3 run's (Platinum 8168) and is older than the 0.8.0 run's (Platinum 8358). The same Kaeso 0.8.0 served 5,387 requests a second here against 7,037 there, 23% fewer. The driver reached about 26,900 straight to the mock against about 28,000, and every gateway served fewer requests a second than in that run.
 - **Cores:** each gateway ran in Docker on the host network, pinned to two cores. The mock, the load drivers and Kaeso's databases ran on the other two.
 - **Benchmark:** `BerriAI/ai-gateway-bench` at `44365ca`, with its mock provider and drivers unchanged: `load-probe` for requests, `run_http_bench.py` for streams and `session_runner.py` for sessions.
 - **Mock provider:** its first token after 20 ms, then 40 tokens 5 ms apart. In the capacity run, it answers at once.
@@ -108,7 +108,7 @@ maximhq/bifrost:v2.9.2@sha256:1d0a243bf1d1c3e52c4673e0b8a0fca937774c3172e46023d1
 portkeyai/gateway:1.15.2@sha256:97f094d9c8a764cbfaa2a7138c0017b247ca923bb06db1b4c13b7f8a33b5200d
 ```
 
-LiteLLM Rust has no released image yet. It was built from `BerriAI/litellm` at `c88f817`, the newest commit of `main` when the run was pinned, with `rust:1.98.0`. It served 1,061 requests a second here against 695 in the 0.10.3 run. In a side check on the same machine, `a4a4cc5`, the commit the 0.10.3 run used, served 1,026 to `c88f817`'s 1,021, so that rise comes from this machine; that check is in the raw results.
+LiteLLM Rust has no released image yet. It was built from `BerriAI/litellm` at `c88f817`, the newest commit of `main` when the run was pinned, with `rust:1.98.0`. It served 1,061 requests a second here against 695 in the 0.10.3 run. In a side check on the same machine, `a4a4cc5`, the 0.10.3 run's commit, served 1,026 to `c88f817`'s 1,021. So that rise comes from this machine; the check is in the raw results.
 
 > [!IMPORTANT]
 > Kaeso's author ran this benchmark on one machine. BerriAI calls its own published results single-host and vendor-run, and the same holds here. Run it yourself before you rely on it.
