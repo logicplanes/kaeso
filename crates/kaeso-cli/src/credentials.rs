@@ -102,6 +102,8 @@ const GIVE_UP_AFTER: Duration = Duration::from_secs(120);
 enum StoreError {
     Keyring(keyring::Error),
     NoAnswer,
+    // The store's call ended without an answer, as when the store's code panicked.
+    Failed,
 }
 
 impl From<keyring::Error> for StoreError {
@@ -119,17 +121,21 @@ fn waited<T: Send + 'static>(
     say: impl FnOnce(),
 ) -> Result<T, StoreError> {
     let (send, answer) = std::sync::mpsc::channel();
-    std::thread::spawn(move || {
-        let _ = send.send(call());
-    });
+    std::thread::Builder::new()
+        .name("credential-store".into())
+        .spawn(move || {
+            let _ = send.send(call());
+        })
+        .map_err(|_| StoreError::Failed)?;
     match answer.recv_timeout(say_after) {
         Ok(result) => return result.map_err(StoreError::Keyring),
-        Err(RecvTimeoutError::Disconnected) => return Err(StoreError::NoAnswer),
+        Err(RecvTimeoutError::Disconnected) => return Err(StoreError::Failed),
         Err(RecvTimeoutError::Timeout) => say(),
     }
     match answer.recv_timeout(give_up_after.saturating_sub(say_after)) {
         Ok(result) => result.map_err(StoreError::Keyring),
-        Err(_) => Err(StoreError::NoAnswer),
+        Err(RecvTimeoutError::Disconnected) => Err(StoreError::Failed),
+        Err(RecvTimeoutError::Timeout) => Err(StoreError::NoAnswer),
     }
 }
 
@@ -137,15 +143,42 @@ fn no_answer() -> Failure {
     let keyring = keyring_name();
     let minutes = GIVE_UP_AFTER.as_secs() / 60;
     Failure::failed(tr!(
-        "{keyring} didn't answer within {minutes} minutes.",
-        "{keyring} hat nicht innerhalb von {minutes} Minuten geantwortet.",
+        "No answer from {keyring} within {minutes} minutes.",
+        "Keine Antwort von {keyring} innerhalb von {minutes} Minuten.",
         "{keyring}在 {minutes} 分钟内没有响应。"
     ))
     .hint(tr!(
-        "Allow kaeso when it asks, or sign in again with `kaeso login`; {STORE_VAR}=file keeps sign-ins in a file only you can read instead.",
-        "Erlauben Sie kaeso den Zugriff, wenn gefragt wird, oder melden Sie sich mit `kaeso login` neu an; {STORE_VAR}=file hält Anmeldungen stattdessen in einer nur für Sie lesbaren Datei.",
-        "请在询问时允许 kaeso，或用 `kaeso login` 重新登录；设置 {STORE_VAR}=file 可改为将登录信息保存在仅您可读的文件中。"
+        "Allow kaeso when your system asks. If it doesn't ask, delete the {KEYRING_SERVICE} items in {keyring} and sign in again, or set {STORE_VAR}=file to keep sign-ins in a file only you can read.",
+        "Erlauben Sie kaeso den Zugriff, wenn Ihr System fragt. Fragt es nicht, löschen Sie die Einträge {KEYRING_SERVICE} in {keyring} und melden Sie sich neu an, oder setzen Sie {STORE_VAR}=file, um Anmeldungen in einer nur für Sie lesbaren Datei zu halten.",
+        "请在系统询问时允许 kaeso。如果没有询问，请删除{keyring}中的 {KEYRING_SERVICE} 条目并重新登录，或设置 {STORE_VAR}=file，将登录信息保存在仅您可读的文件中。"
     ))
+}
+
+fn store_failed() -> Failure {
+    let keyring = keyring_name();
+    Failure::failed(tr!(
+        "The call to {keyring} ended without an answer.",
+        "Der Aufruf von {keyring} endete ohne Antwort.",
+        "对{keyring}的调用未返回结果。"
+    ))
+    .hint(tr!(
+        "Try again; {STORE_VAR}=file keeps sign-ins in a file only you can read instead.",
+        "Versuchen Sie es erneut; {STORE_VAR}=file hält Anmeldungen stattdessen in einer nur für Sie lesbaren Datei.",
+        "请重试；设置 {STORE_VAR}=file 可改为将登录信息保存在仅您可读的文件中。"
+    ))
+}
+
+impl StoreError {
+    // A store that doesn't answer is an error whatever `KAESO_CREDENTIAL_STORE` says: kaeso
+    // can't tell whether it holds the sign-in.
+    fn stops(&self, choice: Choice) -> Option<Failure> {
+        match self {
+            StoreError::NoAnswer => Some(no_answer()),
+            StoreError::Failed => Some(store_failed()),
+            StoreError::Keyring(e) if choice == Choice::Keyring => Some(keyring_failed(e)),
+            StoreError::Keyring(_) => None,
+        }
+    }
 }
 
 pub fn keyring_name() -> String {
@@ -238,15 +271,15 @@ impl Vault {
                     "{}",
                     if cfg!(target_os = "macos") {
                         tr!(
-                            "Waiting for {keyring}: if it asks whether kaeso may use its sign-in, choose Always Allow.",
-                            "Warte auf {keyring}: Fragt er, ob kaeso seine Anmeldung nutzen darf, wählen Sie „Immer erlauben“.",
-                            "正在等待{keyring}：如果它询问是否允许 kaeso 使用其登录信息，请选择“始终允许”。"
+                            "Waiting for an answer from {keyring}: if your system asks whether kaeso may use its sign-in, choose Always Allow.",
+                            "Warte auf eine Antwort von {keyring}: Fragt Ihr System, ob kaeso seine Anmeldung nutzen darf, wählen Sie „Immer erlauben“.",
+                            "正在等待{keyring}响应：如果系统询问是否允许 kaeso 使用其登录信息，请选择“始终允许”。"
                         )
                     } else {
                         tr!(
-                            "Waiting for {keyring}: if it asks whether kaeso may use its sign-in, allow it.",
-                            "Warte auf {keyring}: Fragt er, ob kaeso seine Anmeldung nutzen darf, erlauben Sie es.",
-                            "正在等待{keyring}：如果它询问是否允许 kaeso 使用其登录信息，请允许。"
+                            "Waiting for an answer from {keyring}: if your system asks whether kaeso may use its sign-in, allow it.",
+                            "Warte auf eine Antwort von {keyring}: Fragt Ihr System, ob kaeso seine Anmeldung nutzen darf, erlauben Sie es.",
+                            "正在等待{keyring}响应：如果系统询问是否允许 kaeso 使用其登录信息，请允许。"
                         )
                     }
                 );
@@ -301,11 +334,11 @@ impl Vault {
             match self.in_keyring(instance) {
                 Ok(Some(found)) => return Ok(Some((found, Place::Keyring))),
                 Ok(None) => {}
-                Err(StoreError::NoAnswer) => return Err(no_answer()),
-                Err(StoreError::Keyring(e)) if self.choice == Choice::Keyring => {
-                    return Err(keyring_failed(&e));
+                Err(e) => {
+                    if let Some(stopped) = e.stops(self.choice) {
+                        return Err(stopped);
+                    }
                 }
-                Err(_) => {}
             }
         }
         if self.choice == Choice::Keyring {
@@ -329,9 +362,10 @@ impl Vault {
                     self.forget_in_file(instance)?;
                     return Ok(Place::Keyring);
                 }
-                Err(StoreError::NoAnswer) => return Err(no_answer()),
-                Err(StoreError::Keyring(e)) if self.choice == Choice::Keyring => {
-                    return Err(keyring_failed(&e));
+                // A sign-in or key that can't be written to a store that doesn't answer is
+                // kept in the file rather than lost; `get` reads the file's copy first.
+                Err(e) if self.choice == Choice::Keyring => {
+                    return Err(e.stops(self.choice).unwrap_or_else(store_failed));
                 }
                 Err(_) => {}
             }
@@ -355,11 +389,11 @@ impl Vault {
         if self.choice != Choice::File {
             match self.store(instance.to_string(), |e| e.delete_credential()) {
                 Ok(()) | Err(StoreError::Keyring(keyring::Error::NoEntry)) => {}
-                Err(StoreError::NoAnswer) => return Err(no_answer()),
-                Err(StoreError::Keyring(e)) if self.choice == Choice::Keyring => {
-                    return Err(keyring_failed(&e));
+                Err(e) => {
+                    if let Some(stopped) = e.stops(self.choice) {
+                        return Err(stopped);
+                    }
                 }
-                Err(_) => {}
             }
         }
         if self.choice == Choice::Keyring {
@@ -430,11 +464,11 @@ impl Vault {
             match self.store(account.clone(), |e| e.get_password()) {
                 Ok(key) => return Ok(Some(key.into())),
                 Err(StoreError::Keyring(keyring::Error::NoEntry)) => {}
-                Err(StoreError::NoAnswer) => return Err(no_answer()),
-                Err(StoreError::Keyring(e)) if self.choice == Choice::Keyring => {
-                    return Err(keyring_failed(&e));
+                Err(e) => {
+                    if let Some(stopped) = e.stops(self.choice) {
+                        return Err(stopped);
+                    }
                 }
-                Err(_) => {}
             }
         }
         if self.choice == Choice::Keyring {
@@ -447,8 +481,10 @@ impl Vault {
     pub fn put_key(&self, instance: Uuid, name: &str, key: &SecretString) -> Outcome<Place> {
         let account = Self::key_account(instance, name);
         if self.choice != Choice::File {
-            let secret = key.expose_secret().to_owned();
-            match self.store(account.clone(), move |e| e.set_password(&secret)) {
+            let secret = key.clone();
+            match self.store(account.clone(), move |e| {
+                e.set_password(secret.expose_secret())
+            }) {
                 Ok(()) => {
                     let mut content = self.keys_file()?;
                     if content.keys.remove(&account).is_some() {
@@ -456,9 +492,10 @@ impl Vault {
                     }
                     return Ok(Place::Keyring);
                 }
-                Err(StoreError::NoAnswer) => return Err(no_answer()),
-                Err(StoreError::Keyring(e)) if self.choice == Choice::Keyring => {
-                    return Err(keyring_failed(&e));
+                // A sign-in or key that can't be written to a store that doesn't answer is
+                // kept in the file rather than lost; `get` reads the file's copy first.
+                Err(e) if self.choice == Choice::Keyring => {
+                    return Err(e.stops(self.choice).unwrap_or_else(store_failed));
                 }
                 Err(_) => {}
             }
@@ -476,11 +513,11 @@ impl Vault {
         if self.choice != Choice::File {
             match self.store(account.clone(), |e| e.delete_credential()) {
                 Ok(()) | Err(StoreError::Keyring(keyring::Error::NoEntry)) => {}
-                Err(StoreError::NoAnswer) => return Err(no_answer()),
-                Err(StoreError::Keyring(e)) if self.choice == Choice::Keyring => {
-                    return Err(keyring_failed(&e));
+                Err(e) => {
+                    if let Some(stopped) = e.stops(self.choice) {
+                        return Err(stopped);
+                    }
                 }
-                Err(_) => {}
             }
         }
         if self.choice == Choice::Keyring {
@@ -617,56 +654,81 @@ mod tests {
 
     #[test]
     fn a_store_that_waits_on_the_person_is_named_then_given_up_on() {
+        let long = Duration::from_secs(600);
         let said = std::cell::Cell::new(0);
-        let quick = waited(
-            || Ok(1),
-            Duration::from_millis(500),
-            Duration::from_secs(5),
-            || {
-                said.set(said.get() + 1);
-            },
-        );
+        let quick = waited(|| Ok(1), long, long, || said.set(said.get() + 1));
         assert!(matches!(quick, Ok(1)));
-        assert_eq!(said.get(), 0, "a store that answers at once is never named");
+        assert_eq!(said.get(), 0, "a store that answers is never named");
 
+        // The store answers only once kaeso has said it waits.
+        let (release, released) = std::sync::mpsc::channel::<()>();
         let slow = waited(
-            || {
-                std::thread::sleep(Duration::from_millis(300));
+            move || {
+                released.recv().map_err(|_| keyring::Error::NoEntry)?;
                 Ok(2)
             },
-            Duration::from_millis(50),
-            Duration::from_secs(5),
-            || said.set(said.get() + 1),
+            Duration::ZERO,
+            long,
+            || {
+                said.set(said.get() + 1);
+                release.send(()).unwrap();
+            },
         );
         assert!(matches!(slow, Ok(2)));
-        assert_eq!(said.get(), 1, "named once while it waits, then its answer");
+        assert_eq!(said.get(), 1, "named once, then its answer");
 
+        let (_never, waiting) = std::sync::mpsc::channel::<()>();
         let stuck = waited(
-            || {
-                std::thread::sleep(Duration::from_secs(5));
+            move || {
+                let _ = waiting.recv();
                 Ok(3)
             },
-            Duration::from_millis(20),
-            Duration::from_millis(100),
+            Duration::ZERO,
+            Duration::ZERO,
             || {},
         );
         assert!(matches!(stuck, Err(StoreError::NoAnswer)));
+        let failure = no_answer();
         assert!(
-            no_answer()
+            failure.message.starts_with("No answer from "),
+            "{}",
+            failure.message
+        );
+        assert!(
+            failure
                 .hint
                 .unwrap()
                 .contains("KAESO_CREDENTIAL_STORE=file")
         );
 
-        let refused = waited(
-            || Err::<(), _>(keyring::Error::NoEntry),
-            Duration::from_millis(500),
-            Duration::from_secs(5),
-            || {},
-        );
+        let refused = waited(|| Err::<(), _>(keyring::Error::NoEntry), long, long, || {});
         assert!(matches!(
             refused,
             Err(StoreError::Keyring(keyring::Error::NoEntry))
         ));
+
+        let panicked = waited(
+            || -> Result<(), keyring::Error> { panic!("the store's code") },
+            long,
+            long,
+            || {},
+        );
+        assert!(matches!(panicked, Err(StoreError::Failed)));
+    }
+
+    #[test]
+    fn only_a_store_that_doesnt_answer_stops_auto_and_writes_go_to_the_file() {
+        assert!(StoreError::NoAnswer.stops(Choice::Auto).is_some());
+        assert!(StoreError::Failed.stops(Choice::Auto).is_some());
+        assert!(
+            StoreError::Keyring(keyring::Error::NoEntry)
+                .stops(Choice::Auto)
+                .is_none()
+        );
+        assert!(
+            StoreError::Keyring(keyring::Error::NoEntry)
+                .stops(Choice::Keyring)
+                .is_some()
+        );
     }
 }
