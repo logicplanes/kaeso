@@ -308,6 +308,11 @@ async fn a_long_request_is_read_for_the_log_after_its_reply_and_logged_whole() {
     let outcomes = env.outcomes().await;
     assert_eq!(outcomes.len(), 2);
     let (long_one, short_one) = (outcomes.first().unwrap(), outcomes.last().unwrap());
+    // The log reads the member's groups, which stay cached once their first request read them.
+    let caller = short_one.caller.as_ref().unwrap();
+    kaeso_server::services::limits::member_groups(state, caller.org_id, caller.user_id.unwrap())
+        .await
+        .unwrap();
 
     let mut logging = std::pin::pin!(kaeso_server::services::logs::record(state, short_one));
     assert!(

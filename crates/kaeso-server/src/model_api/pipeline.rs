@@ -601,17 +601,18 @@ pub async fn serve(state: AppState, inc: Incoming) -> Response {
     .await
 }
 
-/// `serve_with` behind a pointer: a `classify` step calls it from inside a request's own future,
-/// whose type would otherwise contain itself.
-pub(super) fn serve_boxed(
+/// Serves a request, answering a failure with `answer`. Behind a pointer: a `classify` step calls
+/// it from inside a request's own future, whose type would otherwise contain itself, and inlined
+/// into a caller its `in_box` can build the request's future on the stack and copy it.
+pub fn serve_with(
     state: AppState,
     inc: Incoming,
     answer: impl Fn(&Failure) -> Response + Send + Sync + 'static,
 ) -> futures::future::BoxFuture<'static, Response> {
-    Box::pin(serve_with(state, inc, answer))
+    Box::pin(serve_here(state, inc, answer))
 }
 
-pub async fn serve_with(
+async fn serve_here(
     state: AppState,
     inc: Incoming,
     answer: impl Fn(&Failure) -> Response + Send + Sync + 'static,
@@ -1542,7 +1543,13 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
             let read = crate::http::body::read(body, limit).await;
             (read, reading.elapsed())
         },
-        preload(state, caller.org_id, caller.project_id, caller.user_id),
+        preload(
+            state,
+            caller.org_id,
+            caller.project_id,
+            caller.user_id,
+            in_project.is_some()
+        ),
     );
     rec.outcome().upload = Some(upload);
     if classifying.is_some() {
@@ -1933,7 +1940,10 @@ async fn run(state: &AppState, inc: Incoming, rec: &mut Recording) -> Result<Don
         restored_text,
         limits: pre.limits.as_ref(),
         responses: &pre.responses,
-        protection: &pre.protection,
+        protection: pre
+            .protection
+            .as_deref()
+            .unwrap_or(&kaeso_core::agent_protection::Protection::OFF),
     };
     match target {
         Resolved::Model(entry, _) => {
@@ -1970,18 +1980,26 @@ struct Preloaded {
     models: Option<Arc<ProjectModels>>,
     limits: Option<crate::services::limits::Applying>,
     responses: response_cache::Settings,
-    protection: Arc<kaeso_core::agent_protection::Protection>,
+    // Read only for a request in an agent session, the only kind its rules brake.
+    protection: Option<Arc<kaeso_core::agent_protection::Protection>>,
 }
 
-async fn preload(state: &AppState, org: Uuid, project: Uuid, user: Option<Uuid>) -> Preloaded {
+async fn preload(
+    state: &AppState,
+    org: Uuid,
+    project: Uuid,
+    user: Option<Uuid>,
+    in_session: bool,
+) -> Preloaded {
     Box::pin(async {
-        let (kept, models, limits, responses, protection, ()) = tokio::join!(
+        let (kept, models, limits, responses, protection) = tokio::join!(
             crate::services::logs::keeps(state, project),
             crate::services::catalogue::project_models(state, project),
             crate::services::limits::limits_for(state, org, project, user),
             response_cache::settings_of(state, project),
-            crate::services::agent_protection::of(state, project),
-            crate::services::logs::warm_member_groups(state, org, user),
+            futures::future::OptionFuture::from(
+                in_session.then(|| crate::services::agent_protection::of(state, project))
+            ),
         );
         Preloaded {
             kept,
@@ -2118,7 +2136,8 @@ struct Shared<'a> {
     // The project's limits as loaded when the request started; none when they couldn't be read.
     limits: Option<&'a crate::services::limits::Applying>,
     responses: &'a response_cache::Settings,
-    // The project's agent protection as loaded when the request started.
+    // The project's agent protection as loaded when a request in a session started; off for every
+    // other request, which its rules never act on.
     protection: &'a kaeso_core::agent_protection::Protection,
 }
 
