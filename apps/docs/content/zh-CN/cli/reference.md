@@ -92,7 +92,7 @@ kaeso instance list --json
 
 #### `kaeso setup [tool…]`
 
-选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--no-status-line`、`--chain-status-line`、`--no-web-search`
+选项：`--org`、`--project`、`--models`、`--expires`、`--repo`、`--managed`、`--dry-run`、`--undo`、`--force`、`--yes`、`--no-status-line`、`--chain-status-line`、`--no-web-search`
 
 将 `claude-code`、`codex`、`opencode` 和 `gemini-cli`（默认为本机找到的全部工具）连接到一个项目，为每个工具创建专属密钥并写入其设置。本机尚未登录实例时，会先登录。`--undo` 会恢复设置并归档密钥（[连接编程工具](setup.md)）。
 
@@ -554,7 +554,7 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。系统的凭据存储超过两秒未响应时，任何命令都会输出 `{"event":"waiting_for_credential_store"}`（[登录信息保存在哪里](instance-list.md#登录信息保存在哪里)）。
 
 ## 退出码
 

@@ -92,7 +92,7 @@ Shows who is signed in to the instance, where the sign-in is kept, and your orga
 
 #### `kaeso setup [tool…]`
 
-Options: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
+Options: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--yes`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
 
 Connects `claude-code`, `codex`, `opencode` and `gemini-cli`, by default every one found on this machine, to a project with a key of its own for each, and writes their settings. It signs in first when the machine isn't signed in to the instance. `--undo` puts the settings back and archives the keys ([connect coding tools](setup.md)).
 
@@ -554,7 +554,7 @@ A command that fails prints nothing on standard output and this object on standa
 }
 ```
 
-`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way.
+`request_id` is the instance's request id when the instance refused the request. `kaeso setup` and `kaeso setup --undo` set up or undo each tool on its own: when some tools fail, standard output still has every tool's outcome, and standard error the failure that sets the exit code ([when a tool's settings can't be changed](setup.md#when-a-tools-settings-cant-be-changed)). While `kaeso login --json` waits, it prints one line on standard error: `{"event":"authorize_url","url":…}`, or with `--device` an event `device_code` with `user_code`, `verification_uri`, `verification_uri_complete` and `expires_in`. `kaeso up --json` and `kaeso update --json` print the events `installing`, `pulling`, `starting` and `updating` the same way. Any command prints `{"event":"waiting_for_credential_store"}` when the system's credential store takes more than two seconds to answer ([where sign-ins are kept](instance-list.md#where-sign-ins-are-kept)).
 
 ## Exit codes
 

@@ -136,10 +136,22 @@ impl Layout {
 }
 
 pub fn display(path: &Path, layout: &Layout) -> String {
-    match path.strip_prefix(&layout.home) {
-        Ok(rest) if layout.os == Os::Windows => format!("%USERPROFILE%\\{}", rest.display()),
-        Ok(rest) => format!("~/{}", rest.display()),
-        Err(_) => path.display().to_string(),
+    // A path git or the system names another way than the home folder does (macOS's `/var`
+    // and `/private/var`, Windows' short and long names) is compared as both resolve.
+    let resolved = || {
+        let home = std::fs::canonicalize(&layout.home).ok()?;
+        let path = std::fs::canonicalize(path).ok()?;
+        path.strip_prefix(home).ok().map(Path::to_path_buf)
+    };
+    let rest = path
+        .strip_prefix(&layout.home)
+        .ok()
+        .map(Path::to_path_buf)
+        .or_else(resolved);
+    match rest {
+        Some(rest) if layout.os == Os::Windows => format!("%USERPROFILE%\\{}", rest.display()),
+        Some(rest) => format!("~/{}", rest.display()),
+        None => path.display().to_string(),
     }
 }
 
@@ -250,5 +262,18 @@ mod tests {
             display(Path::new("/etc/claude-code/x.json"), &linux),
             "/etc/claude-code/x.json"
         );
+        #[cfg(unix)]
+        {
+            let home = crate::tests_support::temp_home();
+            let linked = home.with_extension("link");
+            std::os::unix::fs::symlink(&home, &linked).unwrap();
+            std::fs::write(home.join("settings.json"), "{}").unwrap();
+            let layout = Layout::plain(Os::Linux, &linked);
+            assert_eq!(
+                display(&home.join("settings.json"), &layout),
+                "~/settings.json",
+                "the home folder named through a link"
+            );
+        }
     }
 }

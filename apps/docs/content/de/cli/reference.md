@@ -92,7 +92,7 @@ Zeigt, wer bei der Instanz angemeldet ist, wo die Anmeldung liegt, und Ihre Orga
 
 #### `kaeso setup [tool…]`
 
-Optionen: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
+Optionen: `--org`, `--project`, `--models`, `--expires`, `--repo`, `--managed`, `--dry-run`, `--undo`, `--force`, `--yes`, `--no-status-line`, `--chain-status-line`, `--no-web-search`
 
 Bindet `claude-code`, `codex`, `opencode` und `gemini-cli`, ohne Angabe jedes auf diesem Rechner gefundene, mit je einem eigenen Schlüssel an ein Projekt an und schreibt ihre Einstellungen. Ist der Rechner bei der Instanz noch nicht angemeldet, meldet er zuerst an. `--undo` stellt die Einstellungen wieder her und archiviert die Schlüssel ([Coding-Tools anbinden](setup.md)).
 
@@ -554,7 +554,7 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
 }
 ```
 
-`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus.
+`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus. Jeder Befehl gibt `{"event":"waiting_for_credential_store"}` aus, wenn der Anmeldedatenspeicher des Systems länger als zwei Sekunden für eine Antwort braucht ([wo Anmeldungen liegen](instance-list.md#wo-anmeldungen-liegen)).
 
 ## Exit-Codes
 

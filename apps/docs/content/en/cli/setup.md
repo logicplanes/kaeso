@@ -21,10 +21,15 @@ kaeso setup --instance kaeso.example.com --org org_01jx7n4t2b8k5m3c9q6w0d1f4h --
 
 1. Run `kaeso setup` with the instance and the project. Leave out `--org` and `--project` to choose them from a list in the terminal; with one organization or one project, it takes that one.
 2. If this machine isn't signed in yet, your browser opens to sign in.
-3. The command finds the tools on your machine, makes a key for each, writes their settings and names the files it changed.
-4. Start the tool. Its requests now go through Kaeso.
+3. The command finds the tools on your machine, by their command or their settings folder, and in a terminal, when it finds more than one, asks which of them to set up (Enter for all). It makes a key for each, writes their settings and names the files it changed.
+4. It checks each tool's key with one request in the tool's own format, the way the tool asks for its models, and says how many models the key can call or why the request was refused.
+5. Start the tool. Its requests now go through Kaeso.
 
-To connect only some tools, name them: `kaeso setup claude-code codex`. The command takes `claude-code`, `codex`, `opencode` and `gemini-cli`.
+To connect only some tools, name them: `kaeso setup claude-code codex`. The command takes `claude-code`, `codex`, `opencode` and `gemini-cli`. `--yes` asks nothing: it sets up every tool found, keeps a status line you have unless you add `--chain-status-line`, and needs `--org` and `--project` when there is more than one to choose from. Without a terminal, or with `--json`, the command never asks either.
+
+Running `kaeso setup` again is safe. A tool whose key is still your own active key of the project, can call every model the settings list, and still answers keeps it, and when its settings already say what the command would write, nothing changes and the tool's line says so. `--models` or `--expires`, a key that was archived, expires within a week or that the instance refuses, another project, or another person signed in on the machine make a new key, and the old one is archived. A key isn't replaced because the instance didn't answer the check for a moment. A provider you added to Codex or OpenCode by hand for the same instance is changed in place instead of getting a second one beside it.
+
+The command also names settings that win over the ones it writes, so the tool would still go elsewhere: in the repository you run it in, Claude Code's `.claude/settings.json` and `.claude/settings.local.json`, Codex's `.codex/config.toml`, OpenCode's `opencode.json` and `.opencode/`, Gemini CLI's `.gemini/settings.json` and any `.env` between there and your home folder, which Gemini CLI reads instead of `~/.gemini/.env`; Claude Code's administrator's settings; a Codex profile with its own `model_provider`; and the variables your shell exports. Settings that pointed a tool at another gateway, such as another `ANTHROPIC_BASE_URL` or a Codex `model_provider`, are replaced and named; `--undo` puts them back.
 
 ## What it writes
 
@@ -56,7 +61,7 @@ Each tool is set up on its own: a problem with one tool's settings never stops t
 
 It leaves a file alone when it isn't valid JSON or TOML, isn't UTF-8 text, holds a setting the command changes as another type than the tool documents, sets that setting twice, is larger than 4 MB, is read-only, is a folder, or links to a file that isn't there, and when a folder on its way is a file. A tool's files are written all or none: when one write fails, the files written before it get back what they held.
 
-`kaeso setup` exits with `0` when every tool it worked on is set up. When one or more couldn't be, it still sets up the others and exits with the [exit code](reference.md#exit-codes) of their failure, or `1` when they failed for different reasons. With `--json`, standard output then still lists every tool, each with an `outcome`: `set_up`, `planned` for `--dry-run`, `skipped` with a `reason` (`not_found`, or `no_repository_settings` with `--repo`), or `failed` with an `error` that names the `file`, `line` and `column`. `--undo` works the same way for each tool, with the outcome `undone` or `failed`.
+`kaeso setup` exits with `0` when every tool it worked on is set up. When one or more couldn't be, it still sets up the others and exits with the [exit code](reference.md#exit-codes) of their failure, or `1` when they failed for different reasons. With `--json`, standard output then still lists every tool, each with an `outcome`: `set_up`, `unchanged` when nothing changed, `planned` for `--dry-run`, `skipped` with a `reason` (`not_found`, `not_chosen`, or `no_repository_settings` with `--repo`), or `failed` with an `error` that names the `file`, `line` and `column`. `--undo` works the same way for each tool, with the outcome `undone` or `failed`.
 
 ## Budget in Claude Code's status line
 
@@ -92,7 +97,7 @@ The file is `/Library/Application Support/ClaudeCode/managed-settings.json` on m
 kaeso setup --undo
 ```
 
-`--undo` puts every file back as it was before the first setup, byte for byte, and archives the tools' keys. Archiving needs `account.keys.manage` in kaeso's sign-in, which **Full access** has; without it, undo names each key to archive in the console. Name tools to undo only those. A file that changed after the setup stays as it is; `--force` puts it back anyway. Running `kaeso setup` again makes a new key and archives the old one; it too leaves a file you changed since alone unless you add `--force`. Add `--repo` or `--managed` to undo those settings.
+`--undo` puts every file back as it was before the first setup, byte for byte, and archives the tools' keys. Archiving needs `account.keys.manage` in kaeso's sign-in, which **Full access** has; without it, undo names each key to archive in the console. Name tools to undo only those. A file that changed after the setup stays as it is; `--force` puts it back anyway. Running `kaeso setup` again, too, leaves a file you changed since it wrote it alone unless you add `--force`. Add `--repo` or `--managed` to undo those settings.
 
 The command keeps its backups beside your [instance list](instance-list.md), in `setup`.
 

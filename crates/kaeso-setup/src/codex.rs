@@ -34,11 +34,13 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         expected,
         at,
     };
+    let provider_name = existing_provider(read, &target.origin);
+    let name = provider_name.as_deref().unwrap_or(PROVIDER);
     let mut replaced = Vec::new();
     match read.get("model_provider") {
         None => {}
         Some(item) => match item.as_str() {
-            Some(PROVIDER) => {}
+            Some(p) if p == name => {}
             Some(other) => replaced.push(("model_provider".to_owned(), other.to_owned())),
             None => return Err(wrong("model_provider", Kind::String, at("model_provider"))),
         },
@@ -61,18 +63,18 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     let provider_at = read
         .get("model_providers")
         .and_then(Item::as_table_like)
-        .and_then(|p| p.get(PROVIDER))
+        .and_then(|p| p.get(name))
         .map(|p| (p.as_table_like().is_some(), p.span()));
     if let Some((false, span)) = provider_at {
         return Err(wrong(
-            &format!("model_providers.{PROVIDER}"),
+            &format!("model_providers.{name}"),
             Kind::Table,
             span.map(|s| text::position(body, s.start)),
         ));
     }
     let mut doc = parsed.clone().into_mut();
 
-    doc.insert("model_provider", value(PROVIDER));
+    doc.insert("model_provider", value(name));
     let offered = |m: &str| target.models.iter().any(|o| o.id == m);
     let mut replaced_model = None;
     if let Some(default) = &target.default_model
@@ -100,17 +102,19 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         .as_table_like_mut()
         .ok_or_else(|| wrong("model_providers", Kind::Table, None))?;
     let provider = providers
-        .entry(PROVIDER)
+        .entry(name)
         .or_insert(Item::Table(Table::new()))
         .as_table_like_mut()
-        .ok_or_else(|| wrong("model_providers.kaeso", Kind::Table, None))?;
-    provider.insert("name", value("Kaeso"));
+        .ok_or_else(|| wrong(&format!("model_providers.{name}"), Kind::Table, None))?;
+    if provider_name.is_none() {
+        provider.insert("name", value("Kaeso"));
+    }
     provider.insert("base_url", value(format!("{}/v1", target.origin)));
     provider.insert("wire_api", value("responses"));
     let mut removed = Vec::new();
-    for name in OTHER_CREDENTIALS {
-        if provider.remove(name).is_some() {
-            removed.push(format!("model_providers.{PROVIDER}.{name}"));
+    for credential in OTHER_CREDENTIALS {
+        if provider.remove(credential).is_some() {
+            removed.push(format!("model_providers.{name}.{credential}"));
         }
     }
     let mut auth = InlineTable::new();
@@ -139,7 +143,28 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         removed,
         replaced,
         replaced_model,
+        provider: provider_name,
     })
+}
+
+// A provider the person added by hand for this instance: it is changed in place, rather than a
+// second one beside it.
+fn existing_provider(read: &toml_edit::Table, origin: &str) -> Option<String> {
+    let providers = read.get("model_providers")?.as_table_like()?;
+    if providers.get(PROVIDER).is_some() {
+        return None;
+    }
+    // Codex keeps these ids for its own providers and ignores a table that reuses one.
+    const BUILT_IN: [&str; 4] = ["openai", "oss", "ollama", "lmstudio"];
+    providers
+        .iter()
+        .filter(|(name, _)| !BUILT_IN.contains(name))
+        .find(|(_, p)| {
+            p.get("base_url")
+                .and_then(Item::as_str)
+                .is_some_and(|u| crate::same_instance(u, origin))
+        })
+        .map(|(name, _)| name.to_owned())
 }
 
 #[cfg(test)]
@@ -249,5 +274,60 @@ mod tests {
             plan(&Scope::User, &Layout::plain(Os::Linux, &home), &target()),
             Err(Error::WrongType { .. })
         ));
+    }
+
+    #[test]
+    fn a_provider_added_by_hand_for_this_instance_is_changed_in_place() {
+        let home = temp_home();
+        let file = home.join(".codex/config.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            "model_provider = \"mygw\"\n\n[model_providers.mygw]\nname = \"My gateway\"\nbase_url = \"https://kaeso.example.com/v1/\"\nenv_key = \"KAESO_KEY\"\n",
+        )
+        .unwrap();
+        let plan = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &target()).unwrap();
+        assert_eq!(plan.provider.as_deref(), Some("mygw"));
+        assert!(plan.replaced.is_empty(), "{:?}", plan.replaced);
+        let after: toml_edit::DocumentMut = String::from_utf8(plan.changes[0].after.clone())
+            .unwrap()
+            .parse()
+            .unwrap();
+        assert_eq!(after["model_provider"].as_str(), Some("mygw"));
+        assert!(after["model_providers"].get("kaeso").is_none());
+        assert!(after["model_providers"]["mygw"].get("auth").is_some());
+        assert_eq!(
+            after["model_providers"]["mygw"]["name"].as_str(),
+            Some("My gateway")
+        );
+        assert_eq!(plan.removed, ["model_providers.mygw.env_key"]);
+    }
+
+    #[test]
+    fn a_provider_id_codex_keeps_for_itself_is_never_taken_over() {
+        let home = temp_home();
+        let file = home.join(".codex/config.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(
+            &file,
+            "[model_providers.openai]\nbase_url = \"https://kaeso.example.com/v1\"\n",
+        )
+        .unwrap();
+        let plan = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &target()).unwrap();
+        assert_eq!(plan.provider, None);
+    }
+
+    #[test]
+    fn another_provider_codex_used_is_named_as_replaced() {
+        let home = temp_home();
+        let file = home.join(".codex/config.toml");
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, "model_provider = \"litellm\"\n").unwrap();
+        let plan = plan(&Scope::User, &Layout::plain(Os::Linux, &home), &target()).unwrap();
+        assert_eq!(
+            plan.replaced,
+            [("model_provider".to_owned(), "litellm".to_owned())]
+        );
+        assert_eq!(plan.provider, None);
     }
 }

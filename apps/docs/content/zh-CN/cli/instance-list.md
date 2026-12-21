@@ -127,11 +127,13 @@ UTC 的 RFC 3339 时间，或 `null`
 
 每个条目的服务为 `app.kaeso.cli`，账户为实例的 `id`。
 
+安装较新的 `kaeso` 后，macOS 可能会询问它能否使用旧版本保存的登录信息。如果凭据存储两秒内没有响应，`kaeso` 会说明正在等待它（使用 `--json` 时，会在标准错误上输出事件 `waiting_for_credential_store`）；请选择**始终允许**，以免再次询问。两分钟内仍无响应时，它会以退出码 `1` 停止，并说明如何继续：在系统询问时允许 `kaeso`，或删除 `app.kaeso.cli` 条目后重新登录，或使用 `KAESO_CREDENTIAL_STORE=file`。
+
 当凭据存储无法使用时，例如在没有 Secret Service 的服务器上，`kaeso` 会把登录信息保存在列表旁的 `credentials.json` 中，仅您本人可读。`kaeso whoami` 会显示登录信息保存在两者中的哪一个。由 `KAESO_CREDENTIAL_STORE` 决定：
 
 | 值 | 登录信息保存到 |
 | --- | --- |
-| `auto` | 凭据存储；存储无法使用时保存到文件 |
+| `auto` | 凭据存储；存储无法使用时保存到文件；存储没有响应时报错，但它未能及时接收的登录信息会保存到文件 |
 | `keyring` | 仅凭据存储；没有它时命令失败 |
 | `file` | 仅文件 |
 

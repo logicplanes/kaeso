@@ -27,6 +27,12 @@ struct Seen {
 struct Mock {
     seen: Arc<Mutex<Vec<Seen>>>,
     keys: Arc<Mutex<u32>>,
+    archived: Arc<Mutex<Vec<String>>>,
+    checks: Arc<Mutex<Vec<String>>>,
+    refuse_checks: Arc<std::sync::atomic::AtomicBool>,
+    checks_unavailable: Arc<std::sync::atomic::AtomicBool>,
+    others_keys: Arc<std::sync::atomic::AtomicBool>,
+    narrowed: Arc<Mutex<std::collections::HashMap<String, Vec<String>>>>,
 }
 
 impl Mock {
@@ -77,6 +83,43 @@ async fn answer(
     if path == "/platform/v1/auth/methods" {
         return axum::Json(json!({ "password": true, "setup_required": false })).into_response();
     }
+    // The model APIs, as each tool asks them for its models with its key.
+    if path == "/v1/models" || path == "/v1beta/models" {
+        let key = ["x-api-key", "x-goog-api-key", "authorization"]
+            .iter()
+            .find_map(|h| headers.get(*h).and_then(|v| v.to_str().ok()))
+            .unwrap_or_default()
+            .trim_start_matches("Bearer ")
+            .to_owned();
+        mock.checks.lock().unwrap().push(format!("{path} {key}"));
+        let id = key.replace("sk-kso-secret-", "key_");
+        if mock
+            .checks_unavailable
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return (StatusCode::SERVICE_UNAVAILABLE, "{}").into_response();
+        }
+        let refused = mock.refuse_checks.load(std::sync::atomic::Ordering::SeqCst)
+            || !key.starts_with("sk-kso-secret-")
+            || mock.archived.lock().unwrap().contains(&id);
+        if refused {
+            return (
+                StatusCode::UNAUTHORIZED,
+                axum::Json(json!({ "error": { "message": "This key is archived." } })),
+            )
+                .into_response();
+        }
+        let ids: Vec<String> = match mock.narrowed.lock().unwrap().get(&id) {
+            Some(only) => only.clone(),
+            None => vec!["claude-sonnet-5-5".into(), "gpt-5.6".into()],
+        };
+        let data: Vec<Value> = ids.iter().map(|i| json!({ "id": i })).collect();
+        let gemini: Vec<Value> = ids
+            .iter()
+            .map(|i| json!({ "name": format!("models/{i}") }))
+            .collect();
+        return axum::Json(json!({ "data": data, "models": gemini })).into_response();
+    }
     let bearer = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -103,6 +146,19 @@ async fn answer(
         ("POST", p) if p == keys => {
             let mut n = mock.keys.lock().unwrap();
             *n += 1;
+            if let Some(models) = seen.body["models"].as_array() {
+                let ids = models
+                    .iter()
+                    .map(|m| match m.as_str().unwrap() {
+                        "mod_gpt" => "gpt-5.6".to_owned(),
+                        _ => "claude-sonnet-5-5".to_owned(),
+                    })
+                    .collect();
+                mock.narrowed
+                    .lock()
+                    .unwrap()
+                    .insert(format!("key_{n}"), ids);
+            }
             json!({
                 "id": format!("key_{n}"),
                 "name": seen.body["name"],
@@ -112,7 +168,23 @@ async fn answer(
         }
         // Archiving a key of one's own needs no project right.
         ("POST", p) if p.starts_with("/platform/v1/me/keys/") && p.ends_with("/archive") => {
+            let id = p.trim_end_matches("/archive").rsplit('/').next().unwrap();
+            mock.archived.lock().unwrap().push(id.to_owned());
             json!({})
+        }
+        ("GET", p) if p.starts_with("/platform/v1/me/keys/") => {
+            if mock.others_keys.load(std::sync::atomic::Ordering::SeqCst) {
+                return (StatusCode::NOT_FOUND, "{}").into_response();
+            }
+            let id = p.rsplit('/').next().unwrap();
+            let n = id.trim_start_matches("key_");
+            let state = if mock.archived.lock().unwrap().iter().any(|a| a == id) {
+                "archived"
+            } else {
+                "active"
+            };
+            json!({ "id": id, "name": "Codex · ada-laptop", "redacted": format!("sk-kso-…et-{n}"),
+                    "project_id": PROJECT, "state": state, "expires_at": "2099-01-01T00:00:00Z" })
         }
         ("POST", p) if p.starts_with(&keys) && p.ends_with("/archive") => {
             return (StatusCode::FORBIDDEN, "{}").into_response();
@@ -718,4 +790,182 @@ async fn claude_codes_status_line_shows_the_binding_budget_and_keeps_one_the_per
         other.read(".claude/settings.json").unwrap(),
         "{\"statusLine\": {\"type\": \"command\", \"command\": \"echo mine\"}}"
     );
+}
+
+#[tokio::test]
+async fn running_setup_again_keeps_a_working_key_and_changes_nothing() {
+    let s = stand("again").await;
+    let tools = [
+        "setup",
+        "claude-code",
+        "codex",
+        "opencode",
+        "gemini-cli",
+        "--json",
+    ];
+    let first = s.run(&tools).await;
+    assert_eq!(first.code, 0, "{}", first.err);
+    let first = first.json();
+    for t in first["tools"].as_array().unwrap() {
+        assert_eq!(t["outcome"], "set_up", "{t}");
+        assert_eq!(t["check"], json!({ "ok": true, "models": 2 }), "{t}");
+    }
+    let checks = s.mock.checks.lock().unwrap().clone();
+    assert_eq!(
+        checks,
+        [
+            "/v1/models sk-kso-secret-1",
+            "/v1/models sk-kso-secret-2",
+            "/v1/models sk-kso-secret-3",
+            "/v1beta/models sk-kso-secret-4",
+        ],
+        "one request per tool, in the tool's own format"
+    );
+    let files = || {
+        [
+            ".claude/settings.json",
+            ".codex/config.toml",
+            ".config/opencode/opencode.json",
+            ".gemini/.env",
+        ]
+        .map(|f| s.read(f).unwrap())
+    };
+    let written = files();
+
+    let again = s.run(&tools).await;
+    assert_eq!(again.code, 0, "{}", again.err);
+    let again = again.json();
+    for t in again["tools"].as_array().unwrap() {
+        assert_eq!(t["outcome"], "unchanged", "{t}");
+        assert_eq!(t["key"]["reused"], true, "{t}");
+    }
+    assert_eq!(files(), written, "nothing changed");
+    assert_eq!(s.mock.bodies("/keys").len(), 4, "no new key");
+    assert!(
+        s.mock.archived.lock().unwrap().is_empty(),
+        "no key archived"
+    );
+    let text = s.run(&["setup", "codex"]).await;
+    assert!(
+        text.out
+            .contains("Codex already uses Checkout assistant on 127.0.0.1"),
+        "{}",
+        text.out
+    );
+    assert!(
+        text.out
+            .contains("Checked: the key works and can call 2 models."),
+        "{}",
+        text.out
+    );
+
+    // A key archived in the console, or one asked for other models, is replaced.
+    s.mock.archived.lock().unwrap().push("key_2".into());
+    let replaced = s.run(&["setup", "codex", "--json"]).await;
+    assert_eq!(replaced.json()["tools"][0]["key"]["id"], "key_5");
+    let narrowed = s
+        .run(&["setup", "opencode", "--models", "gpt-5.6", "--json"])
+        .await;
+    assert_eq!(narrowed.json()["tools"][0]["key"]["id"], "key_6");
+    assert!(
+        s.mock
+            .archived
+            .lock()
+            .unwrap()
+            .contains(&"key_3".to_owned())
+    );
+    let again = s
+        .run(&["setup", "opencode", "--models", "gpt-5.6", "--json"])
+        .await;
+    assert_eq!(
+        again.json()["tools"][0]["key"]["id"],
+        "key_7",
+        "--models always makes a key"
+    );
+    let everything = s.run(&["setup", "opencode", "--json"]).await;
+    assert_eq!(
+        everything.json()["tools"][0]["key"]["id"],
+        "key_8",
+        "a key for some models isn't kept for settings that list them all"
+    );
+    assert_eq!(
+        std::fs::read_to_string(
+            s.read(".config/opencode/opencode.json")
+                .unwrap()
+                .split("{file:")
+                .nth(1)
+                .unwrap()
+                .split('}')
+                .next()
+                .unwrap()
+        )
+        .unwrap(),
+        "sk-kso-secret-8"
+    );
+
+    // An instance that doesn't answer for a moment is no reason to replace a key.
+    s.mock
+        .checks_unavailable
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let busy = s.run(&["setup", "codex", "--json"]).await;
+    let busy = busy.json();
+    assert_eq!(busy["tools"][0]["outcome"], "unchanged");
+    assert_eq!(busy["tools"][0]["check"]["status"], 503);
+    s.mock
+        .checks_unavailable
+        .store(false, std::sync::atomic::Ordering::SeqCst);
+
+    // Another person signed in on this machine gets a key of their own.
+    s.mock
+        .others_keys
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let other = s.run(&["setup", "codex", "--json"]).await;
+    assert_eq!(other.json()["tools"][0]["key"]["reused"], false);
+    let all = format!("{}{}", other.out, other.err);
+    assert!(!all.contains("sk-kso-secret"), "{all}");
+}
+
+#[tokio::test]
+async fn a_key_the_instance_refuses_and_settings_that_win_elsewhere_are_named() {
+    let s = stand("wins").await;
+    let repo = s.home.join("src/shop");
+    std::fs::create_dir_all(repo.join(".claude")).unwrap();
+    let git = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&repo)
+        .args(["init", "-q"])
+        .status();
+    assert!(git.unwrap().success());
+    std::fs::write(
+        repo.join(".claude/settings.json"),
+        r#"{"env": {"ANTHROPIC_BASE_URL": "https://gw.example.com"}}"#,
+    )
+    .unwrap();
+    s.mock
+        .refuse_checks
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    let ran = s.run_in(&repo, &["setup", "claude-code", "--yes"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(
+        ran.out.contains(&format!(
+            "Note: {} sets env.ANTHROPIC_BASE_URL, which Claude Code uses instead of these settings there.",
+            shown("src/shop/.claude/settings.json")
+        )),
+        "{}",
+        ran.out
+    );
+    assert!(
+        ran.out
+            .contains("Note: a request with the key was refused (401): This key is archived."),
+        "{}",
+        ran.out
+    );
+    let json = s.run_in(&repo, &["setup", "claude-code", "--json"]).await;
+    let tool = &json.json()["tools"][0];
+    assert_eq!(
+        tool["overridden_by"][0]["setting"],
+        "env.ANTHROPIC_BASE_URL"
+    );
+    assert_eq!(tool["check"]["status"], 401);
+    assert_eq!(tool["key"]["reused"], false, "a refused key isn't kept");
 }
