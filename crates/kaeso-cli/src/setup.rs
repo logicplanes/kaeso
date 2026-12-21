@@ -218,47 +218,270 @@ pub(crate) fn command_tree() -> Command {
     .arg(flag(
         "no-web-search",
         tr!(
-            "Turn off Codex's web search, which a project's spend budget refuses without a cap on searches",
-            "Die Websuche von Codex ausschalten, die ein Ausgabenbudget des Projekts ohne Obergrenze für Suchen ablehnt",
-            "关闭 Codex 的网页搜索；项目设有花费预算时，未限制搜索次数的请求会被拒绝"
+            "Turn off Codex's web search; under a spend budget Kaeso caps its searches at the project's setting",
+            "Die Websuche von Codex ausschalten; unter einem Ausgabenbudget begrenzt Kaeso ihre Suchen auf die Einstellung des Projekts",
+            "关闭 Codex 的网页搜索；有支出预算时，Kaeso 会按项目设置限制其搜索次数"
         ),
     ))
+}
+
+fn at_text(at: Option<kaeso_setup::At>) -> String {
+    match at {
+        Some(kaeso_setup::At { line, column }) => tr!(
+            " (line {line}, column {column})",
+            " (Zeile {line}, Spalte {column})",
+            "（第 {line} 行，第 {column} 列）"
+        ),
+        None => String::new(),
+    }
+}
+
+fn kind_text(kind: kaeso_setup::Kind) -> String {
+    match kind {
+        kaeso_setup::Kind::Object => tr!("an object", "ein Objekt", "对象"),
+        kaeso_setup::Kind::Array => tr!("a list", "eine Liste", "列表"),
+        kaeso_setup::Kind::String => tr!("text", "Text", "文本"),
+        kaeso_setup::Kind::Table => tr!("a table", "eine Tabelle", "表"),
+    }
+}
+
+fn fix_it() -> String {
+    tr!(
+        "Fix it there and run the command again.",
+        "Korrigieren Sie das dort und rufen Sie den Befehl erneut auf.",
+        "请在该处修正后重新运行命令。"
+    )
 }
 
 fn setup_failure(e: kaeso_setup::Error, layout: &Layout) -> Failure {
     use kaeso_setup::Error as E;
     let shown = |p: &std::path::Path| layout::display(p, layout);
     match e {
-        E::Unreadable { path, format } => {
+        E::Unreadable { path, format, at } => {
+            let path = shown(&path);
+            let at = at_text(at);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} isn't valid {format}{at}, so kaeso leaves it alone.",
+                    "{path} ist kein gültiges {format}{at}, darum lässt kaeso die Datei unverändert.",
+                    "{path} 不是有效的 {format}{at}，kaeso 不会修改它。"
+                ),
+            )
+            .hint(fix_it())
+        }
+        E::Encoding { path } => {
             let path = shown(&path);
             Failure::new(
                 Code::Failed,
                 tr!(
-                    "{path} isn't valid {format}, so kaeso leaves it alone.",
-                    "{path} ist kein gültiges {format}, darum lässt kaeso die Datei unverändert.",
-                    "{path} 不是有效的 {format}，kaeso 不会修改它。"
+                    "{path} isn't text in UTF-8, so kaeso leaves it alone.",
+                    "{path} ist kein Text in UTF-8, darum lässt kaeso die Datei unverändert.",
+                    "{path} 不是 UTF-8 文本，kaeso 不会修改它。"
                 ),
             )
             .hint(tr!(
-                "Fix the file, or move it away and run the command again.",
-                "Korrigieren Sie die Datei oder verschieben Sie sie und rufen Sie den Befehl erneut auf.",
-                "请修正该文件，或将其移走后重新运行命令。"
+                "Save it as UTF-8 in your editor and run the command again.",
+                "Speichern Sie die Datei in Ihrem Editor als UTF-8 und rufen Sie den Befehl erneut auf.",
+                "请在编辑器中将其另存为 UTF-8 后重新运行命令。"
             ))
         }
-        E::Unsupported { path } => {
+        E::WrongType {
+            path,
+            key,
+            expected,
+            at,
+        } => {
+            let path = shown(&path);
+            let at = at_text(at);
+            let kind = kind_text(expected);
+            let message = if key.is_empty() {
+                tr!(
+                    "{path} holds something else where the tool expects {kind}{at}, so kaeso leaves it alone.",
+                    "{path} enthält etwas anderes, wo das Tool {kind} erwartet{at}, darum lässt kaeso die Datei unverändert.",
+                    "{path} 中应为{kind}的位置是其他内容{at}，kaeso 不会修改它。"
+                )
+            } else {
+                tr!(
+                    "{path} sets {key} to something other than {kind}{at}, so kaeso leaves it alone.",
+                    "{path} setzt {key} auf etwas anderes als {kind}{at}, darum lässt kaeso die Datei unverändert.",
+                    "{path} 将 {key} 设为了{kind}以外的内容{at}，kaeso 不会修改它。"
+                )
+            };
+            Failure::new(Code::Failed, message).hint(fix_it())
+        }
+        E::Duplicate { path, key, at } => {
+            let path = shown(&path);
+            let at = at_text(at);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} sets {key} twice{at}, so kaeso can't tell which one to change.",
+                    "{path} setzt {key} zweimal{at}, darum weiß kaeso nicht, welches es ändern soll.",
+                    "{path} 设置了两次 {key}{at}，kaeso 无法确定要修改哪一个。"
+                ),
+            )
+            .hint(tr!(
+                "Keep one of them and run the command again.",
+                "Behalten Sie einen davon und rufen Sie den Befehl erneut auf.",
+                "请只保留其中一个后重新运行命令。"
+            ))
+        }
+        E::TooLarge { path } => {
             let path = shown(&path);
             Failure::new(
                 Code::Failed,
                 tr!(
-                    "{path} has comments, which a rewrite would lose, so kaeso leaves it alone.",
-                    "{path} enthält Kommentare, die beim Neuschreiben verloren gingen, darum lässt kaeso die Datei unverändert.",
-                    "{path} 含有注释，改写会丢失这些注释，因此 kaeso 不会修改它。"
+                    "{path} is larger than 4 MB, far more than a settings file holds, so kaeso leaves it alone.",
+                    "{path} ist größer als 4 MB, weit mehr als eine Einstellungsdatei, darum lässt kaeso die Datei unverändert.",
+                    "{path} 大于 4 MB，远超设置文件应有的大小，kaeso 不会修改它。"
+                ),
+            )
+            .hint(fix_it())
+        }
+        E::NotAFile { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} is neither a file nor a folder, so kaeso leaves it alone.",
+                    "{path} ist weder eine Datei noch ein Ordner, darum lässt kaeso es unverändert.",
+                    "{path} 既不是文件也不是文件夹，kaeso 不会修改它。"
                 ),
             )
             .hint(tr!(
-                "Run the command with --dry-run and add what it shows to the file yourself.",
-                "Rufen Sie den Befehl mit --dry-run auf und tragen Sie das Gezeigte selbst in die Datei ein.",
-                "请加 --dry-run 运行命令，然后将显示的内容自行添加到文件中。"
+                "Move it away and run the command again.",
+                "Verschieben Sie es und rufen Sie den Befehl erneut auf.",
+                "请将其移走后重新运行命令。"
+            ))
+        }
+        E::HalfWritten { path, left } => {
+            let what = path.map(|p| shown(&p)).unwrap_or_default();
+            let left = left.iter().map(|p| shown(p)).collect::<Vec<_>>().join(", ");
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "Writing {what} failed, and {left} couldn't be put back as it was.",
+                    "{what} ließ sich nicht schreiben, und {left} ließ sich nicht wiederherstellen.",
+                    "写入 {what} 失败，且 {left} 无法恢复原样。"
+                ),
+            )
+            .hint(tr!(
+                "Free some space or fix the access, then run `kaeso setup --undo --force` to put it back.",
+                "Geben Sie Speicherplatz frei oder beheben Sie den Zugriff und rufen Sie dann `kaeso setup --undo --force` auf, um es wiederherzustellen.",
+                "请释放空间或修复访问权限，然后运行 `kaeso setup --undo --force` 将其恢复。"
+            ))
+        }
+        E::NotAFolder { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} is a file where the tool keeps a folder, so kaeso leaves it alone.",
+                    "{path} ist eine Datei, wo das Tool einen Ordner hat, darum lässt kaeso sie unverändert.",
+                    "{path} 是文件，而该工具在此处需要文件夹，kaeso 不会修改它。"
+                ),
+            )
+            .hint(tr!(
+                "Move the file away and run the command again.",
+                "Verschieben Sie die Datei und rufen Sie den Befehl erneut auf.",
+                "请移走该文件后重新运行命令。"
+            ))
+        }
+        E::IsAFolder { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} is a folder where the tool keeps a file, so kaeso leaves it alone.",
+                    "{path} ist ein Ordner, wo das Tool eine Datei hat, darum lässt kaeso ihn unverändert.",
+                    "{path} 是文件夹，而该工具在此处需要文件，kaeso 不会修改它。"
+                ),
+            )
+            .hint(tr!(
+                "Move the folder away and run the command again.",
+                "Verschieben Sie den Ordner und rufen Sie den Befehl erneut auf.",
+                "请移走该文件夹后重新运行命令。"
+            ))
+        }
+        E::ReadOnly { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} is read-only, so kaeso leaves it alone.",
+                    "{path} ist schreibgeschützt, darum lässt kaeso die Datei unverändert.",
+                    "{path} 为只读，kaeso 不会修改它。"
+                ),
+            )
+            .hint(tr!(
+                "Make it writable and run the command again, or change it where it is generated.",
+                "Machen Sie sie beschreibbar und rufen Sie den Befehl erneut auf, oder ändern Sie sie dort, wo sie erzeugt wird.",
+                "请将其改为可写后重新运行命令，或在生成该文件的地方修改。"
+            ))
+        }
+        E::NoAccess { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::PermissionDenied,
+                tr!(
+                    "This account may not change {path}, so kaeso leaves it alone.",
+                    "Dieses Konto darf {path} nicht ändern, darum lässt kaeso es unverändert.",
+                    "此账户无权修改 {path}，kaeso 不会修改它。"
+                ),
+            )
+            .hint(tr!(
+                "Give your account access to it, or run the command as the account that owns it.",
+                "Geben Sie Ihrem Konto Zugriff darauf oder rufen Sie den Befehl mit dem Konto auf, dem es gehört.",
+                "请为您的账户授予访问权限，或以其所有者账户运行命令。"
+            ))
+        }
+        E::InUse { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Conflict,
+                tr!(
+                    "{path} is open in another program, so kaeso couldn't change it.",
+                    "{path} ist in einem anderen Programm geöffnet, darum konnte kaeso die Datei nicht ändern.",
+                    "{path} 已在其他程序中打开，kaeso 无法修改它。"
+                ),
+            )
+            .hint(tr!(
+                "Close that program and run the command again.",
+                "Schließen Sie das Programm und rufen Sie den Befehl erneut auf.",
+                "请关闭该程序后重新运行命令。"
+            ))
+        }
+        E::BrokenLink { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "{path} links to a file that isn't there, so kaeso leaves the link alone.",
+                    "{path} verweist auf eine Datei, die es nicht gibt, darum lässt kaeso den Verweis unverändert.",
+                    "{path} 链接到一个不存在的文件，kaeso 不会修改该链接。"
+                ),
+            )
+            .hint(tr!(
+                "Point the link at an existing file, or remove it, and run the command again.",
+                "Lassen Sie den Verweis auf eine vorhandene Datei zeigen oder entfernen Sie ihn und rufen Sie den Befehl erneut auf.",
+                "请让该链接指向一个存在的文件，或将其删除，然后重新运行命令。"
+            ))
+        }
+        E::Full { path } => {
+            let path = shown(&path);
+            Failure::new(
+                Code::Failed,
+                tr!(
+                    "There's no room left to write {path}.",
+                    "Es ist kein Platz mehr, um {path} zu schreiben.",
+                    "没有剩余空间写入 {path}。"
+                ),
+            )
+            .hint(tr!(
+                "Free some space and run the command again.",
+                "Geben Sie Speicherplatz frei und rufen Sie den Befehl erneut auf.",
+                "请释放一些空间后重新运行命令。"
             ))
         }
         E::NoRepositorySettings { tool } => {
@@ -301,11 +524,20 @@ fn setup_failure(e: kaeso_setup::Error, layout: &Layout) -> Failure {
             "此账户没有可存放工具设置的主文件夹。"
         )),
         E::Broken { path } => {
+            let record = path.file_name() == Some(std::ffi::OsStr::new(record::RECORD_FILE));
             let path = shown(&path);
-            Failure::failed(tr!(
+            let failure = Failure::failed(tr!(
                 "{path} can't be read.",
                 "{path} lässt sich nicht lesen.",
                 "无法读取 {path}。"
+            ));
+            if !record {
+                return failure;
+            }
+            failure.hint(tr!(
+                "Move it away and run the command again; kaeso then no longer knows its earlier setups.",
+                "Verschieben Sie die Datei und rufen Sie den Befehl erneut auf; kaeso kennt dann seine früheren Einrichtungen nicht mehr.",
+                "请将其移走后重新运行命令；之后 kaeso 将不再知道之前的设置。"
             ))
         }
     }
@@ -624,15 +856,19 @@ fn planned_json(plan: &kaeso_setup::Plan, layout: &Layout) -> Value {
         .collect();
     json!({
         "tool": plan.tool.id(),
+        "outcome": "planned",
         "dry_run": true,
         "changes": changes,
         "takes_out": plan.removed,
+        "replaces": replaced_json(plan),
         "replaces_model": plan.replaced_model.as_ref().map(|(old, new)| json!({ "from": old, "to": new })),
     })
 }
 
 fn shown_changes(plan: &kaeso_setup::Plan, layout: &Layout) -> String {
-    plan.changes
+    let name = plan.tool.name();
+    let files: Vec<String> = plan
+        .changes
         .iter()
         .filter(|c| c.changes_anything())
         .map(|c| {
@@ -651,38 +887,37 @@ fn shown_changes(plan: &kaeso_setup::Plan, layout: &Layout) -> String {
             };
             format!("{path} ({action}):\n{}", kaeso_setup::snippet(c))
         })
-        .collect::<Vec<_>>()
-        .join("\n\n")
-}
-
-// A file kaeso won't rewrite, such as one with comments: the setup planned for an empty home
-// shows what to add to it by hand.
-fn shown_by_hand(
-    tool: Tool,
-    layout: &Layout,
-    target: &Target,
-    path: &std::path::Path,
-) -> Outcome<String> {
-    let empty = std::env::temp_dir().join(format!("kaeso-setup-{}", Uuid::now_v7()));
-    let blank = Layout::plain(layout.os, &empty);
-    let planned = kaeso_setup::plan(tool, &Scope::User, &blank, target);
-    let _ = std::fs::remove_dir_all(&empty);
-    let planned = planned.map_err(|e| setup_failure(e, layout))?;
-    let shown = layout::display(path, layout);
-    let snippet = planned
-        .changes
-        .iter()
-        .find(|c| c.path.file_stem() == path.file_stem())
-        .map(kaeso_setup::snippet)
-        .unwrap_or_default();
-    Ok(format!(
-        "{}\n{snippet}",
-        tr!(
-            "{shown} has comments, so kaeso leaves it alone; add this to it yourself:",
-            "{shown} enthält Kommentare, darum lässt kaeso die Datei unverändert; ergänzen Sie dies selbst:",
-            "{shown} 含有注释，kaeso 不会修改它；请自行添加以下内容："
-        )
-    ))
+        .collect();
+    if files.is_empty() {
+        return tr!(
+            "{name}: nothing would change.",
+            "{name}: Es würde sich nichts ändern.",
+            "{name}：不会有任何更改。"
+        );
+    }
+    let mut lines = vec![format!("{name}:"), files.join("\n\n")];
+    for setting in &plan.removed {
+        lines.push(tr!(
+            "would take out {setting}",
+            "würde {setting} entfernen",
+            "将移除 {setting}"
+        ));
+    }
+    for (setting, was) in &plan.replaced {
+        lines.push(tr!(
+            "would replace {setting} = {was}",
+            "würde {setting} = {was} ersetzen",
+            "将替换 {setting} = {was}"
+        ));
+    }
+    if let Some((old, new)) = &plan.replaced_model {
+        lines.push(tr!(
+            "would switch the model from {old} to {new}, which the key can call",
+            "würde das Modell von {old} auf {new} umstellen, das der Schlüssel aufrufen kann",
+            "将把模型从 {old} 切换为密钥可调用的 {new}"
+        ));
+    }
+    lines.join("\n")
 }
 
 // Settings a shell exports win over the files kaeso writes, and some send another credential.
@@ -760,17 +995,27 @@ async fn left_key(api: &Api, key_path: &str, why: &Failure) -> String {
     )
 }
 
+enum Choosing {
+    Setup(kaeso_setup::Error),
+    Other(Failure),
+}
+
+impl From<Failure> for Choosing {
+    fn from(f: Failure) -> Choosing {
+        Choosing::Other(f)
+    }
+}
+
 fn status_line_choice(
     ctx: &Ctx,
     m: &ArgMatches,
     scope: &Scope,
     layout: &Layout,
-) -> Outcome<StatusLine> {
+) -> Result<StatusLine, Choosing> {
     if m.get_flag("no-status-line") || *scope == Scope::Managed {
         return Ok(StatusLine::Off);
     }
-    let theirs =
-        kaeso_setup::claude_status_line(scope, layout).map_err(|e| setup_failure(e, layout))?;
+    let theirs = kaeso_setup::claude_status_line(scope, layout).map_err(Choosing::Setup)?;
     let Some(theirs) = theirs else {
         return Ok(StatusLine::Add);
     };
@@ -874,14 +1119,24 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
     if scope == Scope::Managed {
         return managed(ctx, m, &layout, &state, force);
     }
+    let applicable =
+        |t: &Tool| !matches!(scope, Scope::Repository(_)) || t.has_repository_settings();
+    let mut skipped: Vec<(Tool, Skip)> = Vec::new();
     let tools: Vec<Tool> = if !wanted.is_empty() {
         wanted
     } else {
-        detect::tools(&layout, std::env::var_os("PATH").as_deref())
+        let found: Vec<Tool> = detect::tools(&layout, std::env::var_os("PATH").as_deref())
             .into_iter()
             .map(|f| f.tool)
-            .filter(|t| !matches!(scope, Scope::Repository(_)) || t.has_repository_settings())
-            .collect()
+            .collect();
+        for tool in Tool::ALL {
+            if !found.contains(&tool) {
+                skipped.push((tool, Skip::NotFound));
+            } else if !applicable(&tool) {
+                skipped.push((tool, Skip::NoRepositorySettings));
+            }
+        }
+        found.into_iter().filter(applicable).collect()
     };
     if tools.is_empty() {
         return Err(Failure::new(
@@ -916,120 +1171,345 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
         .get_many::<String>("models")
         .map(|v| v.cloned().collect::<Vec<_>>());
     let (models, narrowed) = project_models(&api, &org, &project, wanted_models).await?;
-    let expires = expiry(m.get_one::<String>("expires"))?;
-    let dry_run = m.get_flag("dry-run");
-    let common = Common {
-        program: program(),
-        instance_ref: instance.id.to_string(),
-        instance: instance.id,
-        origin: instance.origin(),
+    let run = Run {
+        api: &api,
+        instance: &instance,
+        layout: &layout,
+        scope: &scope,
+        state: &state,
+        org: &org,
+        project: &project,
+        project_name: &project_name,
+        models: &models,
+        narrowed,
+        expires: expiry(m.get_one::<String>("expires"))?,
+        dry_run: m.get_flag("dry-run"),
+        force,
+        web_search: !m.get_flag("no-web-search"),
+        common: Common {
+            program: program(),
+            instance_ref: instance.id.to_string(),
+            instance: instance.id,
+            origin: instance.origin(),
+        },
+        host: hostname(),
+        earlier: record::setups(&state).map_err(|e| setup_failure(e, &layout))?,
     };
-    let host = hostname();
-    let earlier = record::setups(&state).map_err(|e| setup_failure(e, &layout))?;
 
-    let mut texts = Vec::new();
-    let mut data = Vec::new();
+    let mut results = Vec::new();
     for tool in tools {
-        let status = if tool == Tool::ClaudeCode {
-            status_line_choice(ctx, m, &scope, &layout)?
-        } else {
-            StatusLine::Off
+        let result = match set_up_one(ctx, m, &run, tool).await {
+            Ok(done) => done,
+            Err(failed) => failed.into_result(tool, &run),
         };
-        let mut target = target_for(tool, &scope, &common, status)?;
-        target.models = models.iter().map(|m| m.model.clone()).collect();
-        target.default_model = models.first().map(|m| m.model.id.clone());
-        target.web_search = !m.get_flag("no-web-search");
-        if !tool.runs_a_key_command() {
-            target.key = Some(Secret::new("sk-kso-…"));
-        }
-        // A file kaeso can't change stops here, before a key exists.
-        let preview = match kaeso_setup::plan(tool, &scope, &layout, &target) {
-            Ok(p) => p,
-            Err(kaeso_setup::Error::Unsupported { path }) if dry_run => {
-                texts.push(shown_by_hand(tool, &layout, &target, &path)?);
-                data.push(json!({
-                    "tool": tool.id(),
-                    "dry_run": true,
-                    "by_hand": path.display().to_string(),
-                }));
-                continue;
-            }
-            Err(e) => return Err(setup_failure(e, &layout)),
-        };
-        if dry_run {
-            texts.push(shown_changes(&preview, &layout));
-            data.push(planned_json(&preview, &layout));
-            continue;
-        }
+        results.push(result);
+    }
+    finish(ctx, &run, results, skipped)
+}
 
-        let name = format!("{} · {host}", tool.name());
-        let mut fields = serde_json::Map::new();
-        fields.insert("name".to_owned(), json!(name));
-        if let Some(e) = expires.0.as_object() {
-            fields.extend(e.clone());
-        }
-        if narrowed {
-            fields.insert(
-                "models".to_owned(),
-                json!(models.iter().map(|m| m.id.clone()).collect::<Vec<_>>()),
-            );
-        }
-        let body = Value::Object(fields);
-        let keys = format!("orgs/{org}/projects/{project}/keys");
-        let created: Value = api.send(Method::POST, &keys, &[], Some(&body)).await?;
-        let key_id = text(&created, "/id");
-        let redacted = text(&created, "/redacted");
-        let secret: SecretString = text(&created, "/secret").into();
-        let key_path = format!("{keys}/{key_id}");
-        let before = earlier.iter().find(|s| s.tool == tool && s.scope == scope);
+#[derive(Clone, Copy)]
+enum Skip {
+    NotFound,
+    NoRepositorySettings,
+}
 
-        if !tool.runs_a_key_command() {
-            target.key = Some(Secret::new(secret.expose_secret()));
+struct Run<'a> {
+    api: &'a Api,
+    instance: &'a Instance,
+    layout: &'a Layout,
+    scope: &'a Scope,
+    state: &'a std::path::Path,
+    org: &'a str,
+    project: &'a str,
+    project_name: &'a str,
+    models: &'a [ProjectModel],
+    narrowed: bool,
+    expires: Expiry,
+    dry_run: bool,
+    force: bool,
+    web_search: bool,
+    common: Common,
+    host: String,
+    earlier: Vec<record::Setup>,
+}
+
+struct ToolResult {
+    text: String,
+    data: Value,
+    failure: Option<Failure>,
+}
+
+struct ToolFailure {
+    failure: Failure,
+    file: Option<(PathBuf, Option<kaeso_setup::At>)>,
+}
+
+impl From<Failure> for ToolFailure {
+    fn from(failure: Failure) -> ToolFailure {
+        ToolFailure {
+            failure,
+            file: None,
         }
-        let written = kaeso_setup::plan(tool, &scope, &layout, &target)
-            .map_err(|e| setup_failure(e, &layout))
-            .and_then(|plan| {
-                record::apply(&state, &plan, instance.id, Some(key_path.clone()), force)
-                    .map_err(|e| setup_failure(e, &layout))
-            })
-            .and_then(|applied| {
-                // Kept only once the settings that run the helper are written.
-                if tool.runs_a_key_command() {
-                    let _lock = ctx.vault.lock()?;
-                    ctx.vault
-                        .put_key(instance.id, &slot(tool, &scope), &secret)?;
-                }
-                Ok(applied)
-            });
-        let applied = match written {
-            Ok(applied) => applied,
-            Err(e) => {
-                if before.is_none() {
-                    let _ = record::undo(&state, tool, &scope, true);
-                }
-                archive(&api, &key_path).await;
-                return Err(e);
-            }
+    }
+}
+
+impl ToolFailure {
+    fn of(e: kaeso_setup::Error, run: &Run<'_>) -> ToolFailure {
+        ToolFailure::located(e, run.layout)
+    }
+
+    fn located(e: kaeso_setup::Error, layout: &Layout) -> ToolFailure {
+        let at = match &e {
+            kaeso_setup::Error::Unreadable { at, .. }
+            | kaeso_setup::Error::WrongType { at, .. }
+            | kaeso_setup::Error::Duplicate { at, .. } => *at,
+            _ => None,
         };
-        // The key of an earlier setup of this tool has nothing left that uses it.
-        if let Some(old) = before
-            .and_then(|s| s.key.clone())
-            .filter(|old| *old != key_path)
-        {
-            archive(&api, &old).await;
+        let file = e.file_to_fix().map(|p| (p.to_owned(), at));
+        ToolFailure {
+            failure: setup_failure(e, layout),
+            file,
         }
-        let mut lines = vec![done_text(
-            tool,
-            &applied,
-            &layout,
-            &instance,
-            &project_name,
-            Some((&name, &redacted)),
+    }
+
+    fn error_json(&self) -> Value {
+        let mut error = self
+            .failure
+            .to_json()
+            .get("error")
+            .cloned()
+            .unwrap_or_default();
+        if let (Some((path, at)), Some(e)) = (&self.file, error.as_object_mut()) {
+            e.insert("file".to_owned(), json!(path.display().to_string()));
+            e.insert("line".to_owned(), json!(at.map(|a| a.line)));
+            e.insert("column".to_owned(), json!(at.map(|a| a.column)));
+        }
+        error
+    }
+
+    fn into_result(self, tool: Tool, run: &Run<'_>) -> ToolResult {
+        let name = tool.name();
+        let message = &self.failure.message;
+        let mut lines = vec![tr!(
+            "✗ {name} isn't set up: {message}",
+            "✗ {name} ist nicht eingerichtet: {message}",
+            "✗ {name} 未设置：{message}"
         )];
-        lines.extend(notes(tool, &scope, &preview, &applied, &layout, status));
-        texts.push(lines.join("\n"));
-        data.push(json!({
+        if let Some(hint) = &self.failure.hint {
+            lines.push(format!("  {hint}"));
+        }
+        ToolResult {
+            text: lines.join("\n"),
+            data: json!({
+                "tool": tool.id(),
+                "outcome": "failed",
+                "dry_run": run.dry_run,
+                "error": self.error_json(),
+            }),
+            failure: Some(self.failure),
+        }
+    }
+}
+
+fn skip_reason(skip: Skip) -> &'static str {
+    match skip {
+        Skip::NotFound => "not_found",
+        Skip::NoRepositorySettings => "no_repository_settings",
+    }
+}
+
+fn finish(
+    ctx: &Ctx,
+    run: &Run<'_>,
+    results: Vec<ToolResult>,
+    skipped: Vec<(Tool, Skip)>,
+) -> Outcome<Reply> {
+    let mut texts: Vec<String> = results.iter().map(|r| r.text.clone()).collect();
+    let mut data: Vec<Value> = results.iter().map(|r| r.data.clone()).collect();
+    let not_found: Vec<&str> = skipped
+        .iter()
+        .filter(|(_, s)| matches!(s, Skip::NotFound))
+        .map(|(t, _)| t.name())
+        .collect();
+    if !not_found.is_empty() {
+        let names = not_found.join(", ");
+        texts.push(tr!(
+            "Not found on this machine: {names}.",
+            "Auf diesem Rechner nicht gefunden: {names}.",
+            "本机未找到：{names}。"
+        ));
+    }
+    let without: Vec<&str> = skipped
+        .iter()
+        .filter(|(_, s)| matches!(s, Skip::NoRepositorySettings))
+        .map(|(t, _)| t.name())
+        .collect();
+    if !without.is_empty() {
+        let names = without.join(", ");
+        texts.push(tr!(
+            "No settings of a repository: {names}.",
+            "Keine Einstellungen pro Repository: {names}.",
+            "没有仓库级设置：{names}。"
+        ));
+    }
+    data.extend(
+        skipped.iter().map(
+            |(t, s)| json!({ "tool": t.id(), "outcome": "skipped", "reason": skip_reason(*s) }),
+        ),
+    );
+    let failures: Vec<&Failure> = results.iter().filter_map(|r| r.failure.as_ref()).collect();
+    let set_up = results.len() - failures.len();
+    if !run.dry_run && set_up > 0 {
+        texts.push(tr!(
+            "Undo it with `kaeso setup --undo`.",
+            "Rückgängig machen mit `kaeso setup --undo`.",
+            "用 `kaeso setup --undo` 可撤销。"
+        ));
+    }
+    let reply = Reply {
+        data: json!({ "instance": run.instance.origin(), "project": run.project, "tools": data }),
+        text: texts.join("\n\n"),
+    };
+    let Some(first) = failures.first() else {
+        return Ok(reply);
+    };
+    // The others' outcomes are the result, so they go out before the failure that sets the
+    // exit status.
+    ctx.out.print(&reply);
+    let code = if failures.iter().all(|f| f.code == first.code) {
+        first.code
+    } else {
+        Code::Failed
+    };
+    let (failed, all) = (failures.len(), results.len());
+    Err(Failure::new(
+        code,
+        tr!(
+            "{failed} of {all} tools couldn't be set up.",
+            "{failed} von {all} Tools ließen sich nicht einrichten.",
+            "{all} 个工具中有 {failed} 个无法设置。"
+        ),
+    ))
+}
+
+async fn set_up_one(
+    ctx: &Ctx,
+    m: &ArgMatches,
+    run: &Run<'_>,
+    tool: Tool,
+) -> Result<ToolResult, ToolFailure> {
+    let layout = run.layout;
+    let scope = run.scope;
+    let status = if tool == Tool::ClaudeCode {
+        match status_line_choice(ctx, m, scope, layout) {
+            Ok(status) => status,
+            Err(Choosing::Other(f)) => return Err(f.into()),
+            Err(Choosing::Setup(e)) => return Err(ToolFailure::of(e, run)),
+        }
+    } else {
+        StatusLine::Off
+    };
+    let mut target = target_for(tool, scope, &run.common, status)?;
+    target.models = run.models.iter().map(|m| m.model.clone()).collect();
+    target.default_model = run.models.first().map(|m| m.model.id.clone());
+    target.web_search = run.web_search;
+    if !tool.runs_a_key_command() {
+        target.key = Some(Secret::new("sk-kso-…"));
+    }
+    // A file kaeso can't change stops here, before a key exists.
+    let preview =
+        kaeso_setup::plan(tool, scope, layout, &target).map_err(|e| ToolFailure::of(e, run))?;
+    if run.dry_run {
+        return Ok(ToolResult {
+            text: shown_changes(&preview, layout),
+            data: planned_json(&preview, layout),
+            failure: None,
+        });
+    }
+
+    let name = format!("{} · {}", tool.name(), run.host);
+    let mut fields = serde_json::Map::new();
+    fields.insert("name".to_owned(), json!(name));
+    if let Some(e) = run.expires.0.as_object() {
+        fields.extend(e.clone());
+    }
+    if run.narrowed {
+        fields.insert(
+            "models".to_owned(),
+            json!(run.models.iter().map(|m| m.id.clone()).collect::<Vec<_>>()),
+        );
+    }
+    let body = Value::Object(fields);
+    let keys = format!("orgs/{}/projects/{}/keys", run.org, run.project);
+    let created: Value = run.api.send(Method::POST, &keys, &[], Some(&body)).await?;
+    let key_id = text(&created, "/id");
+    let redacted = text(&created, "/redacted");
+    let secret: SecretString = text(&created, "/secret").into();
+    let key_path = format!("{keys}/{key_id}");
+    let before = run
+        .earlier
+        .iter()
+        .find(|s| s.tool == tool && &s.scope == scope);
+
+    if !tool.runs_a_key_command() {
+        target.key = Some(Secret::new(secret.expose_secret()));
+    }
+    let written = kaeso_setup::plan(tool, scope, layout, &target)
+        .map_err(|e| ToolFailure::of(e, run))
+        .and_then(|plan| {
+            record::apply(
+                run.state,
+                &plan,
+                run.instance.id,
+                Some(key_path.clone()),
+                run.force,
+            )
+            .map_err(|e| ToolFailure::of(e, run))
+        })
+        .and_then(|applied| {
+            // Kept only once the settings that run the helper are written.
+            if tool.runs_a_key_command() {
+                let kept = ctx.vault.lock().and_then(|_lock| {
+                    ctx.vault
+                        .put_key(run.instance.id, &slot(tool, scope), &secret)
+                });
+                if let Err(e) = kept {
+                    if before.is_none() {
+                        let _ = record::undo(run.state, tool, scope, true);
+                    }
+                    return Err(e.into());
+                }
+            }
+            Ok(applied)
+        });
+    let applied = match written {
+        Ok(applied) => applied,
+        Err(e) => {
+            archive(run.api, &key_path).await;
+            return Err(e);
+        }
+    };
+    // The key of an earlier setup of this tool has nothing left that uses it.
+    if let Some(old) = before
+        .and_then(|s| s.key.clone())
+        .filter(|old| *old != key_path)
+    {
+        archive(run.api, &old).await;
+    }
+    let mut lines = vec![ctx.out.done(&done_text(
+        tool,
+        &applied,
+        layout,
+        run.instance,
+        run.project_name,
+        Some((&name, &redacted)),
+    ))];
+    lines.extend(notes(tool, scope, &preview, &applied, layout, status));
+    Ok(ToolResult {
+        text: lines.join("\n"),
+        data: json!({
             "tool": tool.id(),
+            "outcome": "set_up",
             "key": { "id": key_id, "name": name, "redacted": redacted },
             "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>(),
             "status_line": match status {
@@ -1038,21 +1518,20 @@ pub(crate) async fn run(ctx: &Ctx, m: &ArgMatches) -> Outcome<Reply> {
                 StatusLine::Kept => "kept",
                 StatusLine::Off => "off",
             },
-        }));
-    }
-    let mut text = texts.join("\n\n");
-    if !dry_run {
-        text.push_str("\n\n");
-        text.push_str(&tr!(
-            "Undo it with `kaeso setup --undo`.",
-            "Rückgängig machen mit `kaeso setup --undo`.",
-            "用 `kaeso setup --undo` 可撤销。"
-        ));
-    }
-    Ok(Reply {
-        data: json!({ "instance": instance.origin(), "project": project, "tools": data }),
-        text,
+            "takes_out": preview.removed,
+            "replaces": replaced_json(&preview),
+        }),
+        failure: None,
     })
+}
+
+fn replaced_json(plan: &kaeso_setup::Plan) -> Value {
+    Value::Array(
+        plan.replaced
+            .iter()
+            .map(|(setting, was)| json!({ "setting": setting, "was": was }))
+            .collect(),
+    )
 }
 
 fn notes(
@@ -1070,6 +1549,13 @@ fn notes(
             "Note: kaeso took out {setting}, which sent another credential; --undo puts it back.",
             "Hinweis: kaeso hat {setting} entfernt, das einen anderen Zugang sendete; --undo stellt es wieder her.",
             "注意：kaeso 移除了 {setting}，它会发送另一个凭据；--undo 会将其恢复。"
+        ));
+    }
+    for (setting, was) in &plan.replaced {
+        out.push(tr!(
+            "Note: {setting} pointed {name} at {was}; --undo puts it back.",
+            "Hinweis: {setting} ließ {name} {was} nutzen; --undo stellt es wieder her.",
+            "注意：{setting} 原先让 {name} 使用 {was}；--undo 会将其恢复。"
         ));
     }
     if let Some((old, new)) = &plan.replaced_model {
@@ -1137,7 +1623,7 @@ fn managed(
     let applied = record::apply(state, &plan, instance.id, None, force)
         .map_err(|e| setup_failure(e, layout))?;
     Ok(Reply {
-        data: json!({ "tools": [{ "tool": "claude-code", "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }] }),
+        data: json!({ "tools": [{ "tool": "claude-code", "outcome": "set_up", "files": applied.setup.files.iter().map(|w| w.path.display().to_string()).collect::<Vec<_>>() }] }),
         text: done_text(Tool::ClaudeCode, &applied, layout, &instance, "", None),
     })
 }
@@ -1214,15 +1700,58 @@ async fn undo(
     let list = ctx.store.load()?;
     let mut texts = Vec::new();
     let mut data = Vec::new();
+    let mut failures: Vec<Failure> = Vec::new();
     for s in setups {
-        let undone =
-            record::undo(state, s.tool, &s.scope, force).map_err(|e| setup_failure(e, layout))?;
+        let name = s.tool.name();
+        let undone = match record::undo(state, s.tool, &s.scope, force) {
+            Ok(undone) => undone,
+            // One tool's file that can't be put back leaves the others' undo to go ahead.
+            Err(e) => {
+                let located = ToolFailure::located(e, layout);
+                let error = located.error_json();
+                let failure = located.failure;
+                let message = &failure.message;
+                let mut text = tr!(
+                    "✗ {name}'s settings aren't back: {message}",
+                    "✗ Die Einstellungen von {name} sind nicht wiederhergestellt: {message}",
+                    "✗ {name} 的设置未恢复：{message}"
+                );
+                if let Some(hint) = &failure.hint {
+                    text.push_str(&format!("\n  {hint}"));
+                }
+                texts.push(text);
+                data.push(json!({
+                    "tool": s.tool.id(),
+                    "outcome": "failed",
+                    "error": error,
+                }));
+                failures.push(failure);
+                continue;
+            }
+        };
         if undone.is_none() {
             continue;
         }
         if s.tool.runs_a_key_command() {
-            let _lock = ctx.vault.lock()?;
-            ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope))?;
+            let removed = ctx
+                .vault
+                .lock()
+                .and_then(|_lock| ctx.vault.remove_key(s.instance, &slot(s.tool, &s.scope)));
+            if let Err(failure) = removed {
+                let message = &failure.message;
+                texts.push(tr!(
+                    "✗ {name}'s settings are back as they were, but its key is still kept on this machine: {message}",
+                    "✗ Die Einstellungen von {name} sind wieder wie vorher, aber sein Schlüssel liegt noch auf diesem Rechner: {message}",
+                    "✗ {name} 的设置已恢复原样，但其密钥仍保存在本机：{message}"
+                ));
+                data.push(json!({
+                    "tool": s.tool.id(),
+                    "outcome": "failed",
+                    "error": failure.to_json().get("error"),
+                }));
+                failures.push(failure);
+                continue;
+            }
         }
         let mut why_left = None;
         let left = match (&s.key, list.instances.iter().find(|i| i.id == s.instance)) {
@@ -1245,7 +1774,6 @@ async fn undo(
             (None, _) => None,
         };
         let archived = s.key.is_some() && left.is_none();
-        let name = s.tool.name();
         texts.push(match left {
             None => tr!(
                 "{name}'s settings are back as they were.",
@@ -1260,15 +1788,35 @@ async fn undo(
         });
         data.push(json!({
             "tool": s.tool.id(),
+            "outcome": "undone",
             "key": s.key.as_deref().and_then(|k| k.rsplit('/').next()),
             "key_archived": archived,
             "key_left_because": why_left,
         }));
     }
-    Ok(Reply {
+    let all = data.len();
+    let reply = Reply {
         data: json!({ "undone": data }),
         text: texts.join("\n"),
-    })
+    };
+    let Some(first) = failures.first() else {
+        return Ok(reply);
+    };
+    ctx.out.print(&reply);
+    let code = if failures.iter().all(|f| f.code == first.code) {
+        first.code
+    } else {
+        Code::Failed
+    };
+    let failed = failures.len();
+    Err(Failure::new(
+        code,
+        tr!(
+            "The settings of {failed} of {all} tools couldn't be put back.",
+            "Die Einstellungen von {failed} der {all} Tools ließen sich nicht wiederherstellen.",
+            "{all} 个工具中有 {failed} 个的设置无法恢复。"
+        ),
+    ))
 }
 
 // Claude Code reads its key from this command's output, and Codex its bearer token; a person

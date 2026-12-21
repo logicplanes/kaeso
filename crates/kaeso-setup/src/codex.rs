@@ -1,6 +1,6 @@
-use toml_edit::{Array, DocumentMut, InlineTable, Item, Table, value};
+use toml_edit::{Array, InlineTable, Item, Table, value};
 
-use crate::{Change, Error, Layout, Plan, Scope, Target, Tool};
+use crate::{At, Change, Error, Kind, Layout, Plan, Scope, Target, Tool, text};
 
 pub(crate) const PROVIDER: &str = "kaeso";
 
@@ -14,18 +14,65 @@ const OTHER_CREDENTIALS: [&str; 2] = ["env_key", "experimental_bearer_token"];
 pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Plan, Error> {
     let path = layout.settings_file(Tool::Codex, scope)?;
     let before = crate::read(&path)?;
-    let unreadable = || Error::Unreadable {
+    let original = text::decode(before.as_deref(), &path)?;
+    let (bom, body) = text::split_bom(&original);
+    let parsed = toml_edit::Document::parse(body).map_err(|e| Error::Unreadable {
         path: path.clone(),
         format: "TOML",
+        at: e.span().map(|s| text::position(body, s.start)),
+    })?;
+    // Positions for messages come from the parse as read; the copy that changes has none.
+    let read = parsed.as_table();
+    let at = |key: &str| {
+        read.get(key)
+            .and_then(Item::span)
+            .map(|s| text::position(body, s.start))
     };
-    let text = match before.as_deref() {
-        Some(bytes) => std::str::from_utf8(bytes).map_err(|_| unreadable())?,
-        None => "",
+    let wrong = |key: &str, expected: Kind, at: Option<At>| Error::WrongType {
+        path: path.clone(),
+        key: key.to_owned(),
+        expected,
+        at,
     };
-    let mut doc: DocumentMut = text.parse().map_err(|_| unreadable())?;
-    doc.insert("model_provider", value(PROVIDER));
+    let mut replaced = Vec::new();
+    match read.get("model_provider") {
+        None => {}
+        Some(item) => match item.as_str() {
+            Some(PROVIDER) => {}
+            Some(other) => replaced.push(("model_provider".to_owned(), other.to_owned())),
+            None => return Err(wrong("model_provider", Kind::String, at("model_provider"))),
+        },
+    }
     // Codex otherwise asks for its own default model, which the project may not offer.
-    let current = doc.get("model").and_then(Item::as_str).map(str::to_owned);
+    let current = match read.get("model") {
+        None => None,
+        Some(item) => Some(
+            item.as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| wrong("model", Kind::String, at("model")))?,
+        ),
+    };
+    if read
+        .get("model_providers")
+        .is_some_and(|p| p.as_table_like().is_none())
+    {
+        return Err(wrong("model_providers", Kind::Table, at("model_providers")));
+    }
+    let provider_at = read
+        .get("model_providers")
+        .and_then(Item::as_table_like)
+        .and_then(|p| p.get(PROVIDER))
+        .map(|p| (p.as_table_like().is_some(), p.span()));
+    if let Some((false, span)) = provider_at {
+        return Err(wrong(
+            &format!("model_providers.{PROVIDER}"),
+            Kind::Table,
+            span.map(|s| text::position(body, s.start)),
+        ));
+    }
+    let mut doc = parsed.clone().into_mut();
+
+    doc.insert("model_provider", value(PROVIDER));
     let offered = |m: &str| target.models.iter().any(|o| o.id == m);
     let mut replaced_model = None;
     if let Some(default) = &target.default_model
@@ -35,6 +82,11 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
         replaced_model = current.map(|old| (old, default.clone()));
     }
     if !target.web_search {
+        match read.get("web_search").map(Item::as_str) {
+            None | Some(Some("disabled")) => {}
+            Some(Some(was)) => replaced.push(("web_search".to_owned(), was.to_owned())),
+            Some(None) => return Err(wrong("web_search", Kind::String, at("web_search"))),
+        }
         doc.insert("web_search", value("disabled"));
     }
 
@@ -46,12 +98,12 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
             Item::Table(t)
         })
         .as_table_like_mut()
-        .ok_or_else(unreadable)?;
+        .ok_or_else(|| wrong("model_providers", Kind::Table, None))?;
     let provider = providers
         .entry(PROVIDER)
         .or_insert(Item::Table(Table::new()))
         .as_table_like_mut()
-        .ok_or_else(unreadable)?;
+        .ok_or_else(|| wrong("model_providers.kaeso", Kind::Table, None))?;
     provider.insert("name", value("Kaeso"));
     provider.insert("base_url", value(format!("{}/v1", target.origin)));
     provider.insert("wire_api", value("responses"));
@@ -74,16 +126,18 @@ pub(crate) fn plan(scope: &Scope, layout: &Layout, target: &Target) -> Result<Pl
     auth.insert("args", toml_edit::Value::Array(args));
     provider.insert("auth", value(auth));
 
+    let after = format!("{bom}{}", text::line_endings_of(&original, doc.to_string()));
     Ok(Plan {
         tool: Tool::Codex,
         scope: scope.clone(),
         changes: vec![Change {
             path,
             before,
-            after: doc.to_string().into_bytes(),
+            after: after.into_bytes(),
             private: false,
         }],
         removed,
+        replaced,
         replaced_model,
     })
 }
@@ -193,7 +247,7 @@ mod tests {
         std::fs::write(&file, "model_providers = \"nope\"\n").unwrap();
         assert!(matches!(
             plan(&Scope::User, &Layout::plain(Os::Linux, &home), &target()),
-            Err(Error::Unreadable { .. })
+            Err(Error::WrongType { .. })
         ));
     }
 }
