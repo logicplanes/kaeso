@@ -220,7 +220,7 @@ pub(crate) fn command_tree() -> Command {
         tr!(
             "Turn off Codex's web search; under a spend budget Kaeso caps its searches at the project's setting",
             "Die Websuche von Codex ausschalten; unter einem Ausgabenbudget begrenzt Kaeso ihre Suchen auf die Einstellung des Projekts",
-            "关闭 Codex 的网页搜索；有花费预算时，Kaeso 会按项目设置限制其搜索次数"
+            "关闭 Codex 的网页搜索；有支出预算时，Kaeso 会按项目设置限制其搜索次数"
         ),
     ))
 }

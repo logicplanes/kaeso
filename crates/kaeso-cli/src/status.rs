@@ -452,18 +452,14 @@ async fn binding_of(ctx: &Ctx, setup: &record::Setup) -> Outcome<Option<Binding>
 }
 
 /// The organization's limits that count this person, as organization budgets: its own, and a
-/// group's that counts the group's members together, when the person is in the group. A group's
-/// limit for each member apart lists the whole group's use, which isn't theirs, so it is left out,
-/// as is every group's limit when the person's groups can't be read.
+/// group's when the person is in the group. Every group's limit is left out when the person's
+/// groups can't be read.
 fn counting_me(org_limits: Vec<Value>, groups: Option<&[String]>) -> Vec<Value> {
     org_limits
         .into_iter()
         .filter(|l| match l.pointer("/group").and_then(Value::as_str) {
             None => true,
-            Some(group) => {
-                l.pointer("/each_member").and_then(Value::as_bool) != Some(true)
-                    && groups.is_some_and(|mine| mine.iter().any(|g| g == group))
-            }
+            Some(group) => groups.is_some_and(|mine| mine.iter().any(|g| g == group)),
         })
         .map(|mut l| {
             if let Some(o) = l.as_object_mut() {
@@ -570,12 +566,16 @@ mod tests {
     }
 
     #[test]
-    fn a_groups_limit_counts_only_its_members_and_never_for_each_member_apart() {
+    fn a_groups_limit_counts_only_for_its_members() {
+        // The gateway reports no use for a limit each member has apart, so it never binds.
         let group = |id: &str, each: bool, used: &str| {
             let mut l = limit("spend_budget", "day", ("organization", ""), used, "100");
             l["subject"] = Value::Null;
             l["group"] = json!(id);
             l["each_member"] = json!(each);
+            if each {
+                l["used"] = Value::Null;
+            }
             l
         };
         let org = limit("spend_budget", "month", ("organization", ""), "10", "100");
@@ -587,12 +587,12 @@ mod tests {
         ];
         let mine = ["grp_mine".to_owned(), "grp_mine_each".to_owned()];
         let kept = counting_me(all.clone(), Some(&mine));
-        assert_eq!(kept.len(), 2, "{kept:?}");
+        assert_eq!(kept.len(), 3, "{kept:?}");
         assert!(kept.iter().all(|l| l["subject"]["type"] == "organization"));
         assert_eq!(
             binding(&kept, "user_me", "key_mine").unwrap().percent(),
             Decimal::from(40),
-            "the person's own group, not another group's or a per-member one's whole use"
+            "the person's own group, not another group's"
         );
         let unread = counting_me(all, None);
         assert_eq!(unread.len(), 1, "only the organization's own: {unread:?}");
