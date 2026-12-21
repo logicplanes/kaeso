@@ -5,6 +5,7 @@ use std::time::Duration;
 
 pub use kaeso_core::agent_protection::Rule;
 use kaeso_core::agent_protection::{Action, Protection, STALL_GAP_SECONDS};
+use kaeso_core::clock::Clock;
 use kaeso_core::limits::{MAX_SESSIONS_PER_DAY, SessionKey};
 use kaeso_store::valkey::Valkey;
 use redis::Script;
@@ -215,8 +216,10 @@ impl Stops {
         }
     }
 
-    /// Reads one session's hold again, after another gateway changed it.
-    pub async fn reload(&self, valkey: &Valkey, key: &str, now: i64) {
+    /// Reads one session's hold again, after another gateway changed it. The time is read once
+    /// Valkey has answered: a stop that ended while the read was under way must not end a request
+    /// that started after it, which would then find no stop to answer with.
+    pub async fn reload(&self, valkey: &Valkey, key: &str, clock: &dyn Clock) {
         let mut conn = valkey.conn();
         let read: Result<Option<String>, _> = tokio::time::timeout(
             VALKEY_DEADLINE,
@@ -228,12 +231,13 @@ impl Stops {
         .await
         .unwrap_or(Ok(None));
         if let Ok(found) = read {
+            let now = clock.now().unix_timestamp();
             self.put(key, found.and_then(|j| serde_json::from_str(&j).ok()), now);
         }
     }
 
-    /// Reads every hold again.
-    pub async fn reload_all(&self, valkey: &Valkey, now: i64) {
+    /// Reads every hold again, with the time read once Valkey has answered, as [`Stops::reload`].
+    pub async fn reload_all(&self, valkey: &Valkey, clock: &dyn Clock) {
         let mut conn = valkey.conn();
         let read: Result<HashMap<String, String>, _> = match tokio::time::timeout(
             VALKEY_DEADLINE,
@@ -247,6 +251,7 @@ impl Stops {
             Err(_) => return,
         };
         let Ok(all) = read else { return };
+        let now = clock.now().unix_timestamp();
         let fresh: HashMap<String, Hold> = all
             .into_iter()
             .filter_map(|(k, v)| Some((k, serde_json::from_str(&v).ok()?)))
@@ -323,9 +328,7 @@ pub fn spawn_reload(state: AppState, shutdown: tokio_util::sync::CancellationTok
                 _ = every.tick() => {}
             }
             let stops = &state.caches.stops;
-            stops
-                .reload_all(&state.valkey, state.clock.now().unix_timestamp())
-                .await;
+            stops.reload_all(&state.valkey, &*state.clock).await;
             for (k, json) in stops.ended(state.clock.now().unix_timestamp()) {
                 let mut conn = state.valkey.conn();
                 // Only while it still holds what this gateway read: another may have held the

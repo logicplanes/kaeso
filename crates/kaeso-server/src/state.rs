@@ -88,7 +88,7 @@ impl AppState {
     }
 
     pub fn new(p: Parts) -> AppState {
-        let caches = Caches::new(&p.valkey, &p.keyring);
+        let caches = Caches::new(&p.valkey, &p.keyring, &p.clock);
         let response_cache = crate::services::response_cache::Shared::new(&p.keyring);
         let connect_timeout = p.config.upstream.connect_timeout;
         let reach = kaeso_upstream::guard::Reach::networks(
