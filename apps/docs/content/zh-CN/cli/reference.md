@@ -283,7 +283,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`show`、`timeline`
 
-组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，`--by` 设置分组方式。费用带有货币。
+组织的请求、Token 和费用，加上 `--project` 则是项目的。`--from` 和 `--to` 设置时间范围，取值为 UTC 日期，如 `2026-01-31`、`today` 或 `yesterday`；`--by` 设置分组方式。费用带有货币。在接受时间的选项中（如 `kaeso request` 和 `kaeso audit`），也可以填日期；`--to` 填日期时包含当天。
 
 #### `kaeso request`
 
@@ -554,7 +554,7 @@ Kaeso 发布版本的一份副本，`kaeso upgrade` 和安装程序从这里下�
 }
 ```
 
-当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。
+当实例拒绝请求时，`request_id` 是实例的请求 ID。`kaeso setup` 和 `kaeso setup --undo` 会逐个设置或撤销每个工具：部分工具失败时，标准输出仍包含每个工具的结果，标准错误则包含决定退出码的错误（[工具设置无法修改时](setup.md#工具设置无法修改时)）。`kaeso login --json` 等待期间，会在标准错误上输出一行：`{"event":"authorize_url","url":…}`；使用 `--device` 时则是 `device_code` 事件，包含 `user_code`、`verification_uri`、`verification_uri_complete` 和 `expires_in`。 `kaeso up --json` 和 `kaeso update --json` 以同样的方式输出事件 `installing`、`pulling`、`starting` 和 `updating`。
 
 ## 退出码
 

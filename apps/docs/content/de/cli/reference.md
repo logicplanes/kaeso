@@ -283,7 +283,7 @@ Die Preise, die ein Projekt für seine Modelle zahlt ([Projektpreise](../concept
 
 Verben: `show`, `timeline`
 
-Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum und `--by` die Gruppierung. Kosten tragen ihre Währung.
+Anfragen, Tokens und Kosten der Organisation oder mit `--project` eines Projekts. `--from` und `--to` setzen den Zeitraum, als Tage wie `2026-01-31`, `today` oder `yesterday` in UTC, und `--by` die Gruppierung. Kosten tragen ihre Währung. Wo eine Option eine Zeit nimmt, wie bei `kaeso request` und `kaeso audit`, nimmt sie auch einen Tag; ein Tag bei `--to` schließt diesen Tag ein.
 
 #### `kaeso request`
 
@@ -554,7 +554,7 @@ Ein fehlgeschlagener Befehl gibt nichts auf der Standardausgabe aus und dieses O
 }
 ```
 
-`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus.
+`request_id` ist die Anfrage-ID der Instanz, wenn die Instanz die Anfrage abgelehnt hat. `kaeso setup` und `kaeso setup --undo` richten jedes Tool für sich ein oder machen es für sich rückgängig: Scheitern einige Tools, enthält die Standardausgabe trotzdem das Ergebnis jedes Tools und die Standardfehlerausgabe den Fehler, der den Exit-Code bestimmt ([wenn sich die Einstellungen eines Tools nicht ändern lassen](setup.md#wenn-sich-die-einstellungen-eines-tools-nicht-ändern-lassen)). Während `kaeso login --json` wartet, gibt es eine Zeile auf der Standardfehlerausgabe aus: `{"event":"authorize_url","url":…}`, oder mit `--device` ein Ereignis `device_code` mit `user_code`, `verification_uri`, `verification_uri_complete` und `expires_in`. `kaeso up --json` und `kaeso update --json` geben auf dieselbe Weise die Ereignisse `installing`, `pulling`, `starting` und `updating` aus.
 
 ## Exit-Codes
 

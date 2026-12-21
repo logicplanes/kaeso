@@ -242,7 +242,7 @@ async fn ask(
     };
     let refused: Arc<Mutex<Option<Failure>>> = Arc::new(Mutex::new(None));
     let noted = refused.clone();
-    let call = pipeline::serve_boxed(state.clone(), incoming, move |f: &Failure| {
+    let call = pipeline::serve_with(state.clone(), incoming, move |f: &Failure| {
         if let Ok(mut slot) = noted.lock() {
             *slot = Some(f.clone());
         }

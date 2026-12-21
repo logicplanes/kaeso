@@ -429,7 +429,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
         with:
           save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - run: cargo test --locked -p kaeso-cli -p kaeso-instances
+      - run: cargo test --locked -p kaeso-cli -p kaeso-instances -p kaeso-setup
 
   # Every archive the Release workflow publishes, built, installed and upgraded the same way.
   cli-downloads:

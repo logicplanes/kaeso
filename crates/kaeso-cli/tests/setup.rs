@@ -440,21 +440,108 @@ async fn without_a_tool_on_the_machine_it_says_how_to_name_one() {
 }
 
 #[tokio::test]
-async fn a_settings_file_kaeso_cant_read_stops_the_setup_before_a_key_exists() {
+async fn one_tools_broken_settings_never_stop_the_others() {
     let s = stand("broken").await;
     std::fs::create_dir_all(s.home.join(".claude")).unwrap();
-    std::fs::write(s.home.join(".claude/settings.json"), "{ \"theme\": ").unwrap();
-    let ran = s.run(&["setup", "claude-code"]).await;
-    assert_eq!(ran.code, 1, "{}", ran.err);
+    let claude = "{ \"theme\": ";
+    std::fs::write(s.home.join(".claude/settings.json"), claude).unwrap();
+    std::fs::create_dir_all(s.home.join(".config/opencode")).unwrap();
+    let opencode = "{\n  \"theme\": \"dark\",\n  \"provider\": {\"kaeso\": \"mine\"}\n}\n";
+    std::fs::write(s.home.join(".config/opencode/opencode.json"), opencode).unwrap();
+
+    let ran = s.run(&["setup", "claude-code", "codex", "opencode"]).await;
+    assert_eq!(ran.code, 1, "{}\n{}", ran.out, ran.err);
     assert!(
-        ran.err.contains(&format!(
-            "{} isn't valid JSON",
+        ran.out.contains(&format!(
+            "✗ Claude Code isn't set up: {} isn't valid JSON (line 1, column 12), so kaeso leaves it alone.",
             shown(".claude/settings.json")
         )),
         "{}",
+        ran.out
+    );
+    assert!(
+        ran.out.contains("Codex now uses Checkout assistant"),
+        "{}",
+        ran.out
+    );
+    assert!(
+        ran.out.contains(&format!(
+            "✗ OpenCode isn't set up: {} sets provider.kaeso to something other than an object (line 3, column 16)",
+            shown(".config/opencode/opencode.json")
+        )),
+        "{}",
+        ran.out
+    );
+    assert!(
+        ran.err.contains("2 of 3 tools couldn't be set up."),
+        "{}",
         ran.err
     );
-    assert!(s.mock.bodies("/keys").is_empty());
+    assert_eq!(s.mock.bodies("/keys").len(), 1, "a key for Codex alone");
+    assert_eq!(s.read(".claude/settings.json").unwrap(), claude);
+    assert_eq!(s.read(".config/opencode/opencode.json").unwrap(), opencode);
+    assert!(
+        s.read(".codex/config.toml")
+            .unwrap()
+            .contains("model_provider = \"kaeso\"")
+    );
+
+    let json = s.run(&["setup", "claude-code", "opencode", "--json"]).await;
+    assert_eq!(json.code, 1, "{}", json.err);
+    let tools = json.json()["tools"].clone();
+    assert_eq!(tools[0]["tool"], "claude-code");
+    assert_eq!(tools[0]["outcome"], "failed");
+    assert_eq!(tools[0]["error"]["code"], "failed");
+    assert_eq!(
+        (
+            tools[0]["error"]["line"].clone(),
+            tools[0]["error"]["column"].clone()
+        ),
+        (json!(1), json!(12))
+    );
+    assert!(
+        tools[0]["error"]["file"]
+            .as_str()
+            .unwrap()
+            .ends_with("settings.json")
+    );
+    assert_eq!(tools[1]["outcome"], "failed");
+    assert_eq!(
+        (
+            tools[1]["error"]["line"].clone(),
+            tools[1]["error"]["column"].clone()
+        ),
+        (json!(3), json!(16))
+    );
+    let error: Value = serde_json::from_str(&json.err).unwrap();
+    assert_eq!(error["error"]["exit_code"], 1);
+
+    let undone = s.run(&["setup", "--undo"]).await;
+    assert_eq!(undone.code, 0, "{}", undone.err);
+    assert!(!s.home.join(".codex").exists());
+    assert_eq!(s.read(".claude/settings.json").unwrap(), claude);
+    assert_eq!(s.read(".config/opencode/opencode.json").unwrap(), opencode);
+}
+
+#[tokio::test]
+async fn tools_not_on_the_machine_are_named_as_skipped() {
+    let s = stand("skipped").await;
+    std::fs::create_dir_all(s.home.join(".claude")).unwrap();
+    let ran = s.run(&["setup"]).await;
+    assert_eq!(ran.code, 0, "{}", ran.err);
+    assert!(
+        ran.out
+            .contains("Not found on this machine: Codex, OpenCode, Gemini CLI."),
+        "{}",
+        ran.out
+    );
+    let json = s.run(&["setup", "--json", "--dry-run"]).await;
+    let tools = json.json()["tools"].clone();
+    assert_eq!(tools[0]["outcome"], "planned");
+    assert_eq!(
+        tools[1],
+        json!({ "tool": "codex", "outcome": "skipped", "reason": "not_found" })
+    );
 }
 
 #[tokio::test]
@@ -481,14 +568,17 @@ async fn a_dry_run_shows_only_what_kaeso_sets_never_the_files_other_secrets() {
         "{ // mine\n}",
     )
     .unwrap();
-    let by_hand = s.run(&["setup", "opencode", "--dry-run"]).await;
-    assert_eq!(by_hand.code, 0, "{}", by_hand.err);
+    let commented = s.run(&["setup", "opencode", "--dry-run"]).await;
+    assert_eq!(commented.code, 0, "{}", commented.err);
     assert!(
-        by_hand.out.contains("add this to it yourself"),
+        commented.out.contains(&format!(
+            "{} (would add):",
+            shown(".config/opencode/opencode.jsonc")
+        )),
         "{}",
-        by_hand.out
+        commented.out
     );
-    assert!(by_hand.out.contains("\"baseURL\""), "{}", by_hand.out);
+    assert!(commented.out.contains("\"baseURL\""), "{}", commented.out);
     assert!(s.mock.bodies("/keys").is_empty());
 }
 

@@ -195,11 +195,12 @@ pub fn from() -> Param {
         "from",
         t("TIME", "ZEIT", "时间"),
         t(
-            "Not before this time, as RFC 3339 such as 2026-01-31T00:00:00Z",
-            "Nicht vor dieser Zeit, als RFC 3339 wie 2026-01-31T00:00:00Z",
-            "不早于此时间，RFC 3339 格式，如 2026-01-31T00:00:00Z",
+            "Not before this time, as RFC 3339 such as 2026-01-31T00:00:00Z, or a day such as 2026-01-31, today or yesterday",
+            "Nicht vor dieser Zeit, als RFC 3339 wie 2026-01-31T00:00:00Z oder als Tag wie 2026-01-31, today oder yesterday",
+            "不早于此时间，RFC 3339 格式（如 2026-01-31T00:00:00Z），或日期（如 2026-01-31）、today 或 yesterday",
         ),
     )
+    .time()
 }
 
 pub fn to() -> Param {
@@ -208,11 +209,12 @@ pub fn to() -> Param {
         "to",
         t("TIME", "ZEIT", "时间"),
         t(
-            "Before this time, as RFC 3339",
-            "Vor dieser Zeit, als RFC 3339",
-            "早于此时间，RFC 3339 格式",
+            "Before this time, in the same forms",
+            "Vor dieser Zeit, in denselben Formen",
+            "早于此时间，格式同上",
         ),
     )
+    .time()
 }
 
 pub fn nothing() -> String {
