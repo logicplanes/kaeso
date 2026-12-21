@@ -159,7 +159,11 @@ async fn a_stopped_session_is_refused_and_only_it() {
 
 #[tokio::test]
 async fn a_stop_for_some_minutes_ends_by_itself() {
-    let env = common::v1::env(None, None).await;
+    let env = with_request_log().await;
+    assert_eq!(
+        hi(&env.app, &env, Some(SESSION)).await.status,
+        StatusCode::OK
+    );
     let r = stop(&env, SESSION, json!({ "minutes": 30 })).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     assert!(r.body["until"].is_string());
@@ -272,12 +276,13 @@ async fn a_stop_ends_the_sessions_stream_with_the_formats_error_event() {
 
 #[tokio::test]
 async fn a_stop_reaches_every_gateway() {
-    let env = common::v1::env(None, None).await;
+    let env = with_request_log().await;
     let second = env.second_gateway().await;
     assert_eq!(
         hi(&second, &env, Some(SESSION)).await.status,
         StatusCode::OK
     );
+    logged(&second).await;
     let r = stop(&env, SESSION, json!({})).await;
     assert_eq!(r.status, StatusCode::OK, "{:?}", r.body);
     let mut refused = false;
@@ -473,8 +478,29 @@ async fn a_stop_looks_back_thirty_days_for_a_request_through_kaeso() {
     );
     logged(&env.app).await;
     env.app.clock.advance(time::Duration::days(31));
-    let r = stop(&env, SESSION, json!({})).await;
+    // The owner's console session ended with the 31 days.
+    let cookie = env
+        .app
+        .post(
+            "/auth/password",
+            json!({ "email": "owner@example.com", "password": common::PASSWORD }),
+            None,
+        )
+        .await
+        .expect_status(StatusCode::OK)
+        .cookie()
+        .unwrap();
+    let r = env
+        .app
+        .call(
+            Method::POST,
+            &path(&env, SESSION, "stop"),
+            Some(json!({})),
+            Some(&cookie),
+        )
+        .await;
     assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    assert_eq!(r.body["error"]["type"], "session_not_carried");
 }
 
 #[tokio::test]

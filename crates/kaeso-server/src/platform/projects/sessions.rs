@@ -21,6 +21,7 @@ use crate::state::AppState;
 // view asks the request log for the same days.
 const LOOKED_BACK_DAYS: i64 = 30;
 const WRITE_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+const SETTLE_WAIT: std::time::Duration = std::time::Duration::from_millis(500);
 const ARCHIVED: &str = "The project is archived; its sessions cannot be stopped.";
 // The longest id a client may name its session with, as the request log keeps it.
 const MAX_SESSION: usize = 128;
@@ -99,7 +100,7 @@ fn session_id(s: &str) -> ApiResult<&str> {
 /// this gateway, or this gateway's log holds one still waiting to be written, or the request log
 /// holds one from the last 30 days, or another gateway runs one that a console watches. A session
 /// whose requests a source only reports never does. Asked again at every stop, so a session that
-/// starts going through Kaeso later can be stopped then.
+/// starts going through Kaeso later can be stopped then. What can't answer takes the stop.
 async fn through_kaeso(state: &AppState, org: Uuid, project: Uuid, session: &str) -> bool {
     let running = |s: &Snap| {
         s.source == "api"
@@ -120,13 +121,22 @@ async fn through_kaeso(state: &AppState, org: Uuid, project: Uuid, session: &str
         // requests that do go through it.
         return true;
     };
+    // A request leaves the running requests as it ends, and its log entry is queued only once its
+    // finishing work, such as counting its usage, is done.
+    let _ = tokio::time::timeout(SETTLE_WAIT, state.in_flight.settled()).await;
     if state.logs.queued(|r| {
-        r.org_id == org && r.project_id == project && r.source == "api" && r.client_session_id == session
+        r.org_id == org
+            && r.project_id == project
+            && r.source == "api"
+            && r.client_session_id == session
     }) {
         return true;
     }
     // Entries the writer has taken from the queues are in ClickHouse once its write ends.
-    state.logs.write_ended(WRITE_WAIT).await;
+    if !state.logs.write_ended(WRITE_WAIT).await {
+        tracing::warn!("the request log's writer is slow; a session's stop is taken unchecked");
+        return true;
+    }
     let since = state.clock.now() - time::Duration::days(LOOKED_BACK_DAYS);
     match kaeso_store::clickhouse::logs::session_through_api(ch, org, project, session, since).await
     {
@@ -140,9 +150,21 @@ async fn through_kaeso(state: &AppState, org: Uuid, project: Uuid, session: &str
         }
     }
     // Another gateway's first request of the session may still run, unlogged.
-    publish::others(&state.valkey, &state.running, org, project, state.clock.now())
-        .await
-        .is_ok_and(|others| others.iter().any(running))
+    match publish::others(
+        &state.valkey,
+        &state.running,
+        org,
+        project,
+        state.clock.now(),
+    )
+    .await
+    {
+        Ok(others) => others.iter().any(running),
+        Err(e) => {
+            tracing::warn!(error = %e, "cannot read the other gateways' running requests");
+            true
+        }
+    }
 }
 
 #[utoipa::path(

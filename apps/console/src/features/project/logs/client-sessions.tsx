@@ -275,9 +275,11 @@ export function SessionSummary({
   const session = useQuery(logSessionsQuery(org, project, whole, "session"));
   const prompts = useQuery(logSessionsQuery(org, project, whole, "prompt", "started"));
   const agents = useQuery(logSessionsQuery(org, project, whole, "agent", "started"));
-  // Whether a stop reaches the session doesn't depend on the filters: the gateway looks at the same 30 days.
+  // Whether a stop reaches the session doesn't depend on the filters: the gateway looks at the same 30 days. Until those
+  // load, the filtered summary guesses, so a reported session doesn't show Stop session for a moment.
   const lately = useQuery(logSessionsQuery(org, project, { range: "30d", client_session: id }, "session"));
-  const reach = lately.data?.[0] ? stopReach(lately.data[0]) : undefined;
+  const latest = lately.data?.[0] ?? session.data?.[0];
+  const reach = latest ? stopReach(latest) : undefined;
   const [by, setBy] = useState<By>(filters.client_agent ? "agent" : "prompt");
   const all = session.data?.[0];
   const sum = all ? amountOf(all) : 0;

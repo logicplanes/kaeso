@@ -282,7 +282,10 @@ test("a session a source only reports can't be stopped, and a stop of a mixed se
     });
   expect((await report(reportedOnly, `req_${run}_1`)).ok()).toBe(true);
   expect((await report(mixed, `req_${run}_2`)).ok()).toBe(true);
-  const created = await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/keys`, { headers, data: { name: `session-${run}`, access: "inference" } });
+  const created = await page.request.post(`/platform/v1/orgs/${org}/projects/${project}/keys`, {
+    headers,
+    data: { name: `session-${run}`, access: "inference" },
+  });
   const { secret } = (await created.json()) as { secret: string };
   const call = () =>
     page.request.post("/v1/chat/completions", {
@@ -309,7 +312,7 @@ test("a session a source only reports can't be stopped, and a stop of a mixed se
   }).toPass({ timeout: 30_000 });
   await page.getByRole("button", { name: "Stop session" }).click();
   const dialog = page.getByRole("dialog", { name: "Stop this session?" });
-  await expect(dialog.getByText("Its running requests through Kaeso end now, and later ones are refused with your name. Those a source reports go on, as do other sessions.")).toBeVisible();
+  await expect(dialog.getByText("Its running requests through Kaeso end now, later ones are refused; those a source reports go on.")).toBeVisible();
   await dialog.getByRole("button", { name: "Stop session" }).click();
   await expect(page.getByText("Stopped", { exact: true })).toBeVisible();
   expect((await call()).status()).toBe(429);

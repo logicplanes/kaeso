@@ -46,7 +46,7 @@
   "limits.protection.errors": "Repeated errors",
   "limits.protection.errorsHint": "The same error again and again, one a retry can't fix.",
   "limits.protection.factorRange": "A burst is 2 to 100 times the session's usual minute.",
-  "limits.protection.hint": "Brakes for coding agents that keep going; each rule watches one session's requests through Kaeso in a row.",
+  "limits.protection.hint": "Brakes for agents that keep going; each rule watches a session's requests through Kaeso in a row.",
   "limits.protection.inARow": "in a row",
   "limits.protection.loadFailed": "Agent protection couldn't load",
   "limits.protection.loading": "Loading agent protection",

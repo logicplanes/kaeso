@@ -94,10 +94,7 @@ function StopDialog({
       title={t("logs.stop.title", "Stop this session?")}
       description={
         reach === "some"
-          ? t(
-              "logs.stop.descriptionMixed",
-              "Its running requests through Kaeso end now, and later ones are refused with your name. Those a source reports go on, as do other sessions.",
-            )
+          ? t("logs.stop.descriptionMixed", "Its running requests through Kaeso end now, later ones are refused; those a source reports go on.")
           : t("logs.stop.description", "Its running requests end now, and later ones are refused with your name. Other sessions go on.")
       }
       onSubmit={() => stop.mutate(minutes)}

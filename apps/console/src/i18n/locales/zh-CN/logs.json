@@ -491,7 +491,7 @@
   "logs.stop.resumed": "会话已继续",
   "logs.stop.title": "停止此会话？",
   "logs.stop.description": "其正在运行的请求立即结束，之后的请求会被拒绝并注明是您停止的。其他会话照常运行。",
-  "logs.stop.descriptionMixed": "其经过 Kaeso 的正在运行的请求立即结束，之后的请求会被拒绝并注明是您停止的。来源上报的请求会继续，其他会话也照常运行。",
+  "logs.stop.descriptionMixed": "其经过 Kaeso 的正在运行的请求立即结束，之后的请求会被拒绝；来源上报的请求会继续。",
   "logs.stop.stop": "停止会话",
   "logs.stop.for": "停止多久",
   "logs.stop.badgeStopped": "已停止",

@@ -418,7 +418,7 @@
   "logs.stop.contentFilter": "Content filter",
   "logs.stop.days": "For {count, plural, one {# day} other {# days}}",
   "logs.stop.description": "Its running requests end now, and later ones are refused with your name. Other sessions go on.",
-  "logs.stop.descriptionMixed": "Its running requests through Kaeso end now, and later ones are refused with your name. Those a source reports go on, as do other sessions.",
+  "logs.stop.descriptionMixed": "Its running requests through Kaeso end now, later ones are refused; those a source reports go on.",
   "logs.stop.endTurn": "End of turn",
   "logs.stop.for": "How long",
   "logs.stop.hours": "For {count, plural, one {# hour} other {# hours}}",

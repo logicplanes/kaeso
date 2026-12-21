@@ -172,6 +172,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 | 405 | `invalid_request` | 路径不接受该方法。`Allow` 列出它接受的方法。 |
 | 409 | `conflict` | 更改与当前状态冲突，例如名称已被占用。 |
 | 409 | `org_scheduled_for_deletion` | 在已计划删除的组织中进行更改。 |
+| 409 | `session_not_carried` | 停止一个没有任何请求经过 Kaeso 的智能体会话，例如只由[来源](../sources/index.md)上报的会话（[停止会话](../console/agent-protection.md#停止会话)）。 |
 | 412 | `conflict` | `If-Match` 指定的是较旧的修订版本。 |
 | 413 | `request_too_large` | 正文大于 `KAESO_BODY_LIMITS_PLATFORM_API`，默认为 1 MiB。 |
 | 429 | `rate_limited` | 来自同一地址的登录尝试或未知密钥过多，一小时内向同一邮箱地址发送超过五封邀请，或试验场请求触及限额。`Retry-After` 说明何时重试。 |
