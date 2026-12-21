@@ -32819,7 +32819,7 @@
           "projects"
         ],
         "summary": "Stops an agent session of the project.",
-        "description": "Its running requests end at once: a waiting reply with status 429, a stream\nwith the format's error event. Later requests of the session are refused with 429 and a\nmessage that says who stopped it and how to go on, on every key and member that sends\nthe id in this project, until `minutes` pass or someone resumes it. Other sessions and\nprojects go on.\n\n**Right:** `sessions.stop` on the project in the path.",
+        "description": "Its running requests end at once: a waiting reply with status 429, a stream\nwith the format's error event. Later requests of the session are refused with 429 and a\nmessage that says who stopped it and how to go on, on every key and member that sends\nthe id in this project, until `minutes` pass or someone resumes it. Other sessions and\nprojects go on. A stop reaches only the session's chat requests through the model API;\nthe requests a source reports never pass through Kaeso and go on. A session with no\nrequest through Kaeso, running or in the last 30 days of the request log, is refused with\n409 `session_not_carried`.\n\n**Right:** `sessions.stop` on the project in the path.",
         "operationId": "postOrgsOrgProjectsProjectSessionsSessionStop",
         "parameters": [
           {
@@ -40194,6 +40194,7 @@
           "session_id",
           "requests",
           "failed",
+          "observed",
           "input_tokens",
           "output_tokens",
           "cache_read_tokens",
@@ -40307,6 +40308,12 @@
               "type": "string"
             },
             "description": "Up to five of the models that answered, in alphabetical order."
+          },
+          "observed": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Of `requests`, those a source reported, which Kaeso saw but didn't carry. A session\nwhose requests are all observed can't be stopped.",
+            "minimum": 0
           },
           "output_tokens": {
             "type": "integer",
@@ -42424,7 +42431,7 @@
           },
           "type": {
             "type": "string",
-            "description": "One of `invalid_request`, `authentication`, `permission_denied`,\n`recent_sign_in_required`, `other_sign_in_required` (a session from the\nSSO of an organization that doesn't manage the account, or an SSO\nsession for instance administration other than one from the org chosen\nfor instance admins, can't do this; sign in another way), `not_found`,\n`conflict`,\n`org_scheduled_for_deletion`, `request_too_large`, `rate_limited`,\n`unavailable`, `provider_error` (only the Playground's model\nrequests), `internal`.",
+            "description": "One of `invalid_request`, `authentication`, `permission_denied`,\n`recent_sign_in_required`, `other_sign_in_required` (a session from the\nSSO of an organization that doesn't manage the account, or an SSO\nsession for instance administration other than one from the org chosen\nfor instance admins, can't do this; sign in another way), `not_found`,\n`conflict`, `session_not_carried` (a session none of whose requests went through\nKaeso, such as one a source reports, can't be stopped),\n`org_scheduled_for_deletion`, `request_too_large`, `rate_limited`,\n`unavailable`, `provider_error` (only the Playground's model\nrequests), `internal`.",
             "example": "not_found"
           }
         }
@@ -48185,6 +48192,7 @@
                 "session_id",
                 "requests",
                 "failed",
+                "observed",
                 "input_tokens",
                 "output_tokens",
                 "cache_read_tokens",
@@ -48298,6 +48306,12 @@
                     "type": "string"
                   },
                   "description": "Up to five of the models that answered, in alphabetical order."
+                },
+                "observed": {
+                  "type": "integer",
+                  "format": "int64",
+                  "description": "Of `requests`, those a source reported, which Kaeso saw but didn't carry. A session\nwhose requests are all observed can't be stopped.",
+                  "minimum": 0
                 },
                 "output_tokens": {
                   "type": "integer",

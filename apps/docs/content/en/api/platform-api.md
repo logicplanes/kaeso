@@ -172,6 +172,7 @@ The message is one short sentence for people, and the console shows it as it is.
 | 405 | `invalid_request` | The path doesn't take this method. `Allow` lists the ones it takes. |
 | 409 | `conflict` | The change clashes with the current state, such as a name already taken. |
 | 409 | `org_scheduled_for_deletion` | A change in an organization scheduled for deletion. |
+| 409 | `session_not_carried` | Stopping an agent session none of whose requests goes through Kaeso, such as one a [source](../sources/index.md) only reports ([stop a session](../console/agent-protection.md#stop-a-session)). |
 | 412 | `conflict` | `If-Match` names an older revision. |
 | 413 | `request_too_large` | The body is larger than `KAESO_BODY_LIMITS_PLATFORM_API`, 1 MiB by default. |
 | 429 | `rate_limited` | Too many sign-in attempts or unknown keys from one address, more than five invitations to one email address in an hour, or a limit on a Playground request. `Retry-After` says when to try again. |

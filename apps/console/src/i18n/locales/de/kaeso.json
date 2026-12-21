@@ -685,7 +685,7 @@
   "kaeso.limitEditor.wholeSessionNumbers": "Tool-Aufrufe und Minuten sind ganze Zahlen.",
   "kaeso.limitEditor.durationRange": "Eine Sitzung dauert höchstens 43.200 Minuten (30 Tage).",
   "kaeso.limitEditor.perSession": "Jede Agent-Sitzung für sich",
-  "kaeso.limitEditor.perSessionHint": "Zählt jede Sitzung, die ein Coding-Tool nennt, ab ihrer ersten Anfrage.",
+  "kaeso.limitEditor.perSessionHint": "Zählt jede Sitzung, die ein Coding-Tool nennt, ab ihrer ersten Anfrage über Kaeso.",
   "kaeso.limitEditor.perSessionOnly": "Tool-Aufruf-Budgets und Zeitlimits zählen je eine Sitzung.",
   "kaeso.limitSentence.minutes": "{count, plural, one {# Minute} other {# Minuten}}",
   "kaeso.limits.eachSession": "Jede Sitzung für sich",

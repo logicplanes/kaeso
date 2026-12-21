@@ -128,6 +128,9 @@ describe("a refusal with a budget or a rate", () => {
     );
     expect(await said("This session isn't stopped or slowed down.")).toBe("Diese Sitzung ist weder gestoppt noch gebremst.");
     expect(await said("`minutes` is 1 to 10080 (7 days).")).toBe("`minutes` liegt zwischen 1 und 10080 (7 Tage).");
+    expect(await said("No request of this session goes through Kaeso, so it can't stop it.")).toBe(
+      "Keine Anfrage dieser Sitzung läuft über Kaeso, daher kann Kaeso sie nicht stoppen.",
+    );
   });
 
   it("translates every message about agent protection", async () => {
