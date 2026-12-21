@@ -91,9 +91,10 @@ impl Out {
     }
 
     // Columns line up by what a terminal shows: a Chinese character is two cells wide. On a
-    // terminal narrower than the table, the widest columns of names and words are cut with an
-    // ellipsis; ids are never cut, since they are what people copy.
-    pub fn table(&self, headers: &[String], rows: &[Vec<String>]) -> String {
+    // terminal narrower than the table, the columns `cuts` lets give way are shortened with an
+    // ellipsis: names at their end, values such as a redacted key in their middle. Every other
+    // column, such as ids, model names and dates people copy, stays whole.
+    pub fn table(&self, headers: &[String], rows: &[Vec<String>], cuts: &[Cut]) -> String {
         let cell = |row: &[String], i: usize| row.get(i).map_or("", String::as_str).to_owned();
         let natural: Vec<usize> = (0..headers.len())
             .map(|i| {
@@ -104,35 +105,25 @@ impl Out {
                     .unwrap_or(0)
             })
             .collect();
-        let every = |i: usize, test: fn(&str) -> bool| {
-            !rows.is_empty() && rows.iter().all(|row| test(&cell(row, i)))
-        };
-        let order: Vec<Cut> = (0..headers.len())
-            .map(|i| {
-                if every(i, is_id) {
-                    Cut::Never
-                } else if every(i, |t| t.contains('…') || t == "-") {
-                    Cut::Last
-                } else {
-                    Cut::First
-                }
-            })
-            .collect();
         let widths = match self.width {
-            Some(width) => fit(&natural, &order, width),
+            Some(width) => fit(&natural, cuts, width),
             None => natural,
         };
         let cell = |row: &[String], i: usize| {
             let text = row.get(i).map_or("", String::as_str);
             let width = widths.get(i).copied().unwrap_or(0);
-            cut(text, width)
+            cut(text, width, cuts.get(i).copied().unwrap_or(Cut::Never))
         };
         let line = |row: &[String], style: &dyn Fn(&str) -> String| {
             let mut out = String::new();
             for (i, width) in widths.iter().enumerate() {
                 let text = cell(row, i);
                 let last = i + 1 == widths.len();
-                let pad = if last { 0 } else { width - text.width() + 2 };
+                let pad = if last {
+                    0
+                } else {
+                    width.saturating_sub(text.width()) + GAP
+                };
                 out.push_str(&style(&text));
                 out.push_str(&" ".repeat(pad));
             }
@@ -198,42 +189,39 @@ impl Out {
     }
 }
 
+// `COLUMNS` first, as clap reads it for help.
 fn terminal_width() -> Option<usize> {
-    terminal_size::terminal_size()
-        .map(|(w, _)| usize::from(w.0))
-        .or_else(|| std::env::var("COLUMNS").ok()?.trim().parse().ok())
+    std::env::var("COLUMNS")
+        .ok()
+        .and_then(|c| c.trim().parse().ok())
+        .or_else(|| terminal_size::terminal_size().map(|(w, _)| usize::from(w.0)))
         .filter(|w| *w > 0)
-}
-
-// An id the API gives, such as `key_01mabzyn64ef6b8t8f5pts6dht`: a word, an underscore and its
-// Crockford base32 tail.
-fn is_id(text: &str) -> bool {
-    text == "-"
-        || text.split_once('_').is_some_and(|(kind, tail)| {
-            !kind.is_empty()
-                && kind.chars().all(|c| c.is_ascii_lowercase())
-                && tail.len() >= 20
-                && tail
-                    .chars()
-                    .all(|c| c.is_ascii_digit() || c.is_ascii_lowercase())
-        })
 }
 
 const GAP: usize = 2;
 const NARROWEST: usize = 8;
 
-// Which columns give way first: names and words, then values already shortened such as a
-// key's redacted form, never ids.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Cut {
-    First,
-    Last,
+// How a column gives way on a narrow terminal: a name loses its end, a value already
+// shortened such as a redacted key its middle, so its last characters still tell it apart.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cut {
+    End,
+    Middle,
     Never,
 }
 
-// Column widths that fit `width`: the widest column that may shrink loses a cell at a time,
-// none below `NARROWEST`; a table that still doesn't fit runs over, as before.
-fn fit(natural: &[usize], order: &[Cut], width: usize) -> Vec<usize> {
+impl Cut {
+    // A table whose only free text is its name, in column `at`.
+    pub fn name_at(at: usize, columns: usize) -> Vec<Cut> {
+        (0..columns)
+            .map(|i| if i == at { Cut::End } else { Cut::Never })
+            .collect()
+    }
+}
+
+// Column widths that fit `width`: the widest name gives way a cell at a time, then the widest
+// shortened value, none below `NARROWEST`; a table that still doesn't fit runs over.
+fn fit(natural: &[usize], cuts: &[Cut], width: usize) -> Vec<usize> {
     let mut widths = natural.to_vec();
     let total = |w: &[usize]| w.iter().sum::<usize>() + GAP * w.len().saturating_sub(1);
     while total(&widths) > width {
@@ -241,11 +229,11 @@ fn fit(natural: &[usize], order: &[Cut], width: usize) -> Vec<usize> {
             widths
                 .iter()
                 .enumerate()
-                .filter(|(i, w)| order.get(*i) == Some(&kind) && **w > NARROWEST)
+                .filter(|(i, w)| cuts.get(*i) == Some(&kind) && **w > NARROWEST)
                 .max_by_key(|(_, w)| **w)
                 .map(|(i, _)| i)
         };
-        let Some(i) = widest(Cut::First).or_else(|| widest(Cut::Last)) else {
+        let Some(i) = widest(Cut::End).or_else(|| widest(Cut::Middle)) else {
             break;
         };
         if let Some(w) = widths.get_mut(i) {
@@ -255,23 +243,39 @@ fn fit(natural: &[usize], order: &[Cut], width: usize) -> Vec<usize> {
     widths
 }
 
-// `text` in at most `width` cells, its end replaced by an ellipsis when it is longer.
-fn cut(text: &str, width: usize) -> String {
-    if text.width() <= width {
+// `text` in at most `width` cells. Widths are measured on the text as a whole, since a
+// character and the emoji selector after it are less wide together than apart.
+fn cut(text: &str, width: usize, how: Cut) -> String {
+    if text.width() <= width || how == Cut::Never || width == 0 {
         return text.to_owned();
     }
-    let mut out = String::new();
-    let mut used = 0;
-    for c in text.chars() {
-        let w = unicode_width::UnicodeWidthChar::width(c).unwrap_or(0);
-        if used + w + 1 > width {
-            break;
+    let chars: Vec<char> = text.chars().collect();
+    let start = |n: usize| chars.iter().take(n).collect::<String>();
+    let end = |n: usize| {
+        chars
+            .iter()
+            .skip(chars.len().saturating_sub(n))
+            .collect::<String>()
+    };
+    let fits = |s: &str| s.width() < width;
+    match how {
+        Cut::Middle => {
+            // The last four characters, as a redacted key shows them, stay.
+            let tail = end(4.min(chars.len()));
+            let mut head = 0;
+            while head < chars.len() && fits(&format!("{}{tail}", start(head + 1))) {
+                head += 1;
+            }
+            format!("{}…{tail}", start(head))
         }
-        out.push(c);
-        used += w;
+        _ => {
+            let mut head = 0;
+            while head < chars.len() && fits(&start(head + 1)) {
+                head += 1;
+            }
+            format!("{}…", start(head))
+        }
     }
-    out.push('…');
-    out
 }
 
 pub fn ago(then: time::OffsetDateTime, now: time::OffsetDateTime) -> String {
@@ -307,6 +311,7 @@ mod tests {
                 vec!["Acme".into(), "kaeso.example.com".into()],
                 vec!["示例公司".into(), "localhost:8080".into()],
             ],
+            &[],
         );
         assert_eq!(
             table,
@@ -318,6 +323,7 @@ mod tests {
     fn a_table_wider_than_the_terminal_cuts_names_and_never_ids() {
         let mut out = Out::plain();
         out.width = Some(80);
+        let cuts = [Cut::End, Cut::Middle, Cut::Never, Cut::Never];
         let table = out.table(
             &["NAME".into(), "KEY".into(), "STATE".into(), "ID".into()],
             &[
@@ -334,6 +340,7 @@ mod tests {
                     "key_01mabzyn7qees9tnyfjxhb2rxr".into(),
                 ],
             ],
+            &cuts,
         );
         for line in table.lines() {
             assert!(line.width() <= 80, "{line:?} is {} wide", line.width());
@@ -342,7 +349,7 @@ mod tests {
         assert!(table.contains("A very long key nam…"), "{table}");
         assert!(
             table.contains("sk-kso-YZzkpW…5Qld"),
-            "a redacted key gives way last"
+            "a redacted key gives way last:\n{table}"
         );
         let lines: Vec<&str> = table.lines().collect();
         let at = |l: &str| l.find("sk-kso").map(|b| l[..b].width());
@@ -352,8 +359,23 @@ mod tests {
             "columns still line up:\n{table}"
         );
 
+        out.width = Some(40);
+        let narrow = out.table(
+            &["NAME".into(), "KEY".into(), "ID".into()],
+            &[vec![
+                "Release pipeline".into(),
+                "sk-kso-YZzkpW…5Qld".into(),
+                "key_01mabzyn64ef6b8t8f5pts6dht".into(),
+            ]],
+            &[Cut::End, Cut::Middle, Cut::Never],
+        );
+        assert!(
+            narrow.contains("…5Qld"),
+            "a cut key keeps its tail:\n{narrow}"
+        );
+
         out.width = None;
-        let whole = out.table(&["NAME".into()], &[vec!["x".repeat(200)]]);
+        let whole = out.table(&["NAME".into()], &[vec!["x".repeat(200)]], &[Cut::End]);
         assert!(
             whole.contains(&"x".repeat(200)),
             "a pipe gets every value whole"
@@ -361,10 +383,33 @@ mod tests {
     }
 
     #[test]
-    fn a_cut_never_splits_a_wide_character() {
-        assert_eq!(cut("结账助手", 5), "结账…");
-        assert_eq!(cut("abc", 3), "abc");
-        assert_eq!(cut("abcdef", 4), "abc…");
+    fn a_cut_measures_the_whole_text_so_emoji_and_wide_characters_fit() {
+        assert_eq!(cut("结账助手", 5, Cut::End), "结账…");
+        assert_eq!(cut("abc", 3, Cut::End), "abc");
+        assert_eq!(cut("abcdef", 4, Cut::End), "abc…");
+        assert_eq!(cut("abcdef", 4, Cut::Never), "abcdef");
+        for text in [
+            "❤️❤️❤️❤️❤️❤️❤️❤️",
+            "⚙️⚙️⚙️ ops team",
+            "tab\tseparated\tname",
+        ] {
+            for width in 1..12 {
+                let shown = cut(text, width, Cut::End);
+                assert!(
+                    shown.width() <= width.max(1),
+                    "{text:?} at {width}: {shown:?}"
+                );
+            }
+        }
+        let mut out = Out::plain();
+        out.width = Some(20);
+        let table = out.table(
+            &["NAME".into(), "ID".into()],
+            &[vec!["❤️❤️❤️❤️❤️❤️❤️❤️ team".into(), "x".into()]],
+            &[Cut::End, Cut::Never],
+        );
+        assert!(table.lines().all(|l| l.width() <= 20), "{table}");
+        assert_eq!(cut("sk-kso-YZzkpW…5Qld", 11, Cut::Middle), "sk-kso…5Qld");
     }
 
     #[test]

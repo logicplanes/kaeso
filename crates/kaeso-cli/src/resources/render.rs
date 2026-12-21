@@ -5,7 +5,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::spec::{Col, Fmt};
 use crate::i18n::tr;
-use crate::output::{Out, ago};
+use crate::output::{Cut, Out, ago};
 
 const NONE: &str = "-";
 // Decimal places of an amount of money: a request often costs less than a cent.
@@ -99,7 +99,15 @@ pub fn table(out: &Out, columns: &[Col], items: &[Value]) -> String {
         .iter()
         .map(|item| columns.iter().map(|col| cell(col, item)).collect())
         .collect();
-    out.table(&headers, &rows)
+    let cuts: Vec<Cut> = columns
+        .iter()
+        .map(|c| match c.at.rsplit('/').next().unwrap_or(c.at) {
+            "name" | "display_name" | "description" | "title" => Cut::End,
+            "redacted" => Cut::Middle,
+            _ => Cut::Never,
+        })
+        .collect();
+    out.table(&headers, &rows, &cuts)
 }
 
 pub fn details(out: &Out, fields: &[Col], item: &Value) -> String {

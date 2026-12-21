@@ -11,7 +11,7 @@ use crate::credentials::{Place, Vault, keyring_name};
 use crate::error::{Code, Failure, Outcome};
 use crate::i18n::tr;
 use crate::instances::{INSTANCE_VAR, Instance, List, Named, Store, valid_name};
-use crate::output::{Out, Reply, ago};
+use crate::output::{Cut, Out, Reply, ago};
 use crate::{address, cli, oauth};
 
 pub struct Ctx {
@@ -242,6 +242,7 @@ fn instance_list(ctx: &Ctx) -> Outcome<Reply> {
                 tr!("LAST USED", "ZULETZT GENUTZT", "上次使用"),
             ],
             &rows,
+            &Cut::name_at(1, 5),
         )
     };
     Ok(Reply {
@@ -747,6 +748,7 @@ async fn org_list(ctx: &Ctx) -> Outcome<Reply> {
                 "ID".to_owned(),
             ],
             &rows,
+            &Cut::name_at(0, 3),
         )
     };
     Ok(Reply {
@@ -879,6 +881,7 @@ async fn project_list(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                 "ID".to_owned(),
             ],
             &rows,
+            &Cut::name_at(0, 3),
         )
     };
     Ok(Reply {
