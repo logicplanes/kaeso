@@ -718,3 +718,204 @@ async fn the_models_offered_are_those_of_the_projects_whose_catalogue_the_member
         .expect_status(StatusCode::OK);
     assert_eq!(offered(billing).await, first);
 }
+
+/// Grace, a developer of the project with a key of her own, and a group of her and the owner.
+async fn group_of_two(env: &Env) -> (String, String, String) {
+    let (grace_cookie, grace) = common::join_first_project(
+        &env.app,
+        &env.owner,
+        json!({ "email": "grace@example.com", "role": "developer" }),
+        "Grace",
+    )
+    .await;
+    let key = env
+        .app
+        .post(
+            &format!("/orgs/{}/projects/{}/keys", env.owner.org_id, env.project),
+            json!({ "name": "grace" }),
+            Some(&grace_cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["secret"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let groups = format!("/orgs/{}/groups", env.owner.org_id);
+    let group = env
+        .app
+        .post(
+            &groups,
+            json!({ "name": "Platform" }),
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::CREATED)
+        .body["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for user in [&env.owner.user_id, &grace] {
+        env.app
+            .call(
+                Method::PUT,
+                &format!("{groups}/{group}/members/{user}"),
+                None,
+                Some(&env.owner.cookie),
+            )
+            .await
+            .expect_status(StatusCode::OK);
+    }
+    (group, grace, key)
+}
+
+#[tokio::test]
+async fn a_groups_limit_counts_its_members_together_or_each_on_their_own() {
+    let env = common::v1::env(None, None).await;
+    let (group, grace, grace_key) = group_of_two(&env).await;
+
+    // Together: two requests a minute for both of them.
+    let together = org_limit(
+        &env,
+        json!({ "group": group, "kind": "request_rate", "period": "minute", "amount": 2 }),
+    )
+    .await;
+    assert_eq!(
+        (&together["group"], &together["each_member"]),
+        (&json!(group), &json!(false))
+    );
+    assert_eq!(claude(&env, &env.key).await.status, StatusCode::OK);
+    assert_eq!(claude(&env, &grace_key).await.status, StatusCode::OK);
+    let r = claude(&env, &env.key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert!(
+        message(&r)
+            .starts_with("Rate limit reached: your group's request rate of 2 requests per minute"),
+        "{}",
+        message(&r)
+    );
+    let told = limits_of(&r);
+    assert!(
+        told.iter()
+            .any(|t| t.starts_with("\"group.requests.minute\";limit=2;remaining=0;")),
+        "{told:?}"
+    );
+    env.app
+        .call(
+            Method::DELETE,
+            &format!("{}/{}", org_path(&env), together["id"].as_str().unwrap()),
+            None,
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::NO_CONTENT);
+
+    // Each on their own: a request a minute for each of them.
+    env.app.clock.advance(time::Duration::minutes(1));
+    let each = org_limit(
+        &env,
+        json!({ "group": group, "each_member": true, "kind": "request_rate", "period": "minute", "amount": 1 }),
+    )
+    .await;
+    assert_eq!(each["used"], Value::Null);
+    assert_eq!(claude(&env, &env.key).await.status, StatusCode::OK);
+    assert_eq!(claude(&env, &grace_key).await.status, StatusCode::OK);
+    let r = claude(&env, &grace_key).await;
+    assert_eq!(r.status, StatusCode::TOO_MANY_REQUESTS, "{}", r.text());
+    assert!(
+        limits_of(&r)
+            .iter()
+            .any(|t| t.starts_with("\"group_each.requests.minute\";limit=1;remaining=0;")),
+        "{:?}",
+        limits_of(&r)
+    );
+
+    // Out of the group, Grace's requests no longer count against it.
+    env.app
+        .call(
+            Method::DELETE,
+            &format!("/orgs/{}/groups/{group}/members/{grace}", env.owner.org_id),
+            None,
+            Some(&env.owner.cookie),
+        )
+        .await
+        .expect_status(StatusCode::OK);
+    assert_eq!(claude(&env, &grace_key).await.status, StatusCode::OK);
+    assert_eq!(
+        claude(&env, &env.key).await.status,
+        StatusCode::TOO_MANY_REQUESTS
+    );
+}
+
+#[tokio::test]
+async fn a_groups_limit_stays_within_the_organizations_and_names_a_group_of_it() {
+    let env = common::v1::env(None, None).await;
+    let (group, _, _) = group_of_two(&env).await;
+    let post = |body: Value| {
+        let env = &env;
+        async move {
+            env.app
+                .post(&org_path(env), body, Some(&env.owner.cookie))
+                .await
+        }
+    };
+    let r = post(
+        json!({ "each_member": true, "kind": "request_rate", "period": "minute", "amount": 1 }),
+    )
+    .await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "each_member");
+    let r = post(json!({ "group": "grp_00000000000000000000000000", "kind": "request_rate", "period": "minute", "amount": 1 })).await;
+    assert_eq!(r.status, StatusCode::BAD_REQUEST, "{:?}", r.body);
+    assert_eq!(r.body["error"]["param"], "group");
+
+    org_limit(
+        &env,
+        json!({ "kind": "spend_budget", "period": "month", "amount": "100" }),
+    )
+    .await;
+    let r =
+        post(json!({ "group": group, "kind": "spend_budget", "period": "month", "amount": "150" }))
+            .await;
+    assert_eq!(r.status, StatusCode::CONFLICT, "{:?}", r.body);
+    let within = org_limit(
+        &env,
+        json!({ "group": group, "kind": "spend_budget", "period": "month", "amount": "50" }),
+    )
+    .await;
+    assert_eq!(within["description"], "monthly spend budget of 50 USD");
+    let each = org_limit(
+        &env,
+        json!({ "group": group, "each_member": true, "kind": "spend_budget", "period": "month", "amount": "10" }),
+    )
+    .await;
+    assert_eq!(
+        each["description"],
+        "monthly spend budget of 10 USD per member"
+    );
+    // The organization's budget can't go below a group's it spans.
+    let r = env
+        .app
+        .post(
+            &org_path(&env),
+            json!({ "kind": "spend_budget", "period": "month", "amount": "20", "providers": ["anthropic"] }),
+            Some(&env.owner.cookie),
+        )
+        .await;
+    assert_eq!(
+        r.status,
+        StatusCode::CREATED,
+        "a narrower scope doesn't span it: {:?}",
+        r.body
+    );
+    assert!(
+        env.app
+            .get(
+                &format!("{}/{}", org_path(&env), within["id"].as_str().unwrap()),
+                &env.owner.cookie
+            )
+            .await
+            .body["group"]
+            == json!(group)
+    );
+}

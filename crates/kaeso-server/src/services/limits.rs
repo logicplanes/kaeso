@@ -777,11 +777,16 @@ pub async fn org_limits(state: &AppState, org: Uuid) -> Result<Arc<Vec<Limit>>, 
 pub struct Applying {
     project: Arc<Vec<Limit>>,
     org: Arc<Vec<Limit>>,
+    /// The organization's group limits of the groups the request's member is in, bound to them.
+    groups: Vec<Limit>,
 }
 
 impl Applying {
     pub fn iter(&self) -> impl Iterator<Item = &Limit> {
-        self.project.iter().chain(self.org.iter())
+        self.project
+            .iter()
+            .chain(self.org.iter())
+            .chain(self.groups.iter())
     }
 
     pub fn admitting(&self, caller: &Caller, target: Target<'_>, timeout: Duration) -> Vec<&Limit> {
@@ -851,16 +856,66 @@ pub fn session_of(
     client.map(|c| SessionKey::of(&c.session, caller.key_id, member_of(caller)))
 }
 
+/// The limits a request of `user` in `project` may count against. A group's limits bind to the
+/// member here; the groups are read only when the organization has a group's limit.
 pub async fn limits_for(
     state: &AppState,
     org: Uuid,
     project: Uuid,
+    user: Option<Uuid>,
 ) -> Result<Applying, StoreError> {
-    let (project, org) = tokio::join!(project_limits(state, project), org_limits(state, org));
+    let (project, org_list) = tokio::join!(project_limits(state, project), org_limits(state, org));
+    let org_list = org_list?;
+    let groups = match user {
+        Some(user)
+            if org_list
+                .iter()
+                .any(|l| matches!(l.subject, Subject::Group(_))) =>
+        {
+            let of = member_groups(state, org, user).await?;
+            org_list
+                .iter()
+                .filter(|l| matches!(l.subject, Subject::Group(g) if of.contains(&g)))
+                .map(|l| l.bound_to(org, user))
+                .collect()
+        }
+        _ => Vec::new(),
+    };
     Ok(Applying {
         project: project?,
-        org: org?,
+        org: org_list,
+        groups,
     })
+}
+
+/// The groups `user` is in, in `org`, as group limits read them.
+pub async fn member_groups(
+    state: &AppState,
+    org: Uuid,
+    user: Uuid,
+) -> Result<Arc<Vec<Uuid>>, StoreError> {
+    let pg = state.pg.clone();
+    let found = state
+        .caches
+        .member_group_ids
+        .get_or_refresh(&format!("{org}:{user}"), move || async move {
+            kaeso_store::pg::groups::ids_of_user(&pg, org, user)
+                .await
+                .map(Some)
+        })
+        .await?;
+    Ok(found.unwrap_or_default())
+}
+
+/// Forgets the groups of people whose groups changed.
+pub async fn forget_member_groups(state: &AppState, org: Uuid, users: &[Uuid]) {
+    for user in users {
+        state
+            .caches
+            .member_group_ids
+            .invalidate(&format!("{org}:{user}"))
+            .await;
+    }
 }
 
 // A tool call counts when it is admitted, in the same per-second counter as a request rate, so
@@ -873,7 +928,11 @@ pub async fn admit_tool_call(
     key: Option<Uuid>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match limits_for(state, org, project).await {
+    let user = match member {
+        Some(Subject::User(u)) => Some(u),
+        _ => None,
+    };
+    let all = match limits_for(state, org, project, user).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the tool call passes unchecked");
@@ -895,7 +954,7 @@ pub async fn admit_follow_up(
     target: Option<Target<'_>>,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match limits_for(state, caller.org_id, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id, caller.user_id).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the request passes unchecked");
@@ -920,7 +979,7 @@ pub async fn within_request_rates(
     caller: &Caller,
     at: OffsetDateTime,
 ) -> Result<(), Refusal> {
-    let all = match limits_for(state, caller.org_id, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id, caller.user_id).await {
         Ok(l) => l,
         Err(e) => {
             tracing::warn!(error = %e, "limits unavailable; the request passes unchecked");
@@ -1098,7 +1157,7 @@ async fn hard_spend(
     at: OffsetDateTime,
     over: impl Fn(i64, i64) -> bool,
 ) -> Result<(), Refusal> {
-    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await else {
         return Ok(());
     };
     let applicable = limits::applicable(
@@ -1148,6 +1207,7 @@ fn noun(subject: Subject) -> &'static str {
         Level::Project => "the project's",
         Level::Member => "the member's",
         Level::Key => "this key's",
+        Level::Group => "your group's",
     }
 }
 
@@ -1330,6 +1390,9 @@ fn unpriced_refusal(subject: Subject, u: &Unpriced) -> Refusal {
         (Level::Key, Some(cap)) => {
             format!("This key has a spend budget, so a web search needs `{cap}`.")
         }
+        (Level::Group, Some(cap)) => {
+            format!("Your group has a spend budget, so a web search needs `{cap}`.")
+        }
         (level, None) => unpriced_message(level, feature),
     };
     Refusal {
@@ -1356,6 +1419,9 @@ fn unpriced_message(level: Level, feature: &str) -> String {
         Level::Key => {
             format!("This key has a spend budget that can't price `{feature}`; ask an admin.")
         }
+        Level::Group => {
+            format!("Your group has a spend budget that can't price `{feature}`; ask an admin.")
+        }
     }
 }
 
@@ -1378,6 +1444,7 @@ pub async fn used_by(
 ) -> Result<store::Used, StoreError> {
     match l.subject {
         Subject::Org(org) => store::used_of_org(&state.pg, org, l, since, false).await,
+        Subject::Group(_) => store::used_of_group(&state.pg, l, since, false).await,
         s => store::used(&state.pg, project, s, &l.scope, since).await,
     }
 }
@@ -1598,7 +1665,14 @@ impl Limits for ValkeyLimits {
         a: &'a Admission,
     ) -> BoxFuture<'a, Result<Reservation, Refusal>> {
         Box::pin(async move {
-            let all = match limits_for(state, a.caller.org_id, a.caller.project_id).await {
+            let all = match limits_for(
+                state,
+                a.caller.org_id,
+                a.caller.project_id,
+                a.caller.user_id,
+            )
+            .await
+            {
                 Ok(l) => l,
                 Err(e) => {
                     tracing::error!(error = %e, "cannot load limits; refusing the request");
@@ -1703,7 +1777,14 @@ fn left(l: &Limit, at: OffsetDateTime, used: i64, reset: i64, book: &RateBook) -
         (None, p) => window_minutes(p),
     };
     Some(Left {
-        name: format!("{}.{kind}.{window}", l.subject.level().as_str()),
+        name: format!(
+            "{}.{kind}.{window}",
+            if l.each {
+                "group_each"
+            } else {
+                l.subject.level().as_str()
+            }
+        ),
         model: !l.scope.models.is_empty() || !l.scope.named.is_empty(),
         provider: !l.scope.providers.is_empty(),
         spend: l.kind == Kind::SpendBudget,
@@ -1909,7 +1990,7 @@ pub async fn prepare_observed(
     target: Target<'_>,
     at: OffsetDateTime,
 ) {
-    let all = match limits_for(state, caller.org_id, caller.project_id).await {
+    let all = match limits_for(state, caller.org_id, caller.project_id, caller.user_id).await {
         Ok(all) => all,
         Err(e) => {
             tracing::warn!(error = %e, "cannot read the project's limits for an observed request");
@@ -1950,7 +2031,7 @@ pub async fn charge_session(
     at: OffsetDateTime,
     usage: Charge,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    let all = limits_for(state, caller.org_id, caller.project_id).await?;
+    let all = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await?;
     let sessions = all.of_session(caller, target, session);
     let applicable = limits::applicable(
         all.iter(),
@@ -1986,7 +2067,7 @@ pub async fn build_missing(
     target: Target<'_>,
     at: OffsetDateTime,
 ) {
-    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await else {
         return;
     };
     let budgets: Vec<&Limit> = limits::applicable(
@@ -2031,7 +2112,7 @@ pub async fn build_skipped(
     at: OffsetDateTime,
     charged: &[(Limit, i64, i64)],
 ) {
-    let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await else {
+    let Ok(all) = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await else {
         return;
     };
     let skipped = limits::applicable(
@@ -2084,7 +2165,7 @@ async fn charge_where(
     usage: Charge,
     counts: impl Fn(&Limit) -> bool,
 ) -> Result<Vec<(Limit, i64, i64)>, LimitsError> {
-    let all = limits_for(state, caller.org_id, caller.project_id).await?;
+    let all = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await?;
     let applicable = limits::applicable(
         all.iter(),
         caller.project_id,
@@ -2162,7 +2243,7 @@ pub async fn hold_job(
     request_id: &str,
     at: OffsetDateTime,
 ) -> Result<(), LimitsError> {
-    let all = limits_for(state, caller.org_id, caller.project_id).await?;
+    let all = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await?;
     let held: Vec<&Limit> = limits::applicable(
         all.iter(),
         caller.project_id,
@@ -2438,7 +2519,7 @@ pub async fn release_batch_hold(
     .ok()
     .and_then(Result::ok)
     .unwrap_or_default();
-    if let Ok(all) = limits_for(state, caller.org_id, caller.project_id).await {
+    if let Ok(all) = limits_for(state, caller.org_id, caller.project_id, caller.user_id).await {
         let applicable = limits::applicable(
             all.iter(),
             caller.project_id,

@@ -538,6 +538,8 @@ pub enum BudgetScope<'a> {
     Project,
     Member(&'a str),
     Key(&'a str),
+    /// A group's limit, which counts its members together, by the group's name.
+    Group(&'a str),
 }
 
 impl BudgetScope<'_> {
@@ -548,6 +550,9 @@ impl BudgetScope<'_> {
             (Locale::En, BudgetScope::Key(key)) => format!("The API key {key}"),
             (Locale::De, BudgetScope::Key(key)) => format!("Der API-Schlüssel {key}"),
             (Locale::ZhCn, BudgetScope::Key(key)) => zh(&["API 密钥", key]),
+            (Locale::En, BudgetScope::Group(name)) => format!("The group {name}"),
+            (Locale::De, BudgetScope::Group(name)) => format!("Die Gruppe {name}"),
+            (Locale::ZhCn, BudgetScope::Group(name)) => zh(&["组", name]),
         }
     }
 
@@ -556,6 +561,8 @@ impl BudgetScope<'_> {
             (Locale::En, BudgetScope::Key(key)) => format!("Key {key}"),
             (Locale::De, BudgetScope::Key(key)) => format!("Schlüssel {key}"),
             (Locale::ZhCn, BudgetScope::Key(key)) => zh(&["密钥", key]),
+            (Locale::En, BudgetScope::Group(name)) => format!("Group {name}"),
+            (Locale::De, BudgetScope::Group(name)) => format!("Gruppe {name}"),
             _ => self.name(lang, project),
         }
     }
@@ -570,12 +577,18 @@ impl BudgetScope<'_> {
             (Locale::ZhCn, BudgetScope::Organization) => "组织的项目".to_owned(),
             (_, BudgetScope::Member(name)) => name.to_owned(),
             (_, BudgetScope::Key(_)) => self.name(lang, ""),
+            (Locale::En, BudgetScope::Group(name)) => format!("Members of {name}"),
+            (Locale::De, BudgetScope::Group(name)) => format!("Mitglieder von {name}"),
+            (Locale::ZhCn, BudgetScope::Group(name)) => zh(&[name, "的成员"]),
         }
     }
 
     fn its_en(self) -> &'static str {
         match self {
-            BudgetScope::Organization | BudgetScope::Project | BudgetScope::Key(_) => "its",
+            BudgetScope::Organization
+            | BudgetScope::Project
+            | BudgetScope::Key(_)
+            | BudgetScope::Group(_) => "its",
             BudgetScope::Member(_) => "the",
         }
     }

@@ -52,6 +52,14 @@ const LIMIT: Noun = Noun {
     many: ["limits and budgets", "Limits und Budgets", "限额与预算"],
 };
 
+const GROUP_LOOKUP: Lookup = Lookup {
+    list: "orgs/{org}/groups",
+    paged: false,
+    by: &["/name", "/external_id"],
+    id: "/id",
+    prefix: "grp_",
+    command: "group list",
+};
 const CREDENTIAL: Lookup = Lookup {
     list: "orgs/{org}/credentials",
     paged: false,
@@ -1324,6 +1332,34 @@ pub fn limit() -> Group {
                 .many()
                 .off("project")
                 .lookup(PROJECT),
+            )
+            .param(
+                text(
+                    "group",
+                    "group",
+                    t("GROUP", "GRUPPE", "组"),
+                    t(
+                        "Without --project, count one group's members instead of the organization",
+                        "Ohne --project die Mitglieder einer Gruppe statt der Organisation zählen",
+                        "不带 --project 时：统计某个组的成员，而不是整个组织",
+                    ),
+                )
+                .lookup(GROUP_LOOKUP)
+                .off("project"),
+            )
+            .param(
+                text(
+                    "each-member",
+                    "each_member",
+                    super::words::on_off(),
+                    t(
+                        "With --group, each member counts on their own against the amount",
+                        "Mit --group zählt jedes Mitglied für sich gegen den Betrag",
+                        "配合 --group：每个成员单独按该额度计算",
+                    ),
+                )
+                .bool()
+                .off("project"),
             )
             .param(text(
                 "measure",

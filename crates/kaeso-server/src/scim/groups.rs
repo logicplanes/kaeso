@@ -373,12 +373,17 @@ pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimRes
     store::lock_org(&mut *tx, scope.org).await?;
     let g = find(&mut tx, scope, id).await?;
     let members = store::member_ids(&mut *tx, scope.org, g.id).await?;
+    let limits = crate::services::groups::limits_of(&mut tx, scope.org, g.id).await?;
     store::delete(&mut *tx, scope.org, g.id).await?;
     let regranted = regrant(&mut tx, scope.org, &members, state.clock.now()).await?;
     let mut before = listed(&members);
     if let Some(o) = before.as_object_mut() {
         o.insert("name".into(), g.display_name.clone().into());
         o.insert("external_id".into(), g.external_id.clone().into());
+        // Its limits go with it.
+        if !limits.is_empty() {
+            o.insert("limits".into(), limits.clone().into());
+        }
     }
     system_event(
         &mut tx,
@@ -392,6 +397,9 @@ pub(super) async fn delete(state: &AppState, scope: &Scope, id: &str) -> ScimRes
     .await?;
     tx.commit().await?;
     regranted.forget(state).await;
+    if !limits.is_empty() {
+        crate::services::limits::forget_org(state, scope.org).await;
+    }
     let mut resp = Response::new(axum::body::Body::empty());
     *resp.status_mut() = StatusCode::NO_CONTENT;
     Ok(resp)
