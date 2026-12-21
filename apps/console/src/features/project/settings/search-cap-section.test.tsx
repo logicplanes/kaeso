@@ -51,6 +51,15 @@ describe("project search cap", () => {
     expect(select).toBeDisabled();
   });
 
+  it("can't change in an archived project", async () => {
+    setUp({ archived: true });
+    await renderApp(projectPath("settings"));
+    const select = await screen.findByRole("combobox", { name: NAME });
+    await waitFor(() => expect(select).toHaveTextContent("5 searches"));
+    expect(select).toBeDisabled();
+    expect(screen.getByText("An archived project can't change")).toBeInTheDocument();
+  });
+
   it("isn't shown to someone who doesn't see the limits", async () => {
     setUp({ rights: ALL_PROJECT_RIGHTS.filter((r) => !r.startsWith("limits.")) });
     await renderApp(projectPath("settings"));

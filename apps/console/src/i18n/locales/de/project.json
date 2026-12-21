@@ -756,9 +756,9 @@
   "project.searchCap.refuse": "Anfrage ablehnen",
   "project.searchCap.count": "{count, plural, one {# Suche} other {# Suchen}}",
   "project.searchCap.title": "Websuchen unter einem Ausgabenbudget",
-  "project.searchCap.hint": "Ein Ausgabenbudget hält, was eine Anfrage kosten kann. Apps wie Codex senden Websuchen ohne Obergrenze, deshalb setzt Kaeso eines.",
+  "project.searchCap.hint": "Kaeso begrenzt Websuchen, die Apps wie Codex ohne Obergrenze senden.",
   "project.searchCap.cap": "Suchen pro Anfrage",
-  "project.searchCap.capHint": "Gesetzt als max_uses oder max_tool_calls, wenn die App keines sendet; das Budget hält so viele.",
+  "project.searchCap.capHint": "Als max_uses oder max_tool_calls, wenn die App keines sendet.",
   "project.searchCap.savedRefuse": "Websuchen ohne Obergrenze werden abgelehnt",
   "project.searchCap.savedCount": "Websuchen ohne Obergrenze führen bis zu {count, plural, one {# Suche} other {# Suchen}} aus"
 }

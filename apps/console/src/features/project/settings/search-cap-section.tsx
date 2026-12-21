@@ -39,15 +39,12 @@ export function SearchCapSection({ org, project, canChange, archived }: { org: s
     <Section
       spacing="settings"
       title={t("project.searchCap.title", "Web searches under a spend budget")}
-      description={t(
-        "project.searchCap.hint",
-        "A spend budget holds what a request can cost. Apps such as Codex send web searches without a cap, so Kaeso caps them.",
-      )}
+      description={t("project.searchCap.hint", "Kaeso caps web searches that apps such as Codex send without a cap.")}
     >
       <SettingsGroup>
         <SettingsRow
           title={t("project.searchCap.cap", "Searches per request")}
-          description={locked ?? t("project.searchCap.capHint", "Set as max_uses or max_tool_calls when the app sends none; the budget holds that many.")}
+          description={locked ?? t("project.searchCap.capHint", "Sent as max_uses or max_tool_calls when the app sends none.")}
           control={
             <div className="w-160">
               <Select
