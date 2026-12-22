@@ -35,23 +35,38 @@ fn files(at: &Path, into: &mut Vec<PathBuf>) {
     }
 }
 
-// The words after each `kaeso api` in a text: a method and a path, or what stands there instead.
+// The method and the path after each `kaeso api` in a text, or what stands there instead.
+// Options may stand between `kaeso` and `api`, not after `api`.
 fn named(text: &str) -> Vec<(String, String)> {
     // A string of the code that goes on in the next line.
     let joined = text.replace("\\\n", " ");
     let words: Vec<&str> = joined.split_whitespace().collect();
-    words
-        .windows(4)
-        .filter(|w| w[0].ends_with("kaeso") && w[1] == "api")
-        .filter(|w| !w[2].starts_with('<'))
-        .map(|w| {
-            let path = w[3]
-                .split(['`', '"', '\'', ',', ';', ')', '，', '；', '。'])
-                .next()
-                .unwrap_or_default();
-            (w[2].to_lowercase(), path.to_owned())
-        })
-        .collect()
+    let mut found = Vec::new();
+    for (at, _) in words
+        .iter()
+        .enumerate()
+        .filter(|(_, w)| w.ends_with("kaeso"))
+    {
+        let mut rest = &words[at + 1..];
+        while let [option, after @ ..] = rest
+            && option.starts_with('-')
+        {
+            let takes_value = matches!(*option, "-i" | "--instance");
+            rest = after.get(usize::from(takes_value)..).unwrap_or_default();
+        }
+        let ["api", method, path, ..] = rest else {
+            continue;
+        };
+        if method.starts_with('<') {
+            continue;
+        }
+        let path = path
+            .split(['`', '"', '\'', '<', '?', ',', ';', ')', '，', '；', '。'])
+            .next()
+            .unwrap_or_default();
+        found.push((method.to_lowercase(), path.to_owned()));
+    }
+    found
 }
 
 // `ORG`, or an id with the prefix the parameter's ids have. A plain word is neither.
@@ -189,6 +204,11 @@ fn commands_are_found_in_code_and_in_prose() {
         is("get", "me/b")
     );
     assert_eq!(one("#### `kaeso api <method> <path>`"), None);
+    assert_eq!(
+        one("kaeso --instance Example --json api get me/c"),
+        is("get", "me/c")
+    );
+    assert_eq!(one("kaeso api get me/d?limit=5 lists"), is("get", "me/d"));
 }
 
 // The help names what a webhook can send, since no endpoint lists it.
