@@ -197,6 +197,7 @@ async fn call(
             origin: None,
             cookie: None,
             body: Some(body.clone()),
+            headers: &[],
         })
         .await?;
     let timing = server_timing(resp.headers());

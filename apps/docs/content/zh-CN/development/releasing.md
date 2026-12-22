@@ -132,7 +132,7 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 
 | 位置 | 内容 |
 | --- | --- |
-| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件、[Mac 版应用](#mac-版应用)、[Windows 和 Linux 版应用](#windows-和-linux-版应用)和 [`kaeso` 命令](#kaeso-命令) |
+| GitHub Releases | `vX.Y.Z` 及其说明，以及 `compose.yaml`、`install.sh`、`kaeso.example.toml`、`env.example`、`release.json`、Helm chart、npm 压缩包、`.crate` 文件、构建网关镜像所用的[录制性能配置文件](#网关的性能配置文件)、[Mac 版应用](#mac-版应用)、[Windows 和 Linux 版应用](#windows-和-linux-版应用)和 [`kaeso` 命令](#kaeso-命令) |
 | GitHub Container Registry | 面向 `linux/amd64` 和 `linux/arm64` 的 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，带构建来源证明和软件物料清单（SBOM）；以及作为 `charts/kaeso` 的 Helm chart，带构建来源证明（[Kubernetes](../self-hosting/platforms/kubernetes.md)） |
 | crates.io | `kaeso-kpp` 和 `kaeso-codecs` |
 | npm | `@logicplanes/kaeso-ui` 和 `@logicplanes/kaeso-tokens` |
@@ -145,6 +145,29 @@ GitHub 发布页先给出一句话、两到三个亮点和破坏性变更。然�
 ### 干净构建
 
 发布作业不会恢复任何可能由其他运行写入的缓存。镜像以 `no-cache` 构建，pnpm 和 Cargo 从空的存储开始；Windows 和 Linux 版应用会自行构建 UI 库，而不是从缓存恢复。`scripts/release-caches.test.mjs` 会对每个发布作业检查这一点。npm 软件包从不运行生命周期脚本的安装中打包。**crates.io build** 作业在没有发布令牌的情况下打包并编译 `kaeso-kpp` 和 `kaeso-codecs`。随后 **crates.io** 作业持有令牌，用 `cargo publish --no-verify` 上传它们，因此不会运行任何构建脚本。
+
+### 网关的性能配置文件
+
+发布的 `kaeso-gateway` 镜像使用录制的性能配置文件构建（配置文件引导优化）：编译器从一次运行中得知请求会经过哪些代码，并据此排列和内联这些代码。Kaeso 的行为不变。其他所有构建，例如从检出的代码运行 `docker build`，或拉取请求的镜像，都不使用性能配置文件。
+
+- **为每个版本录制。** 性能配置文件只适用于录制时的源代码、版本号、编译器和架构，因此仓库中不保存任何性能配置文件。**Gateway profile** 作业与 **Checks** 同时进行，分别在 amd64 和 arm64 上原生录制；没有它们，就不会打标签。
+- **录制过程。** `scripts/record-gateway-profile.sh` 构建一个会统计自身运行情况的网关，把它放在模拟提供商之前，并向它发送 `crates/kaeso-bench/src/workload.rs` 中的请求：OpenAI Chat Completions、OpenAI Responses、Anthropic Messages 和 Gemini 的流式与非流式请求、它们之间的转换、工具调用、长会话、嵌入、语音合成、别名路由、限制、护栏和 MCP 门户；先开启请求日志并通过 TLS 连接提供商，再在两者都关闭的情况下重复一遍。任何请求失败，或者护栏、掩码、MCP 服务器、请求日志没有收到相应请求时，录制都会停止。重排序和图像等少数请求是有意排除的：每晚的试运行用它们检查录制中从未出现的请求不会变慢。这些作业拿不到机密，也没有写入权限，被录制的网关所在的网络无法访问外部。
+- **不匹配的性能配置文件会中止发布。** 编译器本身只会发出警告。`deploy/gateway-profile.sh` 会拒绝缺失或为空的性能配置文件、校验和不符的性能配置文件，以及为其他源代码、编译器、架构或 Cargo 配置录制的性能配置文件。构建完成后，如果编译器找到的函数不足录制中运行过的函数的 95%，它会拒绝这个网关。
+- **每晚试运行。** **Gateway trial** 工作流在两种架构上完成以上全部步骤而不发布任何内容，把网关与不使用性能配置文件构建的网关进行比较，并对其镜像运行端到端测试。改动录制过程或镜像构建方式的拉取请求也会运行它；`gh workflow run gateway-trial.yml --ref dev` 可以手动启动。
+
+每个版本都附带两个性能配置文件：`kaeso-gateway-profile-amd64.tar.zst` 和 `kaeso-gateway-profile-arm64.tar.zst`，各含一个 `gateway-profile.txt`，列出其源代码、编译器和 SHA-256。用它们可以自行构建该版本的镜像：
+
+```bash
+tag=v0.2.0 arch=amd64
+git clone --depth 1 --branch "$tag" https://github.com/logicplanes/kaeso.git
+cd kaeso
+gh release download "$tag" --repo logicplanes/kaeso --pattern "kaeso-gateway-profile-$arch.tar.zst"
+tar --zstd -xf "kaeso-gateway-profile-$arch.tar.zst"
+docker build -f deploy/gateway.Dockerfile --platform "linux/$arch" \
+  --build-arg VERSION="${tag#v}" --build-arg PROFILE=dist \
+  --build-arg PGO="$(sed -n 's/^sha256=//p' "gateway-profile-$arch/gateway-profile.txt")" \
+  --build-context profile="gateway-profile-$arch" .
+```
 
 ### 提交与证明
 

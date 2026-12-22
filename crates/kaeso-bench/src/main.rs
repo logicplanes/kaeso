@@ -1,23 +1,43 @@
+#[cfg_attr(not(feature = "gateway"), allow(dead_code))]
 mod agent;
+#[cfg(feature = "gateway")]
 mod baseline;
+#[cfg_attr(not(feature = "gateway"), allow(dead_code))]
 mod client;
+mod compare;
+#[cfg(feature = "gateway")]
 mod gateway;
+#[cfg_attr(not(feature = "gateway"), allow(dead_code))]
 mod harness;
+#[cfg_attr(not(feature = "gateway"), allow(dead_code))]
 mod machine;
+#[cfg(feature = "gateway")]
 mod masking;
+mod record;
+#[cfg(feature = "gateway")]
 mod report;
+#[cfg(feature = "gateway")]
 mod scenarios;
+#[cfg_attr(not(feature = "gateway"), allow(dead_code))]
 mod stats;
+#[cfg(feature = "gateway")]
 mod streams;
+mod workload;
 
 use std::io::Write;
+#[cfg(feature = "gateway")]
 use std::path::PathBuf;
 use std::process::ExitCode;
+#[cfg(feature = "gateway")]
 use std::time::Duration;
 
-use clap::{Args, Parser, Subcommand};
+#[cfg(feature = "gateway")]
+use clap::Args;
+use clap::{Parser, Subcommand};
 
-use crate::harness::{Install, Settings};
+#[cfg(feature = "gateway")]
+use crate::harness::{Install, Program, Settings};
+#[cfg(feature = "gateway")]
 use crate::scenarios::{Plan, Scenario};
 
 pub(crate) type Error = Box<dyn std::error::Error + Send + Sync>;
@@ -36,16 +56,23 @@ pub(crate) fn fail(message: &str) -> Error {
 struct Cli {
     #[command(subcommand)]
     command: Option<Command>,
+    #[cfg(feature = "gateway")]
     #[command(flatten)]
     options: Options,
 }
 
 #[derive(Subcommand)]
 enum Command {
+    #[cfg(feature = "gateway")]
     #[command(hide = true, about = "Run the gateway the benchmark measures")]
     Gateway,
+    #[command(about = "Send a built gateway what its profile is recorded with")]
+    Record(record::Options),
+    #[command(about = "Measure two built gateways against each other")]
+    Compare(compare::Options),
 }
 
+#[cfg(feature = "gateway")]
 #[derive(Args, Debug)]
 struct Options {
     #[arg(long, value_delimiter = ',', help = "Scenarios to run, all by default")]
@@ -120,10 +147,12 @@ struct Options {
     agent_large_requests: Option<usize>,
 }
 
+#[cfg(feature = "gateway")]
 fn pick<T>(smoke: bool, full: T, small: T) -> T {
     if smoke { small } else { full }
 }
 
+#[cfg(feature = "gateway")]
 impl Options {
     fn plan(self) -> Plan {
         let smoke = self.smoke;
@@ -194,6 +223,7 @@ fn say(text: &str) {
     let _ = writeln!(std::io::stderr(), "kaeso-bench: {text}");
 }
 
+#[cfg(feature = "gateway")]
 async fn bench(plan: Plan, out: PathBuf) -> Result<bool> {
     std::fs::create_dir_all(&out)?;
     let machine = machine::machine();
@@ -204,6 +234,9 @@ async fn bench(plan: Plan, out: PathBuf) -> Result<bool> {
     say("starting the databases, the mock provider and the gateway");
     let mut install = Install::start(
         &Settings {
+            program: Program::Itself,
+            request_logs: true,
+            environment: Vec::new(),
             idle_timeout: Duration::from_millis(plan.idle_timeout_ms),
             max_connections: plan.gateway_max_connections,
         },
@@ -250,7 +283,13 @@ fn main() -> ExitCode {
         }
     };
     let outcome = match cli.command {
+        #[cfg(feature = "gateway")]
         Some(Command::Gateway) => runtime.block_on(gateway::serve()).map(|()| true),
+        Some(Command::Record(options)) => runtime.block_on(record::run(options)).map(|()| true),
+        Some(Command::Compare(options)) => runtime.block_on(compare::run(options)),
+        #[cfg(not(feature = "gateway"))]
+        None => Err(fail("this build only records and compares; see --help")),
+        #[cfg(feature = "gateway")]
         None => {
             let out = cli.options.out.clone();
             runtime.block_on(bench(cli.options.plan(), out))

@@ -118,6 +118,18 @@ Ein Lauf schlägt fehl, und der Befehl endet mit einem Fehler, wenn eine Prüfun
 
 `cargo coverage-gateway` führt den Benchmark mit `--smoke` aus (`crates/kaeso-bench/tests/smoke.rs`), sodass CI bei jeder Änderung am Gateway jedes Szenario in kleiner Größe ausführt.
 
+## Zwei Builds vergleichen
+
+`compare` misst zwei gebaute Gateways gegeneinander, etwa eines mit einer Änderung und eines ohne. Es startet beide Runde für Runde in gemischter Reihenfolge auf frischen Datenbanken: ohne Anfrageprotokolle, mit ihnen und mit TLS zum Anbieter:
+
+```bash
+cargo run --release -p kaeso-bench --no-default-features -- compare \
+  --baseline ./before/kaeso-instance --candidate ./after/kaeso-instance \
+  --rounds 10 --out target/compare
+```
+
+`compare.md` und `compare.json` im Ausgabeordner enthalten für jede dieser Einstellungen die Anfragen pro Sekunde und die CPU-Zeit pro Anfrage bei 64 Clients, was Kaeso bei 16 Clients im Median und im 99. Perzentil hinzufügt, die CPU-Zeit jeder Art von Anfrage und den höchsten Speicherbedarf. Jeder Unterschied ist das Mittel über die Runden mit seinem 99-%-Intervall; schließt das Intervall die Null ein, ist es kein Unterschied. `--gateway-cpus 0,1` hält das Gateway auf eigenen CPUs, und `--expect-faster` schlägt fehl, wenn der Kandidat bei 64 Clients nicht in jeder Einstellung weniger CPU-Zeit pro Anfrage braucht oder eine Art von Anfrage in allen dreien mehr. Der nächtliche Workflow **Gateway trial** vergleicht so das Gateway, das mit einem [aufgezeichneten Profil](releasing.md#das-profil-des-gateways) gebaut ist.
+
 ## Release-Benchmark
 
 Jedes stabile Release wird gegen das stabile Release davor gemessen, auf einem DigitalOcean-Droplet, das für den Lauf angelegt und danach gelöscht wird. Die Ergebnisse stehen im Repository [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks): `X.Y.Z/benchmark.json` und `X.Y.Z/benchmark.md` für jede Version und eine Tabelle aller Versionen in seinem README.

@@ -61,6 +61,7 @@
           - deploy/.env.example
           - deploy/kaeso.example.toml
           - deploy/install.sh
+          - deploy/gateway-profile.sh
           - deploy/*.Dockerfile
           - deploy/*.dockerignore
           - deploy/console/**

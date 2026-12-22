@@ -4,16 +4,26 @@ RUN cargo install cargo-chef --version 0.1.78 --locked \
 WORKDIR /src
 ENV SQLX_OFFLINE=true
 
+# Empty: only a release's build brings a recorded profile, with --build-context profile=FOLDER and its SHA-256 as PGO.
+FROM scratch AS profile
+
 FROM chef AS plan
+ARG PROFILE=release
+ARG PGO=
 COPY . .
-RUN cargo chef prepare --recipe-path recipe.json
+RUN --mount=type=bind,from=profile,target=/profile deploy/gateway-profile.sh verify . \
+ && deploy/gateway-profile.sh identity . > /gateway-profile.txt \
+ && cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS build
 ARG PROFILE=release
+ARG PGO=
+COPY deploy/gateway-profile.sh /usr/local/bin/gateway-profile
 COPY --from=plan /src/recipe.json recipe.json
-RUN cargo chef cook --profile "${PROFILE}" --locked -p kaeso-instance --recipe-path recipe.json
+RUN --mount=type=bind,from=profile,target=/profile gateway-profile cargo chef cook --profile "${PROFILE}" --locked -p kaeso-instance --recipe-path recipe.json
 COPY . .
-RUN cargo build --profile "${PROFILE}" --locked -p kaeso-instance \
+RUN --mount=type=bind,from=profile,target=/profile gateway-profile cargo build --profile "${PROFILE}" --locked -p kaeso-instance \
+ && gateway-profile check \
  && mkdir /bin-out /doc \
  && cp "target/${PROFILE}/kaeso-instance" /bin-out/kaeso-instance \
  && cargo metadata --format-version 1 --locked --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" \
@@ -38,6 +48,28 @@ USER nonroot:nonroot
 ENV KAESO_KPP_FIXTURES=/fixtures
 EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/kaeso-testkit", "mock-provider", "0.0.0.0:8080"]
+
+FROM chef AS bench-build
+COPY --from=plan /src/recipe.json recipe.json
+RUN cargo chef cook --release --locked -p kaeso-bench --no-default-features --recipe-path recipe.json
+COPY . .
+RUN cargo build --release --locked -p kaeso-bench --no-default-features \
+ && cp target/release/kaeso-bench /kaeso-bench \
+ && rm -rf target
+
+FROM chef AS bench
+RUN rustup component add llvm-tools
+COPY --from=bench-build --chmod=0555 /kaeso-bench /usr/local/bin/kaeso-bench
+COPY --from=bench-build --chmod=0555 /src/crates/kaeso-codecs/fixtures /fixtures
+ENV KAESO_KPP_FIXTURES=/fixtures
+ENTRYPOINT ["/usr/local/bin/kaeso-bench"]
+
+# Built with PGO=record, it runs the gateway through its recording; scripts/record-gateway-profile.sh starts it.
+FROM bench AS recorder
+COPY --chmod=0555 deploy/gateway-profile.sh /usr/local/bin/gateway-profile
+COPY --from=build --chmod=0555 /bin-out/ /usr/local/bin/
+COPY --from=plan --chmod=0444 /gateway-profile.txt /usr/local/share/gateway-profile.txt
+ENTRYPOINT ["/usr/local/bin/gateway-profile", "record"]
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS gateway
 ARG VERSION=dev

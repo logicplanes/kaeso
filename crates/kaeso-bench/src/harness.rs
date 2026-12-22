@@ -12,10 +12,15 @@ use kaeso_testkit::mock_provider::MockProvider;
 use kaeso_testkit::services::TestServices;
 use secrecy::ExposeSecret;
 use serde_json::{Value, json};
+#[cfg(feature = "gateway")]
+use tokio::io::Lines;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+#[cfg(feature = "gateway")]
+use tokio::process::ChildStdout;
 use tokio::process::{Child, ChildStdin, Command};
 
 use crate::client::{Call, connect, read_all};
+#[cfg(feature = "gateway")]
 use crate::gateway::{READY, SETUP_TOKEN};
 use crate::{Result, fail};
 
@@ -27,14 +32,29 @@ const PASSWORD: &str = "correct horse battery staple";
 const START_WAIT: Duration = Duration::from_secs(180);
 
 #[derive(Clone, Debug)]
+pub(crate) enum Program {
+    #[cfg(feature = "gateway")]
+    Itself,
+    // A built `kaeso-instance`, on these CPUs only (`taskset -c`).
+    Binary {
+        path: PathBuf,
+        cpus: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug)]
 pub(crate) struct Settings {
+    pub(crate) program: Program,
     pub(crate) idle_timeout: Duration,
     pub(crate) max_connections: usize,
+    pub(crate) request_logs: bool,
+    pub(crate) environment: Vec<(&'static str, String)>,
 }
 
 pub(crate) struct Gateway {
     child: Child,
     stdin: Option<ChildStdin>,
+    terminate: bool,
     pub(crate) pid: u32,
     pub(crate) addr: SocketAddr,
     metrics: SocketAddr,
@@ -127,8 +147,106 @@ impl Install {
     }
 }
 
+#[cfg(feature = "gateway")]
+async fn ready_line(
+    lines: &mut Lines<BufReader<ChildStdout>>,
+    file: &mut tokio::fs::File,
+    log: &Path,
+) -> Result<Option<String>> {
+    tokio::time::timeout(START_WAIT, async {
+        while let Some(line) = lines.next_line().await? {
+            if let Some(rest) = line.strip_prefix(READY) {
+                return Ok(rest.strip_prefix(SETUP_TOKEN).map(str::to_owned));
+            }
+            file.write_all(line.as_bytes()).await?;
+            file.write_all(b"\n").await?;
+        }
+        Err(fail(&format!(
+            "the gateway stopped before it was ready; see {}",
+            log.display()
+        )))
+    })
+    .await
+    .map_err(|_| fail("the gateway did not start in time"))?
+}
+
+async fn setup_link(path: &Path, environment: &[(&'static str, String)]) -> Result<Option<String>> {
+    let out = Command::new(path)
+        .arg("setup-link")
+        .env_clear()
+        .envs(environment.iter().map(|(k, v)| (*k, v)))
+        .stdin(Stdio::null())
+        .output()
+        .await?;
+    let text = String::from_utf8_lossy(&out.stdout);
+    Ok(text
+        .split_once("#token=")
+        .and_then(|(_, rest)| rest.split_whitespace().next())
+        .map(str::to_owned))
+}
+
+fn environment(
+    services: &TestServices,
+    mock: &str,
+    settings: &Settings,
+    addr: SocketAddr,
+    metrics: SocketAddr,
+) -> Vec<(&'static str, String)> {
+    let mut all: Vec<(&'static str, String)> = ["PATH", "HOME", "LLVM_PROFILE_FILE", "TMPDIR"]
+        .into_iter()
+        .filter_map(|k| std::env::var(k).ok().map(|v| (k, v)))
+        .collect();
+    all.extend([
+        (
+            "KAESO_PUBLIC_URL",
+            format!("http://localhost:{}", addr.port()),
+        ),
+        ("KAESO_LISTEN", addr.to_string()),
+        ("KAESO_METRICS_LISTEN", metrics.to_string()),
+        (
+            "KAESO_POSTGRES_URL",
+            services.pg_url.expose_secret().to_owned(),
+        ),
+        (
+            "KAESO_VALKEY_URL",
+            services.valkey_url.expose_secret().to_owned(),
+        ),
+        ("KAESO_VALKEY_KEY_PREFIX", services.valkey_prefix.clone()),
+        ("KAESO_MASTER_KEYS", MASTER_KEY.to_owned()),
+        ("KAESO_MAIL_TRANSPORT", "log".to_owned()),
+        ("KAESO_KPMR_SYNC", "false".to_owned()),
+        ("KAESO_UPDATES_CHECK", "false".to_owned()),
+        ("KAESO_PROVIDERS_OPENAI_BASE_URL", mock.to_owned()),
+        ("KAESO_PROVIDERS_ANTHROPIC_BASE_URL", mock.to_owned()),
+        (
+            "KAESO_MCP_SERVERS_ALLOWED_NETWORKS",
+            "127.0.0.0/8".to_owned(),
+        ),
+        (
+            "KAESO_SERVER_MAX_CONNECTIONS",
+            settings.max_connections.to_string(),
+        ),
+        (
+            "KAESO_UPSTREAM_STREAM_IDLE_TIMEOUT",
+            format!("{}ms", settings.idle_timeout.as_millis()),
+        ),
+    ]);
+    if settings.request_logs {
+        all.push((
+            "KAESO_CLICKHOUSE_URL",
+            services.clickhouse_url.expose_secret().to_owned(),
+        ));
+        all.push((
+            "KAESO_CLICKHOUSE_DATABASE",
+            services.clickhouse_database.clone(),
+        ));
+    }
+    all.extend(settings.environment.iter().cloned());
+    all
+}
+
 impl Gateway {
-    async fn start(
+    pub(crate) async fn start(
         services: &TestServices,
         mock: &str,
         settings: &Settings,
@@ -136,44 +254,30 @@ impl Gateway {
     ) -> Result<(Gateway, Option<String>)> {
         let addr = free_port()?;
         let metrics = free_port()?;
-        let mut command = Command::new(std::env::current_exe()?);
+        let mut command = match &settings.program {
+            #[cfg(feature = "gateway")]
+            Program::Itself => {
+                let mut command = Command::new(std::env::current_exe()?);
+                command.arg("gateway");
+                command
+            }
+            Program::Binary { path, cpus } => {
+                let mut command = match cpus {
+                    Some(cpus) => {
+                        let mut taskset = Command::new("taskset");
+                        taskset.args(["-c", cpus]).arg(path);
+                        taskset
+                    }
+                    None => Command::new(path),
+                };
+                command.arg("serve");
+                command
+            }
+        };
+        let environment = environment(services, mock, settings, addr, metrics);
         command
-            .arg("gateway")
             .env_clear()
-            .envs(
-                ["PATH", "HOME", "LLVM_PROFILE_FILE", "TMPDIR"]
-                    .into_iter()
-                    .filter_map(|k| std::env::var(k).ok().map(|v| (k.to_owned(), v))),
-            )
-            .env(
-                "KAESO_PUBLIC_URL",
-                format!("http://localhost:{}", addr.port()),
-            )
-            .env("KAESO_LISTEN", addr.to_string())
-            .env("KAESO_METRICS_LISTEN", metrics.to_string())
-            .env("KAESO_POSTGRES_URL", services.pg_url.expose_secret())
-            .env(
-                "KAESO_CLICKHOUSE_URL",
-                services.clickhouse_url.expose_secret(),
-            )
-            .env("KAESO_CLICKHOUSE_DATABASE", &services.clickhouse_database)
-            .env("KAESO_VALKEY_URL", services.valkey_url.expose_secret())
-            .env("KAESO_VALKEY_KEY_PREFIX", &services.valkey_prefix)
-            .env("KAESO_MASTER_KEYS", MASTER_KEY)
-            .env("KAESO_MAIL_TRANSPORT", "log")
-            .env("KAESO_KPMR_SYNC", "false")
-            .env("KAESO_UPDATES_CHECK", "false")
-            .env("KAESO_PROVIDERS_OPENAI_BASE_URL", mock)
-            .env("KAESO_PROVIDERS_ANTHROPIC_BASE_URL", mock)
-            .env("KAESO_MCP_SERVERS_ALLOWED_NETWORKS", "127.0.0.0/8")
-            .env(
-                "KAESO_SERVER_MAX_CONNECTIONS",
-                settings.max_connections.to_string(),
-            )
-            .env(
-                "KAESO_UPSTREAM_STREAM_IDLE_TIMEOUT",
-                format!("{}ms", settings.idle_timeout.as_millis()),
-            )
+            .envs(environment.iter().map(|(k, v)| (*k, v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -197,21 +301,11 @@ impl Gateway {
             .open(log)
             .await?;
         let mut lines = BufReader::new(stdout).lines();
-        let token = tokio::time::timeout(START_WAIT, async {
-            while let Some(line) = lines.next_line().await? {
-                if let Some(rest) = line.strip_prefix(READY) {
-                    return Ok(rest.strip_prefix(SETUP_TOKEN).map(str::to_owned));
-                }
-                file.write_all(line.as_bytes()).await?;
-                file.write_all(b"\n").await?;
-            }
-            Err(fail(&format!(
-                "the gateway stopped before it was ready; see {}",
-                log.display()
-            )))
-        })
-        .await
-        .map_err(|_| fail("the gateway did not start in time"))??;
+        #[cfg(feature = "gateway")]
+        let printed = match settings.program {
+            Program::Itself => ready_line(&mut lines, &mut file, log).await?,
+            Program::Binary { .. } => None,
+        };
         tokio::spawn(async move {
             let mut err = BufReader::new(stderr).lines();
             loop {
@@ -227,20 +321,32 @@ impl Gateway {
                 }
             }
         });
-        let gateway = Gateway {
+        let mut gateway = Gateway {
             child,
             stdin,
+            terminate: matches!(settings.program, Program::Binary { .. }),
             pid,
             addr,
             metrics,
         };
-        gateway.wait_ready().await?;
+        gateway.wait_ready(log).await?;
+        let token = match &settings.program {
+            #[cfg(feature = "gateway")]
+            Program::Itself => printed,
+            Program::Binary { path, .. } => setup_link(path, &environment).await?,
+        };
         Ok((gateway, token))
     }
 
-    async fn wait_ready(&self) -> Result<()> {
+    async fn wait_ready(&mut self, log: &Path) -> Result<()> {
         let deadline = Instant::now() + START_WAIT;
         loop {
+            if self.child.try_wait()?.is_some() {
+                return Err(fail(&format!(
+                    "the gateway stopped before it was ready; see {}",
+                    log.display()
+                )));
+            }
             let ready = async {
                 let mut conn = connect(self.addr, None).await?;
                 let resp = conn
@@ -251,6 +357,7 @@ impl Gateway {
                         origin: None,
                         cookie: None,
                         body: None,
+                        headers: &[],
                     })
                     .await?;
                 Ok::<_, crate::Error>(resp.status().is_success())
@@ -275,14 +382,22 @@ impl Gateway {
                 origin: None,
                 cookie: None,
                 body: None,
+                headers: &[],
             })
             .await?;
         let (_, _, body) = read_all(resp).await?;
         Ok(String::from_utf8_lossy(&body).into_owned())
     }
 
-    async fn stop(mut self) -> Result<()> {
+    pub(crate) async fn stop(mut self) -> Result<()> {
         drop(self.stdin.take());
+        if self.terminate {
+            // The shell's own `kill`: slim images have no program of that name.
+            Command::new("sh")
+                .args(["-c", "kill -TERM \"$0\"", &self.pid.to_string()])
+                .status()
+                .await?;
+        }
         match tokio::time::timeout(Duration::from_secs(60), self.child.wait()).await {
             Ok(status) if status.as_ref().is_ok_and(|s| s.success()) => Ok(()),
             Ok(_) => Err(fail("the gateway stopped with an error")),
@@ -320,14 +435,45 @@ pub(crate) fn by_label(metrics: &str, name: &str, label: &str) -> BTreeMap<Strin
     out
 }
 
-struct Platform {
+pub(crate) struct Platform {
     addr: SocketAddr,
     origin: String,
-    cookie: Option<String>,
+    pub(crate) cookie: Option<String>,
+    pub(crate) org: String,
 }
 
 impl Platform {
-    async fn call(&mut self, method: Method, path: &str, body: Option<Value>) -> Result<Value> {
+    // Creates the owner and the organization with the setup link's token, and signs in.
+    pub(crate) async fn set_up(addr: SocketAddr, token: &str) -> Result<Platform> {
+        let mut p = Platform {
+            addr,
+            origin: format!("http://localhost:{}", addr.port()),
+            cookie: None,
+            org: String::new(),
+        };
+        p.call(
+            Method::POST,
+            "auth/setup",
+            Some(json!({
+                "token": token,
+                "email": "owner@example.com",
+                "name": "Owner",
+                "org_name": "Benchmark",
+                "password": PASSWORD,
+            })),
+        )
+        .await?;
+        let session = p.call(Method::GET, "auth/session", None).await?;
+        p.org = text(&session, "/memberships/0/org_id")?;
+        Ok(p)
+    }
+
+    pub(crate) async fn call(
+        &mut self,
+        method: Method,
+        path: &str,
+        body: Option<Value>,
+    ) -> Result<Value> {
         let mut conn = connect(self.addr, None).await?;
         let path = format!("/platform/v1/{path}");
         let resp = conn
@@ -338,6 +484,7 @@ impl Platform {
                 origin: Some(&self.origin),
                 cookie: self.cookie.as_deref(),
                 body: body.map(|b| Bytes::from(b.to_string())),
+                headers: &[],
             })
             .await?;
         let (status, headers, body) = read_all(resp).await?;
@@ -361,7 +508,7 @@ impl Platform {
     }
 }
 
-fn text(v: &Value, pointer: &str) -> Result<String> {
+pub(crate) fn text(v: &Value, pointer: &str) -> Result<String> {
     v.pointer(pointer)
         .and_then(Value::as_str)
         .map(str::to_owned)
@@ -369,25 +516,8 @@ fn text(v: &Value, pointer: &str) -> Result<String> {
 }
 
 async fn set_up(addr: SocketAddr, token: &str, mcp: &str) -> Result<(String, String, Portal)> {
-    let mut p = Platform {
-        addr,
-        origin: format!("http://localhost:{}", addr.port()),
-        cookie: None,
-    };
-    p.call(
-        Method::POST,
-        "auth/setup",
-        Some(json!({
-            "token": token,
-            "email": "owner@example.com",
-            "name": "Owner",
-            "org_name": "Benchmark",
-            "password": PASSWORD,
-        })),
-    )
-    .await?;
-    let session = p.call(Method::GET, "auth/session", None).await?;
-    let org = text(&session, "/memberships/0/org_id")?;
+    let mut p = Platform::set_up(addr, token).await?;
+    let org = p.org.clone();
     let project = p
         .call(
             Method::POST,
@@ -439,7 +569,12 @@ async fn set_up(addr: SocketAddr, token: &str, mcp: &str) -> Result<(String, Str
 
 // A server without sign-in whose read-only tool the portal offers; Kaeso lists the tools in the
 // background after the server is added.
-async fn portal(p: &mut Platform, org: &str, project: &str, mcp: &str) -> Result<Portal> {
+pub(crate) async fn portal(
+    p: &mut Platform,
+    org: &str,
+    project: &str,
+    mcp: &str,
+) -> Result<Portal> {
     p.call(
         Method::POST,
         &format!("orgs/{org}/mcp-servers"),

@@ -118,6 +118,18 @@ ulimit -n 65536
 
 `cargo coverage-gateway` 会以 `--smoke` 运行基准测试（`crates/kaeso-bench/tests/smoke.rs`），因此网关的每次变更都会让 CI 以小规模运行每个场景。
 
+## 比较两个构建
+
+`compare` 将两个已构建的网关相互比较，例如一个包含某项改动，一个不包含。它在全新的数据库上逐轮以打乱的顺序运行两者，分别在请求日志关闭、开启，以及通过 TLS 连接提供商的情况下测量：
+
+```bash
+cargo run --release -p kaeso-bench --no-default-features -- compare \
+  --baseline ./before/kaeso-instance --candidate ./after/kaeso-instance \
+  --rounds 10 --out target/compare
+```
+
+输出文件夹中的 `compare.md` 和 `compare.json` 针对每种设置列出：64 个客户端时的每秒请求数和每个请求的 CPU 时间、16 个客户端时 Kaeso 在中位数和第 99 百分位增加的时间、每种请求的 CPU 时间，以及内存峰值。每项差异都是各轮的平均值，并附 99% 区间；区间包含零时，不算差异。`--gateway-cpus 0,1` 让网关使用自己的 CPU；`--expect-faster` 要求候选构建在每种设置下、64 个客户端时每个请求的 CPU 时间都更少，并且没有任何一种请求在三种设置下都更多，否则失败。每晚的 **Gateway trial** 就用这种方式比较使用[录制的性能配置文件](releasing.md#网关的性能配置文件)构建的网关。
+
 ## 版本基准测试
 
 每个稳定版本都会与它之前的稳定版本进行基准测试对比，运行在一台为本次运行创建、结束后销毁的 DigitalOcean Droplet 上。结果位于 [kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks) 仓库：每个版本的 `X.Y.Z/benchmark.json` 和 `X.Y.Z/benchmark.md`，以及其 README 中列出所有版本的表格。

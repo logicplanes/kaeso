@@ -14,4 +14,5 @@ pub mod oidc;
 pub mod otel;
 pub mod saml;
 pub mod services;
+mod tls;
 pub mod webhooks;

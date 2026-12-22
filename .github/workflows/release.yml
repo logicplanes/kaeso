@@ -289,9 +289,19 @@ jobs:
     with:
       all: true
 
+  # Before the tag, so a release whose profile can't be recorded leaves nothing behind.
+  gateway-profile:
+    name: Gateway profile
+    needs: [validate, prepare]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/gateway-profile.yml
+    with:
+      release: true
+
   tag:
     name: Tag
-    needs: [validate, prepare, versions, checks]
+    needs: [validate, prepare, versions, checks, gateway-profile]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -498,7 +508,7 @@ jobs:
 
   image:
     name: Image ${{ matrix.image }} (${{ matrix.arch }})
-    needs: [validate, tag]
+    needs: [validate, tag, gateway-profile]
     strategy:
       fail-fast: true
       matrix:
@@ -530,6 +540,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      - if: matrix.image == 'gateway'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: gateway-profile-${{ matrix.arch }}
+          path: ${{ runner.temp }}/profile
+      - id: profile
+        name: The checksum of the recorded profile
+        if: matrix.image == 'gateway'
+        run: echo "sha256=$(sha256sum < "$RUNNER_TEMP/profile/gateway.profdata" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -540,6 +559,8 @@ jobs:
           build-args: |
             VERSION=${{ needs.validate.outputs.version }}
             ${{ matrix.image == 'gateway' && 'PROFILE=dist' || '' }}
+            ${{ matrix.image == 'gateway' && format('PGO={0}', steps.profile.outputs.sha256) || '' }}
+          build-contexts: ${{ matrix.image == 'gateway' && format('profile={0}/profile', runner.temp) || '' }}
           provenance: mode=max
           sbom: true
           outputs: type=image,name=ghcr.io/logicplanes/kaeso-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
@@ -1042,6 +1063,7 @@ jobs:
       - attest-app-for-windows-and-linux
       - cli
       - attest-cli
+      - gateway-profile
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -1096,6 +1118,10 @@ jobs:
           pattern: published-*
           merge-multiple: true
           path: ${{ runner.temp }}/published
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: gateway-profile-*
+          path: ${{ runner.temp }}/profiles
       - if: needs.app-for-mac.outputs.built == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
@@ -1124,6 +1150,10 @@ jobs:
           done
           for crate in kaeso-kpp kaeso-codecs; do
             curl -fsSL --retry 5 --retry-all-errors -o "$assets/$crate-$VERSION.crate" "https://static.crates.io/crates/$crate/$crate-$VERSION.crate"
+          done
+          # With its profile and the checksum beside it, anyone can build the gateway's image again.
+          for arch in amd64 arm64; do
+            tar -C "$RUNNER_TEMP/profiles" --zstd -cf "$assets/kaeso-gateway-profile-$arch.tar.zst" "gateway-profile-$arch"
           done
           # Installed apps for Mac read appcast.xml from the latest release, which a pre-release never is.
           if [[ "$MAC_BUILT" == true ]]; then

@@ -48,6 +48,7 @@ pub(crate) struct Call<'a> {
     pub(crate) origin: Option<&'a str>,
     pub(crate) cookie: Option<&'a str>,
     pub(crate) body: Option<Bytes>,
+    pub(crate) headers: &'a [(&'static str, String)],
 }
 
 impl Conn {
@@ -64,6 +65,9 @@ impl Conn {
         }
         if let Some(cookie) = call.cookie {
             req = req.header(COOKIE, cookie);
+        }
+        for (name, value) in call.headers {
+            req = req.header(*name, value);
         }
         let body = match call.body {
             Some(b) => {

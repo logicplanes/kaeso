@@ -495,6 +495,7 @@ async fn one(
             origin: None,
             cookie: None,
             body: Some(body.clone()),
+            headers: &[],
         })
         .await?;
     let status = resp.status().as_u16();
