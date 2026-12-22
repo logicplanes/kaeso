@@ -1017,13 +1017,16 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
   "cp updater1:/state/job.json -")
     n=$(cat "$S/reads" 2>/dev/null || echo 0); echo $((n + 1)) >"$S/reads"
     [ ! -f "$S/record-$n" ] || cp "$S/record-$n" "$S/job.json"
-    [ ! -f "$S/cp-fails" ] || { cat "$S/cp-fails" >&2; exit 1; }
+    [ ! -f "$S/cp-fails" ] || { cat "$S/cp-fails" >&2; [ ! -f "$S/cp-fails-once" ] || rm "$S/cp-fails"; exit 1; }
     [ -f "$S/job.json" ] || { echo "Error response from daemon: Could not find the file /state/job.json in container updater1" >&2; exit 1; }
     printf 'job.json\\0\\0000100644\\0ustar\\0'; cat "$S/job.json"; printf '\\0\\0' ;;
   "ps -a --filter label=app.kaeso.updater.runner=upd_1 --format {{.ID}} {{.State}}") [ ! -f "$S/runner" ] || { echo "runner1 $(cat "$S/runner")"; rm "$S/runner"; } ;;
-  "stop updater1") echo exited >"$S/updater"; [ ! -f "$S/on-stop" ] || mv "$S/on-stop" "$S/job.json" ;;
+  "stop updater1")
+    [ ! -f "$S/stop-fails" ] || { rm "$S/stop-fails"; echo exited >"$S/updater"; echo "Error response from daemon: No such container: updater1" >&2; exit 1; }
+    echo exited >"$S/updater"; [ ! -f "$S/on-stop" ] || mv "$S/on-stop" "$S/job.json" ;;
   "start updater1" | "compose up -d --no-recreate updater")
     [ ! -f "$S/broken" ] || exit 1
+    [ ! -f "$S/slow-start" ] || sleep 1
     echo running >"$S/updater"; [ ! -f "$S/on-start" ] || mv "$S/on-start" "$S/job.json" ;;
   "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "*)
     for script in "$@"; do :; done
@@ -1248,6 +1251,33 @@ def test_the_installer_changes_nothing_while_docker_cannot_say_what_the_updater_
     assert "Docker couldn't say whether the updater is installing a release, so nothing was changed." in ran.stderr
     assert (with_updater.work / "compose.yaml").read_text() == before
     assert "stop updater1" not in with_updater.calls()
+
+
+def test_an_updater_that_is_replaced_between_two_looks_is_looked_for_again(with_updater):
+    for file in ("cp-fails", "cp-fails-once", "stop-fails"):
+        (with_updater.state / file).write_text("Error response from daemon: No such container: updater1\n")
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "No such container" not in ran.stderr
+    assert with_updater.calls().count("cp updater1:/state/job.json -") == 3
+    stood_still(with_updater, OTHERS_UP)
+
+
+def test_the_updater_runs_again_after_a_terminal_that_closed(with_updater):
+    """Every program in it gets SIGHUP twice, from the shell and from the system."""
+    (with_updater.state / "up-hangs").touch()
+    (with_updater.state / "slow-start").touch()
+    running = with_updater.start("--update")
+    deadline = time.monotonic() + 30
+    while not (with_updater.state / "upping").exists():
+        assert time.monotonic() < deadline and running.poll() is None
+        time.sleep(0.05)
+    for _ in range(2):
+        os.killpg(running.pid, signal.SIGHUP)
+        time.sleep(0.2)
+    running.communicate(timeout=30)
+    assert running.returncode == 128 + signal.SIGHUP
+    assert with_updater.updater() == "running"
 
 
 def test_an_updater_that_was_turned_off_in_env_runs_on_after_the_installer(with_updater):
