@@ -41,6 +41,16 @@ pub fn grantable_project_rights() -> ProjectRights {
     ProjectRights::all().minus(ProjectRights::EMPTY.with(ProjectRight::ToolsUse))
 }
 
+/// Whether an agent can ever hold the right, whatever its user grants and the policies allow.
+pub fn agents_can_get(right: Right) -> bool {
+    match right {
+        Right::Org(r) => grantable_org_rights().contains(r),
+        Right::Project(r) => grantable_project_rights().contains(r),
+        Right::Instance(r) => InstancePreset::Admin.rights().contains(r),
+        Right::Account(r) => AgentPreset::Full.account_rights().contains(r),
+    }
+}
+
 pub fn needs_confirmation(right: Right) -> bool {
     right.is_sensitive() || right.needs_recent_sign_in()
 }

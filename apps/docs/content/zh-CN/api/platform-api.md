@@ -74,7 +74,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 自动化整个组织时使用平台密钥，单个项目的脚本和 CI 使用项目密钥。会话供控制台和使用 curl 的人员使用。会话 Cookie 是 `__Host-kaeso_session`；在位于 localhost 等回环地址的 `http://` 实例上为 `kaeso_session`。
 
 - **密钥只能访问 `orgs/{org}/*`。** `me/*`、`instance/*` 以及 `auth/*` 中需要登录的路由会对密钥返回 403。组织级路由会对项目密钥返回 403。
-- **智能体可以访问指定了权限的路由。** 即平台密钥可以使用的所有 `orgs/{org}/*` 路由、指定了 `instance.*` 权限的 `instance/*` 路由，以及指定了 `account.*` 权限的 `me/*` 路由。其他路由会对智能体返回 403（[工具](mcp.md#工具)）。
+- **智能体可以访问指定了权限的路由。** 即平台密钥可以使用的所有 `orgs/{org}/*` 路由（所需权限[不会授予智能体](../concepts/rights.md#不会授予智能体的权限)的除外）、指定了 `instance.*` 权限的 `instance/*` 路由，以及指定了 `account.*` 权限的 `me/*` 路由。其他路由会对智能体返回 403（[工具](mcp.md#工具)）。
 - **密钥放在 `Authorization` 中。** Platform API 从不读取 `x-api-key`。
 - **平台访问权限在创建密钥时选择**，即 `"access": "platform"` 或 `"both"`。默认为 `inference`，授予平台访问权限需要 `keys.platform_access.grant` 权限（[API 密钥](../console/api-keys.md)）。
 - **平台密钥只能在会话中创建**，且创建者必须拥有管理员角色的全部权限。轮换平台密钥和更改其允许的网络同样如此；`auth/session` 在每个组织的 `can_mint_platform_keys` 中说明用户是否拥有这些权限。平台密钥从不调用模型。
@@ -244,7 +244,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 
 ## 试验场
 
-控制台的[试验场](../console/playground.md)以已登录成员的身份向项目的模型发送请求。它在 `playground/` 下的路由都需要会话和项目权限 `playground.use`。它们对密钥返回 403，因为应用在 `/v1` 上调用模型。通过 `tools/{tool}/call` 调用项目的工具需要 `playground.use` 和 `tools.use`，并且请求背后必须是一个人：会话、智能体或具有工具访问权限的成员密钥。
+控制台的[试验场](../console/playground.md)以已登录成员的身份向项目的模型发送请求。它在 `playground/` 下的路由都需要会话和项目权限 `playground.use`。它们对密钥返回 403，因为应用在 `/v1` 上调用模型。通过 `tools/{tool}/call` 调用项目的工具需要 `playground.use` 和 `tools.use`，并且请求背后必须是一个人：会话或具有工具访问权限的成员密钥。
 
 - `GET orgs/{org}/projects/{project}/playground/models`：列出成员可以调用的模型：不含嵌入、重排序和实时模型的目录，再按成员的模型访问范围收窄。每个模型都带有 `mode`（`text`、`image`、`speech`、`sound_effects`、`music`、`transcription`、`video` 或 `decision`）、名称、别名、推理强度、限额和价格，是否接受 `temperature`、项目是否有对应的服务商密钥、`max_request_bytes` 中它接受的最大请求（聊天、图片、转写和决策采用模型 API 的上限，其他提示词采用 Platform API 的上限），以及与其模式相应的图片选项、`voices`、`translations` 或 `durations`。能做决策的模型还带有 `decisions`：其服务商接受的问题类型和上限。带 `decisions` 的 `text` 模型（例如 GPT-6 Luna）也能回答问题。
 - `POST orgs/{org}/projects/{project}/playground/responses`：接受带 `"stream": true` 的 OpenAI Responses 请求，并以 `/v1/responses` 发送的事件流响应，包括保活注释。
