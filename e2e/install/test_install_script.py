@@ -1066,7 +1066,8 @@ class WithUpdater(NamedTuple):
         return subprocess.CompletedProcess(started.args, started.returncode, out, err)
 
     def calls(self) -> list[str]:
-        return (self.state / "calls").read_text().splitlines()
+        calls = self.state / "calls"
+        return calls.read_text().splitlines() if calls.exists() else []
 
     def updater(self) -> str:
         return (self.state / "updater").read_text().strip()
@@ -1261,6 +1262,20 @@ def test_an_updater_that_is_replaced_between_two_looks_is_looked_for_again(with_
     assert "No such container" not in ran.stderr
     assert with_updater.calls().count("cp updater1:/state/job.json -") == 3
     stood_still(with_updater, OTHERS_UP)
+
+
+def test_ctrl_c_while_a_failed_installer_starts_the_updater_again_changes_nothing(with_updater):
+    (with_updater.state / "up-fails").write_text("dependency failed to start: container kaeso-gateway-1 is unhealthy\n")
+    (with_updater.state / "slow-start").touch()
+    running = with_updater.start("--update")
+    deadline = time.monotonic() + 30
+    while "start updater1" not in with_updater.calls():
+        assert time.monotonic() < deadline and running.poll() is None
+        time.sleep(0.05)
+    os.killpg(running.pid, signal.SIGINT)
+    running.communicate(timeout=30)
+    assert running.returncode == 1
+    assert with_updater.updater() == "running"
 
 
 def test_the_updater_runs_again_after_a_terminal_that_closed(with_updater):
