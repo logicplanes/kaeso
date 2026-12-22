@@ -1,0 +1,43 @@
+name: Benchmark check
+on:
+  push:
+    branches: [perf/benchmark-published-image]
+permissions: {}
+jobs:
+  run:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: same, args: "--version 0.10.6 --baseline 0.10.6" }
+          - { name: step, args: "--version 0.10.6 --baseline 0.10.5" }
+          - { name: oldest, args: "--version 0.10.6 --baseline 0.7.0 --smoke --rounds 1" }
+          - { name: too-old, args: "--version 0.10.6 --baseline 0.6.0 --smoke --rounds 1" }
+          - { name: fresh, args: "--version 0.10.6 --smoke --rounds 1" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - if: matrix.name != 'fresh'
+        env:
+          ARGS: ${{ matrix.args }}
+        run: scripts/benchmark/run.sh $ARGS --out "$RUNNER_TEMP/bench-out"
+      - if: matrix.name == 'fresh'
+        env:
+          ARGS: ${{ matrix.args }}
+        run: |
+          docker run --rm --network host -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:$PWD" -v "$RUNNER_TEMP:$RUNNER_TEMP" ubuntu:24.04 \
+            bash -c "\"$PWD\"/scripts/benchmark/run.sh $ARGS --work \"$RUNNER_TEMP/work\" --out \"$RUNNER_TEMP/bench-out\""
+      - if: ${{ !cancelled() }}
+        run: cat "$RUNNER_TEMP/bench-out/benchmark.md" >> "$GITHUB_STEP_SUMMARY"
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: bench-${{ matrix.name }}
+          path: ${{ runner.temp }}/bench-out
+          retention-days: 7

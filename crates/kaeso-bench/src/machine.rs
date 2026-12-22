@@ -45,6 +45,19 @@ pub(crate) fn build() -> Build {
     }
 }
 
+// The version a built gateway names itself, so a report can't claim another.
+pub(crate) fn built(gateway: &Path, commit: String, profile: String) -> Result<Build> {
+    let program = gateway.to_string_lossy();
+    let version = output(&program, &["--version"])
+        .and_then(|line| line.split_whitespace().last().map(str::to_owned))
+        .ok_or_else(|| fail(&format!("{program} doesn't start or names no version")))?;
+    Ok(Build {
+        version,
+        commit,
+        profile,
+    })
+}
+
 fn output(program: &str, args: &[&str]) -> Option<String> {
     let out = Command::new(program).args(args).output().ok()?;
     out.status
@@ -110,6 +123,9 @@ fn commit() -> Option<String> {
 }
 
 pub(crate) fn rss_bytes(pid: u32) -> Option<u64> {
+    if cfg!(target_os = "linux") {
+        return proc_status_bytes(pid, "VmRSS:");
+    }
     let kib: u64 = output("ps", &["-o", "rss=", "-p", &pid.to_string()])?
         .parse()
         .ok()?;
@@ -157,10 +173,14 @@ impl ThreadTimes {
 }
 
 pub(crate) fn peak_rss_bytes(pid: u32) -> Option<u64> {
+    proc_status_bytes(pid, "VmHWM:")
+}
+
+fn proc_status_bytes(pid: u32, field: &str) -> Option<u64> {
     let status = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
     let kib: u64 = status
         .lines()
-        .find_map(|l| l.strip_prefix("VmHWM:"))?
+        .find_map(|l| l.strip_prefix(field))?
         .trim()
         .trim_end_matches("kB")
         .trim()

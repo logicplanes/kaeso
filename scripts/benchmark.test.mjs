@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,7 @@ import {
   compare,
   compareVersions,
   format,
+  gatewayImage,
   judge,
   markdown,
   median,
@@ -17,12 +18,11 @@ import {
   previousRelease,
   runOrder,
   sideOrder,
-  toolchainChannel,
   valueAt,
 } from "./benchmark.mjs";
 
 const script = join(dirname(fileURLToPath(import.meta.url)), "benchmark.mjs");
-const build = join(dirname(fileURLToPath(import.meta.url)), "benchmark", "build.sh");
+const runScript = join(dirname(fileURLToPath(import.meta.url)), "benchmark", "run.sh");
 const NEW = "a".repeat(40);
 const OLD = "b".repeat(40);
 const plan = { version: "3.4.6", versionCommit: NEW, baseline: "3.4.5", baselineCommit: OLD, rounds: 3 };
@@ -290,74 +290,139 @@ test("source names the commit a clone of the tag is built from, after checking i
   }
 });
 
-test("the toolchain is the channel rust-toolchain.toml pins", () => {
-  const file = '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt", "clippy", "llvm-tools"]\nprofile = "minimal"\n';
-  assert.equal(toolchainChannel(file), "1.100.1");
-  assert.equal(toolchainChannel('# pinned\n[toolchain] # the one CI uses\n  channel   =   "1.99.0" # comment\n'), "1.99.0");
-  assert.equal(toolchainChannel('[other]\nchannel = "nightly"\n[toolchain]\nchannel = "stable"\n'), "stable");
-  assert.throws(() => toolchainChannel('[other]\nchannel = "1.100.1"\n'), /pins no channel/);
-  assert.throws(() => toolchainChannel('[toolchain]\nchannel = "1.100.1 --default"\n'), /no toolchain name/);
-  assert.throws(() => toolchainChannel('[toolchain]\nchannel = "-v"\n'), /no toolchain name/);
+const digest = (c) => `sha256:${c.repeat(64)}`;
+const manifest = (version, commit, c) => ({ version, commit, images: { gateway: { name: "ghcr.io/logicplanes/kaeso-gateway", digest: digest(c) } } });
+
+test("the measured image is the one release.json names by its digest", () => {
+  assert.equal(gatewayImage(manifest("3.4.6", NEW, "a")), `ghcr.io/logicplanes/kaeso-gateway@${digest("a")}`);
+  for (const gateway of [
+    undefined,
+    { name: "ghcr.io/example/kaeso-gateway", digest: digest("a") },
+    { name: "ghcr.io/logicplanes/kaeso-gateway", digest: "latest" },
+  ]) {
+    assert.throws(() => gatewayImage({ version: "3.4.6", images: { gateway } }), /release\.json of 3\.4\.6 names no gateway image/);
+  }
 });
 
-// rustup 1.26, as Ubuntu 24.04 ships it in /usr/bin, with two toolchains and none of them the default: a
-// toolchain install needs a name, and after installing it tries to update itself in ~/.cargo and fails
-// unless told not to; `rustup show` lists the toolchains and fails.
-const RUSTUP_126 = `#!/usr/bin/env bash
-echo "rustup $*" >> "$LOG"
-case "$*" in
-  "toolchain install") echo "error: The following required arguments were not provided: <toolchain>... For more information try --help" >&2; exit 1 ;;
-  show) printf 'installed toolchains\n--------------------\n\n1.100.0-x86_64-unknown-linux-gnu\n1.100.1-x86_64-unknown-linux-gnu\n'; echo "error: no default toolchain configured" >&2; exit 1 ;;
-  "toolchain install "*--no-self-update*) exit 0 ;;
-  "toolchain install "*) echo "info: default toolchain set to '1.100.1-x86_64-unknown-linux-gnu'"; echo "error: rustup is not installed at '/root/.cargo'" >&2; exit 1 ;;
-  *) echo "error: unexpected rustup $*" >&2; exit 1 ;;
+test("a report of published images names them and the load, and an older plan's report doesn't change", () => {
+  const all = runs([5200, 5300, 5100], [5000, 5050, 4950]);
+  const before = compare({ plan, machine, runs: all });
+  assert.equal("images" in before || "driver" in before, false);
+  assert.match(markdown(before), /^Both releases ran on one droplet/m);
+  const images = { version: gatewayImage(manifest("3.4.6", NEW, "a")), baseline: gatewayImage(manifest("3.4.5", OLD, "b")) };
+  const now = compare({ plan: { ...plan, images, driver: "c".repeat(40) }, machine, runs: all });
+  const { images: named, driver, ...rest } = now;
+  assert.deepEqual(rest, before);
+  assert.deepEqual([named, driver], [images, "c".repeat(40)]);
+  const text = markdown(now);
+  assert.match(text, /^The published gateway images of both releases ran on one droplet/m);
+  assert.ok(text.includes(`| Images | 3.4.6 \`${images.version}\`, 3.4.5 \`${images.baseline}\` |`));
+  assert.ok(text.includes("| Load | one `kaeso-bench` for both, at `cccccccccccc` |"));
+});
+
+// Stands in for Docker: an image's program is a file naming the image, and `run` reports the version that image has.
+const DOCKER = `#!/usr/bin/env bash
+echo "docker $*" >> "$STUBS/log"
+case "$1 $2" in
+  "image inspect") echo /usr/local/bin/kaeso-instance ;;
+  "create "*) echo "$2" ;;
+  "cp "*) echo "\${2%:/*}" > "$3" ;;
+  "version "*) echo 27.5.1 ;;
+  "run "*)
+    out="" gateway=""
+    for arg in "$@"; do
+      case "$arg" in *:/out) out="\${arg%:/out}" ;; *:/gateway:ro) gateway="\${arg%:/gateway:ro}" ;; esac
+    done
+    if grep -q sha256:aaaa "$gateway/kaeso-instance"; then v=3.4.6; else v=3.4.5; fi
+    if [[ "$v" == "$BROKEN" ]]; then echo "kaeso-bench: aliases answered 400"; exit 1; fi
+    echo "measured $v $*" >> "$STUBS/log"
+    jq --arg v "$v" '.[$v]' "$STUBS/reports.json" > "$out/report.json" ;;
 esac
 `;
-
-// Stricter than any rustup: cargo runs only with a toolchain on its command line, so the build never relies on the toolchain file.
-const CARGO = `#!/usr/bin/env bash
-[[ "$1" == +* ]] || { echo "error: no default toolchain configured" >&2; exit 1; }
-if [[ "$2" == metadata ]]; then printf '{"target_directory":"%s"}\\n' "$CARGO_TARGET_DIR"; exit 0; fi
-echo "cargo $*" >> "$LOG"
-profile=debug
-for arg in "$@"; do [[ "$arg" == --release ]] && profile=release; done
-mkdir -p "$CARGO_TARGET_DIR/$profile" && echo "kaeso-bench of $(pwd)" > "$CARGO_TARGET_DIR/$profile/kaeso-bench"
+const GIT = `#!/usr/bin/env bash
+if [[ "$1" == clone ]]; then cp -R "$STUBS/\${6#v}" "\${@: -1}"; else exec "$GIT" "$@"; fi
+`;
+const CURL = `#!/usr/bin/env bash
+[[ "\${@: -1}" =~ /v([0-9.]+)/release.json$ ]] && cp "$STUBS/\${BASH_REMATCH[1]}.json" "$5"
 `;
 
-test("build.sh installs the tag's toolchain by name and builds with it, without a default toolchain", () => {
-  const dir = mkdtempSync(join(tmpdir(), "bench-build-"));
+function measured(broken = "") {
+  const dir = mkdtempSync(join(tmpdir(), "bench-run-"));
   try {
+    const realGit = execFileSync("bash", ["-c", "command -v git"], { encoding: "utf8" }).trim();
+    const git = (repo, ...args) =>
+      execFileSync(realGit, ["-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { encoding: "utf8" }).trim();
+    const reports = {};
+    for (const [version, c] of [
+      ["3.4.6", "a"],
+      ["3.4.5", "b"],
+    ]) {
+      const repo = join(dir, version);
+      mkdirSync(repo);
+      git(repo, "init", "--quiet");
+      git(repo, "commit", "--quiet", "--allow-empty", "-m", "Work");
+      const source = git(repo, "rev-parse", "HEAD");
+      git(repo, "commit", "--quiet", "--allow-empty", "-m", `Release ${version}`);
+      writeFileSync(join(dir, `${version}.json`), JSON.stringify(manifest(version, source, c)));
+      reports[version] = report({ version, commit: git(repo, "rev-parse", "HEAD"), rps: 5000, overhead: 0.05 });
+    }
+    writeFileSync(join(dir, "reports.json"), JSON.stringify(reports));
     const bin = join(dir, "bin");
-    const src = join(dir, "src");
     mkdirSync(bin);
-    mkdirSync(src);
     for (const [name, text] of [
-      ["rustup", RUSTUP_126],
-      ["cargo", CARGO],
+      ["docker", DOCKER],
+      ["git", GIT],
+      ["curl", CURL],
+      ["lscpu", "#!/bin/sh\necho 'Model name: Example CPU'\n"],
     ]) {
       writeFileSync(join(bin, name), text);
       chmodSync(join(bin, name), 0o755);
     }
-    writeFileSync(join(src, "rust-toolchain.toml"), '[toolchain]\nchannel = "1.100.1"\ncomponents = ["rustfmt"]\nprofile = "minimal"\n');
-    const log = join(dir, "log");
-    const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, LOG: log, CARGO_TARGET_DIR: join(dir, "target") };
-    for (const [profile, flags] of [
-      ["release", " --release"],
-      ["debug", ""],
-    ]) {
-      writeFileSync(log, "");
-      const to = join(dir, `kaeso-bench-${profile}`);
-      execFileSync("bash", [build, src, profile, to], { env, stdio: "pipe" });
-      assert.equal(readFileSync(to, "utf8"), `kaeso-bench of ${src}\n`);
-      assert.deepEqual(readFileSync(log, "utf8").trim().split("\n"), [
-        "rustup toolchain install 1.100.1 --profile minimal --no-self-update",
-        `cargo +1.100.1 build --locked${flags} -p kaeso-bench`,
-      ]);
-    }
-    assert.throws(() => execFileSync("bash", [build, src, "fast", join(dir, "out")], { env, stdio: "pipe" }), /usage: build\.sh/);
+    const out = join(dir, "out");
+    const run = spawnSync("bash", [runScript, "--version", "3.4.6", "--baseline", "3.4.5", "--out", out, "--work", join(dir, "work"), "--rounds", "2"], {
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, STUBS: dir, GIT: realGit, BROKEN: broken },
+    });
+    const written = join(out, "benchmark.json");
+    return {
+      code: run.status,
+      said: run.stdout + run.stderr,
+      log: readFileSync(join(dir, "log"), "utf8").trim().split("\n"),
+      benchmark: existsSync(written) ? JSON.parse(readFileSync(written, "utf8")) : null,
+    };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+const linux = { skip: process.platform !== "linux" };
+
+test("run.sh measures the published image of each release with one build of the load", linux, () => {
+  const { code, said, log, benchmark } = measured();
+  assert.equal(code, 0, said);
+  const image = (c) => `ghcr.io/logicplanes/kaeso-gateway@${digest(c)}`;
+  assert.deepEqual(
+    log.filter((line) => line.startsWith("docker pull")),
+    [`docker pull --quiet ${image("b")}`, `docker pull --quiet ${image("a")}`],
+  );
+  assert.equal(log.filter((line) => line.startsWith("docker build ")).length, 1);
+  const took = log.filter((line) => line.startsWith("measured "));
+  assert.deepEqual(
+    took.map((line) => `${line.split(" ")[1]}${line.endsWith("--smoke") ? " tried" : ""}`),
+    ["3.4.5 tried", "3.4.6 tried", "3.4.6", "3.4.5", "3.4.5", "3.4.6"],
+  );
+  assert.equal(new Set(took.map((line) => /kaeso-bench:\S+/.exec(line)[0])).size, 1);
+  assert.equal(benchmark.complete, true);
+  assert.deepEqual(benchmark.images, { version: image("a"), baseline: image("b") });
+  assert.ok(benchmark.runs.every((run) => run.counted));
+});
+
+test("run.sh stops before the first round when a release can't be measured, and says why", linux, () => {
+  const { code, said, log, benchmark } = measured("3.4.5");
+  assert.equal(code, 1);
+  assert.match(said, /kaeso-bench: aliases answered 400\nrun\.sh: 3\.4\.5 can't be measured/);
+  assert.equal(log.filter((line) => line.startsWith("docker run ")).length, 1);
+  assert.equal(benchmark, null);
 });
 
 test("each round starts with the release the round before ended with", () => {

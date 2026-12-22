@@ -37,7 +37,7 @@ jobs:
         with:
           name: release-changes
           path: ${{ runner.temp }}/release
-      # The version is part of every function's name, so a profile only fits the source with the release's version in it.
+      # The version is in the names of Kaeso's own functions, so a profile fits them only with the release's version in it.
       - name: Apply the release's changes
         if: inputs.release
         run: |
