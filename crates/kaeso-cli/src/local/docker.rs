@@ -191,6 +191,17 @@ pub(super) fn with_what_docker_said(failure: Failure, text: &str) -> Failure {
     failure.hint(hint)
 }
 
+pub(super) fn unreadable(said: &str) -> Failure {
+    with_what_docker_said(
+        Failure::failed(tr!(
+            "Docker Compose couldn't read this install's files.",
+            "Docker Compose konnte die Dateien dieser Installation nicht lesen.",
+            "Docker Compose 无法读取此安装的文件。"
+        )),
+        said,
+    )
+}
+
 fn not_running() -> Failure {
     let hint = if cfg!(target_os = "linux") {
         tr!(

@@ -248,7 +248,7 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
     let _locked = install.lock()?;
     docker::ready(&ctx.out).await?;
     let name = &install.name;
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(
         "Stopping Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird angehalten …",
@@ -282,6 +282,9 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
 
 pub(super) async fn known_services(install: &Install) -> Outcome<Vec<String>> {
     let ran = docker::run(Some(&install.dir), ["compose", "config", "--services"]).await?;
+    if !ran.ok() {
+        return Err(docker::unreadable(&ran.err));
+    }
     let mut names: Vec<String> = ran
         .out
         .lines()
@@ -353,7 +356,7 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(&ctx.out).await?;
     services_checked(&install, &wanted).await?;
     let name = &install.name.clone();
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
     ctx.out.progress(&tr!(
         "Restarting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird neu gestartet …",
@@ -809,7 +812,7 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     }
     let _locked = install.lock()?;
     docker::ready(&ctx.out).await?;
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Ends).await?;
     ctx.out.progress(&tr!(
         "Deleting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird gelöscht …",

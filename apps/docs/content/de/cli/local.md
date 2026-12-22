@@ -72,7 +72,7 @@ Der Befehl bringt die Installation auf das neueste stabile Release oder auf das 
 
 Unter Linux mit Docker Engine läuft in einer neuen Installation auch der [Updater](../self-hosting/upgrades.md#der-updater) von Kaeso, sodass Instanzadmins aus der Konsole aktualisieren können. `kaeso up --no-updater` lässt ihn weg.
 
-Installiert der Updater gerade ein Release, warten `kaeso update`, `up`, `down`, `restart` und `local remove`, bis er fertig ist, und zeigen seinen Fortschritt. Hat er das gewünschte Release installiert, bleibt für `kaeso update` nichts mehr zu tun. Während einer dieser Befehle arbeitet, steht der Updater still; endet der Befehl, läuft er wieder, auch nach einem Fehler oder Strg+C.
+Installiert der Updater gerade ein Release, warten `kaeso update`, `up`, `down`, `restart` und `local remove`, bis er fertig ist, und zeigen seinen Fortschritt. Hat er das gewünschte Release installiert, bleibt für `kaeso update` nichts mehr zu tun. Während einer dieser Befehle arbeitet, steht der Updater still. Endet der Befehl, läuft er wieder, auch nach einem Fehler oder Strg+C, außer der Befehl hat die Installation angehalten oder gelöscht.
 
 ## Kaeso-Befehle der Installation ausführen
 

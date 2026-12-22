@@ -130,11 +130,11 @@ Beim Start wartet der Updater bis zu zwei Minuten auf Docker. Dann wartet er, bi
 
 Von Hand gestartet würde Docker Compose die Container ersetzen, die der Updater gerade umstellt. Deshalb sehen `kaeso update`, `up`, `down`, `restart` und `local remove` nach, bevor sie eine lokale Installation ändern (`crates/kaeso-cli/src/local/updater.rs`):
 
-1. Sie lesen `/state/job.json` mit `docker cp`, was mit jedem Release funktioniert und weder Gateway noch PostgreSQL braucht, und suchen nach einem laufenden Compose-Runner dieses Updates. Solange eines von beiden arbeitet, warten sie.
+1. Sie lesen `/state/job.json` mit `docker cp`, was mit jedem Release funktioniert und weder Gateway noch PostgreSQL braucht, und suchen nach einem Compose-Runner dieses Updates, der den Updater ersetzt, nachdem die Datei das Ende des Updates nennt. Solange eines von beiden arbeitet, warten sie.
 2. Sie halten den Container des Updaters an und lesen die Datei erneut. Hat inzwischen ein Update begonnen, starten sie den Updater, der dieses Update selbst beendet, und warten wieder.
 3. Sie arbeiten bei angehaltenem Updater. Compose startet zuerst alle anderen Dienste und den Updater zuletzt. Nach einem Fehler, Strg+C oder einem Signal starten sie seinen Container wieder.
 
-Sie verwerfen ein Update, dessen Updater nicht läuft oder das eine Stunde nach seinem Beginn oder, falls das später ist, eine Viertelstunde nach dem Aufruf des Befehls nicht zu Ende ist: Sie halten seinen Runner an und entfernen die Datei und das Wartungs-Flag. Sonst würde der Updater es beim nächsten Start abschließen oder zurückrollen.
+Ist ein Update nicht zu Ende, sein Updater läuft aber nicht, starten sie den Updater, der das Update abschließt oder zurückrollt, und warten auf ihn. Sie verwerfen das Update, wenn das nicht gelingt, wenn der Updater nicht innerhalb von zwei Minuten gesund wird oder wenn ein Schritt länger als anderthalb Stunden dauert: Sie halten den Updater und seinen Runner an und entfernen die Datei und das Wartungs-Flag. Hatte das Update die neue `compose.yaml` geschrieben, ihre Dienste aber noch nicht gestartet, kommt auch die alte Datei zurück. Sonst würde der Updater das Update beim nächsten Start fortsetzen.
 
 ### Der Compose-Runner
 

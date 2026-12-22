@@ -96,14 +96,7 @@ async fn images(install: &Install) -> Outcome<(String, String)> {
     };
     match (image("/kaeso-gateway"), image("/kaeso-console")) {
         (Some(gateway), Some(console)) if ran.ok() => Ok((gateway, console)),
-        _ => Err(docker::with_what_docker_said(
-            Failure::failed(tr!(
-                "Docker Compose couldn't read this install's files.",
-                "Docker Compose konnte die Dateien dieser Installation nicht lesen.",
-                "Docker Compose 无法读取此安装的文件。"
-            )),
-            &ran.err,
-        )),
+        _ => Err(docker::unreadable(&ran.err)),
     }
 }
 
@@ -499,7 +492,11 @@ async fn create(ctx: &Ctx, name: &str, matches: &ArgMatches, engine: &Engine) ->
 fn write_compose(dir: &std::path::Path, compose: &[u8]) -> Outcome<()> {
     let path = dir.join(install::COMPOSE_FILE);
     if path.is_file() {
-        return std::fs::write(&path, compose).map_err(|e| Failure::file(&path, &e));
+        match std::fs::write(&path, compose) {
+            // Its folder is yours, so a file that isn't, as after `sudo`, is replaced.
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {}
+            written => return written.map_err(|e| Failure::file(&path, &e)),
+        }
     }
     files::replace(&path, compose)?;
     #[cfg(unix)]
@@ -602,7 +599,7 @@ pub(super) async fn up(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     };
     let _locked = install.lock()?;
     let name = install.name.clone();
-    let held = updater::hold(ctx, &install).await?;
+    let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
     let install = held
         .during(async {
             if created {
@@ -841,7 +838,7 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
             steps_done(ctx, &target)?;
             agreed = true;
         }
-        let held = updater::hold(ctx, &install).await?;
+        let held = updater::hold(ctx, &install, updater::Then::Starts).await?;
         // The updater may have installed a release while the question waited for its answer.
         let still = Versions::of(&install).await;
         if still.as_ref().is_ok_and(|still| *still == versions) {
@@ -884,7 +881,10 @@ async fn switch(
     {
         files::replace(&previous, &current)?;
     }
-    write_compose(&install.dir, &release.compose)?;
+    if let Err(failure) = write_compose(&install.dir, &release.compose) {
+        restore(install, earlier.as_deref())?;
+        return Err(failure);
+    }
     let was = from.map_or_else(
         || tr!("its release", "ihrem Release", "原版本"),
         Version::to_string,
