@@ -337,6 +337,59 @@ async fn compose_up(install: &Install, services: &[String]) -> Outcome<docker::R
     docker::run(Some(&install.dir), &args).await
 }
 
+// Compose takes a container an update left behind for the service itself, and then fails on it:
+// it never became healthy, or has the name the next one needs. Its volumes are named and stay.
+async fn clear_away(ctx: &Ctx, services: &[manage::Service]) -> Outcome<()> {
+    let left: Vec<&manage::Service> = services.iter().filter(|s| s.left_over()).collect();
+    if left.is_empty() {
+        return Ok(());
+    }
+    let names: Vec<&str> = left.iter().map(|s| s.container.as_str()).collect();
+    let listed = names.join(&super::comma());
+    ctx.out.progress(&tr!(
+        "Removing the containers an update that broke off left behind: {listed}…",
+        "Container, die ein abgebrochenes Update zurückgelassen hat, werden entfernt: {listed} …",
+        "正在删除中断的更新留下的容器：{listed}…"
+    ));
+    ctx.out
+        .event(&json!({ "event": "removing_left_over", "containers": names }));
+    for service in left {
+        let mut ran = docker::run(None, ["stop", &service.id]).await?;
+        if ran.ok() {
+            ran = docker::run(None, ["rm", &service.id]).await?;
+        }
+        if !ran.ok() && !ran.err.to_lowercase().contains("no such container") {
+            let container = &service.container;
+            return Err(docker::with_what_docker_said(
+                Failure::failed(tr!(
+                    "The container {container}, which an update left behind, couldn't be removed.",
+                    "Der Container {container}, den ein Update zurückgelassen hat, ließ sich nicht entfernen.",
+                    "无法删除更新留下的容器 {container}。"
+                )),
+                &ran.err,
+            ));
+        }
+    }
+    Ok(())
+}
+
+// docker-proxy turns unhealthy while docker-filter is away, and Compose gives up on a service
+// that is unhealthy already. One that starts anew waits for docker-filter first.
+async fn refresh_proxy(install: &Install) -> Outcome<()> {
+    let services = manage::services(install).await?;
+    let is_up = |s: &&manage::Service| s.state == "running";
+    let filtered = services
+        .iter()
+        .filter(is_up)
+        .any(|s| s.name == "docker-filter");
+    for proxy in services.iter().filter(is_up) {
+        if proxy.name == "docker-proxy" && (proxy.failing() || !filtered) {
+            docker::run(None, ["stop", &proxy.id]).await?;
+        }
+    }
+    Ok(())
+}
+
 // The updater starts once everything else is up: one that starts beside it could install a
 // release into containers Compose is still replacing.
 async fn all_up(install: &Install, has_updater: bool) -> Outcome<docker::Ran> {
@@ -356,6 +409,7 @@ async fn all_up(install: &Install, has_updater: bool) -> Outcome<docker::Ran> {
     if !ran.ok() {
         return Ok(ran);
     }
+    refresh_proxy(install).await?;
     compose_up(install, &updater).await
 }
 
@@ -372,6 +426,7 @@ pub(super) async fn start(ctx: &Ctx, mut install: Install, engine: &Engine) -> O
         return Err(port_in_use(&install, port));
     }
     master_key(ctx, &install, engine).await?;
+    clear_away(ctx, &services).await?;
     let has_updater = services.iter().any(|s| s.name == updater::UPDATER);
     ctx.out.event(&json!({ "event": "starting" }));
     let mut moved = false;
@@ -826,6 +881,15 @@ pub(super) async fn update(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
                     "Kaeso“{name}”已是 {target} 版本。"
                 )
             };
+            if !manage::healthy(&install).await? {
+                ctx.out.progress(&tr!(
+                    "Kaeso \"{name}\" is on {target} already, but it isn't healthy; starting it again…",
+                    "Kaeso „{name}“ ist bereits auf {target}, aber gestört; es wird erneut gestartet …",
+                    "Kaeso“{name}”已是 {target} 版本，但状态异常；正在重新启动…"
+                ));
+                let held = updater::hold(ctx, &install).await?;
+                held.during(start(ctx, install.clone(), &engine)).await?;
+            }
             return Ok(Reply {
                 data: update_json(&install, versions.from(), &target, false),
                 text,
