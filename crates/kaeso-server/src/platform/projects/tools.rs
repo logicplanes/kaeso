@@ -808,9 +808,7 @@ pub async fn call_tool(
         ));
     }
     let user = ctx.acting_user().ok_or_else(|| {
-        ApiError::Conflict(
-            "Only a person calls tools; use a session, an agent or a member's key.".into(),
-        )
+        ApiError::Conflict("Only a person calls tools; use a session or a member's key.".into())
     })?;
     let key = match &ctx.caller {
         Caller::ProjectKey(k) if !k.tools => {

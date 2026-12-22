@@ -229,17 +229,19 @@ sequenceDiagram
 - **结果。** 工具以紧凑文本和 `structuredContent` 两种形式返回 Platform API 的 JSON。如果工具的路由以一个 JSON 对象响应，工具会以 `outputSchema` 声明其结构；客户端据此检查结果，编写代码的客户端据此为结果加上类型。字段的含义写在工具的描述中，因此该 schema 省略描述和示例。超过 48,000 字节的结果会被截断，且不带 `structuredContent`，这样在 Claude Code 等会把较长结果移到文件中的客户端里，它仍留在对话中；带有 `outputSchema` 的工具会把这种结果作为错误发送，因为它的结果必须包含完整的对象。请用 `limit` 请求更小的一页。
 - **正在运行的请求。** `get_project_logs_running` 会立即返回当前正在运行的请求，即其事件流的第一个事件，而不是等到事件流结束。再次调用即可重新查看。
 - **模型。** 每个工具都接受 `agent_model`，即智能体所用的模型系列：`claude`、`gpt`、`gemini`、`gemma`、`grok`、`llama`、`mistral`、`deepseek`、`qwen`、`kimi`、`glm`、`minimax`、`command`、`nova`、`phi`、`granite`、`jamba`、`ernie`、`hunyuan`、`doubao`、`yi`、`nemotron`、`olmo`、`sonar`、`reka` 或 `unknown`。Kaeso 在每次调用时保存它，并在智能体旁显示该系列的名称；其他值一律视为 `unknown`。控制台仅在识别出所报告的模型系列时才显示模型。
-- **提示。** 读取类工具标有 `readOnlyHint`，其中包括不发送任何请求的 `post_project_aliases_trace`。删除、归档、轮换、撤销、停用、清空或替换某项内容，重置双重验证，安排删除组织，删除日志或转让所有权的工具标有 `destructiveHint`。
+- **提示。** 读取类工具标有 `readOnlyHint`，其中包括不发送任何请求的 `post_project_aliases_trace`。删除、归档、轮换、撤销、停用、清空或替换某项内容，重置双重验证，安排删除组织或删除日志的工具标有 `destructiveHint`。
 - **确认。** 在标有 `destructiveHint` 的工具运行之前，如果客户端在协议 `2026-07-28` 中声明了 `elicitation`，Kaeso 会通过客户端询问您：客户端显示智能体的名称、工具及其作用的 ID，只有您允许后调用才会运行。被拒绝的调用不做任何更改，`call_tool` 也会同样询问。您的回答只对这一次调用有效，期限为 10 分钟。使用较早协议版本的客户端只在 `initialize` 中声明其能力，因此在这些客户端中，由 `destructiveHint` 和客户端自身的批准提示把关此类调用。
 - **说明。** 服务器提示智能体先用 `get_me_memberships` 列出其组织，在您想查看某项统计时调用 `show_usage_stats`，并说明如何由粗到细分析用量：有用量的日期（`get_org_usage_span`）；按时间段或按模型、服务商、密钥、成员、路由、项目汇总的用量，其筛选条件接受任意分组的 `key`（`get_org_usage`）；按分钟或小时的请求与延迟（`get_org_usage_timeline`）；以及峰值背后的单个请求（`get_project_logs`）。它只列出智能体能打开的组织和项目，`get_org_member_rights` 中成员的权限也是如此。
 
-以下操作需要控制台会话，因此任何智能体都没有对应的工具：
+任何智能体都没有以下操作的工具。请在控制台中完成：
 
 - 您的智能体及其权限，以及授权页面。
 - 您的会话、邮箱地址、密码、双重验证、恢复码和单点登录关联，创建组织以及删除账户。
 - 将某人设为实例管理员、实例管理员的单点登录、实例的智能体策略，以及立即删除用户或组织。
 - 组织的智能体策略，以及对某个智能体关闭组织。
 - 组织的单点登录：其连接、域名验证、组规则和强制要求，以及 SCIM 令牌。
+- 转让组织的所有权，以及调用项目的工具（MCP 客户端通过项目的[门户](mcp-portal.md)调用）。
+- 添加、更改、测试和删除 Webhook，以及更换其签名密钥。[平台密钥](platform-api.md#身份验证)也可以执行这些操作。
 - 创建或轮换平台密钥、创建具有平台访问权限的密钥，以及试验场。
 
 智能体只能在拥有 `api.request` 的项目中创建调用模型的 API 密钥。

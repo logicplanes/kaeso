@@ -363,7 +363,7 @@ An organization that doesn't allow agents is closed to every agent. An instance 
 
 ### Never given to agents
 
-No agent gets `org.ownership.transfer`, `security.sso.manage`, `security.sso.require`, `webhooks.manage` or `tools.use`: an MCP client reaches a project's tools only through the project's portal, signed in by a person, and only a person chooses where the organization's notices go. Agents also can't widen their own access, authorize other agents or manage anyone's agents. They never touch account security: the email address, password, two-factor authentication, recovery codes, sessions, links to single sign-on and deleting the account. [Tools](../api/mcp.md#tools) lists every action that needs a console session.
+No agent gets `org.ownership.transfer`, `security.sso.manage`, `security.sso.require`, `webhooks.manage` or `tools.use`: an MCP client reaches a project's tools only through the project's portal, signed in by a person, and only a person chooses where the organization's notices go. Agents also can't widen their own access, authorize other agents or manage anyone's agents. They never touch account security: the email address, password, two-factor authentication, recovery codes, sessions, links to single sign-on and deleting the account. [Tools](../api/mcp.md#tools) lists actions that no agent has a tool for.
 
 ### Sensitive rights
 
