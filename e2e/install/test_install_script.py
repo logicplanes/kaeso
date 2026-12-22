@@ -1,19 +1,25 @@
+import json
 import os
 import re
+import shlex
 import shutil
+import signal
 import ssl
 import stat
 import subprocess
 import sys
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from typing import NamedTuple
 
 import httpx
 import pytest
 
-from test_install import ROOT, built, free_port, image
+from test_install import ROOT, built, free_port, image, poll
 
 PROJECT = "kaeso-install-script-test"
 SCRIPT = ROOT / "deploy" / "install.sh"
@@ -37,12 +43,14 @@ def installed(tmp_path_factory):
         "KAESO_TEST_UPDATER_IMAGE": built("KAESO_TEST_UPDATER_IMAGE", "updater"),
     }
 
-    def install() -> subprocess.CompletedProcess:
+    command = ["sh", "-s", "--", "--dir", str(work), "--domain", ":80", "--public-url", f"http://localhost:{port}"]
+
+    def install(output: Path | None = None) -> subprocess.CompletedProcess:
         with SCRIPT.open() as script:
-            return subprocess.run(
-                ["sh", "-s", "--", "--dir", str(work), "--domain", ":80", "--public-url", f"http://localhost:{port}"],
-                stdin=script, env=env, capture_output=True, text=True, timeout=600,
-            )
+            if output is None:
+                return subprocess.run(command, stdin=script, env=env, capture_output=True, text=True, timeout=600)
+            with output.open("w") as out:
+                return subprocess.run(command, stdin=script, env=env, stdout=out, stderr=out, text=True, timeout=600)
 
     try:
         first = install()
@@ -96,6 +104,62 @@ def test_running_it_again_keeps_the_settings_and_the_master_key(installed):
     again = install()
     assert again.returncode == 0, again.stdout + again.stderr
     assert {name: (work / name).read_bytes() for name in before} == before
+    assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
+
+
+def updater_of(work: Path) -> dict:
+    listed = subprocess.run(
+        ["docker", "compose", "-p", PROJECT, "ps", "--all", "--format", "json", "updater"], cwd=work, capture_output=True, text=True, check=True,
+    ).stdout
+    return json.loads(listed)
+
+
+def in_the_updaters_files(script: str, console: str) -> str:
+    """Runs a script beside the updater, as its user, with its record and the maintenance flag."""
+    return subprocess.run(
+        ["docker", "run", "--rm", "-i", "--user", "65532:65532", "--network", "none", "-v", f"{PROJECT}_updater:/state",
+         "-v", f"{PROJECT}_maintenance:/maintenance", "--entrypoint", "sh", console, "-c", script],
+        capture_output=True, text=True, check=True,
+    ).stdout
+
+
+def write_record(state: str, console: str) -> None:
+    in_the_updaters_files(f"printf %s {shlex.quote(record(state))} >/state/job.json", console)
+
+
+def test_the_installer_waits_for_an_update_of_the_running_updater(installed, tmp_path):
+    work, _, install, url = installed
+    console = built("KAESO_TEST_CONSOLE_IMAGE", "console")
+    write_record("running", console)
+    before = updater_of(work)["ID"]
+    output = tmp_path / "output"
+    with ThreadPoolExecutor(1) as pool:
+        again = pool.submit(install, output)
+        try:
+            poll(lambda: again.done() or (output.exists() and "Updater: updating the database" in output.read_text()), "the installer waiting")
+            assert not again.done(), output.read_text()
+            assert updater_of(work)["State"] == "running", "it isn't stopped in the middle of its update"
+        finally:
+            write_record("rolled_back", console)
+        assert again.result().returncode == 0, output.read_text()
+    assert "The updater didn't install Kaeso 40.7.0" in output.read_text()
+    after = updater_of(work)
+    assert (after["ID"], after["State"], after["Health"]) == (before, "running", "healthy"), "stopped and started, not replaced"
+    assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
+
+
+def test_the_installer_sets_aside_an_update_whose_updater_died(installed):
+    work, _, install, url = installed
+    console = built("KAESO_TEST_CONSOLE_IMAGE", "console")
+    write_record("running", console)
+    in_the_updaters_files("echo '{\"state\":\"updating\",\"step\":\"migrating\"}' >/maintenance/active", console)
+    subprocess.run(["docker", "stop", updater_of(work)["ID"]], check=True, capture_output=True)
+    assert httpx.get(f"{url}/healthz", timeout=10).status_code == 503, "Caddy answers that Kaeso is being updated"
+    again = install()
+    assert again.returncode == 0, again.stdout + again.stderr
+    assert "so its update is set aside" in again.stderr
+    assert in_the_updaters_files("ls /state /maintenance", console).split() == ["/maintenance:", "/state:"]
+    assert (updater_of(work)["State"], updater_of(work)["Health"]) == ("running", "healthy")
     assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
 
 
@@ -548,7 +612,6 @@ def test_versions_compare_as_semantic_versioning_says(a, b, is_newer, tmp_path):
 
 def release_dir(tmp_path: Path, version: str, compose: str, digest: str | None = None, latest: bool = False) -> None:
     import hashlib
-    import json
 
     for folder in [tmp_path / "releases" / "download" / f"v{version}"] + ([tmp_path / "releases" / "latest" / "download"] if latest else []):
         folder.mkdir(parents=True, exist_ok=True)
@@ -844,7 +907,7 @@ def compose_with_console(version: str) -> str:
     return compose_of(version) + f"  console:\n    image: ghcr.io/logicplanes/kaeso-console:{version}@sha256:{'b' * 64}\n"
 
 
-def docker_for_updates(tmp_path: Path, state: Path) -> dict[str, str]:
+def docker_for_updates(tmp_path: Path, state: Path, more: str = "") -> dict[str, str]:
     """A Docker engine with one Kaeso install: its gateway container, the images it has, a registry that
     can be offline, and a 40.7.0 gateway that refuses KAESO_KPMR_INTERVAL=1m."""
     return stub(
@@ -853,6 +916,7 @@ def docker_for_updates(tmp_path: Path, state: Path) -> dict[str, str]:
         f'''S="{state}"
 echo "$*" >>"$S/calls"
 case "$*" in
+  {more}
   info | "info --format {{{{.SecurityOptions}}}}") ;;
   "info --format {{{{.Architecture}}}}") echo x86_64 ;;
   "info --format {{{{.MemTotal}}}}") echo 8000000000 ;;
@@ -929,6 +993,214 @@ def test_an_update_whose_pull_failed_checks_the_settings_when_run_again(again, t
     assert (install / "compose.yaml").read_text() == compose_with_console("40.7.0")
     assert (install / "compose.yaml.previous").read_text() == compose_with_console("40.6.0")
     assert (state / "started").read_text().strip() == gateway_image("40.7.0")
+
+
+# The updater of docker_for_updates: a container that runs or not, its record, and what a test has happen when the
+# installer reads the record, stops the updater or starts it.
+UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=updater --format {{.ID}} {{.State}}")
+    [ ! -f "$S/updater" ] || echo "updater1 $(cat "$S/updater")" ;;
+  "cp updater1:/state/job.json -")
+    n=$(cat "$S/reads" 2>/dev/null || echo 0); echo $((n + 1)) >"$S/reads"
+    [ ! -f "$S/record-$n" ] || cp "$S/record-$n" "$S/job.json"
+    [ ! -f "$S/cp-fails" ] || { cat "$S/cp-fails" >&2; exit 1; }
+    [ -f "$S/job.json" ] || { echo "Error response from daemon: Could not find the file /state/job.json in container updater1" >&2; exit 1; }
+    printf 'job.json\\0\\0000100644\\0ustar\\0'; cat "$S/job.json"; printf '\\0\\0' ;;
+  "ps -q --filter label=app.kaeso.updater.runner=upd_1") [ ! -f "$S/runner" ] || { echo runner1; rm "$S/runner"; } ;;
+  "stop updater1") echo exited >"$S/updater"; [ ! -f "$S/on-stop" ] || mv "$S/on-stop" "$S/job.json" ;;
+  "start updater1") echo running >"$S/updater"; [ ! -f "$S/on-start" ] || mv "$S/on-start" "$S/job.json" ;;
+  "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c "*) ! grep -q '"state": "running"' "$S/job.json" || rm "$S/job.json" ;;
+  "compose config --services") printf 'gateway\\nconsole\\n'; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
+  "volume ls -q --filter name=kaeso_updater") echo kaeso_updater ;;
+  "compose up -d --wait --wait-timeout 900 updater") echo running >"$S/updater" ;;
+  "compose up "*)
+    [ ! -f "$S/up-hangs" ] || { touch "$S/upping"; exec sleep 60; }
+    [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
+    sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
+  "compose ps -a --format {{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}") ;;"""
+OTHERS_UP = "compose up -d --wait --wait-timeout 900 gateway console"
+UPDATER_UP = "compose up -d --wait --wait-timeout 900 updater"
+
+
+def record(state: str, step: str = "migrating", to: str = "40.7.0", detail: str | None = None) -> str:
+    job = {"id": "upd_1", "from": "40.6.0", "to": to, "state": state, "step": step, "reason": None, "detail": detail,
+           "started_at": "2026-12-22T03:38:35.1Z", "finished_at": None}
+    return json.dumps({"job": job, "switched": [{"service": "gateway", "name": "kaeso-gateway-1"}]}, indent=2)
+
+
+class WithUpdater(NamedTuple):
+    work: Path
+    state: Path
+    env: dict[str, str]
+
+    def start(self, *args: str) -> subprocess.Popen:
+        return subprocess.Popen(
+            ["sh", str(SCRIPT), "--dir", str(self.work), "--no-open", *args],
+            env={**os.environ, **self.env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+        )
+
+    def run(self, *args: str) -> subprocess.CompletedProcess:
+        started = self.start(*args)
+        out, err = started.communicate(timeout=60)
+        return subprocess.CompletedProcess(started.args, started.returncode, out, err)
+
+    def calls(self) -> list[str]:
+        return (self.state / "calls").read_text().splitlines()
+
+    def updater(self) -> str:
+        return (self.state / "updater").read_text().strip()
+
+
+@pytest.fixture
+def with_updater(tmp_path) -> WithUpdater:
+    """An install on 40.6.0 whose updater runs, with 40.7.0 released."""
+    install = an_install(tmp_path, "40.6.0")
+    (install / "compose.yaml").write_text(compose_with_console("40.6.0"))
+    # The token may as well be in a file that compose.override.yaml names.
+    (install / ".env").write_text("KAESO_DOMAIN=:80\nKAESO_PUBLIC_URL=http://localhost\nEDGE_SUBNET=172.31.83.0/24\nCOMPOSE_PROFILES=updater\n")
+    (install / "compose.override.yaml").write_text("services: { updater: { environment: { KAESO_UPDATER_TOKEN_FILE: /run/secrets/updater_token } } }\n")
+    (install / "master-keys").write_text("kept\n")
+    release_dir(tmp_path, "40.7.0", compose_with_console("40.7.0"), latest=True)
+    state = tmp_path / "state"
+    state.mkdir()
+    (state / "pulled").write_text("".join(f"{line.split('image: ')[1]}\n" for line in compose_with_console("40.6.0").splitlines() if "image: " in line))
+    (state / "started").write_text(gateway_image("40.6.0") + "\n")
+    (state / "updater").write_text("running\n")
+    env = {**docker_for_updates(tmp_path, state, UPDATER), "KAESO_RELEASES_URL": (tmp_path / "releases").as_uri(), "COMPOSE_PROJECT_NAME": "kaeso"}
+    return WithUpdater(install, state, env)
+
+
+def stood_still(install: WithUpdater, change: str) -> None:
+    """The updater was stopped before this change and started only after it."""
+    calls = install.calls()
+    changed = calls.index(change)
+    stopped = max((i for i, call in enumerate(calls[:changed]) if call == "stop updater1"), default=None)
+    assert stopped is not None, calls
+    assert not {"start updater1", UPDATER_UP} & set(calls[stopped:changed]), calls
+
+
+@pytest.mark.parametrize("args", [["--update"], []], ids=["update", "plain"])
+def test_the_updater_stands_still_while_the_installer_changes_the_install(args, with_updater):
+    (with_updater.state / "job.json").write_text(record("succeeded", "online", to="40.6.0"))
+    ran = with_updater.run(*args)
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "waiting" not in ran.stdout
+    stood_still(with_updater, OTHERS_UP)
+    calls = with_updater.calls()
+    assert calls.index(UPDATER_UP) > calls.index(OTHERS_UP), "the updater starts last"
+    assert "start updater1" not in calls
+    assert with_updater.updater() == "running"
+
+
+def test_the_installer_waits_for_an_update_and_ends_well_when_it_installed_the_release(with_updater):
+    (with_updater.state / "job.json").write_text(record("running"))
+    (with_updater.state / "record-1").write_text(record("succeeded", "online"))
+    (with_updater.state / "runner").touch()
+    # What the updater did by then.
+    (with_updater.work / "compose.yaml").write_text(compose_with_console("40.7.0"))
+    (with_updater.state / "started").write_text(gateway_image("40.7.0") + "\n")
+    ran = with_updater.run("--update")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "The updater is installing Kaeso 40.7.0 right now, which takes a minute or two; waiting until it is done\nUpdater: updating the database\n" in ran.stdout
+    assert "Kaeso 40.7.0 is installed in" in ran.stdout
+    assert "didn't install" not in ran.stderr
+    assert not (with_updater.work / "compose.yaml.previous").exists()
+    assert with_updater.updater() == "running"
+
+
+def test_the_installer_goes_on_after_an_update_that_did_not_work_out(with_updater):
+    (with_updater.state / "job.json").write_text(record("running", "switching"))
+    (with_updater.state / "record-1").write_text(record("rolled_back", "switching", detail='it says {"state": "running"}'))
+    ran = with_updater.run("--update")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "The updater didn't install Kaeso 40.7.0; Instance > Updates in the console says why." in ran.stderr
+    assert "from 40.6.0 to 40.7.0" in ran.stdout
+    stood_still(with_updater, OTHERS_UP)
+
+
+def test_the_installer_waits_for_an_update_that_began_while_it_stopped_the_updater(with_updater):
+    (with_updater.state / "on-stop").write_text(record("running", "verifying"))
+    (with_updater.state / "on-start").write_text(record("failed", "verifying"))
+    ran = with_updater.run("--update")
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    calls = with_updater.calls()
+    assert [call for call in calls if call in ("stop updater1", "start updater1", OTHERS_UP, UPDATER_UP)] == [
+        "stop updater1", "start updater1", "stop updater1", OTHERS_UP, UPDATER_UP,
+    ]
+
+
+def test_the_installer_sets_aside_an_update_nobody_works_on(with_updater):
+    (with_updater.state / "updater").write_text("exited\n")
+    (with_updater.state / "job.json").write_text(record("running"))
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "The updater never finished installing Kaeso 40.7.0, so its update is set aside." in ran.stderr
+    assert not (with_updater.state / "job.json").exists()
+    assert with_updater.updater() == "running"
+
+
+def test_an_install_without_containers_starts_without_the_update_its_updater_was_in(with_updater):
+    (with_updater.state / "updater").unlink()
+    (with_updater.state / "job.json").write_text(record("running"))
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert not (with_updater.state / "job.json").exists(), "the updater would undo what the installer started"
+    assert "stop updater1" not in with_updater.calls()
+
+
+def test_an_update_that_never_ends_is_set_aside_after_an_hour(with_updater):
+    (with_updater.state / "job.json").write_text(record("running"))
+    clock = with_updater.state / "clock"
+    clock.write_text("1000\n")
+    stub(with_updater.state.parent, "date", f'n=$(cat "{clock}"); echo $((n + 1300)) >"{clock}"; echo "$n"')
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    assert "so its update is set aside" in ran.stderr
+    assert "didn't install" not in ran.stderr
+    stood_still(with_updater, OTHERS_UP)
+
+
+@pytest.mark.parametrize("file", ["offline", "up-fails"])
+def test_the_updater_runs_again_after_an_installer_that_failed(file, with_updater):
+    (with_updater.state / file).write_text("dependency failed to start: container kaeso-gateway-1 is unhealthy\n")
+    ran = with_updater.run("--update")
+    assert ran.returncode == 1, ran.stdout + ran.stderr
+    assert "stop updater1" in with_updater.calls()
+    assert with_updater.updater() == "running"
+
+
+@pytest.mark.parametrize("sent", [signal.SIGINT, signal.SIGTERM, signal.SIGHUP])
+def test_the_updater_runs_again_after_an_installer_that_was_stopped(sent, with_updater):
+    (with_updater.state / "up-hangs").touch()
+    running = with_updater.start("--update")
+    deadline = time.monotonic() + 30
+    while not (with_updater.state / "upping").exists():
+        assert time.monotonic() < deadline and running.poll() is None
+        time.sleep(0.05)
+    assert with_updater.updater() == "exited"
+    # Ctrl+C reaches the whole process group.
+    os.killpg(running.pid, sent)
+    running.communicate(timeout=30)
+    assert running.returncode == 128 + sent
+    assert with_updater.updater() == "running"
+
+
+def test_the_installer_changes_nothing_while_docker_cannot_say_what_the_updater_does(with_updater):
+    (with_updater.state / "cp-fails").write_text("Error response from daemon: i/o timeout\n")
+    before = (with_updater.work / "compose.yaml").read_text()
+    ran = with_updater.run("--update")
+    assert ran.returncode == 1
+    assert "i/o timeout" in ran.stderr
+    assert "Docker couldn't say whether the updater is installing a release, so nothing was changed." in ran.stderr
+    assert (with_updater.work / "compose.yaml").read_text() == before
+    assert "stop updater1" not in with_updater.calls()
+
+
+def test_an_updater_that_was_turned_off_in_env_runs_on_after_the_installer(with_updater):
+    (with_updater.state / "no-profile").touch()
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    stood_still(with_updater, "compose up -d --wait --wait-timeout 900")
+    assert with_updater.updater() == "running"
 
 
 def test_the_master_key_comes_from_a_container_that_logs_nothing_into_a_file_only_you_read(tmp_path):
