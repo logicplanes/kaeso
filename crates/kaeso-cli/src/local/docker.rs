@@ -123,9 +123,13 @@ where
     I: IntoIterator<Item = S>,
     S: AsRef<OsStr>,
 {
-    let mut command = command(None);
+    let command = command(None);
     #[cfg(unix)]
-    command.process_group(0);
+    let command = {
+        let mut command = command;
+        command.process_group(0);
+        command
+    };
     output(command, args).await
 }
 
