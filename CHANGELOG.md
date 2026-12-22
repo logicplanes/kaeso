@@ -4,6 +4,51 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.5] - 2026-12-22
+
+0\.10.5 follows up on the coding agent controls of 0.10.4. Stopping an agent session is more dependable and is logged consistently, `kaeso setup` copes with broken settings files and repeated runs, and the CLI gets better output and help. Several gateway changes bring request overhead back down after 0.10.4. No change is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.4...v0.10.5](https://github.com/logicplanes/kaeso/compare/v0.10.4...v0.10.5)
+
+### Changed
+
+- The README's speed chart and number strip show the Kaeso 0.10.4 run of ai-gateway-bench. ([#2064](https://github.com/logicplanes/kaeso/pull/2064))
+- `kaeso setup` keeps a tool's key when it is the signed-in person's own active key of the chosen project, doesn't expire within a week and can call every model the settings would list; the line then says nothing changed. After setting a tool up it checks the key with one real request in the tool's own format, and a failed check is a note, not a failure. It names settings in the repository, the administrator's settings and shell variables that would win over the setup, updates a Codex or OpenCode provider that already points at the same instance instead of adding a `kaeso` one, and on a terminal asks which tools to set up. `--yes` asks nothing. ([#2069](https://github.com/logicplanes/kaeso/pull/2069))
+
+#### CLI
+
+- `--help` of `kaeso login`, `key create`, `key archive`, `limit create`, `request list`, `request follow`, `usage show`, `session stop`, `price set` and `api` ends with examples to copy. The heading is translated and the commands are the same in every language. ([#2078](https://github.com/logicplanes/kaeso/pull/2078))
+
+#### Documentation
+
+- The Performance page shows the Kaeso 0.10.4 run of ai-gateway-bench beside 0.10.3 and 0.8.0 on one machine, in English, German and Simplified Chinese. The run used a different CPU model than the 0.10.3 run, so absolute numbers moved for every gateway. ([#2067](https://github.com/logicplanes/kaeso/pull/2067))
+
+### Fixed
+
+- A session whose requests a source only reports, such as Claude Code calling Anthropic itself, can't be stopped by Kaeso. The console no longer offers Stop session for it and says why, and `POST /orgs/{org}/projects/{project}/sessions/{session}/stop` refuses it with 409 and the error type `session_not_carried`, storing no hold. A session with requests of both kinds can still be stopped. `GET …/logs/sessions` gains `observed` per entry, and `kaeso session stop` shows the API's message. ([#2066](https://github.com/logicplanes/kaeso/pull/2066))
+- `kaeso setup` no longer stops at the first tool whose settings it can't change. Each tool gets its own outcome, the others are set up anyway, and no key is made for a failed one. JSON settings are edited in place, keeping comments, trailing commas, indentation, line endings and a byte order mark, so OpenCode's `opencode.jsonc` and a commented Gemini CLI `settings.json` are now changed instead of refused. A setting of an unexpected type, an unreadable file and similar cases leave the file as it was and are named with line and column. If a write fails halfway, that tool's files are restored. `by_hand` in `--dry-run --json` is gone. ([#2068](https://github.com/logicplanes/kaeso/pull/2068))
+- In the request inspector, Add to a dataset is disabled for a request whose content wasn't logged, and Open in Playground is disabled when the person can't use the request's model in the Playground. Each shows its reason, instead of copying nothing or opening the Playground with the model dropped. Nothing changes for requests these buttons can open. ([#2070](https://github.com/logicplanes/kaeso/pull/2070))
+- Requests refused because their agent session is stopped are logged as Session stopped (`session_stopped`) like the ones a stop ends, not as Rate limited, so the Error kind filter and Most common errors count them correctly. The reply to the app is unchanged: 429 with the same message. Requests a limit refuses keep `rate_limited`, and a slowed-down session is unchanged. ([#2071](https://github.com/logicplanes/kaeso/pull/2071))
+- The budget in Claude Code's status line and `kaeso setup status` counts a group's limit only when the person is in that group, and leaves every group's limit out when their groups can't be read. The organization's own limits count as before. `kaeso setup --no-web-search` and the Codex docs now say that a spend budget caps Codex's web searches at the project's setting instead of refusing them. ([#2072](https://github.com/logicplanes/kaeso/pull/2072))
+- `kaeso` says what it waits for when the system credential store asks, such as the macOS Keychain after an update, and stops with exit code 1 after two minutes instead of hanging. In the `auto` credential store mode, reading from a store that doesn't answer is now an error, while a renewed sign-in or a tool's key the store doesn't take in time is written to the file. ([#2073](https://github.com/logicplanes/kaeso/pull/2073))
+- A sign-in that sees no organization now says how to go on: sign in again with `kaeso login` and allow an organization, or ask to be invited. `--from` and `--to` of `usage show` take a day, `today` or `yesterday` (UTC), other time options also take a day, and a typo is a usage error with exit 2 before anything is sent. A command whose fields come only from `--body` stops with exit 2 without it. A call that takes more than three seconds says once, on a terminal, which instance it waits for. ([#2075](https://github.com/logicplanes/kaeso/pull/2075))
+- `kaeso limit list`, `show`, `create` and `update` name the group a limit applies to, and say "each member of" when every member counts on their own. A sign-in without `members.view` sees the group's id instead of its name. `--json` is unchanged and makes no extra call. ([#2082](https://github.com/logicplanes/kaeso/pull/2082))
+- Ctrl+C during `kaeso setup` archives the key being made, leaves the tool's files untouched and says which tools it didn't get to. A second Ctrl+C stops at once and names a key that may be left. A key is also named when it can't be archived, when the answer to creating it never arrives, or when a replaced key can't be archived. `kaeso setup --undo` finishes the tool it is at on Ctrl+C. `kaeso key archive` takes `--mine` for a key of your own. The exit code stays 11. ([#2084](https://github.com/logicplanes/kaeso/pull/2084))
+
+#### Gateway
+
+- The first request after a pause is as fast again as in 0.10.3. In 0.10.4, after 30 seconds without traffic, requests loaded the project's agent protection again, and at times the member's groups, on their way to the provider. Both are now kept warm in the background, and the request log reads a member's groups from the cache group limits already use. ([#2065](https://github.com/logicplanes/kaeso/pull/2065))
+- Requests spend less time in Kaeso before they reach the provider. Agent protection is read only for requests in a session, and the member's groups for the request log are read after the reply. Group limits still read the groups beforehand when the organization has a group's limit, and a request in a session sees the same protection as before. ([#2077](https://github.com/logicplanes/kaeso/pull/2077))
+- Each request's state is built in its box again, without a 17 KB copy per request. Nothing changes in what requests do. ([#2080](https://github.com/logicplanes/kaeso/pull/2080))
+- A stopped agent session stays stopped when Valkey answers late: a gateway that gets no answer keeps the stop it knows and reads again after a second, and a read that began before a stop can no longer overwrite it. A request a stop ended keeps that stop even if it was lifted or ran out meanwhile, so the app gets 429 "Session stopped: …" in its format, and the log says `session_stopped` instead of a 503 restart message. ([#2085](https://github.com/logicplanes/kaeso/pull/2085))
+
+#### CLI
+
+- Tables and help fit the terminal. On a terminal narrower than a table, names, display names, descriptions and titles are cut with an ellipsis, then a key's redacted form in its middle, while ids, model names, aliases, addresses, emails and dates stay whole. A pipe or file gets every value whole, and `--help` wraps at the terminal's width, or at 100 columns when sent to a pipe or file. ([#2074](https://github.com/logicplanes/kaeso/pull/2074))
+- `kaeso request follow` shows the end of requests that started and ended between two events, and Ctrl+C ends it with exit code 0. `kaeso model check` lists what is available, unavailable, undecided and not checked, and `kaeso provider-key check` no longer prints a lone check mark above a refused key. `kaeso eval show`, `export` and `cancel` take the eval's name. An unreadable `--secret-file` or `--body @FILE` exits with 2 instead of 1, and `kaeso login` on a read-only demo says so. `kaeso usage show --by model` shows `-` for requests that never reached a model, and the hints of `model add`, `service-account create` and `role create --help` are corrected. ([#2083](https://github.com/logicplanes/kaeso/pull/2083))
+
 ## [0.10.4] - 2026-12-21
 
 This release adds controls for coding agents: limits that count each agent session, agent protection rules, stopping a session, usage spike alerts, and `kaeso setup` to connect coding tools. Organizations can keep identity provider groups in Kaeso and use them for roles, model lists, limits and request log filtering. Projects can set their own model prices, and identity provider tokens now work on the model APIs a project key calls. No change is labelled breaking.
@@ -2656,7 +2701,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.4...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.5...HEAD
+[0.10.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.5
 [0.10.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.4
 [0.10.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.3
 [0.10.2]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.2
