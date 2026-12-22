@@ -698,8 +698,18 @@ jobs:
           helm lint deploy/helm/kaeso --strict --set publicUrl=https://kaeso.example.com --set bundled.enabled=true
           helm package deploy/helm/kaeso --destination "$RUNNER_TEMP/chart"
           echo "$TOKEN" | helm registry login ghcr.io --username "$ACTOR" --password-stdin
-          out="$(helm push "$RUNNER_TEMP/chart/kaeso-$VERSION.tgz" oci://ghcr.io/logicplanes/charts 2>&1)"
-          echo "$out"
+          # The registry has taken a chart and then failed to give it its version, so a push gets a few tries.
+          for try in 1 2 3 4 5; do
+            pushed=yes
+            out="$(helm push "$RUNNER_TEMP/chart/kaeso-$VERSION.tgz" oci://ghcr.io/logicplanes/charts 2>&1)" || pushed=no
+            echo "$out"
+            if [[ "$pushed" == yes ]]; then break; fi
+            if [[ "$try" == 5 ]]; then
+              echo "::error::The chart couldn't be pushed; helm's messages are above. Rerun this job."
+              exit 1
+            fi
+            sleep 30
+          done
           digest="$(grep -oE 'sha256:[0-9a-f]{64}' <<< "$out" | tail -1)"
           if [[ -z "$digest" ]]; then
             echo "::error::helm push printed no digest for the chart, so it can't be attested."
