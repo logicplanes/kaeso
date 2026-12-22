@@ -3,6 +3,12 @@ use time::OffsetDateTime;
 
 pub const VERSION: u32 = 2;
 pub const TOKEN_MIN_LEN: usize = 32;
+// The updater's record of its last update. `kaeso` and the installer read it, whichever release
+// the install is on, before they change the install.
+pub const RECORD_DIR: &str = "/state";
+pub const RECORD_FILE: &str = "job.json";
+// On the containers that run Docker Compose for the updater, with the update's id as its value.
+pub const RUNNER_LABEL: &str = "app.kaeso.updater.runner";
 
 macro_rules! names {
     ($name:ident { $($variant:ident => $text:literal),+ $(,)? }) => {

@@ -126,6 +126,16 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 启动时，更新器最多等待 Docker 两分钟。然后它等待之前遗留的每个 compose 运行器结束，并删除它们。它会完成处于 `online` 的更新，完成新网关变为健康的更新，并回滚其他所有更新。对于应用了文件的更新，如果其 `up` 任务正常结束就完成更新；如果新网关可能已经迁移了数据库，就再次运行 `up`；否则回滚。
 
+### 手动运行的命令
+
+手动运行的 Docker Compose 会替换更新器正在切换的容器。因此 `kaeso update`、`up`、`down`、`restart` 和 `local remove` 在更改本地安装之前会先检查（`crates/kaeso-cli/src/local/updater.rs`）：
+
+1. 用 `docker cp` 读取 `/state/job.json`，并查找该更新正在运行的 compose 运行器。这适用于每个版本，也不需要网关或 PostgreSQL。只要其中之一仍在工作，命令就会等待。
+2. 停止更新器的容器并再次读取该文件。如果其间开始了一次更新，就启动更新器，由它自行结束该更新，然后再次等待。
+3. 在更新器停止的状态下执行工作。Compose 先启动其他所有服务，最后启动更新器。出错、按下 Ctrl+C 或收到信号后，命令会重新启动更新器的容器。
+
+如果更新器没有运行，或更新在开始一小时后仍未结束（且命令已等待至少一刻钟），命令会放弃该更新：停止其运行器，并删除该文件和维护标志。否则更新器会在下次启动时完成或回滚这次更新。
+
 ### Compose 运行器
 
 Docker Compose 不能在更新器自己的容器中运行：重建更新器会终止它。对于修改了 `compose.yaml` 的版本，以及替换自身时，更新器通过代理创建一个容器，用该版本已验证的更新器镜像运行 `kaeso-updater compose <task>`（`runner.rs`）。该镜像带有一个固定版本的静态 Docker Compose 程序。

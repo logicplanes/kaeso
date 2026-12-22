@@ -72,6 +72,8 @@ The command moves the install to the newest stable release, or to the one `--ver
 
 On Linux with Docker Engine, a new install also runs Kaeso's [updater](../self-hosting/upgrades.md#the-updater), so instance admins can update from the console. `kaeso up --no-updater` leaves it out.
 
+While the updater installs a release, `kaeso update`, `up`, `down`, `restart` and `local remove` wait until it is done and show its progress. When it installed the release you asked for, `kaeso update` has nothing left to do. The updater stands still while one of these commands works, and runs again when the command ends, also after an error or Ctrl+C.
+
 ## Run the install's Kaeso commands
 
 `kaeso admin` runs a command of the install's `kaeso-instance` binary, such as a new setup link or removing a user's two-factor authentication ([run Kaeso's commands](../self-hosting/installation.md#run-kaesos-commands)):

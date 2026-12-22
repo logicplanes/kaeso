@@ -33,8 +33,11 @@ listing() {
     fi
     printf '%s\tcaddy\trunning\tUp 2 minutes (healthy)\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
     printf '%s\tcaddy-init\texited\tExited (0) 2 minutes ago\tghcr.io/logicplanes/kaeso-console:%s\n' "$name" "$version"
+    [ ! -f "$state/updater" ] || printf '%s\tupdater\t%s\tUp 2 minutes\tghcr.io/logicplanes/kaeso-updater:%s\tupdater1\n' "$name" "$(cat "$state/updater")" "$version"
   done
 }
+# What a test has happen at a call, such as the updater going on while kaeso waits.
+at() { [ ! -f "$state/at-$1" ] || . "$state/at-$1"; }
 case "$*" in
   "info "*)
     if [ -f "$state/stopped" ]; then
@@ -46,21 +49,40 @@ case "$*" in
   "network ls -q") [ ! -f "$state/networks" ] || echo abc ;;
   "network inspect "*) cat "$state/networks" ;;
   "volume ls "*) cat "$state/volumes" 2>/dev/null ;;
+  "ps --filter label=app.kaeso.updater.runner="*) [ ! -f "$state/runner" ] || echo runner1 ;;
   "ps "*) listing "$4" ;;
   "run --rm --log-driver none "*) echo "1:c29tZSBrZXkgbWF0ZXJpYWw" ;;
   "run --rm --user 0:0 "*) ;;
   "compose config --images")
     echo "ghcr.io/logicplanes/kaeso-gateway:$(release)@sha256:abc"
     echo "ghcr.io/logicplanes/kaeso-console:$(release)@sha256:def" ;;
-  "compose config --services") printf 'gateway\ncaddy\ncaddy-init\npostgres\n' ;;
+  "compose config --services")
+    printf 'gateway\ncaddy\ncaddy-init\npostgres\n'
+    [ ! -f "$state/updates-itself" ] || printf 'updater\nupdater-init\ndocker-proxy\ndocker-filter\n' ;;
+  "cp updater1:/state/job.json -")
+    at cp
+    [ ! -f "$state/cp-fails" ] || { cat "$state/cp-fails" >&2; exit 1; }
+    [ -f "$state/job.json" ] || { echo 'Error response from daemon: Could not find the file /state/job.json in container updater1' >&2; exit 1; }
+    printf 'job.json\0\0\0000100644\0ustar\0'
+    cat "$state/job.json"
+    printf '\0\0\0' ;;
+  "stop updater1") echo exited >"$state/updater"; at stop ;;
+  "start updater1") echo running >"$state/updater"; at start ;;
+  "stop runner1") rm -f "$state/runner" ;;
+  "compose run --rm --no-deps -T --user 65532:65532 updater-init "*)
+    grep -q '"state": *"running"' "$state/job.json" && rm -f "$state/job.json" ;;
   "compose pull"*)
     if [ -f "$state/pull-fails" ]; then cat "$state/pull-fails" >&2; exit 1; fi ;;
   "compose run "*)
     if [ -f "$state/refuses" ]; then echo "Error: configuration: smtp.port is not a port" >&2; exit 1; fi ;;
   "compose up "*)
     if [ -f "$state/up-fails" ]; then cat "$state/up-fails" >&2; rm -f "$state/up-fails"; exit 1; fi
+    at up
+    case "$*" in *" 900 updater" | *" 900") [ ! -f "$state/updates-itself" ] || echo running >"$state/updater" ;; esac
     release >"$state/running-$(project)" ;;
-  "compose down" | "compose --profile * down --volumes --remove-orphans") rm -f "$state/running-$(project)" ;;
+  "compose down" | "compose --profile * down --volumes --remove-orphans")
+    if [ -f "$state/down-fails" ]; then cat "$state/down-fails" >&2; exit 1; fi
+    rm -f "$state/running-$(project)" "$state/updater" ;;
   "compose restart"*) ;;
   "compose logs "*)
     echo 'gateway-1  | {"level":"INFO","message":"listening"}'
@@ -1040,4 +1062,315 @@ async fn an_engine_that_opens_local_ports_to_the_network_is_named_at_install() {
     assert_eq!(warned, !cfg!(target_os = "macos"));
     let again = machine.run(&["up"]).await;
     assert!(!again.err.contains("Docker 27.5.1"));
+}
+
+mod beside_the_updater {
+    use std::time::Duration;
+
+    use super::*;
+
+    const FIRST: &str =
+        "compose up --detach --wait --wait-timeout 900 caddy caddy-init gateway postgres";
+    const LAST: &str = "compose up --detach --wait --wait-timeout 900 updater";
+    const FORGET: &str = "compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c";
+
+    fn record(to: &str, state: &str, step: &str) -> String {
+        let started = time::OffsetDateTime::now_utc()
+            .format(&time::format_description::well_known::Rfc3339)
+            .unwrap();
+        serde_json::to_string_pretty(&json!({
+            "job": {
+                "id": format!("upd_{to}"), "from": "1.3.0", "to": to, "state": state, "step": step,
+                "reason": null, "detail": null, "started_at": started, "finished_at": null,
+            },
+            "switched": [],
+        }))
+        .unwrap()
+    }
+
+    // An install on 1.3.0 whose updater runs.
+    async fn install(name: &str) -> Machine {
+        let machine = Machine::new(name).await;
+        machine.set("updates-itself", "");
+        let port = free_port().to_string();
+        let ran = machine
+            .run(&["up", "--port", &port, "--version", "1.3.0"])
+            .await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(updater(&machine), "running");
+        machine.forget_calls();
+        machine
+    }
+
+    fn updater(machine: &Machine) -> String {
+        std::fs::read_to_string(machine.fake.join("updater"))
+            .unwrap_or_default()
+            .trim()
+            .to_owned()
+    }
+
+    fn there(machine: &Machine, name: &str) -> bool {
+        machine.fake.join(name).exists()
+    }
+
+    // The updater goes on by one step each time kaeso reads its record: the files next-1, next-2
+    // and so on become the record, and `last` runs with the last of them.
+    fn goes_on(machine: &Machine, records: &[String], last: &str) {
+        machine.set("job.json", records.first().unwrap());
+        for (i, record) in records.iter().enumerate().skip(1) {
+            machine.set(&format!("next-{i}"), record);
+        }
+        let end = records.len() - 1;
+        machine.set(
+            "at-cp",
+            &format!(
+                "n=$(cat \"$state/reads\" 2>/dev/null || echo 0)\necho $((n + 1)) >\"$state/reads\"\n[ ! -f \"$state/next-$n\" ] || mv \"$state/next-$n\" \"$state/job.json\"\nif [ \"$n\" = {end} ]; then {last}; fi\n"
+            ),
+        );
+    }
+
+    fn position(calls: &[String], call: &str) -> usize {
+        calls
+            .iter()
+            .position(|c| c.starts_with(call))
+            .unwrap_or_else(|| panic!("no {call} in {calls:#?}"))
+    }
+
+    // Between the two calls the updater stands still.
+    fn changed_only_while_it_stood_still(machine: &Machine, change: &str) {
+        let calls = machine.calls();
+        let changed = position(&calls, change);
+        let before = calls[..changed].iter().rposition(|c| c == "stop updater1");
+        let before = before.unwrap_or_else(|| panic!("not stopped before {change}: {calls:#?}"));
+        assert!(
+            !calls[before..changed]
+                .iter()
+                .any(|c| c == "start updater1" || c == LAST),
+            "{calls:#?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn update_waits_for_the_updater_and_ends_well_when_it_installed_the_release() {
+        let machine = install("wait").await;
+        let release = compose("1.4.0");
+        machine.set("next-compose", &release);
+        goes_on(
+            &machine,
+            &[
+                record("1.4.0", "running", "migrating"),
+                record("1.4.0", "succeeded", "online"),
+            ],
+            &format!(
+                "cat \"$state/next-compose\" >'{}'; echo 1.4.0 >\"$state/running-kaeso-local\"",
+                machine.install("local").join("compose.yaml").display()
+            ),
+        );
+        let ran = machine.run(&["update"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert_eq!(
+            ran.err,
+            "Looking for the release…\nThe updater is installing Kaeso 1.4.0 right now, which takes a minute or two; waiting until it is done…\nUpdater: updating the database…\n"
+        );
+        assert_eq!(
+            ran.out,
+            "The updater has just installed 1.4.0, so Kaeso \"local\" is on it already.\n"
+        );
+        let calls = machine.calls();
+        for never in ["compose up", "compose pull", "stop "] {
+            assert!(!calls.iter().any(|c| c.starts_with(never)), "{calls:#?}");
+        }
+        assert_eq!(updater(&machine), "running");
+    }
+
+    #[tokio::test]
+    async fn update_goes_on_after_an_update_of_the_updater_that_did_not_work_out() {
+        let machine = install("failed").await;
+        goes_on(
+            &machine,
+            &[
+                record("1.4.0", "running", "downloading"),
+                record("1.4.0", "running", "switching"),
+                record("1.4.0", "rolled_back", "switching"),
+            ],
+            ":",
+        );
+        let ran = machine.run(&["update", "--json"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        let events: Vec<Value> = ran
+            .err
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let waiting = |step: &str| json!({ "event": "waiting_for_updater", "version": "1.4.0", "step": step });
+        assert_eq!(events[..2], [waiting("downloading"), waiting("switching")]);
+        assert_eq!(ran.json()["updated"], true);
+        changed_only_while_it_stood_still(&machine, "compose pull");
+        changed_only_while_it_stood_still(&machine, FIRST);
+        let calls = machine.calls();
+        assert!(position(&calls, FIRST) < position(&calls, LAST));
+        assert_eq!(updater(&machine), "running");
+    }
+
+    #[tokio::test]
+    async fn the_updater_is_waited_for_until_it_has_replaced_itself() {
+        let machine = install("runner").await;
+        machine.set("runner", "");
+        goes_on(
+            &machine,
+            &[
+                record("1.3.0", "succeeded", "online"),
+                record("1.3.0", "succeeded", "online"),
+            ],
+            "rm -f \"$state/runner\"",
+        );
+        let ran = machine.run(&["down"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.contains("Updater: replacing itself…\n"),
+            "{}",
+            ran.err
+        );
+        assert!(!ran.err.contains("didn't install"), "{}", ran.err);
+        changed_only_while_it_stood_still(&machine, "compose down");
+    }
+
+    #[tokio::test]
+    async fn an_update_that_begins_while_the_updater_is_being_stopped_is_waited_for() {
+        let machine = install("between").await;
+        machine.set("begun", &record("1.4.0", "running", "verifying"));
+        machine.set("over", &record("1.4.0", "failed", "verifying"));
+        machine.set(
+            "at-stop",
+            "[ ! -f \"$state/begun\" ] || mv \"$state/begun\" \"$state/job.json\"\n",
+        );
+        machine.set(
+            "at-start",
+            "[ ! -f \"$state/over\" ] || mv \"$state/over\" \"$state/job.json\"\n",
+        );
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        let calls = machine.calls();
+        let first = position(&calls, "stop updater1");
+        assert!(position(&calls, "start updater1") > first);
+        assert!(position(&calls, FIRST) > position(&calls, "start updater1"));
+        changed_only_while_it_stood_still(&machine, FIRST);
+        assert_eq!(updater(&machine), "running");
+    }
+
+    #[tokio::test]
+    async fn an_update_nobody_works_on_any_more_is_set_aside() {
+        let machine = install("dead").await;
+        machine.set("updater", "exited");
+        machine.set("job.json", &record("1.4.0", "running", "migrating"));
+        let ran = machine.run(&["restart"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(
+            ran.err.starts_with(
+                "The updater never finished installing Kaeso 1.4.0, so its update is set aside.\n"
+            ),
+            "{}",
+            ran.err
+        );
+        assert!(!there(&machine, "job.json"));
+        let calls = machine.calls();
+        assert!(position(&calls, FORGET) < position(&calls, "compose restart"));
+        assert!(calls.contains(&"compose restart caddy caddy-init docker-filter docker-proxy gateway postgres updater-init".to_owned()));
+        assert_eq!(updater(&machine), "running");
+    }
+
+    #[tokio::test]
+    async fn a_stopped_install_starts_without_the_update_its_updater_was_in() {
+        let machine = install("stopped").await;
+        assert_eq!(machine.run(&["down"]).await.code, 0);
+        machine.set("job.json", &record("1.4.0", "running", "switching"));
+        machine.set("volumes", "kaeso-local_updater\n");
+        machine.forget_calls();
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(!there(&machine, "job.json"));
+        let calls = machine.calls();
+        assert!(position(&calls, FORGET) < position(&calls, FIRST));
+        assert!(!calls.iter().any(|c| c.starts_with("stop ")));
+    }
+
+    #[tokio::test]
+    async fn the_updater_runs_again_after_a_command_that_failed() {
+        let machine = install("put-back").await;
+        machine.set("pull-fails", "no route to host\n");
+        let ran = machine.run(&["update"]).await;
+        assert_eq!(ran.code, 9, "{}", ran.err);
+        changed_only_while_it_stood_still(&machine, "compose pull");
+        assert_eq!(updater(&machine), "running");
+        assert_eq!(machine.file("local", "compose.yaml"), compose("1.3.0"));
+
+        std::fs::remove_file(machine.fake.join("pull-fails")).unwrap();
+        machine.set("up-fails", "container kaeso-local-gateway-1 is unhealthy\n");
+        assert_eq!(machine.run(&["update"]).await.code, 1);
+        assert_eq!(updater(&machine), "running");
+
+        machine.set("down-fails", "Cannot connect to the Docker daemon\n");
+        machine.forget_calls();
+        for args in [&["down"][..], &["local", "remove", "--yes"]] {
+            assert_eq!(machine.run(args).await.code, 1);
+            assert_eq!(updater(&machine), "running");
+        }
+        changed_only_while_it_stood_still(&machine, "compose down");
+        changed_only_while_it_stood_still(&machine, "compose --profile * down");
+    }
+
+    #[tokio::test]
+    async fn the_updater_runs_again_after_ctrl_c_and_when_the_command_is_ended() {
+        let machine = install("stop").await;
+        machine.set("at-up", "touch \"$state/upping\"; exec sleep 60\n");
+        for signal in ["-INT", "-TERM", "-HUP"] {
+            let _ = std::fs::remove_file(machine.fake.join("upping"));
+            let child = machine.command(&["restart", "caddy"]).spawn().unwrap();
+            for _ in 0..400 {
+                if there(&machine, "upping") {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(25)).await;
+            }
+            assert_eq!(updater(&machine), "exited");
+            let sent = std::process::Command::new("kill")
+                .args([signal, &child.id().unwrap().to_string()])
+                .status();
+            assert!(sent.unwrap().success());
+            let ran = Ran::of(child.wait_with_output().await.unwrap());
+            assert_eq!(ran.code, 11, "{signal}: {}", ran.err);
+            assert!(
+                ran.err.ends_with("Error: Stopped.\nKaeso \"local\" may be only partly up; `kaeso up local` starts what is missing.\n"),
+                "{}",
+                ran.err
+            );
+            assert_eq!(updater(&machine), "running", "{signal}");
+        }
+    }
+
+    #[tokio::test]
+    async fn nothing_changes_while_docker_cannot_say_what_the_updater_does() {
+        let machine = install("unknown").await;
+        machine.set("cp-fails", "Error response from daemon: i/o timeout\n");
+        let ran = machine.run(&["down"]).await;
+        assert_eq!(ran.code, 1);
+        assert_eq!(
+            ran.err,
+            "Error: Docker couldn't say whether the updater is installing a release, so nothing was changed.\nDocker said: Error response from daemon: i/o timeout\n"
+        );
+        assert!(!machine.calls().iter().any(|c| c == "compose down"));
+        assert_eq!(updater(&machine), "running");
+    }
+
+    #[tokio::test]
+    async fn an_updater_that_was_turned_off_in_env_stays_as_it_was() {
+        let machine = install("profile-off").await;
+        std::fs::remove_file(machine.fake.join("updates-itself")).unwrap();
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        let whole = "compose up --detach --wait --wait-timeout 900";
+        assert!(machine.calls().iter().any(|c| c == whole));
+        changed_only_while_it_stood_still(&machine, whole);
+        assert_eq!(updater(&machine), "running");
+    }
 }

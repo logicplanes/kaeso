@@ -126,6 +126,16 @@ Jeder andere Docker-Aufruf hat ein eigenes Limit: 30 Sekunden, um die Version zu
 
 Beim Start wartet der Updater bis zu zwei Minuten auf Docker. Dann wartet er, bis jeder übrig gebliebene Compose-Runner endet, und entfernt ihn. Er schließt ein Update ab, das `online` war, schließt eines ab, dessen neues Gateway gesund wird, und rollt jedes andere zurück. Ein Update, das eine Datei eingespielt hat, schließt er ab, wenn dessen Aufgabe `up` gut endete, führt `up` erneut aus, wenn das neue Gateway die Datenbank womöglich migriert hat, und rollt es sonst zurück.
 
+### Befehle von Hand
+
+Von Hand gestartet würde Docker Compose die Container ersetzen, die der Updater gerade umstellt. Deshalb sehen `kaeso update`, `up`, `down`, `restart` und `local remove` nach, bevor sie eine lokale Installation ändern (`crates/kaeso-cli/src/local/updater.rs`):
+
+1. Sie lesen `/state/job.json` mit `docker cp`, was mit jedem Release funktioniert und weder Gateway noch PostgreSQL braucht, und suchen nach einem laufenden Compose-Runner dieses Updates. Solange eines von beiden arbeitet, warten sie.
+2. Sie halten den Container des Updaters an und lesen die Datei erneut. Hat inzwischen ein Update begonnen, starten sie den Updater, der dieses Update selbst beendet, und warten wieder.
+3. Sie arbeiten bei angehaltenem Updater. Compose startet zuerst alle anderen Dienste und den Updater zuletzt. Nach einem Fehler, Strg+C oder einem Signal starten sie seinen Container wieder.
+
+Sie verwerfen ein Update, dessen Updater nicht läuft oder das eine Stunde nach seinem Beginn oder, falls das später ist, eine Viertelstunde nach dem Aufruf des Befehls nicht zu Ende ist: Sie halten seinen Runner an und entfernen die Datei und das Wartungs-Flag. Sonst würde der Updater es beim nächsten Start abschließen oder zurückrollen.
+
 ### Der Compose-Runner
 
 Docker Compose kann nicht im Container des Updaters laufen: Den Updater neu anzulegen, würde es beenden. Für ein Release, das die `compose.yaml` ändert, und um sich selbst zu ersetzen, legt der Updater über den Proxy einen Container an, der `kaeso-updater compose <task>` aus dem geprüften Updater-Image des Releases ausführt (`runner.rs`). Das Image enthält ein festgelegtes, statisches Docker-Compose-Programm.

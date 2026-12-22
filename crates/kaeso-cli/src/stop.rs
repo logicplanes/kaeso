@@ -26,6 +26,9 @@ pub enum Step {
     /// The settings are written. The key of this id, which nothing uses any more, is being
     /// archived.
     Finishing(Option<String>),
+    /// The updater of the local install of this name is stopped, so that it installs nothing
+    /// while the command changes the install.
+    Updater(String),
 }
 
 pub struct Listening<'a>(&'a Stop);
@@ -102,6 +105,11 @@ impl Stop {
                 "Bricht ab, sobald der ersetzte oder nicht mehr gebrauchte Schlüssel archiviert ist; ein weiteres Strg+C bricht sofort ab.",
                 "被替换或不再使用的密钥归档后即停止；再按一次 Ctrl+C 立即停止。"
             )),
+            Step::Updater(_) => Some(tr!(
+                "Stopping as soon as the updater runs again; Ctrl+C once more stops now.",
+                "Bricht ab, sobald der Updater wieder läuft; ein weiteres Strg+C bricht sofort ab.",
+                "更新器恢复运行后即停止；再按一次 Ctrl+C 立即停止。"
+            )),
         }
     }
 
@@ -116,6 +124,11 @@ impl Stop {
             Step::Free | Step::Finishing(None) => {}
             Step::Making(name) => hint.push(archive_it(&name, None)),
             Step::Finishing(Some(id)) => hint.push(archive_id(&id)),
+            Step::Updater(name) => hint.push(tr!(
+                "The updater of Kaeso \"{name}\" stands still; `kaeso up {name}` starts it and everything else that is missing.",
+                "Der Updater von Kaeso „{name}“ steht still; `kaeso up {name}` startet ihn und alles andere, was fehlt.",
+                "Kaeso“{name}”的更新器已停止；可用 `kaeso up {name}` 启动它及其他缺少的服务。"
+            )),
         }
         if hint.is_empty() {
             stopped()

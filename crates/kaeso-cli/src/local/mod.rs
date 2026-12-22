@@ -3,6 +3,7 @@ mod install;
 mod manage;
 mod release;
 mod up;
+mod updater;
 
 use std::path::PathBuf;
 

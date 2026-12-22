@@ -72,6 +72,8 @@ kaeso update
 
 在使用 Docker Engine 的 Linux 上，新安装还会运行 Kaeso 的[更新器](../self-hosting/upgrades.md#更新器)，实例管理员可以在控制台中更新。`kaeso up --no-updater` 不启用它。
 
+更新器正在安装版本时，`kaeso update`、`up`、`down`、`restart` 和 `local remove` 会等待其完成并显示进度。如果更新器安装的正是您要的版本，`kaeso update` 就无需再做任何事。这些命令执行期间更新器保持停止，命令结束后（包括出错或按下 Ctrl+C 时）恢复运行。
+
 ## 运行安装中的 Kaeso 命令
 
 `kaeso admin` 运行安装中 `kaeso-instance` 程序的命令，例如生成新的设置链接或移除用户的双重验证（[运行 Kaeso 的命令](../self-hosting/installation.md#运行-kaeso-的命令)）：

@@ -11,7 +11,7 @@ use crate::instances::Instance;
 use crate::output::{Cut, Reply};
 
 use super::install::{self, Install};
-use super::{chosen, docker, many, named, of_instance, root, string};
+use super::{chosen, docker, many, named, of_instance, root, string, updater};
 
 const GATEWAY: &str = "gateway";
 const PROJECT_LABEL: &str = "com.docker.compose.project";
@@ -25,6 +25,7 @@ pub(super) struct Service {
     pub(super) health: Option<&'static str>,
     pub(super) exit_code: Option<i32>,
     pub(super) image: String,
+    pub(super) id: String,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -124,6 +125,7 @@ fn parse(listing: &str) -> Vec<Service> {
             let state = fields.next()?.to_owned();
             let status = fields.next()?;
             let image = fields.next().unwrap_or_default().to_owned();
+            let id = fields.next().unwrap_or_default().to_owned();
             (!name.is_empty()).then(|| Service {
                 project,
                 name,
@@ -131,6 +133,7 @@ fn parse(listing: &str) -> Vec<Service> {
                 health: health(status),
                 exit_code: exit_code(status),
                 image,
+                id,
             })
         })
         .collect();
@@ -160,7 +163,7 @@ pub(super) async fn containers(project: Option<&str>) -> Outcome<Vec<Service>> {
         None => format!("label={PROJECT_LABEL}"),
     };
     let format = format!(
-        "{{{{.Label \"{PROJECT_LABEL}\"}}}}\t{{{{.Label \"com.docker.compose.service\"}}}}\t{{{{.State}}}}\t{{{{.Status}}}}\t{{{{.Image}}}}"
+        "{{{{.Label \"{PROJECT_LABEL}\"}}}}\t{{{{.Label \"com.docker.compose.service\"}}}}\t{{{{.State}}}}\t{{{{.Status}}}}\t{{{{.Image}}}}\t{{{{.ID}}}}"
     );
     let ran = docker::run(
         None,
@@ -245,22 +248,27 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
     let _locked = install.lock()?;
     docker::ready(&ctx.out).await?;
     let name = &install.name;
+    let held = updater::hold(ctx, &install).await?;
     ctx.out.progress(&tr!(
         "Stopping Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird angehalten …",
         "正在停止 Kaeso“{name}”…"
     ));
-    let ran = docker::run(Some(&install.dir), ["compose", "down"]).await?;
-    if !ran.ok() {
-        return Err(docker::with_what_docker_said(
+    held.during(async {
+        let ran = docker::run(Some(&install.dir), ["compose", "down"]).await?;
+        if ran.ok() {
+            return Ok(());
+        }
+        Err(docker::with_what_docker_said(
             Failure::failed(tr!(
                 "Kaeso \"{name}\" couldn't be stopped.",
                 "Kaeso „{name}“ ließ sich nicht anhalten.",
                 "无法停止 Kaeso“{name}”。"
             )),
             &ran.err,
-        ));
-    }
+        ))
+    })
+    .await?;
     let text = ctx.out.done(&tr!(
         "Kaeso \"{name}\" is stopped. Its data is kept; start it again with `kaeso up {name}`.",
         "Kaeso „{name}“ ist angehalten. Die Daten bleiben erhalten; starten Sie es mit `kaeso up {name}` wieder.",
@@ -272,7 +280,7 @@ pub(super) async fn down(ctx: &Ctx) -> Outcome<Reply> {
     })
 }
 
-async fn known_services(install: &Install) -> Outcome<Vec<String>> {
+pub(super) async fn known_services(install: &Install) -> Outcome<Vec<String>> {
     let ran = docker::run(Some(&install.dir), ["compose", "config", "--services"]).await?;
     let mut names: Vec<String> = ran
         .out
@@ -305,6 +313,39 @@ pub(super) async fn services_checked(install: &Install, wanted: &[String]) -> Ou
     )))
 }
 
+// `start` brings the updater back, once everything else runs again.
+async fn restart_services(install: &Install, wanted: &[String]) -> Outcome<()> {
+    let known = known_services(install).await?;
+    let mut args = vec!["compose".to_owned(), "restart".to_owned()];
+    if known.iter().any(|name| name == updater::UPDATER) {
+        let named = if wanted.is_empty() { &known } else { wanted };
+        args.extend(
+            named
+                .iter()
+                .filter(|name| *name != updater::UPDATER)
+                .cloned(),
+        );
+        if args.len() == 2 {
+            return Ok(());
+        }
+    } else {
+        args.extend(wanted.iter().cloned());
+    }
+    let ran = docker::run(Some(&install.dir), &args).await?;
+    if ran.ok() {
+        return Ok(());
+    }
+    let name = &install.name;
+    Err(docker::with_what_docker_said(
+        Failure::failed(tr!(
+            "Kaeso \"{name}\" couldn't be restarted.",
+            "Kaeso „{name}“ ließ sich nicht neu starten.",
+            "无法重启 Kaeso“{name}”。"
+        )),
+        &ran.err,
+    ))
+}
+
 pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let install = chosen(ctx)?;
     let wanted = many(matches, "services");
@@ -312,25 +353,18 @@ pub(super) async fn restart(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     let engine = docker::ready(&ctx.out).await?;
     services_checked(&install, &wanted).await?;
     let name = &install.name.clone();
+    let held = updater::hold(ctx, &install).await?;
     ctx.out.progress(&tr!(
         "Restarting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird neu gestartet …",
         "正在重启 Kaeso“{name}”…"
     ));
-    let mut args = vec!["compose".to_owned(), "restart".to_owned()];
-    args.extend(wanted.iter().cloned());
-    let ran = docker::run(Some(&install.dir), &args).await?;
-    if !ran.ok() {
-        return Err(docker::with_what_docker_said(
-            Failure::failed(tr!(
-                "Kaeso \"{name}\" couldn't be restarted.",
-                "Kaeso „{name}“ ließ sich nicht neu starten.",
-                "无法重启 Kaeso“{name}”。"
-            )),
-            &ran.err,
-        ));
-    }
-    let install = super::up::start(ctx, install, &engine).await?;
+    let install = held
+        .during(async {
+            restart_services(&install, &wanted).await?;
+            super::up::start(ctx, install.clone(), &engine).await
+        })
+        .await?;
     let address = install.address();
     let text = ctx.out.done(&if wanted.is_empty() {
         tr!(
@@ -775,33 +809,38 @@ pub(super) async fn remove(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     }
     let _locked = install.lock()?;
     docker::ready(&ctx.out).await?;
+    let held = updater::hold(ctx, &install).await?;
     ctx.out.progress(&tr!(
         "Deleting Kaeso \"{name}\"…",
         "Kaeso „{name}“ wird gelöscht …",
         "正在删除 Kaeso“{name}”…"
     ));
-    let ran = docker::run(
-        Some(&install.dir),
-        [
-            "compose",
-            "--profile",
-            "*",
-            "down",
-            "--volumes",
-            "--remove-orphans",
-        ],
-    )
-    .await?;
-    if !ran.ok() {
-        return Err(docker::with_what_docker_said(
+    held.during(async {
+        let ran = docker::run(
+            Some(&install.dir),
+            [
+                "compose",
+                "--profile",
+                "*",
+                "down",
+                "--volumes",
+                "--remove-orphans",
+            ],
+        )
+        .await?;
+        if ran.ok() {
+            return Ok(());
+        }
+        Err(docker::with_what_docker_said(
             Failure::failed(tr!(
                 "Docker couldn't delete Kaeso \"{name}\", so its folder stays.",
                 "Docker konnte Kaeso „{name}“ nicht löschen; der Ordner bleibt daher.",
                 "Docker 无法删除 Kaeso“{name}”，因此其文件夹已保留。"
             )),
             &ran.err,
-        ));
-    }
+        ))
+    })
+    .await?;
     let instance = listed(ctx, &install)?;
     let data = json!({ "removed": install_json(&install, State::Stopped, instance.as_ref()) });
     drop(_locked);
@@ -897,6 +936,7 @@ mod tests {
             health: None,
             exit_code: None,
             image: String::new(),
+            id: String::new(),
         };
         assert_eq!(restarting.word(), "keeps restarting");
         assert!(restarting.failing());
