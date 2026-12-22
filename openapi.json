@@ -15250,9 +15250,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:org.ownership.transfer"
@@ -34034,9 +34031,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:tools.use"
@@ -37620,9 +37614,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:webhooks.manage"
@@ -37760,9 +37751,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:webhooks.manage"
@@ -37846,9 +37834,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:webhooks.manage"
@@ -37996,9 +37981,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:webhooks.manage"
@@ -38071,9 +38053,6 @@
           },
           {
             "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:webhooks.manage"

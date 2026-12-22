@@ -363,7 +363,7 @@ Eine Organisation, die keine Agenten zulässt, ist jedem Agenten verschlossen. E
 
 ### Nie für Agenten
 
-Kein Agent erhält `org.ownership.transfer`, `security.sso.manage`, `security.sso.require`, `webhooks.manage` oder `tools.use`: Ein MCP-Client erreicht die Tools eines Projekts nur über dessen Portal, angemeldet von einer Person, und nur eine Person wählt, wohin die Benachrichtigungen der Organisation gehen. Agenten können auch ihren eigenen Zugriff nicht erweitern, keine anderen Agenten autorisieren und niemandes Agenten verwalten. Die Kontosicherheit berühren sie nie: die E-Mail-Adresse, das Passwort, die Zwei-Faktor-Authentifizierung, Wiederherstellungscodes, Sitzungen, Verknüpfungen mit Single Sign-on und das Löschen des Kontos. [Tools](../api/mcp.md#tools) listet jede Aktion, die eine Konsolensitzung braucht.
+Kein Agent erhält `org.ownership.transfer`, `security.sso.manage`, `security.sso.require`, `webhooks.manage` oder `tools.use`: Ein MCP-Client erreicht die Tools eines Projekts nur über dessen Portal, angemeldet von einer Person, und nur eine Person wählt, wohin die Benachrichtigungen der Organisation gehen. Agenten können auch ihren eigenen Zugriff nicht erweitern, keine anderen Agenten autorisieren und niemandes Agenten verwalten. Die Kontosicherheit berühren sie nie: die E-Mail-Adresse, das Passwort, die Zwei-Faktor-Authentifizierung, Wiederherstellungscodes, Sitzungen, Verknüpfungen mit Single Sign-on und das Löschen des Kontos. [Tools](../api/mcp.md#tools) listet jede Aktion, für die kein Agent ein Tool hat.
 
 ### Sensible Rechte
 

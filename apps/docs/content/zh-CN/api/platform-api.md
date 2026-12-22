@@ -74,7 +74,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 自动化整个组织时使用平台密钥，单个项目的脚本和 CI 使用项目密钥。会话供控制台和使用 curl 的人员使用。会话 Cookie 是 `__Host-kaeso_session`；在位于 localhost 等回环地址的 `http://` 实例上为 `kaeso_session`。
 
 - **密钥只能访问 `orgs/{org}/*`。** `me/*`、`instance/*` 以及 `auth/*` 中需要登录的路由会对密钥返回 403。组织级路由会对项目密钥返回 403。
-- **智能体可以访问指定了权限的路由。** 即平台密钥可以使用的所有 `orgs/{org}/*` 路由、指定了 `instance.*` 权限的 `instance/*` 路由，以及指定了 `account.*` 权限的 `me/*` 路由。其他路由会对智能体返回 403（[工具](mcp.md#工具)）。
+- **智能体可以访问指定了权限的路由。** 即平台密钥可以使用的所有 `orgs/{org}/*` 路由（所需权限[不会授予智能体](../concepts/rights.md#不会授予智能体的权限)的除外）、指定了 `instance.*` 权限的 `instance/*` 路由，以及指定了 `account.*` 权限的 `me/*` 路由。其他路由会对智能体返回 403（[工具](mcp.md#工具)）。
 - **密钥放在 `Authorization` 中。** Platform API 从不读取 `x-api-key`。
 - **平台访问权限在创建密钥时选择**，即 `"access": "platform"` 或 `"both"`。默认为 `inference`，授予平台访问权限需要 `keys.platform_access.grant` 权限（[API 密钥](../console/api-keys.md)）。
 - **平台密钥只能在会话中创建**，且创建者必须拥有管理员角色的全部权限。轮换平台密钥和更改其允许的网络同样如此；`auth/session` 在每个组织的 `can_mint_platform_keys` 中说明用户是否拥有这些权限。平台密钥从不调用模型。

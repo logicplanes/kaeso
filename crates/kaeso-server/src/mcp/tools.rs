@@ -39,7 +39,6 @@ const DESTRUCTIVE_ACTIONS: &[&str] = &[
     "_clear",
     "_schedule_deletion",
     "_reset_2fa",
-    "_ownership_transfer",
     "_logs_deletions",
     "_replace",
     "_secret",
@@ -640,6 +639,40 @@ mod tests {
         }
     }
 
+    // Such a call could only be refused, whatever the user approves.
+    #[test]
+    fn no_tool_needs_a_right_that_agents_never_get() {
+        let doc = serde_json::to_value(crate::platform::openapi()).unwrap();
+        let mut never = Vec::new();
+        for (path, item) in doc["paths"].as_object().unwrap() {
+            for (method, op) in item.as_object().unwrap() {
+                let right = op["x-kaeso-access"]
+                    .as_str()
+                    .and_then(|a| a.strip_prefix("right:"))
+                    .map(|r| r.parse::<Right>().unwrap());
+                if right.is_none_or(kaeso_core::rights::agents_can_get) {
+                    continue;
+                }
+                assert!(!agent_usable(op), "{method} {path} lists agents");
+                let method = method.to_uppercase().parse::<Method>().unwrap();
+                let name = route_name(&method, path.trim_start_matches(PREFIX));
+                assert!(catalogue().get(&name).is_none(), "{name}");
+                never.push(name);
+            }
+        }
+        for expected in [
+            "post_org_webhooks",
+            "post_org_ownership_transfer",
+            "post_project_tool_call",
+        ] {
+            assert!(never.iter().any(|n| n == expected), "{expected}: {never:?}");
+        }
+        for t in catalogue().all() {
+            assert!(kaeso_core::rights::agents_can_get(t.right), "{}", t.name);
+        }
+        assert!(catalogue().get("get_org_webhooks").is_some());
+    }
+
     #[test]
     fn schemas_carry_their_definitions() {
         let t = tool("patch_project_limit");
@@ -945,10 +978,8 @@ mod tests {
                 "post_org_credential_replace",
                 "post_org_guardrail_secret",
                 "post_org_logs_deletions",
-                "post_org_ownership_transfer",
                 "post_org_platform_key_archive",
                 "post_org_platform_key_disable",
-                "post_org_webhook_secret",
                 "post_project_archive",
                 "post_project_key_archive",
                 "post_project_key_disable",

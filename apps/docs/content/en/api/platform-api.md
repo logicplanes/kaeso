@@ -74,7 +74,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 Use a platform key to automate a whole organization, and a project key for scripts and CI in one project. Sessions serve the console and people with curl. The session cookie is `__Host-kaeso_session`, or `kaeso_session` on an `http://` install at a loopback address such as localhost.
 
 - **Keys reach only `orgs/{org}/*`.** `me/*`, `instance/*` and the signed-in routes of `auth/*` answer keys with 403. Organization-level routes answer project keys with 403.
-- **Agents reach routes that name a right.** That is every route under `orgs/{org}/*` a platform key can use, `instance/*` routes that name an `instance.*` right, and `me/*` routes that name an `account.*` right. Other routes answer agents with 403 ([tools](mcp.md#tools)).
+- **Agents reach routes that name a right.** That is every route under `orgs/{org}/*` a platform key can use, except those whose right [no agent gets](../concepts/rights.md#never-given-to-agents), `instance/*` routes that name an `instance.*` right, and `me/*` routes that name an `account.*` right. Other routes answer agents with 403 ([tools](mcp.md#tools)).
 - **Keys go in `Authorization`.** The Platform API never reads `x-api-key`.
 - **Platform access is chosen when a key is created**, with `"access": "platform"` or `"both"`. The default is `inference`, and platform access needs the right `keys.platform_access.grant` ([API keys](../console/api-keys.md)).
 - **Platform keys are created only in a session**, by someone who holds every right of the Admin role. The same goes for rotating them and changing their allowed networks; `auth/session` says per organization whether the user does, in `can_mint_platform_keys`. They never call models.
