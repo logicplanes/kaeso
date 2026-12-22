@@ -5,9 +5,9 @@ use reqwest::Method;
 use serde_json::{Map, Value, json};
 
 use super::render;
-use super::spec::{Cmd, Group, Kind, Lookup, Param, To, View};
+use super::spec::{Cmd, Group, Kind, Lookup, Page, Param, To, View};
 use super::stream;
-use crate::api::Api;
+use crate::api::{Api, TOKEN_VAR};
 use crate::cli;
 use crate::commands::{self, Ctx};
 use crate::error::{Code, Failure, Outcome};
@@ -69,7 +69,26 @@ fn param_arg(param: &Param) -> Arg {
 }
 
 pub fn command(cmd: &Cmd) -> Command {
-    let mut command = cli::command(cmd.name, cmd.about.clone());
+    let about = match &cmd.console {
+        Some(_) => {
+            let about = &cmd.about;
+            tr!(
+                "{about} (needs a platform key)",
+                "{about} (braucht einen Plattform-Schlüssel)",
+                "{about}（需要平台密钥）"
+            )
+        }
+        None => cmd.about.clone(),
+    };
+    let mut command = cli::command(cmd.name, about);
+    if let Some(page) = &cmd.console {
+        let name = &page.name;
+        command = command.after_help(tr!(
+            "A sign-in with `kaeso login` can't do this; do it in the console under {name}. With a platform key in {TOKEN_VAR}, name the organization by its id with --org.",
+            "Eine Anmeldung mit `kaeso login` kann das nicht; erledigen Sie es in der Konsole unter {name}. Mit einem Plattform-Schlüssel in {TOKEN_VAR} nennen Sie die Organisation über ihre ID mit --org.",
+            "用 `kaeso login` 登录无法执行此操作；请在控制台的“{name}”中完成。若 {TOKEN_VAR} 中是平台密钥，请用 --org 按 ID 指定组织。"
+        ));
+    }
     for alias in &cmd.aliases {
         command = command.visible_alias(*alias);
     }
@@ -771,8 +790,37 @@ fn in_options(cmd: &Cmd, refused: Failure) -> Failure {
     refused
 }
 
+// Said before any request: the instance could only refuse, and its words would send the person
+// to sign in again for a right they can't allow.
+fn only_in_console(api: &Api, page: &Page, matches: &ArgMatches) -> Failure {
+    let (origin, name) = (api.instance().origin(), &page.name);
+    let at = match given(matches, "org").filter(|org| org.starts_with("org_")) {
+        Some(org) => {
+            let path = page.path.replace("{org}", &encoded(&org));
+            format!("{origin}/{path} ({name})")
+        }
+        None => format!("{origin} ({name})"),
+    };
+    Failure::new(
+        Code::PermissionDenied,
+        tr!(
+            "A sign-in with `kaeso login` can't do this; it's done in the console.",
+            "Eine Anmeldung mit `kaeso login` kann das nicht; es wird in der Konsole erledigt.",
+            "用 `kaeso login` 登录无法执行此操作；请在控制台中完成。"
+        ),
+    )
+    .hint(tr!(
+        "Open {at}, or set {TOKEN_VAR} to a platform key and name the organization by its id with --org.",
+        "Öffnen Sie {at}, oder setzen Sie {TOKEN_VAR} auf einen Plattform-Schlüssel und nennen Sie die Organisation über ihre ID mit --org.",
+        "请打开 {at}，或将 {TOKEN_VAR} 设为平台密钥，并用 --org 按 ID 指定组织。"
+    ))
+}
+
 pub async fn run(ctx: &Ctx, cmd: &Cmd, matches: &ArgMatches) -> Outcome<Reply> {
     let api = ctx.api()?;
+    if let Some(page) = cmd.console.as_ref().filter(|_| !api.uses_api_key()) {
+        return Err(only_in_console(&api, page, matches));
+    }
     let mut scope = Scope::new(&api, matches);
     let chosen = cmd.alt.iter().find(|(flag, _)| {
         given(matches, flag).is_some()

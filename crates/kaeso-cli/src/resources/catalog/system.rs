@@ -1,5 +1,6 @@
 use reqwest::Method;
 
+use super::values::INSTANCE_ACTION;
 use super::words::{
     Noun, act, capped, created, days, email_head, filter, id, list_value, name, new_name, on_off,
     paged, saved_done, show, state, t, text,
@@ -525,9 +526,9 @@ fn audit() -> Cmd {
             "action",
             "action",
             t("ACTION", "AKTION", "操作"),
-            "Only this action, such as instance.settings_changed",
-            "Nur diese Aktion, etwa instance.settings_changed",
-            "仅此操作，如 instance.settings_changed",
+            &format!("Only this action, such as {INSTANCE_ACTION}"),
+            &format!("Nur diese Aktion, etwa {INSTANCE_ACTION}"),
+            &format!("仅此操作，如 {INSTANCE_ACTION}"),
         ),
         super::words::from(),
         super::words::to(),

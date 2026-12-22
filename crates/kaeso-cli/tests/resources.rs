@@ -523,20 +523,142 @@ async fn a_destructive_command_asks_first_and_takes_yes_from_scripts() {
 #[tokio::test]
 async fn a_delete_answers_with_what_went() {
     let stand = stand("delete", |seen| {
-        let one = org_path("webhooks/whk_1");
+        let one = org_path("roles/role_1");
         match (seen.method.as_str(), seen.path.as_str()) {
             ("DELETE", p) if p == one => Some(empty()),
             _ => None,
         }
     })
     .await;
-    let gone = stand.run(&["webhook", "delete", "whk_1", "--yes"]).await;
+    let gone = stand.run(&["role", "delete", "role_1", "--yes"]).await;
     assert_eq!(gone.code, 0, "{}", gone.err);
     assert_eq!(gone.out.trim(), "✓ Deleted.");
     let gone = stand
-        .run(&["webhook", "delete", "whk_1", "--yes", "--json"])
+        .run(&["role", "delete", "role_1", "--yes", "--json"])
         .await;
-    assert_eq!(gone.json(), json!({ "deleted": true, "id": "whk_1" }));
+    assert_eq!(gone.json(), json!({ "deleted": true, "id": "role_1" }));
+}
+
+#[tokio::test]
+async fn what_no_sign_in_can_do_is_said_before_any_request() {
+    let stand = stand("in-console", |seen| {
+        match (seen.method.as_str(), seen.path.as_str()) {
+            ("DELETE", p) if p == org_path("webhooks/whk_1") => Some(empty()),
+            _ => scope(seen),
+        }
+    })
+    .await;
+    for args in [
+        &[
+            "webhook",
+            "create",
+            "Ops",
+            "--url",
+            "https://hooks.example.com",
+            "--events",
+            "spikes",
+        ][..],
+        &["webhook", "update", "Ops", "--enabled", "false"],
+        &["webhook", "test", "Ops"],
+        &["webhook", "secret", "Ops"],
+        &["webhook", "delete", "Ops"],
+    ] {
+        let ran = stand.run(args).await;
+        assert_eq!(ran.code, 5, "{args:?}: {}", ran.err);
+        assert!(
+            ran.err.contains("it's done in the console")
+                && ran.err.contains("(Organization settings › Webhooks)")
+                && ran.err.contains("KAESO_TOKEN to a platform key"),
+            "{args:?}: {}",
+            ran.err
+        );
+    }
+    let ran = stand
+        .run(&[
+            "webhook", "delete", "whk_1", "--org", ORG, "--yes", "--json",
+        ])
+        .await;
+    assert_eq!(ran.error()["code"], "permission_denied");
+    let hint = ran.error()["hint"].to_string();
+    assert!(
+        hint.contains(&format!("/settings/orgs/{ORG}/webhooks (")),
+        "{hint}"
+    );
+    assert!(stand.mock.calls().is_empty(), "{:?}", stand.mock.calls());
+
+    // A platform key isn't an agent, so its request goes out; this instance knows no such key.
+    let mut command = kaeso(
+        &stand.dir,
+        &["webhook", "delete", "whk_1", "--org", ORG, "--yes"],
+    );
+    command.env("KAESO_TOKEN", "sk-kso-org-test");
+    let ran = Ran::of(command.output().await.unwrap());
+    assert_eq!(ran.code, 4, "{}", ran.err);
+
+    let listed = stand.run(&["webhook", "--help"]).await.out;
+    let line = |verb: &str| {
+        listed
+            .lines()
+            .find(|l| l.trim_start().starts_with(verb))
+            .unwrap()
+            .to_owned()
+    };
+    assert!(
+        line("create").ends_with("(needs a platform key)"),
+        "{listed}"
+    );
+    assert!(!line("deliveries").contains("platform key"), "{listed}");
+}
+
+#[tokio::test]
+async fn a_right_no_sign_in_gets_is_never_asked_for_again() {
+    let stand = stand("never-granted", |seen| {
+        if seen.method == "POST" {
+            let right = if seen.path.ends_with("webhooks") {
+                "webhooks.manage"
+            } else {
+                "projects.create"
+            };
+            return Some(Answer {
+                status: 403,
+                kind: "application/json",
+                body: json!({ "error": { "type": "permission_denied", "code": "missing_right", "message": "No.", "right": right } })
+                    .to_string(),
+            });
+        }
+        scope(seen)
+    })
+    .await;
+    let never = stand
+        .run(&[
+            "api",
+            "post",
+            &format!("orgs/{ORG}/webhooks"),
+            "--body",
+            "{}",
+        ])
+        .await;
+    assert!(
+        never
+            .err
+            .contains("No sign-in with `kaeso login` can get webhooks.manage"),
+        "{}",
+        never.err
+    );
+    let other = stand
+        .run(&[
+            "api",
+            "post",
+            &format!("orgs/{ORG}/projects"),
+            "--body",
+            "{}",
+        ])
+        .await;
+    assert!(
+        other.err.contains("and allow projects.create"),
+        "{}",
+        other.err
+    );
 }
 
 #[tokio::test]

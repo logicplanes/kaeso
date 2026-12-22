@@ -341,7 +341,7 @@ Die MCP-Server der Organisation, angegeben als `--body`. `refresh` liest die Too
 
 Verben: `list`, `show`, `create`, `update`, `test`, `secret`, `deliveries`, `delete`
 
-Die Webhooks der Organisation. `create` nimmt `--url` und `--events`; `kaeso webhook create --help` nennt jedes Ereignis. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
+Die Webhooks der Organisation. `list`, `show` und `deliveries` funktionieren mit jeder Anmeldung; die anderen brauchen einen Plattform-Schlüssel ([nur in der Konsole](#nur-in-der-konsole)). `create` nimmt `--url` und `--events`; `kaeso webhook create --help` nennt jedes Ereignis. `test` sendet ein Testereignis, und `deliveries` listet, was zuletzt gesendet wurde.
 
 #### `kaeso shared-link`
 
@@ -415,6 +415,9 @@ Eine Anmeldung des Befehls ist ein Agent Ihres Kontos, und eine Instanz lehnt Ag
 - Single Sign-on und erlaubte Netze einer Organisation.
 - Das SCIM-Token.
 - Das Ernennen von Instanz-Admins und das Löschen von Benutzern der Instanz.
+- Das Hinzufügen, Ändern, Testen und Löschen von Webhooks und das Ersetzen ihres Signaturgeheimnisses, unter **Organisationseinstellungen** › **Webhooks**.
+
+Webhooks nehmen auch einen [Plattform-Schlüssel](../api/platform-api.md#authentifizierung) an: Setzen Sie `KAESO_TOKEN` darauf und nennen Sie die Organisation über ihre ID mit `--org`. Ohne ihn fragen `kaeso webhook create`, `update`, `test`, `secret` und `delete` die Instanz gar nicht erst; sie nennen die Seite der Konsole und enden mit `5`.
 
 ## Lokale Installationen
 
@@ -504,7 +507,7 @@ Die zu verwendende Instanz, wie `--instance`. Sind beide gesetzt, gilt die Optio
 
 Text
 
-Ein Zugriffstoken anstelle der gespeicherten Anmeldung. Der Befehl erneuert und speichert es nie.
+Ein Zugriffstoken anstelle der gespeicherten Anmeldung oder ein Plattform-Schlüssel, der die ID der Organisation in `--org` braucht. Der Befehl erneuert und speichert es nie.
 
 #### `KAESO_CREDENTIAL_STORE`
 

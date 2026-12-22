@@ -341,7 +341,7 @@ Kaeso 支持的服务商，以及 `custom` 下组织的自定义服务商；`cre
 
 动词：`list`、`show`、`create`、`update`、`test`、`secret`、`deliveries`、`delete`
 
-组织的 Webhook。`create` 接受 `--url` 和 `--events`；`kaeso webhook create --help` 会列出所有事件。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
+组织的 Webhook。`list`、`show` 和 `deliveries` 可用于任何登录；其他命令需要平台密钥（[仅限控制台](#仅限控制台)）。`create` 接受 `--url` 和 `--events`；`kaeso webhook create --help` 会列出所有事件。`test` 发送一个测试事件，`deliveries` 列出最近发送的内容。
 
 #### `kaeso shared-link`
 
@@ -415,6 +415,9 @@ kaeso api get orgs/org_01hw/rights
 - 组织的单点登录和允许的网络。
 - SCIM Token。
 - 任命实例管理员和删除实例的用户。
+- 在**组织设置** › **Webhook** 中添加、更改、测试和删除 Webhook，以及更换其签名密钥。
+
+Webhook 也接受[平台密钥](../api/platform-api.md#身份验证)：将 `KAESO_TOKEN` 设为该密钥，并用 `--org` 按 ID 指定组织。没有平台密钥时，`kaeso webhook create`、`update`、`test`、`secret` 和 `delete` 不会向实例发送任何请求；它们会给出控制台页面并以 `5` 退出。
 
 ## 本地安装
 
@@ -504,7 +507,7 @@ Shell：`bash`、`elvish`、`fish`、`powershell`、`zsh`
 
 文本
 
-用于替代已保存登录的访问令牌。命令从不续期或保存它。
+用于替代已保存登录的访问令牌，或平台密钥（需要在 `--org` 中提供组织的 ID）。命令从不续期或保存它。
 
 #### `KAESO_CREDENTIAL_STORE`
 

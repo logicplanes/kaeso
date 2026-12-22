@@ -323,6 +323,14 @@ pub struct Cmd {
     // A field that holds only an id, and the list its name is in: people get the name, at
     // `<field>_name`, and `--json` the answer as it came.
     pub names: Option<(&'static str, Lookup)>,
+    pub console: Option<Page>,
+}
+
+/// Where the console does what a command can't with a sign-in of `kaeso login`: such a sign-in is
+/// an agent, and some rights are never given to agents. A platform key has them.
+pub struct Page {
+    pub path: &'static str,
+    pub name: String,
 }
 
 impl Cmd {
@@ -347,6 +355,7 @@ impl Cmd {
             body: false,
             fixed: Vec::new(),
             names: None,
+            console: None,
         }
     }
 
@@ -392,6 +401,12 @@ impl Cmd {
 
     pub fn fixed(mut self, field: &'static str, value: Value) -> Cmd {
         self.fixed.push((field, value));
+        self
+    }
+
+    /// For a command whose right no agent gets: the console's page for it.
+    pub fn in_console(mut self, path: &'static str, name: String) -> Cmd {
+        self.console = Some(Page { path, name });
         self
     }
 

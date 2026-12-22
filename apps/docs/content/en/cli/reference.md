@@ -341,7 +341,7 @@ The organization's MCP servers, given as `--body`. `refresh` reads a server's to
 
 Verbs: `list`, `show`, `create`, `update`, `test`, `secret`, `deliveries`, `delete`
 
-The organization's webhooks. `create` takes `--url` and `--events`; `kaeso webhook create --help` names every event. `test` sends a test event, and `deliveries` lists what was sent lately.
+The organization's webhooks. `list`, `show` and `deliveries` work with every sign-in; the others need a platform key ([only in the console](#only-in-the-console)). `create` takes `--url` and `--events`; `kaeso webhook create --help` names every event. `test` sends a test event, and `deliveries` lists what was sent lately.
 
 #### `kaeso shared-link`
 
@@ -415,6 +415,9 @@ A sign-in of the command is an agent of your account, and an instance refuses ag
 - An organization's single sign-on and allowed networks.
 - The SCIM token.
 - Making instance admins or deleting users of the instance.
+- Adding, changing, testing and deleting webhooks, and replacing their signing secret, under **Organization settings** › **Webhooks**.
+
+Webhooks also take a [platform key](../api/platform-api.md#authentication): set `KAESO_TOKEN` to it and name the organization by its id with `--org`. Without one, `kaeso webhook create`, `update`, `test`, `secret` and `delete` ask the instance nothing; they name the console's page and exit with `5`.
 
 ## Local installs
 
@@ -504,7 +507,7 @@ The instance to use, as `--instance`. The option wins when both are set.
 
 Text
 
-An access token to use instead of the stored sign-in. The command never renews or stores it.
+An access token to use instead of the stored sign-in, or a platform key, which needs the organization's id in `--org`. The command never renews or stores it.
 
 #### `KAESO_CREDENTIAL_STORE`
 
