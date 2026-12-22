@@ -4,6 +4,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Output, Stdio};
+use std::sync::atomic::{AtomicU16, Ordering};
 
 use axum::Router;
 use axum::http::StatusCode;
@@ -398,12 +399,17 @@ impl Machine {
     }
 }
 
+// Below the ports the system hands out by itself (from 32768 on Linux, from 49152 on macOS), so no
+// socket of a test beside this one takes the port before `kaeso up` does. nextest runs every test in
+// a process of its own and numbers the ones that run at the same time; cargo test runs them in one.
+// The port is asked and never bound: a program another test starts at that moment would inherit it.
 fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
+    static NEXT: AtomicU16 = AtomicU16::new(0);
+    let slot: u16 =
+        std::env::var("NEXTEST_TEST_GLOBAL_SLOT").map_or(0, |slot| slot.parse().unwrap());
+    std::iter::repeat_with(|| 20_000 + slot * 40 + NEXT.fetch_add(1, Ordering::Relaxed))
+        .find(|port| std::net::TcpStream::connect(("127.0.0.1", *port)).is_err())
         .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
 }
 
 fn setting<'a>(env: &'a str, key: &str) -> &'a str {

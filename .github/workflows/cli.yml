@@ -91,7 +91,9 @@ jobs:
         run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
       - name: Build
         run: cargo build --locked --profile dist -p kaeso-cli --target "$TARGET"
+      # Takes seconds; a run that hangs here ends early enough to be started again.
       - name: Pack the archive
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           version="$(cargo metadata --locked --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "kaeso-cli") | .version')"
