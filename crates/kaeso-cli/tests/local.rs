@@ -63,6 +63,7 @@ case "$*" in
   "compose config --format json")
     services='"caddy":{"restart":"unless-stopped"},"caddy-init":{"restart":"no"},"gateway":{"restart":"unless-stopped"},"postgres":{"restart":"unless-stopped"}'
     [ ! -f "$state/updates-itself" ] || services="$services"',"updater":{"restart":"unless-stopped"}'
+    [ ! -s "$state/more" ] || services="$services"',"docker-filter":{"restart":"unless-stopped"},"docker-proxy":{"restart":"unless-stopped"}'
     echo "{\"services\":{$services}}" ;;
   "compose config --services")
     printf 'gateway\ncaddy\ncaddy-init\npostgres\n'
@@ -1754,7 +1755,10 @@ mod after_an_update_that_broke_off {
         assert!(calls.iter().position(|c| c == "rm more1") < restarted);
 
         // The only container of its service may hold data, so it gets its name back.
-        machine.set("more", "backup\trunning\tUp 1 minute\tbackup:1\tmore6\t0a1b2c3d4e5f_kaeso-local-backup-1\t\n");
+        machine.set(
+            "more",
+            "backup\trunning\tUp 1 minute\tbackup:1\tmore6\t0a1b2c3d4e5f_kaeso-local-backup-1\t\n",
+        );
         machine.forget_calls();
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);

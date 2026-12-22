@@ -1214,11 +1214,13 @@ mod tests {
         assert_eq!(state_of(&job), State::Running);
         let off = format!("{healthy}k\tclickhouse\texited\tExited (137) 1 minute ago\t\n");
         assert_eq!(state_of(&off), State::Running, "a profile turned it off");
-        let comes_up = "k\tgateway\trunning\tUp 1 second (health: starting)\t\nk\tcaddy\tcreated\tCreated\t\n";
+        let comes_up =
+            "k\tgateway\trunning\tUp 1 second (health: starting)\t\nk\tcaddy\tcreated\tCreated\t\n";
         assert_eq!(state_of(comes_up), State::Starting);
         let stuck = "k\tgateway\trunning\tUp 1 minute (healthy)\t\nk\tcaddy\tcreated\tCreated\t\n";
         assert_eq!(state_of(stuck), State::Degraded);
-        let failed = "k\tgateway\trunning\tUp 1 minute (unhealthy)\t\nk\tcaddy\tcreated\tCreated\t\n";
+        let failed =
+            "k\tgateway\trunning\tUp 1 minute (unhealthy)\t\nk\tcaddy\tcreated\tCreated\t\n";
         assert_eq!(state_of(failed), State::Degraded);
     }
 
