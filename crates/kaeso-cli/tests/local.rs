@@ -2195,17 +2195,34 @@ mod after_an_update_that_migrated {
 
     #[tokio::test]
     async fn an_address_of_your_own_is_asked_there_or_not_at_all() {
+        use std::sync::Arc;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
         let machine = gone_on("own-address", HEALTHY).await;
-        let listener = tokio::net::TcpListener::bind("127.0.0.2:0").await.unwrap();
+        // macOS has no second loopback address, so it is another port.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let own = listener.local_addr().unwrap();
-        let app = Router::new().route("/platform/v1/auth/methods", get(|| async { "{}" }));
+        let asked = Arc::new(AtomicUsize::new(0));
+        let count = Arc::clone(&asked);
+        let app = Router::new().route(
+            "/platform/v1/auth/methods",
+            get(move || async move {
+                count.fetch_add(1, Ordering::SeqCst);
+                "{}"
+            }),
+        );
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-        for port in [format!("{own}\n"), "0.0.0.0:0\n".to_owned(), String::new()] {
+        for (port, times) in [
+            (format!("{own}\n"), 1),
+            ("0.0.0.0:0\n".to_owned(), 0),
+            (String::new(), 0),
+        ] {
             machine.set("port", &port);
-            // Nothing would answer at 127.0.0.1, where the install answered before.
-            machine.set("no-gateway", "");
+            // The install's own port says 503, so asking there would fail.
+            machine.set("at-up", "touch \"$state/flag\"\n");
             let ran = machine.run(&["up"]).await;
             assert_eq!(ran.code, 0, "{port}: {}", ran.err);
+            assert_eq!(asked.swap(0, Ordering::SeqCst), times, "{port}");
         }
     }
 
