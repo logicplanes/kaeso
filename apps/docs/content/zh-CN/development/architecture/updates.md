@@ -136,6 +136,8 @@ Release 工作流构建 `kaeso-gateway`、`kaeso-console` 和 `kaeso-updater`，
 
 如果更新尚未结束而更新器没有运行，命令会启动更新器，由它完成或回滚该更新，并等待其结束。如果这不成功、更新器在两分钟内未变为健康，或某一步骤超过一个半小时，命令会放弃该更新：停止更新器及其运行器，并删除该文件和维护标志。如果更新已写入新的 `compose.yaml` 但尚未启动其中的服务，旧文件也会恢复。否则更新器会在下次启动时继续该更新。
 
+安装脚本的做法相同（`deploy/install.sh`）。两者在启动服务之前，都会先删除中断的更新留下的容器：Compose 以临时名称创建的新容器，例如 `499506a0bbcd_kaeso-console-1`，以及更新器的 `…-previous` 容器。它们都带有服务的标签，否则 Compose 会把它们当作该服务而失败。不健康或失去 `docker-filter` 的 `docker-proxy` 也会被停止，以便在 `docker-filter` 之后重新启动。不会触及任何数据卷。
+
 ### Compose 运行器
 
 Docker Compose 不能在更新器自己的容器中运行：重建更新器会终止它。对于修改了 `compose.yaml` 的版本，以及替换自身时，更新器通过代理创建一个容器，用该版本已验证的更新器镜像运行 `kaeso-updater compose <task>`（`runner.rs`）。该镜像带有一个固定版本的静态 Docker Compose 程序。

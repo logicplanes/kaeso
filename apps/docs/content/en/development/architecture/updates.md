@@ -136,6 +136,8 @@ Docker Compose run by hand would replace the containers the updater is switching
 
 When an update hasn't ended but its updater isn't running, they start the updater, which finishes the update or rolls it back, and wait for it. They set the update aside when that doesn't work, when the updater doesn't become healthy within two minutes, or when one step takes longer than an hour and a half: they stop the updater and its runner, and remove the record and the maintenance flag. If the update had written the new `compose.yaml` but not started its services yet, the old file goes back as well. Otherwise, the updater would go on with that update at its next start.
 
+The installer does the same (`deploy/install.sh`). Before either starts the services, it removes the containers an update that broke off left behind: Compose's new ones under their interim name, such as `499506a0bbcd_kaeso-console-1`, and the updater's `…-previous`. Both carry the service's labels, so Compose would take them for the service and fail. It also stops a `docker-proxy` that is unhealthy or has lost `docker-filter`, so that one starts anew after `docker-filter`. No volume is touched.
+
 ### The compose runner
 
 Docker Compose can't run in the updater's own container: recreating the updater would end it. For a release that changes `compose.yaml`, and to replace itself, the updater creates a container through the proxy that runs `kaeso-updater compose <task>` from the release's verified updater image (`runner.rs`). The image carries a pinned, static Docker Compose binary.

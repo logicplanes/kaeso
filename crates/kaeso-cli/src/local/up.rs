@@ -368,7 +368,7 @@ async fn clear_away(ctx: &Ctx, services: &[manage::Service]) -> Outcome<()> {
 
 // docker-proxy turns unhealthy while docker-filter is away, and Compose gives up on a service
 // that is unhealthy already. One that starts anew waits for docker-filter first.
-async fn refresh_proxy(install: &Install) -> Outcome<()> {
+async fn refresh_proxy(install: &Install, has_filter: bool) -> Outcome<()> {
     let services = manage::services(install).await?;
     let is_up = |s: &&manage::Service| s.state == "running";
     let filtered = services
@@ -376,7 +376,7 @@ async fn refresh_proxy(install: &Install) -> Outcome<()> {
         .filter(is_up)
         .any(|s| s.name == "docker-filter");
     for proxy in services.iter().filter(is_up) {
-        if proxy.name == "docker-proxy" && (proxy.failing() || !filtered) {
+        if proxy.name == "docker-proxy" && (proxy.failing() || (has_filter && !filtered)) {
             docker::run(None, ["stop", &proxy.id]).await?;
         }
     }
@@ -391,6 +391,8 @@ async fn all_up(install: &Install) -> Outcome<docker::Ran> {
     if !known.contains(&updater[0]) {
         return compose_up(install, &[]).await;
     }
+    // Releases before 0.9.0 have no docker-filter.
+    let has_filter = known.iter().any(|name| name == "docker-filter");
     let first: Vec<String> = known
         .into_iter()
         .filter(|name| !updater::starts_last(name))
@@ -399,7 +401,7 @@ async fn all_up(install: &Install) -> Outcome<docker::Ran> {
     if !ran.ok() {
         return Ok(ran);
     }
-    refresh_proxy(install).await?;
+    refresh_proxy(install, has_filter).await?;
     compose_up(install, &updater).await
 }
 
