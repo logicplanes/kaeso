@@ -21,6 +21,7 @@ main() {
   [ "${KAESO_NO_UPDATER:-}" != yes ] || updater=no
   update="${KAESO_UPDATE:-}"
   held=
+  going_on=
   updated=
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -76,6 +77,7 @@ main() {
     fi
     domain="$current"
     hold_updater
+    [ "$update" = yes ] || go_on
     if [ "$update" = yes ]; then
       update_compose
     else
@@ -159,6 +161,7 @@ main() {
   rm -f "$log"
 
   certificate_ready || explain_certificate
+  answers || fail "Kaeso's services run, but it doesn't answer at $(address). docker compose logs caddy gateway in $here shows why."
 
   if [ "$setup_link" = yes ]; then
     print_setup_link
@@ -537,6 +540,7 @@ hold_updater() {
   dropped=
   created_for=0
   removals=0
+  record=
   while find_updater; do
     # The updater was replaced since it was listed.
     read_record || { sleep 1; continue; }
@@ -562,9 +566,16 @@ hold_updater() {
       break
     fi
   done
+  # The record is gone once its update was set aside, and still says what may have run.
+  [ -n "$dropped" ] || last_record="$record"
+  # Nothing else would take down the flag of an update that ended.
+  if [ -n "$updater_id" ] && docker cp "$updater_id:/maintenance/active" - </dev/null >/dev/null 2>&1; then
+    forget_update
+  fi
   # Its containers may have been removed in the middle of an update.
   if [ -z "$updater_id" ] && docker volume ls -q --filter "name=${project}_updater" </dev/null | grep -qx "${project}_updater"; then
     forget_update
+    last_record="$forgotten"
   fi
   if [ -n "$waited" ] && [ "$waited" != "$dropped" ] && { [ "$job_id" != "$waited" ] || [ "$job_state" != succeeded ]; }; then
     note "The updater's update to Kaeso $waited_to didn't end well; Instance > Updates in the console says why."
@@ -673,6 +684,10 @@ revive_updater() {
     return
   fi
   note "The updater stopped while it installed Kaeso $job_to; starting it again, so it finishes or undoes that."
+  # It may have ended by the next look, and how it did is said either way.
+  waited="$job_id"
+  waited_to="$job_to"
+  waited_step=
   docker compose up -d --no-recreate updater </dev/null >/dev/null 2>&1 || docker start "$updater_id" </dev/null >/dev/null 2>&1 || true
   well_at="$(date +%s)"
 }
@@ -711,20 +726,111 @@ set_aside() {
     stop_container "$runner" || fail "The updater's update couldn't be stopped, so nothing was changed. Run the installer again."
   done
   aside="$job_id"
+  last_record="$record"
   forget_update
   read_record || true
   [ "$job_state" != running ] || fail "The updater's unfinished update couldn't be set aside, so nothing was changed. Run the installer again."
   dropped="$aside"
 }
 
-# Drops the update an updater would go on with at its next start, and the flag that has Caddy answer that Kaeso is being
-# updated. Until its new services start, a compose.yaml the update wrote goes back too, or the next start would install
-# the release it names. It runs in a container of the install's own that has these files and a shell, as the user who
-# owns them.
+# Drops the update an updater would go on with at its next start. Until its new services start, a compose.yaml the update
+# wrote goes back too, or the next start would install the release it names. No update runs here, so the flag that has
+# Caddy answer that Kaeso is being updated goes in any case. It runs in a container of the install's own that has these
+# files and a shell, as the user who owns them, and leaves the record in forgotten.
 forget_update() {
-  docker compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c 'cd /state && grep -q "\"state\": *\"running\"" job.json || exit 0
+  forgotten="$(docker compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c 'rm -f /maintenance/active
+cd /state && cat job.json 2>/dev/null || exit 0
+grep -q "\"state\": *\"running\"" job.json || exit 0
 if grep -qE "\"applying\": *\"(written|stopping)\"" job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
-rm -f job.json /maintenance/active' </dev/null >/dev/null 2>&1 || true
+rm -f job.json' </dev/null 2>/dev/null | LC_ALL=C tr -d '\000 \t\r\n')" || true
+}
+
+# Starting goes on with the release this install went on to, when compose.yaml still names the one before.
+go_on() {
+  named="$(running_version)"
+  [ -n "$named" ] || return 0
+  beyond "$named"
+  [ -n "$later" ] || return 0
+  note "Kaeso went on to $later already, and $named can't take over its data any more, so it goes on with $later."
+  update=yes
+  version="$later"
+  going_on="$named"
+}
+
+# Leaves in later the release this install went on to after $1, which can't run on its data any more. A gateway that runs
+# says it by itself. One that ended, or an update that broke off, may have been undone with a backup since, so the
+# databases decide.
+beyond() {
+  later=
+  candidate=
+  listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=gateway --format '{{.State}}|{{.Image}}|{{.Label "org.opencontainers.image.version"}}|{{.Status}}' </dev/null)" ||
+    fail "Docker didn't answer. Run the installer again."
+  serves=
+  while IFS='|' read -r state image label status; do
+    # The updater's gateway names its image by digest alone.
+    ran="$(printf '%s\n' "$image" | gateway_version)"
+    [ -n "$ran" ] || ran="$label"
+    case "$ran" in [0-9]*.[0-9]*.[0-9]*) ;; *) ran= ;; esac
+    case "$state $status" in "running "*"(healthy)"*) serves=yes ;; esac
+    if [ "$state" = created ] || [ -z "$ran" ] || ! newer "$ran" "$1"; then continue; fi
+    [ "$state" != running ] || later="$ran"
+    if [ -z "$candidate" ] || newer "$ran" "$candidate"; then candidate="$ran"; fi
+  done <<EOF
+$listed
+EOF
+  [ -z "$later" ] && [ -z "$serves" ] || return 0
+  record="$last_record"
+  recorded_to="$(recorded to)"
+  # Its new gateway may have run: that is the step it starts in. One the updater rolled back never did.
+  case "$(recorded step) $(recorded state)" in
+    *" failed" | *" rolled_back") recorded_to= ;;
+    "migrating "* | "online "*) ;;
+    *) recorded_to= ;;
+  esac
+  case "$record" in *'"migrates":false'*) recorded_to= ;; esac
+  if [ -n "$recorded_to" ] && newer "$recorded_to" "$1" && { [ -z "$candidate" ] || newer "$recorded_to" "$candidate"; }; then
+    candidate="$recorded_to"
+  fi
+  [ -n "$candidate" ] || return 0
+  ! migrated_past "$1" || later="$candidate"
+}
+
+# Whether a later release than $1 changed the databases: the last migration each one ran, and the last one $1 knows.
+migrated_past() {
+  releases="${KAESO_RELEASES_URL:-https://github.com/logicplanes/kaeso/releases}"
+  download "$releases/download/v$1/release.json" known.part || {
+    rm -f known.part
+    unsure "$1"
+  }
+  known="$(tr -d ' \t\r\n' <known.part)"
+  rm -f known.part
+  known_pg="$(printf '%s' "$known" | sed -n 's/.*"migrations":{[^}]*"postgres":"0*\([0-9][0-9]*\)_.*/\1/p')"
+  known_ch="$(printf '%s' "$known" | sed -n 's/.*"migrations":{[^}]*"clickhouse":"0*\([0-9][0-9]*\)_.*/\1/p')"
+  if [ -z "$known_pg" ] || [ -z "$known_ch" ]; then unsure "$1"; fi
+  last_migration postgres psql -U postgres -d kaeso -tAc 'SELECT max(version) FROM _sqlx_migrations' || unsure "$1"
+  [ "${last:-0}" -le "$known_pg" ] || return 0
+  docker compose config --services </dev/null 2>/dev/null | grep -qx clickhouse || return 1
+  # shellcheck disable=SC2016
+  last_migration clickhouse sh -c 'clickhouse-client --user "$CLICKHOUSE_USER" --password "$CLICKHOUSE_PASSWORD" --database "$CLICKHOUSE_DB" --query "SELECT max(version) FROM kaeso_migrations"' || unsure "$1"
+  [ "${last:-0}" -gt "$known_ch" ]
+}
+
+# Leaves the number in last, which is empty before a gateway ever ran.
+last_migration() {
+  service="$1"
+  shift
+  docker compose up -d --no-recreate --wait --wait-timeout 300 "$service" </dev/null >/dev/null 2>&1 || return 1
+  problem="$(mktemp)"
+  if ! last="$(docker compose exec -T "$service" "$@" </dev/null 2>"$problem")"; then
+    last=
+    grep -qE 'does not exist|UNKNOWN_TABLE' "$problem" || last=unknown
+  fi
+  rm -f "$problem"
+  case "$last" in *[!0-9]*) return 1 ;; esac
+}
+
+unsure() {
+  fail "compose.yaml names $1, but Kaeso may have gone on to a newer release, so the installer started and changed none. Run it again with --update, which brings Kaeso to the newest one."
 }
 
 # Compose takes a container an update left behind for the service itself, and then fails on it: it never became healthy, or
@@ -819,6 +925,18 @@ update_compose() {
     fail "The downloaded compose.yaml doesn't match its release's manifest, so the install stays as it is. Run the installer again."
   fi
   rm -f release.json.part
+  since="$(printf '%s' "$manifest" | sed -n 's/^{.*"manual_since":"\([^"]*\)".*/\1/p')"
+  if [ -n "$going_on" ] && [ -n "$since" ] && newer "$since" "$going_on"; then
+    rm -f compose.yaml.part
+    fail "Kaeso went on to $target, which asks for steps by hand, so nothing was changed. Read https://github.com/logicplanes/kaeso/releases/tag/v$target, do what it lists, then run the installer again with --update --version $target."
+  fi
+  if [ -z "$going_on" ]; then
+    beyond "$target"
+    if [ -n "$later" ]; then
+      rm -f compose.yaml.part
+      fail "Kaeso went on to $later here, which is newer than $target, and its data only moves forward. To install a particular release, give it with --version."
+    fi
+  fi
   running="$(running_version)"
   # After an update that stopped halfway, compose.yaml.previous is already the compose.yaml of the release that runs.
   halfway="$(left_running)" || halfway=
@@ -980,6 +1098,26 @@ certificate_ready() {
   done
 }
 
+# Containers can all be healthy while Caddy still sends everyone away. Only an address of this machine can be asked: the
+# way to a domain may lead past it, and certificate_ready asks for that one.
+answers() {
+  case "$domain" in
+    :*) inside="${domain#:}" scheme=http ;;
+    localhost) inside=443 scheme=https ;;
+    *) return 0 ;;
+  esac
+  command -v curl >/dev/null 2>&1 || return 0
+  at="$(docker compose port caddy "$inside" </dev/null 2>/dev/null)" || at=
+  at="${at##*:}"
+  [ -n "$at" ] || return 0
+  tries=0
+  until curl -fsSk -o /dev/null --max-time 5 --noproxy '*' --resolve "localhost:$at:127.0.0.1" "$scheme://localhost:$at/platform/v1/auth/methods" </dev/null 2>/dev/null; do
+    tries=$((tries + 1))
+    [ "$tries" -lt 30 ] || return 1
+    sleep 2
+  done
+}
+
 explain_certificate() {
   note "Caddy hasn't got a certificate for $domain yet, so browsers can't open Kaeso there."
   answer="$(docker compose logs --no-log-prefix --tail 200 caddy </dev/null 2>/dev/null | grep 'could not get certificate' | sed -n 's/.*"error":"\([^"]*\)".*/\1/p' | tail -n 1)"
@@ -1132,6 +1270,9 @@ explain_failure() {
     printf '\n%s, the last lines of its log:\n' "$service" >&2
     docker compose logs --no-log-prefix --tail 15 "$service" </dev/null >&2 || true
   done
+  if docker compose logs --no-log-prefix --tail 15 gateway </dev/null 2>&1 | grep -q 'migrated by a newer version of Kaeso'; then
+    fail "Kaeso didn't start: a newer release changed its database already, and an older one can't run on it. Run the installer again with --update, which brings Kaeso to the newest release."
+  fi
   [ -z "$updated" ] || note "The compose.yaml of $updated is in compose.yaml.previous. Going back to it needs the database backup from before the update: https://docs.kaeso.app/self-hosting/upgrades#downgrade"
   fail "Kaeso didn't start. Fix the cause above and run the installer again; docker compose logs in $here shows more."
 }

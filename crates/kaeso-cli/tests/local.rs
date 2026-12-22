@@ -73,6 +73,7 @@ case "$*" in
     echo "{\"services\":{$services}}" ;;
   "compose config --services")
     printf 'gateway\ncaddy\ncaddy-init\npostgres\n'
+    [ ! -f "$state/clickhouse" ] || echo clickhouse
     [ ! -f "$state/updates-itself" ] || printf 'updater\nupdater-init\ndocker-proxy\ndocker-filter\n' ;;
   "cp updater1:/state/job.json -")
     at cp
@@ -87,6 +88,7 @@ case "$*" in
   "compose up --detach --no-recreate --wait --wait-timeout 300 "*)
     [ ! -f "$state/no-database" ] || { echo "container kaeso-local-postgres-1 is unhealthy" >&2; exit 1; } ;;
   "compose exec -T postgres psql -U postgres -d kaeso -tAc SELECT max(version) FROM _sqlx_migrations") migrated ;;
+  "compose exec -T clickhouse sh -c "*"SELECT max(version) FROM kaeso_migrations"*) cat "$state/clickhouse" ;;
   "compose up --detach --no-recreate updater")
     [ ! -f "$state/updater-broken" ] || exit 1
     echo running >"$state/updater"; at start ;;
@@ -1886,12 +1888,15 @@ mod after_an_update_that_broke_off {
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert!(
             ran.err.contains(
-                "Kaeso \"local\" is on 1.4.0 already, but a part of it isn't running; starting it…\n"
+                "Kaeso \"local\" is on 1.4.0 already, but not all of it runs and answers; starting it…\n"
             ),
             "{}",
             ran.err
         );
-        assert_eq!(ran.out, "Kaeso \"local\" is on 1.4.0 already.\n");
+        assert!(
+            ran.out
+                .starts_with("✓ Kaeso \"local\" is on 1.4.0 and runs at ")
+        );
         assert!(machine.calls().contains(&"rm more1".to_owned()));
     }
 
@@ -1986,6 +1991,14 @@ mod after_an_update_that_migrated {
         assert_eq!(machine.run(&["down"]).await.code, 0);
         std::fs::remove_file(machine.fake.join("by-updater")).unwrap();
         machine.set("volumes", "kaeso-local_updater\n");
+        let ran = machine.run(&["up"]).await;
+        assert_eq!(ran.code, 0, "{}", ran.err);
+        assert!(ran.err.contains(ON), "{}", ran.err);
+
+        // A release that changed only ClickHouse.
+        let machine = gone_on("on-clickhouse", EXITED).await;
+        std::fs::remove_file(machine.fake.join("migrated")).unwrap();
+        machine.set("clickhouse", "2\n");
         let ran = machine.run(&["up"]).await;
         assert_eq!(ran.code, 0, "{}", ran.err);
         assert!(ran.err.contains(ON), "{}", ran.err);
