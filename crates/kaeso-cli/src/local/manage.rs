@@ -587,12 +587,28 @@ pub(super) async fn logs(ctx: &Ctx, matches: &ArgMatches) -> Outcome<Reply> {
     docker::ready(&ctx.out).await?;
     services_checked(&install, &wanted).await?;
     // Docker keeps a log only as long as its container, and Compose prints nothing without one.
-    if services(&install).await?.is_empty() {
-        let name = &install.name;
+    let name = &install.name;
+    let containers = services(&install).await?;
+    if containers.is_empty() {
         return Err(stopped(&install).hint(tr!(
             "Its logs went with its containers; start it with `kaeso up {name}`.",
             "Die Protokolle sind mit den Containern verschwunden; starten Sie es mit `kaeso up {name}`.",
             "日志已随容器一起删除；请用 `kaeso up {name}` 启动。"
+        )));
+    }
+    if let Some(service) = wanted
+        .iter()
+        .find(|wanted| !containers.iter().any(|s| s.name == **wanted))
+    {
+        return Err(Failure::failed(tr!(
+            "The service {service} of Kaeso \"{name}\" has no container, so it has no log.",
+            "Der Dienst {service} von Kaeso „{name}“ hat keinen Container und daher kein Protokoll.",
+            "Kaeso“{name}”的服务 {service} 没有容器，因此没有日志。"
+        ))
+        .hint(tr!(
+            "Start what is missing with `kaeso up {name}`.",
+            "Starten Sie, was fehlt, mit `kaeso up {name}`.",
+            "请用 `kaeso up {name}` 启动缺少的服务。"
         )));
     }
     let tail = matches.get_one::<u32>("tail").copied().unwrap_or(TAIL);

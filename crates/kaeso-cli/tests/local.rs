@@ -589,6 +589,13 @@ async fn logs_follow_services_and_are_lines_of_json_for_agents() {
             .contains(&"compose logs --tail 100 --no-color".to_owned())
     );
 
+    let missing = machine.run(&["logs", "gateway", "postgres"]).await;
+    assert_eq!((missing.code, missing.out.as_str()), (1, ""));
+    assert_eq!(
+        missing.err,
+        "Error: The service postgres of Kaeso \"local\" has no container, so it has no log.\nStart what is missing with `kaeso up local`.\n"
+    );
+
     assert_eq!(machine.run(&["down"]).await.code, 0);
     machine.forget_calls();
     for args in [&["logs"][..], &["logs", "gateway", "-f"]] {
