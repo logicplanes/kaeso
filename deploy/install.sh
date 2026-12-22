@@ -536,8 +536,10 @@ hold_updater() {
   revived=
   dropped=
   created_for=0
+  removals=0
   while find_updater; do
-    read_record
+    # The updater was replaced since it was listed.
+    read_record || { sleep 1; continue; }
     find_runners
     if [ -n "$runners" ] || { [ "$job_state" = running ] && [ -n "$updater_up" ]; }; then
       wait_for_update || set_aside
@@ -546,8 +548,10 @@ hold_updater() {
       revive_updater
     elif [ "$job_state" = running ]; then
       set_aside
-    elif [ -n "$created" ] && [ -z "$updater_up" ]; then
+    elif [ -n "$created" ] && [ -z "$updater_up" ] && [ "$removals" -lt 3 ]; then
       # Nothing starts it any more once the updater is gone.
+      [ "$removals" = 0 ] || sleep 2
+      removals=$((removals + 1))
       for runner in $created; do docker rm "$runner" </dev/null >/dev/null 2>&1 || true; done
     elif [ -n "$created" ] && [ "$created_for" -lt 15 ]; then
       created_for=$((created_for + 1))
@@ -581,7 +585,8 @@ find_updater() {
       *)
         updater_id="$id"
         updater_up=yes
-        case "$status" in *"(healthy)"*) updater_well=yes ;; esac
+        # Without a health check, that it runs has to do.
+        case "$state $status" in *"(unhealthy)"* | *"(health: "*) ;; "running "*) updater_well=yes ;; esac
         break ;;
     esac
   done <<EOF
@@ -590,7 +595,9 @@ EOF
   [ -n "$updater_id" ]
 }
 
+# Fails when the updater's container is gone.
 read_record() {
+  job_id='' job_to='' job_state='' job_step=''
   problem="$(mktemp)"
   record="$(docker cp "$updater_id:/state/job.json" - </dev/null 2>"$problem" | LC_ALL=C tr -d '\000 \t\r\n')"
   if [ -z "$record" ] && ! grep -qiE 'could not find the file|no such (file|container)' "$problem"; then
@@ -598,7 +605,10 @@ read_record() {
     rm -f "$problem"
     fail "Docker couldn't say whether the updater is installing a release, so nothing was changed. Run the installer again."
   fi
+  gone=
+  ! grep -qi 'no such container' "$problem" || gone=yes
   rm -f "$problem"
+  [ -z "$gone" ] || return 1
   job_id="$(recorded id)"
   job_to="$(recorded to)"
   job_state="$(recorded state)"
@@ -664,15 +674,25 @@ revive_updater() {
   fi
   note "The updater stopped while it installed Kaeso $job_to; starting it again, so it finishes or undoes that."
   docker compose up -d --no-recreate updater </dev/null >/dev/null 2>&1 || docker start "$updater_id" </dev/null >/dev/null 2>&1 || true
+  well_at="$(date +%s)"
+}
+
+# One that is gone is as good as stopped.
+stop_container() {
+  answer="$(docker stop "$1" </dev/null 2>&1)" && return 0
+  case "$answer" in *[Nn]"o such container"*) return 0 ;; esac
+  printf '%s\n' "$answer" | tail -n 1 >&2
+  return 1
 }
 
 stop_updater() {
   held="$updater_id"
   trap start_updater EXIT
-  trap 'exit 129' HUP
-  trap 'exit 130' INT
-  trap 'exit 143' TERM
-  docker stop "$updater_id" </dev/null >/dev/null || fail "The updater couldn't be stopped, so nothing was changed. Run the installer again."
+  # A terminal that closes sends SIGHUP twice, so nothing cuts short what the first one started.
+  trap 'trap "" HUP INT TERM; exit 129' HUP
+  trap 'trap "" HUP INT TERM; exit 130' INT
+  trap 'trap "" HUP INT TERM; exit 143' TERM
+  stop_container "$updater_id" || fail "The updater couldn't be stopped, so nothing was changed. Run the installer again."
 }
 
 start_updater() {
@@ -688,11 +708,11 @@ set_aside() {
   note "The updater never finished installing Kaeso $job_to, so its update is set aside."
   [ -z "$updater_up" ] || stop_updater
   for runner in $runners; do
-    docker stop "$runner" </dev/null >/dev/null || fail "The updater's update couldn't be stopped, so nothing was changed. Run the installer again."
+    stop_container "$runner" || fail "The updater's update couldn't be stopped, so nothing was changed. Run the installer again."
   done
   aside="$job_id"
   forget_update
-  read_record
+  read_record || true
   [ "$job_state" != running ] || fail "The updater's unfinished update couldn't be set aside, so nothing was changed. Run the installer again."
   dropped="$aside"
 }

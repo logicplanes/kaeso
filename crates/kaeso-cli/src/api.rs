@@ -23,6 +23,14 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
 const SLOW: Duration = Duration::from_secs(3);
 const RENEW_BEFORE: time::Duration = time::Duration::seconds(60);
 const PAGE: u32 = 100;
+/// The rights an instance gives no agent, and a sign-in of the command is one.
+pub const NEVER_GRANTED: [&str; 5] = [
+    "org.ownership.transfer",
+    "security.sso.manage",
+    "security.sso.require",
+    "webhooks.manage",
+    "tools.use",
+];
 
 pub fn http() -> Outcome<reqwest::Client> {
     kaeso_crypto::tls::install();
@@ -416,6 +424,25 @@ impl Api {
             Code::SignInNeeded => Some(sign_in_hint(&self.instance)),
             Code::PermissionDenied => {
                 error.as_ref().and_then(|e| e.right.as_ref()).map(|right| {
+                    if !self.uses_api_key() && NEVER_GRANTED.contains(&right.as_str()) {
+                        return match right.as_str() {
+                            "webhooks.manage" => tr!(
+                                "No sign-in with `kaeso login` can get {right}; do this in the console or with a platform key in {TOKEN_VAR}.",
+                                "Keine Anmeldung mit `kaeso login` kann {right} bekommen; erledigen Sie das in der Konsole oder mit einem Plattform-Schlüssel in {TOKEN_VAR}.",
+                                "用 `kaeso login` 登录无法获得 {right}；请在控制台中操作，或在 {TOKEN_VAR} 中使用平台密钥。"
+                            ),
+                            "tools.use" => tr!(
+                                "No sign-in with `kaeso login` can get {right}; call the project's tools through its MCP portal.",
+                                "Keine Anmeldung mit `kaeso login` kann {right} bekommen; rufen Sie die Tools des Projekts über sein MCP-Portal auf.",
+                                "用 `kaeso login` 登录无法获得 {right}；请通过项目的 MCP 门户调用其工具。"
+                            ),
+                            _ => tr!(
+                                "No sign-in with `kaeso login` can get {right}; do this in the console.",
+                                "Keine Anmeldung mit `kaeso login` kann {right} bekommen; erledigen Sie das in der Konsole.",
+                                "用 `kaeso login` 登录无法获得 {right}；请在控制台中操作。"
+                            ),
+                        };
+                    }
                     tr!(
                         "Sign in again with `kaeso login` and allow {right}, or ask an admin of the organization.",
                         "Melden Sie sich mit `kaeso login` erneut an und erlauben Sie {right}, oder fragen Sie einen Admin der Organisation.",
