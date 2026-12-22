@@ -150,6 +150,7 @@ main() {
 
   check_settings
 
+  [ -n "$fresh" ] || clear_away
   say "Starting Kaeso"
   log="$(mktemp)"
   if ! start_services </dev/null >"$log" 2>&1; then
@@ -706,15 +707,48 @@ if grep -qE "\"applying\": *\"(written|stopping)\"" job.json; then cat compose.y
 rm -f job.json /maintenance/active' </dev/null >/dev/null 2>&1 || true
 }
 
+# Compose takes a container an update left behind for the service itself, and then fails on it: it never became healthy, or
+# has the name the next one needs. Compose calls one that takes over from another `<its id>_<name>` until the other is
+# gone, and the updater keeps the one it replaced as `<name>-previous`. Their volumes are named and stay.
+clear_away() {
+  listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --format '{{.ID}} {{.Names}} {{.Label "com.docker.compose.service"}}' </dev/null)" ||
+    fail "Docker didn't answer. Run the installer again."
+  left="$(printf '%s\n' "$listed" | awk '
+    substr($2, 13, 1) == "_" && length($2) > 13 && substr($2, 1, 12) !~ /[^0-9a-f]/ { print $1, $2; next }
+    ($3 == "gateway" || $3 == "console") && $2 ~ /-previous$/ { print $1, $2 }')"
+  while read -r id name; do
+    [ -n "$id" ] || continue
+    note "Removing $name, which an update that broke off left behind."
+    { docker stop "$id" && docker rm "$id"; } </dev/null >/dev/null ||
+      fail "The container $name couldn't be removed. Remove it with docker rm -f $name and run the installer again."
+  done <<EOF
+$left
+EOF
+}
+
+# docker-proxy turns unhealthy while docker-filter is away, and Compose gives up on a service that is unhealthy already.
+# One that starts anew waits for docker-filter first.
+refresh_proxy() {
+  proxy="$(docker ps --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=docker-proxy --format '{{.ID}} {{.Status}}' | head -n 1)"
+  filter="$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=docker-filter)"
+  case "$proxy" in
+    "") ;;
+    *"(unhealthy)"*) docker stop "${proxy%% *}" ;;
+    *) [ -n "$filter" ] || [ -z "$has_filter" ] || docker stop "${proxy%% *}" ;;
+  esac
+}
+
 # The updater starts once everything else is up: one that starts beside it could install a release into containers
 # Compose is still replacing.
 start_services() {
   others=
   has_updater=
+  has_filter=
   for service in $(docker compose config --services 2>/dev/null); do
     case "$service" in
       updater) has_updater=yes ;;
-      updater-init | docker-proxy | docker-filter) ;;
+      docker-filter) has_filter=yes ;;
+      updater-init | docker-proxy) ;;
       *) others="$others $service" ;;
     esac
   done
@@ -723,7 +757,7 @@ start_services() {
     return
   fi
   # shellcheck disable=SC2086
-  docker compose up -d --wait --wait-timeout 900 $others && docker compose up -d --wait --wait-timeout 900 updater && held=
+  docker compose up -d --wait --wait-timeout 900 $others && refresh_proxy && docker compose up -d --wait --wait-timeout 900 updater && held=
 }
 
 # The new compose.yaml only replaces the install's once its hash matches the release's manifest. It is written in place,
@@ -783,7 +817,7 @@ update_compose() {
 # it replaced as …-previous, with the same Compose labels.
 left_running() {
   [ -f compose.yaml.previous ] || return 1
-  container="$(docker compose ps -a --format '{{.Name}} {{.ID}}' gateway </dev/null 2>/dev/null | awk '$1 !~ /-previous$/ { print $2; exit }')"
+  container="$(docker compose ps -a --format '{{.Name}} {{.ID}}' gateway </dev/null 2>/dev/null | awk '$1 !~ /-previous$/ && $1 !~ /^[0-9a-f]+_/ { print $2; exit }')"
   [ -n "$container" ] || return 1
   started="$(docker inspect --format '{{.Config.Image}}' "$container" </dev/null 2>/dev/null | gateway_version)"
   written="$(running_version)"

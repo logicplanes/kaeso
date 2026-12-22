@@ -177,7 +177,7 @@ The updater rolls back on its own whenever it safely can, and puts the previous 
 - Find out why the new gateway doesn't start with `docker compose logs gateway`, fix it, and download the new release's `compose.yaml` as in [update by hand](#update-by-hand).
 - Or restore the backup and run the old version, as in [downgrade](#downgrade).
 
-Then remove any `…-previous` container with `docker rm`. The updater starts no other update while one exists.
+Then remove any `…-previous` container with `docker rm`, or run the installer again, which removes what an update left behind and starts what is missing. The updater starts no other update while one exists.
 
 ### What the updater may do
 

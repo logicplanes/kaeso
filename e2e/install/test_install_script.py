@@ -178,6 +178,33 @@ def test_an_install_taken_down_in_an_update_starts_without_it(installed):
     assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
 
 
+def test_the_installer_repairs_an_install_the_updater_and_compose_switched_at_once(installed):
+    """What was left when both replaced the console: Compose's new container under its interim name, never started, the
+    updater's old one, and a docker-proxy without docker-filter."""
+    work, _, install, url = installed
+    console = f"{PROJECT}-console-1"
+    labels = json.loads(subprocess.check_output(["docker", "inspect", "--format", "{{json .Config.Labels}}", console], text=True))
+    image_of = subprocess.check_output(["docker", "inspect", "--format", "{{.Config.Image}}", console], text=True).strip()
+    left = [f"499506a0bbcd_{console}", f"{console}-previous"]
+    try:
+        for name in left:
+            marks = [part for key, value in labels.items() for part in ("--label", f"{key}={value}")]
+            subprocess.run(["docker", "create", "--name", name, *marks, image_of], check=True, capture_output=True)
+        subprocess.run(["docker", "stop", f"{PROJECT}-docker-filter-1"], check=True, capture_output=True)
+        again = install()
+        assert again.returncode == 0, again.stdout + again.stderr
+        for name in left:
+            assert f"Removing {name}, which an update that broke off left behind." in again.stderr
+    finally:
+        subprocess.run(["docker", "rm", "-f", *left], check=False, capture_output=True)
+    listed = subprocess.run(
+        ["docker", "compose", "-p", PROJECT, "ps", "--all", "--format", "{{.Name}} {{.Health}}", "console", "docker-proxy", "docker-filter", "updater"],
+        cwd=work, capture_output=True, text=True, check=True,
+    ).stdout.split("\n")
+    assert sorted(line for line in listed if line) == [f"{PROJECT}-{name}-1 healthy" for name in ("console", "docker-filter", "docker-proxy", "updater")]
+    assert httpx.get(f"{url}/healthz", timeout=10).text == "ok"
+
+
 def test_it_refuses_an_unknown_option_before_touching_anything(tmp_path):
     with SCRIPT.open() as script:
         result = subprocess.run(
@@ -838,9 +865,10 @@ def on(version: str) -> tuple[str, str]:
         ("40.6.0", gateway_running(("kaeso-gateway-1", "kaeso-gateway:local")), False),
         ("40.8.0", gateway_running(on("40.8.0")), False),
         ("40.6.0", gateway_running(("kaeso-gateway-1-previous", gateway_image("40.6.0")), on("40.7.0")), False),
+        ("40.6.0", gateway_running(("499506a0bbcd_kaeso-gateway-1", gateway_image("40.7.0")), on("40.6.0")), True),
         ("40.6.0", gateway_running(ps="exit 1"), False),
     ],
-    ids=["halfway", "switched", "no-backup", "other-backup", "no-container", "local-image", "downgrade", "updater-kept-old", "ps-fails"],
+    ids=["halfway", "switched", "no-backup", "other-backup", "no-container", "local-image", "downgrade", "updater-kept-old", "compose-made-new", "ps-fails"],
 )
 def test_an_update_that_stopped_before_its_release_started_counts_as_unfinished(previous, docker, unfinished, tmp_path):
     install = an_install(tmp_path, "40.7.0")
@@ -1030,11 +1058,22 @@ UPDATER = """"ps -a --filter label=com.docker.compose.project=kaeso --filter lab
     sh -c "$(printf '%s' "$script" | sed -e "s#/state#$S#" -e "s#/maintenance/active#$S/flag#" -e "s#/kaeso/compose.yaml#$PWD/compose.yaml#")" ;;
   "compose config --services") printf 'gateway\\nconsole\\n'; [ -f "$S/no-profile" ] || printf 'updater\\nupdater-init\\ndocker-proxy\\ndocker-filter\\n' ;;
   "volume ls -q --filter name=kaeso_updater") echo kaeso_updater ;;
-  "compose up -d --wait --wait-timeout 900 updater") echo running >"$S/updater" ;;
+  "compose up -d --wait --wait-timeout 900 updater")
+    ! grep -q unhealthy "$S/proxy" 2>/dev/null || { echo "dependency failed to start: container kaeso-docker-proxy-1 is unhealthy" >&2; exit 1; }
+    echo running >"$S/updater" ;;
   "compose up "*)
     [ ! -f "$S/up-hangs" ] || { touch "$S/upping"; exec sleep 60; }
+    ! grep -qE ' [0-9a-f]{12}_' "$S/containers" 2>/dev/null || { echo "dependency failed to start: container has no healthcheck configured" >&2; exit 1; }
     [ ! -f "$S/up-fails" ] || { cat "$S/up-fails" >&2; exit 1; }
     sed -n 's/^ *image: \\(.*kaeso-gateway.*\\)/\\1/p' compose.yaml >"$S/started" ;;
+  "ps -a --filter label=com.docker.compose.project=kaeso --format {{.ID}} {{.Names}} {{.Label \\"com.docker.compose.service\\"}}") cat "$S/containers" 2>/dev/null || : ;;
+  "ps --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-proxy --format {{.ID}} {{.Status}}") cat "$S/proxy" 2>/dev/null || : ;;
+  "ps -q --filter label=com.docker.compose.project=kaeso --filter label=com.docker.compose.service=docker-filter") cat "$S/filter" 2>/dev/null || : ;;
+  "stop proxy1") rm "$S/proxy" ;;
+  "stop c"[0-9]) ;;
+  "rm c"[0-9])
+    [ ! -f "$S/rm-fails" ] || { echo "Error response from daemon: device or resource busy" >&2; exit 1; }
+    sed "/^$2 /d" "$S/containers" >"$S/containers.new"; mv "$S/containers.new" "$S/containers" ;;
   "compose ps -a --format {{.Service}}|{{.State}}|{{.Health}}|{{.ExitCode}}") ;;"""
 OTHERS_UP = "compose up -d --wait --wait-timeout 900 gateway console"
 UPDATER_UP = "compose up -d --wait --wait-timeout 900 updater"
@@ -1248,6 +1287,40 @@ def test_the_installer_changes_nothing_while_docker_cannot_say_what_the_updater_
     assert "Docker couldn't say whether the updater is installing a release, so nothing was changed." in ran.stderr
     assert (with_updater.work / "compose.yaml").read_text() == before
     assert "stop updater1" not in with_updater.calls()
+
+
+LEFT = "c1 499506a0bbcd_kaeso-console-1 console\nc2 kaeso-console-1 console\nc3 kaeso-console-1-previous console\nc4 nightly-previous backup\nc5 0a1b2c3d4e5f_kaeso-gateway-1 gateway\n"
+
+
+@pytest.mark.parametrize("proxy", ["proxy1 Up 2 minutes (unhealthy)", "proxy1 Up 2 minutes (healthy)"], ids=["unhealthy", "without-its-filter"])
+def test_running_the_installer_again_repairs_an_install_an_update_left_halfway(proxy, with_updater):
+    (with_updater.state / "containers").write_text(LEFT)
+    (with_updater.state / "proxy").write_text(proxy + "\n")
+    ran = with_updater.run()
+    assert ran.returncode == 0, ran.stdout + ran.stderr
+    for name in ("499506a0bbcd_kaeso-console-1", "kaeso-console-1-previous", "0a1b2c3d4e5f_kaeso-gateway-1"):
+        assert f"Removing {name}, which an update that broke off left behind." in ran.stderr
+    assert (with_updater.state / "containers").read_text() == "c2 kaeso-console-1 console\nc4 nightly-previous backup\n"
+    calls = with_updater.calls()
+    assert calls.index("rm c1") < calls.index(OTHERS_UP) < calls.index("stop proxy1") < calls.index(UPDATER_UP)
+    assert not any("volume rm" in call or call.startswith("compose down") for call in calls)
+
+
+def test_a_proxy_that_works_is_left_as_it_is(with_updater):
+    (with_updater.state / "proxy").write_text("proxy1 Up 2 minutes (healthy)\n")
+    (with_updater.state / "filter").write_text("filter1\n")
+    assert with_updater.run().returncode == 0
+    assert "stop proxy1" not in with_updater.calls()
+
+
+def test_a_left_over_container_that_cannot_be_removed_is_named(with_updater):
+    (with_updater.state / "containers").write_text(LEFT)
+    (with_updater.state / "rm-fails").touch()
+    ran = with_updater.run()
+    assert ran.returncode == 1
+    assert "The container 499506a0bbcd_kaeso-console-1 couldn't be removed. Remove it with docker rm -f 499506a0bbcd_kaeso-console-1" in ran.stderr
+    assert OTHERS_UP not in with_updater.calls()
+    assert with_updater.updater() == "running"
 
 
 def test_an_updater_that_was_turned_off_in_env_runs_on_after_the_installer(with_updater):
