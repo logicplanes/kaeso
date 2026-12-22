@@ -4,6 +4,29 @@ All notable changes to Kaeso are documented in this file. The format is based on
 
 ## [Unreleased]
 
+## [0.10.6] - 2026-12-22
+
+0\.10.6 is mostly about updating a self-hosted install safely. `kaeso` commands and the installer now coordinate with the updater, repair installs an update left halfway, and report success only when Kaeso answers. Refusals for rights that agents never get now name a way that works, and `kaeso logs` explains a stopped install. No change is labelled breaking.
+
+**Contributors:** @dvnold
+
+**Full changes:** [v0.10.5...v0.10.6](https://github.com/logicplanes/kaeso/compare/v0.10.5...v0.10.6)
+
+### Changed
+
+#### Documentation
+
+- The README and the Performance page show the Kaeso 0.10.5 run of ai-gateway-bench instead of the 0.10.4 run, in English, German and Simplified Chinese. The page compares 0.10.5 with 0.10.4, 0.10.3 and 0.8.0 on one machine and says where other gateways are ahead. ([#2096](https://github.com/logicplanes/kaeso/pull/2096))
+
+### Fixed
+
+- `kaeso webhook create`, `update`, `test`, `secret` and `delete` need `webhooks.manage`, which an instance never gives to an agent, so a `kaeso login` sign-in can't run them. They now refuse at once, without asking the instance, and name the console or a platform key with `--org`; the exit code stays 5, and with a platform key they work as before. `provider-key create --auth-method aws_role` is no longer offered. Help and reference examples now name only existing values and paths, such as `key.create`, `instance.settings_update`, `me` and `me/keys`, and the webhook help lists all 14 events. ([#2088](https://github.com/logicplanes/kaeso/pull/2088))
+- Agents get no MCP tools for what no agent may do: adding, changing, testing and deleting webhooks, replacing their secret, transferring ownership and calling a project's tools through the Platform API. A call by name is answered like any unknown tool, and `get_org_webhooks` and the other reads stay. Refusals for `webhooks.manage`, `org.ownership.transfer` and `tools.use` no longer say the user can grant the right. The OpenAPI document no longer lists `agent` for these operations, and the console drops five agent-only error texts in German and Chinese. ([#2090](https://github.com/logicplanes/kaeso/pull/2090))
+- `kaeso update`, `up`, `down`, `restart` and `local remove` wait and show progress while the updater installs a release, and keep the updater still while they work. They no longer recreate containers the updater is switching, which could leave Kaeso down. `kaeso up`, `restart` and `update` clear away containers an update that broke off left behind, and `kaeso status` fails when an install isn't healthy. An update is set aside when its updater can't be started, isn't healthy within two minutes or stays in one step for an hour and a half. ([#2091](https://github.com/logicplanes/kaeso/pull/2091))
+- The installer, run with `--update` or again in an existing install, waits for an update the updater is installing and keeps the updater still while it works. Run again, it repairs an install an update left halfway by clearing away the interim and `-previous` containers of the install's own Compose project and stopping an unhealthy `docker-proxy`. No volume is touched. The page on updating by hand says to check first that no update runs. ([#2092](https://github.com/logicplanes/kaeso/pull/2092))
+- `kaeso logs` of a stopped install says that it isn't running and how to start it with `kaeso up`, and exits with 1 instead of printing nothing and exiting with 0. Logs go with the containers when `kaeso down` removes them; an install whose containers only stopped still shows its logs. ([#2093](https://github.com/logicplanes/kaeso/pull/2093))
+- `kaeso update` ends well only when the release runs and answers, and starts what isn't running; an install stopped with `kaeso down` stays stopped. `kaeso up`, `kaeso restart` and the installer run again no longer go back behind a release that changed the database; they go on with the newer release, or start nothing and name `kaeso update` when that can't be told. After starting, both check that Kaeso answers for up to a minute, and the update page goes away once no update runs. `kaeso version` works for an account without a home folder. ([#2097](https://github.com/logicplanes/kaeso/pull/2097))
+
 ## [0.10.5] - 2026-12-22
 
 0\.10.5 follows up on the coding agent controls of 0.10.4. Stopping an agent session is more dependable and is logged consistently, `kaeso setup` copes with broken settings files and repeated runs, and the CLI gets better output and help. Several gateway changes bring request overhead back down after 0.10.4. No change is labelled breaking.
@@ -2701,7 +2724,8 @@ The first release of Kaeso, the open-source AI gateway you run yourself: the gat
 
 - A Release workflow that runs only from `prod`: it prepares the version changes and the changelog without write access to the repository, lets only jobs that run nothing but git push the release commit and the tag, syncs the release commit back to `dev`, and pins every action by commit SHA.
 
-[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.5...HEAD
+[Unreleased]: https://github.com/logicplanes/kaeso/compare/v0.10.6...HEAD
+[0.10.6]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.6
 [0.10.5]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.5
 [0.10.4]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.4
 [0.10.3]: https://github.com/logicplanes/kaeso/releases/tag/v0.10.3
