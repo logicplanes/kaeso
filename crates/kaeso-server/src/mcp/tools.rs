@@ -127,13 +127,8 @@ fn snake(operation_id: &str) -> String {
     out
 }
 
-// These check a right an agent can hold, but their handlers then refuse anything but a console
-// session (minting platform keys) or answer with an image, not JSON.
-const NOT_TOOLS: &[&str] = &[
-    "getMeAvatarsHash",
-    "postOrgsOrgPlatformKeys",
-    "postOrgsOrgPlatformKeysKeyRotate",
-];
+// It checks a right an agent can hold, but answers with an image, not JSON.
+const NOT_TOOLS: &[&str] = &["getMeAvatarsHash"];
 
 // Clients put the server's name before a tool's (`mcp__kaeso__`, Gemini CLI's `mcp_kaeso_`) and
 // models take names of at most 64 characters, which Gemini CLI enforces by shortening longer ones.

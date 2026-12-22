@@ -15357,7 +15357,7 @@
           "orgs"
         ],
         "summary": "Creates an org platform key. Only with a console session. The key acts\nwith the admin role's rights, so the caller must hold all of them.",
-        "description": "**Right:** `platform_keys.create` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "description": "**Right:** `platform_keys.create` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "postOrgsOrgPlatformKeys",
         "parameters": [
           {
@@ -15420,12 +15420,6 @@
         "security": [
           {
             "session": []
-          },
-          {
-            "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:platform_keys.create"
@@ -15512,7 +15506,7 @@
           "orgs"
         ],
         "summary": "Sets the networks an org platform key may be used from, within the\norganization's; an empty list removes the key's own. Only with a console session.",
-        "description": "The caller must hold every right of the admin role, as for creating a platform key: a list decides where a key that acts as an admin works.\n\n**Right:** `platform_keys.create` on the organization in the path; a console session only.",
+        "description": "The caller must hold every right of the admin role, as for creating a platform key: a list decides where a key that acts as an admin works.\n\n**Right:** `platform_keys.create` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgPlatformKeysKeyAllowedNetworks",
         "parameters": [
           {
@@ -15819,7 +15813,7 @@
           "orgs"
         ],
         "summary": "Rotates an org platform key: a new key with the same name, while the old\nkey keeps working for the grace period. Only with a console session.",
-        "description": "Answers with the new key and its secret, shown once. The old key stops at the end of the grace period, or at its own expiry if that is sooner, and links to the new key in `replaced_by`. Rotating also needs `platform_keys.revoke`, and the caller must hold every right of the admin role, as for creating one. A disabled key is refused until it is enabled.\n\n**Right:** `platform_keys.create` on the organization in the path; with a session, a sign-in within the last 15 minutes.",
+        "description": "Answers with the new key and its secret, shown once. The old key stops at the end of the grace period, or at its own expiry if that is sooner, and links to the new key in `replaced_by`. Rotating also needs `platform_keys.revoke`, and the caller must hold every right of the admin role, as for creating one. A disabled key is refused until it is enabled.\n\n**Right:** `platform_keys.create` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "postOrgsOrgPlatformKeysKeyRotate",
         "parameters": [
           {
@@ -15890,12 +15884,6 @@
         "security": [
           {
             "session": []
-          },
-          {
-            "api_key": []
-          },
-          {
-            "agent": []
           }
         ],
         "x-kaeso-access": "right:platform_keys.create"
@@ -35841,7 +35829,7 @@
           "orgs"
         ],
         "summary": "Sets the networks the org's API keys may be used from; an empty list\nallows every address. Only with a console session.",
-        "description": "Every API key and platform key of the organization works only from these networks, and the lists of its projects and keys can only narrow them. Console sessions, portal sign-ins and agents aren't checked, so the list can't lock a person out.\n\n**Right:** `security.allowed_networks.manage` on the organization in the path; a console session only.",
+        "description": "Every API key and platform key of the organization works only from these networks, and the lists of its projects and keys can only narrow them. Console sessions, portal sign-ins and agents aren't checked, so the list can't lock a person out.\n\n**Right:** `security.allowed_networks.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgSecurityAllowedNetworks",
         "parameters": [
           {
@@ -36488,7 +36476,7 @@
           "orgs"
         ],
         "summary": "Sets the group claim, the mode and the rules. A rule gives only roles whose\nrights you hold, and never Owner.",
-        "description": "The rules apply at each sign-in through the organization's provider, to the accounts it manages. A token without the claim changes nothing.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only.",
+        "description": "The rules apply at each sign-in through the organization's provider, to the accounts it manages. A token without the claim changes nothing.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "putOrgsOrgSecuritySsoGroups",
         "parameters": [
           {
@@ -36562,7 +36550,7 @@
           "orgs"
         ],
         "summary": "Starts moving an OpenID Connect connection from the redirect URL every\norganization shares to the org's own (`sso_redirect_url`): answers with the provider's URL.",
-        "description": "Register the org's own redirect URL at the provider first. The browser signs in there once, without signing anyone in to Kaeso; when the provider sends it back to the new address, the connection uses that address from then on and the browser comes back to `next` with `#sso_redirect=own`. Otherwise it comes back to `next` with an error code in `#sso_error=`, as in `auth/oidc/callback`, and nothing changes. Sign-ins started before finish at the address they started with. Needs a console session with a sign-in within the last 15 minutes.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only.",
+        "description": "Register the org's own redirect URL at the provider first. The browser signs in there once, without signing anyone in to Kaeso; when the provider sends it back to the new address, the connection uses that address from then on and the browser comes back to `next` with `#sso_redirect=own`. Otherwise it comes back to `next` with an error code in `#sso_error=`, as in `auth/oidc/callback`, and nothing changes. Sign-ins started before finish at the address they started with. Needs a console session with a sign-in within the last 15 minutes.\n\n**Right:** `security.sso.manage` on the organization in the path; a console session only, signed in within the last 15 minutes.",
         "operationId": "postOrgsOrgSecuritySsoOwnRedirect",
         "parameters": [
           {

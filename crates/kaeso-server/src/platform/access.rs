@@ -99,8 +99,13 @@ impl Access {
                 r.as_str()
             ),
             Access::OrgSession(r) => format!(
-                "**Right:** `{}` on the organization in the path; a console session only.",
-                r.as_str()
+                "**Right:** `{}` on the organization in the path; a console session only{}.",
+                r.as_str(),
+                if r.needs_recent_sign_in() {
+                    ", signed in within the last 15 minutes"
+                } else {
+                    ""
+                }
             ),
             Access::Org(r) => format!(
                 "**Right:** `{}` on the organization in the path{}.",

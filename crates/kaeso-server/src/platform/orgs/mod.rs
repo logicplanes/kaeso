@@ -113,7 +113,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
             routes!(platform_keys::allowed_networks),
         ))
         .routes(s.route(
-            Access::Org(R::PlatformKeysCreate),
+            Access::OrgSession(R::PlatformKeysCreate),
             routes!(platform_keys::create),
         ))
         .routes(s.route(
@@ -133,7 +133,7 @@ pub fn routes(s: &Secure) -> OpenApiRouter<AppState> {
             routes!(platform_keys::archive),
         ))
         .routes(s.route(
-            Access::Org(R::PlatformKeysCreate),
+            Access::OrgSession(R::PlatformKeysCreate),
             routes!(platform_keys::rotate),
         ))
         .routes(s.route(Access::Org(R::ProviderCredentialsCreate), routes!(credentials::create)))

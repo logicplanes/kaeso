@@ -244,7 +244,7 @@ docker compose exec gateway kaeso-instance openapi > openapi.json
 
 ## 试验场
 
-控制台的[试验场](../console/playground.md)以已登录成员的身份向项目的模型发送请求。它在 `playground/` 下的路由都需要会话和项目权限 `playground.use`。它们对密钥返回 403，因为应用在 `/v1` 上调用模型。通过 `tools/{tool}/call` 调用项目的工具需要 `playground.use` 和 `tools.use`，并且请求背后必须是一个人：会话、智能体或具有工具访问权限的成员密钥。
+控制台的[试验场](../console/playground.md)以已登录成员的身份向项目的模型发送请求。它在 `playground/` 下的路由都需要会话和项目权限 `playground.use`。它们对密钥返回 403，因为应用在 `/v1` 上调用模型。通过 `tools/{tool}/call` 调用项目的工具需要 `playground.use` 和 `tools.use`，并且请求背后必须是一个人：会话或具有工具访问权限的成员密钥。
 
 - `GET orgs/{org}/projects/{project}/playground/models`：列出成员可以调用的模型：不含嵌入、重排序和实时模型的目录，再按成员的模型访问范围收窄。每个模型都带有 `mode`（`text`、`image`、`speech`、`sound_effects`、`music`、`transcription`、`video` 或 `decision`）、名称、别名、推理强度、限额和价格，是否接受 `temperature`、项目是否有对应的服务商密钥、`max_request_bytes` 中它接受的最大请求（聊天、图片、转写和决策采用模型 API 的上限，其他提示词采用 Platform API 的上限），以及与其模式相应的图片选项、`voices`、`translations` 或 `durations`。能做决策的模型还带有 `decisions`：其服务商接受的问题类型和上限。带 `decisions` 的 `text` 模型（例如 GPT-6 Luna）也能回答问题。
 - `POST orgs/{org}/projects/{project}/playground/responses`：接受带 `"stream": true` 的 OpenAI Responses 请求，并以 `/v1/responses` 发送的事件流响应，包括保活注释。
