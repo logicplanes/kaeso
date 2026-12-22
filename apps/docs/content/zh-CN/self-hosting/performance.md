@@ -72,7 +72,7 @@ Kaeso 0.10.5 在 [ai-gateway-bench](https://github.com/BerriAI/ai-gateway-bench)
 - **0.10.4 到 0.10.5：** 开启请求日志时，每秒请求数多 4%，中位数 4,550 对 4,391。0.10.5 的各轮与 0.10.3 和 0.8.0 重叠。
 - **0.10.3 到 0.10.4：** 开启请求日志时，每秒请求数少 4%，中位数 4,391 对 4,591。关闭请求日志时，16 个客户端下的附加 p50 更低，+0.58 对 +0.63 ms。
 - **0.8.0 到 0.10.3：** 开启请求日志时，每秒请求数多 4%，中位数 4,591 对 4,424。关闭请求日志时，16 个客户端下的附加 p50 更高，+0.63 对 +0.56 ms。
-- **开启请求日志时比 0.8.0 差：** 16 个客户端下，0.10.5 的附加延迟 p50 为 0.59 ms、p99 为 2.25 ms，0.8.0 为 0.43 和 1.59 ms。满载时的内存峰值中位数为 273 MB，0.8.0 为 220 MB。各轮结果互不重叠。
+- **开启请求日志时比 0.8.0 差：** 16 个客户端下，0.10.5 的附加延迟 p50 为 0.59 ms、p99 为 2.25 ms，0.8.0 为 0.43 和 1.59 ms。满载时的内存峰值中位数为 273 MB，0.8.0 为 220 MB，0.10.3 为 246 MB。0.10.5 的各轮与它们都不重叠。
 - **这张表的其余各处**，相邻两个版本的各轮结果都有重叠，包括不开启请求日志时的每秒请求数。因此不开启请求日志时，各轮结果没有显示出四个版本之间的每秒请求数变化。
 
 各轮结果无法说明变化的原因。更早的 [0.10.4](https://kaeso.app/zh-CN/benchmarks/0.10.4)、[0.10.3](https://kaeso.app/zh-CN/benchmarks/0.10.3)、[0.10.2](https://kaeso.app/zh-CN/benchmarks/0.10.2)、[0.8.0](https://kaeso.app/zh-CN/benchmarks/0.8.0)、[0.7.9](https://kaeso.app/zh-CN/benchmarks/0.7.9)、[0.7.5](https://kaeso.app/zh-CN/benchmarks/0.7.5)、[0.7.4](https://kaeso.app/zh-CN/benchmarks/0.7.4)、[0.7.3](https://kaeso.app/zh-CN/benchmarks/0.7.3)、[0.7.2](https://kaeso.app/zh-CN/benchmarks/0.7.2) 和 [0.7.0](https://kaeso.app/zh-CN/benchmarks/0.7.0) 测试运行在其他同型号机器上，连同脚本和原始结果仍然公开。Kaeso 自己的基准测试将每个版本与前一个版本对比，其报告位于 [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks)。
