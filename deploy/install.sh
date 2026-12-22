@@ -532,25 +532,37 @@ running_version() {
 # PostgreSQL or the updater itself is down.
 hold_updater() {
   waited=
+  revived=
+  dropped=
+  created_for=0
   while find_updater; do
     read_record
-    runners=
-    [ -z "$job_id" ] || runners="$(docker ps -q --filter "label=app.kaeso.updater.runner=$job_id" </dev/null)" || fail "Docker didn't answer. Run the installer again."
+    find_runners
     if [ -n "$runners" ] || { [ "$job_state" = running ] && [ -n "$updater_up" ]; }; then
       wait_for_update || set_aside
-    elif [ "$job_state" = running ] && [ -n "$held" ]; then
-      # It began between the look and the stop. The updater ends it by itself.
-      start_updater
+    elif [ "$job_state" = running ] && [ "$revived" != "$job_id" ]; then
+      revived="$job_id"
+      revive_updater
     elif [ "$job_state" = running ]; then
       set_aside
+    elif [ -n "$created" ] && [ -z "$updater_up" ]; then
+      # Nothing starts it any more once the updater is gone.
+      for runner in $created; do docker rm "$runner" </dev/null >/dev/null 2>&1 || true; done
+    elif [ -n "$created" ] && [ "$created_for" -lt 15 ]; then
+      created_for=$((created_for + 1))
+      sleep 2
     elif [ -n "$updater_up" ]; then
       stop_updater
     else
       break
     fi
   done
-  if [ -n "$waited" ] && { [ "$job_id" != "$waited" ] || [ "$job_state" != succeeded ]; }; then
-    note "The updater didn't install Kaeso $waited_to; Instance > Updates in the console says why."
+  # Its containers may have been removed in the middle of an update.
+  if [ -z "$updater_id" ] && docker volume ls -q --filter "name=${project}_updater" </dev/null | grep -qx "${project}_updater"; then
+    forget_update
+  fi
+  if [ -n "$waited" ] && [ "$waited" != "$dropped" ] && { [ "$job_id" != "$waited" ] || [ "$job_state" != succeeded ]; }; then
+    note "The updater's update to Kaeso $waited_to didn't end well; Instance > Updates in the console says why."
   fi
 }
 
@@ -558,15 +570,17 @@ hold_updater() {
 find_updater() {
   updater_id=
   updater_up=
-  listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=updater --format '{{.ID}} {{.State}}' </dev/null)" ||
+  updater_well=
+  listed="$(docker ps -a --filter "label=com.docker.compose.project=$project" --filter label=com.docker.compose.service=updater --format '{{.ID}} {{.State}} {{.Status}}' </dev/null)" ||
     fail "Docker didn't answer. Run the installer again."
-  while read -r id state; do
+  while read -r id state status; do
     case "$state" in
       "") ;;
       exited | created | dead) [ -n "$updater_id" ] || updater_id="$id" ;;
       *)
         updater_id="$id"
         updater_up=yes
+        case "$status" in *"(healthy)"*) updater_well=yes ;; esac
         break ;;
     esac
   done <<EOF
@@ -588,24 +602,45 @@ read_record() {
   job_to="$(recorded to)"
   job_state="$(recorded state)"
   job_step="$(recorded step)"
+  [ -z "$job_id" ] || [ "$job_id" != "$dropped" ] || job_state=dropped
+}
+
+# The containers that run Docker Compose for the updater. The last one replaces the updater after its record says that
+# the update ended, and is there for a moment before the updater starts it.
+find_runners() {
+  runners=
+  created=
+  [ -n "$job_id" ] || return 0
+  listed="$(docker ps -a --filter "label=app.kaeso.updater.runner=$job_id" --format '{{.ID}} {{.State}}' </dev/null)" ||
+    fail "Docker didn't answer. Run the installer again."
+  while read -r id state; do
+    case "$state" in
+      created) created="$created $id" ;;
+      running | restarting | paused) runners="$runners $id" ;;
+    esac
+  done <<EOF
+$listed
+EOF
 }
 
 recorded() { printf '%s' "$record" | LC_ALL=C sed -n "s/^[^{]*{\"job\":{[^}]*\"$1\":\"\([^\"]*\)\".*/\1/p"; }
 
-# An update ends within minutes. One that hasn't after an hour never will, and fails here.
+# Fails once a step takes longer than the updater's own limits, or while the updater only keeps restarting: it answers its
+# health check through a whole update.
 wait_for_update() {
+  now="$(date +%s)"
+  step="$job_step"
+  [ "$job_state" = running ] || step=replacing
   if [ "$waited" != "$job_id" ]; then
     waited="$job_id"
     waited_to="$job_to"
     waited_step=
-    give_up=$(($(date +%s) + 3600))
+    well_at="$now"
     say "The updater is installing Kaeso $job_to right now, which takes a minute or two; waiting until it is done"
   fi
-  [ "$(date +%s)" -lt "$give_up" ] || return 1
-  step="$job_step"
-  [ "$job_state" = running ] || step=replacing
   if [ "$waited_step" != "$step" ]; then
     waited_step="$step"
+    step_at="$now"
     case "$step" in
       verifying) echo "Updater: checking the release" ;;
       downloading) echo "Updater: downloading the images" ;;
@@ -615,7 +650,19 @@ wait_for_update() {
       *) echo "Updater: finishing" ;;
     esac
   fi
+  if [ -n "$updater_well" ] || [ "$step" = replacing ]; then well_at="$now"; fi
+  [ $((now - step_at)) -lt 5400 ] && [ $((now - well_at)) -lt 120 ] || return 1
   sleep 2
+}
+
+# An updater that stopped in an update, or that this script stopped right after one began, ends it by itself.
+revive_updater() {
+  if [ -n "$held" ]; then
+    start_updater
+    return
+  fi
+  note "The updater stopped while it installed Kaeso $job_to; starting it again, so it finishes or undoes that."
+  docker compose up -d --no-recreate updater </dev/null >/dev/null 2>&1 || docker start "$updater_id" </dev/null >/dev/null 2>&1 || true
 }
 
 stop_updater() {
@@ -629,28 +676,34 @@ stop_updater() {
 
 start_updater() {
   [ -n "$held" ] || return 0
+  # Docker finishes a stop that Ctrl+C cut short here, and a start before that does nothing.
+  docker stop "$held" </dev/null >/dev/null 2>&1 || true
   docker start "$held" </dev/null >/dev/null 2>&1 || docker compose start updater </dev/null >/dev/null 2>&1 ||
     note "The updater couldn't be started again. Run the installer again in $here to start it."
   held=
 }
 
-# At its next start, the updater would finish that update or go back to the release before.
 set_aside() {
   note "The updater never finished installing Kaeso $job_to, so its update is set aside."
   [ -z "$updater_up" ] || stop_updater
   for runner in $runners; do
     docker stop "$runner" </dev/null >/dev/null || fail "The updater's update couldn't be stopped, so nothing was changed. Run the installer again."
   done
+  aside="$job_id"
   forget_update
   read_record
   [ "$job_state" != running ] || fail "The updater's unfinished update couldn't be set aside, so nothing was changed. Run the installer again."
-  waited=
+  dropped="$aside"
 }
 
-# In a container of the install's own that has the updater's files and a shell, as the user who owns them.
+# Drops the update an updater would go on with at its next start, and the flag that has Caddy answer that Kaeso is being
+# updated. Until its new services start, a compose.yaml the update wrote goes back too, or the next start would install
+# the release it names. It runs in a container of the install's own that has these files and a shell, as the user who
+# owns them.
 forget_update() {
-  docker compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c \
-    'grep -q "\"state\": *\"running\"" /state/job.json && rm -f /state/job.json /maintenance/active' </dev/null >/dev/null 2>&1 || true
+  docker compose run --rm --no-deps -T --user 65532:65532 updater-init sh -c 'cd /state && grep -q "\"state\": *\"running\"" job.json || exit 0
+if grep -qE "\"applying\": *\"(written|stopping)\"" job.json; then cat compose.yaml.previous >/kaeso/compose.yaml || exit 1; fi
+rm -f job.json /maintenance/active' </dev/null >/dev/null 2>&1 || true
 }
 
 # The updater starts once everything else is up: one that starts beside it could install a release into containers
@@ -668,10 +721,6 @@ start_services() {
   if [ -z "$has_updater" ]; then
     docker compose up -d --wait --wait-timeout 900
     return
-  fi
-  # Its containers may have been removed in the middle of an update.
-  if [ -z "$fresh" ] && ! find_updater && docker volume ls -q --filter "name=${project}_updater" | grep -qx "${project}_updater"; then
-    forget_update
   fi
   # shellcheck disable=SC2086
   docker compose up -d --wait --wait-timeout 900 $others && docker compose up -d --wait --wait-timeout 900 updater && held=
