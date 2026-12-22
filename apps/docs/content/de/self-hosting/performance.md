@@ -25,13 +25,13 @@ Die CPU pro Anfrage ist die des Gateways. Kaesos Speicher ist der des Gateways p
 
 ## Zusätzliche Latenz
 
-Zusätzliche Latenz ist die Zeit einer Anfrage durch das Gateway minus die Zeit derselben Anfrage direkt zum Mock. Der Mock antwortet wie ein schneller Anbieter in etwa 21 ms. Jede Zelle zeigt p50 / p99:
+Zusätzliche Latenz ist die Zeit einer Anfrage durch das Gateway minus die Zeit derselben Anfrage direkt zum Mock. Der Mock antwortet wie ein schneller Anbieter in etwa 22 ms. Jede Zelle zeigt p50 / p99:
 
 | Gateway | 1 Client | 4 Clients | 16 Clients |
 | --- | --- | --- | --- |
 | Kaeso 0.10.5 | +0,61 / +1,34 ms | +0,52 / +1,20 ms | +0,53 / +1,44 ms |
 | Kaeso 0.10.5, Anfrageprotokolle an | +0,68 / +1,74 ms | +0,53 / +1,46 ms | +0,59 / +2,25 ms |
-| LiteLLM Rust, main bei `caf565a` | +2,13 / +2,78 ms | +4,12 / +7,89 ms | +6,2 / +16,6 ms |
+| LiteLLM Rust, main bei `caf565a` | +2,13 / +2,78 ms | +4,12 / +7,89 ms | +6,3 / +16,6 ms |
 | Bifrost 2.9.2 | +1,04 / +1,42 ms | +0,90 / +2,34 ms | +0,71 / +3,79 ms |
 | Portkey 1.15.2 | +1,85 / +5,15 ms | +1,32 / +8,06 ms | +4,2 / +25,5 ms |
 | LiteLLM Python 1.114.2 | +19,3 / +23,8 ms | +53,0 / +64,6 ms | +280 / +324 ms |
@@ -55,8 +55,9 @@ Direkt zum Mock liegt der Chunk-Abstand bei 8,1 ms im p99. Jede gestreamte Sitzu
 
 ## Wo andere Gateways vorn liegen
 
-- **Speicher:** LiteLLM Rust kam über den ganzen Benchmark nie über 129 MB und braucht keine Datenbank. Kaeso erreichte über den ganzen Benchmark 155 MB, und seine PostgreSQL und Valkey belegten weitere 562 MB.
-- **Anfrageprotokolle:** Mit jeder Anfrage in ClickHouse schaffte Kaeso 17 % weniger Anfragen pro Sekunde, und seine Datenbanken belegten 1.394 MB.
+- **Speicher:** LiteLLM Rust blieb über den ganzen Benchmark unter 130 MB und braucht keine Datenbank. Bifrost erreichte 435 MB und Portkey 299 MB, ebenfalls ohne Datenbank. Kaeso erreichte ohne Anfrageprotokolle 155 MB und mit ihnen 274 MB. Seine PostgreSQL und Valkey belegten unter Volllast weitere 562 MB.
+- **Anfrageprotokolle:** Mit jeder Anfrage in ClickHouse schaffte Kaeso 17 % weniger Anfragen pro Sekunde, und seine Datenbanken belegten 1.394 MB. Kaeso braucht dann mehr Speicher als jedes andere Gateway hier.
+- **Eine Anfrage nach der anderen:** Mit einem Client fügte Bifrost im p99 weniger hinzu als Kaeso mit Anfrageprotokollen, 1,42 gegen 1,74 ms.
 
 ## 0.10.5 neben 0.10.4, 0.10.3 und 0.8.0 auf einer Maschine
 
@@ -70,12 +71,12 @@ Kaeso 0.8.0, 0.10.3, 0.10.4 und 0.10.5 liefen in diesem Lauf jeweils als eigenes
 | Kaeso 0.8.0 | 5.572 | 4.424 | +0,62 / +0,44 / +0,56 ms | +1,99 ms | 358 µs | 145 + 660 MB |
 
 - **0.10.4 zu 0.10.5:** Mit Anfrageprotokollen 4 % mehr Anfragen pro Sekunde, im Median 4.550 gegen 4.391. Die Runden von 0.10.5 überschneiden sich mit denen von 0.10.3 und 0.8.0.
-- **0.10.3 zu 0.10.4:** Mit Anfrageprotokollen 4 % weniger Anfragen pro Sekunde, im Median 4.391 gegen 4.591. Ohne Anfrageprotokolle lag die zusätzliche p50 bei 16 Clients niedriger, +0,58 gegen +0,63 ms.
-- **0.8.0 zu 0.10.3:** Mit Anfrageprotokollen 4 % mehr Anfragen pro Sekunde, im Median 4.591 gegen 4.424. Ohne Anfrageprotokolle lag die zusätzliche p50 bei 16 Clients höher, +0,63 gegen +0,56 ms.
-- **Mit Anfrageprotokollen schlechter als 0.8.0:** Bei 16 Clients fügte 0.10.5 0,59 ms bei p50 und 2,25 ms bei p99 hinzu, gegen 0,43 und 1,59 ms. Sein höchster Speicher unter Volllast lag im Median bei 273 MB, gegen 220 MB bei 0.8.0 und 246 MB bei 0.10.3. Die Runden von 0.10.5 überschneiden sich mit keiner davon.
+- **0.10.3 zu 0.10.4:** Mit Anfrageprotokollen 4 % weniger Anfragen pro Sekunde, im Median 4.391 gegen 4.591. Ohne Anfrageprotokolle lag die zusätzliche Latenz (p50) bei 16 Clients niedriger, +0,58 gegen +0,63 ms.
+- **0.8.0 zu 0.10.3:** Mit Anfrageprotokollen 4 % mehr Anfragen pro Sekunde, im Median 4.591 gegen 4.424. Ohne Anfrageprotokolle lag die zusätzliche Latenz (p50) bei 16 Clients höher, +0,63 gegen +0,56 ms.
+- **Mit Anfrageprotokollen schlechter als 0.8.0:** Bei 16 Clients lag die zusätzliche Latenz von 0.10.5 bei 0,59 ms (p50) und 2,25 ms (p99), die von 0.8.0 bei 0,43 und 1,59 ms. Der höchste Speicher des Gateways selbst unter Volllast lag im Median bei 273 gegen 220 MB. Keine dieser Runden überschneidet sich mit denen von 0.8.0. Dieser Speicher lag auch jenseits der Runden über den 246 MB von 0.10.3.
 - **Überall sonst** in dieser Tabelle überschneiden sich die Runden jeder Version mit denen der nächsten, auch bei den Anfragen pro Sekunde ohne Anfrageprotokolle. Ohne Anfrageprotokolle zeigen die Runden also keine Änderung der Anfragen pro Sekunde zwischen den vier Versionen.
 
-Die Runden zeigen nicht die Ursache einer Änderung. Die früheren Läufe, [0.10.4](https://kaeso.app/de/benchmarks/0.10.4), [0.10.3](https://kaeso.app/de/benchmarks/0.10.3), [0.10.2](https://kaeso.app/de/benchmarks/0.10.2), [0.8.0](https://kaeso.app/de/benchmarks/0.8.0), [0.7.9](https://kaeso.app/de/benchmarks/0.7.9), [0.7.5](https://kaeso.app/de/benchmarks/0.7.5), [0.7.4](https://kaeso.app/de/benchmarks/0.7.4), [0.7.3](https://kaeso.app/de/benchmarks/0.7.3), [0.7.2](https://kaeso.app/de/benchmarks/0.7.2) und [0.7.0](https://kaeso.app/de/benchmarks/0.7.0), liefen auf anderen Maschinen desselben Typs und bleiben mit ihren Skripten und Rohdaten veröffentlicht. Kaesos eigener Benchmark misst jedes Release gegen das vorige; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
+Die Runden zeigen nicht die Ursache einer Änderung. Die früheren Läufe sind [0.10.4](https://kaeso.app/de/benchmarks/0.10.4), [0.10.3](https://kaeso.app/de/benchmarks/0.10.3), [0.10.2](https://kaeso.app/de/benchmarks/0.10.2), [0.8.0](https://kaeso.app/de/benchmarks/0.8.0), [0.7.9](https://kaeso.app/de/benchmarks/0.7.9), [0.7.5](https://kaeso.app/de/benchmarks/0.7.5), [0.7.4](https://kaeso.app/de/benchmarks/0.7.4), [0.7.3](https://kaeso.app/de/benchmarks/0.7.3), [0.7.2](https://kaeso.app/de/benchmarks/0.7.2) und [0.7.0](https://kaeso.app/de/benchmarks/0.7.0). Sie liefen auf anderen Maschinen desselben Typs und bleiben mit ihren Skripten und Rohdaten veröffentlicht. Kaesos eigener Benchmark misst jedes Release gegen das vorige; seine Berichte stehen in [logicplanes/kaeso-benchmarks](https://github.com/logicplanes/kaeso-benchmarks).
 
 ## Was jedes Gateway tat
 
@@ -112,7 +113,7 @@ maximhq/bifrost:v2.9.2@sha256:1d0a243bf1d1c3e52c4673e0b8a0fca937774c3172e46023d1
 portkeyai/gateway:1.15.2@sha256:97f094d9c8a764cbfaa2a7138c0017b247ca923bb06db1b4c13b7f8a33b5200d
 ```
 
-LiteLLM Rust hat noch kein veröffentlichtes Image. Es wurde aus `BerriAI/litellm` bei `caf565a`, dem neuesten Commit von `main`, als der Lauf festgelegt wurde, mit `rust:1.98.0` gebaut. Es schaffte hier 700 Anfragen pro Sekunde gegenüber 1.061 im 0.10.4-Lauf, auf einem anderen Prozessor. Im 0.10.3-Lauf, auf diesem Prozessormodell, schaffte es 695.
+LiteLLM Rust hat noch kein veröffentlichtes Image. Es wurde aus `BerriAI/litellm` bei `caf565a`, dem neuesten Commit von `main`, als der Lauf festgelegt wurde, mit `rust:1.98.0` gebaut. Es schaffte hier 700 Anfragen pro Sekunde. Im 0.10.4-Lauf schaffte `c88f817` 1.061 auf einem anderen Prozessor. Im 0.10.3-Lauf schaffte `a4a4cc5` 695 auf diesem Prozessormodell.
 
 > [!IMPORTANT]
 > Der Autor von Kaeso hat diesen Benchmark auf einer Maschine gemessen. BerriAI nennt seine eigenen veröffentlichten Ergebnisse Single-Host und vom Anbieter gemessen; das gilt hier genauso. Messen Sie selbst nach, bevor Sie sich darauf verlassen.
