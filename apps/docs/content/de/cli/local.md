@@ -48,7 +48,7 @@ kaeso status
 kaeso logs gateway --follow
 ```
 
-`kaeso logs` gibt die letzten 100 Zeilen aller Dienste aus oder die der genannten. Mit `--follow` folgen neue Zeilen, bis Sie Strg+C drücken.
+`kaeso logs` gibt die letzten 100 Zeilen aller Dienste aus oder die der genannten. Mit `--follow` folgen neue Zeilen, bis Sie Strg+C drücken. `kaeso down` entfernt die Container und mit ihnen die Protokolle; der Befehl sagt dann, dass die Installation nicht läuft.
 
 ## Mehrere Installationen betreiben
 

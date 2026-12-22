@@ -48,7 +48,7 @@ kaeso status
 kaeso logs gateway --follow
 ```
 
-`kaeso logs` prints the last 100 lines of every service, or of the ones you name. `--follow` keeps printing new lines until you press Ctrl+C.
+`kaeso logs` prints the last 100 lines of every service, or of the ones you name. `--follow` keeps printing new lines until you press Ctrl+C. `kaeso down` removes the containers and their logs with them, so the command then says that the install isn't running.
 
 ## Run several installs
 

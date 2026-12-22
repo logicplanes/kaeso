@@ -654,6 +654,33 @@ async fn logs_follow_services_and_are_lines_of_json_for_agents() {
             .calls()
             .contains(&"compose logs --tail 100 --no-color".to_owned())
     );
+
+    machine.set("no-caddy", "");
+    let missing = machine.run(&["logs", "gateway", "caddy"]).await;
+    assert_eq!((missing.code, missing.out.as_str()), (1, ""));
+    assert_eq!(
+        missing.err,
+        "Error: The service caddy of Kaeso \"local\" has no container, so it has no log.\nStart what is missing with `kaeso up local`.\n"
+    );
+
+    assert_eq!(machine.run(&["down"]).await.code, 0);
+    machine.forget_calls();
+    for args in [&["logs"][..], &["logs", "gateway", "-f"]] {
+        let stopped = machine.run(args).await;
+        assert_eq!((stopped.code, stopped.out.as_str()), (1, ""));
+        assert_eq!(
+            stopped.err,
+            "Error: Kaeso \"local\" isn't running.\nIts logs went with its containers; start it with `kaeso up local`.\n"
+        );
+    }
+    let stopped = machine.run(&["logs", "--json"]).await;
+    assert_eq!(stopped.error()["code"], "failed");
+    assert!(
+        !machine
+            .calls()
+            .iter()
+            .any(|call| call.starts_with("compose logs"))
+    );
 }
 
 #[tokio::test]
